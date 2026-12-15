@@ -4435,6 +4435,7 @@ extension-sites = { $count ->
 extension-keeps-sign-in = Elle garde une connexion sur cet appareil, dans son trousseau ; vous vous connectez sur la page du site lui-même.
 extension-keeps-credentials = Elle garde une connexion sur cet appareil, dans son trousseau ; vous vous connectez par un formulaire présenté par Sioul, encadré par Sioul, où vous saisissez vos informations.
 extension-keeps-no-sign-in = Elle ne garde aucune connexion.
+extension-only-reads = Elle ne fait que lire : elle n’envoie jamais de changement au service, quoi que sa connexion permette.
 extension-needs-newer-sioul = Elle demande un Sioul plus récent.
 extension-never-ran = Activée ; elle n’a pas encore tourné.
 extension-ran = Dernier passage { $when }.
@@ -4456,6 +4457,7 @@ extension-update-asks = La version { $version } demande plus que celle en servic
            *[no] {" : "}
         }ces sites : { $sites }
     }. Elle attend votre accord ; la version en service continue d’ici là.
+extension-update-writes = Elle enverrait aussi des changements au service.
 extension-enable = Activer
 extension-sign-in = Se connecter…
 extension-sign-in-again = Se reconnecter…

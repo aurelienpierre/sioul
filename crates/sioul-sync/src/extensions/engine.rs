@@ -573,6 +573,11 @@ fn web_answer<S: Services>(visit: &mut Visit<S>, ask: &Value) -> Value {
         Some("POST") => "POST",
         _ => return refused("form"),
     };
+    // The methods the person accepted (`Offer::methods`): a token able to write
+    // is used for reading alone when the offer says so, whatever the extension asks.
+    if !visit.grants.methods.contains(method) {
+        return refused("method");
+    }
     let Some(url) = ask["url"].as_str() else { return refused("form") };
     let host = match https_host(url) {
         Ok(host) => host,

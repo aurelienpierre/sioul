@@ -54,7 +54,7 @@
 use crate::backend::{QtThread, load_config, say, tr};
 use cxx_qt_lib::QString;
 use serde_json::{Value, json};
-use sioul_core::extensions::manifest::{CredField, FieldWords, Manifest, Offer};
+use sioul_core::extensions::manifest::{CredField, FieldWords, Grants, Manifest, Offer};
 use sioul_core::extensions::tasks as listed_tasks;
 use sioul_core::extensions::{cards, door, origin};
 use sioul_core::extensions::reply::{self, AgendaReply, ContactSet, InvoiceItem, InvoiceSet, ProblemKind, RefreshReply, SignInReply};
@@ -531,12 +531,13 @@ pub(crate) struct InvoicesTaken {
 
 /// A refresh's invoices taken in through `door` when `write` (this device's
 /// fetch is the freshest): first the files still to fetch, each by Sioul's
-/// host under `hosts`, `MOST_FILES` at most; then the set kept as external
+/// host under the accepted `grants`' hosts while they give GET, `MOST_FILES`
+/// at most; then the set kept as external
 /// invoices. The files still wanted: those of this reply not kept, and those
 /// wanted before that this reply did not hand and are still without their
 /// file (`reply::MOST_WANTED` at most). Without invoices in the reply, what
 /// was wanted stays wanted.
-pub(crate) fn take_in_invoices(door: &dyn InvoicesDoor, extension: &str, hosts: &BTreeSet<String>, reply: &RefreshReply, write: bool, fetched: i64, wanted_before: &[String]) -> InvoicesTaken {
+pub(crate) fn take_in_invoices(door: &dyn InvoicesDoor, extension: &str, grants: &Grants, reply: &RefreshReply, write: bool, fetched: i64, wanted_before: &[String]) -> InvoicesTaken {
     let Some(set) = &reply.invoices else { return InvoicesTaken { brought: None, wanted: wanted_before.to_vec(), log: Vec::new() } };
     let mut log = Vec::new();
     let mut brought = BroughtInvoices { id: set.id.clone(), name: set.name.clone(), kept: door.kept(extension), ..BroughtInvoices::default() };
@@ -553,7 +554,13 @@ pub(crate) fn take_in_invoices(door: &dyn InvoicesDoor, extension: &str, hosts: 
             break;
         }
         asked += 1;
-        match door.fetch(&file.url, hosts) {
+        // The host's fetch is a GET without the sign-in's token; still never
+        // given to an offer whose accepted methods leave GET out.
+        if !grants.methods.contains("GET") {
+            *refused.entry("the methods accepted leave GET out".to_string()).or_default() += 1;
+            continue;
+        }
+        match door.fetch(&file.url, &grants.hosts) {
             Ok(bytes) => {
                 files.insert(item.id.clone(), bytes);
             }
@@ -1071,11 +1078,19 @@ fn brings_line(offer: &Offer) -> String {
     said.join(" ")
 }
 
+/// The sites an offer talks to, said; and, when its requests only read
+/// (`Offer::only_reads`), that it only reads, whatever its sign-in allows:
+/// said where the person accepts it, before anything is enabled.
+fn sites_line(offer: &Offer) -> String {
+    let hosts: Vec<&str> = offer.hosts.iter().map(String::as_str).collect();
+    let sites = say("extension-sites", &[("count", hosts.len().to_string()), ("sites", hosts.join(", "))]);
+    if offer.only_reads() { format!("{sites} {}", say("extension-only-reads", &[])) } else { sites }
+}
+
 /// An offer, and this device's record of it, for ExtensionsTab.qml.
 fn offer_json(offer: &Offer, installed: Option<&Installed>, running: bool, calendars: &Calendars, books: &Books, lists: &Lists) -> Value {
     let fr = french();
     let name = offer.name.said(fr).to_string();
-    let hosts: Vec<&str> = offer.hosts.iter().map(String::as_str).collect();
     let mut line = String::new();
     let mut agendas = Vec::new();
     let mut sets = Vec::new();
@@ -1107,7 +1122,7 @@ fn offer_json(offer: &Offer, installed: Option<&Installed>, running: bool, calen
         "update": update.as_ref().filter(|(_, waits)| !waits).map(|(o, _)| o.version.clone()).unwrap_or_default(),
         "updateLabel": update.as_ref().filter(|(_, waits)| !waits).map(|(o, _)| say("extension-update", &[("version", o.version.clone())])).unwrap_or_default(),
         "brings": brings_line(offer),
-        "sites": say("extension-sites", &[("count", hosts.len().to_string()), ("sites", hosts.join(", "))]),
+        "sites": sites_line(offer),
         "signIn": if !offer.credentials.is_empty() { say("extension-keeps-credentials", &[]) } else if offer.sign_in.is_some() { say("extension-keeps-sign-in", &[]) } else { say("extension-keeps-no-sign-in", &[]) },
         "needsSignIn": needs_sign_in,
         "usable": offer.usable(),
@@ -1145,7 +1160,10 @@ fn waiting_line(installed: &Installed) -> Option<String> {
     let new_sign_in = w.sign_in.is_some() && had.sign_in != w.sign_in;
     let new_credentials = !w.credentials.iter().all(|c| had.credentials.contains(c));
     let sign_in = new_sign_in || new_credentials;
-    Some(say("extension-update-asks", &[("version", w.version.clone()), ("sites", if added.is_empty() { "none".to_string() } else { added.join(", ") }), ("signin", if sign_in { "yes" } else { "no" }.to_string())]))
+    let asks = say("extension-update-asks", &[("version", w.version.clone()), ("sites", if added.is_empty() { "none".to_string() } else { added.join(", ") }), ("signin", if sign_in { "yes" } else { "no" }.to_string())]);
+    // A method not accepted (POST where the version in use only reads): said in its own sentence.
+    let writes = !w.methods_given().is_subset(&had.methods_given());
+    Some(if writes { format!("{asks} {}", say("extension-update-writes", &[])) } else { asks })
 }
 
 /// The versions of an offer, in one sentence: the one that runs on this
@@ -1677,13 +1695,16 @@ fn version_order(a: &str, b: &str) -> std::cmp::Ordering {
 }
 
 /// What the offer accepted here may still be given under `listed`: its hosts
-/// that `listed` names too, its sign-in only while `listed` has one.
+/// that `listed` names too, the methods both give, its sign-in only while
+/// `listed` has one.
 fn narrowed(accepted: &Offer, listed: &Offer) -> Offer {
     let hosts: Vec<String> = accepted.hosts.iter().filter(|h| listed.hosts.iter().any(|l| l.eq_ignore_ascii_case(h))).cloned().collect();
     let sign_in = if listed.sign_in.is_some() { accepted.sign_in.clone() } else { None };
     // Only the credential fields the list still names: no field is asked for that the list dropped.
     let credentials: Vec<CredField> = accepted.credentials.iter().filter(|c| listed.credentials.contains(c)).copied().collect();
-    Offer { hosts, sign_in, credentials, ..accepted.clone() }
+    // Only the methods both give: a list that now says GET alone takes POST away at once.
+    let methods = accepted.methods_under(listed);
+    Offer { hosts, methods, sign_in, credentials, ..accepted.clone() }
 }
 
 /// The changes `manifest` brings to `state` (M1): an installed extension it
@@ -2654,7 +2675,7 @@ fn refresh_since(qt: Option<&QtThread>, id: &str, seen: Option<i64>) {
                     let (task_sets, task_lines) = take_in_tasks(&door(), id, &reply, write, &lists, fetched);
                     lines.extend(task_lines);
                     // The invoices after the sets: a customer's card is written before its invoices are read.
-                    let invoices = take_in_invoices(&door(), id, &installed.offer.grants().hosts, &reply, write, fetched, &installed.wanted);
+                    let invoices = take_in_invoices(&door(), id, &installed.offer.grants(), &reply, write, fetched, &installed.wanted);
                     lines.extend(invoices.log.iter().cloned());
                     more = reply.more;
                     let at = stamp();
@@ -3639,7 +3660,7 @@ mod tests {
             { "id": "d", "draft": true }
         ]));
         let door = MemoryInvoices { files: [("https://app.example.org/1.pdf".to_string(), Ok(b"%PDF-1.7".to_vec()))].into(), ..Default::default() };
-        let hosts: BTreeSet<String> = ["app.example.org".to_string()].into();
+        let hosts = Grants { hosts: ["app.example.org".to_string()].into(), methods: sioul_core::extensions::manifest::every_method(), ..Grants::default() };
         let taken = take_in_invoices(&door, "ledger", &hosts, &reply, true, 1_795_000_000, &["0".to_string(), "9".to_string()]);
         let brought = taken.brought.unwrap();
         assert_eq!((brought.read, brought.kept, brought.problem), (1_795_000_000, 3, None));
@@ -3666,6 +3687,17 @@ mod tests {
         let refused = take_in_invoices(&refusing, "ledger", &hosts, &reply, true, 1_795_000_400, &[]);
         assert_eq!(refused.brought.unwrap().problem.as_deref(), Some("written"));
         assert_eq!(refused.wanted, vec!["1".to_string(), "2".to_string()]);
+        // Accepted methods without GET (the review of 15 December 2026, B1): the host fetches nothing, each file wanted again.
+        let posting = MemoryInvoices::default();
+        let no_get = Grants { methods: ["POST".to_string()].into(), ..hosts.clone() };
+        let held = take_in_invoices(&posting, "ledger", &no_get, &reply, true, 1_795_000_500, &[]);
+        assert!(posting.asked.borrow().is_empty(), "nothing fetched");
+        assert_eq!(held.wanted, vec!["1".to_string(), "2".to_string()]);
+        assert!(held.log.iter().any(|l| l.contains("2 files not fetched: the methods accepted leave GET out")), "{:?}", held.log);
+        let reading = Grants { methods: ["GET".to_string()].into(), ..hosts.clone() };
+        let fetched = MemoryInvoices { files: [("https://app.example.org/1.pdf".to_string(), Ok(b"%PDF-1.7".to_vec()))].into(), ..Default::default() };
+        take_in_invoices(&fetched, "ledger", &reading, &reply, true, 1_795_000_600, &[]);
+        assert_eq!(fetched.asked.borrow().len(), 2, "reading alone: the files are fetched");
     }
 
     /// More to hand: again a minute after the last run, twenty times in a row at most.
@@ -3840,6 +3872,62 @@ mod tests {
         installed.enabled = true;
         installed.leaving = true;
         assert_eq!(waiting_line(&installed), None);
+    }
+
+    /// The methods the person accepted (the review of 15 December 2026, B1):
+    /// an offer accepted before the field gives GET and POST until the list
+    /// says GET alone, which takes POST away at once, its file unchanged; a
+    /// newer version that asks for POST again waits for the person's yes, its
+    /// sentence saying it would write; one that reads alone is said so where
+    /// the person accepts it; an unknown method in the list widens nothing.
+    #[test]
+    fn methods_narrow_at_once_and_a_wider_update_waits() {
+        let methods = |offer: &mut Offer, named: Option<&[&str]>| offer.methods = named.map(|m| m.iter().map(|s| s.to_string()).collect());
+        let state = State { extensions: manifest_of(&[("a", "1", &["api.example.org"], None)]).offers.into_iter().map(Installed::new).collect(), ..State::default() };
+        assert_eq!(state.extensions[0].offer.grants().methods, sioul_core::extensions::manifest::every_method(), "accepted before the field: GET and POST");
+        // The same file, the list now says GET alone: POST goes at once, nothing asked.
+        let mut reading = manifest_of(&[("a", "1", &["api.example.org"], None)]);
+        methods(&mut reading.offers[0], Some(&["GET"][..]));
+        let planned = plan(&state, &reading);
+        assert_eq!(planned.narrowed.len(), 1, "{planned:?}");
+        assert!(planned.narrowed[0].only_reads());
+        assert!(planned.taken.is_empty() && planned.waiting.is_empty(), "{planned:?}");
+        // A new file whose list says GET alone: the file waits for nothing more, and POST goes at once.
+        let mut newer_reading = manifest_of(&[("a", "2", &["api.example.org"], None)]);
+        methods(&mut newer_reading.offers[0], Some(&["GET"][..]));
+        newer_reading.offers[0].version = "2".into();
+        let planned = plan(&state, &newer_reading);
+        assert_eq!(planned.narrowed.len(), 1, "{planned:?}");
+        assert!(planned.narrowed[0].only_reads(), "the file in use reads alone until the update is taken");
+        assert_eq!(planned.taken.len(), 1, "reading alone asks for less: taken");
+        assert!(planned.taken[0].only_reads());
+        assert!(narrowed(&planned.taken[0], &state.extensions[0].offer).only_reads(), "reading alone stays reading alone under a list without methods");
+        // Accepted as reading alone, a newer version that would post again waits for a yes, and says so.
+        let mut accepted = Installed::new(planned.taken[0].clone());
+        let mut posting = manifest_of(&[("a", "3", &["api.example.org"], None)]);
+        posting.offers[0].version = "3".into();
+        let planned = plan(&State { extensions: vec![accepted.clone()], ..State::default() }, &posting);
+        assert_eq!(planned.waiting.len(), 1, "{planned:?}");
+        assert!(planned.taken.is_empty() && planned.narrowed.is_empty(), "{planned:?}");
+        accepted.waiting = Some(planned.waiting[0].clone());
+        let said = waiting_line(&accepted).expect("said");
+        assert!(said.ends_with(&say("extension-update-writes", &[])), "{said}");
+        assert!(said.starts_with(&say("extension-update-asks", &[("version", "3".into()), ("sites", "none".into()), ("signin", "no".into())])), "{said}");
+        // A method this Sioul does not send, in any case: no wider, nothing asked.
+        let mut odd = posting.offers[0].clone();
+        methods(&mut odd, Some(&["get", "DELETE"][..]));
+        assert_eq!(odd.methods_given(), BTreeSet::from(["GET".to_string()]));
+        assert!(!odd.grants().asks_more_than(&accepted.offer.grants()));
+        // Where the person accepts it: it only reads, said after its sites; nothing more said otherwise.
+        let sites = say("extension-sites", &[("count", "1".into()), ("sites", "api.example.org".into())]);
+        assert_eq!(sites_line(&accepted.offer), format!("{sites} {}", say("extension-only-reads", &[])));
+        assert_eq!(sites_line(&posting.offers[0]), sites);
+        for lang in ["en", "fr"] {
+            let words = sioul_core::i18n::Translator::new(lang);
+            for key in ["extension-only-reads", "extension-update-writes"] {
+                assert!(words.own(key).is_some_and(|l| !l.is_empty()), "{key} in {lang}");
+            }
+        }
     }
 
     /// The form's values made ready for the extension: the spaces a phone's

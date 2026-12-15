@@ -58,6 +58,17 @@ impl CredField {
 
 /// The most credential fields a sign-in may ask for.
 const MOST_CREDS: usize = 4;
+
+/// The methods of web request Sioul's host sends for an extension
+/// (`engine::web_answer`), in the order an offer's `methods` is kept in.
+pub const METHODS: &[&str] = &["GET", "POST"];
+
+/// Every method the host sends: what an offer without `methods` is given,
+/// as every offer was before the field.
+pub fn every_method() -> BTreeSet<String> {
+    METHODS.iter().map(|m| m.to_string()).collect()
+}
+
 /// The most senders whose mail wakes an extension.
 const MOST_WOKEN_BY: usize = 4;
 
@@ -125,6 +136,21 @@ pub struct Offer {
     /// before it passes it over.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pace: Option<Pace>,
+    /// The methods its web requests may use: `methods = ["GET"]` says it
+    /// only reads, whatever its sign-in's token would allow. Absent: GET and
+    /// POST, as every offer before the field. Read in any case and kept in
+    /// upper case, in `METHODS`' order; a method this Sioul does not send is
+    /// passed over and never widens anything; a value that is not a list of
+    /// words reads as no method at all. An offer left with none is not usable
+    /// here (`usable`): it is shown as needing a newer Sioul. Kept in this
+    /// device's record of the offer the person accepted (`grants`): the host
+    /// refuses any other method before anything is sent (`refused("method")`),
+    /// and an update that asks for a method not accepted waits for the
+    /// person's yes (`Grants::asks_more_than`). A Sioul before it passes it
+    /// over, but none of those runs an offer that brings invoices, the first
+    /// to declare it.
+    #[serde(default, skip_serializing_if = "Option::is_none", deserialize_with = "methods_read")]
+    pub methods: Option<Vec<String>>,
     /// An `https` address, or a name beside the manifest.
     pub file: String,
     pub sha256: String,
@@ -185,11 +211,27 @@ fn fields_read<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<BTre
     Ok(raw.into_iter().filter_map(|(kind, words)| Some((kind, words.try_into().ok()?))).collect())
 }
 
+/// `Offer::methods` read leniently: a list of words, each in any case, those
+/// this Sioul sends kept once each in `METHODS`' order, the others passed
+/// over; anything else reads as no method at all, never as every method.
+fn methods_read<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Option<Vec<String>>, D::Error> {
+    let words: Option<Vec<String>> = match toml::Value::deserialize(deserializer) {
+        Ok(toml::Value::Array(items)) => items.iter().map(|item| item.as_str().map(str::to_ascii_uppercase)).collect(),
+        _ => None,
+    };
+    let words = words.unwrap_or_default();
+    Ok(Some(METHODS.iter().filter(|m| words.iter().any(|w| w == *m)).map(|m| m.to_string()).collect()))
+}
+
 /// What an extension is given beyond the time and its log: the hosts it may
-/// ask, and the sign-in it may watch for (and with it its secret).
+/// ask, the methods its requests may use, and the sign-in it may watch for
+/// (and with it its secret). Its default gives no method at all.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct Grants {
     pub hosts: BTreeSet<String>,
+    /// The methods its web requests may use, in upper case (`Offer::methods_given`).
+    #[serde(default)]
+    pub methods: BTreeSet<String>,
     pub sign_in: Option<String>,
     /// The credential fields its form may ask for (the manifest's order kept).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -198,7 +240,33 @@ pub struct Grants {
 
 impl Offer {
     pub fn grants(&self) -> Grants {
-        Grants { hosts: self.hosts.iter().map(|h| h.to_ascii_lowercase()).collect(), sign_in: self.sign_in.clone(), credentials: self.credentials.clone() }
+        Grants { hosts: self.hosts.iter().map(|h| h.to_ascii_lowercase()).collect(), methods: self.methods_given(), sign_in: self.sign_in.clone(), credentials: self.credentials.clone() }
+    }
+
+    /// The methods its requests may use: every one this Sioul sends when its
+    /// manifest names none (`every_method`), else those it names that this
+    /// Sioul sends, upper case; never one outside `METHODS`.
+    pub fn methods_given(&self) -> BTreeSet<String> {
+        match &self.methods {
+            None => every_method(),
+            Some(named) => METHODS.iter().filter(|m| named.iter().any(|n| n.eq_ignore_ascii_case(m))).map(|m| m.to_string()).collect(),
+        }
+    }
+
+    /// Whether its requests only read: GET is the one method it is given.
+    pub fn only_reads(&self) -> bool {
+        let given = self.methods_given();
+        given.len() == 1 && given.contains("GET")
+    }
+
+    /// The methods it is still given under `listed`, the manifest's offer of
+    /// it now: those both give; none named (`None`) only while neither names any.
+    pub fn methods_under(&self, listed: &Offer) -> Option<Vec<String>> {
+        if self.methods.is_none() && listed.methods.is_none() {
+            return None;
+        }
+        let (mine, theirs) = (self.methods_given(), listed.methods_given());
+        Some(METHODS.iter().filter(|m| mine.contains(**m) && theirs.contains(**m)).map(|m| m.to_string()).collect())
     }
 
     /// Whether it keeps a sign-in: a redirect's (`sign_in`) or a credentials
@@ -210,17 +278,18 @@ impl Offer {
 
     /// Whether this Sioul can run it: an interface it speaks, data it takes.
     pub fn usable(&self) -> bool {
-        self.interface == super::INTERFACE && !self.brings.is_empty() && self.brings.iter().all(|b| super::BRINGS.contains(&b.as_str()))
+        self.interface == super::INTERFACE && !self.brings.is_empty() && self.brings.iter().all(|b| super::BRINGS.contains(&b.as_str())) && !self.methods_given().is_empty()
     }
 }
 
 impl Grants {
     /// Whether `self` asks for more than `accepted`: a host not accepted, a
-    /// sign-in where there was none or another one, or a credential field not
-    /// among those accepted (a new field, or credentials where there were none).
+    /// method not accepted (POST where only GET was), a sign-in where there
+    /// was none or another one, or a credential field not among those
+    /// accepted (a new field, or credentials where there were none).
     pub fn asks_more_than(&self, accepted: &Grants) -> bool {
         let credentials = !self.credentials.iter().all(|c| accepted.credentials.contains(c));
-        !self.hosts.is_subset(&accepted.hosts) || (self.sign_in.is_some() && self.sign_in != accepted.sign_in) || credentials
+        !self.hosts.is_subset(&accepted.hosts) || !self.methods.is_subset(&accepted.methods) || (self.sign_in.is_some() && self.sign_in != accepted.sign_in) || credentials
     }
 }
 
@@ -689,6 +758,63 @@ woken_by = ["notifications@example.org"]"#))
         // Credentials where there were none.
         let none = Grants::default();
         assert!(accepted.asks_more_than(&none), "credentials where there were none");
+    }
+
+    /// The methods an offer's requests may use (the review of 15 December
+    /// 2026, B1). Absent: GET and POST, as before the field. Named: those this
+    /// Sioul sends, in any case, once each, in `METHODS`' order; a method it
+    /// does not send never widens anything. A list that is empty, names none
+    /// it sends, or does not read gives no method at all, and such an offer is
+    /// listed but not usable here. Kept in this device's record as read; a
+    /// record written before the field gives GET and POST. An update that asks
+    /// for POST where GET alone was accepted asks again; one that narrows does
+    /// not; what an accepted offer is still given under a newer list is what
+    /// both give.
+    #[test]
+    fn an_offer_s_methods_are_read_kept_and_never_widened() {
+        let with = |methods: &str| SAMPLE.replace(r#"brings = ["agenda"]"#, &format!("brings = [\"agenda\"]\n{methods}"));
+        let read = |methods: &str| parse(&with(methods)).unwrap().offers.remove(0);
+        let before = parse(SAMPLE).unwrap().offers.remove(0);
+        assert_eq!(before.methods, None);
+        assert_eq!(before.grants().methods, every_method());
+        assert!(!before.only_reads() && before.usable());
+        let get = read(r#"methods = ["GET"]"#);
+        assert_eq!(get.methods, Some(vec!["GET".to_string()]));
+        assert_eq!(get.grants().methods, BTreeSet::from(["GET".to_string()]));
+        assert!(get.only_reads() && get.usable());
+        for same in [r#"methods = ["get"]"#, r#"methods = ["Get", "GET"]"#, r#"methods = ["GET", "DELETE", "PATCH"]"#, r#"methods = ["delete", "get"]"#] {
+            assert_eq!(read(same).methods, get.methods, "{same}");
+            assert!(read(same).only_reads(), "{same}");
+        }
+        assert_eq!(read(r#"methods = ["post", "GET"]"#).methods, Some(vec!["GET".to_string(), "POST".to_string()]), "kept in METHODS' order");
+        for none in ["methods = []", r#"methods = ["DELETE"]"#, r#"methods = "GET""#, "methods = [1]", "methods = { GET = true }"] {
+            let parsed = parse(&with(none)).unwrap();
+            assert_eq!(parsed.offers.len(), 1, "{none}: listed, {:?}", parsed.left_out);
+            let offer = &parsed.offers[0];
+            assert!(offer.grants().methods.is_empty(), "{none}: no method at all, never every method");
+            assert!(!offer.usable() && !offer.only_reads(), "{none}");
+        }
+        // Kept in this device's record as read; a record written before the field gives GET and POST.
+        let kept: Offer = toml::from_str(&toml::to_string(&get).unwrap()).unwrap();
+        assert_eq!(kept.methods, get.methods);
+        let empty = read("methods = []");
+        let kept_empty: Offer = toml::from_str(&toml::to_string(&empty).unwrap()).unwrap();
+        assert!(kept_empty.grants().methods.is_empty(), "no method stays no method");
+        assert!(!toml::to_string(&before).unwrap().contains("methods"));
+        let older: Offer = toml::from_str(&toml::to_string(&before).unwrap()).unwrap();
+        assert_eq!(older.grants().methods, every_method());
+        // Asks for more: POST where GET alone was accepted, or every method after GET alone; less never asks.
+        assert!(before.grants().asks_more_than(&get.grants()));
+        assert!(read(r#"methods = ["GET", "POST"]"#).grants().asks_more_than(&get.grants()));
+        assert!(!get.grants().asks_more_than(&before.grants()), "reading alone after GET and POST is less");
+        assert!(!read(r#"methods = ["GET", "DELETE"]"#).grants().asks_more_than(&get.grants()), "an unknown method asks for nothing");
+        // What an accepted offer is still given under a newer list.
+        assert_eq!(before.methods_under(&before), None);
+        assert_eq!(before.methods_under(&get), Some(vec!["GET".to_string()]));
+        assert_eq!(get.methods_under(&before), Some(vec!["GET".to_string()]), "accepted reading alone stays reading alone");
+        // A record a newer Sioul could write by hand with a method this one does not send: none given.
+        let odd = Offer { methods: Some(vec!["PATCH".into()]), ..before.clone() };
+        assert!(odd.grants().methods.is_empty() && !odd.usable());
     }
 
     /// A pace is read and bounded; an offer without one has none; it asks for nothing more.

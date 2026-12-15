@@ -74,7 +74,7 @@ impl Services for Stand {
 }
 
 fn grants(hosts: &[&str], sign_in: Option<&str>) -> Grants {
-    Grants { hosts: hosts.iter().map(|h| h.to_string()).collect::<BTreeSet<_>>(), sign_in: sign_in.map(str::to_string), credentials: Vec::new() }
+    Grants { hosts: hosts.iter().map(|h| h.to_string()).collect::<BTreeSet<_>>(), methods: manifest::every_method(), sign_in: sign_in.map(str::to_string), credentials: Vec::new() }
 }
 
 /// A WebAssembly text's string of bytes.
@@ -198,7 +198,7 @@ fn a_module_importing_all_nine_loads_whatever_its_grants() {
     let file = module(&ALL, &["{}"], &echo("now"));
     // Credentials grants (no redirect `sign_in`): the real Planity shape. It loads
     // and runs, replying the `now` answer, though it also imports `sign_in` and `web`.
-    let credentials = Grants { hosts: ["api.example.org"].iter().map(|h| h.to_string()).collect(), sign_in: None, credentials: vec![CredField::Email, CredField::Password] };
+    let credentials = Grants { hosts: ["api.example.org"].iter().map(|h| h.to_string()).collect(), methods: manifest::every_method(), sign_in: None, credentials: vec![CredField::Email, CredField::Password] };
     let (outcome, _) = run_it(&file, &credentials, Stand::default(), false);
     let reply: serde_json::Value = serde_json::from_str(&outcome.reply.unwrap()).unwrap();
     assert_eq!(reply["unix"], 1_794_996_000, "loads and runs under credentials grants: {reply}");
@@ -249,6 +249,74 @@ fn a_web_request_reaches_only_the_hosts_named() {
     }
 }
 
+/// The grants of a manifest's offer that brings invoices from `api.example.org`, `methods` as given.
+fn offered(methods: &str) -> Grants {
+    let text = format!(
+        "format = 1\nserial = 1\n[[extension]]\nid = \"ledger\"\nversion = \"1\"\ninterface = 1\nname = {{ en = \"L\" }}\nabout = {{ en = \"L\" }}\nbrings = [\"invoices\"]\nhosts = [\"api.example.org\"]\n{methods}file = \"l.wasm\"\nsha256 = \"{}\"\n",
+        "0".repeat(64)
+    );
+    manifest::parse(&text).unwrap().offers.remove(0).grants()
+}
+
+/// The methods the person accepted are the host's to hold, not the
+/// extension's (the review of 15 December 2026, B1): an offer that says
+/// `methods = ["GET"]` has a POST refused before anything is sent, its
+/// token never leaving, whatever the token could do; its GET goes. One
+/// without `methods` sends GET and POST as before. A method named in another
+/// case is the same method; an ask's method in lower case is none of the
+/// host's; a list that names nothing this Sioul sends, or does not read,
+/// gives no method, and nothing is sent.
+#[test]
+fn a_request_by_a_method_not_accepted_is_refused_before_anything_is_sent() {
+    let post = module(&["web", "answer", "reply"], &[r#"{"method":"POST","url":"https://api.example.org/v2/customer_invoices/1/finalize","body":"{}","headers":[["Authorization","Bearer w-r1te-t0ken"]]}"#], &echo("web"));
+    let get = module(&["web", "answer", "reply"], &[r#"{"method":"GET","url":"https://api.example.org/v2/customer_invoices","headers":[["Authorization","Bearer w-r1te-t0ken"]]}"#], &echo("web"));
+    let reading = offered("methods = [\"GET\"]\n");
+    assert_eq!(reading.methods, BTreeSet::from(["GET".to_string()]));
+    let (outcome, stand) = run_it(&post, &reading, Stand::default(), false);
+    assert_eq!(outcome.reply.unwrap(), r#"{"refused":"method"}"#);
+    assert!(stand.asked.is_empty(), "nothing sent");
+    assert_eq!(outcome.answered, None);
+    assert!(!outcome.log.iter().any(|l| l.contains("w-r1te-t0ken")), "{:?}", outcome.log);
+    let (outcome, stand) = run_it(&get, &reading, Stand::default(), false);
+    let answer: serde_json::Value = serde_json::from_str(&outcome.reply.unwrap()).unwrap();
+    assert_eq!((answer["status"].as_u64(), stand.asked.len()), (Some(200), 1), "reading goes");
+    // Named in another case, or beside methods this Sioul does not send: GET alone still.
+    for same in ["methods = [\"get\"]\n", "methods = [\"Get\", \"DELETE\", \"PATCH\"]\n"] {
+        let given = offered(same);
+        assert_eq!(given.methods, reading.methods, "{same}");
+        let (outcome, stand) = run_it(&post, &given, Stand::default(), false);
+        assert_eq!(outcome.reply.unwrap(), r#"{"refused":"method"}"#, "{same}");
+        assert!(stand.asked.is_empty(), "{same}");
+    }
+    // An ask's method in lower case is no method of the host's, even where POST is given.
+    let lower = module(&["web", "answer", "reply"], &[r#"{"method":"post","url":"https://api.example.org/v2/customer_invoices/1/finalize"}"#], &echo("web"));
+    for given in [&reading, &offered("")] {
+        let (outcome, stand) = run_it(&lower, given, Stand::default(), false);
+        assert!(outcome.reply.unwrap().starts_with(r#"{"refused""#));
+        assert!(stand.asked.is_empty());
+    }
+    // None named: GET and POST, as before the field.
+    let before = offered("");
+    assert_eq!(before.methods, manifest::every_method());
+    let (_, stand) = run_it(&post, &before, Stand::default(), false);
+    assert_eq!(stand.asked.len(), 1, "an offer without methods posts as before");
+    // Nothing this Sioul sends, or a list that does not read: no method, nothing sent.
+    for none in ["methods = []\n", "methods = [\"DELETE\"]\n", "methods = \"GET\"\n", "methods = [1]\n"] {
+        let given = offered(none);
+        assert!(given.methods.is_empty(), "{none}");
+        for file in [&get, &post] {
+            let (outcome, stand) = run_it(file, &given, Stand::default(), false);
+            assert_eq!(outcome.reply.unwrap(), r#"{"refused":"method"}"#, "{none}");
+            assert!(stand.asked.is_empty(), "{none}");
+        }
+    }
+    // Grants made in code without methods (their default): no method either.
+    let bare = Grants { hosts: ["api.example.org".to_string()].into(), ..Grants::default() };
+    let (outcome, stand) = run_it(&get, &bare, Stand::default(), false);
+    assert_eq!(outcome.reply.unwrap(), r#"{"refused":"method"}"#);
+    assert!(stand.asked.is_empty());
+}
+
 #[test]
 fn a_sign_in_is_shown_only_on_a_sign_in_call_and_hidden_from_the_log() {
     let given = grants(&["sso.example.org"], Some("example-app://cb"));
@@ -296,7 +364,7 @@ fn a_sign_in_is_shown_only_on_a_sign_in_call_and_hidden_from_the_log() {
 /// so no log line carries them. Sioul keeps nothing of them.
 #[test]
 fn a_credentials_sign_in_carries_the_values_and_hides_them() {
-    let given = Grants { hosts: ["api.example.org"].iter().map(|h| h.to_string()).collect(), sign_in: None, credentials: vec![CredField::Email, CredField::Password] };
+    let given = Grants { hosts: ["api.example.org"].iter().map(|h| h.to_string()).collect(), methods: manifest::every_method(), sign_in: None, credentials: vec![CredField::Email, CredField::Password] };
     // The module logs a line holding the password, keeps a refresh token, and
     // replies the call it was handed (so the test can read what reached it).
     let imports = ["log", "secret", "answer", "reply"];
@@ -336,6 +404,7 @@ fn a_credentials_sign_in_carries_the_values_and_hides_them() {
 fn a_web_address_reaches_the_extension_and_is_hidden_with_its_key() {
     let given = Grants {
         hosts: ["api.example.org", "calendar.example.org"].iter().map(|h| h.to_string()).collect(),
+        methods: manifest::every_method(),
         sign_in: None,
         credentials: vec![CredField::Email, CredField::Password, CredField::WebAddress],
     };
@@ -397,7 +466,7 @@ fn the_secret_kept_never_reaches_the_log() {
 /// with a query or a token it never hid is scrubbed all the same.
 #[test]
 fn the_log_says_each_step_outside_the_extension() {
-    let given = Grants { hosts: ["api.example.org"].iter().map(|h| h.to_string()).collect(), sign_in: None, credentials: vec![CredField::Email, CredField::Password] };
+    let given = Grants { hosts: ["api.example.org"].iter().map(|h| h.to_string()).collect(), methods: manifest::every_method(), sign_in: None, credentials: vec![CredField::Email, CredField::Password] };
     let get = module(&["secret", "answer", "reply"], &[r#"{"get":true}"#], &echo("secret"));
     // None kept here.
     let (outcome, _) = run_it(&get, &given, Stand::default(), false);
@@ -928,7 +997,7 @@ fn github_s_file_through_the_engine() {
         assert!(offer.make_token.as_deref().is_some_and(|a| a.starts_with("https://github.com/settings/personal-access-tokens/new?")));
         assert_eq!(manifest::file_address(&beside.display().to_string(), &offer.file), std::path::Path::new(&path).display().to_string(), "the file read beside the manifest");
     }
-    let given = Grants { hosts: ["api.github.com".to_string()].into(), sign_in: None, credentials: vec![CredField::Token] };
+    let given = Grants { hosts: ["api.github.com".to_string()].into(), methods: manifest::every_method(), sign_in: None, credentials: vec![CredField::Token] };
     let hosts = vec!["api.github.com".to_string()];
     // Signed in by the token as typed: GitHub's `/user` asked, the account kept in its secret.
     let typed = [(CredField::Token, format!("  {FORGE_TOKEN}\n"))];
