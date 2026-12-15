@@ -1173,10 +1173,7 @@ impl<'a> Engine<'a> {
         // only read, open steps) leaves them all as they were, never some written and none recorded.
         let mut planned = Vec::new();
         for uid in tasks {
-            let Some((list, path)) = (self.all_lists)().into_iter().find_map(|l| {
-                let path = l.dir.join(format!("{uid}.ics"));
-                path.present().then_some((l, path))
-            }) else {
+            let Some((list, path)) = task_in((self.all_lists)(), &uid) else {
                 continue;
             };
             if list.read_only {
@@ -1687,10 +1684,30 @@ pub fn recent_files(index: &crate::mailindex::MailIndex, now: i64, days: u32) ->
 }
 
 /// A task's file by its UID: in the list the act names, else in any list
-/// (moved since).
+/// (moved since); named by its UID or not (`task_in`).
 pub(crate) fn task_file(uid: &str, list: &str, find_list: &dyn Fn(&str) -> Option<Collection>, all_lists: &dyn Fn() -> Vec<Collection>) -> Option<PathBuf> {
+    find_list(list).and_then(|l| task_in(vec![l], uid)).or_else(|| task_in(all_lists(), uid)).map(|(_, path)| path)
+}
+
+/// A task's file by its UID among `lists`, and its list: `<UID>.ics`, as a
+/// rule names the tasks it makes, else the file that holds that UID. A task
+/// made in the window or by an agent (`tasks::new_path`), moved to another
+/// list, or brought by a server (its own file name) is named otherwise: a
+/// rule that looked for `<UID>.ics` alone never found it, and acted on
+/// nothing (CI run 49281764248: a bigger task an agent made never closed
+/// with its last step).
+pub(crate) fn task_in(lists: Vec<Collection>, uid: &str) -> Option<(Collection, PathBuf)> {
     let name = format!("{uid}.ics");
-    find_list(list).map(|l| l.dir.join(&name)).filter(|p| p.present()).or_else(|| all_lists().into_iter().map(|l| l.dir.join(&name)).find(|p| p.present()))
+    if let Some(found) = lists.iter().find_map(|l| {
+        let path = l.dir.join(&name);
+        path.present().then(|| (l.clone(), path))
+    }) {
+        return Some(found);
+    }
+    lists.into_iter().find_map(|l| {
+        let path = l.items().into_iter().find(|p| crate::files::read_to_string(p).ok().and_then(|text| crate::holders::uid_of(&text)).as_deref() == Some(uid))?;
+        Some((l, path))
+    })
 }
 
 /// The acts whose change lives in a file that travels by itself (CalDAV,

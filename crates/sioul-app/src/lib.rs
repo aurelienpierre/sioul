@@ -252,6 +252,8 @@ mod sites;
 mod siteview;
 mod spam;
 mod stars;
+// stagewatch: a step that lasts said in the log (sioul_core::stages).
+mod stagewatch;
 mod storage;
 mod steps;
 mod subscriptions;

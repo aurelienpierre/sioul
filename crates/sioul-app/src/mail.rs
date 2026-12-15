@@ -3904,7 +3904,9 @@ mod tests {
     /// window's thread: the unified mailbox's part 2), the command line and
     /// agents; never by the phone's background step, nor by what it runs (the
     /// new mail's notices, the reminders, the alarms, the home card), which
-    /// never reach the opener.
+    /// never reach the opener. One place beside the opener looks a message up
+    /// on the disk alone, never at a server: what an agent asked of a message
+    /// (`agent_works`), from the thread that watches the files.
     #[test]
     fn only_the_window_s_opener_asks_the_servers_for_a_message() {
         // Its own search's `ask_servers` (mailsearch.rs) is no lookup by address: only mailfind's are named.
@@ -3924,8 +3926,17 @@ mod tests {
                     let name = path.file_name().unwrap().to_string_lossy().to_string();
                     read += 1;
                     if name != "openmail.rs" {
+                        // The disk's lookup of an agent's ask (`agent_works`), the one there is: taken out, then nothing else is left.
+                        let mut rest = text.clone();
+                        if name == "mail.rs" {
+                            let start = text.find("\nfn agent_works(").expect("what an agent asked of a message");
+                            let end = start + text[start..].find("\n}\n").expect("its end");
+                            let here = [needles[0].as_str(), "("].concat();
+                            assert_eq!(text[start..end].matches(here.as_str()).count(), 1, "one lookup, on the disk");
+                            rest = [&text[..start], &text[start..end].replacen(here.as_str(), "", 1), &text[end..]].concat();
+                        }
                         for needle in &needles {
-                            assert!(!text.contains(needle.as_str()), "{} calls {needle}", path.display());
+                            assert!(!rest.contains(needle.as_str()), "{} calls {needle}", path.display());
                         }
                     }
                     if text.contains(&opener) {
