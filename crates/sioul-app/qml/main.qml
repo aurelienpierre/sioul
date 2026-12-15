@@ -222,10 +222,24 @@ SioulWindow {
     // with the Porch alone, and a page asked for (a link, "New") is made
     // before it is used, as the page is set first.
     property var made: sioul.grabFolder() !== "" && !["memory", "rest", "rest-shared", "idle", "speed", "window-reads"].includes(sioul.grabSteps()) ? ({ 0: true, 1: true, 2: true, 3: true, 4: true, 5: true, 6: true, 7: true, 8: true, 9: true, 10: true, 11: true, 12: true, 13: true, 14: true, 15: true, 16: true, 17: true, 18: true, 19: true }) : ({ [window.startPage]: true })
-    onPageChanged: {
-        // Kept for the next start (`startPage`), as soon as it changes: Android may end Sioul put away.
+    // The page shown kept for the next start (`startPage`): on a phone when Sioul goes to the
+    // background, where Android may end it (a write at each page change would hold the window's
+    // thread); on a computer at each change, as quitting gives no such moment.
+    function keepPage() {
         if (sioul.grabFolder() === "" && window.page !== 16 && typeof sioul.setViewNumber === "function")
             sioul.setViewNumber("open-page", window.page + 1)
+    }
+    Connections {
+        target: Qt.application
+
+        function onStateChanged() {
+            if (Qt.application.state !== Qt.ApplicationActive)
+                window.keepPage()
+        }
+    }
+    onPageChanged: {
+        if (Qt.platform.os !== "android")
+            window.keepPage()
         window.placesOpen = false
         // The crash log's page, by its id alone (docs/crash-log.md).
         if (typeof sioul.crashPlace === "function")
