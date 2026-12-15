@@ -77,6 +77,9 @@ pub const GATES: &[(&str, Gate)] = &[
     ("time", Gate::Type(&["time"])),
     ("invoices", Gate::Type(&["invoices"])),
     ("books", Gate::Type(&["invoices"])),
+    ("get_invoice", Gate::Type(&["invoices"])),
+    ("money_records", Gate::Type(&["money"])),
+    ("clients", Gate::Type(&["clients"])),
     ("reminders", Gate::Type(&["tasks", "agenda"])),
     ("routines", Gate::Type(&["tasks"])),
     ("now", Gate::Any),
@@ -132,6 +135,13 @@ pub const GATES: &[(&str, Gate)] = &[
     ("update_movement", Gate::Type(&["money"])),
     ("delete_movement", Gate::Type(&["money"])),
     ("same_movement", Gate::Type(&["money"])),
+    ("update_money_record", Gate::Type(&["money"])),
+    ("add_money_record", Gate::Type(&["money"])),
+    ("update_invoice", Gate::Type(&["invoices"])),
+    ("invoice_paid", Gate::Type(&["invoices"])),
+    ("update_client", Gate::Type(&["clients"])),
+    ("add_client", Gate::Type(&["clients"])),
+    ("client_template", Gate::Type(&["clients"])),
     ("set_project_state", Gate::Type(&["projects"])),
     ("add_time", Gate::Type(&["time"])),
     ("update_time", Gate::Type(&["time"])),
@@ -167,7 +177,7 @@ pub fn gate(tool: &str) -> Option<Gate> {
 }
 
 /// The tools that write and also read, by their `action`: the actions that only read.
-const READING: &[(&str, &[&str])] = &[("edit_config", &["list", "read"]), ("hours", &["list"]), ("agenda_settings", &["list"]), ("devices", &["list"])];
+const READING: &[(&str, &[&str])] = &[("edit_config", &["list", "read"]), ("hours", &["list"]), ("agenda_settings", &["list"]), ("devices", &["list"]), ("client_template", &["list"])];
 
 /// A tool marked as writing that changes nothing the person keeps: a rule's
 /// preview, which only reads what the rule would do.
@@ -275,7 +285,7 @@ mod tests {
         // Every type with a tool of its own, but those whose tools are still to come.
         for t in &agents::TYPES {
             let tooled = GATES.iter().any(|(_, gate)| matches!(gate, Gate::Type(types) if types.contains(&t.id)));
-            assert!(tooled || ["sites", "clients"].contains(&t.id), "{}: no tool", t.id);
+            assert!(tooled || ["sites"].contains(&t.id), "{}: no tool", t.id);
         }
     }
 }

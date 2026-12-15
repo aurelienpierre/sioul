@@ -3858,6 +3858,32 @@ pub fn set_toml_literal(path: &Path, dotted_key: &str, literal: &str) -> Result<
     })
 }
 
+/// Takes one dotted table key out (an agent's setting given null: Sioul's
+/// default again), the rest of the document kept; a table left empty by it
+/// stays, as `set_toml_literal` leaves one. Nothing there, nothing written.
+pub fn remove_toml_key(path: &Path, dotted_key: &str) -> Result<(), String> {
+    let parts: Vec<&str> = dotted_key.split('.').collect();
+    if parts.is_empty() || parts.iter().any(|part| part.is_empty() || !part.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')) {
+        return Err("the key is a dotted path of plain TOML table keys, such as reading.size".into());
+    }
+    crate::filelock::with_lock(path, || {
+        let mut document = read_document(path)?;
+        if !remove_in(document.as_table_mut(), &parts) {
+            return Ok(());
+        }
+        write_document(path, &document)
+    })
+}
+
+/// The key at `parts` taken out of `table`, down its tables: whether it was there.
+fn remove_in(table: &mut dyn toml_edit::TableLike, parts: &[&str]) -> bool {
+    match parts {
+        [] => false,
+        [last] => table.remove(last).is_some(),
+        [first, rest @ ..] => table.get_mut(first).and_then(Item::as_table_like_mut).is_some_and(|inner| remove_in(inner, rest)),
+    }
+}
+
 fn set_value_in_table(table: &mut Table, path: &[&str], replacement: Item) -> Result<(), String> {
     let (key, rest) = path.split_first().ok_or_else(|| "the key is empty".to_string())?;
     if rest.is_empty() {
@@ -4700,6 +4726,21 @@ reach = \"write\"
         assert_eq!(config.account_of(&dir.join("link/mail-a/cur/1.x:2,S")).map(|a| a.id.as_str()), Some("a"));
         assert!(config.account_of(&dir.join("elsewhere/1.x")).is_none());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A setting taken out at any depth (an agent's null: the default
+    /// again), the rest kept; one not there writes nothing.
+    #[test]
+    fn a_setting_is_taken_out_at_any_depth() {
+        let path = std::env::temp_dir().join(format!("sioul-remove-key-{}.toml", std::process::id()));
+        std::fs::write(&path, "language = \"fr\"\n# kept\n[made_up.inner]\nwatch = true\nother = 1\n").unwrap();
+        remove_toml_key(&path, "made_up.inner.watch").unwrap();
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(!text.contains("watch") && text.contains("other = 1") && text.contains("# kept"), "{text}");
+        remove_toml_key(&path, "reading.size").unwrap();
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), text, "nothing there: nothing written");
+        assert!(remove_toml_key(&path, "account[0].x").is_err());
+        let _ = std::fs::remove_file(&path);
     }
 
     /// Settings ▸ Hours ▸ Time for you writes its list in place: each one

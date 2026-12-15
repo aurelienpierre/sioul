@@ -738,6 +738,17 @@ fn calls_json(config: &Config, id: &str) -> Value {
     }
 }
 
+/// A phone's faster fetch for codes after an unlock, as an agent reads it:
+/// said in its line (true, false), else this computer's own switch for this
+/// computer, else null (the phone's own switch, which only the phone knows).
+fn code_fetch_json(config: &Config, id: &str, here: bool) -> Value {
+    match config.devices.get(id).and_then(|said| said.code_fetch) {
+        Some(on) => json!(on),
+        None if here => json!(config.dnd.code_fetch),
+        None => Value::Null,
+    }
+}
+
 /// The devices in the sharing (id, name, kind, joined or not, what each is
 /// for and its cells, what a phone lets ring), or one field of one device
 /// set, as its card in Settings ▸ Devices sets it: `name`, `area`, a cell
@@ -778,13 +789,14 @@ pub(super) fn devices(s: &Session, args: &Args) -> Result<Answer, String> {
                 "calls": calls,
                 "calls_offered": takes_calls(&s.config, &row.id, &row.form),
                 "reads_calls_lines": !row.no_lines,
+                "code_fetch": code_fetch_json(&s.config, &row.id, row.here),
             }));
         }
         // What the settings say of a device the table does not hold (yet): never seen here.
         for (id, said) in s.config.devices.iter().filter(|(id, _)| !rows.iter().any(|row| &row.id == *id)) {
             let name = said.name().unwrap_or("(no name given)");
             lines.push(format!("{} <{id}>: known only by the settings, not in the sharing seen from here.", one_line(name)));
-            out.push(json!({ "device": id, "name": name, "joined": false, "area": said.area, "at": said.at, "calls": calls_json(&s.config, id), "calls_offered": takes_calls(&s.config, id, "") }));
+            out.push(json!({ "device": id, "name": name, "joined": false, "area": said.area, "at": said.at, "calls": calls_json(&s.config, id), "calls_offered": takes_calls(&s.config, id, ""), "code_fetch": code_fetch_json(&s.config, id, false) }));
         }
         if !sharing {
             lines.push("No sharing folder is set on this computer: it lists itself alone.".to_string());
@@ -833,7 +845,15 @@ pub(super) fn devices(s: &Session, args: &Args) -> Result<Answer, String> {
                 return Err(format!("{} takes no calls in Sioul: only a phone's card has a section Calls. Nothing was changed.", one_line(&name)));
             }
         }
-        _ => return Err("field is name, area, at.<time> (work, admin, leisure, meals, sleep) or calls.… (profile, switch.<key>, cell.<row>.<when>, group.add, group.remove, clear); nothing was changed.".into()),
+        "code_fetch" => {
+            if !matches!(value.to_lowercase().as_str(), "on" | "off" | "true" | "false" | "" | "usual") {
+                return Err("code_fetch is on, off, or usual (the phone's own switch again); nothing was changed.".into());
+            }
+            if form != "phone" && !s.config.devices.get(&id).is_some_and(|said| said.code_fetch.is_some()) {
+                return Err(format!("{} is no phone: the faster fetch for codes after an unlock is a phone's (Settings ▸ Devices, the phone's card). Nothing was changed.", one_line(&name)));
+            }
+        }
+        _ => return Err("field is name, area, at.<time> (work, admin, leisure, meals, sleep), code_fetch (a phone's faster fetch for codes after an unlock: on, off, usual) or calls.… (profile, switch.<key>, cell.<row>.<when>, group.add, group.remove, clear); nothing was changed.".into()),
     }
     let path = writable_config(s)?;
     let shown = if value.is_empty() { "its default".to_string() } else { value.clone() };
@@ -844,6 +864,12 @@ pub(super) fn devices(s: &Session, args: &Args) -> Result<Answer, String> {
             match field.as_str() {
                 "name" => device_said::set_name(&path, &id, &value).map(|()| None),
                 "area" => device_said::set_area(&path, &id, if value.eq_ignore_ascii_case("everything") { "" } else { value.as_str() }).map(|()| None),
+                "code_fetch" => device_said::set_code_fetch(&path, &id, match value.to_lowercase().as_str() {
+                    "on" | "true" => Some(true),
+                    "off" | "false" => Some(false),
+                    _ => None,
+                })
+                .map(|()| None),
                 _ if calls => sioul_core::calls_line::say(&path, &s.config, &id, &field, &value, &s.tr),
                 _ => {
                     let time = device_said::cell_time(&field["at.".len()..]).ok_or_else(|| "A cell is at.work, at.admin, at.leisure, at.meals or at.sleep.".to_string())?;

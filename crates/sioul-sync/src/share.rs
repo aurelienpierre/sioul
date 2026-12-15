@@ -12735,6 +12735,41 @@ mod tests {
         let _ = std::fs::remove_dir_all(&base);
     }
 
+    /// A phone's faster fetch for codes said for it on a computer (an
+    /// agent's change, `device_said::set_code_fetch`) travels in the
+    /// phone's line, as its name does, and there wins over the phone's own
+    /// `[dnd] code_fetch`, which stays the phone's alone; taken out on the
+    /// computer, the phone's own switch holds again on both.
+    #[test]
+    fn a_phone_s_faster_code_fetch_said_on_a_computer_reaches_the_phone() {
+        use sioul_core::device_said::{code_fetch_of, set_code_fetch};
+        let base = scratch("devices-code-fetch");
+        let folder = base.join("Nextcloud").join("sioul-shared");
+        let key = quick_key(&folder, "four words make a passphrase").unwrap();
+        let (desk, phone) = (Computer::new(&base, "desk"), Computer::new(&base, "phone"));
+        let desk_config = desk.path("config/config.toml");
+        let read = |computer: &Computer| Config::load(&computer.path("config/config.toml")).unwrap();
+        desk.write("config/config.toml", "language = \"en\"\n");
+        phone.write("config/config.toml", "language = \"en\"\n\n[dnd]\ncode_fetch = false\n");
+        desk.exchange(&folder, &key, NOW);
+        phone.exchange(&folder, &key, NOW + MINUTE);
+        desk.exchange(&folder, &key, NOW + 2 * MINUTE);
+        assert!(!code_fetch_of(&read(&phone), &phone.id), "the phone's own switch");
+
+        set_code_fetch(&desk_config, &phone.id, Some(true)).unwrap();
+        assert!(desk.exchange(&folder, &key, NOW + 3 * MINUTE).sent > 0);
+        phone.exchange(&folder, &key, NOW + 4 * MINUTE);
+        assert!(code_fetch_of(&read(&phone), &phone.id), "said on the desk, on for the phone: {}", phone.read("config/config.toml"));
+        assert!(phone.read("config/config.toml").contains("code_fetch = false"), "the phone's own switch stays as it was, its own");
+        assert!(!desk.read("config/config.toml").contains("[dnd]"), "the phone's own switch never reaches the desk");
+
+        set_code_fetch(&desk_config, &phone.id, None).unwrap();
+        desk.exchange(&folder, &key, NOW + 5 * MINUTE);
+        phone.exchange(&folder, &key, NOW + 6 * MINUTE);
+        assert!(!code_fetch_of(&read(&phone), &phone.id), "taken out: the phone's own switch again: {}", phone.read("config/config.toml"));
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
     /// The cells you changed of a device's line (`[device."<id>".at]`,
     /// `device_said::set_cell`) travel with the settings, one entry per
     /// cell: two cells of one device changed on two devices both stay, with

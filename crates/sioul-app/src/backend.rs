@@ -9943,6 +9943,7 @@ impl qobject::Sioul {
                     until: movement.until.clone(),
                     estimate: movement.estimate,
                     by_hand: movement.by_hand,
+                    ..budget::PresetEdit::default()
                 };
                 budget::record_preset(&path, &preset, &origin)?;
             } else {
