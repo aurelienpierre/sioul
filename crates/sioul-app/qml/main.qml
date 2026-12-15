@@ -33,7 +33,19 @@ import com.aurelienpierre.sioul
 SioulWindow {
     id: window
 
-    property int page: 0
+    // The page shown: the one this device showed last (`startPage`), else the Porch.
+    property int page: window.startPage
+    // The page this device showed last, kept with how each page was left (`viewNumber("open-page")`,
+    // its place plus one: tasks-view.toml, read before any page is made, kept when Android ends Sioul)
+    // and given back at the start; the Porch on a first start, when it was the last, and for the
+    // pictures. Never the chain of ties (it shows one thing, opened from another page) nor a page
+    // this device has no file for.
+    readonly property int startPage: {
+        if (sioul.grabFolder() !== "" || typeof sioul.viewNumber !== "function")
+            return 0
+        const kept = Math.round(sioul.viewNumber("open-page")) - 1
+        return kept > 0 && kept < window.pageFiles.length && kept !== 16 && window.pageFiles[kept] !== "" ? kept : 0
+    }
 
     // The documentation's pictures (SIOUL_GRAB_STEPS=demo) are a landscape screen;
     // with SIOUL_GRAB_PHONE (or SIOUL_GRAB_STEPS=phone), a phone's: 412 by 891, its layout.
@@ -209,8 +221,11 @@ SioulWindow {
     // Each page is made when it is first shown, then kept: the window opens
     // with the Porch alone, and a page asked for (a link, "New") is made
     // before it is used, as the page is set first.
-    property var made: sioul.grabFolder() !== "" && !["memory", "rest", "rest-shared", "idle", "speed", "window-reads"].includes(sioul.grabSteps()) ? ({ 0: true, 1: true, 2: true, 3: true, 4: true, 5: true, 6: true, 7: true, 8: true, 9: true, 10: true, 11: true, 12: true, 13: true, 14: true, 15: true, 16: true, 17: true, 18: true, 19: true }) : ({ 0: true })
+    property var made: sioul.grabFolder() !== "" && !["memory", "rest", "rest-shared", "idle", "speed", "window-reads"].includes(sioul.grabSteps()) ? ({ 0: true, 1: true, 2: true, 3: true, 4: true, 5: true, 6: true, 7: true, 8: true, 9: true, 10: true, 11: true, 12: true, 13: true, 14: true, 15: true, 16: true, 17: true, 18: true, 19: true }) : ({ [window.startPage]: true })
     onPageChanged: {
+        // Kept for the next start (`startPage`), as soon as it changes: Android may end Sioul put away.
+        if (sioul.grabFolder() === "" && window.page !== 16 && typeof sioul.setViewNumber === "function")
+            sioul.setViewNumber("open-page", window.page + 1)
         window.placesOpen = false
         // The crash log's page, by its id alone (docs/crash-log.md).
         if (typeof sioul.crashPlace === "function")
@@ -1512,7 +1527,7 @@ SioulWindow {
     Component.onCompleted: {
         sioul.mark("the window's own objects made")
         window.makePages()
-        sioul.mark("the Porch made")
+        sioul.mark("the first page made")
         // The crash log's first page (later ones follow `page`).
         if (typeof sioul.crashPlace === "function")
             sioul.crashPlace(window.pageNames[window.page] || "")

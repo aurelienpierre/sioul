@@ -45,6 +45,17 @@ Item {
 
         view: nowView.item as Item
     }
+    // Where Now and the List were scrolled, given back at the next start (KeptScroll.qml).
+    KeptScroll {
+        sioul: page.sioul
+        key: "tasks-now"
+        view: nowView.item as Item
+    }
+    KeptScroll {
+        sioul: page.sioul
+        key: "tasks-list"
+        view: listView.item ? listView.item.rowsView : null
+    }
 
     Connections {
         target: page.sioul
@@ -54,6 +65,10 @@ Item {
         }
     }
     Component.onCompleted: {
+        // The tab this device showed last.
+        const kept = typeof page.sioul.viewText === "function" ? page.sioul.viewText("tasks-mode") : ""
+        if (kept !== "" && kept !== page.mode && page.keptModes.indexOf(kept) >= 0)
+            page.mode = kept
         page.takeShown()
         if (!page.rest)
             page.nowMade = true
@@ -89,7 +104,12 @@ Item {
         const made = Object.assign({}, page.made)
         made[page.mode] = true
         page.made = made
+        // Kept on this device for the next start (`keptModes`); Search is never given back.
+        if (page.keptModes.indexOf(page.mode) >= 0 && typeof page.sioul.setViewText === "function")
+            page.sioul.setViewText("tasks-mode", page.mode)
     }
+    // The tabs given back at the start as this device left them (docs/android.md, "Starting").
+    readonly property var keptModes: ["now", "day", "list", "board", "timeline"]
     // The task whose card is open: outlined in the views.
     readonly property string opened: page.panelOpen ? page.window.cardRef.owner : ""
     // The card host takes Back (main.qml).
@@ -1176,9 +1196,14 @@ Item {
                 // The list: every open task, a bigger one followed by its steps.
                 // Made the first time it is shown.
                 Loader {
+                    id: listView
+
                     active: page.made["list"] === true
                     sourceComponent: Component {
                         ColumnLayout {
+                            // Its rows' view, for its kept scroll (KeptScroll.qml).
+                            readonly property Item rowsView: groups
+
                             spacing: 8
 
                             // On a phone the search and Select have a line of their own, the order and

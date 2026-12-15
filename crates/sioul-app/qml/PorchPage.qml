@@ -47,6 +47,12 @@ Item {
 
         view: list
     }
+    // Where the Porch was scrolled, given back at the next start (KeptScroll.qml).
+    KeptScroll {
+        sioul: page.sioul
+        key: "porch"
+        view: list
+    }
 
     Connections {
         target: page.sioul

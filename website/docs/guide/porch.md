@@ -207,7 +207,7 @@ Both act at once on all your devices, with ten seconds to change your mind: **Un
 
 ## When Sioul starts {#when-sioul-starts}
 
-Sioul shows the Porch and your tasks as you last saw them on this device, at once, while it reads what changed since. They update in place within seconds, without the list moving under your finger. Until then their rows do not respond, because a message may have been moved, or a task done, on another device meanwhile. Codes are never shown from that last view. It is kept on this device only, encrypted like everything Sioul keeps, and never shared.
+Sioul opens on the page you last had on this device, with its tab and where you had scrolled; the Porch on a first start. It shows the Porch and your tasks as you last saw them, at once, while it reads what changed since. They update in place within seconds, without the list moving under your finger. Until then their rows do not respond, because a message may have been moved, or a task done, on another device meanwhile. Codes are never shown from that last view. It is kept on this device only, encrypted like everything Sioul keeps, and never shared.
 
 ## Paper letters {#paper-letters}
 

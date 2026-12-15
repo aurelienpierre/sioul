@@ -51,6 +51,14 @@ Item {
             agendas_full: { chosen: false, groups: [] }
         })
 
+        // How the page was left on this device (`viewText`): its tab, kept between starts.
+        property var texts: ({})
+        function viewText(name) { return mock.texts[name] || "" }
+        function setViewText(name, value) {
+            const next = Object.assign({}, mock.texts)
+            next[name] = value
+            mock.texts = next
+        }
         function text(key) { return key }
         function textWith(key, name, value) { return key + ": " + value }
         function textArgs(key, args) { return key }
@@ -105,6 +113,11 @@ Item {
         name: "TasksAsleep"
         when: windowShown
 
+        // Each test opens the page as on a first start: no tab kept from the one before.
+        function init() {
+            mock.texts = {}
+        }
+
         function all(item, test, into) {
             const found = into || []
             if (!item)
@@ -138,6 +151,19 @@ Item {
             waitForRendering(page)
             verify(!page.kept, "the fresh lists")
             compare(all(page, i => i.objectName === "taskNew")[0].enabled, true, "the page acts again")
+        }
+
+        // The tab this device showed last given back at the start, each tab chosen kept, Search never.
+        function test_the_tab_left_is_given_back() {
+            mock.texts = { "tasks-mode": "list" }
+            const page = createTemporaryObject(pageComponent, root)
+            waitForRendering(page)
+            compare(page.mode, "list", "given back")
+            page.mode = "board"
+            compare(mock.texts["tasks-mode"], "board", "kept")
+            page.mode = "search"
+            compare(mock.texts["tasks-mode"], "board", "Search is not kept")
+            mock.texts = {}
         }
 
         function test_no_line_types_a_task() {
