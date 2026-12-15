@@ -3010,9 +3010,16 @@ pub mod qobject {
         fn budget_mail(self: &Sioul, budget: &QString) -> QString;
 
         /// A block of a budget's mail card written (its lists, JSON by field), or a new one
-        /// made (`id` empty), with Undo in the status line; {id, error} as JSON.
+        /// made (`id` empty), its way set when `way` is given ("debit" money out, "credit"
+        /// money in, "" as it is), with Undo in the status line; {id, error} as JSON.
         #[qinvokable]
-        fn set_budget_mail(self: Pin<&mut Sioul>, budget: &QString, id: &QString, lists: &QString) -> QString;
+        fn set_budget_mail(self: Pin<&mut Sioul>, budget: &QString, id: &QString, lists: &QString, way: &QString) -> QString;
+
+        /// A budget's mail rules kept in the budgets' file by your choice (the fold's Undo)
+        /// made rules again, said with Undo: at once when every device runs phase 10,
+        /// else once they do. "" when done, else what went wrong.
+        #[qinvokable]
+        fn fold_budget_mail(self: Pin<&mut Sioul>, budget: &QString) -> QString;
 
         /// The older settings converted into rules, as one act, said with Undo.
         #[qinvokable]
@@ -5917,14 +5924,21 @@ fn sort_on_server(qt: &QtThread, shared: &Arc<Shared>, account: &Account, new: V
             crate::mail::show_mail(&qt, &shared);
         }
         let filtered = crate::filters::after_fetch(&account, &new, false);
-        if !filtered.problem.is_empty() {
-            set_status(&qt, filtered.problem.clone());
-        } else if !filtered.trashed.is_empty() {
-            // Mail a rule put in the trash: Undo puts it back, while it is where the rule left it.
-            let (trashed, account) = (filtered.trashed.clone(), account.clone());
-            crate::mail::offer_back(&qt, &shared, filtered.said.clone(), move |_, _| crate::filters::untrash(&account, &trashed));
-        } else if !filtered.said.is_empty() {
-            set_status(&qt, filtered.said.clone());
+        // Each act its own line and its own Undo (`filters::told`).
+        for told in crate::filters::told(&filtered) {
+            match told {
+                crate::filters::Told::Say(line) => set_status(&qt, line),
+                // Mail a rule put in the trash: Undo puts it back, while it is where the rule left it.
+                crate::filters::Told::UndoTrash(line) => {
+                    let (trashed, account) = (filtered.trashed.clone(), account.clone());
+                    crate::mail::offer_back(&qt, &shared, line, move |_, _| crate::filters::untrash(&account, &trashed));
+                }
+                // The budgets' mail rules made rules: Undo puts them back in the budgets' file, kept there.
+                crate::filters::Told::UndoFold(line) => {
+                    let Some(fold) = filtered.budget_fold.clone() else { continue };
+                    crate::mail::offer_back(&qt, &shared, line, move |_, _| crate::ledger::unfold_mail_rules(&fold));
+                }
+            }
         }
         crate::mailnote::unfiltered_in_window(window, &account.id, &filtered.tell);
         if moved + filtered.acted > 0 {
@@ -11800,8 +11814,12 @@ impl qobject::Sioul {
         QString::from(&crate::wiring::budget_mail(&self.shared(), &budget.to_string()))
     }
 
-    fn set_budget_mail(self: Pin<&mut Self>, budget: &QString, id: &QString, lists: &QString) -> QString {
-        QString::from(&crate::wiring::set_budget_mail(&self.qt_thread(), &self.shared(), &budget.to_string(), &id.to_string(), &lists.to_string()))
+    fn set_budget_mail(self: Pin<&mut Self>, budget: &QString, id: &QString, lists: &QString, way: &QString) -> QString {
+        QString::from(&crate::wiring::set_budget_mail(&self.qt_thread(), &self.shared(), &budget.to_string(), &id.to_string(), &lists.to_string(), &way.to_string()))
+    }
+
+    fn fold_budget_mail(self: Pin<&mut Self>, budget: &QString) -> QString {
+        QString::from(&crate::wiring::fold_budget_mail(&self.qt_thread(), &self.shared(), &budget.to_string()))
     }
 
     fn rules_migrate(self: Pin<&mut Self>) {

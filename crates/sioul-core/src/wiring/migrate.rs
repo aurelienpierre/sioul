@@ -26,7 +26,9 @@
 //!   December 2026, "Email filters should now be merged with the rules";
 //! - **a budget's mail rule** stays in its file until every device runs
 //!   phase 10; then they are folded into the list once, by themselves
-//!   (`fold_mail_rules`), each proposing its line as it did;
+//!   (`fold_mail_rules`), each proposing its line as it did; the fold's
+//!   Undo (`unfold_mail_rules`) puts them back in the file, each kept there
+//!   (`budget::MailRule::stays`) until its budget's card lets it fold again;
 //! - **a rule an older Sioul saved**: the phase it needs written (`needs`),
 //!   a call's ring followed by an action of the engine read as the call
 //!   coming in.
@@ -109,6 +111,7 @@ pub fn plan(read: &[ReadRule], own: &Rules, names: &Names, tr: &Translator) -> P
             ("project-route" | "route-task", _) | ("topic-sender", "give-topic") => None,
             ("topic-sender", _) => Some("rules-stays-never-topic"),
             ("mail-filter", _) => Some("rules-stays-filter"),
+            ("budget-mail-rule", _) if r.source.stays => Some("rules-stays-mail-rule-kept"),
             ("budget-mail-rule", _) => Some("rules-stays-mail-rule"),
             _ => Some("rules-stays-unknown"),
         };
@@ -344,13 +347,15 @@ pub fn folded(filters: &[crate::rules::Filter], now: i64) -> Vec<Rule> {
 /// that plans by itself is the person's choice, made on the Rules page
 /// (`propose` off). Its origin from the mail rule's id (`budget::mail_rule_origin`),
 /// its id from that origin and its words, the same on every device. With
-/// the place in the file each comes from.
+/// the place in the file each comes from. One kept in the file by your
+/// choice (`stays`: the fold's Undo) is not among them.
 pub fn mail_rules_placed(ledger: &crate::budget::Ledger) -> Vec<(usize, Rule)> {
     use crate::wiring::store::Param;
     ledger
         .mail_rules
         .iter()
         .enumerate()
+        .filter(|(_, mail)| !mail.stays)
         .filter_map(|(at, mail)| {
             let r = crate::wiring::readers::of_mail_rule(at, mail)?;
             let origin = origin_of(&r);
@@ -371,6 +376,20 @@ pub fn mail_rules_folded(ledger: &crate::budget::Ledger, now: i64) -> Vec<Rule> 
 /// thread of its own, and they end together.
 static FOLDING: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
+/// What a fold of the budgets' mail rules did, for its Undo
+/// (`unfold_mail_rules`): every rule that stands for a mail rule it took, as
+/// the list holds it (added now, or by another device's fold before:
+/// the same ids), how many it added, each table it took out of the
+/// budgets' file, with its place and its text (`budget::take_mail_rules`),
+/// and the sharing's ids of every table it folded, taken out or not.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct FoldedMail {
+    pub rules: Vec<Rule>,
+    pub added: usize,
+    pub taken: Vec<crate::budget::TakenMailRule>,
+    pub ids: Vec<String>,
+}
+
 /// The budgets' mail rules folded into the list, once every device that
 /// counts runs phase 10 (`open`: the sharing's word, `devices::Entry::wiring`;
 /// alone, open): the rules written first, then those mail rules taken out
@@ -379,19 +398,28 @@ static FOLDING: std::sync::Mutex<()> = std::sync::Mutex::new(());
 /// that a rule removed later stays removed. Stopped between the two, the
 /// next fold finds every rule there (the same ids), adds none, and takes
 /// them out. One fold at a time (`FOLDING`): a second one waiting reads the
-/// file again and finds nothing left. How many rules it added; none when
+/// file again and finds nothing left. What it did, for its Undo; none when
 /// there is nothing to fold or it is not time yet.
-pub fn fold_mail_rules(records: &std::path::Path, rules_path: &std::path::Path, open: bool, now: i64) -> Result<Option<usize>, String> {
+pub fn fold_mail_rules(records: &std::path::Path, rules_path: &std::path::Path, open: bool, now: i64) -> Result<Option<FoldedMail>, String> {
+    fold_mail_rules_of(records, rules_path, open, now, None)
+}
+
+/// `fold_mail_rules` for one budget's mail rules alone (`only`), as its
+/// card's « Make them rules » asks: another budget's are left where they
+/// are, and so is the Undo's reach. None: every budget's.
+pub fn fold_mail_rules_of(records: &std::path::Path, rules_path: &std::path::Path, open: bool, now: i64, only: Option<&str>) -> Result<Option<FoldedMail>, String> {
     if !open {
         return Ok(None);
     }
     let _one = FOLDING.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let Ok(ledger) = crate::budget::Ledger::load(records) else { return Ok(None) };
-    let folded = mail_rules_folded(&ledger, now);
+    let placed: Vec<(usize, Rule)> = mail_rules_placed(&ledger).into_iter().filter(|(_, rule)| only.is_none_or(|b| rule.then.with.get("budget").and_then(crate::wiring::store::Param::text).as_deref() == Some(b))).collect();
+    let ids: Vec<String> = placed.iter().map(|(at, _)| ledger.mail_rules[*at].route.id.trim().to_string()).filter(|id| !id.is_empty()).collect();
+    let folded: Vec<Rule> = placed.into_iter().map(|(_, rule)| Rule { since: now, ..rule }).collect();
     if folded.is_empty() {
         return Ok(None);
     }
-    let added = Rules::change(rules_path, |rules| {
+    let (added, rules) = Rules::change(rules_path, |rules| {
         let mut added = 0;
         for rule in &folded {
             if rules.get(&rule.id).is_some() {
@@ -400,12 +428,45 @@ pub fn fold_mail_rules(records: &std::path::Path, rules_path: &std::path::Path, 
             rules.put(rule.clone(), now)?;
             added += 1;
         }
-        Ok::<usize, String>(added)
+        let standing: Vec<Rule> = folded.iter().filter_map(|rule| rules.get(&rule.id).cloned()).collect();
+        Ok::<(usize, Vec<Rule>), String>((added, standing))
     })
     .and_then(|r| r)?;
-    let ids: std::collections::BTreeSet<String> = folded.into_iter().map(|rule| rule.id).collect();
-    crate::budget::take_mail_rules(&records.join(crate::budget::LEDGER), &ids)?;
-    Ok(Some(added))
+    let folded_ids: std::collections::BTreeSet<String> = folded.into_iter().map(|rule| rule.id).collect();
+    let taken = crate::budget::take_mail_rules(&records.join(crate::budget::LEDGER), &folded_ids)?;
+    Ok(Some(FoldedMail { rules, added, taken, ids }))
+}
+
+/// A fold of the budgets' mail rules taken back (`fold_mail_rules`'s
+/// Undo), whole or not at all: only while every rule standing for a mail
+/// rule it took is in the list as the fold left it (a rule changed, switched
+/// or removed since, here or on another device, refuses it:
+/// `undo-too-late`, and nothing changes). Each table it took is put back in
+/// the budgets' file first, marked to stay there (`budget::give_back_mail_rules`),
+/// then those rules are removed, in one change of the list: the mail rules
+/// then propose their lines from the file as before the fold, and are never
+/// folded again by themselves. How many mail rules are back in the file.
+pub fn unfold_mail_rules(records: &std::path::Path, rules_path: &std::path::Path, folded: &FoldedMail) -> Result<usize, String> {
+    let _one = FOLDING.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let ledger_path = records.join(crate::budget::LEDGER);
+    Rules::change(rules_path, |rules| {
+        if !folded.rules.iter().all(|rule| rules.get(&rule.id).is_some_and(|now| same(now, rule))) {
+            return Err("undo-too-late".to_string());
+        }
+        // The budgets' file gone meanwhile: nothing to put them back into.
+        if !matches!(crate::files::read_list(&ledger_path), Ok(Some(_))) {
+            return Err("undo-too-late".to_string());
+        }
+        let given = crate::budget::give_back_mail_rules(&ledger_path, &folded.taken)?;
+        // A table the fold could not take (the sharing rewrote the file meanwhile) is still there:
+        // kept too, found by its sharing id alone, never by a place another table may hold now.
+        let kept = crate::budget::keep_mail_rules_of_ids(&ledger_path, &folded.ids)?;
+        for rule in &folded.rules {
+            rules.remove(&rule.id);
+        }
+        Ok(given + kept.len())
+    })
+    .and_then(|r| r)
 }
 
 /// What a fold did, for its Undo: the rules it added, and the filters as they were.

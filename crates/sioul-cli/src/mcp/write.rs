@@ -84,8 +84,8 @@ pub(super) fn edit_rule(s: &Session, args: &Args) -> Result<Answer, String> {
     use sioul_core::wiring::store::{self, Rules};
 
     let action = args.needed("action")?;
-    if !matches!(action.as_str(), "add" | "edit" | "set_on") {
-        return Err("action is add, edit or set_on.".into());
+    if !matches!(action.as_str(), "add" | "edit" | "set_on" | "set_stays") {
+        return Err("action is add, edit, set_on or set_stays.".into());
     }
     let now = jiff::Timestamp::now().as_second();
     let path = store::path();
@@ -93,10 +93,16 @@ pub(super) fn edit_rule(s: &Session, args: &Args) -> Result<Answer, String> {
     let mut consent = Consent::new(&projects.as_ref().map(|p| p.projects.clone()).unwrap_or_default(), s.config.mcp.outside_projects);
     // The rules about texts follow the texts' switch, as the texts do (review of rules-3-4, B4).
     consent.calls = s.config.mcp.texts;
+    // A rule naming a budget is kept as that budget is, its links to projects counted.
+    access::tie_budgets(s, &mut consent);
     let existing = Rules::load(&path).map_err(|e| format!("The rules cannot be read: {e}"))?;
     // A stored rule an agent may reach; one kept from it, or unknown here, answers as none.
     let stored = |id: &str| existing.get(id).filter(|rule| access::rule_open(rule, &consent)).cloned().ok_or_else(|| format!("Sioul has no rule “{}”.", one_line(id)));
     let names = sioul_core::wiring::words::Names::load(&s.config, projects.as_ref(), &existing);
+
+    if action == "set_stays" {
+        return budget_mail_stays(s, args, &consent);
+    }
 
     if action == "set_on" {
         let id = args.needed("id")?;
@@ -155,6 +161,62 @@ pub(super) fn edit_rule(s: &Session, args: &Args) -> Result<Answer, String> {
         text: format!("{} rule {id}; it is off until the person turns it on in Sioul's Rules page. {line}{}", if action == "add" { "Added" } else { "Updated" }, saved.problem().map(|p| format!(" It cannot run yet: {}.", s.tr.text(p, None))).unwrap_or_default()),
         data: json!({"id": id, "on": false, "runs": false, "by": store::BY_AGENT, "changed": true}),
     })
+}
+
+/// A budget's mail rules still in the budgets' file (`list_rules`'s
+/// `in_budgets_file`), one table (`id`, as `list_rules` gives it) or a whole
+/// budget's (`budget`), kept there (`stays` true: never made rules by
+/// themselves) or let go (false: the next fetch of mail makes them rules,
+/// once every device runs the rules' phase 10), as the budget's card does
+/// (`budget::MailRule::stays`). Nothing a rule does changes: each proposes
+/// its line as before. Said in Sioul's window with Undo, which puts the
+/// file back while it is as written. A budget kept from agents answers as
+/// one with no mail rule in the file, a table of it as a rule that does
+/// not exist.
+fn budget_mail_stays(s: &Session, args: &Args, consent: &Consent) -> Result<Answer, String> {
+    use sioul_core::budget;
+    let table = args.text("id")?.map(|id| id.trim().trim_start_matches("read:").to_string()).filter(|id| !id.is_empty());
+    let name = args.text("budget")?.map(|b| b.trim().to_string()).filter(|b| !b.is_empty());
+    if table.is_none() == name.is_none() {
+        return Err("set_stays needs “budget” (all its mail rules in the budgets' file) or “id” (one of them, as list_rules gives it), not both.".into());
+    }
+    let stays = args.raw("stays").and_then(serde_json::Value::as_bool).ok_or_else(|| "set_stays needs “stays”: true to keep them in the budgets' file, false to let them become rules.".to_string())?;
+    let none = || match (&table, &name) {
+        (Some(id), _) => format!("Sioul has no rule “read:{}”.", one_line(id)),
+        (None, name) => format!("The budget “{}” has no mail rule in the budgets' file.", one_line(name.as_deref().unwrap_or_default())),
+    };
+    let root = s.config.records_root().ok_or_else(none)?;
+    let path = root.join(budget::LEDGER);
+    let ledger = budget::Ledger::load(&root).map_err(|e| format!("The budgets cannot be read: {e}"))?;
+    let read: Vec<_> = sioul_core::wiring::readers::of_mail_rules(&ledger)
+        .into_iter()
+        .filter(|r| match (&table, &name) {
+            (Some(id), _) => r.rule.id.trim_start_matches("read:") == id.as_str(),
+            (None, name) => name.as_deref() == Some(r.source.budget.as_str()),
+        })
+        .collect();
+    // Each one kept from agents as its budget is (`Consent::budget_open`, through `rule_open`).
+    if read.is_empty() || !read.iter().all(|r| access::rule_open(&r.rule, consent)) {
+        return Err(none());
+    }
+    let budget_id = read[0].source.budget.clone();
+    let title = ledger.budgets.iter().find(|b| b.id == budget_id).map_or_else(|| budget_id.clone(), |b| b.title.clone());
+    let before = crate::files::read_to_string(&path).ok();
+    let origins: Vec<String> = read.iter().map(|r| r.rule.id.trim_start_matches("read:").to_string()).collect();
+    let changed = budget::set_mail_rules_stay(&path, &origins, stays)?;
+    if changed.is_empty() {
+        let already = if stays { "kept in the budgets' file already" } else { "not kept there: they become rules at a fetch once every device runs phase 10" };
+        return Ok(Answer { text: format!("The mail rules asked for, of the budget “{}”, are {already}.", one_line(&title)), data: json!({"budget": budget_id, "stays": stays, "changed": 0}) });
+    }
+    let word = match (table.is_some(), stays) {
+        (true, true) => "agent-budget-mail-rule-kept",
+        (true, false) => "agent-budget-mail-rule-let-go",
+        (false, true) => "agent-budget-mail-kept",
+        (false, false) => "agent-budget-mail-let-go",
+    };
+    let line = s.say(word, &[("budget", one_line(&title))]);
+    super::items::say_in_window(line.clone(), vec![FileChange::of(&path, before)]);
+    Ok(Answer { text: format!("{line} Sioul's window says so, with Undo."), data: json!({"budget": budget_id, "stays": stays, "changed": changed.len(), "origins": changed}) })
 }
 
 /// A refusal of the rules' store, in a sentence.

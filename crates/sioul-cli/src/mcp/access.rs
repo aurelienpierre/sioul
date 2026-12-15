@@ -51,7 +51,19 @@ pub fn of(s: &Session, loaded: &Loaded) -> Consent {
     // person's health is not open to agents (a child's as anyone's).
     let (closed, health_kept) = agendas_for_persons(s);
     consent.keep_agendas(loaded, &closed, &health_kept);
+    tie_budgets(s, &mut consent);
     consent
+}
+
+/// Each budget's own links to projects given to `consent`
+/// (`Consent::tie_budgets`), so that a budget tied to a closed project by
+/// its links alone is kept from agents by every tool alike: its lines and
+/// presets (`read::open_ledger`) and the rules that name it (`rule_open`).
+/// No budgets' file, nothing to give.
+pub fn tie_budgets(s: &Session, consent: &mut Consent) {
+    if let Some(ledger) = s.config.records_root().and_then(|root| sioul_core::budget::Ledger::load(&root).ok()) {
+        consent.tie_budgets(&ledger.budgets);
+    }
 }
 
 /// The agendas kept for the persons' sake, by place, and the agendas, by
@@ -278,15 +290,16 @@ pub fn rule_open(rule: &sioul_core::wiring::store::Rule, consent: &Consent) -> b
         return false;
     }
     let mut projects = rule_projects(rule);
-    // A budget it names ("budget is …", a planned movement's budget): its projects, as `movements` keeps it.
+    // A budget it names ("budget is …", a planned movement's budget): open as
+    // `budgets` and `movements` keep it (`Consent::budget_open`: the projects
+    // its invoices come from and those its own links name; in none, as things
+    // outside projects are), its projects weighed with the rule's own.
     let budgets = rule.when.conditions.iter().filter(|c| c.field == "budget").flat_map(|c| c.value.clone()).chain(rule.then.with.get("budget").and_then(|p| p.text()));
     for budget in budgets.map(|b| b.trim().to_string()).filter(|b| !b.is_empty()) {
-        let theirs = consent.budget_projects(&budget);
-        // A budget of no project, as things outside projects are.
-        if theirs.is_empty() && !consent.outside {
+        if !consent.budget_open(&budget) {
             return false;
         }
-        projects.extend(theirs);
+        projects.extend(consent.budget_projects(&budget));
     }
     rule.unknown.is_empty() && consent.allows_projects(projects.iter().map(String::as_str))
 }

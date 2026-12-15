@@ -1335,12 +1335,11 @@ pub fn budgets(s: &Session, _args: &Args) -> Result<Answer, String> {
 /// those lines (what the money watch would name).
 pub(super) fn open_ledger(mut ledger: budget::Ledger, consent: &Consent) -> (budget::Ledger, usize, std::collections::BTreeSet<String>) {
     let projects_in = |links: &[String]| links.iter().filter(|l| links::kind_of(l) == Kind::Project).map(|l| links::id_of(l)).collect::<Vec<_>>();
-    let budget_open = |id: &str, ties: &[String]| {
-        let mut projects: Vec<String> = consent.budget_projects(id).into_iter().collect();
-        projects.extend(projects_in(ties));
-        consent.allows_projects(projects.iter().map(String::as_str))
-    };
-    let open: std::collections::BTreeSet<String> = ledger.budgets.iter().filter(|b| budget_open(&b.id, &b.links)).map(|b| b.id.clone()).collect();
+    // Each budget as every tool judges it (`Consent::budget_open`), with this ledger's own links to projects.
+    let mut consent = consent.clone();
+    consent.tie_budgets(&ledger.budgets);
+    let consent = &consent;
+    let open: std::collections::BTreeSet<String> = ledger.budgets.iter().filter(|b| consent.budget_open(&b.id)).map(|b| b.id.clone()).collect();
     let before = ledger.budgets.len() + ledger.lines.len();
     ledger.budgets.retain(|b| open.contains(&b.id));
     let mut kept_labels = std::collections::BTreeSet::new();
@@ -1452,6 +1451,8 @@ pub fn list_rules(s: &Session, args: &Args) -> Result<Answer, String> {
     );
     // The rules about texts follow the texts' switch, as the texts do (review of rules-3-4, B4).
     consent.calls = s.config.mcp.texts;
+    // A rule naming a budget is kept as that budget is, its links to projects counted.
+    access::tie_budgets(s, &mut consent);
 
     let mut shown = Vec::new();
     let mut left_out = 0usize;
@@ -1482,7 +1483,10 @@ pub fn list_rules(s: &Session, args: &Args) -> Result<Answer, String> {
             "unknown": rule.unknown,
         }));
     }
-    if wanted.is_some() && shown.is_empty() {
+    // The budgets' mail rules still in the budgets' file, each kept from agents as its budget is.
+    let (in_file, file_left_out) = budget_file_rules(s, &rules, &names, &consent, wanted.as_deref());
+    left_out += file_left_out;
+    if wanted.is_some() && shown.is_empty() && in_file.is_empty() {
         // A rule kept from agents answers as one that does not exist (B5): no oracle.
         return Err(format!("Sioul has no rule “{}”.", crate::one_line(wanted.as_deref().unwrap_or(""))));
     }
@@ -1491,12 +1495,16 @@ pub fn list_rules(s: &Session, args: &Args) -> Result<Answer, String> {
     if rules.read_only() {
         lines.push(format!("The rule format is newer than this Sioul reads ({}). The list is read-only.", rules.version));
     }
-    if shown.is_empty() {
+    if shown.is_empty() && in_file.is_empty() {
         lines.push("No rules are listed.".to_string());
     } else {
         for (rule, row) in rules.rules.iter().filter(|r| shown.iter().any(|s| s["id"] == r.id)).zip(shown.iter()) {
             let state = if rule.on { "on" } else { "off" };
             lines.push(format!("{} {}: {}", state, row["id"].as_str().unwrap_or(""), row["sentence"].as_str().unwrap_or("")));
+        }
+        for row in &in_file {
+            let place = if row["stays"].as_bool() == Some(true) { "kept in the budgets' file by the person's choice (edit_rule set_stays)" } else { "in the budgets' file until every device runs phase 10" };
+            lines.push(format!("on {}: {} ({place})", row["id"].as_str().unwrap_or(""), row["sentence"].as_str().unwrap_or("")));
         }
     }
     if let Some(line) = access::left_out(left_out) {
@@ -1520,8 +1528,44 @@ pub fn list_rules(s: &Session, args: &Args) -> Result<Answer, String> {
         "version": rules.version,
         "read_only": rules.read_only(),
         "rules": shown,
+        "in_budgets_file": in_file,
         "models": models,
     }) })
+}
+
+/// The budgets' mail rules still in the budgets' file, as the Rules page
+/// reads them (`readers::of_mail_rules`): not folded into the rules yet, or
+/// kept there by the person's choice (`stays`, the fold's Undo). One a rule
+/// of the list stands for is left out (the list's rule is listed); one whose
+/// budget is kept from agents is counted, never shown. Each: its id
+/// (`read:budget/mail-rule/<id>`), sentence, when, then, origin, budget,
+/// `stays` and `automatic` (as written, read by nothing); how many were left out.
+fn budget_file_rules(s: &Session, rules: &store::Rules, names: &words::Names, consent: &Consent, wanted: Option<&str>) -> (Vec<Value>, usize) {
+    let Some(ledger) = s.config.records_root().and_then(|root| budget::Ledger::load(&root).ok()) else { return (Vec::new(), 0) };
+    let converted: std::collections::BTreeSet<&str> = rules.rules.iter().map(|r| r.origin.as_str()).filter(|o| !o.is_empty()).collect();
+    let (mut shown, mut left_out) = (Vec::new(), 0);
+    for read in sioul_core::wiring::readers::of_mail_rules(&ledger) {
+        let origin = read.rule.id.strip_prefix("read:").unwrap_or(&read.rule.id).to_string();
+        if converted.contains(origin.as_str()) || wanted.is_some_and(|id| id != read.rule.id) {
+            continue;
+        }
+        if !access::rule_open(&read.rule, consent) {
+            left_out += 1;
+            continue;
+        }
+        shown.push(json!({
+            "id": read.rule.id,
+            "on": read.rule.on,
+            "sentence": words::sentence(&read.rule, names, &s.tr),
+            "when": read.rule.when,
+            "then": read.rule.then,
+            "origin": origin,
+            "budget": read.source.budget,
+            "stays": read.source.stays,
+            "automatic": read.source.automatic,
+        }));
+    }
+    (shown, left_out)
 }
 
 /// What an agent reads of an object a previewed rule meets, as the tool of
@@ -1601,6 +1645,8 @@ pub fn preview_rule(s: &Session, args: &Args) -> Result<Answer, String> {
     );
     // The rules about texts follow the texts' switch, as the texts do (review of rules-3-4, B4).
     consent.calls = s.config.mcp.texts;
+    // A rule naming a budget is kept as that budget is, its links to projects counted.
+    access::tie_budgets(s, &mut consent);
     let rule = if let Some(id) = id {
         let rules = store::Rules::load(&store::path()).map_err(|e| format!("Sioul cannot read the rules: {e}"))?;
         rules.rules.into_iter().find(|rule| rule.id == id && access::rule_open(rule, &consent)).ok_or_else(|| "No accessible saved rule has that id.".to_string())?

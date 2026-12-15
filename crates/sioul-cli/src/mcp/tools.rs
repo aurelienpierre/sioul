@@ -1171,16 +1171,18 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "edit_rule",
         title: "Add or edit a rule",
-        description: "Adds or changes one automation rule of the agent's own, or turns one off; it changes the rules store. Read sioul:rules/catalogue.json and list_rules first. `action` is add, edit or set_on. Add needs `rule`; edit needs `id` and `rule`; set_on needs `id` and `on` (false only). A rule is one when/then JSON object: when.type and when.event, optional when.match (all or any), and when.if conditions; then.type, then.action, and then.with parameters. Parameter values are fixed JSON values or {\"from\":\"subject\"}. A rule an agent writes is saved off, marked as an agent's; the person turns it on in Sioul's Rules page after its preview. It must hold to projects open to agents with a condition \"project is …\" joined to every other one (match all), name only open projects, and never change what reaches the person (mail marked, moved or hidden, calls, do-not-disturb, pauses); at every run Sioul checks it again, and a project closed since stops it. An agent never turns a rule on, and never edits or turns off a rule the person wrote. The person must ask for the change. Each change is said in Sioul's window with Undo.",
+        description: "Adds or changes one automation rule of the agent's own, or turns one off; it changes the rules store. Read sioul:rules/catalogue.json and list_rules first. `action` is add, edit, set_on or set_stays. Add needs `rule`; edit needs `id` and `rule`; set_on needs `id` and `on` (false only); set_stays needs `stays` and either `budget` or `id`: a budget's mail rules still in the budgets' file (list_rules' in_budgets_file), all of them or the one of that id, kept there (true: never made rules by themselves) or let become rules at the next fetch (false), their lines proposed as before either way. A rule is one when/then JSON object: when.type and when.event, optional when.match (all or any), and when.if conditions; then.type, then.action, and then.with parameters. Parameter values are fixed JSON values or {\"from\":\"subject\"}. A rule an agent writes is saved off, marked as an agent's; the person turns it on in Sioul's Rules page after its preview. It must hold to projects open to agents with a condition \"project is …\" joined to every other one (match all), name only open projects, and never change what reaches the person (mail marked, moved or hidden, calls, do-not-disturb, pauses); at every run Sioul checks it again, and a project closed since stops it. An agent never turns a rule on, and never edits or turns off a rule the person wrote. The person must ask for the change. Each change is said in Sioul's window with Undo.",
         writes: true,
         idempotent: false,
         open_world: false,
         schema: || {
             object(
                 json!({
-                    "action": { "type": "string", "enum": ["add", "edit", "set_on"], "description": "Add a rule, replace one as a whole, or turn it on or off." },
-                    "id": { "type": "string", "description": "Required for edit and set_on." },
+                    "action": { "type": "string", "enum": ["add", "edit", "set_on", "set_stays"], "description": "Add a rule, replace one as a whole, turn it on or off, or keep a budget's mail rules in the budgets' file." },
+                    "id": { "type": "string", "description": "Required for edit and set_on. For set_stays, one mail rule of the budgets' file, as list_rules' in_budgets_file gives it (read:budget/mail-rule/…), instead of budget." },
                     "on": { "type": "boolean", "description": "For set_on: false, to turn off a rule an agent wrote; an agent never turns a rule on." },
+                    "budget": { "type": "string", "description": "For set_stays: the budget's id, as budgets and list_rules give it, for all its mail rules in the budgets' file; or give id for one." },
+                    "stays": { "type": "boolean", "description": "For set_stays: true keeps the budget's mail rules in the budgets' file; false lets them become rules at the next fetch, once every device runs the rules' phase 10." },
                     "rule": rule_schema("The whole rule: when and then. Leave “on” out: an agent's rule is saved off.")
                 }),
                 &["action"],
