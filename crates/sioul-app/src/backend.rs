@@ -1807,6 +1807,12 @@ pub mod qobject {
         #[qinvokable]
         fn mark(self: &Sioul, what: &QString);
 
+        /// A view of the first page drawn ("porch", "tasks", "overlaps",
+        /// "agenda"): said once from the last view kept and once fresh,
+        /// with how long after the start (`perf::drawn`).
+        #[qinvokable]
+        fn shown(self: &Sioul, what: &QString);
+
         /// Whether this system keeps accounts Sioul may be shown (Android's: Murena, Google…).
         #[qinvokable]
         fn phone_accounts(self: &Sioul) -> bool;
@@ -4588,6 +4594,8 @@ pub(crate) struct Shared {
     pub(crate) agenda_asked: AtomicBool,
     /// The days shown once already, made from the first plan before the page asked (`agenda::days_wanted`).
     pub(crate) agenda_prefilled: AtomicBool,
+    /// The first page's views as they came, from the last view kept or fresh, for their timing lines (`perf`).
+    pub(crate) start: crate::perf::Start,
 }
 
 /// The window's `Shared` (`SioulRust`), made as QML makes the window's
@@ -4889,6 +4897,8 @@ pub(crate) struct Job {
     again: AtomicBool,
     /// Asked while Sioul was put away: done once it is back.
     deferred: AtomicBool,
+    /// Who asked since its last run, in the first minute: said with each run (`perf::job_line`).
+    asked_by: crate::perf::Askers,
 }
 
 impl Job {
@@ -5008,9 +5018,14 @@ pub(crate) fn settings_rows(shared: &Arc<Shared>, view: &str) -> String {
     json(&rows)
 }
 
-/// Runs `work` on a thread for the job `which` picks out (see `Job`).
-pub(crate) fn coalesced(shared: &Arc<Shared>, which: fn(&Shared) -> &Job, work: impl Fn(&Arc<Shared>) + Send + 'static) {
+/// Runs `work` on a thread for the job `which` picks out (see `Job`). Each
+/// run is said in the first minute (`perf::job_line`: `name`, how long, on
+/// which thread, and who asked since the last run, by the place of the
+/// first function up the calls that is not `#[track_caller]`).
+#[track_caller]
+pub(crate) fn coalesced(shared: &Arc<Shared>, name: &'static str, which: fn(&Shared) -> &Job, work: impl Fn(&Arc<Shared>) + Send + 'static) {
     let job = which(shared);
+    job.asked_by.asked(std::panic::Location::caller(), crate::since_start());
     if AWAY.load(Ordering::SeqCst) {
         job.deferred.store(true, Ordering::SeqCst);
         return;
@@ -5024,8 +5039,11 @@ pub(crate) fn coalesced(shared: &Arc<Shared>, which: fn(&Shared) -> &Job, work: 
         let job = which(&shared);
         loop {
             while job.again.swap(false, Ordering::SeqCst) {
+                let asks = job.asked_by.take();
+                let began = std::time::Instant::now();
                 // A panic on bad data leaves the next computations free to run.
                 let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| work(&shared)));
+                crate::perf::job_ran(name, began.elapsed(), &asks);
             }
             job.running.store(false, Ordering::SeqCst);
             // Asked between the two lines above: once more, unless another thread took it.
@@ -5442,6 +5460,7 @@ fn compute(shared: &Shared) -> Views {
 }
 
 /// Computes the views on a thread and shows them, unless newer ones came first.
+#[track_caller]
 pub(crate) fn show(qt: &QtThread, shared: &Arc<Shared>) {
     crate::mailsearch::changed(qt, shared);
     // The window hidden in the tray, no other window of Sioul's open: the
@@ -5455,7 +5474,7 @@ pub(crate) fn show(qt: &QtThread, shared: &Arc<Shared>) {
         }
     }
     let qt = qt.clone();
-    coalesced(shared, |s| &s.views_job, move |shared| {
+    coalesced(shared, "views", |s| &s.views_job, move |shared| {
         // Your accounts first, while none is listed yet: the Porch below reads all the mail,
         // a minute and more on a slow disk, and Accounts said "No account yet" meanwhile (issue #6).
         let accounts = accounts_view(shared);
@@ -5482,6 +5501,7 @@ pub(crate) fn show(qt: &QtThread, shared: &Arc<Shared>) {
                 *shown = views.shown;
             }
             sioul.as_mut().set_porch(QString::from(&views.porch));
+            crate::perf::filled(&shared.start, crate::perf::View::Porch, false);
             sioul.as_mut().set_budgets(QString::from(&views.budgets));
             sioul.as_mut().set_accounts(QString::from(&views.accounts));
             sioul.as_mut().set_blocked(QString::from(&views.blocked));
@@ -6568,6 +6588,7 @@ impl qobject::Sioul {
     }
 
     fn start(mut self: Pin<&mut Self>) {
+        let began = std::time::Instant::now();
         // Each kind of object said changed by the one place that writes it: the views hear it (changes.rs).
         crate::changes::listen(&self.qt_thread(), &self.shared());
         // What another program changes (the command line, the agents' tools), by its stamps; what an
@@ -6684,6 +6705,8 @@ impl qobject::Sioul {
         crate::remind::keep_watching();
         // The languages your mail is written in: decided once, a new one offered (languages.rs).
         crate::languages::start(&qt);
+        // What the start held the window's thread for, before its first frame (docs/building.md, "Timing lines").
+        eprintln!("sioul-perf: start: {} ms on the window's thread", began.elapsed().as_millis());
         // Mail fetched before Sioul checked senders itself is checked once,
         // quietly; the checks ask DNS, so not in a demo.
         if offline() {
@@ -8793,6 +8816,12 @@ impl qobject::Sioul {
 
     fn mark(&self, what: &QString) {
         crate::timing(&what.to_string());
+    }
+
+    fn shown(&self, what: &QString) {
+        if let Some(view) = crate::perf::View::from_word(&what.to_string()) {
+            crate::perf::drawn(&self.shared().start, view);
+        }
     }
 
     fn phone_accounts(&self) -> bool {

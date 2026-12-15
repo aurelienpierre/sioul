@@ -346,6 +346,43 @@ SioulWindow {
             sitesWarm.start()
             window.loadTray()
         }
+        // The first page's views drawn, at the frame after they were filled: what you waited
+        // for, said once from the last view this device kept and once fresh (perf.rs).
+        if (window.toDraw.length > 0) {
+            for (const what of window.toDraw)
+                sioul.shown(what)
+            window.toDraw = []
+        }
+    }
+    // The views filled since the last frame, for their line at the next (`onFrameSwapped`), in
+    // the first minute only, and only those the page in view shows.
+    property var toDraw: []
+    property bool startTimed: true
+    function filledNow(what, page) {
+        if (window.startTimed && window.page === page && window.toDraw.indexOf(what) < 0)
+            window.toDraw = window.toDraw.concat([what])
+    }
+    Timer {
+        interval: 60000
+        running: window.startTimed
+        onTriggered: window.startTimed = false
+    }
+    Connections {
+        target: sioul
+        enabled: window.startTimed
+
+        function onPorchChanged() {
+            window.filledNow("porch", 0)
+        }
+        function onOverlapsChanged() {
+            window.filledNow("overlaps", 0)
+        }
+        function onTasksChanged() {
+            window.filledNow("tasks", 1)
+        }
+        function onAgendaChanged() {
+            window.filledNow("agenda", 4)
+        }
     }
     // Sites kept open (their notifications) live in the Sites page: made a
     // moment after the window shows, when there are such sites. Not on

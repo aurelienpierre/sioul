@@ -182,9 +182,10 @@ fn page_with(shared: &Shared, id: &str, plan: Option<&Plan>) -> String {
 /// mailbox index), which on a slow computer with a sealed profile held the
 /// window for minutes (8 December 2026, Windows). JSON: {open, rows, filter,
 /// shown, routes, profile}; the page keeps what it showed until then.
+#[track_caller]
 pub(crate) fn show_page(qt: &QtThread, shared: &Arc<Shared>) {
     let qt = qt.clone();
-    crate::backend::coalesced(shared, |s| &s.projects_job, move |shared| {
+    crate::backend::coalesced(shared, "projects", |s| &s.projects_job, move |shared| {
         let open = shared.projects_asked.lock().map(|a| a.clone()).unwrap_or_default();
         let view = page_view(shared, &open);
         let _ = qt.queue(move |mut sioul| sioul.as_mut().set_projects_view(cxx_qt_lib::QString::from(&view)));
@@ -424,9 +425,10 @@ pub(crate) fn change_line(qt: &QtThread, shared: &Arc<Shared>, uri: &str, shown:
 /// thread (each stretch's area once a reading, but its files and tasks read
 /// all the same), then shown (`time_view`): one run at a time, the newest
 /// asked last.
+#[track_caller]
 pub(crate) fn show_time(qt: &QtThread, shared: &Arc<Shared>) {
     let qt = qt.clone();
-    crate::backend::coalesced(shared, |s| &s.time_job, move |shared| {
+    crate::backend::coalesced(shared, "time", |s| &s.time_job, move |shared| {
         let (period, anchor, project) = shared.time_asked.lock().map(|a| a.clone()).unwrap_or_default();
         let view = time(shared, &period, &anchor, &project);
         let _ = qt.queue(move |mut sioul| sioul.as_mut().set_time_view(cxx_qt_lib::QString::from(&view)));

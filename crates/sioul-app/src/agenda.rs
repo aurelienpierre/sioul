@@ -1872,9 +1872,10 @@ fn run(shared: &Shared) -> Run {
 /// Makes the overlaps of the next two weeks at every run, for the Porch, and
 /// the agenda's days once they are wanted (`days_wanted`), on a thread, then
 /// shows them: whenever the plan or a calendar changes.
+#[track_caller]
 pub(crate) fn show_agenda(qt: &QtThread, shared: &Arc<Shared>) {
     let qt = qt.clone();
-    crate::backend::coalesced(shared, |s| &s.agenda_job, move |shared| {
+    crate::backend::coalesced(shared, "agenda", |s| &s.agenda_job, move |shared| {
         // A kept filter on agendas that are gone (a chosen set none of whose agendas is
         // left) is dropped first, and said once: the full views showed nothing, while the
         // filter named none of what it applied (0c, 13 December 2026).
@@ -1897,10 +1898,12 @@ pub(crate) fn show_agenda(qt: &QtThread, shared: &Arc<Shared>) {
             {
                 shared.agenda_prefilled.store(true, Ordering::Relaxed);
                 sioul.as_mut().set_agenda(QString::from(agenda));
+                crate::perf::filled(&shared.start, crate::perf::View::Agenda, false);
             }
             let shared = sioul.shared();
             if shared.agenda_generation.load(Ordering::Relaxed) == generation && shared.agenda_shown_generation.fetch_max(generation, Ordering::Relaxed) <= generation {
                 sioul.as_mut().set_overlaps(QString::from(&overlaps));
+                crate::perf::filled(&shared.start, crate::perf::View::Overlaps, false);
             }
         });
     });

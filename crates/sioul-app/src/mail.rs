@@ -953,10 +953,11 @@ pub(crate) fn folder_cards(account: &Account, folders: &[Folder], folder: &Folde
 const STEP_PAUSE: Duration = Duration::from_millis(150);
 
 /// Computes the mail page on a thread and shows it, unless a newer one came first.
+#[track_caller]
 pub(crate) fn show_mail(qt: &QtThread, shared: &Arc<Shared>) {
     crate::mailsearch::changed(qt, shared);
     let qt = qt.clone();
-    crate::backend::coalesced(shared, |s| &s.mail_job, move |shared| show_mail_here(&qt, shared));
+    crate::backend::coalesced(shared, "mail", |s| &s.mail_job, move |shared| show_mail_here(&qt, shared));
 }
 
 /// The mail page computed on this thread, and shown unless a newer one came

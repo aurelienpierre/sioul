@@ -218,6 +218,8 @@ mod outside;
 mod papers;
 mod persons;
 mod payments;
+// What the person waits for at the start, measured: the first page's views and the jobs' runs (`sioul-perf` lines).
+mod perf;
 mod pauses;
 mod phonecard;
 mod phonemsgs;
@@ -800,11 +802,13 @@ pub fn run() -> i32 {
         sioul_quit_on_signals()
     };
     desktop::icons();
+    timing("the icons set");
     // This thread is the window's from here: each read of what Sioul keeps
     // that it still makes is counted (docs/store.md, "Threads"), and said
     // with SIOUL_STORE_WINDOW=1, so that none is left on it.
     sioul_core::sealed::mark_window_thread();
     after_store();
+    timing("the store's upkeep at start done");
     crate::spawn_named("sioul-app", read_ahead);
     crash::step("window");
     let mut engine = QQmlApplicationEngine::new();

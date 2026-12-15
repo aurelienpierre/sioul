@@ -969,13 +969,14 @@ pub(crate) fn move_task(qt: &QtThread, shared: &Arc<Shared>, uid: &str, list: &s
 }
 
 /// Reads everything again, computes the task and notes pages on a thread, and shows them.
+#[track_caller]
 pub(crate) fn show_work(qt: &QtThread, shared: &Arc<Shared>) {
     shared.asked.work_now();
     replan_asked(shared);
     tell_replan_due(qt);
     shared.work_replan.store(true, Ordering::SeqCst);
     let qt = qt.clone();
-    crate::backend::coalesced(shared, |s| &s.work_job, move |shared| {
+    crate::backend::coalesced(shared, "tasks", |s| &s.work_job, move |shared| {
         work_run(&qt, shared);
         // Its own writes (the slots of time for you) are shown by this very run: no settle after them.
         shared.asked.work_now();
@@ -989,10 +990,11 @@ pub(crate) fn show_work(qt: &QtThread, shared: &Arc<Shared>) {
 /// today, at each five minutes' turn of the window's clock and when Sioul
 /// comes back. With no plan of today, or one older than a write: the plan is
 /// made again instead.
+#[track_caller]
 pub(crate) fn relay_today(qt: &QtThread, shared: &Arc<Shared>) {
     shared.work_relay.store(true, Ordering::SeqCst);
     let qt = qt.clone();
-    crate::backend::coalesced(shared, |s| &s.work_job, move |shared| {
+    crate::backend::coalesced(shared, "tasks", |s| &s.work_job, move |shared| {
         work_run(&qt, shared);
         // Its own writes (the slots of time for you) are shown by this very run: no settle after them.
         shared.asked.work_now();
@@ -1113,8 +1115,10 @@ fn replan_now(qt: &QtThread, shared: &Arc<Shared>) {
         let state = drop_vanished_filter(&qt, &shared, &fresh.tasks);
         let planning = std::time::Instant::now();
         let desk = Desk::new(fresh, &shared);
+        let planned_in = planning.elapsed();
         // Counts and times only (docs/building.md, "Timing lines").
-        eprintln!("sioul-perf: plan: {} tasks planned in {} ms, after everything read in {} ms", desk.loaded.tasks.len(), planning.elapsed().as_millis(), read_in.as_millis());
+        eprintln!("sioul-perf: plan: {} tasks planned in {} ms, after everything read in {} ms", desk.loaded.tasks.len(), planned_in.as_millis(), read_in.as_millis());
+        let upkeeping = std::time::Instant::now();
         // What changed elsewhere in the blocks set right, a time given by a drag before them made one:
         // laid again then, at once (`blocks::upkeep`; nothing written when nothing differs).
         if crate::blocks::upkeep(&shared, &desk.loaded.tasks, &sioul_core::zone::now()) {
@@ -1167,6 +1171,8 @@ fn replan_now(qt: &QtThread, shared: &Arc<Shared>) {
         }
         // The phone's home screen card: the next step as each coming time will have it (homecard.rs).
         crate::homecard::plan_seen(&desk.loaded, &desk.plan, &desk.today, &desk.spent, &desk.stopped);
+        let upkept_in = upkeeping.elapsed();
+        let viewing = std::time::Instant::now();
         // The one agenda filter of every view (several agendas): a list it leaves out now is in no view here.
         let agendas = crate::agenda::filter_now();
         // Now and the day are yours alone: theirs, asked, show in the full views only.
@@ -1215,6 +1221,7 @@ fn replan_now(qt: &QtThread, shared: &Arc<Shared>) {
         };
         let tasks_json = crate::backend::json(&shown);
         drop(shown);
+        let viewed_in = viewing.elapsed();
         // The plan and today as laid, for the agenda, a task's card and `laid`: published before
         // the window hears of the change, so that what it reads then is this plan.
         let desk = Arc::new(desk);
@@ -1240,12 +1247,15 @@ fn replan_now(qt: &QtThread, shared: &Arc<Shared>) {
         let focus_json = focus_json(&desk);
         // The time running, in the system's notifications as in the focus window.
         crate::timenote::follow(&qt, shared);
+        // Where the run's time went, the tasks' lists sent to the window at its end (docs/building.md, "Timing lines").
+        eprintln!("{}", plan_run_line([read_in, planned_in, upkept_in, viewed_in], began.elapsed()));
         let _ = qt.queue(move |mut sioul| {
             // Only the newest (see `backend::show`).
             if sioul.shared().work_generation.load(Ordering::Relaxed) != generation || sioul.shared().work_shown_generation.fetch_max(generation, Ordering::Relaxed) > generation {
                 return;
             }
             sioul.as_mut().set_tasks(QString::from(&tasks_json));
+            crate::perf::filled(&sioul.shared().start, crate::perf::View::Tasks, false);
             if focus_still_newest(focus_seen, sioul.shared().focus_said.load(Ordering::SeqCst)) {
                 sioul.as_mut().set_focus_session(QString::from(&focus_json));
             }
@@ -1255,6 +1265,21 @@ fn replan_now(qt: &QtThread, shared: &Arc<Shared>) {
             sioul.as_mut().ties_read();
         });
     }
+}
+
+/// One re-plan's timing line (`replan_now`): the read, the plan, the
+/// upkeeps written after it (moves, closings, children, supplies, the
+/// availability's mirrors), the pages' views made, and when the tasks'
+/// lists went to the window after the run began. Times only.
+fn plan_run_line([read, planned, upkept, viewed]: [std::time::Duration; 4], sent: std::time::Duration) -> String {
+    format!(
+        "sioul-perf: plan run: read {} ms, planned {} ms, upkeep {} ms, views {} ms; the tasks' lists sent {} ms after the run began",
+        read.as_millis(),
+        planned.as_millis(),
+        upkept.as_millis(),
+        viewed.as_millis(),
+        sent.as_millis()
+    )
 }
 
 /// The plan's first step when work comes back: in words, and its task.
@@ -4959,5 +4984,16 @@ mod tests {
         let plan_after = counter.load(Ordering::SeqCst);
         assert!(focus_still_newest(plan_after, counter.load(Ordering::SeqCst)));
         assert!(start < pause && pause < stop, "each answer has a number of its own");
+    }
+
+    /// The re-plan's timing line says where its time went, in order, and
+    /// when the tasks' lists were sent: times only (docs/building.md).
+    #[test]
+    fn the_plan_run_s_line_says_its_steps() {
+        let ms = std::time::Duration::from_millis;
+        assert_eq!(
+            plan_run_line([ms(420), ms(130), ms(65), ms(40)], ms(700)),
+            "sioul-perf: plan run: read 420 ms, planned 130 ms, upkeep 65 ms, views 40 ms; the tasks' lists sent 700 ms after the run began"
+        );
     }
 }

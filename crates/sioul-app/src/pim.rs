@@ -56,11 +56,12 @@ impl Default for PimState {
 
 /// Computes the contacts on a thread and shows them; the agenda follows in
 /// its own job (`agenda::show_agenda`), from the same change.
+#[track_caller]
 pub(crate) fn show_pim(qt: &QtThread, shared: &Arc<Shared>) {
     shared.asked.pim_now();
     crate::agenda::show_agenda(qt, shared);
     let qt = qt.clone();
-    crate::backend::coalesced(shared, |s| &s.pim_job, move |shared| {
+    crate::backend::coalesced(shared, "contacts", |s| &s.pim_job, move |shared| {
         let generation = shared.pim_generation.fetch_add(1, Ordering::Relaxed) + 1;
         let state = shared.pim.lock().map(|s| s.clone()).unwrap_or_default();
         let (removed, skipped) = mail::hidden_pim(shared);
