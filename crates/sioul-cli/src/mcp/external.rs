@@ -31,15 +31,46 @@ fn project_of(found: &Ties) -> Vec<String> {
     found.project.one().map(|a| links::id_of(a)).into_iter().collect()
 }
 
+/// Every client an external invoice may be for, by id: the one tied (by
+/// the person or a rule), each offered (by proof or a name), the one its
+/// customer's proof names and the one a rule found, even where the person
+/// said "not this one" since: whatever the presets did or did not do yet.
+fn clients_of(record: &external::Record, found: &Ties, world: &World) -> std::collections::BTreeSet<String> {
+    let address = record.address();
+    let mut clients: std::collections::BTreeSet<String> = match &found.client {
+        Tie::Hand(one) | Tie::Found(one) => [one.clone()].into(),
+        Tie::Offered(all) => all.iter().cloned().collect(),
+        Tie::None => Default::default(),
+    };
+    clients.extend(ties::proven_client(record, world));
+    clients.extend(world.hand_client.get(&address).cloned());
+    let prefix = sioul_core::clients::address::PREFIX;
+    clients.extend(world.found.get(&address).into_iter().flatten().filter_map(|a| a.strip_prefix(prefix)).map(str::to_string));
+    clients
+}
+
 /// Whether an agent may read and write it: its address not kept, every
-/// project it is in open (none: while things outside projects are open), its
-/// client's file holding no health mark.
-fn allowed(consent: &Consent, record: &external::Record, found: &Ties) -> bool {
+/// project it is in open (none: while things outside projects are open),
+/// and no client it may be for holding a health mark in its file: tied,
+/// found by its customer's card or only offered, the presets on or off
+/// (`clients_of`), nor the client holding the card it bills.
+fn allowed(consent: &Consent, record: &external::Record, found: &Ties, world: &World) -> bool {
+    let opening = sioul_core::clients::door::opening();
+    allowed_by(consent, record, found, world, &|reference, card| sioul_core::clients::protect::health_at_issue(&opening, reference, card, None))
+}
+
+/// `allowed`, the health of a client asked of `health` (a client's address
+/// and no card, or no address and a card's UID: `protect::health_at_issue`).
+fn allowed_by(consent: &Consent, record: &external::Record, found: &Ties, world: &World, health: &dyn Fn(&str, &str) -> bool) -> bool {
     let address = record.address();
     let mut projects: Vec<String> = project_of(found);
     projects.extend(consent.projects_of(&address));
-    let health = found.client.one().is_some_and(|id| sioul_core::clients::protect::health_at_issue(&sioul_core::clients::door::opening(), &sioul_core::clients::address::client_uri(id), "", None));
-    consent.allows(&address) && consent.allows_projects(projects.iter().map(String::as_str)) && !health
+    if !consent.allows(&address) || !consent.allows_projects(projects.iter().map(String::as_str)) {
+        return false;
+    }
+    let card = (!found.contact.is_empty()).then(|| found.contact.clone()).or_else(|| world.cards.get(&record.customer).cloned());
+    let marked = clients_of(record, found, world).iter().any(|id| health(&sioul_core::clients::address::client_uri(id), "")) || card.is_some_and(|card| health("", &card));
+    !marked
 }
 
 /// Every external invoice with its ties, as the world says now.
@@ -146,13 +177,13 @@ pub fn external_invoices(s: &Session, args: &Args) -> Result<Answer, String> {
     let lives = invoice::lives::Lives::load(&invoice::folder());
     if let Some(address) = args.text("address")? {
         let (record, found) = all.iter().find(|(r, _)| r.address() == address).ok_or_else(|| format!("Sioul keeps no external invoice at “{}”: external_invoices lists them.", crate::one_line(&address)))?;
-        if !allowed(&consent, record, found) {
+        if !allowed(&consent, record, found, &world) {
             return Err(access::kept("This invoice"));
         }
         let fields = fields_of(record, found, &world, &lives);
         return Ok(Answer { text: line_of(s, record), data: json!({ "fields": fields }) });
     }
-    let shown: Vec<&(external::Record, Ties)> = all.iter().filter(|(r, t)| allowed(&consent, r, t)).collect();
+    let shown: Vec<&(external::Record, Ties)> = all.iter().filter(|(r, t)| allowed(&consent, r, t, &world)).collect();
     let kept = all.len() - shown.len();
     let mut lines: Vec<String> = shown.iter().map(|(r, _)| line_of(s, r)).collect();
     if lines.is_empty() && kept == 0 {
@@ -185,7 +216,7 @@ pub fn update_external_invoice(s: &Session, args: &Args) -> Result<Answer, Strin
     let consent = access::of(s, &loaded);
     let (all, world) = read_all(s, &loaded);
     let (record, found) = all.iter().find(|(r, _)| r.address() == address).ok_or_else(|| format!("Sioul keeps no external invoice at “{}”: external_invoices lists them.", crate::one_line(&address)))?;
-    if !allowed(&consent, record, found) {
+    if !allowed(&consent, record, found, &world) {
         return Err(access::kept("This invoice"));
     }
     let source = sioul_core::extensions::category(&record.extension);
@@ -285,4 +316,72 @@ pub fn update_external_invoice(s: &Session, args: &Args) -> Result<Answer, Strin
     }
     let written: Vec<&str> = fields.keys().filter(|k| writable.contains(k)).map(String::as_str).collect();
     Ok(Answer { text: if written.is_empty() { "Nothing to change.".into() } else { format!("Written: {}. Said in Sioul's window with Undo.", written.join(", ")) }, data: json!({ "address": address, "written": written }) })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use sioul_core::invoice::external::ties::Client;
+
+    /// The invoice of the tests: billed by the service to the customer whose mark is `mark-1`.
+    fn invoice() -> external::Record {
+        external::Record { extension: "zz-ledger".into(), key: "0123456789abcdef0123456789abcdef".into(), id: "1001".into(), number: "F-0042".into(), date: "2026-11-20".into(), customer: "mark-1".into(), customer_name: "North Studio".into(), ..Default::default() }
+    }
+
+    /// The client whose file holds a health mark, North Studio, holding the customer's card.
+    fn world() -> World {
+        World { clients: vec![Client { id: "c-care".into(), name: "North Studio".into(), cards: vec!["card-1".into()], mark: String::new() }], cards: [("mark-1".to_string(), "card-1".to_string())].into(), ..World::default() }
+    }
+
+    /// The health of the tests: c-care's file is marked, by its address or by its card.
+    fn marked(reference: &str, card: &str) -> bool {
+        reference == "sioul:client/c-care" || card == "card-1"
+    }
+
+    /// Agents never get the invoice of a health-marked client (the review of
+    /// 15 December 2026, S2), whatever the presets did: the client tied by a
+    /// rule, only offered by its customer's card because the preset is off or
+    /// has not run yet, offered by a name alone, or said "not this one"
+    /// since; nor through the card it bills alone. Another client's invoice
+    /// stays open.
+    #[test]
+    fn a_health_marked_client_s_invoice_is_kept_from_agents_tied_proven_or_offered() {
+        let open = Consent::new(&[], true);
+        let record = invoice();
+        let address = record.address();
+        // The preset off: nothing tied, the client proven by the customer's card is only offered.
+        let off = world();
+        let found = ties::ties(&record, &off, &[], None);
+        assert_eq!(found.client, Tie::Offered(vec!["c-care".into()]), "the preset off: offered, not tied");
+        assert!(!allowed_by(&open, &record, &found, &off, &marked), "proven and offered: kept");
+        assert!(allowed_by(&open, &record, &found, &off, &|_, _| false), "no health mark: open");
+        // The card alone tells it: the client's own address unknown to the health check.
+        assert!(!allowed_by(&open, &record, &found, &off, &|_, card| card == "card-1"), "by the card it bills");
+        // Tied by the preset.
+        let mut tied = world();
+        tied.found.insert(address.clone(), vec!["sioul:client/c-care".into()]);
+        let found = ties::ties(&record, &tied, &[], None);
+        assert_eq!(found.client, Tie::Found("c-care".into()));
+        assert!(!allowed_by(&open, &record, &found, &tied, &marked));
+        // Offered by a name alone: no card bound to the customer.
+        let named = World { cards: Default::default(), clients: vec![Client { id: "c-care".into(), name: "North Studio".into(), cards: Vec::new(), mark: String::new() }], ..World::default() };
+        let found = ties::ties(&record, &named, &[], None);
+        assert_eq!(found.client, Tie::Offered(vec!["c-care".into()]), "a name offers");
+        assert!(!allowed_by(&open, &record, &found, &named, &|reference, _| reference == "sioul:client/c-care"));
+        // "Not this one" said of the client the rule found: the card still names it, still kept.
+        let mut refused = tied.clone();
+        refused.refused.insert((address.clone(), "sioul:client/c-care".into()));
+        let found = ties::ties(&record, &refused, &[], None);
+        assert_eq!(found.client, Tie::None);
+        assert!(!allowed_by(&open, &record, &found, &refused, &|reference, _| reference == "sioul:client/c-care"));
+        // Tied by the person.
+        let mut hand = World::default();
+        hand.hand_client.insert(address.clone(), "c-care".into());
+        let found = ties::ties(&record, &hand, &[], None);
+        assert!(!allowed_by(&open, &record, &found, &hand, &marked));
+        // Another client, unmarked: open.
+        let other = World { clients: vec![Client { id: "c-other".into(), name: "South Studio".into(), cards: vec!["card-2".into()], mark: String::new() }], cards: [("mark-1".to_string(), "card-2".to_string())].into(), ..World::default() };
+        let found = ties::ties(&record, &other, &[], None);
+        assert!(allowed_by(&open, &record, &found, &other, &marked), "{found:?}");
+    }
 }
