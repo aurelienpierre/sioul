@@ -3380,9 +3380,10 @@ fn fetch_wanted_into_copy(server: &Server, memory: &Path, folder: &Path, (own, a
 /// advisory lock on its own open file, so that threads of one process take
 /// it in turn and wait for it: docs/store.md, "Locks"); a file under a
 /// megabyte is sealed at each write, a larger one held in memory by its
-/// handle until its sync; no lock is held while the network is read. No thread holds another lock of the store meanwhile
-/// (the step's own locks are its thread's), and only the step's thread puts
-/// the files in their places (`place_fetched`). Tested with a store:
+/// handle until its sync; no lock is held while the network is read. No
+/// thread holds another lock of the store meanwhile (the step's own locks
+/// are its thread's), and only the step's thread puts the files in their
+/// places (`place_fetched`). Tested with a store:
 /// `sealed_files_fetched_side_by_side_into_a_sealed_store_open_whole`.
 const FETCHED_AT_ONCE: usize = 4;
 
