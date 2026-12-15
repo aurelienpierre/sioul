@@ -242,6 +242,20 @@ Item {
             compare(calls("hours")[0], ["hours", "cloud", true])
         }
 
+        // Times for you (docs/areas.md, "Time for you"): each availability's switch, shown once
+        // one is set, on unless switched off; switched off, saved for that availability alone.
+        function test_times_for_you_count_as_busy_by_a_switch() {
+            const none = make()
+            compare(root.named(none, "availabilityForYou").filter(c => c.visible).length, 0, "none set: no switch")
+            mock.shown = Object.assign({}, root.view, { for_you_set: true })
+            const setup = make()
+            const box = root.named(setup, "availabilityForYou").filter(c => c.visible)[0]
+            compare(box.text, "availability-for-you")
+            verify(box.checked, "on unless switched off")
+            mouseClick(box)
+            compare(calls("save")[0], ["save", { id: "a1", for_you: false }])
+        }
+
         // Changed elsewhere (a sync, another device, a server's answer): read again.
         function test_a_change_elsewhere_is_read_again() {
             make()

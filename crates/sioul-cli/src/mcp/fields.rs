@@ -311,6 +311,7 @@ const EVENT_NAMED_UPDATE: &[(&str, &[&str])] = &[
     ("margins", &["before", "after"]),
     ("calendar", &["calendar"]),
     ("clock", &["clock"]),
+    ("for_you", &["for_you"]),
 ];
 
 /// Each field with the named arguments of `add_event` that say it too.
@@ -325,6 +326,7 @@ const EVENT_NAMED_ADD: &[(&str, &[&str])] = &[
     ("every", &["every"]),
     ("calendar", &["calendar"]),
     ("clock", &["clock"]),
+    ("for_you", &["for_you"]),
 ];
 
 /// Refuses a field given in `fields` that a named argument given says too:
@@ -624,6 +626,8 @@ pub(super) fn event_record(s: &Session, consent: &Consent, world: &World, found:
     };
     record.insert("clock".into(), json!(clock));
     record.insert("busy".into(), json!(shown.busy));
+    // Said false too: its form writes it only when true.
+    record.insert("for_you".into(), json!(shown.for_you));
     let zone = sioul_core::zone::current();
     let reference = agenda::event_ref(&found.text, &found.path.display().to_string(), &zone).unwrap_or_default();
     for field in table::table("event").unwrap_or_default().into_iter().filter(|f| !f.in_form && f.access != Access::Internal) {
@@ -684,7 +688,7 @@ impl EventAsked {
 
 /// The fields of a meeting with others that the person's own file holds
 /// (`own_time`), never the meeting's: the only ones written for one.
-pub(super) const OWN_TIME: &[&str] = &["margins", "demands", "remind"];
+pub(super) const OWN_TIME: &[&str] = &["margins", "demands", "remind", "for_you"];
 
 /// The fields of an event written through an argument of their own.
 const EVENT_ARGUMENTS: &[&str] = &["calendar"];

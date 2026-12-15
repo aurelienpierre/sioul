@@ -46,6 +46,11 @@ pub enum Kind {
     /// Days off: from a day to another.
     #[serde(rename = "timeoff")]
     TimeOff,
+    /// Times for you (`for_you::ForYou`): each from an hour to an hour on
+    /// the days ticked, with the person's words if they want, its notice
+    /// before and at its opening, and what its words open.
+    #[serde(rename = "foryou")]
+    ForYou,
     /// Addresses and @domains, one per row.
     Senders,
     /// Words, one per row.
@@ -930,6 +935,10 @@ pub fn for_view(view: &str, config: &Config, tr: &Translator, lists: &[(String, 
             let of = |kind: &str| config.windows.iter().filter(|w| w.kind() == kind).cloned().collect::<Vec<_>>();
             b.push("window", "windows", Kind::Windows, week(&of("work")));
             b.push("window.admin", "windows-admin", Kind::Windows, week(&of("admin")));
+            // Time for you (docs/areas.md, "Time for you"): a third part under the two weeks,
+            // what is kept for you; leisure stays every other time.
+            b.group = tr.text("capacity-gain-slot", None);
+            b.push("for_you", "for-you", Kind::ForYou, SettingValue::ForYou(config.for_you.clone()));
             // The usual meals, naps and night, under their own heading: every page reads
             // the time now (docs/health.md). Kept in the health file, never in this one.
             b.group = tr.text("needs-title", None);
@@ -1468,6 +1477,7 @@ pub fn rebase(shown: &SettingValue, value: &SettingValue, current: &SettingValue
         (V::Ints(none), V::Texts(_)) if none.is_empty() => V::Texts(Vec::new()),
         (V::Ints(none), V::Windows(_)) if none.is_empty() => V::Windows(Vec::new()),
         (V::Ints(none), V::TimeOff(_)) if none.is_empty() => V::TimeOff(Vec::new()),
+        (V::Ints(none), V::ForYou(_)) if none.is_empty() => V::ForYou(Vec::new()),
         (V::Ints(none), V::Routes(_)) if none.is_empty() => V::Routes(Vec::new()),
         _ => v.clone(),
     };
@@ -1477,6 +1487,7 @@ pub fn rebase(shown: &SettingValue, value: &SettingValue, current: &SettingValue
         (V::Ints(s), V::Ints(v), V::Ints(c)) => V::Ints(rebased(s, v, c)),
         (V::Windows(s), V::Windows(v), V::Windows(c)) => V::Windows(rebased_by(s, v, c, window_ids, false)),
         (V::TimeOff(s), V::TimeOff(v), V::TimeOff(c)) => V::TimeOff(rebased_by(s, v, c, |days| days.iter().map(|d| Some(d.id.clone()).filter(|id| !id.is_empty())).collect(), true)),
+        (V::ForYou(s), V::ForYou(v), V::ForYou(c)) => V::ForYou(rebased_by(s, v, c, |list| list.iter().map(|f| Some(f.id.clone()).filter(|id| !id.is_empty())).collect(), true)),
         (V::Routes(s), V::Routes(v), V::Routes(c)) => V::Routes(rebased_by_as(s, v, c, |routes| routes.iter().map(|r| Some(r.id.clone()).filter(|id| !id.is_empty())).collect(), true, &same_route)),
         _ => value,
     }
@@ -1945,7 +1956,7 @@ mod tests {
             parameters,
             vec![
                 // colour: "screen_colours" and "calmer_colours" are the Sites page's (below).
-                "language", "theme", "places_named", "passwords_shown", "reading.family", "reading.size", "reading.spacing", "device_kind", "plain.carry", "plain.account", "agenda.time_zone", "window", "window.admin", "needs", "time_off", "reminders.mail", "reminders.mail_newsletters", "reminders.gather", "notices.informative_minutes", "reminders.gathered", "free_time.nothing",
+                "language", "theme", "places_named", "passwords_shown", "reading.family", "reading.size", "reading.spacing", "device_kind", "plain.carry", "plain.account", "agenda.time_zone", "window", "window.admin", "for_you", "needs", "time_off", "reminders.mail", "reminders.mail_newsletters", "reminders.gather", "notices.informative_minutes", "reminders.gathered", "free_time.nothing",
                 "dnd.button", "dnd.focus", "dnd.pauses", "dnd.sleep", "reminders.asked_days", "reminders_closed",
                 "free_time.moves", "free_time.latest_after", "free_time.movement", "pause.helps", "pause.grounding", "pause.breathing", "pause.pace", "pause.after", "pause.country", "invoice",
                 "invoice.folder", "invoice.rate", "mcp.outside_projects", "mcp.texts", "mcp.spam"
@@ -1979,7 +1990,7 @@ mod tests {
         let hours: Vec<(String, Kind, String)> = for_view("parameters", &config, &tr, &[], None).into_iter().filter(|s| s.section == "hours").map(|s| (s.key, s.kind, s.group)).collect();
         assert_eq!(
             hours,
-            [("agenda.time_zone", Kind::Zone, ""), ("window", Kind::Windows, "Working hours and quiet time"), ("window.admin", Kind::Windows, "Working hours and quiet time"), ("needs", Kind::Needs, "Meals, rest and sleep"), ("time_off", Kind::TimeOff, "Vacations and holidays")].map(|(k, kind, g)| (k.to_string(), kind, g.to_string()))
+            [("agenda.time_zone", Kind::Zone, ""), ("window", Kind::Windows, "Working hours and quiet time"), ("window.admin", Kind::Windows, "Working hours and quiet time"), ("for_you", Kind::ForYou, "Time for you"), ("needs", Kind::Needs, "Meals, rest and sleep"), ("time_off", Kind::TimeOff, "Vacations and holidays")].map(|(k, kind, g)| (k.to_string(), kind, g.to_string()))
         );
         // What reaches you: its switches in their own tab; the matrix is the tab's (`attention::grid`), no setting of it here.
         let attention: Vec<Setting> = for_view("parameters", &config, &tr, &[], None).into_iter().filter(|s| s.section == "attention").collect();

@@ -77,7 +77,7 @@ Item {
             "/c/lea/swim.ics": { id: "event:c/lea/swim.ics", key: "/c/lea/swim.ics", uid: "swim", start: 4000010000, end: 4000013600, all_day: false, summary: "Swimming", when: "Monday · 11:46 – 12:46", before: 0, after: 0, location: "Pool", calendar: "Léa", color: null, recurring: false, cancelled: false, tentative: false, read_only: false, with_others: false, task: "", list: "", notes: "", organizer: "", attendees: [], why: "",
                 child: { kind: "activity", kinds: [{ id: "activity", label: "holder-kind-activity" }, { id: "dentist", label: "holder-kind-dentist" }], state: "nobody", line: "holder-line-nobody", back: "", other: "Sam", proposal: "other", why: "holder-why-custody", busy: "holder-busy", writable: true } },
             // A meeting with others, to be confirmed, at a place with its point (the event card, 5 November 2026).
-            "/c/review.ics": { id: "event:c/review.ics", key: "/c/review.ics", uid: "review", start: 4000260000, end: 4000263600, all_day: false, summary: "Review", when: "Thursday · 09:00 – 10:00", before: 0, after: 0, location: "Rue Blanche", calendar: "Work", color: null, recurring: false, cancelled: false, tentative: true, read_only: false, with_others: true, task: "", list: "", notes: "", organizer: "Chair", attendees: [], why: "", status: "tentative", own_answer: "needs-action", geo: "48.880000;2.330000",
+            "/c/review.ics": { id: "event:c/review.ics", key: "/c/review.ics", uid: "review", start: 4000260000, end: 4000263600, all_day: false, summary: "Review", when: "Thursday · 09:00 – 10:00", before: 0, after: 0, location: "Rue Blanche", calendar: "Work", color: null, recurring: false, cancelled: false, tentative: true, read_only: false, with_others: true, task: "", list: "", notes: "", organizer: "Chair", attendees: [], why: "", status: "tentative", own_answer: "needs-action", geo: "48.880000;2.330000", for_you: false, for_you_line: "This falls in your time for you (09:00 to 10:30).",
                 people: [{ name: "Chair", address: "chair@example.org", answer: "", organizer: true, optional: false, contact: "", you: false }, { name: "Anne Exemple", address: "anne@example.org", answer: "accepted", organizer: false, optional: false, contact: "/contacts/anne.vcf", you: false }, { name: "bob@example.net", address: "bob@example.net", answer: "needs-action", organizer: false, optional: true, contact: "", you: false }] },
             // A weekly meeting you organize: its status and its times deleted say first who hears of it.
             "/c/planning.ics": { id: "event:c/planning.ics", key: "/c/planning.ics", uid: "planning", start: 4000346400, end: 4000350000, all_day: false, summary: "Planning", when: "Friday · 10:00 – 11:00", before: 0, after: 0, location: "", calendar: "Work", color: null, recurring: true, cancelled: false, tentative: false, read_only: false, with_others: true, organized: true, task: "", list: "", notes: "", organizer: "You", attendees: [], why: "", status: "confirmed", people: [] },
@@ -121,6 +121,8 @@ Item {
         }
         function keepPoint(label, lat, lon) { mock.calls.push({ what: "keepPoint", label: label, lat: lat, lon: lon }) }
         function zoneName() { return "Europe/Paris" }
+        // The line of a time for you its hours fall in (`for_you::falls_line`): none here.
+        function forYouFalls(start, end, clock) { return "" }
         function clockLine(start, end, clock) { return "" }
         function textWith(key, name, value) { return mock.french && key === "wake-this-nap" ? "Réveil à la fin de cette sieste, à " + value : key + ":" + value }
         // The French sentence of a nap's alarm, the longest of the card's foot.
@@ -449,6 +451,9 @@ Item {
         readonly property var sioulLocale: Qt.locale("en_GB")
         property int agendaAsked: 0
         function openThing(item, fromCard) { shell.opened.push(item) }
+        // Step by step (RoutinePanel.qml): the sequence asked to play.
+        property var played: null
+        function playRoutine(routine) { shell.played = routine }
         function openMail(ref) { shell.opened.push({ kind: "openMail", ref: ref }) }
         function agendaAgain() { shell.agendaAsked += 1 }
         function openPage(kind, key) { shell.opened.push({ kind: kind, key: key }) }
@@ -770,6 +775,9 @@ Item {
             const words = root.all(card, c => typeof c.text === "string" && c.visible).map(c => c.text)
             verify(words.indexOf("event-status-tentative") >= 0, JSON.stringify(words))
             verify(words.indexOf("event-you-needs-action") >= 0)
+            // An invitation whose hours fall in a time for you: said once, nothing answered by itself.
+            compare(root.find(card, "eventCardForYou").text, "This falls in your time for you (09:00 to 10:30).")
+            verify(root.find(card, "eventCardForYou").visible)
             const people = root.all(card, c => c.objectName === "eventCardPerson").map(c => c.text)
             compare(people, ["Chair  ·  event-organizer-role", "Anne Exemple  ·  answer-accepted", "bob@example.net  ·  event-optional  ·  answer-needs-action"])
             const anne = root.all(card, c => c.objectName === "eventCardPerson")[1]
@@ -2012,6 +2020,14 @@ Item {
             const said = root.all(panel, c => c.text === "Asked for Thursday 29 October" && c.visible)[0]
             verify(said && place("taskAppointment") < at(said), "at the top, above what it says of itself")
             verify(!root.find(panel, "taskRowHandle"), "no handle outside Edit")
+            // Its open steps gone through step by step (docs/tasks.md, "Step by step"): nothing written, no timer.
+            shell.played = null
+            const play = root.find(panel, "taskStepByStep")
+            verify(play && play.visible, "offered on a task with steps")
+            compare(play.text, "task-step-by-step")
+            mouseClick(play)
+            verify(shell.played !== null)
+            compare(shell.played.step.map(s => [s.title, s.minutes, s.open]), [["Brush teeth", 0, "sioul:task/s1"], ["Check the bag", 0, "sioul:task/s2"]])
             panel.editing = true
             wait(20)
             compare(root.all(panel, c => c.objectName === "taskRowHandle" && c.visible).filter((c, i, all) => all.indexOf(c) === i).length, 2, "Edit: a handle on each step")

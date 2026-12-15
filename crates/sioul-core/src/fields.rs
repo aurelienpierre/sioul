@@ -161,6 +161,7 @@ const EVENT_FORM: &[FormRule] = &[
     ("margins", ReadWrite, "", "For a meeting with others, in the person's own file (own_time), never in the meeting."),
     ("demands", ReadWrite, "", "For a meeting with others, in the person's own file (own_time), never in the meeting."),
     ("remind", ReadWrite, "", "For a meeting with others, in the person's own file (own_time), never in the meeting."),
+    ("for_you", ReadWrite, "", "Its own line (X-SIOUL-FOR-YOU); for a meeting with others, in the person's own file (own_time), never in the meeting."),
 ];
 
 const MEETING: &str = "A meeting with others is never written here: its server would tell every guest.";

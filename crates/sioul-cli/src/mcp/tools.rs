@@ -1090,19 +1090,29 @@ pub const TOOLS: &[Tool] = &[
     },
     Tool {
         name: "hours",
-        title: "Working and admin hours",
-        description: "Lists the week's working and admin hours, or adds, changes or removes one range of one day (Settings ▸ Hours; a day may hold several ranges); a change changes config.toml as that page does, and is said in Sioul's window with Undo. Only when the person asked for it; say the change first. Leisure is every other time.",
+        title: "Working and admin hours, and time for you",
+        description: "Lists the week's working and admin hours and the times for you, or adds, changes or removes one range of one day (Settings ▸ Hours; a day may hold several ranges); a change changes config.toml as that page does, and is said in Sioul's window with Undo. Times for you (kind for_you) are stretches the person keeps for what they enjoy: added (start, end, and name, days, before, opening, open when given), changed or removed by their id, or changed for one day (action day: date, change move with start and end, off, or back), as the band's menu does. Only when the person asked for it; say the change first. Time for you is the person's own: never propose work in it, never remind them of it, never count it. Leisure is every other time.",
         writes: true,
         idempotent: true,
         open_world: false,
         schema: || {
             object(
                 json!({
-                    "action": { "type": "string", "enum": ["list", "add", "change", "remove"], "description": "List the hours, or add, change or remove one day's." },
-                    "kind": { "type": "string", "enum": ["work", "admin"], "description": "Working hours, or the person's own admin hours." },
+                    "action": { "type": "string", "enum": ["list", "add", "change", "remove", "day", "busy"], "description": "List the hours, or add, change or remove one day's (a time for you by its id); day: one day of a time for you; busy: whether a shared availability counts the times for you as busy." },
+                    "availability": { "type": "string", "description": "For busy: a shared availability's id, as list gives it (for_you_busy)." },
+                    "counts": { "type": "boolean", "description": "For busy: the times for you count as busy in it (said Busy, never why), or not." },
+                    "kind": { "type": "string", "enum": ["work", "admin", "for_you"], "description": "Working hours, the person's own admin hours, or a time for you." },
+                    "id": { "type": "string", "description": "A time for you's id, as list gives it: for change, remove and day." },
+                    "name": { "type": "string", "description": "A time for you's words, the person's own (\"Music\"); empty for none. Never one they did not say." },
+                    "days": { "type": "array", "items": { "type": "string" }, "description": "A time for you's weekdays, monday to sunday; every day when unsaid on add." },
+                    "before": { "type": "boolean", "description": "A time for you: the one notice about the work a quarter of an hour before it (on by default)." },
+                    "opening": { "type": "boolean", "description": "A time for you: a quiet notice at its opening (off by default)." },
+                    "open": { "type": "string", "description": "A time for you: an address its words open (sioul:note/…, sioul:project/…, sioul:task/…, https://…); empty for none." },
+                    "date": { "type": "string", "description": "For day: the day, as 2026-12-12 (today or later)." },
+                    "change": { "type": "string", "enum": ["move", "off", "back"], "description": "For day: moved that day (start, end), taken out of that day, or back at its usual time." },
                     "day": { "type": "string", "description": "monday to sunday." },
-                    "start": { "type": "string", "description": "For add and change: 09:00." },
-                    "end": { "type": "string", "description": "For add and change: 17:00; before start, it ends the next day." },
+                    "start": { "type": "string", "description": "For add and change (and day with move): 09:00." },
+                    "end": { "type": "string", "description": "For add and change (and day with move): 17:00; before start, it ends the next day." },
                     "was": { "type": "string", "description": "For change and remove: the start of the range meant, when the day has several; remove without it takes the whole day off." }
                 }),
                 &["action"],
@@ -1334,6 +1344,7 @@ pub const TOOLS: &[Tool] = &[
                     "timetable": { "type": "boolean", "description": "A leg whose time was read from a timetable: once moved with its appointment, said as not checked." },
                     "step": { "type": "string", "description": "The leg as the time of one of the preparation's open steps (its UID or address), once every device runs a Sioul that keeps such a leg; refused until then." },
                     "fields": super::fields::schema("event"),
+                    "for_you": { "type": "boolean", "description": "It counts as time for you (a guided meditation, a lesson the person enjoys): an appointment all the same, its reminders and guests as they are; while it lasts, work and admin wait. Only when the person said so." },
                 }),
                 &["title", "start"],
             )
@@ -1343,7 +1354,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "update_event",
         title: "Change an event",
-        description: "Changes what is given of one event (nothing else changes), the rest kept as it is (another program's fields too): its title, start and end (a day for a whole day, a time otherwise, in the person's time zone), its clock, place, notes, repeat, reminder, the time kept before and after it, or its calendar, which moves it there through Sioul's move journal (never twice, never lost); `fields` changes any field, as get_event's `fields` gives them, merged over it (how its repeat ends, its pauses, costs and gain, busy or free, its point, status, categories, projects…): a field given as it reads changes nothing, one read only is refused, saying why. A meeting with others never moves, and only the person's own time around it changes (before, after, remind; in `fields`: margins, demands, remind), kept in the person's own file, never in the meeting. Its legs to come move with it unless `legs` says stay; one kept from agents is never written here, counted (legs_kept_back) when its times change, and moves with it at Sioul's next pass whatever `legs` says. Said in Sioul's window with Undo; sent at the next sync. Only when the person asked for it.",
+        description: "Changes what is given of one event (nothing else changes), the rest kept as it is (another program's fields too): its title, start and end (a day for a whole day, a time otherwise, in the person's time zone), its clock, place, notes, repeat, reminder, the time kept before and after it, or its calendar, which moves it there through Sioul's move journal (never twice, never lost), or whether it counts as time for you; `fields` changes any field, as get_event's `fields` gives them, merged over it (how its repeat ends, its pauses, costs and gain, busy or free, its point, status, categories, projects…): a field given as it reads changes nothing, one read only is refused, saying why. A meeting with others never moves, and only the person's own time around it changes (before, after, remind, for_you; in `fields`: margins, demands, remind, for_you), kept in the person's own file, never in the meeting. Its legs to come move with it unless `legs` says stay; one kept from agents is never written here, counted (legs_kept_back) when its times change, and moves with it at Sioul's next pass whatever `legs` says. Said in Sioul's window with Undo; sent at the next sync. Only when the person asked for it.",
         writes: true,
         idempotent: true,
         open_world: false,
@@ -1366,6 +1377,7 @@ pub const TOOLS: &[Tool] = &[
                     "clock": { "type": "string", "description": "The clock the event keeps from now on: UTC, a time zone's name (America/New_York), or local, the person's own; its own kept when unsaid. Its times stay the same instants; those given are in the person's time zone." },
                     "legs": { "type": "string", "enum": ["follow", "stay"], "description": "Its legs when its times change: they move with it (follow, the default; the answer lists them), or stay where they are." },
                     "fields": super::fields::schema("event"),
+                    "for_you": { "type": "boolean", "description": "Whether it counts as time for you: an appointment all the same; while it lasts, work and admin wait. On a meeting with others it is the person's own, as before, after and remind: kept in the person's own file, never in the meeting. Only when the person said so." },
                 }),
                 &["event"],
             )

@@ -252,6 +252,10 @@ pub struct Settings {
     pub shifts: BTreeMap<String, i64>,
     /// Each day's own meals, naps and nights: moved, changed, taken out, added (`with_days`).
     pub needs_days: crate::needs::Days,
+    /// The times for you of the settings (`for_you`), kept free of tasks as
+    /// meals are, and each day's changes to them, by id (`with_for_you`).
+    pub for_you: Vec<crate::for_you::ForYou>,
+    pub for_you_days: BTreeMap<String, String>,
     /// What your record says (`capacity`): ratings, corrected lengths, budgets,
     /// free time, the gain slot. Its default changes nothing.
     pub capacity: crate::capacity::Planning,
@@ -319,6 +323,8 @@ impl Settings {
             needs: crate::needs::Needs::default(),
             shifts: BTreeMap::new(),
             needs_days: crate::needs::Days::default(),
+            for_you: Vec::new(),
+            for_you_days: BTreeMap::new(),
             capacity: crate::capacity::Planning::default(),
             extension: None,
             light_only: 0,
@@ -340,15 +346,42 @@ impl Settings {
     /// today's moved by its events, by key, in minutes). Before `with_events`,
     /// which keeps them free on the days it lays out too.
     pub fn with_needs(mut self, needs: &crate::needs::Needs, shifts: BTreeMap<String, i64>) -> Settings {
-        let none = |_: &str| 0;
-        // Any week will do, as for the hours: Monday 1 January 2024, on the clock.
-        self.week = std::array::from_fn(|d| {
-            let date = Date::constant(2024, 1, 1 + d as i8);
-            Room::of(&less(&stretches(&self.windows, date, &TimeZone::UTC, self.anything), &needs.busy_on(date, &TimeZone::UTC, &none)))
-        });
         self.needs = needs.clone();
         self.shifts = shifts;
+        self.week = self.usual_week();
         self
+    }
+
+    /// The times for you of the settings kept free of tasks, every day, as
+    /// meals are (docs/areas.md, "Time for you"), each day's changes applied
+    /// (`changes`, by id): the work is planned around them. On a heavy day a
+    /// time for you is never shortened to make room (KT10). Before
+    /// `with_events`, which keeps them free on the days it lays out too.
+    pub fn with_for_you(mut self, list: &[crate::for_you::ForYou], changes: &BTreeMap<String, String>) -> Settings {
+        self.for_you = list.to_vec();
+        self.for_you_days = changes.clone();
+        self.week = self.usual_week();
+        self
+    }
+
+    /// The week's room as usual: the hours less the meals, naps and nights,
+    /// and less the times for you; any week will do, as for the hours
+    /// (Monday 1 January 2024, on the clock).
+    fn usual_week(&self) -> [Room; 7] {
+        let none = |_: &str| 0;
+        std::array::from_fn(|d| {
+            let date = Date::constant(2024, 1, 1 + d as i8);
+            let mut held = self.needs.busy_on(date, &TimeZone::UTC, &none);
+            held.extend(crate::for_you::spans_touching(&self.for_you, &BTreeMap::new(), date, &TimeZone::UTC));
+            Room::of(&less(&stretches(&self.windows, date, &TimeZone::UTC, self.anything), &held))
+        })
+    }
+
+    /// The times for you touching `date`, as that day has them (moved, or
+    /// taken out), Unix seconds: one from the evening before running past
+    /// midnight among them.
+    pub fn for_you_on(&self, date: Date, zone: &TimeZone) -> Vec<crate::needs::Kept> {
+        [date.yesterday().ok(), Some(date)].into_iter().flatten().flat_map(|d| crate::for_you::kept_on(&self.for_you, &self.for_you_days, d, zone)).filter(|k| k.end > midnight_of(date, zone) && k.start < midnight_of(date.tomorrow().unwrap_or(date), zone)).collect()
     }
 
     /// Each day's own meals, naps and nights (`needs::Days`): before
@@ -385,7 +418,10 @@ impl Settings {
     /// `needs_on`.
     fn kept_held(&self, date: Date, zone: &TimeZone, today: Date, held: &[(i64, i64)]) -> Vec<(i64, i64)> {
         let pushed = if date == today { self.shifts.clone() } else { self.needs.past_events_on(date, zone, &self.needs_days, held) };
-        self.needs.kept_with(date, zone, &self.needs_days, &|key: &str| pushed.get(key).copied().unwrap_or(0)).into_iter().map(|k| (k.start, k.end)).collect()
+        let mut kept: Vec<(i64, i64)> = self.needs.kept_with(date, zone, &self.needs_days, &|key: &str| pushed.get(key).copied().unwrap_or(0)).into_iter().map(|k| (k.start, k.end)).collect();
+        // The times for you, never pushed by an event: an event laid over one holds, the rest stays kept.
+        kept.extend(self.for_you_on(date, zone).into_iter().map(|k| (k.start, k.end)));
+        kept
     }
 
     /// Today's end of work moved by free time, (usual end, moved end): before
@@ -544,7 +580,7 @@ pub fn settings_from(inputs: Inputs) -> Settings {
     let overrides = crate::quiet::Overrides::load(&crate::quiet::Overrides::default_path());
     let day = crate::pause::Day::of(config, hour_blocks, &events);
     let extension = crate::pause::moved_today(&overrides, &day.evening(), now, config.free_time.moves);
-    let mut settings = Settings::of_hours(&config.week_hours(), TaskAreas::of_config(config, projects)).with_needs(needs, pushed).with_days(days).with_extension(extension).with_pins(pins).with_events(now, &events);
+    let mut settings = Settings::of_hours(&config.week_hours(), TaskAreas::of_config(config, projects)).with_needs(needs, pushed).with_days(days).with_for_you(&config.for_you, &overrides.for_you).with_extension(extension).with_pins(pins).with_events(now, &events);
     settings.default_estimate = config.tasks.estimate.unwrap_or(settings.default_estimate);
     // Today by its weather, and no heavier than a hazy day after a pause (docs/pauses.md).
     (settings.today_percent, settings.heavy_today) = crate::pause::today_level(&overrides, now.date(), weather);
@@ -739,6 +775,11 @@ pub fn cushion(tasks: &[Task], plan: &Plan, settings: &Settings, today: Date, da
 
 /// `days` later (earlier when negative); a span too long for any date (a gap
 /// or an estimate from someone else's file) moves nothing.
+/// `date`'s midnight in `zone`, Unix seconds.
+fn midnight_of(date: Date, zone: &TimeZone) -> i64 {
+    date.to_zoned(zone.clone()).map_or(0, |z| z.timestamp().as_second())
+}
+
 fn add_days(date: Date, days: i64) -> Date {
     Span::new().try_days(days).ok().and_then(|span| date.checked_add(span).ok()).unwrap_or(date)
 }
@@ -2434,6 +2475,40 @@ mod tests {
         assert_eq!(moved.room_on(now.date()).total(), 8 * 60 - 50 - 35);
         let lunch = moved.kept_on(now.date(), now.time_zone(), now.date()).into_iter().find(|(from, _)| *from > now.timestamp().as_second() + 3 * 3600).unwrap();
         assert_eq!(jiff::Timestamp::from_second(lunch.0).unwrap().to_zoned(now.time_zone().clone()).strftime("%H:%M").to_string(), "12:25");
+    }
+
+    /// A time for you (docs/areas.md, "Time for you") is kept free of tasks
+    /// as a meal is: out of the week's usual room and of each day laid out,
+    /// moved or taken out for one day as that day says, never pushed by an
+    /// event; on its days only.
+    #[test]
+    fn a_time_for_you_is_kept_free_of_tasks() {
+        let windows: Vec<AdminWindow> = ["monday", "tuesday"].iter().map(|d| AdminWindow { day: d.to_string(), start: "09:00".into(), end: Some("17:00".into()), minutes: 0, kind: None }).collect();
+        // From 15:30 to 17:30 on Mondays: half an hour after work, an hour and a half inside it.
+        let list = vec![crate::for_you::ForYou { id: "m".into(), from: "15:30".into(), to: "17:30".into(), days: [true, false, false, false, false, false, false], ..crate::for_you::ForYou::default() }];
+        let usual = Settings::of_hours(&windows, TaskAreas::usual()).with_for_you(&list, &BTreeMap::new());
+        assert_eq!((usual.week[0].total(), usual.week[1].total()), (8 * 60 - 90, 8 * 60), "Mondays only");
+        // Set before the needs or after them: the same week.
+        let needs = crate::needs::Needs { meals_on: true, ..crate::needs::Needs::default() };
+        let both = Settings::of_hours(&windows, TaskAreas::usual()).with_for_you(&list, &BTreeMap::new()).with_needs(&needs, BTreeMap::new());
+        assert_eq!(both.week[0].total(), 8 * 60 - 90 - 50, "lunch and the time for you");
+        // Monday 5 October 2026, laid out: the same, and an event over it does not move it.
+        let now: Zoned = "2026-10-05T08:00[Europe/Paris]".parse().unwrap();
+        let laid = Settings::of_hours(&windows, TaskAreas::usual()).with_for_you(&list, &BTreeMap::new()).with_events(&now, &[]);
+        assert_eq!(laid.room_on(now.date()).total(), 8 * 60 - 90);
+        let stamp = |time: &str| format!("2026-10-05T{time}[Europe/Paris]").parse::<Zoned>().unwrap().timestamp().as_second();
+        let meeting = Occurrence { uid: "m1".into(), start: stamp("16:00"), end: stamp("16:30"), ..Occurrence::default() };
+        let held = Settings::of_hours(&windows, TaskAreas::usual()).with_for_you(&list, &BTreeMap::new()).with_events(&now, std::slice::from_ref(&meeting));
+        assert!(held.kept_on(now.date(), now.time_zone(), now.date()).contains(&(stamp("15:30"), stamp("17:30"))), "never pushed");
+        // Taken out of that Monday: its room given back, that day only.
+        let off = BTreeMap::from([("m".to_string(), crate::for_you::stamp(now.date(), crate::for_you::Change::Off))]);
+        let given = Settings::of_hours(&windows, TaskAreas::usual()).with_for_you(&list, &off).with_events(&now, &[]);
+        assert_eq!((given.room_on(now.date()).total(), given.week[0].total()), (8 * 60, 8 * 60 - 90), "that day only");
+        // Moved that Monday to after work: the whole day's room.
+        let moved = BTreeMap::from([("m".to_string(), crate::for_you::stamp(now.date(), crate::for_you::Change::Moved(jiff::civil::Time::constant(18, 0, 0, 0), jiff::civil::Time::constant(19, 0, 0, 0))))]);
+        let later = Settings::of_hours(&windows, TaskAreas::usual()).with_for_you(&list, &moved).with_events(&now, &[]);
+        assert_eq!(later.room_on(now.date()).total(), 8 * 60);
+        assert!(later.kept_on(now.date(), now.time_zone(), now.date()).contains(&(stamp("18:00"), stamp("19:00"))));
     }
 
     /// "I'm eating now" (12 December 2026): a lunch started at 15:00, long

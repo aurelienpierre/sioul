@@ -645,7 +645,7 @@ impl Desk {
         let spent = timelog::spent(&sessions, 0, i64::MAX);
         let stopped = sessions.iter().filter(|x| !x.note.is_empty()).map(|x| (x.task.clone(), x.note.clone())).collect();
         let overrides = sioul_core::quiet::Overrides::load(&sioul_core::quiet::Overrides::default_path());
-        let situation = sioul_core::quiet::Situation::now(&s.config, &overrides, &sioul_core::quiet::Blocks::read_now(&now), &now, &s.tr, &loaded.projects, &sioul_core::opening::Cards::of(&loaded.contacts));
+        let situation = sioul_core::quiet::Situation::now(&s.config, &overrides, &sioul_core::quiet::Blocks::read_now_with(&now, &s.config.for_you), &now, &s.tr, &loaded.projects, &sioul_core::opening::Cards::of(&loaded.contacts));
         let (mut settings, reach, read) = crate::tasks::settings_read(s, today.weather, &situation, &loaded.projects, &loaded.tasks);
         // As the window plans: what your record says of a day (docs/capacity.md), a block counted as its task.
         let own = |from: i64, to: i64| sioul_core::blocks::without_blocks(sioul_core::agenda::occurrences(from, to), &loaded.tasks);
@@ -1194,6 +1194,8 @@ pub fn agenda(s: &Session, args: &Args) -> Result<Answer, String> {
                 "notes": notes, "calendar": event.calendar, "all_day": listed.all_day, "recurring": event.recurring, "cancelled": event.cancelled,
                 "tentative": event.tentative, "organizer": event.organizer, "attendees": event.attendees,
                 "whose": whose_id, "whose_said": whose_said, "another_persons": event.another_persons(),
+                // It counts as time for you (docs/areas.md, "Time for you"): an appointment all the same.
+                "for_you": event.for_you,
             }));
         }
         // The dates asked that day, at the head (part 8): its title, its kind and the time left.

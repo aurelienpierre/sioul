@@ -575,7 +575,8 @@ pub(super) fn moment_read(s: &Session) -> Moment {
     let config = &s.config;
     let now = sioul_core::zone::now();
     let overrides = Overrides::load(&Overrides::default_path());
-    let blocks = quiet::Blocks::read_now(&now);
+    // The times for you of this server's own settings (docs/areas.md, "Time for you").
+    let blocks = quiet::Blocks::read_now_with(&now, &config.for_you);
     let mode = quiet::mode(&config.week_hours(), &sioul_core::vacations::DaysOff::of(&config), &overrides, &blocks, &now);
     let until = mode.until.as_ref().map(|z| quiet::until_text(&s.tr, z, &now)).unwrap_or_default();
     let mut args = sioul_core::i18n::args();
@@ -599,6 +600,11 @@ pub(super) fn moment_read(s: &Session) -> Moment {
         Reason::WindingDown => s.tr.text("mode-wind-down", Some(&args)),
         Reason::Nap => s.tr.text("mode-nap", Some(&args)),
         Reason::Sleep => s.tr.text("mode-sleep", Some(&args)),
+        // A time for you: its words, and its end only when something else begins then.
+        Reason::ForYou => {
+            let after = mode.until.as_ref().map(|until| quiet::mode(&config.week_hours(), &sioul_core::vacations::DaysOff::of(config), &overrides, &blocks, until));
+            quiet::for_you_line(&s.tr, &mode, after.as_ref(), &now)
+        }
     };
     let kind = match mode.reason {
         Reason::Paused => "pause",
@@ -665,6 +671,14 @@ pub fn now(s: &Session, _args: &Args) -> Result<Answer, String> {
         }
     }
     lines.push("Respect this: outside work and admin hours, in a meal, asleep, in a pause or in Free time, do not press the person with admin; say what can wait, and when it comes back.".into());
+    // A time for you (docs/areas.md, "Time for you"): the person's own; nothing about its use is kept.
+    let for_you = blocks.for_you_at(stamp).map(|(block, end)| {
+        let open = s.config.for_you.iter().find(|f| f.key() == block.key).map(|f| f.open.clone()).unwrap_or_default();
+        json!({ "words": block.name, "until": instant(end), "event": sioul_core::for_you::is_event(block), "open": open })
+    });
+    if for_you.is_some() {
+        lines.push("This time is the person's own: do not remind them of what it is for, and do not ask whether it was used.".into());
+    }
     let data = json!({
         "time": mode.time.id(), "kind": kind, "reason": serde_json::to_value(&mode.reason).unwrap_or(Value::Null), "quiet": mode.quiet,
         "until": mode.until.as_ref().map(|z| instant(z.timestamp().as_second())), "until_said": until, "line": line,
@@ -672,6 +686,8 @@ pub fn now(s: &Session, _args: &Args) -> Result<Answer, String> {
         "dnd": { "on": dnd.on(), "why": dnd.why().map(Why::id), "until": dnd.until().map(instant) },
         // The meal going on (its key, for `meal_now`), and whether the person started it now.
         "meal": eating.map(|meal| json!({ "key": meal.key, "since": instant(meal.at), "until": instant(meal.end), "started_now": meal.taken })),
+        // The time for you going on: its words, until when, whether it is an event that counts as one, what its words open.
+        "for_you": for_you,
         "reaches": reach,
     });
     Ok(Answer { text: rows(&lines), data })

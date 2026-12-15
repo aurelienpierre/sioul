@@ -287,6 +287,7 @@ fn every_field_of_an_event_is_read_and_written_through_mcp() {
         clock: String::new(),
         geo: "48.856600;2.352200".into(),
         busy: Some(false),
+        for_you: false,
     };
     let text = agenda::new_event(&sample, &zone).unwrap();
     let text = agenda::with_lists(&text, Some(&["Music".to_string()][..]), Some(&["zz-fields".to_string()][..])).unwrap();
@@ -327,6 +328,7 @@ fn every_field_of_an_event_is_read_and_written_through_mcp() {
         "clock": clock,
         "geo": "40.712800;-74.006000",
         "busy": true,
+        "for_you": true,
         "status": "confirmed",
         "categories": ["Music", "Evenings"],
         "projects": [],

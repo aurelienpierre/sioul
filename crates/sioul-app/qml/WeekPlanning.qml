@@ -222,7 +222,7 @@ ColumnLayout {
         const boxes = []
         for (let i = 0; i < things.count; i++) {
             const row = things.get(i)
-            if (row.kind === "night" || row.kind === "gain" || row.kind === "slack" || row.kind === "leg" || row.edge !== "")
+            if (row.kind === "night" || row.kind === "gain" || row.kind === "for-you" || row.kind === "slack" || row.kind === "leg" || row.edge !== "")
                 continue
             boxes.push({ key: row.key, day: row.day, box: planning.boxOf(row) })
         }
@@ -321,6 +321,8 @@ ColumnLayout {
             kind: item.kind,
             title: item.title || "",
             line: item.line || "",
+            // What it opens, when it says (a time for you's words: ForYouMenu.qml).
+            address: item.address || "",
             when: placed.when || "",
             // On another clock: both its times, for a list's line (the blocks say `when` alone).
             both: placed.both || "",
@@ -456,7 +458,8 @@ ColumnLayout {
         const hide = planning.hide || {}
         if (hide.steps && (row.kind === "step" || row.kind === "done" || row.kind === "gain" || row.kind === "slack"))
             return false
-        if (hide.needs && (row.kind === "meal" || row.kind === "nap" || row.kind === "night"))
+        // A time for you shows and hides with meals and the night (docs/areas.md, "Time for you").
+        if (hide.needs && (row.kind === "meal" || row.kind === "nap" || row.kind === "night" || row.kind === "for-you"))
             return false
         // A calendar by its place, never its name: two of one name stay apart.
         if ((row.kind === "event" || row.kind === "block" || row.kind === "leg") && (hide.calendars || []).indexOf(row.collection) >= 0)
@@ -1044,7 +1047,7 @@ ColumnLayout {
 
     // Time for you and the time kept free: empty stretches, for the "+" and a double click.
     function empty(row) {
-        return row.kind === "gain" || row.kind === "slack"
+        return row.kind === "gain" || row.kind === "slack" || row.kind === "for-you"
     }
 
     // A thing chosen: its times over it, the keyboard on it, its grips; the "+" gone.
@@ -2181,13 +2184,15 @@ ColumnLayout {
                     required property real until
                     required property real end
                     required property string owner
+                    // A line of its own under its title: a time for you's words.
+                    required property string line
 
                     readonly property var row: ({ kind: card.kind, day: card.day, from: card.from, to: card.to, lead: card.lead, tail: card.tail, column: card.column, columns: card.columns, edge: card.edge })
                     readonly property var box: planning.boxOf(card.row)
                     readonly property bool isNight: card.kind === "night"
                     readonly property bool isNeed: card.kind === "meal" || card.kind === "nap"
                     readonly property bool isStep: card.kind === "step"
-                    readonly property bool isQuiet: card.kind === "gain" || card.kind === "slack"
+                    readonly property bool isQuiet: card.kind === "gain" || card.kind === "slack" || card.kind === "for-you"
                     // A ride or a walk around an appointment (part E): a quiet line in its lead, never a card.
                     readonly property bool isLeg: card.kind === "leg"
                     readonly property bool pinned: card.kind === "step" && card.certainty === "held"
@@ -2318,6 +2323,18 @@ ColumnLayout {
                             font.strikeout: card.cancelled
                             font.weight: card.underWay ? Font.DemiBold : Font.Normal
                             color: card.isQuiet || card.done || card.isLeg || card.busy ? planning.theme.muted : card.isNight ? planning.theme.muted : planning.theme.text
+                        }
+                        // A time for you's own words, under its title (docs/areas.md, "Time for you"); never its hours.
+                        Label {
+                            objectName: "forYouWords"
+                            visible: card.kind === "for-you" && card.line !== "" && card.edge === "" && words.room >= planning.cardPadding + planning.titleLine + planning.timeLine
+                            Layout.fillWidth: true
+                            text: card.line
+                            textFormat: Text.PlainText
+                            elide: Text.ElideRight
+                            font.pixelSize: 11
+                            font.italic: true
+                            color: planning.theme.muted
                         }
                         // Its place, or its task's list, when it fits whole; never its times.
                         Label {
@@ -2787,7 +2804,7 @@ ColumnLayout {
             required property string beyond
             readonly property bool isTitle: line.kind === "day-title"
             readonly property bool isLine: line.kind === "doses-line" || line.kind === "plan-line" || line.kind === "more-line" || line.kind === "free"
-            readonly property bool quiet: line.isLine || line.kind === "gain" || line.kind === "slack" || line.kind === "night" || line.kind === "done" || line.mark === "end"
+            readonly property bool quiet: line.isLine || line.kind === "gain" || line.kind === "for-you" || line.kind === "slack" || line.kind === "night" || line.kind === "done" || line.mark === "end"
             // The middle of what the row shows: where a line starts, or ends at its mark.
             readonly property real middle: line.height - 4 - shown.implicitHeight / 2
             // The lines of the events over several days through the row, down the list's left
@@ -2928,7 +2945,7 @@ ColumnLayout {
                         textFormat: Text.PlainText
                         wrapMode: Text.Wrap
                         font.pixelSize: 14
-                        font.italic: line.kind === "gain" || line.kind === "slack"
+                        font.italic: line.kind === "gain" || line.kind === "for-you" || line.kind === "slack"
                         color: line.quiet ? planning.theme.muted : planning.theme.text
                     }
                 }

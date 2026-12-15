@@ -3714,6 +3714,59 @@ fn an_event_keeps_the_clock_it_is_given() {
     assert!(text(&answer).contains("11:00 – 12:00 New York"), "{}", text(&answer));
 }
 
+/// Counting as time for you (the owner's decision of 13 December 2026),
+/// read and written through MCP: `add_event` and `update_event` set it,
+/// `get_event` and `agenda` give it; on a meeting with others `update_event`
+/// sets it in the person's own file (`own_time`), never in the meeting, said
+/// in the window with Undo, alone or through `fields`; with a field of the
+/// meeting's own, refused.
+#[test]
+fn an_event_counts_as_time_for_you_through_mcp() {
+    // It writes the shared home's agenda and the person's own file: one test at a time.
+    let _home = home_lock();
+    home();
+    let mut server = server();
+    let added = call(&mut server, "add_event", json!({ "title": "Guided meditation", "start": "2099-12-03T18:00", "end": "2099-12-03T18:45", "for_you": true }));
+    assert_eq!(added["isError"], false, "{added}");
+    let file = PathBuf::from(added["structuredContent"]["file"].as_str().unwrap());
+    assert!(ics_lines(&file).contains(&"X-SIOUL-FOR-YOU:TRUE".to_string()), "{:?}", ics_lines(&file));
+    let uri = added["structuredContent"]["uri"].as_str().unwrap().to_string();
+    assert_eq!(call(&mut server, "get_event", json!({ "event": uri }))["structuredContent"]["for_you"], true);
+    let answer = call(&mut server, "agenda", json!({ "from": "2099-12-03", "days": 1 }));
+    let events: Vec<Value> = answer["structuredContent"]["days"].as_array().unwrap().iter().flat_map(|d| d["events"].as_array().cloned().unwrap_or_default()).collect();
+    assert_eq!(events.iter().find(|e| e["uri"] == uri.as_str()).map(|e| e["for_you"].clone()), Some(json!(true)), "{}", text(&answer));
+    let unmarked = call(&mut server, "update_event", json!({ "event": uri, "for_you": false }));
+    assert_eq!(unmarked["isError"], false, "{unmarked}");
+    assert!(!ics_lines(&file).iter().any(|l| l.starts_with("X-SIOUL-FOR-YOU")), "{:?}", ics_lines(&file));
+    assert_eq!(call(&mut server, "get_event", json!({ "event": uri }))["structuredContent"]["for_you"], false);
+    // A meeting with others: the mark alone, in the person's own file; the meeting untouched.
+    let agenda = vdir::collections(Kind::Calendars).into_iter().find(|c| c.name == "Agenda").unwrap();
+    let meeting = agenda.dir.join("lesson.ics");
+    std::fs::write(&meeting, "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:lesson-1\r\nDTSTART:20991204T170000Z\r\nDTEND:20991204T180000Z\r\nSUMMARY:Piano lesson\r\nORGANIZER:mailto:teacher@example.org\r\nATTENDEE:mailto:pupil@example.org\r\nX-SIOUL-BEFORE:10\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n").unwrap();
+    let kept = std::fs::read_to_string(&meeting).unwrap();
+    let own_path = sioul_core::own_time::default_path();
+    let _ = sioul_core::own_time::set(&own_path, "lesson-1", None);
+    let refused = call(&mut server, "update_event", json!({ "event": "lesson-1", "for_you": true, "title": "Lesson" }));
+    assert_eq!(refused["isError"], true, "with another field: refused, {refused}");
+    let marked = call(&mut server, "update_event", json!({ "event": "lesson-1", "for_you": true }));
+    assert_eq!(marked["isError"], false, "{marked}");
+    assert_eq!(std::fs::read_to_string(&meeting).unwrap(), kept, "the meeting byte for byte");
+    let own = sioul_core::own_time::load(&own_path).events.get("lesson-1").cloned().unwrap();
+    assert!(own.for_you && own.before == 10, "the mark in the person's file, an older Sioul's line carried over: {own:?}");
+    assert_eq!(call(&mut server, "get_event", json!({ "event": "lesson-1" }))["structuredContent"]["for_you"], true);
+    assert!(said_about("Piano lesson").files.iter().any(|f| f.path == own_path), "said in the window with Undo");
+    let again = call(&mut server, "update_event", json!({ "event": "lesson-1", "for_you": true }));
+    assert_eq!(again["structuredContent"]["changed"], false, "{again}");
+    // Through `fields`, as get_event's record gives it: the mark taken off, the rest kept.
+    let off = call(&mut server, "update_event", json!({ "event": "lesson-1", "fields": { "for_you": false } }));
+    assert_eq!((off["isError"].as_bool(), off["structuredContent"]["for_you"].as_bool()), (Some(false), Some(false)), "{off}");
+    assert!(text(&off).contains("no longer counts as time for you"), "{}", text(&off));
+    let own = sioul_core::own_time::load(&own_path).events.get("lesson-1").cloned().unwrap();
+    assert!(!own.for_you && own.before == 10, "{own:?}");
+    assert_eq!(std::fs::read_to_string(&meeting).unwrap(), kept, "the meeting byte for byte");
+    let _ = sioul_core::own_time::set(&own_path, "lesson-1", None);
+}
+
 #[test]
 fn notes_stay_in_the_notes() {
     let home = home();
@@ -5323,7 +5376,7 @@ fn an_agent_changes_the_hours_a_day_at_a_time() {
     assert!(listed["structuredContent"]["work"].is_array() && listed["structuredContent"]["admin"].is_array(), "{listed}");
     let before = std::fs::read(&home.config).unwrap();
     for (arguments, said) in [
-        (json!({ "action": "add", "kind": "leisure", "day": "monday", "start": "9", "end": "17" }), "kind is work or admin"),
+        (json!({ "action": "add", "kind": "leisure", "day": "monday", "start": "9", "end": "17" }), "kind is work, admin or for_you"),
         (json!({ "action": "add", "kind": "work", "day": "someday", "start": "9", "end": "17" }), "is not a day"),
         (json!({ "action": "add", "kind": "work", "day": "monday", "start": "25:00", "end": "17" }), "is a time of the day"),
         (json!({ "action": "add", "kind": "work", "day": "monday", "start": "9", "end": "9:00" }), "the same time"),
@@ -5366,6 +5419,118 @@ fn an_agent_changes_the_hours_a_day_at_a_time() {
     assert!(entry.put_back(), "Undo puts it back");
     assert!(std::fs::read_to_string(&path).unwrap().contains("start = \"09:00\""));
     let _ = std::fs::remove_file(path);
+}
+
+/// Times for you through `hours` (docs/areas.md, "Time for you"): listed
+/// with every field and the rule agents keep; added, changed and removed by
+/// id as Settings ▸ Hours writes them, said with Undo; one day changed as
+/// the band's menu does, in quiet.toml; refused, nothing changed, when an
+/// id, a day, an address or the hours do not read.
+#[test]
+fn an_agent_reads_and_keeps_times_for_you() {
+    use super::settings::{Given, for_you_after, for_you_day, for_you_written};
+    use sioul_core::for_you::ForYou;
+    // It writes the shared home's config, and undoes through the window's journal: one test at a time.
+    let _home = home_lock();
+    let home = home();
+    let mut server = server();
+    let listed = call(&mut server, "hours", json!({ "action": "list" }));
+    assert!(listed["structuredContent"]["for_you"].is_array(), "{listed}");
+    assert!(text(&listed).contains("Time for you is the person's own"), "{}", text(&listed));
+    for (arguments, said) in [
+        (json!({ "action": "day", "kind": "for_you", "id": "nobody", "date": "2099-01-01", "change": "off" }), "No time for you has the id"),
+        (json!({ "action": "day", "kind": "work", "day": "monday" }), "action day is for the times for you"),
+        (json!({ "action": "add", "kind": "for_you", "start": "25:00", "end": "19:00" }), "is a time of the day"),
+    ] {
+        let refused = call(&mut server, "hours", arguments.clone());
+        assert_eq!(refused["isError"], true, "{arguments}: {refused}");
+        assert!(text(&refused).contains(said), "{arguments}: {}", text(&refused));
+    }
+    // The list after each act, pure.
+    let added = for_you_after(&[], "add", &Given { start: Some("18:00".into()), end: Some("19:30".into()), name: Some("Music".into()), days: Some(vec!["monday".into(), "friday".into()]), opening: Some(true), open: Some("sioul:note/music.md".into()), ..Given::default() }).unwrap();
+    assert_eq!(added.len(), 1);
+    assert_eq!((added[0].name.as_str(), added[0].days, added[0].before, added[0].opening, added[0].open.as_str()), ("Music", [true, false, false, false, true, false, false], true, true, "sioul:note/music.md"));
+    let list = vec![ForYou { id: "m".into(), ..added[0].clone() }];
+    let changed = for_you_after(&list, "change", &Given { id: Some("m".into()), end: Some("20:00".into()), before: Some(false), ..Given::default() }).unwrap();
+    assert_eq!((changed[0].to.as_str(), changed[0].before, changed[0].name.as_str()), ("20:00", false, "Music"), "only what is given changes");
+    assert!(for_you_after(&list, "remove", &Given { id: Some("m".into()), ..Given::default() }).unwrap().is_empty());
+    for (action, given, said) in [
+        ("change", Given { id: Some("x".into()), ..Given::default() }, "No time for you has the id"),
+        ("add", Given { start: Some("18:00".into()), ..Given::default() }, "start and end are needed"),
+        ("change", Given { id: Some("m".into()), days: Some(vec!["someday".into()]), ..Given::default() }, "is not a day"),
+        ("change", Given { id: Some("m".into()), open: Some("file:///etc/passwd".into()), ..Given::default() }, "“open” is an address"),
+        ("change", Given { id: Some("m".into()), end: Some("18:00".into()), ..Given::default() }, "two different times"),
+    ] {
+        let refused = for_you_after(&list, action, &given).unwrap_err();
+        assert!(refused.contains(said), "{action}: {refused}");
+    }
+    // Written as Settings ▸ Hours writes it, the working hours kept; said with Undo.
+    let path = home.root.join("config/sioul/config-for-you.toml");
+    std::fs::write(&path, "language = \"en\"\n\n[[window]]\nday = \"monday\"\nstart = \"09:00\"\nend = \"17:00\"\n").unwrap();
+    let line = format!("An AI agent kept a time for you ({}).", std::process::id());
+    assert_eq!(for_you_written(&path, &added, line.clone()).unwrap().as_deref(), Some(line.as_str()));
+    let config = sioul_core::config::Config::load(&path).unwrap();
+    assert_eq!((config.for_you.len(), config.windows.len()), (1, 1), "the working hours kept");
+    assert!(!config.for_you[0].id.is_empty(), "an id of its own");
+    let (journal, _) = sioul_core::agentwrites::since(0);
+    assert!(journal.into_iter().find(|s| s.line == line).expect("said in the window").put_back(), "Undo puts it back");
+    assert!(sioul_core::config::Config::load(&path).unwrap().for_you.is_empty());
+    let _ = std::fs::remove_file(&path);
+    // Whether a shared availability counts them as busy: written as its card's switch writes it.
+    assert!(listed["structuredContent"]["for_you_busy"].is_array(), "{listed}");
+    let path = home.root.join("config/sioul/config-for-you-busy.toml");
+    std::fs::write(&path, "language = \"en\"\nformat = 3\n\n[agenda]\n\n[[agenda.availabilities]]\nid = \"sam\"\nname = \"For Sam\"\nagendas = [\"local/personal\"]\n").unwrap();
+    let config = sioul_core::config::Config::load(&path).unwrap();
+    assert!(config.agenda.availabilities[0].counts_for_you(), "unsaid: they count");
+    let line = format!("An AI agent said times for you are free there ({}).", std::process::id());
+    assert_eq!(super::settings::for_you_busy_written(&path, &config, "sam", false, line.clone()).unwrap().as_deref(), Some(line.as_str()));
+    let config = sioul_core::config::Config::load(&path).unwrap();
+    assert!(!config.agenda.availabilities[0].counts_for_you() && std::fs::read_to_string(&path).unwrap().contains("for_you = false"));
+    assert_eq!(super::settings::for_you_busy_written(&path, &config, "sam", false, line.clone()).unwrap(), None, "said so already");
+    assert!(super::settings::for_you_busy_written(&path, &config, "nobody", true, line).is_err());
+    let _ = std::fs::remove_file(&path);
+    // One day changed, in a quiet.toml of this test's own: moved, then back at its usual time, then taken out.
+    let quiet = home.root.join("state/sioul/quiet-for-you.toml");
+    let day: jiff::civil::Date = "2099-01-05".parse().unwrap();
+    let said = |what: &str| format!("An AI agent changed a time for you ({what}, {}).", std::process::id());
+    assert_eq!(for_you_day(&quiet, "m", day, "move", Some("20:00"), Some("21:30"), said("move")).unwrap().as_deref(), Some("2099-01-05 20:00-21:30"));
+    assert_eq!(for_you_day(&quiet, "m", day, "move", Some("20:00"), Some("21:30"), said("again")).unwrap(), None, "the same again: nothing");
+    assert_eq!(for_you_day(&quiet, "m", day, "back", None, None, said("back")).unwrap().as_deref(), Some("2099-01-05 usual"));
+    assert_eq!(for_you_day(&quiet, "m", day, "off", None, None, said("off")).unwrap().as_deref(), Some("2099-01-05 off"));
+    assert_eq!(sioul_core::quiet::Overrides::load(&quiet).for_you["m"], "2099-01-05 off");
+    assert!(for_you_day(&quiet, "m", "2020-01-01".parse().unwrap(), "off", None, None, said("past")).is_err(), "a day gone by");
+    assert!(for_you_day(&quiet, "m", day, "move", Some("20:00"), None, said("half")).is_err());
+    let _ = std::fs::remove_file(&quiet);
+}
+
+/// During a time for you, `now` says it: its words, until when, the
+/// sentence that it is the person's own; an event added in one, or a task
+/// made an appointment there, says the line once, the event holding. On a
+/// configuration of this test's own, a time for you every hour of the day.
+#[test]
+fn now_and_the_event_tools_say_a_time_for_you() {
+    // Its event tools write the shared home's agenda: one test at a time.
+    let _home = home_lock();
+    let home = home();
+    let path = home.root.join("config/sioul/config-now-for-you.toml");
+    let mut written = std::fs::read_to_string(&home.config).unwrap();
+    written.push_str("\n[[for_you]]\nid = \"am\"\nname = \"Music\"\nfrom = \"00:00\"\nto = \"12:00\"\n\n[[for_you]]\nid = \"pm\"\nname = \"Music\"\nfrom = \"12:00\"\nto = \"00:00\"\n");
+    std::fs::write(&path, written).unwrap();
+    let mut server = Server::new(&path, "en");
+    let now = call(&mut server, "now", json!({}));
+    let data = &now["structuredContent"];
+    assert_eq!(data["reason"], "for-you", "{now}");
+    assert_eq!(data["for_you"]["words"], "Music", "{now}");
+    assert!(text(&now).contains("This time is the person's own: do not remind them of what it is for, and do not ask whether it was used."), "{}", text(&now));
+    let added = call(&mut server, "add_event", json!({ "title": "Dentist", "start": "2099-12-07T10:00", "end": "2099-12-07T10:30" }));
+    assert_eq!(added["isError"], false, "{added}");
+    assert!(text(&added).contains("This falls in your time for you (00:00 to 12:00)."), "{}", text(&added));
+    let marked = call(&mut server, "add_event", json!({ "title": "Guided meditation", "start": "2099-12-07T11:00", "end": "2099-12-07T11:30", "for_you": true }));
+    assert_eq!(marked["structuredContent"]["for_you_line"], "", "counting as time for you itself: no line");
+    for answer in [&added, &marked] {
+        let _ = std::fs::remove_file(answer["structuredContent"]["file"].as_str().unwrap());
+    }
+    let _ = std::fs::remove_file(&path);
 }
 
 /// "I'm eating now" through `meal_now` (12 December 2026), only as the

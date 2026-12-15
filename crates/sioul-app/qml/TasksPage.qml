@@ -591,7 +591,7 @@ Item {
                                     spacing: 2
 
                                     Label {
-                                        text: page.sioul.text(page.window.moment.reason === "free-time" ? "free-title" : page.window.moment.reason === "time-off" ? "quiet-time-off-title" : page.window.moment.reason === "meal" ? "quiet-meal-title" : "quiet-title")
+                                        text: page.sioul.text(page.window.moment.reason === "free-time" ? "free-title" : page.window.moment.reason === "time-off" ? "quiet-time-off-title" : page.window.moment.reason === "meal" ? "quiet-meal-title" : page.window.moment.reason === "for-you" ? "capacity-gain-slot" : "quiet-title")
                                         textFormat: Text.PlainText
                                         font.pixelSize: 20
                                         color: page.theme.text
@@ -604,12 +604,26 @@ Item {
                                         wrapMode: Text.Wrap
                                         color: page.theme.muted
                                     }
+                                    // A time for you's words open what the person gave them (docs/areas.md,
+                                    // "Time for you"): a link, never a start; nothing starts by itself.
+                                    Button {
+                                        readonly property var forYou: page.window.moment.for_you || null
+
+                                        objectName: "tasksForYouOpen"
+                                        visible: forYou !== null && (forYou.open || "") !== ""
+                                        flat: true
+                                        icon.name: "go-next"
+                                        icon.color: page.theme.text
+                                        text: forYou === null ? "" : page.theme.plain(forYou.words || page.sioul.text("capacity-gain-slot"))
+                                        Accessible.name: forYou === null ? "" : page.sioul.textWith("for-you-open", "words", forYou.words || page.sioul.text("capacity-gain-slot"))
+                                        onClicked: page.window.openThing({ uri: forYou.open, kind: forYou.kind || "" })
+                                    }
                                     // Work at once, until this time ends (the status line has it too, everywhere).
                                     Button {
                                         objectName: "tasksWorkNow"
                                         visible: (page.window.moment.work_now_until || "") !== ""
                                         Layout.topMargin: 6
-                                        text: page.sioul.text("mode-work-now")
+                                        text: page.sioul.text(page.window.moment.reason === "for-you" ? "mode-work-now-for-you" : "mode-work-now")
                                         icon.name: "chronometer-start"
                                         icon.color: page.theme.text
                                         ToolTip.visible: hovered

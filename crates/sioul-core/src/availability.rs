@@ -71,6 +71,12 @@ pub struct Availability {
     /// To whom, and how.
     #[serde(default)]
     pub shares: Vec<Share>,
+    /// Your times for you count as busy in it (docs/areas.md, "Time for
+    /// you"), said "Busy" without saying why: unsaid, yes; `false` written
+    /// only when switched off. An older Sioul passes it over (they count as
+    /// busy there: it knows nothing of them, and lays none).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub for_you: Option<bool>,
 }
 
 /// A calendar of blocks Sioul keeps for an availability in an account.
@@ -229,6 +235,11 @@ impl Availability {
         Availability { id: crate::ids::new(), name: name.trim().to_string(), agendas, rounding: d.rounding, horizon: d.horizon, closing: d.closing, ..Availability::default() }
     }
 
+    /// Whether your times for you count as busy in it: unless switched off.
+    pub fn counts_for_you(&self) -> bool {
+        self.for_you != Some(false)
+    }
+
     /// Days ahead: the horizon, sixty unset, a year at most.
     pub fn days_ahead(&self) -> u32 {
         if self.horizon == 0 { HORIZON } else { self.horizon.min(HORIZON_MAX) }
@@ -324,6 +335,7 @@ impl Single {
             closing: false,
             mirrors,
             shares: vec![share],
+            for_you: None,
         }
     }
 
@@ -655,6 +667,25 @@ pub fn plan_spans(plan: &crate::plan::Plan, settings: &crate::plan::Settings, ta
         })
         .filter(|(_, spans)| !spans.is_empty())
         .collect()
+}
+
+/// Your times for you within `window` as busy time (docs/areas.md, "Time for
+/// you"), each as its day has it (moved, or taken out), for an availability
+/// whose switch says they count (`Availability::counts_for_you`): laid with
+/// the busy tasks' times, said "Busy" as those are, never why.
+pub fn for_you_spans(list: &[crate::for_you::ForYou], changes: &BTreeMap<String, String>, window: (i64, i64), zone: &jiff::tz::TimeZone) -> Vec<(i64, i64)> {
+    if list.is_empty() {
+        return Vec::new();
+    }
+    let day_of = |at: i64| jiff::Timestamp::from_second(at).ok().map(|t| t.to_zoned(zone.clone()).date());
+    let (Some(mut date), Some(last)) = (day_of(window.0).and_then(|d| d.yesterday().ok()), day_of(window.1)) else { return Vec::new() };
+    let mut out = Vec::new();
+    while date <= last {
+        out.extend(crate::for_you::kept_on(list, changes, date, zone).into_iter().map(|k| (k.start, k.end)).filter(|(start, end)| *end > window.0 && *start < window.1));
+        let Ok(next) = date.tomorrow() else { break };
+        date = next;
+    }
+    out
 }
 
 /// The key under which your days off travel in the busy times' record
@@ -1179,6 +1210,30 @@ mod tests {
     /// device whose view is behind carries them over as found, so that two
     /// devices that know different days never write the mirror in turn; none,
     /// their entry goes; never a task's.
+    #[test]
+    fn times_for_you_count_as_busy_unless_switched_off() {
+        let zone = jiff::tz::TimeZone::get("Europe/Paris").unwrap();
+        let midnight = |d: &str| d.parse::<jiff::civil::Date>().unwrap().to_zoned(zone.clone()).unwrap().timestamp().as_second();
+        let list = [crate::for_you::ForYou { id: "m".into(), name: "Music".into(), from: "18:00".into(), to: "19:30".into(), ..crate::for_you::ForYou::default() }];
+        // Two days, the second taken out that day: one block, the first day's.
+        let changes = BTreeMap::from([("m".to_string(), "2030-12-03 off".to_string())]);
+        let spans = for_you_spans(&list, &changes, (midnight("2030-12-02"), midnight("2030-12-04")), &zone);
+        assert_eq!(spans, [(midnight("2030-12-02") + 18 * 3600, midnight("2030-12-02") + 19 * 3600 + 1800)]);
+        assert!(for_you_spans(&[], &changes, (midnight("2030-12-02"), midnight("2030-12-04")), &zone).is_empty());
+        // Busy, said as any busy time, never its words.
+        let availability = Availability { agendas: vec!["local/a".into()], ..Availability::default() };
+        assert!(availability.counts_for_you(), "unsaid: they count");
+        let words = Words { busy: "Busy", not_known: "Not known yet" };
+        let found = blocks(&[], &availability, &words, &BTreeSet::new(), &TaskTime { spans: spans.clone() }, (midnight("2030-12-02"), midnight("2030-12-04")));
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].word, "Busy");
+        let off = Availability { for_you: Some(false), ..availability };
+        assert!(!off.counts_for_you());
+        // Written only when switched off; an older file reads as on.
+        assert!(toml::to_string(&off).unwrap().contains("for_you = false"));
+        assert!(!toml::to_string(&Availability::default()).unwrap().contains("for_you"));
+    }
+
     #[test]
     fn days_off_follow_the_busy_times_record() {
         let zone = jiff::tz::TimeZone::UTC;

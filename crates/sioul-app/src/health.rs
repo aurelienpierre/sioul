@@ -4337,17 +4337,26 @@ fn blocks_now(needs: &Needs, days: &Days, date: Date, now: &Zoned) -> Vec<Kept> 
 fn needs_now(health: &Health, now: &Zoned) -> Vec<(Kept, bool)> {
     let needs = &health.needs;
     let days = days();
-    if !(needs.meals_on || needs.naps_on || needs.sleep_on) && !days.0.contains_key(&now.date()) {
+    let config = crate::backend::load_config();
+    // Today's times for you (docs/areas.md, "Time for you"): the word before about the work, and the quiet one at the opening when asked.
+    let for_you = sioul_core::for_you::kept_on(&config.for_you, &sioul_core::quiet::Overrides::load(&sioul_core::quiet::Overrides::default_path()).for_you, now.date(), now.time_zone());
+    if !(needs.meals_on || needs.naps_on || needs.sleep_on) && !days.0.contains_key(&now.date()) && for_you.is_empty() {
         return Vec::new();
     }
     let path = sioul_core::needs::Today::default_path();
     let mut today = sioul_core::needs::Today::load(&path, now.date());
     let stamp = now.timestamp().as_second();
     let pushed = needs.past_events_on(now.date(), now.time_zone(), &days, &held_today(now));
-    let kept = needs.kept_with(now.date(), now.time_zone(), &days, &|key: &str| pushed.get(key).copied().unwrap_or(0));
+    let mut kept = needs.kept_with(now.date(), now.time_zone(), &days, &|key: &str| pushed.get(key).copied().unwrap_or(0));
+    kept.extend(for_you);
+    kept.sort_by_key(|k| k.start);
     // Sleep turning do-not-disturb on at the night's start: its own notice a minute before (`needs::said_at`).
-    let sleep_dnd = crate::backend::load_config().dnd.sleep;
-    let due: Vec<(Kept, bool)> = today.due(&kept, needs.heads_up, sleep_dnd, stamp).into_iter().map(|(block, heads_up)| (block.clone(), heads_up)).collect();
+    let sleep_dnd = config.dnd.sleep;
+    let mut due: Vec<(Kept, bool)> = today.due(&kept, needs.heads_up, sleep_dnd, stamp).into_iter().map(|(block, heads_up)| (block.clone(), heads_up)).collect();
+    // A time for you's word before speaks of the work: only while work or admin is what now is for.
+    if due.iter().any(|(block, heads_up)| *heads_up && block.kind == sioul_core::for_you::KIND) && !work_or_admin(crate::hours::hours_mode_at(now).time) {
+        due.retain(|(block, heads_up)| !(*heads_up && block.kind == sioul_core::for_you::KIND));
+    }
     if due.is_empty() {
         return Vec::new();
     }
@@ -4371,6 +4380,13 @@ fn needs_now(health: &Health, now: &Zoned) -> Vec<(Kept, bool)> {
             may || (own_start && starting)
         })
         .collect()
+}
+
+/// Whether work or admin is what `time` is for: a time for you's word before
+/// is about the work, and comes only then.
+fn work_or_admin(time: sioul_core::areas::Time) -> bool {
+    use sioul_core::areas::Time;
+    time.works() || matches!(time, Time::Admin | Time::Several(_))
 }
 
 /// The night's own notice's buttons (docs/reviews.md): "Close the whole
@@ -4412,6 +4428,14 @@ fn needs_tick(health: &Health, now: &Zoned) {
 fn need_notice(block: &Kept, heads_up: bool, now: &Zoned) -> sioul_core::notice::Notice {
     use sioul_core::notice::{Act, Kind, Notice, address};
     let hm = |at: i64| clock(at, now.time_zone());
+    // A time for you (docs/areas.md, "Time for you"): the word before speaks of the work,
+    // never of the activity, and never carries the person's words (a lock screen shows it);
+    // the one at its opening says it opens, no more. Nothing to press.
+    if block.kind == sioul_core::for_you::KIND {
+        let (title, body) = if heads_up { (tr().text("need-heads-up", None), say("for-you-notice-before", &[("time", hm(block.start))])) } else { (tr().text("for-you-notice-opening", None), String::new()) };
+        let relevant = if heads_up { Some(block.start) } else { Some(block.end) };
+        return Notice::new(address::need(&block.key), Kind::Own(sioul_core::attention::Kind::Needs), title, body).relevant(relevant);
+    }
     let name = name_of(block);
     let about = address::need(&block.key);
     if !heads_up && block.kind == "sleep" {
@@ -4469,13 +4493,14 @@ pub(crate) fn coming_needs(now: &Zoned) -> Vec<(String, i64)> {
 /// here already: pure.
 fn needs_alarms(kept: &[Kept], heads_up: i64, sleep_dnd: bool, stamp: i64, given: impl Fn(&Kept, &str) -> bool) -> Vec<(String, i64)> {
     let mut out = Vec::new();
-    for block in kept.iter().filter(|block| block.notices) {
+    for block in kept.iter().filter(|block| block.notices || block.opening) {
         let at = sioul_core::needs::said_at(block, sleep_dnd);
         let ahead = block.start - heads_up;
-        if heads_up > 0 && stamp - ahead < 10 * 60 && stamp < at && !given(block, "heads-up") {
+        if block.notices && heads_up > 0 && stamp - ahead < 10 * 60 && stamp < at && !given(block, "heads-up") {
             out.push((format!("day:need:{ahead}:{}:heads-up", block.key), ahead));
         }
-        if block.kind != "sleep" && stamp - at < 15 * 60 && !given(block, "start") {
+        // A time for you's own notice only at its opening, when asked (`Kept::opening`).
+        if block.kind != "sleep" && sioul_core::needs::told_at_start(block) && stamp - at < 15 * 60 && !given(block, "start") {
             out.push((format!("day:need:{at}:{}:start", block.key), at));
         }
     }
@@ -8560,6 +8585,32 @@ mod tests {
         let _ = std::fs::remove_file(&path);
     }
 
+    /// A time for you's notices (docs/areas.md, "Time for you"): its word
+    /// before, about the work, when asked (on by default), never its words;
+    /// its own at its opening only when asked; a phone given its alarms the
+    /// same way.
+    #[test]
+    fn a_time_for_you_s_notices_speak_of_the_work_alone() {
+        let zone = TimeZone::fixed(jiff::tz::offset(1));
+        let at = |h: i8, m: i8| jiff::civil::date(2026, 11, 14).at(h, m, 0, 0).to_zoned(zone.clone()).unwrap().timestamp().as_second();
+        let now = jiff::Timestamp::from_second(at(9, 0)).unwrap().to_zoned(zone.clone());
+        let music = Kept { key: "for-you:m".into(), kind: sioul_core::for_you::KIND, name: "Music".into(), start: at(18, 0), at: at(18, 0), end: at(19, 30), notices: true, ..Kept::default() };
+        let none = |_: &Kept, _: &str| false;
+        assert_eq!(needs_alarms(std::slice::from_ref(&music), 15 * 60, false, at(9, 0), none), [(format!("day:need:{}:for-you:m:heads-up", at(17, 45)), at(17, 45))], "the word before alone");
+        let opening = Kept { opening: true, ..music.clone() };
+        assert_eq!(needs_alarms(std::slice::from_ref(&opening), 15 * 60, false, at(9, 0), none).len(), 2, "and at its opening when asked");
+        let quiet = Kept { notices: false, ..music.clone() };
+        assert!(needs_alarms(std::slice::from_ref(&quiet), 15 * 60, false, at(9, 0), none).is_empty(), "none asked: none");
+        let before = need_notice(&music, true, &now);
+        assert_eq!(before.title, tr().text("need-heads-up", None));
+        assert!(before.body.contains("18:00") && !before.body.contains("Music") && !before.title.contains("Music"), "never its words: {}", before.body);
+        assert!(before.actions.is_empty(), "nothing to press");
+        let opened = need_notice(&opening, false, &now);
+        assert_eq!(opened.title, tr().text("for-you-notice-opening", None));
+        assert!(!opened.body.contains("Music"));
+        assert!(work_or_admin(sioul_core::areas::Time::Work) && work_or_admin(sioul_core::areas::Time::Admin) && !work_or_admin(sioul_core::areas::Time::Leisure) && !work_or_admin(sioul_core::areas::Time::Meals));
+    }
+
     /// A phone's alarms for the needs (the notifications' decision 6): each
     /// block's heads-up while it may still come (ten minutes, never once the
     /// block began), a meal's and a nap's own at its time for a quarter of an
@@ -8570,9 +8621,9 @@ mod tests {
     fn a_phone_is_given_the_needs_alarms_while_they_may_come() {
         let zone = TimeZone::fixed(jiff::tz::offset(1));
         let at = |h: i8, m: i8| jiff::civil::date(2026, 11, 14).at(h, m, 0, 0).to_zoned(zone.clone()).unwrap().timestamp().as_second();
-        let lunch = Kept { key: "meal:0".into(), kind: "meal", index: 0, name: String::new(), start: at(12, 30), at: at(12, 30), end: at(13, 15), notices: true, taken: false };
-        let nap = Kept { key: "nap:0".into(), kind: "nap", index: 0, name: String::new(), start: at(14, 0), at: at(14, 0), end: at(14, 30), notices: false, taken: false };
-        let night = Kept { key: "sleep".into(), kind: "sleep", index: 0, name: String::new(), start: at(22, 30), at: at(23, 0), end: at(23, 59), notices: true, taken: false };
+        let lunch = Kept { key: "meal:0".into(), kind: "meal", index: 0, name: String::new(), start: at(12, 30), at: at(12, 30), end: at(13, 15), notices: true, opening: false, taken: false };
+        let nap = Kept { key: "nap:0".into(), kind: "nap", index: 0, name: String::new(), start: at(14, 0), at: at(14, 0), end: at(14, 30), notices: false, opening: false, taken: false };
+        let night = Kept { key: "sleep".into(), kind: "sleep", index: 0, name: String::new(), start: at(22, 30), at: at(23, 0), end: at(23, 59), notices: true, opening: false, taken: false };
         let kept = [lunch.clone(), nap, night.clone()];
         let none = |_: &Kept, _: &str| false;
         let alarms = needs_alarms(&kept, 15 * 60, false, at(9, 0), none);
@@ -8588,7 +8639,7 @@ mod tests {
         assert_eq!(needs_alarms(&kept, 15 * 60, false, at(9, 0), |block: &Kept, what: &str| block.key == "meal:0" && what == "heads-up").len(), 2, "given here already");
         assert_eq!(needs_alarms(&kept, 0, false, at(9, 0), none), [(format!("day:need:{}:meal:0:start", at(12, 30)), at(12, 30))], "no heads-up set");
         // Sleep turning do-not-disturb on (`[dnd] sleep`): a nap's own a minute before its start, a meal's at its time.
-        let nap = Kept { key: "nap:0".into(), kind: "nap", index: 0, name: String::new(), start: at(14, 0), at: at(14, 0), end: at(14, 30), notices: true, taken: false };
+        let nap = Kept { key: "nap:0".into(), kind: "nap", index: 0, name: String::new(), start: at(14, 0), at: at(14, 0), end: at(14, 30), notices: true, opening: false, taken: false };
         let naps = [lunch.clone(), nap];
         assert_eq!(needs_alarms(&naps, 0, true, at(9, 0), none), [(format!("day:need:{}:meal:0:start", at(12, 30)), at(12, 30)), (format!("day:need:{}:nap:0:start", at(13, 59)), at(13, 59))]);
         // A meal's heads-up and its own share their place; the night's own keeps its day's.
@@ -8667,9 +8718,9 @@ mod tests {
         let now = Zoned::now();
         let zone = now.time_zone().clone();
         let at = |h: i8, m: i8| now.date().at(h, m, 0, 0).to_zoned(zone.clone()).unwrap().timestamp().as_second();
-        let lunch = Kept { key: "meal:1".into(), kind: "meal", index: 1, name: String::new(), start: at(13, 10), at: at(13, 30), end: at(14, 0), notices: true, taken: false };
+        let lunch = Kept { key: "meal:1".into(), kind: "meal", index: 1, name: String::new(), start: at(13, 10), at: at(13, 30), end: at(14, 0), notices: true, opening: false, taken: false };
         assert!(moved_line(&lunch, now.date(), None, None, &now).contains("13:30"));
-        let night = Kept { key: "sleep".into(), kind: "sleep", index: 0, name: String::new(), start: at(22, 30), at: at(23, 30), end: at(23, 59), notices: true, taken: false };
+        let night = Kept { key: "sleep".into(), kind: "sleep", index: 0, name: String::new(), start: at(22, 30), at: at(23, 30), end: at(23, 59), notices: true, opening: false, taken: false };
         let bed = sioul_core::needs::DayBlock { at: "23:30".into(), ..Default::default() };
         let wake = sioul_core::needs::DayBlock { wake: "07:30".into(), ..Default::default() };
         assert!(moved_line(&night, now.date(), None, Some(&bed), &now).contains("23:30"), "its bedtime");

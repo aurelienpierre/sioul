@@ -15326,6 +15326,35 @@ mod tests {
         assert_eq!(new, "ignored = [\"b\", \"c\"]\n");
     }
 
+    /// The times for you (`[[for_you]]`, docs/areas.md, "Time for you")
+    /// travel whole, one entry in every format, with no rule of their own;
+    /// written into the settings of a device that has none (an older Sioul's,
+    /// which passes the list over), they arrive and the rest of its file
+    /// stays as written. Their day's changes in `quiet.toml` travel key by
+    /// key, each one value: two devices changing two of them keep both.
+    #[test]
+    fn times_for_you_travel_whole() {
+        let desk = "language = \"fr\"\n\n[[for_you]]\nid = \"m\"\nname = \"Music\"\nfrom = \"18:00\"\nto = \"19:30\"\nnewer = \"a field a newer Sioul wrote\"\n\n[[for_you]]\nid = \"w\"\nfrom = \"07:00\"\nto = \"08:00\"\n";
+        for rules in [&CONFIG_RULES, &CONFIG_RULES_2] {
+            let entries = toml_entries(desk, rules).unwrap();
+            let list: Vec<&(String, String)> = entries.iter().filter(|(k, _)| k.starts_with("for_you")).collect();
+            assert_eq!(list.len(), 1, "one entry, whole: {list:?}");
+            assert_eq!(list[0].0, "for_you");
+            let phone = "# an older Sioul's\nlanguage = \"fr\"\n\n[[window]]\nday = \"monday\"\nstart = \"09:00\"\nend = \"17:00\"\n";
+            let written = toml_write(phone, rules, &[(list[0].0.as_str(), Some(list[0].1.as_str()))], false).unwrap();
+            assert!(written.starts_with("# an older Sioul's") && written.contains("day = \"monday\""), "{written}");
+            assert!(written.contains("newer = \"a field a newer Sioul wrote\""), "nothing lost: {written}");
+            let config: sioul_core::config::Config = toml::from_str(&written).unwrap();
+            assert_eq!(config.for_you.iter().map(|f| (f.id.as_str(), f.name.as_str())).collect::<Vec<_>>(), [("m", "Music"), ("w", "")]);
+        }
+        let quiet = "[for_you]\nm = \"2026-12-12 off\"\n";
+        let entries = toml_entries(quiet, &QUIET_RULES_2).unwrap();
+        assert_eq!(entries.iter().map(|(k, _)| k.as_str()).collect::<Vec<_>>(), ["for_you\u{1f}m"]);
+        let written = toml_write(quiet, &QUIET_RULES_2, &[("for_you\u{1f}w", Some("v = \"2026-12-12 20:00-21:00\"\n"))], false).unwrap();
+        let read: sioul_core::quiet::Overrides = toml::from_str(&written).unwrap();
+        assert_eq!(read.for_you.len(), 2, "{written}");
+    }
+
     /// Tags' looks (docs/looks.md) travel a key at a time: an icon and a
     /// colour each an entry of their own, so two devices changing one each in
     /// the same exchange keep both; written into the file of a device that

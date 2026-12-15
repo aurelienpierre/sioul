@@ -2087,6 +2087,12 @@ pub mod qobject {
         #[qinvokable]
         fn drag_need(self: Pin<&mut Sioul>, edit: &QString) -> QString;
 
+        /// A time for you's day changed from its band's menu (JSON: key, date,
+        /// action "move" with from and to, "off", "back"; `foryou::change_day`):
+        /// "Undo" offered; returns what went wrong, else "".
+        #[qinvokable]
+        fn for_you_day(self: Pin<&mut Sioul>, edit: &QString) -> QString;
+
         /// A meal or a nap had already, today, before its time (JSON: date, key,
         /// from, "" for ending now): "Undo" offered (`health::had_need`).
         #[qinvokable]
@@ -3924,6 +3930,13 @@ pub mod qobject {
         #[qinvokable]
         fn clock_line(self: &Sioul, start: &QString, end: &QString, clock: &QString) -> QString;
 
+        /// The line said where an event's hours are typed when they fall in a
+        /// time for you (`for_you::falls_line`): "This falls in your time for
+        /// you (18:00 to 19:30)."; "" otherwise. `start` and `end` as the form
+        /// gives them, on `clock` ("" the time zone shown).
+        #[qinvokable]
+        fn for_you_falls(self: &Sioul, start: &QString, end: &QString, clock: &QString) -> QString;
+
         /// The time zones whose name holds `query`, at most twelve, as a JSON list (`zone::matching`).
         #[qinvokable]
         fn zone_names(self: &Sioul, query: &QString) -> QString;
@@ -5257,6 +5270,8 @@ pub(crate) fn mode_json() -> String {
         Reason::FreeTime => tr().text(if sioul_core::pause::nothing_now(&overrides, &config.free_time) { "mode-free-time-nothing" } else { "mode-free-time" }, None),
         Reason::Paused => tr().text("mode-paused", None),
         Reason::Extended => String::new(),
+        // A time for you (docs/areas.md, "Time for you"): its words, and its end only when something else begins then.
+        Reason::ForYou => sioul_core::quiet::for_you_line(tr(), &mode, mode.until.as_ref().map(crate::hours::mode_at).as_ref(), &now),
     };
     // Where this device, and not the hour, keeps what the time brings back: said after the
     // time's own sentence (docs/areas.md, "What each device is for").
@@ -5269,6 +5284,9 @@ pub(crate) fn mode_json() -> String {
     let today = overrides.closed_today(&now);
     // Which hours are set, and the night: the Porch asks for them while they are not.
     let set = |kind: &str| config.windows.iter().any(|w| w.kind() == kind);
+    // A time for you going on, and the next one (docs/areas.md, "Time for you"); set apart: the macro below reaches its depth.
+    let for_you = for_you_now(&config, &now);
+    let for_you_next = crate::hours::blocks(&now).next_for_you(now.timestamp().as_second()).and_then(|at| jiff::Timestamp::from_second(at).ok()).map(|at| serde_json::json!({ "at": at.as_second(), "said": sioul_core::quiet::until_text(tr(), &at.to_zoned(now.time_zone().clone()), &now) }));
     serde_json::json!({
         "quiet": mode.quiet,
         "sleep": mode.sleeps(),
@@ -5292,12 +5310,27 @@ pub(crate) fn mode_json() -> String {
         "pauses": crate::pauses::moment(&config, &overrides, &now),
         // "I'm eating now": the meal going on, the one a press starts, today's meals (docs/health.md).
         "meal": crate::health::meal_moment(&now),
+        // The time for you going on: the person's words, and what they open when one was given (a note, a project…).
+        "for_you": for_you,
+        // The next time for you (docs/areas.md, "Time for you"): where an extension of work stops, said in its menu.
+        "for_you_next": for_you_next,
         // Do-not-disturb on every device (docs/do-not-disturb.md): its switch and where it holds.
         "dnd": crate::everywhere::moment(),
         // Expecting a call, while a phone of yours screens calls (docs/android.md, "Calls").
         "calls": crate::calls::moment()
     })
     .to_string()
+}
+
+/// The time for you going on at `now` (docs/areas.md, "Time for you"): its
+/// words, and the address they open with its kind (`links::kind_of`), when
+/// one of the settings gave one; none outside one. An event that counts as
+/// time for you opens nothing here: its card is the agenda's.
+fn for_you_now(config: &sioul_core::config::Config, now: &jiff::Zoned) -> serde_json::Value {
+    let blocks = crate::hours::blocks(now);
+    let Some((block, _)) = blocks.for_you_at(now.timestamp().as_second()) else { return serde_json::Value::Null };
+    let open = config.for_you.iter().find(|f| f.key() == block.key).map(|f| f.open.clone()).unwrap_or_default();
+    serde_json::json!({ "words": block.name, "open": open, "kind": if open.is_empty() { serde_json::Value::Null } else { serde_json::to_value(sioul_core::links::kind_of(&open)).unwrap_or_default() } })
 }
 
 fn compute(shared: &Shared) -> Views {
@@ -9645,6 +9678,10 @@ impl qobject::Sioul {
         QString::from(&crate::map::tiles())
     }
 
+    fn for_you_day(self: Pin<&mut Self>, edit: &QString) -> QString {
+        QString::from(&crate::foryou::change_day(&self.qt_thread(), &self.shared(), &edit.to_string()))
+    }
+
     fn change_need(self: Pin<&mut Self>, edit: &QString) -> QString {
         let problem = crate::health::change_need(&edit.to_string());
         // The plan goes around it as that day has it now; the page shows it.
@@ -11029,8 +11066,12 @@ impl qobject::Sioul {
             crate::homecard::now();
         }
         // Hours or days off changed: what the time is for now, and what the Porch asks.
-        if key.starts_with("window") || key == "time_off" {
+        if key.starts_with("window") || key == "time_off" || key == "for_you" {
             self.as_mut().set_mode(QString::from(&mode_json()));
+        }
+        // A time for you changed (docs/areas.md, "Time for you"): the plan lays the day around it again.
+        if key == "for_you" {
+            work::show_work(&qt, &shared);
         }
         if key.starts_with("mail.") {
             mail::show_mail(&qt, &shared);
@@ -11141,6 +11182,13 @@ impl qobject::Sioul {
 
     fn clock_line(&self, start: &QString, end: &QString, clock: &QString) -> QString {
         QString::from(&sioul_core::agenda::clock_line(&start.to_string(), &end.to_string(), &clock.to_string(), &sioul_core::zone::current(), tr()))
+    }
+
+    fn for_you_falls(&self, start: &QString, end: &QString, clock: &QString) -> QString {
+        let zone = sioul_core::zone::current();
+        let own = sioul_core::agenda::clock_zone(&clock.to_string()).unwrap_or_else(|| zone.clone());
+        let changes = sioul_core::quiet::Overrides::load(&sioul_core::quiet::Overrides::default_path()).for_you;
+        QString::from(&sioul_core::for_you::falls_line(&load_config().for_you, &changes, &start.to_string(), &end.to_string(), &own, &zone, tr()))
     }
 
     fn zone_names(&self, query: &QString) -> QString {

@@ -642,6 +642,48 @@ Item {
             compare(kinds(), "event meal night night step")
         }
 
+        // A time for you (docs/areas.md, "Time for you"): a soft band at its place, titled
+        // Time for you with the person's words under it, its hours never written on it; no
+        // box, no grip, nothing dragged; shown and hidden with meals and the night; on a
+        // computer and on a phone.
+        function test_agenda_a_time_for_you_is_a_soft_band_data() {
+            return [{ tag: "computer", width: 900 }, { tag: "phone", width: 412 }]
+        }
+
+        function test_agenda_a_time_for_you_is_a_soft_band(data) {
+            const days = week()
+            const band = placed({ id: "for-you:" + days[1].date + "/m", kind: "for-you", time: span(days[1], 1080, 1170), certainty: "usual", source: { type: "frame" }, can: { edit: "none", drag: "none" }, privacy: "frame", title: "capacity-gain-slot", line: "Music", owner: "for-you:m", tone: "quiet" }, days[1], 1080, 1170)
+            days[1].timed.push(band)
+            const planning = makeWeek({ width: data.width, days: days, today: days[1].date })
+            const repeater = root.find(planning, "planningThings")
+            let card = null
+            for (let i = 0; i < repeater.count; i++) {
+                if (repeater.itemAt(i).kind === "for-you")
+                    card = repeater.itemAt(i)
+            }
+            verify(card !== null, "drawn")
+            verify(card.isQuiet, "a soft band, as the plan's time for you")
+            const words = root.all(card, c => c.visible && c.text !== undefined && String(c.text).indexOf("Music") >= 0)
+            verify(words.length > 0, "the person's words on it")
+            const hours = root.all(card, c => c.visible && c.text !== undefined && /18:00|19:30/.test(String(c.text)))
+            compare(hours.length, 0, "its hours are not written on it")
+            // Nothing to drag: pressed and moved, it asks nothing.
+            const from = planningPoint(planning, data.width < 600 ? 0 : 1, 1100)
+            drag(planning, from, Qt.point(from.x, from.y + 60))
+            compare(mock.calls.length, 0, "nothing moved")
+            // With meals and the night.
+            const kinds = () => {
+                const out = []
+                for (let i = 0; i < repeater.count; i++)
+                    out.push(repeater.itemAt(i).kind)
+                return out
+            }
+            planning.hide = { steps: true }
+            verify(kinds().indexOf("for-you") >= 0, "not a step")
+            planning.hide = { needs: true }
+            verify(kinds().indexOf("for-you") < 0, "hidden with meals and the night")
+        }
+
         // On a phone the Week is a day planner (the person's word of 26 November, built 6 December
         // 2026): hours down, days across, three in view and the rest sideways, opening on
         // today; a swipe goes to the other days, the hours' words staying at the left; a

@@ -186,6 +186,7 @@ mod github;
 // Google's mail signed in on Google's page (docs/google.md, "Mail").
 mod gmail;
 mod health;
+mod foryou;
 mod homecard;
 mod invoices;
 mod hours;

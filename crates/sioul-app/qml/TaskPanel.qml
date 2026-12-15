@@ -531,6 +531,17 @@ Panel {
     property string focusStep: ""
     readonly property bool canMoveSteps: panel.canEdit && panel.detail !== null && panel.detail.steps.length > 1
 
+    // Its steps still open, in their order.
+    function openSteps() {
+        return (panel.detail ? panel.detail.steps : []).filter(s => s.status !== "completed" && s.status !== "cancelled")
+    }
+
+    // Its open steps as a sequence to go through step by step (RoutinePanel.qml): each
+    // without minutes, so without a timer, each opening its step; nothing written.
+    function stepByStep() {
+        return { id: "task:" + panel.uid, title: panel.card !== null ? panel.card.title : "", auto: false, step: panel.openSteps().map(s => ({ title: s.title, minutes: 0, open: "sioul:task/" + s.uid })) }
+    }
+
     // The step a drop at this height of the window comes before: the first
     // whose middle is below it; "" after them all.
     function stepAt(sceneY) {
@@ -1556,6 +1567,17 @@ Panel {
                 font.weight: Font.DemiBold
                 color: panel.theme.text
                 Layout.topMargin: 6
+            }
+            // Its open steps played one at a time, the next one said (docs/tasks.md, "Step by step"):
+            // nothing to write again, no timer, nothing recorded; Play pressed, nothing starts by itself.
+            Button {
+                objectName: "taskStepByStep"
+                visible: !panel.form && panel.openSteps().length > 0
+                flat: true
+                icon.name: "media-playback-start"
+                icon.color: panel.theme.text
+                text: panel.sioul.text("task-step-by-step")
+                onClicked: panel.window.playRoutine(panel.stepByStep())
             }
             Repeater {
                 id: stepRows
