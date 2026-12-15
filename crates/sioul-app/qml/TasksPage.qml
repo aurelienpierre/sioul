@@ -283,7 +283,7 @@ Item {
         doneDialog.now().accept()
     }
 
-    // A task's form with its folded fields shown (for captures): a task opens on its details.
+    // A task's card with every detail of « + Detail » shown (for captures): a task opens read.
     function openDetails(uid) {
         page.open(uid)
         page.panel.editing = true

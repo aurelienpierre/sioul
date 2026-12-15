@@ -69,6 +69,19 @@ Panel {
     property bool titleEditing: false
     // The details chosen in « + Detail » since the card opened: shown though still empty.
     property var added: ({})
+    // For the window's pictures and tests: every line of « + Detail » shown at once
+    // (what "More" unfolded before the light cards).
+    property bool moreShown: false
+    onMoreShownChanged: {
+        if (!panel.moreShown)
+            return
+        const all = {}
+        for (const key of panel.detailLines) {
+            if (key !== "notes")
+                all[key] = true
+        }
+        panel.added = all
+    }
     // A new task's pills set by hand: the line typed no longer sets them.
     property var byHand: ({})
     // "How was it?" unfolded, on a task done: its fold's own state.
