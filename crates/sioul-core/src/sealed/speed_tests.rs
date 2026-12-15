@@ -470,3 +470,37 @@ fn a_change_that_opens_its_content_counts_on_the_window_s_thread() {
     assert_eq!(text(&store, "data/notes/log.txt").as_deref(), Some("one\ntwo\n"));
     let _ = std::fs::remove_dir_all(&base);
 }
+
+/// A sealed write, a rename and a removal made on the window's thread are
+/// each counted as written (a line of the folder's journal each, docs/store.md,
+/// "Threads"); a read given from memory writes nothing; the same write on
+/// another thread is not counted.
+#[test]
+fn a_sealed_write_counts_on_the_window_s_thread() {
+    let base = scratch("window-write");
+    let store = Store::create(&Folders::under(&base), &RootKey::test(), Options::default()).unwrap();
+    let (path, moved) = (p("state/sioul/view.toml"), p("state/sioul/view-moved.toml"));
+    store.write(&path, b"a = 1\n", How::default()).unwrap();
+    let counted = std::thread::scope(|scope| {
+        scope
+            .spawn(|| {
+                super::mark_window_thread();
+                let read = super::window_reads();
+                let _ = text(&store, "state/sioul/view.toml");
+                assert_eq!(super::window_reads().written, read.written, "a read writes nothing");
+                store.write(&path, b"a = 2\n", How::default()).unwrap();
+                store.rename(&path, &moved, Expect::Any).unwrap();
+                store.remove(&moved, Expect::Any).unwrap();
+                let after = super::window_reads();
+                super::unmark_window_thread();
+                after.written - read.written
+            })
+            .join()
+            .unwrap()
+    });
+    assert!(counted >= 3, "a write, a rename and a removal, each a journal line at least: {counted}");
+    let here = super::window_reads();
+    store.write(&path, b"a = 3\n", How::default()).unwrap();
+    assert_eq!(super::window_reads(), here, "off the window's thread, nothing counted");
+    let _ = std::fs::remove_dir_all(&base);
+}

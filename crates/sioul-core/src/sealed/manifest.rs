@@ -501,6 +501,9 @@ impl Store {
     /// folded once it is long. The caller holds the folder's lock exclusive.
     pub(crate) fn record(&self, folder: &LogicalPath, state: &mut Folder, op: Op) -> Result<(), Error> {
         let io = |e: std::io::Error| Error::Io(format!("{folder}: {e}"));
+        // Each change's line, counted on the window's thread (docs/store.md, "Threads"):
+        // the blob, its flushes and this line are a write that froze the window.
+        super::window::note(super::window::Cost::Written, folder.as_str());
         if state.new {
             self.add_folder(folder)?;
             state.new = false;
