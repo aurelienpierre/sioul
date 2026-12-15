@@ -71,7 +71,7 @@ pub struct Field {
 
 /// Every data type Sioul keeps, by the name its table has or will have.
 pub const TYPES: &[&str] = &[
-    "task", "event", "routine", "reminder", "project", "time", "timer", "link", "calendar", "contact", "person", "message", "draft", "text", "call", "phone-message", "note", "bookmark", "capture", "paper", "letter", "contract", "supply", "health", "device", "site", "money-account", "budget",
+    "task", "event", "routine", "reminder", "project", "time", "timer", "background", "background-stretch", "link", "calendar", "contact", "person", "message", "draft", "text", "call", "phone-message", "note", "bookmark", "capture", "paper", "letter", "contract", "supply", "health", "device", "site", "money-account", "budget",
     "movement", "invoice", "client", "rule", "setting",
 ];
 
@@ -270,6 +270,31 @@ const TIMER_FORM: &[FormRule] = &[
 const TIMER_FACTS: &[Fact] = &[
     ("elapsed", ReadOnly, "u32", "Whole minutes of focus so far, the pauses left out.", "Computed from start and the pauses.", ""),
     ("title", ReadOnly, "String", "Its task's title.", "Its task's own title.", ""),
+];
+
+/// A task in the background (`background::Held`, TODO 15p): every field
+/// read and written (the timer tool's `background` action merges `fields`
+/// over it, as the window's menu sets them).
+const BACKGROUND_FORM: &[FormRule] = &[
+    ("since", ReadWrite, "", "Set when it goes in the background (timer, action background); a stretch counts from it."),
+    ("back_at", ReadWrite, "", "Set by timer's background (minutes or at) and more: the person is called back then, once, by the preset background-asks-told."),
+    ("asks", ReadWrite, "", "Set by timer's ask: someone else's words, plain text, cut to one line."),
+];
+
+const BACKGROUND_FACTS: &[Fact] = &[
+    ("task", ReadOnly, "String", "The task in the background, its UID.", "What names the entry: timer's background puts a task there, back and leave take it out.", ""),
+    ("title", ReadOnly, "String", "Its task's title.", "Its task's own title.", ""),
+    ("when", ReadOnly, "String", "When it went in the background, in the person's time zone.", "since said as a day and a time: since writes it.", ""),
+];
+
+/// A stretch a task spent in the background (`background::Stretch`): every
+/// field read and written (the timer tool's `stretch` action), its id read only.
+const BACKGROUND_STRETCH_FORM: &[FormRule] = &[("minutes", ReadWrite, "", "Whole minutes; never a session's, so never billed nor counted in the task's own minutes.")];
+
+const BACKGROUND_STRETCH_FACTS: &[Fact] = &[
+    ("id", ReadOnly, "String", "Its id, given once when it is kept: what timer's stretch action names it by.", "Given once when it is kept.", ""),
+    ("title", ReadOnly, "String", "Its task's title.", "Its task's own title.", ""),
+    ("when", ReadOnly, "String", "When it began, in the person's time zone.", "start said as a day and a time: start writes it.", ""),
 ];
 
 const ROUTINE_FORM: &[FormRule] = &[
@@ -541,6 +566,8 @@ fn rules_of(kind: &str) -> Option<(&'static [FormRule], &'static [Fact], &'stati
     match kind {
         "time" => Some((TIME_FORM, TIME_FACTS, &[])),
         "timer" => Some((TIMER_FORM, TIMER_FACTS, &[])),
+        "background" => Some((BACKGROUND_FORM, BACKGROUND_FACTS, &[])),
+        "background-stretch" => Some((BACKGROUND_STRETCH_FORM, BACKGROUND_STRETCH_FACTS, &[])),
         "routine" => Some((ROUTINE_FORM, &[], &[])),
         "reminder" => Some((REMINDER_FORM, REMINDER_FACTS, &[])),
         "project" => Some((PROJECT_FORM, PROJECT_FACTS, PROJECT_READ_AS)),
@@ -802,7 +829,7 @@ mod tests {
     }
 
     /// The records Sioul keeps in its own files and folders (step 4 of the plan of 12 December 2026).
-    const KEPT: [&str; 7] = ["time", "timer", "routine", "reminder", "project", "calendar", "link"];
+    const KEPT: [&str; 9] = ["time", "timer", "background", "background-stretch", "routine", "reminder", "project", "calendar", "link"];
 
     /// Each kept record's table holds every field of its structs once, as a
     /// task's and an event's do; no rule names a field gone; each field
@@ -842,6 +869,8 @@ mod tests {
         };
         check("time", serde_json::to_value(crate::timelog::Session { id: "s-1".into(), task: "t-1".into(), project: "p".into(), unbilled: true, invoice: "2030-001".into(), start: 1, minutes: 25, done: true, note: "a word".into(), kind: Some(crate::timelog::Kind::Typed) }).unwrap());
         check("timer", serde_json::to_value(crate::timelog::Running { task: "t-1".into(), start: 1, planned: 25, paused_at: Some(2), paused: 3, busy: true }).unwrap());
+        check("background", serde_json::to_value(crate::background::Held { since: 1, back_at: Some(2), line: "the build runs".into(), planned: 10, asks: "2 decisions".into(), asked_by: "agent".into(), asked_at: Some(3) }).unwrap());
+        check("background-stretch", serde_json::to_value(crate::background::Stretch { task: "t-1".into(), start: 1, minutes: 15, ended: "hand".into(), corrected: true }).unwrap());
         check("routine", serde_json::to_value(crate::routines::Routine { id: "morning".into(), title: "Morning".into(), auto: true, steps: vec![crate::routines::Step { title: "Water".into(), minutes: 5, open: "porch".into() }] }).unwrap());
         check("project", serde_json::to_value(crate::projects::ProjectEdit { title: "Garden".into(), kind: "project".into(), status: "waiting".into(), client: "Someone".into(), rate: 40.0, budget: "home".into(), area: "admin".into(), ai: Some(true), outcome: Some("Planted".into()), waiting_for: Some("The council".into()), look_again: Some("2030-01-15".into()), record: Some("Garden/plan.md".into()) }).unwrap());
         let said = Some("x".to_string());

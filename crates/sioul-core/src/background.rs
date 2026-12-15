@@ -96,6 +96,7 @@ pub struct Stretch {
     pub task: String,
     /// When it went there, Unix seconds.
     pub start: i64,
+    /// Whole minutes in the background, cut as `Stretch::of` says.
     pub minutes: u32,
     /// How it left: "hand" (back in hand), "done" (done or given up while
     /// there), "left" (taken out of the background, not taken up).

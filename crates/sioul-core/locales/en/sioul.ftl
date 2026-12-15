@@ -2210,6 +2210,12 @@ focus-already = A session is already running, on { $title }.
 focus-started = Focus on { $title } for { $minutes } minutes.
 focus-status = { $task }: { $elapsed } minutes so far, { $left } left.
 focus-none = No focus session is running.
+cli-background-put = { $title } is in the background.
+cli-background-back = { $title } is back in hand: the timer runs on it.
+cli-background-more = { $title } has { $minutes } more min in the background.
+cli-background-asked = { $title } asks for you: it is said once, when the moment allows it.
+cli-background-left = { $title } left the background.
+cli-background-not-there = { $title } is not in the background.
 focus-stopped = { $n ->
         [one] One minute, kept.
        *[other] { $n } minutes, kept.
@@ -2461,6 +2467,12 @@ agent-timer-paused = An AI agent paused the timer on “{ $what }”.
 agent-timer-resumed = An AI agent started the timer again on “{ $what }”.
 agent-timer-extended = An AI agent gave the timer on “{ $what }” { $minutes } more min.
 agent-timer-stopped = An AI agent stopped the timer on “{ $what }”: { $minutes } min noted.
+agent-background-put = An AI agent put “{ $what }” in the background.
+agent-background-back = An AI agent took “{ $what }” back in hand: the timer runs on it.
+agent-background-more = An AI agent gave “{ $what }” { $minutes } more min in the background.
+agent-background-asked = An AI agent says “{ $what }” needs you.
+agent-background-left = An AI agent took “{ $what }” out of the background.
+agent-background-changed = An AI agent changed the time “{ $what }” spent in the background.
 agent-routine-made = An AI agent added the routine “{ $title }”.
 agent-routine-changed = An AI agent changed the routine “{ $title }”.
 agent-routine-taken-out = An AI agent took out the routine “{ $title }”.

@@ -950,7 +950,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "time",
         title: "Time noted",
-        description: "Time noted, by the timer or by hand, from a day to another (the last 30 days by default), one project or all: by project, the time, its billable part and what is not billed yet; then each stretch, with its day, length, task, and the invoice that billed it, and in `fields` every field of it as update_time takes them (its `key` names it); `running`, the timer running now, every field of it (timer works it). Read-only.",
+        description: "Time noted, by the timer or by hand, from a day to another (the last 30 days by default), one project or all: by project, the time, its billable part and what is not billed yet; then each stretch, with its day, length, task, and the invoice that billed it, and in `fields` every field of it as update_time takes them (its `key` names it); `running`, the timer running now, every field of it (timer works it); `background`, the tasks in the background now, every field of each, and `background_stretches`, the stretches they spent there in the range, apart from the time noted and never billed (timer works them). Read-only.",
         writes: false,
         idempotent: true,
         open_world: false,
@@ -2180,17 +2180,22 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "timer",
         title: "The timer",
-        description: "Only when the person asked for it: changes the timer as its buttons do: start on a task (minutes chosen, 25 unsaid, 0 counting up; a task not started is then started), pause, resume, extend by minutes, stop (the stretch noted, with a note of where the person stopped). One timer at a time: stop the one running first. complete_task marks a task done. Said in Sioul's window with Undo. time gives the timer running.",
+        description: "Only when the person asked for it, or to say the person is needed: changes the timer as its buttons do: start on a task (minutes chosen, 25 unsaid, 0 counting up; a task not started is then started; one in the background comes back in hand), pause, resume, extend by minutes, stop (the stretch noted, with a note of where the person stopped). One task in hand at a time: stop the one running first. Tasks in the background (they go on without the person's hands and stay on their mind): background puts one there (task, else the one in hand, whose time is then noted; minutes or at for when to come back, none for when they want; note, where they stopped; fields, any field of its entry as time gives it in background), back takes it back in hand, more gives it minutes more (10 unsaid), leave takes it out without taking it up, stretch changes a stretch it spent there (stretch, its id; stretch_fields). ask says the person is needed for a task in the background, in words: plain text, one line, said once by Sioul when the moment allows it (while a build runs, the agent calls the person back when there is something to review). complete_task marks a task done. Said in Sioul's window with Undo. time gives the timer running and the tasks in the background.",
         writes: true,
         idempotent: false,
         open_world: false,
         schema: || {
             object(
                 json!({
-                    "action": { "type": "string", "enum": ["start", "pause", "resume", "extend", "stop"], "description": "What to do with it." },
-                    "task": { "type": "string", "description": "For start: the task, its UID or sioul:task/<uid>." },
-                    "minutes": { "type": "integer", "minimum": 0, "maximum": 600, "description": "For start, the minutes chosen (25 unsaid, 0 counting up); for extend, how many more." },
-                    "note": { "type": "string", "description": "For stop: where the person stopped, kept with the stretch." },
+                    "action": { "type": "string", "enum": ["start", "pause", "resume", "extend", "stop", "background", "back", "more", "ask", "leave", "stretch"], "description": "What to do with it." },
+                    "task": { "type": "string", "description": "For start, background, back, more, ask and leave: the task, its UID or sioul:task/<uid>; background takes the task in hand unsaid." },
+                    "minutes": { "type": "integer", "minimum": 0, "maximum": 1440, "description": "For start, the minutes chosen (25 unsaid, 0 counting up); for extend, how many more; for background, in how many minutes the person comes back (unsaid: when they want); for more, how many more (10 unsaid)." },
+                    "at": { "type": "string", "description": "For background: when the person comes back, 2026-10-05T10:45 in their time, in place of minutes." },
+                    "note": { "type": "string", "description": "For stop and background: where the person stopped, kept with the stretch." },
+                    "words": { "type": "string", "description": "For ask: what needs the person, plain text on one line (cut at 140 characters), as Sioul shows it: “Sioul needs you: 2 decisions to take”." },
+                    "fields": super::fields::schema_read_by("background", "time's background"),
+                    "stretch": { "type": "string", "description": "For stretch: its id, as time gives it in background_stretches." },
+                    "stretch_fields": super::fields::schema_read_by("background-stretch", "time's background_stretches"),
                 }),
                 &["action"],
             )

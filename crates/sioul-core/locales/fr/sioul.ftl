@@ -2232,6 +2232,12 @@ focus-already = Une séance tourne déjà, sur { $title }.
 focus-started = Concentration sur { $title } pendant { $minutes } minutes.
 focus-status = { $task } : { $elapsed } minutes jusqu’ici, encore { $left }.
 focus-none = Aucune séance en cours.
+cli-background-put = { $title } est en fond.
+cli-background-back = { $title } revient en main : le minuteur tourne dessus.
+cli-background-more = { $title } a { $minutes } min de plus en fond.
+cli-background-asked = { $title } vous demande : c’est dit une fois, quand le moment le permet.
+cli-background-left = { $title } n’est plus en fond.
+cli-background-not-there = { $title } n’est pas en fond.
 focus-stopped = { $n ->
         [one] Une minute, gardée.
        *[other] { $n } minutes, gardées.
@@ -2492,6 +2498,12 @@ agent-timer-paused = Un agent d’IA a mis en pause le minuteur sur « { $what
 agent-timer-resumed = Un agent d’IA a relancé le minuteur sur « { $what } ».
 agent-timer-extended = Un agent d’IA a donné { $minutes } min de plus au minuteur sur « { $what } ».
 agent-timer-stopped = Un agent d’IA a arrêté le minuteur sur « { $what } » : { $minutes } min notées.
+agent-background-put = Un agent d’IA a mis « { $what } » en fond.
+agent-background-back = Un agent d’IA a repris « { $what } » en main : le minuteur tourne dessus.
+agent-background-more = Un agent d’IA a donné à « { $what } » { $minutes } min de plus en fond.
+agent-background-asked = Un agent d’IA dit que « { $what } » a besoin de vous.
+agent-background-left = Un agent d’IA a sorti « { $what } » du fond.
+agent-background-changed = Un agent d’IA a changé le temps que « { $what } » a passé en fond.
 agent-routine-made = Un agent d’IA a ajouté la routine « { $title } ».
 agent-routine-changed = Un agent d’IA a changé la routine « { $title } ».
 agent-routine-taken-out = Un agent d’IA a retiré la routine « { $title } ».
