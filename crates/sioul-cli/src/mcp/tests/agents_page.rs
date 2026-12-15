@@ -308,3 +308,26 @@ fn a_record_s_fields_follow_the_masks_the_person_opened() {
     let opened = body(&mut Server::new(&with("numbers-fields", &[("mcp.show_numbers", "true")]), "en"));
     assert!(opened.contains("FR76 3000 6000 0112 3456 7890 189") && !opened.contains("[IBAN"), "{opened}");
 }
+
+/// Rule 3 in the projects' summary: an open project's client is named by
+/// `list_projects` (its line, its data, a search by its words) only while
+/// the clients' row is read; its one view leaves out its client, rate and
+/// budget, time and invoices as their rows say.
+#[test]
+fn the_projects_summary_follows_the_types_rows() {
+    let _home = home_lock();
+    let config = sioul_core::config::Config::load(&home().config).unwrap();
+    let file = sioul_core::projects::file_in(&config.records_root().unwrap());
+    let kept = std::fs::read_to_string(&file).unwrap();
+    sioul_core::projects::set_ai(&file, "taxes", true).unwrap();
+    let usual = call(&mut server(), "list_projects", json!({}));
+    assert!(usual.to_string().contains("Zeugma Ltd"), "the clients' row read: {usual}");
+    let mut page = Server::new(&with("clients-off", &[("mcp.reach.clients", "\"off\""), ("mcp.reach.money", "\"off\"")]), "en");
+    let listed = call(&mut page, "list_projects", json!({}));
+    assert!(!listed.to_string().contains("Zeugma Ltd") && listed.to_string().contains("taxes"), "{listed}");
+    let by_client = call(&mut page, "list_projects", json!({ "words": "Zeugma Ltd" }));
+    assert!(!by_client.to_string().contains("Zeugma Ltd"), "{by_client}");
+    let one = call(&mut page, "list_projects", json!({ "id": "taxes" }));
+    assert!(!one.to_string().contains("Zeugma Ltd") && !one.to_string().contains("zeugma\""), "{one}");
+    std::fs::write(&file, kept).unwrap();
+}

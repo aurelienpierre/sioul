@@ -1445,6 +1445,26 @@ pub fn read_note(s: &Session, args: &Args) -> Result<Answer, String> {
     Ok(Answer { text: lines.join("\n"), data })
 }
 
+/// Which of the other types' rows a project's summary may say (rule 3 of 15
+/// December 2026: a project's switch AND a type's row): its client, its
+/// rate and budget, its time, its invoices, and its time still to bill
+/// (time, money and invoices all read).
+struct Rows {
+    clients: bool,
+    money: bool,
+    time: bool,
+    invoices: bool,
+    billing: bool,
+}
+
+impl Rows {
+    fn of(s: &Session) -> Rows {
+        let access = sioul_core::agents::Access::of(&s.config);
+        let reads = |id: &str| access.reach(id).reads();
+        Rows { clients: reads("clients"), money: reads("money"), time: reads("time"), invoices: reads("invoices"), billing: reads("money") && reads("time") && reads("invoices") }
+    }
+}
+
 /// The rules' list, as Sioul's Rules page says it: their one sentences,
 /// state and parameters, plus the task models they may name. Reading only.
 pub fn list_rules(s: &Session, args: &Args) -> Result<Answer, String> {
@@ -1776,6 +1796,18 @@ pub fn list_projects(s: &Session, args: &Args) -> Result<Answer, String> {
         let before = rows.len();
         rows.retain(|r| consent.is_open(&r.id));
         let closed = before - rows.len();
+        // A project's client and its time to bill follow the clients', the money's and the time's
+        // rows (the owner's rule 3 of 15 December 2026: a type off is off in every project), so
+        // that neither is said, nor found by its words.
+        let rows_of = Rows::of(s);
+        for r in &mut rows {
+            if !rows_of.clients {
+                r.client.clear();
+            }
+            if !rows_of.billing {
+                r.unbilled.clear();
+            }
+        }
         // Where they stand: open and waiting ones; closed ones too when asked; archived ones
         // only by their words (`words`) or their id. With `words`, every state they name.
         let words = args.text("words")?.map(|w| folded(&w).to_lowercase()).unwrap_or_default();
@@ -1833,6 +1865,25 @@ pub fn list_projects(s: &Session, args: &Args) -> Result<Answer, String> {
     let now = Timestamp::now().as_second();
     let gate = porch::Gate::load(&s.config, now);
     let mut page = projectview::view(&loaded, project, &entries, &invoice::all_in(&invoice::folder()), s.config.invoice.rate, now, &s.tr, &gate, Some(&desk.plan));
+    // What of it belongs to another type's row, left out while that row is off (rule 3).
+    let rows_of = Rows::of(s);
+    if !rows_of.clients {
+        page.client.clear();
+    }
+    if !rows_of.money {
+        page.rate = 0.0;
+        page.budget.clear();
+    }
+    if !rows_of.time {
+        page.time.clear();
+    }
+    if !rows_of.invoices {
+        page.invoices.clear();
+    }
+    if !rows_of.billing {
+        page.unbilled.clear();
+        page.unbilled_amount.clear();
+    }
     // On its line of time, what is also in a closed project (a task in two, a
     // conversation in two): left out, counted.
     let world = loaded.world();
