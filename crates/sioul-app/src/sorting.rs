@@ -235,7 +235,10 @@ pub(crate) struct Sorted {
 /// folder when the account says so (`spam::forged_after_fetch`: only once
 /// `read_words` read every device's latest words, docs/porch.md, "Forged
 /// mail"), then what your spam filter moves, then your filters: a move on
-/// the server is the sorter's alone, as the spam filter's is.
+/// the server is the sorter's alone, as the spam filter's is. Forged mail
+/// held for want of the words, sorting or not, is offered again at each
+/// round within two days (`spam::forged_held_after_fetch`, M1 of the second
+/// review): the mark passed over it.
 pub(crate) fn after_fetch(here: &Mutex<Here>, account: &Account, new: &[PathBuf], first: bool, active: i64, read_words: impl FnOnce() -> bool) -> Sorted {
     let marks = Marks::path(&state_dir());
     if first {
@@ -253,7 +256,7 @@ pub(crate) fn after_fetch(here: &Mutex<Here>, account: &Account, new: &[PathBuf]
     // that a device that can sorts that mail when it takes over, not only what comes after.
     let mark = if decided.sorts && !runs_here_now(&config) { None } else { decided.mark };
     let sorted = if decided.sorts {
-        let forged = crate::spam::forged_after_fetch(account, &decided.files, false, read_words);
+        let forged = crate::spam::forged_held_after_fetch(account, &decided.files, read_words);
         let moved = forged.len() + crate::spam::after_fetch(account, &decided.files, false);
         let filtered = crate::filters::after_fetch(account, &decided.files, false);
         if filtered.replies_failed > 0 {
@@ -261,8 +264,11 @@ pub(crate) fn after_fetch(here: &Mutex<Here>, account: &Account, new: &[PathBuf]
         }
         Sorted { moved, forged, filtered }
     } else {
-        // Never the new arrivals: the device that sorts them does, forged mail included. What this device owes or retries goes on.
-        Sorted { moved: crate::spam::after_fetch(account, &[], false), filtered: crate::filters::after_fetch(account, &[], false), ..Sorted::default() }
+        // Never the new arrivals: the device that sorts them does, forged mail included. What this device owes, retries
+        // or held goes on: forged mail held here for want of the words (M1), the spam filter's failed moves, the filters'.
+        let forged = crate::spam::forged_held_after_fetch(account, &[], read_words);
+        let moved = forged.len() + crate::spam::after_fetch(account, &[], false);
+        Sorted { moved, forged, filtered: crate::filters::after_fetch(account, &[], false) }
     };
     // Raised once sorted: a process stopped before this line sorts it again at its next fetch.
     if let Some(mark) = mark
@@ -303,9 +309,10 @@ mod tests {
         // From the decision on: an account's first fetch sorts nothing and returns before it.
         let decided = &body[body.find("if decided.sorts {").expect("the sorting's branch")..];
         let (sorts, elsewhere) = decided.split_once("} else {").unwrap();
-        let (forged, spam, filters) = (sorts.find("spam::forged_after_fetch(").unwrap(), sorts.find("spam::after_fetch(").unwrap(), sorts.find("filters::after_fetch(").unwrap());
+        let (forged, spam, filters) = (sorts.find("spam::forged_held_after_fetch(account, &decided.files,").unwrap(), sorts.find("spam::after_fetch(").unwrap(), sorts.find("filters::after_fetch(").unwrap());
         assert!(forged < spam && spam < filters, "{sorts}");
-        assert!(!elsewhere.contains("forged_after_fetch"), "a device that does not sort moves no forged mail");
+        assert!(!elsewhere.contains("forged_after_fetch"), "a device that does not sort moves no forged mail of this round");
+        assert!(elsewhere.contains("spam::forged_held_after_fetch(account, &[],"), "only what it held before (M1)");
         for path in ["src/backend.rs", "src/steps.rs"] {
             assert!(!code(path).contains("forged_after_fetch("), "{path} moves forged mail outside the sorting");
         }
