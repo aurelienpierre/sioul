@@ -244,12 +244,12 @@ impl Retry {
 /// it, and no other device would look at it again. Nothing held, nothing
 /// new: nothing asked, the other devices' words not even read.
 pub(crate) fn forged_held_after_fetch(account: &Account, new: &[PathBuf], read_words: impl FnOnce() -> bool) -> Vec<sioul_core::forged::Moved> {
-    forged_held_with(account, new, || words_travel(&crate::backend::load_config()), read_words)
+    forged_held_with(account, new, read_words, |files, ask| forged_after_fetch(account, files, false, ask))
 }
 
-/// `forged_held_after_fetch`, whether every device's words reach this one
-/// being asked of `travel` once something is to be offered.
-fn forged_held_with(account: &Account, new: &[PathBuf], travel: impl FnOnce() -> bool, read_words: impl FnOnce() -> bool) -> Vec<sioul_core::forged::Moved> {
+/// `forged_held_after_fetch`, the mail offered to `offer` (`forged_after_fetch`
+/// on what it is given, asking the words through what it is given).
+fn forged_held_with(account: &Account, new: &[PathBuf], read_words: impl FnOnce() -> bool, offer: impl FnOnce(&[PathBuf], &mut dyn FnMut() -> bool) -> Vec<sioul_core::forged::Moved>) -> Vec<sioul_core::forged::Moved> {
     let path = Retry::held_path();
     let now = jiff::Timestamp::now().as_second();
     let before = Retry::due(&Retry::load(&path), &account.id, now, |f| crate::files::metadata(f).is_ok());
@@ -259,12 +259,13 @@ fn forged_held_with(account: &Account, new: &[PathBuf], travel: impl FnOnce() ->
     }
     // Whether the words were asked (something would move), and read.
     let asked: std::cell::Cell<Option<bool>> = std::cell::Cell::new(None);
-    let asked_ref = &asked;
-    let moved = forged_after_fetch_with(account, &files, travel(), move || {
-        let read = read_words();
-        asked_ref.set(Some(read));
+    let mut read_words = Some(read_words);
+    let mut ask = || {
+        let read = read_words.take().is_some_and(|read_words| read_words());
+        asked.set(Some(read));
         read
-    });
+    };
+    let moved = offer(&files, &mut ask);
     // What would still move now: held for want of the words, or its move failed (planned still, not noted as moved).
     let still = || forged_planned(account, &sioul_sync::mailbox::folders(&account.id), &files).into_iter().map(|p| p.file).collect::<Vec<PathBuf>>();
     let noted = match asked.get() {
@@ -1357,21 +1358,25 @@ mod tests {
                 read
             }
         };
+        // As the sorting offers it, the words travelling here.
+        fn offered(account: &Account) -> impl FnOnce(&[PathBuf], &mut dyn FnMut() -> bool) -> Vec<sioul_core::forged::Moved> + '_ {
+            move |files, ask| forged_after_fetch_with(account, files, true, ask)
+        }
         let list = || Retry::load(&Retry::held_path()).into_iter().filter(|r| r.account == id).map(|r| (r.file, r.tries)).collect::<Vec<_>>();
         // The round's exchange failed: nothing moves, the message held.
-        assert!(forged_held_with(&account, std::slice::from_ref(&fake), || true, words(false)).is_empty());
+        assert!(forged_held_with(&account, std::slice::from_ref(&fake), words(false), offered(&account)).is_empty());
         assert_eq!((asked.get(), list()), (1, vec![(fake.clone(), 0)]), "held for want of the words");
         // The next round brings nothing new: offered again, the words asked again, still held, no try counted.
-        assert!(forged_held_with(&account, &[], || true, words(false)).is_empty());
+        assert!(forged_held_with(&account, &[], words(false), offered(&account)).is_empty());
         assert_eq!((asked.get(), list()), (2, vec![(fake.clone(), 0)]));
         // Read now: its move tried, three times in all.
-        assert!(forged_held_with(&account, &[], || true, words(true)).is_empty());
+        assert!(forged_held_with(&account, &[], words(true), offered(&account)).is_empty());
         assert_eq!((asked.get(), list()), (3, vec![(fake.clone(), 1)]), "no keyring: a try");
-        forged_held_with(&account, &[], || true, words(true));
-        forged_held_with(&account, &[], || true, words(true));
+        forged_held_with(&account, &[], words(true), offered(&account));
+        forged_held_with(&account, &[], words(true), offered(&account));
         assert_eq!((asked.get(), list()), (5, vec![]), "three tries in all");
         // Nothing held, nothing new: nothing asked.
-        assert!(forged_held_with(&account, &[], || true, words(true)).is_empty());
+        assert!(forged_held_with(&account, &[], words(true), offered(&account)).is_empty());
         assert_eq!(asked.get(), 5);
         crate::backend::TEST_CONFIG.with(|own| *own.borrow_mut() = None);
         let _ = std::fs::remove_file(&config_file);
