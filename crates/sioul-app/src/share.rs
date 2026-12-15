@@ -2453,7 +2453,7 @@ fn rebuild_then<T>(files: &[&str], then: impl FnOnce() -> T) -> Result<T, String
 /// comes at the sync app's own pace, later, and doubts say so meanwhile.
 /// Each is asked; one not installed hears nothing. Add others the same way,
 /// with the source that shows their receiver (and its package in the
-/// manifest's <queries>).
+/// manifest's `<queries>`).
 #[cfg(target_os = "android")]
 const CARRIERS: &[(&str, &str, &str)] = &[
     // Murena's eDrive (/e/OS) looks every half hour; its "force scan" receiver
@@ -4567,7 +4567,7 @@ mod tests {
     /// time: this device's row has a cell for each time its week has (work
     /// and admin hours set, Health's meals and sleep not), in words, as the
     /// hours say while nothing is said of it; a cell said in the window
-    /// ("at.<time>") is written into the settings and shows at once, marked
+    /// (`"at.<time>"`) is written into the settings and shows at once, marked
     /// as changed; "none" is your word for nothing; "" puts it back; a time
     /// that is none of the five, or words that name no area, are refused in
     /// words, nothing written. Alone, what this device is not for is said to
