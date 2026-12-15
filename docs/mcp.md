@@ -225,7 +225,8 @@ The standing rule of 12 December 2026: an agent reads and writes every field of 
 
 Step 4 of the plan of 12 December 2026 brings the records Sioul keeps in its own files and folders under the same rule, each with its table (`sioul_core::fields`, from the struct its writer keeps: `timelog::Session`, `timelog::Running`, `routines::Routine`, `reminders::Reminder`, `projects::ProjectEdit` beside `projects::Project`, `agendas::Said` beside `vdir::Collection`, `tasks::Link` beside `links::Edge`; `build.rs`'s `KEPT_RECORDS`), read whole in `fields` and written through the tools below, each change said in the window with Undo (the files it wrote, as they were: a month of time and the timer's own file, the configuration, the projects' file, a calendar's folder), merged as JSON Merge Patch, a field given as it reads changing nothing.
 - **Time noted** (`time` gives each stretch's `fields`, its `key` naming it, and `running`, the timer): `add_time` notes time by hand, typed, as the Time page's "Note time" (`timelog::record_in`); `update_time` corrects a stretch, moved to its month when its day changes, a measured one whose minutes change becoming corrected (`timelog::change_in`, `Session::set_minutes`); `delete_time` takes one out (`timelog::remove_in`). Billed time stays as billed. A task or a project must be one the agent may write into; time kept from agents is refused as kept.
-- **The timer** (`timer`): start on a task (the task then started, as the window's Start), pause, resume, extend, stop (the stretch noted, with a note of where the person stopped), as its buttons do (`keep_running_in`, `change_running_in`, `finish_noted_in`); one at a time. Its fields are read only: the tool's actions set them.
+- **The timer** (`timer`): start on a task (the task then started, as the window's Start; a task in the background comes back in hand), pause, resume, extend, stop (the stretch noted, with a note of where the person stopped), as its buttons do (`keep_running_in`, `change_running_in`, `finish_noted_in`); one task in hand at a time. Its fields are read only: the tool's actions set them.
+- **Tasks in the background** (TODO 15p; `time` gives `background`, the tasks there now, and `background_stretches`, the stretches they spent there in the range, every field of each; [tasks.md](tasks.md), "In the background"): `timer`'s actions `background` (a task, else the task in hand, whose session ends then; when to come back, `minutes` or `at`, none for "when I want"; `note`; and `fields`, any field of the entry, merged), `back` (back in hand, the timer started on it), `more` (`minutes` more, 10 unsaid), `ask` (`words`: what needs the person, plain text on one line, cut at 140 characters, said once by the preset `background-asks-told`; refused for a task not in the background), `leave` (out, not taken up) and `stretch` (a stretch's `stretch_fields`, by its id) (`sioul_core::background::put_in`, `bring_back_in`, `more_in`, `ask_in`, `leave_in`, `change_in`). The stretches are never sessions: `time`'s totals and `draft_invoice` never count them.
 - **Routines** (`routines`; `add_routine`, `update_routine`, `delete_routine`): written one at a time through the configuration's writer (`routines::change`, under its lock), as the Routines page saves one, its id made from its title; a step opens nothing, the Porch or a task the agent may see. In the default profile's configuration, in the sealed store, as `hours` writes (`settings::writable_config`). The admin window's own routine is Sioul's, made from what is there now: not listed.
 - **Reminders** (`reminders` gives each one's `fields`, its `key` naming it): computed from what each is about, every field read only but `told`, which `update_reminder` writes as the window marks one told (`reminders::claim`; false takes the mark off: it comes when its time is there).
 - **Projects** (`get_project`; `update_project`, `add_project`): the form's fields through `projects::save_project` (whether it is open to agents never: `ai` is the person's switch, read only), its files (`projects::set_files`), its routes (`set_routes`, as its page writes them) and its models of task (`set_models`, each by its id, as the route's form writes one), in one Undo. A project closed to agents is refused; a route makes one of the project's models or nothing. A new project opens to agents, as one made in the window does.
@@ -264,6 +265,34 @@ The guard of these types is `crates/sioul-cli/src/mcp/tests/fields_kept.rs`; wha
 | `busy` | read only | `timer start`, as its task says. |
 | `elapsed` | read only | Computed. |
 | `title` | read only | Its task's. |
+
+#### A task in the background's fields
+
+| Field | Access | Where it is written, or why it is not |
+|---|---|---|
+| `since` | read and written | `timer background`, else its `fields`. |
+| `back_at` | read and written | `timer background` (`minutes`, `at`) and `more`. |
+| `line` | read and written | `timer background`'s `note`. |
+| `planned` | read and written | The minutes of the time chosen left when it went there. |
+| `asks` | read and written | `timer ask`'s `words`, one line. |
+| `asked_by` | read and written | `timer ask`: "agent". |
+| `asked_at` | read and written | `timer ask`. |
+| `task` | read only | What names it. |
+| `title` | read only | Its task's. |
+| `when` | read only | `since` in the person's time zone. |
+
+#### A stretch in the background's fields
+
+| Field | Access | Where it is written, or why it is not |
+|---|---|---|
+| `task` | read and written | `timer stretch`. |
+| `start` | read and written | `timer stretch`. |
+| `minutes` | read and written | `timer stretch`. |
+| `ended` | read and written | "hand", "done" or "left". |
+| `corrected` | read and written | Sioul cut it. |
+| `id` | read only | Given when it is kept. |
+| `title` | read only | Its task's. |
+| `when` | read only | `start` in the person's time zone. |
 
 #### A routine's fields
 

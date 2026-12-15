@@ -116,6 +116,26 @@ The time is noted for the task, and for its project: to bill it, and to learn ho
 
 **Where you stopped.** Whenever something interrupts you (a pause, a meal, the night, the end of the day, a timer stopped), you can leave one line on where you were; **New ▾ ▸ Where I stopped…** leaves one at any time. It shows again at the top of the Porch and of the Tasks page, and in the focus window, until you press **Done**. When you [share between your devices](sharing.md), your other devices show it too.
 
+### In the background {#in-the-background}
+
+Some tasks go on without your hands and stay on your mind: a program that builds, a washing machine, an oven, an answer you wait for. Put such a task **In the background**, and take another one in hand meanwhile.
+
+- **In the background** sits beside **Pause** and **Stop**, on the timer only: the focus window and, on Linux and Android, the notification. No task card gains a button.
+- It asks when you want to come back: **Back in 15 min**, **Back in 30 min**, a time you type (10:45), or **When I want**. One line, if you like, says where you stopped.
+- The task in hand stops there, and its minutes are kept, as **Stop** keeps them.
+- Under the task in hand, the timer shows one line per task in the background: "In the background: the build, back in 11 min". Touch a line to take its task back in hand. On a phone, the same notification carries the lines, never a second one; with nothing in hand, its button is **Go back to it**.
+- At the time you chose, Sioul says it once: "The build: 15 min have passed.", with **Go back to it** and **10 more minutes**. Do-not-disturb and the pauses still decide when it may ring: then it waits, and is said once they end. With **When I want**, nothing is said.
+- An AI agent, or a program through the command line, may say that a task you put in the background needs you: "Sioul needs you: 2 decisions to take". The words show on its line, as plain text on one line, and are said once. Only a task you put in the background can ask for you.
+- Started a second task without pressing **In the background**? The first one stops, as before, and the timer offers **Keep it in the background** for a few minutes. Sioul does not guess that you are coming back.
+- **What to do meanwhile?**, under the lines, shows up to three tasks only when you touch it: free now, short enough to be done whole in the time left, and light for the mind (thinking 3 or less, or marked light). A task that says neither its length nor its weight is never offered.
+- A task done or given up while in the background leaves it by itself.
+
+The minutes belong to the task in hand. The time in the background is kept apart, never billed and never added to the task's own minutes: the Time page and agents read it beside the rest ([Time](time.md#where-time-comes-from)). In the day's load, a task in the background keeps its cost for thinking, feelings and worry, since it is still on your mind; its cost for the body stops ([What a day holds](#what-a-day-holds)). Busy, the pauses to move and do-not-disturb while you focus follow the task in hand alone.
+
+The call back is a rule of Sioul's own, **A task in the background calls you back**, in the Rules table: turn it off there, or make your own rules on what a task in the background does ([Rules](rules.md)).
+
+Your other devices see the same tasks in the background once each of them runs a Sioul that knows them; until then each device keeps its own.
+
 ### What makes it hard? {#what-makes-it-hard}
 
 Five answers: *I do not know how to start*, *It is too big*, *I dread it*, *It is boring*, *No energy today*. Each brings one help: the task's details opened, with its notes and messages; a step added; two minutes offered (**Just two minutes**, under the card: the time starts only when you press it); or a lighter day. Only **Start** starts the time.
@@ -449,6 +469,8 @@ Some things must be done before a time, however the day goes: before leaving hom
 - Splitting a task makes it startable and its estimate truer (Kruger & Evans 2004).
 - Time made visible, without a ticking clock: training with visual timers and day schedules helped children with ADHD manage time, tested together (Wennberg et al. 2018).
 - A line for where you stopped frees the mind for the next thing (Leroy & Glomb 2018).
+- In the background: two tasks disturb each other most when they draw on the same resource (Wickens 2008). Waiting for a build takes the mind, shining shoes takes the hands, so the load keeps the mind's costs of the task in the background and drops its body's. That this split matches how a day feels was not tested: a design choice of Sioul's, built on that finding.
+- A call back said once, at a time you chose, held by do-not-disturb: interruptions cost even when ignored (Mark, Gudith & Klocke 2008), so it never becomes one more. Coming back to check by yourself is the cost it removes; that it removes it was not measured. Its line keeps where you stopped (Leroy & Glomb 2018).
 - A day and an hour by keyboard alone or by pointer alone: no study compares ways of setting a time, so the panel is an inference, resting on what WCAG 2.2 asks ([finding 71](../dev/research.md)).
 - Capacity is lower on some days, and only you know which (Raymaker et al. 2020; Chen, Meng & Nie 2026).
 - Closing work with a place for what remains helps leave it in the evening (Smit 2016), and a list for tomorrow written at bedtime helped people fall asleep sooner (Scullin et al. 2018). One answer a day on how it went is what a plan needs to learn what a day can hold, rather than what you usually do.
@@ -459,7 +481,7 @@ Some things must be done before a time, however the day goes: before leaving hom
 - Not negotiable is an exception you make, never one Sioul makes for you. The plan judges a day by what you can do, and some things, a child's bag before school, cannot wait for a better day. Its time is taken from that day rather than added to it, so that the day stays as light as it can. A design rule of Sioul's, not a finding.
 - A plan that moves by itself can be a load of its own, and a plan that never moves misleads: the W3C's guidance on cognitive accessibility asks for consistency and for control over when content changes (W3C 2021), so a steady plan is one choice away, and adaptive stays the default. Which one helps whom was not tested.
 
-More in [what the research says](../dev/research.md), findings 6 to 23, 71, 72, 73 and 99.
+More in [what the research says](../dev/research.md), findings 6 to 23, 71, 72, 73 and 99, and in [What a day holds](../dev/capacity.md).
 
 ## Compared with other apps {#compared-with-other-apps}
 

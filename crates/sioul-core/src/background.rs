@@ -438,7 +438,7 @@ mod tests {
     const AT: i64 = 1_797_321_600; // 15 December 2026, 08:00 in Paris
     const MIN: i64 = 60;
 
-    /// Her morning (15 December 2026): Sioul in hand 40 min, then in the
+    /// A morning (the design of 15 December 2026): Sioul in hand 40 min, then in the
     /// background 15 min while the shoes are in hand 12 min, then back.
     /// Each task its own minutes; the background's apart, never a session.
     #[test]

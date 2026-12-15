@@ -5055,7 +5055,7 @@ mod tests {
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
-    /// The timer with tasks in the background (TODO 15p): her morning, Sioul
+    /// The timer with tasks in the background (TODO 15p): a morning, Sioul
     /// put in the background with a return time while the shoes are taken in
     /// hand. The task in hand and, under it, one line per task in the
     /// background; nothing in hand, the lines alone; a Start that ended

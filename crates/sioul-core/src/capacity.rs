@@ -1892,7 +1892,7 @@ mod tests {
         assert!(total(&[helped, mine]) > worked, "yours done counts as before");
     }
 
-    /// Her morning (the design of 15 December 2026, points C and D): Sioul
+    /// A morning (the design of 15 December 2026, points C and D): Sioul
     /// in hand 40 min, then in the background 15 min while the shoes are in
     /// hand 12 min. The day's load counts Sioul's thinking, feelings and
     /// worry over 55 min (40 + 15), its body over the 40 in hand alone; the
@@ -1922,7 +1922,7 @@ mod tests {
         assert!(close(with[BODY], 40.0 / 60.0 + 1.5), "{with:?}");
         // The total: Sioul at its heaviness (6) in hand, at its mind's highest (6) in the background; the shoes at 3.
         assert!(close(with[TOTAL], 6.0 * 40.0 / 60.0 + 6.0 * 15.0 / 60.0 + 1.5), "{with:?}");
-        // Without the background, the 15 minutes on her mind weighed nothing.
+        // Without the background, the 15 minutes on the mind weighed nothing.
         let without = load(&[]);
         assert!(close(with[0] - without[0], 6.0 * 15.0 / 60.0) && close(with[BODY], without[BODY]), "{without:?}");
         // A day with only a stretch in the background: half an hour at least, on the mind alone.
