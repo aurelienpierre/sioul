@@ -734,7 +734,7 @@ final class DoseAlarms
     private static final String[][] WORDS = {
         { "Taken", "Pris" },
         { "Taken late: tap to say when.", "Pris en retard : touchez pour dire à quelle heure." },
-        { "A dose is due: open Sioul to check it.", "Une prise est prévue : ouvrez Sioul pour vérifier." },
+        { "A dose is due: open Sioul to check it.", "Un médicament est prévu : ouvrez Sioul pour vérifier." },
     };
 
     /**
