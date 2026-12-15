@@ -10102,6 +10102,88 @@ mod tests {
         assert_eq!(std::fs::read_to_string(pn.join("b.md")).unwrap_or_default(), "# b, written while the phone was put away\n");
     }
 
+    /// 15 December 2026: Sioul keeping the folder itself, a note's content
+    /// not come a day after its change is said only once it was asked of the
+    /// server in vain, and in the connector's words, never the sync app's
+    /// (the phone has none); one still on its way is not said; it comes, and
+    /// nothing is said any more.
+    #[test]
+    fn a_content_missing_a_day_is_said_in_the_connectors_words_once_asked_in_vain() {
+        let p = Pair::new("mirror-missing");
+        let (dn, pn) = (p.base.join("desk-notes"), p.base.join("phone-notes"));
+        put(&dn, "a.md", "# a\n");
+        assert!(p.step(true, DUE, true).problem.is_none());
+        p.desk.exchange_all_parts(&p.desk_folder, DUE, &dn);
+        assert!(p.step(true, DUE, false).problem.is_none());
+        // Its sealed file not on the server (the desk has not sent it).
+        let server_blobs = p.fake.files.join("Documents").join("Sioul").join("blobs");
+        let aside = p.base.join("blobs-aside");
+        std::fs::rename(&server_blobs, &aside).unwrap();
+        let missing = |outcome: &Outcome| outcome.problems.iter().filter(|q| q.starts_with("share-missing")).cloned().collect::<Vec<String>>();
+        assert!(p.step(false, DUE + 10, true).problem.is_none());
+        let first = p.phone.exchange_all_parts(&p.phone_folder, DUE + 10, &pn);
+        assert!(first.waits.contains_key("no-blob") && missing(&first).is_empty(), "{first:?}");
+        // A day on, never asked of the server yet (a backlog in front of it): nothing said.
+        let day = 86_400;
+        let quiet = p.phone.exchange_all_parts(&p.phone_folder, DUE + day + 60, &pn);
+        assert!(quiet.waits.contains_key("no-blob") && missing(&quiet).is_empty(), "on its way: {quiet:?}");
+        // Asked, not there: said, in the connector's words.
+        let asked = p.sealed(false, DUE + day + 70);
+        assert_eq!(asked.fetched, 0, "{asked:?}");
+        let said = p.phone.exchange_all_parts(&p.phone_folder, DUE + day + 80, &pn);
+        let words = missing(&said);
+        assert!(words.len() == 1 && words[0].starts_with("share-missing-server:") && words[0].ends_with("a.md"), "{said:?}");
+        // Sent at last: it comes at its next try, and is written; nothing said.
+        std::fs::rename(&aside, &server_blobs).unwrap();
+        let came = p.sealed(false, DUE + day + 70 + 3_600);
+        assert_eq!(came.fetched, 1, "{came:?}");
+        let written = p.phone.exchange_all_parts(&p.phone_folder, DUE + day + 3_700, &pn);
+        assert!(missing(&written).is_empty(), "{written:?}");
+        assert_eq!(std::fs::read_to_string(pn.join("a.md")).unwrap_or_default(), "# a\n");
+    }
+
+    /// 15 December 2026: a note an exchange leaves for the next one, its time
+    /// to write the others' changes over (`share::THEIRS_TIME`), has its
+    /// content asked for all the same where Sioul keeps the folder itself:
+    /// the fetch brings it meanwhile. Until then it was asked for only once
+    /// an exchange reached it.
+    #[test]
+    fn a_note_left_for_the_next_exchange_is_asked_for_at_once() {
+        let p = Pair::new("mirror-time");
+        let (dn, pn) = (p.base.join("desk-notes"), p.base.join("phone-notes"));
+        let desk_turn = |now: i64| {
+            assert!(p.step(true, now, true).problem.is_none());
+            p.desk.exchange_all_parts(&p.desk_folder, now, &dn);
+            assert!(p.step(true, now, false).problem.is_none());
+        };
+        let phone_turn = |now: i64| {
+            assert!(p.step(false, now, true).problem.is_none());
+            p.phone.exchange_all_parts(&p.phone_folder, now, &pn)
+        };
+        put(&dn, "gone.md", "# to be taken out\n");
+        desk_turn(DUE);
+        let _ = phone_turn(DUE + 10);
+        let _ = p.sealed(false, DUE + 10);
+        let _ = phone_turn(DUE + 20);
+        assert!(pn.join("gone.md").exists());
+        // On the desk: one note taken out, one written.
+        std::fs::remove_file(dn.join("gone.md")).unwrap();
+        put(&dn, "new.md", "# new\n");
+        desk_turn(DUE + 100);
+        let name = crate::blobs::name(&KEY, &crate::blobs::hash_file(&dn.join("new.md")).unwrap().0);
+        // No time to write: the take-out goes first and is written, the new note waits.
+        crate::share::THEIRS_BUDGET.with(|budget| budget.set(Duration::ZERO));
+        let left = phone_turn(DUE + 200);
+        crate::share::THEIRS_BUDGET.with(|budget| budget.set(crate::share::THEIRS_TIME));
+        assert!(!pn.join("gone.md").exists() && !pn.join("new.md").exists(), "{left:?}");
+        assert!(left.waits.get("time").is_some_and(|n| *n >= 1), "{left:?}");
+        assert!(crate::blobs::Wanted::load(&p.phone.memory).blobs.contains_key(&name), "asked for, though left: {left:?}");
+        let came = p.sealed(false, DUE + 210);
+        assert_eq!(came.fetched, 1, "{came:?}");
+        let _ = phone_turn(DUE + 300);
+        assert_eq!(std::fs::read_to_string(pn.join("new.md")).unwrap_or_default(), "# new\n");
+    }
+
     /// L-4 (review of 18 October 2026): sealed files that came are put in
     /// place together, the state written once for them; never over a file
     /// there.
