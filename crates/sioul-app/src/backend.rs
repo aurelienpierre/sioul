@@ -10029,6 +10029,10 @@ impl qobject::Sioul {
     fn back_here(mut self: Pin<&mut Self>) {
         self.as_mut().set_away(false);
         AWAY.store(false, Ordering::SeqCst);
+        // The phone may have landed elsewhere meanwhile: the zone looked at again, off this thread.
+        if let Some(zone) = sioul_core::zone::here() {
+            zone.look();
+        }
         self.as_mut().take_taps();
         // On the screen: the notices to know posted while the phone was not in use start their minutes now.
         crate::spawn_named("backend", crate::eventalarms::seen);
