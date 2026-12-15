@@ -2298,6 +2298,11 @@ pub(crate) fn save_said(qt: &QtThread, shared: &Arc<Shared>, uid: &str, edit: &s
     // Its notes written from its card (`notes_undo`, the card read and edited in place):
     // said with Undo once written, which gives them back (`notes_back`).
     let notes_undo = serde_json::from_str::<serde_json::Value>(edit).ok().and_then(|v| v.get("notes_undo").and_then(serde_json::Value::as_bool)).unwrap_or(false);
+    // The notes the card's writing began from (`notes_base`): the file's changed since, its
+    // ticks are kept on what was typed; changed otherwise, what was typed wins, said so with
+    // Undo (the review of the light cards, 6).
+    let notes_base: Option<String> = serde_json::from_str::<serde_json::Value>(edit).ok().and_then(|v| v.get("notes_base").and_then(serde_json::Value::as_str).map(str::to_string));
+    let mut notes_over = false;
     serde_json::from_str::<TaskEdit>(edit).map_err(|e| e.to_string()).map(|edit| carded(shared, edit)).and_then(|edit| {
         // The notes as the file held them and as they were written, and its title, for that Undo.
         let mut notes_changed: Option<(String, String, String)> = None;
@@ -2326,6 +2331,16 @@ pub(crate) fn save_said(qt: &QtThread, shared: &Arc<Shared>, uid: &str, edit: &s
                 edit.office_hours = true;
             }
             written_busy = edit.busy;
+            if notes_undo
+                && let (Some(base), Some(was)) = (&notes_base, &was)
+                && was.notes != *base
+                && was.notes != edit.notes
+            {
+                match sioul_core::checklist::ticks_onto(base, &was.notes, &edit.notes) {
+                    Some(kept) => edit.notes = kept,
+                    None => notes_over = true,
+                }
+            }
             // Its dates changed, a date asked its start would make refused: said, nothing written.
             if was.as_ref().is_none_or(|w| w.start != edit.start || w.due != edit.due)
                 && let Some(word) = tasks::dates_refusal(&edit.start, &edit.due)
@@ -2343,7 +2358,7 @@ pub(crate) fn save_said(qt: &QtThread, shared: &Arc<Shared>, uid: &str, edit: &s
         if let Some((before, typed, title)) = notes_changed {
             let back_uid = uid.to_string();
             // Quietly: offering Undo makes nothing again (`offer_back` would make the Porch and the mailbox again).
-            mail::offer_back_quietly(qt, shared, say("notes-saved", &[("what", title)]), move |qt, shared| {
+            mail::offer_back_quietly(qt, shared, say(if notes_over { "notes-saved-over" } else { "notes-saved" }, &[("what", title)]), move |qt, shared| {
                 let now = find(shared, &back_uid).ok().and_then(|known| from_its_file(&known));
                 match now.ok_or_else(|| tr().text("undo-too-late", None)).and_then(|now| notes_back(&now, &before, &typed)) {
                     Ok(order) => {
@@ -4158,6 +4173,8 @@ mod tests {
         let at = source.find("pub(crate) fn save_said(").unwrap();
         let body = source[at..].split("\n}\n").next().unwrap();
         assert!(body.contains("\"notes_undo\"") && body.contains("mail::offer_back_quietly(") && body.contains("notes_back("), "{body}");
+        // Changed meanwhile elsewhere (review 6): its ticks kept, else said with Undo.
+        assert!(body.contains("\"notes_base\"") && body.contains("checklist::ticks_onto(") && body.contains("\"notes-saved-over\""), "{body}");
         let _ = std::fs::remove_dir_all(&calendar.dir);
     }
 

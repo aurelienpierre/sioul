@@ -14605,6 +14605,7 @@ task-links-more = { $n ->
        *[other] et { $count } autres
     }
 notes-saved = Notes enregistrées : { $what }.
+notes-saved-over = Notes enregistrées : { $what }. Une autre version était là ; Annuler la ramène.
 card-notes-read = Revenir à la lecture
 card-notes-edit = Modifier les notes
 project-cannot-delete = Un projet se ferme ou s’archive depuis son menu (⋯) ; il ne se supprime pas.

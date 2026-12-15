@@ -1539,6 +1539,27 @@ Item {
             compare([made.edit.title, made.edit.projects.join(","), made.edit.categories.join(",")].join(" | "), "Invoice | client | urgent")
         }
 
+        // Notes written on a card say what their writing began from (review of the light cards,
+        // 6): changed meanwhile elsewhere, the backend keeps their ticks or says another version
+        // was there, with Undo. Back leaves the writing, saved.
+        function test_notes_written_say_what_they_began_from() {
+            const host = makeHost()
+            host.show({ kind: "step", owner: "t3" })
+            wait(50)
+            const panel = host.taskPanel
+            panel.editing = true
+            wait(20)
+            const field = root.find(panel, "cardNotesField")
+            verify(field !== null && field.visible, "written in place")
+            field.text = "Bring:\n- [ ] Health card\n- [ ] Glasses"
+            mock.calls = []
+            verify(panel.stepBack(), "Back leaves the writing first")
+            const saved = mock.calls.filter(c => c.what === "saveTask")
+            compare(saved.length, 1, JSON.stringify(mock.calls))
+            compare([saved[0].edit.notes_undo, saved[0].edit.notes_base].join(" | "), "true | Bring:\n- [ ] Health card")
+            verify(!panel.editing)
+        }
+
         // Busy while I work on it, a line of « + Detail » (the light cards): absent from a task
         // that is not busy, shown once chosen, saved at once with the task's fields.
         function test_busy_on_a_task() {

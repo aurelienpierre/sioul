@@ -489,7 +489,9 @@ Panel {
             return
         }
         const edit = Object.assign({}, panel.detail.edit, { notes: text })
-        panel.sioul.saveTaskApart(panel.uid, JSON.stringify(Object.assign({}, edit, { read: panel.readEdit || panel.detail.edit, notes_undo: true })))
+        // The notes the writing began from: changed meanwhile elsewhere, the backend keeps
+        // their ticks on what was typed, or says another version was there, with Undo.
+        panel.sioul.saveTaskApart(panel.uid, JSON.stringify(Object.assign({}, edit, { read: panel.readEdit || panel.detail.edit, notes_undo: true, notes_base: notesBlock.started })))
         panel.detail = Object.assign({}, panel.detail, { edit: edit })
         panel.readEdit = edit
     }
