@@ -9235,7 +9235,7 @@ words-list-shield-topics-press = Sujet : la presse
 words-list-shield-topics-thanks = Sujet : des remerciements
 words-list-shield-topics-donation = Sujet : un don
 words-list-offices-kinds = Services publics, par type de l’annuaire
-words-named-offices-kinds = Un par puce : le type de l’annuaire (mairie, caf, cpam…), deux-points, puis les mots qui le nomment, séparés par des virgules.
+words-named-offices-kinds = Un par puce : le type de l’annuaire (mairie, caf, cpam…), deux-points, puis les mots qui le nomment, séparés par des virgules.
 words-list-offices-streets = Rues et places, jamais un service
 words-list-offices-not-the-office = Boutiques et cafés qui portent le nom d’un service
 words-line-count = { $n ->
@@ -12940,6 +12940,10 @@ rules-tell-body-item = { $event ->
         [contact-is-made] Un contact a été ajouté : { $title }
         [contact-changes] Un contact a changé : { $title }
         [contact-birthday-nears] Un anniversaire dans la semaine : { $title }
+        [task-names-office] Une tâche nomme un service public : { $title }
+        [event-names-office] Un événement nomme un service public : { $title }
+        [contact-names-office] Une fiche nomme un service public : { $title }
+        [contact-hours-due] Les horaires d’un service public sont à revérifier : { $title }
         [contact-is-deleted] Un contact a été supprimé : { $title }
         [paper-is-made] Un papier a été gardé : { $title }
         [paper-renewal-nears] Un papier est bientôt à renouveler : { $title }
@@ -14539,3 +14543,69 @@ for-you-opens-clear = N’ouvrir rien
 agent-for-you-busy = Un agent d’IA a dit que vos moments pour vous comptent comme occupés dans une disponibilité partagée.
 agent-for-you-not-busy = Un agent d’IA a dit que vos moments pour vous ne comptent plus comme occupés dans une disponibilité partagée.
 task-step-by-step = La faire pas à pas
+
+# Horaires des services publics, cherchés tout seuls (phase 15, publicservices.rs, wiring/offices.rs).
+rules-event-task-names-office = nomme un service public
+rules-event-event-names-office = nomme un service public
+rules-event-contact-names-office = nomme un service public
+rules-event-contact-hours-due = a des horaires de l’annuaire de l’État, avec quelque chose de prévu dans la semaine
+rules-field-task-office = un service public qu’elle nomme
+rules-field-event-office = un service public qu’il nomme
+rules-field-contact-office = un service public qu’elle nomme
+rule-if-task-office = { $test ->
+        [missing] qui ne nomme aucun service public
+       *[exists] qui nomme un service public
+    }
+rule-if-event-office = { $test ->
+        [missing] qui ne nomme aucun service public
+       *[exists] qui nomme un service public
+    }
+rule-if-contact-office = { $test ->
+        [missing] qui ne nomme aucun service public
+       *[exists] qui nomme un service public
+    }
+rules-action-contact-look-up-hours = chercher ses horaires dans l’annuaire de l’État
+rules-action-contact-office-card = créer la fiche de son service public
+rule-do-contact-look-up-hours = { $same ->
+        [no] chercher les horaires de sa fiche dans l’annuaire de l’État
+       *[yes] chercher ses horaires dans l’annuaire de l’État
+    }
+rule-do-contact-office-card = créer la fiche du service public qu’il nomme, avec ses horaires, et l’y relier
+rule-preset-name-office-card-for-task = Un service public nommé par une tâche, sa fiche créée
+rule-preset-name-office-card-for-event = Un service public nommé par un événement, sa fiche créée
+rule-preset-name-office-hours-on-card = Les horaires d’un service public sur sa fiche
+rule-preset-name-office-hours-refreshed = Les horaires d’un service public revérifiés
+rule-preset-office-card-for-task = Quand un appel ou une sortie nomme un service public en France (une mairie, la CAF, un centre des impôts) sans être relié à une fiche, l’annuaire de l’État est interrogé sur ce service, en n’envoyant que son type et le code de sa commune ; une seule réponse devient sa fiche dans votre carnet habituel, avec ses horaires, et la tâche les suit.
+rule-preset-office-card-for-event = Quand un événement nomme un service public en France sans être relié à une fiche, l’annuaire de l’État est interrogé sur ce service, en n’envoyant que son type et le code de sa commune ; une seule réponse devient sa fiche dans votre carnet habituel, avec ses horaires, reliée à l’événement.
+rule-preset-office-hours-on-card = Quand la fiche d’un organisme nomme un service public en France, ses horaires sont demandés à l’annuaire de l’État, en n’envoyant que son type et le code de sa commune ; une seule réponse s’écrit, avec sa source et ses dates. Des horaires que vous avez tapés ne sont jamais remplacés : d’autres s’affichent à côté.
+rule-preset-office-hours-refreshed = Tant que quelque chose de relié à un service public est prévu dans la semaine, ses horaires de l’annuaire de l’État sont revérifiés une fois par jour ; la fiche n’est réécrite que s’ils ont changé.
+rule-act-hours-found = { $wrote ->
+        [no] { $Subject } : ses horaires dans l’annuaire de l’État sont les mêmes.
+       *[yes] { $Subject } : horaires trouvés dans l’annuaire de l’État (seuls son type et le code de sa commune ont été envoyés).
+    }
+rule-act-office-card = { $Subject } : la fiche de son service public est créée, avec ses horaires de l’annuaire de l’État (seuls son type et le code de sa commune ont été envoyés).
+rule-act-office-tied = { $wrote ->
+        [no] { $Subject } était déjà relié à la fiche de son service public.
+       *[yes] { $Subject } : relié à la fiche de son service public.
+    }
+rules-refused-hours-asking = L’annuaire de l’État est interrogé.
+rules-refused-hours-none = L’annuaire de l’État n’a pas ce service à cet endroit.
+rules-refused-hours-several = L’annuaire de l’État a plusieurs services de ce type à cet endroit : la fiche propose le choix.
+rules-refused-no-commune = Aucune commune n’est connue pour la demande : aucune ville n’est nommée, et votre domicile n’est pas dans la page Vous.
+rules-refused-has-card = Il est déjà relié à une fiche.
+rules-refused-not-office = Ce n’est pas la fiche d’un organisme, ou elle n’est pas en France.
+rules-refused-no-book = Aucun carnet d’adresses ne peut recevoir une nouvelle fiche.
+rules-kept-public-hours = Son interrupteur est dans Contacts ⚙, sous « Horaires des services publics », un seul pour les quatre.
+rules-open-public-hours = Ouvrir Contacts ⚙
+set-public-hours-group = Horaires des services publics (France)
+set-contacts-public-hours = Chercher seul les horaires des services publics
+set-contacts-public-hours-help = Quand une fiche, un rendez-vous, un appel ou une sortie nomme un service public en France (une mairie, la CAF, la CPAM, un centre des impôts…), Sioul demande ses horaires à l’annuaire de l’État en n’envoyant que le type de service et le code de la commune, jamais vos mots ni un nom ; pour « la CAF » sans ville, le code de votre commune. Chaque recherche est dite, avec sa source.
+public-hours-first = Sioul a demandé les horaires d’un service public à l’annuaire de l’État, en n’envoyant que son type et le code de sa commune. Pour l’arrêter : Contacts ⚙, « Horaires des services publics ».
+hours-source-directory-dated = Annuaire de l’État (Service-Public.gouv.fr / DILA) : modifié là-bas le { $updated }, vérifié par Sioul le { $date }
+hours-source-short-directory = Service-Public, { $updated }
+hours-other-directory = L’annuaire de l’État dit autrement : { $hours }
+hours-follow-other = Suivre plutôt celles-ci
+hours-see-page = Voir sa page
+hours-own-site = Son site
+hours-which-office = Lequel ? L’annuaire de l’État en a plusieurs :
+hours-closures-said = Les fermetures d’un jour (ponts, événements) sont annoncées par l’accueil lui-même.

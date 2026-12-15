@@ -12481,6 +12481,10 @@ rules-tell-body-item = { $event ->
         [contact-is-made] A contact was added: { $title }
         [contact-changes] A contact changed: { $title }
         [contact-birthday-nears] A birthday within a week: { $title }
+        [task-names-office] A task names a public service: { $title }
+        [event-names-office] An event names a public service: { $title }
+        [contact-names-office] A card names a public service: { $title }
+        [contact-hours-due] A public service's hours are worth checking again: { $title }
         [contact-is-deleted] A contact was removed: { $title }
         [paper-is-made] A paper was kept: { $title }
         [paper-renewal-nears] A paper is soon to renew: { $title }
@@ -14080,3 +14084,69 @@ for-you-opens-clear = Open nothing
 agent-for-you-busy = An AI agent said your times for you count as busy in a shared availability.
 agent-for-you-not-busy = An AI agent said your times for you no longer count as busy in a shared availability.
 task-step-by-step = Go through it step by step
+
+# Public services' hours, looked up by themselves (phase 15, publicservices.rs, wiring/offices.rs).
+rules-event-task-names-office = names a public service
+rules-event-event-names-office = names a public service
+rules-event-contact-names-office = names a public service
+rules-event-contact-hours-due = has hours from the State's directory, with something planned within a week
+rules-field-task-office = a public service it names
+rules-field-event-office = a public service it names
+rules-field-contact-office = a public service it names
+rule-if-task-office = { $test ->
+        [missing] naming no public service
+       *[exists] naming a public service
+    }
+rule-if-event-office = { $test ->
+        [missing] naming no public service
+       *[exists] naming a public service
+    }
+rule-if-contact-office = { $test ->
+        [missing] naming no public service
+       *[exists] naming a public service
+    }
+rules-action-contact-look-up-hours = look its hours up in the State's directory
+rules-action-contact-office-card = make its public service's card
+rule-do-contact-look-up-hours = { $same ->
+        [no] look the hours of its card up in the State's directory
+       *[yes] look its hours up in the State's directory
+    }
+rule-do-contact-office-card = make the card of the public service it names, with its hours, and tie it
+rule-preset-name-office-card-for-task = A public service a task names, its card made
+rule-preset-name-office-card-for-event = A public service an event names, its card made
+rule-preset-name-office-hours-on-card = A public service's hours on its card
+rule-preset-name-office-hours-refreshed = A public service's hours checked again
+rule-preset-office-card-for-task = When a call or an outing names a public service in France (a town hall, the CAF, a tax office) and is tied to no card, the State's directory is asked for that service, sending only its type and its commune's code; one answer alone becomes its card in your usual address book, with its hours, and the task follows them.
+rule-preset-office-card-for-event = When an event names a public service in France and is tied to no card, the State's directory is asked for that service, sending only its type and its commune's code; one answer alone becomes its card in your usual address book, with its hours, tied to the event.
+rule-preset-office-hours-on-card = When an organisation's card names a public service in France, its hours are asked of the State's directory, sending only its type and its commune's code; one answer alone is written with its source and its dates. Hours you typed are never replaced: different ones show beside them.
+rule-preset-office-hours-refreshed = While something tied to a public service is planned within a week, its hours from the State's directory are checked again once a day; the card is written only when they changed.
+rule-act-hours-found = { $wrote ->
+        [no] { $Subject }: its hours in the State's directory are the same.
+       *[yes] { $Subject }: hours found in the State's directory (only its type and its commune's code were sent).
+    }
+rule-act-office-card = { $Subject }: its public service's card made, with its hours from the State's directory (only its type and its commune's code were sent).
+rule-act-office-tied = { $wrote ->
+        [no] { $Subject } was tied to its public service's card already.
+       *[yes] { $Subject } tied to its public service's card.
+    }
+rules-refused-hours-asking = The State's directory is being asked.
+rules-refused-hours-none = The State's directory has no such service there.
+rules-refused-hours-several = The State's directory has several such services there: the card offers the choice.
+rules-refused-no-commune = No commune is known to ask for: no town is named, and your home is not on the You page.
+rules-refused-has-card = It is tied to a card already.
+rules-refused-not-office = It is no organisation's card, or not in France.
+rules-refused-no-book = No address book can take a new card.
+rules-kept-public-hours = Its switch is in Contacts ⚙, under Public services' hours, one switch for the four.
+rules-open-public-hours = Open Contacts ⚙
+set-public-hours-group = Public services' hours (France)
+set-contacts-public-hours = Look public services' hours up by themselves
+set-contacts-public-hours-help = When a card, an appointment, a call or an outing names a public service in France (a town hall, the CAF, the CPAM, a tax office…), Sioul asks the State's directory for its hours, sending only the type of service and the commune's code, never your words or a name; for “the CAF” with no town, your own commune's code. Each lookup is said, with its source.
+public-hours-first = Sioul asked the State's directory for a public service's hours, sending only its type and its commune's code. To stop it: Contacts ⚙, Public services' hours.
+hours-source-directory-dated = State's directory (Service-Public.gouv.fr / DILA): changed there on { $updated }, checked by Sioul on { $date }
+hours-source-short-directory = Service-Public, { $updated }
+hours-other-directory = The State's directory says otherwise: { $hours }
+hours-follow-other = Follow these instead
+hours-see-page = See its page
+hours-own-site = Its site
+hours-which-office = Which one? The State's directory has several:
+hours-closures-said = One-day closures (bridges, events) are announced by the office itself.

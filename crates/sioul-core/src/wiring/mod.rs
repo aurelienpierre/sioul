@@ -51,6 +51,7 @@ pub mod money;
 pub mod moments;
 pub mod message;
 pub mod objects;
+pub mod offices;
 pub mod preview_request;
 pub mod readers;
 pub mod signals;

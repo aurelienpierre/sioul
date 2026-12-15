@@ -666,6 +666,16 @@ pub(crate) fn view(shared: &Shared) -> String {
         }
         row.lately = lately(&acts, &rule.id, &names);
         mark_preset(&mut row, &rule, &preset.rule);
+        // Public services' hours (phase 15): the four presets have one switch, in Contacts ⚙ (its one
+        // place); each row says where it is and opens it, as do-not-disturb's reasons do.
+        if let Some(key) = declare::old_switch(preset.id).filter(|k| *k == declare::PUBLIC_HOURS_SWITCH) {
+            row.kind = "kept";
+            row.switchable = false;
+            row.mark = "kept";
+            row.mark_text = if on { tr().text("rules-kept-public-hours", None) } else { format!("{} {}", tr().text("rules-kept-public-hours", None), tr().text("rules-kept-off", None)) };
+            row.open = Some(Open { kind: format!("settings:{key}"), uri: String::new(), key: key.into() });
+            row.open_text = tr().text("rules-open-public-hours", None);
+        }
         out.rows.push(row);
     }
     // What every device keeps alike (phase 8, `declare::EVERYWHERE_PRESETS`): do-not-disturb's
