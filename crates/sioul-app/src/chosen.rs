@@ -492,7 +492,7 @@ mod tests {
         // A path, as before: written there, said by its path.
         let target = own.0.join("time.csv");
         let place = save_in(&root, &crate::backend::file_url(&target), "time.csv", b"a;b", |p| std::fs::write(p, b"a;b").map_err(|e| e.to_string()), &|_, _| panic!("Android asked for a path")).unwrap();
-        assert_eq!((place, std::fs::read(&target).unwrap()), (target.display().to_string(), b"a;b".to_vec()));
+        assert_eq!((PathBuf::from(&place), std::fs::read(&target).unwrap()), (target.clone(), b"a;b".to_vec()));
         // A document: the bytes handed to the writer from a file of their own, which goes after.
         let handed = std::cell::RefCell::new(None);
         let writer = |path: &Path, given: &str| {

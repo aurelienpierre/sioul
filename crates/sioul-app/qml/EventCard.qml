@@ -176,11 +176,6 @@ CardFrame {
             pairing.read()
             part.read()
         }
-        // A box of a task's notes ticked: its Bring read again, nothing else.
-        function onItemChanged(kind, key) {
-            if (part.holds(key))
-                part.read()
-        }
         function onTaskSavesChanged() {
             if (card.visible)
                 part.tickFailed()
@@ -189,6 +184,25 @@ CardFrame {
         function onPlacesChanged() {
             if (card.mapState === "asking")
                 card.readPoint(false)
+        }
+    }
+
+    // Items written, here or by another program (`items_changed`; `[]` for every item):
+    // this event or task read again when it is one of them; a task its appointment's Bring
+    // holds (a box of its notes ticked), its Bring alone.
+    Connections {
+        target: card.sioul
+        ignoreUnknownSignals: true
+
+        function onItemsChanged(kind, keys) {
+            if (kind !== "calendars")
+                return
+            const named = JSON.parse(keys || "[]")
+            const every = named.length === 0
+            if (card.visible && card.event !== null && (every || named.indexOf(card.key) >= 0 || named.indexOf(card.event.uid) >= 0))
+                card.read()
+            else if (every || named.some(key => part.holds(key)))
+                part.read()
         }
     }
 
@@ -402,6 +416,18 @@ CardFrame {
         kind: "address"
         text: card.there ? card.event.location : ""
         wrapMode: TextEdit.Wrap
+    }
+    // Time for you (docs/areas.md, "Time for you"): it counts as time for you, an appointment
+    // all the same; or an invitation whose hours fall in a time for you, said once, nothing
+    // answered by itself.
+    Label {
+        objectName: "eventCardForYou"
+        visible: card.there && (card.event.for_you === true || (card.event.for_you_line || "") !== "")
+        Layout.fillWidth: true
+        text: !card.there ? "" : card.event.for_you === true ? card.sioul.text("for-you-event-counts") : (card.event.for_you_line || "")
+        textFormat: Text.PlainText
+        wrapMode: Text.Wrap
+        color: card.theme.muted
     }
     // Its own status (chosen here when it is yours), your answer to an invitation, its
     // place's map and the way there, on a press: nothing is asked of a server before.

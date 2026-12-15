@@ -2633,7 +2633,7 @@ mod tests {
             })
             .collect();
         let root = sioul_sync::history::root(&sioul_core::config::state_dir().join("share").join("memory.json"));
-        let file = format!("data/{}", paths[3].strip_prefix(sioul_core::config::data_dir()).unwrap().to_string_lossy());
+        let file = format!("data/{}", paths[3].strip_prefix(sioul_core::config::data_dir()).unwrap().to_string_lossy().replace('\\', "/"));
         sioul_sync::history::keep_bytes(&root, sioul_sync::history::ACCOUNTS, &file, earlier.as_bytes(), 4_000_000_000_000).unwrap();
         assert!(tidy_once() >= 2);
         let read = |p: &PathBuf| std::fs::read_to_string(p).unwrap();

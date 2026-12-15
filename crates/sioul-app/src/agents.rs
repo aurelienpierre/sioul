@@ -4,76 +4,129 @@
 //! What an AI agent changed through `sioul mcp`, said in the window (25
 //! October 2026; `sioul_core::agentwrites`): each change its line in the
 //! status line, with Undo, which puts its files back while they are still
-//! as the agent left them; the agenda and the task pages read again. On a
-//! computer: agents run there.
+//! as the agent left them. The journal is read when its stamp moves beside
+//! the kinds' (`changes::watch`, `changes::JOURNAL`), never on a clock: what
+//! the change shows reaches the views through the kinds and items the agent's
+//! writes said (`changes::arrived_came`), and the journal serves Undo alone.
+//!
+//! What an agent asked of mail (`sioul_core::agentmail`: a message marked,
+//! moved, said spam or given a topic, a draft deleted) has a journal of its
+//! own beside, heard by the same stamp: each ask is done by the window as
+//! the person's own act is, with Undo for ten seconds first (`mail::agent_asked`).
 
 use crate::backend::{QtThread, Shared, tr};
 use crate::mail;
-use sioul_core::agentwrites;
+use sioul_core::{agentmail, agentwrites};
+use std::path::PathBuf;
 use std::sync::Arc;
-use std::time::Duration;
 
-/// Looked at this often: a stat, most times.
-const EVERY: Duration = Duration::from_secs(2);
+/// Where the window is in the agents' journal: the bytes it read, and the
+/// file that keeps the time of the newest change it said.
+pub(crate) struct Journal {
+    offset: u64,
+    seen_file: PathBuf,
+    /// The same in what agents asked of mail (`agentmail`), with its own seen file.
+    mail_offset: u64,
+    mail_seen: PathBuf,
+}
 
-/// Watches what agents change, from the end of what they changed before this window opened.
-pub(crate) fn watch(qt: &QtThread, shared: &Arc<Shared>) {
-    if cfg!(target_os = "android") {
-        return;
-    }
-    let (qt, shared) = (qt.clone(), Arc::clone(shared));
-    crate::spawn_named("agents-watch", move || {
+impl Journal {
+    /// The journal as the window starts: what is older than a month taken
+    /// out, what an agent changed while the window was closed said with Undo
+    /// (then one line says how many), and the end of the journal kept as
+    /// the place to read from. The first start with the journal kept says
+    /// nothing of the past (no time kept yet).
+    pub(crate) fn open(qt: &QtThread, shared: &Arc<Shared>) -> Journal {
         let now = jiff::Timestamp::now().as_millisecond();
         let _ = agentwrites::trim(now);
         let seen_file = agentwrites::seen_path();
-        // What an agent changed while the window was closed: each offered with Undo, then one line says how many.
-        // The first start with this journal kept says nothing of the past (no time kept yet).
         let unseen = agentwrites::seen(&seen_file).map(|seen| agentwrites::unseen(&agentwrites::path(), seen)).unwrap_or_default();
-        let (_, mut offset) = agentwrites::since(u64::MAX);
+        let (_, offset) = agentwrites::since(u64::MAX);
         let _ = agentwrites::mark_seen(&seen_file, unseen.last().map_or(now, |s| s.at.max(now)));
-        if !unseen.is_empty() {
-            let count = unseen.len();
-            for said in unseen {
-                say(&qt, &shared, said);
-            }
-            crate::backend::tell(&qt, &shared, tr().text("agent-changes-while-closed", Some(&tr().counted(count))));
+        // What agents asked of mail meanwhile: done now, each with its Undo.
+        let _ = agentmail::trim(now);
+        let mail_seen = agentmail::seen_path();
+        let asked = agentwrites::seen(&mail_seen).map(|seen| agentmail::unseen(&agentmail::path(), seen)).unwrap_or_default();
+        let (_, mail_offset) = agentmail::since(u64::MAX);
+        let _ = agentwrites::mark_seen(&mail_seen, asked.last().map_or(now, |a| a.at.max(now)));
+        let count = unseen.len() + asked.len();
+        for said in unseen {
+            heard_from_agent(qt, shared, said);
         }
-        loop {
-            std::thread::sleep(EVERY);
-            let len = crate::files::metadata(agentwrites::path()).map_or(0, |m| m.len());
-            if len == offset {
-                continue;
-            }
-            let (added, now) = agentwrites::since(offset);
-            offset = now;
-            for said in added {
-                let at = said.at;
-                say(&qt, &shared, said);
-                let _ = agentwrites::mark_seen(&seen_file, at);
-            }
+        for ask in asked {
+            mail::agent_asked(qt, shared, ask);
         }
-    });
+        if count > 0 {
+            crate::backend::tell(qt, shared, tr().text("agent-changes-while-closed", Some(&tr().counted(count))));
+        }
+        Journal { offset, seen_file, mail_offset, mail_seen }
+    }
+
+    /// The journal's stamp moved: each change added since said with Undo.
+    pub(crate) fn heard(&mut self, qt: &QtThread, shared: &Arc<Shared>) {
+        let (added, now) = agentwrites::since(self.offset);
+        self.offset = now;
+        for said in added {
+            let at = said.at;
+            heard_from_agent(qt, shared, said);
+            let _ = agentwrites::mark_seen(&self.seen_file, at);
+        }
+        let (asked, now) = agentmail::since(self.mail_offset);
+        self.mail_offset = now;
+        for ask in asked {
+            let at = ask.at;
+            mail::agent_asked(qt, shared, ask);
+            let _ = agentwrites::mark_seen(&self.mail_seen, at);
+        }
+    }
+}
+
+/// An agent's change said with Undo, quietly: no view is made again for it
+/// here, since its writes said their kinds and items to the window already
+/// (`changes::arrived_came`). Its calendars' and address books' accounts are
+/// asked to sync, so that the server has it soon. Undo puts its files back and
+/// tells the kinds they hold (`put_back`): rare, and asked.
+pub(crate) fn heard_from_agent(qt: &QtThread, shared: &Arc<Shared>, said: agentwrites::Said) {
+    let accounts = accounts_of(&said);
+    for account in &accounts {
+        crate::pim::nudge(shared, account);
+    }
+    let line = said.line.clone();
+    mail::offer_back_quietly(qt, shared, line, move |qt, shared| put_back(qt, shared, &said, &accounts));
 }
 
 /// One change said, with Undo; the pages read again. The window's own
-/// changes of several files say themselves so too (`work`, composed tasks).
+/// changes of several files say themselves so (`work`, composed tasks).
 pub(crate) fn say(qt: &QtThread, shared: &Arc<Shared>, said: agentwrites::Said) {
-    let accounts: std::collections::BTreeSet<String> = said.files.iter().filter_map(|f| crate::pim::account_of(&f.path)).collect();
+    let accounts = accounts_of(&said);
     for account in &accounts {
         crate::pim::nudge(shared, account);
     }
     refresh(qt, shared);
     let line = said.line.clone();
-    mail::offer_back(qt, shared, line, move |qt, shared| {
-        if !said.put_back() {
-            return tr().text("undo-too-late", None);
-        }
-        for account in &accounts {
-            crate::pim::nudge(shared, account);
-        }
-        refresh(qt, shared);
-        String::new()
-    });
+    mail::offer_back(qt, shared, line, move |qt, shared| put_back(qt, shared, &said, &accounts));
+}
+
+/// The calendars' and address books' accounts whose files a change wrote.
+fn accounts_of(said: &agentwrites::Said) -> std::collections::BTreeSet<String> {
+    said.files.iter().filter_map(|f| crate::pim::account_of(&f.path)).collect()
+}
+
+/// Undo: the files put back while they are as the change left them, their
+/// accounts asked to sync, and the kinds they hold told as if they came from
+/// elsewhere (`changes::arrived`: a setting's own values and pages too, a theme
+/// an agent set taken back; before, the agenda, contacts and tasks alone were
+/// made again); "" once done, else why not.
+fn put_back(qt: &QtThread, shared: &Arc<Shared>, said: &agentwrites::Said, accounts: &std::collections::BTreeSet<String>) -> String {
+    let kinds = said.kinds();
+    if !said.put_back() {
+        return tr().text("undo-too-late", None);
+    }
+    for account in accounts {
+        crate::pim::nudge(shared, account);
+    }
+    crate::changes::arrived(qt, shared, &kinds);
+    String::new()
 }
 
 fn refresh(qt: &QtThread, shared: &Arc<Shared>) {

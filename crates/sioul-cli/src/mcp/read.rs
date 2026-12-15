@@ -50,7 +50,7 @@ const MARGIN: usize = 300;
 /// A text read up to `LONGEST` characters and a margin, masked, as it is
 /// given: cut where the agent's part ends, saying how much is left; `total`
 /// is how long the whole text was.
-fn given(masked: &str, total: usize) -> String {
+pub(super) fn given(masked: &str, total: usize) -> String {
     let text = tools::text_lines(masked.trim());
     let count = text.chars().count().max(total);
     let kept: String = text.chars().take(LONGEST).collect();
@@ -58,7 +58,7 @@ fn given(masked: &str, total: usize) -> String {
 }
 
 /// The first characters of a text, and how long it is.
-fn head(text: &str) -> (String, usize) {
+pub(super) fn head(text: &str) -> (String, usize) {
     (text.chars().take(LONGEST + MARGIN).collect(), text.chars().count())
 }
 
@@ -203,7 +203,7 @@ pub fn porch(s: &Session, args: &Args) -> Result<Answer, String> {
     for lane in &shown.lanes {
         lines.push(String::new());
         lines.push(lane.title.clone());
-        let with_reason = matches!(lane.key.as_str(), "screener" | "set-aside");
+        let with_reason = matches!(lane.key.as_str(), "screener" | "set-aside" | "forged");
         let mut rows = Vec::new();
         for item in lane.items.iter().take(limit) {
             let (subject, preview) = masked_item(&looked, item, by_key.get(&item.key).copied());
@@ -299,6 +299,7 @@ impl MailKinds {
             Role::Junk => "spam",
             Role::Drafts => "draft",
             Role::Trash => "trash",
+            Role::Forged => "forged",
             Role::All if self.own.contains(&mail.address.trim().to_ascii_lowercase()) => "sent",
             _ => "received",
         }
@@ -314,9 +315,10 @@ pub fn search_mail(s: &Session, args: &Args) -> Result<Answer, String> {
     let kind = args.text("kind")?;
     match kind.as_deref() {
         None | Some("received" | "sent") => {}
-        Some("spam") if !s.config.mcp.spam => return Err(super::mailbox::SPAM_CLOSED.into()),
-        Some("spam") => {}
-        Some(other) => return Err(format!("“kind” is received, sent or spam; not “{}”.", one_line(other))),
+        // Forged mail (in an account's folder for it) is read under the spam tools' switch.
+        Some("spam" | "forged") if !s.config.mcp.spam => return Err(super::mailbox::SPAM_CLOSED.into()),
+        Some("spam" | "forged") => {}
+        Some(other) => return Err(format!("“kind” is received, sent, spam or forged; not “{}”.", one_line(other))),
     }
     let kinds = MailKinds::of(&s.config);
     let folder = match &account {
@@ -359,7 +361,9 @@ pub fn search_mail(s: &Session, args: &Args) -> Result<Answer, String> {
     // Spam, while the spam tools are closed: left out by the mailbox's own rule,
     // whatever the kind, and counted over the scope, whatever the words.
     let spam = if s.config.mcp.spam { std::collections::BTreeSet::new() } else { super::mailbox::spam_addresses(s) };
-    let (scope, spam_out): (Vec<(Option<&String>, String, &MailRef)>, Vec<(Option<&String>, String, &MailRef)>) = scope.into_iter().partition(|(_, uri, _)| !spam.contains(uri));
+    // The forged-mail folders' too, under the same switch (docs/porch.md, "Forged mail").
+    let (scope, spam_out): (Vec<(Option<&String>, String, &MailRef)>, Vec<(Option<&String>, String, &MailRef)>) =
+        scope.into_iter().partition(|(_, uri, m)| !spam.contains(uri) && (s.config.mcp.spam || kinds.of_mail(m) != "forged"));
     let spam_left_out = spam_out.len();
     // Its kind, as its words: a filter on what is shown, never on what is counted.
     let mut found: Vec<(Option<&String>, String, &MailRef)> = scope.into_iter().filter(|(_, _, m)| kind.as_deref().is_none_or(|k| kinds.of_mail(m) == k) && shown_holds(m)).collect();
@@ -485,6 +489,8 @@ pub fn read_message(s: &Session, args: &Args) -> Result<Answer, String> {
         return Err(access::kept("This message"));
     }
     let mut answer = message_answer(s, &here.path, &t, store.as_ref());
+    // Its whole record (`fields`), and what was asked beside: its HTML, its headers, an attachment.
+    super::messages::more(s, args, &here.path, &t, store.as_ref(), &mut answer)?;
     // Someone reused its Message-ID: said, as the reader says it.
     if here.reused {
         answer.text = format!("{}\n{}", s.tr.text("mail-find-reused", None), answer.text);
@@ -590,7 +596,7 @@ fn message_answer(s: &Session, path: &Path, t: &Triaged, store: Option<&ProjectS
 }
 
 /// A message's lane's title, as the Porch shows it (what you sent yourself apart from the people you know).
-fn lane_title(s: &Session, t: &Triaged, store: Option<&ProjectStore>) -> String {
+pub(super) fn lane_title(s: &Session, t: &Triaged, store: Option<&ProjectStore>) -> String {
     if t.lane == Lane::RightNow {
         return s.tr.text("right-now-title", None);
     }
@@ -639,13 +645,15 @@ impl Desk {
         let spent = timelog::spent(&sessions, 0, i64::MAX);
         let stopped = sessions.iter().filter(|x| !x.note.is_empty()).map(|x| (x.task.clone(), x.note.clone())).collect();
         let overrides = sioul_core::quiet::Overrides::load(&sioul_core::quiet::Overrides::default_path());
-        let situation = sioul_core::quiet::Situation::now(&s.config, &overrides, &sioul_core::quiet::Blocks::read_now(&now), &now, &s.tr, &loaded.projects, &sioul_core::opening::Cards::of(&loaded.contacts));
+        let situation = sioul_core::quiet::Situation::now(&s.config, &overrides, &sioul_core::quiet::Blocks::read_now_with(&now, &s.config.for_you), &now, &s.tr, &loaded.projects, &sioul_core::opening::Cards::of(&loaded.contacts));
         let (mut settings, reach, read) = crate::tasks::settings_read(s, today.weather, &situation, &loaded.projects, &loaded.tasks);
         // As the window plans: what your record says of a day (docs/capacity.md), a block counted as its task.
         let own = |from: i64, to: i64| sioul_core::blocks::without_blocks(sioul_core::agenda::occurrences(from, to), &loaded.tasks);
         settings.capacity = sioul_core::capacity::gather(&loaded.tasks, &sessions, &settings, &s.config.planning, &own, &now).planning;
         // As the window plans: a task that prepares an appointment gone waits for a date (`pairs`).
         settings.appointments = Some(sioul_core::pairs::appointments_here(&loaded.events, now.time_zone()));
+        // As the window plans: today's order as first planned, in a steady plan (docs/tasks.md).
+        settings.kept = today.kept_for(&s.config.planning);
         let plan = plan::plan(&loaded.tasks, now.date(), &settings, &spent, &today.aside);
         let filter = Filter { quiet: situation.quiet_tasks(), ..Filter::default() };
         let seen: Vec<sioul_core::agenda::EventRef> = loaded.events.iter().filter(|e| consent.allows(&links::event_uri(&e.uid))).cloned().collect();
@@ -882,7 +890,12 @@ pub fn list_tasks(s: &Session, args: &Args) -> Result<Answer, String> {
 fn tasks_now(s: &Session, desk: &Desk) -> Answer {
     let cx = desk.context(s);
     let mut view = taskview::now(&cx, desk.today.weather, &desk.today.aside);
-    let mut lines: Vec<String> = [&view.weather_note, &view.office_note, &view.tied_note].into_iter().filter(|n| !n.is_empty()).cloned().collect();
+    // What cannot wait today (docs/tasks.md, "Not negotiable"): said only when one such task is open to
+    // agents, so that a task kept from them is not told by its hour.
+    if !cx.plan.firm.iter().any(|(uid, firm)| firm.date == cx.today && desk.allows(uid)) {
+        view.firm_note.clear();
+    }
+    let mut lines: Vec<String> = [&view.weather_note, &view.firm_note, &view.office_note, &view.tied_note].into_iter().filter(|n| !n.is_empty()).cloned().collect();
     // A step kept from agents: said so, nothing of it given, nor why it comes now.
     let kept_now = view.now.as_ref().is_some_and(|card| !desk.allows(&card.uid));
     // Every other card the person keeps from agents, the next one's too: left
@@ -1016,8 +1029,10 @@ pub(super) fn tasks_today(s: &Session, desk: &Desk) -> Answer {
 
 pub(super) fn tasks_list(s: &Session, desk: &Desk, by: &str, done: bool, query: &str) -> Answer {
     // The tasks as data whatever the hour (27 October 2026: in the evening,
-    // the window's quiet time hid the work tasks from agents too).
-    let every = Filter::default();
+    // the window's quiet time hid the work tasks from agents too), those
+    // assigned to others alone included, as `assigned_to` says (14 December
+    // 2026: `now` and `today` follow the plan, which never takes them).
+    let every = Filter { others: sioul_core::taskview::Others::Too, ..Filter::default() };
     let mut view = taskview::list(&desk.context_with(s, &every), by, done, query, taskview::Fold::Open);
     // Tasks kept from agents, and a group that held only them: left out, counted.
     let mut closed = 0;
@@ -1029,8 +1044,9 @@ pub(super) fn tasks_list(s: &Session, desk: &Desk, by: &str, done: bool, query: 
     view.groups.retain(|g| !g.rows.is_empty());
     // Each task's own dates, as data: its day to start and its date asked, local ("" for none).
     let dates: BTreeMap<&str, (&str, &str)> = desk.loaded.tasks.iter().map(|t| (t.uid.as_str(), (t.start.as_str(), t.due.as_str()))).collect();
-    // Whom each is assigned to (`tasks::Assignee`).
+    // Whom each is assigned to (`tasks::Assignee`), and those assigned to others alone, which the plan never takes.
     let assigned: BTreeMap<&str, &[sioul_core::tasks::Assignee]> = desk.loaded.tasks.iter().map(|t| (t.uid.as_str(), t.assigned_to.as_slice())).collect();
+    let theirs: std::collections::BTreeSet<&str> = desk.loaded.tasks.iter().filter(|t| t.for_others).map(|t| t.uid.as_str()).collect();
     let mut lines = Vec::new();
     for group in &view.groups {
         lines.push(String::new());
@@ -1039,7 +1055,7 @@ pub(super) fn tasks_list(s: &Session, desk: &Desk, by: &str, done: bool, query: 
             lines.extend(card_lines(card, card.depth + 1));
             let (start, due) = dates.get(card.uid.as_str()).copied().unwrap_or_default();
             let people = assigned.get(card.uid.as_str()).copied().map(super::items::assignee_names).unwrap_or_default();
-            let said: Vec<String> = [(!card.list.is_empty()).then(|| format!("List: {}", card.list)), (!start.is_empty()).then(|| format!("Start: {start}")), (!due.is_empty()).then(|| format!("Asked: {due}")), (!people.is_empty()).then(|| format!("Assigned to: {people}"))].into_iter().flatten().collect();
+            let said: Vec<String> = [(!card.list.is_empty()).then(|| format!("List: {}", card.list)), (!start.is_empty()).then(|| format!("Start: {start}")), (!due.is_empty()).then(|| format!("Asked: {due}")), (!people.is_empty()).then(|| format!("Assigned to: {people}")), theirs.contains(card.uid.as_str()).then(|| "Assigned to others alone: not in the person's plan".to_string())].into_iter().flatten().collect();
             if !said.is_empty() {
                 lines.push(format!("{}    {}", "  ".repeat(card.depth + 1), said.join("; ")));
             }
@@ -1064,6 +1080,7 @@ pub(super) fn tasks_list(s: &Session, desk: &Desk, by: &str, done: bool, query: 
         row["due_date"] = json!(due);
         let people = super::items::assignees_json(row["uid"].as_str().and_then(|uid| assigned.get(uid).copied()).unwrap_or_default());
         row["assigned_to"] = people;
+        row["for_others"] = json!(row["uid"].as_str().is_some_and(|uid| theirs.contains(uid)));
     }
     data["kept_from_agents"] = json!(closed);
     Answer { text: rows(&lines).trim().to_string(), data }
@@ -1177,6 +1194,8 @@ pub fn agenda(s: &Session, args: &Args) -> Result<Answer, String> {
                 "notes": notes, "calendar": event.calendar, "all_day": listed.all_day, "recurring": event.recurring, "cancelled": event.cancelled,
                 "tentative": event.tentative, "organizer": event.organizer, "attendees": event.attendees,
                 "whose": whose_id, "whose_said": whose_said, "another_persons": event.another_persons(),
+                // It counts as time for you (docs/areas.md, "Time for you"): an appointment all the same.
+                "for_you": event.for_you,
             }));
         }
         // The dates asked that day, at the head (part 8): its title, its kind and the time left.
@@ -1318,12 +1337,11 @@ pub fn budgets(s: &Session, _args: &Args) -> Result<Answer, String> {
 /// those lines (what the money watch would name).
 pub(super) fn open_ledger(mut ledger: budget::Ledger, consent: &Consent) -> (budget::Ledger, usize, std::collections::BTreeSet<String>) {
     let projects_in = |links: &[String]| links.iter().filter(|l| links::kind_of(l) == Kind::Project).map(|l| links::id_of(l)).collect::<Vec<_>>();
-    let budget_open = |id: &str, ties: &[String]| {
-        let mut projects: Vec<String> = consent.budget_projects(id).into_iter().collect();
-        projects.extend(projects_in(ties));
-        consent.allows_projects(projects.iter().map(String::as_str))
-    };
-    let open: std::collections::BTreeSet<String> = ledger.budgets.iter().filter(|b| budget_open(&b.id, &b.links)).map(|b| b.id.clone()).collect();
+    // Each budget as every tool judges it (`Consent::budget_open`), with this ledger's own links to projects.
+    let mut consent = consent.clone();
+    consent.tie_budgets(&ledger.budgets);
+    let consent = &consent;
+    let open: std::collections::BTreeSet<String> = ledger.budgets.iter().filter(|b| consent.budget_open(&b.id)).map(|b| b.id.clone()).collect();
     let before = ledger.budgets.len() + ledger.lines.len();
     ledger.budgets.retain(|b| open.contains(&b.id));
     let mut kept_labels = std::collections::BTreeSet::new();
@@ -1435,6 +1453,8 @@ pub fn list_rules(s: &Session, args: &Args) -> Result<Answer, String> {
     );
     // The rules about texts follow the texts' switch, as the texts do (review of rules-3-4, B4).
     consent.calls = s.config.mcp.texts;
+    // A rule naming a budget is kept as that budget is, its links to projects counted.
+    access::tie_budgets(s, &mut consent);
 
     let mut shown = Vec::new();
     let mut left_out = 0usize;
@@ -1465,7 +1485,36 @@ pub fn list_rules(s: &Session, args: &Args) -> Result<Answer, String> {
             "unknown": rule.unknown,
         }));
     }
-    if wanted.is_some() && shown.is_empty() {
+    // The budgets' mail rules still in the budgets' file, each kept from agents as its budget is.
+    let (in_file, file_left_out) = budget_file_rules(s, &rules, &names, &consent, wanted.as_deref());
+    left_out += file_left_out;
+    // What Sioul does by itself, each preset by `preset:<id>` with its switch as the settings say
+    // (the Rules page's rows): open to agents as a rule that names no project is (14 December 2026).
+    let mut presets = Vec::new();
+    for preset in sioul_core::wiring::declare::presets() {
+        let address = format!("preset:{}", preset.id);
+        if wanted.as_ref().is_some_and(|id| id != &address) || sioul_core::wiring::call::NOT_DRAWN.contains(&preset.id) {
+            continue;
+        }
+        let rule = sioul_core::wiring::engine::preset_with_params(&s.config, &preset);
+        if !access::rule_open(&rule, &consent) {
+            left_out += 1;
+            continue;
+        }
+        let on = sioul_core::wiring::call::kept_by_module(&s.config, &preset).map_or_else(|| sioul_core::wiring::call::preset_on(&s.config, preset.id), |kept| kept.on);
+        presets.push(json!({
+            "id": address,
+            "preset": preset.id,
+            "on": on,
+            "runs": preset.runs,
+            "name": s.tr.own(&format!("rule-preset-name-{}", preset.id)),
+            "sentence": s.tr.own(&format!("rule-preset-{}", preset.id)).unwrap_or_else(|| words::sentence(&rule, &names, &s.tr)),
+            "when": rule.when,
+            "then": rule.then,
+            "agent_may_switch": super::write::preset_switch_refusal(&preset, true).is_none(),
+        }));
+    }
+    if wanted.is_some() && shown.is_empty() && in_file.is_empty() && presets.is_empty() {
         // A rule kept from agents answers as one that does not exist (B5): no oracle.
         return Err(format!("Sioul has no rule “{}”.", crate::one_line(wanted.as_deref().unwrap_or(""))));
     }
@@ -1474,12 +1523,20 @@ pub fn list_rules(s: &Session, args: &Args) -> Result<Answer, String> {
     if rules.read_only() {
         lines.push(format!("The rule format is newer than this Sioul reads ({}). The list is read-only.", rules.version));
     }
-    if shown.is_empty() {
+    if shown.is_empty() && in_file.is_empty() && presets.is_empty() {
         lines.push("No rules are listed.".to_string());
     } else {
         for (rule, row) in rules.rules.iter().filter(|r| shown.iter().any(|s| s["id"] == r.id)).zip(shown.iter()) {
             let state = if rule.on { "on" } else { "off" };
             lines.push(format!("{} {}: {}", state, row["id"].as_str().unwrap_or(""), row["sentence"].as_str().unwrap_or("")));
+        }
+        for row in &in_file {
+            let place = if row["stays"].as_bool() == Some(true) { "kept in the budgets' file by the person's choice (edit_rule set_stays)" } else { "in the budgets' file until every device runs phase 10" };
+            lines.push(format!("on {}: {} ({place})", row["id"].as_str().unwrap_or(""), row["sentence"].as_str().unwrap_or("")));
+        }
+        for row in &presets {
+            let state = if row["on"].as_bool() == Some(true) { "on" } else { "off" };
+            lines.push(format!("{} {} (Sioul's own): {}", state, row["id"].as_str().unwrap_or(""), row["sentence"].as_str().unwrap_or("")));
         }
     }
     if let Some(line) = access::left_out(left_out) {
@@ -1503,8 +1560,45 @@ pub fn list_rules(s: &Session, args: &Args) -> Result<Answer, String> {
         "version": rules.version,
         "read_only": rules.read_only(),
         "rules": shown,
+        "in_budgets_file": in_file,
+        "presets": presets,
         "models": models,
     }) })
+}
+
+/// The budgets' mail rules still in the budgets' file, as the Rules page
+/// reads them (`readers::of_mail_rules`): not folded into the rules yet, or
+/// kept there by the person's choice (`stays`, the fold's Undo). One a rule
+/// of the list stands for is left out (the list's rule is listed); one whose
+/// budget is kept from agents is counted, never shown. Each: its id
+/// (`read:budget/mail-rule/<id>`), sentence, when, then, origin, budget,
+/// `stays` and `automatic` (as written, read by nothing); how many were left out.
+fn budget_file_rules(s: &Session, rules: &store::Rules, names: &words::Names, consent: &Consent, wanted: Option<&str>) -> (Vec<Value>, usize) {
+    let Some(ledger) = s.config.records_root().and_then(|root| budget::Ledger::load(&root).ok()) else { return (Vec::new(), 0) };
+    let converted: std::collections::BTreeSet<&str> = rules.rules.iter().map(|r| r.origin.as_str()).filter(|o| !o.is_empty()).collect();
+    let (mut shown, mut left_out) = (Vec::new(), 0);
+    for read in sioul_core::wiring::readers::of_mail_rules(&ledger) {
+        let origin = read.rule.id.strip_prefix("read:").unwrap_or(&read.rule.id).to_string();
+        if converted.contains(origin.as_str()) || wanted.is_some_and(|id| id != read.rule.id) {
+            continue;
+        }
+        if !access::rule_open(&read.rule, consent) {
+            left_out += 1;
+            continue;
+        }
+        shown.push(json!({
+            "id": read.rule.id,
+            "on": read.rule.on,
+            "sentence": words::sentence(&read.rule, names, &s.tr),
+            "when": read.rule.when,
+            "then": read.rule.then,
+            "origin": origin,
+            "budget": read.source.budget,
+            "stays": read.source.stays,
+            "automatic": read.source.automatic,
+        }));
+    }
+    (shown, left_out)
 }
 
 /// What an agent reads of an object a previewed rule meets, as the tool of
@@ -1584,7 +1678,14 @@ pub fn preview_rule(s: &Session, args: &Args) -> Result<Answer, String> {
     );
     // The rules about texts follow the texts' switch, as the texts do (review of rules-3-4, B4).
     consent.calls = s.config.mcp.texts;
-    let rule = if let Some(id) = id {
+    // A rule naming a budget is kept as that budget is, its links to projects counted.
+    access::tie_budgets(s, &mut consent);
+    let rule = if let Some(preset) = id.as_deref().and_then(|id| id.strip_prefix("preset:")) {
+        // A preset the engine runs, as the settings give it, from the week it looks back on (14 December 2026).
+        let preset = sioul_core::wiring::declare::presets().into_iter().find(|p| p.id == preset && p.runs == "engine").ok_or_else(|| "No accessible saved rule has that id.".to_string())?;
+        let rule = sioul_core::wiring::engine::preset_with_params(&s.config, &preset);
+        store::Rule { since: 0, ..rule }
+    } else if let Some(id) = id {
         let rules = store::Rules::load(&store::path()).map_err(|e| format!("Sioul cannot read the rules: {e}"))?;
         rules.rules.into_iter().find(|rule| rule.id == id && access::rule_open(rule, &consent)).ok_or_else(|| "No accessible saved rule has that id.".to_string())?
     } else if let Some(draft) = draft {
@@ -1661,9 +1762,12 @@ pub fn list_projects(s: &Session, args: &Args) -> Result<Answer, String> {
     let loaded = Loaded::read(&s.config);
     let entries = timereport::entries(&timelog::sessions(), &loaded.tasks, &loaded.projects, &sioul_core::zone::current());
     let consent = access::of(s, &loaded);
+    // The plan as the window makes it: a project waits when its open tasks all wait, and its
+    // page names its one next step (`projectview::Standing`).
+    let desk = Desk::read(s);
     let Some(id) = id else {
         // Only the projects open to agents; the others counted, never named.
-        let mut rows = projectview::rows(&loaded, &entries, &loaded.projects);
+        let mut rows = projectview::rows(&loaded, &entries, &loaded.projects, Some(&desk.plan));
         let before = rows.len();
         rows.retain(|r| consent.is_open(&r.id));
         let closed = before - rows.len();
@@ -1723,13 +1827,32 @@ pub fn list_projects(s: &Session, args: &Args) -> Result<Answer, String> {
     // Its mail as the Porch takes it: never what it sets aside (`porch::Gate`).
     let now = Timestamp::now().as_second();
     let gate = porch::Gate::load(&s.config, now);
-    let mut page = projectview::view(&loaded, project, &entries, &invoice::all_in(&invoice::folder()), s.config.invoice.rate, now, &s.tr, &gate);
+    let mut page = projectview::view(&loaded, project, &entries, &invoice::all_in(&invoice::folder()), s.config.invoice.rate, now, &s.tr, &gate, Some(&desk.plan));
     // On its line of time, what is also in a closed project (a task in two, a
     // conversation in two): left out, counted.
     let world = loaded.world();
     let before = page.moments.len();
     page.moments.retain(|m| m.uri.is_empty() || access::allows(&consent, &world, &m.uri));
-    let closed = before - page.moments.len();
+    let mut closed = before - page.moments.len();
+    // Where things stand, the same way: what is kept from agents left out and counted; a
+    // task waited for that is kept, not named.
+    let allowed = |uri: &str| uri.is_empty() || access::allows(&consent, &world, uri);
+    let standing = &mut page.standing;
+    for slot in [&mut standing.next, &mut standing.blocker, &mut standing.next_date, &mut standing.record] {
+        if slot.as_ref().is_some_and(|named| !allowed(&named.uri)) {
+            *slot = None;
+            closed += 1;
+        }
+    }
+    if let Some(blocker) = standing.blocker.as_mut()
+        && !allowed(&blocker.about)
+    {
+        blocker.detail = s.tr.text("project-blocker-other", None);
+        blocker.about.clear();
+    }
+    let others = standing.others.len();
+    standing.others.retain(|other| allowed(&other.uri));
+    closed += others - standing.others.len();
     // Its mail as everywhere else: subjects masked, hostile mail unnamed; in the lines and in the data.
     let shield = Shield::of(&s.config);
     for moment in page.moments.iter_mut().filter(|m| m.kind == "mail") {
@@ -1743,6 +1866,7 @@ pub fn list_projects(s: &Session, args: &Args) -> Result<Answer, String> {
     }
     counts.extend([&page.time, &page.unbilled].into_iter().filter(|l| !l.is_empty()).cloned());
     lines.push(format!("  {}", counts.join(" · ")));
+    lines.extend(standing_lines(s, &page.standing));
     for (coming, title) in [(true, "project-coming"), (false, "project-before")] {
         let moments: Vec<&projectview::Moment> = page.moments.iter().filter(|m| m.coming == coming).take(40).collect();
         if moments.is_empty() {
@@ -1759,6 +1883,33 @@ pub fn list_projects(s: &Session, args: &Args) -> Result<Answer, String> {
     let mut data = serde_json::to_value(&page).unwrap_or(Value::Null);
     data["kept_from_agents"] = json!(closed);
     Ok(Answer { text: self::rows(&lines), data })
+}
+
+/// Where things stand, in the window's words, each named thing with its
+/// address: what should be true when it is done, the next step, what it
+/// waits for, the next date, its main note or file.
+fn standing_lines(s: &Session, standing: &projectview::Standing) -> Vec<String> {
+    let mut lines = vec![String::new(), s.tr.text("project-standing", None)];
+    let address = |named: &projectview::Named| if named.uri.is_empty() { String::new() } else { format!("  <{}>", named.uri) };
+    let said = |parts: &[&str]| parts.iter().filter(|p| !p.is_empty()).copied().collect::<Vec<_>>().join(" · ");
+    if !standing.outcome.is_empty() {
+        lines.push(format!("  {}: {}", s.tr.text("project-outcome", None), standing.outcome));
+    }
+    match &standing.next {
+        Some(next) => lines.push(format!("  {}: {}{}", s.tr.text("project-next", None), next.title, address(next))),
+        None => lines.push(format!("  {}: {}", s.tr.text("project-next", None), s.tr.text("project-next-none", None))),
+    }
+    if let Some(blocker) = &standing.blocker {
+        lines.push(format!("  {}: {}{}", s.tr.text("project-blocker", None), said(&[blocker.title.as_str(), blocker.detail.as_str()]), address(blocker)));
+    }
+    if let Some(date) = &standing.next_date {
+        lines.push(format!("  {}: {}{}", s.tr.text("project-next-date", None), said(&[date.date.as_str(), date.title.as_str(), date.detail.as_str()]), address(date)));
+    }
+    if let Some(record) = &standing.record {
+        let place = if record.uri.is_empty() { format!("  ({})", record.key) } else { address(record) };
+        lines.push(format!("  {}: {}{place}", s.tr.text("project-record", None), said(&[record.title.as_str(), record.detail.as_str()])));
+    }
+    lines
 }
 
 /// "No task open", "One task open", "3 tasks open".
@@ -1841,7 +1992,12 @@ pub fn links(s: &Session, args: &Args) -> Result<Answer, String> {
             line.push_str(&format!("  ({})", t.more_words));
         }
         lines.push(line);
-        things.push(json!({ "uri": t.uri, "kind": t.kind, "title": title, "detail": detail, "how": t.how, "how_words": t.how_words, "step": t.column, "under": t.parent, "date": t.date, "found": t.found, "more": t.more, "more_words": t.more_words }));
+        let mut thing = json!({ "uri": t.uri, "kind": t.kind, "title": title, "detail": detail, "how": t.how, "how_words": t.how_words, "step": t.column, "under": t.parent, "date": t.date, "found": t.found, "more": t.more, "more_words": t.more_words });
+        // A thing tied to it directly: every field of the tie, its label and relation among them (`link` writes them).
+        if t.column > 0 && t.parent == Some(0) {
+            thing["fields"] = Value::Object(super::kept::tie_record(&loaded, &me.uri, &t.uri, &t.how));
+        }
+        things.push(thing);
     }
     if !me.found {
         lines.insert(1, "(Sioul knows nothing at this address.)".into());

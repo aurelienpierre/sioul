@@ -185,8 +185,10 @@ pub(crate) fn takes_over(here: &Mutex<Here>, account: &Account, active: i64) -> 
 /// What the sorting did after a fetch.
 #[derive(Debug, Default)]
 pub(crate) struct Sorted {
-    /// Moved into the Junk folder by your own spam filter.
+    /// Moved by your own spam filter into the Junk folder, and forged mail into its folder.
     pub(crate) moved: usize,
+    /// The forged mail moved into its folder, for the window's line with Undo (`spam::forged_back`).
+    pub(crate) forged: Vec<sioul_core::forged::Moved>,
     /// What your mail filters did, could not do, and what is to be told all the same.
     pub(crate) filtered: crate::filters::Filtered,
 }
@@ -197,8 +199,12 @@ pub(crate) struct Sorted {
 /// here when this device sorts the account now, what lies above the last
 /// sorter's mark (`decision`), and this device's mark raised once sorted;
 /// else its mark raised to the sorter's, and your filters and your spam
-/// filter passed with nothing new.
-pub(crate) fn after_fetch(here: &Mutex<Here>, account: &Account, new: &[PathBuf], first: bool, active: i64) -> Sorted {
+/// filter passed with nothing new. Sorting, forged mail goes first into its
+/// folder when the account says so (`spam::forged_after_fetch`: only once
+/// `read_words` read every device's latest words, docs/porch.md, "Forged
+/// mail"), then what your spam filter moves, then your filters: a move on
+/// the server is the sorter's alone, as the spam filter's is.
+pub(crate) fn after_fetch(here: &Mutex<Here>, account: &Account, new: &[PathBuf], first: bool, active: i64, read_words: impl FnOnce() -> bool) -> Sorted {
     let marks = Marks::path(&state_dir());
     if first {
         let top = sioul_sync::filters::inbox_files(account).iter().filter_map(|f| Kept::of(f)).max_by_key(|k| (k.validity, k.uid));
@@ -212,15 +218,16 @@ pub(crate) fn after_fetch(here: &Mutex<Here>, account: &Account, new: &[PathBuf]
     let config = load_config();
     let decided = decision(here, &config, account, new, active);
     let sorted = if decided.sorts {
-        let moved = crate::spam::after_fetch(account, &decided.files, false);
+        let forged = crate::spam::forged_after_fetch(account, &decided.files, false, read_words);
+        let moved = forged.len() + crate::spam::after_fetch(account, &decided.files, false);
         let filtered = crate::filters::after_fetch(account, &decided.files, false);
         if filtered.replies_failed > 0 {
             here.lock().unwrap_or_else(std::sync::PoisonError::into_inner).send_failed.insert(account.id.clone(), jiff::Timestamp::now().as_second());
         }
-        Sorted { moved, filtered }
+        Sorted { moved, forged, filtered }
     } else {
-        // Never the new arrivals: the device that sorts them does. What this device owes or retries goes on.
-        Sorted { moved: crate::spam::after_fetch(account, &[], false), filtered: crate::filters::after_fetch(account, &[], false) }
+        // Never the new arrivals: the device that sorts them does, forged mail included. What this device owes or retries goes on.
+        Sorted { moved: crate::spam::after_fetch(account, &[], false), filtered: crate::filters::after_fetch(account, &[], false), ..Sorted::default() }
     };
     // Raised once sorted: a process stopped before this line sorts it again at its next fetch.
     if let Some(mark) = decided.mark

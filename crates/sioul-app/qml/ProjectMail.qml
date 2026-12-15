@@ -24,10 +24,14 @@
 // The same card for a budget (`budget` set, BudgetsPage.qml): "Mail that
 // counts here", one block per rule "when a message arrives … propose (or
 // plan) a line in this budget" (`budgetMail`, `setBudgetMail`), each with
-// its way (money in or out); a new block proposes money out, of the
-// message's amount. Its budget's mail rules not folded into the rules yet
-// are listed as their sentences, read-only. No task to make, no foot about
-// replies; "These as rules" opens Mail's section of the Rules page.
+// its way, money out or money in, chosen above the block and written at
+// once with Undo; a new block proposes money out unless its way is
+// chosen before its first value, of the message's amount. Its budget's
+// mail rules not folded into the rules yet are listed as their sentences,
+// read-only; those kept in the budgets' file by your choice (the fold's
+// Undo) are said so once, with "Make them rules" (`foldBudgetMail`, with
+// Undo). No task to make, no foot about replies; "These as rules" opens
+// Mail's section of the Rules page.
 
 pragma ComponentBehavior: Bound
 
@@ -53,12 +57,16 @@ ColumnLayout {
     property bool narrow: width < 520
 
     // What `projectMail` gives: {blocks: [{id, on, lists, sentence, rule, route}], others: [{id, on,
-    // sentence}], routes, readOnly}.
-    property var shown: ({ blocks: [], others: [], routes: 0, readOnly: false })
+    // sentence}], routes, readOnly}; a budget's also `stays`, its mail rules kept in the file by choice.
+    property var shown: ({ blocks: [], others: [], routes: 0, readOnly: false, stays: 0 })
     // A block being made, before its first value: shown, written at that value.
     property bool adding: false
     // What the last write refused, in words ("" none).
     property string refused: ""
+    // A budget's ways, in the order of the way's list: money out, money in.
+    readonly property var ways: ["debit", "credit"]
+    // The way a budget's new block takes at its first value, chosen before it.
+    property string newWay: "debit"
 
     // The five lists, in their order: the first two always shown, the others folded while empty.
     readonly property var lists: [
@@ -74,7 +82,7 @@ ColumnLayout {
         if (card.project === "" && card.budget === "")
             return
         const read = card.forBudget ? card.sioul.budgetMail(card.budget) : card.sioul.projectMail(card.project)
-        card.shown = JSON.parse(read || "null") || { blocks: [], others: [], routes: 0, readOnly: false }
+        card.shown = JSON.parse(read || "null") || { blocks: [], others: [], routes: 0, readOnly: false, stays: 0 }
     }
 
     // A block's lists with one of them changed, written at once; a new block's rule made at its
@@ -90,15 +98,36 @@ ColumnLayout {
             card.reload()
             return
         }
-        const answer = JSON.parse(card.setMail(block.id, lists) || "{}")
+        const answer = JSON.parse(card.setMail(block.id, lists, block.id === "" && card.forBudget ? card.newWay : "") || "{}")
         card.refused = answer.error || ""
-        if (block.id === "" && card.refused === "")
+        if (block.id === "" && card.refused === "") {
             card.adding = false
+            card.newWay = "debit"
+        }
         card.reload()
     }
-    // One block written, the project's or the budget's.
-    function setMail(id, lists) {
-        return card.forBudget ? card.sioul.setBudgetMail(card.budget, id, JSON.stringify(lists)) : card.sioul.setProjectMail(card.project, id, JSON.stringify(lists))
+    // One block written, the project's or the budget's (a budget's way given, or "" as it is).
+    function setMail(id, lists, way) {
+        return card.forBudget ? card.sioul.setBudgetMail(card.budget, id, JSON.stringify(lists), way || "") : card.sioul.setProjectMail(card.project, id, JSON.stringify(lists))
+    }
+    // A budget's block: its way as its rule says it (money in for "credit"), a new block's as chosen.
+    function wayOf(block) {
+        if (block.id === "")
+            return card.newWay
+        const direction = block.rule && block.rule.then && block.rule.then["with"] ? String(block.rule.then["with"].direction || "") : ""
+        return ["credit", "in"].indexOf(direction) >= 0 ? "credit" : "debit"
+    }
+    // Its way switched, written at once with Undo; a new block's kept for its first value.
+    function setWay(block, way) {
+        if (card.wayOf(block) === way)
+            return
+        if (block.id === "") {
+            card.newWay = way
+            return
+        }
+        const answer = JSON.parse(card.setMail(block.id, block.lists || {}, way) || "{}")
+        card.refused = answer.error || ""
+        card.reload()
     }
     function add(block, field, typed) {
         const words = String(typed).split(",").map(w => w.trim()).filter(w => w !== "")
@@ -118,7 +147,7 @@ ColumnLayout {
     function converted(block) {
         if (!block.route)
             return true
-        const answer = JSON.parse(card.setMail(block.id, block.lists || {}) || "{}")
+        const answer = JSON.parse(card.setMail(block.id, block.lists || {}, "") || "{}")
         card.refused = answer.error || ""
         return card.refused === ""
     }
@@ -156,6 +185,7 @@ ColumnLayout {
     onBudgetChanged: {
         card.adding = false
         card.refused = ""
+        card.newWay = "debit"
         card.reload()
     }
     Component.onCompleted: card.reload()
@@ -193,13 +223,17 @@ ColumnLayout {
                 textFormat: Text.PlainText
                 color: card.theme.muted
             }
-            // A budget's block: its way, money in or out, as its rule says it.
-            Label {
+            // A budget's block: its way, money out or money in, as its rule says it, switched here.
+            PlainComboBox {
                 objectName: "projectMailWay"
                 visible: card.forBudget
-                text: card.sioul.text(blockItem.modelData.rule && blockItem.modelData.rule.then && ["credit", "in"].indexOf(String(blockItem.modelData.rule.then["with"].direction || "")) >= 0 ? "budget-mail-in" : "budget-mail-out")
-                textFormat: Text.PlainText
-                color: card.theme.muted
+                enabled: !card.shown.readOnly
+                Layout.preferredWidth: card.narrow ? -1 : 220
+                Layout.fillWidth: card.narrow
+                model: card.ways.map(w => card.sioul.text(w === "credit" ? "budget-mail-in" : "budget-mail-out"))
+                currentIndex: Math.max(0, card.ways.indexOf(card.wayOf(blockItem.modelData)))
+                Accessible.name: card.sioul.text("budget-mail-way")
+                onActivated: index => card.setWay(blockItem.modelData, card.ways[index])
             }
             Rectangle {
                 Layout.fillWidth: true
@@ -432,6 +466,28 @@ ColumnLayout {
                 text: card.sioul.text("project-mail-edit-in-rules")
                 onActivated: card.editInRules(other.modelData.id)
             }
+        }
+    }
+
+    // A budget's mail rules kept in the budgets' file since their move into rules was undone:
+    // said once, and made rules again in one press, with Undo in the status line.
+    Label {
+        objectName: "budgetMailStays"
+        visible: card.forBudget && (card.shown.stays || 0) > 0
+        Layout.fillWidth: true
+        text: card.sioul.text("budget-mail-stays")
+        textFormat: Text.PlainText
+        wrapMode: Text.Wrap
+        color: card.theme.muted
+    }
+    Link {
+        objectName: "budgetMailMakeRules"
+        visible: card.forBudget && (card.shown.stays || 0) > 0 && !card.shown.readOnly
+        theme: card.theme
+        text: card.sioul.text("budget-mail-make-rules")
+        onActivated: {
+            card.refused = card.sioul.foldBudgetMail(card.budget) || ""
+            card.reload()
         }
     }
 

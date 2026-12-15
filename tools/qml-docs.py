@@ -63,7 +63,7 @@ NAMED = {
     "PauseCover": "window", "RestCover": "window", "Tray": "window",
     "StatusLine": "status", "LineButton": "status", "NoisePlayer": "status", "HowWasIt": "status",
     "SettingsPanel": "settings", "SettingRow": "settings", "SettingsButton": "settings",
-    "HealthSettings": "settings", "SharePanel": "settings", "NeedsSection": "settings",
+    "HealthSettings": "settings", "SharePanel": "settings", "NeedsSection": "settings", "ForYouSettings": "settings", "ForYouMove": "dialogs",
     "StorageMove": "dialogs", "SettingDoor": "settings", "SitesWeb": "window", "VaultCard": "settings", "VaultHeld": "settings",
     "ContactBatches": "settings",
     "PhoneCard": "settings", "CallsLine": "settings", "AllowList": "settings", "RestrictedCard": "settings", "CardFold": "settings",

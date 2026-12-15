@@ -269,6 +269,8 @@ pub(crate) struct MailboxPages {
     pub indexing: bool,
     /// How long it took to make (`sioul-perf`).
     pub made: Duration,
+    /// A topic asked that is no longer one of yours, by id, dropped (`topic_still_there`); "" none.
+    pub topic_dropped: String,
 }
 
 /// The mailbox as `ask` asks it (`mailbox::page`), through this device's
@@ -280,8 +282,13 @@ pub(crate) fn mailbox_pages(config: &Config, ask: &sioul_core::mailbox::Ask, hid
     let now = sioul_core::zone::now();
     let mode = crate::hours::mode_at(&now);
     let (filter, shown) = mailbox_filter(&mode, now.timestamp().as_second());
+    // A topic kept that is no longer one of yours (removed here, on another device, by an
+    // agent): never applied, forgotten where it was kept, and said once (0c, 13 December
+    // 2026): the list showed nothing while the filter said "All topics".
+    let topic_dropped = if topic_still_there(config, &ask.topic) { String::new() } else { forget_topic(shared, &ask.topic) };
+    let topic = if topic_dropped.is_empty() { ask.topic.clone() } else { String::new() };
     // No horizon in the window's list: everything kept, read back as far as the rows asked for need.
-    let ask = sioul_core::mailbox::Ask { filter: Some(filter), windows: 0, ..ask.clone() };
+    let ask = sioul_core::mailbox::Ask { filter: Some(filter), windows: 0, topic, ..ask.clone() };
     let mut page = mailbox_page(config, &ask, hidden, waiting, &mode, &now);
     // Each row's picture; asked of the web only for mail neither spam, forged nor hostile.
     let faces = crate::faces::faces(shared);
@@ -290,7 +297,33 @@ pub(crate) fn mailbox_pages(config: &Config, ask: &sioul_core::mailbox::Ask, hid
         row.face = crate::faces::row_picture(shared, &faces, &row.address, asks, &row.key, row.trust_level);
     }
     let hidden = hidden_parts(config, &ask);
-    MailboxPages { texts: page_texts(&page, &ask, &shown, &hidden), indexing: page.indexing, made: started.elapsed() }
+    MailboxPages { texts: page_texts(&page, &ask, &shown, &hidden, &topic_dropped), indexing: page.indexing, made: started.elapsed(), topic_dropped }
+}
+
+/// Whether `topic` (an id; "" for every topic) is still one of yours.
+pub(crate) fn topic_still_there(config: &Config, topic: &str) -> bool {
+    topic.is_empty() || config.topics.iter().any(|t| t.id == topic)
+}
+
+/// A topic gone, forgotten where the mailbox keeps it: the view kept on this
+/// device and the ask of the list open; its id, for the page to drop it and say so.
+fn forget_topic(shared: &Shared, topic: &str) -> String {
+    forget_topic_in(&mailbox_view_path(), topic);
+    if let Ok(mut open) = shared.open_mailbox.lock()
+        && let Some(ask) = open.as_mut().filter(|ask| ask.topic == topic)
+    {
+        ask.topic.clear();
+    }
+    topic.to_string()
+}
+
+/// `forget_topic` in the view kept at `path`: its topic, when it is `topic`, forgotten.
+fn forget_topic_in(path: &Path, topic: &str) {
+    let mut view = kept_view(path);
+    if view.topic == topic {
+        view.topic.clear();
+        write_view(path, &view);
+    }
 }
 
 fn mailbox_page(config: &Config, ask: &sioul_core::mailbox::Ask, hidden: &BTreeSet<PathBuf>, waiting: &BTreeMap<PathBuf, sioul_core::spam::labels::Label>, mode: &sioul_core::quiet::Mode, now: &jiff::Zoned) -> sioul_core::mailbox::Page {
@@ -391,6 +424,10 @@ struct PageOut<'a> {
     chip: sioul_core::mailbox::Chip,
     account: &'a str,
     prefix: &'a str,
+    /// A topic the list was asked for that is no longer one of yours, by id:
+    /// the page drops it from its filter when it is the one chosen.
+    #[serde(skip_serializing_if = "str::is_empty")]
+    topic_dropped: &'a str,
 }
 
 /// One thing the mailbox does not show now, said at the head of its list,
@@ -441,7 +478,7 @@ fn key_prefix(keys: &[&str]) -> String {
 /// The page's rows cut into the pages the window takes, each published only
 /// when it changed (`show_mail_here`); one page, empty, when nothing shows.
 /// `ask` the page was made for (its filter's addresses switched off), `filter` its button.
-fn page_texts(page: &sioul_core::mailbox::Page, ask: &sioul_core::mailbox::Ask, filter: &sioul_core::areafilter::Shown, hidden: &[Hidden]) -> Vec<String> {
+fn page_texts(page: &sioul_core::mailbox::Page, ask: &sioul_core::mailbox::Ask, filter: &sioul_core::areafilter::Shown, hidden: &[Hidden], topic_dropped: &str) -> Vec<String> {
     use sioul_core::mailbox::PAGE;
     let off: &[String] = ask.filter.as_ref().map_or(&[], |f| f.off.as_slice());
     let addresses: Vec<AddressOut> = page.addresses.iter().map(|mark| AddressOut { mark, on: !off.contains(&mark.account) }).collect();
@@ -504,6 +541,7 @@ fn page_texts(page: &sioul_core::mailbox::Page, ask: &sioul_core::mailbox::Ask, 
                 chip: page.chip,
                 account: &page.account,
                 prefix: &prefix,
+                topic_dropped,
             })
         })
         .collect()
@@ -943,6 +981,10 @@ pub(crate) fn show_mail_here(qt: &QtThread, shared: &Arc<Shared>) {
     }
     // The senders' pictures these rows wait for, asked now rather than at the next minute.
     crate::faces::tick(qt, shared);
+    // A kept topic gone: said once, as the task list says a kept filter gone (0c).
+    if let Some(dropped) = views.mailbox.as_ref().map(|m| m.topic_dropped.clone()).filter(|d| !d.is_empty()) {
+        tell(qt, shared, say("mailbox-topic-vanished", &[("name", dropped)]));
+    }
     let pages = views.mailbox.take().map(|m| m.texts);
     let _ = qt.queue(move |mut sioul| {
         // Only the newest (see `backend::show`).
@@ -990,6 +1032,10 @@ pub(crate) fn act(qt: &QtThread, shared: &Arc<Shared>, key: &str, action: &str, 
         return;
     };
     let folder = mailbox::folder_of(&account, &file);
+    // Forged mail (docs/porch.md, "Forged mail"): into the account's folder for it, or genuine.
+    if action == "forged" || action == "genuine" {
+        return forged_act(qt, shared, account, file, action == "genuine");
+    }
     let in_junk = folder.as_ref().is_some_and(|f| f.role == Role::Junk);
     let Some(action) = action_of(action, target, in_junk) else { return };
     let line = match &action {
@@ -1005,8 +1051,9 @@ pub(crate) fn act(qt: &QtThread, shared: &Arc<Shared>, key: &str, action: &str, 
             let title = mailbox::folders(&account.id).into_iter().find(|f| f.name == *name).map_or_else(|| name.clone(), |f| folder_title(&f));
             say("undo-moved", &[("folder", title)])
         }
-        // Your filter's own move, and the row's bringing back, are never asked from the window.
-        Action::Filtered(_) | Action::BroughtBack => return,
+        // Your filter's own move, and the row's bringing back, are never asked from the window;
+        // "It is forged" goes through `forged_act`.
+        Action::Filtered(_) | Action::BroughtBack | Action::Forged(_) | Action::Genuine => return,
     };
     // Not spam on proven mail: the same sender's other mail in a Junk folder comes back too, under
     // one Undo; looked for off the window's thread (`also_back` reads mail), then scheduled.
@@ -1031,6 +1078,235 @@ pub(crate) fn act(qt: &QtThread, shared: &Arc<Shared>, key: &str, action: &str, 
     if said_spam {
         leave_after_spam(qt, shared, vec![spam_file]);
     }
+}
+
+/// "It is forged": the message moves into its account's folder for forged
+/// mail, under ten seconds and Undo; with no folder chosen yet, the status
+/// line says to choose one first (the reader's banner asks). Your word goes
+/// into the label log, where it takes back an earlier "It is genuine" on
+/// every device; when the sender's own domain proved the message, that
+/// domain leaves the identities your words let it pass for
+/// (`forged::unvouch_domain`), and Undo puts it back (review of the second
+/// build, SF2). "It is genuine": its sender's domain joins the identity it
+/// named in your words (`forged::vouch_for`, on every device), and a message
+/// in the forged-mail folder goes back to the inbox, under ten seconds and
+/// Undo.
+fn forged_act(qt: &QtThread, shared: &Arc<Shared>, account: Account, file: PathBuf, genuine: bool) {
+    if !genuine {
+        let Some(folder) = account.forged_folder.clone().filter(|f| !f.trim().is_empty()) else {
+            set_status(qt, tr().text("forged-folder-first", None));
+            return;
+        };
+        if mailbox::folder_of(&account, &file).is_some_and(|f| f.name == folder) {
+            return;
+        }
+        let title = mailbox::folders(&account.id).into_iter().find(|f| f.name == folder).map_or_else(|| folder.clone(), |f| f.display);
+        let (qt, shared) = (qt.clone(), Arc::clone(shared));
+        crate::spawn_named("forged", move || {
+            let config = load_config();
+            let (trust, _, domain) = forged_sender(&config, &file);
+            // The domain proved the message: no identity lets it pass on your word any more; Undo puts it back.
+            let left = if sioul_core::forged::unvouches(&domain, trust) {
+                match sioul_core::forged::unvouch_domain(&config_path(), &config, &domain) {
+                    Ok(left) => left,
+                    Err(e) => {
+                        set_status(&qt, e);
+                        return;
+                    }
+                }
+            } else {
+                Vec::new()
+            };
+            let back = move |_: &QtThread, _: &Arc<Shared>| -> String { left.iter().find_map(|name| sioul_core::forged::vouch_for(&config_path(), &load_config(), name, &domain).err()).unwrap_or_default() };
+            schedule(&qt, &shared, Work::Many(vec![Work::Act { account, file, action: Action::Forged(folder) }, Work::Back { back: Box::new(back) }]), say("undo-forged", &[("folder", title)]));
+        });
+        return;
+    }
+    let (qt, shared) = (qt.clone(), Arc::clone(shared));
+    crate::spawn_named("forged", move || {
+        let config = load_config();
+        let (trust, claimed, _) = forged_sender(&config, &file);
+        // The identity it named lets the sender's own domain pass from now on, when that domain
+        // proved the message (`forged::vouches`): added now, taken out again by Undo.
+        let shared_domains = sioul_core::words::Words::of(&config).brands.shared.clone();
+        let vouched = match claimed.as_ref().filter(|(brand, domain)| sioul_core::forged::vouches(brand, domain, trust, &shared_domains)) {
+            Some((brand, domain)) => match sioul_core::forged::vouch_for(&config_path(), &config, brand, domain) {
+                Ok(added) => added.then(|| (brand.clone(), domain.clone())),
+                Err(e) => {
+                    set_status(&qt, if e.starts_with("forged-") { tr().text(&e, None) } else { e });
+                    return;
+                }
+            },
+            None => None,
+        };
+        // Back in the inbox only from the folder for forged mail; anywhere else it stays, said genuine (review of the second build, N2).
+        let in_folder = mailbox::folder_of(&account, &file).is_some_and(|f| f.role == Role::Forged);
+        let line = genuine_line(in_folder, vouched.as_ref());
+        // Your word, when the ten seconds end: into the label log, which every device reads before
+        // any forged verdict, and back into the inbox from the folder for forged mail. Undo takes
+        // the identity's new domain out too (review of dde0aba0, B2, S2).
+        let back = move |_: &QtThread, _: &Arc<Shared>| -> String {
+            match &vouched {
+                Some((brand, domain)) => sioul_core::forged::unvouch(&config_path(), &load_config(), brand, domain).err().unwrap_or_default(),
+                None => String::new(),
+            }
+        };
+        schedule(&qt, &shared, Work::Many(vec![Work::Act { account, file, action: Action::Genuine }, Work::Back { back: Box::new(back) }]), line);
+    });
+}
+
+/// What "It is genuine" says, its ten seconds running: back in the inbox
+/// when it was in the folder for forged mail, else said genuine where it
+/// is; and the identity its sender's domain now passes for, when it was let in.
+fn genuine_line(in_folder: bool, vouched: Option<&(String, String)>) -> String {
+    match (in_folder, vouched) {
+        (true, Some((brand, domain))) => say("forged-genuine-done", &[("brand", brand.clone()), ("domain", domain.clone())]),
+        (false, Some((brand, domain))) => say("forged-genuine-vouched", &[("brand", brand.clone()), ("domain", domain.clone())]),
+        (true, None) => tr().text("undo-genuine", None),
+        (false, None) => tr().text("forged-genuine-said", None),
+    }
+}
+
+/// The sender of the message stored at `file`, as the Porch judges it: how
+/// far it is proven, the identity it borrows and from which domain, and the
+/// domain it comes from.
+fn forged_sender(config: &Config, file: &Path) -> (sioul_core::trust::Trust, Option<(String, String)>, String) {
+    let senders = sioul_core::porch::Senders::load(config);
+    let judged = sioul_core::porch::judge(&[file.to_path_buf()], &config.mail_sources(), None, &sioul_core::porch::KnownSenders::default(), &senders, jiff::Timestamp::now().as_second());
+    let trust = judged.first().map_or(sioul_core::trust::Trust::Unverified, |t| t.trust);
+    let claimed = judged.iter().flat_map(|t| &t.reasons).find_map(|r| match r {
+        sioul_core::porch::Reason::Impersonation { brand, domain } => Some((brand.clone(), domain.clone())),
+        _ => None,
+    });
+    let domain = judged.first().and_then(|t| t.card.sender_domain()).unwrap_or_default().to_ascii_lowercase();
+    (trust, claimed, domain)
+}
+
+/// What a fetch moved into the folder for forged mail of `account`, in a
+/// calm line: how many, and where.
+pub(crate) fn forged_moved_line(account: &Account, moved: &[sioul_core::forged::Moved]) -> String {
+    let folder = account.forged_folder.clone().unwrap_or_default();
+    let title = mailbox::folders(&account.id).into_iter().find(|f| f.name == folder).map_or(folder, |f| f.display);
+    say("forged-moved-by-itself", &[("n", moved.len().to_string()), ("folder", title)])
+}
+
+/// The folder for forged mail of the account `id`, chosen among its folders
+/// (`name`, its server name or its name as read), or made under the name you
+/// typed (`create`: under the inbox where the server keeps its folders
+/// there): written in the account's settings, and the folders kept here
+/// marked at once. Sioul never makes it by itself (docs/porch.md, "Forged mail").
+pub(crate) fn forged_folder(qt: &QtThread, shared: &Arc<Shared>, id: String, name: String, create: bool) {
+    let (qt, shared) = (qt.clone(), Arc::clone(shared));
+    crate::spawn_named("forged", move || {
+        let config = load_config();
+        let Some(account) = config.account(&id).filter(|a| a.syncs()).cloned() else { return };
+        let listed = mailbox::folders(&account.id);
+        let typed = name.trim().to_string();
+        // As the command line chooses it (`forged::choose`): nothing made only to be refused.
+        let chosen = match sioul_core::forged::choose(&listed, &typed, create) {
+            Ok(sioul_core::forged::Choice::Use(name)) => name,
+            Ok(sioul_core::forged::Choice::Make(on_server)) => {
+                let made = secret::password(&account).and_then(|password| mailbox::create_folder(&account, &password, &on_server));
+                if let Err(e) = made {
+                    set_status(&qt, e.sentence(tr(), &account.id));
+                    return;
+                }
+                on_server
+            }
+            Err(why) => {
+                set_status(&qt, say(why, &[("folder", typed.clone())]));
+                return;
+            }
+        };
+        if let Some(why) = sioul_core::forged::refused(&mailbox::folders(&account.id), &chosen) {
+            set_status(&qt, say(why, &[("folder", typed)]));
+            return;
+        }
+        if let Err(e) = sioul_core::config::set_value(&config_path(), &format!("account.{}.forged_folder", account.id), &sioul_core::config::SettingValue::Text(chosen.clone())) {
+            set_status(&qt, e);
+            return;
+        }
+        let mut marked = account.clone();
+        marked.forged_folder = Some(chosen.clone());
+        let _ = mailbox::mark_forged(&marked);
+        let title = mailbox::folders(&account.id).into_iter().find(|f| f.name == chosen).map_or(chosen, |f| f.display);
+        set_status(&qt, say("forged-folder-made", &[("account", account.address.clone().unwrap_or(account.id.clone())), ("folder", title)]));
+        show(&qt, &shared);
+    });
+}
+
+/// What an AI agent asked of mail through `sioul mcp` (`sioul_core::agentmail`,
+/// step 7 of the field plan, 14 December 2026), done as the person's own
+/// act is: its line said with Undo for ten seconds, then done through the
+/// same path (`mailbox::act`, `Draft::discard`), its topic written at once
+/// in the person's word as Topic… writes it, which Undo writes back. Never
+/// what the person's own Spam and Not spam do beside: no list left (an
+/// unsubscribe is sending, which an agent never asks), no other message of
+/// the sender brought back; a message in the trash already is deleted for
+/// good only when the ask says the person opened that door to agents.
+pub(crate) fn agent_asked(qt: &QtThread, shared: &Arc<Shared>, asked: sioul_core::agentmail::Asked) {
+    let line = asked.line.clone();
+    let (works, topic) = match agent_works(&load_config(), &asked.ask) {
+        Ok(planned) => planned,
+        Err(problem) => return tell(qt, shared, problem),
+    };
+    let mut works = works;
+    if let Some((id, topic)) = topic {
+        match crate::topics::agent_tag(&id, &topic) {
+            Ok(undo) => works.insert(0, Work::Back { back: Box::new(move |qt: &QtThread, shared: &Arc<Shared>| crate::topics::agent_untag(qt, shared, &undo)) }),
+            Err(problem) => return tell(qt, shared, problem),
+        }
+    }
+    match works.len() {
+        // Nothing left to do (in the trash already, say): its line alone.
+        0 => tell(qt, shared, line),
+        1 => schedule(qt, shared, works.remove(0), line),
+        _ => schedule(qt, shared, Work::Many(works), line),
+    }
+}
+
+/// What an agent's ask comes to: the works the window schedules, the marks
+/// before what moves the message (one act at most moves it), and the topic
+/// to give it now, by its Message-ID ("" for none). Its message found where
+/// it is now: its file, renamed by a mark meanwhile, else again by its
+/// address, in the same address alone.
+fn agent_works(config: &Config, ask: &sioul_core::agentmail::Ask) -> Result<(Vec<Work>, Option<(String, String)>), String> {
+    use sioul_core::agentmail::Ask;
+    let (account, file, uri, acts, gone_for_good) = match ask {
+        Ask::Discard { draft } => return Ok((vec![Work::Discard { draft: draft.clone() }], None)),
+        Ask::Message { account, file, uri, acts, gone_for_good } => (account, file, uri, acts, *gone_for_good),
+    };
+    let gone = || tr().text("mail-message-gone", None);
+    let file = maildir::locate(file)
+        .or_else(|| match sioul_core::mailfind::find(&sioul_core::mailindex::MailIndex::roots_of(config), &sioul_core::mailfind::MailRef::of(uri)) {
+            sioul_core::mailfind::Found::Here(here) => Some(here.path),
+            _ => None,
+        })
+        .ok_or_else(gone)?;
+    let account = config.account_of(&file).filter(|a| a.id == *account).cloned().ok_or_else(gone)?;
+    let folder = mailbox::folder_of(&account, &file);
+    let in_junk = folder.as_ref().is_some_and(|f| f.role == Role::Junk);
+    let in_trash = folder.as_ref().is_some_and(|f| f.role == Role::Trash);
+    let (mut marks, mut moves, mut topic) = (Vec::new(), Vec::new(), None);
+    for act in acts {
+        match act.act.as_str() {
+            "topic" => {
+                let id = maildir::read_one(&file).and_then(|card| card.message_id).map(|id| sioul_core::mailindex::bare_id(&id)).filter(|id| !id.is_empty()).ok_or_else(|| tr().text("topics-no-id", None))?;
+                topic = Some((id, act.target.clone()));
+            }
+            // In the trash already: for good only where the person opened that door to agents.
+            "trash" if in_trash && !gone_for_good => {}
+            word => {
+                let Some(action) = action_of(word, &act.target, in_junk) else { continue };
+                let work = Work::Act { account: account.clone(), file: file.clone(), action };
+                if act.moves() { moves.push(work) } else { marks.push(work) }
+            }
+        }
+    }
+    // One move at most: the first asked.
+    moves.truncate(1);
+    marks.extend(moves);
+    Ok((marks, topic))
 }
 
 /// What saying Spam of `files` also leaves (docs/client.md, "Unsubscribing"),
@@ -1895,7 +2171,8 @@ fn perform(work: &Work, shared: &Shared) -> Option<String> {
 /// `perform`, where moved messages' files went added to `moved`.
 fn perform_moving(work: &Work, shared: &Shared, moved: &mut Vec<(PathBuf, PathBuf)>) -> Option<String> {
     match work {
-        Work::Act { account, file, action } => match secret::password(account).and_then(|p| mailbox::act(account, &p, file, action)) {
+        // The file as it is now: a mark of the same ask renamed it meanwhile (an agent's "read, then archive").
+        Work::Act { account, file, action } => match secret::password(account).and_then(|p| mailbox::act(account, &p, &maildir::locate(file).unwrap_or_else(|| file.clone()), action)) {
             Ok(followed) => {
                 moved.extend(followed);
                 nudge(shared, &account.id);
@@ -2634,6 +2911,152 @@ pub(crate) fn source(key: &str) -> String {
 mod tests {
     use super::*;
 
+    /// 0c (13 December 2026): a topic the mailbox's filter keeps that is no
+    /// longer one of yours (removed here, on another device, by an agent) is
+    /// never applied: the list showed nothing while the filter said "All
+    /// topics". It is forgotten where the view keeps it; another topic kept stays.
+    #[test]
+    fn a_kept_topic_gone_is_forgotten() {
+        let config: Config = toml::from_str("[[topic]]\nid = \"choir\"\nname = \"Choir\"\n").unwrap();
+        assert!(topic_still_there(&config, "choir") && topic_still_there(&config, ""), "a topic of yours, or every topic");
+        assert!(!topic_still_there(&config, "tax"), "a topic removed");
+        let dir = std::env::temp_dir().join(format!("sioul-topic-gone-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let path = dir.join("mailbox-view.toml");
+        write_view(&path, &MailboxView { topic: "tax".into(), ..MailboxView::default() });
+        forget_topic_in(&path, "other");
+        assert_eq!(kept_view(&path).topic, "tax", "another topic gone: the kept one stays");
+        forget_topic_in(&path, "tax");
+        assert_eq!(kept_view(&path).topic, "", "gone: forgotten");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// "It is genuine" says where the message is: back in the inbox only
+    /// from the folder for forged mail (review of the second build, N2).
+    #[test]
+    fn it_is_genuine_says_where_the_message_is() {
+        let vouched = ("Exemple".to_string(), "survey.example".to_string());
+        assert_eq!(genuine_line(true, None), tr().text("undo-genuine", None));
+        assert_eq!(genuine_line(false, None), tr().text("forged-genuine-said", None));
+        assert_eq!(genuine_line(true, Some(&vouched)), say("forged-genuine-done", &[("brand", "Exemple".into()), ("domain", "survey.example".into())]));
+        assert_eq!(genuine_line(false, Some(&vouched)), say("forged-genuine-vouched", &[("brand", "Exemple".into()), ("domain", "survey.example".into())]));
+        assert_ne!(genuine_line(false, None), genuine_line(true, None));
+    }
+
+    /// What "It is forged" and "It is genuine" read of a message before they
+    /// say anything (review of the second build, SF7): how far its sender is
+    /// proven, the identity it borrows, its domain; a sender whose own
+    /// domain proved it lets that domain pass on "It is genuine" and takes
+    /// it out on "It is forged"; an address anyone may write does neither.
+    #[test]
+    fn what_your_word_on_forged_mail_reads_of_its_sender() {
+        sioul_core::config::stand_ins_only();
+        let id = format!("forged-sender-{}", std::process::id());
+        let root = sioul_core::config::data_dir().join(&id);
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("new")).unwrap();
+        let config_file = std::env::temp_dir().join(format!("sioul-{id}.toml"));
+        std::fs::write(
+            &config_file,
+            format!(
+                "[[account]]\nid = \"{id}\"\nkind = \"imap\"\naddress = \"me@home.example\"\nhost = \"imap.example.org\"\nmaildir = \"{}\"\ntrusted_authserv_ids = [\"mx.example.org\"]\n\n[words]\nlanguages = [\"fr\"]\ncountries = []\n\n[words.brands.brands]\nadd = {{ Exemple = [\"exemple.example\"] }}\n",
+                root.display().to_string().replace('\\', "\\\\")
+            ),
+        )
+        .unwrap();
+        crate::backend::TEST_CONFIG.with(|own| *own.borrow_mut() = Some(config_file.clone()));
+        let store = |uid: u32, proof: &str| -> PathBuf {
+            let file = root.join("new").join(format!("1791360000.U1-{uid}.sioul"));
+            std::fs::write(&file, format!("Authentication-Results: mx.example.org; spf={proof} smtp.mailfrom=survey.example; dkim={proof} header.d=survey.example; dmarc={proof} header.from=survey.example\r\nFrom: service client <client@survey.example>\r\nMessage-ID: <m{uid}@survey.example>\r\nSubject: [SAS-EXEMPLE] Votre avis\r\n\r\nx\r\n")).unwrap();
+            file
+        };
+        let config = load_config();
+        let shared = sioul_core::words::Words::of(&config).brands.shared.clone();
+        let (trust, claimed, domain) = forged_sender(&config, &store(1, "pass"));
+        assert_eq!((trust, claimed.clone(), domain.as_str()), (sioul_core::trust::Trust::Verified, Some(("Exemple".to_string(), "survey.example".to_string())), "survey.example"));
+        let (brand, from) = claimed.unwrap();
+        assert!(sioul_core::forged::vouches(&brand, &from, trust, &shared) && sioul_core::forged::unvouches(&domain, trust));
+        let (trust, claimed, domain) = forged_sender(&config, &store(2, "none"));
+        assert_ne!(trust, sioul_core::trust::Trust::Verified);
+        let (brand, from) = claimed.unwrap();
+        assert!(!sioul_core::forged::vouches(&brand, &from, trust, &shared) && !sioul_core::forged::unvouches(&domain, trust), "an address anyone may write");
+        crate::backend::TEST_CONFIG.with(|own| *own.borrow_mut() = None);
+        let _ = std::fs::remove_file(&config_file);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// What an AI agent asked of mail (`sioul_core::agentmail`, step 7 of
+    /// the field plan, 14 December 2026) comes to the window's own acts:
+    /// its marks before what moves it, one move at most; its message found
+    /// by its file once a mark renamed it, again by its address once it
+    /// moved; in the trash already, nothing unless the ask says that door
+    /// was open; Spam alone on a list's message (no list left: an
+    /// unsubscribe is sending), Not spam in the junk back to the inbox; a
+    /// topic given apart, by the message's id; a draft deleted as the
+    /// window's Delete; another address's copy never acted on.
+    #[test]
+    fn what_an_agent_asked_of_mail_is_the_window_s_own_acts() {
+        sioul_core::config::stand_ins_only();
+        use sioul_core::agentmail::{Act, Ask};
+        use sioul_core::folders::folder;
+        let id = format!("agent-asks-{}", std::process::id());
+        let root = sioul_core::config::data_dir().join(&id);
+        let _ = std::fs::remove_dir_all(&root);
+        let config: Config = toml::from_str(&format!("[[account]]\nid = \"{id}\"\nkind = \"imap\"\naddress = \"noa@home.example\"\nhost = \"imap.example.org\"\nmaildir = \"{}\"\n", root.display().to_string().replace('\\', "\\\\"))).unwrap();
+        let folders = vec![folder("INBOX", Some("/"), Some(Role::Inbox)), folder("Archive", Some("/"), Some(Role::Archive)), folder("Trash", Some("/"), Some(Role::Trash)), folder("Junk", Some("/"), Some(Role::Junk))];
+        let saved: String = folders.iter().map(|f| format!("[[folder]]\nname = \"{}\"\ndisplay = \"{}\"\nrole = \"{}\"\nlocal = \"{}\"\n", f.name, f.display, serde_json::to_value(f.role).unwrap().as_str().unwrap(), f.local)).collect();
+        std::fs::create_dir_all(sioul_core::folders::saved_path(&id).parent().unwrap()).unwrap();
+        std::fs::write(sioul_core::folders::saved_path(&id), saved).unwrap();
+        for f in &folders {
+            for sub in ["tmp", "new", "cur"] {
+                std::fs::create_dir_all(root.join(&f.local).join(sub)).unwrap();
+            }
+        }
+        let put = |at: usize, uid: u32, flags: &str, message_id: &str| {
+            let file = root.join(&folders[at].local).join("cur").join(format!("17770000{uid:02}.U7-{uid}.sioul{}2,{flags}", maildir::INFO));
+            std::fs::write(&file, format!("Message-ID: <{message_id}>\r\nFrom: News <news@news.example.org>\r\nTo: noa@home.example\r\nDate: Tue, 27 Oct 2026 09:00:00 +0100\r\nSubject: This week\r\nList-Id: news <news.example.org>\r\nList-Unsubscribe: <https://news.example.org/u/{uid}>\r\nList-Unsubscribe-Post: List-Unsubscribe=One-Click\r\n\r\nThe news.\r\n")).unwrap();
+            file
+        };
+        let ask = |file: &Path, uri: &str, acts: Vec<Act>, gone_for_good: bool| Ask::Message { account: id.clone(), file: file.to_path_buf(), uri: uri.to_string(), acts, gone_for_good };
+        // Read, then archived, whatever order they were asked in.
+        let lunch = put(0, 1, "", "lunch@example.org");
+        let (works, topic) = agent_works(&config, &ask(&lunch, "mid:lunch@example.org", vec![Act::of("archive", ""), Act::of("read", "")], false)).unwrap();
+        assert!(topic.is_none());
+        assert!(matches!(works.as_slice(), [Work::Act { action: Action::Read(true), .. }, Work::Act { action: Action::Archive, .. }]), "the mark first, then the move");
+        // Renamed by a mark meanwhile: found by its file.
+        let seen = maildir::set_flags(&lunch, "S").unwrap();
+        let (works, _) = agent_works(&config, &ask(&lunch, "mid:lunch@example.org", vec![Act::of("flag", "")], false)).unwrap();
+        assert!(matches!(works.as_slice(), [Work::Act { file, action: Action::Flag(true), .. }] if *file == seen), "found by its file");
+        // Moved to the archive meanwhile: found again by its address.
+        std::fs::remove_file(&seen).unwrap();
+        let moved = put(1, 2, "S", "lunch@example.org");
+        let (works, _) = agent_works(&config, &ask(&lunch, "mid:lunch@example.org", vec![Act::of("unread", "")], false)).unwrap();
+        assert!(matches!(works.as_slice(), [Work::Act { file, action: Action::Read(false), .. }] if *file == moved), "found again by its address");
+        // Two moves asked: the first alone.
+        let (works, _) = agent_works(&config, &ask(&moved, "mid:lunch@example.org", vec![Act::of("move", "INBOX"), Act::of("trash", "")], false)).unwrap();
+        assert!(matches!(works.as_slice(), [Work::Act { action: Action::Move(name), .. }] if name == "INBOX"), "one move at most");
+        // In the trash already: nothing, unless the door to deleting for good was open.
+        let binned = put(2, 3, "S", "old@example.org");
+        assert!(agent_works(&config, &ask(&binned, "mid:old@example.org", vec![Act::of("trash", "")], false)).unwrap().0.is_empty(), "in the trash already: nothing");
+        assert!(matches!(agent_works(&config, &ask(&binned, "mid:old@example.org", vec![Act::of("trash", "")], true)).unwrap().0.as_slice(), [Work::Act { action: Action::Trash, .. }]));
+        // Spam on a list's message: its act alone, never a list left; Not spam in the junk: back to the inbox.
+        let news = put(0, 4, "S", "news-4@example.org");
+        assert!(matches!(agent_works(&config, &ask(&news, "mid:news-4@example.org", vec![Act::of("junk", "")], false)).unwrap().0.as_slice(), [Work::Act { action: Action::Junk, .. }]), "Spam alone: no list left");
+        let junked = put(3, 5, "S", "news-5@example.org");
+        assert!(matches!(agent_works(&config, &ask(&junked, "mid:news-5@example.org", vec![Act::of("not-spam", "")], false)).unwrap().0.as_slice(), [Work::Act { action: Action::NotJunk, .. }]), "not spam in the junk: back to the inbox");
+        // A topic: given apart, by the message's id.
+        let (works, topic) = agent_works(&config, &ask(&news, "mid:news-4@example.org", vec![Act::of("topic", "choir")], false)).unwrap();
+        assert!(works.is_empty() && topic == Some(("news-4@example.org".to_string(), "choir".to_string())));
+        // Another address's ask, and a message gone: refused.
+        let other = Ask::Message { account: "someone-else".into(), file: news.clone(), uri: "mid:news-4@example.org".into(), acts: vec![Act::of("read", "")], gone_for_good: false };
+        assert!(agent_works(&config, &other).is_err(), "another address's copy");
+        assert!(agent_works(&config, &ask(&root.join("cur/nothing.sioul"), "mid:nowhere@example.org", vec![Act::of("read", "")], false)).is_err(), "gone");
+        // A draft: deleted as the window's Delete.
+        assert!(matches!(agent_works(&config, &Ask::Discard { draft: "d1".into() }).unwrap().0.as_slice(), [Work::Discard { draft }] if draft == "d1"));
+        let _ = std::fs::remove_file(sioul_core::folders::saved_path(&id));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
     /// New mail's notice on a computer (the notifications' phase 2): a click
     /// on it opens its first message, never the mailbox's top; a button for
     /// each message it names, its file the hint; the mailbox only when no
@@ -2723,7 +3146,7 @@ mod tests {
         };
         let marks = vec![Mark { account: "work".into(), letter: "N".into(), tint: 0, title: "noa@work.example.org".into() }, Mark { account: "home".into(), letter: "H".into(), tint: 1, title: "noa@home.example.org".into() }];
         let (ask, shown) = (sioul_core::mailbox::Ask::default(), sioul_core::areafilter::Shown { work: true, admin: false, leisure: false, label: "Work".into(), own: false, device: String::new() });
-        let texts_of = |page: &Page| page_texts(page, &ask, &shown, &[]);
+        let texts_of = |page: &Page| page_texts(page, &ask, &shown, &[], "");
         let page_of = |rows: Vec<Row>, more: bool| Page { rows, resting: Vec::new(), addresses: marks.clone(), earlier: true, more, indexing: false, closed: 0, blocked: 0, sentence: String::new(), chip: Chip::All, account: String::new(), windows: 1 };
         let rows: Vec<Row> = (0..PAGE * 2 + 10).map(|n| row(n, if n == 1 { &["work", "home"] } else { &["work"] })).collect();
         let texts = texts_of(&page_of(rows.clone(), false));
@@ -2882,7 +3305,7 @@ mod tests {
         let blocked = sioul_core::config::config_dir().join(format!("{id}.txt"));
         std::fs::create_dir_all(blocked.parent().unwrap()).unwrap();
         std::fs::write(&blocked, "*@pest.example\n").unwrap();
-        let config: Config = toml::from_str(&format!("blocked_senders = \"{}\"\n[[account]]\nid = \"{id}\"\nkind = \"imap\"\naddress = \"noa@home.example\"\nhost = \"imap.example.org\"\nmaildir = \"{}\"\ntrusted_authserv_ids = [\"mx.example.org\"]\n", blocked.display(), root.display())).unwrap();
+        let config: Config = toml::from_str(&format!("blocked_senders = '{}'\n[[account]]\nid = \"{id}\"\nkind = \"imap\"\naddress = \"noa@home.example\"\nhost = \"imap.example.org\"\nmaildir = '{}'\ntrusted_authserv_ids = [\"mx.example.org\"]\n", blocked.display(), root.display())).unwrap();
         let file = root.join("cur").join(format!("1777000001.U7-1.sioul{}2,S", maildir::INFO));
         std::fs::write(&file, "Authentication-Results: mx.example.org; dkim=pass header.d=pest.example header.s=s1 header.b=QUJD; dmarc=pass header.from=pest.example\r\nDKIM-Signature: v=1; d=pest.example; s=s1; h=from:to:list-unsubscribe:list-unsubscribe-post; bh=Zm9v; b=QUJDREVG\r\nMessage-ID: <1@pest.example>\r\nFrom: Pest <news@pest.example>\r\nTo: noa@home.example\r\nDate: Tue, 27 Oct 2026 09:00:00 +0100\r\nSubject: Issue\r\nList-Id: Pest <pest.example>\r\nList-Unsubscribe: <https://pest.example/u/1>\r\nList-Unsubscribe-Post: List-Unsubscribe=One-Click\r\n\r\nThis week.\r\n").unwrap();
         let sources: Vec<sioul_core::config::Source> = config.mail_sources().into_iter().map(|mut s| {
@@ -2915,7 +3338,7 @@ mod tests {
         let id = format!("leave-{}", std::process::id());
         let root = sioul_core::config::data_dir().join(&id);
         let _ = std::fs::remove_dir_all(&root);
-        let mut config: Config = toml::from_str(&format!("[[account]]\nid = \"{id}\"\nkind = \"imap\"\naddress = \"noa@home.example\"\nhost = \"imap.example.org\"\nmaildir = \"{}\"\ntrusted_authserv_ids = [\"mx.example.org\"]\n", root.display())).unwrap();
+        let mut config: Config = toml::from_str(&format!("[[account]]\nid = \"{id}\"\nkind = \"imap\"\naddress = \"noa@home.example\"\nhost = \"imap.example.org\"\nmaildir = '{}'\ntrusted_authserv_ids = [\"mx.example.org\"]\n", root.display())).unwrap();
         let account = config.accounts[0].clone();
         let folders = vec![folder("INBOX", Some("/"), Some(Role::Inbox))];
         let saved: String = folders.iter().map(|f| format!("[[folder]]\nname = \"{}\"\ndisplay = \"{}\"\nrole = \"{}\"\nlocal = \"{}\"\n", f.name, f.display, serde_json::to_value(f.role).unwrap().as_str().unwrap(), f.local)).collect();
@@ -2984,7 +3407,7 @@ mod tests {
         let id = format!("proven-{}", std::process::id());
         let root = sioul_core::config::data_dir().join(&id);
         let _ = std::fs::remove_dir_all(&root);
-        let mut config: Config = toml::from_str(&format!("[[account]]\nid = \"{id}\"\nkind = \"imap\"\naddress = \"noa@home.example\"\nhost = \"imap.example.org\"\nmaildir = \"{}\"\ntrusted_authserv_ids = [\"mx.example.org\"]\n", root.display())).unwrap();
+        let mut config: Config = toml::from_str(&format!("[[account]]\nid = \"{id}\"\nkind = \"imap\"\naddress = \"noa@home.example\"\nhost = \"imap.example.org\"\nmaildir = '{}'\ntrusted_authserv_ids = [\"mx.example.org\"]\n", root.display())).unwrap();
         let account = config.accounts[0].clone();
         let folders = vec![folder("INBOX", Some("/"), Some(Role::Inbox)), folder("Junk", Some("/"), Some(Role::Junk))];
         let saved: String = folders.iter().map(|f| format!("[[folder]]\nname = \"{}\"\ndisplay = \"{}\"\nrole = \"{}\"\nlocal = \"{}\"\n", f.name, f.display, serde_json::to_value(f.role).unwrap().as_str().unwrap(), f.local)).collect();
@@ -3171,7 +3594,7 @@ mod tests {
         let id = format!("lines-{name}-{}", std::process::id());
         let root = sioul_core::config::data_dir().join(&id);
         let _ = std::fs::remove_dir_all(&root);
-        let config: Config = toml::from_str(&format!("[[account]]\nid = \"{id}\"\nkind = \"imap\"\naddress = \"me@example.org\"\nhost = \"imap.example.org\"\nmaildir = \"{}\"\n", root.display())).unwrap();
+        let config: Config = toml::from_str(&format!("[[account]]\nid = \"{id}\"\nkind = \"imap\"\naddress = \"me@example.org\"\nhost = \"imap.example.org\"\nmaildir = '{}'\n", root.display())).unwrap();
         let folders = vec![folder("INBOX", Some("/"), Some(Role::Inbox)), folder("[Gmail]/Sent Mail", Some("/"), Some(Role::Sent)), folder("[Gmail]/All Mail", Some("/"), Some(Role::All))];
         for f in &folders {
             for sub in ["tmp", "new", "cur"] {
@@ -3424,7 +3847,7 @@ mod tests {
         };
         use sioul_core::mailbox::{Ask, Chip};
         let shown = sioul_core::areafilter::Shown { work: true, admin: true, leisure: true, label: String::new(), own: false, device: String::new() };
-        let page_texts = |page: &sioul_core::mailbox::Page| page_texts(page, &Ask::default(), &shown, &[]);
+        let page_texts = |page: &sioul_core::mailbox::Page| page_texts(page, &Ask::default(), &shown, &[], "");
         // The first index: the newest of each folder at once, then steps while the page shows.
         let at = std::time::Instant::now();
         let first = make(&Ask::default());
@@ -3481,7 +3904,9 @@ mod tests {
     /// window's thread: the unified mailbox's part 2), the command line and
     /// agents; never by the phone's background step, nor by what it runs (the
     /// new mail's notices, the reminders, the alarms, the home card), which
-    /// never reach the opener.
+    /// never reach the opener. One place beside the opener looks a message up
+    /// on the disk alone, never at a server: what an agent asked of a message
+    /// (`agent_works`), from the thread that watches the files.
     #[test]
     fn only_the_window_s_opener_asks_the_servers_for_a_message() {
         // Its own search's `ask_servers` (mailsearch.rs) is no lookup by address: only mailfind's are named.
@@ -3501,8 +3926,17 @@ mod tests {
                     let name = path.file_name().unwrap().to_string_lossy().to_string();
                     read += 1;
                     if name != "openmail.rs" {
+                        // The disk's lookup of an agent's ask (`agent_works`), the one there is: taken out, then nothing else is left.
+                        let mut rest = text.clone();
+                        if name == "mail.rs" {
+                            let start = text.find("\nfn agent_works(").expect("what an agent asked of a message");
+                            let end = start + text[start..].find("\n}\n").expect("its end");
+                            let here = [needles[0].as_str(), "("].concat();
+                            assert_eq!(text[start..end].matches(here.as_str()).count(), 1, "one lookup, on the disk");
+                            rest = [&text[..start], &text[start..end].replacen(here.as_str(), "", 1), &text[end..]].concat();
+                        }
                         for needle in &needles {
-                            assert!(!text.contains(needle.as_str()), "{} calls {needle}", path.display());
+                            assert!(!rest.contains(needle.as_str()), "{} calls {needle}", path.display());
                         }
                     }
                     if text.contains(&opener) {
@@ -3551,7 +3985,7 @@ mod tests {
         assert!(parts[0].text.contains("noa@home.example.org"), "the address by its name: {}", parts[0].text);
         let only_areas = Ask { filter: Some(Filter { areas: sioul_core::areas::Area::WORK, off: Vec::new() }), ..Ask::default() };
         assert!(hidden_parts(&config, &only_areas).is_empty(), "an area left out by the hours or by you: nothing said");
-        let head: serde_json::Value = serde_json::from_str(&page_texts(&page, &ask, &shown, &parts)[0]).unwrap();
+        let head: serde_json::Value = serde_json::from_str(&page_texts(&page, &ask, &shown, &parts, "")[0]).unwrap();
         assert!(head.get("end").is_none() && head.get("earlier").is_none() && head.get("windows").is_none(), "no line at the list's end: {head}");
     }
 

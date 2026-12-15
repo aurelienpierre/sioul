@@ -406,6 +406,10 @@ Item {
     // place, so that the list keeps where it was.
     function applyBoxPage(text) {
         const got = JSON.parse(text)
+        // The topic chosen is no longer one of yours (removed here, on another device, by an
+        // agent): Rust showed every topic and said so; the filter says so too (0c).
+        if (got.topic_dropped && got.topic_dropped === page.boxTopic)
+            page.boxTopic = ""
         page.box = { sentence: got.sentence, hidden: got.hidden || [], addresses: got.addresses, filter: got.filter || null, chip: got.chip }
         const rows = got.rows.map(r => page.boxRowOf(r, got.prefix || ""))
         const start = Math.min(got.start, page.boxRows.length)

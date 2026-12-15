@@ -59,6 +59,12 @@ const LOOK_BEFORE_MINUTES: i64 = 10;
 const TRY_SECONDS: i64 = 10;
 /// What a desktop answers a try: it never rings.
 const NOT_A_PHONE: i32 = -2;
+/// How long Java's question waits for an exchange already running in this
+/// process before it answers from what is on the disk (`next`): Android lets
+/// the broadcast go after WakeReceiver.DEADLINE_MS (50 s) anyway. Unbounded
+/// until 0.5.5, a waking's thread waited hours on 15 December 2026, most
+/// likely behind another exchange, then computed with a core at full use.
+const BUSY_MOST: std::time::Duration = std::time::Duration::from_secs(30);
 
 /// The usual night and its mornings, from Health's file at `path`, as the
 /// doses read it (`Health::read_bytes`): a file that does not read, of no
@@ -262,11 +268,17 @@ fn decided(needs: &Needs, days: &Days, now: &Zoned) -> serde_json::Value {
 /// change of time or of zone. What the other devices wrote is read first;
 /// then the wakings as `coming` makes them, in `zone`, the phone's, as Java
 /// has it (Sioul's own may lag minutes behind a change of zone). Blocks: never
-/// on Android's main thread.
+/// on Android's main thread; an exchange already running is waited for
+/// `BUSY_MOST` at most, then the wakings are made from what is on the disk.
 fn next(zone: &str, fetch: bool) -> String {
-    let _ = crate::share::exchange_here(fetch);
+    crate::stagewatch::start();
+    let _waking = sioul_core::stages::enter("waking");
+    let _ = crate::share::exchange_here_within(fetch, Some(BUSY_MOST));
     let zone = TimeZone::get(zone).unwrap_or_else(|_| TimeZone::system());
+    let stage = sioul_core::stages::enter("the night read");
     let Some(needs) = read_needs(&Health::default_path()) else { return unknown() };
+    drop(stage);
+    let _making = sioul_core::stages::enter("the wakings made");
     let json = decided(&needs, &crate::health::days(), &Zoned::now().with_time_zone(zone)).to_string();
     if let Ok(mut given) = GIVEN.lock() {
         *given = json.clone();
