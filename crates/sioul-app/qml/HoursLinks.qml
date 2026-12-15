@@ -33,9 +33,6 @@ Flow {
         font.pixelSize: 12
         icon.name: "internet-services"
         icon.color: links.theme.text
-        ToolTip.visible: hovered
-        ToolTip.text: links.page
-        ToolTip.delay: 400
         Accessible.description: links.page
         onClicked: Qt.openUrlExternally(links.page)
     }
@@ -47,9 +44,6 @@ Flow {
         font.pixelSize: 12
         icon.name: "internet-services"
         icon.color: links.theme.text
-        ToolTip.visible: hovered
-        ToolTip.text: links.site
-        ToolTip.delay: 400
         Accessible.description: links.site
         onClicked: Qt.openUrlExternally(links.site)
     }
