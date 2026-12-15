@@ -939,6 +939,33 @@ pub fn complete_task(s: &Session, args: &Args) -> Result<Answer, String> {
     Ok(Answer { text, data: json!({ "uid": task.uid, "changed": true, "comes_back": comes_back, "effect": effect, "used": used }) })
 }
 
+/// "Not now" or "Not today", as the task card's Put off… says them (docs/tasks.md,
+/// principle 3; the light cards, item J): `until` "later" puts the task back after the
+/// day's other steps, offered again later today (`Today::put_back`); "tomorrow" puts it and
+/// its stream off until tomorrow (`Today::put_off`). Only today's own choices change
+/// (`today.toml`), never the task: a new day starts clean.
+pub fn put_off(s: &Session, args: &Args) -> Result<Answer, String> {
+    let wanted = args.needed("task")?;
+    let until = args.text("until")?.unwrap_or_else(|| "later".to_string());
+    if until != "later" && until != "tomorrow" {
+        return Err("“until” is “later” (later today) or “tomorrow”.".into());
+    }
+    let desk = Desk::read(s);
+    // Only the tasks an agent may see are found: one kept from agents is never put off by one.
+    let open = desk.open_tasks();
+    let task = read::find_named(s, &open, &desk.loaded.tasks, &|uid| desk.allows(uid), &wanted, "This task")?;
+    let path = sioul_core::today::Today::default_path();
+    let mut today = sioul_core::today::Today::load(&path, sioul_core::zone::now().date());
+    if until == "tomorrow" {
+        today.put_off(&task.uid);
+    } else {
+        today.put_back(&task.uid);
+    }
+    today.save(&path)?;
+    let said = s.tr.text(if until == "tomorrow" { "task-set-aside" } else { "task-set-later" }, None);
+    Ok(Answer { text: format!("{said} {}  [{}]", one_line(&task.title), task.uid), data: json!({ "uid": task.uid, "until": until, "later": today.later.contains(&task.uid), "aside": today.aside.contains(&task.uid) }) })
+}
+
 pub fn add_event(s: &Session, args: &Args) -> Result<Answer, String> {
     // A leg (part E): in its appointment's projects, so its consent is the appointment's.
     if args.has("anchor") {

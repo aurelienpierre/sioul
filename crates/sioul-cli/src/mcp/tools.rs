@@ -1320,6 +1320,16 @@ pub const TOOLS: &[Tool] = &[
         run: write::complete_task,
     },
     Tool {
+        name: "put_off",
+        title: "Put a task off: later today, or tomorrow",
+        description: "As the task card's Put off… says it. `until` \"later\" (Not now, the default): the task comes back after the day's other steps, offered again later today; \"tomorrow\" (Not today): it and the tasks tied to it (what they wait for, the steps of the same task) wait until tomorrow. This changes only today's own choices (today.toml), never the task, its file or its dates; a new day starts clean. `list_tasks` with `view` \"now\" gives both lists back: `later` and `aside`.",
+        writes: true,
+        idempotent: true,
+        open_world: false,
+        schema: || object(json!({ "task": { "type": "string", "description": "Its UID (best), or words of its title that match it alone." }, "until": { "type": "string", "enum": ["later", "tomorrow"], "description": "\"later\" (later today, the default) or \"tomorrow\"." } }), &["task"]),
+        run: write::put_off,
+    },
+    Tool {
         name: "add_event",
         title: "Add an event",
         description: "Writes one new event into a calendar on this computer: a new VEVENT file in the calendar's folder, in the first calendar that takes events unless `calendar` names one. The next sync sends it to the calendar's server; nothing is sent now, nobody is invited, nothing else changes. An appointment, not a task: something to do goes in add_task, even with a time; when the person has not said which it is, ask them. With `anchor` (an appointment's address) it is a leg of that appointment: a ride or a walk `side` before or after it, at the times given, which then moves with it; in the appointment's calendar and projects (the calendar for new events when that one cannot hold it, said). Never invent a timetable: give `timetable` only for a time read from one, and leave a ride out rather than guess. Not for an appointment that repeats or lasts the whole day. An event on another clock (`clock`: a call set in UTC, an appointment abroad) keeps it: its wall time there, summer or winter. `fields` sets any other field (get_event's `fields` lists them: how its repeat ends, its pauses, its reminder, the time kept around it, its costs and gain, busy or free, its point, status, categories, projects open to agents); a field given there and as an argument too is refused. Said in Sioul's window with Undo.",

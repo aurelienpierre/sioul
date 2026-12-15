@@ -619,8 +619,8 @@ pub(super) fn home_lock() -> std::sync::MutexGuard<'static, ()> {
 /// test that forgets it fails here.
 #[test]
 fn every_test_that_writes_the_shared_home_holds_its_lock() {
-    const TOOLS: [&str; 44] = [
-        "add_task", "update_task", "delete_task", "complete_task", "task_to_event", "event_to_task", "convert_item", "move_step", "add_steps", "set_checklist", "check_item", "link", "unlink",
+    const TOOLS: [&str; 45] = [
+        "add_task", "update_task", "delete_task", "complete_task", "put_off", "task_to_event", "event_to_task", "convert_item", "move_step", "add_steps", "set_checklist", "check_item", "link", "unlink",
         "add_letter", "update_letter", "add_paper", "update_paper", "draft_letter", "update_letter_draft", "render_letter", "set_project_state", "edit_config", "update_profile",
         // The records Sioul keeps (step 4 of the plan of 12 December 2026): time, the timer, routines, reminders' marks, calendars, projects.
         "add_time", "update_time", "delete_time", "timer", "add_routine", "update_routine", "delete_routine", "update_reminder", "update_calendar", "add_calendar", "add_project", "update_project",
@@ -894,7 +894,7 @@ fn the_agents_texts_say_this_computer() {
     }
 }
 
-const WRITING: &[&str] = &["edit_config", "hours", "meal_now", "agenda_settings", "devices", "edit_rule", "preview_rule", "add_task", "draft_invoice", "add_steps", "complete_task", "add_event", "update_event", "delete_event", "update_task", "move_step", "check_item", "set_checklist", "convert_item", "delete_task", "task_to_event", "attach_to_event", "detach_from_event", "event_to_task", "add_note", "draft_reply", "draft_message", "update_message", "delete_message", "update_draft", "delete_draft", "link", "unlink", "add_paper", "update_paper", "add_letter", "update_letter", "draft_letter", "update_letter_draft", "render_letter", "add_contract", "update_contract", "add_supply", "update_supply", "supply_stock", "add_movement", "update_movement", "delete_movement", "same_movement", "set_project_state", "add_time", "update_time", "delete_time", "timer", "add_routine", "update_routine", "delete_routine", "update_reminder", "update_calendar", "add_calendar", "add_project", "update_project", "update_profile", "add_contact", "update_contact"];
+const WRITING: &[&str] = &["edit_config", "hours", "meal_now", "agenda_settings", "devices", "edit_rule", "preview_rule", "add_task", "draft_invoice", "add_steps", "complete_task", "put_off", "add_event", "update_event", "delete_event", "update_task", "move_step", "check_item", "set_checklist", "convert_item", "delete_task", "task_to_event", "attach_to_event", "detach_from_event", "event_to_task", "add_note", "draft_reply", "draft_message", "update_message", "delete_message", "update_draft", "delete_draft", "link", "unlink", "add_paper", "update_paper", "add_letter", "update_letter", "draft_letter", "update_letter_draft", "render_letter", "add_contract", "update_contract", "add_supply", "update_supply", "supply_stock", "add_movement", "update_movement", "delete_movement", "same_movement", "set_project_state", "add_time", "update_time", "delete_time", "timer", "add_routine", "update_routine", "delete_routine", "update_reminder", "update_calendar", "add_calendar", "add_project", "update_project", "update_profile", "add_contact", "update_contact"];
 /// The bookmarks', read-only, listed after the general ones.
 const BOOKMARKS: &[&str] = &["bookmarks", "read_bookmark", "search_bookmarks"];
 /// The spam filter's, listed after the others; those that write, and the one that reads your servers.
@@ -2701,6 +2701,7 @@ fn health_never_reaches_an_agent() {
         ("add_steps", json!({ "task": "errand-category", "steps": ["A step"] }), Kept),
         ("complete_task", json!({ "task": "errand-category" }), Kept),
         ("complete_task", json!({ "task": "errand-recorded" }), Kept),
+        ("put_off", json!({ "task": "errand-category" }), Kept),
         ("add_event", json!({ "title": "Check", "start": "not a time", "end": "not a time" }), Refused),
         ("update_event", json!({ "event": "sioul:event/errand-appointment", "title": "Something else" }), Kept),
         ("update_event", json!({ "event": "sioul:event/errand-renamed", "title": "Something else" }), Kept),
@@ -3617,6 +3618,41 @@ fn only_the_mail_is_read() {
         let refused = call(&mut server, "read_message", json!({ "message": elsewhere.join("link").display().to_string() }));
         assert!(refused["isError"] == true && !text(&refused).contains("case_store"), "{refused}");
     }
+}
+
+/// "Not now" and "Not today" through MCP (the light cards, item J, 15 December 2026):
+/// `put_off` "later" keeps the task for later today, "tomorrow" puts it off until
+/// tomorrow and takes it out of "later"; `list_tasks` with `view` "now" gives both lists
+/// back; another word is refused; the task's file is never written.
+#[test]
+fn an_agent_puts_a_task_off_later_today_or_until_tomorrow() {
+    home();
+    let _home = home_lock();
+    let mut server = server();
+    ask(&mut server, "initialize", json!({ "clientInfo": { "name": "tests" } }));
+    let added = call(&mut server, "add_task", json!({ "title": "Polish the walking shoes", "estimate": 20 }));
+    assert_eq!(added["isError"], false, "{added}");
+    let uid = added["structuredContent"]["uid"].as_str().unwrap().to_string();
+    let file = PathBuf::from(added["structuredContent"]["file"].as_str().unwrap());
+    let before = std::fs::read_to_string(&file).unwrap();
+    let later = call(&mut server, "put_off", json!({ "task": uid }));
+    assert_eq!(later["isError"], false, "{later}");
+    assert_eq!((later["structuredContent"]["until"].as_str(), later["structuredContent"]["later"].as_bool()), (Some("later"), Some(true)), "{later}");
+    let now = call(&mut server, "list_tasks", json!({ "view": "now" }));
+    assert!(now["structuredContent"]["later"].as_array().is_some_and(|l| l.iter().any(|u| u.as_str() == Some(uid.as_str()))), "{now}");
+    let tomorrow = call(&mut server, "put_off", json!({ "task": uid, "until": "tomorrow" }));
+    assert_eq!((tomorrow["structuredContent"]["later"].as_bool(), tomorrow["structuredContent"]["aside"].as_bool()), (Some(false), Some(true)), "{tomorrow}");
+    let now = call(&mut server, "list_tasks", json!({ "view": "now" }));
+    assert!(now["structuredContent"]["aside"].as_array().is_some_and(|l| l.iter().any(|u| u.as_str() == Some(uid.as_str()))), "{now}");
+    assert_eq!(call(&mut server, "put_off", json!({ "task": uid, "until": "never" }))["isError"], true, "a word other than the two");
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), before, "the task's file is never written");
+    // Left as found for the other tests: today's choices, and the task.
+    let path = sioul_core::today::Today::default_path();
+    let mut today = sioul_core::today::Today::load(&path, sioul_core::zone::now().date());
+    today.later.remove(&uid);
+    today.aside.remove(&uid);
+    today.save(&path).unwrap();
+    assert_eq!(call(&mut server, "delete_task", json!({ "task": uid }))["isError"], false);
 }
 
 #[test]

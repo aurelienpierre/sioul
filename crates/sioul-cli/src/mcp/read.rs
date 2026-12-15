@@ -942,6 +942,10 @@ fn tasks_now(s: &Session, desk: &Desk) -> Answer {
             data[field] = Value::Null;
         }
     }
+    // Today's own choices, as Put off… made them (`put_off`): put back for later today, and put
+    // off until tomorrow; those open to agents only.
+    data["later"] = json!(desk.today.later.iter().filter(|uid| desk.allows(uid)).collect::<Vec<_>>());
+    data["aside"] = json!(desk.today.aside.iter().filter(|uid| desk.allows(uid)).collect::<Vec<_>>());
     data["kept_from_agents"] = json!(closed);
     Answer { text: rows(&lines), data }
 }
