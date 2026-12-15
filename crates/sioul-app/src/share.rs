@@ -2933,6 +2933,9 @@ fn exchange_now(qt: &QtThread, shared: &Arc<Shared>) {
                     *kept = Some(held.clone());
                 }
                 if !outcome.written.is_empty() {
+                    // The files it wrote, read again alone by the kept reading, and
+                    // every other file looked at by its stamp (`sioul_core::kept`).
+                    crate::work::exchange_wrote(&shared, &outcome.paths);
                     // What the pages were read from (`work::loaded`: the notes, the
                     // recently changed, projects and tasks) came before these:
                     // read again, or a note come from another device stays unseen.

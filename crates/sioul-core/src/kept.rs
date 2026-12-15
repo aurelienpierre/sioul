@@ -781,11 +781,13 @@ impl Kept {
     /// part (`ties::Parts::update`), its stores read again where their
     /// stamps moved or their kind was said; made whole the first time, for
     /// another reading, or past `BOUND` changes. `texts`: the phones' texts
-    /// the window reads (`Built::of_with`). The index and how it was made.
-    pub fn ties(&mut self, config: &Config, loaded: &Arc<Loaded>, texts: Vec<TextSource>) -> (Arc<Built>, TiesMade) {
+    /// the window reads (`Built::of_with`). `told`: what was said since the
+    /// reading was made (a store the index alone reads, the persons, said
+    /// without the reading being made again). The index and how it was made.
+    pub fn ties(&mut self, config: &Config, loaded: &Arc<Loaded>, texts: Vec<TextSource>, told: &Told) -> (Arc<Built>, TiesMade) {
         let began = Instant::now();
         let current = self.loaded.as_ref().is_some_and(|l| Arc::ptr_eq(l, loaded));
-        if let Some(ties) = self.ties.as_ref().filter(|t| Arc::ptr_eq(&t.of, loaded)) {
+        if let Some(ties) = self.ties.as_ref().filter(|t| Arc::ptr_eq(&t.of, loaded) && told.is_empty()) {
             return (Arc::clone(&ties.built), TiesMade::default());
         }
         let kept = self.ties.take().filter(|_| current);
@@ -813,11 +815,12 @@ impl Kept {
             if current {
                 self.ties = Some(KeptTies { sources, stamps, parts, gate: Some((Instant::now(), gate)), of: Arc::clone(loaded), built: Arc::clone(&built), told: Told::default(), mail: false, money: false });
             }
-            return (built, TiesMade { whole: true, took: began.elapsed(), read_in, ..TiesMade::default() });
+            return (built, TiesMade { made: true, whole: true, took: began.elapsed(), read_in, ..TiesMade::default() });
         };
         // Updated: the stores whose files moved or whose kind was said, then the parts.
         let mut changed = Changed::between(&ties.of, loaded);
         changed.mail = ties.mail;
+        ties.told.add(told);
         let told = std::mem::take(&mut ties.told);
         let events_moved = !changed.events.is_empty();
         let mut read_again: BTreeSet<SourcePart> = BTreeSet::new();
@@ -877,7 +880,7 @@ impl Kept {
         ties.mail = false;
         ties.money = false;
         self.ties = Some(ties);
-        let made = TiesMade { whole: remade.is_none(), remade: remade.unwrap_or_default(), stores: read_again.len(), changed: items, took: began.elapsed(), read_in };
+        let made = TiesMade { made: true, whole: remade.is_none(), remade: remade.unwrap_or_default(), stores: read_again.len(), changed: items, took: began.elapsed(), read_in };
         (built, made)
     }
 }
@@ -885,6 +888,8 @@ impl Kept {
 /// How the tie index was made (`Kept::ties`), for the `sioul-perf` line.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct TiesMade {
+    /// Made or updated by this call; false when the index kept was current.
+    pub made: bool,
     /// Made whole: the first time, another reading, past `BOUND`.
     pub whole: bool,
     pub remade: crate::ties::Remade,

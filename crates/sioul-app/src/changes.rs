@@ -98,12 +98,19 @@ pub(crate) fn listen(qt: &QtThread, shared: &Arc<Shared>) {
     // whatever the lists show; the views of the kind hear its own word.
     let (cards, told) = (Mutex::new(qt.clone()), Arc::clone(shared));
     sioul_core::changes::listen_items(move |kind, ids| {
+        // The kept reading reads the items named again alone (`sioul_core::kept::Told`).
+        if let Ok(mut said) = told.told.lock() {
+            said.named(kind, ids);
+        }
         if let Ok(qt) = cards.lock() {
             items_heard(&qt, &told, kind, Some(ids));
         }
     });
     let (qt, shared) = (Mutex::new(qt.clone()), Arc::clone(shared));
     sioul_core::changes::listen(move |kind| {
+        if let Ok(mut said) = shared.told.lock() {
+            said.said(kind);
+        }
         let heard = heard(kind);
         if settled(kind)
             && let Ok(qt) = qt.lock()

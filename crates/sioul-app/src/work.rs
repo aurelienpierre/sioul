@@ -130,7 +130,7 @@ pub(crate) fn loaded(shared: &Shared) -> Arc<Loaded> {
     {
         return known;
     }
-    let fresh = Arc::new(read_loaded(shared));
+    let fresh = read_loaded(shared);
     if let Ok(mut cache) = shared.loaded.lock() {
         *cache = Some(Arc::clone(&fresh));
     }
@@ -152,23 +152,57 @@ thread_local! {
 /// pages read from here on: what was written before it began (a task just
 /// made, a tie) is in it.
 fn read_again(shared: &Shared) -> Arc<Loaded> {
-    let fresh = Arc::new(read_loaded(shared));
+    let fresh = read_loaded(shared);
     if let Ok(mut cache) = shared.loaded.lock() {
         *cache = Some(Arc::clone(&fresh));
     }
     fresh
 }
 
-/// Reads everything again, leaving out what waits ten seconds to be deleted.
-fn read_loaded(shared: &Shared) -> Loaded {
+/// Everything as the files are now, leaving out what waits ten seconds to
+/// be deleted: the kept reading updated from what was said changed since
+/// (`sioul_core::kept`: the files named read again alone, the kinds said
+/// without names looked at by their stamps), never read whole again but at
+/// the first reading and when a setting changed. Its cost goes to the log
+/// (`sioul-perf: kept: …`).
+fn read_loaded(shared: &Shared) -> Arc<Loaded> {
     #[cfg(test)]
     LOADS.with(|n| n.set(n.get() + 1));
-    let mut fresh = Loaded::read(&load_config());
-    let (removed, _) = mail::hidden_pim(shared);
-    fresh.tasks.retain(|t| !removed.contains(Path::new(&t.key)));
     // An event deleted, a task's time block left to the plan: gone from what things are tied to, too.
-    fresh.events.retain(|e| !removed.contains(Path::new(&e.key)));
-    fresh
+    let (removed, _) = mail::hidden_pim(shared);
+    let mut told = shared.told.lock().map(|mut told| std::mem::take(&mut *told)).unwrap_or_default();
+    // Where no watch tells of other programs' changes (Windows, macOS), and in the tests, which
+    // write files as another program would: every file looked at by its stamp each time.
+    if cfg!(test) || !cfg!(any(target_os = "linux", target_os = "android")) {
+        told.all = true;
+    }
+    let config = load_config();
+    let mut kept = shared.kept.lock().unwrap_or_else(|poisoned| {
+        // A panic while it was updated: nothing kept is trusted, all read again.
+        let mut kept = poisoned.into_inner();
+        *kept = sioul_core::kept::Kept::new();
+        kept
+    });
+    let (loaded, refreshed) = kept.refresh(&config, &told, &removed);
+    eprintln!("{}", refreshed.line(&loaded));
+    loaded
+}
+
+/// The kept reading's next update looks at every file by its stamp: the
+/// window back in front, another program's or a sync app's files.
+pub(crate) fn look_at_everything(shared: &Shared) {
+    if let Ok(mut told) = shared.told.lock() {
+        told.all = true;
+    }
+}
+
+/// The files an exchange wrote (`share::Outcome::paths`), read again alone
+/// at the kept reading's next update, every other file looked at by its stamp.
+pub(crate) fn exchange_wrote(shared: &Shared, paths: &BTreeSet<PathBuf>) {
+    if let Ok(mut told) = shared.told.lock() {
+        told.files.extend(paths.iter().cloned());
+        told.all = true;
+    }
 }
 
 /// The room for tasks (`plan::settings_from`): read as the window reads it
@@ -666,7 +700,7 @@ fn publish(shown: PlanShown) {
 #[cfg(test)]
 pub(crate) fn publish_now(shared: &Shared) {
     let stamp = sioul_core::timeline::Stamp::now();
-    let desk = Desk::new(Arc::new(read_loaded(shared)), shared);
+    let desk = Desk::new(read_loaded(shared), shared);
     let today = today_laid_out(&desk, shared);
     publish(PlanShown { stamp, made_on: sioul_core::zone::now().date(), desk: Arc::new(desk), today });
 }
@@ -676,7 +710,7 @@ pub(crate) fn publish_now(shared: &Shared) {
 #[cfg(test)]
 pub(crate) fn publish_now_with(shared: &Shared, quiet: Option<sioul_core::quiet::QuietTasks>) {
     let stamp = sioul_core::timeline::Stamp::now();
-    let mut desk = Desk::new(Arc::new(read_loaded(shared)), shared);
+    let mut desk = Desk::new(read_loaded(shared), shared);
     desk.filter.quiet = quiet;
     let today = today_laid_out(&desk, shared);
     publish(PlanShown { stamp, made_on: sioul_core::zone::now().date(), desk: Arc::new(desk), today });
@@ -2429,7 +2463,7 @@ pub(crate) fn set_status_said(qt: &QtThread, shared: &Arc<Shared>, uid: &str, st
     };
     // The files as they are now, never the cache: a step ticked a moment before is read done,
     // so that the bigger task closes with its last step (review F3). Off the window's thread.
-    let fresh = Arc::new(read_loaded(shared));
+    let fresh = read_loaded(shared);
     if let Ok(mut cache) = shared.loaded.lock() {
         *cache = Some(Arc::clone(&fresh));
     }
@@ -2480,7 +2514,7 @@ pub(crate) fn set_status_said(qt: &QtThread, shared: &Arc<Shared>, uid: &str, st
         return Ok(String::new());
     }
     // What finishing it freed, said once (docs/tasks.md: close the loop fast).
-    let after = Desk::new(Arc::new(read_loaded(shared)), shared);
+    let after = Desk::new(read_loaded(shared), shared);
     let effect = taskview::done_effect(&after.context(), &before.plan, uid);
     let line = if effect.is_empty() { tr().text("task-done-said", None) } else { format!("{} {effect}", tr().text("task-done-said", None)) };
     // What it used of your supplies, applied now, with no question; "Change…" beside it (docs/supplies.md).
@@ -3264,28 +3298,35 @@ fn kept_ties(shared: &Shared, loaded: &Arc<Loaded>) -> Option<Arc<sioul_core::ti
     kept.as_ref().filter(|(of, _)| of.upgrade().is_some_and(|of| Arc::ptr_eq(&of, loaded))).map(|(_, built)| Arc::clone(built))
 }
 
-/// One build at a time: a second ask waits for the first's index.
-static MAKING_TIES: std::sync::Mutex<()> = std::sync::Mutex::new(());
-
-/// The tie index of this reading, made here if it was not, its cost said
-/// once as a `sioul-perf` line (counts and times only), then kept beside it;
-/// and whether it was made by this call.
+/// The tie index of this reading, made here if it was not, then kept beside
+/// it; and whether it was made by this call. The kept reading's own
+/// (`sioul_core::kept::Kept::ties`): updated from what changed since the
+/// index was last made, made whole the first time or for another reading;
+/// its cost said once as a `sioul-perf` line (counts and times only). One
+/// at a time: a second ask waits for the first's index, under the kept
+/// reading's lock, which the window's own thread never takes.
 fn made_ties(shared: &Shared, loaded: &Arc<Loaded>) -> (Arc<sioul_core::ties::Built>, bool) {
-    let _one = MAKING_TIES.lock();
     if let Some(made) = kept_ties(shared, loaded) {
         return (made, false);
     }
-    let began = std::time::Instant::now();
-    // With the phones' texts of the last days, which only the window can open (`texts::tie_sources`).
-    let built = Arc::new(sioul_core::ties::Built::of_with(&load_config(), loaded, crate::texts::tie_sources()));
-    eprintln!(
-        "sioul-perf: ties: {} built in {} ms ({} ms reading their stores), about {} KB, {} things",
-        built.index.len(),
-        began.elapsed().as_millis(),
-        built.read_in.as_millis(),
-        built.index.bytes() / 1024,
-        built.index.things()
-    );
+    // With the phones' texts of the last days, which only the window can open (`texts::tie_sources`),
+    // and what was said since the reading was made (a store the index alone reads: the persons, the papers).
+    let (config, texts) = (load_config(), crate::texts::tie_sources());
+    let told = shared.told.lock().map(|told| told.clone()).unwrap_or_default();
+    let mut kept = shared.kept.lock().unwrap_or_else(|poisoned| {
+        let mut kept = poisoned.into_inner();
+        *kept = sioul_core::kept::Kept::new();
+        kept
+    });
+    // Made by another ask while this one waited.
+    if let Some(made) = kept_ties(shared, loaded) {
+        return (made, false);
+    }
+    let (built, made) = kept.ties(&config, loaded, texts, &told);
+    drop(kept);
+    if made.made {
+        eprintln!("{}", made.line(&built));
+    }
     if let Ok(mut kept) = shared.ties.lock() {
         *kept = Some((Arc::downgrade(loaded), Arc::clone(&built)));
     }
@@ -4008,6 +4049,25 @@ pub(crate) fn mail_note(qt: &QtThread, shared: &Arc<Shared>, path: &str) -> Stri
 mod tests {
     use super::*;
 
+    /// The exchange's files and Sioul back in front reach the kept reading's
+    /// next update (`sioul_core::kept::Told`); a reading after them is the
+    /// kept reading's, made once and updated after.
+    #[test]
+    fn the_exchange_s_files_and_a_return_reach_the_kept_reading() {
+        sioul_core::config::stand_ins_only();
+        let shared = Shared::default();
+        let file = PathBuf::from("/stand-in/calendars/local/a.ics");
+        exchange_wrote(&shared, &BTreeSet::from([file.clone()]));
+        let told = shared.told.lock().unwrap().clone();
+        assert!(told.all && told.files.contains(&file), "{told:?}");
+        *shared.told.lock().unwrap() = sioul_core::kept::Told::default();
+        look_at_everything(&shared);
+        assert!(shared.told.lock().unwrap().all);
+        let first = read_loaded(&shared);
+        assert!(shared.told.lock().unwrap().is_empty(), "taken by the update");
+        assert!(shared.kept.lock().unwrap().loaded().is_some_and(|kept| Arc::ptr_eq(&kept, &first)), "the reading given is the kept one");
+    }
+
     /// The line above the full task views (14 December 2026): someone named
     /// as the household names them (their card, or their address), else as
     /// the task does; while theirs are shown, what the view is; nothing to
@@ -4313,7 +4373,7 @@ mod tests {
             let _ = std::fs::remove_dir_all(&calendar.dir);
             return;
         }
-        let mut desk = Desk::new(Arc::new(read_loaded(&shared)), &shared);
+        let mut desk = Desk::new(read_loaded(&shared), &shared);
         desk.filter.quiet = Some(hiding_work());
         let task = desk.task("hidden-work").cloned().unwrap();
         assert!(!hiding_work().keeps(&task), "the hours hide it now");
@@ -4556,7 +4616,7 @@ mod tests {
         let make_current = || {
             for _ in 0..40 {
                 let stamp = sioul_core::timeline::Stamp::now();
-                let desk = Desk::new(Arc::new(read_loaded(&shared)), &shared);
+                let desk = Desk::new(read_loaded(&shared), &shared);
                 publish(PlanShown { stamp, made_on: now.date(), desk: Arc::new(desk), today: Default::default() });
                 if plan_shown().is_some_and(|s| s.current()) {
                     return true;
@@ -4594,7 +4654,7 @@ mod tests {
         // A deletion waiting for its "Undo": left out by the agenda's read, by the plan's read
         // and by today's layout; undone, back at once, from the same plan (review of 1880bce, L1).
         let stamp = sioul_core::timeline::Stamp::now();
-        let desk = Desk::new(Arc::new(read_loaded(&shared)), &shared);
+        let desk = Desk::new(read_loaded(&shared), &shared);
         publish(PlanShown { stamp, made_on: now.date(), desk: Arc::new(desk), today: Default::default() });
         let first = calendar.dir.join("first.ics");
         // One of today's too, at 00:10: today's layout shows each event of the day.
@@ -4602,7 +4662,7 @@ mod tests {
         let today_event = calendar.dir.join("today.ics");
         sioul_core::vdir::write_item(&today_event, &format!("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:snapshot-today\r\nDTSTART:{}\r\nDTEND:{}\r\nSUMMARY:snapshot-today\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n", this_morning(10), this_morning(40))).unwrap();
         let stamp = sioul_core::timeline::Stamp::now();
-        let desk = Desk::new(Arc::new(read_loaded(&shared)), &shared);
+        let desk = Desk::new(read_loaded(&shared), &shared);
         assert!(today_laid_out(&desk, &shared).blocks.iter().any(|b| b.key == today_event.display().to_string()), "today's event in today's layout");
         publish(PlanShown { stamp, made_on: now.date(), desk: Arc::new(desk), today: Default::default() });
         crate::mail::wait_to_remove(&shared, first.clone());
@@ -4610,7 +4670,7 @@ mod tests {
         let (removed, skipped) = crate::mail::hidden_pim(&shared);
         let without = crate::agenda::occurrences_between(midnight, midnight + 3 * 86_400, &removed, &skipped, &[]);
         assert!(!without.iter().any(|o| o.uid == "snapshot-first"), "waiting for Undo: not in the agenda");
-        let planned = Desk::new(Arc::new(read_loaded(&shared)), &shared);
+        let planned = Desk::new(read_loaded(&shared), &shared);
         assert!(planned.read.iter().any(|o| o.uid == "snapshot-first"), "the plan's read is kept as read");
         assert!(!today_laid_out(&planned, &shared).blocks.iter().any(|b| b.key == today_event.display().to_string()), "nor in today's layout");
         shared.pending.lock().unwrap().clear();

@@ -103,7 +103,7 @@ impl Drop for Place {
 fn ties_same(kept: &mut Kept, config: &Config, loaded: &Arc<Loaded>, said: &str) -> Arc<Built> {
     let mut last = String::new();
     for _ in 0..3 {
-        let (built, _) = kept.ties(config, loaded, Vec::new());
+        let (built, _) = kept.ties(config, loaded, Vec::new(), &Told::default());
         let sources = Sources::read(config, loaded);
         let fresh = crate::ties::TieIndex::build(&loaded.world(), &sources);
         match built.index.differs(&fresh) {
@@ -228,10 +228,37 @@ fn a_store_of_the_index_changed_is_read_again() {
     persons.save(&path).unwrap();
     // Nothing said: the next reading is the same, and its index reads the persons again by their stamp.
     let (after, _) = kept.refresh(&place.config, &Told::default(), &BTreeSet::new());
-    let (built, made) = kept.ties(&place.config, &after, Vec::new());
+    let (built, made) = kept.ties(&place.config, &after, Vec::new(), &Told::default());
     assert!(!made.whole, "updated, not made again: {made:?}");
     assert_eq!(built.index.named(&crate::links::person_uri(&id)).map(|n| n.title.clone()), Some("Léo".to_string()));
     ties_same(&mut kept, &place.config, &after, "a person added");
+    let mut persons = crate::persons::Persons::load(&path);
+    persons.persons.retain(|p| p.id != id);
+    persons.save(&path).unwrap();
+}
+
+/// A store the index alone reads, said changed while the reading stays
+/// (the window keeps its reading when the persons change): the same
+/// reading's index is updated, not handed back as it was.
+#[test]
+fn a_store_said_changed_updates_the_same_reading_s_index() {
+    let place = Place::new("said-store");
+    place.task("rent", "Pay the rent", None);
+    let mut kept = Kept::new();
+    let (reading, _) = kept.refresh(&place.config, &Told::everything(), &BTreeSet::new());
+    let (first, _) = kept.ties(&place.config, &reading, Vec::new(), &Told::default());
+    let (again, made) = kept.ties(&place.config, &reading, Vec::new(), &Told::default());
+    assert!(Arc::ptr_eq(&first, &again) && !made.made, "nothing said: the index kept is handed back");
+    let path = crate::persons::Persons::default_path();
+    let id = format!("{}-noa", place.mark);
+    let mut persons = crate::persons::Persons::load(&path);
+    persons.persons.push(crate::persons::Person { id: id.clone(), name: "Noa".into(), relation: "partner".into(), ..Default::default() });
+    persons.save(&path).unwrap();
+    let mut told = Told::default();
+    told.said(Kind::Persons);
+    let (updated, made) = kept.ties(&place.config, &reading, Vec::new(), &told);
+    assert!(made.made && !made.whole, "{made:?}");
+    assert_eq!(updated.index.named(&crate::links::person_uri(&id)).map(|n| n.title.clone()), Some("Noa".to_string()));
     let mut persons = crate::persons::Persons::load(&path);
     persons.persons.retain(|p| p.id != id);
     persons.save(&path).unwrap();
@@ -354,7 +381,7 @@ fn one_task_changed_bench() {
     place.note("flat/lease.md", "# Lease\n");
     let mut kept = Kept::new();
     let (first, _) = kept.refresh(&place.config, &Told::everything(), &BTreeSet::new());
-    kept.ties(&place.config, &first, Vec::new());
+    kept.ties(&place.config, &first, Vec::new(), &Told::default());
 
     std::fs::write(&rent, std::fs::read_to_string(&rent).unwrap().replace("Task 0", "Task zero")).unwrap();
     let before = Instant::now();
@@ -366,7 +393,7 @@ fn one_task_changed_bench() {
     std::fs::write(&rent, std::fs::read_to_string(&rent).unwrap().replace("Task zero", "Task 0")).unwrap();
     let after = Instant::now();
     let (reading, done) = kept.refresh(&place.config, &place.told_calendar(&[&rent]), &BTreeSet::new());
-    let (built, made) = kept.ties(&place.config, &reading, Vec::new());
+    let (built, made) = kept.ties(&place.config, &reading, Vec::new(), &Told::default());
     let after = after.elapsed();
     eprintln!("{}", done.line(&reading));
     eprintln!("{}", made.line(&built));
