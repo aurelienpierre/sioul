@@ -207,6 +207,41 @@ pub fn stretches_of(tasks: &[Task], now: i64) -> Vec<Stretch> {
     read().stretches(now, &closed_of(tasks, now))
 }
 
+/// One line of the timer for a task in the background, its title given
+/// (docs/tasks.md, "In the background"): someone's words when they asked
+/// last (codes and links hidden), else when it comes back, its time come,
+/// or "when I want".
+pub fn line(title: &str, held: &Held, now: i64, tr: &crate::i18n::Translator) -> String {
+    let mut args = crate::i18n::args();
+    args.set("title", title.to_string());
+    if held.asked_by_someone(now) && !held.asks.is_empty() {
+        args.set("words", crate::masking::text(&held.asks));
+        return tr.text("focus-background-asks", Some(&args));
+    }
+    match held.back_at {
+        Some(at) if at <= now => tr.text("focus-background-held-due", Some(&args)),
+        Some(at) => {
+            args.set("minutes", (at - now + 59) / 60);
+            tr.text("focus-background-held", Some(&args))
+        }
+        None => tr.text("focus-background-held-open", Some(&args)),
+    }
+}
+
+/// What to do meanwhile (« Que faire en attendant ? », the design's point
+/// G): up to three tasks among `ready` (free now, as the plan says: their
+/// prerequisites met, their hours open), each short enough to be done whole
+/// in `left` minutes (its estimate said, no longer) and light for the mind
+/// (thinking 3 or less; unsaid, its word "light"). A task that says neither
+/// its length nor its weight is never proposed. The shortest first.
+pub fn meanwhile<'a>(ready: impl IntoIterator<Item = &'a Task>, left: u32) -> Vec<&'a Task> {
+    let light = |t: &Task| t.demands.cognitive.map_or(t.energy.eq_ignore_ascii_case("light"), |c| c <= 3);
+    let mut out: Vec<&Task> = ready.into_iter().filter(|t| t.status.is_open() && t.estimate > 0 && t.estimate <= left && light(t)).collect();
+    out.sort_by(|a, b| a.estimate.cmp(&b.estimate).then_with(|| a.title.cmp(&b.title)));
+    out.truncate(3);
+    out
+}
+
 /// The file in the time folder `dir`.
 pub fn path_in(dir: &Path) -> PathBuf {
     dir.join(FILE)
@@ -513,6 +548,34 @@ mod tests {
         assert!(put_in(&dir, &stopped, "y", AT, None, "").is_err());
         assert_eq!(std::fs::read_to_string(path_in(&dir)).unwrap(), "[task.x]\nsince = \"half");
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// The timer's line for each task there, and what to do meanwhile: short
+    /// enough to fit whole, light for the mind, a task that says neither
+    /// never proposed, three at most, the shortest first.
+    #[test]
+    fn its_line_and_what_to_do_meanwhile() {
+        let tr = crate::i18n::Translator::new("en");
+        let open = Held { since: AT, ..Held::default() };
+        assert_eq!(line("Build Sioul", &open, AT + 60, &tr), "In the background: Build Sioul");
+        let timed = Held { back_at: Some(AT + 15 * MIN), ..open.clone() };
+        assert_eq!(line("Build Sioul", &timed, AT + 4 * MIN, &tr), "In the background: Build Sioul, back in 11 min");
+        assert_eq!(line("Build Sioul", &timed, AT + 15 * MIN, &tr), "In the background: Build Sioul, its time has come");
+        let asked = Held { asks: "Sioul needs you: 2 decisions to take".into(), asked_by: "agent".into(), asked_at: Some(AT + 5 * MIN), ..timed };
+        assert_eq!(line("Build Sioul", &asked, AT + 6 * MIN, &tr), "Build Sioul: Sioul needs you: 2 decisions to take");
+        let task = |title: &str, estimate: u32, cognitive: Option<u8>, energy: &str| Task { uid: title.into(), title: title.into(), estimate, energy: energy.into(), demands: crate::demands::Demands { cognitive, ..Default::default() }, ..Task::default() };
+        let tasks = [
+            task("Shine the shoes", 12, Some(1), ""),
+            task("Water the plants", 5, None, "light"),
+            task("Write the report", 10, Some(7), ""),
+            task("Sort the drawer", 20, Some(2), ""),
+            task("Call the bank", 0, Some(2), ""),
+            task("Fold the laundry", 8, None, ""),
+            task("Empty the bin", 3, Some(0), ""),
+        ];
+        let picked: Vec<&str> = meanwhile(tasks.iter(), 15).iter().map(|t| t.title.as_str()).collect();
+        assert_eq!(picked, ["Empty the bin", "Water the plants", "Shine the shoes"]);
+        assert!(meanwhile(tasks.iter(), 2).is_empty(), "nothing fits whole");
     }
 
     /// The file as it travels: each task's entry and each stretch a table of

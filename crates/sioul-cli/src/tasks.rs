@@ -1411,14 +1411,7 @@ pub(crate) fn background_lines(s: &Session, tasks: &[Task], background: &sioul_c
         .into_iter()
         .map(|(uid, held)| {
             let title = one_line(&tasks.iter().find(|t| t.uid == uid).map_or_else(|| uid.to_string(), |t| t.title.clone()));
-            if held.asked_by_someone(now) && !held.asks.is_empty() {
-                return s.say("focus-background-asks", &[("title", title), ("words", sioul_core::masking::text(&held.asks))]);
-            }
-            match held.back_at {
-                Some(at) if at <= now => s.say("focus-background-held-due", &[("title", title)]),
-                Some(at) => s.say("focus-background-held", &[("title", title), ("minutes", ((at - now + 59) / 60).to_string())]),
-                None => s.say("focus-background-held-open", &[("title", title)]),
-            }
+            sioul_core::background::line(&title, held, now, &s.tr)
         })
         .collect()
 }
