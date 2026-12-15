@@ -405,11 +405,14 @@ fn a_day(delay: i64, every: i64, name: &str) -> (Acts, Vec<i64>, Vec<i64>) {
             if round {
                 phone_mailed = m;
             }
-            // Killed between its fetch and its sort: fetched, nothing sorted, no mark raised.
+            // Killed between its fetch and its sort: its claim renewed first, as every step renews it
+            // before its exchange and its round (`steps::step`, `sorting::renew`); fetched, nothing
+            // sorted, no mark raised. (CI run 49358700048: a killed round that skipped the renewal too
+            // left the desk a claim lapsed for ten minutes, sync 25 minutes late: both sorted then.)
             let sorts = if round && m == killed {
-                let fetched = arrived.len();
-                sides[0].fetched = fetched;
-                true
+                let sorts = turn(0, &mut sides, &mut acts, false);
+                sides[0].fetched = arrived.len();
+                sorts
             } else {
                 turn(0, &mut sides, &mut acts, round)
             };
