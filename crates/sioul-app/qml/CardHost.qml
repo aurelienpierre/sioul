@@ -178,8 +178,11 @@ Item {
             host.ref = Object.assign({}, host.ref, itemId !== "" ? { itemId: itemId } : {}, title !== "" ? { title: title } : {})
     }
 
-    // Back: to the card it came from, else closed.
+    // Back: to the card it came from, else closed. A task's card being written in
+    // (its title, its notes) goes back to reading first, saved.
     function back() {
+        if (host.kind === "task" && host.taskPanel && host.taskPanel.stepBack())
+            return
         if (host.previous !== null) {
             host.leaveTask()
             host.opened++
@@ -387,6 +390,9 @@ Item {
         onLoaded: {
             const panel = taskLoader.item
             panel.closed.connect(host.close)
+            // « ‹ Tasks », or the card it came from: Back.
+            panel.backAsked.connect(host.back)
+            panel.backTitle = Qt.binding(() => host.previous !== null ? host.previous.title || "" : "")
             panel.focusRequested.connect((uid, minutes) => host.sioul.focusStart(uid, minutes))
             // The form's title given: the task made goes on in its card, unless it was being closed.
             panel.made.connect(uid => {

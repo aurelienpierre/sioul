@@ -94,6 +94,8 @@ fn main() {
         "qml/CardHost.qml",
         "qml/CardFrame.qml",
         "qml/CardClose.qml",
+        // A card's notes read or written in the same place (the light cards).
+        "qml/CardNotes.qml",
         "qml/CardEdge.qml",
         "qml/DialogHead.qml",
         "qml/TagChip.qml",
