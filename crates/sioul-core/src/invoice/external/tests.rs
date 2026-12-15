@@ -121,6 +121,10 @@ fn where_it_stands_is_said_calmly() {
     assert_eq!(with(json!({ "state": "partially_paid" })), "partly-paid");
     assert_eq!(with(json!({ "state": "cancelled" })), "cancelled");
     assert_eq!(with(json!({ "state": "archived", "paid": true })), "paid");
+    // A state that does not say it waits for payment is never said "not paid yet" (the review of 15 December 2026, N3).
+    for other in ["archived", "incomplete", "proforma", "partially_cancelled", "estimate_pending"] {
+        assert_eq!(with(json!({ "state": other })), "other", "{other}");
+    }
     assert_eq!(with(json!({ "draft": true, "state": "draft" })), "draft");
     assert_eq!(with(json!({ "kind": "credit-note", "state": "credit_note" })), "credit-note");
 }

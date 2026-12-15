@@ -185,7 +185,7 @@ An invoice an extension brought from a service (`invoice::external`, [projects.m
 | `kind` | read only | The service's own: `invoice` or `credit-note`. |
 | `draft` | read only | The service's own. |
 | `state` | read only | The service's own word (`paid`, `late`, `upcoming`…). |
-| `status` | read only | Sioul's calm words, computed from the service's state: `unpaid` ("not paid yet"), never late. |
+| `status` | read only | Sioul's calm words, computed from the service's state: `unpaid` ("not paid yet") for a state that waits for payment, never late; `other` for a state that says neither (Pennylane's `archived`, `incomplete`, `proforma`, `partially_cancelled`). |
 | `date` | read only | The service's own. |
 | `due` | read only | The service's own. |
 | `service_from` | read only | The service's own. |

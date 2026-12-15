@@ -710,8 +710,8 @@ msgstr "Si vous émettez certaines factures sur un autre service, comme un servi
 
 #. item
 #: docs/guide/time.md:249
-msgid "**In the list**, each one says where it comes from (\"Pennylane\") and where it stands in Sioul's calm words: *draft*, *not paid yet*, *partly paid*, *paid*, *cancelled* or *credit note*. One the service calls late simply reads *not paid yet*."
-msgstr "**Dans la liste**, chacune dit d’où elle vient (« Pennylane ») et où elle en est, dans les mots calmes de Sioul : *brouillon*, *pas encore payée*, *payée en partie*, *payée*, *annulée* ou *avoir*. Une facture que le service dit en retard se lit simplement *pas encore payée*."
+msgid "**In the list**, each one says where it comes from (\"Pennylane\") and where it stands in Sioul's calm words: *draft*, *not paid yet*, *partly paid*, *paid*, *cancelled* or *credit note*. One the service calls late simply reads *not paid yet*. A state the service gives that says neither paid nor waiting for payment (such as archived) reads *in another state at the service*: Sioul never guesses it is unpaid."
+msgstr "**Dans la liste**, chacune dit d’où elle vient (« Pennylane ») et où elle en est, dans les mots calmes de Sioul : *brouillon*, *pas encore payée*, *payée en partie*, *payée*, *annulée* ou *avoir*. Une facture que le service dit en retard se lit simplement *pas encore payée*. Un état que donne le service et qui ne dit ni payée ni en attente de paiement (archivée, par exemple) se lit *dans un autre état sur le service* : Sioul ne devine jamais qu’elle est impayée."
 
 #. item
 #: docs/guide/time.md:250

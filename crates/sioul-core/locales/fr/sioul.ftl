@@ -10701,6 +10701,7 @@ invoices-status-credited = annulée par un avoir
 invoices-status-credit-note = avoir
 invoices-status-to-pay-back = à rembourser
 invoices-status-cancelled = annulée
+invoices-status-other = dans un autre état sur le service
 invoices-left-to-pay = { $amount } restent à payer
 invoices-left-to-pay-back = { $amount } à rembourser
 invoices-sent-on = envoyée le { $day }

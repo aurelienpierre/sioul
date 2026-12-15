@@ -10239,6 +10239,7 @@ invoices-status-credited = credited
 invoices-status-credit-note = credit note
 invoices-status-to-pay-back = to pay back
 invoices-status-cancelled = cancelled
+invoices-status-other = in another state at the service
 invoices-left-to-pay = { $amount } left to pay
 invoices-left-to-pay-back = { $amount } to pay back
 invoices-sent-on = sent on { $day }

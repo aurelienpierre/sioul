@@ -217,7 +217,7 @@ const EXTERNAL_FACTS: &[Fact] = &[
     ("kind", ReadOnly, "String", "invoice or credit-note.", SERVICE, ""),
     ("draft", ReadOnly, "bool", "A draft at the service, not numbered yet.", SERVICE, ""),
     ("state", ReadOnly, "String", "The service's own word for where it stands (paid, late, upcoming…).", SERVICE, ""),
-    ("status", ReadOnly, "String", "Where it stands in Sioul's words: draft, unpaid (not paid yet, never late), partly-paid, paid, cancelled, credit-note.", "Computed from the service's state.", ""),
+    ("status", ReadOnly, "String", "Where it stands in Sioul's words: draft, unpaid (not paid yet, never late), partly-paid, paid, cancelled, credit-note, other (a state of the service's that says neither paid nor waiting for payment).", "Computed from the service's state.", ""),
     ("date", ReadOnly, "String", "Its day, 2026-11-20.", SERVICE, ""),
     ("due", ReadOnly, "String", "When payment is due.", SERVICE, ""),
     ("service_from", ReadOnly, "String", "The first day of the service it bills.", SERVICE, ""),

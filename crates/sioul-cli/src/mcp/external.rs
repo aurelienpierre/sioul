@@ -162,6 +162,7 @@ fn line_of(s: &Session, record: &external::Record) -> String {
         "partly-paid" => "partly paid",
         "paid" => "paid",
         "cancelled" => "cancelled",
+        "other" => "in another state at the service",
         _ => "a credit note",
     };
     let gone = if record.gone { " · no longer at the service" } else { "" };

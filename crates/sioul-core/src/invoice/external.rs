@@ -319,8 +319,12 @@ pub fn vat_category(code: &str) -> Option<(&'static str, u32)> {
 }
 
 /// Where an external invoice stands, as the window says it: `draft`,
-/// `credit-note`, `paid`, `partly-paid`, `cancelled`, else `unpaid` ("not
-/// paid yet"). The service's `late` reads `unpaid`: nothing is ever late here.
+/// `credit-note`, `paid`, `partly-paid`, `cancelled`; `unpaid` ("not paid
+/// yet") for a state that waits for payment (`upcoming`, `late`, or none
+/// said); `other` ("in another state at the service") for any other word,
+/// never taken for unpaid (Pennylane's `archived`, `incomplete`, `proforma`,
+/// `partially_cancelled`, whose meanings its reference does not give). The
+/// service's `late` reads `unpaid`: nothing is ever late here.
 pub fn status(record: &Record) -> &'static str {
     if record.draft {
         return "draft";
@@ -333,7 +337,8 @@ pub fn status(record: &Record) -> &'static str {
         "partially_paid" | "partly_paid" | "partly-paid" => "partly-paid",
         "cancelled" | "canceled" => "cancelled",
         _ if record.paid => "paid",
-        _ => "unpaid",
+        "" | "upcoming" | "late" | "unpaid" => "unpaid",
+        _ => "other",
     }
 }
 

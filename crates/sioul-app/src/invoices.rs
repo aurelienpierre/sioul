@@ -97,8 +97,8 @@ fn status_of(i: &Invoice, all: &[Invoice]) -> &'static str {
     }
 }
 
-/// The statuses the list filters by, in their order (`cancelled`: an external invoice's alone).
-const STATUSES: [&str; 8] = ["draft", "unpaid", "partly-paid", "paid", "credited", "credit-note", "to-pay-back", "cancelled"];
+/// The statuses the list filters by, in their order (`cancelled` and `other`: an external invoice's alone).
+const STATUSES: [&str; 9] = ["draft", "unpaid", "partly-paid", "paid", "credited", "credit-note", "to-pay-back", "cancelled", "other"];
 
 /// "Invoice No. 2026-014", "Draft credit note".
 fn title_of(i: &Invoice) -> String {
