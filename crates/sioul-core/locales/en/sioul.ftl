@@ -12430,11 +12430,11 @@ rule-preset-resupply-task = When a supply runs low, a task to buy more is made, 
 rule-preset-repeating-task-next-turn = When a repeating task is done, it comes back at its next turn.
 rule-preset-bigger-task-closes = When the last step of a bigger task is done, the bigger task is done too.
 rule-preset-wait-over-told = When a task is done, what waits for it starts its clock, and you are told when the wait is over.
-rule-preset-time-blocks-follow = When a task changes, is put off or is done, the time blocks kept for it follow.
+rule-preset-time-blocks-follow = When a task changes or is put off, the time blocks kept for it follow.
 rule-preset-first-estimate = When a task is made, Sioul writes its first estimate, its energy and its areas, which you can change.
 rule-preset-date-asked-reminded = When the date asked of a task comes near, you are reminded as many days before as you chose.
 rule-preset-event-reminded = When an event comes near, you are reminded as long before as you chose.
-rule-preset-preparation-set-aside = When an appointment is over, the task that prepared it is set aside and the one it was for is closed.
+rule-preset-preparation-set-aside = When an appointment is over, the steps still open of the task that prepared it are set aside, and that task is closed once none is left.
 rule-preset-time-blocks-end-done = When a task is done, its time blocks to come are taken out and the one under way ends.
 rule-preset-time-blocks-end-aside = When a task is set aside, its time blocks to come are taken out and the one under way ends.
 rule-preset-paired-task-follows = When an appointment moves, the date of its paired task and its journeys follow.
@@ -13415,7 +13415,7 @@ rule-act-followed = { $wrote ->
        *[yes] { $Subject } moved: what follows it follows.
     }
 rule-act-ended = { $wrote ->
-        [no] { $Subject }: its time blocks were over already.
+        [no] { $Subject }: none of its time blocks is to free.
        *[yes] { $Subject }: its time block under way ends now.
     }
 rule-act-unblocked = { $Subject }: a time block to come taken out.

@@ -12372,7 +12372,7 @@ rules-start-no-message = Aucun courriel des 30 derniers jours n’est encore là
 rules-start-none-found = Aucun courriel des 30 derniers jours n’a ces mots.
 rules-start-preset = En choisir un remplit la fiche, que vous changez avant d’enregistrer.
 rule-preset-name-codes-told = Codes dits tout de suite
-rule-preset-name-bigger-task-closes = Une grande tâche se clôt avec sa dernière étape
+rule-preset-name-bigger-task-closes = Une tâche plus grande se clôt avec sa dernière étape
 rule-preset-name-wait-over-told = La fin d’une attente, dite
 rule-preset-name-date-asked-reminded = La date demandée d’une tâche, rappelée
 rule-preset-name-event-reminded = Un rendez-vous, rappelé
@@ -12889,11 +12889,11 @@ rule-preset-resupply-task = Quand un stock devient bas, une tâche pour en rache
 rule-preset-repeating-task-next-turn = Quand une tâche qui se répète est faite, elle revient à son prochain tour.
 rule-preset-bigger-task-closes = Quand la dernière étape d’une tâche plus grande est faite, la tâche plus grande l’est aussi.
 rule-preset-wait-over-told = Quand une tâche est faite, ce qui l’attend démarre son délai, et vous êtes prévenu quand l’attente est finie.
-rule-preset-time-blocks-follow = Quand une tâche change, est remise ou est faite, les créneaux réservés pour elle suivent.
+rule-preset-time-blocks-follow = Quand une tâche change ou est remise, les créneaux réservés pour elle suivent.
 rule-preset-first-estimate = Quand une tâche est créée, Sioul écrit sa première estimation, son énergie et ses domaines, que vous pouvez changer.
 rule-preset-date-asked-reminded = Quand la date demandée d’une tâche approche, un rappel vient autant de jours avant que vous l’avez choisi.
 rule-preset-event-reminded = Quand un événement approche, un rappel vient aussi longtemps avant que vous l’avez choisi.
-rule-preset-preparation-set-aside = Quand un rendez-vous est fini, la tâche qui le préparait est mise de côté et celle pour laquelle il avait lieu est close.
+rule-preset-preparation-set-aside = Quand un rendez-vous est fini, les étapes encore ouvertes de la tâche qui le préparait sont mises de côté, et cette tâche est close une fois qu’il n’en reste aucune.
 rule-preset-time-blocks-end-done = Quand une tâche est faite, ses créneaux à venir sont retirés et celui en cours finit.
 rule-preset-time-blocks-end-aside = Quand une tâche est mise de côté, ses créneaux à venir sont retirés et celui en cours finit.
 rule-preset-paired-task-follows = Quand un rendez-vous est déplacé, la date de la tâche qui lui est liée et ses trajets suivent.
@@ -13870,7 +13870,7 @@ rule-act-followed = { $wrote ->
        *[yes] { $Subject } est déplacé : ce qui le suit suit.
     }
 rule-act-ended = { $wrote ->
-        [no] { $Subject } : ses créneaux étaient déjà passés.
+        [no] { $Subject } : aucun de ses créneaux n’est à libérer.
        *[yes] { $Subject } : son créneau en cours finit maintenant.
     }
 rule-act-unblocked = { $Subject } : un créneau à venir est retiré.
