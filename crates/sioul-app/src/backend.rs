@@ -1637,9 +1637,13 @@ pub mod qobject {
         #[qinvokable]
         fn set_waits(self: Pin<&mut Sioul>, uid: &QString, other: &QString, wait: bool, gap_minutes: i32, gap_months: i32) -> QString;
 
-        /// Puts a task off until tomorrow.
+        /// "Not now": a task back after the day's other steps, offered again later today.
         #[qinvokable]
         fn not_now(self: Pin<&mut Sioul>, uid: &QString);
+
+        /// "Not today": a task and its stream put off until tomorrow.
+        #[qinvokable]
+        fn not_today(self: Pin<&mut Sioul>, uid: &QString);
 
         /// How today is: "clear", "haze", "fog".
         #[qinvokable]
@@ -8607,6 +8611,10 @@ impl qobject::Sioul {
 
     fn not_now(self: Pin<&mut Self>, uid: &QString) {
         work::not_now(&self.qt_thread(), &self.shared(), &uid.to_string());
+    }
+
+    fn not_today(self: Pin<&mut Self>, uid: &QString) {
+        work::not_today(&self.qt_thread(), &self.shared(), &uid.to_string());
     }
 
     fn plan_again(self: Pin<&mut Self>) {

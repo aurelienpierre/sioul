@@ -142,8 +142,10 @@ pub(crate) enum TasksCommand {
     Done { task: String },
     /// Marks a task started.
     Start { task: String },
-    /// Puts a task off until tomorrow.
+    /// Puts a task back until after the day's other steps: offered again later today.
     NotNow { task: String },
+    /// Puts a task, and the tasks tied to it, off until tomorrow.
+    NotToday { task: String },
     /// How today is: clear, haze or fog.
     Weather { weather: String },
     /// The task lists.
@@ -273,6 +275,8 @@ impl Desk {
         settings.appointments = Some(sioul_core::pairs::appointments_here(&loaded.events, now.time_zone()));
         // As the window plans: today's order as first planned, in a steady plan (docs/tasks.md).
         settings.kept = today.kept_for(&s.config.planning);
+        // As the window plans: "Not now" after the day's other steps.
+        settings.later = today.later.clone();
         let plan = plan::plan(&loaded.tasks, date, &settings, &spent, &today.aside);
         let filter = Filter { quiet: situation.quiet_tasks(), ..Filter::default() };
         let outings = sioul_core::pairs::outings(&loaded.events);
@@ -333,7 +337,8 @@ pub(crate) fn run(s: &Session, command: TasksCommand) -> Result<(), String> {
         TasksCommand::Attach { task, event, on, no_sync } => attach(s, &task, &event, on.as_deref(), no_sync),
         TasksCommand::Done { task } => set_status(s, &task, Status::Completed),
         TasksCommand::Start { task } => set_status(s, &task, Status::InProcess),
-        TasksCommand::NotNow { task } => not_now(s, &task),
+        TasksCommand::NotNow { task } => put_off(s, &task, false),
+        TasksCommand::NotToday { task } => put_off(s, &task, true),
         TasksCommand::Weather { weather } => set_weather(s, &weather),
         TasksCommand::Lists => lists(s),
         TasksCommand::NewList { account, name, color, events } => new_list(s, &account, &name, color.as_deref(), events),
@@ -727,11 +732,17 @@ fn set_status(s: &Session, wanted: &str, status: Status) -> Result<(), String> {
     write_task(s, task, &text)
 }
 
-fn not_now(s: &Session, wanted: &str) -> Result<(), String> {
+/// "Not now" (`until_tomorrow` false): back after the day's other steps;
+/// "Not today": off until tomorrow, its stream with it (docs/tasks.md, principle 3).
+fn put_off(s: &Session, wanted: &str, until_tomorrow: bool) -> Result<(), String> {
     let desk = Desk::read(s);
     let uid = desk.find(s, wanted)?.uid.clone();
     let mut today = desk.today;
-    today.aside.insert(uid);
+    if until_tomorrow {
+        today.put_off(&uid);
+    } else {
+        today.put_back(&uid);
+    }
     said_moved(s, today.save(&Today::default_path())?);
     Ok(())
 }

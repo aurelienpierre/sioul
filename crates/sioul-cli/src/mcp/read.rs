@@ -654,6 +654,7 @@ impl Desk {
         settings.appointments = Some(sioul_core::pairs::appointments_here(&loaded.events, now.time_zone()));
         // As the window plans: today's order as first planned, in a steady plan (docs/tasks.md).
         settings.kept = today.kept_for(&s.config.planning);
+        settings.later = today.later.clone();
         let plan = plan::plan(&loaded.tasks, now.date(), &settings, &spent, &today.aside);
         let filter = Filter { quiet: situation.quiet_tasks(), ..Filter::default() };
         let seen: Vec<sioul_core::agenda::EventRef> = loaded.events.iter().filter(|e| consent.allows(&links::event_uri(&e.uid))).cloned().collect();

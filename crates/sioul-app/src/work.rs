@@ -354,6 +354,8 @@ impl Desk {
         // A steady plan keeps today's order as first planned (docs/tasks.md, "A steady plan").
         let planning = load_config().planning;
         settings.kept = today.kept_for(&planning);
+        // "Not now": after the day's other steps (docs/tasks.md, principle 3).
+        settings.later = today.later.clone();
         let plan = plan::plan(&loaded.tasks, date, &settings, &spent, &today.aside);
         // The first plan of the day keeps its order, for every device (today.toml travels).
         let mut today = today;
@@ -1288,9 +1290,9 @@ pub(crate) fn closing(shared: &Shared) -> Closed {
     let read = pim::without_waiting(sioul_core::agenda::occurrences(midnight, midnight + sioul_core::plan::HORIZON_DAYS * 86_400), &removed, &skipped);
     // As the day's plan is made: today's order kept, in a steady plan.
     let kept = today.kept_for(&load_config().planning);
-    let before = plan::plan(&loaded.tasks, date, &plan::Settings { kept: kept.clone(), ..settings(today.weather, &situation, &loaded, shared, &read) }, &spent, &today.aside);
+    let before = plan::plan(&loaded.tasks, date, &plan::Settings { kept: kept.clone(), later: today.later.clone(), ..settings(today.weather, &situation, &loaded, shared, &read) }, &spent, &today.aside);
     situation.closed.insert(date);
-    let after = plan::plan(&loaded.tasks, date, &plan::Settings { kept, ..settings(today.weather, &situation, &loaded, shared, &read) }, &spent, &today.aside);
+    let after = plan::plan(&loaded.tasks, date, &plan::Settings { kept, later: today.later.clone(), ..settings(today.weather, &situation, &loaded, shared, &read) }, &spent, &today.aside);
     let config = load_config();
     let back = sioul_core::quiet::after_today(&config.working_hours(), &sioul_core::vacations::DaysOff::of(&config), &now, i8::try_from(config.agenda.day_start.unwrap_or(7)).unwrap_or(7));
     let back_day = back.date();
@@ -2467,6 +2469,22 @@ pub(crate) fn set_status_said(qt: &QtThread, shared: &Arc<Shared>, uid: &str, st
     if matches!(status, Status::Completed | Status::Cancelled) {
         crate::blocks::closed(qt, shared, uid, Timestamp::now().as_second());
     }
+    // Given up (« Abandonner », TODO 15j): said, with Undo, which opens it again as it was
+    // while it is still given up; a task that comes back says it will not (its whole series ends).
+    if status == Status::Cancelled
+        && let Some(was) = before.loaded.tasks.iter().find(|t| t.uid == uid)
+    {
+        let word = if was.repeat.is_empty() { "task-given-up" } else { "task-given-up-repeat" };
+        let back_to = if was.status == Status::InProcess { "in-process" } else { "needs-action" };
+        let back_uid = uid.to_string();
+        mail::offer_back_quietly(qt, shared, say(word, &[("title", was.title.clone())]), move |qt, shared| match find(shared, &back_uid) {
+            Ok(now) if now.status == Status::Cancelled => {
+                crate::taskwrites::status(qt, shared, &back_uid, back_to);
+                String::new()
+            }
+            _ => tr().text("undo-too-late", None),
+        });
+    }
     if status != Status::Completed {
         return Ok(String::new());
     }
@@ -2551,12 +2569,27 @@ pub(crate) fn laid(shared: &Shared, uid: &str) -> Option<u32> {
     }
 }
 
-/// Puts a task off until tomorrow.
+/// "Not now": a task back after the day's other steps, offered again later
+/// today (`Today::put_back`, docs/tasks.md, principle 3).
 pub(crate) fn not_now(qt: &QtThread, shared: &Arc<Shared>, uid: &str) {
+    put_off(qt, shared, uid, false);
+}
+
+/// "Not today": a task and its stream put off until tomorrow (`Today::put_off`).
+pub(crate) fn not_today(qt: &QtThread, shared: &Arc<Shared>, uid: &str) {
+    put_off(qt, shared, uid, true);
+}
+
+fn put_off(qt: &QtThread, shared: &Arc<Shared>, uid: &str, until_tomorrow: bool) {
     let mut today = Today::load(&Today::default_path(), sioul_core::zone::now().date());
-    today.aside.insert(uid.to_string());
+    if until_tomorrow {
+        today.put_off(uid);
+    } else {
+        today.put_back(uid);
+    }
+    let said = tr().text(if until_tomorrow { "task-set-aside" } else { "task-set-later" }, None);
     // Not saved (its lock refused, the file there not read), its sentence says where it went.
-    let line = crate::backend::state_saved(&Today::default_path(), today.save(&Today::default_path()), tr().text("task-set-aside", None));
+    let line = crate::backend::state_saved(&Today::default_path(), today.save(&Today::default_path()), said);
     tell(qt, shared, line);
     show_work(qt, shared);
 }
@@ -4703,5 +4736,25 @@ mod tests {
         }
         let _ = std::fs::remove_dir_all(&agenda.dir);
         let _ = std::fs::remove_dir_all(key.parent().and_then(Path::parent).unwrap());
+    }
+
+    /// Regression (TODO 15j, 15 December 2026): giving a task up said
+    /// nothing and offered no Undo, and on a task that comes back it ended
+    /// the whole series in silence. Now the line says it, a task that comes
+    /// back says it will not, and Undo opens it again as it was, only while
+    /// it is still given up. "Not now" and "Not today" (item J) go to
+    /// `Today::put_back` and `Today::put_off`, each with its own line.
+    #[test]
+    fn giving_up_is_said_with_undo_and_not_now_is_later_today() {
+        let source = std::fs::read_to_string(std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src").join("work.rs")).unwrap();
+        let at = source.find("pub(crate) fn set_status_said(").unwrap();
+        let body = source[at..].split("\n}\n").next().unwrap();
+        assert!(body.contains("\"task-given-up\"") && body.contains("\"task-given-up-repeat\"") && body.contains("mail::offer_back_quietly(") && body.contains("now.status == Status::Cancelled"), "{body}");
+        let at = source.find("fn put_off(").unwrap();
+        let body = source[at..].split("\n}\n").next().unwrap();
+        assert!(body.contains("today.put_off(uid)") && body.contains("today.put_back(uid)") && body.contains("\"task-set-later\""), "{body}");
+        for word in ["task-given-up", "task-given-up-repeat", "task-set-later", "task-set-aside"] {
+            assert_ne!(tr().text(word, None), word, "{word} has its words");
+        }
     }
 }

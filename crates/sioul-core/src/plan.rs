@@ -283,6 +283,10 @@ pub struct Settings {
     /// after a task that must start today for its date to hold. Empty: an
     /// adaptive plan, each change followed at once.
     pub kept: Vec<String>,
+    /// Tasks put back for later today ("Not now", `today::Today::later`):
+    /// still laid today, after the day's other steps, so that the next step
+    /// comes from the others; offered again once nothing else is free.
+    pub later: BTreeSet<String>,
 }
 
 impl Default for Settings {
@@ -333,6 +337,7 @@ impl Settings {
             appointments: None,
             out_of_plan: BTreeSet::new(),
             kept: Vec::new(),
+            later: BTreeSet::new(),
         }
     }
 
@@ -923,6 +928,8 @@ fn loops(n: usize, edges: &[Vec<usize>]) -> Vec<Vec<usize>> {
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 struct Rank {
     set_aside: bool,
+    /// Put back for later today ("Not now"): after the day's other steps.
+    later: bool,
     waiting: bool,
     /// Not negotiable and kept today (`Firm`): first, the earliest hour first;
     /// before a heavy step's place in fog and before a task started.
@@ -1171,6 +1178,7 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
     let must_start_today = |i: usize| latest[i].is_some_and(|d| d <= today);
     let rank = |i: usize| Rank {
         set_aside: set_aside.contains(&tasks[i].uid),
+        later: settings.later.contains(&tasks[i].uid),
         waiting: column(i) == Column::Waiting,
         not_firm_today: match edge[i] {
             Some(firm) if firm.date == today => (false, firm.at.unwrap_or(i64::MAX)),
@@ -1785,6 +1793,29 @@ mod tests {
         // Nothing else: the tied step all the same.
         let aside: BTreeSet<String> = ["call".to_string(), "shelf".to_string()].into();
         assert_eq!(plan(&tasks, today, &Settings::default(), &BTreeMap::new(), &aside).next.as_deref(), Some("form"));
+    }
+
+    /// "Not now" (item J, 15 December 2026): a task put back for later
+    /// today is still laid today, after the day's other steps, and the next
+    /// step comes from the others, its own stream included (unlike "Not
+    /// today", which takes its stream with it); once nothing else is free,
+    /// it is offered again.
+    #[test]
+    fn not_now_puts_it_after_the_day_s_other_steps() {
+        let today: Date = "2026-10-03".parse().unwrap();
+        let task = |uid: &str| Task { uid: uid.into(), title: uid.into(), estimate: 15, ..Task::default() };
+        let tasks = vec![Task { due: "2026-10-05".into(), ..task("shoes") }, task("shelf"), task("letter")];
+        let none = BTreeSet::new();
+        let planned = plan(&tasks, today, &Settings::default(), &BTreeMap::new(), &none);
+        assert_eq!(planned.next.as_deref(), Some("shoes"), "its date first, as usual");
+        let later = Settings { later: ["shoes".to_string()].into(), ..Settings::default() };
+        let put_back = plan(&tasks, today, &later, &BTreeMap::new(), &none);
+        assert_ne!(put_back.next.as_deref(), Some("shoes"), "another step comes first");
+        assert_eq!(put_back.ready.last().map(String::as_str), Some("shoes"), "after the day's other steps");
+        assert_eq!(put_back.items["shoes"].start, planned.items["shoes"].start, "still laid the same day");
+        // The others done: offered again.
+        let alone = vec![Task { due: "2026-10-05".into(), ..task("shoes") }];
+        assert_eq!(plan(&alone, today, &later, &BTreeMap::new(), &none).next.as_deref(), Some("shoes"));
     }
     use crate::tasks::Relation;
 

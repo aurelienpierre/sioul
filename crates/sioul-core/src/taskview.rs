@@ -1353,6 +1353,11 @@ pub struct DetailView {
     pub frees: Vec<(String, String)>,
     /// "Thursday 1 October: 25 minutes", newest first.
     pub sessions: Vec<String>,
+    /// The time spent, as its card says it after its title, in grey (the
+    /// light cards, 15 December 2026): "12 min spent"; on a task that comes
+    /// back, today's turn alone, "8 min today"; a bigger task adds its
+    /// steps'; "" when nothing was spent (`spent_said`).
+    pub spent_said: String,
     pub related: Vec<RelatedView>,
     /// What its tags say it is for, its own area aside: "admin", "work+leisure".
     pub area_tags: String,
@@ -1483,6 +1488,33 @@ fn gap_words(cx: &Context, gap: crate::tasks::Gap) -> String {
     }
 }
 
+/// "12 min", "1 h 15", "2 h": minutes as a card's grey label says them.
+fn short_minutes(cx: &Context, minutes: u32) -> String {
+    match (minutes / 60, minutes % 60) {
+        (0, m) => cx.say("task-minutes-short", &[("minutes", m.to_string())]),
+        (h, 0) => cx.say("task-hours-short", &[("hours", h.to_string())]),
+        (h, m) => cx.say("task-hours-minutes-short", &[("hours", h.to_string()), ("minutes", format!("{m:02}"))]),
+    }
+}
+
+/// The time spent on `task`, said after its title on its card: its own
+/// sessions and its steps' (`steps`); on a task that comes back, today's
+/// alone (TODO 15k: the sum of every turn says nothing of this one); ""
+/// when nothing was spent. Longer than planned reads the same: no remark.
+pub fn spent_said(cx: &Context, task: &Task, steps: &[&Task], sessions: &[crate::timelog::Session]) -> String {
+    let (zone, _) = moment(cx);
+    let comes_back = !task.repeat.is_empty();
+    let on_today = |start: i64| Timestamp::from_second(start).is_ok_and(|t| t.to_zoned(zone.clone()).date() == cx.today);
+    let ours = |uid: &str| uid == task.uid || steps.iter().any(|s| s.uid == uid);
+    let minutes: u32 = sessions.iter().filter(|s| ours(&s.task) && (!comes_back || on_today(s.start))).fold(0u32, |sum, s| sum.saturating_add(s.minutes));
+    if minutes == 0 {
+        return String::new();
+    }
+    let mut args = cx.tr.counted(minutes as usize);
+    args.set("time", short_minutes(cx, minutes));
+    cx.tr.text(if comes_back { "task-spent-today" } else { "task-spent-said" }, Some(&args))
+}
+
 pub fn detail(cx: &Context, task: &Task, sessions: &[crate::timelog::Session], related: &[Related]) -> DetailView {
     // Its steps in their sequence, those done in their place: the order you gave them (`tasks::steps_of`).
     let steps: Vec<&Task> = crate::tasks::steps_of(cx.tasks, &task.uid).into_iter().filter(|t| t.status != Status::Cancelled).collect();
@@ -1499,7 +1531,9 @@ pub fn detail(cx: &Context, task: &Task, sessions: &[crate::timelog::Session], r
             minutes_text(cx.tr, "task-session-time", s.minutes, Some(day))
         })
         .collect();
+    let spent_said = spent_said(cx, task, &steps, sessions);
     DetailView {
+        spent_said,
         card: card(cx, task),
         edit: TaskEdit::of(task),
         steps: steps.iter().map(|t| card(cx, t)).collect(),
@@ -2053,5 +2087,43 @@ mod tests {
         let cx = Context { tasks: &loose, plan: &plan, tr: &tr, ..cx };
         let view = now(&cx, Weather::Fog, &BTreeSet::new());
         assert_eq!((view.firm_note.as_str(), view.now.as_ref().map(|c| c.title.as_str())), ("", Some("Water the plant")));
+    }
+
+    /// The time spent after a card's title (the light cards, 15 December
+    /// 2026): every session of a task done once, its steps' added; on a task
+    /// that comes back, today's turn alone (TODO 15k); nothing spent, no
+    /// label; hours said as hours; and in French.
+    #[test]
+    fn the_time_spent_after_the_title() {
+        use crate::timelog::Session;
+        let today: Date = "2026-10-05".parse().unwrap();
+        let at = |when: &str| when.parse::<Timestamp>().unwrap().as_second();
+        let mut once = task("valise", "Pack the case");
+        let mut step = task("socks", "Socks");
+        step.relations.push(Relation { kind: "PARENT".into(), uid: "valise".into(), gap: 0, months: 0 });
+        let mut makeup = task("makeup", "Makeup");
+        makeup.repeat = "daily".into();
+        let idle = task("idle", "Polish the shoes");
+        once.estimate = 45;
+        let tasks = vec![once.clone(), step.clone(), makeup.clone(), idle.clone()];
+        let plan = plan(&tasks, today, &Settings::default(), &BTreeMap::new(), &BTreeSet::new());
+        let sessions = vec![
+            Session { task: "valise".into(), start: at("2026-10-04T09:00:00Z"), minutes: 5, ..Session::default() },
+            Session { task: "socks".into(), start: at("2026-10-05T09:00:00Z"), minutes: 7, ..Session::default() },
+            Session { task: "makeup".into(), start: at("2026-10-04T08:00:00Z"), minutes: 20, ..Session::default() },
+            Session { task: "makeup".into(), start: at("2026-10-05T08:00:00Z"), minutes: 8, ..Session::default() },
+        ];
+        let offices = Offices { now: Some("2026-10-05T12:00:00+00:00[UTC]".parse().unwrap()), ..Offices::always() };
+        let everything = Filter::default();
+        for (language, spent, today_only, long) in [("en", "12 min spent", "8 min today", "1 h 05 spent"), ("fr", "12 min passées", "8 min aujourd’hui", "1 h 05 passées")] {
+            let tr = Translator::new(language);
+            let cx = Context { filter: &everything, offices: offices.clone(), tasks: &tasks, plan: &plan, today, tr: &tr, projects: &[], spent: &BTreeMap::new(), stopped: &BTreeMap::new(), outings: &BTreeMap::new() };
+            assert_eq!(spent_said(&cx, &once, &[&step], &sessions), spent, "every session, its step's added");
+            assert_eq!(spent_said(&cx, &makeup, &[], &sessions), today_only, "a task that comes back: today's turn alone");
+            assert_eq!(spent_said(&cx, &idle, &[], &sessions), "", "nothing spent: no label");
+            let hour = [Session { task: "idle".into(), start: at("2026-10-05T09:00:00Z"), minutes: 65, ..Session::default() }];
+            assert_eq!(spent_said(&cx, &idle, &[], &hour), long);
+            assert_eq!(detail(&cx, &once, &sessions, &[]).spent_said, spent, "its card's view says it");
+        }
     }
 }

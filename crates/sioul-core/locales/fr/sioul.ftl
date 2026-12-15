@@ -14532,3 +14532,65 @@ for-you-opens-clear = N’ouvrir rien
 agent-for-you-busy = Un agent d’IA a dit que vos moments pour vous comptent comme occupés dans une disponibilité partagée.
 agent-for-you-not-busy = Un agent d’IA a dit que vos moments pour vous ne comptent plus comme occupés dans une disponibilité partagée.
 task-step-by-step = La faire pas à pas
+
+## Les fiches de tâche allégées (docs/tasks.md, « La fiche d’une tâche ») : les barres, les étiquettes, « + Détail », « Temporiser… ».
+task-minutes-short = { $minutes } min
+task-hours-short = { $hours } h
+task-hours-minutes-short = { $hours } h { $minutes }
+task-spent-said = { $n ->
+        [one] { $time } passée
+       *[other] { $time } passées
+    }
+task-spent-today = { $time } aujourd’hui
+task-back = Tâches
+task-new-back = Nouvelle tâche
+task-put-off = Temporiser…
+task-not-now-said = plus tard aujourd’hui
+task-not-today = Pas aujourd’hui
+task-not-today-said = revient demain
+task-skip-turn-said = saute ce tour
+task-do-at-said = choisir l’heure
+task-give-up = Abandonner
+task-give-up-said-once = gardée barrée, peut se rouvrir
+task-give-up-said-repeat = ne revient plus, gardée barrée
+task-given-up = Abandonnée : { $title }.
+task-given-up-repeat = Abandonnée : { $title }. Elle ne reviendra plus.
+task-set-later = Remise à plus tard aujourd’hui.
+task-new-line = Une nouvelle tâche, en une ligne
+task-title-field = Titre
+task-pill-category-empty = Catégorie
+task-pill-when-empty = Sans date
+task-pill-add = Ajouter un détail
+task-pill-list = Liste : { $name }
+task-pill-area = Domaine : { $names }
+task-pill-category = Catégorie : { $name }
+task-pill-length = Durée : { $length }
+task-pill-when = Quand : { $when }
+task-pill-due = Pour { $date }
+task-length-other = Autre durée…
+task-length-other-minutes = Minutes
+task-category-none = Sans catégorie
+task-category-create = Créer « { $name } »
+task-category-type = Tapez ou choisissez une catégorie
+task-detail-more = Détail
+task-detail-steps = Étapes
+task-detail-notes = Notes
+task-detail-repeat = Répétition
+task-detail-project = Projet
+task-detail-assigned = Avec quelqu’un
+task-detail-waits = Attend autre chose
+task-detail-margins = Trajet, préparation
+task-detail-costs = Ce que ça coûte et apporte
+task-detail-office = Bureau ouvert, facturation
+task-detail-start = Peut commencer un jour donné
+task-detail-kind = Type de tâche
+task-detail-appointment = Avant un rendez-vous
+task-detail-step-of = Étape d’une autre tâche
+task-detail-supplies = Stocks qu’elle utilise
+task-links-more = { $n ->
+        [one] et une autre
+       *[other] et { $count } autres
+    }
+card-notes-read = Revenir à la lecture
+card-notes-edit = Modifier les notes
+ui-actions-cannot-delete = Ceci ne peut pas être supprimé ici.

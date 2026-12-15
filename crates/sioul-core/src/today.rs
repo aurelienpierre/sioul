@@ -7,7 +7,9 @@
 //! from what you do: it sets how much the plan puts in a day and, in fog,
 //! shows only small steps (docs/tasks.md, after the brain-weather probes of
 //! Chen, Meng & Nie, CSCW 2026, and energy accounting). "Not now" puts a step
-//! off until tomorrow. A new day starts clean: nothing carries over.
+//! back until after the day's other steps (`later`); "Not today" puts it off
+//! until tomorrow with its stream (`aside`). A new day starts clean: nothing
+//! carries over.
 
 use crate::config::{PlanningSettings, state_dir};
 use crate::plan::Plan;
@@ -64,9 +66,16 @@ pub struct Today {
     pub date: String,
     #[serde(default)]
     pub weather: Weather,
-    /// UIDs put off for today ("Not now").
+    /// UIDs put off for today, their streams with them ("Not today").
     #[serde(default)]
     pub aside: BTreeSet<String>,
+    /// UIDs put back for later today ("Not now", item J of the light cards,
+    /// 15 December 2026): still laid today, after the day's other steps, and
+    /// offered again once those are done or put off (`plan::Settings::later`).
+    /// Travels with the rest of today; an older Sioul keeps the key as it is
+    /// and offers the task in its usual place.
+    #[serde(default)]
+    pub later: BTreeSet<String>,
     /// Today's order as first planned, in a steady plan (`[planning] pace =
     /// "steady"`, `plan::Settings::kept`): the tasks the plan laid today, in
     /// its order, when it was first made today (`keep_order`). Kept until
@@ -116,6 +125,20 @@ impl Today {
         true
     }
 
+    /// "Not now": `uid` comes back after the day's other steps. A task put off
+    /// for today ("Not today") stays put off: the later word does not bring it back.
+    pub fn put_back(&mut self, uid: &str) {
+        if !self.aside.contains(uid) {
+            self.later.insert(uid.to_string());
+        }
+    }
+
+    /// "Not today": `uid` and its stream wait for tomorrow; no longer "later".
+    pub fn put_off(&mut self, uid: &str) {
+        self.later.remove(uid);
+        self.aside.insert(uid.to_string());
+    }
+
     /// Plan again: today's order forgotten, kept again from the next plan.
     pub fn plan_again(&mut self) {
         self.kept.clear();
@@ -146,6 +169,32 @@ mod tests {
         assert_eq!(Today::load(&path, day), today);
         let tomorrow = Today::load(&path, "2026-10-04".parse().unwrap());
         assert_eq!((tomorrow.weather, tomorrow.aside.len()), (Weather::Clear, 0));
+        std::fs::remove_file(&path).unwrap();
+    }
+
+    /// "Not now" and "Not today" (item J, 15 December 2026): "Not now" keeps
+    /// the task for later today, "Not today" puts it off until tomorrow and
+    /// takes it out of "later"; "Not now" on a task put off leaves it put
+    /// off. Both are kept in the file and forgotten the next day.
+    #[test]
+    fn not_now_is_later_today_and_not_today_is_tomorrow() {
+        let path = std::env::temp_dir().join(format!("sioul-today-later-{}.toml", std::process::id()));
+        let day: Date = "2026-10-03".parse().unwrap();
+        let mut today = Today::load(&path, day);
+        today.put_back("shoes");
+        today.put_back("letter");
+        today.put_off("letter");
+        today.put_back("letter");
+        assert_eq!(today.later.iter().map(String::as_str).collect::<Vec<_>>(), ["shoes"]);
+        assert_eq!(today.aside.iter().map(String::as_str).collect::<Vec<_>>(), ["letter"]);
+        today.save(&path).unwrap();
+        assert_eq!(Today::load(&path, day), today, "kept as written");
+        let tomorrow = Today::load(&path, "2026-10-04".parse().unwrap());
+        assert_eq!((tomorrow.later.len(), tomorrow.aside.len()), (0, 0), "a new day starts clean");
+        // A file an older Sioul wrote, without `later`, reads as nothing put back.
+        std::fs::write(&path, "date = \"2026-10-03\"\naside = [\"letter\"]\n").unwrap();
+        let older = Today::load(&path, day);
+        assert_eq!((older.later.len(), older.aside.len()), (0, 1));
         std::fs::remove_file(&path).unwrap();
     }
 
