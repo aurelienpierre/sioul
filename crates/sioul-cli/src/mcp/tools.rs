@@ -2291,7 +2291,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "update_project",
         title: "Change a project",
-        description: "Only when the person asked for it: changes a project's fields, as its page does: `fields` as get_project gives them, merged over it: title, kind, where it stands, client, rate, budget, area, the files of its record, its routes and its models of task (each list given whole). Whether it is open to agents is the person's alone. A project closed to agents is refused. Nothing else changes. Said in Sioul's window with Undo.",
+        description: "Only when the person asks for it in this conversation: changes a project's fields, as its page does, the others kept. Either `fields` as get_project gives them, merged over it: title, kind, where it stands, client, rate, budget, area, what should be true when it is done (outcome), what it waits for when none of its tasks says it (waiting_for), the day to look at it again (look_again), its main note (record), the files of its record, its routes and its models of task (each list given whole). Or each field alone, by name: `outcome` (one line), `waiting_for`, `look_again`, `record` (a path in the notes folder or a sioul:note/ address, open to agents), `title`, `for_client` (work for a client, its time billable), `client`, `rate`, `budget`, `area` (work, admin, personal); an empty text takes one out. Whether it is open to agents is the person's alone. A project closed to agents is refused; an archived one is read-only until it is reopened (its status, or set_project_state). Its next step, what blocks it and its next date are not written: list_projects with its id gives them, made from its tasks and events. Said in Sioul's window with Undo.",
         writes: true,
         idempotent: true,
         open_world: false,
@@ -2300,8 +2300,18 @@ pub const TOOLS: &[Tool] = &[
                 json!({
                     "project": { "type": "string", "description": "Its id (list_projects)." },
                     "fields": super::fields::schema_read_by("project", "get_project"),
+                    "title": { "type": "string", "description": "Its name." },
+                    "outcome": { "type": "string", "description": "What should be true when it is done, one line; \"\" takes it out." },
+                    "waiting_for": { "type": "string", "description": "What it waits for, when none of its tasks says it; \"\" takes it out." },
+                    "look_again": { "type": "string", "description": "The day to look at it again, as 2026-10-05; \"\" for none." },
+                    "record": { "type": "string", "description": "Its main note: a path in the notes folder (Housing/lease.md) or a sioul:note/ address; \"\" for none." },
+                    "for_client": { "type": "boolean", "description": "Work for a client, its time billable." },
+                    "client": { "type": "string", "description": "Who it is for: a name, or sioul:contact/<UID>." },
+                    "rate": { "type": "number", "description": "An hour's fee; 0 for the invoice settings' rate." },
+                    "budget": { "type": "string", "description": "The budget its invoices are expected in, by its id." },
+                    "area": { "type": "array", "items": { "type": "string", "enum": ["work", "admin", "personal"] }, "description": "What it is for: its tasks' hours and the Projects page's filter; [] for none." },
                 }),
-                &["project", "fields"],
+                &["project"],
             )
         },
         run: super::projects::update_project,

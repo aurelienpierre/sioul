@@ -714,6 +714,30 @@ Item {
                                     wrapMode: Text.Wrap
                                     color: page.theme.muted
                                 }
+                                // A steady plan (Settings ▸ Tasks, docs/tasks.md): today's order kept as
+                                // first planned, said once, and Plan again beside it; nothing in an adaptive one.
+                                RowLayout {
+                                    objectName: "planSteady"
+                                    visible: page.shown !== null && page.shown.steady === true
+                                    Layout.fillWidth: true
+                                    spacing: 6
+
+                                    Label {
+                                        Layout.fillWidth: true
+                                        text: page.sioul.text("task-plan-steady")
+                                        textFormat: Text.PlainText
+                                        wrapMode: Text.Wrap
+                                        color: page.theme.muted
+                                    }
+                                    Button {
+                                        objectName: "planAgain"
+                                        flat: true
+                                        text: page.sioul.text("task-plan-again")
+                                        icon.name: "view-refresh"
+                                        icon.color: page.theme.text
+                                        onClicked: page.sioul.planAgain()
+                                    }
+                                }
                                 // The next date asked within a week: the time it needs, the room there is; not in free time.
                                 Label {
                                     visible: page.shown !== null && page.shown.budget !== "" && page.window.moment.reason !== "free-time"

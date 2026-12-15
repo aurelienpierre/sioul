@@ -1679,6 +1679,81 @@ fn projects_are_listed_by_where_they_stand() {
     let _ = std::fs::remove_file(&config);
 }
 
+/// Where things stand, for agents (B48, 3 December 2026): `list_projects`
+/// gives each field said by hand (what should be true when it is done, what
+/// it waits for, the day to look again, its main note) and the page's "Where
+/// things stand" made from its tasks; `update_project` writes each field
+/// alone, "" taking one out, said in the window with Undo; a day that is no
+/// day, a note kept from agents, a whole path, a closed or an archived
+/// project, and nothing to change are refused; `edit_config` offers the
+/// plan's pace.
+#[test]
+fn where_things_stand_is_read_and_written_by_agents() {
+    let _home = home_lock();
+    let home = home();
+    let store = home.root.join("store-standing");
+    std::fs::create_dir_all(&store).unwrap();
+    std::fs::write(
+        store.join("sioul-projects.toml"),
+        "[[project]]\nid = \"garden\"\ntitle = \"Community garden\"\nai = true\noutcome = \"The beds are planted.\"\n\n[[project]]\nid = \"taxes\"\ntitle = \"Taxes\"\nfiles = [\"Papers/\"]\n\n[[project]]\nid = \"thesis\"\ntitle = \"Old thesis\"\nstatus = \"closed\"\narchived = true\nai = true\n",
+    )
+    .unwrap();
+    let config = home.root.join("config/sioul/config-standing.toml");
+    write_config_with(&config, &std::fs::read_to_string(&home.config).unwrap(), "case_store", &format!("\"{}\"", store.display().to_string().replace('\\', "\\\\")));
+    let mut server = Server::new(&config, "en");
+    let page = call(&mut server, "list_projects", json!({ "id": "garden" }));
+    assert_eq!((page["structuredContent"]["outcome"].as_str(), page["structuredContent"]["standing"]["outcome"].as_str()), (Some("The beds are planted."), Some("The beds are planted.")), "{page}");
+    assert!(text(&page).contains("Where things stand") && text(&page).contains("When it is done: The beds are planted."), "{}", text(&page));
+    // Written, each field alone; said in the window with Undo.
+    let changed = call(&mut server, "update_project", json!({ "project": "garden", "waiting_for": "The council's letter", "look_again": "2027-01-15", "record": "sioul:note/Garden/plan.md" }));
+    assert_eq!(changed["isError"], false, "{changed}");
+    let said = said_about("changed the project “Community garden”");
+    assert!(said.files.iter().any(|f| f.path.ends_with("sioul-projects.toml")), "{said:?}");
+    let page = call(&mut server, "list_projects", json!({ "id": "garden" }));
+    let data = &page["structuredContent"];
+    let fields = |data: &Value| ["outcome", "waiting_for", "look_again", "record"].map(|k| data[k].as_str().unwrap_or("?").to_string());
+    assert_eq!(fields(data), ["The beds are planted.", "The council's letter", "2027-01-15", "Garden/plan.md"], "{page}");
+    assert_eq!(data["standing"]["blocker"]["title"], "The council's letter", "said by hand, no task says it");
+    assert!(text(&page).contains("Waiting for: The council's letter"), "{}", text(&page));
+    assert!(said.put_back(), "the window's Undo");
+    assert_eq!(fields(&call(&mut server, "list_projects", json!({ "id": "garden" }))["structuredContent"]), ["The beds are planted.", "", "", ""], "as it was");
+    // "" takes one out; the others stay.
+    call(&mut server, "update_project", json!({ "project": "garden", "outcome": "", "title": "Garden" }));
+    let data = call(&mut server, "list_projects", json!({ "id": "garden" }))["structuredContent"].clone();
+    assert_eq!((data["title"].as_str(), data["outcome"].as_str()), (Some("Garden"), Some("")));
+    // Refused, nothing written.
+    let before = std::fs::read_to_string(store.join("sioul-projects.toml")).unwrap();
+    for (asked, why) in [
+        (json!({ "project": "garden", "look_again": "next week" }), "is a day"),
+        (json!({ "project": "garden", "record": "Papers/notice.md" }), "cannot be its main note"),
+        (json!({ "project": "garden", "record": "/etc/hosts" }), "cannot be its main note"),
+        (json!({ "project": "garden", "record": "../outside.md" }), "cannot be its main note"),
+        // Windows' forms too, refused on every system (CI 49193491530: "/etc/hosts" has no drive there).
+        (json!({ "project": "garden", "record": "C:\\Windows\\win.ini" }), "cannot be its main note"),
+        (json!({ "project": "garden", "record": "\\\\server\\share\\x" }), "cannot be its main note"),
+        (json!({ "project": "garden", "record": "\\\\?\\C:\\x" }), "cannot be its main note"),
+        (json!({ "project": "garden", "record": "..\\x" }), "cannot be its main note"),
+        (json!({ "project": "garden", "record": "Garden\\..\\..\\x" }), "cannot be its main note"),
+        (json!({ "project": "garden", "area": ["fun"] }), "takes work, admin and personal"),
+        (json!({ "project": "taxes", "outcome": "Filed." }), "closed to agents"),
+        (json!({ "project": "thesis", "outcome": "Done." }), "archived"),
+        (json!({ "project": "garden" }), "Nothing to change"),
+    ] {
+        let refused = call(&mut server, "update_project", asked.clone());
+        assert!(refused["isError"] == true && text(&refused).contains(why), "{asked}: {refused}");
+    }
+    assert_eq!(std::fs::read_to_string(store.join("sioul-projects.toml")).unwrap(), before, "nothing written");
+    // Its form's other fields: what it is for.
+    call(&mut server, "update_project", json!({ "project": "garden", "area": ["personal", "work"] }));
+    assert_eq!(call(&mut server, "list_projects", json!({ "id": "garden" }))["structuredContent"]["area"], "work+personal");
+    // The plan's pace is a setting an agent may change.
+    let listed = call(&mut server, "edit_config", json!({ "action": "list" }));
+    assert!(listed["structuredContent"]["keys"].as_array().unwrap().iter().any(|k| k == "planning.pace"), "{listed}");
+    assert_eq!(listed["structuredContent"]["takes"]["planning.pace"], "one of \"adaptive\", \"steady\"");
+    let _ = std::fs::remove_dir_all(&store);
+    let _ = std::fs::remove_file(&config);
+}
+
 /// What an answer must never hold: the closed project's word, as its titles, subjects and notes write it.
 fn never_zeugma(answer: &Value, what: &str) {
     assert!(!answer.to_string().contains("Zeugma"), "{what}: {answer}");
@@ -2528,6 +2603,8 @@ fn health_never_reaches_an_agent() {
         ("add_supply", json!({ "fields": { "name": "" } }), Refused),
         ("update_supply", json!({ "supply": "none-such", "fields": { "name": "Nothing" } }), Refused),
         ("supply_stock", json!({ "supply": "none-such", "kind": "count", "quantity": 1 }), Refused),
+        // Each field by name too (projects-resume), unified with `fields`.
+        ("update_project", json!({ "project": "none-such", "outcome": "Done." }), Refused),
         ("unlink", json!({ "from": "sioul:task/none-such", "to": "sioul:project/none-such" }), Refused),
         // Bookmarks live in the sealed store, which this home does not keep: refused, saying so (read whole in tests/bookmarks.rs).
         ("bookmarks", json!({}), Refused),

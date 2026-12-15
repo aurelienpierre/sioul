@@ -652,6 +652,8 @@ impl Desk {
         settings.capacity = sioul_core::capacity::gather(&loaded.tasks, &sessions, &settings, &s.config.planning, &own, &now).planning;
         // As the window plans: a task that prepares an appointment gone waits for a date (`pairs`).
         settings.appointments = Some(sioul_core::pairs::appointments_here(&loaded.events, now.time_zone()));
+        // As the window plans: today's order as first planned, in a steady plan (docs/tasks.md).
+        settings.kept = today.kept_for(&s.config.planning);
         let plan = plan::plan(&loaded.tasks, now.date(), &settings, &spent, &today.aside);
         let filter = Filter { quiet: situation.quiet_tasks(), ..Filter::default() };
         let seen: Vec<sioul_core::agenda::EventRef> = loaded.events.iter().filter(|e| consent.allows(&links::event_uri(&e.uid))).cloned().collect();
@@ -1676,9 +1678,12 @@ pub fn list_projects(s: &Session, args: &Args) -> Result<Answer, String> {
     let loaded = Loaded::read(&s.config);
     let entries = timereport::entries(&timelog::sessions(), &loaded.tasks, &loaded.projects, &sioul_core::zone::current());
     let consent = access::of(s, &loaded);
+    // The plan as the window makes it: a project waits when its open tasks all wait, and its
+    // page names its one next step (`projectview::Standing`).
+    let desk = Desk::read(s);
     let Some(id) = id else {
         // Only the projects open to agents; the others counted, never named.
-        let mut rows = projectview::rows(&loaded, &entries, &loaded.projects);
+        let mut rows = projectview::rows(&loaded, &entries, &loaded.projects, Some(&desk.plan));
         let before = rows.len();
         rows.retain(|r| consent.is_open(&r.id));
         let closed = before - rows.len();
@@ -1738,13 +1743,32 @@ pub fn list_projects(s: &Session, args: &Args) -> Result<Answer, String> {
     // Its mail as the Porch takes it: never what it sets aside (`porch::Gate`).
     let now = Timestamp::now().as_second();
     let gate = porch::Gate::load(&s.config, now);
-    let mut page = projectview::view(&loaded, project, &entries, &invoice::all_in(&invoice::folder()), s.config.invoice.rate, now, &s.tr, &gate);
+    let mut page = projectview::view(&loaded, project, &entries, &invoice::all_in(&invoice::folder()), s.config.invoice.rate, now, &s.tr, &gate, Some(&desk.plan));
     // On its line of time, what is also in a closed project (a task in two, a
     // conversation in two): left out, counted.
     let world = loaded.world();
     let before = page.moments.len();
     page.moments.retain(|m| m.uri.is_empty() || access::allows(&consent, &world, &m.uri));
-    let closed = before - page.moments.len();
+    let mut closed = before - page.moments.len();
+    // Where things stand, the same way: what is kept from agents left out and counted; a
+    // task waited for that is kept, not named.
+    let allowed = |uri: &str| uri.is_empty() || access::allows(&consent, &world, uri);
+    let standing = &mut page.standing;
+    for slot in [&mut standing.next, &mut standing.blocker, &mut standing.next_date, &mut standing.record] {
+        if slot.as_ref().is_some_and(|named| !allowed(&named.uri)) {
+            *slot = None;
+            closed += 1;
+        }
+    }
+    if let Some(blocker) = standing.blocker.as_mut()
+        && !allowed(&blocker.about)
+    {
+        blocker.detail = s.tr.text("project-blocker-other", None);
+        blocker.about.clear();
+    }
+    let others = standing.others.len();
+    standing.others.retain(|other| allowed(&other.uri));
+    closed += others - standing.others.len();
     // Its mail as everywhere else: subjects masked, hostile mail unnamed; in the lines and in the data.
     let shield = Shield::of(&s.config);
     for moment in page.moments.iter_mut().filter(|m| m.kind == "mail") {
@@ -1758,6 +1782,7 @@ pub fn list_projects(s: &Session, args: &Args) -> Result<Answer, String> {
     }
     counts.extend([&page.time, &page.unbilled].into_iter().filter(|l| !l.is_empty()).cloned());
     lines.push(format!("  {}", counts.join(" · ")));
+    lines.extend(standing_lines(s, &page.standing));
     for (coming, title) in [(true, "project-coming"), (false, "project-before")] {
         let moments: Vec<&projectview::Moment> = page.moments.iter().filter(|m| m.coming == coming).take(40).collect();
         if moments.is_empty() {
@@ -1774,6 +1799,33 @@ pub fn list_projects(s: &Session, args: &Args) -> Result<Answer, String> {
     let mut data = serde_json::to_value(&page).unwrap_or(Value::Null);
     data["kept_from_agents"] = json!(closed);
     Ok(Answer { text: self::rows(&lines), data })
+}
+
+/// Where things stand, in the window's words, each named thing with its
+/// address: what should be true when it is done, the next step, what it
+/// waits for, the next date, its main note or file.
+fn standing_lines(s: &Session, standing: &projectview::Standing) -> Vec<String> {
+    let mut lines = vec![String::new(), s.tr.text("project-standing", None)];
+    let address = |named: &projectview::Named| if named.uri.is_empty() { String::new() } else { format!("  <{}>", named.uri) };
+    let said = |parts: &[&str]| parts.iter().filter(|p| !p.is_empty()).copied().collect::<Vec<_>>().join(" · ");
+    if !standing.outcome.is_empty() {
+        lines.push(format!("  {}: {}", s.tr.text("project-outcome", None), standing.outcome));
+    }
+    match &standing.next {
+        Some(next) => lines.push(format!("  {}: {}{}", s.tr.text("project-next", None), next.title, address(next))),
+        None => lines.push(format!("  {}: {}", s.tr.text("project-next", None), s.tr.text("project-next-none", None))),
+    }
+    if let Some(blocker) = &standing.blocker {
+        lines.push(format!("  {}: {}{}", s.tr.text("project-blocker", None), said(&[blocker.title.as_str(), blocker.detail.as_str()]), address(blocker)));
+    }
+    if let Some(date) = &standing.next_date {
+        lines.push(format!("  {}: {}{}", s.tr.text("project-next-date", None), said(&[date.date.as_str(), date.title.as_str(), date.detail.as_str()]), address(date)));
+    }
+    if let Some(record) = &standing.record {
+        let place = if record.uri.is_empty() { format!("  ({})", record.key) } else { address(record) };
+        lines.push(format!("  {}: {}{place}", s.tr.text("project-record", None), said(&[record.title.as_str(), record.detail.as_str()])));
+    }
+    lines
 }
 
 /// "No task open", "One task open", "3 tasks open".

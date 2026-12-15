@@ -242,6 +242,8 @@ pub fn redact(loaded: &mut Loaded, consent: &Consent) {
         project.client = None;
         project.files.clear();
         project.routes.clear();
+        // Where things stand, said by hand: its words too.
+        (project.outcome, project.waiting_for, project.look_again, project.record) = (None, None, None, None);
     }
 }
 

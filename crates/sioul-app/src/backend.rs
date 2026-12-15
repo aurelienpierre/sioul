@@ -1645,6 +1645,11 @@ pub mod qobject {
         #[qinvokable]
         fn set_weather(self: Pin<&mut Sioul>, weather: &QString);
 
+        /// Plan again, in a steady plan: today's order forgotten and kept
+        /// again from the plan made now (`work::plan_again`).
+        #[qinvokable]
+        fn plan_again(self: Pin<&mut Sioul>);
+
         /// Deletes a task after ten seconds to undo.
         #[qinvokable]
         fn delete_task(self: Pin<&mut Sioul>, uid: &QString);
@@ -8555,6 +8560,10 @@ impl qobject::Sioul {
 
     fn not_now(self: Pin<&mut Self>, uid: &QString) {
         work::not_now(&self.qt_thread(), &self.shared(), &uid.to_string());
+    }
+
+    fn plan_again(self: Pin<&mut Self>) {
+        work::plan_again(&self.qt_thread(), &self.shared());
     }
 
     fn set_weather(self: Pin<&mut Self>, weather: &QString) {

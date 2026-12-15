@@ -128,6 +128,41 @@ pub struct Project {
     /// model that does not read is left out, never the whole file.
     #[serde(rename = "model", default, deserialize_with = "models_of")]
     pub models: Vec<Model>,
+    /// What should be true when it is done (`outcome`): one optional line,
+    /// the first of "Where things stand" on its page; unsaid when its title
+    /// says it already. Read leniently, as every key below: a value of
+    /// another type than text is read as its text, never the whole file
+    /// lost.
+    #[serde(default, deserialize_with = "text_of")]
+    pub outcome: Option<String>,
+    /// What it waits for, said by hand where none of its tasks says it
+    /// (`waiting_for`): "The landlord's answer". Its tasks say it first
+    /// (`projectview::Standing`).
+    #[serde(default, deserialize_with = "text_of")]
+    pub waiting_for: Option<String>,
+    /// When to look at it again (`look_again`), a local date
+    /// ("2026-12-20"): the person's own date, beside what it waits for.
+    #[serde(default, deserialize_with = "text_of")]
+    pub look_again: Option<String>,
+    /// Its main note or file (`record`): a path in the notes folder
+    /// ("Housing/lease.md", a folder ending in "/"), or a whole path on this
+    /// device; shown first on its page. Its other files are `files`.
+    #[serde(default, deserialize_with = "text_of")]
+    pub record: Option<String>,
+}
+
+/// A key's text, whatever TOML type it was written in (a date written bare,
+/// `look_again = 2026-12-20`, a number): never a file that no longer reads
+/// for one value written by hand. Empty text reads as unsaid.
+fn text_of<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Option<String>, D::Error> {
+    let text = match toml::Value::deserialize(deserializer)? {
+        toml::Value::String(text) => Some(text),
+        toml::Value::Datetime(date) => Some(date.to_string()),
+        toml::Value::Integer(n) => Some(n.to_string()),
+        toml::Value::Float(n) => Some(n.to_string()),
+        toml::Value::Boolean(_) | toml::Value::Array(_) | toml::Value::Table(_) => None,
+    };
+    Ok(text.map(|text| text.trim().to_string()).filter(|text| !text.is_empty()))
 }
 
 /// The business days a new model's form is filled with
@@ -230,6 +265,37 @@ impl Project {
     pub fn said_area(&self) -> Option<Area> {
         self.area_of()
     }
+
+    /// The day to look at it again (`look_again`), when it reads as a date;
+    /// a date and time written bare reads as its day.
+    pub fn look_again_on(&self) -> Option<jiff::civil::Date> {
+        self.look_again.as_deref().and_then(day_of)
+    }
+}
+
+/// Whether a path names a place by itself rather than one within the notes
+/// folder, read the same on every system: rooted (`/`, `\`), with a drive
+/// (`C:`, `C:foo`) or a Windows prefix (`\\server\share`, `\\?\`).
+/// `Path::is_absolute` alone says no to `/etc/hosts` on Windows (no drive),
+/// and to `C:\x` elsewhere (a plain name there).
+pub fn names_its_own_place(path: &str) -> bool {
+    use std::path::Component;
+    let path = path.trim();
+    let given = Path::new(path);
+    let drive = path.as_bytes().get(..2).is_some_and(|b| b[0].is_ascii_alphabetic() && b[1] == b':');
+    path.starts_with(['/', '\\']) || drive || given.has_root() || given.is_absolute() || given.components().any(|c| matches!(c, Component::Prefix(_) | Component::RootDir))
+}
+
+/// Whether a path climbs out of where it starts: a `..` between either
+/// separator, on every system.
+pub fn climbs_out(path: &str) -> bool {
+    path.split(['/', '\\']).any(|part| part.trim() == "..") || Path::new(path).components().any(|c| matches!(c, std::path::Component::ParentDir))
+}
+
+/// A local date's day ("2026-12-20", or the day of "2026-12-20T09:00:00").
+pub fn day_of(text: &str) -> Option<jiff::civil::Date> {
+    let text = text.trim();
+    text.get(..10).unwrap_or(text).parse().ok()
 }
 
 /// Where a project stands (`Project::state`): open and waiting are current,
@@ -490,6 +556,22 @@ pub struct ProjectEdit {
     /// Open to AI agents; unsaid (a form that does not show it), the file's value stays.
     #[serde(default)]
     pub ai: Option<bool>,
+    /// What should be true when it is done, "" for unsaid (`Project::outcome`).
+    /// Absent (a form or an agent that does not give it), the file's stays;
+    /// so for the three below.
+    #[serde(default)]
+    pub outcome: Option<String>,
+    /// What it waits for, said by hand; "" for nothing.
+    #[serde(default)]
+    pub waiting_for: Option<String>,
+    /// When to look at it again, "2026-12-20"; "" for no day. Anything else
+    /// is refused, nothing written (`save_project`).
+    #[serde(default)]
+    pub look_again: Option<String>,
+    /// Its main note or file: a path in the notes folder, or a whole path on
+    /// this device; "" for none (`Project::record`).
+    #[serde(default)]
+    pub record: Option<String>,
 }
 
 impl ProjectEdit {
@@ -505,7 +587,39 @@ impl ProjectEdit {
             budget: project.budget.clone().unwrap_or_default(),
             area: area_words(project.area.as_deref()),
             ai: Some(project.ai),
+            outcome: Some(project.outcome.clone().unwrap_or_default()),
+            waiting_for: Some(project.waiting_for.clone().unwrap_or_default()),
+            look_again: Some(project.look_again.clone().unwrap_or_default()),
+            record: Some(project.record.clone().unwrap_or_default()),
         }
+    }
+}
+
+/// One line of text as a project's keys keep it: its lines joined by a
+/// space, trimmed.
+fn one_line(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// A key of text written as the form or an agent says it: none, nothing
+/// written; "", taken out; the same text as the file's, left as it is (its
+/// line's comment kept); else written.
+fn put_text(project: &mut Table, key: &str, text: Option<&str>) {
+    let Some(text) = text else { return };
+    // Lines joined, except for a path, which is kept as typed but for its ends.
+    let text = if key == "record" { text.trim().to_string() } else { one_line(text) };
+    if text.is_empty() {
+        project.remove(key);
+    } else if project.get(key).and_then(Item::as_str) != Some(text.as_str()) {
+        project[key] = toml_edit::value(text);
+    }
+}
+
+/// A day to look again as asked: "" or a date; anything else refused.
+fn look_again_checked(asked: Option<&str>) -> Result<(), String> {
+    match asked.map(str::trim).filter(|d| !d.is_empty()) {
+        Some(day) if day_of(day).is_none() || day.len() != 10 => Err(format!("“{day}” is no date: a day to look again is written as 2026-12-20.")),
+        _ => Ok(()),
     }
 }
 
@@ -594,6 +708,7 @@ fn entry_mut<'d>(doc: &'d mut DocumentMut, id: &str) -> Option<&'d mut Table> {
 /// `id` is made from its title. Returns its id. `file` is the notes folder's
 /// projects' file (`file_in`): a file not there yet is made.
 pub fn save_project(file: &Path, id: &str, edit: &ProjectEdit) -> Result<String, String> {
+    look_again_checked(edit.look_again.as_deref())?;
     // Read, changed and written under the file's lock, which the sharing takes too.
     crate::filelock::with_lock(file, || {
         use toml_edit::{ArrayOfTables, value};
@@ -644,6 +759,13 @@ pub fn save_project(file: &Path, id: &str, edit: &ProjectEdit) -> Result<String,
         } else {
             project.remove("rate");
         }
+        // Where things stand, said by hand: only what the form or the agent gives.
+        put_text(project, "outcome", edit.outcome.as_deref());
+        put_text(project, "waiting_for", edit.waiting_for.as_deref());
+        put_text(project, "look_again", edit.look_again.as_deref());
+        // A note's address ("sioul:note/Housing/lease.md", a chooser's) is written as its path.
+        let record = edit.record.as_deref().map(|r| crate::notes::path_of(r.trim()).unwrap_or_else(|| r.to_string()));
+        put_text(project, "record", record.as_deref());
         // A new project opens to agents unless its form says otherwise (since
         // 0.5.2); one written before keeps what its file says.
         if let Some(open) = edit.ai.or(new.then_some(true)) {
@@ -1562,6 +1684,77 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         dir
+    }
+
+    /// Where things stand, said by hand (B48, 3 December 2026): what should
+    /// be true when it is done, what it waits for, the day to look again and
+    /// its main note or file are read leniently (a date written bare, a
+    /// number), and written only as the form or an agent gives them, each
+    /// alone, the rest of the record and its comments kept; given empty,
+    /// taken out; a day that is no date is refused, nothing written.
+    #[test]
+    fn where_things_stand_said_by_hand_is_read_and_written() {
+        let dir = scratch("project-standing");
+        let file = dir.join(FILE);
+        std::fs::write(&file, "[[project]]\nid = \"lease\"\ntitle = \"New lease\"\nstatus = \"waiting\"\nlook_again = 2027-01-15\nfiles = [\"Housing/\"]\n\n[[project]]\nid = \"choir\"\ntitle = \"Choir\"\noutcome = 12\nrecord = true\nwaiting_for = \"The conductor's list\" # asked in May\n").unwrap();
+        let of = |id: &str| ProjectStore::load(&dir).unwrap().get(id).unwrap().clone();
+        let lease = of("lease");
+        assert_eq!((lease.look_again.as_deref(), lease.look_again_on()), (Some("2027-01-15"), Some(jiff::civil::date(2027, 1, 15))), "a date written bare");
+        assert_eq!((lease.outcome.clone(), lease.waiting_for.clone(), lease.record.clone()), (None, None, None));
+        let choir = of("choir");
+        assert_eq!((choir.outcome.as_deref(), choir.record.as_deref()), (Some("12"), None), "read leniently, never the whole file lost");
+        // Said in the form: each written, its lines joined.
+        let said = ProjectEdit {
+            outcome: Some("The new lease is signed\nand the deposit is back.".into()),
+            waiting_for: Some("The landlord's answer".into()),
+            look_again: Some("2027-01-20".into()),
+            record: Some(" Housing/lease.md ".into()),
+            ..ProjectEdit::of(&lease)
+        };
+        save_project(&file, "lease", &said).unwrap();
+        let lease = of("lease");
+        assert_eq!(lease.outcome.as_deref(), Some("The new lease is signed and the deposit is back."));
+        assert_eq!((lease.waiting_for.as_deref(), lease.look_again.as_deref(), lease.record.as_deref()), (Some("The landlord's answer"), Some("2027-01-20"), Some("Housing/lease.md")));
+        assert_eq!((lease.files.clone(), lease.state()), (vec!["Housing/".to_string()], State::Waiting), "its other files and its state as they were");
+        // A note's address, as the chooser gives it: written as its path.
+        save_project(&file, "lease", &ProjectEdit { record: Some("sioul:note/Housing/lease%20signed.md".into()), ..ProjectEdit::of(&lease) }).unwrap();
+        assert_eq!(of("lease").record.as_deref(), Some("Housing/lease signed.md"));
+        let lease = of("lease");
+        // Not given (an older form, an agent changing one field): the file's stay.
+        save_project(&file, "lease", &ProjectEdit { title: "Lease".into(), outcome: None, waiting_for: None, look_again: None, record: None, ..ProjectEdit::of(&lease) }).unwrap();
+        assert_eq!((of("lease").title, of("lease").waiting_for), ("Lease".to_string(), Some("The landlord's answer".to_string())));
+        // Given empty: taken out.
+        save_project(&file, "lease", &ProjectEdit { waiting_for: Some(String::new()), look_again: Some(" ".into()), ..ProjectEdit::of(&of("lease")) }).unwrap();
+        let text = std::fs::read_to_string(&file).unwrap();
+        assert!(!text.contains("waiting_for = \"The landlord") && !text.contains("look_again"), "{text}");
+        // A day that is no date: refused, nothing written.
+        for wrong in ["next week", "2027-02-30", "2027-01-20T09:00"] {
+            assert!(save_project(&file, "lease", &ProjectEdit { look_again: Some(wrong.into()), title: "Changed".into(), ..ProjectEdit::of(&of("lease")) }).is_err(), "{wrong}");
+        }
+        assert_eq!(of("lease").title, "Lease");
+        // The same words as the file's: its line and its comment kept.
+        save_project(&file, "choir", &ProjectEdit { title: "Choir 2027".into(), ..ProjectEdit::of(&of("choir")) }).unwrap();
+        let text = std::fs::read_to_string(&file).unwrap();
+        assert!(text.contains("waiting_for = \"The conductor's list\" # asked in May"), "{text}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A main note named by an agent stays in the notes folder on every
+    /// system (review of CI 49193491530: `/etc/hosts` has no drive, so
+    /// Windows' `is_absolute` let it through): rooted, with a drive or a
+    /// prefix, or climbing out with `..`, by either separator, it names its
+    /// own place or climbs out; a path in the folder does neither.
+    #[test]
+    fn a_path_names_its_own_place_on_every_system() {
+        for own in ["/etc/hosts", "\\etc\\hosts", "C:\\Windows\\win.ini", "c:/Windows/win.ini", "C:notes.md", "\\\\server\\share\\x", "\\\\?\\C:\\x", "//server/share/x"] {
+            assert!(names_its_own_place(own), "{own}");
+        }
+        for out in ["..\\x", "../x", "Housing/../../x", "Housing\\..\\..\\x", " .. /x"] {
+            assert!(climbs_out(out), "{out}");
+        }
+        for inside in ["Housing/lease.md", "Housing\\lease.md", "lease.md", "Garden/", "./notes/x.md", "a..b.md"] {
+            assert!(!names_its_own_place(inside) && !climbs_out(inside), "{inside}");
+        }
     }
 
     /// A project is what its record says, whatever its client (decided

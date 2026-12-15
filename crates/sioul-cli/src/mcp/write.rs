@@ -184,6 +184,7 @@ pub(super) const AGENT_EDITABLE: &[(&str, Takes, &str)] = &[
     ("mail.threads", Takes::Bool, "Whether folders show mail by conversation."),
     ("tasks.estimate", Takes::Whole(1, 600), "The minutes counted for a task without an estimate."),
     ("planning.window_days", Takes::Whole(14, 90), "How many past days the planning learns from."),
+    ("planning.pace", Takes::OneOf(&["adaptive", "steady"]), "Whether the plan follows each change at once (adaptive) or keeps today's order as first planned (steady); it moves nothing in the agenda and reaches no one."),
     ("agenda.day_start", Takes::Whole(0, 23), "The hour the day planning opens on."),
     ("agenda.between", Takes::Whole(0, 240), "The minutes kept between two events."),
     ("agenda.new_event", Takes::Whole(5, 1440), "The minutes a new event lasts."),
@@ -763,6 +764,94 @@ pub fn set_project_state(s: &Session, args: &Args) -> Result<Answer, String> {
     let line = s.say("agent-project-state", &[("project", one_line(&project.title)), ("state", words.to_lowercase())]);
     super::items::say_in_window(line.clone(), vec![sioul_core::agentwrites::FileChange::of(&file, before)]);
     Ok(Answer { text: format!("{line} Sioul's window says so, with Undo. Its open tasks are left as they are."), data: json!({ "project": project.id, "state": state.id(), "changed": true }) })
+}
+
+/// A project's own fields changed, only when the person asks (the tool's
+/// description says so; docs/ai.md): one open to agents and not archived,
+/// in place in the projects' file as its form writes it
+/// (`projects::save_project`), each field given alone, the others kept, ""
+/// taking one out. Where it stands is `set_project_state`'s; whether agents
+/// may read it is the person's alone. Its main note is one the agent may read
+/// now: naming a note kept from agents never makes it readable. Said in the
+/// window with Undo.
+pub fn update_project(s: &Session, args: &Args) -> Result<Answer, String> {
+    use sioul_core::projects::{self, KINDS, ProjectEdit, State};
+    let id = args.needed("project")?;
+    let loaded = Loaded::read(&s.config);
+    let consent = access::of(s, &loaded);
+    let project = loaded.projects.iter().find(|p| p.id == id).ok_or_else(|| format!("No project “{}”: list_projects gives their ids.", one_line(&id)))?;
+    if !consent.is_open(&project.id) {
+        return Err(access::closed_project(&project.id));
+    }
+    if project.state() == State::Archived {
+        return Err(format!("“{}” is archived, read-only: it is reopened first (set_project_state), when the person asks.", one_line(&project.title)));
+    }
+    let mut edit = ProjectEdit::of(project);
+    let mut changed: Vec<&str> = Vec::new();
+    // A text given, on one line: "" takes it out; absent, as it is.
+    let given = |name: &str| -> Result<Option<String>, String> { if args.has(name) { Ok(Some(args.line(name)?.unwrap_or_default())) } else { Ok(None) } };
+    if let Some(title) = given("title")? {
+        if title.is_empty() {
+            return Err(s.tr.text("project-no-title", None));
+        }
+        edit.title = title;
+        changed.push("title");
+    }
+    if let Some(outcome) = given("outcome")? {
+        edit.outcome = Some(outcome);
+        changed.push("outcome");
+    }
+    if let Some(waiting) = given("waiting_for")? {
+        edit.waiting_for = Some(waiting);
+        changed.push("waiting_for");
+    }
+    if args.has("look_again") {
+        edit.look_again = Some(args.date("look_again")?.map(|day| day.to_string()).unwrap_or_default());
+        changed.push("look_again");
+    }
+    if let Some(record) = given("record")? {
+        let path = notes::path_of(&record).unwrap_or(record);
+        // A note of the notes folder the agent may read now, never a place of its own (rooted, a
+        // drive, a prefix, on every system) nor a way out of the folder.
+        if !path.is_empty() && (projects::names_its_own_place(&path) || projects::climbs_out(&path) || !consent.allows_note(&path)) {
+            return Err(format!("“{}” cannot be its main note: name a note of the notes folder open to agents (search_notes gives their addresses).", one_line(&path)));
+        }
+        edit.record = Some(path);
+        changed.push("record");
+    }
+    if args.has("for_client") {
+        edit.kind = if args.flag("for_client")? { "project".into() } else { String::new() };
+        changed.push("for_client");
+    }
+    if let Some(client) = given("client")? {
+        edit.client = client;
+        changed.push("client");
+    }
+    if args.has("rate") {
+        edit.rate = args.decimal("rate", 0.0, 100_000.0)?.unwrap_or(0.0);
+        changed.push("rate");
+    }
+    if let Some(budget) = given("budget")? {
+        edit.budget = budget;
+        changed.push("budget");
+    }
+    if args.has("area") {
+        let asked = args.list("area")?;
+        if let Some(wrong) = asked.iter().find(|word| !KINDS.contains(&word.as_str())) {
+            return Err(format!("“area” takes work, admin and personal, any of them; not “{}”.", one_line(wrong)));
+        }
+        edit.area = KINDS.iter().filter(|kind| asked.iter().any(|word| word == *kind)).copied().collect::<Vec<_>>().join("+");
+        changed.push("area");
+    }
+    if changed.is_empty() {
+        return Err("Nothing to change: give at least one of title, outcome, waiting_for, look_again, record, for_client, client, rate, budget, area.".into());
+    }
+    let file = s.config.records_root().map(|root| projects::file_in(&root)).ok_or_else(|| s.tr.text("error-no-store", None))?;
+    let before = crate::files::read_to_string(&file).ok();
+    projects::save_project(&file, &project.id, &edit)?;
+    let line = s.say("agent-project-changed", &[("project", one_line(&edit.title)), ("fields", changed.join(", "))]);
+    super::items::say_in_window(line.clone(), vec![FileChange::of(&file, before)]);
+    Ok(Answer { text: format!("{line} Sioul's window says so, with Undo. list_projects with its id gives where it stands now."), data: json!({ "project": project.id, "changed": changed }) })
 }
 
 pub fn complete_task(s: &Session, args: &Args) -> Result<Answer, String> {

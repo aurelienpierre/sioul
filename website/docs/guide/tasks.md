@@ -324,6 +324,7 @@ A task tagged `joy` is offered under **If you want**, never proposed as the next
 - **The days**: each task goes into the first days with room. The room is your hours, each kind for its own tasks: working hours for work, hours for your admin for your admin; leisure has no hours, so what is only for leisure takes no room and waits for none ([Hours](hours.md)). Events are taken out of it, with their **Before** and **After**, and five minutes before and after each; not an event marked free in its calendar (shown as available), nor an invitation you declined, which still show in the agenda; each step leaves five minutes after it. A task's own **Before** and **After** take room with it. Your meals, naps and night are kept free too ([Health](health.md#meals-rest-and-sleep)). A step of up to an hour is never cut; a longer one is cut into parts of a quarter of an hour at least. A task with a **Before** or an **After** is never cut: it goes whole on a day whose room holds it, or gets a day of its own. Without any hours set, the room is Monday to Friday, 9:00 to 17:00. Each task takes its corrected length ([How long things take](time.md#how-long-things-take)), and each day keeps some time free for steps running long, and half an hour for you. Today's room starts now, and haze or fog make it smaller. Days off, and today once closed, have none.
 - **Your dates stay yours.** The days the plan gives are worked out again each time, and never written into your tasks. Only what you set is kept: a day to start, a date asked, an order, and the times you pin tasks to, as events in your calendar.
 - **Always up to date**: the plan is made again at once whenever something it depends on changes (a task, its estimate or the time noted for it, an event, a meal or the night, your hours or days off, the day's weather, **Work done for today**, what your other devices or a sync bring), as well as when Sioul starts, every twelve hours and at midnight.
+- **Adaptive or steady**, in the Tasks ⚙, **How the plan follows changes**. *Adaptive*, unless you change it, is the plan above, made again at each change. *Steady* keeps today's order as it was first planned, on every device: a new task, a date that moves or a step running long change the days after, not today's order. Only a step that must start today for its date to hold comes before it; a step done, put off with **Not now**, or waiting leaves its place. Now then says "Today's order stays as it was first planned.", with **Plan again**, which plans today anew from now. Tomorrow starts afresh.
 - **When a date will not hold**, the task says so once: "At this pace, the plan ends after 30 October. Doing it sooner, making it smaller or handing it over would keep the date." Near a date asked, Now says how much fits: "Until Wednesday 7 October: about 30 min of steps, 3 h of room."
 
 A reminder comes, once, two working days before a date asked (**Dates asked: working days before**, in Settings ▸ Reminders), and when a wait is over (**A wait over**, in the Tasks ⚙). A computer tells these two while Sioul is open or, if you ask, with its window closed, and a tablet tells them too; a phone does not, and its card on the home screen lists them instead ([Settings](settings.md#reminders)).
@@ -388,7 +389,8 @@ The ⚙ at the top of the page:
     - **Start from**: *As now*, *Lighter* or *Much lighter*;
     - **Days learned from**: 28 unless you change it, from 14 to 90;
     - **Even days**: off unless you turn it on;
-    - **Time for you**: on unless you turn it off.
+    - **Time for you**: on unless you turn it off;
+    - **How the plan follows changes**: *Adaptive* unless you change it, or *Steady* ([The plan](#the-plan)).
 - **What is work** and **What is yours**: the categories that say what a task is for ([Hours](hours.md)).
 - **Code**, last, only where Sioul's own GitHub connector (Sioul 0.1.0 and before) was on: "GitHub now comes as an extension.", with **Enable**, which brings the same tasks into the same list, with the token Sioul already keeps (if that sign-in fails, offline for instance, the extension's **Sign in…** uses that token again). Until then those tasks stay as they are and are no longer refreshed. GitHub's issues and pull requests now come through [its extension](settings.md#extensions), into a list you choose.
 
@@ -454,8 +456,9 @@ Some things must be done before a time, however the day goes: before leaving hom
 - A time passed moves nothing by itself: a task is about that meeting, and which one comes next is yours to say. This is a design rule of Sioul's, not a finding: no study of it turned up.
 - A full view is for managing, so it hides nothing; only the calm tab, Now, follows your hours. A design rule of Sioul's too: fighting a page for the whole picture weighs more than seeing it.
 - Not negotiable is an exception you make, never one Sioul makes for you. The plan judges a day by what you can do, and some things, a child's bag before school, cannot wait for a better day. Its time is taken from that day rather than added to it, so that the day stays as light as it can. A design rule of Sioul's, not a finding.
+- A plan that moves by itself can be a load of its own, and a plan that never moves misleads: the W3C's guidance on cognitive accessibility asks for consistency and for control over when content changes (W3C 2021), so a steady plan is one choice away, and adaptive stays the default. Which one helps whom was not tested.
 
-More in [what the research says](../dev/research.md), findings 6 to 23, 71, 72 and 73.
+More in [what the research says](../dev/research.md), findings 6 to 23, 71, 72, 73 and 99.
 
 ## Compared with other apps {#compared-with-other-apps}
 
@@ -719,6 +722,7 @@ Also checked, with steps at most and no waits: GNOME Evolution, GNOME Endeavour,
 - **Lengths**: each task is laid at its corrected length ([How long things take](time.md#how-long-things-take)); each day keeps as free time the 85th percentile of a seeded simulation of its steps (one effect shared by the day, one per step), at most a third of the day. The simulation is seeded by the date and the tasks, so every device lays the same day.
 - **What a day holds** is replayed from your days each time, never stored: the same record gives the same plan on every device. Its rules, and which numbers are guesses: [What a day holds](../dev/capacity.md).
 - The plan is made again at start, every twelve hours, at midnight, and at once after any change it depends on, off the window's thread.
+- **A steady plan** (`[planning] pace = "steady"`): the first plan of the day keeps the tasks it lays today, in its order (`kept` in `today.toml`, which travels with the rest of today); later plans rank them first in that order, after a task whose latest start is today, then the others as usual. **Plan again** forgets it, and the next plan keeps its own.
 
 ### Security, precisely {#security-precisely}
 

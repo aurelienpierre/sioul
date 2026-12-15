@@ -782,6 +782,12 @@ pub struct PlanningSettings {
     /// Two slots of time for you a day, silent; on when unsaid.
     #[serde(default)]
     pub gain_slots: Option<bool>,
+    /// How the plan follows changes: "adaptive" (unsaid), each change
+    /// followed at once; "steady", today's order kept as first planned until
+    /// the person plans again (`steady`, `today::Today::kept`, docs/tasks.md,
+    /// "A steady plan"). An older Sioul ignores the key.
+    #[serde(default)]
+    pub pace: Option<String>,
 }
 
 impl PlanningSettings {
@@ -795,6 +801,11 @@ impl PlanningSettings {
 
     pub fn gain_slots(&self) -> bool {
         self.gain_slots.unwrap_or(true)
+    }
+
+    /// A steady plan (`pace = "steady"`): today's order kept as first planned.
+    pub fn steady(&self) -> bool {
+        self.pace.as_deref().is_some_and(|pace| pace.trim().eq_ignore_ascii_case("steady"))
     }
 }
 
