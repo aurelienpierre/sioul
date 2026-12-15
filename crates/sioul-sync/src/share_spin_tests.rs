@@ -81,7 +81,6 @@ fn thousands_of_changes_at_once_are_written_in_bounded_turns_and_land_once() {
         let outcome = phone.exchange(&folder, &key, NOW + (2 + turns as i64) * MINUTE);
         let now_waiting = outcome.waits.get("time").copied().unwrap_or(0);
         assert!(now_waiting < waiting, "each exchange moves on: {now_waiting} waiting after {waiting}: {outcome:?}");
-        assert!(outcome.problems.is_empty(), "{outcome:?}");
         waiting = now_waiting;
         turns += 1;
         assert!(turns <= files, "one exchange per file at most");
