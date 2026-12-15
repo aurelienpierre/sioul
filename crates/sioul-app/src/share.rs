@@ -1904,7 +1904,7 @@ pub(crate) fn words_read_now(qt: &QtThread, shared: &Arc<Shared>) -> bool {
     exchange(qt, shared);
     let until = std::time::Instant::now() + std::time::Duration::from_secs(60);
     while std::time::Instant::now() < until {
-        if let Some(read) = LAST.lock().ok().and_then(|l| read_since(l.as_ref(), asked)) {
+        if let Some(read) = LAST_READ.lock().ok().and_then(|l| read_since(*l, asked)) {
             return read;
         }
         std::thread::sleep(std::time::Duration::from_millis(250));
@@ -1912,13 +1912,50 @@ pub(crate) fn words_read_now(qt: &QtThread, shared: &Arc<Shared>) -> bool {
     false
 }
 
-/// Whether the exchange `last` (when it read the folder, what it could not
-/// do) began at or after `asked` and read the shared folder; none while none
-/// has begun since. Notes and papers left unread (Android's "All files
-/// access") say nothing of the other devices' words.
-fn read_since(last: Option<&(i64, Vec<String>)>, asked: i64) -> Option<bool> {
-    let (at, problems) = last?;
-    (*at >= asked).then(|| problems.iter().all(|p| p == "share-files-unreadable"))
+/// The window's last exchange: when it read the folder, and whether it read
+/// every other device's words (`words_read`); none before one ran.
+static LAST_READ: Mutex<Option<(i64, bool)>> = Mutex::new(None);
+
+/// Whether the exchange `last` (when it read the folder, and whether it read
+/// the other devices' words) began at or after `asked`; none while none has
+/// begun since.
+fn read_since(last: Option<(i64, bool)>, asked: i64) -> Option<bool> {
+    let (at, read) = last?;
+    (at >= asked).then_some(read)
+}
+
+/// Whether an exchange brought what settles your words on forged mail: the
+/// label logs (what "It is genuine" and "It is forged" did, `labels::Vouch`)
+/// or the settings (your words themselves).
+fn brought_words(outcome: &share::Outcome) -> bool {
+    outcome.written.iter().any(|w| w.starts_with(sioul_sync::share::SPAM_LABELS) || w == "config/config.toml")
+}
+
+/// Whether an exchange's answer (`share::exchange`; none: sharing off, no
+/// words to read) read every other device's words: one rule for the
+/// window's exchanges and the phone's step alike (third review, 3).
+pub(crate) fn words_read(exchanged: Option<&Result<share::Outcome, String>>) -> bool {
+    match exchanged {
+        None => true,
+        Some(Ok(outcome)) => !others_unread(&outcome.problems),
+        Some(Err(_)) => false,
+    }
+}
+
+/// Whether an exchange that met `problems` left another device's logs
+/// unread, so that its words on mail are not known here: the folder or its
+/// seal not there, or not this device's (`share-no-seal`,
+/// `share-sealed-otherwise`); another exchange holding the folder
+/// (`share-busy`); another device's records sealed otherwise, put back
+/// older, with a gap or a line that does not read (`share-other-seal`,
+/// `share-other-cut`, `share-other-gap`, `share-other-line`); a file that
+/// does not read or came damaged (`share-unreadable`, `share-damaged`); a part
+/// in a form newer than this Sioul reads (`share-newer`). What is not sent,
+/// or notes and papers left unread (Android's "All files access"), leaves
+/// the words read.
+pub(crate) fn others_unread(problems: &[String]) -> bool {
+    const UNREAD: [&str; 10] = ["share-no-seal", "share-sealed-otherwise", "share-busy", "share-other-seal", "share-other-cut", "share-other-gap", "share-other-line", "share-unreadable", "share-damaged", "share-newer"];
+    problems.iter().any(|p| UNREAD.iter().any(|u| p == u || p.strip_prefix(u).is_some_and(|rest| rest.starts_with(':'))))
 }
 
 /// Who keeps a part of the work among your computers (`sioul_sync::lease`),
@@ -2108,6 +2145,8 @@ fn exchanged(outcome: &share::Outcome, began_ms: i64) {
     crate::devices::exported(outcome);
     // What the others say of legs that are a step's time, kept for the window and `sioul mcp` (part 7).
     let _ = legs_as_steps();
+    supplies_by_rules();
+    following_by_rules();
     // The old files of Sioul's lists out of the notes folder once every device moved; the dated copies after their days.
     crate::storage::tidy();
     if crate::alarms::health_written(outcome) {
@@ -2333,6 +2372,48 @@ pub(crate) fn legs_as_steps() -> bool {
     offered
 }
 
+/// Whether the supplies' compatibility path retires here (row 18 of the
+/// bindings audit, `supplies::compat_retired`): every other device that counts
+/// runs the rules' phase 5, when B.1 and B.2 moved into the engine. No sharing
+/// set up: alone, retired; a sharing whose folder is not here yet: not yet.
+/// Run by the sharing's own job after each exchange, as `legs_as_steps`; its
+/// answer kept for the window, `sioul` and `sioul mcp` (`supplies::say_engine_only`).
+pub(crate) fn supplies_by_rules() -> bool {
+    let retired = match vault() {
+        None => true,
+        Some((_, None)) => false,
+        Some((id, Some((folder, key)))) => share::every_device_runs(&folder, &key, &memory_path(), &id, jiff::Timestamp::now().as_millisecond(), sioul_core::supplies::ENGINE_ONLY_PHASE),
+    };
+    sioul_core::supplies::say_engine_only(retired);
+    retired
+}
+
+/// Whether every other device that counts runs the rules' phase in which
+/// what followed a task or an appointment moved into the engine
+/// (`declare::FOLLOWING`): until then, an older device's module would do again
+/// an act whose Undo you press (a time block ended again: review of
+/// bindings-1, M5), so that Undo is not offered (`following_undo_offered`).
+/// Run by the sharing's own job after each exchange, as `supplies_by_rules`.
+pub(crate) fn following_by_rules() -> bool {
+    let phase = sioul_core::wiring::declare::FOLLOWING;
+    let every = match vault() {
+        None => true,
+        Some((_, None)) => false,
+        Some((id, Some((folder, key)))) => share::every_device_runs(&folder, &key, &memory_path(), &id, jiff::Timestamp::now().as_millisecond(), u32::from(phase)),
+    };
+    sioul_core::wiring::engine::say_every_device_runs(phase, every);
+    every
+}
+
+/// Whether the Undo of an act an older device would do again
+/// (`declare::OLDER_REDOES`) is offered here: no sharing set up (no other
+/// device), or every other device runs the phase that moved it into the engine.
+pub(crate) fn following_undo_offered(act: &str) -> bool {
+    !sioul_core::wiring::declare::OLDER_REDOES.contains(&act)
+        || sioul_sync::share::Here::load(&sioul_core::config::state_dir()).id.is_empty()
+        || sioul_core::wiring::engine::every_device_runs_here(sioul_core::wiring::declare::FOLLOWING)
+}
+
 /// Whether mail's filters may fold into the rules' list here: every other
 /// device that counts runs the rules' phase 7 (`share::filters_as_rules`);
 /// no sharing set up, no other Sioul is known here; a sharing whose folder
@@ -2416,7 +2497,7 @@ fn rebuild_then<T>(files: &[&str], then: impl FnOnce() -> T) -> Result<T, String
 /// comes at the sync app's own pace, later, and doubts say so meanwhile.
 /// Each is asked; one not installed hears nothing. Add others the same way,
 /// with the source that shows their receiver (and its package in the
-/// manifest's <queries>).
+/// manifest's `<queries>`).
 #[cfg(target_os = "android")]
 const CARRIERS: &[(&str, &str, &str)] = &[
     // Murena's eDrive (/e/OS) looks every half hour; its "force scan" receiver
@@ -2768,6 +2849,10 @@ pub(crate) fn exchange_here_within(fetch_first: bool, busy_most: Option<std::tim
     if let Ok(outcome) = &outcome {
         let _after = sioul_core::stages::enter("after the exchange");
         exchanged(outcome, began);
+        // Your words on forged mail, settled by what every device said last (third review, 2).
+        if brought_words(outcome) {
+            crate::spam::settle_vouches();
+        }
         // Sioul keeping the folder itself: what it wrote goes up now; off this
         // thread for a quick exchange ("Taken" pressed: Android waits eight
         // seconds for its answer), the background step waiting for it.
@@ -2916,10 +3001,19 @@ fn exchange_now(qt: &QtThread, shared: &Arc<Shared>) {
         let readable = files_readable();
         let sharing = share::Sharing { folder: &folder, computer: &here.id, key: &key, memory: &memory, files: readable, hurry: Some(&HURRY) };
         let (mut received, mut pending, mut waits, mut no_blob) = (0, 0, String::new(), false);
-        let (written, accounts, problems, sent) = match share::exchange(&sharing, &stores, now.as_millisecond()) {
+        let answer = share::exchange(&sharing, &stores, now.as_millisecond());
+        // Whether it read every other device's words, for what acts on them by itself (forged mail).
+        if let Ok(mut read) = LAST_READ.lock() {
+            *read = Some((now.as_second(), words_read(Some(&answer))));
+        }
+        let (written, accounts, problems, sent) = match answer {
             Ok(outcome) => {
                 // What it read and wrote, said in this device's entry (docs/database.md, "Devices"); the doses handed.
                 exchanged(&outcome, now.as_millisecond());
+                // Your words on forged mail, settled by what every device said last (third review, 2).
+                if brought_words(&outcome) {
+                    crate::spam::settle_vouches();
+                }
                 // Clients' files: one copy or two, and the move when one is due (`clientfiles`).
                 crate::clientfiles::after_exchange(&qt, &shared, &outcome);
                 // A draft changed here and replaced whole by another device's later version is said.
@@ -4346,10 +4440,39 @@ mod tests {
     fn words_are_read_by_an_exchange_begun_since() {
         let asked = 1_791_360_000;
         assert_eq!(read_since(None, asked), None, "none yet: waited for");
-        assert_eq!(read_since(Some(&(asked - 1, Vec::new())), asked), None, "begun before: waited for");
-        assert_eq!(read_since(Some(&(asked, Vec::new())), asked), Some(true));
-        assert_eq!(read_since(Some(&(asked + 5, vec!["share-files-unreadable".to_string()])), asked), Some(true), "notes unread say nothing of the words");
-        assert_eq!(read_since(Some(&(asked + 5, vec!["share-folder-missing: /x".to_string()])), asked), Some(false), "the folder unread: nothing moves");
+        assert_eq!(read_since(Some((asked - 1, true)), asked), None, "begun before: waited for");
+        assert_eq!(read_since(Some((asked, true)), asked), Some(true));
+        assert_eq!(read_since(Some((asked + 5, false)), asked), Some(false), "the words unread: nothing moves");
+    }
+
+    /// Your words on forged mail are settled after an exchange that brought
+    /// label logs or settings, not after one that brought neither (third
+    /// review, 2).
+    #[test]
+    fn words_are_settled_after_an_exchange_that_brought_them() {
+        let brought = |written: &[&str]| brought_words(&share::Outcome { written: written.iter().map(|w| w.to_string()).collect(), ..share::Outcome::default() });
+        assert!(brought(&[sioul_sync::share::SPAM_LABELS]));
+        assert!(brought(&["data/invoices/", "config/config.toml"]));
+        assert!(!brought(&["data/invoices/", sioul_sync::share::SPAM_MOVED]));
+        assert!(!brought(&[]));
+    }
+
+    /// One rule, the window's and the phone's, for whether an exchange read
+    /// the other devices' words (third review, 3): an exchange that went
+    /// through, whatever it could not send; never one whose folder or seal
+    /// was not there, or that left another device's records unread; never
+    /// one that failed. Sharing off: there are none to read.
+    #[test]
+    fn an_exchange_reads_the_words_unless_it_left_a_device_unread() {
+        let met = |problems: &[&str]| Some(Ok(share::Outcome { problems: problems.iter().map(|p| p.to_string()).collect(), ..share::Outcome::default() }));
+        assert!(words_read(None), "sharing off");
+        assert!(words_read(met(&[]).as_ref()));
+        assert!(words_read(met(&["share-files-unreadable", "share-host-full", "share-too-big:notes/a.md"]).as_ref()), "what is not sent, notes unread");
+        for unread in ["share-no-seal", "share-sealed-otherwise", "share-busy", "share-other-seal:desk", "share-other-cut:phone", "share-other-gap:phone", "share-other-line:phone", "share-unreadable:/x", "share-damaged:files/notes/a.md", "share-newer:spam"] {
+            assert!(!words_read(met(&["share-host-full", unread]).as_ref()), "{unread}");
+        }
+        assert!(!others_unread(&["share-busyness".to_string()]), "a code by its whole name");
+        assert!(!words_read(Some(&Err("share-folder-missing".to_string()))), "failed");
     }
 
     /// Sioul's own link to the server beside the sync app, down since it last
@@ -4491,7 +4614,7 @@ mod tests {
     /// time: this device's row has a cell for each time its week has (work
     /// and admin hours set, Health's meals and sleep not), in words, as the
     /// hours say while nothing is said of it; a cell said in the window
-    /// ("at.<time>") is written into the settings and shows at once, marked
+    /// (`"at.<time>"`) is written into the settings and shows at once, marked
     /// as changed; "none" is your word for nothing; "" puts it back; a time
     /// that is none of the five, or words that name no area, are refused in
     /// words, nothing written. Alone, what this device is not for is said to

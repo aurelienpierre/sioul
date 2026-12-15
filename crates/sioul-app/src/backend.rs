@@ -629,11 +629,14 @@ pub mod qobject {
         #[qinvokable]
         fn act(self: Pin<&mut Sioul>, key: &QString, action: &QString, target: &QString);
 
-        /// The folder forged mail of `account` goes into: one of its folders
+        /// The folder usurped mail of `account` goes into: one of its folders
         /// (`name`), or one made under the name typed (`create`). Never made
-        /// by Sioul by itself (docs/porch.md, "Forged mail").
+        /// by Sioul by itself (docs/porch.md, "Forged mail"). Asked while
+        /// choosing Usurped on the message `key` ("" for none): once the
+        /// folder is set, that message is read again, so its card shows the
+        /// folder, and moved there, with Undo.
         #[qinvokable]
-        fn forged_folder(self: Pin<&mut Sioul>, account: &QString, name: &QString, create: bool);
+        fn forged_folder(self: Pin<&mut Sioul>, account: &QString, name: &QString, create: bool, key: &QString);
 
         /// The same act on several messages (a JSON list of keys; a mailbox row's
         /// keys as a list within it, one message), under one "Undo".
@@ -2352,9 +2355,29 @@ pub mod qobject {
         #[qinvokable]
         fn letter_compose(self: &Sioul, before: &QString, form: &QString, body: &QString) -> QString;
 
-        /// A written letter's page rendered into the cache, with its remarks (`writing::preview`): JSON.
+        /// A written letter's page rendered into the cache, with its remarks and
+        /// its attachments read beside the letter `id` (`writing::preview`): JSON.
         #[qinvokable]
-        fn letter_preview(self: &Sioul, source: &QString) -> QString;
+        fn letter_preview(self: &Sioul, id: &QString, source: &QString) -> QString;
+
+        /// A file about to be attached to a letter, or one beside it already
+        /// ("attached:<name>"), looked at with its pages `pages` kept: its
+        /// kind, pages and their sizes against the letter's paper (`writing::look`): JSON.
+        #[qinvokable]
+        fn letter_look(self: &Sioul, id: &QString, source: &QString, url: &QString, pages: &QString) -> QString;
+
+        /// A file attached to the draft `id`: copied beside it with its options,
+        /// the editor's source returned with it listed (`writing::attach`): JSON.
+        #[qinvokable]
+        fn letter_attach(self: Pin<&mut Sioul>, id: &QString, source: &QString, url: &QString, options: &QString) -> QString;
+
+        /// An attachment taken off the draft `id`, its copy removed (`writing::detach`): JSON.
+        #[qinvokable]
+        fn letter_detach(self: Pin<&mut Sioul>, id: &QString, source: &QString, file: &QString) -> QString;
+
+        /// The attachments of the letter `from` copied beside the new draft `id` (`writing::copy_attachments`): JSON.
+        #[qinvokable]
+        fn letter_copy_attachments(self: Pin<&mut Sioul>, from: &QString, id: &QString, source: &QString) -> QString;
 
         /// A letter as the editor opens it: its source, state and PDF (`writing::open`): JSON.
         #[qinvokable]
@@ -5957,13 +5980,14 @@ fn sort_on_server(qt: &QtThread, shared: &Arc<Shared>, account: &Account, new: V
         // Forged mail first, into its folder when the address says so (docs/porch.md, "Forged mail"):
         // never judged as spam, each move said with Undo, which brings it back as your word that it is genuine;
         // only once an exchange asked now read every device's latest words (review of the second build, SF3).
-        let forged = crate::spam::forged_after_fetch(&account, &new, false, || crate::share::words_read_now(&qt, &shared));
+        let forged = crate::spam::forged_after_fetch(&account, &new, false, || crate::share::words_read_now(&qt, &shared)).moved_or_said(&qt);
         if !forged.is_empty() {
             let line = crate::mail::forged_moved_line(&account, &forged);
             let (account, forged) = (account.clone(), forged.clone());
             crate::mail::offer_back(&qt, &shared, line, move |_, _| crate::spam::forged_back(&account, &forged));
         }
-        let moved = forged.len() + crate::spam::after_fetch(&account, &new, false);
+        // What this device moved there that you said since is genuine, elsewhere: back where it came from (third review, 6).
+        let moved = forged.len() + crate::spam::forged_bring_back(&account) + crate::spam::after_fetch(&account, &new, false);
         // Mail's topics: the new mail judged by the topics' table (docs/topics.md, "The model").
         if crate::topics::after_fetch(&account, &new) > 0 {
             crate::mail::show_mail(&qt, &shared);
@@ -6490,19 +6514,12 @@ fn message_view(key: &str, fetched: HashMap<String, Vec<u8>>) -> Option<view::Me
             && (shown.images == "always" || (shown.images == "ask" && shown.images_sender && world.config.mail.images_always_from(&shown.from_address)))
             && crate::faces::network_allows(&world.config);
         shown.unsubscribe = mail::unsubscribe_view(&world.config, &world.senders, &triaged);
-        // Forged: its banner, with its account's folder for forged mail, or the first-time question (docs/porch.md, "Forged mail").
+        // Forged: its banner, who it claims to be and where it comes from (docs/porch.md, "Forged mail").
         let in_folder = shown.role == Some(sioul_core::folders::Role::Forged);
-        shown.forged_folder = located.as_ref().and_then(|(account, _)| account.forged_folder.clone()).unwrap_or_default();
-        shown.forged = view::forged_view(&triaged, &sioul_core::words::Words::of(&world.config), in_folder, tr()).map(|mut banner| {
-            if let Some((account, _)) = &located {
-                let listed = sioul_sync::mailbox::folders(&account.id);
-                banner.account = account.id.clone();
-                banner.folder = account.forged_folder.clone().unwrap_or_default();
-                banner.choices = listed.iter().filter(|f| sioul_core::forged::refused(&listed, &f.name).is_none()).map(|f| (f.name.clone(), f.display.clone())).collect();
-                banner.suggested = sioul_core::forged::suggested(tr());
-            }
-            banner
-        });
+        shown.forged = view::forged_view(&triaged, &sioul_core::words::Words::of(&world.config), in_folder, tr());
+        // Legitimate, usurped or spam: the card's one control, with its account's folder for
+        // usurped mail, or what the first-time question offers (docs/porch.md, "Spam, usurped or legitimate").
+        shown.standing = standing_view(&triaged, shown.role, located.as_ref().map(|(account, _)| account));
         // Sent and not delivered: the delivery report tied to it, which the mark opens (`view::undelivered`).
         if !shown.uri.is_empty() {
             shown.undelivered = view::undelivered(&sioul_core::links::LocalLinks::load(&sioul_core::links::LocalLinks::default_path())).remove(&shown.uri).unwrap_or_default();
@@ -6510,6 +6527,41 @@ fn message_view(key: &str, fetched: HashMap<String, Vec<u8>>) -> Option<view::Me
         Some(shown)
     });
     shown
+}
+
+/// The message at `key` read, off the window's thread, and said to the
+/// window (`message_read`): when it opens, and again once something its card
+/// shows changed (its account's folder for usurped mail chosen).
+pub(crate) fn read_now(qt: &QtThread, shared: &Arc<Shared>, key: String) {
+    // A message that makes the reading fail is one that cannot be read: the pane says so, never waits.
+    let view = std::panic::catch_unwind(|| message_view(&key, HashMap::new())).unwrap_or_default();
+    let (remote, auto) = view.as_ref().map(remote_pictures).unwrap_or_default();
+    let reading = with_sender_contact(view.map_or_else(String::new, |m| json(&m)));
+    // Its sender's picture, as the list's row found it (nothing asked of the web here).
+    let reading = crate::faces::with_face(&reading, shared);
+    let invitation = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| pim::invitation(shared, &key))).unwrap_or_default();
+    let said = (key.clone(), invitation.clone());
+    let _ = qt.queue(move |mut sioul| sioul.as_mut().message_read(QString::from(&key), QString::from(&reading), QString::from(&invitation)));
+    // Its pictures of the network, when they come without asking: the text first, then them.
+    if auto && !remote.is_empty() {
+        pictures_brought(qt, shared, said.0, said.1, &remote);
+    }
+}
+
+/// The card's control of a message (`view::standing_view`): your newest word
+/// on it, its folder's purpose and its lane, with its account's folder for
+/// usurped mail, the folders that could hold it and the name offered.
+fn standing_view(triaged: &sioul_core::porch::Triaged, role: Option<sioul_core::folders::Role>, account: Option<&sioul_core::config::Account>) -> view::StandingView {
+    let word = sioul_core::spam::labels::said_word(&triaged.card);
+    let folder = account.and_then(|a| a.forged_folder.clone()).filter(|f| !f.trim().is_empty()).unwrap_or_default();
+    let mut standing = view::standing_view(word, role, &triaged.lane, &folder, tr());
+    if let Some(account) = account {
+        let listed = sioul_sync::mailbox::folders(&account.id);
+        standing.account = account.id.clone();
+        standing.choices = listed.iter().filter(|f| sioul_core::forged::refused(&listed, &f.name).is_none()).map(|f| (f.name.clone(), f.display.clone())).collect();
+        standing.suggested = sioul_core::forged::suggested(tr());
+    }
+    standing
 }
 
 impl qobject::Sioul {
@@ -6715,21 +6767,7 @@ impl qobject::Sioul {
 
     fn read_message(self: Pin<&mut Self>, key: &QString) {
         let (qt, key, shared) = (self.qt_thread(), key.to_string(), self.shared());
-        crate::spawn_named("backend", move || {
-            // A message that makes the reading fail is one that cannot be read: the pane says so, never waits.
-            let view = std::panic::catch_unwind(|| message_view(&key, HashMap::new())).unwrap_or_default();
-            let (remote, auto) = view.as_ref().map(remote_pictures).unwrap_or_default();
-            let reading = with_sender_contact(view.map_or_else(String::new, |m| json(&m)));
-            // Its sender's picture, as the list's row found it (nothing asked of the web here).
-            let reading = crate::faces::with_face(&reading, &shared);
-            let invitation = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| pim::invitation(&shared, &key))).unwrap_or_default();
-            let said = (key.clone(), invitation.clone());
-            let _ = qt.queue(move |mut sioul| sioul.as_mut().message_read(QString::from(&key), QString::from(&reading), QString::from(&invitation)));
-            // Its pictures of the network, when they come without asking: the text first, then them.
-            if auto && !remote.is_empty() {
-                pictures_brought(&qt, &shared, said.0, said.1, &remote);
-            }
-        });
+        crate::spawn_named("backend", move || read_now(&qt, &shared, key));
     }
 
     fn load_images(self: Pin<&mut Self>, key: &QString, always: bool) {
@@ -7526,8 +7564,8 @@ impl qobject::Sioul {
         mail::act(&self.qt_thread(), &self.shared(), &key.to_string(), &action.to_string(), &target.to_string());
     }
 
-    fn forged_folder(self: Pin<&mut Self>, account: &QString, name: &QString, create: bool) {
-        mail::forged_folder(&self.qt_thread(), &self.shared(), account.to_string(), name.to_string(), create);
+    fn forged_folder(self: Pin<&mut Self>, account: &QString, name: &QString, create: bool, key: &QString) {
+        mail::forged_folder(&self.qt_thread(), &self.shared(), account.to_string(), name.to_string(), create, key.to_string());
     }
 
     fn act_many(self: Pin<&mut Self>, keys: &QString, action: &QString) {
@@ -8945,8 +8983,24 @@ impl qobject::Sioul {
         QString::from(&crate::writing::compose(&before.to_string(), &form.to_string(), &body.to_string()))
     }
 
-    fn letter_preview(&self, source: &QString) -> QString {
-        QString::from(&crate::writing::preview(&source.to_string()))
+    fn letter_preview(&self, id: &QString, source: &QString) -> QString {
+        QString::from(&crate::writing::preview(&id.to_string(), &source.to_string()))
+    }
+
+    fn letter_look(&self, id: &QString, source: &QString, url: &QString, pages: &QString) -> QString {
+        QString::from(&crate::writing::look(&id.to_string(), &source.to_string(), &url.to_string(), &pages.to_string()))
+    }
+
+    fn letter_attach(self: Pin<&mut Self>, id: &QString, source: &QString, url: &QString, options: &QString) -> QString {
+        QString::from(&crate::writing::attach(&id.to_string(), &source.to_string(), &url.to_string(), &options.to_string()))
+    }
+
+    fn letter_detach(self: Pin<&mut Self>, id: &QString, source: &QString, file: &QString) -> QString {
+        QString::from(&crate::writing::detach(&id.to_string(), &source.to_string(), &file.to_string()))
+    }
+
+    fn letter_copy_attachments(self: Pin<&mut Self>, from: &QString, id: &QString, source: &QString) -> QString {
+        QString::from(&crate::writing::copy_attachments(&from.to_string(), &id.to_string(), &source.to_string()))
     }
 
     fn letter_open(&self, id: &QString) -> QString {
@@ -12249,10 +12303,13 @@ mod tests {
         let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
         let backend = std::fs::read_to_string(dir.join("src/backend.rs")).unwrap();
         let start = backend.find("fn read_message(self: Pin<&mut Self>").unwrap();
-        // A thread of its own, named (perf-idle) or not.
-        let spawned = ["std::thread::spawn", "spawn_named("].iter().filter_map(|t| backend[start..].find(t)).min().unwrap();
-        let contact = backend[start..].find("with_sender_contact(").unwrap();
-        assert!(spawned < contact, "the sender's contact found off the window's thread");
+        let body = &backend[start..start + backend[start..].find("\n    }\n").unwrap()];
+        // A thread of its own, named (perf-idle) or not, which reads the message (`read_now`).
+        let spawned = ["std::thread::spawn", "spawn_named("].iter().filter_map(|t| body.find(t)).min().unwrap();
+        assert!(spawned < body.find("read_now(").unwrap(), "the message read off the window's thread");
+        let now = backend.find("pub(crate) fn read_now(").unwrap();
+        let now_body = &backend[now..now + backend[now..].find("\n}\n").unwrap()];
+        assert!(now_body.contains("with_sender_contact("), "the sender's contact found with the message");
         let reader = std::fs::read_to_string(dir.join("qml/Reader.qml")).unwrap();
         let read = reader.find("function onMessageRead(").unwrap();
         let end = read + reader[read..].find("\n        }\n").unwrap();

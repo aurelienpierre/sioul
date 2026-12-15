@@ -222,24 +222,32 @@ impl Dealings {
                 }
             }
         }
-        // Your words, every device's, the newest on each domain (an address at a shared one) deciding.
-        // "It is forged" takes back an earlier word, and says nothing of the domain's other mail
-        // (`Source::of_spam`): neither dealt with nor refused for it (review of the second build, SF2).
-        let mut newest: HashMap<String, (crate::spam::labels::Label, crate::spam::labels::Source, String)> = HashMap::new();
-        for entry in crate::spam::labels::read_all() {
-            let Some(from) = entry.message_id.as_deref().and_then(|id| domain_of_id.get(id)) else { continue };
-            if let Some(key) = dealings.key_of(from) {
-                newest.insert(key, (entry.label, entry.source, from.clone()));
-            }
-        }
-        for (label, source, from) in newest.into_values() {
-            match label {
-                crate::spam::labels::Label::Ham => dealings.with(&from, Dealing::NotSpam),
-                crate::spam::labels::Label::Spam if source.of_spam() => dealings.refuse(&from),
-                crate::spam::labels::Label::Spam => {}
-            }
-        }
+        dealings.take_words(&crate::spam::labels::read_all(), &domain_of_id);
         dealings
+    }
+
+    /// Your words, every device's (`entries`, oldest first), on the domains
+    /// of the messages they name (`domain_of_id`, by bare Message-ID): the
+    /// newest on each domain (an address at a shared one) deciding, Not spam
+    /// dealing with it, Spam refusing it. "It is forged" is a word about one
+    /// forged message, never about the domain's other mail
+    /// (`Source::of_spam`): left out, so that it neither deals with the
+    /// domain nor erases an earlier word on it, a refusal included (third
+    /// review, 8).
+    fn take_words(&mut self, entries: &[crate::spam::labels::Entry], domain_of_id: &HashMap<String, String>) {
+        let mut newest: HashMap<String, (crate::spam::labels::Label, String)> = HashMap::new();
+        for entry in entries.iter().filter(|e| e.source.of_spam()) {
+            let Some(from) = entry.message_id.as_deref().and_then(|id| domain_of_id.get(id)) else { continue };
+            if let Some(key) = self.key_of(from) {
+                newest.insert(key, (entry.label, from.clone()));
+            }
+        }
+        for (label, from) in newest.into_values() {
+            match label {
+                crate::spam::labels::Label::Ham => self.with(&from, Dealing::NotSpam),
+                crate::spam::labels::Label::Spam => self.refuse(&from),
+            }
+        }
     }
 }
 
@@ -343,6 +351,23 @@ pub fn vouched_now(card: &Card, trust: Trust) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Your newest word on a domain decides, Spam refusing it, Not spam
+    /// dealing with it; "It is forged" said later erases neither: it is a
+    /// word about one forged message (third review, 8).
+    #[test]
+    fn it_is_forged_erases_no_word_on_a_domain() {
+        use crate::spam::labels::{Entry, Source};
+        let word = |at: i64, id: &str, source: Source| Entry { at, account: "home".into(), folder: "INBOX".into(), uidvalidity: 1, uid: at as u32, message_id: Some(id.into()), label: source.label(), source };
+        let domain_of_id: HashMap<String, String> = [("a1", "news@refused.example"), ("a2", "promo@refused.example"), ("b1", "hello@kept.example"), ("b2", "fake@kept.example")].iter().map(|(id, from)| (id.to_string(), from.to_string())).collect();
+        let mut dealings = Dealings::default();
+        dealings.take_words(&[word(1, "a1", Source::Junk), word(2, "a2", Source::Forged), word(1, "b1", Source::NotSpam), word(2, "b2", Source::Forged)], &domain_of_id);
+        assert!(dealings.refused.contains("refused.example"), "still refused");
+        assert_eq!(dealings.of("someone@kept.example"), Some(Dealing::NotSpam), "still dealt with");
+        let mut alone = Dealings::default();
+        alone.take_words(&[word(1, "b2", Source::Forged)], &domain_of_id);
+        assert!(alone.is_empty() && alone.refused.is_empty(), "alone, it says nothing of the domain");
+    }
 
     fn card(from: &str) -> Card {
         Card::from_bytes(format!("From: Someone <{from}>\r\nSubject: Hello\r\n\r\nHi.\r\n").as_bytes()).unwrap()

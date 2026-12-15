@@ -13,16 +13,19 @@
 //! - `layout`: the blocks placed on the pages, the window checked by measure.
 //! - `pdf`: the pages written as a PDF/A-2b with krilla.
 //! - `written`: the written letter as a letter of the list: created, saved, marked as sent.
+//! - `attach`: its attachments, PDF pages and pictures printed after it.
 //!
 //! One function (`render`) takes a source and what it refers to (the
-//! household's profile, today's date), and gives the PDF, its pages, where
-//! each block was placed and the remarks. It reads no clock and no file: the
+//! household's profile, today's date, its attachments' bytes), and gives the
+//! PDF, its pages, where each block was placed and the remarks. It reads no
+//! clock and no file: the
 //! same source gives the same bytes, so that two devices rendering one draft
 //! never disagree in the sharing. The window, the command line and the
 //! agents' server all call it. Nothing here ever blocks an export: every
 //! check is a remark of one line.
 
 pub mod address;
+pub mod attach;
 pub mod format;
 pub mod header;
 pub mod layout;
@@ -31,8 +34,11 @@ pub mod typeset;
 pub mod written;
 
 #[cfg(test)]
+mod attach_tests;
+#[cfg(test)]
 mod tests;
 
+pub use attach::{Attached, Attachment, NoAttached};
 pub use format::{Envelope, Format};
 pub use header::{Header, HeaderError, Recipient, Sender};
 pub use layout::{Laid, Part, Placed};
@@ -98,12 +104,15 @@ pub struct Context<'a> {
     pub envelope: String,
     /// What follows the sender's address by default: "phone", "email".
     pub from_shows: Vec<String>,
+    /// Where the attachments' bytes come from: beside the letter's source
+    /// (`written::Beside`), or none.
+    pub attached: &'a dyn Attached,
 }
 
 impl<'a> Context<'a> {
     /// The defaults of the design: France, its DL, the e-mail address shown.
     pub fn new(today: Date, profile: &'a dyn Profile) -> Context<'a> {
-        Context { today, profile, format: String::new(), envelope: String::new(), from_shows: vec!["email".into()] }
+        Context { today, profile, format: String::new(), envelope: String::new(), from_shows: vec!["email".into()], attached: &NoAttached }
     }
 }
 
@@ -138,6 +147,18 @@ pub enum Remark {
     UnknownFormat { id: String },
     /// An envelope the format does not know; the format's own is used.
     UnknownEnvelope { id: String },
+    /// An attachment the header lists is not beside the letter.
+    AttachmentMissing { file: String },
+    /// An attachment that does not open as a PDF or a picture; left out.
+    AttachmentUnread { file: String },
+    /// Pages of an attached PDF (from 1) whose size (`size`: "letter", "216 × 356 mm") is not the letter's `paper`; they keep their own.
+    AttachmentSize { file: String, pages: Vec<usize>, size: String, paper: String },
+    /// Pages chosen beyond an attached PDF's last (`last`), up to `named`.
+    AttachmentPagesBeyond { file: String, last: usize, named: usize },
+    /// An attached PDF with filled fields, notes or stamps, which do not print.
+    AttachmentAnnotations { file: String },
+    /// A TIFF picture, which is not printed.
+    AttachmentTiff { file: String },
 }
 
 impl Remark {
@@ -158,6 +179,12 @@ impl Remark {
             Remark::BadDate { .. } => "bad-date",
             Remark::UnknownFormat { .. } => "unknown-format",
             Remark::UnknownEnvelope { .. } => "unknown-envelope",
+            Remark::AttachmentMissing { .. } => "attachment-missing",
+            Remark::AttachmentUnread { .. } => "attachment-unread",
+            Remark::AttachmentSize { .. } => "attachment-size",
+            Remark::AttachmentPagesBeyond { .. } => "attachment-pages-beyond",
+            Remark::AttachmentAnnotations { .. } => "attachment-annotations",
+            Remark::AttachmentTiff { .. } => "attachment-tiff",
         }
     }
 
@@ -235,6 +262,35 @@ impl Remark {
                 args.set("id", id.clone());
                 "letter-remark-unknown-envelope"
             }
+            Remark::AttachmentMissing { file } => {
+                args.set("file", file.clone());
+                "letter-remark-attachment-missing"
+            }
+            Remark::AttachmentUnread { file } => {
+                args.set("file", file.clone());
+                "letter-remark-attachment-unread"
+            }
+            Remark::AttachmentSize { file, pages, size, paper } => {
+                args.set("file", file.clone());
+                args.set("count", pages.len() as i64);
+                args.set("pages", attach::pages_words(pages));
+                args.set("size", attach::paper_words(size, tr));
+                args.set("paper", attach::paper_words(paper, tr));
+                "letter-remark-attachment-size"
+            }
+            Remark::AttachmentPagesBeyond { file, last, .. } => {
+                args.set("file", file.clone());
+                args.set("last", *last as i64);
+                "letter-remark-attachment-pages-beyond"
+            }
+            Remark::AttachmentAnnotations { file } => {
+                args.set("file", file.clone());
+                "letter-remark-attachment-annotations"
+            }
+            Remark::AttachmentTiff { file } => {
+                args.set("file", file.clone());
+                "letter-remark-attachment-tiff"
+            }
         };
         tr.text(id, Some(&args))
     }
@@ -250,6 +306,10 @@ pub struct Rendered {
     /// The recipient's block as it printed, and its size in points.
     pub address: Vec<String>,
     pub address_size: f32,
+    /// Its attachments as they were read, in the header's order.
+    pub attachments: Vec<attach::Listed>,
+    /// The letter's paper: "a4", "letter".
+    pub paper: String,
 }
 
 /// Why a source gives no letter.
@@ -280,13 +340,23 @@ pub fn lay_out(source: &str, context: &Context) -> Result<Laid, Unread> {
     Ok(layout::lay_out(&header, &body, context, &fonts))
 }
 
-/// A source rendered: its PDF/A, its pages, its placed blocks, its remarks.
+/// A source rendered: its PDF (a PDF/A-2b unless another PDF's pages are
+/// attached), its pages (its attachments' included), its placed blocks, its
+/// remarks (its attachments' after the letter's own).
 pub fn render(source: &str, context: &Context) -> Result<Rendered, Unread> {
     let (header, body) = header::parse(source).map_err(Unread::Header)?.ok_or(Unread::NotALetter)?;
     let fonts = typeset::Fonts::load().map_err(Unread::Pdf)?;
-    let laid = layout::lay_out(&header, &body, context, &fonts);
-    let pdf = pdf::write(&laid, &fonts).map_err(Unread::Pdf)?;
-    Ok(Rendered { pdf, pages: laid.pages.len(), placed: laid.placed, remarks: laid.remarks, address: laid.address, address_size: laid.address_size })
+    let mut laid = layout::lay_out(&header, &body, context, &fonts);
+    let paper = (laid.paper.0 / layout::PT_PER_MM, laid.paper.1 / layout::PT_PER_MM);
+    let plan = attach::plan(&header.attachments, paper, context.attached);
+    let pdf = pdf::write(&laid, &fonts, &plan).map_err(Unread::Pdf)?;
+    laid.remarks.extend(plan.remarks.iter().cloned());
+    Ok(Rendered { pdf, pages: laid.pages.len() + plan.sheets.len(), placed: laid.placed, remarks: laid.remarks, address: laid.address, address_size: laid.address_size, attachments: plan.listed, paper: attach::paper_of(paper).unwrap_or("a4").to_string() })
+}
+
+/// The paper a header prints on: its own, else its format's ("a4", "letter").
+pub fn paper_of(header: &Header, context: &Context) -> String {
+    if !header.paper.trim().is_empty() { header.paper.trim().to_lowercase() } else { format_of(header, context).paper.clone() }
 }
 
 impl ProfileSender {

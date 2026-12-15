@@ -1,30 +1,50 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright © 2026 Aurélien Pierre
 
-//! A laid-out letter written as a PDF/A-2b with krilla (docs/letters.md,
-//! "The engine"): its fonts embedded and subset, its text in black, its
-//! dates the letter's own (no clock is read, so that one source gives one
-//! file). A letter embeds no file, so PDF/A-2b rather than the invoices'
-//! A-3b.
+//! A laid-out letter written as a PDF with krilla (docs/letters.md, "The
+//! engine"): its fonts embedded and subset, its text in black, its dates the
+//! letter's own (no clock is read, so that one source gives one file); then
+//! its attachments' pages (attach.rs): another PDF's pages drawn as they
+//! are, pictures placed, turned and mirrored as their plan says.
+//!
+//! A PDF/A-2b (a letter embeds no file, so not the invoices' A-3b), unless
+//! another PDF's pages are attached: krilla cannot vouch for what another
+//! file holds (`ValidationError::EmbeddedPDF`), and the letter is then a
+//! plain PDF 1.7. A letter krilla's validator still refuses (a CMYK picture
+//! without its profile) is written plain too rather than not at all.
 
+use super::attach::{Kind, Placement, Plan, Sheet};
 use super::layout::{Laid, Mark};
 use super::typeset::Fonts;
 use krilla::color::rgb;
 use krilla::configure::{Archival, ConfigurationBuilder};
-use krilla::geom::{PathBuilder, Point, Size};
+use krilla::geom::{PathBuilder, Point, Size, Transform};
+use krilla::image::Image;
 use krilla::metadata::{DateTime, Metadata};
 use krilla::num::NormalizedF32;
 use krilla::page::PageSettings;
 use krilla::paint::{Fill, FillRule, Stroke};
-use krilla::{Document, SerializeSettings};
+use krilla::pdf::PdfDocument;
+use krilla::surface::Surface;
+use krilla::{Data, Document, SerializeSettings};
+use std::sync::Arc;
 
 fn black() -> rgb::Color {
     rgb::Color::new(0, 0, 0)
 }
 
-/// The PDF's bytes.
-pub fn write(laid: &Laid, fonts: &Fonts) -> Result<Vec<u8>, String> {
-    let configuration = ConfigurationBuilder::new().with_archival_validator(Archival::A2_B).finish().map_err(|e| format!("{e:?}"))?;
+/// The PDF's bytes: archival when it can be, else plain.
+pub fn write(laid: &Laid, fonts: &Fonts, plan: &Plan) -> Result<Vec<u8>, String> {
+    if !plan.has_pdf()
+        && let Ok(bytes) = build(laid, fonts, plan, true)
+    {
+        return Ok(bytes);
+    }
+    build(laid, fonts, plan, false)
+}
+
+fn build(laid: &Laid, fonts: &Fonts, plan: &Plan, archival: bool) -> Result<Vec<u8>, String> {
+    let configuration = if archival { ConfigurationBuilder::new().with_archival_validator(Archival::A2_B).finish() } else { ConfigurationBuilder::new().finish() }.map_err(|e| format!("{e:?}"))?;
     let settings = SerializeSettings { configuration, compress_content_streams: true, enable_tagging: false, ..SerializeSettings::default() };
     let mut document = Document::new_with(settings);
     let size = Size::from_wh(laid.paper.0, laid.paper.1).ok_or("paper")?;
@@ -57,6 +77,7 @@ pub fn write(laid: &Laid, fonts: &Fonts) -> Result<Vec<u8>, String> {
         surface.finish();
         page.finish();
     }
+    attachments(&mut document, plan);
     let day = laid.date;
     let date = DateTime::new(day.year().unsigned_abs()).month(day.month().unsigned_abs()).day(day.day().unsigned_abs()).hour(0).minute(0).second(0).utc_offset_hour(0).utc_offset_minute(0);
     let mut metadata = Metadata::new().title(if laid.title.trim().is_empty() { "Letter".to_string() } else { laid.title.clone() }).language(laid.language.clone()).creator("Sioul".into()).producer("Sioul".into()).creation_date(date);
@@ -65,4 +86,75 @@ pub fn write(laid: &Laid, fonts: &Fonts) -> Result<Vec<u8>, String> {
     }
     document.set_metadata(metadata);
     document.finish().map_err(|e| format!("the letter's PDF: {e:?}"))
+}
+
+/// The attachments' pages after the letter's own, in the plan's order.
+fn attachments(document: &mut Document, plan: &Plan) {
+    let pdfs: Vec<Option<PdfDocument>> = plan.pdfs.iter().map(|bytes| hayro_syntax::Pdf::new(bytes.clone()).ok().map(|pdf| PdfDocument::new(Arc::new(pdf)))).collect();
+    let pictures: Vec<Option<Image>> = plan
+        .pictures
+        .iter()
+        .map(|(kind, bytes)| {
+            let data = Data::from(bytes.clone());
+            match kind {
+                Kind::Jpeg => Image::from_jpeg(data, false).ok(),
+                Kind::Png => Image::from_png(data, false).ok(),
+                Kind::Gif => Image::from_gif(data, false).ok(),
+                Kind::Webp => Image::from_webp(data, false).ok(),
+                _ => None,
+            }
+        })
+        .collect();
+    for sheet in &plan.sheets {
+        match sheet {
+            Sheet::Pdf { doc, page: index, size, at } => {
+                let (Some(Some(pdf)), Some(size), Some(drawn)) = (pdfs.get(*doc), Size::from_wh(size.0, size.1), Size::from_wh(at[2], at[3])) else { continue };
+                let mut page = document.start_page_with(PageSettings::new(size));
+                let mut surface = page.surface();
+                surface.push_transform(&Transform::from_translate(at[0], at[1]));
+                surface.draw_pdf_page(pdf, drawn, *index);
+                surface.pop();
+                surface.finish();
+                page.finish();
+            }
+            Sheet::Pictures { size, items } => {
+                let Some(size) = Size::from_wh(size.0, size.1) else { continue };
+                let mut page = document.start_page_with(PageSettings::new(size));
+                let mut surface = page.surface();
+                for item in items {
+                    if let Some(Some(image)) = pictures.get(item.picture) {
+                        picture(&mut surface, image.clone(), item);
+                    }
+                }
+                surface.finish();
+                page.finish();
+            }
+        }
+    }
+}
+
+/// A picture drawn in its box (`at`, as it shows), turned clockwise and mirrored first as its placement says.
+fn picture(surface: &mut Surface<'_>, image: Image, p: &Placement) {
+    let [x, y, w, h] = p.at;
+    // Its size as stored: a quarter turn swaps the box's sides.
+    let (dw, dh) = if p.rotate % 180 == 90 { (h, w) } else { (w, h) };
+    let Some(drawn) = Size::from_wh(dw, dh) else { return };
+    // Where its stored top-left corner lands once turned.
+    let (tx, ty) = match p.rotate {
+        90 => (x + w, y),
+        180 => (x + w, y + h),
+        270 => (x, y + h),
+        _ => (x, y),
+    };
+    surface.push_transform(&Transform::from_translate(tx, ty));
+    surface.push_transform(&Transform::from_rotate(f32::from(p.rotate)));
+    if p.mirror {
+        surface.push_transform(&Transform::from_row(-1.0, 0.0, 0.0, 1.0, dw, 0.0));
+    }
+    surface.draw_image(image, drawn);
+    if p.mirror {
+        surface.pop();
+    }
+    surface.pop();
+    surface.pop();
 }

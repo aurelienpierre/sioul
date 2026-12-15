@@ -1357,3 +1357,28 @@ fn a_notice_undone_elsewhere_is_taken_once_without_a_problem() {
     assert_eq!(engine.take_back(), Ok(Vec::new()), "nothing put back, no problem");
     assert!(Acts::read(&phone.acts).to_take_back("phone").is_empty(), "taken: never asked again");
 }
+
+/// A wait with a delay (« two days after the shelf is painted », written in
+/// the task waited for by `tasks::set_gap`, RFC 9253 §4) is a wait too: a
+/// rule never closes a task that still waits so, as the plan and the
+/// reminders already read it. Today `open_steps_or_waits` reads only the
+/// task's own DEPENDS-ON (TODO 15s). Take `#[ignore]` away once it is fixed.
+#[test]
+#[ignore = "TODO 15s: the rules engine does not see a wait with a delay; remove this line once fixed"]
+fn a_wait_with_a_delay_keeps_a_rule_from_closing_the_task() {
+    crate::config::stand_ins_only();
+    let base = scratch("wait-delay");
+    let desk = Device::new(&base, "desk");
+    let now = noon();
+    let zone = now.time_zone().clone();
+    let edit = |title: &str| crate::tasks::TaskEdit { title: title.into(), ..crate::tasks::TaskEdit::default() };
+    let paint = crate::tasks::new_task(&edit("Paint the shelf"), "t-paint", &zone, &now).unwrap();
+    let paint = crate::tasks::set_gap(&paint, "t-books", crate::tasks::Gap::minutes(2 * 1440), &now).unwrap();
+    std::fs::write(desk.list.dir.join("t-paint.ics"), &paint).unwrap();
+    let books = crate::tasks::new_task(&edit("Put the books back"), "t-books", &zone, &now).unwrap();
+    std::fs::write(desk.list.dir.join("t-books.ics"), &books).unwrap();
+    let engine = desk.engine(&[], Scanned::Clean);
+    let waiting = crate::tasks::task_of_text(&books, &zone).unwrap();
+    assert!(engine.open_steps_or_waits("t-books", &waiting), "the books wait for the shelf, two days after it is painted");
+    let _ = std::fs::remove_dir_all(&base);
+}
