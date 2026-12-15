@@ -6,7 +6,9 @@
 //! agents is read and written through MCP; docs/mcp.md, "Every field").
 //!
 //! A type's table starts from the struct the window's form writes
-//! (`tasks::TaskEdit`, `agenda::EventEdit`), read when Sioul is built with
+//! (`tasks::TaskEdit`, `agenda::EventEdit`, `contacts::ContactEdit`, and a
+//! person's `persons::Person`, which the household's store writes whole),
+//! read when Sioul is built with
 //! each field's documentation (`build.rs`, `record-fields.json`): a field
 //! added to the form is in the table at once, read and written, and the
 //! guard test of `sioul mcp` fails until its tools read and write it. Beside
@@ -22,6 +24,10 @@
 //! table says where it is (`Field::written`): a task's time as its time
 //! block, a wait's gap in the task waited for, a meeting's own time in the
 //! person's own file.
+//!
+//! The person's switches for agents (`SWITCHES`: whether a person, their
+//! health, the person's own health reach agents) are read only in every
+//! table that has them: agents never change their own access.
 //!
 //! The types without a table yet are listed in `KNOWN_GAPS`, each with the
 //! step of the plan that brings it (`mcp/field-audit/plan.md`): the guard
@@ -73,8 +79,6 @@ pub const TYPES: &[&str] = &[
 /// it (`mcp/field-audit/plan.md`, 12 December 2026): the guard test lets
 /// them pass until then. Each step takes its types out of this list.
 pub const KNOWN_GAPS: &[(&str, &str)] = &[
-    ("contact", "step 3: contacts and persons"),
-    ("person", "step 3: contacts and persons"),
     ("routine", "step 4: time, routines, projects, calendars"),
     ("reminder", "step 4: time, routines, projects, calendars"),
     ("project", "step 4: time, routines, projects, calendars"),
@@ -150,7 +154,7 @@ const TASK_FACTS: &[Fact] = &[
     ("brought_back", ReadOnly, "bool", "Brought back since it was set aside.", PAIRING, ""),
     ("set_aside_end", ReadOnly, "i64", "The appointment's end when it set the task aside, Unix seconds.", PAIRING, ""),
     ("untied", ReadOnly, "Vec<String>", "The appointments it was untied from whose event could not be written.", PAIRING, ""),
-    ("holder", ReadOnly, "Option<Holder>", "Who takes a child's task.", "Set on the child's page; written through MCP with the persons (step 3 of the plan).", ""),
+    ("holder", ReadWrite, "Option<Holder>", "Who takes a child's task: name, address, answer (needs-action, accepted, declined), since, back.", "", "As the child's page answers who takes it: its holder line (X-SIOUL-TAKEN-BY), in a child's list only, for the person or the child's other parent, stamped now; null takes it off. The other parent is never asked by mail from here."),
     ("elsewhere", ReadOnly, "bool", "Someone else takes it, or nobody yet, in a child's list.", "Computed from the child's holders.", ""),
     ("for_others", ReadOnly, "bool", "Assigned to others alone: it names people and none is the person, or it is a step naming nobody of such a task; never in the plan.", "Computed from assigned_to and the person's own cards and addresses; change assigned_to to change it.", ""),
     ("supplies_used", ReadOnly, "Vec<Use>", "What it used, once done.", "Noted by Sioul when it is done; put right through MCP with the supplies (step 5 of the plan).", ""),
@@ -206,6 +210,49 @@ const EVENT_READ_AS: &[(&str, &str)] = &[
     ("anchor", "leg_of"),
 ];
 
+/// The person's switches for agents, wherever a table has them: read, never
+/// written by an agent (agents never change their own access; set on the
+/// person's page). Not checked for staleness: a table holds those it has.
+pub const SWITCHES: &[&str] = &["agents", "agents_health", "health_to_agents"];
+
+const SWITCH: &str = "The person's own switch for agents, set on the person's page: agents never change their own access.";
+
+const CONTACT_FORM: &[FormRule] = &[
+    ("parts", ReadWrite, "", "N's parts (prefix, given, additional, family, suffix), as the card's form writes them; additional left out keeps the card's."),
+    ("categories", ReadWrite, "", "Its CATEGORIES, what address books show as groups: all of them, each once; [] takes them off."),
+    ("book", ReadWrite, "", "A new card goes into that book; a card moves there through Sioul's move journal, as the card's chooser moves it."),
+];
+
+const CONTACT_FACTS: &[Fact] = &[
+    ("uid", ReadOnly, "String", "Its UID; its address is sioul:contact/<uid>.", "The card's own, made once with it.", ""),
+    ("file", Internal, "String", "Its file on this computer.", "Sioul's own handle on the card: its address names it.", ""),
+    ("book_name", ReadOnly, "String", "Its address book's name.", "The book's own name.", ""),
+    ("read_only", ReadOnly, "bool", "Its address book can only be read.", "Its server's: a card in a book that can only be read is never written.", ""),
+    ("photo", ReadOnly, "String", "Its picture, a file in Sioul's cache (file://…); \"\" without one.", "The window never writes a card's picture: other programs set it, Sioul shows it.", ""),
+    ("photo_web", ReadOnly, "String", "The web address of a picture the card names, while no copy of it is kept.", "The window loads it only when the person asks, and writes no picture.", ""),
+    ("hours", ReadWrite, "CardHours", "Its opening hours, when it is an office's: open and phone (each value, source, checked, holidays_open), the free line (note), a second line's text (extra).", "", "Through the card's writer for hours (contacts::with_hours), as its hours form saves them: a second line's text joins the free line; its open calls and outings are ticked “Needs an open office” when it gets hours for the first time."),
+    ("kind", ReadWrite, "String", "What the card says it is: \"org\" for an organisation's, \"person\" for a person's, \"\" when it says neither.", "", "\"org\" only, as the window's “This is an office, a shop or a practice” marks it (contacts::as_office), in its version's own way; a mark is taken back with Undo."),
+    ("persons", ReadOnly, "Vec<String>", "The persons of the household this card is, by address (sioul:person/<id>): those open to agents.", "Written on the person's side: the person's cards (update_profile).", ""),
+    ("other_lines", ReadOnly, "Vec<String>", "The card's other lines as written (GENDER, NICKNAME, IMPP, RELATED, another program's lines…), its picture's left out.", "Kept byte for byte by every write: the window shows and edits none of them.", ""),
+];
+
+/// The contact's read fields (`contacts::Contact`) under another name in the record.
+const CONTACT_READ_AS: &[(&str, &str)] = &[("key", "file"), ("book", "book_name"), ("place", "book"), ("prefix", "parts"), ("given", "parts"), ("additional", "parts"), ("family", "parts"), ("suffix", "parts"), ("card", "kind")];
+
+const PERSON_FORM: &[FormRule] = &[
+    ("name", ReadWrite, "", "A person of the household keeps one, never two persons of the same side by one name; yours may be empty."),
+    ("relation", ReadWrite, "", "child, parent, partner, kin, helped, other-parent, or \"\" (in the household, nothing more said); the person's own is never changed."),
+    ("cards", ReadWrite, "", "Each a card's UID, open to agents; a card is one person's at a time: given here, it leaves whoever had it, as the person's page links a card."),
+    ("of", ReadWrite, "", "For a child's other parent alone: their children, by id."),
+    ("phones", ReadWrite, "", "Each entry under its id: {label, value, order}; a key that is no id gets one of its own; null takes an entry out."),
+    ("emails", ReadWrite, "", "As phones."),
+    ("places", ReadWrite, "", "As phones: {label, name, lines, postcode, city, state, country, order}, the country an ISO 3166-1 code."),
+    ("handed", ReadOnly, "Sioul's mark of the hand-over notice said on a child's page (16, then 18): set once the window has said it.", ""),
+    ("other", ReadOnly, "What a later version of Sioul writes in the person's table: kept as it is, written by that version.", ""),
+];
+
+const PERSON_FACTS: &[Fact] = &[("id", ReadOnly, "String", "Its id; its address is sioul:person/<id>, sioul:person/me for the person.", "Made once with the person.", "")];
+
 fn catalogue() -> Value {
     serde_json::from_str(CATALOGUE).unwrap_or(Value::Null)
 }
@@ -220,6 +267,8 @@ fn rules_of(kind: &str) -> Option<(&'static [FormRule], &'static [Fact], &'stati
     match kind {
         "task" => Some((TASK_FORM, TASK_FACTS, TASK_READ_AS)),
         "event" => Some((EVENT_FORM, EVENT_FACTS, EVENT_READ_AS)),
+        "contact" => Some((CONTACT_FORM, CONTACT_FACTS, CONTACT_READ_AS)),
+        "person" => Some((PERSON_FORM, PERSON_FACTS, &[])),
         _ => None,
     }
 }
@@ -231,6 +280,10 @@ pub fn table(kind: &str) -> Option<Vec<Field>> {
     let mut out: Vec<Field> = struct_fields(kind, "form")
         .into_iter()
         .map(|(name, shape, about)| {
+            // The person's switches for agents: read only wherever they are.
+            if SWITCHES.contains(&name.as_str()) {
+                return Field { access: ReadOnly, reason: SWITCH.to_string(), written: String::new(), name, about, shape, in_form: true };
+            }
             let rule = form.iter().find(|(n, ..)| *n == name);
             Field { access: rule.map_or(ReadWrite, |r| r.1), reason: rule.map(|r| r.2.to_string()).unwrap_or_default(), written: rule.map(|r| r.3.to_string()).unwrap_or_default(), name, about, shape, in_form: true }
         })
@@ -312,12 +365,15 @@ pub fn merged(base: &Value, patch: &Value) -> Value {
 mod tests {
     use super::*;
 
+    /// The types with a table, as this step of the plan leaves them.
+    const TABLED: [&str; 4] = ["task", "event", "contact", "person"];
+
     /// Each type's table holds every field of the form's struct and of the
     /// struct read from its file, once; no rule of the table names a field
     /// gone; every type is either tabled or a known gap, never both.
     #[test]
     fn every_field_has_its_place() {
-        for kind in ["task", "event"] {
+        for kind in TABLED {
             let table = table(kind).expect("a table");
             let names: Vec<&str> = table.iter().map(|f| f.name.as_str()).collect();
             let mut unique = names.clone();
@@ -360,6 +416,37 @@ mod tests {
         for key in serde_json::to_value(&event).unwrap().as_object().unwrap().keys() {
             assert!(names.contains(key), "{key}");
         }
+        let card = crate::contacts::ContactEdit { categories: Some(vec!["Friends".into()]), parts: Some(crate::contacts::NameParts { additional: Some("Marie".into()), ..Default::default() }), book: Some("local/contacts".into()), ..Default::default() };
+        let names = readable("contact");
+        for key in serde_json::to_value(&card).unwrap().as_object().unwrap().keys() {
+            assert!(names.contains(key), "{key}");
+        }
+        let person = crate::persons::Person { full_name: "Alex Example".into(), born: "2014-05-12".parse().ok(), lives_with: Some(true), cards: vec!["c-1".into()], handed: 16, agents: true, agents_health: true, ..Default::default() };
+        let names = readable("person");
+        for key in serde_json::to_value(&person).unwrap().as_object().unwrap().keys() {
+            assert!(names.contains(key), "{key}");
+        }
+    }
+
+    /// The person's switches for agents are read only, with the one reason,
+    /// in every table that has them; a person's other fields are written.
+    #[test]
+    fn agents_never_write_their_own_access() {
+        let table = table("person").unwrap();
+        for switch in ["agents", "agents_health"] {
+            let field = table.iter().find(|f| f.name == switch).unwrap_or_else(|| panic!("{switch} is in the person's table"));
+            assert_eq!((field.access, field.reason.as_str()), (ReadOnly, SWITCH), "{switch}");
+        }
+        for kind in TABLED {
+            for field in super::table(kind).unwrap().into_iter().filter(|f| SWITCHES.contains(&f.name.as_str())) {
+                assert_eq!(field.access, ReadOnly, "{kind}: {}", field.name);
+            }
+        }
+        for written in ["name", "full_name", "usual_name", "relation", "born", "lives_with", "cards", "of", "since", "until", "phones", "emails", "places"] {
+            assert!(writable("person").iter().any(|w| w == written), "{written}");
+        }
+        assert!(writable("contact").iter().any(|w| w == "hours") && !writable("contact").iter().any(|w| w == "photo"), "{:?}", writable("contact"));
+        assert!(writable("task").iter().any(|w| w == "holder"), "a child's task's holder is written");
     }
 
     /// An event's categories and projects set alone (`agenda::with_lists`):
@@ -413,7 +500,7 @@ mod tests {
     #[test]
     fn the_developers_note_lists_every_field() {
         let note = crate::files::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/mcp.md")).expect("docs/mcp.md");
-        for (kind, heading) in [("task", "#### A task's fields"), ("event", "#### An event's fields")] {
+        for (kind, heading) in [("task", "#### A task's fields"), ("event", "#### An event's fields"), ("contact", "#### A contact's fields"), ("person", "#### A person's fields")] {
             let section = note.split(heading).nth(1).unwrap_or_else(|| panic!("docs/mcp.md has no “{heading}”")).split("\n#").next().unwrap_or_default();
             for field in table(kind).unwrap() {
                 let access = match field.access {

@@ -295,7 +295,7 @@ fn closed_project(root: &Path, store: &Path, mail: &Path) {
 /// lease of two, one of them that child; a paper tied to the child in
 /// `links.toml` with no holder text; the health card of a parent opened to
 /// agents; a holder text that names nobody. None may be in any answer.
-const PERSON_WORDS: &[&str] = &["Quorvelle", "Fenwright", "Saltmarrow", "Tinderhollow", "Vellichor", "Gorsebeck", "Mirrowvale", "Brightmere", "Pemberlune", "Mossgrave"];
+const PERSON_WORDS: &[&str] = &["Quorvelle", "Fenwright", "Saltmarrow", "Tinderhollow", "Vellichor", "Gorsebeck", "Mirrowvale", "Brightmere", "Pemberlune"];
 
 /// The household: a child closed to agents, a parent opened; their papers
 /// in the wallet beside the identity card in no project, a passport ending
@@ -836,7 +836,7 @@ fn unreadable_lines_are_said() {
 }
 
 const READING: &[&str] = &[
-    "porch", "search_mail", "mailbox", "read_message", "list_tasks", "get_task", "agenda", "get_event", "search_contacts", "budgets", "movements", "get_movement", "money_mail", "search_notes", "read_note", "list_projects", "list_rules", "links", "find", "phone_messages", "papers", "persons", "profile", "contracts",
+    "porch", "search_mail", "mailbox", "read_message", "list_tasks", "get_task", "agenda", "get_event", "search_contacts", "get_contact", "budgets", "movements", "get_movement", "money_mail", "search_notes", "read_note", "list_projects", "list_rules", "links", "find", "phone_messages", "papers", "persons", "profile", "contracts",
     "letters", "time", "invoices", "books", "reminders", "now", "weather", "docs", "check_address",
 ];
 /// The command line and the agents run on a computer only: what they say
@@ -888,7 +888,7 @@ fn the_agents_texts_say_this_computer() {
     }
 }
 
-const WRITING: &[&str] = &["edit_config", "hours", "meal_now", "agenda_settings", "devices", "edit_rule", "preview_rule", "add_task", "draft_invoice", "add_steps", "complete_task", "add_event", "update_event", "delete_event", "update_task", "move_step", "check_item", "set_checklist", "convert_item", "delete_task", "task_to_event", "attach_to_event", "detach_from_event", "event_to_task", "add_note", "draft_reply", "draft_message", "link", "unlink", "add_paper", "update_paper", "add_letter", "update_letter", "draft_letter", "update_letter_draft", "render_letter", "add_movement", "update_movement", "delete_movement", "same_movement", "set_project_state", "update_profile"];
+const WRITING: &[&str] = &["edit_config", "hours", "meal_now", "agenda_settings", "devices", "edit_rule", "preview_rule", "add_task", "draft_invoice", "add_steps", "complete_task", "add_event", "update_event", "delete_event", "update_task", "move_step", "check_item", "set_checklist", "convert_item", "delete_task", "task_to_event", "attach_to_event", "detach_from_event", "event_to_task", "add_note", "draft_reply", "draft_message", "link", "unlink", "add_paper", "update_paper", "add_letter", "update_letter", "draft_letter", "update_letter_draft", "render_letter", "add_movement", "update_movement", "delete_movement", "same_movement", "set_project_state", "update_profile", "add_contact", "update_contact"];
 /// The bookmarks', read-only, listed after the general ones.
 const BOOKMARKS: &[&str] = &["bookmarks", "read_bookmark", "search_bookmarks"];
 /// The spam filter's, listed after the others; those that write, and the one that reads your servers.
@@ -1880,7 +1880,8 @@ fn a_closed_person_is_never_shown() {
         let refused = call(&mut server, "links", json!({ "uri": uri }));
         assert!(refused["isError"] == true && text(&refused).contains("kept from agents"), "{uri}: {}", text(&refused));
     }
-    // The persons tool: opened persons alone, what links to them, never a date of birth, a household or a card.
+    // The persons tool: opened persons alone, what links to them, and every field of theirs
+    // (the standing rule of 12 December 2026): a date of birth, a household, a card.
     let listed = call(&mut server, "persons", json!({}));
     never(&listed, "persons");
     let found = listed["structuredContent"]["persons"].as_array().unwrap().clone();
@@ -1888,8 +1889,9 @@ fn a_closed_person_is_never_shown() {
     assert_eq!((odile["relation"].as_str(), odile["sites"].clone(), odile["budgets"].clone()), (Some("parent"), json!(["sioul:site/ameli-odile"]), json!(["home"])), "{odile}");
     assert!(odile["papers"].as_array().unwrap().contains(&json!("sioul:paper/p-odile-id")) && !odile["papers"].as_array().unwrap().contains(&json!("sioul:paper/p-odile-health")), "{odile}");
     assert!(found.iter().any(|p| p["uri"] == "sioul:person/p-tilda" && p["agendas"] == json!(["household/tilda"])), "{listed}");
-    let said = listed.to_string();
-    assert!(!said.contains("1941") && !said.contains("born") && !said.contains("lives_with") && !said.contains("cards"), "{listed}");
+    let fields = &odile["fields"];
+    assert_eq!((fields["born"].as_str(), fields["lives_with"].as_bool(), fields["cards"].clone(), fields["relation"].as_str()), (Some("1941-02-03"), Some(true), json!(["c-mossgrave"]), Some("parent")), "{odile}");
+    assert_eq!(fields["agents"].as_bool(), Some(true), "the switch read: {odile}");
     assert_eq!(listed["structuredContent"]["kept_from_agents"], 2, "the closed children, counted");
     let papers = call(&mut server, "papers", json!({}));
     let shown = &papers["structuredContent"]["papers"];
@@ -1916,8 +1918,8 @@ fn a_closed_person_is_never_shown() {
 /// `profile` and `update_profile` (docs/persons.md, "Defaults"): your own
 /// details changed whole and read back, with the sender block a letter
 /// starts with, said in the window with Undo, a phone kept under its id; an
-/// opened person's changed; a closed one's refused and never named; no
-/// card nor household given.
+/// opened person's changed; a closed one's refused and never named; every
+/// field of the opened ones given (`fields`), their card and household too.
 #[test]
 fn the_profile_tools_read_and_change_details() {
     let _home = home_lock();
@@ -1964,7 +1966,8 @@ fn the_profile_tools_read_and_change_details() {
     let uris: Vec<&str> = all["structuredContent"]["persons"].as_array().unwrap().iter().filter_map(|p| p["uri"].as_str()).collect();
     assert!(uris.contains(&"sioul:person/me") && uris.contains(&"sioul:person/p-odile") && !uris.contains(&"sioul:person/p-quorvelle"), "{all}");
     assert_eq!(all["structuredContent"]["kept_from_agents"], 2, "{all}");
-    assert!(!all.to_string().contains("c-mossgrave") && !all.to_string().contains("lives_with"), "no card, no household: {all}");
+    let odile = all["structuredContent"]["persons"].as_array().unwrap().iter().find(|p| p["uri"] == "sioul:person/p-odile").cloned().unwrap_or_else(|| panic!("{all}"));
+    assert_eq!((odile["fields"]["cards"].clone(), odile["fields"]["lives_with"].as_bool()), (json!(["c-mossgrave"]), Some(true)), "every field, the card and the household too: {odile}");
     assert!(text(&all).contains("home: Lyon"), "{}", text(&all));
     std::fs::write(&path, was).unwrap();
 }
@@ -2392,6 +2395,9 @@ fn health_never_reaches_an_agent() {
         ("agenda", json!({ "days": 5 }), Answers),
         ("agenda", json!({ "from": last_week.to_string(), "days": 8 }), Answers),
         ("search_contacts", json!({ "query": "Thistlewick" }), Answers),
+        ("get_contact", json!({ "contact": "sioul:contact/none-such" }), Refused),
+        ("add_contact", json!({ "fields": { "emails": [] } }), Refused),
+        ("update_contact", json!({ "contact": "sioul:contact/none-such", "fields": { "notes": "x" } }), Refused),
         ("budgets", json!({}), Answers),
         ("movements", json!({}), Answers),
         ("movements", json!({ "search": "Ferngale" }), Answers),

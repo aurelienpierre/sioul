@@ -314,7 +314,13 @@ fn config_catalog(structs: &std::collections::HashMap<String, ConfigType>) -> se
 /// The data types agents read and write field by field (`fields`, the
 /// standing rule of 12 December 2026): each by the struct the window's form
 /// writes (`form`) and the struct Sioul reads from the item's file (`read`).
-const RECORDS: &[(&str, &str, &str)] = &[("task", "tasks::TaskEdit", "tasks::Task"), ("event", "agenda::EventEdit", "agenda::EventRef")];
+const RECORDS: &[(&str, &str, &str)] = &[
+    ("task", "tasks::TaskEdit", "tasks::Task"),
+    ("event", "agenda::EventEdit", "agenda::EventRef"),
+    ("contact", "contacts::ContactEdit", "contacts::Contact"),
+    // A person's form and file are one struct: the household's store writes it whole.
+    ("person", "persons::Person", "persons::Person"),
+];
 
 /// The records' catalogue (`record-fields.json`, read by `fields`): for each
 /// type of `RECORDS`, both structs' fields, each with its name as serde

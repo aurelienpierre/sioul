@@ -510,7 +510,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "search_contacts",
         title: "Search contacts",
-        description: "Contacts whose name, organisation, e-mail address or phone number holds the query (case and accents aside); all of them, by name, when it is empty. Each with its addresses, numbers and sioul:contact/ address.",
+        description: "Contacts whose name, organisation, e-mail address or phone number holds the query (case and accents aside); all of them, by name, when it is empty. Each with its addresses, numbers and sioul:contact/ address; get_contact gives every field of one.",
         writes: false,
         idempotent: true,
         open_world: false,
@@ -524,6 +524,16 @@ pub const TOOLS: &[Tool] = &[
             )
         },
         run: read::search_contacts,
+    },
+    Tool {
+        name: "get_contact",
+        title: "Read a contact",
+        description: "One contact card, by its address: its name and summary, and in `fields` every field of it, as update_contact and add_contact take them in their own `fields`: the name and its parts (prefix, given, additional, family, suffix), organisation and job, every e-mail address, phone number and postal address with its label, birthday, notes (masked as any text), web addresses, categories (what address books show as groups), its address book, its office hours, what it says it is (kind: org, person or \"\"), and, read only, its picture (a file in Sioul's cache, or the web address it names), the persons of the household it is, and the card's other lines as written. A card kept from agents is refused.",
+        writes: false,
+        idempotent: true,
+        open_world: false,
+        schema: || object(json!({ "contact": { "type": "string", "description": "Its address, sioul:contact/<UID> (search_contacts gives them), or its UID." } }), &["contact"]),
+        run: super::contacts::get_contact,
     },
     // Money.
     Tool {
@@ -820,7 +830,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "persons",
         title: "Persons of the household",
-        description: "The people the person's admin is done for that the person opened to AI agents (a child, a parent they help, a partner, a child's other parent): each one's name, who they are to the person, their address (sioul:person/<id>), and what links to them by address: their papers, letters, agendas (by place), budgets and the sites the person opens for them. Never a date of birth, a household or a contact card. Those not opened are left out and counted. Read-only.",
+        description: "The people the person's admin is done for that the person opened to AI agents (a child, a parent they help, a partner, a child's other parent): each one's name, who they are to the person, their address (sioul:person/<id>), what links to them by address (their papers, letters, agendas by place, budgets and the sites the person opens for them), and in `fields` every field of theirs, as profile gives it: date of birth, whether they live with the person, the cards that are them, a child's other parent's children, the relation's period. Those not opened are left out and counted. Read-only: update_profile changes them.",
         writes: false,
         idempotent: true,
         open_world: false,
@@ -830,7 +840,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "profile",
         title: "The person's details",
-        description: "The person's own details (sioul:person/me) and those of each person of their household opened to AI agents: names (as papers write them, the name they go by), date of birth, labelled phones and e-mail addresses, labelled places (home, work, school…) as postal addresses in fields (a place's own name, the street, postcode, city, state where addresses carry one, country), and the sender block a letter starts with. For filling a form as the person would. `person` asks for one (sioul:person/me or sioul:person/<id>). Those not opened are counted, never named; a contact card is never given. Read-only.",
+        description: "The person's own details (sioul:person/me) and those of each person of their household opened to AI agents: names (as papers write them, the name they go by), date of birth, labelled phones and e-mail addresses, labelled places (home, work, school…) as postal addresses in fields (a place's own name, the street, postcode, city, state where addresses carry one, country), and the sender block a letter starts with. For filling a form as the person would. `fields` gives every field of each, as update_profile takes them: their relation, whether they live with the person, the cards that are them (by UID), a child's other parent's children, the relation's period, each phone, e-mail address and place under its id; the person's switches for agents are read only. `person` asks for one (sioul:person/me or sioul:person/<id>). Those not opened are counted, never named. Read-only.",
         writes: false,
         idempotent: true,
         open_world: false,
@@ -1862,7 +1872,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "update_profile",
         title: "Change the person's details",
-        description: "Changes the details of the person (sioul:person/me) or of someone of their household opened to agents: names (`full_name` as papers write it, `usual_name` the name they go by, `name` what Sioul shows), `born`, and `phones`, `emails` or `places`, each given whole (the list as it should be: an entry left out is taken out). Nothing else changes; letters, invoices, the From of mail and the agenda's places take them as their defaults. Said in Sioul's window with Undo. Only when the person asked for it.",
+        description: "Changes the details of the person (sioul:person/me) or of someone of their household opened to agents: names (`full_name` as papers write it, `usual_name` the name they go by, `name` what Sioul shows), `born`, and `phones`, `emails` or `places`, each given whole (the list as it should be: an entry left out is taken out); or any field in `fields`, as profile gives them: the relation, whether they live with the person, the cards that are them (a card is one person's at a time: given here, it leaves whoever had it), a child's other parent's children, the relation's period, one phone or place under its id. The person's switches for agents are never changed here. Nothing else changes; letters, invoices, the From of mail and the agenda's places take them as their defaults. Said in Sioul's window with Undo. Only when the person asked for it.",
         writes: true,
         idempotent: true,
         open_world: false,
@@ -1886,10 +1896,40 @@ pub const TOOLS: &[Tool] = &[
                         "state": { "type": "string", "description": "The state or region, where addresses carry one (NY); empty elsewhere." },
                         "country": { "type": "string", "description": "An ISO 3166-1 code (FR), or the country's name." },
                     }, "required": ["label"], "additionalProperties": false } },
+                    "fields": super::fields::schema("person"),
                 }),
                 &["person"],
             )
         },
         run: super::profile::update_profile,
+    },
+    Tool {
+        name: "add_contact",
+        title: "Add a contact",
+        description: "Adds a contact card, as Sioul's form writes a new one (vCard 3.0, its own UID), into the address book `fields.book` names (account/id), else the one new contacts go into. Every field in `fields`, as get_contact gives a card's: a name or an e-mail address at least. Nothing else changes. Said in Sioul's window with Undo; the next sync sends it to its server. Only when the person asked for it, and while things in no project are open to agents.",
+        writes: true,
+        idempotent: false,
+        open_world: false,
+        schema: || object(json!({ "fields": super::fields::schema("contact") }), &["fields"]),
+        run: super::contacts::add_contact,
+    },
+    Tool {
+        name: "update_contact",
+        title: "Change a contact",
+        description: "Changes a contact card's fields, as Sioul's window writes a card: every line it does not change stays as it was, another program's too. `fields` as get_contact gives them, merged over the card: the name and its parts, every e-mail address, phone and postal address with its label (each list given whole), birthday, notes, web addresses, categories, office hours (the open calls and outings tied to it then follow them, as the window ticks them), kind \"org\" to mark an office, a shop or a practice, and `book` to move it to another address book (what that book would not keep, or a change in who reaches the person, is said first: give `confirm`). Its picture is never written; nothing else changes. Said in Sioul's window with Undo; the next sync sends it. Only when the person asked for it.",
+        writes: true,
+        idempotent: true,
+        open_world: false,
+        schema: || {
+            object(
+                json!({
+                    "contact": { "type": "string", "description": "Its address, sioul:contact/<UID>, or its UID." },
+                    "fields": super::fields::schema("contact"),
+                    "confirm": { "type": "boolean", "description": "Move it to `book` even though that book would not keep everything it holds, or it changes who reaches the person." },
+                }),
+                &["contact", "fields"],
+            )
+        },
+        run: super::contacts::update_contact,
     },
 ];

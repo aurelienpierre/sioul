@@ -630,6 +630,10 @@ pub fn add_task(s: &Session, args: &Args) -> Result<Answer, String> {
     if let Some(felt) = &asked.felt {
         text = tasks::set_felt(&text, felt, now.date(), &now)?;
     }
+    // Who takes it, in a child's list (`fields.holder`), as the child's page answers it.
+    if let Some(holder) = &asked.holder {
+        text = super::fields::holder_written(s, &format!("{}/{}", list.account, list.id), &text, holder.as_ref())?;
+    }
     if let Some(at) = done_on(args, &now)? {
         if !tasks::task_of_text(&text, &zone).is_some_and(|t| t.status == Status::Completed) {
             return Err("“done_on” is when a task done was done: give it with its status completed.".into());
