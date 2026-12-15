@@ -1039,7 +1039,8 @@ mod tests {
         // Both to do, the second waiting half an hour after the first laid that day.
         let tasks = vec![task("mix", 10, ""), waits("rest", "mix", 5)];
         let made = plan(&tasks, now.date(), &settings, &BTreeMap::new(), &BTreeSet::new());
-        let laid = steps_of(&day(&now, &[], &made, &tasks, &settings));
+        let view = day(&now, &[], &made, &tasks, &settings);
+        let laid = steps_of(&view);
         let end = laid.iter().find(|s| s.0 == "mix").map(|s| s.2).unwrap();
         let rest = laid.iter().find(|s| s.0 == "rest").map(|s| s.1).unwrap();
         assert!(rest >= end + 30, "half an hour after its end: {laid:?}");
