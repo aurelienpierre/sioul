@@ -183,8 +183,36 @@ fn read_loaded(shared: &Shared) -> Arc<Loaded> {
         *kept = sioul_core::kept::Kept::new();
         kept
     });
+    // The first reading of this run: from the copy the last run kept, when it reads (not in the
+    // tests, whose stand-in folders other tests write).
+    if !cfg!(test) && kept.loaded().is_none() && !kept.restored()
+        && let Some(restored) = sioul_core::kept::read_snapshot().and_then(|bytes| sioul_core::kept::Kept::restore(&bytes))
+    {
+        *kept = restored;
+    }
+    // Restored: its reading at once; what was said waits for the look that follows it.
+    if kept.restored() {
+        if let Ok(mut pending) = shared.told.lock() {
+            pending.add(&told);
+            pending.all = true;
+        }
+        told = sioul_core::kept::Told::default();
+    }
     let (loaded, refreshed) = kept.refresh(&config, &told, &removed);
+    let copy = kept.snapshot_due();
+    drop(kept);
     eprintln!("{}", refreshed.line(&loaded));
+    if refreshed.restored {
+        shared.kept_look_due.store(true, Ordering::SeqCst);
+    }
+    // The copy for the next run, written off every lock, at most twice a minute.
+    if let Some(bytes) = copy {
+        crate::spawn_named("kept-copy", move || {
+            if let Err(e) = sioul_core::kept::save_snapshot(&bytes) {
+                eprintln!("sioul: the kept reading's copy for the next start: {e}");
+            }
+        });
+    }
     loaded
 }
 
@@ -1287,6 +1315,12 @@ fn replan_now(qt: &QtThread, shared: &Arc<Shared>) {
                 sioul.as_mut().set_focus_session(QString::from(&focus_json));
             }
         });
+    }
+    // Made from the copy kept at the last run: every file looked at by its stamp now, behind
+    // what is shown, and the plan made again if anything moved (`sioul_core::kept`).
+    if shared.kept_look_due.swap(false, Ordering::SeqCst) {
+        look_at_everything(shared);
+        show_work(&qt, shared);
     }
 }
 

@@ -178,8 +178,13 @@ pub fn parse(text: &str) -> Option<calcard::vcard::VCard> {
 
 /// One contact from its file.
 pub fn read(path: &Path, book: &Collection) -> Option<Contact> {
-    let text = crate::files::read_to_string(path).ok()?;
-    let lines = lines::unfold(&text);
+    of_text(path, &crate::files::read_to_string(path).ok()?, book)
+}
+
+/// A card from its file's text, read already (`read`): the kept index
+/// reads a card's text from what it kept at the last start.
+pub fn of_text(path: &Path, text: &str, book: &Collection) -> Option<Contact> {
+    let lines = lines::unfold(text);
     lines.iter().any(|l| lines::name(l) == "BEGIN").then(|| contact(&lines, path, book))
 }
 
