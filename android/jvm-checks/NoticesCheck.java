@@ -30,7 +30,7 @@ import org.json.JSONObject;
  *   could show it, never past its relevance; something to do until its end;
  * - Notices.children, summaryEnd: a group's summary goes with its last
  *   notice and never before one, Sioul's own post or cancel counted at once;
- *   the background card's and the time running's groups summed too;
+ *   the background card's, the time running's and the sealing's groups summed too;
  * - Notices.alerts: a code and new mail on its channel that passes ring
  *   each time, never as a silent update; but a code from a sender that
  *   rang less than two minutes ago, silent in the shade (Notices.codeSilent);
@@ -119,7 +119,7 @@ public final class NoticesCheck
         expect("a code copied: its group empty though Android still shows it, its summary gone", Notices.summaryEnd(Notices.children(Notices.GROUP + Notices.ACTIONABLE, shown, java.util.Collections.emptyList(), copied)), -1);
         expect("a code that stays: its summary stays", Notices.summaryEnd(Notices.children(Notices.GROUP + Notices.ACTIONABLE, shown, java.util.Collections.emptyList(), java.util.Collections.emptySet())), 0);
         expect("the background card: its own group, its summary while it shows", Notices.summaryEnd(Notices.children(StepService.GROUP, java.util.Collections.emptyList(), java.util.Collections.singletonList(new Notices.Child(0x5137, null, StepService.GROUP, 0)), java.util.Collections.emptySet())), 0);
-        expect("the groups summed: the notices', the card's, the time running's, the held line's, the waited notice's", Arrays.toString(Notices.GROUPS), "[sioul.informative, sioul.actionable, sioul.steps, sioul.time, sioul.held, sioul.waited]");
+        expect("the groups summed: the notices', the card's, the time running's, the sealing's, the held line's, the waited notice's", Arrays.toString(Notices.GROUPS), "[sioul.informative, sioul.actionable, sioul.steps, sioul.time, sioul.store-work, sioul.held, sioul.waited]");
         expect("a summary shown before its children: the line's own channel for the held line's, never one that shows more",
                Notices.summaryChannel(HeldNotices.GROUP_HELD) + " " + Notices.summaryChannel(Notices.GROUP + Notices.ACTIONABLE) + " " + Notices.summaryChannel(StepService.GROUP), "held to-act notices");
 
