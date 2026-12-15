@@ -158,6 +158,7 @@ mod tests {
     use super::*;
     use sioul_core::mailfind::ServerCopy;
     use std::cell::RefCell;
+    use std::path::Path;
 
     /// Stand-in servers: what each holds, what was asked, whether one is down.
     #[derive(Default)]
@@ -236,7 +237,8 @@ mod tests {
         let asking = || *told.borrow_mut() += 1;
         let ask = |address: &str| Asked { address: address.into(), ..Asked::default() };
         let here = find_in(&config, &ask("mid:archived@example.org"), &stand, &asking);
-        assert_eq!((here.state, here.file.as_str()), ("here", archived.to_str().unwrap()));
+        // Compared as paths: on Windows the folder the tests are given may say `/` where the found file says `\`.
+        assert_eq!((here.state, Path::new(&here.file)), ("here", archived.as_path()));
         assert!(here.place.contains(account.address.as_deref().unwrap()), "where: {}", here.place);
         assert!(stand.asked.borrow().is_empty() && *told.borrow() == 0, "no server asked for a copy here");
         let brought = find_in(&config, &ask("mid:away@example.org"), &stand, &asking);
@@ -251,7 +253,7 @@ mod tests {
         assert_eq!(stand.asked.borrow().len(), asked, "no server asked for a digest");
         // A hinted file: opened as it is, no server asked.
         let hinted = Asked { address: "mid:archived@example.org".into(), file: archived.display().to_string(), ..Asked::default() };
-        assert_eq!(find_in(&config, &hinted, &stand, &asking).file, archived.display().to_string());
+        assert_eq!(Path::new(&find_in(&config, &hinted, &stand, &asking).file), archived.as_path());
         // Moved by Sioul without the server saying where (the unified mailbox's
         // part 3): on its way to its folder, named as you read it, never asked;
         // its copy here, it opens.
@@ -264,7 +266,7 @@ mod tests {
         assert_eq!(stand.asked.borrow().len(), asked, "no server asked while it is on its way");
         let arrived = root.join(".Archive").join("cur").join(format!("1777000000.U7-5.sioul{}2,S", sioul_core::maildir::INFO));
         std::fs::write(&arrived, message(Some(moving.trim_start_matches("mid:")), "Ana <ana@example.org>", "Moved")).unwrap();
-        assert_eq!(find_in(&config, &ask(&moving), &stand, &asking).file, arrived.display().to_string());
+        assert_eq!(Path::new(&find_in(&config, &ask(&moving), &stand, &asking).file), arrived.as_path());
         let _ = sioul_core::mailmoved::forget(&[moving]);
         let _ = std::fs::remove_dir_all(&root);
         if let Some(dir) = sioul_core::mailcache::account_dir(&account.id) {
@@ -285,14 +287,14 @@ mod tests {
         let none = Stand::default();
         let asking = || {};
         let theirs = find_in(&config, &Asked { invitation: "open-event-1".into(), organizer: "Ana@example.org".into(), ..Asked::default() }, &none, &asking);
-        assert_eq!((theirs.state, theirs.file.as_str(), theirs.address.as_str()), ("here", organizer.to_str().unwrap(), "mid:organizer@example.org"));
+        assert_eq!((theirs.state, Path::new(&theirs.file), theirs.address.as_str()), ("here", organizer.as_path(), "mid:organizer@example.org"));
         let any = find_in(&config, &Asked { invitation: "open-event-1".into(), ..Asked::default() }, &none, &asking);
         assert_eq!(any.state, "here");
         // The one the card named (its file), when the index gives it for that UID; a file it does not give, never.
         let named = find_in(&config, &Asked { invitation: "open-event-1".into(), organizer: "ana@example.org".into(), file: forwarded.display().to_string(), ..Asked::default() }, &none, &asking);
-        assert_eq!(named.file, forwarded.display().to_string());
+        assert_eq!(Path::new(&named.file), forwarded.as_path());
         let elsewhere = find_in(&config, &Asked { invitation: "open-event-1".into(), organizer: "ana@example.org".into(), file: "/etc/passwd".into(), ..Asked::default() }, &none, &asking);
-        assert_eq!(elsewhere.file, organizer.display().to_string(), "the organizer's");
+        assert_eq!(Path::new(&elsewhere.file), organizer.as_path(), "the organizer's");
         assert_eq!(find_in(&config, &Asked { invitation: "open-event-2".into(), ..Asked::default() }, &none, &asking).state, "no-invitation");
         assert!(none.asked.borrow().is_empty());
         let _ = std::fs::remove_dir_all(&root);
