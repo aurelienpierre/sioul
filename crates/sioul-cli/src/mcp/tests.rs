@@ -1648,10 +1648,11 @@ fn an_agent_reads_and_turns_a_following_preset() {
     let config: sioul_core::config::Config = toml::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
     assert!(!sioul_core::composed::closes_bigger(&config), "nothing changed");
     sioul_core::config::set_toml_literal(&path, "mcp.rules_on", "true").unwrap();
-    let mut server = Server::new(&path, "en");
     let (_, journal) = sioul_core::agentwrites::since(u64::MAX);
-    let on = call(&mut server, "edit_config", json!({ "action": "set", "key": "presets.bigger-task-closes.on", "value": true }));
-    assert_eq!(on["isError"], false, "{on}");
+    // Written as edit_config writes into the sealed store, on this test's own configuration (it keeps no sealed store).
+    let s = crate::Session { config: sioul_core::config::Config::load(&path).unwrap(), config_path: path.clone(), tr: sioul_core::i18n::Translator::new("en") };
+    let ask = json!({ "key": "presets.bigger-task-closes.on", "value": true });
+    sections::set_in(&s, &path, &super::tools::Args::of(ask.as_object().unwrap())).expect("on with the special permission");
     let config: sioul_core::config::Config = toml::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
     assert!(sioul_core::composed::closes_bigger(&config), "on again");
     let (said, _) = sioul_core::agentwrites::since(journal);
@@ -1708,7 +1709,7 @@ fn an_account_s_forged_mail_fields_are_read_and_written() {
     assert_eq!(std::fs::read(&home.config).unwrap(), before, "nothing written");
     // Written in the account's own table, said with Undo (on a configuration of the test's own: this home keeps no sealed store).
     let said_path = home.root.join("config/sioul/config-forged-said.toml");
-    let written = "[[account]]\nid = \"said\"\nkind = \"imap\"\naddress = \"noa@example.org\"\nhost = \"imap.example.org\"\n\n[[account]]\nid = \"other\"\nkind = \"imap\"\naddress = \"lou@example.org\"\nhost = \"imap.example.org\"\n";
+    let written = "[[account]]\nid = \"said\"\nkind = \"imap\"\naddress = \"noa@example.org\"\nhost = \"imap.example.org\"\n\n[[account]]\nid = \"other\"\nkind = \"imap\"\naddress = \"lou@example.org\"\nhost = \"imap.example.org\"\n\n[mcp]\nopen_unsaid = true\n";
     std::fs::write(&said_path, written).unwrap();
     let s = crate::Session { config: sioul_core::config::Config::load(&said_path).unwrap(), config_path: said_path.clone(), tr: sioul_core::i18n::Translator::new("en") };
     let ask = json!({ "key": "account.said.forged_move", "value": true });
