@@ -1073,9 +1073,14 @@ fn replan_now(qt: &QtThread, shared: &Arc<Shared>) {
         // program, makes this plan older (`PlanShown::current`).
         let stamp = sioul_core::timeline::Stamp::now();
         let made_on = sioul_core::zone::now().date();
+        let began = std::time::Instant::now();
         let fresh = read_again(shared);
+        let read_in = began.elapsed();
         let state = drop_vanished_filter(&qt, &shared, &fresh.tasks);
+        let planning = std::time::Instant::now();
         let desk = Desk::new(fresh, &shared);
+        // Counts and times only (docs/building.md, "Timing lines").
+        eprintln!("sioul-perf: plan: {} tasks planned in {} ms, after everything read in {} ms", desk.loaded.tasks.len(), planning.elapsed().as_millis(), read_in.as_millis());
         // What changed elsewhere in the blocks set right, a time given by a drag before them made one:
         // laid again then, at once (`blocks::upkeep`; nothing written when nothing differs).
         if crate::blocks::upkeep(&shared, &desk.loaded.tasks, &sioul_core::zone::now()) {

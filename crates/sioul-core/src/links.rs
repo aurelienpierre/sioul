@@ -1180,6 +1180,76 @@ pub struct Rewrite {
     pub text: String,
 }
 
+/// The budget's lines as links see them, the bank's beside (`Loaded::budget`):
+/// none when its file does not read.
+pub fn budget_refs(root: Option<&Path>, config: &crate::config::Config) -> Vec<BudgetRef> {
+    root.and_then(|r| crate::budget::Ledger::load_with_bank(r, &crate::words::Words::of(config)).ok())
+        .map(|ledger| {
+            let budgets: Vec<(String, String)> = ledger.budgets.iter().map(|b| (b.id.clone(), b.title.clone())).collect();
+            ledger
+                .lines
+                .iter()
+                .enumerate()
+                .map(|(i, line)| BudgetRef {
+                    uri: budget_uri(&line.budget, i),
+                    title: line.label.clone(),
+                    budget: budgets.iter().find(|(id, _)| *id == line.budget).map_or_else(|| line.budget.clone(), |(_, t)| t.clone()),
+                    date: line.date.to_string(),
+                    links: line.links.clone(),
+                })
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// How long each kind took to read in `Loaded::read` (the `sioul-perf` line
+/// of everything read, docs/building.md "Timing lines"): what a kept index
+/// (docs/database.md, "The local index") saves, measured.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct ReadTimes {
+    pub total: std::time::Duration,
+    pub tasks: std::time::Duration,
+    pub events: std::time::Duration,
+    pub contacts: std::time::Duration,
+    pub notes: std::time::Duration,
+    pub drafts: std::time::Duration,
+    /// The mail's index of every account (`MailIndex::build_ranked`).
+    pub mail: std::time::Duration,
+    /// The budget's lines and the bank (`Ledger::load_with_bank`).
+    pub ledger: std::time::Duration,
+    pub projects: std::time::Duration,
+    /// `links.toml`, the sites, the places.
+    pub rest: std::time::Duration,
+}
+
+impl ReadTimes {
+    /// Its line: counts and times only, never a name.
+    pub fn line(&self, loaded: &Loaded) -> String {
+        let ms = |d: std::time::Duration| d.as_millis();
+        format!(
+            "sioul-perf: everything read in {} ms: tasks {} ms ({}), events {} ms ({}), contacts {} ms ({}), notes {} ms ({}), drafts {} ms ({}), mail index {} ms ({} messages), ledger {} ms ({} lines), projects {} ms ({}), the rest {} ms",
+            ms(self.total),
+            ms(self.tasks),
+            loaded.tasks.len(),
+            ms(self.events),
+            loaded.events.len(),
+            ms(self.contacts),
+            loaded.contacts.len(),
+            ms(self.notes),
+            loaded.vault.as_ref().map_or(0, |v| v.notes.len()),
+            ms(self.drafts),
+            loaded.drafts.len(),
+            ms(self.mail),
+            loaded.mail.len(),
+            ms(self.ledger),
+            loaded.budget.len(),
+            ms(self.projects),
+            loaded.projects.len(),
+            ms(self.rest)
+        )
+    }
+}
+
 impl Loaded {
     /// The file of an event a tie may be written into: its calendar can be
     /// written, and it is no meeting with others, whose server would tell
@@ -1452,45 +1522,62 @@ impl Loaded {
 
     /// Reads every task, event, contact, draft and link, the notes of the notes
     /// folder, and the headers of the mail kept for the configured accounts.
+    /// Its cost goes to the log, by kind (`sioul-perf: everything read …`,
+    /// `ReadTimes`): counts and times only.
     pub fn read(config: &crate::config::Config) -> Loaded {
+        let (loaded, times) = Loaded::read_timed(config);
+        eprintln!("{}", times.line(&loaded));
+        loaded
+    }
+
+    /// `read`, with how long each kind took, said by no line.
+    pub fn read_timed(config: &crate::config::Config) -> (Loaded, ReadTimes) {
+        let began = std::time::Instant::now();
+        let mut times = ReadTimes::default();
         let read_at = Some(std::time::SystemTime::now());
         let zone = crate::zone::current();
         let root = config.records_root();
-        let budget = root
-            .as_deref()
-            .and_then(|r| crate::budget::Ledger::load_with_bank(r, &crate::words::Words::of(config)).ok())
-            .map(|ledger| {
-                let budgets: Vec<(String, String)> = ledger.budgets.iter().map(|b| (b.id.clone(), b.title.clone())).collect();
-                ledger
-                    .lines
-                    .iter()
-                    .enumerate()
-                    .map(|(i, line)| BudgetRef {
-                        uri: budget_uri(&line.budget, i),
-                        title: line.label.clone(),
-                        budget: budgets.iter().find(|(id, _)| *id == line.budget).map_or_else(|| line.budget.clone(), |(_, t)| t.clone()),
-                        date: line.date.to_string(),
-                        links: line.links.clone(),
-                    })
-                    .collect()
-            })
-            .unwrap_or_default();
-        Loaded {
-            tasks: crate::tasks::all(&zone),
-            events: crate::agenda::event_refs(),
-            contacts: crate::contacts::all(),
-            projects: root.as_deref().and_then(|r| crate::projects::ProjectStore::load(r).ok()).map(|s| s.projects).unwrap_or_default(),
-            // The notes are the notes folder's, wherever Sioul's own lists live: read from
-            // `root`, where the lists went once moved, the window showed no note at all.
-            vault: config.notes_root_path().as_deref().map(Vault::open),
+        // The time since `since` into `into`, and the next step's start.
+        fn timed(into: &mut std::time::Duration, since: &mut std::time::Instant) {
+            *into = since.elapsed();
+            *since = std::time::Instant::now();
+        }
+        let mut step = std::time::Instant::now();
+        let budget = budget_refs(root.as_deref(), config);
+        timed(&mut times.ledger, &mut step);
+        let tasks = crate::tasks::all(&zone);
+        timed(&mut times.tasks, &mut step);
+        let events = crate::agenda::event_refs();
+        timed(&mut times.events, &mut step);
+        let contacts = crate::contacts::all();
+        timed(&mut times.contacts, &mut step);
+        let projects = root.as_deref().and_then(|r| crate::projects::ProjectStore::load(r).ok()).map(|s| s.projects).unwrap_or_default();
+        timed(&mut times.projects, &mut step);
+        // The notes are the notes folder's, wherever Sioul's own lists live: read from
+        // `root`, where the lists went once moved, the window showed no note at all.
+        let vault = config.notes_root_path().as_deref().map(Vault::open);
+        timed(&mut times.notes, &mut step);
+        let drafts = Draft::all();
+        timed(&mut times.drafts, &mut step);
+        let mail = MailIndex::build_ranked(&MailIndex::roots_of(config));
+        timed(&mut times.mail, &mut step);
+        let loaded = Loaded {
+            tasks,
+            events,
+            contacts,
+            projects,
+            vault,
             places: config.places(),
-            drafts: Draft::all(),
-            mail: MailIndex::build_ranked(&MailIndex::roots_of(config)),
+            drafts,
+            mail,
             budget,
             local: LocalLinks::load(&LocalLinks::default_path()),
             sites: crate::sites::sites(config),
             read_at,
-        }
+        };
+        timed(&mut times.rest, &mut step);
+        times.total = began.elapsed();
+        (loaded, times)
     }
 
     pub fn world(&self) -> World<'_> {
@@ -1523,6 +1610,17 @@ impl Loaded {
 mod tests {
     use super::*;
     use crate::tasks::{ContactRef, Link, Relation};
+
+    /// The read's timing line says counts and times, never what a thing is
+    /// called (docs/building.md, "Timing lines").
+    #[test]
+    fn the_read_s_timing_line_says_counts_never_names() {
+        let loaded = Loaded { tasks: vec![Task { uid: "t1".into(), title: "Call the notary".into(), ..Task::default() }], ..Loaded::default() };
+        let line = ReadTimes::default().line(&loaded);
+        assert!(line.starts_with("sioul-perf: everything read in 0 ms"), "{line}");
+        assert!(line.contains("tasks 0 ms (1)"), "{line}");
+        assert!(!line.contains("notary") && !line.contains("t1"), "{line}");
+    }
 
     /// Once Sioul's lists moved out of the notes folder (docs/notes-folder.md), the notes
     /// are still read from the notes folder (found on a real session, 19 November 2026:

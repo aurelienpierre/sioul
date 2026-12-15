@@ -8760,6 +8760,8 @@ impl qobject::Sioul {
 
     fn first_frame(&self) {
         crate::timing("the first frame drawn");
+        // On every system, timed or not (docs/building.md, "Timing lines").
+        eprintln!("sioul-perf: the first frame drawn {} ms after the start", crate::since_start().as_millis());
     }
 
     fn mark(&self, what: &QString) {
