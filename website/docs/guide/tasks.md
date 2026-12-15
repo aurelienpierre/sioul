@@ -163,7 +163,7 @@ One tab away from Now:
   <figcaption>The list, by project.</figcaption>
 </figure>
 
-Three choices under the tabs, **Every project**, **All kinds** and **Any category**, show only the tasks of one project, one kind or one category, in every view, Now included: "the next call". When tasks are assigned to people, a fourth, **Anyone**, shows only the tasks of one person. Search has its own, which start on the first three. The plan stays whole: a call that waits for a message still waits. Sioul remembers your choices. On a phone, they fold behind one button, **Filters**, which says how many are set: "Filters (2)".
+Three choices under the tabs, **Every project**, **All kinds** and **Any category**, show only the tasks of one project, one kind or one category, in every view, Now included: "the next call". When tasks are assigned to people, a fourth, **Anyone**, shows only the tasks of one person, those given to them alone included ([Tasks given to others](#tasks-given-to-others)). Search has its own, which start on the first three. The plan stays whole: a call that waits for a message still waits. Sioul remembers your choices. On a phone, they fold behind one button, **Filters**, which says how many are set: "Filters (2)".
 
 **Your hours shape Now alone.** The day, List, Board, Gantt and Search show every task, work, admin and leisure, whatever the hour: a work task is there in the evening too, and The day shows today's steps of all of them. Now stays calm and shows what the hour is for.
 
@@ -202,7 +202,7 @@ A task opens in its card on the right, beside the list (on a small screen, it ta
 **Edit**, at the top, turns the details into its form, and **Details** turns it back. Each field is kept as you change it:
 
 - **its tags**, each with × to take it off, and one more typed, or chosen among those in use ("+ tag");
-- **Assigned to**: the people who do it, on a list you share with them. Each has × to take them off; "+ someone" adds one, by name or address, completed from your contacts. Their contact card stays tied to the task, and nobody receives an invitation;
+- **Assigned to**: the people who do it, on a list you share with them. Each has × to take them off; "+ someone" adds one, by name or address, completed from your contacts. Their contact card stays tied to the task, and nobody receives an invitation. A task assigned to others and not to you leaves your plan ([Tasks given to others](#tasks-given-to-others));
 - **its steps**, and one more in a line ("A step, in one line"), which goes after the others. Their order is yours: each step has a handle ⠿; drag a step with a mouse to another place, or use its menu (right click, or a long press on a touch screen), **Move up** and **Move down**; on the keyboard, Alt+↑ and Alt+↓. The same menu offers **Break this step down** (the step opened, to give it steps of its own), **Make it a task of its own**, and **Fold into the list**, which makes the step an item of the task's list to tick (a step with more than words and a tick, such as a length or a wait, says what it would lose first); **a step of…**: the task it is part of, found by its title ("A step of… (a task's title)"); it moves into that task's list with its own steps, after the steps there. A step shows "A step of …" instead, with × to make it a task of its own again. A task's menu in the lists offers **Make it a step of…** too, and, for a step, **Make it a task of its own**. Each change says so in the status line, with **Undo**; **what it waits for** ("Waits for…": another task, found by its title), and, for the next wait you add, **Then wait**: a gap in days, weeks or months after the other is done ("the answer comes within two weeks", "two months' silence is a refusal"; 0, none), months counted on the calendar (from 31 December, two months end on the last day of February);
 - under **More**: **Can start from**, **Date asked** with its hour ([A date asked and its hour](#a-date-asked-and-its-hour)), **Takes about**, **Before** and **After** (the time to get ready, get there and come back: kept free around it in your plan, never counted as a pause; the day never cuts such a task in parts), what it costs and what it gives back, **Project**, **Billed** ([Time](time.md)), **What it takes**, **Kind**, **Needs an open office** (and its office's own hours, when they are not the usual ones), **Comes back** (repeating), and **Notes, in Markdown**, with **Add a list to tick** under them. Its **List** and what it is **For** (work, your admin, leisure: see [Hours](hours.md)) stand at the top of the form, above its title. Another **List** moves the task there; when that list would not keep everything (Google Tasks keeps less), Sioul says what, and asks first.
 
@@ -412,6 +412,14 @@ In a task's form, **Its appointment…** finds an event by a few words of its ti
 - A list on Google Tasks keeps no tie, so its form offers none.
 - There is no "each time": a task tied to one time of a series stays with that time until you move it.
 
+### Tasks given to others {#tasks-given-to-others}
+
+On a list you share, a task assigned to other people and not to you is theirs: Sioul never puts it in your plan. It is never Now's step, never in The day nor in the agenda's day; its date asked is not in your agenda, and it asks for no reminder of it. A task that names you, names you and someone else, or names nobody is yours, as before. A step that names nobody belongs to whoever its bigger task is assigned to; a step that names you is yours, even in a task given to someone else, and it is planned for you.
+
+List, Board and Gantt show your tasks. One quiet line above them says what is left out: "20 tasks given to Alex are not in your plan." **Show them** shows those tasks alone; **Back to your tasks** shows yours again, and so does leaving the page. **Anyone** set to one person shows every task assigned to them, theirs alone included. Their tasks stay tasks like any other: you can open, change or finish them, and a task of yours that waits for one of them waits until it is done.
+
+Sioul knows you by the cards and e-mail addresses on your own page, **Your details**, and by your accounts' addresses. When it knows neither, every task stays yours: nothing is left out on a guess.
+
 ### Elsewhere in Sioul {#elsewhere-in-sioul}
 
 - **An AI agent you connect** ([Using an AI agent](ai-agent.md)) can read your tasks, add some and mark them done, on this device's files; when you ask, it also changes, deletes or moves them, their steps and their list to tick, each change said in the window with **Undo**. It sees a project's tasks only once you open that project to agents. What it does with what it reads is up to the agent.
@@ -456,7 +464,7 @@ Things 3 and OmniFocus, which run on Apple's devices only (OmniFocus also on the
 | Nothing counted against you: no red overdue, no points | ✓ | ✗¹⁴ | ✗¹⁵ | ? | ✗¹⁶ |
 | An end-of-day review | ✓ | ✗ | partly¹⁷ | ✗¹⁸ | ✗ |
 | Reminders at a place | ✗ | ✓¹⁹ | ✓²⁰ | ✗²¹ | ✓ |
-| Shared lists, tasks given to others | partly²² | ✓ | ✓ | ✓ | partly²³ |
+| Shared lists, tasks given to others | ✓²² | ✓ | ✓ | ✓ | partly²³ |
 | Standard tasks on a server you choose (CalDAV); free software | ✓ | ✗ | ✗²⁴ | ✗²⁵ | ✓ |
 | Tasks encrypted end to end when they sync | partly²⁶ | ✗²⁷ | ✗²⁷ | ? | partly²⁸ |
 | Steps inside a task | ✓²⁹ | ✓³⁰ | ✓³¹ | ✓³² | ✓³³ |
@@ -483,7 +491,7 @@ Things 3 and OmniFocus, which run on Apple's devices only (OmniFocus also on the
 19. On the Pro plan, on phones.
 20. On phones (its help says iOS and Android; its feature page says iOS only).
 21. Requested on Microsoft's own forum since 2019.
-22. A child's tasks, each taken by you or by the other parent, whom Sioul asks ([Agenda, Children's events](agenda.md#childrens-events)); no other shared list, and no assigning.
+22. A list shared on your CalDAV server, its tasks assigned to people by their contact cards, with no invitation sent; a task assigned to others alone stays out of your plan ([Tasks given to others](#tasks-given-to-others)). A child's tasks, each taken by you or by the other parent, whom Sioul asks ([Agenda, Children's events](agenda.md#childrens-events)).
 23. Shared lists through its cloud, or a Nextcloud, ownCloud or sabre/dav server; no assigning.
 24. It can show CalDAV calendars; its own tasks are not offered over CalDAV.
 25. Tasks live in Exchange Online.

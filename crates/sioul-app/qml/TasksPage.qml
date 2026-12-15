@@ -491,6 +491,37 @@ Item {
                 window: page.window
             }
 
+            // Tasks assigned to others alone (docs/tasks.md, "Assigned to"): never in your plan,
+            // out of the full views. Said once, quietly, with one button that shows them alone, or
+            // yours again; Now and the day are yours alone, and leaving the page shows yours again.
+            RowLayout {
+                id: othersLine
+
+                readonly property var others: page.shown && page.shown.others ? page.shown.others : ({ shown: false, count: 0, line: "" })
+
+                objectName: "taskOthersLine"
+                visible: othersLine.others.line !== "" && ["list", "board", "timeline"].indexOf(page.mode) >= 0
+                Layout.fillWidth: true
+                Layout.maximumWidth: page.theme.readable
+                spacing: 8
+
+                Label {
+                    objectName: "taskOthersText"
+                    Layout.fillWidth: true
+                    text: othersLine.others.line
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
+                    color: page.theme.muted
+                }
+                Button {
+                    objectName: "taskOthersShow"
+                    flat: true
+                    text: page.sioul.text(othersLine.others.shown ? "task-others-back" : "task-others-show")
+                    Accessible.name: text
+                    onClicked: page.sioul.showTasksOfOthers(!othersLine.others.shown)
+                }
+            }
+
             // No list takes tasks yet: one is made here, where you choose (the form of
             // "New task list…", never on this device by itself: decided 27 November 2026).
             Panel {
