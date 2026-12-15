@@ -429,7 +429,8 @@ impl Kept {
         // Calendars: every file by its stamp, or the files named alone.
         let mut cal_named: BTreeSet<PathBuf> = told.names(Kind::Calendars).filter_map(|n| named_path(n)).collect();
         cal_named.extend(told.files.iter().filter(|f| self.calendars.iter().any(|c| f.parent() == Some(c.dir.as_path()))).cloned());
-        let uids: Vec<&String> = told.names(Kind::Calendars).filter(|n| named_path(n).is_none()).collect();
+        // UIDs alone, no file named with them (Sioul's writers name both, `vdir::item_ids`): found in what is kept.
+        let uids: Vec<&String> = if cal_named.is_empty() { told.names(Kind::Calendars).filter(|n| named_path(n).is_none()).collect() } else { Vec::new() };
         // Said without names, or everything looked at: every file by its stamp.
         let mut cal_look = look(Kind::Calendars);
         // A UID named whose file is not known here: a new item, found by a look.
@@ -453,7 +454,7 @@ impl Kept {
         // Address books, the same way.
         let mut card_named: BTreeSet<PathBuf> = told.names(Kind::Contacts).filter_map(|n| named_path(n)).collect();
         card_named.extend(told.files.iter().filter(|f| self.books.iter().any(|b| f.parent() == Some(b.dir.as_path()))).cloned());
-        let card_uids = told.names(Kind::Contacts).any(|n| named_path(n).is_none());
+        let card_uids = card_named.is_empty() && told.names(Kind::Contacts).any(|n| named_path(n).is_none());
         if look(Kind::Contacts) || card_uids {
             refreshed.files += self.look_cards(whole, &card_named);
         } else if !card_named.is_empty() {

@@ -134,7 +134,7 @@ fn a_change_said_by_its_writer_reads_that_file_alone() {
     ties_same(&mut kept, &place.config, &first, "first");
 
     std::fs::write(&rent, std::fs::read_to_string(&rent).unwrap().replace("Pay the rent", "Pay the rent today").replace("END:VTODO", "LINK;VALUE=URI;LINKREL=related:sioul:note/flat/lease.md\r\nEND:VTODO")).unwrap();
-    let (after, done) = kept.refresh(&place.config, &place.told_calendar(&[&rent]), &BTreeSet::new());
+    let (after, done) = kept.refresh(&place.config, &place.told_calendar(&[rent.as_path()]), &BTreeSet::new());
     assert!(!done.whole);
     assert_eq!(done.files, 1, "the file named, alone");
     place.same(&after, "a task said changed");
@@ -198,7 +198,7 @@ fn a_file_removed_leaves_the_reading_and_the_index() {
     let (first, _) = kept.refresh(&place.config, &Told::everything(), &BTreeSet::new());
     ties_same(&mut kept, &place.config, &first, "first");
     std::fs::remove_file(&rent).unwrap();
-    let (after, _) = kept.refresh(&place.config, &place.told_calendar(&[&rent]), &BTreeSet::new());
+    let (after, _) = kept.refresh(&place.config, &place.told_calendar(&[rent.as_path()]), &BTreeSet::new());
     place.same(&after, "a task removed, said");
     let built = ties_same(&mut kept, &place.config, &after, "a task removed, said");
     assert!(built.index.node(&crate::links::task_uri(&format!("{}-rent", place.mark))).is_none(), "gone from the index");
@@ -317,7 +317,7 @@ fn another_process_writing_while_the_window_reads() {
         })
     };
     ready.recv().unwrap();
-    kept.refresh(&place.config, &place.told_calendar(&[&paths[0]]), &BTreeSet::new());
+    kept.refresh(&place.config, &place.told_calendar(&[paths[0].as_path()]), &BTreeSet::new());
     assert!(held.load(std::sync::atomic::Ordering::SeqCst), "the update ended while the lock was still held");
     holder.join().unwrap();
 }
@@ -392,7 +392,7 @@ fn one_task_changed_bench() {
 
     std::fs::write(&rent, std::fs::read_to_string(&rent).unwrap().replace("Task zero", "Task 0")).unwrap();
     let after = Instant::now();
-    let (reading, done) = kept.refresh(&place.config, &place.told_calendar(&[&rent]), &BTreeSet::new());
+    let (reading, done) = kept.refresh(&place.config, &place.told_calendar(&[rent.as_path()]), &BTreeSet::new());
     let (built, made) = kept.ties(&place.config, &reading, Vec::new(), &Told::default());
     let after = after.elapsed();
     eprintln!("{}", done.line(&reading));
