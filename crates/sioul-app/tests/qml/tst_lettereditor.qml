@@ -7,8 +7,10 @@
 // nothing past the screen's edge, and both panes on a computer; a card
 // picked writes its name and address out; a header that does not read
 // keeps the text and says its line; a sent letter stays as it left; "Mark
-// as sent" gives the day, the way and the tracking number. Every name and
-// address is invented. Run by tools/qml-test.sh.
+// as sent" gives the day, the way and the tracking number; files attached
+// after one card of questions, a picture turned, a PDF's pages asked again,
+// one removed, a copy given copies of its own. Every name, address and file
+// is invented. Run by tools/qml-test.sh.
 
 import QtQuick
 import QtQuick.Controls.Basic
@@ -34,12 +36,18 @@ Item {
         property var marked: []
         property int previews: 0
         property string state: "draft"
+        property var attachedCalls: []
+        property var detached: []
+        property var copied: []
 
         function text(key) {
             return key
         }
         function textWith(key, name, value) {
             return key + ": " + value
+        }
+        function textCounted(key, n) {
+            return key + ": " + n
         }
         // A source here is "SRC|" and its form and body as JSON; "broken" does not read.
         function letterFields(source) {
@@ -56,9 +64,41 @@ Item {
             const was = before.startsWith("SRC|") ? JSON.parse(before.slice(4)).fields : {}
             return "SRC|" + JSON.stringify({ fields: Object.assign({}, was, JSON.parse(form)), body: body })
         }
-        function letterPreview(source) {
+        // The attachments as the source lists them, each said by its kind and its options.
+        function letterPreview(id, source) {
             mock.previews += 1
-            return JSON.stringify({ pdf: "", pages: 1, remarks: ["Fits a DL. Fits a C5."], error: "" })
+            const fields = source.startsWith("SRC|") ? JSON.parse(source.slice(4)).fields : {}
+            const attached = (fields.attachments || []).map(a => ({ file: a.file, kind: a.file.endsWith(".pdf") ? "pdf" : "picture", said: (a.file.endsWith(".pdf") ? "PDF" : "Picture") + (a.layout === "packed" ? ", packed" : "") + (a.turn ? ", turned " + a.turn : "") }))
+            return JSON.stringify({ pdf: "", pages: 1, remarks: ["Fits a DL. Fits a C5."], attachments: attached, paper: "a4", error: "" })
+        }
+        // A file looked at: a .pdf has two pages, its second US Letter unless page 1 alone is kept; a .txt is neither PDF nor picture.
+        function letterLook(id, source, url, pages) {
+            const name = url.slice(url.lastIndexOf("/") + 1).replace("attached:", "")
+            if (name.endsWith(".pdf")) {
+                const differ = pages === "1" ? [] : [2]
+                return JSON.stringify({ name: name, kind: "pdf", pages_in_file: 2, sizes: ["a4", "letter"], kept: pages === "1" ? [1] : [1, 2], differ: differ, annotations: false, paper: "a4", other: "letter", size_line: differ.length > 0 ? "Page 2 is US Letter; this letter is A4." : "", resize: "Resize them to A4", change: "Make the whole letter US Letter", error: "" })
+            }
+            if (name.endsWith(".txt"))
+                return JSON.stringify({ name: name, kind: "unknown", error: "" })
+            return JSON.stringify({ name: name, kind: "picture", error: "" })
+        }
+        function withAttachments(source, change) {
+            const made = source.startsWith("SRC|") ? JSON.parse(source.slice(4)) : { fields: {}, body: "" }
+            made.fields.attachments = change(made.fields.attachments || [])
+            return "SRC|" + JSON.stringify(made)
+        }
+        function letterAttach(id, source, url, options) {
+            const name = url.slice(url.lastIndexOf("/") + 1)
+            mock.attachedCalls = mock.attachedCalls.concat([{ id: id, name: name, options: JSON.parse(options) }])
+            return JSON.stringify({ source: mock.withAttachments(source, list => list.concat([Object.assign({ file: name }, JSON.parse(options))])), file: name, error: "" })
+        }
+        function letterDetach(id, source, file) {
+            mock.detached = mock.detached.concat([file])
+            return JSON.stringify({ source: mock.withAttachments(source, list => list.filter(a => a.file !== file)), error: "" })
+        }
+        function letterCopyAttachments(from, id, source) {
+            mock.copied = [from, id]
+            return JSON.stringify({ source: mock.withAttachments(source, list => [{ file: "form.pdf" }]), error: "" })
         }
         function letterOpen(id) {
             const source = "SRC|" + JSON.stringify({ fields: { to_name: "Caisse des eaux du Val", to_address: "12 rue des Tilleuls\n69003 Lyon", subject: "Résiliation" }, body: "Je résilie." })
@@ -128,12 +168,29 @@ Item {
             return found
         }
 
+        // Every item named `name` under `item`, shown or not.
+        function named(item, name, found) {
+            if (!item)
+                return found
+            if (item.objectName === name)
+                found.push(item)
+            const kids = item.children || []
+            for (let i = 0; i < kids.length; ++i)
+                named(kids[i], name, found)
+            if (item.contentItem && item.contentItem !== item)
+                named(item.contentItem, name, found)
+            return found
+        }
+
         function init() {
             mock.composed = []
             mock.saved = []
             mock.marked = []
             mock.previews = 0
             mock.state = "draft"
+            mock.attachedCalls = []
+            mock.detached = []
+            mock.copied = []
             root.width = 412
         }
 
@@ -268,6 +325,111 @@ Item {
             tryVerify(() => editor.opened && editor.frozen)
             findChild(editor.header, "letterBackToDraft").clicked()
             tryVerify(() => !editor.frozen)
+        }
+
+        // Files attached: a new letter saved first; each file looked at, then
+        // one card of questions (all pages or some, the US Letter page
+        // resized, the paper changed or kept, pictures one per page or on the
+        // fewest pages); attached in order, a file neither PDF nor picture left
+        // out; then saved, and each attachment said with its actions.
+        function test_files_are_attached_after_one_card_of_questions() {
+            editor.newLetter({ to_name: "Office des Formulaires" }, "", "Ci-joint.")
+            tryVerify(() => editor.opened)
+            verify(findChild(editor.contentItem, "letterAttachmentsNone").visible)
+            verify(editor.save())
+            compare(editor.letterId, "2026-12-12-0000abcd", "a new letter saved first")
+            editor.lookAt(["file:///stand-in/form.pdf", "file:///stand-in/card.png", "file:///stand-in/photo.jpg", "file:///stand-in/note.txt"])
+            const dialog = editor.attachForm
+            tryVerify(() => dialog.opened)
+            compare(dialog.pictures, 2)
+            verify(dialog.packed, "two pictures: the fewest pages chosen first")
+            const card = dialog.contentItem
+            const size = findChild(card, "letterAttachSize")
+            tryVerify(() => size.visible)
+            compare(size.text, "Page 2 is US Letter; this letter is A4.")
+            verify(findChild(card, "letterAttachResize").checked, "resized by default")
+            verify(findChild(card, "letterAttachChangePaper").visible)
+            verify(named(card, "letterAttachUnread", []).some(l => l.visible && l.text === "letter-attach-unread: note.txt"), "the text file said")
+            // Page 1 alone: its size no longer differs; both pages: it does again.
+            findChild(card, "letterAttachSomePages").clicked()
+            const pages = findChild(card, "letterAttachPages")
+            tryVerify(() => pages.visible)
+            pages.text = "1"
+            pages.editingFinished()
+            tryVerify(() => !findChild(card, "letterAttachSize").visible)
+            pages.text = "1-2"
+            pages.editingFinished()
+            tryVerify(() => findChild(card, "letterAttachSize").visible)
+            findChild(card, "letterAttachKeep").clicked()
+            findChild(card, "letterAttachOnePerPage").clicked()
+            verify(!dialog.packed)
+            findChild(card, "letterAttachConfirm").clicked()
+            tryVerify(() => !dialog.opened)
+            compare(mock.attachedCalls.map(c => c.name), ["form.pdf", "card.png", "photo.jpg"], "the text file left out")
+            verify(mock.attachedCalls.every(c => c.id === "2026-12-12-0000abcd"))
+            compare(mock.attachedCalls[0].options, { pages: "1-2", fit: "", layout: "" })
+            compare(mock.attachedCalls[1].options, { pages: "", fit: "", layout: "" }, "one per page, no PDF's options")
+            compare(editor.fields.attachments.length, 3)
+            verify(mock.saved.length >= 2, "saved with its attachments")
+            tryVerify(() => editor.attached.length === 3)
+            verify(!findChild(editor.contentItem, "letterAttachmentsNone").visible)
+            const first = findChild(editor.contentItem, "letterAttachment_0")
+            verify(findChild(first, "letterAttachmentPages").visible && !findChild(first, "letterAttachmentTurn").visible)
+            // Two pictures on the fewest pages, asked again: packed.
+            editor.lookAt(["file:///stand-in/a.png", "file:///stand-in/b.png"])
+            tryVerify(() => dialog.opened)
+            findChild(dialog.contentItem, "letterAttachFewest").clicked()
+            findChild(dialog.contentItem, "letterAttachConfirm").clicked()
+            tryVerify(() => !dialog.opened)
+            compare(mock.attachedCalls.slice(3).map(c => c.options.layout), ["packed", "packed"])
+        }
+
+        // A picture turned a quarter at each press; a PDF's pages asked again,
+        // the whole letter put on US Letter; one removed, the other kept.
+        function test_an_attachment_is_turned_asked_again_or_removed() {
+            editor.newLetter({}, "", "")
+            tryVerify(() => editor.opened)
+            verify(editor.save())
+            editor.lookAt(["file:///stand-in/form.pdf", "file:///stand-in/card.png"])
+            tryVerify(() => editor.attachForm.opened)
+            verify(!editor.attachForm.packed, "one picture: one per page")
+            findChild(editor.attachForm.contentItem, "letterAttachConfirm").clicked()
+            tryVerify(() => editor.attached.length === 2)
+            compare(mock.attachedCalls[0].options.fit, "resize")
+            editor.turn(1)
+            compare(editor.fields.attachments[1].turn, 90)
+            editor.turn(1)
+            editor.turn(1)
+            editor.turn(1)
+            compare(editor.fields.attachments[1].turn, 0, "four quarters: upright again")
+            editor.editPages(0)
+            tryVerify(() => editor.attachForm.opened)
+            compare(editor.attachForm.mode, "edit")
+            findChild(editor.attachForm.contentItem, "letterAttachChangePaper").clicked()
+            findChild(editor.attachForm.contentItem, "letterAttachConfirm").clicked()
+            tryVerify(() => !editor.attachForm.opened)
+            compare(editor.fields.paper, "letter", "the whole letter on US Letter")
+            compare(editor.fields.attachments[0].fit, "")
+            editor.detach("form.pdf")
+            compare(mock.detached, ["form.pdf"])
+            compare(editor.fields.attachments.map(a => a.file), ["card.png"])
+            tryVerify(() => editor.attached.length === 1)
+            const row = findChild(editor.contentItem, "letterAttachment_0")
+            verify(findChild(row, "letterAttachmentTurn").visible && !findChild(row, "letterAttachmentPages").visible)
+            compare(findChild(row, "letterAttachmentRemove").Accessible.description, "letter-editor-attachment-remove-about")
+        }
+
+        // Written again from a letter with attachments: the copy gets copies of its own.
+        function test_a_copy_gets_copies_of_the_attachments() {
+            editor.openLetter("l1")
+            tryVerify(() => editor.opened)
+            editor.setField("attachments", [{ file: "form.pdf" }])
+            editor.render()
+            compare(editor.attached.length, 1)
+            editor.copyLetter()
+            compare(mock.copied, ["l1", "2026-12-12-0000abcd"])
+            compare(editor.letterId, "2026-12-12-0000abcd")
+            compare(editor.fields.attachments.map(a => a.file), ["form.pdf"])
         }
     }
 }

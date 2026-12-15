@@ -10,6 +10,7 @@
 //! A header that cannot be read leaves the file as it is: the caller gets
 //! the line and what is wrong there (`HeaderError`).
 
+use super::attach::Attachment;
 use yaml_rust2::{Yaml, YamlLoader};
 
 /// The header's format: `letter: 1`, which also tells a letter from any other Markdown file.
@@ -17,7 +18,7 @@ pub const FORMAT: i64 = 1;
 
 /// The order Sioul writes the keys in; any other key is kept after them.
 const KNOWN: &[&str] = &[
-    "letter", "id", "format", "language", "from", "from_shows", "to", "place", "date", "our_ref", "your_ref", "subject", "opening", "closing", "signature", "signature_picture", "enclosures", "cc", "ps", "registered", "envelope", "fold_marks", "punch_mark", "paper", "font_size", "margins", "sent", "how", "tracking",
+    "letter", "id", "format", "language", "from", "from_shows", "to", "place", "date", "our_ref", "your_ref", "subject", "opening", "closing", "signature", "signature_picture", "enclosures", "attachments", "cc", "ps", "registered", "envelope", "fold_marks", "punch_mark", "paper", "font_size", "margins", "sent", "how", "tracking",
 ];
 
 /// The sender: a reference to a person of the household and one of their
@@ -87,6 +88,8 @@ pub struct Header {
     pub signature: String,
     pub signature_picture: bool,
     pub enclosures: Vec<String>,
+    /// The files printed after the letter, in order, each beside its source (`super::attach`).
+    pub attachments: Vec<Attachment>,
     pub cc: Vec<String>,
     pub ps: String,
     /// Some(""): the format's registered-mail mention; Some(text): that text.
@@ -289,6 +292,22 @@ pub fn short_recipient(text: &str) -> Recipient {
     out
 }
 
+/// An attachment as a map (`file`, `from`, `pages`, `fit`, `layout`,
+/// `turn`), or its file's name alone. Its turn is kept to a quarter: 0, 90,
+/// 180 or 270.
+fn attachment_of(value: &Yaml) -> Option<Attachment> {
+    match value {
+        Yaml::Hash(map) => {
+            let get = |k: &str| map.get(&Yaml::String(k.into()));
+            let text = |k: &str| get(k).map(|v| text_of(v, None)).unwrap_or_default().trim().to_string();
+            let turn = get("turn").and_then(number_of).map(|n| ((n / 90.0).round() as i64).rem_euclid(4) as u16 * 90).unwrap_or(0);
+            Some(Attachment { file: text("file"), from: text("from"), pages: text("pages"), fit: text("fit").to_lowercase(), layout: text("layout").to_lowercase(), turn })
+        }
+        Yaml::String(s) if !s.trim().is_empty() => Some(Attachment { file: s.trim().to_string(), ..Attachment::default() }),
+        _ => None,
+    }
+}
+
 /// Reads a letter's source: its header and its body. None when it is no
 /// letter (no header, or one without `letter:`).
 pub fn parse(source: &str) -> Result<Option<(Header, String)>, HeaderError> {
@@ -331,6 +350,12 @@ pub fn parse(source: &str) -> Result<Option<(Header, String)>, HeaderError> {
             "signature" => h.signature = block_of(value),
             "signature_picture" => h.signature_picture = flag_of(value).unwrap_or(false),
             "enclosures" => h.enclosures = list_of(value),
+            "attachments" => {
+                h.attachments = match value {
+                    Yaml::Array(items) => items.iter().filter_map(attachment_of).collect(),
+                    other => attachment_of(other).into_iter().collect(),
+                }
+            }
             "cc" => h.cc = list_of(value),
             "ps" => h.ps = block_of(value),
             "registered" => {
@@ -498,6 +523,25 @@ pub fn write(h: &Header, body: &str) -> String {
         out.push_str("signature_picture: true\n");
     }
     list(&mut out, "enclosures", &h.enclosures);
+    if !h.attachments.is_empty() {
+        out.push_str("attachments:\n");
+        for a in &h.attachments {
+            let mut one = String::new();
+            for (k, v) in [("file", &a.file), ("from", &a.from), ("pages", &a.pages), ("fit", &a.fit), ("layout", &a.layout)] {
+                if !v.trim().is_empty() {
+                    field(&mut one, 4, k, v.trim());
+                }
+            }
+            if a.turn % 360 != 0 {
+                one.push_str(&format!("    turn: {}\n", a.turn % 360));
+            }
+            if one.is_empty() {
+                one.push_str("    file: \"\"\n");
+            }
+            one.replace_range(2..4, "- ");
+            out.push_str(&one);
+        }
+    }
     list(&mut out, "cc", &h.cc);
     line(&mut out, "ps", &h.ps);
     match &h.registered {

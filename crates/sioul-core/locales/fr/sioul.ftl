@@ -5411,7 +5411,7 @@ paper-renew-other = Il finit bientôt.
 ui-papers = Papiers
 ui-letters = Courrier
 new-paper = Un papier
-new-letter = Une lettre papier (scan)…
+new-letter = Une lettre papier…
 papers-help = Les papiers demandés encore et encore, chacun avec son fichier et sa durée. Leurs fichiers sont gardés dans le dossier des papiers (⚙), des fichiers simples que tout programme ouvre. Un rappel vient quand l’un est à renouveler.
 papers-add = Ajouter un papier
 papers-none = Aucun papier pour l’instant. Ajoutez-en un depuis un fichier (un scan, une photo), ou gardez une pièce jointe d’un courriel avec « Garder dans les papiers ».
@@ -6371,7 +6371,6 @@ letters-place = Les scans de votre courrier papier, en PDF ou en images, vont da
 letters-place-unset = Les scans de votre courrier papier vont dans un dossier de votre choix : Sioul lit chacun d’eux et le montre ici.
 letters-reader-missing = Aucun programme de cet ordinateur ne lit encore les scans. Pour les lire : { $hint }
 letters-open-folder = Ouvrir le dossier
-letters-add-scan = Ajouter un scan…
 letters-choose-folder = Choisir le dossier…
 letters-add-scan-title = Le scan d’une lettre papier
 letters-add-scan-filter = PDF et images
@@ -14307,7 +14306,13 @@ refused-not-here = Cette issue ne s’applique pas à cet élément.
 refused-late = Il a atteint son serveur entre-temps : il reste tel qu’il est maintenant.
 
 ## Written letters (letter/): one remark per line, none blocking.
-letters-write = Écrire une lettre
+letters-add-letter = Ajouter une lettre…
+letters-add-which = Ajouter une lettre
+letters-add-received = Une lettre reçue
+letters-add-received-about = Ajoutez son scan ou sa photo ; Sioul la lit.
+letters-add-received-phone = Un téléphone ne lit pas les scans : ajoutez-la sur un ordinateur.
+letters-add-write = Une lettre à écrire
+letters-add-write-about = Une nouvelle lettre, mise en page pour son enveloppe.
 letters-reply = Répondre par lettre
 letters-edit = Ouvrir la lettre
 letter-editor-title = Lettre à { $to }
@@ -14358,6 +14363,41 @@ letter-editor-default = Comme sur la page Lettres
 letter-editor-size = Taille du texte, en points
 letter-editor-body = Texte
 letter-editor-body-hint = Le texte de la lettre. *Italique*, **gras**, listes avec « - ».
+letter-editor-attachments = Fichiers joints
+letter-editor-attachments-none = Aucun fichier joint pour l’instant. Les pages PDF et les images s’impriment après la lettre, dans cet ordre.
+letter-editor-attach = Joindre un fichier…
+letter-editor-attach-title = Joindre à la lettre
+letter-editor-attach-filter = PDF et images
+letter-editor-attachment-pages = Pages…
+letter-editor-attachment-turn = Tourner
+letter-editor-attachment-turn-about = Tourne l’image d’un quart vers la droite.
+letter-editor-attachment-remove = Retirer
+letter-editor-attachment-remove-about = Retire ce fichier de la lettre ; l’original reste où il est.
+letter-attach-pages-count = { $n ->
+        [one] Une page
+       *[other] { $n } pages
+    }
+letter-attach-all-pages = Toutes les pages
+letter-attach-some-pages = Seulement ces pages
+letter-attach-pages-hint = Par exemple 3-4, ou 1, 3
+letter-attach-size = { $count ->
+        [one] La page { $pages } est
+       *[other] Les pages { $pages } sont
+    } au format { $size } ; cette lettre est au format { $paper }.
+letter-attach-resize = Les mettre au format { $paper }
+letter-attach-change-paper = Passer toute la lettre au format { $paper }
+letter-attach-keep = Les garder telles quelles
+letter-attach-annotations = Ce PDF contient des champs remplis ou des notes : ils ne s’imprimeront pas. Aplatissez-le d’abord (imprimez-le en PDF).
+letter-attach-pictures = { $n ->
+        [one] Une image
+       *[other] { $n } images
+    }
+letter-attach-one-per-page = Une par page
+letter-attach-fewest = Sur le moins de pages possible, pour économiser le papier
+letter-attach-upright = Les images couchées sont redressées quand cet ordinateur sait le voir ; Tourner le change.
+letter-attach-unread = { $name } n’est ni un PDF ni une image que Sioul imprime : il est laissé de côté.
+letter-attach-confirm = Joindre
+letter-attach-apply = Appliquer
 letter-editor-sent-day = Jour de l’envoi
 letter-editor-sent-how = Comment elle est partie
 letter-editor-sent-tracking = Numéro de suivi, s’il y en a un
@@ -14412,6 +14452,36 @@ letter-part-punch-mark = repère de perforation
 letter-unprinted-table = tableaux
 letter-unprinted-picture = images
 letter-unprinted-footnote = notes de bas de page
+letter-remark-attachment-missing = Le fichier joint { $file } n’est plus à côté de la lettre : joignez-le de nouveau.
+letter-remark-attachment-unread = Le fichier joint { $file } ne s’ouvre ni comme un PDF ni comme une image : il est laissé de côté.
+letter-remark-attachment-size = Dans { $file }, { $count ->
+        [one] la page { $pages } est
+       *[other] les pages { $pages } sont
+    } au format { $size }, pas { $paper } : { $count ->
+        [one] elle garde sa
+       *[other] elles gardent leur
+    } propre taille.
+letter-remark-attachment-pages-beyond = { $file } a { $last } pages : les pages choisies au-delà sont laissées de côté.
+letter-remark-attachment-annotations = { $file } contient des champs remplis ou des notes qui ne s’imprimeront pas : aplatissez-le d’abord (imprimez-le en PDF).
+letter-remark-attachment-tiff = { $file } est une image TIFF, que Sioul n’imprime pas : enregistrez-la en PDF ou en PNG.
+letter-paper-a4 = A4
+letter-paper-letter = Letter US
+letter-paper-legal = Legal US
+letter-paper-a5 = A5
+letter-paper-a3 = A3
+letter-attached-pdf-all = PDF, { $pages ->
+        [one] une page
+       *[other] { $pages } pages
+    }
+letter-attached-pdf-some = PDF, pages { $kept } sur { $pages }
+letter-attached-resized = mises au format { $paper }
+letter-attached-picture-page = Image, une par page
+letter-attached-picture-packed = Image, sur le moins de pages possible
+letter-attached-turn-90 = tournée d’un quart vers la droite
+letter-attached-turn-180 = tournée tête en bas
+letter-attached-turn-270 = tournée d’un quart vers la gauche
+letter-attached-missing = N’est plus à côté de la lettre
+letter-attached-unread = Ne s’ouvre ni comme un PDF ni comme une image
 ## Les usurpations (forged.rs, porch.rs, view.rs, sioul forged ; docs/porch.md, « Forged mail »)
 lane-forged = Usurpations
 lane-about-forged = Pas de qui ils disent venir : leur domaine dit ne pas les avoir envoyés, ou ils prennent le nom d’une marque, d’un service public, de votre hébergeur de courriel ou de votre propre domaine depuis ailleurs. Rien n’est supprimé, et rien d’ici n’est jamais annoncé.
