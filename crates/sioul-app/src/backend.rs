@@ -4389,6 +4389,10 @@ pub struct SioulRust {
 /// What the background threads and the window share.
 #[derive(Default)]
 pub(crate) struct Shared {
+    /// Settings ▸ Extensions' choices of a calendar, an address book or a
+    /// task list, made off the window's thread one after the other
+    /// (`extensions::Choices`).
+    pub(crate) extension_choices: crate::extensions::Choices,
     /// The last "I'm eating now" pressed here, for "Dinner instead" to put
     /// back the meal it started (`health::eat_now`): in memory only.
     pub(crate) meal_pressed: Mutex<Option<crate::health::MealPressed>>,
