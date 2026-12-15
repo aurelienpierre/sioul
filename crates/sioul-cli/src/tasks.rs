@@ -534,27 +534,6 @@ fn add(s: &Session, line: &str, list: Option<&str>, parent: Option<&str>, after:
     if no_sync { Ok(()) } else { sync_list(s, &target) }
 }
 
-/// The rules about what you keep, one pass here (`Engine::on_items_here`), as
-/// the window's minute and the phone's step run it: each act printed on a
-/// line of its own (its Undo is in the rules' history, `sioul rules`). What
-/// the rules write here is pushed to its server at the window's next sync.
-pub(crate) fn rules_pass(s: &Session) {
-    let out = rules_outcome(s);
-    for done in &out.done {
-        println!("{}", one_line(&done.line));
-    }
-    for problem in &out.problems {
-        eprintln!("sioul: rules: {problem}");
-    }
-}
-
-/// `rules_pass`'s outcome, said by the caller (an agent's tool says only what it may see).
-pub(crate) fn rules_outcome(s: &Session) -> sioul_core::wiring::engine::Outcome {
-    let device = sioul_sync::share::Here::load(&sioul_core::config::state_dir()).id;
-    let engine = sioul_core::wiring::engine::Engine::here(&s.config, &device, &sioul_core::zone::now());
-    engine.on_items_here(&s.tr)
-}
-
 fn write_task(s: &Session, task: &Task, text: &str) -> Result<(), String> {
     vdir::write_item(Path::new(&task.key), text)?;
     let list = tasks::lists().into_iter().find(|c| format!("{}/{}", c.account, c.id) == task.list_id);
@@ -722,31 +701,28 @@ fn set_status(s: &Session, wanted: &str, status: Status) -> Result<(), String> {
     if task.read_only {
         return Err(s.tr.text("task-read-only", None));
     }
-    // A step: the rules' pass sees its bigger task with it still open first (`rules_pass`), so that the
-    // pass after the write reads "its last step is done" (phase 13), as the window's minute would.
-    let step = task.parent().is_some() && status == Status::Completed;
-    if step {
-        rules_pass(s);
-    }
     let current = crate::files::read_to_string(&task.key).map_err(|e| format!("{}: {e}", task.key))?;
     let text = tasks::set_status(&current, status, &sioul_core::zone::current(), &sioul_core::zone::now())?;
     vdir::write_item(Path::new(&task.key), &text)?;
-    if step {
-        rules_pass(s);
-    }
     // Its supplies follow at once (docs/supplies.md); what it used said with the done line.
     let used = supplies_after(s, task, &text, status == Status::Completed && task.status != Status::Completed);
     let used = if used.is_empty() { used } else { format!(" {}", one_line(&used)) };
     // Its bigger task, without an estimate of its own, done with its last step (docs/tasks.md, "Composed tasks");
     // only a step done for good: a repeating one's turn comes back open, and closes nothing.
-    // From phase 13 the rules' engine closes it (preset `bigger-task-closes`), here in the pass after the write
-    // (`rules_pass`) or on any device; this command only where the engine does not (`composed::module_closes`).
-    if status == Status::Completed && sioul_core::composed::done_for_good(&text) && sioul_core::composed::module_closes(&s.config, &desk.loaded.tasks, &task.uid) {
-        let closing = sioul_core::composed::close_with(&desk.loaded.tasks, &task.uid, &sioul_core::zone::now()).map_err(|r| r.said(&s.tr))?;
-        if !closing.is_empty() {
-            closing.write()?;
-            let whole = sioul_core::composed::closing_with(&desk.loaded.tasks, &task.uid).first().map(|t| t.title.clone()).unwrap_or_default();
-            println!("{}{used}", s.say("composed-done-too", &[("whole", one_line(&whole))]));
+    // From phase 13 Sioul's own rule closes it (preset `bigger-task-closes`) at the window's or the phone's next
+    // pass, said there with Undo, never inside this command (review of bindings-1, M6); this command only where
+    // the engine does not (`composed::module_closes`), and says which one closes in a moment otherwise.
+    if status == Status::Completed && sioul_core::composed::done_for_good(&text) && sioul_core::composed::closes_bigger(&s.config) {
+        if sioul_core::composed::module_closes(&s.config, &desk.loaded.tasks, &task.uid, sioul_core::zone::now().timestamp().as_second()) {
+            let closing = sioul_core::composed::close_with(&desk.loaded.tasks, &task.uid, &sioul_core::zone::now()).map_err(|r| r.said(&s.tr))?;
+            if !closing.is_empty() {
+                closing.write()?;
+                let whole = sioul_core::composed::closing_with(&desk.loaded.tasks, &task.uid).first().map(|t| t.title.clone()).unwrap_or_default();
+                println!("{}{used}", s.say("composed-done-too", &[("whole", one_line(&whole))]));
+                return write_task(s, task, &text);
+            }
+        } else if let Some(whole) = sioul_core::composed::closing_with(&desk.loaded.tasks, &task.uid).first().map(|t| t.title.clone()) {
+            println!("{}{used}", s.say("composed-closes-soon", &[("whole", one_line(&whole))]));
             return write_task(s, task, &text);
         }
     }

@@ -230,6 +230,23 @@ impl Pass {
     }
 }
 
+/// The object a rule's act on a signal is recorded under (`Acts::touched`,
+/// its pending line): the signal's own, once per object; for a rule that
+/// acts each time its event happens again (`declare::each_time`), the
+/// moment's own, `<object>#<event>-at-<at>`, so that a second real change is
+/// acted on too and every device names it alike (review of bindings-1, H2).
+/// A pending line tried again carries that name already.
+pub fn once_object(rule: &Rule, event: &str, object: &str, at: Option<i64>) -> String {
+    if !declare::each_time(&rule.when.kind, &rule.when.event, &rule.then.kind, &rule.then.action, rule.then.with.contains_key("day")) {
+        return object.to_string();
+    }
+    let mark = format!("#{event}-at-");
+    if object.contains(&mark) {
+        return object.to_string();
+    }
+    format!("{}{mark}{}", objects::base_of(object), at.unwrap_or(0))
+}
+
 /// The refusals that pass by themselves or by a setting changed: tried again
 /// for a week. The others are final: your own word, a message without an
 /// identifier, what the rule made itself, a chain at its end, a file refused.
@@ -281,11 +298,12 @@ impl Engine<'_> {
             if mode == Mode::Arrival && signal.at.is_none_or(|at| at < rule.since || (!lasts && at < now - engine::NEWEST)) {
                 continue;
             }
-            let before = self.acts.touched(&rule.id, &signal.object) || work.records.iter().any(|a| a.rule == rule.id && a.object == signal.object && a.pending.is_empty());
+            let object = once_object(rule, signal.event, &signal.object, signal.at);
+            let before = self.acts.touched(&rule.id, &object) || work.records.iter().any(|a| a.rule == rule.id && a.object == object && a.pending.is_empty());
             if before && mode != Mode::Preview {
                 continue;
             }
-            if mode == Mode::Asked && self.acts.same_done(&signal.object, same) {
+            if mode == Mode::Asked && self.acts.same_done(&object, same) {
                 continue;
             }
             out.push((*rule, same.clone(), before));
@@ -306,6 +324,8 @@ impl Engine<'_> {
             if !alone && !subject.holds(&rule.when) {
                 continue;
             }
+            // Its act's own object: the signal's, or the moment's for a rule that acts each time (`once_object`).
+            let object = once_object(rule, signal.event, &signal.object, signal.at);
             // An agent's rule acts only on what agents may see, whatever its conditions say.
             if rule.by_agent() && !self.agent_reaches(subject) {
                 continue;
@@ -313,19 +333,19 @@ impl Engine<'_> {
             if self.acts.made_by(&base_object, &rule.id) {
                 // A pass over what you keep meets its own results each minute: nothing to say.
                 if subject.item().is_none() {
-                    pass.out.refused.push(Refused { rule: rule.id.clone(), object: signal.object.clone(), why: "rules-refused-own", waits: false });
+                    pass.out.refused.push(Refused { rule: rule.id.clone(), object: object.clone(), why: "rules-refused-own", waits: false });
                 }
                 continue;
             }
             let depth = self.acts.depth_of(&base_object);
             if depth >= declare::CHAIN {
-                pass.out.refused.push(Refused { rule: rule.id.clone(), object: signal.object.clone(), why: "rules-refused-chain", waits: false });
+                pass.out.refused.push(Refused { rule: rule.id.clone(), object: object.clone(), why: "rules-refused-chain", waits: false });
                 continue;
             }
-            if pass.subjects.iter().all(|(a, _)| *a != signal.object) {
-                pass.subjects.push((signal.object.clone(), subject.shown_title().unwrap_or_default()));
+            if pass.subjects.iter().all(|(a, _)| *a != object) {
+                pass.subjects.push((object.clone(), subject.shown_title().unwrap_or_default()));
             }
-            let base = Act { at: self.now.timestamp().as_millisecond(), rule: rule.id.clone(), object: signal.object.clone(), depth: depth + 1, same: same.clone(), ..Act::default() };
+            let base = Act { at: self.now.timestamp().as_millisecond(), rule: rule.id.clone(), object: object.clone(), depth: depth + 1, same: same.clone(), ..Act::default() };
             let mut call = Call { rule, subject, event: signal.event, base: base.clone(), at: signal.at, mode, work: &mut pass.work, tr };
             let (said_subject, said_from) = match subject {
                 Subject::Message(seen) => (seen.card().subject.clone(), seen.card().from_name.clone().or_else(|| seen.card().from_address.clone()).unwrap_or_default()),
@@ -335,7 +355,7 @@ impl Engine<'_> {
                 Ok(doings) => {
                     for doing in doings {
                         if mode == Mode::Preview {
-                            pass.would.push((rule.id.clone(), signal.object.clone(), said_subject.clone(), said_from.clone(), signal.at.unwrap_or(0), doing.act, *before, None));
+                            pass.would.push((rule.id.clone(), object.clone(), said_subject.clone(), said_from.clone(), signal.at.unwrap_or(0), doing.act, *before, None));
                             continue;
                         }
                         let fresh: Vec<Edge> = doing.ties.iter().filter(|e| !pass.work.ties.links.contains(e) && !pass.work.new_ties.contains(e)).cloned().collect();
@@ -352,15 +372,15 @@ impl Engine<'_> {
                 }
                 Err(why) if mode == Mode::Preview => {
                     let act = Act { act: rule.then.action.clone(), ..base };
-                    pass.would.push((rule.id.clone(), signal.object.clone(), said_subject, said_from, signal.at.unwrap_or(0), act, *before, Some(why)));
+                    pass.would.push((rule.id.clone(), object.clone(), said_subject, said_from, signal.at.unwrap_or(0), act, *before, Some(why)));
                 }
                 Err(why) => {
                     let waits = retried(why);
                     // Said once: a pending line waits for the pair, tried again at each pass for a week.
-                    if waits && !self.acts.is_pending(&rule.id, &signal.object) && !pass.work.records.iter().any(|a| a.rule == rule.id && a.object == signal.object) {
+                    if waits && !self.acts.is_pending(&rule.id, &object) && !pass.work.records.iter().any(|a| a.rule == rule.id && a.object == object) {
                         pass.work.records.push(Act { act: rule.then.action.clone(), pending: why.to_string(), ..base });
                     }
-                    pass.out.refused.push(Refused { rule: rule.id.clone(), object: signal.object.clone(), why, waits });
+                    pass.out.refused.push(Refused { rule: rule.id.clone(), object: object.clone(), why, waits });
                 }
             }
         }

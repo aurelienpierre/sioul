@@ -445,6 +445,25 @@ pub fn at_fetch_act(act: &str) -> bool {
     act == "reply" || act.strip_prefix("mail-").is_some_and(|a| AT_FETCH_ACTIONS.contains(&a))
 }
 
+/// The acts recorded with no Undo of their own, in the rule's history nor in
+/// the status line: a call's time added to its person's task (the task is
+/// yours to edit); what followed an appointment that moved (moving it back
+/// brings what follows it back with it, and a follower's date put back by
+/// itself would no longer follow its appointment: review of bindings-1, M5).
+pub const NO_UNDO: &[&str] = &["joined", "followed"];
+
+/// The acts a device on an older phase does again by itself after their
+/// Undo, its module reading the state they changed (a time block of a task
+/// done ended again): their Undo is offered once every device runs the
+/// phase that moved them into the engine (`FOLLOWING`, `engine::every_device_runs_here`).
+pub const OLDER_REDOES: &[&str] = &["ended", "unblocked"];
+
+/// Whether an act of the record can be put back by Undo: one some action
+/// records, with an Undo (`NO_UNDO`), never one done on a message's server.
+pub fn undoable_act(act: &str) -> bool {
+    !act.is_empty() && !NO_UNDO.contains(&act) && !at_fetch_act(act) && recording(act).is_some()
+}
+
 /// Whether `action` of `kind` is done at each fetch, on the message's server.
 pub fn at_fetch(kind: &str, action: &str) -> bool {
     kind == "message" && AT_FETCH_ACTIONS.contains(&action)
@@ -1720,6 +1739,18 @@ pub const ITSELF: u8 = FOLLOWING;
 /// 11): a task's last step done, that task marked done (`engine::mark_done`).
 pub fn on_itself(when_kind: &str, event: &str, then_kind: &str, action: &str) -> bool {
     matches!((when_kind, event, then_kind, action), ("task", "last-step-done", "task", "mark-done"))
+}
+
+/// Whether a rule acts again each time its event happens again to the same
+/// object, rather than once per object (`dispatch::once_object`): what keeps
+/// a state in step with another, where a second real change must be followed
+/// too (review of bindings-1, H2). A task's time blocks freed each time it is
+/// done or set aside (`event/end`); a bigger task closed each time its last
+/// step is done (`on_itself`); what follows an appointment each time it moves
+/// (`task/set-date` with its `day`). Each such act is named by the moment of
+/// the change, the same on every device: a completion, a file's own stamp.
+pub fn each_time(when_kind: &str, event: &str, then_kind: &str, action: &str, with_day: bool) -> bool {
+    matches!((then_kind, action), ("event", "end")) || on_itself(when_kind, event, then_kind, action) || (then_kind == "task" && action == "set-date" && with_day)
 }
 
 /// The phase of the acts that follow a task or an appointment, which moved

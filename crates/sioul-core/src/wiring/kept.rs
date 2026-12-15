@@ -71,9 +71,9 @@ fn stamp(e: &Engine, c: &Call) -> jiff::Zoned {
 // ---------------------------------------------------------------- tasks
 
 /// A task's file by its UID, in any list this device has, named by its UID
-/// or not (`engine::task_in`).
+/// or not (`Engine::task_path`).
 fn task_here(e: &Engine, uid: &str) -> Option<(Collection, std::path::PathBuf)> {
-    engine::task_in((e.all_lists)(), uid)
+    e.task_path(uid)
 }
 
 /// Each task the action acts on, changed by `change` (its text and the
@@ -303,23 +303,42 @@ fn list_of(e: &Engine, path: &std::path::Path) -> String {
     (e.all_lists)().into_iter().find(|l| Some(l.dir.as_path()) == path.parent()).map(|l| format!("{}/{}", l.account, l.id)).unwrap_or_default()
 }
 
+/// The calendars that can hold an appointment of `list` ("account/id") and
+/// the time blocks of what prepares it (`blocks::calendars`): what D.1 reads,
+/// rather than every calendar of every year (review of bindings-1, L1).
+fn appointment_calendars(e: &Engine, list: &str) -> Vec<Collection> {
+    let chosen = e.config.tasks.blocks.clone().unwrap_or_default();
+    let blocks = crate::blocks::calendars(&chosen);
+    crate::vdir::collections(Kind::Calendars).into_iter().filter(|c| format!("{}/{}", c.account, c.id) == list || blocks.iter().any(|b| b.dir == c.dir)).collect()
+}
+
 /// What prepared an appointment over, set aside (preset D.1): its open
 /// steps that came before it, its task closed once none is left, by the
 /// pairing's own rules (`pairs::closing_where`, for this appointment alone),
 /// stamped with its end: the same bytes on every device and in an older
-/// Sioul's module. Its calendar or a step's list not read whole since its end
-/// (`moves::Pull`): it waits, tried again (`rules-refused-not-yet`). Each task
-/// written is an act `prepared`.
+/// Sioul's module. Nothing here prepares it (its list not on this device, or
+/// not pulled yet): nothing recorded, so that a device that has it acts
+/// (review of bindings-1, M4). Its calendar or a step's list not read whole
+/// since its end (`moves::Pull`, this device's own lists as the sharing last
+/// exchanged them, `Engine::local_pull`: M3): nothing written, the act waits
+/// whole and is tried again (`rules-refused-not-yet`: M2). Each task written
+/// is an act `prepared`.
 pub fn run_set_aside_preparation(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Vec<Doing>, &'static str> {
     let item = c.subject.item().filter(|i| i.kind == "event").ok_or("rules-problem-pair")?;
     let uid = links::id_of(&item.address);
     let tasks = every_task(e);
-    let events = crate::agenda::event_refs();
-    let (change, waiting) = crate::pairs::closing_where(&tasks, &events, i64::MIN, &e.now, crate::moves::Pull::default(), &|u, _| u == uid, &|_| false);
+    if !tasks.iter().any(|t| crate::pairs::appointment_of(t).as_deref() == Some(uid.as_str())) {
+        return Ok(Vec::new());
+    }
+    let mut events = crate::agenda::event_refs_of(&appointment_calendars(e, &item.list));
+    if !events.iter().any(|ev| ev.uid == uid) {
+        events = crate::agenda::event_refs();
+    }
+    let (change, waiting) = crate::pairs::closing_where(&tasks, &events, i64::MIN, &e.now, e.local_pull, &|u, _| u == uid, &|_| false);
+    if waiting.contains(&uid) {
+        return Err("rules-refused-not-yet");
+    }
     if change.written.is_empty() {
-        if waiting.contains(&uid) {
-            return Err("rules-refused-not-yet");
-        }
         return Ok(vec![Doing { act: Act { act: "prepared".into(), result: item.address.clone(), ..c.base.clone() }, ..Doing::default() }]);
     }
     // Every file read before any is written: one that no longer reads leaves them all as they were.
@@ -345,11 +364,16 @@ pub fn run_set_aside_preparation(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result
 /// wrote), its journeys (legs), and what it had set aside once over, given
 /// back when it now ends later, each by the pairing's own rules for that
 /// appointment alone (`moves::upkeep_where`, `pairs::given_back_where`):
-/// the same bytes as an older Sioul's module. A follower set for an instant
-/// this device never saw waits for a pull of its calendar (`moves::Seen`,
-/// this device's own), tried again (`rules-refused-not-yet`). The times of
-/// a repeating event stay the module's. Each file written is an act
-/// `followed`, put back by the status line's Undo (`back_task_edit`).
+/// the same bytes as an older Sioul's module. Nothing follows it on this
+/// device: nothing recorded (review of bindings-1, M4). A follower set for an
+/// instant this device never saw waits for a pull of its calendar
+/// (`moves::Seen`, this device's own, read and saved under its lock, which the
+/// window's re-plan takes too: L5), or a write failed: what was written
+/// stays (it reads as following at the next try), and the act waits and is
+/// tried again until all of it follows (`rules-refused-not-yet`: M2). The
+/// times of a repeating event stay the module's. Each file written is an act
+/// `followed`, with no Undo of its own: moving the appointment back brings
+/// what follows it back (`declare::NO_UNDO`).
 fn follow_appointment(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Vec<Doing>, &'static str> {
     let item = c.subject.item().filter(|i| i.kind == "event").ok_or("rules-problem-pair")?;
     let uid = links::id_of(&item.address);
@@ -359,21 +383,33 @@ fn follow_appointment(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Vec<Doing>
     let mut followers: Vec<std::path::PathBuf> = tasks.iter().filter(|t| paired(t)).map(|t| std::path::PathBuf::from(&t.key)).collect();
     followers.extend(events.iter().filter(|ev| ev.anchor.as_ref().is_some_and(|a| a.appointment == uid)).map(|ev| std::path::PathBuf::from(&ev.key)));
     followers.extend(tasks.iter().filter(|t| t.set_aside == uid).map(|t| std::path::PathBuf::from(&t.key)));
+    if followers.is_empty() {
+        return Ok(Vec::new());
+    }
     let untouched = Doing { act: Act { act: "followed".into(), result: item.address.clone(), ..c.base.clone() }, ..Doing::default() };
     if c.mode == Mode::Preview {
-        return Ok(vec![Doing { act: Act { wrote: !followers.is_empty(), ..untouched.act }, ..Doing::default() }]);
+        return Ok(vec![Doing { act: Act { wrote: true, ..untouched.act }, ..Doing::default() }]);
     }
     let before: std::collections::BTreeMap<std::path::PathBuf, String> = followers.iter().filter_map(|p| crate::files::read_to_string(p).ok().map(|t| (p.clone(), t))).collect();
-    let mut seen = crate::moves::Seen::load();
-    let (mut written, unsettled) = crate::moves::upkeep_where(&tasks, &events, &mut seen, &e.now, crate::moves::Pull::default(), &|u| u == uid, false);
-    let _ = seen.save();
+    // A memory of what this device saw, saved whole: without its lock it is written all the same.
+    let (mut written, unsettled) = crate::filelock::with_lock_or_unlocked(&crate::moves::Seen::path(), || {
+        let mut seen = crate::moves::Seen::load();
+        let followed = crate::moves::upkeep_where(&tasks, &events, &mut seen, &e.now, e.local_pull, &|u| u == uid, false);
+        let _ = seen.save();
+        followed
+    });
+    let mut failed = false;
     for (path, text) in crate::pairs::given_back_where(&tasks, &events, &e.now, &|u| u == uid) {
-        if crate::vdir::write_item(&path, &text).is_ok() {
-            written.push(path);
+        match crate::vdir::write_item(&path, &text) {
+            Ok(()) => written.push(path),
+            Err(_) => failed = true,
         }
     }
+    if failed || unsettled.contains(&uid) {
+        return Err("rules-refused-not-yet");
+    }
     if written.is_empty() {
-        return if unsettled.contains(&uid) { Err("rules-refused-not-yet") } else { Ok(vec![untouched]) };
+        return Ok(vec![untouched]);
     }
     let mut doings = Vec::new();
     for path in written {
@@ -385,46 +421,46 @@ fn follow_appointment(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Vec<Doing>
         let act = Act { act: "followed".into(), result, wrote: true, list, digest: digest(after.as_bytes()), ..c.base.clone() };
         doings.push(Doing { act, files: vec![FileChange { before: before.get(&path).cloned(), path, after: Some(after) }], ..Doing::default() });
     }
-    // Not all of it yet (a follower waiting for its calendar's pull): what was written stands, the rest at the next move.
     Ok(doings)
 }
 
 /// The time blocks kept for a task done or set aside (presets B.6): each one
 /// not begun at that moment taken out, one under way ended then (to the
 /// minute, five at the least), one over left (`blocks::closing`), as the
-/// window's Done did; the moment the task's own (its completion), so that two
-/// devices write the same bytes. Never a block given a guest (a meeting with
-/// others now), one that comes back, or in a calendar you may only read; a
-/// journey (leg) that is a step's time and a whole day stay as they are, as
-/// the re-plan's `blocks::upkeep` always left them.
-/// The times of a repeating task stay the window's.
+/// window's Done did; the moment the task's own, as every device reads it
+/// (its completion; set aside, its file's stamp of that change:
+/// `blocks::closed_at`, review of bindings-1, L3), so that two devices write
+/// the same bytes. No block of it on this device (its calendar not here, not
+/// pulled yet): nothing recorded (M4). A block given a guest (a meeting with
+/// others now), one that comes back, or in a calendar you may only read stays
+/// as it is, and the others are freed (M7); a journey (leg) that is a step's
+/// time and a whole day stay as they are, as the re-plan's `blocks::upkeep`
+/// always left them. The times of a repeating task stay the window's.
 pub fn run_end_blocks(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Vec<Doing>, &'static str> {
     use crate::blocks::Closing;
     let item = c.subject.item().filter(|i| i.kind == "task").ok_or("rules-problem-pair")?;
     let uid = links::id_of(&item.address);
-    let at = c.at.unwrap_or_else(|| e.now.timestamp().as_second());
+    let now = e.now.timestamp().as_second();
+    let at = if c.event == "is-done" { item.done.unwrap_or(now) } else { objects::change_stamp(item.modified, now) };
     let chosen = e.config.tasks.blocks.clone().unwrap_or_default();
     let blocks = crate::blocks::read(&crate::blocks::calendars(&chosen), at - 7 * 86_400, at + crate::blocks::AHEAD_DAYS * 86_400, &e.zone);
     let mut seen = std::collections::BTreeSet::new();
     let mine: Vec<crate::agenda::Occurrence> = blocks.into_iter().filter(|b| b.task == uid && !b.recurring && !b.all_day && b.anchor.is_none() && seen.insert(b.key.clone())).collect();
+    if mine.is_empty() {
+        return Ok(Vec::new());
+    }
     let untouched = Doing { act: Act { act: "ended".into(), result: item.address.clone(), ..c.base.clone() }, ..Doing::default() };
-    if mine.iter().any(|b| b.with_others) {
-        return Err("rules-refused-meeting");
-    }
-    if mine.iter().any(|b| b.read_only) {
-        return Err("rules-refused-read-only");
-    }
     // Every block planned before any is written.
     let mut planned = Vec::new();
-    for block in &mine {
+    for block in mine.iter().filter(|b| !b.with_others && !b.read_only) {
         let path = std::path::PathBuf::from(&block.key);
         let before = crate::files::read_to_string(&path).map_err(|_| "rules-refused-no-event")?;
         match crate::blocks::closing(block.start, block.end, at) {
             Closing::Keep => {}
-            Closing::Delete => planned.push((block.uid.clone(), path, before, None, block.end)),
+            Closing::Delete => planned.push((block.uid.clone(), path, before, None, block.start, block.end)),
             Closing::EndAt(end) => {
                 let after = crate::blocks::ended(&before, end, &e.zone).map_err(|_| "rules-refused-write")?;
-                planned.push((block.uid.clone(), path, before, Some(after), block.end));
+                planned.push((block.uid.clone(), path, before, Some(after), block.start, block.end));
             }
         }
     }
@@ -432,19 +468,25 @@ pub fn run_end_blocks(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Vec<Doing>
         return Ok(vec![untouched]);
     }
     let mut doings = Vec::new();
-    for (block, path, before, after, end) in planned {
+    for (block, path, before, after, start, end) in planned {
         if c.mode != Mode::Preview {
             match &after {
                 Some(text) => crate::vdir::write_item(&path, text).map_err(|_| "rules-refused-write")?,
                 None => crate::vdir::remove_item(&path).map_err(|_| "rules-refused-write")?,
             }
         }
+        // Ended: its end as it was. Taken out: its times and its alarm, from which its Undo makes it again
+        // (`back_ended`); the record keeps no copy of a block, nor its title.
+        let was = match &after {
+            Some(_) => end.to_string(),
+            None => format!("{start}-{end}-{}", u8::from(before.contains(crate::blocks::ALARM_MARK))),
+        };
         let act = Act {
             act: if after.is_some() { "ended" } else { "unblocked" }.into(),
             result: links::event_uri(&block),
             wrote: true,
             digest: after.as_deref().map(|t| digest(t.as_bytes())).unwrap_or_default(),
-            was: end.to_string(),
+            was,
             list: calendar_of_file(&path),
             ..c.base.clone()
         };
@@ -458,16 +500,32 @@ fn calendar_of_file(path: &std::path::Path) -> String {
     crate::vdir::collections(Kind::Calendars).into_iter().find(|c| Some(c.dir.as_path()) == path.parent()).map(|c| format!("{}/{}", c.account, c.id)).unwrap_or_default()
 }
 
-/// A block a rule ended, its end put back while it is as the rule left it.
-/// One taken out comes back from the status line's Undo (its file as it was),
-/// not from the rule's history: the record keeps no copy of a block.
-pub fn back_ended(act: &Act, _: &Undoing) -> Result<bool, String> {
-    if act.act != "ended" {
-        return Err("rules-act-no-undo".into());
-    }
+/// A block a rule ended, its end put back while it is as the rule left it;
+/// one it took out, made again in its calendar with its times and its alarm,
+/// while nothing stands under its name there and its task is here (review of
+/// bindings-1, M5).
+pub fn back_ended(act: &Act, u: &Undoing) -> Result<bool, String> {
     let uid = links::id_of(&act.result);
     let calendars = crate::vdir::collections(Kind::Calendars);
-    let Some(path) = calendars.iter().filter(|c| format!("{}/{}", c.account, c.id) == act.list).chain(calendars.iter()).map(|c| c.dir.join(format!("{uid}.ics"))).find(|p| p.present()) else { return Ok(true) };
+    let named = |c: &&Collection| format!("{}/{}", c.account, c.id) == act.list;
+    if act.act == "unblocked" {
+        let Some(calendar) = calendars.iter().find(named) else { return Ok(false) };
+        let path = calendar.dir.join(format!("{uid}.ics"));
+        if path.present() {
+            return Ok(false);
+        }
+        let mut times = act.was.splitn(3, '-').map(|n| n.parse::<i64>().ok());
+        let (Some(Some(start)), Some(Some(end)), alarm) = (times.next(), times.next(), times.next().flatten()) else { return Err("no times".into()) };
+        let task_uid = links::id_of(objects::base_of(&act.object));
+        let Some(task_path) = engine::task_file(&task_uid, "", u.find_list, u.all_lists) else { return Ok(false) };
+        let zone = crate::zone::current();
+        let text = crate::files::read_to_string(&task_path).map_err(|e| format!("{}: {e}", task_path.display()))?;
+        let task = crate::tasks::task_of_text(&text, &zone).ok_or("no task")?;
+        let now = jiff::Timestamp::from_millisecond(u.now_ms).unwrap_or(jiff::Timestamp::UNIX_EPOCH).to_zoned(zone);
+        crate::vdir::write_item(&path, &crate::blocks::new_block(&task, &uid, start, end, alarm == Some(1), &now)?)?;
+        return Ok(true);
+    }
+    let Some(path) = calendars.iter().filter(named).chain(calendars.iter()).map(|c| c.dir.join(format!("{uid}.ics"))).find(|p| p.present()) else { return Ok(true) };
     let Ok(text) = crate::files::read_to_string(&path) else { return Ok(true) };
     if digest(text.as_bytes()) != act.digest {
         return Ok(false);
@@ -479,8 +537,11 @@ pub fn back_ended(act: &Act, _: &Undoing) -> Result<bool, String> {
 }
 
 /// A preparation a rule set aside or closed, open again while it is as the
-/// rule left it: one set aside is brought back (`pairs::brought_back`, so that
-/// its appointment never sets it aside again), one closed opened again.
+/// rule left it, marked brought back from that appointment
+/// (`pairs::brought_back`), so that it never sets it aside nor closes it
+/// again: the mark every Sioul's module honours, an older one's too, which
+/// would otherwise close again a task done that it finds open (review of
+/// bindings-1, M5).
 pub fn back_prepared(act: &Act, u: &Undoing) -> Result<bool, String> {
     let uid = links::id_of(&act.result);
     let Some(path) = engine::task_file(&uid, &act.list, u.find_list, u.all_lists) else { return Ok(true) };
@@ -493,7 +554,11 @@ pub fn back_prepared(act: &Act, u: &Undoing) -> Result<bool, String> {
     let task = crate::tasks::task_of_text(&text, &zone).ok_or("no task")?;
     let back = match task.status {
         Status::Cancelled => crate::pairs::brought_back(&text, &now).ok_or("not set aside")?,
-        _ => crate::tasks::set_status(&text, if act.was == "InProcess" { Status::InProcess } else { Status::NeedsAction }, &zone, &now)?,
+        _ => {
+            let appointment = links::id_of(objects::base_of(&act.object));
+            let open = crate::tasks::set_status(&text, if act.was == "InProcess" { Status::InProcess } else { Status::NeedsAction }, &zone, &now)?;
+            crate::tasks::replace_lines(&open, |l| crate::lines::name(l) == crate::pairs::SET_ASIDE, vec![format!("{};BROUGHT-BACK=TRUE:{appointment}", crate::pairs::SET_ASIDE)], &now)?
+        }
     };
     crate::vdir::write_item(&path, &back)?;
     Ok(true)

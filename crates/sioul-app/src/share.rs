@@ -2109,6 +2109,7 @@ fn exchanged(outcome: &share::Outcome, began_ms: i64) {
     // What the others say of legs that are a step's time, kept for the window and `sioul mcp` (part 7).
     let _ = legs_as_steps();
     supplies_by_rules();
+    following_by_rules();
     // The old files of Sioul's lists out of the notes folder once every device moved; the dated copies after their days.
     crate::storage::tidy();
     if crate::alarms::health_written(outcome) {
@@ -2348,6 +2349,32 @@ pub(crate) fn supplies_by_rules() -> bool {
     };
     sioul_core::supplies::say_engine_only(retired);
     retired
+}
+
+/// Whether every other device that counts runs the rules' phase in which
+/// what followed a task or an appointment moved into the engine
+/// (`declare::FOLLOWING`): until then, an older device's module would do again
+/// an act whose Undo you press (a time block ended again: review of
+/// bindings-1, M5), so that Undo is not offered (`following_undo_offered`).
+/// Run by the sharing's own job after each exchange, as `supplies_by_rules`.
+pub(crate) fn following_by_rules() -> bool {
+    let phase = sioul_core::wiring::declare::FOLLOWING;
+    let every = match vault() {
+        None => true,
+        Some((_, None)) => false,
+        Some((id, Some((folder, key)))) => share::every_device_runs(&folder, &key, &memory_path(), &id, jiff::Timestamp::now().as_millisecond(), u32::from(phase)),
+    };
+    sioul_core::wiring::engine::say_every_device_runs(phase, every);
+    every
+}
+
+/// Whether the Undo of an act an older device would do again
+/// (`declare::OLDER_REDOES`) is offered here: no sharing set up (no other
+/// device), or every other device runs the phase that moved it into the engine.
+pub(crate) fn following_undo_offered(act: &str) -> bool {
+    !sioul_core::wiring::declare::OLDER_REDOES.contains(&act)
+        || sioul_sync::share::Here::load(&sioul_core::config::state_dir()).id.is_empty()
+        || sioul_core::wiring::engine::every_device_runs_here(sioul_core::wiring::declare::FOLLOWING)
 }
 
 /// Whether mail's filters may fold into the rules' list here: every other

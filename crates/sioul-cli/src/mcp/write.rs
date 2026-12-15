@@ -921,12 +921,6 @@ pub fn complete_task(s: &Session, args: &Args) -> Result<Answer, String> {
         let day = at.date().to_string();
         return Ok(Answer { text: format!("{said} {}  [{}]  ({day})", one_line(&task.title), task.uid), data: json!({ "uid": task.uid, "changed": true, "done_on": day }) });
     }
-    // A step: the rules' pass first sees its bigger task with it open, so that the pass after this
-    // change reads "its last step is done" (`items::rules_after`, phase 13).
-    let step = task.parent().is_some();
-    if step {
-        crate::tasks::rules_outcome(s);
-    }
     let current = crate::files::read_to_string(&task.key).map_err(|e| format!("{}: {e}", task.key))?;
     let mut text = tasks::set_status(&current, Status::Completed, &sioul_core::zone::current(), &now)?;
     // Done on another day (what was done before, imported): that day, so that today's day leaves it out.
@@ -939,28 +933,32 @@ pub fn complete_task(s: &Session, args: &Args) -> Result<Answer, String> {
     // Its bigger task, without an estimate of its own, done with its last step (docs/tasks.md,
     // "Composed tasks"): only for a step done for good (a repeating one's turn comes back open),
     // and as far as agents may change them, worked out before anything is written.
-    let (closing, too) = if sioul_core::composed::done_for_good(&text) && sioul_core::composed::module_closes(&s.config, &desk.loaded.tasks, &task.uid) {
+    let for_good = sioul_core::composed::done_for_good(&text);
+    let module = for_good && sioul_core::composed::module_closes(&s.config, &desk.loaded.tasks, &task.uid, done_at.as_ref().unwrap_or(&now).timestamp().as_second());
+    let (closing, too) = if module {
         super::items::closing_allowed(&desk.consent, &desk.loaded.tasks, &task.uid, &sioul_core::zone::now()).map_err(|r| r.said(&s.tr))?
     } else {
         (sioul_core::composed::Change::default(), None)
     };
+    // From phase 13 Sioul's own rule closes it (preset `bigger-task-closes`), at the window's or the phone's next
+    // pass, said there with Undo: nothing of it runs inside an agent's call (review of bindings-1, M6). The agent
+    // is told of a bigger task it may see.
+    let soon = if for_good && !module && sioul_core::composed::closes_bigger(&s.config) {
+        super::items::closing_allowed(&desk.consent, &desk.loaded.tasks, &task.uid, &sioul_core::zone::now()).ok().and_then(|(_, title)| title)
+    } else {
+        None
+    };
     vdir::write_item(Path::new(&task.key), &text)?;
     closing.write()?;
-    // What the rules did after it (its bigger task closed by the engine, phase 13), as far as this agent may see.
-    let mut by_rules = Vec::new();
-    let rules = if step { super::items::rules_after(s, &desk.consent, &mut by_rules) } else { Vec::new() };
     // Its supplies follow at once (docs/supplies.md), as when the window finishes it.
     let used = crate::tasks::supplies_after(s, task, &text, true);
     // What finishing it changed, said once.
     let after = Desk::read(s);
-    let effect = match too.filter(|_| !closing.is_empty()) {
-        Some(whole) => s.say("composed-done-too", &[("whole", one_line(&whole))]),
-        None if !rules.is_empty() => rules.iter().map(|l| one_line(l)).collect::<Vec<_>>().join(" "),
-        None => taskview::done_effect(&after.context(s), &desk.plan, &task.uid),
+    let effect = match (too.filter(|_| !closing.is_empty()), soon) {
+        (Some(whole), _) => s.say("composed-done-too", &[("whole", one_line(&whole))]),
+        (None, Some(whole)) => s.say("composed-closes-soon", &[("whole", one_line(&whole))]),
+        (None, None) => taskview::done_effect(&after.context(s), &desk.plan, &task.uid),
     };
-    if !by_rules.is_empty() {
-        super::items::say_in_window(rules.join(" "), by_rules);
-    }
     let comes_back = !task.repeat.is_empty();
     let text = [said, format!("{}  [{}]", one_line(&task.title), task.uid), one_line(&effect), one_line(&used)].into_iter().filter(|l| !l.is_empty()).collect::<Vec<_>>().join("\n");
     Ok(Answer { text, data: json!({ "uid": task.uid, "changed": true, "comes_back": comes_back, "effect": effect, "used": used }) })

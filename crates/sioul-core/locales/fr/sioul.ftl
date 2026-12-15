@@ -2436,6 +2436,8 @@ composed-folded = « { $title } » est maintenant dans la liste de « { $w
 composed-item-step = « { $title } » est maintenant une étape.
 composed-item-task = « { $title } » est maintenant une tâche.
 composed-done-too = Fait. « { $whole } » est fait aussi.
+# Une étape faite par la ligne de commande ou un agent : la règle de Sioul ferme sa tâche plus grande au prochain passage de la fenêtre ou du téléphone.
+composed-closes-soon = Fait. « { $whole } » sera fait aussi dans un instant, par une des règles de Sioul.
 task-step-of-field = Une étape de… (le titre d’une tâche)
 task-step-of = Une étape de « { $title } »
 task-make-step-of = En faire une étape de…

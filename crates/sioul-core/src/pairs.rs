@@ -835,15 +835,19 @@ pub fn sets_aside(config: &crate::config::Config) -> bool {
     crate::wiring::call::preset_on(config, PREPARATION_SET_ASIDE)
 }
 
-/// What this module still closes and gives back by itself (`closing_where`),
-/// the preset on: the appointments whose end the rules' engine does not claim
-/// on this device (`wiring::engine::by_rules`, preset `preparation-set-aside`,
-/// from the first time this device ran phase 13), and what an appointment
-/// moved later gives back while preset `paired-task-follows` is not the
-/// engine's here. An older Sioul's module does all of it, with the same bytes.
-pub fn module_closing(config: &crate::config::Config, tasks: &[Task], events: &[EventRef], from: i64, now: &Zoned, local: crate::moves::Pull) -> Change {
-    let moved = crate::wiring::engine::by_rules(config, "paired-task-follows", now.timestamp().as_second());
-    closing_where(tasks, events, from, now, local, &|_, end| !crate::wiring::engine::by_rules(config, PREPARATION_SET_ASIDE, end), &|_| !moved).0
+/// What this module still closes and gives back by itself (`closing_where`):
+/// the appointments over whose end the rules' engine does not do on this
+/// device (`wiring::engine::Claims::engine_does`, preset
+/// `preparation-set-aside`, from the first time this device ran phase 13,
+/// within the week), and what an appointment moved later gives back while
+/// preset `paired-task-follows` is not the engine's here; each only while its
+/// preset is on (off means off: review of bindings-1, H1). An older Sioul's
+/// module does all of it, with the same bytes.
+pub fn module_closing(claims: &crate::wiring::engine::Claims, tasks: &[Task], events: &[EventRef], from: i64, now: &Zoned, local: crate::moves::Pull) -> Change {
+    let stamp = now.timestamp().as_second();
+    let closes = |_: &str, end: i64| claims.module_does(PREPARATION_SET_ASIDE, end);
+    let gives = |uid: &str| claims.module_does(crate::moves::PAIRED_TASK_FOLLOWS, crate::moves::moved_at(events, uid, stamp));
+    closing_where(tasks, events, from, now, local, &closes, &gives).0
 }
 
 /// What closes by itself once an appointment is over (composed tasks §7.5,

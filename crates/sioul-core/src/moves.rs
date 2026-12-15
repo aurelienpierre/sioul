@@ -234,15 +234,25 @@ pub fn upkeep_with(tasks: &[crate::tasks::Task], events: &[crate::agenda::EventR
     upkeep_where(tasks, events, seen, now, local, &|_| true, true).0
 }
 
-/// What this module still follows by itself (`upkeep_where`): every
-/// appointment while preset `paired-task-follows` is not the rules' engine's
-/// on this device (`wiring::engine::by_rules`, from the first time it ran
-/// phase 13), and the times of repeating events always, which the engine
+/// The preset whose tasks and journeys follow an appointment that moved.
+pub const PAIRED_TASK_FOLLOWS: &str = "paired-task-follows";
+
+/// When an appointment of `events` last changed, as the rules name its move
+/// (`wiring::objects::change_stamp`); `now` when it is not among them.
+pub fn moved_at(events: &[crate::agenda::EventRef], uid: &str, now: i64) -> i64 {
+    events.iter().find(|e| e.uid == uid && e.anchor.is_none()).map_or(now, |e| crate::wiring::objects::change_stamp(e.modified, now))
+}
+
+/// What this module still follows by itself (`upkeep_where`), preset
+/// `paired-task-follows` on (off, nothing follows: review of bindings-1, H1):
+/// every appointment whose move the rules' engine does not do on this device
+/// (`wiring::engine::Claims::engine_does`, from the first time it ran phase
+/// 13, within the week), and the times of repeating events, which the engine
 /// never raises as moves. An older Sioul's module follows all of it, with the
 /// same bytes.
-pub fn module_upkeep(config: &crate::config::Config, tasks: &[crate::tasks::Task], events: &[crate::agenda::EventRef], seen: &mut Seen, now: &jiff::Zoned, local: Pull) -> Vec<PathBuf> {
-    let engine = crate::wiring::engine::by_rules(config, "paired-task-follows", now.timestamp().as_second());
-    upkeep_where(tasks, events, seen, now, local, &|_| !engine, true).0
+pub fn module_upkeep(claims: &crate::wiring::engine::Claims, tasks: &[crate::tasks::Task], events: &[crate::agenda::EventRef], seen: &mut Seen, now: &jiff::Zoned, local: Pull) -> Vec<PathBuf> {
+    let stamp = now.timestamp().as_second();
+    upkeep_where(tasks, events, seen, now, local, &|uid| claims.module_does(PAIRED_TASK_FOLLOWS, moved_at(events, uid, stamp)), claims.is_on(PAIRED_TASK_FOLLOWS)).0
 }
 
 /// `upkeep_with` for the appointments `follows` names (by UID), the times

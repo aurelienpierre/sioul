@@ -134,7 +134,7 @@ impl Engine<'_> {
             let base = objects::base_of(&act.object);
             let Some(item) = items.iter().find(|item| item.address == base && item.kind == kind) else { continue };
             let Some(event) = declare::of(kind).and_then(|decl| decl.event(&rule.when.event)).map(|event| event.id) else { continue };
-            let signal = Signal { kind, event, object: act.object.clone(), at: Some(act.at / 1000), only: None };
+            let signal = Signal { kind, event, object: act.object.clone(), at: Some(objects::at_of(&act.object).unwrap_or(act.at / 1000)), only: None };
             let hooked = self.hooked(&signal, &rules, Mode::Preview, &pass.work);
             if !hooked.is_empty() {
                 self.dispatch(&signal, &Subject::Item(item), &hooked, Mode::Preview, &mut pass, tr);
@@ -240,7 +240,8 @@ impl Engine<'_> {
             let Some((rule, same)) = rules.iter().find(|(r, _)| r.id == act.rule) else { continue };
             let Some(item) = items.iter().find(|i| i.address == base && kinds.contains(i.kind)) else { continue };
             let Some(event) = declare::of(item.kind).and_then(|t| t.event(&rule.when.event)).map(|e| e.id) else { continue };
-            let signal = Signal { kind: item.kind, event, object: act.object.clone(), at: Some(act.at / 1000), only: None };
+            // A moment's own act (`dispatch::once_object`) keeps its moment: what it stamps is the same at each try.
+            let signal = Signal { kind: item.kind, event, object: act.object.clone(), at: Some(objects::at_of(&act.object).unwrap_or(act.at / 1000)), only: None };
             let hooked = self.hooked(&signal, &[(*rule, same.clone())], Mode::Retry, &pass.work);
             if !hooked.is_empty() {
                 self.dispatch(&signal, &Subject::Item(item), &hooked, Mode::Retry, &mut pass, tr);
@@ -262,7 +263,8 @@ impl Engine<'_> {
                 if let (Some(before), Some(happened)) = (memory.seen.get(&item.address), declare::of(item.kind).and_then(|t| t.happened)) {
                     for happening in happened(item, Some(before), &moment).into_iter().filter(|h| h.object != item.address) {
                         for (rule, _) in rules.iter().filter(|(r, _)| r.when.kind == item.kind && r.when.event == happening.event) {
-                            own.push(Act { at: now * 1000, rule: rule.id.clone(), object: happening.object.clone(), ..Act::default() });
+                            let object = crate::wiring::dispatch::once_object(rule, happening.event, &happening.object, Some(happening.at));
+                            own.push(Act { at: now * 1000, rule: rule.id.clone(), object, ..Act::default() });
                         }
                     }
                 }

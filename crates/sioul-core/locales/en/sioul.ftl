@@ -2405,6 +2405,8 @@ composed-folded = “{ $title }” is in the list of “{ $whole }” now.
 composed-item-step = “{ $title }” is a step now.
 composed-item-task = “{ $title }” is a task now.
 composed-done-too = Done. “{ $whole }” is done too.
+# A step done by the command line or an agent: Sioul's rule closes its bigger task at the window's or the phone's next pass.
+composed-closes-soon = Done. “{ $whole }” will be done too in a moment, by one of Sioul's rules.
 task-step-of-field = A step of… (a task's title)
 task-step-of = A step of “{ $title }”
 task-make-step-of = Make it a step of…

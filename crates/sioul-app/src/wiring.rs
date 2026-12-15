@@ -475,11 +475,12 @@ fn lately(acts: &Acts, rule: &str, names: &words::Names) -> Vec<Lately> {
                 Some(device) => say("rules-act-handled-on", &[("line", line), ("device", device.clone())]),
                 None => line,
             };
-            // A call's time added to its person's task has no Undo of its own (the task is yours to edit);
-            // nor what a rule did on the server at a fetch (a reply sent cannot be taken back, a message
-            // moved is put back by the fetch's own Undo, in the status line); nor an act no declaration
-            // records (a notice told now): nothing to put back.
-            let undoable = act.act != "joined" && !declare::at_fetch_act(&act.act) && declare::recording(&act.act).is_some();
+            // A call's time added to its person's task has no Undo of its own (the task is yours to edit), nor
+            // what followed an appointment moved (`declare::NO_UNDO`); nor what a rule did on the server at a
+            // fetch (a reply sent cannot be taken back, a message moved is put back by the fetch's own Undo, in
+            // the status line); nor an act no declaration records (a notice told now): nothing to put back. A
+            // time block freed comes back only once no older device would free it again (`declare::OLDER_REDOES`).
+            let undoable = declare::undoable_act(&act.act) && crate::share::following_undo_offered(&act.act);
             Lately { line, undo: state == State::Done && act.wrote && undoable, not_this: state == State::Waiting, object: act.object.clone(), act }
         })
         .collect()
