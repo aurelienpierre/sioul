@@ -787,7 +787,8 @@ impl FilterNow {
         // Where each is kept, for the icon beside it (28 November 2026).
         let config = load_config();
         let kept: std::collections::BTreeMap<String, sioul_core::vdir::Kept> = sioul_core::vdir::collections(sioul_core::vdir::Kind::Calendars).iter().map(|c| (sioul_core::agendas::place(c), c.kept(&config, tr()))).collect();
-        let mut sorted: Vec<&sioul_core::agendas::Agenda> = self.agendas.iter().filter(|a| listed(a)).collect();
+        // Never a calendar of busy blocks Sioul keeps (« Heures prises »): its events are yours again, never drawn.
+        let mut sorted: Vec<&sioul_core::agendas::Agenda> = self.agendas.iter().filter(|a| listed(a) && sioul_core::agendas::in_filter(a)).collect();
         sorted.sort_by(|a, b| (a.whose, a.person.to_lowercase(), a.name.to_lowercase(), &a.id).cmp(&(b.whose, b.person.to_lowercase(), b.name.to_lowercase(), &b.id)));
         for agenda in sorted {
             let (whose, person) = agenda.group();

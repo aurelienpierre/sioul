@@ -500,6 +500,17 @@ fn work_account(config: &Config, account: &str) -> bool {
     config.every_account().filter(|a| a.id != account && a.address.as_deref().is_some_and(|other| other.trim().eq_ignore_ascii_case(address))).any(|a| only_work(a.area.as_deref()))
 }
 
+/// Whether an agenda is offered in a filter of agendas (the Agenda's and the
+/// Tasks page's): never a calendar of busy blocks Sioul keeps for an
+/// availability (`Agenda::mirror`, known by the availability's own setting,
+/// never by its name), whose events are your own events again and are never
+/// drawn (`availability::mirror_places`); the person's word of 15 December
+/// 2026: « Heures prises » offered in the filter. Agenda ⚙ ▸ Your agendas
+/// still lists it.
+pub fn in_filter(agenda: &Agenda) -> bool {
+    !agenda.mirror
+}
+
 /// Whether a calendar is one of busy blocks Sioul keeps for an availability
 /// (its mirrors, and the calendar of the single share of before).
 pub fn is_mirror(config: &Config, account: &str, id: &str) -> bool {
@@ -2320,6 +2331,7 @@ mod tests {
         let of = |id: &str| Agenda::of(&collection("cloud", id, &["VEVENT"]), &Said::default(), &config, false, &|| true);
         let (mirror, old, personal) = (of("busy-7f3c"), of("busy-old"), of("personal"));
         assert!(mirror.mirror && old.mirror && !personal.mirror);
+        assert!(!in_filter(&mirror) && !in_filter(&old) && in_filter(&personal), "never offered in a filter of agendas");
         let matrix = Matrix::of(&config, &[mirror.clone(), personal.clone()]);
         assert!(matrix.usual(&personal.id, &personal.id) && !matrix.usual(&mirror.id, &mirror.id) && !matrix.usual(&mirror.id, &personal.id));
     }
