@@ -33,8 +33,9 @@ fn renewing(now: i64, active: i64, phone: bool, accounts: &[&str]) -> Renewing {
     Renewing { now, active, phone, syncing, able, sorted: BTreeMap::new() }
 }
 
-/// The phone keeps the sorting of the accounts it fetches as soon as its
-/// claim is read; the desk keeps what the phone cannot fetch. The phone's
+/// Nobody at the desk: the phone keeps the sorting of the accounts it
+/// fetches as soon as its claim is read; the desk keeps what the phone
+/// cannot fetch. The phone's
 /// steps stop: the desk sorts once the phone's claim lapsed (an hour and a half after
 /// its last renewal), not a minute before. The phone back: it sorts again
 /// at once. Its background steps turned off: the desk sorts at once.
@@ -43,7 +44,7 @@ fn the_phone_sorts_and_a_computer_takes_over_when_it_stops_renewing() {
     let dir = folder("hand-over");
     let t = 1_800_000_000;
     // The desk alone: it sorts both of its accounts.
-    let claims = renew(&dir, &KEY, DESK, &renewing(t, t, false, &["home", "work"])).unwrap();
+    let claims = renew(&dir, &KEY, DESK, &renewing(t, 0, false, &["home", "work"])).unwrap();
     assert!(sorts_here(&claims, "home", DESK, t) && sorts_here(&claims, "work", DESK, t));
     // The phone starts its background steps; it fetches "home" alone (no password for "work" there).
     let claims = renew(&dir, &KEY, PHONE, &renewing(t + 60, 0, true, &["home"])).unwrap();
@@ -55,14 +56,14 @@ fn the_phone_sorts_and_a_computer_takes_over_when_it_stops_renewing() {
     for step in 1..=8 {
         let at = t + 60 + step * 15 * 60;
         renew(&dir, &KEY, PHONE, &renewing(at, 0, true, &["home"])).unwrap();
-        let claims = renew(&dir, &KEY, DESK, &renewing(at + 30, at + 30, false, &["home", "work"])).unwrap();
+        let claims = renew(&dir, &KEY, DESK, &renewing(at + 30, 0, false, &["home", "work"])).unwrap();
         assert!(!sorts_here(&claims, "home", DESK, at + 30), "step {step}");
     }
     let last = t + 60 + 8 * 15 * 60;
     // The phone stops (off, out of battery): its claim holds an hour and a half after its last renewal.
-    let claims = renew(&dir, &KEY, DESK, &renewing(last + PHONE_ALIVE - 1, last + PHONE_ALIVE - 1, false, &["home", "work"])).unwrap();
+    let claims = renew(&dir, &KEY, DESK, &renewing(last + PHONE_ALIVE - 1, 0, false, &["home", "work"])).unwrap();
     assert!(!sorts_here(&claims, "home", DESK, last + PHONE_ALIVE - 1), "a phone between two stretched steps is not a phone gone");
-    let claims = renew(&dir, &KEY, DESK, &renewing(last + PHONE_ALIVE, last + PHONE_ALIVE, false, &["home", "work"])).unwrap();
+    let claims = renew(&dir, &KEY, DESK, &renewing(last + PHONE_ALIVE, 0, false, &["home", "work"])).unwrap();
     assert!(sorts_here(&claims, "home", DESK, last + PHONE_ALIVE), "lapsed: the desk sorts");
     // Back: its first step's claim gives it the sorting again.
     let back = last + PHONE_ALIVE + 600;
@@ -70,7 +71,7 @@ fn the_phone_sorts_and_a_computer_takes_over_when_it_stops_renewing() {
     assert!(sorts_here(&claims, "home", PHONE, back) && !sorts_here(&claims, "home", DESK, back));
     // Its background steps turned off: closed, the desk sorts at once.
     close(&dir, &KEY, PHONE, back + 60).unwrap();
-    let claims = renew(&dir, &KEY, DESK, &renewing(back + 61, back + 61, false, &["home", "work"])).unwrap();
+    let claims = renew(&dir, &KEY, DESK, &renewing(back + 61, 0, false, &["home", "work"])).unwrap();
     assert!(sorts_here(&claims, "home", DESK, back + 61));
     // A computer's claim lives half an hour, a phone's an hour and a half.
     let phone = lease::claims(&dir, &KEY, PART).into_iter().find(|c| c.computer == PHONE).unwrap();
@@ -95,7 +96,7 @@ fn an_account_a_phone_cannot_fetch_stays_with_the_computers() {
     // Through the lease: the phone's fetch of "work" fails; the desk sorts it.
     let dir = folder("cannot");
     let t = 1_800_000_000;
-    renew(&dir, &KEY, DESK, &renewing(t, t, false, &["home", "work"])).unwrap();
+    renew(&dir, &KEY, DESK, &renewing(t, 0, false, &["home", "work"])).unwrap();
     let phone = Renewing { now: t + 10, active: 0, phone: true, syncing: set(&["home", "work"]), able: BTreeMap::from([("home".to_string(), true), ("work".to_string(), false)]), sorted: BTreeMap::new() };
     let claims = renew(&dir, &KEY, PHONE, &phone).unwrap();
     assert!(!sorts_here(&claims, "home", DESK, t + 10) && sorts_here(&claims, "work", DESK, t + 10));
@@ -133,6 +134,56 @@ fn one_phone_keeps_it_and_among_computers_the_one_in_use() {
     assert!(sorts_here(&claims, "home", DESK, t + 90) && !sorts_here(&claims, "home", LAPTOP, t + 90), "back at the desk");
     let _ = std::fs::remove_dir_all(&dir);
     let _ = std::fs::remove_dir_all(&dir2);
+}
+
+/// The computer you are using sorts at once, the phone the rest of the time
+/// (M3 of the second review of phone-sorts, the owner's word of 15 December
+/// 2026). The phone holds the sorting while nobody is at the desk; you
+/// touch the desk: its claim is written at once and it sorts the next mail,
+/// on its own view and, its claim come, on the phone's; a quarter of an hour
+/// after your last touch, the phone takes it back with nothing written by
+/// the desk. Two computers in use: the one touched last.
+#[test]
+fn the_computer_in_use_sorts_at_once_and_the_phone_the_rest_of_the_time() {
+    use crate::lease::IN_USE;
+    let dir = folder("in-use");
+    let file = dir.join("leases").join(PART).join(format!("{DESK}.lease"));
+    let t = 1_800_000_000;
+    renew(&dir, &KEY, PHONE, &renewing(t, 0, true, &["home"])).unwrap();
+    let claims = renew(&dir, &KEY, DESK, &renewing(t + 60, t - IN_USE, false, &["home"])).unwrap();
+    assert!(sorts_here(&claims, "home", PHONE, t + 60) && !sorts_here(&claims, "home", DESK, t + 60), "nobody at the desk: the phone");
+    // You come to the desk: written at once, not ten minutes on, and the desk sorts the next mail.
+    let before = std::fs::read(&file).unwrap();
+    let claims = renew(&dir, &KEY, DESK, &renewing(t + 120, t + 120, false, &["home"])).unwrap();
+    assert_ne!(std::fs::read(&file).unwrap(), before, "said at once");
+    assert!(sorts_here(&claims, "home", DESK, t + 120) && !sorts_here(&claims, "home", PHONE, t + 120));
+    let next = mail(9, false);
+    let inbox = kept(std::slice::from_ref(&next));
+    let looked = |device: &'static str, claims: &[Claim], now: i64| decide(&Looked { claims, account: "home", device, now, own: Some((7, 8)), inbox: &inbox, new: std::slice::from_ref(&next) }, |_| now - 60);
+    assert_eq!(looked(DESK, &claims, t + 180).files, vec![next.clone()], "the desk sorts the next mail");
+    // The phone's next step reads the desk's claim: it leaves the next mail to the desk.
+    let claims = renew(&dir, &KEY, PHONE, &renewing(t + 900, 0, true, &["home"])).unwrap();
+    let d = looked(PHONE, &claims, t + 900);
+    assert!(!d.sorts && d.files.is_empty() && d.elsewhere.is_some(), "{d:?}");
+    // Your last touch a quarter of an hour old: the phone again, from the desk's claim as it was written.
+    let idle = t + 120 + IN_USE;
+    let claims = renew(&dir, &KEY, PHONE, &renewing(idle, 0, true, &["home"])).unwrap();
+    assert!(sorts_here(&claims, "home", DESK, idle - 1), "still in use a second before");
+    assert!(sorts_here(&claims, "home", PHONE, idle) && !sorts_here(&claims, "home", DESK, idle));
+    let claims = renew(&dir, &KEY, DESK, &renewing(idle + 60, t + 120, false, &["home"])).unwrap();
+    assert!(!sorts_here(&claims, "home", DESK, idle + 60), "the desk sees it too");
+    // Two computers in use: the one touched last; both idle: the one used last, after the phone.
+    let both = [claim_of(DESK, false, &["home"], &[], idle), claim_of(LAPTOP, false, &["home"], &[], idle), claim_of(PHONE, true, &["home"], &[], idle)];
+    let at = |desk: i64, laptop: i64| {
+        let mut claims = both.clone();
+        claims[0].active = desk;
+        claims[1].active = laptop;
+        sorter(&claims, "home", idle).map(|c| c.computer.clone())
+    };
+    assert_eq!(at(idle - 60, idle - 30).as_deref(), Some(LAPTOP));
+    assert_eq!(at(idle - 30, idle - 60).as_deref(), Some(DESK));
+    assert_eq!(at(idle - IN_USE, idle - IN_USE - 1).as_deref(), Some(PHONE));
+    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A claim is written only when it says something the others must hear: a
@@ -382,7 +433,8 @@ fn a_day(delay: i64, every: i64, name: &str) -> (Acts, Vec<i64>, Vec<i64>) {
         let turn = |i: usize, sides: &mut [Side; 2], acts: &mut Acts, sort: bool| -> bool {
             let side = &mut sides[i];
             let marks = side.mark.map(|mark| BTreeMap::from([("home".to_string(), mark)])).unwrap_or_default();
-            let renewing = Renewing { sorted: marks, ..renewing(now, if i == 1 { now } else { 0 }, i == 0, &["home"]) };
+            // Nobody at the desk: the phone keeps the sorting (the computer in use comes first: its own test).
+            let renewing = Renewing { sorted: marks, ..renewing(now, 0, i == 0, &["home"]) };
             let claims = renew(&side.dir, &KEY, ids[i], &renewing).unwrap();
             // A step without a round fetches nothing.
             if !sort {

@@ -859,8 +859,8 @@ msgstr "Ce que font les autres programmes (lu, signalé, déplacé, supprimé) r
 
 #. item
 #: docs/guide/compatibility.md:83
-msgid "Your filters and your own spam filter sort the inbox on the server, so other programs find it sorted. While a phone keeps in step in the background, the phone does it, every quarter of an hour and every hour at night; otherwise the computer you use, while Sioul or `sioul watch` runs ([How Sioul is built](how-it-is-built.md#mail-sorted-for-every-client))."
-msgstr "Vos filtres et votre propre filtre à indésirables trient la boîte de réception sur le serveur : les autres programmes la trouvent triée. Tant qu’un téléphone reste à jour en arrière-plan, c’est lui qui trie, tous les quarts d’heure, et toutes les heures la nuit ; sinon, l’ordinateur dont vous vous servez, tant que Sioul ou `sioul watch` y tourne ([Comment Sioul est construit](how-it-is-built.md#mail-sorted-for-every-client))."
+msgid "Your filters and your own spam filter sort the inbox on the server, so other programs find it sorted. The computer you are using does it at once. The rest of the time, while a phone keeps in step in the background, the phone does it, every quarter of an hour and every hour at night; otherwise the computer you used last, while Sioul or `sioul watch` runs ([How Sioul is built](how-it-is-built.md#mail-sorted-for-every-client))."
+msgstr "Vos filtres et votre propre filtre à indésirables trient la boîte de réception sur le serveur : les autres programmes la trouvent triée. L’ordinateur dont vous vous servez trie tout de suite. Le reste du temps, tant qu’un téléphone reste à jour en arrière-plan, c’est lui qui trie, tous les quarts d’heure, et toutes les heures la nuit ; sinon, l’ordinateur dont vous vous êtes servi en dernier, tant que Sioul ou `sioul watch` y tourne ([Comment Sioul est construit](how-it-is-built.md#mail-sorted-for-every-client))."
 
 #. item
 #: docs/guide/compatibility.md:84
@@ -2705,8 +2705,8 @@ msgstr "Courriels triés sur le serveur"
 #. cell
 #: docs/guide/compatibility.md:235
 msgctxt "column: Linux"
-msgid "while Sioul or `sioul watch` runs, unless a phone does it"
-msgstr "tant que Sioul ou `sioul watch` tourne, sauf si un téléphone s’en charge"
+msgid "at once while you use Sioul there; else while Sioul or `sioul watch` runs, unless a phone does it"
+msgstr "tout de suite pendant que vous vous servez de Sioul sur cet ordinateur ; sinon tant que Sioul ou `sioul watch` tourne, sauf si un téléphone s’en charge"
 
 #. cell
 #: docs/guide/compatibility.md:235 docs/guide/compatibility.md:238
@@ -2717,8 +2717,8 @@ msgstr "de même"
 #. cell
 #: docs/guide/compatibility.md:235
 msgctxt "column: Android"
-msgid "every quarter of an hour, and every hour at night, while the phone shares and keeps in step in the background; your computers leave it to the phone"
-msgstr "tous les quarts d’heure, et toutes les heures la nuit, tant que le téléphone partage et reste à jour en arrière-plan ; vos ordinateurs le lui laissent"
+msgid "every quarter of an hour, and every hour at night, while the phone shares and keeps in step in the background; your computers leave it to the phone while you are away from them"
+msgstr "tous les quarts d’heure, et toutes les heures la nuit, tant que le téléphone partage et reste à jour en arrière-plan ; vos ordinateurs le lui laissent quand vous n’êtes pas devant eux"
 
 #. cell
 #: docs/guide/compatibility.md:236

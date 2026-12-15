@@ -24,9 +24,10 @@
 //! - a part that stays put (invoices) is kept by the live claim taken last,
 //!   on purpose ("make invoices here"), else the oldest;
 //! - a part a phone keeps first (the sorting of new mail on the server,
-//!   `sorting`): for each mail account, the live claim of a phone that
-//!   lists it, the one claiming longest without a break; else the computer
-//!   used most recently that lists it.
+//!   `sorting`): for each mail account, the live claim of a computer you
+//!   touched within a quarter of an hour (`IN_USE`), the most recent; else
+//!   of a phone that lists it, the one claiming longest without a break;
+//!   else the computer used most recently that lists it.
 //!
 //! A computer acts on a part only once it has kept it for the settling time:
 //! the others' claims have had time to come through the sync. A sync that
@@ -54,6 +55,15 @@ pub const PHONE_ALIVE: i64 = 90 * 60;
 /// (M2: every other step left the claim half an hour old before a stretched
 /// step), and every third of the day's five-minute steps.
 pub const PHONE_RENEWED_EVERY: i64 = 14 * 60;
+/// How long a computer you touched stays "in use" for the sorting (the
+/// part a phone keeps first): it sorts before the phone while your last
+/// touch there is younger than this (M3 of the second review of
+/// phone-sorts, the owner's word of 15 December 2026: "the computer you are
+/// using sorts at once; the phone sorts the rest of the time"). A quarter of
+/// an hour: a computer in use writes its claim every ten minutes
+/// (`RENEWED_EVERY`), so a phone whose sync app brings it within five still
+/// sees it in use without a break.
+pub const IN_USE: i64 = 15 * 60;
 /// How long a computer keeps a part before acting on it.
 pub const SETTLING: i64 = 90;
 /// How often a running window renews its claims when they say nothing new
@@ -83,9 +93,10 @@ pub enum Rule {
     FollowsYou,
     /// The one that took it last, on purpose: invoices' numbers.
     StaysPut,
-    /// A phone first, while its background steps renew its claim; else the
-    /// computer used most recently: the sorting of new mail on the server
-    /// (`sorting`), read account by account (`Claim::accounts`).
+    /// The computer you are using (`IN_USE`), else a phone, while its
+    /// background steps renew its claim, else the computer used most
+    /// recently: the sorting of new mail on the server (`sorting`), read
+    /// account by account (`Claim::accounts`).
     PhoneFirst,
 }
 
@@ -275,11 +286,12 @@ pub fn choose_among<'a>(claims: impl Iterator<Item = &'a Claim>, rule: Rule, now
         Rule::FollowsYou => live.max_by(|a, b| a.active.cmp(&b.active).then_with(|| b.computer.cmp(&a.computer))),
         // The last taken on purpose; none taken: the oldest claim.
         Rule::StaysPut => live.max_by(|a, b| a.taken.cmp(&b.taken).then_with(|| b.since.cmp(&a.since)).then_with(|| b.computer.cmp(&a.computer))),
-        // A phone first, the one claiming longest without a break: never handed
-        // from one phone to the other while both run. No phone: the computer used most recently.
-        Rule::PhoneFirst => live.max_by(|a, b| {
-            a.phone.cmp(&b.phone).then_with(|| if a.phone { b.since.cmp(&a.since) } else { a.active.cmp(&b.active) }).then_with(|| b.computer.cmp(&a.computer))
-        }),
+        // The computer you are using first (M3); then a phone, the one claiming longest without a break: never
+        // handed from one phone to the other while both run; then the computer used most recently.
+        Rule::PhoneFirst => {
+            let rank = |c: &Claim| if !c.phone && now - c.active < IN_USE { 2 } else { u8::from(c.phone) };
+            live.max_by(|a, b| rank(*a).cmp(&rank(*b)).then_with(|| if a.phone && b.phone { b.since.cmp(&a.since) } else { a.active.cmp(&b.active) }).then_with(|| b.computer.cmp(&a.computer)))
+        }
     }
 }
 

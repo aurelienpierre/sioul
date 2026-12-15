@@ -80,7 +80,7 @@ Thunderbird, your phone's mail app and the webmail see the same mailbox:
 - Fetching marks nothing as read. Opening a message in Sioul marks it read on the server, as any mail program does.
 - Archive, delete, junk and move reach the server ten seconds after you act, as real moves: other programs see them. **Junk** and **Not junk** also mark the message for the server's spam filter.
 - What other programs do (read, flagged, moved, deleted) comes back to Sioul at each round.
-- Your filters and your own spam filter sort the inbox on the server, so other programs find it sorted. While a phone keeps in step in the background, the phone does it, every quarter of an hour and every hour at night; otherwise the computer you use, while Sioul or `sioul watch` runs ([How Sioul is built](how-it-is-built.md#mail-sorted-for-every-client)).
+- Your filters and your own spam filter sort the inbox on the server, so other programs find it sorted. The computer you are using does it at once. The rest of the time, while a phone keeps in step in the background, the phone does it, every quarter of an hour and every hour at night; otherwise the computer you used last, while Sioul or `sioul watch` runs ([How Sioul is built](how-it-is-built.md#mail-sorted-for-every-client)).
 - Sioul makes a Trash, Junk, Archive, Sent or Drafts folder only when the server has none (never on Gmail, whose labels always exist), and deletes only empty folders you made.
 - Replying from Sioul does not mark the message as answered on the server.
 - Drafts are kept in Sioul and travel between your devices through the sharing; a copy of each goes to your server's Drafts folder, so other programs see it (an encrypted draft's copy is encrypted to your own key). A draft another program writes there stays that program's: Sioul does not take it as one of its own ([Writing](mail.md#writing)).
@@ -232,7 +232,7 @@ How to connect one, and what it may see: [Using an AI agent](ai-agent.md).
 | How sure | in daily use, on Fedora | built and tested by GitHub at each change, run by a person with the extensions | the same | in daily use on one phone (Android 16) |
 | Passwords kept in | your keyring (GNOME Keyring, KWallet) | the Credential Manager | the Keychain | Android's KeyStore |
 | Reminders with the window closed | yes | while Sioul runs in the tray; none once it has quit | yes | doses, the wake-up alarm and events' reminders; new mail and codes while the phone shares and keeps in step in the background |
-| Mail sorted on the server | while Sioul or `sioul watch` runs, unless a phone does it | the same | the same | every quarter of an hour, and every hour at night, while the phone shares and keeps in step in the background; your computers leave it to the phone |
+| Mail sorted on the server | at once while you use Sioul there; else while Sioul or `sioul watch` runs, unless a phone does it | the same | the same | every quarter of an hour, and every hour at night, while the phone shares and keeps in step in the background; your computers leave it to the phone while you are away from them |
 | Notifications | yes, with buttons; the time running | yes | yes | doses, the time running, the alarm, events' reminders, new mail, a code you asked for, a meal, a nap or the night coming, the end of the day |
 | Attachments checked | ClamAV, when installed (not in the Flatpak) | Microsoft Defender | ClamAV, from Homebrew | no |
 | Scanned letters read | Tesseract and Poppler, when installed | the same | the same, from Homebrew | no |
