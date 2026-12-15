@@ -250,6 +250,14 @@ pub(crate) fn after_fetch(here: &Mutex<Here>, account: &Account, new: &[PathBuf]
         }
         return Sorted { filtered: crate::filters::after_fetch(account, new, true), ..Sorted::default() };
     }
+    // One process of this device at a time, from the decision to the mark (L1): the other's round covers this one's.
+    let _held = match sioul_sync::sorting::hold(&state_dir(), &account.id) {
+        sioul_sync::sorting::Hold::Here(file) => file,
+        sioul_sync::sorting::Hold::Busy => {
+            eprintln!("sioul: sorting: {}: sorted now by another process of this device; left to it", account.id);
+            return Sorted::default();
+        }
+    };
     let config = load_config();
     let decided = decision(here, &config, account, new, active);
     // Sorting what nobody lists, with a table or rules this device cannot run (H1): its mark stays, so
@@ -306,6 +314,8 @@ mod tests {
         let code = |path: &str| std::fs::read_to_string(root.join(path)).unwrap().lines().filter(|l| !l.trim_start().starts_with("//")).collect::<Vec<_>>().join("\n");
         let sorting = code("src/sorting.rs");
         let body = sorting.split("pub(crate) fn after_fetch(").nth(1).unwrap().split("\n}\n").next().unwrap();
+        // One process of this device at a time (L1): the lock taken before the decision.
+        assert!(body.find("sorting::hold(").unwrap() < body.find("decision(here").unwrap(), "{body}");
         // From the decision on: an account's first fetch sorts nothing and returns before it.
         let decided = &body[body.find("if decided.sorts {").expect("the sorting's branch")..];
         let (sorts, elsewhere) = decided.split_once("} else {").unwrap();

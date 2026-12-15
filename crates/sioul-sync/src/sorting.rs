@@ -13,9 +13,11 @@
 //! saying whether it is a phone's background service (`Claim::phone`) and
 //! which accounts it can sort (`Claim::accounts`: those whose last fetch
 //! there went through and whose every act it can do). For each account,
-//! among the live claims that list it, a phone keeps it (the one claiming
-//! longest without a break), else the computer used most recently
-//! (`lease::Rule::PhoneFirst`). Nobody lists an account: whoever fetches it
+//! among the live claims that list it, the computer you are using keeps it
+//! (touched within `lease::IN_USE`), else a phone (the one claiming longest
+//! without a break), else the computer used most recently
+//! (`lease::Rule::PhoneFirst`). On one device, one process at a time sorts
+//! an account (`hold`). Nobody lists an account: whoever fetches it
 //! sorts it, as before this lease. A phone's claim lives an hour and a half
 //! after its last renewal and is written at every step of the night
 //! (`lease::PHONE_ALIVE`, `PHONE_RENEWED_EVERY`: its steps come every
@@ -156,6 +158,36 @@ impl Marks {
             let text = toml::to_string(&kept).map_err(|e| e.to_string())?;
             crate::share::write_atomically(path, text.as_bytes())
         })
+    }
+}
+
+/// Whether this process may sort an account now (`hold`; L1 of the second
+/// review of phone-sorts): two processes of one device read one marks file
+/// (Sioul's window and `sioul watch` on a computer, the window and the
+/// background service on a phone), and two threads of one may fetch at once;
+/// one could sort a message the other is sorting, its mark not raised yet.
+#[derive(Debug)]
+pub enum Hold {
+    /// This process sorts it, the lock held until this is dropped; none
+    /// where the lock file could not be made or locked (a folder that
+    /// refuses it): it sorts as before the lock.
+    Here(Option<crate::files::File>),
+    /// Another process or thread of this device is sorting it now: this one
+    /// leaves it, and what lies above the mark is sorted at the next round.
+    Busy,
+}
+
+/// This device's lock on sorting `account`, from the decision to the mark's
+/// raise: `sorting/<account>.lock` in the state folder `state`, never shared.
+pub fn hold(state: &Path, account: &str) -> Hold {
+    let dir = state.join("sorting");
+    let name: String = account.chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '_' }).collect();
+    let opened = crate::files::create_dir_all(&dir).and_then(|()| crate::files::OpenOptions::new().create(true).truncate(false).write(true).open(dir.join(format!("{name}.lock"))));
+    let Ok(file) = opened else { return Hold::Here(None) };
+    match file.try_lock() {
+        Ok(()) => Hold::Here(Some(file)),
+        Err(std::fs::TryLockError::WouldBlock) => Hold::Busy,
+        Err(std::fs::TryLockError::Error(_)) => Hold::Here(None),
     }
 }
 

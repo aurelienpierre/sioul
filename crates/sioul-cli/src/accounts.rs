@@ -599,6 +599,11 @@ fn watch_decision(account: &Account, new: &[PathBuf]) -> sioul_sync::sorting::De
 /// each in a line. Nothing `sioul watch` tells waits for them: it tells codes
 /// alone, which no filter touches.
 fn filter_on_server(s: &Session, config: &Config, account: &Account, new: &[PathBuf]) {
+    // One process of this computer at a time, the window or this watcher, from the decision to the mark (L1).
+    let _held = match sioul_sync::sorting::hold(&config::state_dir(), &account.id) {
+        sioul_sync::sorting::Hold::Here(file) => file,
+        sioul_sync::sorting::Hold::Busy => return,
+    };
     let decided = watch_decision(account, new);
     // Sorted here: what lies above the last sorter's mark; else nothing new, what this computer owes or retries only.
     let new: &[PathBuf] = if decided.sorts { &decided.files } else { &[] };

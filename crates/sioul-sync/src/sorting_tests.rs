@@ -368,6 +368,23 @@ fn marks_are_raised_never_lowered() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// On one device, one process or thread at a time sorts an account (L1 of
+/// the second review of phone-sorts): a second hold while the first is held
+/// is refused, another account's is not; the first dropped, it is free.
+#[test]
+fn one_process_of_a_device_sorts_an_account_at_a_time() {
+    let state = folder("hold");
+    let first = hold(&state, "home");
+    assert!(matches!(first, Hold::Here(Some(_))), "{first:?}");
+    assert!(matches!(hold(&state, "home"), Hold::Busy), "the window and `sioul watch` at once: one sorts");
+    assert!(matches!(hold(&state, "work"), Hold::Here(Some(_))), "each account its own");
+    assert!(matches!(hold(&state, "jane@home/../x"), Hold::Here(Some(_))), "an odd id stays in its folder");
+    assert!(state.join("sorting").join("jane_home____x.lock").exists());
+    drop(first);
+    assert!(matches!(hold(&state, "home"), Hold::Here(Some(_))), "free once the first is done");
+    let _ = std::fs::remove_dir_all(&state);
+}
+
 /// One device's side of the day below: its copy of the sharing folder, the
 /// other's claim file as written at each minute, its own mark, the messages
 /// it fetched so far.
