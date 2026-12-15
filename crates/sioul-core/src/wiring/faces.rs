@@ -22,7 +22,9 @@
 //! arrives → plan a movement in this budget", the budgets' mail rules folded
 //! into the list (`migrate::fold_mail_rules`). Its rules carry more than the
 //! budget (their way, amount, label, preset, whether they propose), kept as
-//! they are; a new one proposes money out, of the message's amount.
+//! they are; a new one proposes money out, of the message's amount. Its
+//! way, money out or money in, is switched on the card too (`settable`,
+//! `write_with`); the rest is changed on the Rules page.
 
 use std::collections::BTreeMap;
 
@@ -76,6 +78,16 @@ impl<'a> Face<'a> {
     /// the face's action for the face's value. In its form or not.
     pub fn holds(&self, rule: &Rule) -> bool {
         rule.when.kind == "message" && rule.when.event == "arrives" && rule.then.kind == self.kind && rule.then.action == self.action && rule.then.with.get(self.param).and_then(Param::text).as_deref() == Some(self.value)
+    }
+
+    /// The values a block's parameter `key` may be given on the card
+    /// (`write_with`), besides its lists: a budget's way (money out, money
+    /// in); none for any other parameter or face.
+    pub fn settable(&self, key: &str) -> &'static [declare::Choice] {
+        match (self.kind, self.action, key) {
+            ("movement", "plan", "direction") => declare::PLAN_DIRECTIONS,
+            _ => &[],
+        }
     }
 
     /// What a rule made here does.
@@ -163,12 +175,32 @@ pub fn conditions(lists: &BTreeMap<String, Vec<String>>) -> Vec<Condition> {
 /// the form cannot say (changed on the Rules page since): the card reads
 /// the list again. Some(id) of the rule written; None when none is left.
 pub fn write(rules: &mut Rules, face: &Face, id: &str, lists: &BTreeMap<String, Vec<String>>, now: i64) -> Result<Option<String>, String> {
+    write_with(rules, face, id, lists, &[], now)
+}
+
+/// `write`, with parameters the card sets besides the lists (`set`: a
+/// budget's way, "direction" = "debit" or "credit"), each one the face
+/// lets the card set (`Face::settable`) and to one of its values, else
+/// refused ("rules-face-not-settable") and nothing written. A new block's
+/// rule takes them instead of what a new one starts with; a block's rule
+/// keeps every other parameter as it was.
+pub fn write_with(rules: &mut Rules, face: &Face, id: &str, lists: &BTreeMap<String, Vec<String>>, set: &[(&str, &str)], now: i64) -> Result<Option<String>, String> {
+    if set.iter().any(|(key, value)| !face.settable(key).iter().any(|c| c.id == *value && declare::available(c.phase))) {
+        return Err("rules-face-not-settable".to_string());
+    }
+    let given = |then: &mut Then| {
+        for (key, value) in set {
+            then.with.insert((*key).to_string(), Param::Text((*value).to_string()));
+        }
+    };
     let conditions = conditions(lists);
     if id.is_empty() {
         if conditions.is_empty() {
             return Ok(None);
         }
-        let rule = Rule { on: true, when: When { kind: "message".into(), event: "arrives".into(), join: Join::All, conditions }, then: face.then(), ..Rule::default() };
+        let mut then = face.then();
+        given(&mut then);
+        let rule = Rule { on: true, when: When { kind: "message".into(), event: "arrives".into(), join: Join::All, conditions }, then, ..Rule::default() };
         return rules.put(rule, now).map(Some);
     }
     let Some(mut rule) = rules.get(id).cloned() else {
@@ -183,6 +215,7 @@ pub fn write(rules: &mut Rules, face: &Face, id: &str, lists: &BTreeMap<String, 
     }
     rule.when.join = Join::All;
     rule.when.conditions = conditions;
+    given(&mut rule.then);
     rules.put(rule, now).map(Some)
 }
 

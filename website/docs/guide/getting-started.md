@@ -105,6 +105,8 @@ Nothing more to set. This is a day once the six steps are done.
 
 What Sioul adds for what you do, one page each, each stringing the places above into a setup and a day:
 
+- [People with ADHD](for-adhd.md): empty your head to an AI agent, which writes it into tasks and appointments; then one next step, and time you can see.
+- [Autistic people](for-autistic-people.md): fewer decisions and less on screen, rules an agent writes and you turn on, days that keep their shape.
 - [Parents](for-parents.md): your children's agendas, the school's timetable, one adult for each event, and two homes.
 - [Consultants and freelancers](clients.md): a project per client, time counted as you work, the invoice made from it.
 - [Developers](for-developers.md): GitHub's issues as tasks, its mail tied to them, your notes beside them.

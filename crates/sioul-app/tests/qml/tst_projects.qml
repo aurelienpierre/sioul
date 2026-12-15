@@ -75,7 +75,7 @@ Item {
         function showProjectsPage(open) {
             const got = JSON.parse(mock.projectsPage())
             got.open = open
-            got.shown = open === "" ? null : { title: open, for_client: false, client: "", state: mock.stateOf(open), open_tasks: 2, done_tasks: 0, time: "", unbilled: "", ai: false, moments: [], invoices: [] }
+            got.shown = open === "" ? null : { title: open, for_client: false, client: "", state: mock.stateOf(open), open_tasks: 2, done_tasks: 0, time: "", unbilled: "", ai: false, moments: [], invoices: [], standing: mock.standings[open] || null }
             got.routes = []
             got.profile = null
             // As Rust's `page_view`: the same state gives the same string, and its setter then says nothing.
@@ -85,7 +85,7 @@ Item {
         function projectsPage() {
             mock.reads++
             const on = mock.ticked === "" ? [] : mock.ticked.split("+")
-            const row = (id, title, area) => ({ id: id, title: title, for_client: area === "work", status: "", state: mock.stateOf(id), client: "", open_tasks: id === "garden" ? 3 : 0, unbilled: "", area: area, ai: false, shown: area.split("+").some(a => on.indexOf(a) >= 0) })
+            const row = (id, title, area) => ({ id: id, title: title, for_client: area === "work", status: "", state: mock.stateOf(id), client: "", open_tasks: id === "garden" ? 3 : 0, unbilled: "", area: area, ai: false, waiting: id === "garden", look_now: id === "taxes", shown: area.split("+").some(a => on.indexOf(a) >= 0) })
             return JSON.stringify({
                 rows: [row("lumen", "Studio Lumen site", "work"), row("garden", "Community garden", "admin+leisure"), row("taxes", "Tax return", "admin"), row("move", "Moving house", "admin+leisure"), row("thesis", "Old thesis", "work")],
                 filter: { work: on.indexOf("work") >= 0, admin: on.indexOf("admin") >= 0, leisure: on.indexOf("leisure") >= 0, label: mock.ticked === "" ? "area-filter-none" : on.join(" · "), own: mock.own }
@@ -115,6 +115,10 @@ Item {
             mock.saved = JSON.parse(edit)
             return JSON.stringify({ id: id || "new" })
         }
+        // Where things stand, by project, as Rust makes it (`projectview::Standing`).
+        property var standings: ({})
+        // The note chooser's search ("Link to…" choosing): nothing found here.
+        function searchThings(words, kind, uri) { return "[]" }
     }
 
     QtObject {
@@ -125,6 +129,10 @@ Item {
         property string sioulLocale: "en_GB"
         property string today: "2099-01-05"
         function openInvoiceDraft(draft) {}
+        // What the page opened: a thing where Sioul shows it, a file by the system.
+        property var opened: []
+        function openThing(item) { shell.opened = shell.opened.concat([item.kind + " " + item.uri]) }
+        function openFile(url) { shell.opened = shell.opened.concat(["file " + url]) }
     }
 
     Component {
@@ -167,7 +175,10 @@ Item {
             mock.states = { move: "closed", thesis: "archived" }
             mock.stateCalls = []
             mock.opened = []
+            mock.standings = {}
+            shell.opened = []
             shell.compact = true
+            root.width = 412
             shell.moment = { quiet: true, sleep: false, line: "Leisure until 22:00: what you enjoy." }
         }
 
@@ -445,6 +456,111 @@ Item {
             compare(mock.stateCalls[1], ["move", "open", ""], "reopened at once, Undo in the status line")
         }
 
+        // Where things stand (B48), at the top of a project's page, on a phone and on a
+        // computer: what should be true when it is done, the one next step, one thing it
+        // waits for, the next date, its main note or file first, its other files one fold
+        // away; each opens where Sioul shows it, a file by the system.
+        function test_where_things_stand_at_the_top_on_a_phone_and_a_computer() {
+            const named_ = (title, kind, uri, key, detail) => ({ title: title, kind: kind, uri: uri, key: key, detail: detail || "", date: "", when: 0 })
+            mock.standings = {
+                garden: {
+                    outcome: "The garden is planted.",
+                    next: named_("Buy seeds", "task", "sioul:task/seeds", "/lists/seeds.ics"),
+                    blocker: named_("Put up the fence", "task", "sioul:task/fence", "/lists/fence.ics", "Waits for “Get the permit”."),
+                    waiting: false, waiting_for: "", look_again: "", look_now: false,
+                    next_date: { title: "Planting day", kind: "event", uri: "sioul:event/plant", key: "/cal/plant.ics", detail: "", date: "Saturday 10 April", when: 1 },
+                    record: named_("Garden plan", "note", "sioul:note/Garden/plan.md", "/notes/Garden/plan.md"),
+                    others: [named_("Garden", "folder", "", "/notes/Garden"), named_("inventory.pdf", "missing", "", "/notes/inventory.pdf", "project-record-missing")]
+                }
+            }
+            for (const compact of [true, false]) {
+                shell.compact = compact
+                root.width = compact ? 412 : 1000
+                shell.opened = []
+                const page = createTemporaryObject(pageComponent, root)
+                waitForRendering(page)
+                page.open("garden")
+                const block = named(page, "projectStanding")
+                verify(block !== null && block.visible, "where things stand, shown")
+                tryVerify(() => block.width > 0 && block.width <= page.width, 2000, "within the page's width")
+                tryVerify(() => block.y < named(page, "projectMailFold").y, 2000, "above the rest of the page")
+                verify(all(named(page, "projectOutcome"), i => i.text === "The garden is planted.").length === 1, "the outcome")
+                const next = named(page, "projectNextStep")
+                verify(next.visible && !named(page, "projectNextNone").visible)
+                mouseClick(next)
+                compare(shell.opened, ["task sioul:task/seeds"], "the next step opens its card")
+                compare(named(page, "projectBlockerText").text, "Put up the fence  ·  Waits for “Get the permit”.")
+                verify(named(page, "projectNextDate").visible)
+                const record = named(page, "projectRecord")
+                verify(record.visible && record.enabled && record.text === "Garden plan", "its main note, first")
+                verify(!named(page, "projectRecordSaid").visible)
+                mouseClick(record)
+                compare(shell.opened[1], "note sioul:note/Garden/plan.md")
+                compare(all(page, i => i.objectName === "projectOther").length, 0, "its other files folded")
+                mouseClick(named(page, "projectOthersFold"))
+                const others = all(page, i => i.objectName === "projectOther")
+                compare(others.length, 2)
+                mouseClick(others[0])
+                verify(shell.opened[2].startsWith("file ") && shell.opened[2].endsWith("/notes/Garden/"), "a folder, by the system: " + shell.opened[2])
+                verify(!others[1].enabled, "a file not found here opens nothing")
+                page.othersShown = false
+            }
+        }
+
+        // Nothing said and no step free: said calmly, no record, its form names one; a closed
+        // project keeps its outcome and its record alone; a row says it waits or it is time
+        // to look at it again.
+        function test_where_things_stand_with_little_said() {
+            mock.ticked = "work+admin+leisure"
+            mock.standings = {
+                taxes: { outcome: "", next: null, blocker: { title: "The tax office's answer", detail: "project-look-now", kind: "", uri: "", key: "", date: "", when: 0 }, waiting: true, waiting_for: "The tax office's answer", look_again: "2099-01-05", look_now: true, next_date: null, record: null, others: [] },
+                move: { outcome: "Moved in.", next: null, blocker: null, waiting: false, waiting_for: "", look_again: "", look_now: false, next_date: null, record: null, others: [] }
+            }
+            const page = createTemporaryObject(pageComponent, root)
+            waitForRendering(page)
+            verify(all(rowOf(page, "Tax return"), i => typeof i.text === "string" && i.text.indexOf("project-row-look-now") >= 0).length === 1, "its row: time to look again")
+            verify(all(rowOf(page, "Community garden"), i => typeof i.text === "string" && i.text.indexOf("project-status-waiting") >= 0).length === 1, "its row: waiting")
+            page.open("taxes")
+            verify(!named(page, "projectOutcome").visible, "no outcome said: nothing shown")
+            compare(named(page, "projectNextNone").text, "project-next-none")
+            compare(named(page, "projectBlockerText").text, "The tax office's answer  ·  project-look-now")
+            verify(!named(page, "projectRecord").visible)
+            compare(named(page, "projectRecordSaid").text, "project-record-none")
+            verify(!named(page, "projectOthersFold").visible)
+            page.open("move")
+            verify(named(page, "projectOutcome").visible, "closed: its outcome stays")
+            verify(!named(page, "projectNext").visible && !named(page, "projectBlocker").visible && !named(page, "projectNextDate").visible, "closed: no next step, nothing waited for")
+        }
+
+        // The form says where things stand by hand, all optional: what should be true when
+        // it is done, its main note or file (typed, or chosen among the notes); while it
+        // waits, what for and when to look again.
+        function test_the_form_says_where_things_stand() {
+            const page = createTemporaryObject(pageComponent, root)
+            waitForRendering(page)
+            const form = page.editOpen()
+            tryVerify(() => form.opened)
+            form.edit("garden", { title: "Community garden", for_client: false, client: "", rate: 0, budget: "", state: "open", area: "admin+leisure", ai: false, outcome: "Planted", waiting_for: "", look_again: "", record: "Garden/plan.md" })
+            compare(named(page, "projectOutcomeField").text, "Planted")
+            compare(named(page, "projectRecordField").text, "Garden/plan.md")
+            verify(!named(page, "projectWaitingFor").visible && !named(page, "projectLookAgain").visible, "open, nothing waited for: not asked")
+            // Its main note, chosen among the notes: its path written in the field.
+            named(page, "projectRecordChoose").clicked()
+            const chooser = form.noteChooser
+            tryVerify(() => chooser !== null && chooser.opened, 2000, "the notes' chooser")
+            chooser.chosen({ uri: "sioul:note/Garden/new%20plan.md", kind: "note", title: "New plan" })
+            chooser.close()
+            compare(named(page, "projectRecordField").text, "Garden/new plan.md")
+            // Waiting: what for, when to look again.
+            form.edit("garden", { title: "Community garden", for_client: false, client: "", rate: 0, budget: "", state: "waiting", area: "admin+leisure", ai: false, outcome: "", waiting_for: "", look_again: "", record: "" })
+            verify(named(page, "projectWaitingFor").visible && named(page, "projectLookAgain").visible, "waiting: asked")
+            named(page, "projectWaitingFor").text = "The council's letter"
+            named(page, "projectLookAgain").date = "2027-01-15"
+            form.save()
+            verify(mock.saved !== null, "saved")
+            compare([mock.saved.status, mock.saved.waiting_for, mock.saved.look_again, mock.saved.outcome, mock.saved.record], ["waiting", "The council's letter", "2027-01-15", "", ""])
+        }
+
         // An archived project shows as it was, read-only: no Edit, no Add…, no time; Reopen.
         // Open to AI agents or kept, in words that lead to the switch's one place, Settings ▸ AI
         // agents (the owner's plan of 14 December 2026): the projects' rows, or the tab itself for
@@ -492,6 +608,7 @@ Item {
         property var calls: []
         property var card: ({ blocks: [], others: [], routes: 0, readOnly: false })
         property var answer: ({ id: "m1", error: "" })
+        property string foldAnswer: ""
 
         function text(key) { return key }
         function textWith(key, name, value) { return key + ": " + value }
@@ -507,12 +624,16 @@ Item {
             mailMock.calls.push({ what: "budgetMail", budget: budget })
             return JSON.stringify(mailMock.card)
         }
-        function setBudgetMail(budget, id, lists) {
-            mailMock.calls.push({ what: "setBudgetMail", budget: budget, id: id, lists: JSON.parse(lists) })
+        function setBudgetMail(budget, id, lists, way) {
+            mailMock.calls.push({ what: "setBudgetMail", budget: budget, id: id, lists: JSON.parse(lists), way: way })
             return JSON.stringify(mailMock.answer)
         }
         function setRuleOn(id, on) {
             mailMock.calls.push({ what: "setRuleOn", id: id, on: on })
+        }
+        function foldBudgetMail(budget) {
+            mailMock.calls.push({ what: "foldBudgetMail", budget: budget })
+            return mailMock.foldAnswer
         }
         function removeRule(id) {
             mailMock.calls.push({ what: "removeRule", id: id })
@@ -548,6 +669,19 @@ Item {
 
         ProjectMail {
             width: root.width
+            sioul: mailMock
+            theme: testTheme
+            window: mailShell
+            budget: "home"
+        }
+    }
+
+    // The same card on a computer's width.
+    Component {
+        id: wideBudgetMailComponent
+
+        ProjectMail {
+            width: 900
             sioul: mailMock
             theme: testTheme
             window: mailShell
@@ -602,7 +736,7 @@ Item {
             waitForRendering(card)
             compare(mailMock.calls[0].what, "budgetMail")
             compare(mailMock.calls[0].budget, "home")
-            compare(named(card, "projectMailWay").text, "budget-mail-in")
+            compare(named(card, "projectMailWay").currentText, "budget-mail-in")
             verify(!named(card, "projectMailReplies").visible)
             verify(named(card, "projectMailOther:read:budget/mail-rule/2") !== null, "a mail rule not folded yet, read-only")
             const field = all(named(card, "projectMailBlock:0"), i => i.objectName === "projectMailField")[0]
@@ -612,8 +746,97 @@ Item {
             compare(written.length, 1)
             compare(written[0].budget, "home")
             compare(written[0].id, "b1")
+            compare(written[0].way, "", "a value typed keeps the way")
             named(card, "projectMailAsRules").activated()
             compare(mailMock.calls.filter(c => c.what === "reminderOpened").map(c => c.kind), ["settings:rules.section:message"])
+        }
+
+        // A budget's block switches its way above the block, on a phone's width and a computer's:
+        // the rule written at once with its lists as they are; choosing the way it has writes
+        // nothing; a new block's way is chosen before its first value and goes with it, money out
+        // when none is chosen; a project's card has no way.
+        function test_a_budget_s_block_switches_its_way() {
+            const plan = { id: "b1", on: true, when: { type: "message", event: "arrives", if: [{ field: "sender-domain", test: "is", value: ["phone.example"] }] }, then: { type: "movement", action: "plan", with: { budget: "home", direction: "debit", amount: { from: "amount" }, propose: true } } }
+            for (const component of [budgetMailComponent, wideBudgetMailComponent]) {
+                mailMock.calls = []
+                mailMock.answer = { id: "b1", error: "" }
+                mailMock.card = { blocks: [{ id: "b1", on: true, lists: { "sender-domain": ["phone.example"] }, sentence: "", rule: plan, route: false }], others: [], routes: 0, readOnly: false }
+                const card = createTemporaryObject(component, root)
+                verify(card !== null)
+                waitForRendering(card)
+                compare(card.narrow, component === budgetMailComponent, "a phone's width, then a computer's")
+                const way = named(named(card, "projectMailBlock:0"), "projectMailWay")
+                verify(way.visible && way.enabled)
+                compare(way.currentText, "budget-mail-out")
+                compare(way.Accessible.name, "budget-mail-way")
+                verify(way.width > 0 && way.x >= 0 && way.x + way.width <= card.width, "within the card")
+                way.activated(0)
+                compare(mailMock.calls.filter(c => c.what === "setBudgetMail").length, 0, "the way it has: nothing written")
+                way.activated(1)
+                let written = mailMock.calls.filter(c => c.what === "setBudgetMail")
+                compare(written.length, 1)
+                compare([written[0].id, written[0].way], ["b1", "credit"])
+                compare(JSON.stringify(written[0].lists), JSON.stringify({ "sender-domain": ["phone.example"] }), "its lists as they are")
+                // A new block: money in chosen first, then its first value.
+                mailMock.answer = { id: "b2", error: "" }
+                named(card, "projectMailAdd").activated()
+                waitForRendering(card)
+                const fresh = named(card, "projectMailBlock:1")
+                verify(fresh !== null)
+                const freshWay = named(fresh, "projectMailWay")
+                compare(freshWay.currentText, "budget-mail-out", "money out unless chosen")
+                freshWay.activated(1)
+                compare(mailMock.calls.filter(c => c.what === "setBudgetMail").length, 1, "nothing written before a value")
+                const field = all(fresh, i => i.objectName === "projectMailField")[0]
+                field.text = "refunds.example"
+                field.accepted()
+                written = mailMock.calls.filter(c => c.what === "setBudgetMail")
+                compare(written.length, 2)
+                compare([written[1].id, written[1].way], ["", "credit"])
+                compare(card.newWay, "debit", "the next new block starts as money out again")
+            }
+            // A project's card: no way.
+            mailMock.calls = []
+            const project = made()
+            const projectWay = named(named(project, "projectMailBlock:0"), "projectMailWay")
+            verify(projectWay === null || !projectWay.visible)
+        }
+
+        // A budget's mail rules kept in the budgets' file since their move into rules was undone:
+        // said once under their sentences, "Make them rules" asks for them and reads the card again;
+        // what went wrong is said; nothing of it when none is kept, nor on a project's card; on a
+        // list of a newer format said, not offered. On a phone's width and a computer's.
+        function test_a_budget_s_kept_mail_rules_become_rules_again() {
+            for (const component of [budgetMailComponent, wideBudgetMailComponent]) {
+                mailMock.calls = []
+                mailMock.foldAnswer = ""
+                mailMock.card = { blocks: [], others: [{ id: "read:budget/mail-rule/r-1", on: true, sentence: "When a message arrives from anyone at phone.example: propose a payment in the budget Home." }], routes: 0, readOnly: false, stays: 1 }
+                const card = createTemporaryObject(component, root)
+                verify(card !== null)
+                waitForRendering(card)
+                const said = named(card, "budgetMailStays")
+                verify(said.visible)
+                compare(said.text, "budget-mail-stays")
+                verify(said.width <= card.width, "within the card")
+                const make = named(card, "budgetMailMakeRules")
+                verify(make.visible)
+                make.activated()
+                compare(mailMock.calls.filter(c => c.what === "foldBudgetMail").map(c => c.budget), ["home"])
+                compare(mailMock.calls.filter(c => c.what === "budgetMail").length, 2, "read again")
+                verify(!named(card, "projectMailRefused").visible)
+                mailMock.foldAnswer = "The budgets' file cannot be written."
+                make.activated()
+                compare(named(card, "projectMailRefused").text, "The budgets' file cannot be written.")
+                mailMock.card = { blocks: [], others: [], routes: 0, readOnly: false, stays: 0 }
+                card.reload()
+                verify(!named(card, "budgetMailStays").visible && !named(card, "budgetMailMakeRules").visible, "none kept")
+                mailMock.card = { blocks: [], others: [], routes: 0, readOnly: true, stays: 1 }
+                card.reload()
+                verify(named(card, "budgetMailStays").visible && !named(card, "budgetMailMakeRules").visible, "a newer list: said, not offered")
+            }
+            mailMock.card = { blocks: [], others: [], routes: 0, readOnly: false, stays: 1 }
+            const project = made()
+            verify(!named(project, "budgetMailStays").visible && !named(project, "budgetMailMakeRules").visible, "a project's card has none")
         }
 
         function writes() {

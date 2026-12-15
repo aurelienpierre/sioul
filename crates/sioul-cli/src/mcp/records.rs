@@ -12,9 +12,9 @@
 //!
 //! Each keeps to what the person opened to agents (`access`): a thing of a
 //! closed project, or in no project while those are closed, is left out and
-//! counted. Health stays out; identifiers that are no help to an agent (a
-//! contract's or a letter's reference, a paper's file) are not given; account
-//! and social security numbers are masked on the way out, as everywhere.
+//! counted. Every field of a paper, a letter, a contract comes whole by its
+//! own tool (`filed`: get_paper, get_letter, get_contract); account and social
+//! security numbers are masked on the way out, as everywhere.
 
 use super::access;
 use super::tools::{Answer, Args};
@@ -89,7 +89,7 @@ pub fn papers(s: &Session, _args: &Args) -> Result<Answer, String> {
         out.push(json!({
             "uri": links::paper_uri(&paper.id), "kind": paper.kind.id(), "kind_said": kind, "title": paper.title, "holder": paper.holder,
             "issued": day(paper.issued), "until": day(paper.until), "renew_from": day(paper.renew_from()), "standing": standing,
-            "renewal": paper.renewal,
+            "renewal": paper.renewal, "file": paper.file, "notes": paper.notes, "tags": paper.tags,
             "for": persons.holders_of(paper, &loaded.local, &own).persons.iter().map(|id| links::person_uri(id)).collect::<Vec<_>>(),
         }));
     }
@@ -129,7 +129,9 @@ pub fn persons(s: &Session, _args: &Args) -> Result<Answer, String> {
         let budgets: Vec<String> = ledger.iter().flat_map(|l| l.budgets.iter()).filter(|b| sioul_core::budget::person_of(b).as_deref() == Some(person.id.as_str()) && consent.allows_projects(consent.budget_projects(&b.id).iter().map(String::as_str))).map(|b| b.id.clone()).collect();
         let sites: Vec<String> = persons::sites_for(&loaded.local, &person.id).iter().map(|id| links::site_uri(id)).collect();
         lines.push(format!("{} ({relation})  <{}>", person.name, persons::uri(&person.id)));
-        out.push(json!({ "uri": persons::uri(&person.id), "name": person.name, "relation": relation, "papers": papers, "letters": letters_for, "agendas": places, "budgets": budgets, "sites": sites }));
+        // Every field of theirs (`profile`'s `fields`): their date of birth, household, cards…, a card kept from agents left out.
+        let fields = super::profile::person_record(&consent, &store, person, super::mask::of(s)).0;
+        out.push(json!({ "uri": persons::uri(&person.id), "name": person.name, "relation": relation, "papers": papers, "letters": letters_for, "agendas": places, "budgets": budgets, "sites": sites, "fields": fields }));
     }
     if out.is_empty() && closed == 0 {
         lines.push("No one of the person's household is kept in Sioul yet.".into());
@@ -144,8 +146,8 @@ pub fn contracts(s: &Session, _args: &Args) -> Result<Answer, String> {
     let list = contracts::Contracts::load(&store(s)?)?;
     let (consent, _) = consent(s);
     let today = sioul_core::zone::now().date();
-    // A contract is in no project: as things outside projects are.
-    let shown: Vec<&contracts::Contract> = if consent.outside { list.list.iter().collect() } else { Vec::new() };
+    // A contract follows the projects it is tied to; in none, as things outside projects do.
+    let shown: Vec<&contracts::Contract> = list.list.iter().filter(|c| consent.allows(&links::contract_uri(&c.id))).collect();
     let closed = list.list.len() - shown.len();
     let mut lines = Vec::new();
     let mut out = Vec::new();
@@ -170,8 +172,12 @@ pub fn contracts(s: &Session, _args: &Args) -> Result<Answer, String> {
                 said.push(format!("to stop it, notice sent by {by}"));
             }
         }
+        said.push(format!("<{}>", links::contract_uri(&contract.id)));
         lines.push(format!("{} ({kind}) · {}", contract.title, said.join(" · ")));
+        // Its paper, when the agent may see it.
+        let paper = Some(contract.paper.as_str()).filter(|p| !p.is_empty() && consent.allows(&links::paper_uri(p))).unwrap_or_default();
         out.push(json!({
+            "id": contract.id, "uri": links::contract_uri(&contract.id), "reference": contract.reference, "preset": contract.preset, "cancel": contract.cancel, "notes": contract.notes, "paper": paper,
             "kind": contract.kind.id(), "kind_said": kind, "title": contract.title, "party": contract.party, "started": day(contract.started),
             "renews": day(renews), "every": contract.every, "notice_days": contract.notice_days, "cancel_by": day(cancel_by),
             "ended": day(contract.ended), "covers": contract.covers, "open": contract.is_open(),
@@ -264,7 +270,8 @@ pub fn time(s: &Session, args: &Args) -> Result<Answer, String> {
             return Err(access::closed_project(id));
         }
     }
-    let entries = timereport::entries(&timelog::sessions(), &loaded.tasks, &loaded.projects, &sioul_core::zone::current());
+    let stretches = timelog::sessions();
+    let entries = timereport::entries(&stretches, &loaded.tasks, &loaded.projects, &sioul_core::zone::current());
     let in_range: Vec<&timereport::Entry> = entries.iter().filter(|e| e.day >= from && e.day <= to && project.as_ref().is_none_or(|p| &e.project == p)).collect();
     // Time of a project kept from agents, or of a task kept from them; in none, as things outside projects are.
     // The errands' record not read here: a session of a task not known here may be a gone
@@ -300,15 +307,22 @@ pub fn time(s: &Session, args: &Args) -> Result<Answer, String> {
         lines.push(format!("  {}: {}{address}", title_of(id), said.join(" · ")));
         projects.push(json!({ "project": id, "title": title_of(id), "minutes": all, "billable_minutes": billable, "unbilled_minutes": unbilled }));
     }
+    // Each entry is its stretch's (`timereport::entries` keeps their order): every field of it,
+    // as update_time takes them (the standing rule of 12 December 2026).
+    let stretch_of = |e: &timereport::Entry| entries.iter().position(|x| std::ptr::eq(x, e)).and_then(|at| stretches.get(at));
     let sessions: Vec<Value> = shown
         .iter()
         .map(|e| {
+            let fields = stretch_of(e).map_or(Value::Null, |stretch| Value::Object(super::timenoted::time_record(&loaded, stretch)));
             json!({
                 "start": instant(e.start), "day": e.day.to_string(), "minutes": e.minutes, "project": e.project, "title": e.title,
                 "task": if e.task.is_empty() { String::new() } else { links::task_uri(&e.task) }, "note": e.note, "billable": e.billable, "invoice": e.invoice,
+                "fields": fields,
             })
         })
         .collect();
+    // The timer running now, every field of it, when its task reaches the agent (`timer` sets it).
+    let running = super::timenoted::timer_shown(&consent, &loaded).map_or(Value::Null, Value::Object);
     if shown.is_empty() {
         lines.push("  Nothing noted then.".into());
     } else {
@@ -323,7 +337,7 @@ pub fn time(s: &Session, args: &Args) -> Result<Answer, String> {
     }
     lines.extend(access::left_out(closed));
     lines.extend(access::health_doubt(&consent));
-    Ok(Answer { text: rows(&lines), data: json!({ "from": from.to_string(), "to": to.to_string(), "projects": projects, "sessions": sessions, "kept_from_agents": closed }) })
+    Ok(Answer { text: rows(&lines), data: json!({ "from": from.to_string(), "to": to.to_string(), "projects": projects, "sessions": sessions, "running": running, "kept_from_agents": closed }) })
 }
 
 pub fn invoices(s: &Session, _args: &Args) -> Result<Answer, String> {
@@ -493,36 +507,46 @@ pub fn books(s: &Session, args: &Args) -> Result<Answer, String> {
 
 // Reminders.
 
+/// The reminders of `all` an agent may see, each with what it is about by
+/// its address: a task, an event (by its file), a budget, a paper, a
+/// contract; never one kept from agents, nor one whose words name besides
+/// a thing kept from them (the task a wait came after; review of 36002ea, low 27).
+pub(super) fn reminders_shown<'a>(s: &Session, all: &'a [reminders::Reminder]) -> Vec<(&'a reminders::Reminder, String)> {
+    let (consent, loaded) = consent(s);
+    all.iter()
+        .filter_map(|r| {
+            let event = loaded.events.iter().find(|e| e.key == r.target);
+            let open = match event {
+                Some(event) => consent.allows(&links::event_uri(&event.uid)),
+                None if r.target.starts_with("sioul:") => consent.allows(&r.target),
+                None => consent.outside,
+            };
+            let about = event.map_or_else(|| r.target.clone(), |e| links::event_uri(&e.uid));
+            (open && r.names.as_deref().is_none_or(|other| consent.allows(other))).then_some((r, about))
+        })
+        .collect()
+}
+
 pub fn reminders(s: &Session, args: &Args) -> Result<Answer, String> {
     let days = args.number("days", 14, 1, 92)?;
     let now = sioul_core::zone::now();
     let stamp = now.timestamp().as_second();
     let (all, _) = reminders::gather(&s.config, &s.tr, &now);
-    let (consent, loaded) = consent(s);
-    // What each is about: a task, an event (by its file), a budget, a paper, a
-    // contract; and what its words name besides (the task a wait came after),
-    // never one kept from agents (review of 36002ea, low 27).
-    let allowed = |r: &reminders::Reminder| {
-        let event = loaded.events.iter().find(|e| e.key == r.target);
-        let about = match event {
-            Some(event) => consent.allows(&links::event_uri(&event.uid)),
-            None if r.target.starts_with("sioul:") => consent.allows(&r.target),
-            None => consent.outside,
-        };
-        about && r.names.as_deref().is_none_or(|other| consent.allows(other))
-    };
-    let coming: Vec<&reminders::Reminder> = all.iter().filter(|r| r.until > stamp && r.at < stamp + days * 86_400).collect();
-    let shown: Vec<&&reminders::Reminder> = coming.iter().filter(|r| allowed(r)).collect();
+    let (consent, _) = consent(s);
+    let coming: Vec<reminders::Reminder> = all.into_iter().filter(|r| r.until > stamp && r.at < stamp + days * 86_400).collect();
+    let shown = reminders_shown(s, &coming);
     let closed = coming.len() - shown.len();
     let told = reminders::told_dir();
     let mut lines = Vec::new();
     let mut out = Vec::new();
-    for r in shown {
+    for (r, about) in shown {
         let when = crate::date(s, Some(r.at));
         let body = if r.body.is_empty() { String::new() } else { format!(" — {}", r.body) };
         lines.push(format!("{when} · {}{body}", r.title));
-        let about = loaded.events.iter().find(|e| e.key == r.target).map_or_else(|| r.target.clone(), |e| links::event_uri(&e.uid));
-        out.push(json!({ "at": instant(r.at), "until": instant(r.until), "kind": r.kind, "title": r.title, "body": r.body, "about": about, "work": r.work, "told": reminders::told(&told, &r.key) }));
+        let was_told = reminders::told(&told, &r.key);
+        // Every field (the standing rule of 12 December 2026): update_reminder writes its mark of told.
+        let fields = super::kept::reminder_record(r, &about, was_told);
+        out.push(json!({ "key": r.key, "at": instant(r.at), "until": instant(r.until), "kind": r.kind, "title": r.title, "body": r.body, "about": about, "work": r.work, "told": was_told, "fields": fields }));
     }
     if out.is_empty() {
         lines.push(s.tr.text("remind-nothing", None));
@@ -551,7 +575,8 @@ pub(super) fn moment_read(s: &Session) -> Moment {
     let config = &s.config;
     let now = sioul_core::zone::now();
     let overrides = Overrides::load(&Overrides::default_path());
-    let blocks = quiet::Blocks::read_now(&now);
+    // The times for you of this server's own settings (docs/areas.md, "Time for you").
+    let blocks = quiet::Blocks::read_now_with(&now, &config.for_you);
     let mode = quiet::mode(&config.week_hours(), &sioul_core::vacations::DaysOff::of(&config), &overrides, &blocks, &now);
     let until = mode.until.as_ref().map(|z| quiet::until_text(&s.tr, z, &now)).unwrap_or_default();
     let mut args = sioul_core::i18n::args();
@@ -575,6 +600,11 @@ pub(super) fn moment_read(s: &Session) -> Moment {
         Reason::WindingDown => s.tr.text("mode-wind-down", Some(&args)),
         Reason::Nap => s.tr.text("mode-nap", Some(&args)),
         Reason::Sleep => s.tr.text("mode-sleep", Some(&args)),
+        // A time for you: its words, and its end only when something else begins then.
+        Reason::ForYou => {
+            let after = mode.until.as_ref().map(|until| quiet::mode(&config.week_hours(), &sioul_core::vacations::DaysOff::of(config), &overrides, &blocks, until));
+            quiet::for_you_line(&s.tr, &mode, after.as_ref(), &now)
+        }
     };
     let kind = match mode.reason {
         Reason::Paused => "pause",
@@ -641,6 +671,14 @@ pub fn now(s: &Session, _args: &Args) -> Result<Answer, String> {
         }
     }
     lines.push("Respect this: outside work and admin hours, in a meal, asleep, in a pause or in Free time, do not press the person with admin; say what can wait, and when it comes back.".into());
+    // A time for you (docs/areas.md, "Time for you"): the person's own; nothing about its use is kept.
+    let for_you = blocks.for_you_at(stamp).map(|(block, end)| {
+        let open = s.config.for_you.iter().find(|f| f.key() == block.key).map(|f| f.open.clone()).unwrap_or_default();
+        json!({ "words": block.name, "until": instant(end), "event": sioul_core::for_you::is_event(block), "open": open })
+    });
+    if for_you.is_some() {
+        lines.push("This time is the person's own: do not remind them of what it is for, and do not ask whether it was used.".into());
+    }
     let data = json!({
         "time": mode.time.id(), "kind": kind, "reason": serde_json::to_value(&mode.reason).unwrap_or(Value::Null), "quiet": mode.quiet,
         "until": mode.until.as_ref().map(|z| instant(z.timestamp().as_second())), "until_said": until, "line": line,
@@ -648,6 +686,8 @@ pub fn now(s: &Session, _args: &Args) -> Result<Answer, String> {
         "dnd": { "on": dnd.on(), "why": dnd.why().map(Why::id), "until": dnd.until().map(instant) },
         // The meal going on (its key, for `meal_now`), and whether the person started it now.
         "meal": eating.map(|meal| json!({ "key": meal.key, "since": instant(meal.at), "until": instant(meal.end), "started_now": meal.taken })),
+        // The time for you going on: its words, until when, whether it is an event that counts as one, what its words open.
+        "for_you": for_you,
         "reaches": reach,
     });
     Ok(Answer { text: rows(&lines), data })

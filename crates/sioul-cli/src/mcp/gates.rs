@@ -1,0 +1,38 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright © 2026 Aurélien Pierre
+
+//! The doors of mail that stay closed to agents until the person opens them,
+//! each one function, so that its switch is read in one place: Settings ▸
+//! AI agents (step 9 of the field plan of 12 December 2026, each protection
+//! an explained switch, `sioul_core::agents`).
+
+use crate::Session;
+use sioul_core::agents::{Access, Protection};
+
+/// What step 9's page calls deleting mail from the trash for good: closed
+/// until the person opens it there.
+pub(super) const PURGE_TRASH: &str = "Settings ▸ AI agents, “Delete mail from the trash for good”";
+
+/// A message in the trash deleted for good (`delete_message`), which no Undo
+/// brings back once its server took it: closed by default.
+pub(super) fn gone_for_good(s: &Session) -> bool {
+    Access::of(&s.config).opens(Protection::PurgeTrash)
+}
+
+/// An attachment that is not text (a PDF, a picture): its codes, numbers and
+/// links cannot be masked, so its content waits while either is masked.
+pub(super) fn unmasked_files(s: &Session) -> bool {
+    let access = Access::of(&s.config);
+    access.opens(Protection::Codes) && access.opens(Protection::Numbers)
+}
+
+/// Whether agents may change a type of things (`"mail"`: messages' marks and
+/// folders, drafts): its row read and written.
+pub(super) fn writes(s: &Session, id: &str) -> bool {
+    Access::of(&s.config).reach(id).writes()
+}
+
+/// What a write refused by `writes` says.
+pub(super) fn closed_to_writes(id: &str) -> String {
+    format!("Agents read {id} here and do not change it: the person opens that in Settings ▸ AI agents, if they want it.")
+}

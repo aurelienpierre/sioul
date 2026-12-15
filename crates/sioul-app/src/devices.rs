@@ -712,6 +712,9 @@ mod tests {
     /// Here that thread is held for good by a stand-in bus that never answers
     /// (`stand_in_bus`), as by a wedged one, and the activity comes at once,
     /// unsaid; never read from the real session or system of whoever runs it.
+    /// Linux only: the stand-in is a bus (`stand_in_bus`); Windows and macOS read
+    /// their own power state, which no stand-in holds.
+    #[cfg(target_os = "linux")]
     #[test]
     fn the_activity_is_read_without_waiting_on_the_bus() {
         let _ = active_here();

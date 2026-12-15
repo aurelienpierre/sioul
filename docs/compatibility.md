@@ -250,7 +250,7 @@ Code: `crates/sioul-cli/src/mcp.rs`, `mcp/`; details: [mcp.md](mcp.md).
 - Anthropic's Messages API (`anthropic-version: 2023-06-01`), for an address protected against harassment, with the person's key: tested against a stand-in (`shield_ai` tests).
 
 ## Other web services
-Open-Meteo (weather), OpenStreetMap's Nominatim and map tiles, keys.openpgp.org and the Web Key Directory, Mozilla's ISPDB, ClamAV's mirrors, each site's own icon: what each is told, and when: the guide's [Privacy and security](https://sioul.aurelienpierre.com/guide/privacy-security.html#what-leaves-your-computer-and-when).
+Open-Meteo (weather and air quality), OpenStreetMap's Nominatim and map tiles, keys.openpgp.org and the Web Key Directory, Mozilla's ISPDB, ClamAV's mirrors, each site's own icon: what each is told, and when: the guide's [Privacy and security](https://sioul.aurelienpierre.com/guide/privacy-security.html#what-leaves-your-computer-and-when).
 
 ## Files other programs read
 - **Mail**: Maildir, a Maildir++ subfolder per folder (notmuch, mutt); on Windows `!` before the flags, as mbsync writes it; `:` and `!` read everywhere.

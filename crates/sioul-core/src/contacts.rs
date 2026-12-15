@@ -80,24 +80,35 @@ pub struct Contact {
     pub card: &'static str,
 }
 
-/// What the contact form gives back.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+/// What the contact form gives back (and agents' `fields` of a card,
+/// `sioul_core::fields`): each field as `apply` writes it, a value that reads
+/// the same keeping its line byte for byte.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ContactEdit {
+    /// The name the card is shown by (FN); its parts follow a new name while they are Sioul's guess of the old one.
     pub name: String,
+    /// Its e-mail addresses (EMAIL), each with its label ("work", "home"…; "" unsaid), in the order shown.
     #[serde(default)]
     pub emails: Vec<Labeled>,
+    /// Its phone numbers (TEL), each with its label ("cell", "work", "home", "fax"…).
     #[serde(default)]
     pub phones: Vec<Labeled>,
+    /// Its organisation (ORG), its parts joined by ", ".
     #[serde(default)]
     pub org: String,
+    /// The job (TITLE); the title before a name ("Mme", "Dr") is `parts.prefix`.
     #[serde(default)]
     pub title: String,
+    /// Its postal addresses (ADR), each on its lines, with its label.
     #[serde(default)]
     pub addresses: Vec<Labeled>,
+    /// Its birthday (BDAY): "1984-05-12", or "--05-12" without the year.
     #[serde(default)]
     pub birthday: String,
+    /// Its notes (NOTE).
     #[serde(default)]
     pub notes: String,
+    /// Its web addresses (URL).
     #[serde(default)]
     pub urls: Vec<String>,
     /// Its categories, all of them; none (left out: an import, a sender added)
@@ -121,7 +132,8 @@ pub struct ContactEdit {
 
 /// The parts of a name the form gives, as `N` writes them: the title
 /// ("Mme", "Dr"), given names, family name and suffix. Additional names stay
-/// as the card holds them.
+/// as the card holds them, unless `additional` gives them (agents' `fields`,
+/// 13 December 2026; the window's form gives none).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct NameParts {
     #[serde(default)]
@@ -132,12 +144,15 @@ pub struct NameParts {
     pub family: String,
     #[serde(default)]
     pub suffix: String,
+    /// The additional names (`N`'s third part); none: the card's kept.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub additional: Option<String>,
 }
 
 impl NameParts {
-    /// Whether none is given.
+    /// Whether none is given (additional names given alone count as some).
     pub fn is_empty(&self) -> bool {
-        [&self.prefix, &self.given, &self.family, &self.suffix].iter().all(|p| p.trim().is_empty())
+        [&self.prefix, &self.given, &self.family, &self.suffix].iter().all(|p| p.trim().is_empty()) && self.additional.as_deref().is_none_or(|a| a.trim().is_empty())
     }
 
     /// The name they make, without the title (what `FN` shows, so that other
@@ -998,7 +1013,7 @@ fn guessed_before(name: &str) -> [String; 5] {
 fn wanted_n(card: &[String], edit: &ContactEdit, old_name: &str, new_name: &str) -> Option<[String; 5]> {
     let current = n_parts(card);
     let renamed = old_name.trim() != new_name;
-    let four = |p: &[String; 5]| [p[0].trim().to_string(), p[1].trim().to_string(), p[3].trim().to_string(), p[4].trim().to_string()];
+    let five = |p: &[String; 5]| p.clone().map(|part| part.trim().to_string());
     let names = |p: &[String; 5]| [p[0].trim().to_string(), p[1].trim().to_string(), p[4].trim().to_string()];
     // No names of its own: none at all, or Sioul's guess of the name it had (today's or the former one).
     let guessed = |p: &[String; 5]| names(p).iter().all(String::is_empty) || names(p) == names(&structured_name(old_name)) || names(p) == names(&guessed_before(old_name));
@@ -1014,8 +1029,9 @@ fn wanted_n(card: &[String], edit: &ContactEdit, old_name: &str, new_name: &str)
     let typed = edit.parts.as_ref().filter(|p| !p.is_empty());
     match (typed, current) {
         (Some(typed), Some(current)) => {
-            let wanted = [typed.family.trim().to_string(), typed.given.trim().to_string(), current[2].clone(), typed.prefix.trim().to_string(), typed.suffix.trim().to_string()];
-            if four(&wanted) != four(&current) {
+            let additional = typed.additional.as_deref().map_or_else(|| current[2].clone(), |a| a.trim().to_string());
+            let wanted = [typed.family.trim().to_string(), typed.given.trim().to_string(), additional, typed.prefix.trim().to_string(), typed.suffix.trim().to_string()];
+            if five(&wanted) != five(&current) {
                 Some(wanted)
             } else if renamed && guessed(&current) {
                 Some(follow(&current))
@@ -1023,7 +1039,7 @@ fn wanted_n(card: &[String], edit: &ContactEdit, old_name: &str, new_name: &str)
                 None
             }
         }
-        (Some(typed), None) => Some([typed.family.trim().to_string(), typed.given.trim().to_string(), String::new(), typed.prefix.trim().to_string(), typed.suffix.trim().to_string()]),
+        (Some(typed), None) => Some([typed.family.trim().to_string(), typed.given.trim().to_string(), typed.additional.as_deref().unwrap_or_default().trim().to_string(), typed.prefix.trim().to_string(), typed.suffix.trim().to_string()]),
         (None, Some(current)) => (renamed && guessed(&current)).then(|| follow(&current)),
         (None, None) => renamed.then(|| structured_name(new_name)),
     }
@@ -1610,7 +1626,7 @@ mod tests {
             notes: c.notes.clone(),
             urls: c.urls.clone(),
             categories: Some(c.categories.clone()),
-            parts: Some(NameParts { prefix: c.prefix.clone(), given: c.given.clone(), family: c.family.clone(), suffix: c.suffix.clone() }),
+            parts: Some(NameParts { prefix: c.prefix.clone(), given: c.given.clone(), family: c.family.clone(), suffix: c.suffix.clone(), additional: None }),
             book: None,
         };
         assert_eq!(apply(MIXED, &same), MIXED);
@@ -1731,7 +1747,7 @@ mod tests {
             notes: c.notes.clone(),
             urls: c.urls.clone(),
             categories: Some(c.categories.clone()),
-            parts: Some(NameParts { prefix: c.prefix.clone(), given: c.given.clone(), family: c.family.clone(), suffix: c.suffix.clone() }),
+            parts: Some(NameParts { prefix: c.prefix.clone(), given: c.given.clone(), family: c.family.clone(), suffix: c.suffix.clone(), additional: None }),
             book: None,
         }
     }
@@ -1786,7 +1802,7 @@ mod tests {
         edit.parts = None;
         assert!(apply(card, &edit).contains("\r\nN:Martin-Exemple;Jeanne;Marie;Dr;PhD\r\n"));
         // Typed: written as typed, additional names kept where they were.
-        edit.parts = Some(NameParts { prefix: "Mme".into(), given: "Jeanne".into(), family: "Martin".into(), suffix: String::new() });
+        edit.parts = Some(NameParts { prefix: "Mme".into(), given: "Jeanne".into(), family: "Martin".into(), suffix: String::new(), additional: None });
         let text = apply(card, &edit);
         assert!(text.contains("\r\nN:Martin;Jeanne;Marie;Mme;\r\n") && text.matches("\nN:").count() == 1, "{text}");
         // A card of no parts: guessed from its name, a title at the start in the title part.
@@ -1800,7 +1816,7 @@ mod tests {
         edit.name = "Lou Martin".into();
         assert!(apply(guessed, &edit).contains("\r\nN:Martin;Lou;;;\r\n"), "{}", apply(guessed, &edit));
         // A new card of its parts alone: its name is theirs, without the title.
-        let parts = NameParts { prefix: "Mme".into(), given: "Jeanne".into(), family: "Martin".into(), suffix: String::new() };
+        let parts = NameParts { prefix: "Mme".into(), given: "Jeanne".into(), family: "Martin".into(), suffix: String::new(), additional: None };
         let new = new_card(&ContactEdit { parts: Some(parts), ..ContactEdit::default() });
         assert!(new.contains("FN:Jeanne Martin\r\n") && new.contains("N:Martin;Jeanne;;Mme;\r\n"), "{new}");
         let shown = contact(&lines::unfold(&new), Path::new("/tmp/n.vcf"), &book());

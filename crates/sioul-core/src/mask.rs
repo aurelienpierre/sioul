@@ -142,6 +142,60 @@ fn outside_numbers(text: &str, hide: impl Fn(&str) -> String) -> String {
     out
 }
 
+/// The secrets one message carries, looked for once in its subject and all
+/// its texts (its text, its HTML version, its headers' values, an
+/// attachment's text, a draft beside the message it answers), so that each
+/// of them is masked alike (`Carried::hide`): a code one of them says is
+/// hidden in all, wherever it is written, even where that text alone would
+/// not tell it (a code inside HTML's tags).
+pub struct Carried(Secrets);
+
+/// What a message's `subject` and `texts` carry, as `message` reads its text.
+pub fn carried(words: &Words, subject: &str, texts: &[&str]) -> Carried {
+    Carried(secrets(words, subject, &texts.join("\n")))
+}
+
+impl Carried {
+    /// One of the message's texts as an agent gets it: its links and codes
+    /// hidden when the message carries a secret, all of it kept back for a
+    /// password's message (where the password sits is not known), as
+    /// `message` hides its text; then the numbers `text` hides.
+    pub fn hide(&self, other: &str) -> String {
+        self.hide_as(other, Mask::ALL)
+    }
+
+    /// `hide`, masking only what `mask` keeps (Settings ▸ AI agents), as
+    /// `message_as` masks a message's text: with the codes open, no code
+    /// is hidden and a password's message is given; with the numbers open,
+    /// no number nor link. A number with a check of its own is never a code
+    /// (`outside_numbers`).
+    pub fn hide_as(&self, other: &str, mask: Mask) -> String {
+        if !mask.codes || self.0.kinds.is_empty() {
+            return text_as(other, mask);
+        }
+        if self.0.kinds.contains(&CodeKind::Password) {
+            return PASSWORD.to_string();
+        }
+        let hidden = outside_numbers(other, |part| {
+            let part = if mask.numbers { hide_links(part) } else { part.to_string() };
+            self.0.codes.iter().fold(part, |part, code| hide_code(&part, code))
+        });
+        text_as(&hidden, mask)
+    }
+}
+
+/// Another text of a message as an agent gets it (its HTML version, a
+/// header's value, an attachment's text), masked with what its subject,
+/// its text and this one carry (`Carried::hide`).
+pub fn alongside(words: &Words, subject: &str, body: &str, other: &str) -> String {
+    carried(words, subject, &[body, other]).hide(other)
+}
+
+/// `alongside`, masking only what `mask` keeps (Settings ▸ AI agents).
+pub fn alongside_as(words: &Words, subject: &str, body: &str, other: &str, mask: Mask) -> String {
+    carried(words, subject, &[body, other]).hide_as(other, mask)
+}
+
 /// What a message carries: the kinds of secret, and the codes themselves.
 #[derive(Default)]
 struct Secrets {
@@ -640,5 +694,45 @@ mod tests {
         let data = serde_json::json!({ "card": "4111 1111 1111 1111" });
         assert_eq!(json_as(data.clone(), Mask::ALL)["card"], "[card …1111]");
         assert_eq!(json_as(data.clone(), Mask::NONE), data);
+    }
+}
+
+// Apart from the module's other tests: a message's other texts.
+#[cfg(test)]
+mod carried_tests {
+    use super::*;
+
+    /// Another text of a message (its HTML, a header's value) hides the code
+    /// its text says, even inside tags where it alone would not tell it, and
+    /// the links beside it; a password's message is kept whole there too; an
+    /// ordinary message's other text keeps its links, its numbers hidden.
+    #[test]
+    fn another_text_of_a_message_hides_what_its_text_says() {
+        let words = Words::builtin_ref();
+        let html = "<p>Your code:</p><table><tr><td><b>482913</b></td></tr></table><a href=\"https://bank.example/login?c=482913\">Sign in</a>";
+        let masked = alongside(words, "Your security code", "Your security code is: 482913.", html);
+        assert!(!masked.contains("482913") && masked.contains(CODE), "{masked}");
+        assert!(!masked.contains("bank.example/login"), "{masked}");
+        assert_eq!(alongside(words, "Your temporary password", "Your temporary password is Xy7-kd2.", "<p>Xy7-kd2</p>"), PASSWORD);
+        let plain = "<a href=\"https://shop.example/order/77\">Your order</a> FR76 3000 6000 0112 3456 7890 189";
+        let kept = alongside(words, "Your order", "It ships tomorrow.", plain);
+        assert!(kept.contains("https://shop.example/order/77") && !kept.contains("0112 3456"), "{kept}");
+    }
+
+    /// Another text of a message follows the person's protections as its
+    /// text does (Settings ▸ AI agents, merged 15 December 2026): the codes
+    /// opened, the code in its HTML is given; the numbers opened, its IBAN
+    /// and its links are, the code still hidden.
+    #[test]
+    fn another_text_follows_each_protection() {
+        let words = Words::builtin_ref();
+        let html = "<p>Your code:</p><b>482913</b> <a href=\"https://bank.example/login?c=482913\">Sign in</a> FR76 3000 6000 0112 3456 7890 189";
+        let body = "Your security code is: 482913.";
+        assert_eq!(alongside_as(words, "Your security code", body, html, Mask::ALL), alongside(words, "Your security code", body, html));
+        let codes = alongside_as(words, "Your security code", body, html, Mask { codes: false, numbers: true });
+        assert!(codes.contains("482913") && !codes.contains("0112 3456"), "{codes}");
+        let numbers = alongside_as(words, "Your security code", body, html, Mask { codes: true, numbers: false });
+        assert!(numbers.contains("FR76 3000 6000 0112 3456 7890 189") && numbers.contains(CODE) && !numbers.contains(">482913<"), "{numbers}");
+        assert_eq!(alongside_as(words, "Your temporary password", "Your temporary password is Xy7-kd2.", "<p>Xy7-kd2</p>", Mask { codes: false, numbers: true }), "<p>Xy7-kd2</p>");
     }
 }

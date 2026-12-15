@@ -30,14 +30,18 @@ A project is any matter you follow: work for a client, whose time is billed, or 
 - Without it, the project is yours.
 - **What it is for**: work, your admin, personal, any of them together ([Hours](hours.md)). A project is what you say it is: having a client or not says nothing of it. The Projects and Time pages show it in those hours, and its tasks come in them unless they say their own. Personal is your own time: it comes in your admin and leisure hours. Nothing ticked, it counts as none of them: its tasks come by what they say themselves, at any hour when they say nothing, and the project is listed only when the three boxes below are ticked (**All areas**).
 - **Where it stands**: open, waiting, closed or archived ([When a project is done](#when-a-project-is-done)).
+- **When it is done**, if you like: one line saying what should be true at the end ("The new lease is signed and the deposit is back."). Leave it empty when the name says it already.
+- **Main note or file**, if you like: where the matter's record lives, a note, a file or a folder of your notes folder: its path typed, or **Choose…** among your notes. It comes first on the project's page ([Where things stand](#where-things-stand)).
+- While it is **Waiting**, and only if none of its tasks says it: **Waiting for** (what it waits for) and **Look again on** (a day).
 - **Open to AI agents**, in the form of a new project: on unless you switch it off ([Choosing what an agent sees](ai-agent.md#choosing-what-an-agent-sees)). Afterwards it is changed in **Settings ▸ AI agents** alone.
 
 **Edit**, at the top of a project's page, opens this form again. **Take out of the list**, at its foot, removes the project once you confirm. Its tasks, notes, mail and time stay where they are; they are no longer gathered under it.
 
 ## A project's page {#a-projects-page}
 
-On the left, the current projects (open or waiting), with their open tasks and the time left to bill; **Closed** and **Archived**, above the list, show the others, and the search field finds any project by its name or its client, whatever its state. On the right, the project open:
+On the left, the current projects (open or waiting), with their open tasks and the time left to bill, and a word when one waits or when it is time to look at it again; **Closed** and **Archived**, above the list, show the others, and the search field finds any project by its name or its client, whatever its state. On the right, the project open:
 
+- **Where things stand**, first: what should be true when it is done, the next step, what it waits for, the next date, and its main note or file ([below](#where-things-stand)).
 - **On one line of time**: what is **coming** first (dates asked of its open tasks, events), then what happened **before**, newest first: tasks done, mail, notes changed, time noted, invoices.
 - **Its tasks**, as a **Board**, a **List** or a **Gantt**: each opens the [Tasks](tasks.md) page, kept to this project. The **Gantt** is the Tasks page's own ([List, Board, Gantt](tasks.md#list-board-timeline)): each task on its days, the date asked as a small diamond.
 - **Note time**: a meeting, a call, work done away from the timer.
@@ -48,6 +52,21 @@ On the left, the current projects (open or waiting), with their open tasks and t
 - **Add ▾** and **Link to…**, above **Mail that comes here by itself**: something new tied to the project, or a tie to something that exists, such as the client's contact; **Ties**, everything the project holds and what that is tied to ([Ties](ties.md)).
 
 On a phone, the list of projects fills the screen, then the project you open; **Back** returns to the list ([On a phone or a tablet](first-steps.md#on-a-phone)).
+
+## Where things stand {#where-things-stand}
+
+At the top of a project's page, a few lines answer the question of someone coming back to a matter after a while: where was I? Sioul makes them from what is already there, each time the page shows: you keep no summary up to date.
+
+- **When it is done**: what should be true at the end, as its form says it. Nothing when you left it empty.
+- **Next step**: the first of its tasks the plan offers now, the one Tasks ▸ Now would give ([The plan](tasks.md#the-plan)); a click opens it. When none can start now, "No step is free to start now."
+- **Waiting for**: one thing it waits for. First its tasks: one that waits for another task ("Waits for “Get the bank's letter”."), for a day ("Waits until Monday 5 January."), or for its appointment's date. A task that waits only for the next step is not named: the next step says it. When none of its tasks says what the project waits for, what you wrote under **Waiting for** in its form, with **Look again on**: from that day the line says "Time to look at it again.", and the project's row in the list says it too. Nothing is late: the day is a reminder you gave yourself, not a deadline.
+- **Next date**: the nearest date set from outside, a date asked of one of its tasks or one of its events to come.
+- **Main note or file**: where the matter's record lives, opened in Notes, or by your system for another file or a folder; "Not found on this device." when it is not on this one. **Its other notes and files**, folded under it: the files the project names, and the notes tied to it.
+- **Waiting**, beside its name and on its row: when you said so in its form, or when each of its open tasks waits for something.
+
+A closed or archived project keeps **When it is done** and its main note or file; the next step, what it waits for and the next date are for current projects.
+
+There are no milestones, no percentages, no scores and no charts of progress: a project is a matter to keep track of, not a performance to measure.
 
 ## When a project is done {#when-a-project-is-done}
 
@@ -107,13 +126,15 @@ The drop-down above the list says what it shows ("Leisure", or "All areas" when 
 - **Creative and leisure** were kinds of their own before 12 December 2026: a project that said one of them is personal now, and its file says so at its next change; a combined one keeps its other kinds ("admin+leisure" becomes "admin+personal", the same hours). A former leisure or creative project alone now also comes in your admin hours.
 - **On a device not updated yet**: an older Sioul still counts a client's project with nothing ticked as work. Update every device to have the same reading everywhere.
 - **By hand, if you like**: the list of projects is a readable file, `sioul-projects.toml`, which you can edit; its form is [below](#for-technical-readers).
-- **An AI agent you connect** ([Using an AI agent](ai-agent.md)) sees a project only while it is open: its row in **Settings ▸ AI agents** (or the form that makes it). It then reads what the project's page gathers, with one-time codes, sign-in links, account and card numbers masked in its mail unless you open them, and may add tasks, notes, ties and drafts to it. Of a project left closed to agents it sees nothing ([Choosing what an agent sees](ai-agent.md#choosing-what-an-agent-sees)). It lists the current projects; closed ones when it asks, archived ones only by their name or their id. It closes, archives or reopens a project only when you ask it to, said in the window with Undo, and adds nothing to a closed or archived project.
+- **An AI agent you connect** ([Using an AI agent](ai-agent.md)) sees a project only while it is open: its row in **Settings ▸ AI agents** (or the form that makes it). It then reads what the project's page gathers, with one-time codes, sign-in links, account and card numbers masked in its mail unless you open them, and may add tasks, notes, ties and drafts to it. Of a project left closed to agents it sees nothing ([Choosing what an agent sees](ai-agent.md#choosing-what-an-agent-sees)). It lists the current projects; closed ones when it asks, archived ones only by their name or their id, and reads where each stands. It closes, archives or reopens a project only when you ask it to, said in the window with Undo, and adds nothing to a closed or archived project. It changes a project's fields (what should be true when it is done, what it waits for, the day to look again, its main note, its name, its client, its rate, its budget and what it is for) only when you ask, said in the window with Undo; its main note can only be a note it may read.
 
 ## Why it works this way {#why-it-works-this-way}
 
 Filing mail by hand costs and fails: in 345 people's mail, finding a message by its folder took 59 seconds, by a search 17, and those who filed most found no more (Whittaker et al. 2011). So a project's mail comes to it by the routes you give it once, after Sioul checked who sent it, and you file nothing. Visual supports help many autistic people (Steinbrenner et al. 2020): a project's tasks can be drawn on a Gantt when that helps, and never must be.
 
-The list follows your hours as Mail does, since work cues in the evening undo recovery, and everything is one tick away: a list is for managing too. More in [what the research says](../dev/research.md), findings 13, 21 and 61.
+The list follows your hours as Mail does, since work cues in the evening undo recovery, and everything is one tick away: a list is for managing too.
+
+Coming back to a matter after days away costs most when its state lives only in your head. Getting Things Done tells a project, an outcome that takes more than one action, from its next action, and keeps what supports it at hand (Allen 2015); the W3C's guidance for people with cognitive and learning disabilities asks that people know how to start a task and what it involves (W3C 2021). So a project's page answers four questions by itself, what should be true at the end, the next step, what it waits for and the next date, and its main note comes first. The outcome stays optional: for many matters the name says it. This part came from an outside review of Sioul's projects (3 December 2026) and was not tested with people yet. More in [what the research says](../dev/research.md), findings 13, 21, 61 and 99.
 
 ## Compared with other apps {#compared-with-other-apps}
 
@@ -169,7 +190,7 @@ Others do more for working together: every other app here shares a project with 
 
 ### The file {#the-file}
 
-`sioul-projects.toml`, in `records/` of Sioul's data folder (at the root of your notes folder until Sioul's lists move): TOML, one `[[project]]` per project (`id`, `title`, `kind = "project"` for a client's, `client`, `rate`, `budget`, `status` (nothing for open, `waiting`, `closed`; archived is `status = "closed"` with `archived = true`, so that an older Sioul reads it as closed; any other word reads as closed), `area` for what it is for (`work`, `admin`, `personal`, joined by `+`; `creative` and `leisure` read as `personal`), `files` for its notes, `ai`), each with its `[[project.route]]` lines, and its models of task, `[[project.model]]` (`id`, `name`, `list`, `prefix`, `business_days`, `estimate`, `supplies`), which a route names in `makes` ([A task of each message](#a-task-of-each-message)). A task a route made carries `X-SIOUL-ORIGIN:mid:<Message-ID>`, its UID made from the project and the message, and is tied to its message in `links.toml` (`how = "made"`). The file's first name, `sioul-cases.toml`, with `[[case]]` and `[[case.route]]`, reads the same and keeps its names when Sioul writes it; renaming it checks that nothing changes before it writes, and keeps `sioul-cases.toml.before-rename`. A project's tasks and events carry its `id` in `X-SIOUL-REFID` (RFC 9253 §8.3's `REFID` under Sioul's own name, which Android's account managers can send back; `REFID` is read too), so other CalDAV programs keep the grouping.
+`sioul-projects.toml`, in `records/` of Sioul's data folder (at the root of your notes folder until Sioul's lists move): TOML, one `[[project]]` per project (`id`, `title`, `kind = "project"` for a client's, `client`, `rate`, `budget`, `status` (nothing for open, `waiting`, `closed`; archived is `status = "closed"` with `archived = true`, so that an older Sioul reads it as closed; any other word reads as closed), `area` for what it is for (`work`, `admin`, `personal`, joined by `+`; `creative` and `leisure` read as `personal`), `files` for its notes, `ai`, and where it stands said by hand: `outcome`, `waiting_for`, `look_again` (a day, `2027-01-15`) and `record`, its main note or file, a path in the notes folder; plain strings, which an older Sioul keeps as they are), each with its `[[project.route]]` lines, and its models of task, `[[project.model]]` (`id`, `name`, `list`, `prefix`, `business_days`, `estimate`, `supplies`), which a route names in `makes` ([A task of each message](#a-task-of-each-message)). A task a route made carries `X-SIOUL-ORIGIN:mid:<Message-ID>`, its UID made from the project and the message, and is tied to its message in `links.toml` (`how = "made"`). The file's first name, `sioul-cases.toml`, with `[[case]]` and `[[case.route]]`, reads the same and keeps its names when Sioul writes it; renaming it checks that nothing changes before it writes, and keeps `sioul-cases.toml.before-rename`. A project's tasks and events carry its `id` in `X-SIOUL-REFID` (RFC 9253 §8.3's `REFID` under Sioul's own name, which Android's account managers can send back; `REFID` is read too), so other CalDAV programs keep the grouping.
 
 ### How routes match {#how-routes-match}
 

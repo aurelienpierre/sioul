@@ -46,6 +46,11 @@ pub enum Kind {
     /// Days off: from a day to another.
     #[serde(rename = "timeoff")]
     TimeOff,
+    /// Times for you (`for_you::ForYou`): each from an hour to an hour on
+    /// the days ticked, with the person's words if they want, its notice
+    /// before and at its opening, and what its words open.
+    #[serde(rename = "foryou")]
+    ForYou,
     /// Addresses and @domains, one per row.
     Senders,
     /// Words, one per row.
@@ -442,6 +447,12 @@ pub fn for_view(view: &str, config: &Config, tr: &Translator, lists: &[(String, 
             } else if account.shield {
                 b.push(&key("shield_ai"), "account-shield-ai", Kind::Bool, SettingValue::Bool(account.shield_ai));
             }
+            // Forged mail, once a folder for it is chosen (docs/porch.md, "Forged mail"): moving it
+            // by itself, and marking what you say is forged, each its own switch, both off unless said.
+            if account.forged_folder.as_deref().is_some_and(|f| !f.trim().is_empty()) {
+                b.push(&key("forged_move"), "account-forged-move", Kind::Bool, SettingValue::Bool(account.forged_move));
+                b.push(&key("mark_phishing"), "account-mark-phishing", Kind::Bool, SettingValue::Bool(account.mark_phishing));
+            }
         }
         return b.out;
     }
@@ -795,6 +806,10 @@ pub fn for_view(view: &str, config: &Config, tr: &Translator, lists: &[(String, 
             s.unit = tr.text("set-planning-window-unit", None);
             b.push("planning.even_days", "planning-even", Kind::Bool, SettingValue::Bool(config.planning.even_days));
             b.push("planning.gain_slots", "planning-gain-slots", Kind::Bool, SettingValue::Bool(config.planning.gain_slots()));
+            // How the plan follows changes: adaptive (unsaid) or steady, today's order kept (docs/tasks.md).
+            let pace = if config.planning.steady() { "steady" } else { "" };
+            let s = b.push("planning.pace", "planning-pace", Kind::Choice, SettingValue::Text(pace.to_string()));
+            s.choices = [("", "set-planning-pace-adaptive"), ("steady", "set-planning-pace-steady")].iter().map(|(v, l)| Choice { value: SettingValue::Text(v.to_string()), label: tr.text(l, None) }).collect();
             // What a task is for, by its categories (docs/areas.md): the hours it comes in.
             b.group = tr.text("set-task-areas-group", None);
             // Your lists, else those of the languages in use (`words.tasks`).
@@ -1025,6 +1040,10 @@ pub fn for_view(view: &str, config: &Config, tr: &Translator, lists: &[(String, 
             let of = |kind: &str| config.windows.iter().filter(|w| w.kind() == kind).cloned().collect::<Vec<_>>();
             b.push("window", "windows", Kind::Windows, week(&of("work")));
             b.push("window.admin", "windows-admin", Kind::Windows, week(&of("admin")));
+            // Time for you (docs/areas.md, "Time for you"): a third part under the two weeks,
+            // what is kept for you; leisure stays every other time.
+            b.group = tr.text("capacity-gain-slot", None);
+            b.push("for_you", "for-you", Kind::ForYou, SettingValue::ForYou(config.for_you.clone()));
             // The usual meals, naps and night, under their own heading: every page reads
             // the time now (docs/health.md). Kept in the health file, never in this one.
             b.group = tr.text("needs-title", None);
@@ -1242,7 +1261,7 @@ fn named_entries(path: &str, chips: &[String]) -> Result<Vec<(String, Vec<String
 }
 
 /// A named list of a tree of lists (the packs alone, or with your changes).
-fn names_at(tree: &crate::words::Node, path: &str) -> Vec<(String, Vec<String>)> {
+pub(crate) fn names_at(tree: &crate::words::Node, path: &str) -> Vec<(String, Vec<String>)> {
     match tree.get(path) {
         Some(crate::words::Node::Table(entries)) => entries
             .iter()
@@ -1553,6 +1572,7 @@ pub fn rebase(shown: &SettingValue, value: &SettingValue, current: &SettingValue
         (V::Ints(none), V::Texts(_)) if none.is_empty() => V::Texts(Vec::new()),
         (V::Ints(none), V::Windows(_)) if none.is_empty() => V::Windows(Vec::new()),
         (V::Ints(none), V::TimeOff(_)) if none.is_empty() => V::TimeOff(Vec::new()),
+        (V::Ints(none), V::ForYou(_)) if none.is_empty() => V::ForYou(Vec::new()),
         (V::Ints(none), V::Routes(_)) if none.is_empty() => V::Routes(Vec::new()),
         _ => v.clone(),
     };
@@ -1562,6 +1582,7 @@ pub fn rebase(shown: &SettingValue, value: &SettingValue, current: &SettingValue
         (V::Ints(s), V::Ints(v), V::Ints(c)) => V::Ints(rebased(s, v, c)),
         (V::Windows(s), V::Windows(v), V::Windows(c)) => V::Windows(rebased_by(s, v, c, window_ids, false)),
         (V::TimeOff(s), V::TimeOff(v), V::TimeOff(c)) => V::TimeOff(rebased_by(s, v, c, |days| days.iter().map(|d| Some(d.id.clone()).filter(|id| !id.is_empty())).collect(), true)),
+        (V::ForYou(s), V::ForYou(v), V::ForYou(c)) => V::ForYou(rebased_by(s, v, c, |list| list.iter().map(|f| Some(f.id.clone()).filter(|id| !id.is_empty())).collect(), true)),
         (V::Routes(s), V::Routes(v), V::Routes(c)) => V::Routes(rebased_by_as(s, v, c, |routes| routes.iter().map(|r| Some(r.id.clone()).filter(|id| !id.is_empty())).collect(), true, &same_route)),
         _ => value,
     }
@@ -2029,8 +2050,13 @@ mod tests {
         // An address's own, on its card in Accounts; what all share, at the top (how often,
         // beside how far back) and under them (the AI's key).
         assert_eq!(keys("account:a"), vec!["account.a.area", "account.a.history_weeks", "account.a.fetch_minutes", "account.a.shield", "account.a.shield_ai"]);
+        // A folder chosen for forged mail: its two switches, off until said, on the address's card alone.
+        let forged: Config = toml::from_str("[[account]]\nid = \"f\"\nkind = \"imap\"\naddress = \"jane@example.org\"\nforged_folder = \"Usurpations\"\n").unwrap();
+        let rows = for_view("account:f", &forged, &tr, &[], None);
+        let switch = |key: &str| rows.iter().find(|s| s.key == key).map(|s| s.value.clone());
+        assert_eq!((switch("account.f.forged_move"), switch("account.f.mark_phishing")), (Some(SettingValue::Bool(false)), Some(SettingValue::Bool(false))));
         assert_eq!(keys("accounts"), vec!["fetch_minutes", "ai_key"]);
-        assert_eq!(keys("tasks"), vec!["office_hours", "tasks.kind", "tasks.estimate", "tasks.list", "tasks.new_area", "tasks.blocks", "tasks.block_alarms", "reminders.waits", "planning.start", "planning.window_days", "planning.even_days", "planning.gain_slots", "quiet.work", "quiet.personal", "looks.category"]);
+        assert_eq!(keys("tasks"), vec!["office_hours", "tasks.kind", "tasks.estimate", "tasks.list", "tasks.new_area", "tasks.blocks", "tasks.block_alarms", "reminders.waits", "planning.start", "planning.window_days", "planning.even_days", "planning.gain_slots", "planning.pace", "quiet.work", "quiet.personal", "looks.category"]);
         assert_eq!(for_view("tasks", &config, &tr, &[("acct/plan".into(), "Plan".into())], None).iter().find(|s| s.key == "tasks.list").unwrap().choices.len(), 2);
         // A lane's help holds no setting: the senders you know are Porch ⚙'s alone, the
         // automatic senders' words Settings ▸ Words'.
@@ -2040,8 +2066,8 @@ mod tests {
         // The Porch: its letters and its own sorting; every lane said once, none with another page's settings.
         let porch = for_view("porch", &config, &tr, &[], None);
         let notes = porch.iter().filter(|s| s.kind == Kind::Note).count();
-        // The order, then public, what you sent yourself, people, filed, screener, less important, the review queue, set aside, hostile.
-        assert_eq!(notes, 1 + 9, "{porch:?}");
+        // The order, then public, what you sent yourself, people, filed, screener, less important, the review queue, set aside, forged, hostile.
+        assert_eq!(notes, 1 + 10, "{porch:?}");
         // The letters' folder is on the Letters page, with the letters.
         assert_eq!(keys("porch"), vec!["porch.calls", "porch.voicemail_seconds", "known"]);
         assert_eq!(porch.iter().find(|s| s.key == "known").map(|s| s.group.as_str()), Some(tr.text("lane-people", None).as_str()), "under the people's lane");
@@ -2063,7 +2089,7 @@ mod tests {
             parameters,
             vec![
                 // colour: "screen_colours" and "calmer_colours" are the Sites page's (below).
-                "language", "theme", "places_named", "passwords_shown", "reading.family", "reading.size", "reading.spacing", "device_kind", "plain.carry", "plain.account", "agenda.time_zone", "window", "window.admin", "needs", "time_off", "reminders.mail", "reminders.mail_newsletters", "reminders.gather", "notices.informative_minutes", "reminders.gathered", "free_time.nothing",
+                "language", "theme", "places_named", "passwords_shown", "reading.family", "reading.size", "reading.spacing", "device_kind", "plain.carry", "plain.account", "agenda.time_zone", "window", "window.admin", "for_you", "needs", "time_off", "reminders.mail", "reminders.mail_newsletters", "reminders.gather", "notices.informative_minutes", "reminders.gathered", "free_time.nothing",
                 "dnd.button", "dnd.focus", "dnd.pauses", "dnd.sleep", "reminders.asked_days", "reminders_closed",
                 "free_time.moves", "free_time.latest_after", "free_time.movement", "pause.helps", "pause.grounding", "pause.breathing", "pause.pace", "pause.after", "pause.country", "invoice",
                 "invoice.folder", "invoice.rate", "mcp.reach", "mcp.outside_projects", "mcp.show_codes", "mcp.show_numbers", "mcp.purge_trash", "mcp.calls"
@@ -2097,7 +2123,7 @@ mod tests {
         let hours: Vec<(String, Kind, String)> = for_view("parameters", &config, &tr, &[], None).into_iter().filter(|s| s.section == "hours").map(|s| (s.key, s.kind, s.group)).collect();
         assert_eq!(
             hours,
-            [("agenda.time_zone", Kind::Zone, ""), ("window", Kind::Windows, "Working hours and quiet time"), ("window.admin", Kind::Windows, "Working hours and quiet time"), ("needs", Kind::Needs, "Meals, rest and sleep"), ("time_off", Kind::TimeOff, "Vacations and holidays")].map(|(k, kind, g)| (k.to_string(), kind, g.to_string()))
+            [("agenda.time_zone", Kind::Zone, ""), ("window", Kind::Windows, "Working hours and quiet time"), ("window.admin", Kind::Windows, "Working hours and quiet time"), ("for_you", Kind::ForYou, "Time for you"), ("needs", Kind::Needs, "Meals, rest and sleep"), ("time_off", Kind::TimeOff, "Vacations and holidays")].map(|(k, kind, g)| (k.to_string(), kind, g.to_string()))
         );
         // What reaches you: its switches in their own tab; the matrix is the tab's (`attention::grid`), no setting of it here.
         let attention: Vec<Setting> = for_view("parameters", &config, &tr, &[], None).into_iter().filter(|s| s.section == "attention").collect();

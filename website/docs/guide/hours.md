@@ -37,15 +37,15 @@ Now is always one of five times:
 | **Admin** | your hours for your admin | [Settings ▸ Hours](settings.md#hours) |
 | **Meals** | each meal, from getting it ready to its end | [Settings ▸ Hours](settings.md#hours), [Meals, rest and sleep](health.md#meals-rest-and-sleep) |
 | **Sleep** | the night, from winding down to waking; each nap, with its minutes to come back | [Settings ▸ Hours](settings.md#hours), [Meals, rest and sleep](health.md#meals-rest-and-sleep) |
-| **Leisure** | every other time: evenings, days without hours, time off, the rest of a day closed with **Work done for today** | nothing to set |
+| **Leisure** | every other time: evenings, days without hours, time off, the rest of a day closed with **Work done for today**; and the times you keep for what you enjoy, leisure Sioul also defends ([Time for you](time-for-you.md)) | nothing to set; [Settings ▸ Hours](settings.md#hours) for a time for you |
 
-**When they overlap**, sleep comes first, then meals, then the hours: lunch inside your working hours is a meal while it lasts; **Work four hours more** running into the night leaves the night to sleep. Working and admin hours may overlap: then what each brings comes, all together.
+**When they overlap**, sleep comes first, then meals, then a time for you, then the hours: lunch inside your working hours is a meal while it lasts; **Work four hours more** running into the night leaves the night to sleep. Working and admin hours may overlap: then what each brings comes, all together.
 
 The hour before bed is sleep's: Health keeps it free, and nothing should keep the mind going then. The night's own notice still comes at its start, to say the night begins.
 
 ## The hours
 
-In [Settings ▸ Hours](settings.md#hours), two weeks: **Working hours** and **Hours for your admin**. Each day of each is on or off, with one range of hours or several (09:00–12:00 and 14:00–17:00, a lunch between). **Vacations and holidays**, below them, takes your vacations and sick leave, and the calendars of public or school holidays you subscribe to ([below](#vacations-and-holidays)). There is no leisure to set: it is every other time. Between the two, **Meals, rest and sleep** sets your usual meals, naps and night ([Health](health.md#meals-rest-and-sleep) says what they do).
+In [Settings ▸ Hours](settings.md#hours), two weeks: **Working hours** and **Hours for your admin**, then the times you keep for yourself ([Time for you](time-for-you.md)). Each day of each is on or off, with one range of hours or several (09:00–12:00 and 14:00–17:00, a lunch between). **Vacations and holidays**, below them, takes your vacations and sick leave, and the calendars of public or school holidays you subscribe to ([below](#vacations-and-holidays)). There is no leisure to set: it is every other time. Between the two, **Meals, rest and sleep** sets your usual meals, naps and night ([Health](health.md#meals-rest-and-sleep) says what they do).
 
 ## Vacations and holidays {#vacations-and-holidays}
 

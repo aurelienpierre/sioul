@@ -14,6 +14,9 @@
 // project is closed, archived or reopened from its page or its row's menu
 // (⋮, a right click, a long press on a phone): ProjectCloseDialog.qml asks
 // once, with Undo in the status line. An archived one shows read-only.
+// At the top of a project's page, "Where things stand" (B48): what should be
+// true when it is done, the one next step, one thing it waits for, the next
+// date set from outside and its main note or file, made from what is there.
 
 pragma ComponentBehavior: Bound
 
@@ -83,6 +86,10 @@ Item {
         page.openId = ""
     }
     property var shown: null
+    // Where things stand, on its page (`projectview::Standing`); null until Rust says it.
+    readonly property var standing: page.shown !== null && page.shown.standing ? page.shown.standing : null
+    // Its other notes and files, folded until asked.
+    property bool othersShown: false
     property string problem: ""
     // The client's profile of the project open, for work for a client: {exists, summary, …}; null for none.
     property var profile: null
@@ -135,6 +142,19 @@ Item {
     // A new project: its form; from Add… (`fill`), its title and its tie.
     function startNew(fill) {
         projectDialog.now().edit("", null, fill || null)
+    }
+
+    // A thing "Where things stand" names: a task, an event or a note opened where Sioul shows
+    // it; another file or a folder by the system; one not found here, nothing.
+    function openNamed(named) {
+        if (!named || named.kind === "" || named.kind === "missing")
+            return
+        if (named.kind === "file" || named.kind === "folder") {
+            const url = page.theme.fileUrl(named.key)
+            page.window.openFile(named.kind === "folder" && !url.endsWith("/") ? url + "/" : url)
+            return
+        }
+        page.window.openThing({ uri: named.uri, kind: named.kind, key: named.key, title: named.title })
     }
 
     // The open project's form (its Edit button); returns the form.
@@ -427,7 +447,7 @@ Item {
                             }
                             Label {
                                 Layout.fillWidth: true
-                                text: [row.current ? "" : page.sioul.text("project-status-" + row.modelData.state), row.modelData.client, row.modelData.open_tasks > 0 ? page.sioul.textArgs("project-open-tasks", JSON.stringify({ n: row.modelData.open_tasks })) : "", row.modelData.unbilled !== "" ? page.sioul.textWith("project-to-bill", "time", row.modelData.unbilled) : ""].filter(t => t !== "").join("  ·  ")
+                                text: [row.current ? (row.modelData.look_now ? page.sioul.text("project-row-look-now") : row.modelData.waiting ? page.sioul.text("project-status-waiting") : "") : page.sioul.text("project-status-" + row.modelData.state), row.modelData.client, row.modelData.open_tasks > 0 ? page.sioul.textArgs("project-open-tasks", JSON.stringify({ n: row.modelData.open_tasks })) : "", row.modelData.unbilled !== "" ? page.sioul.textWith("project-to-bill", "time", row.modelData.unbilled) : ""].filter(t => t !== "").join("  ·  ")
                                 textFormat: Text.PlainText
                                 elide: Text.ElideRight
                                 font.pixelSize: 12
@@ -491,7 +511,7 @@ Item {
                         }
                         Label {
                             Layout.fillWidth: true
-                            text: page.shown ? [page.shown.for_client ? page.sioul.text("project-kind-project") : page.sioul.text("project-kind-own"), page.shown.client, page.shown.for_client && page.shown.rate > 0 ? page.sioul.textWith("project-rate", "rate", page.money(page.shown.rate)) : "", (page.shown.state || "open") !== "open" ? page.sioul.text("project-status-" + page.shown.state) : ""].filter(t => t !== "").join("  ·  ") : ""
+                            text: page.shown ? [page.shown.for_client ? page.sioul.text("project-kind-project") : page.sioul.text("project-kind-own"), page.shown.client, page.shown.for_client && page.shown.rate > 0 ? page.sioul.textWith("project-rate", "rate", page.money(page.shown.rate)) : "", (page.shown.state || "open") !== "open" ? page.sioul.text("project-status-" + page.shown.state) : page.standing !== null && page.standing.waiting ? page.sioul.text("project-status-waiting") : ""].filter(t => t !== "").join("  ·  ") : ""
                             textFormat: Text.PlainText
                             wrapMode: Text.Wrap
                             color: page.theme.muted
@@ -532,6 +552,194 @@ Item {
                     icon.name: "edit-undo"
                     icon.color: page.theme.text
                     onClicked: page.setState({ id: page.openId, title: page.shown.title, state: page.shown.state, open_tasks: page.shown.open_tasks }, "open")
+                }
+
+                // Where things stand (B48): what should be true when it is done, the one next step,
+                // one thing it waits for, the next date set from outside, its main note or file.
+                // Made from its tasks, events and the plan; only the outcome and the record are said
+                // by hand. A closed or archived project keeps its outcome and its record alone.
+                ColumnLayout {
+                    objectName: "projectStanding"
+                    visible: page.standing !== null
+                    Layout.fillWidth: true
+                    spacing: 6
+
+                    Label {
+                        Layout.topMargin: 4
+                        text: page.sioul.text("project-standing")
+                        font.weight: Font.DemiBold
+                        color: page.theme.text
+                    }
+                    // What should be true when it is done: nothing when unsaid (its title says it).
+                    ColumnLayout {
+                        objectName: "projectOutcome"
+                        visible: page.standing !== null && page.standing.outcome !== ""
+                        Layout.fillWidth: true
+                        spacing: 0
+
+                        Label {
+                            text: page.sioul.text("project-outcome")
+                            font.pixelSize: 12
+                            color: page.theme.muted
+                        }
+                        Label {
+                            Layout.fillWidth: true
+                            text: page.standing ? page.standing.outcome : ""
+                            textFormat: Text.PlainText
+                            wrapMode: Text.Wrap
+                            color: page.theme.text
+                        }
+                    }
+                    // The one next step: the first of its tasks the plan offers now.
+                    ColumnLayout {
+                        objectName: "projectNext"
+                        visible: page.standing !== null && page.viewOf(page.shown) === "current"
+                        Layout.fillWidth: true
+                        spacing: 0
+
+                        Label {
+                            text: page.sioul.text("project-next")
+                            font.pixelSize: 12
+                            color: page.theme.muted
+                        }
+                        ItemDelegate {
+                            objectName: "projectNextStep"
+                            visible: page.standing !== null && page.standing.next !== null
+                            Layout.fillWidth: true
+                            padding: 2
+                            onClicked: page.openNamed(page.standing.next)
+
+                            contentItem: Label {
+                                text: page.standing && page.standing.next ? page.standing.next.title : ""
+                                textFormat: Text.PlainText
+                                wrapMode: Text.Wrap
+                                color: page.theme.accent
+                            }
+                        }
+                        Label {
+                            objectName: "projectNextNone"
+                            visible: page.standing !== null && page.standing.next === null
+                            Layout.fillWidth: true
+                            text: page.sioul.text(page.shown !== null && page.shown.open_tasks > 0 ? "project-next-none" : "project-next-no-task")
+                            textFormat: Text.PlainText
+                            wrapMode: Text.Wrap
+                            color: page.theme.muted
+                        }
+                    }
+                    // One thing it waits for: a task that waits, else what was said by hand.
+                    ColumnLayout {
+                        objectName: "projectBlocker"
+                        visible: page.standing !== null && page.standing.blocker !== null && page.viewOf(page.shown) === "current"
+                        Layout.fillWidth: true
+                        spacing: 0
+
+                        Label {
+                            text: page.sioul.text("project-blocker")
+                            font.pixelSize: 12
+                            color: page.theme.muted
+                        }
+                        ItemDelegate {
+                            Layout.fillWidth: true
+                            padding: 2
+                            enabled: page.standing !== null && page.standing.blocker !== null && page.standing.blocker.kind !== ""
+                            onClicked: page.openNamed(page.standing.blocker)
+
+                            contentItem: Label {
+                                objectName: "projectBlockerText"
+                                text: page.standing && page.standing.blocker ? [page.standing.blocker.title, page.standing.blocker.detail].filter(t => t !== "").join("  ·  ") : ""
+                                textFormat: Text.PlainText
+                                wrapMode: Text.Wrap
+                                color: page.theme.text
+                            }
+                        }
+                    }
+                    // The next date set from outside: a date asked of one of its tasks, one of its events.
+                    ColumnLayout {
+                        objectName: "projectNextDate"
+                        visible: page.standing !== null && page.standing.next_date !== null && page.viewOf(page.shown) === "current"
+                        Layout.fillWidth: true
+                        spacing: 0
+
+                        Label {
+                            text: page.sioul.text("project-next-date")
+                            font.pixelSize: 12
+                            color: page.theme.muted
+                        }
+                        ItemDelegate {
+                            Layout.fillWidth: true
+                            padding: 2
+                            onClicked: page.openNamed(page.standing.next_date)
+
+                            contentItem: Label {
+                                text: page.standing && page.standing.next_date ? [page.standing.next_date.date, page.standing.next_date.title, page.standing.next_date.detail].filter(t => t !== "").join("  ·  ") : ""
+                                textFormat: Text.PlainText
+                                wrapMode: Text.Wrap
+                                color: page.theme.text
+                            }
+                        }
+                    }
+                    // Its main note or file, first: opened where Sioul shows it, or by the system.
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 2
+
+                        Label {
+                            text: page.sioul.text("project-record")
+                            font.pixelSize: 12
+                            color: page.theme.muted
+                        }
+                        Button {
+                            objectName: "projectRecord"
+                            visible: page.standing !== null && page.standing.record !== null
+                            Layout.fillWidth: true
+                            Layout.maximumWidth: 420
+                            enabled: page.standing !== null && page.standing.record !== null && page.standing.record.kind !== "missing"
+                            text: page.standing && page.standing.record ? page.theme.plain(page.standing.record.title) : ""
+                            icon.name: page.standing && page.standing.record && page.standing.record.kind === "folder" ? "folder" : "document-open"
+                            icon.color: page.theme.text
+                            onClicked: page.openNamed(page.standing.record)
+                        }
+                        Label {
+                            objectName: "projectRecordSaid"
+                            visible: page.standing !== null && (page.standing.record === null || page.standing.record.detail !== "")
+                            Layout.fillWidth: true
+                            text: page.standing === null ? "" : page.standing.record === null ? page.sioul.text("project-record-none") : page.standing.record.detail
+                            textFormat: Text.PlainText
+                            wrapMode: Text.Wrap
+                            font.pixelSize: 12
+                            color: page.theme.muted
+                        }
+                    }
+                    // Its other notes and files: the files its record names, the notes tied to it.
+                    BareButton {
+                        objectName: "projectOthersFold"
+                        visible: page.standing !== null && page.standing.others.length > 0
+                        flat: true
+                        text: (page.othersShown ? "▾  " : "▸  ") + page.sioul.text("project-others") + " (" + (page.standing ? page.standing.others.length : 0) + ")"
+                        onClicked: page.othersShown = !page.othersShown
+                    }
+                    Repeater {
+                        model: page.othersShown && page.standing ? page.standing.others : []
+
+                        delegate: ItemDelegate {
+                            id: other
+
+                            required property var modelData
+
+                            objectName: "projectOther"
+                            Layout.fillWidth: true
+                            padding: 2
+                            enabled: other.modelData.kind !== "missing"
+                            onClicked: page.openNamed(other.modelData)
+
+                            contentItem: Label {
+                                text: [other.modelData.title, other.modelData.detail].filter(t => t !== "").join("  ·  ")
+                                textFormat: Text.PlainText
+                                elide: Text.ElideRight
+                                color: other.enabled ? page.theme.text : page.theme.muted
+                            }
+                        }
+                    }
                 }
 
                 // Its tasks, its time, its invoice: one click each.

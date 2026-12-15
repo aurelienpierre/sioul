@@ -7,7 +7,10 @@
 // own time; nothing ticked, none, whatever its client, docs/areas.md); where
 // it stands (open, waiting, closed, archived); for a new one,
 // whether AI agents may read it and add to it (open unless turned off,
-// docs/ai.md), changed afterwards in Settings ▸ AI agents alone.
+// docs/ai.md), changed afterwards in Settings ▸ AI agents alone. Where things stand, said
+// by hand and all optional (B48): what should be true when it is done, its
+// main note or file (typed, or chosen among the notes), and while it waits,
+// what for and when to look at it again.
 
 pragma ComponentBehavior: Bound
 
@@ -33,6 +36,8 @@ SafeDialog {
 
     // A new project's tie: the address of what Add… made it from, tied once saved ("" for none).
     property string tie: ""
+    // The notes' chooser of its main note (for the window's tests).
+    readonly property var noteChooser: notePicker
 
     // `page` is the project's page, or null for a new one; a new one made by
     // Add… starts with `fill`'s title and its tie (`work::add_fill`).
@@ -47,6 +52,10 @@ SafeDialog {
         budget.currentIndex = page ? Math.max(0, dialog.budgets.findIndex(b => b.id === page.budget) + 1) : 0
         status.currentIndex = page ? Math.max(0, dialog.statuses.indexOf(page.state || "open")) : 0
         dialog.area = page ? page.area || "" : ""
+        outcome.text = page ? page.outcome || "" : ""
+        waitingFor.text = page ? page.waiting_for || "" : ""
+        lookAgain.date = page ? page.look_again || "" : ""
+        record.text = page ? page.record || "" : ""
         // A new project opens to agents unless the switch is turned off (since 0.5.2).
         openToAi.checked = page ? page.ai === true : true
         dialog.open()
@@ -60,10 +69,18 @@ SafeDialog {
         return typed === "" ? 0 : Number(typed)
     }
 
+    // While it waits (said so, or something already said): what for, and when to look at it again.
+    readonly property bool waits: dialog.statuses[status.currentIndex] === "waiting" || waitingFor.text.trim() !== "" || lookAgain.date.trim() !== ""
+
     function save() {
         const hourly = isProject.checked ? dialog.amount(rate.text) : 0
         if (Number.isNaN(hourly)) {
             dialog.problem = dialog.sioul.textWith("amount-unreadable", "text", rate.text.trim())
+            return
+        }
+        const day = lookAgain.date.trim()
+        if (day !== "" && !/^\d{4}-\d{2}-\d{2}$/.test(day)) {
+            dialog.problem = dialog.sioul.textWith("project-look-again-wrong", "text", day)
             return
         }
         const edit = {
@@ -75,6 +92,10 @@ SafeDialog {
             budget: isProject.checked && budget.currentIndex > 0 ? dialog.budgets[budget.currentIndex - 1].id : "",
             area: dialog.area,
             ai: openToAi.checked,
+            outcome: outcome.text,
+            waiting_for: waitingFor.text,
+            look_again: day,
+            record: record.text,
             tie: dialog.projectId === "" ? dialog.tie : ""
         }
         const answer = JSON.parse(dialog.sioul.saveProject(dialog.projectId, JSON.stringify(edit)))
@@ -105,6 +126,19 @@ SafeDialog {
             id: title
 
             Layout.fillWidth: true
+            onAccepted: dialog.save()
+        }
+        // What should be true when it is done: optional, the first line of "Where things stand".
+        Label {
+            text: dialog.sioul.text("project-field-outcome")
+            color: dialog.theme.muted
+        }
+        TextField {
+            id: outcome
+
+            objectName: "projectOutcomeField"
+            Layout.fillWidth: true
+            placeholderText: dialog.sioul.text("project-field-outcome-hint")
             onAccepted: dialog.save()
         }
         Item {
@@ -164,6 +198,69 @@ SafeDialog {
 
             Layout.fillWidth: true
             model: dialog.statuses.map(s => dialog.sioul.text("project-status-" + s))
+        }
+        // While it waits: what for, when none of its tasks says it, and when to look at it again.
+        Label {
+            visible: dialog.waits
+            text: dialog.sioul.text("project-field-waiting-for")
+            color: dialog.theme.muted
+        }
+        TextField {
+            id: waitingFor
+
+            objectName: "projectWaitingFor"
+            visible: dialog.waits
+            Layout.fillWidth: true
+            placeholderText: dialog.sioul.text("project-field-waiting-for-hint")
+        }
+        Label {
+            visible: dialog.waits
+            text: dialog.sioul.text("project-field-look-again")
+            color: dialog.theme.muted
+        }
+        DateField {
+            id: lookAgain
+
+            objectName: "projectLookAgain"
+            visible: dialog.waits
+            Layout.fillWidth: true
+            theme: dialog.theme
+            sioul: dialog.sioul
+            locale: Qt.locale(dialog.sioul.text("qt-locale"))
+            pickLabel: dialog.sioul.text("project-field-look-again")
+        }
+        // Its main note or file: a path in the notes folder, typed or chosen among the notes.
+        Label {
+            text: dialog.sioul.text("project-field-record")
+            color: dialog.theme.muted
+        }
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 6
+
+            TextField {
+                id: record
+
+                objectName: "projectRecordField"
+                Layout.fillWidth: true
+                placeholderText: dialog.sioul.text("project-field-record-hint")
+            }
+            Button {
+                objectName: "projectRecordChoose"
+                text: dialog.sioul.text("project-field-record-choose")
+                onClicked: notePicker.show({ uri: "", title: title.text }, "note")
+            }
+        }
+        Item {
+            Layout.preferredHeight: 1
+        }
+        Label {
+            Layout.fillWidth: true
+            text: dialog.sioul.text("project-standing-help")
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            font.pixelSize: 12
+            color: dialog.theme.muted
         }
         // What it is for: the Projects and Time pages' filter, and its tasks' hours unless they say theirs.
         Label {
@@ -254,6 +351,21 @@ SafeDialog {
             }
             onAccepted: dialog.save()
             onRejected: dialog.close()
+        }
+    }
+
+    // Its main note, chosen among the notes: "Link to…" choosing, tying nothing.
+    LinkPicker {
+        id: notePicker
+
+        objectName: "projectNotePicker"
+        sioul: dialog.sioul
+        theme: dialog.theme
+        chooseOnly: true
+        onChosen: item => {
+            const uri = item.uri || ""
+            if (uri.startsWith("sioul:note/"))
+                record.text = decodeURIComponent(uri.slice("sioul:note/".length).split("#")[0])
         }
     }
 

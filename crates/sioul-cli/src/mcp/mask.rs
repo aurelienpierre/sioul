@@ -10,7 +10,7 @@
 //! `message`, `text` and `json` mask everything, for what is no agent's
 //! answer (the agents' log, `sioul topics`).
 
-pub use sioul_core::mask::{Mask, json, json_as, mark_in, message, message_as, text, text_as};
+pub use sioul_core::mask::{Mask, carried, json, json_as, mark_in, message, message_as, text, text_as};
 
 /// What is masked for agents now, as Settings ▸ AI agents says it.
 pub fn of(s: &crate::Session) -> Mask {

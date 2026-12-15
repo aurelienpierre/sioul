@@ -9,7 +9,8 @@
 //! Chen, Meng & Nie, CSCW 2026, and energy accounting). "Not now" puts a step
 //! off until tomorrow. A new day starts clean: nothing carries over.
 
-use crate::config::state_dir;
+use crate::config::{PlanningSettings, state_dir};
+use crate::plan::Plan;
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
@@ -66,6 +67,18 @@ pub struct Today {
     /// UIDs put off for today ("Not now").
     #[serde(default)]
     pub aside: BTreeSet<String>,
+    /// Today's order as first planned, in a steady plan (`[planning] pace =
+    /// "steady"`, `plan::Settings::kept`): the tasks the plan laid today, in
+    /// its order, when it was first made today (`keep_order`). Kept until
+    /// the day ends or the person plans again (`plan_again`). Travels with
+    /// the rest of today, so that every device keeps the same order; an older
+    /// Sioul keeps the key as it is.
+    #[serde(default)]
+    pub kept: Vec<String>,
+    /// When today's order was kept, Unix seconds; 0 while it is not, the
+    /// next plan then keeps it.
+    #[serde(default)]
+    pub kept_at: i64,
     /// The file as it was read: saved, only what changed since is written (`filelock::save_merged`).
     #[serde(skip)]
     pub read: crate::filelock::Read,
@@ -82,6 +95,31 @@ impl Today {
         let saved: Today = toml::from_str(&text).unwrap_or_default();
         let read = crate::filelock::Read::of(&text);
         if saved.date == today.to_string() { Today { read, ..saved } } else { Today { date: today.to_string(), read, ..Today::default() } }
+    }
+
+    /// What the plan keeps of today (`plan::Settings::kept`): today's order
+    /// in a steady plan, nothing in an adaptive one.
+    pub fn kept_for(&self, planning: &PlanningSettings) -> Vec<String> {
+        if planning.steady() { self.kept.clone() } else { Vec::new() }
+    }
+
+    /// Today's order kept from `plan`, made on `date`, when a steady plan
+    /// keeps none yet today: the tasks it lays today, in its order. True when
+    /// kept: the caller saves it.
+    pub fn keep_order(&mut self, planning: &PlanningSettings, plan: &Plan, date: Date, now: i64) -> bool {
+        if !planning.steady() || self.kept_at != 0 || self.date != date.to_string() {
+            return false;
+        }
+        let laid: BTreeSet<&str> = plan.days.get(&date).map(|day| day.iter().map(|(uid, _)| uid.as_str()).collect()).unwrap_or_default();
+        self.kept = plan.order.iter().filter(|uid| laid.contains(uid.as_str())).cloned().collect();
+        self.kept_at = now.max(1);
+        true
+    }
+
+    /// Plan again: today's order forgotten, kept again from the next plan.
+    pub fn plan_again(&mut self) {
+        self.kept.clear();
+        self.kept_at = 0;
     }
 
     /// Written under the file's lock, which the sharing takes too: only what
@@ -108,6 +146,39 @@ mod tests {
         assert_eq!(Today::load(&path, day), today);
         let tomorrow = Today::load(&path, "2026-10-04".parse().unwrap());
         assert_eq!((tomorrow.weather, tomorrow.aside.len()), (Weather::Clear, 0));
+        std::fs::remove_file(&path).unwrap();
+    }
+
+    /// A steady plan keeps today's order once, from the first plan of the
+    /// day: the tasks it lays today, in its order; a later plan keeps
+    /// nothing new until Plan again; an adaptive plan keeps nothing; a new
+    /// day starts clean.
+    #[test]
+    fn a_steady_plan_keeps_today_s_order_once() {
+        use crate::plan::{Settings, plan};
+        use crate::tasks::Task;
+        let path = std::env::temp_dir().join(format!("sioul-today-kept-{}.toml", std::process::id()));
+        let day: Date = "2026-10-03".parse().unwrap();
+        let task = |uid: &str, due: &str| Task { uid: uid.into(), title: uid.into(), estimate: 30, due: due.into(), ..Task::default() };
+        // Three laid today, the one asked by a date first; one that starts next week is not.
+        let next_week = Task { start: "2026-10-10".into(), ..task("next-week", "") };
+        let tasks = vec![task("b", ""), task("a", ""), task("dated", "2026-12-01"), next_week];
+        let made = plan(&tasks, day, &Settings::flat([600; 7]), &std::collections::BTreeMap::new(), &BTreeSet::new());
+        let steady = PlanningSettings { pace: Some("steady".into()), ..PlanningSettings::default() };
+        let mut today = Today::load(&path, day);
+        assert!(!today.keep_order(&PlanningSettings::default(), &made, day, 100), "adaptive: nothing kept");
+        assert!(today.keep_order(&steady, &made, day, 100));
+        assert_eq!(today.kept, vec!["dated".to_string(), "a".to_string(), "b".to_string()], "laid today, in the plan's order");
+        assert_eq!((today.kept_for(&steady), today.kept_for(&PlanningSettings::default())), (today.kept.clone(), Vec::new()));
+        today.save(&path).unwrap();
+        let mut again = Today::load(&path, day);
+        assert_eq!((again.kept.clone(), again.kept_at), (today.kept.clone(), 100));
+        assert!(!again.keep_order(&steady, &made, day, 200), "kept once a day");
+        again.plan_again();
+        assert!(again.keep_order(&steady, &made, day, 300), "Plan again keeps it from the next plan");
+        again.save(&path).unwrap();
+        let tomorrow = Today::load(&path, "2026-10-04".parse().unwrap());
+        assert_eq!((tomorrow.kept.len(), tomorrow.kept_at), (0, 0), "a new day starts clean");
         std::fs::remove_file(&path).unwrap();
     }
 }
