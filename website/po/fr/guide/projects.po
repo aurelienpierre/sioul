@@ -173,7 +173,7 @@ msgid "**Its invoices**: each opens its pane in Budgets ▸ Invoices, with **Pai
 msgstr "**Ses factures** : chacune ouvre son volet dans Budgets ▸ Factures, avec **Payée…**, **Écrire le courriel**, **Imprimer à nouveau** et **Avoir…** ([Le volet d’une facture émise](time.md#an-issued-invoice)). La case **Payée** à côté de chacune dit qu’elle est payée, par virement, aujourd’hui ; sur un avoir qui a de l’argent à rendre, la case dit **Remboursé**. **Imprimer à nouveau**, à côté de la case, copie le fichier émis là où vont vos factures, et l’ouvre."
 
 #. item
-#: docs/guide/projects.md:47
+#: docs/guide/projects.md:51
 msgid "**Open to AI agents**, or **Kept from AI agents**: words that say whether an AI agent you connect sees the project and what is tied to it, and may add tasks, notes, ties and drafts to it. They lead to the project's row in **Settings ▸ AI agents**, where it is changed ([Choosing what an agent sees](ai-agent.md#choosing-what-an-agent-sees))."
 msgstr "**Ouvert aux agents d’IA**, ou **Gardé des agents d’IA** : des mots qui disent si un agent d’IA que vous connectez voit le projet et ce qui lui est lié, et peut y ajouter des tâches, des notes, des liens et des brouillons. Ils mènent à la ligne du projet dans **Paramètres ▸ Agents d’IA**, où il se change ([Choisir ce qu’un agent voit](ai-agent.md#choosing-what-an-agent-sees))."
 
