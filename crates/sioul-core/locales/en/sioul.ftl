@@ -12376,6 +12376,15 @@ rule-if-task-repeats = { $test ->
         [missing] that does not come back
        *[exists] that comes back
     }
+# An event's guests and its lasting the whole day, as a condition (the preset "A preparation set aside after its appointment" says both).
+rule-if-event-guests = { $test ->
+        [missing] without guests
+       *[exists] with guests
+    }
+rule-if-event-all-day = { $test ->
+        [missing] not lasting the whole day
+       *[exists] lasting the whole day
+    }
 rule-do-paper-keep = keep it in Papers
 rule-do-none-do-not-disturb = turn do-not-disturb on
 rule-a-paper = its attachment

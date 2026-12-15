@@ -12835,6 +12835,15 @@ rule-if-task-repeats = { $test ->
         [missing] qui ne revient pas
        *[exists] qui revient
     }
+# Les invités d’un événement et sa durée d’une journée entière, en condition (le préréglage « Une préparation mise de côté après son rendez-vous » dit les deux).
+rule-if-event-guests = { $test ->
+        [missing] sans invités
+       *[exists] avec des invités
+    }
+rule-if-event-all-day = { $test ->
+        [missing] qui ne dure pas toute la journée
+       *[exists] qui dure toute la journée
+    }
 rule-do-paper-keep = le garder dans Papiers
 rule-do-none-do-not-disturb = activer « Ne pas déranger »
 rule-a-paper = sa pièce jointe
