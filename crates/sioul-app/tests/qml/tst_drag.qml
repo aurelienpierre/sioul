@@ -8,8 +8,8 @@
 // its end dragged, a repeating one asking first, one that can only be read
 // or a meeting with others staying, a step pinned to a time; each kind by its
 // own writer (Paths.qml). On the agenda's timeline too: a publish changing
-// one thing in place, the doses' marks under a fake clock. Run by
-// tools/qml-test.sh.
+// one thing in place, the doses' marks under a fake clock, a tap and the
+// keyboard opening a mark's card (DoseCard.qml). Run by tools/qml-test.sh.
 
 import QtQuick
 import QtQuick.Controls.Basic
@@ -542,6 +542,41 @@ Item {
             verify(opened !== null, "opened")
             compare(opened.kind, "dose")
             compare(opened.srcKey, "m@5")
+            // Its card's reference: its day, every dose due at its minute, its time (DoseCard.qml).
+            compare([opened.date, opened.keys.join(" "), opened.when].join(" | "), "2099-01-06 | m@5 | 05:00")
+        }
+
+        // The keyboard reaches the doses' marks (DoseCard.qml, 14 December 2026): ↓ goes
+        // from thing to thing in time order, the marks among them, a ring on the one it is
+        // on and its words said; Enter opens its card with every dose due at its minute;
+        // Alt+↓ never moves a dose.
+        function test_agenda_dose_marks_by_keyboard() {
+            const days = week()
+            days[1].today = true
+            days[1].doses = [dose("m@12", days[1], 720), dose("n@12", days[1], 720)]
+            const planning = makeWeek({ days: days, today: "2099-01-06", now: days[1].start + 600 * 60, marks: null, readAt: 0 })
+            let opened = null
+            planning.open.connect(row => opened = row)
+            planning.forceActiveFocus()
+            const ring = root.find(root.flickIn(planning).contentItem, "doseMarkFocus")
+            verify(ring !== null)
+            verify(!ring.visible, "no ring before the keyboard reaches a mark")
+            let steps = 0
+            while (!planning.focusKey.startsWith("dose|") && steps < 20) {
+                keyClick(Qt.Key_Down)
+                steps++
+            }
+            compare(planning.focusKey, "dose|2099-01-06|720", "a dose's mark reached, in time order")
+            const before = planning.ordered().map(r => r.key)
+            verify(before.indexOf("dose|2099-01-06|720") > before.indexOf(planning.ordered().find(r => r.kind === "step").key), "after the morning's step")
+            verify(ring.visible, "its ring")
+            const box = planning.markBox(planning.focused())
+            compare([ring.x + 2, ring.y + 2].join(" "), [box.x, box.y].join(" "))
+            keyClick(Qt.Key_Down, Qt.AltModifier)
+            compare(planning.nudge, null, "a dose is never moved")
+            keyClick(Qt.Key_Return)
+            verify(opened !== null, "Enter opens it")
+            compare([opened.kind, opened.date, opened.keys.slice().sort().join(" "), opened.when].join(" | "), "dose | 2099-01-06 | m@12 n@12 | 12:00")
         }
 
         // A card taken by the hand fades where it was while it moves (review of 3a2fbd4, later 6).

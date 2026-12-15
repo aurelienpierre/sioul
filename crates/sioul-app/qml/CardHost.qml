@@ -10,8 +10,9 @@
 // appointment's and a meal's unloaded once closed): an appointment's
 // (EventCard), a task's (the window's one TaskPanel: a step, a time block
 // and a task done open their task), a meal's, a nap's or the night's
-// (NeedCard), a date asked's (DatedCard; a task's date opens its task), a call's (CallCard). A dose keeps opening its day in Health, where its medicine is
-// named. It keeps the card you came from, one level deep (`follow`,
+// (NeedCard), a date asked's (DatedCard; a task's date opens its task), a call's (CallCard),
+// a dose's (DoseCard: the doses due at one minute, marked there; Health a link away).
+// It keeps the card you came from, one level deep (`follow`,
 // `back`); Back and Escape close it first, and on a phone a place opened
 // closes it (`leave`).
 
@@ -27,8 +28,9 @@ Item {
     required property var theme
     required property var window
 
-    // The card open: {card: "event" | "task" | "need", kind, srcKey, srcStart,
-    // srcDate, owner, date, itemId, title, when, at, until, certainty, making}; else null.
+    // The card open: {card: "event" | "task" | "need" | "dated" | "call" | "dose", kind, srcKey,
+    // srcStart, srcDate, owner, date, itemId, title, when, at, until, certainty, making,
+    // keys (a dose's: those due at its minute)}; else null.
     property var ref: null
     // The card it was opened from, one level deep: Back goes there.
     property var previous: null
@@ -42,6 +44,12 @@ Item {
     readonly property EventCard eventCard: eventLoader.item as EventCard
     readonly property NeedCard needCard: needLoader.item as NeedCard
     readonly property DatedCard datedCard: datedLoader.item as DatedCard
+    readonly property DoseCard doseCard: doseLoader.item as DoseCard
+    // A card naming health is open (a dose's, a prescription's date, an errand's task): the
+    // phone's Recents keep Sioul's picture out meanwhile (RecentsGuard.qml, main.qml).
+    readonly property bool healthShown: host.open && (host.ref.card === "dose"
+        || (host.ref.card === "dated" && ["prescription-ends", "runs-out"].indexOf(host.ref.datedKind) >= 0)
+        || (host.ref.card === "task" && typeof host.sioul.isErrand === "function" && host.sioul.isErrand(host.ref.owner || "")))
     // What you typed in a card's form closed without Save, by thing, until you save or cancel.
     readonly property QtObject keeper: QtObject {
         property var forms: ({})
@@ -71,7 +79,28 @@ Item {
         // A call of a phone, by its address (CallCard.qml).
         if (ref.kind === "call")
             return (ref.srcKey || ref.key || "") !== "" ? "call" : ""
+        // A dose, by its day and the doses due at its minute (DoseCard.qml).
+        if (ref.kind === "dose")
+            return (ref.date || ref.srcDate || "") !== "" && host.keysOf(ref).length > 0 ? "dose" : ""
         return ""
+    }
+
+    // A dose's keys: all those due at its minute (`keys`, an array or its JSON), else its one key.
+    function keysOf(ref) {
+        let keys = ref.keys
+        if (typeof keys === "string") {
+            try {
+                keys = JSON.parse(keys)
+            } catch (broken) {
+                keys = []
+            }
+        }
+        const out = []
+        for (let i = 0; keys && i < (keys.length || 0); i++) {
+            if (typeof keys[i] === "string" && keys[i] !== "")
+                out.push(keys[i])
+        }
+        return out.length > 0 ? out : (ref.srcKey || "") !== "" ? [ref.srcKey] : []
     }
 
     // A plain copy of what the card needs (a timeline's row is a live model row).
@@ -90,7 +119,8 @@ Item {
             at: ref.at || 0,
             certainty: ref.certainty || "",
             datedKind: ref.datedKind || "",
-            making: ref.making === true
+            making: ref.making === true,
+            keys: ref.kind === "dose" ? host.keysOf(ref) : []
         }
     }
 
@@ -116,7 +146,7 @@ Item {
         // the task's card, once made, as the Tasks page kept its panel (made
         // again, some 700 items, at every tap on a step: review of 590eb18, later 1).
         if (host.window.compact) {
-            for (const other of ["event", "need", "dated", "call"]) {
+            for (const other of ["event", "need", "dated", "call", "dose"]) {
                 if (other !== card && (host.previous === null || host.previous.card !== other))
                     made[other] = false
             }
@@ -471,6 +501,27 @@ Item {
                 window: host.window
                 host: host
                 address: host.kind === "call" ? host.ref.srcKey : ""
+            }
+        }
+    }
+
+    Loader {
+        id: doseLoader
+
+        anchors.fill: parent
+        anchors.margins: host.window.compact ? 0 : host.theme.gap
+        active: host.made.dose === true
+        visible: host.kind === "dose"
+
+        sourceComponent: Component {
+            DoseCard {
+                sioul: host.sioul
+                theme: host.theme
+                window: host.window
+                host: host
+                date: host.kind === "dose" ? host.ref.srcDate || host.ref.date : ""
+                keys: host.kind === "dose" ? host.ref.keys : []
+                at: host.kind === "dose" ? host.ref.when : ""
             }
         }
     }

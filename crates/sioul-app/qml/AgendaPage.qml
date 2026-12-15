@@ -241,10 +241,11 @@ Item {
         return page.hide.steps || !day.comes ? "" : day.comes.plan || ""
     }
 
-    // A row of What comes or of a phone's Month list: its card where you are; a dose's, its day in Health.
+    // A row of What comes or of a phone's Month list: its card where you are; a dose's
+    // holds the doses due at its minute (DoseCard.qml), marked there.
     function openListed(row, day) {
         if (row.kind === "dose")
-            page.window.openCard({ kind: "dose", date: day.date, srcKey: row.keys[0] || "" })
+            page.window.openCard({ kind: "dose", date: day.date, srcDate: day.date, srcKey: row.keys[0] || "", keys: Array.from(row.keys || []), when: row.when || "" })
         else
             page.openRow(timeline.rowOf(row.placed, day, 0))
     }
@@ -694,7 +695,7 @@ Item {
     }
 
     // Its menu (a right click, a long press): an appointment's or a block's, a
-    // step's, a meal's, a nap's or the night's; a dose's opens its day in Health.
+    // step's, a meal's, a nap's or the night's; a dose's opens its card.
     function menuRow(row) {
         if (row.kind === "event" || row.kind === "block" || row.kind === "leg") {
             page.window.cardHost.eventMenu(row)
