@@ -28,7 +28,9 @@ Item {
     property string tasksText: ""
     readonly property var shown: page.tasksText ? JSON.parse(page.tasksText) : null
     // The last view this device kept, shown at the start until the fresh lists replace it in
-    // place (lastview.rs; docs/android.md, "Starting"): the page waits for them to act.
+    // place (lastview.rs; docs/android.md, "Starting"). It acts at once: every act names its
+    // task by its UID and its writer reads the task's file as it is now, saying so when the
+    // task is gone; a card opens from the store.
     readonly property bool kept: page.shown !== null && page.shown.kept === true
 
     function takeShown() {
@@ -338,7 +340,6 @@ Item {
         anchors.fill: parent
         anchors.margins: page.theme.gap
         spacing: page.theme.gap
-        enabled: !page.kept
 
         ColumnLayout {
             Layout.fillHeight: true

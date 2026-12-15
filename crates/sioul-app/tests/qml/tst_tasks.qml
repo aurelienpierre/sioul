@@ -138,19 +138,19 @@ Item {
         // list first): asleep, the page holds no field above the cover, nor on it; "New task"
         // is in the page's head.
         // The last view this device kept (lastview.rs: the lists as last shown, marked `kept`)
-        // shows at once and waits; the fresh lists replace it and the page acts again.
-        function test_the_last_view_kept_waits_for_the_fresh_lists() {
+        // shows at once and acts at once (each act names its task by its UID); the fresh lists replace it.
+        function test_the_last_view_kept_acts_at_once() {
             const kept = JSON.parse(mock.fresh)
             kept.kept = true
             mock.tasks = JSON.stringify(kept)
             const page = createTemporaryObject(pageComponent, root)
             waitForRendering(page)
             verify(page.kept, "the last view kept")
-            compare(all(page, i => i.objectName === "taskNew")[0].enabled, false, "nothing acts on it")
+            compare(all(page, i => i.objectName === "taskNew")[0].enabled, true, "it acts")
             mock.tasks = mock.fresh
             waitForRendering(page)
             verify(!page.kept, "the fresh lists")
-            compare(all(page, i => i.objectName === "taskNew")[0].enabled, true, "the page acts again")
+            compare(all(page, i => i.objectName === "taskNew")[0].enabled, true, "and acts")
         }
 
         // The tab this device showed last given back at the start, each tab chosen kept, Search never.

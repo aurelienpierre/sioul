@@ -329,6 +329,7 @@ sync-nothing = Nothing to fetch yet: your accounts are added in Accounts, at the
 watch-started = Watching { $accounts }. The codes and links you ask sites for come as notifications. Ctrl+C stops.
 watch-line = { $time } · { $line }
 done-closed = Done. What comes next waits for the next window.
+porch-kept-gone = That message left the Porch meanwhile: nothing was done.
 done-nothing = Nothing was shown, so nothing to close.
 notify-copy = Copy the code
 notify-open-message = Open the message
