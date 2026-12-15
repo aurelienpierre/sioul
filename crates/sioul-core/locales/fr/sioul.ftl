@@ -14595,4 +14595,5 @@ task-links-more = { $n ->
     }
 card-notes-read = Revenir à la lecture
 card-notes-edit = Modifier les notes
+project-cannot-delete = Un projet se ferme ou s’archive depuis son menu (⋯) ; il ne se supprime pas.
 ui-actions-cannot-delete = Ceci ne peut pas être supprimé ici.

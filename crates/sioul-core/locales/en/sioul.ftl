@@ -14133,4 +14133,5 @@ task-links-more = { $n ->
     }
 card-notes-read = Back to reading
 card-notes-edit = Edit the notes
+project-cannot-delete = A project is closed or archived from its menu (⋯), never deleted.
 ui-actions-cannot-delete = This cannot be deleted here.
