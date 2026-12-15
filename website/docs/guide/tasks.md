@@ -454,9 +454,10 @@ Watering the plants, the bins, the laundry: a task that comes back is one task w
 - **The time spent is this turn's**: "8 min today", never the sum of every turn, and a daily task timed once is planned at its full length the next day.
 - **Not today**, on a task that comes back every day, skips this turn: the status line says so, with **Undo**, and it comes back tomorrow, its next turn. On a task that comes back less often, **Not today** puts it off until tomorrow, the turn waiting.
 - **What waits for it waits for one turn.** Hanging the laundry waits for this day's washing, never for tomorrow's: once the washing is done, the laundry is free the same day. With the washing every two days and the folding every day, on a day without washing the folding waits for nothing. A task done once that waits for one that comes back is free once a turn is done after it was made. A wait "a week after" counts from the turn done, and its reminder comes then.
+- **A turn skipped carries what waited for it.** **Not today** on the washing moves the laundry to its next turn too, and the folding after it. **Not today** on the laundry leaves the washing optional that day: still offered, never planned, unless something else waits for it or it cannot wait. Each is said on the status line with **Undo**, and the skip's own **Undo** puts them back with it. These are two rules you can turn off on the Rules page: **A turn skipped skips what waited for it** and **A turn skipped frees what it waited for**.
 - **Given up for good**, a task holds what waits for it: that is no longer offered nor planned, until you give it up too or take the wait away.
 - **Not negotiable**: what a task that cannot wait waits for cannot wait either, that day.
-- An AI agent you connect reads its last turn (`turn`), how often it comes back (`every`) and how its next turn is counted (`rhythm`).
+- An AI agent you connect reads its last turn (`turn`), how often it comes back (`every`) and how its next turn is counted (`rhythm`), and reads and sets the day it is optional (`optional_on`).
 
 ### Elsewhere in Sioul {#elsewhere-in-sioul}
 

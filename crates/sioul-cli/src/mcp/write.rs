@@ -314,6 +314,9 @@ pub(super) const AGENT_EDITABLE: &[(&str, Takes, &str)] = &[
     ("presets.paired-task-follows.on", Takes::Bool, "Whether the tasks paired with an appointment and its journeys follow it by themselves when it moves (one of Sioul's rules, on the Rules page)."),
     ("presets.time-blocks-end-done.on", Takes::Bool, "Whether a task done frees its time blocks by itself: those to come taken out, the one under way ended (one of Sioul's rules, on the Rules page)."),
     ("presets.time-blocks-end-aside.on", Takes::Bool, "Whether a task set aside frees its time blocks by itself: those to come taken out, the one under way ended (one of Sioul's rules, on the Rules page)."),
+    // A turn of a task that comes back skipped (phase 13): the person's own tasks, with Undo.
+    ("presets.turn-skipped-skips-waiters.on", Takes::Bool, "Whether what waited for a turn that was skipped skips its own turn too, by itself (one of Sioul's rules, on the Rules page)."),
+    ("presets.turn-skipped-frees-first.on", Takes::Bool, "Whether what a skipped turn waited for becomes optional that day, still offered and never planned, when nothing else waits for it (one of Sioul's rules, on the Rules page)."),
     ("weather.air_quality", Takes::Bool, "Whether the weather shows the air quality; on, the air's forecast is asked of Open-Meteo, which already has the weather's place for the weather."),
 ];
 
@@ -767,6 +770,10 @@ pub fn add_task(s: &Session, args: &Args) -> Result<Answer, String> {
     // Who takes it, in a child's list (`fields.holder`), as the child's page answers it.
     if let Some(holder) = &asked.holder {
         text = super::fields::holder_written(s, &format!("{}/{}", list.account, list.id), &text, holder.as_ref())?;
+    }
+    // The day it is free for (`fields.optional_on`), as the preset of a turn skipped writes it.
+    if let Some(day) = asked.optional_on {
+        text = tasks::set_optional_on(&text, day, &now)?;
     }
     if let Some(at) = done_on(args, &now)? {
         if !tasks::task_of_text(&text, &zone).is_some_and(|t| t.status == Status::Completed) {

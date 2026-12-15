@@ -12028,6 +12028,8 @@ rules-action-task-move-to-list = la déplacer dans une liste
 rules-action-task-add-step = ajouter une étape
 rules-action-event-end = finir ses créneaux
 rules-action-task-set-aside-preparation = mettre de côté ce qui le préparait
+rules-action-task-skip-waiting-turns = faire sauter les tours qui l’attendaient
+rules-action-task-free-waited-turn = rendre facultatif aujourd’hui ce qu’il attendait
 rules-action-task-set-aside = la mettre de côté
 rules-action-task-estimate = lui donner une première estimation
 rules-action-task-call-back = créer une tâche pour la rappeler
@@ -12382,6 +12384,8 @@ rule-preset-name-wait-over-told = La fin d’une attente, dite
 rule-preset-name-date-asked-reminded = La date demandée d’une tâche, rappelée
 rule-preset-name-event-reminded = Un rendez-vous, rappelé
 rule-preset-name-preparation-set-aside = Une préparation mise de côté après son rendez-vous
+rule-preset-name-turn-skipped-skips-waiters = Un tour sauté fait sauter ce qui l’attendait
+rule-preset-name-turn-skipped-frees-first = Un tour sauté rend facultatif ce qu’il attendait
 rule-preset-name-time-blocks-end-done = Une tâche faite libère ses créneaux
 rule-preset-name-time-blocks-end-aside = Une tâche mise de côté libère ses créneaux
 rule-preset-name-paired-task-follows = La tâche liée suit son rendez-vous
@@ -12801,6 +12805,8 @@ rule-do-event-end = { $same ->
        *[yes] le finir
     }
 rule-do-task-set-aside-preparation = mettre de côté les étapes qui le préparaient, et clore sa tâche quand il n’en reste aucune
+rule-do-task-skip-waiting-turns = faire sauter aussi le tour de ce qui l’attendait, de proche en proche
+rule-do-task-free-waited-turn = rendre facultatif ce jour-là ce qu’il attendait, quand plus rien d’autre ne l’attend
 rule-do-task-set-aside = mettre sa préparation de côté
 rule-do-task-estimate = lui donner une première estimation
 rule-do-task-set-date-plain = { $same ->
@@ -12852,6 +12858,7 @@ rule-if-event-all-day = { $test ->
 rule-do-paper-keep = le garder dans Papiers
 rule-do-none-do-not-disturb = activer « Ne pas déranger »
 rule-a-paper = sa pièce jointe
+rule-a-task = une tâche
 rule-folder-junk = votre dossier des indésirables
 rule-folder-inbox = votre boîte de réception
 rule-folder-trash = votre corbeille
@@ -12919,6 +12926,8 @@ rule-preset-first-estimate = Quand une tâche est créée, Sioul écrit sa premi
 rule-preset-date-asked-reminded = Quand la date demandée d’une tâche approche, un rappel vient autant de jours avant que vous l’avez choisi.
 rule-preset-event-reminded = Quand un événement approche, un rappel vient aussi longtemps avant que vous l’avez choisi.
 rule-preset-preparation-set-aside = Quand un rendez-vous est fini, les étapes encore ouvertes de la tâche qui le préparait sont mises de côté, et cette tâche est close une fois qu’il n’en reste aucune.
+rule-preset-turn-skipped-skips-waiters = Quand un tour d’une tâche qui revient est sauté, ce qui attendait ce tour saute aussi le sien, et revient à sa prochaine date.
+rule-preset-turn-skipped-frees-first = Quand un tour est sauté, ce qu’il attendait devient facultatif ce jour-là : toujours proposé, jamais prévu, sauf si autre chose l’attend ou s’il ne peut pas attendre.
 rule-preset-time-blocks-end-done = Quand une tâche est faite, ses créneaux à venir sont retirés et celui en cours finit.
 rule-preset-time-blocks-end-aside = Quand une tâche est mise de côté, ses créneaux à venir sont retirés et celui en cours finit.
 rule-preset-paired-task-follows = Quand un rendez-vous est déplacé, la date de la tâche qui lui est liée et ses trajets suivent.
@@ -12967,6 +12976,7 @@ rules-tell-body-item = { $event ->
         [task-changes] Une tâche a changé : { $title }
         [task-is-set-aside] Une tâche a été mise de côté : { $title }
         [task-last-step-done] Une tâche a sa dernière étape faite : { $title }
+        [task-turn-skipped] Une tâche a un tour sauté : { $title }
         [task-is-deleted] Une tâche a été supprimée : { $title }
         [event-is-made] Un événement a été créé : { $title }
         [event-moves] Un événement a changé d’heure : { $title }
@@ -13797,6 +13807,7 @@ rules-type-contact = Un contact
 rules-event-task-changes = change
 rules-event-task-is-set-aside = est mise de côté
 rules-event-task-last-step-done = a sa dernière étape faite
+rules-event-task-turn-skipped = a un tour sauté
 rules-event-task-is-deleted = est supprimée
 rules-event-event-is-cancelled = est annulé
 rules-event-event-changes = change
@@ -13902,6 +13913,14 @@ rule-act-unblocked = { $Subject } : un créneau à venir est retiré.
 rule-act-prepared = { $wrote ->
         [no] { $Subject } est fini : rien de ce qui le préparait n’était à mettre de côté.
        *[yes] { $Subject } est fini : ce qui le préparait est mis de côté.
+    }
+rule-act-skipped = { $wrote ->
+        [no] Ce tour de { $Subject } est sauté : rien ne l’attendait.
+       *[yes] Ce tour de { $Subject } est sauté : { $Result } saute aussi le sien.
+    }
+rule-act-freed = { $wrote ->
+        [no] Ce tour de { $Subject } est sauté : rien à rendre facultatif.
+       *[yes] { $Result } est facultatif aujourd’hui : plus rien ne l’attend.
     }
 rule-act-aside = { $wrote ->
         [no] { $Subject } était déjà mise de côté.

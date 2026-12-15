@@ -2751,13 +2751,26 @@ fn put_off(qt: &QtThread, shared: &Arc<Shared>, uid: &str, until_tomorrow: bool)
         }
         next_turn(qt, shared, tasks, uid);
         let line = tr().text("task-turn-skipped", None);
+        // The instant the skip's trace says (`tasks::skip_turn`): what the two presets of a turn skipped did after it is named by it.
+        let at = now.timestamp().as_second();
         match was {
             Some(was) => {
                 let back_uid = uid.to_string();
                 mail::offer_back_quietly(qt, shared, line, move |qt, shared| match change(qt, shared, &back_uid, |_| Ok(was.clone())) {
                     Ok(()) => {
+                        // Undo puts everything back in one go: the turn out of the record, and what
+                        // waited for it or what it waited for, as the presets left them (`kept::undo_after_a_skip`).
+                        let mut said = String::new();
+                        if let Err(e) = sioul_core::turns::forget(&back_uid, at) {
+                            said = e;
+                        }
+                        let place = sioul_core::wiring::engine::Place::here(&crate::projects::device());
+                        let find = |list: &str| tasks::lists().into_iter().find(|c| format!("{}/{}", c.account, c.id) == list);
+                        if let Err(e) = sioul_core::wiring::kept::undo_after_a_skip(&back_uid, at, &place, &find, Timestamp::now().as_millisecond()) {
+                            said = e;
+                        }
                         show_work(qt, shared);
-                        String::new()
+                        said
                     }
                     Err(e) => e,
                 });

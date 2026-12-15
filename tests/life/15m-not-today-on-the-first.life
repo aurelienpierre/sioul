@@ -1,10 +1,7 @@
 # « Not today » on the washing: the laundry, which waits for that turn,
-# loses its own turn today too; both come back at their next date.
-# Still a bug (TODO 15m): the washing's turn is skipped, but the laundry's
-# turn follows only once the preset « a turn skipped skips what waited for
-# it » runs in the rules (phase 13); until then the laundry is free today.
+# loses its own turn today too (the preset « a turn skipped skips what
+# waited for it », rules phase 13); both come back at their next date.
 scenario: Not today on the washing: the laundry skips this turn too, and both come back at their next date
-bug: 15m
 start: 2026-03-02 08:00
 
 task plants: Water the plants

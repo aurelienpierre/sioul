@@ -11567,6 +11567,8 @@ rules-action-task-move-to-list = move it to a list
 rules-action-task-add-step = add a step
 rules-action-event-end = end its time blocks
 rules-action-task-set-aside-preparation = set aside what prepared it
+rules-action-task-skip-waiting-turns = skip the turns that waited for it
+rules-action-task-free-waited-turn = make what it waited for optional today
 rules-action-task-set-aside = set it aside
 rules-action-task-estimate = give it a first estimate
 rules-action-task-call-back = make a task to call them back
@@ -11921,6 +11923,8 @@ rule-preset-name-wait-over-told = The end of a wait, told
 rule-preset-name-date-asked-reminded = A task's date asked, reminded
 rule-preset-name-event-reminded = An event, reminded
 rule-preset-name-preparation-set-aside = A preparation set aside after its appointment
+rule-preset-name-turn-skipped-skips-waiters = A turn skipped skips what waited for it
+rule-preset-name-turn-skipped-frees-first = A turn skipped frees what it waited for
 rule-preset-name-time-blocks-end-done = A task done frees its time blocks
 rule-preset-name-time-blocks-end-aside = A task set aside frees its time blocks
 rule-preset-name-paired-task-follows = A paired task follows its appointment
@@ -12340,6 +12344,8 @@ rule-do-event-end = { $same ->
        *[yes] end it
     }
 rule-do-task-set-aside-preparation = set aside the steps that prepared it, and close its task once none is left
+rule-do-task-skip-waiting-turns = skip the turn of what waited for it too, link by link
+rule-do-task-free-waited-turn = make what it waited for optional that day, when nothing else waits for it
 rule-do-task-set-aside = set its preparation aside
 rule-do-task-estimate = give it a first estimate
 rule-do-task-set-date-plain = { $same ->
@@ -12391,6 +12397,7 @@ rule-if-event-all-day = { $test ->
 rule-do-paper-keep = keep it in Papers
 rule-do-none-do-not-disturb = turn do-not-disturb on
 rule-a-paper = its attachment
+rule-a-task = a task
 rule-folder-junk = your junk folder
 rule-folder-inbox = your inbox
 rule-folder-trash = your trash
@@ -12458,6 +12465,8 @@ rule-preset-first-estimate = When a task is made, Sioul writes its first estimat
 rule-preset-date-asked-reminded = When the date asked of a task comes near, you are reminded as many days before as you chose.
 rule-preset-event-reminded = When an event comes near, you are reminded as long before as you chose.
 rule-preset-preparation-set-aside = When an appointment is over, the steps still open of the task that prepared it are set aside, and that task is closed once none is left.
+rule-preset-turn-skipped-skips-waiters = When a turn of a task that comes back is skipped, what waited for that turn skips its own turn too, and comes back at its next date.
+rule-preset-turn-skipped-frees-first = When a turn is skipped, what it waited for becomes optional that day: still offered, never planned, unless something else waits for it or it cannot wait.
 rule-preset-time-blocks-end-done = When a task is done, its time blocks to come are taken out and the one under way ends.
 rule-preset-time-blocks-end-aside = When a task is set aside, its time blocks to come are taken out and the one under way ends.
 rule-preset-paired-task-follows = When an appointment moves, the date of its paired task and its journeys follow.
@@ -12506,6 +12515,7 @@ rules-tell-body-item = { $event ->
         [task-changes] A task changed: { $title }
         [task-is-set-aside] A task was set aside: { $title }
         [task-last-step-done] A task has its last step done: { $title }
+        [task-turn-skipped] A task has a turn skipped: { $title }
         [task-is-deleted] A task was removed: { $title }
         [event-is-made] An event was made: { $title }
         [event-moves] An event moved: { $title }
@@ -13340,6 +13350,7 @@ rules-type-contact = A contact
 rules-event-task-changes = changes
 rules-event-task-is-set-aside = is set aside
 rules-event-task-last-step-done = has its last step done
+rules-event-task-turn-skipped = has a turn skipped
 rules-event-task-is-deleted = is removed
 rules-event-event-is-cancelled = is cancelled
 rules-event-event-changes = changes
@@ -13445,6 +13456,14 @@ rule-act-unblocked = { $Subject }: a time block to come taken out.
 rule-act-prepared = { $wrote ->
         [no] { $Subject } is over: nothing of what prepared it was left to set aside.
        *[yes] { $Subject } is over: what prepared it set aside.
+    }
+rule-act-skipped = { $wrote ->
+        [no] This turn of { $Subject } skipped: nothing waited for it.
+       *[yes] This turn of { $Subject } skipped: { $Result } skips its own too.
+    }
+rule-act-freed = { $wrote ->
+        [no] This turn of { $Subject } skipped: nothing to make optional.
+       *[yes] { $Result } is optional today: nothing waits for it any more.
     }
 rule-act-aside = { $wrote ->
         [no] { $Subject } was set aside already.

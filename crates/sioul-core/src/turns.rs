@@ -120,6 +120,47 @@ pub fn freed_by<'a>(tasks: &'a [Task], before: &Task, today: Date) -> Vec<&'a Ta
         .collect()
 }
 
+/// `task` as it was before its last turn was skipped, as far as its file
+/// still says it (TODO 15m, the presets of a turn skipped): open, its turn on
+/// the day its trace names. Its own turn before that one is no longer known
+/// (the trace was replaced): read as none. None when its last turn was not
+/// skipped.
+pub fn before_skip(task: &Task) -> Option<Task> {
+    let turn = task.turn.filter(|t| t.how == TurnEnd::Skipped)?;
+    let day = turn.day.map(|d| d.to_string()).unwrap_or_default();
+    // The day a turn is for is its date asked, else its start (`turn_day`): that one is put back.
+    let (start, due) = if task.due.is_empty() { (day, String::new()) } else { (task.start.clone(), day) };
+    Some(Task { start, due, status: Status::NeedsAction, turn: None, ..task.clone() })
+}
+
+/// Every task a skipped turn of `first` reaches, link by link (the preset
+/// « Un tour sauté fait sauter ce qui l'attendait »): what waited for that
+/// turn loses its own turn (`skipped_with`), then what waited for theirs,
+/// each once, `first` never. `skip` skips one task's turn (the caller writes
+/// it) and gives the task as it is then; None when it cannot, and that task
+/// reaches nothing further. The UIDs reached, in the order they were reached.
+/// Nothing when the last turn of `first` was not skipped.
+pub fn skipped_from(tasks: &[Task], first: &Task, today: Date, skip: &mut dyn FnMut(&Task) -> Option<Task>) -> Vec<String> {
+    let Some(before) = before_skip(first) else { return Vec::new() };
+    let mut now: Vec<Task> = tasks.to_vec();
+    let mut reached: Vec<String> = Vec::new();
+    let mut queue = vec![(before, first.clone())];
+    while let Some((was, is)) = queue.pop() {
+        if let Some(slot) = now.iter_mut().find(|t| t.uid == is.uid) {
+            *slot = is.clone();
+        }
+        let next: Vec<String> = skipped_with(&now, &was, &is, today).into_iter().map(|w| w.uid.clone()).filter(|uid| *uid != first.uid && !reached.contains(uid)).collect();
+        for uid in next {
+            reached.push(uid.clone());
+            let Some(current) = now.iter().find(|t| t.uid == uid).cloned() else { continue };
+            if let Some(after) = skip(&current) {
+                queue.push((current, after));
+            }
+        }
+    }
+    reached
+}
+
 /// What « Pas aujourd'hui » does to a task (TODO 15m, 15y): a turn of a
 /// task that comes back is skipped when its next turn would come by
 /// tomorrow anyway (turns never pile up) or when it says it can be skipped
@@ -209,6 +250,30 @@ pub fn record_in(dir: &Path, turn: &Ended) -> Result<(), String> {
 /// `record_in`, in Sioul's own folder.
 pub fn record(turn: &Ended) -> Result<(), String> {
     record_in(&folder(), turn)
+}
+
+/// The turn of `task` that ended at `at` taken out of its year's file, under
+/// that file's lock: a skip undone leaves no trace in the record. Nothing
+/// there: nothing to do.
+pub fn forget_in(dir: &Path, task: &str, at: i64) -> Result<(), String> {
+    let year = jiff::Timestamp::from_second(at).map(|t| t.to_zoned(jiff::tz::TimeZone::UTC).year()).unwrap_or(1970);
+    let path = dir.join(format!("{year}.toml"));
+    let Ok(text) = crate::files::read_to_string(&path) else { return Ok(()) };
+    crate::filelock::with_lock(&path, || -> Result<(), String> {
+        let mut kept: Year = toml::from_str(&crate::files::read_to_string(&path).unwrap_or(text)).map_err(|e| format!("{}: {e}", path.display()))?;
+        let count = kept.turns.len();
+        kept.turns.retain(|t| !(t.task == task && t.at == at));
+        if kept.turns.len() == count {
+            return Ok(());
+        }
+        let text = toml::to_string(&kept).map_err(|e| e.to_string())?;
+        crate::files::write_whole(&path, &path.with_extension("toml.new"), text).map_err(|e| format!("{}: {e}", path.display()))
+    })
+}
+
+/// `forget_in`, in Sioul's own folder.
+pub fn forget(task: &str, at: i64) -> Result<(), String> {
+    forget_in(&folder(), task, at)
 }
 
 /// Every turn kept in `dir`, the oldest first.
@@ -314,6 +379,51 @@ mod tests {
         assert!(freed_by(&[wash.clone(), hang.clone(), iron], &hang, today).is_empty());
         let firm = Task { non_negotiable: true, ..wash.clone() };
         assert!(freed_by(&[firm, hang.clone()], &hang, today).is_empty(), "not negotiable: stays required");
+    }
+
+    /// A turn skipped reaches what waited for it link by link, read from the
+    /// trace alone: a chain of three skips the two after the first, once; a
+    /// waiter that skips nothing (another turn comes first) stops the chain.
+    #[test]
+    fn a_turn_skipped_reaches_a_chain_from_its_trace() {
+        let today = day("2026-03-02");
+        let skipped = |t: &Task| Task { start: "2026-03-03".into(), due: "2026-03-03".into(), turn: Some(Turn { how: TurnEnd::Skipped, at: 1_772_442_000, day: Some(today) }), ..t.clone() };
+        let wash = daily("wash", "2026-03-02");
+        let hang = waiting(daily("hang", "2026-03-02"), "wash");
+        let fold = waiting(daily("fold", "2026-03-02"), "hang");
+        let sheets = waiting(Task { every: 3, start: "2026-03-04".into(), due: "2026-03-04".into(), ..daily("sheets", "2026-03-04") }, "wash");
+        let was = before_skip(&skipped(&wash)).unwrap();
+        assert_eq!((was.due.as_str(), was.status, was.turn), ("2026-03-02", Status::NeedsAction, None), "its turn put back on the day of its trace");
+        assert!(before_skip(&wash).is_none(), "no turn skipped: nothing");
+        let tasks = vec![skipped(&wash), hang.clone(), fold, sheets];
+        let mut asked = Vec::new();
+        let reached = skipped_from(&tasks, &tasks[0], today, &mut |t: &Task| {
+            asked.push(t.uid.clone());
+            Some(skipped(t))
+        });
+        assert_eq!(reached, ["hang", "fold"], "the sheets' day has another turn of washing before it");
+        assert_eq!(asked, ["hang", "fold"], "each skipped once");
+        // A waiter that cannot be skipped (a list you may only read) reaches nothing further.
+        let none = skipped_from(&tasks, &tasks[0], today, &mut |_: &Task| None);
+        assert_eq!(none, ["hang"]);
+        assert!(skipped_from(&[wash.clone(), hang], &wash, today, &mut |t: &Task| Some(skipped(t))).is_empty(), "nothing skipped");
+    }
+
+    /// A turn taken out of the record (a skip undone) leaves the others.
+    #[test]
+    fn a_turn_forgotten_leaves_the_others() {
+        let dir = std::env::temp_dir().join(format!("sioul-turns-forget-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let one = Ended { task: "wash".into(), day: "2026-03-02".into(), how: "skipped".into(), at: 1_772_442_000, ticked: Vec::new() };
+        let two = Ended { task: "hang".into(), at: 1_772_442_000, ..one.clone() };
+        record_in(&dir, &one).unwrap();
+        record_in(&dir, &two).unwrap();
+        forget_in(&dir, "wash", 1_772_442_000).unwrap();
+        assert_eq!(all_in(&dir), vec![two.clone()]);
+        forget_in(&dir, "wash", 1_772_442_000).unwrap();
+        assert_eq!(all_in(&dir), vec![two]);
+        forget_in(&dir.join("none"), "wash", 0).unwrap();
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     /// « Pas aujourd'hui » skips a daily turn, and puts a weekly one aside until tomorrow.

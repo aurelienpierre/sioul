@@ -204,6 +204,7 @@ fn every_field_of_a_task_is_read_and_written_through_mcp() {
         "tight": "skips",
         "meaning": "care",
         "estimate_long": 45,
+        "optional_on": tomorrow.to_string(),
         "supplies": [{ "id": "stamps", "quantity": 1 }],
         "list": other_list_id,
     });

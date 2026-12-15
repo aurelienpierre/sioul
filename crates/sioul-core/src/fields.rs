@@ -155,7 +155,7 @@ const TASK_FACTS: &[Fact] = &[
     ("turn", ReadOnly, "Option<Turn>", "Its last turn: how it ended (done, skipped), the day it was for, when (X-SIOUL-TURN-ENDED).", "Written when a turn ends: complete_task, or put_off until tomorrow on a turn that skips.", ""),
     ("meaning_on", ReadOnly, "Option<(Date, Meaning)>", "Self-care or chore said for one turn (X-SIOUL-MEANING dated).", "Written by the card's pill for that turn; its MCP write comes with the pills.", ""),
     ("long_on", ReadOnly, "Option<(Date, bool)>", "The version chosen for one turn, true for the long one (X-SIOUL-LENGTH dated).", "Written by the card's length pill for that turn; its MCP write comes with the pills.", ""),
-    ("optional_on", ReadOnly, "Option<Date>", "The day it is free for: offered, never laid (X-SIOUL-OPTIONAL-ON).", "Written by the rules when what waited for its turn skips its own.", ""),
+    ("optional_on", ReadWrite, "Option<Date>", "The day it is free for: offered, never laid (X-SIOUL-OPTIONAL-ON).", "", "Written by the rules when the turn of what waited for it is skipped (turn-skipped-frees-first); written here as a day, YYYY-MM-DD, null taking it off (tasks::set_optional_on)."),
 ];
 
 /// The task's read fields (`tasks::Task`) under another name in the record.

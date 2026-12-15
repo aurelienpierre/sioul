@@ -1474,6 +1474,10 @@ pub fn update_task(s: &Session, args: &Args) -> Result<Answer, String> {
     if let Some(holder) = &asked.holder {
         text = super::fields::holder_written(s, &task.list_id, &text, holder.as_ref())?;
     }
+    // The day it is free for (`fields.optional_on`), as the preset of a turn skipped writes it.
+    if let Some(day) = asked.optional_on {
+        text = tasks::set_optional_on(&text, day, &now)?;
+    }
     // When it was done (`fields.done_on`, or `done_on`), for a task done once this change is made.
     if let Some(at) = super::write::done_on(args, &now)? {
         if !tasks::task_of_text(&text, &zone).is_some_and(|t| t.status == Status::Completed) {

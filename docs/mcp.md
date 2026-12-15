@@ -138,7 +138,7 @@ The standing rule of 12 December 2026: an agent reads and writes every field of 
 | `turn` | read only | Its last turn (how it ended, the day it was for, when), written when a turn ends: complete_task, put_off until tomorrow on a turn that skips. |
 | `meaning_on` | read only | Self-care or chore said for one turn; written by the card's pill (the build of its pills is next). |
 | `long_on` | read only | The version chosen for one turn; written by the card's length pill (next). |
-| `optional_on` | read only | The day it is free for (offered, never laid), written by the rules when what waited for its turn skips its own. |
+| `optional_on` | read and written | The day it is free for (offered, never laid), `YYYY-MM-DD`, null taking it off (`tasks::set_optional_on`); the preset `turn-skipped-frees-first` writes it when what waited for its turn skips its own ([rules.md](rules.md#phase-13-a-turn-skipped-and-what-it-reaches-15-december-2026)). |
 
 #### An event's fields
 

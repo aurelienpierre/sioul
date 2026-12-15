@@ -254,6 +254,9 @@ pub(super) struct TaskAsked {
     /// What a task done used, said anew (`supplies_used`), as the window's
     /// "What it used" puts it right (`supplies::with_used`).
     pub used: Option<Vec<sioul_core::supplies::Use>>,
+    /// The day it is free for (`optional_on`, `tasks::set_optional_on`), as
+    /// the preset of a turn skipped writes it: Some(None) takes it off.
+    pub optional_on: Option<Option<jiff::civil::Date>>,
 }
 
 /// The task fields written through an argument of their own, each by the argument's name.
@@ -383,6 +386,13 @@ pub(super) fn task_fields(s: &Session, loaded: &Loaded, consent: &Consent, recor
                 let used = uses_given(value)?;
                 if record.is_some() || !used.is_empty() {
                     asked.used = Some(used);
+                }
+            }
+            // A day, "2026-03-02"; null takes it off. A new task's null (a record read given back) says nothing.
+            "optional_on" => {
+                let day: Option<jiff::civil::Date> = if value.is_null() { None } else { Some(value.as_str().and_then(|d| d.trim().parse().ok()).ok_or_else(|| format!("“optional_on” is a day, YYYY-MM-DD, or null; not {}.", one_line(&value.to_string())))?) };
+                if record.is_some() || day.is_some() {
+                    asked.optional_on = Some(day);
                 }
             }
             "waits_for" | "wait_gaps" | "wait_months" => {}

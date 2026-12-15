@@ -1,11 +1,8 @@
 # « Not today » on the laundry: the washing it waits for becomes optional
-# for today: still offered, never laid, nothing said about it. The laundry's
-# own turn moves to its next date.
-# Still a bug (TODO 15m): the laundry's turn is skipped, but the washing is
-# free for today only once the preset « a turn skipped frees what it waited
-# for » runs in the rules (phase 13); until then it is laid as usual.
+# for today: still offered, never laid, nothing said about it (the preset
+# « a turn skipped frees what it waited for », rules phase 13). The
+# laundry's own turn moves to its next date.
 scenario: Not today on the laundry: the washing is optional for today, still offered and never laid
-bug: 15m
 start: 2026-03-02 08:00
 
 task plants: Water the plants

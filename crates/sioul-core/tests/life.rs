@@ -25,6 +25,13 @@
 //! - `undo`: the window's Undo lives in the window. Here it puts back every
 //!   task's file and today's choices as they were before the last act; time
 //!   noted stays, as the window's Undo of a tick leaves it.
+//! - `after_a_turn_skipped`: the two presets of a turn skipped (rules phase
+//!   13, `turn-skipped-skips-waiters` and `turn-skipped-frees-first`) run in
+//!   the rules' engine after the act, on the files. Here they run after each
+//!   act on the scenario's texts, with the functions their actions call
+//!   (`turns::skipped_from` and `tasks::skip_turn`; `turns::before_skip`,
+//!   `turns::freed_by` and `tasks::set_optional_on`), on the day of the act,
+//!   for each turn the act itself skipped.
 //!
 //! A scenario that names a bug (`bug: 15m`) must fail at one of its checks:
 //! the day it holds, this test fails and asks to take the mark away, so that
@@ -275,6 +282,65 @@ impl Life<'_> {
             Act::Noted(name, minutes) => {
                 let session = timelog::Session { task: uid(name), start: stamp - i64::from(*minutes) * 60, minutes: *minutes, kind: Some(timelog::Kind::Typed), ..timelog::Session::default() };
                 timelog::record_in(&self.time, &session)?;
+            }
+        }
+        if *act == Act::Nothing {
+            return Ok(());
+        }
+        let was = self.before.as_ref().map(|(texts, _)| texts.clone()).unwrap_or_default();
+        self.after_a_turn_skipped(&was, now)
+    }
+
+    /// Every task of the scenario as its text reads now.
+    fn all_tasks(&self) -> Result<Vec<Task>, String> {
+        self.s.tasks.iter().map(|t| self.text(&t.name).and_then(|text| tasks::task_of_text(text, &self.zone).ok_or_else(|| format!("the file of “{}” no longer reads as a task", t.name)))).collect()
+    }
+
+    /// The presets of a turn skipped, as the rules' engine runs them after
+    /// the act (the runner's own part, said at the top): for each turn the act
+    /// skipped (`was`, the texts before it), what waited for that turn skips
+    /// its own, link by link, its steps open again; what it waited for is
+    /// optional that day when nothing else waits for it.
+    fn after_a_turn_skipped(&mut self, was: &BTreeMap<String, String>, now: &Zoned) -> Result<(), String> {
+        let turn_of = |text: Option<&String>| text.and_then(|t| tasks::task_of_text(t, &self.zone)).and_then(|t| t.turn);
+        let skipped: Vec<String> = self
+            .s
+            .tasks
+            .iter()
+            .map(|t| t.name.clone())
+            .filter(|name| {
+                let is = turn_of(self.texts.get(name));
+                is.is_some_and(|t| t.how == tasks::TurnEnd::Skipped) && is != turn_of(was.get(name))
+            })
+            .collect();
+        let names: BTreeMap<String, String> = self.s.tasks.iter().map(|t| (uid(&t.name), t.name.clone())).collect();
+        let today = now.date();
+        for name in skipped {
+            // What waited for that turn skips its own (`turn-skipped-skips-waiters`).
+            let all = self.all_tasks()?;
+            let first = all.iter().find(|t| t.uid == uid(&name)).cloned().ok_or_else(|| format!("no task “{name}”"))?;
+            let mut written: Vec<(String, String)> = Vec::new();
+            {
+                let (texts, zone) = (&self.texts, &self.zone);
+                sioul_core::turns::skipped_from(&all, &first, today, &mut |waiter: &Task| {
+                    let name = names.get(&waiter.uid)?;
+                    let after = tasks::skip_turn(texts.get(name)?, zone, now).ok()?;
+                    let task = tasks::task_of_text(&after, zone)?;
+                    written.push((name.clone(), after));
+                    Some(task)
+                });
+            }
+            for (waiter, text) in written {
+                self.texts.insert(waiter.clone(), text);
+                self.next_turn_steps(&waiter, now)?;
+            }
+            // What it waited for is optional that day (`turn-skipped-frees-first`).
+            let all = self.all_tasks()?;
+            let Some(before) = all.iter().find(|t| t.uid == uid(&name)).and_then(sioul_core::turns::before_skip) else { continue };
+            let freed: Vec<String> = sioul_core::turns::freed_by(&all, &before, today).iter().filter_map(|t| names.get(&t.uid).cloned()).collect();
+            for first in freed {
+                let text = tasks::set_optional_on(self.text(&first)?, Some(today), now)?;
+                self.texts.insert(first, text);
             }
         }
         Ok(())
