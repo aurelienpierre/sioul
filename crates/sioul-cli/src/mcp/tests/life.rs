@@ -5,7 +5,7 @@
 //! life") through MCP, so that agents are held to the same truth as the
 //! window: each act an agent's tool (`complete_task`, `update_task`'s status,
 //! `add_time`), each check read from what agents read (`get_task`,
-//! `list_tasks`' list and its Now). The core's runner
+//! `list_tasks`' list). The core's runner
 //! (`crates/sioul-core/tests/life.rs`) plays the same files through the
 //! window's functions.
 //!
@@ -95,13 +95,13 @@ fn left_out(s: &Scenario) -> Option<String> {
     None
 }
 
-/// What MCP gives to read for a check: "task" (`get_task`), "list"
-/// (`list_tasks`), "now" (its Now); None for a check agents cannot read.
+/// What MCP gives to read for a check: "task" (`get_task`; shown as done:
+/// its day done, `done_on`, which Now's quiet hours never hide), "list"
+/// (`list_tasks`); None for a check agents cannot read.
 fn reads(expect: &Expect) -> Option<&'static str> {
     match expect {
-        Expect::Status(_) | Expect::Due(_) | Expect::Starts(_) | Expect::NoDate => Some("task"),
+        Expect::Status(_) | Expect::Due(_) | Expect::Starts(_) | Expect::NoDate | Expect::ShownAsDone(_) => Some("task"),
         Expect::Free | Expect::Waiting | Expect::WaitingFor(_) | Expect::Spent(_) | Expect::Left(_) => Some("list"),
-        Expect::ShownAsDone(_) => Some("now"),
         _ => None,
     }
 }
@@ -192,7 +192,6 @@ fn act(server: &mut super::Server, act: &Act, uid: &dyn Fn(&str) -> String, now:
 struct Seen {
     tasks: std::collections::BTreeMap<String, Value>,
     list: Option<Value>,
-    now: Option<Value>,
 }
 
 impl Seen {
@@ -212,14 +211,6 @@ impl Seen {
         }
         let list = self.list.as_ref().expect("read above");
         Ok(list["groups"].as_array().into_iter().flatten().flat_map(|g| g["rows"].as_array().into_iter().flatten()).find(|r| r["uid"] == uid).cloned())
-    }
-
-    fn done_week(&mut self, server: &mut super::Server) -> Result<Vec<String>, String> {
-        if self.now.is_none() {
-            self.now = Some(tool(server, "list_tasks", json!({ "view": "now" }))?);
-        }
-        let now = self.now.as_ref().expect("read above");
-        Ok(now["done_week"].as_array().into_iter().flatten().filter_map(|c| c["uid"].as_str().map(str::to_string)).collect())
     }
 
     fn holds(&mut self, server: &mut super::Server, source: &str, uid: &str, s: &Scenario, expect: &Expect) -> Result<(), String> {
@@ -243,6 +234,9 @@ impl Seen {
                     Expect::Due(day) if field("due") != *day => return Err(format!("get_task says its date asked is “{}”", field("due"))),
                     Expect::Starts(day) if field("start") != *day => return Err(format!("get_task says it starts “{}”", field("start"))),
                     Expect::NoDate if !field("start").is_empty() || !field("due").is_empty() => return Err(format!("get_task says it starts “{}” and is asked by “{}”", field("start"), field("due"))),
+                    Expect::ShownAsDone(wanted) if field("done_on").is_empty() == *wanted => {
+                        return Err(if *wanted { "get_task says no day it was done (done_on)".into() } else { format!("get_task says it was done on {}", field("done_on")) });
+                    }
                     _ => {}
                 }
                 Ok(())
@@ -270,13 +264,6 @@ impl Seen {
                         let counted: u32 = digits.parse().unwrap_or(0);
                         if counted != *minutes { Err(format!("list_tasks says “{spent}” spent on it")) } else { Ok(()) }
                     }
-                    _ => Ok(()),
-                }
-            }
-            "now" => {
-                let shown = self.done_week(server)?.iter().any(|u| u == uid);
-                match expect {
-                    Expect::ShownAsDone(wanted) if shown != *wanted => Err(if shown { "list_tasks' Now lists it among this week's done".into() } else { "list_tasks' Now does not list it among this week's done".into() }),
                     _ => Ok(()),
                 }
             }
