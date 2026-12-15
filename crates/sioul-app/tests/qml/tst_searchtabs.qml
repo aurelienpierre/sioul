@@ -359,7 +359,8 @@ Item {
             compare(filter.currentText, "task-filter-assignee-me", "yours by default")
             compare(filter.Accessible.name, "task-filter-assignee")
             const set = page.filtersSet
-            filter.activated(3)
+            // « Me », Alex, Sam, « Everyone but me », « Everyone » (16 December 2026).
+            filter.activated(2)
             compare(mock.assignee, "urn:uuid:sam-2", "kept by Sioul")
             tryCompare(filter, "currentText", "Sam")
             compare(page.filtersSet, set + 1, "counted among the filters set")
@@ -385,7 +386,8 @@ Item {
             tryVerify(() => root.seen(filter), 2000, "offered: two tasks are not yours")
             compare(filter.currentText, "task-filter-assignee-me")
             const set = page.filtersSet
-            filter.activated(1)
+            // « Me », « Everyone but me », « Everyone ».
+            filter.activated(2)
             compare(mock.assignee, "*", "everyone, kept by Sioul")
             tryCompare(filter, "currentText", "task-filter-assignee-any")
             compare(page.filtersSet, set + 1, "counted among the filters set")

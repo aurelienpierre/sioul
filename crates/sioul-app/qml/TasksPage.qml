@@ -437,28 +437,42 @@ Item {
                     currentIndex: Math.max(0, choices.findIndex(c => c.toLowerCase() === page.categoryFilter.toLowerCase()))
                     onActivated: index => page.sioul.filterTasks(page.kindFilter, choices[index])
                 }
-                // Whom they are assigned to (docs/tasks.md, "Assigned to"): « Assigned to me » (the
-                // default: yours, and those naming nobody in a list of yours), « Everyone » (every
-                // task, chosen, never by itself), or one person. The kept person shows even when no
-                // open task offers them (as the kind and category boxes do).
+                // Whom they are assigned to (docs/tasks.md, "Assigned to"), in one or two words
+                // when closed: « Me » (the default: yours, and those naming nobody in a list of
+                // yours), each other person with a bare count in the menu (« Alex · 20 »),
+                // « Everyone but me » (the tasks given to others alone), « Everyone » (every task,
+                // chosen, never by itself). The kept person shows even when no open task offers
+                // them (as the kind and category boxes do). It carries what the views leave out:
+                // no line of its own (16 December 2026, "mind GUI real estate").
                 PlainComboBox {
+                    id: assigneeBox
+
                     readonly property var offered: page.shown && page.shown.assignees ? page.shown.assignees : []
-                    readonly property var choices: [{ id: "", name: page.sioul.text("task-filter-assignee-me") }, { id: "*", name: page.sioul.text("task-filter-assignee-any") }].concat(offered).concat(page.assigneeFilter !== "" && page.assigneeFilter !== "*" && !offered.some(c => c.id === page.assigneeFilter) ? [{ id: page.assigneeFilter, name: page.assigneeFilter }] : [])
+                    readonly property var choices: [{ id: "", name: page.sioul.text("task-filter-assignee-me"), count: 0 }].concat(offered).concat(page.assigneeFilter !== "" && page.assigneeFilter !== "*" && page.assigneeFilter !== "others" && !offered.some(c => c.id === page.assigneeFilter) ? [{ id: page.assigneeFilter, name: page.assigneeFilter, count: 0 }] : []).concat([{ id: "others", name: page.sioul.text("task-filter-assignee-others"), count: 0 }, { id: "*", name: page.sioul.text("task-filter-assignee-any"), count: 0 }])
+                    readonly property int chosen: Math.max(0, choices.findIndex(c => c.id === page.assigneeFilter))
 
                     objectName: "taskAssigneeFilter"
                     visible: (offered.length > 0 || page.assigneeFilter !== "" || (page.shown && page.shown.not_yours > 0)) && !page.filtersFolded && !page.searching
                     width: page.narrow ? page.halfFlow : 190
-                    model: choices.map(c => page.theme.plain(c.name))
-                    currentIndex: Math.max(0, choices.findIndex(c => c.id === page.assigneeFilter))
+                    // The menu: a person with how many open tasks name them; closed, the name alone.
+                    model: choices.map(c => page.theme.plain(c.count > 0 ? c.name + " · " + c.count : c.name))
+                    displayText: page.theme.plain(choices[chosen].name)
+                    currentIndex: chosen
                     Accessible.name: page.sioul.text("task-filter-assignee")
-                    onActivated: index => page.sioul.filterTasksByAssignee(choices[index].id)
+                    onActivated: index => {
+                        page.sioul.filterTasksByAssignee(choices[index].id)
+                        // A choice made in the list sets the index by hand: bound again, so that
+                        // « Clear » or a kept choice dropped shows « Me » again (16 December 2026:
+                        // the box said « Everyone » while yours alone showed).
+                        assigneeBox.currentIndex = Qt.binding(() => assigneeBox.chosen)
+                    }
                 }
-                // « Everyone » chosen: said while the filters are folded, so that others' tasks
-                // shown are never a surprise.
+                // « Everyone » or « Everyone but me » chosen: said while the filters are folded,
+                // so that others' tasks shown are never a surprise.
                 Label {
                     objectName: "taskEveryoneShown"
-                    visible: page.assigneeFilter === "*" && page.filtersFolded && !page.searching
-                    text: page.sioul.text("task-filter-assignee-any")
+                    visible: (page.assigneeFilter === "*" || page.assigneeFilter === "others") && page.filtersFolded && !page.searching
+                    text: page.sioul.text(page.assigneeFilter === "others" ? "task-filter-assignee-others" : "task-filter-assignee-any")
                     color: page.theme.muted
                 }
                 // A kind, a category or a person filters: said, and cleared in one press, on a
@@ -498,37 +512,6 @@ Item {
                 sioul: page.sioul
                 theme: page.theme
                 window: page.window
-            }
-
-            // Tasks assigned to others alone (docs/tasks.md, "Assigned to"): never in your plan,
-            // out of the full views. Said once, quietly, with one button that shows them alone, or
-            // yours again; Now and the day are yours alone, and leaving the page shows yours again.
-            RowLayout {
-                id: othersLine
-
-                readonly property var others: page.shown && page.shown.others ? page.shown.others : ({ shown: false, count: 0, line: "" })
-
-                objectName: "taskOthersLine"
-                visible: othersLine.others.line !== "" && ["list", "board", "timeline"].indexOf(page.mode) >= 0
-                Layout.fillWidth: true
-                Layout.maximumWidth: page.theme.readable
-                spacing: 8
-
-                Label {
-                    objectName: "taskOthersText"
-                    Layout.fillWidth: true
-                    text: othersLine.others.line
-                    textFormat: Text.PlainText
-                    wrapMode: Text.Wrap
-                    color: page.theme.muted
-                }
-                Button {
-                    objectName: "taskOthersShow"
-                    flat: true
-                    text: page.sioul.text(othersLine.others.shown ? "task-others-back" : "task-others-show")
-                    Accessible.name: text
-                    onClicked: page.sioul.showTasksOfOthers(!othersLine.others.shown)
-                }
             }
 
             // No list takes tasks yet: one is made here, where you choose (the form of

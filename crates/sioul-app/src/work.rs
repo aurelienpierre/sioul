@@ -214,55 +214,29 @@ pub(crate) fn show_anyway(qt: &QtThread, shared: &Arc<Shared>, on: bool) {
 /// in quiet time no longer vanishes at once; `taskview::Filter::fresh`).
 static FRESH: std::sync::Mutex<BTreeSet<String>> = std::sync::Mutex::new(BTreeSet::new());
 
-/// The Tasks page was left: the tasks made there follow the hours again,
-/// and the full views show your tasks again if theirs were asked (`show_others`).
+/// The Tasks page was left: the tasks made there follow the hours again.
 pub(crate) fn forget_fresh(qt: &QtThread, shared: &Arc<Shared>) {
     let had = FRESH.lock().map(|mut fresh| std::mem::take(&mut *fresh)).is_ok_and(|was| !was.is_empty());
-    let theirs = shared.work.lock().is_ok_and(|mut state| std::mem::take(&mut state.filter.others) != Others::Left);
-    if had || theirs {
+    if had {
         show_work(qt, shared);
     }
 }
 
-/// The full task views show the tasks assigned to others alone (`on`,
-/// `taskview::Others::Only`), or yours again: the page's own choice while it
-/// shows, never kept (docs/tasks.md, "Assigned to").
-pub(crate) fn show_others(qt: &QtThread, shared: &Arc<Shared>, on: bool) {
-    if let Ok(mut state) = shared.work.lock() {
-        state.filter.others = if on { Others::Only } else { Others::Left };
-    }
-    show_work(qt, shared);
-}
-
-/// The tasks assigned to others alone, as the Tasks page says them once
-/// above its full views (docs/tasks.md, "Assigned to").
-#[derive(Debug, Default, PartialEq, Eq, Serialize)]
-struct OthersShown {
-    /// Theirs alone are shown, as asked on the page.
-    shown: bool,
-    /// How many open ones your views leave out.
-    count: usize,
-    /// "20 tasks given to Alex are not in your plan."; while theirs are
-    /// shown, what the view is; "" when there is nothing to say.
-    line: String,
-}
-
-/// What the page says of the tasks assigned to others alone: each person
-/// named as your household names them (a person whose card or address it
-/// is), else as the task does.
-fn others_shown(tasks: &[Task], lists_off: &BTreeSet<String>, others: Others, household: &sioul_core::persons::Persons) -> OthersShown {
+/// The people the person filter offers (16 December 2026, the Tasks page's
+/// chooser, docs/tasks.md "Assigned to"): everyone open tasks name but you,
+/// each with how many, named as your household names them (a person whose
+/// card or address it is), else as the task does.
+fn assignee_choices(tasks: &[Task], lists_off: &BTreeSet<String>, household: &sioul_core::persons::Persons, own_addresses: &[String]) -> Vec<AssigneeChoice> {
+    let me = tasks::Me::of(&household.me, own_addresses);
     let name_of = |who: &tasks::Assignee| {
         household
             .persons
             .iter()
             .find(|p| (!who.contact.is_empty() && p.cards.iter().any(|c| contacts::same_card(&who.contact, &links::contact_uri(c)))) || (!who.address.is_empty() && p.emails.values().any(|e| e.value.trim().eq_ignore_ascii_case(&who.address))))
             .map(|p| p.name.trim().to_string())
-            .filter(|n| !n.is_empty())
-            .unwrap_or_else(|| who.name.clone())
+            .unwrap_or_default()
     };
-    let left = taskview::left_to_others(tasks, lists_off, &tr(), name_of);
-    let shown = others == Others::Only;
-    OthersShown { shown, count: left.count, line: if shown { tr().text("task-others-shown", None) } else { left.line } }
+    taskview::assignees_of(tasks, lists_off, &me, name_of).into_iter().map(|a| AssigneeChoice { id: a.id, name: a.name, count: a.count }).collect()
 }
 
 /// The tasks made on the page, each with the line its row says while the
@@ -436,6 +410,8 @@ struct AssigneeChoice {
     /// What the filter keeps (`taskview::assignee_id`).
     id: String,
     name: String,
+    /// How many open tasks name them: the menu's bare count (« Alex · 20 »).
+    count: usize,
 }
 
 #[derive(Serialize)]
@@ -528,8 +504,6 @@ struct TasksShown {
     /// How many open tasks are not the person's (`Task::not_yours`): the person filter offers
     /// « Everyone » while there is one.
     not_yours: usize,
-    /// The tasks assigned to others alone: the line said once above the full views, and its button.
-    others: OthersShown,
     weather: Weather,
     now: NowView,
     list: ListView,
@@ -1176,9 +1150,8 @@ fn replan_now(qt: &QtThread, shared: &Arc<Shared>) {
             view: state.clone(),
             kinds: kinds_offered(),
             categories,
-            assignees: taskview::assignees_of(&desk.loaded.tasks).into_iter().map(|(id, name)| AssigneeChoice { id, name }).collect(),
+            assignees: assignee_choices(&desk.loaded.tasks, &full_filter.lists_off, &sioul_core::persons::Persons::load(&sioul_core::persons::Persons::default_path()), &sioul_core::agenda::own_addresses()),
             not_yours: desk.loaded.tasks.iter().filter(|t| t.not_yours && t.status.is_open()).count(),
-            others: others_shown(&desk.loaded.tasks, &full_filter.lists_off, state.filter.others, &sioul_core::persons::Persons::load(&sioul_core::persons::Persons::default_path())),
             weather: desk.today.weather,
             now: taskview::now(&cx, desk.today.weather, &desk.today.aside),
             list: taskview::list(&full, if state.by.is_empty() { "project" } else { &state.by }, state.done, &state.query, taskview::Fold::Opened(&state.opened)),
@@ -4272,15 +4245,15 @@ pub(crate) fn mail_note(qt: &QtThread, shared: &Arc<Shared>, path: &str) -> Stri
 mod tests {
     use super::*;
 
-    /// The line above the full task views (14 December 2026): someone named
-    /// as the household names them (their card, or their address), else as
-    /// the task does; while theirs are shown, what the view is; nothing to
-    /// say, nothing said.
+    /// The person filter's people (16 December 2026): each with a bare
+    /// count, named as the household names them (their card, or their
+    /// address), else as the task does; you never, « Me » says you.
     #[test]
-    fn the_tasks_given_to_others_are_said_as_your_household_names_them() {
+    fn the_chooser_names_each_other_person_with_a_count() {
         let by_card = tasks::Assignee { name: "A. Martin".into(), address: String::new(), contact: "urn:uuid:alex-card".into() };
         let by_address = tasks::Assignee { name: "S. Durand".into(), address: "sam@example.org".into(), contact: String::new() };
-        let theirs = |uid: &str, who: &tasks::Assignee| Task { uid: uid.into(), title: uid.into(), for_others: true, not_yours: true, assigned_to: vec![who.clone()], ..Task::default() };
+        let you = tasks::Assignee { name: "Camille".into(), address: "camille@example.org".into(), contact: String::new() };
+        let given = |uid: &str, who: &[&tasks::Assignee]| Task { uid: uid.into(), title: uid.into(), assigned_to: who.iter().map(|w| (*w).clone()).collect(), ..Task::default() };
         let mut household = sioul_core::persons::Persons::default();
         household.put(sioul_core::persons::Person { id: "p-alex".into(), name: "Alex".into(), cards: vec!["alex-card".into()], ..Default::default() });
         household.put(sioul_core::persons::Person {
@@ -4290,20 +4263,14 @@ mod tests {
             ..Default::default()
         });
         let none = BTreeSet::new();
-        let alexs = vec![theirs("a", &by_card), theirs("b", &by_card)];
-        let said = others_shown(&alexs, &none, Others::Left, &household);
-        assert_eq!((said.shown, said.count), (false, 2));
-        assert!(said.line.contains("Alex") && !said.line.contains("Martin"), "{}", said.line);
-        let sams = vec![theirs("c", &by_address)];
-        let said = others_shown(&sams, &none, Others::Left, &household);
-        assert!(said.line.contains("Sam") && !said.line.contains("Durand"), "{}", said.line);
+        let tasks = vec![given("a", &[&by_card]), given("b", &[&by_card, &you]), given("c", &[&by_address]), given("d", &[&you])];
+        let mine = ["camille@example.org".to_string()];
+        let said: Vec<(String, usize)> = assignee_choices(&tasks, &none, &household, &mine).into_iter().map(|c| (c.name, c.count)).collect();
+        assert_eq!(said, [("Alex".to_string(), 2), ("Sam".to_string(), 1)]);
         // Nobody of the household: as the task names them.
-        let said = others_shown(&alexs, &none, Others::Left, &sioul_core::persons::Persons::default());
-        assert!(said.line.contains("A. Martin"), "{}", said.line);
-        // Shown: what the view is, whatever is left out.
-        let shown = others_shown(&alexs, &none, Others::Only, &household);
-        assert_eq!((shown.shown, shown.count, shown.line.clone()), (true, 2, tr().text("task-others-shown", None)));
-        assert_eq!(others_shown(&[], &none, Others::Left, &household), OthersShown::default());
+        let said: Vec<String> = assignee_choices(&tasks, &none, &sioul_core::persons::Persons::default(), &mine).into_iter().map(|c| c.name).collect();
+        assert_eq!(said, ["A. Martin", "S. Durand"]);
+        assert!(assignee_choices(&[], &none, &household, &mine).is_empty());
     }
 
     /// A task with a list to tick in its notes, in a list of its own: the

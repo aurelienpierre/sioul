@@ -483,7 +483,7 @@ pub const TOOLS: &[Tool] = &[
                     "view": { "type": "string", "enum": ["list", "now", "today"], "description": "list (default): the tasks as data; now or today: views, only when asked." },
                     "query": { "type": "string", "description": "For list: only tasks whose title, notes or tags hold these words." },
                     "done": { "type": "boolean", "description": "For list: also the tasks done in the last two weeks." },
-                    "assigned": { "type": "string", "description": "For list: whose tasks. \"me\" (the default without a query; with a query, \"anyone\"): the person's own, assigned to them or to nobody in a list of theirs; \"anyone\": every task, whoever it is assigned to (`not_yours` says which are not the person's); else someone's mail address (or card address) to list theirs." },
+                    "assigned": { "type": "string", "description": "For list: whose tasks. \"me\" (the default without a query; with a query, \"anyone\"): the person's own, assigned to them or to nobody in a list of theirs; \"anyone\": every task, whoever it is assigned to (`not_yours` says which are not the person's); \"others\": the tasks given to others alone, and their steps (the page's « Everyone but me »); else someone's mail address (or card address) to list theirs." },
                     "by": { "type": "string", "enum": ["project", "list", "deadline"], "description": "For list: grouped by project (default) or by task list; deadline: only the tasks with a date asked, the nearest first." },
                 }),
                 &[],

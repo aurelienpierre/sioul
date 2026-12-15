@@ -6581,6 +6581,10 @@ fn a_task_assigned_to_others_alone_is_listed_never_planned_through_mcp() {
     let row = |uid: &str| listed["structuredContent"]["groups"].as_array().unwrap().iter().flat_map(|g| g["rows"].as_array().unwrap()).find(|r| r["uid"] == uid).cloned().unwrap_or_else(|| panic!("{uid} not listed: {listed}"));
     assert_eq!((row(&theirs)["for_others"].clone(), row(&shared)["for_others"].clone()), (json!(true), json!(false)));
     assert_eq!(text(&listed).matches("Assigned to others alone: not in the person's plan").count(), 1, "{}", text(&listed));
+    // « Everyone but me » (16 December 2026): theirs alone; a task naming the person too is not in it.
+    let others = call(&mut server, "list_tasks", json!({ "assigned": "others" }));
+    assert_eq!(others["isError"], false, "{others}");
+    assert!(others["structuredContent"].to_string().contains(theirs.as_str()) && !others["structuredContent"].to_string().contains(shared.as_str()), "{others}");
     let s = session();
     let desk = super::read::Desk::read(&s);
     assert!(desk.plan.items[&theirs].others && !desk.plan.order.contains(&theirs) && !desk.plan.ready.contains(&theirs), "{:?}", desk.plan.items[&theirs]);
