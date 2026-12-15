@@ -880,7 +880,10 @@ pub fn list_tasks(s: &Session, args: &Args) -> Result<Answer, String> {
     let query = args.text("query")?.unwrap_or_default();
     let done = args.flag("done")?;
     // Whose tasks (decided on 15 December 2026): the person's by default, everyone's only when asked.
-    let assigned = args.text("assigned")?.map(|a| a.trim().to_string()).filter(|a| !a.is_empty()).unwrap_or_else(|| "me".into());
+    // A query looks tasks up by their words, as the window's Search does: every task, whoever it is
+    // assigned to, unless `assigned` narrows it; the person filter is for a list, never for a lookup
+    // (CI of light-cards, 15 December 2026: a task assigned to others was no longer found by its title).
+    let assigned = args.text("assigned")?.map(|a| a.trim().to_string()).filter(|a| !a.is_empty()).unwrap_or_else(|| if query.trim().is_empty() { "me".into() } else { "anyone".into() });
     // "case", the word before the one name, reads as "project".
     let by = args.text("by")?.map(|by| if by == "case" { "project".to_string() } else { by }).unwrap_or_else(|| "project".into());
     if !matches!(by.as_str(), "project" | "list" | "deadline") {
