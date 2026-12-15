@@ -4566,14 +4566,14 @@ mod tests {
             path
         };
         let account = "[[account]]\nid = \"home\"\nkind = \"imap\"\naddress = \"jane@example.org\"\nhost = \"imap.example.org\"\n";
-        // Hers: accounts, nothing said of agents. Written once, her comments kept.
-        let hers = file("hers.toml", &format!("# mine\nlanguage = \"fr\"\n\n{account}"));
-        assert!(migrate_agents_defaults(&hers).unwrap());
-        let text = std::fs::read_to_string(&hers).unwrap();
+        // An older profile: accounts, nothing said of agents. Written once, her comments kept.
+        let older = file("older.toml", &format!("# mine\nlanguage = \"fr\"\n\n{account}"));
+        assert!(migrate_agents_defaults(&older).unwrap());
+        let text = std::fs::read_to_string(&older).unwrap();
         assert!(text.starts_with("# mine\n") && text.contains("open_unsaid = true"), "{text}");
-        let config = Config::load(&hers).unwrap();
+        let config = Config::load(&older).unwrap();
         assert!(config.mcp.open_unsaid && config.mcp.outside_projects() && crate::agents::reach_in(&config.mcp, "mail") == crate::agents::Reach::Write);
-        assert!(!migrate_agents_defaults(&hers).unwrap(), "once");
+        assert!(!migrate_agents_defaults(&older).unwrap(), "once");
         // A profile that said something of agents already, with no account: from before too.
         let said = file("said.toml", "[mcp]\nshow_codes = true\n");
         assert!(migrate_agents_defaults(&said).unwrap() && Config::load(&said).unwrap().mcp.open_unsaid);
