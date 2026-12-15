@@ -88,6 +88,7 @@ extern "C" char *sioul_event_coming(const char *zone);
 // JSON answers given back to sioul_string_free.
 extern "C" char *sioul_steps_step(const char *reason);
 extern "C" void sioul_steps_in_service();
+extern "C" char *sioul_steps_note();
 extern "C" char *sioul_dnd_apply();
 extern "C" char *sioul_dnd_heard(const char *json);
 extern "C" char *sioul_dnd_toggle();
@@ -1237,6 +1238,12 @@ extern "C" JNIEXPORT void JNICALL Java_com_aurelienpierre_sioul_StepService_nati
 extern "C" JNIEXPORT jstring JNICALL Java_com_aurelienpierre_sioul_StepService_nativeStep(JNIEnv *env, jclass, jstring reason)
 {
     return answered(env, sioul_steps_step(utf8(env, reason).constData()));
+}
+
+// The card's words now, without a step (a press of its calls' buttons shown at once).
+extern "C" JNIEXPORT jstring JNICALL Java_com_aurelienpierre_sioul_StepService_nativeNote(JNIEnv *env, jclass)
+{
+    return answered(env, sioul_steps_note());
 }
 
 // Do-not-disturb applied in Sioul's own process (DndReceiver.java), window or
