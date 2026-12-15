@@ -494,7 +494,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "get_task",
         title: "Read a task",
-        description: "One task, by its UID or address: its title, notes, place, status, day to start, date asked, the time it is planned at (`at`, its block's `block_minutes`), when it was done (`done_on`), estimate, priority, the time kept before and after it, kind, tags, projects, repeat, its list, and the bigger task it is a step of. `fields` gives every field of the task, as update_task and add_task take them in their own `fields`: each one Sioul keeps (area, billable, busy, energy, costs and gain, how it went, office hours, waits and their gaps, links, contacts, supplies, when it was made…), its notes whole with their checklist (masked as any text). docs topic “mcp” says each field.",
+        description: "One task, by its UID or address: its title, notes, place, status, day to start, date asked, the time it is planned at (`at`, its block's `block_minutes`), when it was done (`done_on`; a task that comes back, its last turn done), estimate, priority, the time kept before and after it, kind, tags, projects, repeat, its list, and the bigger task it is a step of. `fields` gives every field of the task, as update_task and add_task take them in their own `fields`: each one Sioul keeps (area, billable, busy, energy, costs and gain, how it went, office hours, waits and their gaps, links, contacts, supplies, when it was made…), its notes whole with their checklist (masked as any text). docs topic “mcp” says each field.",
         writes: false,
         idempotent: true,
         open_world: false,

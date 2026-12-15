@@ -133,6 +133,11 @@ pub(super) fn read<T: serde::de::DeserializeOwned>(key: &str, value: &Value) -> 
 }
 
 /// Unix seconds as the person's local time, "2026-10-05T09:00".
+/// `local`, for the other tools.
+pub(super) fn local_time(seconds: i64) -> String {
+    local(seconds)
+}
+
 fn local(seconds: i64) -> String {
     jiff::Timestamp::from_second(seconds).map(|t| t.to_zoned(sioul_core::zone::current()).strftime("%Y-%m-%dT%H:%M").to_string()).unwrap_or_default()
 }

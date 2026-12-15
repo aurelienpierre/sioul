@@ -199,6 +199,11 @@ fn every_field_of_a_task_is_read_and_written_through_mcp() {
         "assigned_to": [{ "name": "", "address": "kim@example.net", "contact": "" }],
         "projects": [],
         "repeat": "weekly",
+        "every": 2,
+        "rhythm": "since-done",
+        "tight": "skips",
+        "meaning": "care",
+        "estimate_long": 45,
         "supplies": [{ "id": "stamps", "quantity": 1 }],
         "list": other_list_id,
     });

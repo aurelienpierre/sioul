@@ -991,6 +991,14 @@ pub fn get_task(s: &Session, args: &Args) -> Result<Answer, String> {
     for name in ["at", "block_minutes", "done_on"] {
         data[name] = record.get(name).cloned().unwrap_or(Value::Null);
     }
+    // A task that comes back says when its last turn was done (TODO 15f), as the window's
+    // « Done this week » shows it; `fields.done_on` stays its COMPLETED time, for a task done.
+    if data["done_on"].as_str().is_none_or(str::is_empty)
+        && !task.repeat.is_empty()
+        && let Some(turn) = task.turn.filter(|t| t.how == sioul_core::tasks::TurnEnd::Done)
+    {
+        data["done_on"] = json!(super::fields::local_time(turn.at));
+    }
     data["fields"] = Value::Object(record);
     // Its supplies (docs/supplies.md): what it plans, and done, what it used, each with its supply's name.
     let (supplies, used, supply_lines) = supplies_shown(s, &task);
