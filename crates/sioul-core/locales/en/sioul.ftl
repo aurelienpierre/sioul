@@ -63,7 +63,7 @@ summary-filed = { $Count } { $n ->
         [one] newsletter or notification was
        *[other] newsletters and notifications were
     } filed.
-summary-set-aside = { $Count } forged or spam { $n ->
+summary-set-aside = { $Count } spam { $n ->
         [one] message was
        *[other] messages were
     } set aside.
@@ -2325,6 +2325,9 @@ task-weather = How is today?
 task-weather-clear = Clear
 task-weather-haze = Haze
 task-weather-fog = Fog
+task-plan-steady = Today's order stays as it was first planned.
+task-plan-again = Plan again
+task-plan-again-said = Today is planned again from now.
 task-start = Start
 task-done = Done
 task-not-now = Not now
@@ -2450,6 +2453,23 @@ agent-attached-time = An AI agent tied “{ $title }” to “{ $event }”, { $
 agent-detached = An AI agent untied “{ $title }” from its appointment.
 agent-meal-started = An AI agent started the meal “{ $name }” now, as you asked, until { $until }.
 agent-meal-ended = An AI agent ended the meal “{ $name }” at { $time }, as you asked.
+agent-time-noted = An AI agent noted { $minutes } min for “{ $what }”.
+agent-time-changed = An AI agent changed the time noted for “{ $what }”.
+agent-time-taken-out = An AI agent took out { $minutes } min noted for “{ $what }”.
+agent-timer-started = An AI agent started the timer on “{ $what }”.
+agent-timer-paused = An AI agent paused the timer on “{ $what }”.
+agent-timer-resumed = An AI agent started the timer again on “{ $what }”.
+agent-timer-extended = An AI agent gave the timer on “{ $what }” { $minutes } more min.
+agent-timer-stopped = An AI agent stopped the timer on “{ $what }”: { $minutes } min noted.
+agent-routine-made = An AI agent added the routine “{ $title }”.
+agent-routine-changed = An AI agent changed the routine “{ $title }”.
+agent-routine-taken-out = An AI agent took out the routine “{ $title }”.
+agent-reminder-told = An AI agent marked the reminder “{ $title }” as told: it will not come.
+agent-reminder-again = An AI agent took the mark off the reminder “{ $title }”: it comes when its time is there.
+agent-tie-changed = An AI agent changed the tie between “{ $from }” and “{ $to }”.
+agent-calendar-changed = An AI agent changed the agenda “{ $name }”.
+agent-calendar-made = An AI agent made the agenda “{ $name }”, with the name you gave.
+agent-project-made = An AI agent added the project “{ $project }”.
 pair-event-not-found = No event matches “{ $what }”.
 pair-event-ambiguous = Several events match “{ $what }”: { $titles }. Give its UID.
 pair-event-no-time = “{ $event }” has no time “{ $what }”: give one of its coming dates (2026-11-10) or times (2026-11-10T11:00).
@@ -2518,6 +2538,7 @@ focus-plus-five = Five more minutes
 focus-keep-going = Keep going
 focus-stop-counts = Stop here, it counts
 focus-stop = Stop
+focus-not-started = The timer did not start: { $why }
 focus-breadcrumb = Next time, start by…
 focus-done = Done
 focus-keep = Keep
@@ -2595,6 +2616,10 @@ set-account-fetch = Fetch every
 set-account-fetch-help = 0 follows the other addresses. A public address can be fetched less often: twice a day is 720.
 set-account-shield = Protected against harassment
 set-account-shield-help = For a public address that may bring insults: its mail is read first; hostile messages are set aside without showing their text, the rest is summarised by topic.
+set-account-forged-move = Move forged mail into its folder as it arrives
+set-account-forged-move-help = Off, forged mail stays where it arrives: marked, with its banner, in the Porch's Forged lane, and it moves only when you say it is forged. On, it moves into its folder as soon as it arrives, on every device that fetches this address and shares the part “Spam filter”, once that device has read what you said on the others; in the window, each move is said with Undo, and the phone's background moves wait in the Porch's Forged lane. Mail that only fails its domain's check, mailing lists and replies to your own messages never move by themselves.
+set-account-mark-phishing = Mark what you say is forged for your other mail apps
+set-account-mark-phishing-help = When you say a message is forged, it is also marked as phishing on the server ($Phishing), so that your other mail apps can see it. Never for what Sioul found by itself.
 set-account-shield-ai = Let the AI read it first
 set-account-shield-ai-help = An AI (Claude, Anthropic's model, with your own key) reads new mail of this address to say its tone and topic, more finely than word lists. The text leaves this device for Anthropic, under its terms for its API, with its codes, sign-in links and account and card numbers hidden, as for an agent.
 set-day-start = The day starts at
@@ -2614,6 +2639,10 @@ set-planning-even = Even days
 set-planning-even-help = The week's load spread so that each day holds about the same, rather than full days and empty ones. It helps with an illness that limits energy.
 set-planning-gain-slots = Time for you
 set-planning-gain-slots-help = Two slots a day, one after the day's heaviest step and one in the evening, kept free and quiet: fill them as you like, or leave them empty.
+set-planning-pace = How the plan follows changes
+set-planning-pace-help = Adaptive: the plan follows each change at once (a new task, an event, a step running long). Steady: today's order stays as it was first planned; only a step that must start today for its date to hold comes before it, and Plan again, on Tasks ▸ Now, plans today anew.
+set-planning-pace-adaptive = Adaptive
+set-planning-pace-steady = Steady
 set-task-list = New tasks go into
 set-task-list-help = The list a new task's form starts on, and where new tasks from agents go. The list decides who can see a task, since a list can be shared.
 set-task-list-first = The first list made for tasks
@@ -3369,6 +3398,27 @@ project-invoices = Invoices
 project-timeline = On one line of time
 project-coming = Coming
 project-before = Before
+project-standing = Where things stand
+project-outcome = When it is done
+project-next = Next step
+project-next-none = No step is free to start now.
+project-next-no-task = No step yet: Add… makes one.
+project-blocker = Waiting for
+project-blocker-task = Waits for “{ $task }”.
+project-blocker-other = Waits for another task.
+project-blocker-until = Waits until { $day }.
+project-blocker-loop = Waits for a task that waits for it.
+project-blocker-appointment = Waits for its appointment's date.
+project-waiting-said = Waiting
+project-waiting-derived = Waiting: each of its open tasks waits for something.
+project-look-again = Look again on { $day }.
+project-look-now = Time to look at it again.
+project-row-look-now = time to look at it again
+project-next-date = Next date
+project-record = Main note or file
+project-record-missing = Not found on this device.
+project-record-none = No main note or file yet: its form names one.
+project-others = Its other notes and files
 invoice-make = Make the invoice
 invoice-paid = Paid
 invoice-print = Print again
@@ -3658,6 +3708,17 @@ area-personal = Personal
 project-field-area = What it is for
 project-area-help = The Projects and Time pages show it in these hours, and its tasks come in them unless they say their own. Personal comes in your admin and leisure hours: your own time.
 project-area-unsaid = Nothing ticked: it counts as none of them, whether it has a client or not. The Projects and Time pages show it only when all three areas are ticked (All areas), and its tasks come by what they say themselves.
+project-field-outcome = When it is done
+project-field-outcome-hint = What should be true when this is done?
+project-field-waiting-for = Waiting for
+project-field-waiting-for-hint = What it waits for, when none of its tasks says it
+project-field-look-again = Look again on
+project-field-look-again-hint = A day, such as 2027-01-15
+project-field-record = Main note or file
+project-field-record-hint = A path in your notes folder
+project-field-record-choose = Choose…
+project-standing-help = Optional. The page says the rest by itself: the next step, what it waits for and the next date come from its tasks and its events.
+project-look-again-wrong = “{ $text }” is not a day: write it as 2027-01-15.
 projects-filter-help = Projects show by what they are for, as your hours say: work's in your work hours, admin's in your admin hours, leisure's in your free time. Tick others for a while. A project whose use is unsaid, with a client or not, shows only when all three are ticked (All areas), whatever its tasks are for. The Time page shares these ticks.
 projects-none-ticked = No project for what is ticked.
 time-filter-help = Time shows by what its project is for, as your hours say: work's in your work hours, admin's in your admin hours, leisure's in your free time. Tick others for a while; the Projects page shares these ticks. Time on no project counts by its task; time noted on nothing always shows. What is folded is counted in the whole beside the total, and what is left to bill never folds.
@@ -3675,6 +3736,7 @@ project-mail-or = or
 budget-mail = Mail that counts here
 budget-mail-in = Money in
 budget-mail-out = Money out
+budget-mail-way = Which way the money goes
 project-mail-more = More: from an address, words of its text, an attachment's name
 project-mail-take-off = Take off { $value }
 project-mail-make-task = Make a task of each message…
@@ -3955,6 +4017,34 @@ weather-privacy = Asks Open-Meteo, with this place's coordinates only.
 weather-none = No forecast yet.
 weather-tip = The weather now at { $place }. Click for the hours and days to come, and to change the place.
 weather-tip-hours = The weather at { $place }: now, then hour by hour for the next two hours. Click for the hours and days to come, and to change the place.
+air-good = Good air
+air-fair = Fair air
+air-moderate = Moderate air
+air-poor = Poor air
+air-very-poor = Very poor air
+air-extremely-poor = Extremely poor air
+air-word-good = good
+air-word-fair = fair
+air-word-moderate = moderate
+air-word-poor = poor
+air-word-very-poor = very poor
+air-word-extremely-poor = extremely poor
+air-advice-as-usual = ride as usual
+air-advice-easy = ride easy, on short trips
+air-advice-less = ride less, short and easy
+air-line = { $band }: { $advice }.
+air-line-until = { $band } until { $time }: { $advice }.
+air-line-from = { $band } from { $time }: { $advice }.
+air-mostly = Mostly { $pollutant }.
+air-fine-particles = fine particles (PM2.5)
+air-particles = particles (PM10)
+air-nitrogen-dioxide = nitrogen dioxide (NO₂)
+air-ozone = ozone (O₃)
+air-sulphur-dioxide = sulphur dioxide (SO₂)
+air-credit = Air quality by Open-Meteo.com, generated using Copernicus Atmosphere Monitoring Service information { $year }
+air-show = Show the air quality
+air-privacy = Asks Open-Meteo's air quality service too, with the same coordinates.
+air-none = No air quality forecast yet.
 sounds-title = Sounds
 sounds-focus = To focus
 sounds-white = White noise
@@ -4108,7 +4198,7 @@ lane-about-people = Mail from your address books, from the senders you let in, a
 lane-about-screener = Let each one in, or block them: until then, their mail waits here.
 lane-about-filed = Automatic senders and newsletters, to read when you like.
 lane-about-low = Mail to the addresses you ranked below your others.
-lane-about-set-aside = Forged, borrowing a name, spam, or blocked. Nothing is deleted.
+lane-about-set-aside = Spam your provider found, or blocked senders. Nothing is deleted.
 lane-about-review = What your own spam filter caught waits here, never notified. Sioul learns from it as it is; if one is not spam, “Not spam” puts it back and teaches the filter.
 lane-about-hostile = Insults, harassment or threats to your public address. Their words stay hidden.
 lane-yourself = From yourself
@@ -4643,6 +4733,20 @@ task-assigned-add = someone
 task-assigned-remove = Take { $name } off this task
 task-filter-assignee = Assigned to
 task-filter-assignee-any = Anyone
+# Said once above the full task views while tasks assigned to others alone are left out of them (docs/tasks.md, "Assigned to"): $people is 1 when one person is named ($name), 2 for several.
+task-others-left = { $people ->
+        [one] { $n ->
+            [one] One task given to { $name } is not in your plan.
+           *[other] { $Count } tasks given to { $name } are not in your plan.
+        }
+       *[other] { $n ->
+            [one] One task given to others is not in your plan.
+           *[other] { $Count } tasks given to others are not in your plan.
+        }
+    }
+task-others-show = Show them
+task-others-shown = Tasks given to others. They are not in your plan.
+task-others-back = Back to your tasks
 note-folder-new = New folder
 note-folder-new-inside = New folder inside…
 note-new-here = New note here…
@@ -4785,7 +4889,7 @@ share-part-phone-messages-carries = From the notifications of the apps you choos
 share-part-texts = Texts
 share-part-texts-carries = Your phone's texts, the whole history with the multimedia messages' pictures, sounds and videos, read on the phone and kept on your computers as an archive that only grows; the texts you write on a computer for your phone to send, and what became of each. Sealed, on every device too: a computer's copy opens only with your sharing key. Off until you turn it on: on your phone, and on each computer that should read or write them.
 share-part-spam = Spam filter
-share-part-spam-carries = The table your computer's training makes, so that every device judges mail alike, and what you said is spam or not on each device (which message, where and when; never a word of it), so that no device flags again what you corrected on another: sealed. Never the mail it learned from, nor the words it learned.
+share-part-spam-carries = The table your computer's training makes, so that every device judges mail alike, and what you said is spam or not, genuine or forged, on each device, and the forged mail each moved (which message, where and when; never a word of it), so that no device flags or moves again what you corrected on another: sealed. Never the mail it learned from, nor the words it learned.
 share-part-health = Health
 share-part-health-carries = Medicines, prescriptions and the doses taken.
 share-part-time = Time
@@ -5408,6 +5512,15 @@ task-new-title = Title of the new task
 task-new-made-when = Made once it has a title; each field is then kept as you go.
 task-new-tied = Tied to: { $title }
 task-why-heavy-fog = A heavy one, on a foggy day: nothing lighter is free. Its first two minutes may be enough.
+task-why-firm = It cannot wait: before { $time }.
+task-why-firm-day = It cannot wait: today.
+task-firm-note = Before { $time }, what cannot wait comes first.
+task-firm-note-day = Today, what cannot wait comes first.
+task-firm-eased = To make room, the plan moved some of today's other steps to later days.
+task-non-negotiable = Not negotiable
+task-non-negotiable-help = Kept on its date asked and before its hour, whatever the day holds and however you feel; its steps come in their order. The rest of that day gets lighter.
+task-non-negotiable-no-date = Give it a date asked, with an hour if it must be done by one: without a date, nothing holds it.
+loss-non-negotiable = that it is not negotiable
 task-rest-offer = After something heavy, something that gives back:
 task-mode-day = The day
 day-all-day = All day: { $what }
@@ -6018,12 +6131,12 @@ routine-admin-porch = The Porch: what came
 routine-admin-next = The next step: { $title }
 routine-admin-stop = Where you stopped, in a line
 routine-no-title = A name, please.
-routine-no-steps = One step a line, with its minutes: “10 min Open the Porch”.
-routines = Routines
-routines-what = A routine is a sequence you go through often, in the same order: getting ready to go out, starting the work day, your admin hours. You write its steps once, each with its minutes; Sioul then plays them one at a time on a timer and says the next step before it comes, so the order and the clock are not yours to keep in mind. It is not a task: nothing is planned, counted or late, and you can stop at any step.
-routines-help = One step a line, with its minutes: “10 min Open the Porch”, “Make tea 5”.
-routines-tip = Steps you go through often, played one at a time on a timer
-routines-new = A new routine
+routine-no-steps = One step a line: “Open the Porch”, or with minutes for a timer: “10 min Open the Porch”.
+routines = Step by step
+routines-what = When starting is the hard part, or keeping the order in mind: Sioul shows one step at a time and says the next. You press Play, and nothing starts by itself. Nothing is counted. Write the steps of a sequence once, one a line; give a step minutes only if you want a timer for it. A task with steps goes the same way from its card, with nothing to write.
+routines-help = One step a line; minutes only for a timer: “10 min Open the Porch”, “Make tea”.
+routines-tip = One step at a time, the next one said: when starting is the hard part
+routines-new = A new sequence
 routines-play = Play
 routines-change = Change
 routines-remove = Take out
@@ -9358,6 +9471,12 @@ agent-letter-made = An AI agent filed a letter from { $sender }.
 agent-letter-changed = An AI agent changed the letter from { $sender }.
 agent-letter-drafted = An AI agent wrote a draft letter to { $to }.
 agent-letter-redrafted = An AI agent changed the draft letter to { $to }.
+agent-contract-made = An AI agent added the contract “{ $title }”.
+agent-contract-changed = An AI agent changed the contract “{ $title }”.
+agent-supply-made = An AI agent added the supply “{ $name }”.
+agent-supply-changed = An AI agent changed the supply “{ $name }”.
+agent-supply-received = An AI agent noted that { $quantity } of “{ $name }” came in.
+agent-supply-counted = An AI agent noted that there are { $quantity } of “{ $name }” now.
 agent-movement-apart = An AI agent said that “{ $who }” and “{ $other }” are not the same payment.
 agent-event-skipped = An AI agent left out the { $when } time of “{ $title }”.
 agent-task-changed = An AI agent changed the task “{ $title }”.
@@ -9394,7 +9513,14 @@ agent-changes-while-closed = While Sioul was closed, an AI agent made { $count }
 agent-rule-added = An AI agent added a rule; it stays off until you turn it on in Rules: { $rule }
 agent-rule-changed = An AI agent changed a rule; it stays off until you turn it on in Rules: { $rule }
 agent-rule-off = An AI agent turned a rule off: { $rule }
+agent-budget-mail-kept = An AI agent kept the mail rules of the budget { $budget } in the budgets' file: they still propose their lines, and are not made rules by themselves.
+agent-budget-mail-let-go = An AI agent let the mail rules of the budget { $budget } become rules: they still propose their lines, and become rules at the next fetch of mail.
+agent-budget-mail-rule-kept = An AI agent kept a mail rule of the budget { $budget } in the budgets' file: it still proposes its line, and is not made a rule by itself.
+agent-budget-mail-rule-let-go = An AI agent let a mail rule of the budget { $budget } become a rule: it still proposes its line, and becomes a rule at the next fetch of mail.
+agent-preset-on = An AI agent turned on one of Sioul's own rules: { $sentence }
+agent-preset-off = An AI agent turned off one of Sioul's own rules: { $sentence }
 agent-project-state = An AI agent marked the project “{ $project }” as { $state }.
+agent-project-changed = An AI agent changed the project “{ $project }”: { $fields }.
 agent-profile-changed = An AI agent changed { $who }, as you asked.
 agent-profile-yours = your details
 agent-task-made = An AI agent added the task “{ $title }”.
@@ -9402,6 +9528,25 @@ agent-event-made = An AI agent added the event “{ $title }”.
 agent-own-time-changed = An AI agent set your own time around the meeting “{ $title }”: kept in your own file, never in the meeting.
 agent-tied = An AI agent tied “{ $from }” to “{ $to }”.
 agent-untied = An AI agent undid the tie between “{ $from }” and “{ $to }”.
+agent-contact-made = An AI agent added the contact “{ $name }”.
+agent-contact-changed = An AI agent changed the contact “{ $name }”.
+agent-contact-moved = An AI agent moved the contact “{ $name }” to { $book }.
+agent-mail-asked = An AI agent changed “{ $subject }”: { $what }.
+agent-mail-act-read = marked read
+agent-mail-act-unread = marked unread
+agent-mail-act-flag = flagged
+agent-mail-act-unflag = its flag taken off
+agent-mail-act-archive = archived
+agent-mail-act-trash = moved to the trash
+agent-mail-act-gone = deleted for good
+agent-mail-act-junk = said spam
+agent-mail-act-not-junk = said not spam, back in the inbox
+agent-mail-act-not-spam = said not spam
+agent-mail-act-move = moved to { $folder }
+agent-mail-act-topic = given the topic { $topic }
+agent-mail-act-no-topic = its topic taken off
+agent-draft-changed = An AI agent changed the draft “{ $subject }”: it is not sent.
+agent-draft-deleted = An AI agent deleted the draft “{ $subject }”.
 rules-by-agent = An AI agent wrote this rule: it acts only on projects open to agents, and stops when they close.
 rules-agent-reach = An AI agent's rule never changes what reaches you (mail marked, moved or hidden, calls, do-not-disturb, pauses).
 rules-agent-unheld = An AI agent's rule needs a condition “project is …” that every other condition joins, so that it acts only on projects open to agents.
@@ -9479,6 +9624,10 @@ card-pinned = Pinned: { $when }
 card-plan-places = The plan puts it here: { $when }. It moves as the days change.
 card-needs-usual = Your usual meals and naps…
 card-typed-back = Your changes from { $time } are back.
+# A dose's card (DoseCard.qml): several doses due at one minute; Undo on its "Taken" button; its day in Health.
+dose-card-doses-at = Doses at { $time }
+dose-card-undo = Undo "Taken" for { $name }
+dose-card-open-health = Open in Health
 card-width = Card width
 card-width-help = Drag this edge to set how wide the card is; with the keyboard, ← and →. Enter or a double press gives the card its own width again.
 agenda-doses-unread = Your medicines could not be read here: their doses are not shown.
@@ -11567,6 +11716,7 @@ rules-changed = Rule changed: { $sentence }
 rules-saved-under = Rule saved under { $section }: { $sentence }
 rules-face-gone = This rule was removed meanwhile, perhaps on another device.
 rules-face-out-of-shape = This rule was changed on the Rules page into something this card cannot show: change it there.
+rules-face-not-settable = This card cannot set that here: change it on the Rules page.
 rules-changed-under = Rule changed. It is now under { $section }.
 rules-landed-hidden = Your search hides it.
 rules-show-it = Show it
@@ -11580,6 +11730,7 @@ rules-not-this-one-said = This rule leaves that one alone from now on.
 mail-rule-like-this = For future mail like this one…
 rules-kept-project = Kept with the project { $project }, among its routes; changed on its page.
 rules-kept-budget = Kept with the budget { $budget }, among the mail that becomes its lines; no page changes it yet.
+rules-kept-budget-stays = Kept with the budget { $budget }, as you chose when you undid its move into rules; it still proposes its line, and its budget's card makes it a rule again.
 rules-kept-filters = Kept among Mail's filters; changed in Mail ⚙ ▸ Filters, where their order is kept too.
 rules-kept-filters-stop = The filters after it are not asked once it acts.
 rules-kept-topics = Kept with the topic { $topic }; changed in Mail ⚙ ▸ Topics.
@@ -11774,6 +11925,7 @@ rule-preset-name-contract-notice-told = A contract's notice day, told
 rule-preset-name-site-file-kept = A site's file, kept as a paper
 rule-preset-name-invoice-due-told = An unpaid invoice's due day, told
 rule-preset-name-supplies-used = What a finished task used, taken out
+rule-preset-name-letter-task-done = A letter dealt with once its task is done
 rule-preset-name-resupply-task = A supply running low, bought again
 rules-presets-fold = Start from a preset · { $n }
 rules-presets-fold-under = Presets under { $name } · { $n }
@@ -12185,6 +12337,14 @@ rule-do-letter-read = { $same ->
         [no] read its letter
        *[yes] read it
     }
+rule-do-letter-mark-done = { $same ->
+        [no] mark the letter it was made for as dealt with
+       *[yes] mark it as dealt with
+    }
+rule-if-task-letter = { $test ->
+        [missing] for no letter
+       *[exists] for a letter
+    }
 rule-do-paper-keep = keep it in Papers
 rule-do-none-do-not-disturb = turn do-not-disturb on
 rule-a-paper = its attachment
@@ -12393,6 +12553,7 @@ rules-voicemail-none = this device's call history has never held a voicemail: yo
 rules-stays-never-topic = It stays in Mail ⚙ ▸ Topics: a rule cannot keep a topic away yet.
 rules-stays-filter = It stays in Mail ⚙ ▸ Filters, run at each fetch in its order, until every device that shares your rules runs this version of Sioul: then it becomes a rule, in the same place.
 rules-stays-mail-rule = It stays with its budget until each of your devices runs this version of Sioul; then it becomes a rule by itself, proposing its line as now.
+rules-stays-mail-rule-kept = It stays with its budget, as you chose when you undid its move into rules; its budget's card makes it a rule again.
 rules-stays-unknown = It stays where it is: this Sioul cannot say it as a rule.
 rules-migrate-offer = { $count ->
         [one] One older setting can become a rule.
@@ -12429,6 +12590,7 @@ rule-preset-budget-presets-counted = When the day of a regular payment comes, it
 rule-preset-contract-notice-told = When a contract's notice day comes near, you are reminded.
 rule-preset-invoice-due-told = When an invoice you issued comes due and is not paid yet, you are told on its due day.
 rule-preset-letter-read = When a scan arrives in your letters' inbox, it is read and shown as a letter.
+rule-preset-letter-task-done = When the task made for a letter is done, the letter is dealt with: it leaves the Porch and stays on the Letters page, among the letters filed.
 rule-preset-paper-renewal-told = When a paper is soon to renew, you are reminded.
 rule-preset-away-reply = While you are on days off, any message addressed to you that is not a newsletter, spam, a list's or a robot's gets an automatic reply, once per sender every 7 days. It is off until you turn it on; a sent reply cannot be taken back.
 rule-preset-site-file-kept = When a site offers a file, it is kept where you asked, and as a paper at once.
@@ -13156,6 +13318,7 @@ rules-field-task-place = its place
 rules-field-task-billable = its time billed
 rules-field-task-notes = its notes
 rules-field-task-supplies = supplies it plans
+rules-field-task-letter = a letter it was made for
 rules-field-event-place = its place
 rules-field-event-category = its category
 rules-field-event-all-day = lasting the whole day
@@ -13323,9 +13486,11 @@ rules-choice-file-type-video = a video
 rules-choice-file-type-text = a text
 rules-action-paper-set-for = say whom it is for
 rules-action-letter-tie-to-project = tie it to a project
+rules-action-letter-mark-done = mark it as dealt with
 rules-once-paper-kept = Each file kept once, by the rule, what offered it and the file's content; a file kept already gets the tie.
 rules-refused-no-file = It holds no file to keep.
 rules-refused-letter-gone = The letter is no longer there.
+rules-refused-no-letter = No letter is tied to it.
 rules-refused-paper-gone = The paper is no longer there.
 rules-refused-infected-file = The antivirus refused its file: it is not kept.
 rules-tell-title-item = For one of your rules
@@ -13340,6 +13505,10 @@ rule-act-paper-for = { $wrote ->
 rule-act-letter-project = { $wrote ->
         [no] { $Subject } was in the project { $project } already.
        *[yes] { $Subject } tied to the project { $project }.
+    }
+rule-act-letter-done = { $wrote ->
+        [no] { $Subject }: its letter was dealt with already.
+       *[yes] { $Subject }: its letter is dealt with, off the Porch.
     }
 
 # Rules, phase 5: money, invoices, contracts, supplies (wiring::money).
@@ -13547,6 +13716,10 @@ rules-reply-default-undated =
     This reply is automatic.
 mail-filters-folded = Your mail filters are rules now, in the same order, still run on the server at each fetch: Settings ▸ Rules.
 budget-mail-rules-folded = Your budgets' mail rules are rules now: each still proposes its line among the money mail, and is changed on its budget or in Settings ▸ Rules.
+budget-mail-stays = Kept in the budgets' file since their move into rules was undone: they still propose their lines, and no page changes them.
+budget-mail-make-rules = Make them rules
+budget-mail-made-rules = This budget's mail rules are rules now: each still proposes its line, and is changed here or in Settings ▸ Rules.
+budget-mail-rules-wait = This budget's mail rules become rules once each of your devices runs Sioul 0.5.1 or later; until then they propose their lines as now.
 budget-mail-rules-unread = Sioul cannot read your rules' list: the rules that propose a budget's line from mail propose nothing until it reads again.
 mail-filters-fold-waiting = Your filters become rules once every device that shares your rules runs this version of Sioul. Until then they stay here.
 mail-filters-open-rules = Open your mail's rules
@@ -13844,3 +14017,126 @@ signature-draw = Draw…
 signature-from-scan = From a scan or a photo…
 signature-take-out = Take out
 signature-pictures = Pictures
+## Forged mail (forged.rs, porch.rs, view.rs, sioul forged; docs/porch.md, "Forged mail")
+lane-forged = Forged
+lane-about-forged = Not from who it claims to be: its domain says it did not send it, or it uses the name of a brand, a public service, your mail host or your own domain from elsewhere. Nothing is deleted, and nothing here is ever told.
+rule-forged-folder = Once you chose a folder for forged mail on an account, forged mail moves there on the server, apart from Junk, so that your spam filter never learns from it.
+rule-forged-genuine = If a message here is genuine, “It is genuine” moves it back to the inbox, and its sender's domain passes for that name from then on.
+folder-forged = Forged
+forged-folder-name = Forged
+forged-folder-missing = The folder “{ $folder }” is not on the server. Choose one it has, or make one with --create.
+forged-folder-purpose = The folder “{ $folder }” already has a purpose (inbox, Junk, trash, archive, Sent or drafts): forged mail needs a folder of its own.
+forged-folder-typed-empty = Type a name for the new folder.
+forged-folder-chosen = Forged mail goes into the folder “{ $folder }”.
+forged-folder-none = No folder is chosen for forged mail yet: it stays where it arrived. Choose one of the folders below with --use, or make one with --create { $name } (sioul forged folder { $id }).
+forged-genuine-nothing = Nothing in this message names an identity to remember.
+forged-says-it-is = says it is { $brand }; comes from { $domain }
+forged-disowned = { $domain } says it did not send it
+forged-scan-account = { $account }: { $n ->
+    [0] no forged message to move
+    [one] one forged message to move
+   *[other] { $n } forged messages to move
+}
+forged-scan-more = …and { $n } more.
+forged-scan-marked = { $n ->
+    [one] One more is forged but stays where it is, marked: its domain's check alone failed, it came from a mailing list, it replies to one of your messages, it has no Message-ID, or it moved before.
+   *[other] { $n } more are forged but stay where they are, marked: their domain's check alone failed, they came from a mailing list, they reply to one of your messages, they have no Message-ID, or they moved before.
+}
+forged-scan-no-folder = No folder is chosen for forged mail on this account, so nothing moves. Choose or make one with: sioul forged folder { $id }
+forged-scan-would-move = With --move, these would go into “{ $folder }”.
+forged-scan-moved = { $n ->
+    [0] Nothing moved into “{ $folder }”.
+    [one] One message moved into “{ $folder }”.
+   *[other] { $n } messages moved into “{ $folder }”.
+}
+forged-undo-none = Nothing to move back.
+forged-undo-done = { $n ->
+    [0] Nothing was moved back.
+    [one] One message is back where it was.
+   *[other] { $n } messages are back where they were.
+}
+forged-banner-title = This message borrows the name { $brand }.
+forged-banner-name = Its name says it is { $brand }, but it comes from { $domain }.
+forged-banner-subject = Its subject says it comes from { $brand }, but it comes from { $domain }.
+forged-banner-name-domain = Its name shows { $brand }, but it comes from { $domain }.
+forged-banner-theirs = { $brand } writes from { $domains }.
+forged-banner-disowned-title = The check of { $domain } failed for this message.
+forged-banner-disowned = Its domain says it did not send it. Mailing lists, forwards and some sending services cause this too, so it may still be genuine: it stays where it is.
+forged-banner-aside = Sioul set it aside; nothing was deleted.
+forged-banner-in-folder = This message is in your folder for forged mail.
+forged-banner-in-folder-text = If it is genuine, it goes back to the inbox.
+forged-genuine = It is genuine
+forged-block = Block { $who }
+forged-mark = It is forged
+forged-move = Move it with forged mail
+forged-folder-choose = Choose where forged mail goes…
+forged-folder-ask = Choosing a folder for this address's forged mail, apart from Junk, lets you move a message there when you say it is forged. It moves nothing by itself: that is a switch of its own on this address's card. Update Sioul on your other devices first: an older Sioul learns that folder's mail as mail you want. Use one of your folders, or make one under the name you type.
+forged-folder-use = Use this folder
+forged-folder-create = Make this folder
+forged-folder-made = “{ $folder }” is the folder for forged mail of { $account }: a message goes there when you say it is forged.
+forged-folder-first = Choose where forged mail goes first: open a forged message and press “Choose where forged mail goes…”.
+forged-link = This message is forged, and this link goes to { $host }. Press it again to open it anyway.
+undo-forged = Moved into “{ $folder }”.
+undo-genuine = Back in the inbox.
+forged-moved-by-itself = { $n ->
+    [one] One forged message moved into “{ $folder }”.
+   *[other] { $n } forged messages moved into “{ $folder }”.
+}
+forged-undo-not-here = Some moved messages are not on this device yet: sync, then try again.
+mailbox-forged = forged
+forged-genuine-done = Back in the inbox. Mail from { $domain } now passes for { $brand }, on every device.
+forged-genuine-back = “{ $subject }” is back in the inbox.
+forged-genuine-said = Said genuine, on all your devices.
+forged-genuine-said-subject = “{ $subject }” is said genuine, on all your devices.
+forged-genuine-vouched = Said genuine. Mail from { $domain } now passes for { $brand }, on every device.
+
+## Time for you (docs/areas.md, "Time for you"): hours kept for what you enjoy.
+set-for-you = Time for you
+set-for-you-help = Hours Sioul keeps free for what you enjoy: the plan lays nothing in them, and work waits. What you do with them is yours. Sioul does not ask and counts nothing.
+for-you-reason = When work presses, time of your own is what goes first. Kept beforehand, it is still there on those days.
+for-you-keep = Keep a time
+for-you-name = What for, if you want to say
+for-you-name-hint = Music, a walk, nothing in particular
+for-you-from = From
+for-you-to = To
+for-you-wide = Set it wide: the time is kept, and when you begin is yours.
+for-you-before = A word before, about the work
+for-you-before-help = A quarter of an hour before, Sioul says "No new big task". It says nothing of what the time is for.
+for-you-opening = A quiet word when it opens
+for-you-remove = Remove this time
+mode-for-you-until-name = Time for you until { $until }: { $name }.
+mode-for-you-name = Time for you: { $name }.
+mode-for-you-until = Time for you until { $until }: work waits.
+mode-for-you = Time for you: work waits.
+for-you-move = Move today…
+for-you-move-day = Move that day…
+for-you-move-title = Move this time for you, that day only. The usual time stays as it is.
+for-you-usual = Change the usual time…
+for-you-said-moved = Time for you from { $from }, that day only.
+for-you-said-off = Time for you taken out of that day: the time goes back to the plan.
+for-you-said-back = Time for you at its usual time that day.
+for-you-gone = This time for you is no longer in Settings ▸ Hours.
+for-you-times-wrong = Two different times, as 20:00 and 21:30.
+for-you-notice-before = Time for you from { $time }.
+for-you-notice-opening = Time for you.
+mode-work-then-for-you = Work until { $time }, then time for you
+mode-work-now-for-you = Work now, over this time for you
+for-you-event-falls = This falls in your time for you ({ $from } to { $to }).
+for-you-event-counts = Counts as time for you: an appointment all the same.
+availability-for-you = Time for you counts as busy
+event-for-you = Counts as time for you
+event-for-you-help = An appointment all the same, with its reminders and its guests. While it lasts, work and admin wait, and what reaches you is what reaches you in Time for you.
+agent-event-for-you = An AI agent said the event “{ $title }” counts as time for you.
+agent-event-not-for-you = An AI agent said the event “{ $title }” no longer counts as time for you.
+agent-for-you-added = An AI agent kept a time for you in Settings ▸ Hours.
+agent-for-you-changed = An AI agent changed a time for you in Settings ▸ Hours.
+agent-for-you-removed = An AI agent removed a time for you from Settings ▸ Hours.
+agent-for-you-day = An AI agent changed a time for you for { $day } only.
+for-you-open = Open { $words }
+for-you-opens = Its words open
+for-you-opens-none = nothing
+for-you-choose = Choose…
+for-you-opens-clear = Open nothing
+agent-for-you-busy = An AI agent said your times for you count as busy in a shared availability.
+agent-for-you-not-busy = An AI agent said your times for you no longer count as busy in a shared availability.
+task-step-by-step = Go through it step by step

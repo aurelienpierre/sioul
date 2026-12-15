@@ -105,6 +105,9 @@ pub(crate) fn dress_words(day: &mut DayView, tasks: &[Task]) {
                 block.note = suggestion.as_ref().map(|title| say("capacity-gain-suggestion", &[("title", title.clone())])).unwrap_or_default();
             }
             "slack" => block.title = tr().text("capacity-slack", None),
+            // A time for you of the settings (docs/areas.md, "Time for you"): the plan's
+            // slot's own title; the person's words, if any, on the line under it.
+            "for-you" => block.title = tr().text("capacity-gain-slot", None),
             _ => {}
         }
     }

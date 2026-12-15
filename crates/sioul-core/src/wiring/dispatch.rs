@@ -234,7 +234,7 @@ impl Pass {
 /// for a week. The others are final: your own word, a message without an
 /// identifier, what the rule made itself, a chain at its end, a file refused.
 pub fn retried(why: &str) -> bool {
-    !matches!(why, "rules-refused-your-word" | "rules-refused-no-id" | "rules-refused-own" | "rules-refused-chain" | "rules-refused-infected" | "rules-refused-infected-file" | "rules-refused-no-file" | "rules-refused-code-told" | "rules-refused-no-attachment" | "rules-refused-too-large")
+    !matches!(why, "rules-refused-your-word" | "rules-refused-no-id" | "rules-refused-own" | "rules-refused-chain" | "rules-refused-infected" | "rules-refused-infected-file" | "rules-refused-no-file" | "rules-refused-code-told" | "rules-refused-no-attachment" | "rules-refused-too-large" | "rules-refused-no-letter")
 }
 
 impl Engine<'_> {

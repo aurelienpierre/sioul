@@ -212,7 +212,7 @@ impl Dealings {
                         dealings.with(from, Dealing::NotSpam);
                     }
                     let kept = match folder.role {
-                        Role::Junk | Role::Trash | Role::Drafts | Role::Sent => false,
+                        Role::Junk | Role::Trash | Role::Drafts | Role::Sent | Role::Forged => false,
                         Role::Archive | Role::Other => true,
                         Role::Inbox | Role::All => flags.contains('S') || flags.contains('R') || flags.contains('F'),
                     };
@@ -223,17 +223,20 @@ impl Dealings {
             }
         }
         // Your words, every device's, the newest on each domain (an address at a shared one) deciding.
-        let mut newest: HashMap<String, (crate::spam::labels::Label, String)> = HashMap::new();
+        // "It is forged" takes back an earlier word, and says nothing of the domain's other mail
+        // (`Source::of_spam`): neither dealt with nor refused for it (review of the second build, SF2).
+        let mut newest: HashMap<String, (crate::spam::labels::Label, crate::spam::labels::Source, String)> = HashMap::new();
         for entry in crate::spam::labels::read_all() {
             let Some(from) = entry.message_id.as_deref().and_then(|id| domain_of_id.get(id)) else { continue };
             if let Some(key) = dealings.key_of(from) {
-                newest.insert(key, (entry.label, from.clone()));
+                newest.insert(key, (entry.label, entry.source, from.clone()));
             }
         }
-        for (label, from) in newest.into_values() {
+        for (label, source, from) in newest.into_values() {
             match label {
                 crate::spam::labels::Label::Ham => dealings.with(&from, Dealing::NotSpam),
-                crate::spam::labels::Label::Spam => dealings.refuse(&from),
+                crate::spam::labels::Label::Spam if source.of_spam() => dealings.refuse(&from),
+                crate::spam::labels::Label::Spam => {}
             }
         }
         dealings

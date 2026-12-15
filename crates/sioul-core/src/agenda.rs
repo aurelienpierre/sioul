@@ -183,6 +183,13 @@ pub struct Occurrence {
     /// day's time where a whole day otherwise takes none (`overlaps::takes_time`).
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub opaque: bool,
+    /// It counts as time for you (the owner's decision of 13 December 2026,
+    /// `for_you`): its own line `X-SIOUL-FOR-YOU:TRUE`, or, for a meeting
+    /// with others, the person's own file (`own_time::Own::for_you`), never
+    /// the meeting's. It stays an appointment in every way; while it lasts,
+    /// work and admin wait and Time for you's layer says what reaches you.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub for_you: bool,
 }
 
 /// Someone invited, and what they answered.
@@ -824,6 +831,7 @@ fn read_occurrences(path: &Path, calendar: &Collection, marks: &crate::agendas::
                 task: text_of(component, &ICalendarProperty::Other(crate::blocks::TASK.to_string())),
                 turn: text_of(component, &ICalendarProperty::Other(crate::blocks::TURN.to_string())),
                 remind: remind_of(&ical, component),
+                for_you: crate::for_you::marked(&text_of(component, &ICalendarProperty::Other(crate::for_you::EVENT_LINE.to_string()))),
                 with_others,
                 organized,
                 answering_as: answering_as.clone(),
@@ -1929,6 +1937,13 @@ pub struct EventEdit {
     /// that no mark is frozen when the event's kind changes (review B6).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub busy: Option<bool>,
+    /// It counts as time for you (the owner's decision of 13 December 2026;
+    /// docs/areas.md, "Time for you"): its own line `X-SIOUL-FOR-YOU:TRUE`,
+    /// written only when said; a meeting with others keeps it in the
+    /// person's own file instead (`own_time::Own::for_you`), never in the
+    /// meeting. It stays an appointment in every way.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub for_you: bool,
 }
 
 /// Busy or free as an event's main VEVENT says it (its TRANSP); none when it
@@ -2128,6 +2143,7 @@ pub fn edit_of_text(text: &str, zone: &TimeZone) -> Option<EventEdit> {
         clock: if all_day { String::new() } else { clock },
         geo: geo_of(text).map(|(lat, lon)| geo_value(lat, lon)).unwrap_or_default(),
         busy: busy_said(master),
+        for_you: crate::for_you::marked(&text_of(master, &ICalendarProperty::Other(crate::for_you::EVENT_LINE.to_string()))),
     })
 }
 
@@ -2660,13 +2676,15 @@ struct Changed {
     geo: bool,
     /// Busy or free (TRANSP).
     transp: bool,
+    /// Counting as time for you (`for_you::EVENT_LINE`), Sioul's own line.
+    for_you: bool,
     /// The start changed form (a whole day, or a time; another clock): a
     /// rule's end is written again in its form, never kept as it was written (F35).
     end_form: bool,
 }
 
 impl Changed {
-    const ALL: Changed = Changed { pauses: true, title: true, location: true, notes: true, rule: true, margins: true, demands: true, remind: true, geo: true, transp: true, end_form: false };
+    const ALL: Changed = Changed { pauses: true, title: true, location: true, notes: true, rule: true, margins: true, demands: true, remind: true, geo: true, transp: true, for_you: true, end_form: false };
 }
 
 /// SUMMARY, LOCATION, DESCRIPTION and the repeat rule, those that changed.
@@ -2718,6 +2736,10 @@ fn content_lines(edit: &EventEdit, changed: Changed, old_rule: Option<&str>, sta
         && let Some(busy) = edit.busy
     {
         out.push(format!("TRANSP:{}", if busy { "OPAQUE" } else { "TRANSPARENT" }));
+    }
+    // Counting as time for you: Sioul's own line, written only when said.
+    if changed.for_you && edit.for_you {
+        out.push(format!("{}:TRUE", crate::for_you::EVENT_LINE));
     }
     out
 }
@@ -2786,12 +2808,12 @@ pub fn apply(text: &str, edit: &EventEdit, zone: &TimeZone) -> Result<String, St
             // whole day, whose own default differs: written then, so that it stays what was said.
             // Unsaid, it stays unsaid: the new kind's own holds (review B6).
             let transp = b.busy != edit.busy || (b.all_day != edit.all_day && edit.busy.is_some());
-            Changed { pauses: pauses_changed, title: !same_field(&b.title, &edit.title), location, notes: !same_field(&b.notes, &edit.notes), rule: rule_changed, margins: b.margins != edit.margins, demands: b.demands != edit.demands, remind: crate::reminders::Remind::read(&b.remind) != crate::reminders::Remind::read(&edit.remind), geo, transp, end_form }
+            Changed { pauses: pauses_changed, title: !same_field(&b.title, &edit.title), location, notes: !same_field(&b.notes, &edit.notes), rule: rule_changed, margins: b.margins != edit.margins, demands: b.demands != edit.demands, remind: crate::reminders::Remind::read(&b.remind) != crate::reminders::Remind::read(&edit.remind), geo, transp, for_you: b.for_you != edit.for_you, end_form }
         }
         None => Changed::ALL,
     };
     // Nothing changed but how the form gives text back: nothing is written, not even the stamps (N2).
-    if before.is_some() && !times_changed && !rule_changed && !(changed.pauses || changed.title || changed.location || changed.notes || changed.margins || changed.demands || changed.remind || changed.geo || changed.transp) {
+    if before.is_some() && !times_changed && !rule_changed && !(changed.pauses || changed.title || changed.location || changed.notes || changed.margins || changed.demands || changed.remind || changed.geo || changed.transp || changed.for_you) {
         return Ok(text.to_string());
     }
     // Its place changed without a point: written with none.
@@ -2817,6 +2839,7 @@ pub fn apply(text: &str, edit: &EventEdit, zone: &TimeZone) -> Result<String, St
             || (changed.geo && name == "GEO")
             || (changed.pauses && name == crate::series::PAUSE_DURING)
             || (changed.transp && name == "TRANSP")
+            || (changed.for_you && name == crate::for_you::EVENT_LINE)
     };
     let source = lines::unfold(text);
     let mut out: Vec<String> = Vec::with_capacity(source.len() + 8);
@@ -5209,6 +5232,44 @@ mod tests {
         assert_eq!(own_answer(&theirs, &participants(&invited), &own), "needs-action");
         // An event of yours alone: nothing to answer.
         assert_eq!(own_answer(&Occurrence { with_others: false, organized: false, ..o.clone() }, &participants(&invited), &own), "");
+        let _ = std::fs::remove_dir_all(&calendar.dir);
+    }
+
+    /// An event that counts as time for you (13 December 2026): its own line
+    /// `X-SIOUL-FOR-YOU:TRUE`, Sioul's own, written only when said and taken
+    /// out when unsaid, the SEQUENCE left as it is (no revision of its
+    /// organizer's kind); read back by the form and by every reader of the
+    /// agenda; a new event takes it; a meeting with others is never written
+    /// (`may_change`): its mark lives in the person's own file (`own_time`).
+    #[test]
+    fn an_event_counts_as_time_for_you_by_its_own_line() {
+        crate::config::stand_ins_only();
+        let mine = review("SEQUENCE:2\r\n");
+        let mut edit = edit_of_text(&mine, &paris()).unwrap();
+        assert!(!edit.for_you);
+        edit.for_you = true;
+        let marked = apply(&mine, &edit, &paris()).unwrap();
+        assert!(marked.contains("X-SIOUL-FOR-YOU:TRUE\r\n") && marked.contains("SEQUENCE:2\r\n") && !marked.contains("SEQUENCE:3"), "{marked}");
+        assert!(edit_of_text(&marked, &paris()).unwrap().for_you, "read back");
+        assert_eq!(apply(&marked, &edit, &paris()).unwrap(), marked, "the same again: nothing written");
+        edit.for_you = false;
+        let unmarked = apply(&marked, &edit, &paris()).unwrap();
+        assert!(!unmarked.contains("X-SIOUL-FOR-YOU"), "{unmarked}");
+        let fresh = new_event(&EventEdit { title: "Guided meditation".into(), start: "2030-03-04T18:00".into(), end: "2030-03-04T18:45".into(), for_you: true, ..EventEdit::default() }, &paris()).unwrap();
+        assert!(fresh.contains("X-SIOUL-FOR-YOU:TRUE"));
+        // Every reader of the agenda: the occurrence says it; another client's case reads too.
+        let calendar = vdir::create(Kind::Calendars, vdir::LOCAL, "For you", None, &["VEVENT"]).unwrap();
+        let path = calendar.dir.join("meditation.ics");
+        std::fs::write(&path, marked.replace("X-SIOUL-FOR-YOU:TRUE", "X-SIOUL-FOR-YOU:true")).unwrap();
+        let read = file_occurrences_as(&path, &calendar, 1_793_000_000, 1_793_300_000, &TimeZone::UTC, &[]);
+        assert!(read.first().is_some_and(|o| o.for_you), "{read:?}");
+        // A meeting with others: never written, its mark kept in the person's own file.
+        let own = vec!["me@example.org".to_string()];
+        let meeting = review("SEQUENCE:3\r\nORGANIZER:mailto:boss@example.org\r\nATTENDEE:mailto:me@example.org\r\n");
+        let mut edit = edit_of_text(&meeting, &paris()).unwrap();
+        edit.for_you = true;
+        let written = apply(&meeting, &edit, &paris()).unwrap();
+        assert_eq!(may_change(&meeting, false, &own, Change::Write(&written)), Err(Refusal::WithOthers));
         let _ = std::fs::remove_dir_all(&calendar.dir);
     }
 

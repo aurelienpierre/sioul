@@ -187,6 +187,7 @@ mod github;
 // Google's mail signed in on Google's page (docs/google.md, "Mail").
 mod gmail;
 mod health;
+mod foryou;
 mod homecard;
 mod invoices;
 mod hours;
@@ -253,6 +254,8 @@ mod sites;
 mod siteview;
 mod spam;
 mod stars;
+// stagewatch: a step that lasts said in the log (sioul_core::stages).
+mod stagewatch;
 mod storage;
 mod steps;
 mod subscriptions;
@@ -1009,11 +1012,11 @@ pub unsafe extern "C" fn sioul_android_init(vm: *mut std::ffi::c_void, context: 
 /// off the window's thread, while the window's code is loaded (docs/store.md,
 /// "Threads"): what Sioul keeps of them is then in memory, and the window's
 /// thread is given it without decrypting anything. The window's own state
-/// (the tasks' view, the contacts' filter, the weather, do-not-disturb's),
+/// (the tasks' view, the contacts' filter, the weather and the air, do-not-disturb's),
 /// what now is for (the devices, the switch), the mailbox's kept view and the
 /// topics, the agenda's view and its questions.
 fn read_ahead() {
-    for path in [work::WorkState::path(), sioul_core::contactfilter::Filter::default_path(), backend::weather_cache(), sioul_core::config::state_dir().join("dnd.toml")] {
+    for path in [work::WorkState::path(), sioul_core::contactfilter::Filter::default_path(), backend::weather_cache(), backend::air_cache(), sioul_core::config::state_dir().join("dnd.toml")] {
         let _ = crate::files::read(&path);
     }
     let _ = dispatch::known();

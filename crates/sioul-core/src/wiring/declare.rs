@@ -25,8 +25,11 @@ use serde::Serialize;
 /// 2026): a budget's mail rule is a rule of the list that proposes its line
 /// (`PROPOSES`), which a Sioul of phase 9 keeps and never runs, and the
 /// budgets' mail rules are folded into the list once every device runs it
-/// (`migrate::fold_mail_rules`).
-pub const PHASE: u8 = 10;
+/// (`migrate::fold_mail_rules`). Phase 11 (14 December 2026): a letter is
+/// dealt with once the task made for it is done (a task's field `letter`,
+/// the action `letter/mark-done`, preset G.4 `letter-task-done`), which a
+/// Sioul of phase 10 does not know and never runs.
+pub const PHASE: u8 = 11;
 
 /// The mark of what is not planned at all: what the audit of 10 December
 /// 2026 left to the modules (automations/audit-presets.md). It was 9 until
@@ -679,6 +682,8 @@ const TASK: TypeDecl = TypeDecl {
         later("billable", PRESENT, 3),
         later("notes", WORDS, 3),
         later("supplies", PRESENT, 3),
+        // Made for a letter: a letter names it as its task (`letters::Letter::made_for`, `objects::tasks_here`).
+        later("letter", PRESENT, 11),
     ],
     actions: &[
         ActionDecl {
@@ -1244,6 +1249,21 @@ const LETTER: TypeDecl = TypeDecl {
             back: Some(super::filed::back_letter_project),
             records: &["letter-project"],
         },
+        // Dealt with (preset G.4): after a task done, the letters it was made for or is tied to,
+        // their status done as "Done, filed" writes it, their scans where they are.
+        ActionDecl {
+            id: "mark-done",
+            group: "self",
+            params: &[],
+            writes: Writes::Letter,
+            undo: true,
+            once: "rules-once-record",
+            refuses: &["rules-refused-no-letter", "rules-refused-no-papers", "rules-refused-write"],
+            phase: 11,
+            run: Some(super::filed::run_letter_done),
+            back: Some(super::filed::back_letter_done),
+            records: &["letter-done"],
+        },
     ],
 };
 
@@ -1547,6 +1567,8 @@ pub fn after(then_kind: &str, action: &str) -> &'static [&'static str] {
         // A letter's scan or a site's file kept as a paper; whom a paper is for, after the paper.
         ("paper", "keep") => &["letter", "site/offers-file"],
         ("paper", _) => &["paper"],
+        // A letter dealt with, after the task made for it is done (preset G.4).
+        ("letter", "mark-done") => &["task/is-done"],
         ("letter", _) => &["letter"],
         // A movement said the same as one planned, placed in a budget; a contract from a recurring payment.
         ("movement", "same" | "place") | ("contract", "make-from-payment") => &["movement"],
@@ -2001,6 +2023,8 @@ const PRESETS: &[PresetDecl] = &[
     // Away: an automatic reply to what is not a newsletter while your days off are under way. Off until you turn it on.
     PresetDecl { conditions: &[("moment", "is", &["days-off"]), ("kind", "is-not", &["newsletter"])], ..preset("away-reply", "A.20", ("message", "arrives"), ("message", "auto-reply"), 7) },
     PresetDecl { conditions: &[("supplies", "exists", &[])], ..preset("supplies-used", "B.1", ("task", "is-done"), ("supply", "take-out"), 5) },
+    // The task made for a letter done: the letter dealt with, off the Porch (14 December 2026). On until you turn it off.
+    PresetDecl { conditions: &[("letter", "exists", &[])], ..preset("letter-task-done", "G.4", ("task", "is-done"), ("letter", "mark-done"), 11) },
     PresetDecl { params: &[("list", "supplies.list")], ..preset("resupply-task", "B.2", ("supply", "runs-low"), ("supply", "resupply"), 5) },
     preset("repeating-task-next-turn", "B.3", ("task", "is-done"), ("task", "set-date"), NOT_PLANNED),
     preset("bigger-task-closes", "B.4", ("task", "is-done"), ("task", "mark-done"), 2),
@@ -2115,7 +2139,7 @@ pub fn old_switch(preset: &str) -> Option<&'static str> {
 /// Presets the rules' engine runs (`wiring::call` for calls, `engine` for
 /// the others): no module of their own; their switch and choices are theirs
 /// (`[presets.<id>]`), each on until you turn it off.
-pub const BY_ENGINE: &[&str] = &["missed-call-task", "call-closes-task", "payment-refused-task", "send-closes-task", "sign-in-joins-code", "site-notice-folds", "bounce-said", "paper-renewal-told", "contract-notice-told", "site-file-kept", "invoice-due-told", "supplies-used", "resupply-task", "away-reply"];
+pub const BY_ENGINE: &[&str] = &["missed-call-task", "call-closes-task", "payment-refused-task", "send-closes-task", "sign-in-joins-code", "site-notice-folds", "bounce-said", "paper-renewal-told", "contract-notice-told", "site-file-kept", "invoice-due-told", "supplies-used", "resupply-task", "away-reply", "letter-task-done"];
 
 /// Presets the engine runs that stay off until you turn them on (phase 4):
 /// a site's file kept as a paper skips the card that asks where it goes.
@@ -2470,6 +2494,7 @@ mod tests {
                 ("paper", "keep"),
                 ("paper", "set-for"),
                 ("letter", "tie-to-project"),
+                ("letter", "mark-done"),
                 ("contract", "make-from-payment"),
                 ("bookmark", "give-category"),
                 ("bookmark", "file-in-folder"),

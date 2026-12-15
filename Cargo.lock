@@ -4775,7 +4775,7 @@ dependencies = [
 
 [[package]]
 name = "sioul-app"
-version = "0.5.2"
+version = "0.5.4"
 dependencies = [
  "cc",
  "cxx",
@@ -4797,7 +4797,7 @@ dependencies = [
 
 [[package]]
 name = "sioul-cli"
-version = "0.5.2"
+version = "0.5.4"
 dependencies = [
  "base64 0.22.1",
  "clap",
@@ -4816,7 +4816,7 @@ dependencies = [
 
 [[package]]
 name = "sioul-core"
-version = "0.5.2"
+version = "0.5.4"
 dependencies = [
  "ammonia",
  "base64 0.22.1",
@@ -4864,7 +4864,7 @@ dependencies = [
 
 [[package]]
 name = "sioul-learn"
-version = "0.5.2"
+version = "0.5.4"
 dependencies = [
  "async-imap",
  "fasttext",
@@ -4882,7 +4882,7 @@ dependencies = [
 
 [[package]]
 name = "sioul-sync"
-version = "0.5.2"
+version = "0.5.4"
 dependencies = [
  "aes 0.8.4",
  "aes-gcm",

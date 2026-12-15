@@ -172,6 +172,7 @@
 //! - [`agendas`]: several agendas: whose each one is, when it reaches you, what you may do with it, which warn of overlaps.
 //! - [`agendamoves`]: a calendar or a task list emptied before it goes: what it holds, where its items may move, the copy a removal sets aside, put back.
 //! - [`agentwrites`]: what an AI agent changed, said in the window with Undo.
+//! - [`agentmail`]: what an AI agent asked of mail, done by the window as the person's own acts, with Undo.
 //! - [`appointments`]: a task made an appointment, an appointment made a task, as the person says.
 //! - [`vdir`]: address books and calendars on disk: one folder per collection, one file per item.
 //! - [`refused`]: what did not reach its server, item by item: one log for every synced type, its causes and its ways out.
@@ -199,6 +200,7 @@
 //! - [`sites`]: sites kept open in Sioul (a bank's secure mailbox, a chat), and what they notified.
 //! - [`presets`]: sites people commonly keep, offered when adding one.
 //! - [`weather`]: the weather at a place you chose, for the status line.
+//! - [`air`]: the air there, hour by hour, in a few calm words for cycling.
 //! - [`filelock`]: one writer at a time on a file that two parts of Sioul change.
 
 pub mod accounts;
@@ -209,7 +211,10 @@ pub mod agendamoves;
 pub mod anchors;
 #[cfg(test)]
 mod test_marks_tests;
+pub mod agentmail;
 pub mod agentwrites;
+// The air at the weather's place, for cycling (docs/weather.md).
+pub mod air;
 pub mod appointments;
 pub mod appnotes;
 pub mod areafilter;
@@ -275,12 +280,16 @@ pub mod titles;
 pub mod told;
 // Every thread named, so that the system's list of threads and the store's counts say whose each is.
 pub mod thread_names;
+// What a thread that may take long is doing, said in the log once a step lasts (a phone's alarm thread, 15 December 2026).
+pub mod stages;
 pub mod duplicates;
 pub mod einvoice;
 pub mod everywhere;
 pub mod exceptions;
 pub mod extensions;
 pub mod folders;
+pub mod forged;
+pub mod for_you;
 pub mod github;
 pub mod handed;
 pub mod headers;
