@@ -1911,6 +1911,7 @@ task-left-months = encore { $count } mois
 task-due = Pour le { $date } : { $left }
 task-date-asked = Date demandée : le { $date }
 task-waits-for = Attend : { $titles }
+task-waits-for-given-up = { $title }, abandonnée
 task-waits-until = Attend le { $date }
 task-steps-left = { $Countf } { $n ->
         [one] étape reste
@@ -2512,6 +2513,9 @@ task-step-later = Descendre
 task-waits-title = Attend
 task-waits-add = Attend… (le titre d’une tâche)
 task-waits-remove = Ne l’attend plus
+task-waits-given-up = abandonnée
+task-waits-give-up-too = Abandonner aussi
+task-waits-no-longer-needed = N’en a plus besoin
 task-waits-gap = Puis attendre
 task-waits-gap-help = Pour la prochaine attente ajoutée : cette tâche attend ce temps-là une fois l’autre faite (« la réponse arrive sous deux semaines », « deux mois de silence valent refus »). Les mois se comptent sur le calendrier. 0 : dès qu’elle est faite.
 task-waits-gap-days = { $n ->

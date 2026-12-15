@@ -1556,8 +1556,8 @@ msgstr "**Un tour sauté emporte ce qui l’attendait.** **Pas aujourd’hui** s
 
 #. item
 #: docs/guide/tasks.md:458
-msgid "**Given up for good**, a task holds what waits for it: that is no longer offered nor planned, until you give it up too or take the wait away."
-msgstr "**Abandonnée pour de bon**, une tâche retient ce qui l’attend : ce qui l’attend n’est plus proposé ni prévu, jusqu’à ce que vous l’abandonniez aussi ou retiriez l’attente."
+msgid "**Given up for good**, a task holds what waits for it: that is no longer offered nor planned. Its card says what it waits for was given up (\"Waits for: Run the washing machine, given up\"), with two buttons under that wait: **Give up too**, and **No longer needs it**, which takes the wait away."
+msgstr "**Abandonnée pour de bon**, une tâche retient ce qui l’attend : ce qui l’attend n’est plus proposé ni prévu. Sa fiche dit que ce qu’elle attend a été abandonné (« Attend : Lancer la lessive, abandonnée »), avec deux boutons sous cette attente : **Abandonner aussi**, et **N’en a plus besoin**, qui retire l’attente."
 
 #. item
 #: docs/guide/tasks.md:459

@@ -2072,34 +2072,63 @@ Panel {
                             Repeater {
                                 model: panel.detail ? panel.detail.waits_for : []
 
-                                delegate: RowLayout {
+                                delegate: ColumnLayout {
                                     id: wait
 
                                     required property var modelData
+                                    // Given up for good (TODO 15m): it holds this task, which says so and
+                                    // offers its two ways out instead of ×.
+                                    readonly property bool givenUp: (panel.detail.given_up || []).indexOf(wait.modelData[0]) >= 0
 
                                     Layout.fillWidth: true
-                                    spacing: 6
+                                    spacing: 2
 
-                                    Link {
+                                    RowLayout {
                                         Layout.fillWidth: true
-                                        theme: panel.theme
-                                        // Its gap beside it: "Send the letter · two weeks after it".
-                                        text: wait.modelData[2] ? wait.modelData[1] + " · " + wait.modelData[2] : wait.modelData[1]
-                                        wrapMode: Text.NoWrap
-                                        elide: Text.ElideRight
-                                        onActivated: panel.uid = wait.modelData[0]
+                                        spacing: 6
+
+                                        Link {
+                                            Layout.fillWidth: true
+                                            theme: panel.theme
+                                            // Its gap beside it: "Send the letter · two weeks after it"; given up: "Wash · given up".
+                                            text: [wait.modelData[1], wait.modelData[2], wait.givenUp ? panel.sioul.text("task-waits-given-up") : ""].filter(t => t !== "").join(" · ")
+                                            wrapMode: Text.NoWrap
+                                            elide: Text.ElideRight
+                                            onActivated: panel.uid = wait.modelData[0]
+                                        }
+                                        ToolButton {
+                                            visible: panel.canEdit && !wait.givenUp
+                                            text: "×"
+                                            Accessible.name: panel.sioul.text("task-waits-remove")
+                                            ToolTip.visible: hovered
+                                            ToolTip.text: panel.sioul.text("task-waits-remove")
+                                            onClicked: {
+                                                if (panel.fresh || panel.making)
+                                                    panel.waitFor(wait.modelData[0], wait.modelData[1], false, 0, 0)
+                                                else
+                                                    panel.sioul.setWaits(panel.uid, wait.modelData[0], false, 0, 0)
+                                            }
+                                        }
                                     }
-                                    ToolButton {
-                                        visible: panel.canEdit
-                                        text: "×"
-                                        Accessible.name: panel.sioul.text("task-waits-remove")
-                                        ToolTip.visible: hovered
-                                        ToolTip.text: panel.sioul.text("task-waits-remove")
-                                        onClicked: {
-                                            if (panel.fresh || panel.making)
-                                                panel.waitFor(wait.modelData[0], wait.modelData[1], false, 0, 0)
-                                            else
-                                                panel.sioul.setWaits(panel.uid, wait.modelData[0], false, 0, 0)
+                                    // « Abandonner aussi » gives this one up too, with Undo; « N'en a plus
+                                    // besoin » takes the wait away, as × does.
+                                    Flow {
+                                        objectName: "taskWaitGivenUp"
+                                        visible: wait.givenUp && panel.canEdit && !panel.fresh && !panel.making
+                                        Layout.fillWidth: true
+                                        spacing: 6
+
+                                        Button {
+                                            objectName: "taskWaitGiveUpToo"
+                                            flat: true
+                                            text: panel.sioul.text("task-waits-give-up-too")
+                                            onClicked: panel.giveUp()
+                                        }
+                                        Button {
+                                            objectName: "taskWaitNoLongerNeeded"
+                                            flat: true
+                                            text: panel.sioul.text("task-waits-no-longer-needed")
+                                            onClicked: panel.sioul.setWaits(panel.uid, wait.modelData[0], false, 0, 0)
                                         }
                                     }
                                 }

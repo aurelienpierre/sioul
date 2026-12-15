@@ -1889,6 +1889,7 @@ task-left-months = { $count } { $n ->
 task-due = By { $date }: { $left }
 task-date-asked = Date asked: { $date }
 task-waits-for = Waits for: { $titles }
+task-waits-for-given-up = { $title }, given up
 task-waits-until = Waits until { $date }
 task-steps-left = { $Count } of { $total } { $n ->
         [one] step left
@@ -2481,6 +2482,9 @@ task-step-later = Move down
 task-waits-title = Waits for
 task-waits-add = Waits for… (a task's title)
 task-waits-remove = No longer waits for it
+task-waits-given-up = given up
+task-waits-give-up-too = Give up too
+task-waits-no-longer-needed = No longer needs it
 task-waits-gap = Then wait
 task-waits-gap-help = For the next wait you add: this task waits that long after the other is done (“the answer comes within two weeks”, “two months' silence is a refusal”). Months are counted on the calendar. 0: as soon as it is done.
 task-waits-gap-days = { $n ->

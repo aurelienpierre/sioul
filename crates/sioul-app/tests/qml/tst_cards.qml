@@ -525,6 +525,11 @@ Item {
         function notNow(uid) { mock.calls.push({ what: "notNow", uid: uid }) }
         function notToday(uid) { mock.calls.push({ what: "notToday", uid: uid }) }
         function deleteTask(uid) { mock.calls.push({ what: "deleteTask", uid: uid }) }
+        // A wait taken away or written (« + Detail » ▸ Waits for): recorded.
+        function setWaits(uid, other, wait, gap, months) {
+            mock.calls.push({ what: "setWaits", uid: uid, other: other, wait: wait })
+            return ""
+        }
     }
 
     // The window, as the cards see it.
@@ -1612,6 +1617,33 @@ Item {
             wait(10)
             const line = root.find(panel, "taskBusyLine")
             verify(line !== null && line.visible && line.text === "Its time is not known yet.")
+        }
+
+        // A wait for a task given up for good (TODO 15m): its row says so, and × gives way to
+        // « Give up too » and « No longer needs it »: the first gives this task up, the second
+        // takes the wait away. A wait for a task not given up keeps × alone.
+        function test_a_wait_for_a_task_given_up() {
+            const host = makeHost()
+            host.show({ kind: "step", owner: "t1" })
+            wait(50)
+            const panel = host.taskPanel
+            panel.detail = Object.assign({}, panel.detail, { waits_for: [["t2", "Call the office", ""]], given_up: ["t2"] })
+            wait(20)
+            const ways = root.find(panel, "taskWaitGivenUp")
+            verify(ways !== null && ways.visible, "its two ways out")
+            mock.calls = []
+            root.find(panel, "taskWaitNoLongerNeeded").clicked()
+            const waits = mock.calls.filter(c => c.what === "setWaits")
+            compare(waits.length, 1, JSON.stringify(mock.calls))
+            compare(waits[0].uid + " " + waits[0].other + " " + waits[0].wait, "t1 t2 false")
+            root.find(panel, "taskWaitGiveUpToo").clicked()
+            const status = mock.calls.filter(c => c.what === "setTaskStatus")
+            compare(status.length, 1, JSON.stringify(mock.calls))
+            compare(status[0].uid + " " + status[0].status, "t1 cancelled")
+            panel.detail = Object.assign({}, panel.detail, { given_up: [] })
+            wait(20)
+            const none = root.find(panel, "taskWaitGivenUp")
+            verify(none === null || !none.visible, "not given up: × alone")
         }
 
         // Not negotiable (docs/tasks.md, "Not negotiable"): said in the editor of its date (the

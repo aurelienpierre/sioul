@@ -344,6 +344,12 @@ impl Context<'_> {
         self.task(uid).map(|t| t.title.clone()).unwrap_or_else(|| uid.to_string())
     }
 
+    /// Whether the task `uid` was given up for good (`turns::given_up`): what
+    /// waits for it is held, until it is given up too or no longer needs it.
+    fn given_up(&self, uid: &str) -> bool {
+        self.task(uid).is_some_and(crate::turns::given_up)
+    }
+
     fn project_title(&self, id: &str) -> String {
         self.projects.iter().find(|c| c.id == id).map_or_else(|| id.to_string(), |c| c.title.clone())
     }
@@ -606,7 +612,8 @@ pub fn card(cx: &Context, task: &Task) -> CardView {
     let waits = if planned.parked {
         cx.tr.text("pair-parked", None)
     } else if !planned.waits_for.is_empty() {
-        let titles: Vec<String> = planned.waits_for.iter().map(|u| cx.title(u)).collect();
+        // One given up for good says so: « Attend Lancer la lessive, abandonnée » (TODO 15m).
+        let titles: Vec<String> = planned.waits_for.iter().map(|u| if cx.given_up(u) { cx.say("task-waits-for-given-up", &[("title", cx.title(u))]) } else { cx.title(u) }).collect();
         cx.say("task-waits-for", &[("titles", titles.join(", "))])
     } else if let Some(day) = planned.not_before.filter(|d| *d > cx.today) {
         cx.say("task-waits-until", &[("date", cx.tr.day(day))])
@@ -1379,6 +1386,9 @@ pub struct DetailView {
     /// it", "" without one); what waits for it: (uid, title).
     pub waits_for: Vec<(String, String, String)>,
     pub frees: Vec<(String, String)>,
+    /// The UIDs among `waits_for` given up for good (`turns::given_up`): its
+    /// card offers « Give up too » and « No longer needs it » beside each.
+    pub given_up: Vec<String>,
     /// "Thursday 1 October: 25 minutes", newest first.
     pub sessions: Vec<String>,
     /// The time spent, as its card says it after its title, in grey (the
@@ -1547,7 +1557,7 @@ pub fn detail(cx: &Context, task: &Task, sessions: &[crate::timelog::Session], r
     // Its steps in their sequence, those done in their place: the order you gave them (`tasks::steps_of`).
     let steps: Vec<&Task> = crate::tasks::steps_of(cx.tasks, &task.uid).into_iter().filter(|t| t.status != Status::Cancelled).collect();
     let total: u32 = steps.iter().fold(0u32, |sum, t| sum.saturating_add(t.estimate));
-    let waits_for = cx.planned(&task.uid).map(|p| p.waits_for.iter().map(|u| (u.clone(), cx.title(u), gap_words(cx, wait_gap(cx, task, u)))).collect()).unwrap_or_default();
+    let waits_for: Vec<(String, String, String)> = cx.planned(&task.uid).map(|p| p.waits_for.iter().map(|u| (u.clone(), cx.title(u), gap_words(cx, wait_gap(cx, task, u)))).collect()).unwrap_or_default();
     let frees = cx.plan.items.values().filter(|p| p.waits_for.contains(&task.uid)).map(|p| (p.uid.clone(), cx.title(&p.uid))).collect();
     // Its time spent as the card says it after its title: read from every session, before
     // `sessions` below becomes the lines of the last eight.
@@ -1568,6 +1578,7 @@ pub fn detail(cx: &Context, task: &Task, sessions: &[crate::timelog::Session], r
         edit: TaskEdit::of(task),
         steps: steps.iter().map(|t| card(cx, t)).collect(),
         steps_total: if total > 0 && steps.len() > 1 { cx.say("task-steps-total", &[("estimate", estimate_text(cx.tr, total).to_lowercase())]) } else { String::new() },
+        given_up: waits_for.iter().map(|w| w.0.clone()).filter(|u| cx.given_up(u)).collect(),
         waits_for,
         frees,
         sessions,
@@ -2063,6 +2074,32 @@ mod tests {
         let cx = Context { filter: &Filter::default(), offices: Offices::always(), tasks: &tasks, plan: &plan, today, tr: &Translator::new("en"), projects: &[], spent: &BTreeMap::new(), stopped: &BTreeMap::new(), outings: &BTreeMap::new() };
         assert_eq!(gap_words(&cx, crate::tasks::Gap::minutes(1440)), "a day after it");
         assert_eq!(gap_words(&cx, crate::tasks::Gap::months(2)), "two months after it");
+    }
+
+    /// A task that waits for one given up for good says so on its card
+    /// (« Attend Lancer la lessive, abandonnée », TODO 15m), and its details
+    /// name that one, for « Give up too » and « No longer needs it »; one
+    /// set aside by its appointment is not given up.
+    #[test]
+    fn a_wait_for_a_task_given_up_says_so() {
+        let today: Date = "2026-03-02".parse().unwrap();
+        let wash = Task { status: Status::Cancelled, repeat: "daily".into(), ..task("wash", "Run the washing machine") };
+        let mut hang = task("hang", "Hang the laundry");
+        hang.relations.push(Relation { kind: "DEPENDS-ON".into(), uid: "wash".into(), gap: 0, months: 0 });
+        let aside = Task { status: Status::Cancelled, set_aside: "visit".into(), ..task("aside", "Find the card") };
+        let mut call = task("call", "Call the clinic");
+        call.relations.push(Relation { kind: "DEPENDS-ON".into(), uid: "aside".into(), gap: 0, months: 0 });
+        let tasks = vec![wash, hang, aside, call];
+        let plan = plan(&tasks, today, &Settings::default(), &BTreeMap::new(), &BTreeSet::new());
+        for (language, said) in [("en", "Waits for: Run the washing machine, given up"), ("fr", "Attend\u{202f}: Run the washing machine, abandonnée")] {
+            let tr = Translator::new(language);
+            let everything = Filter::default();
+            let cx = Context { filter: &everything, offices: Offices::always(), tasks: &tasks, plan: &plan, today, tr: &tr, projects: &[], spent: &BTreeMap::new(), stopped: &BTreeMap::new(), outings: &BTreeMap::new() };
+            let view = detail(&cx, &tasks[1], &[], &[]);
+            assert_eq!(view.card.waits, said, "{language}");
+            assert_eq!(view.given_up, ["wash"]);
+            assert!(detail(&cx, &tasks[3], &[], &[]).given_up.is_empty(), "set aside by its appointment: not given up");
+        }
     }
 
     /// Not negotiable on Now (docs/tasks.md, "Not negotiable"): on a foggy day,
