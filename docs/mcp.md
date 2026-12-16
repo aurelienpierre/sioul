@@ -209,6 +209,7 @@ The standing rule of 12 December 2026: an agent reads and writes every field of 
 | `hours` | read and written | Through the card's writer for hours; its open calls and outings ticked the first time. |
 | `kind` | read and written | "org" alone, as "This is an office, a shop or a practice". |
 | `persons` | read only | Written on the person's side (their cards). |
+| `changed` | read only | When the card was last changed, its REV as written; "" when it says none. Every write renews it. |
 | `other_lines` | read only | Kept byte for byte by every write. |
 
 #### A person's fields
@@ -322,6 +323,8 @@ The guard of these types is `crates/sioul-cli/src/mcp/tests/fields_kept.rs`; wha
 | `waiting_for` | read and written | What it waits for when none of its tasks says it; "" takes it out. |
 | `look_again` | read and written | A day, 2026-10-05; "" for none. |
 | `record` | read and written | Its main note: a path in the notes folder or a `sioul:note/` address, one open to agents; never a whole path nor a way out of the folder. |
+| `created` | read and written | When it was made: an instant, 2026-12-16T21:30:00Z, or a day; "" for a project made before Sioul kept it, never guessed. |
+| `changed` | read and written | When it last changed, as `created`; renewed by every write that changes the project, unless given. |
 | `id` | read only | Made from its title when it is added. |
 | `files` | read and written | `projects::set_files`. |
 | `routes` | read and written | `projects::set_routes`. |
