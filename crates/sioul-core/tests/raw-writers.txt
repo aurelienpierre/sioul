@@ -719,6 +719,10 @@ sioul-core/src/refused.rs	save	1	crate::filelock::replace(path, text.as_bytes())
 sioul-core/src/reminders.rs	claim	1	crate::files::OpenOptions::new()
 sioul-core/src/reminders.rs	forget_old	1	crate::files::remove_file(entry.path())
 sioul-core/src/reminders.rs	settle_waits	1	crate::files::write(&mark, "The waits ended before this Sioul first gathered reminders here: marked told, not told.\n")
+# sioul-core/src/reminders.rs: the watcher's own lock and the window's (`state/remind.lock`, `state/window.lock`: state, this device's own): no item.
+sioul-core/src/reminders.rs	take	1	crate::files::OpenOptions::new()
+sioul-core/src/reminders.rs	window_alive	1	crate::files::OpenOptions::new()
+sioul-core/src/reminders.rs	window_gone	1	crate::files::OpenOptions::new()
 
 # sioul-core/src/replies.rs: replies due, asked and read (the phone's): no item.
 sioul-core/src/replies.rs	write_due	2	crate::files::remove_file(&fresh)
