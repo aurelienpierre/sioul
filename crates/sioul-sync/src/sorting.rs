@@ -186,8 +186,8 @@ pub fn hold(state: &Path, account: &str) -> Hold {
     let Ok(file) = opened else { return Hold::Here(None) };
     match file.try_lock() {
         Ok(()) => Hold::Here(Some(file)),
-        Err(std::fs::TryLockError::WouldBlock) => Hold::Busy,
-        Err(std::fs::TryLockError::Error(_)) => Hold::Here(None),
+        Err(crate::files::TryLockError::WouldBlock) => Hold::Busy,
+        Err(crate::files::TryLockError::Error(_)) => Hold::Here(None),
     }
 }
 
