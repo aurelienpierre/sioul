@@ -618,7 +618,7 @@ fn act(f: &mut Fixture, dice: &mut Dice, step: usize) -> Step {
             let (a, b) = (dice.below(f.tasks.len()), dice.below(f.tasks.len()));
             let uid = f.tasks[b].uid.clone();
             let kind = ["PARENT", "DEPENDS-ON", "SIBLING"][dice.below(3)];
-            f.tasks[a].relations.push(Relation { kind: kind.into(), uid, gap: 0, months: 0 });
+            f.tasks[a].relations.push(Relation { kind: kind.into(), uid, gap: 0, months: 0, ..Default::default() });
             out.said = "a task made a step or a wait".into();
         }
         6 => {
@@ -626,7 +626,7 @@ fn act(f: &mut Fixture, dice: &mut Dice, step: usize) -> Step {
             let mut event = EventRef { uid: uid.clone(), summary: format!("Event {step}"), start: NOV_2 + step as i64 * 600, key: format!("/stand-in/cal/{uid}.ics"), ..EventRef::default() };
             match dice.below(3) {
                 // A stand-in for another event, as a child's agenda has.
-                0 if !f.events.is_empty() => event.related.push(Relation { kind: "PARENT".into(), uid: f.events[dice.below(f.events.len())].uid.clone(), gap: 0, months: 0 }),
+                0 if !f.events.is_empty() => event.related.push(Relation { kind: "PARENT".into(), uid: f.events[dice.below(f.events.len())].uid.clone(), gap: 0, months: 0, ..Default::default() }),
                 // An appointment a task prepares.
                 1 if !f.tasks.is_empty() => event.links.push(link(format!("uid:{}", f.tasks[dice.below(f.tasks.len())].uid), crate::pairs::PREPARATION)),
                 _ => event.people.push("sam@example.org".into()),
