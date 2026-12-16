@@ -779,6 +779,10 @@ pub fn add_task(s: &Session, args: &Args) -> Result<Answer, String> {
     if let Some(day) = asked.optional_on {
         text = tasks::set_optional_on(&text, day, &now)?;
     }
+    // A new task is tied to no appointment: a window has nothing to count from (a record read given back says "").
+    if asked.window_from.as_deref().is_some_and(|w| !w.is_empty()) || asked.window_by.as_deref().is_some_and(|w| !w.is_empty()) {
+        return Err("A new task is tied to no appointment: tie it (attach_to_event), then give its window with update_task.".into());
+    }
     // A turn's self-care or chore and its version (`fields.meaning_on`, `fields.long_on`), as the card's pills write them.
     if let Some(said) = asked.meaning_on {
         let (day, meaning) = said.unwrap_or((now.date(), tasks::Meaning::Unsaid));

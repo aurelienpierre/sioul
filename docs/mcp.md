@@ -123,6 +123,9 @@ The standing rule of 12 December 2026: an agent reads and writes every field of 
 | `occurrence` | read only | The pairing's. |
 | `due_written` | read only | The pairing's. |
 | `after_appointment` | read only | The pairing's. |
+| `appointment_from` | read and written | From when it can be done, relative to its appointment: `START`, `END`, or a day from the appointment's own and an hour (`-P1D@1900` the day before at 19:00); `""` unsaid. On its anchor line (`X-SIOUL-ANCHOR;FROM=…`); its start (DTSTART) is written from it and follows the appointment's time (`pairs::set_window`). Refused for a task tied to nothing, and on a new task. |
+| `appointment_by` | read and written | By when it is done, as `appointment_from` (`P0D@1000` the same day at 10:00); `""` unsaid, by the appointment's start. Its date asked (DUE) is written from it. A window that closes before it opens is refused. |
+| `template` | read only | The template it is a turn of (`X-SIOUL-TEMPLATE`), written once by the rule « Avant chaque fois » ([rules.md](rules.md)). |
 | `set_aside` | read only | The pairing's. |
 | `brought_back` | read only | The pairing's. |
 | `set_aside_end` | read only | The pairing's. |
