@@ -1819,6 +1819,10 @@ fn large_settling_ms() -> i64 {
 /// `known` is taken from there, not read. What could not be read is unknown,
 /// its last look kept: nothing of it is taken out elsewhere.
 fn gather(stores: &[Store], known: &BTreeMap<String, Stat>, look: &Look) -> Found {
+    // One pass over every store (`files::Pass`): each sealed folder's list asked of the disk
+    // once, where each file was asked three times for its listing and again for its time
+    // (perf, 16 December 2026: some 11 000 stats at each of the first exchanges).
+    let pass = crate::files::Pass::new();
     let mut found = Found::default();
     for store in stores {
         if !(look.reads)(store) {
@@ -1856,7 +1860,7 @@ fn gather(stores: &[Store], known: &BTreeMap<String, Stat>, look: &Look) -> Foun
                     all.insert(store.path.clone(), listed);
                 }
             } else {
-                list_files(&store.path, &store.path, store.skip, &mut files);
+                list_files_in(&store.path, &store.path, store.skip, &mut files, &pass);
             }
             // A store of a folder's top alone (`Store::flat`): never a file below it, and only
             // the list and the letters' texts there (review S33).
@@ -1865,13 +1869,13 @@ fn gather(stores: &[Store], known: &BTreeMap<String, Stat>, look: &Look) -> Foun
                 carried.retain(|(relative, _)| flat_own(relative));
             }
             for (relative, path) in files {
-                read_file(store, &format!("{}{relative}", store.name), &path, known, look, &mut found);
+                read_file(store, &format!("{}{relative}", store.name), &path, known, look, &mut found, &pass);
             }
             for (relative, path) in carried {
-                carry_file(store, &format!("{}{relative}", store.name), &path, known, look, &mut found);
+                carry_file(store, &format!("{}{relative}", store.name), &path, known, look, &mut found, &pass);
             }
         } else if store.path.present_file() {
-            read_file(store, &store.name, &store.path, known, look, &mut found);
+            read_file(store, &store.name, &store.path, known, look, &mut found, &pass);
         } else if !matches!(store.shape, Shape::Whole | Shape::Files) {
             // A settings file not there is not a file emptied; a file whole or
             // sealed apart not there is none yet (the spam filter's table before a training).
@@ -1883,22 +1887,29 @@ fn gather(stores: &[Store], known: &BTreeMap<String, Stat>, look: &Look) -> Foun
     found.files.extend(carried);
     // The logs of lines kept (`LINES`) that are no longer there, forgotten.
     if let Ok(mut all) = LINES.lock() {
-        all.retain(|path, _| path.present() || !stores.iter().any(|s| matches!(s.shape, Shape::Lines) && path.starts_with(&s.path)));
+        all.retain(|path, _| pass.exists(path) || !stores.iter().any(|s| matches!(s.shape, Shape::Lines) && path.starts_with(&s.path)));
     }
     found
 }
 
 /// Every file below a folder, by its path from it with `/`; temporary and hidden files left out.
 fn list_files(root: &Path, dir: &Path, skip: &[&str], out: &mut Vec<(String, PathBuf)>) {
-    let Ok(entries) = crate::files::read_dir(dir) else { return };
+    list_files_in(root, dir, skip, out, &crate::files::Pass::new());
+}
+
+/// `list_files`, in a pass (`files::Pass`): a folder listed says what each
+/// entry is, a link alone followed.
+fn list_files_in(root: &Path, dir: &Path, skip: &[&str], out: &mut Vec<(String, PathBuf)>, pass: &crate::files::Pass) {
+    let Ok(entries) = pass.read_dir(dir) else { return };
     for entry in entries.filter_map(Result::ok) {
         let name = entry.file_name().to_string_lossy().to_string();
         if name.starts_with('.') || name.ends_with(".new") || name.ends_with(".tmp") || name.ends_with('~') || skip.contains(&name.as_str()) {
             continue;
         }
         let path = entry.path();
-        if path.present_dir() {
-            list_files(root, &path, skip, out);
+        let folder = entry.file_type().is_ok_and(|t| if t.is_symlink() { pass.is_dir(&path) } else { t.is_dir() });
+        if folder {
+            list_files_in(root, &path, skip, out, pass);
         } else if let Ok(relative) = path.strip_prefix(root) {
             out.push((relative.components().map(|c| c.as_os_str().to_string_lossy()).collect::<Vec<_>>().join("/"), path));
         }
@@ -2162,10 +2173,10 @@ fn value_hash(key: &str, value: &str) -> String {
 /// `read_file` takes one of the same size and time, without asking the
 /// disk; one read within its settling, or a large one changing, is read as
 /// any (`read_file`).
-fn carry_file(store: &Store, file: &str, path: &Path, known: &BTreeMap<String, Stat>, look: &Look, found: &mut Found) {
+fn carry_file(store: &Store, file: &str, path: &Path, known: &BTreeMap<String, Stat>, look: &Look, found: &mut Found, pass: &crate::files::Pass) {
     let settled = |s: &&Stat| s.seen == 0 || (s.modified / 1_000_000) as i64 + settling_ms() < s.seen;
     let Some(stat) = known.get(file).filter(settled).filter(|_| !look.changing.contains_key(file)) else {
-        return read_file(store, file, path, known, look, found);
+        return read_file(store, file, path, known, look, found, pass);
     };
     found.changed.insert(file.to_string(), (stat.modified / 1_000_000) as i64);
     for (entry, h) in &stat.entries {
@@ -2229,8 +2240,8 @@ fn note_stamp(path: &Path, stamp: FileStamp, clock: i64, seen: i64, fresh: bool)
     }
 }
 
-fn read_file(store: &Store, file: &str, path: &Path, known: &BTreeMap<String, Stat>, look: &Look, found: &mut Found) {
-    let Ok(meta) = crate::files::metadata(path) else {
+fn read_file(store: &Store, file: &str, path: &Path, known: &BTreeMap<String, Stat>, look: &Look, found: &mut Found, pass: &crate::files::Pass) {
+    let Ok(meta) = pass.metadata(path) else {
         found.unknown.insert(file.to_string());
         return;
     };
@@ -11936,6 +11947,36 @@ pub fn sealed(folder: &Path) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The exchange's listing of a store in one pass names the same files as
+    /// before: those below every folder, a folder reached through a link
+    /// followed, hidden and temporary files left out (perf, 16 December 2026:
+    /// each entry was asked of the disk for its kind before).
+    #[test]
+    fn a_store_s_files_are_listed_from_the_folders_entries() {
+        let base = std::env::temp_dir().join(format!("sioul-list-files-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let root = base.join("store");
+        std::fs::create_dir_all(root.join("a/b")).unwrap();
+        std::fs::create_dir_all(base.join("elsewhere")).unwrap();
+        for (path, text) in [("one.ics", "1"), ("a/two.ics", "2"), ("a/b/three.ics", "3"), (".hidden", "h"), ("a/four.tmp", "t")] {
+            std::fs::write(root.join(path), text).unwrap();
+        }
+        std::fs::write(base.join("elsewhere/five.ics"), "5").unwrap();
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(base.join("elsewhere"), root.join("linked")).unwrap();
+        let mut files = Vec::new();
+        list_files(&root, &root, &[], &mut files);
+        let mut names: Vec<String> = files.into_iter().map(|(relative, _)| relative).collect();
+        names.sort();
+        let mut wanted = vec!["a/b/three.ics", "a/two.ics", "one.ics"];
+        if cfg!(unix) {
+            wanted.push("linked/five.ics");
+        }
+        wanted.sort_unstable();
+        assert_eq!(names, wanted);
+        let _ = std::fs::remove_dir_all(&base);
+    }
 
     /// What this device sealed, read with the whole memory, answers the
     /// send's ask while `files.json` is still that file: never a second read
