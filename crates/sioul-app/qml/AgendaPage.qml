@@ -35,7 +35,9 @@ Item {
     // left out (15 December 2026: a turn shows at once, from what the page holds; Sioul writes
     // it on a thread of its own and the days follow). A turn the JSON says already is dropped.
     property var turnedNow: ({})
-    onAgendaTextChanged: page.turnedNow = page.settledTurns(page.turnedNow, page.shown.filter)
+    // Settled once the JSON is read (`shown`), never on its raw text: read there, `shown` could
+    // still be the JSON before it, and a turn it now says stayed kept (CI of 1fada6311).
+    onShownChanged: page.turnedNow = page.settledTurns(page.turnedNow, page.shown ? page.shown.filter : null)
 
     // `turns` less those `filter` (the JSON's `agenda::FilterShown`) already says.
     function settledTurns(turns, filter) {
