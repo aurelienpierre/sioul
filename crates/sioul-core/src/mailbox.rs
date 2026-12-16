@@ -1646,6 +1646,41 @@ mod tests {
         assert_eq!((porch.lane, porch.reasons.last().cloned()), (crate::porch::Lane::Forged, verdict));
     }
 
+    /// Question 29 of the mail rows' design (16 December 2026): a check of
+    /// Sioul's made long after a message arrived keeps its passes alone
+    /// (`trust::late_stamp`), so old mail whose key is gone stays in All,
+    /// never marked forged; a failure found on arrival stays, under Spam; a
+    /// late check that passes raises it.
+    #[test]
+    fn a_late_check_never_makes_old_mail_usurped() {
+        let mut stand = Stand::new("late-checks");
+        let own = "sioul-0123456789ab.invalid";
+        stand.addresses[0].trusted.insert(0, own.into());
+        // The page shows what the stamps say; when they were made is the stamps' own word.
+        let at = NOW - 3600;
+        let late = format!("Authentication-Results: {own} {};\r\n\tnone\r\n", crate::trust::LATE_COMMENT);
+        let provider = "Authentication-Results: mx.example.org; spf=pass smtp.mailfrom=letters.example; dkim=pass header.d=letters.example; dmarc=pass header.from=letters.example policy.dmarc=reject\r\n";
+        let arrival_failed = format!("Authentication-Results: {own};\r\n\tspf=fail smtp.mailfrom=letters.example;\r\n\tdmarc=fail header.from=letters.example policy.dmarc=reject\r\n");
+        let late_passed = format!("Authentication-Results: {own} {};\r\n\tdkim=pass header.d=letters.example;\r\n\tdmarc=pass header.from=letters.example\r\n", crate::trust::LATE_COMMENT);
+        let from = "Letters <news@letters.example>";
+        stand.put(0, "INBOX", 1, "old@letters.example", from, "noa@work.example.org", "Old, the provider vouched", at, at, "", &format!("{late}{provider}"), "Hello.");
+        stand.put(0, "INBOX", 2, "older@letters.example", from, "noa@work.example.org", "Old, nothing proves", at - 60, at - 60, "", &late, "Hello.");
+        stand.put(0, "INBOX", 3, "forged@letters.example", from, "noa@work.example.org", "Failed on arrival", at - 120, at - 120, "", &format!("{late}{arrival_failed}"), "Hello.");
+        stand.put(0, "INBOX", 4, "raised@letters.example", from, "noa@work.example.org", "Passed later", at - 180, at - 180, "", &format!("{late_passed}{arrival_failed}"), "Hello.");
+        let world = World { words: crate::words::Words::builtin(), ..world_at(crate::areas::Time::Work, "", "") };
+        let all = stand.page(&world, &Ask::default(), &BTreeSet::new());
+        assert_eq!(subjects(&all), ["Old, the provider vouched", "Old, nothing proves", "Passed later"]);
+        for subject in subjects(&all) {
+            let row = row(&all, subject);
+            assert!(row.trust_level != "forged" && row.flag != "forged", "{subject}: {} {}", row.trust_level, row.flag);
+        }
+        assert_eq!(row(&all, "Old, the provider vouched").trust_level, "verified");
+        assert_eq!(row(&all, "Passed later").trust_level, "verified");
+        let spam = stand.page(&world, &Ask { chip: Chip::Spam, ..Ask::default() }, &BTreeSet::new());
+        assert_eq!(subjects(&spam), ["Failed on arrival"]);
+        assert_eq!(row(&spam, "Failed on arrival").trust_level, "forged");
+    }
+
     /// Proven mail from someone you deal with (part 2 of 4 November 2026):
     /// your provider's flag alone never makes it spam, it shows marked; in
     /// the Junk folder it shows among your mail, marked, as the matrix's row

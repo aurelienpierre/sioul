@@ -751,6 +751,80 @@ mod tests {
         }
     }
 
+    /// What the stamps on top of a stored message say, judged as the Porch judges a sender.
+    fn judged_raw(raw: &[u8], id: &str) -> sioul_core::trust::Trust {
+        let results = sioul_core::trust::read_auth_results(&RawHeaders::parse(raw), &[id.to_string()]);
+        sioul_core::trust::judge_sender(results.as_ref(), None, Some("notif.post.example")).0
+    }
+
+    /// Question 29 of the mail rows' design (16 December 2026): a message
+    /// checked a year after it came, its key gone and its server out of its
+    /// domain's SPF, keeps its passes alone and is never forged; the same
+    /// checks the day it came find it forged, checking it again late keeps
+    /// that, and a late check that passes raises it.
+    #[tokio::test]
+    async fn a_late_check_never_forges_old_mail() {
+        use sioul_core::trust::{LATE_COMMENT, Trust, own_stamps};
+        sioul_core::config::stand_ins_only();
+        let verifier = Verifier::new().expect("a verifier");
+        let id = verifier.id.clone();
+        let message = delivered(&signed_notice("Your letter was posted.", false), "", false);
+        let arrived = sioul_core::trust::arrived_at(&RawHeaders::parse(&message)).expect("its provider's line");
+        let year = 365 * 86_400;
+        let gone = stand_in_dns("v=spf1 -all");
+        gone.txt.insert("s1._domainkey.notif.post.example.".into(), Txt::Error(mail_auth::Error::Dns(DnsError::RecordNotFound(mail_auth::hickory_resolver::proto::op::ResponseCode::NXDomain))), Instant::now());
+        // A year on: its passes alone, said late.
+        let late = verifier.stamp_with(&message, arrived + year, &gone).await;
+        let stamp = String::from_utf8_lossy(&late[..late.len() - message.len()]).to_string();
+        assert!(stamp.contains(LATE_COMMENT) && !stamp.contains("fail") && !stamp.contains("permerror"), "{stamp}");
+        assert_eq!(judged_raw(&late, &id), Trust::Unverified, "old mail is never forged: {stamp}");
+        assert!(verifier.stamped(&late), "stamped: not checked again at each start");
+        // The day it came, the same answers: forged, as it should be.
+        let arrival = verifier.stamp_with(&message, arrived + 3600, &gone).await;
+        assert!(String::from_utf8_lossy(&arrival).contains("dmarc=fail"));
+        assert_eq!(judged_raw(&arrival, &id), Trust::Forged);
+        // Checked again a year on, the key still gone: the arrival's failure stays, below.
+        let (again, _) = verifier.restamp_with(&arrival, arrived + year, &gone).await.expect("checked");
+        assert!(again.ends_with(&arrival), "the arrival stamp stays below the late one");
+        assert_eq!(own_stamps(&again, &id).0.len(), 2);
+        assert_eq!(judged_raw(&again, &id), Trust::Forged, "a failure at arrival stays a failure");
+        // Checked again a year on, the key back: a pass raises it.
+        let (raised, header) = verifier.restamp_with(&again, arrived + year, &stand_in_dns("v=spf1 -all")).await.expect("checked");
+        assert!(header.contains("dkim=pass") && header.contains("dmarc=pass"), "{header}");
+        assert_eq!(own_stamps(&raised, &id).0.len(), 2, "one late stamp, the arrival's below: {}", String::from_utf8_lossy(&raised));
+        assert_eq!(judged_raw(&raised, &id), Trust::Verified);
+        // Within the window, a check made again replaces the stamps.
+        let (fresh, _) = verifier.restamp_with(&raised, arrived + 7200, &gone).await.expect("checked");
+        assert_eq!(own_stamps(&fresh, &id).0.len(), 1);
+        assert!(fresh.ends_with(&message));
+        assert_eq!(judged_raw(&fresh, &id), Trust::Forged);
+    }
+
+    /// Stamps an earlier Sioul wrote late, softened once per folder, in place.
+    #[test]
+    fn stamps_written_late_before_are_softened_in_place_once() {
+        sioul_core::config::stand_ins_only();
+        let verifier = Verifier::new().expect("a verifier");
+        let message = delivered(&signed_notice("Your letter was posted.", false), "", false);
+        let arrived = sioul_core::trust::arrived_at(&RawHeaders::parse(&message)).unwrap();
+        let stamp = format!("Authentication-Results: {};\r\n\tdkim=permerror header.d=notif.post.example;\r\n\tspf=fail smtp.mailfrom=notif.post.example;\r\n\tdmarc=fail header.from=notif.post.example policy.dmarc=reject\r\n", verifier.id);
+        let raw = [stamp.as_bytes(), &message[..]].concat();
+        let root = sioul_core::config::data_dir().join(format!("soften-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("cur")).unwrap();
+        // Fetched a year after it came (a first sync of old mail), and the day it came.
+        let old = root.join("cur").join(format!("{}.U7-1.sioul{}2,S", arrived + 365 * 86_400, sioul_core::maildir::INFO));
+        let fresh = root.join("cur").join(format!("{}.U7-2.sioul{}2,S", arrived + 60, sioul_core::maildir::INFO));
+        std::fs::write(&old, &raw).unwrap();
+        std::fs::write(&fresh, &raw).unwrap();
+        let written = super::soften_late(&root, &verifier.id);
+        assert_eq!(written, vec![old.clone()]);
+        assert_ne!(judged_raw(&std::fs::read(&old).unwrap(), &verifier.id), sioul_core::trust::Trust::Forged);
+        assert_eq!(std::fs::read(&fresh).unwrap(), raw, "checked as it came: its failures stay");
+        assert!(super::soften_late(&root, &verifier.id).is_empty(), "nothing left to soften");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
     /// Stored mail checked again once for its provider's tag (the migration):
     /// a stamp that said dkim=fail on a tagged, marked message is written again
     /// in place, its name and time kept; a folder done is not looked at again.
