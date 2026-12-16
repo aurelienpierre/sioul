@@ -4881,8 +4881,16 @@ impl Memory {
             Some(memory) if memory.computer == computer => Memory { saved: text.unwrap_or_default(), ..memory },
             _ => Memory { computer: computer.to_string(), round: 1, ..Memory::default() },
         };
+        // Its stamp before it is read: what this device sealed, as read here, answers the send's
+        // ask (`own_sealed`) while the file is still this one, rather than a second read of it.
+        let sealed_stamp = stamp_at(&sealed_path(path));
         match crate::files::read_to_string(sealed_path(path)).ok().and_then(|t| serde_json::from_str::<Sealed>(&t).ok()).filter(|s| s.computer == computer) {
             Some(sealed) => {
+                if sealed_stamp.is_some()
+                    && let Ok(mut mine) = MINE.lock()
+                {
+                    mine.insert(path.to_path_buf(), (sealed_stamp, computer.to_string(), sealed.mine.iter().map(|(name, (_, size))| (name.clone(), *size)).collect()));
+                }
                 // An older Sioul's times, kept in this file then.
                 memory.checked = memory.checked.max(sealed.checked);
                 memory.tidied = memory.tidied.max(sealed.tidied);
@@ -11928,6 +11936,31 @@ pub fn sealed(folder: &Path) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// What this device sealed, read with the whole memory, answers the
+    /// send's ask while `files.json` is still that file: never a second read
+    /// of it (perf, 16 December 2026: 9.5 MB read again by the send after an
+    /// exchange that could not save, and so kept nothing).
+    #[test]
+    fn what_this_device_sealed_is_known_from_the_memory_read_whole() {
+        let base = std::env::temp_dir().join(format!("sioul-mine-read-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&base).unwrap();
+        let memory = base.join("memory.json");
+        std::fs::write(&memory, serde_json::to_string(&Memory { computer: "desk".into(), ..Memory::default() }).unwrap()).unwrap();
+        let sealed = Sealed { computer: "desk".into(), mine: [("0a".repeat(32), (1, 42))].into_iter().collect(), ..Sealed::default() };
+        std::fs::write(sealed_path(&memory), serde_json::to_string(&sealed).unwrap()).unwrap();
+        MINE.lock().unwrap().remove(&memory);
+        let _ = Memory::read_all(&memory, "desk");
+        let known = MINE.lock().unwrap().get(&memory).cloned().expect("kept as read");
+        assert_eq!(known.0, stamp_at(&sealed_path(&memory)), "with the file's stamp");
+        assert_eq!(own_sealed(&memory, "desk"), [("0a".repeat(32), 42)].into_iter().collect());
+        // Another device's memory: nothing of it said as this one's.
+        MINE.lock().unwrap().remove(&memory);
+        let _ = Memory::read_all(&memory, "phone");
+        assert!(!MINE.lock().unwrap().contains_key(&memory));
+        let _ = std::fs::remove_dir_all(&base);
+    }
 
     /// This device's name is made once, whoever reads it first: threads
     /// reading it at the same moment on a fresh install take the same
