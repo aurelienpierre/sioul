@@ -643,3 +643,13 @@ fn a_restored_start_and_quiet_updates_make_nothing_again() {
     let (from_old, _) = old.refresh(&place.config, &Told::default(), &BTreeSet::new());
     place.same(&from_old, "from a copy without the notes made");
 }
+
+/// The safety floor is long where the system tells of other programs'
+/// changes, and a minute elsewhere (perf, 16 December 2026: the notes'
+/// folder stamped whole each minute at rest, with a watch on it).
+#[test]
+fn every_file_is_looked_at_often_only_where_no_watch_hears_changes() {
+    let watched = cfg!(any(target_os = "linux", target_os = "android"));
+    assert_eq!(LOOK_EVERY >= std::time::Duration::from_secs(600), watched);
+    assert!(LOOK_EVERY >= std::time::Duration::from_secs(60));
+}

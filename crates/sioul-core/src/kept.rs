@@ -66,7 +66,13 @@ pub const BOUND: usize = 512;
 
 /// Every file is looked at by its stamp at least this often, said or not:
 /// what a writer forgot to say, or a program no watch hears, shows within it.
-pub const LOOK_EVERY: Duration = Duration::from_secs(60);
+/// Ten minutes where the system tells of other programs' changes (inotify on
+/// Linux and Android: the window's `changes::watch` hears the notes, this
+/// device's calendars, the stamps the command line and the agents' server
+/// leave), a minute elsewhere (where the window looks at everything at each
+/// update anyway). Until 16 December 2026 a minute everywhere: some 2 000
+/// files stamped each minute at rest, the notes' half a second of it.
+pub const LOOK_EVERY: Duration = if cfg!(any(target_os = "linux", target_os = "android")) { Duration::from_secs(600) } else { Duration::from_secs(60) };
 
 /// The Porch's checks are kept at most this long across readings: what they
 /// say of a message may change with the time (`porch::Gate`).
