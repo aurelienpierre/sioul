@@ -2554,6 +2554,42 @@ Item {
             editor.close()
         }
 
+        // The date asked and its hour on one line where the window has room, however narrow the
+        // card (16 December 2026); kept inside the window. With no date, its field shows its form,
+        // never a date of its own.
+        function test_the_date_and_its_hour_share_a_line() {
+            const host = makeHost()
+            host.show({ kind: "step", owner: "t5" })
+            wait(50)
+            const panel = host.taskPanel
+            const editor = panel.menu("when")
+            editor.ask(root.find(panel, "taskWhen"))
+            wait(50)
+            const hour = root.find(editor.contentItem, "taskDueHour")
+            const back = root.find(editor.contentItem, "taskNoHourLabel")
+            const day = root.all(editor.contentItem, c => c.objectName === "dateText")[0]
+            const top = item => item.mapToItem(editor.contentItem, 0, 0).y
+            verify(editor.width > panel.width - 2 * panel.pad || editor.width >= editor.dayLine, "as wide as its line: " + editor.width)
+            compare(top(hour), top(day), "the hour beside the day")
+            compare(top(back), top(day), "and its word")
+            const right = editor.contentItem.mapToItem(null, editor.contentItem.width, 0).x
+            verify(right <= panel.Window.width + 0.5, "inside the window: " + right)
+            editor.close()
+            // No date asked: an empty field, its form as a hint.
+            host.show({ kind: "step", owner: "t3" })
+            wait(50)
+            const empty = panel.menu("when")
+            empty.ask(root.find(panel, "taskWhen"))
+            wait(50)
+            const fields = root.all(empty.contentItem, c => c.objectName === "dateText")
+            verify(fields.length >= 2)
+            for (const field of fields) {
+                compare(field.text.replace(/[-_ ]/g, ""), "", "no date of its own")
+                compare(field.placeholderText, "date-format-hint")
+            }
+            empty.close()
+        }
+
         // A date before the start: said by the card as its other errors, the hour typed still there.
         function test_a_date_asked_before_its_start_is_said() {
             const host = makeHost()

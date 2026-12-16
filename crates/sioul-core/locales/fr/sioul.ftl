@@ -14863,6 +14863,7 @@ notes-kept-empty = Notes gardées : un champ vide ne les remplace jamais.
 task-categories-taken = Catégories retirées : { $what }.
 card-notes-read = Revenir à la lecture
 card-notes-edit = Modifier les notes
+date-format-hint = AAAA-MM-JJ
 project-cannot-delete = Un projet se ferme ou s’archive depuis son menu (⋯) ; il ne se supprime pas.
 budget-delete-where = Un budget se retire depuis son formulaire (Modifier).
 ui-actions-cannot-delete = Ceci ne peut pas être supprimé ici.
