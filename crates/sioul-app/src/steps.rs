@@ -1001,11 +1001,13 @@ fn step(hours: &crate::hours::Hours, reason: &str) -> serde_json::Value {
 /// Java's step (StepService, on its worker thread, the phone kept awake).
 ///
 /// # Safety
+/// `hours` is null or the handle `sioul_hours_new` gave this process.
 /// `reason` is null or a zero-terminated text valid for the call.
 // SAFETY: no other symbol of the program has this name.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn sioul_steps_step(reason: *const std::ffi::c_char) -> *mut std::ffi::c_char {
-    let hours = crate::hours::Hours::default();
+pub unsafe extern "C" fn sioul_steps_step(hours: *const std::ffi::c_void, reason: *const std::ffi::c_char) -> *mut std::ffi::c_char {
+    // SAFETY: `hours` is null or the handle `sioul_hours_new` gave this process, alive while it runs (Java's `SioulApp` keeps it).
+    let hours = unsafe { crate::hours::handed(hours) };
     // SAFETY: `reason` is not null here, and a C string valid for the call, as this function's contract says.
     let reason = if reason.is_null() { String::new() } else { unsafe { std::ffi::CStr::from_ptr(reason) }.to_string_lossy().to_string() };
     let answer = std::panic::catch_unwind(|| step(&hours, &reason)).unwrap_or_else(|_| serde_json::json!({ "next": STEP_AWAKE }));
@@ -1017,10 +1019,14 @@ pub unsafe extern "C" fn sioul_steps_step(reason: *const std::ffi::c_char) -> *m
 /// Java's): `note`. A press of the card's calls' buttons shows at once, since
 /// `calls::words` reads the press Java has just written; the step that shares
 /// it may wait behind a step under way, and runs none while the window shows.
+///
+/// # Safety
+/// `hours` is null or the handle `sioul_hours_new` gave this process.
 // SAFETY: no other symbol of the program has this name.
 #[unsafe(no_mangle)]
-pub extern "C" fn sioul_steps_note() -> *mut std::ffi::c_char {
-    let hours = crate::hours::Hours::default();
+pub unsafe extern "C" fn sioul_steps_note(hours: *const std::ffi::c_void) -> *mut std::ffi::c_char {
+    // SAFETY: `hours` is null or the handle `sioul_hours_new` gave this process, alive while it runs (Java's `SioulApp` keeps it).
+    let hours = unsafe { crate::hours::handed(hours) };
     let answer = std::panic::catch_unwind(|| note(&hours).to_string()).unwrap_or_default();
     crate::alarms::handed(answer)
 }
@@ -1041,10 +1047,14 @@ pub extern "C" fn sioul_steps_in_service() {
 
 /// Do-not-disturb applied in Sioul's own process (DndReceiver): asked by the
 /// service, at its next end, after a restart.
+///
+/// # Safety
+/// `hours` is null or the handle `sioul_hours_new` gave this process.
 // SAFETY: no other symbol of the program has this name.
 #[unsafe(no_mangle)]
-pub extern "C" fn sioul_dnd_apply() -> *mut std::ffi::c_char {
-    let hours = crate::hours::Hours::default();
+pub unsafe extern "C" fn sioul_dnd_apply(hours: *const std::ffi::c_void) -> *mut std::ffi::c_char {
+    // SAFETY: `hours` is null or the handle `sioul_hours_new` gave this process, alive while it runs (Java's `SioulApp` keeps it).
+    let hours = unsafe { crate::hours::handed(hours) };
     let answer = std::panic::catch_unwind(|| {
         crate::everywhere::apply(&hours);
         crate::everywhere::moment(&hours).to_string()
@@ -1058,11 +1068,13 @@ pub extern "C" fn sioul_dnd_apply() -> *mut std::ffi::c_char {
 /// the switch when it disagrees with what holds (`everywhere::heard_from_system`).
 ///
 /// # Safety
+/// `hours` is null or the handle `sioul_hours_new` gave this process.
 /// `json` is null or a zero-terminated text valid for the call.
 // SAFETY: no other symbol of the program has this name.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn sioul_dnd_heard(json: *const std::ffi::c_char) -> *mut std::ffi::c_char {
-    let hours = crate::hours::Hours::default();
+pub unsafe extern "C" fn sioul_dnd_heard(hours: *const std::ffi::c_void, json: *const std::ffi::c_char) -> *mut std::ffi::c_char {
+    // SAFETY: `hours` is null or the handle `sioul_hours_new` gave this process, alive while it runs (Java's `SioulApp` keeps it).
+    let hours = unsafe { crate::hours::handed(hours) };
     // SAFETY: `json` is not null here, and a C string valid for the call, as this function's contract says.
     let json = if json.is_null() { String::new() } else { unsafe { std::ffi::CStr::from_ptr(json) }.to_string_lossy().to_string() };
     let answer = std::panic::catch_unwind(|| {
@@ -1078,10 +1090,14 @@ pub unsafe extern "C" fn sioul_dnd_heard(json: *const std::ffi::c_char) -> *mut 
 
 /// Sioul's switch pressed on the phone's quick-settings tile (DndTile, through
 /// DndReceiver, in Sioul's own process).
+///
+/// # Safety
+/// `hours` is null or the handle `sioul_hours_new` gave this process.
 // SAFETY: no other symbol of the program has this name.
 #[unsafe(no_mangle)]
-pub extern "C" fn sioul_dnd_toggle() -> *mut std::ffi::c_char {
-    let hours = crate::hours::Hours::default();
+pub unsafe extern "C" fn sioul_dnd_toggle(hours: *const std::ffi::c_void) -> *mut std::ffi::c_char {
+    // SAFETY: `hours` is null or the handle `sioul_hours_new` gave this process, alive while it runs (Java's `SioulApp` keeps it).
+    let hours = unsafe { crate::hours::handed(hours) };
     let answer = std::panic::catch_unwind(|| {
         crate::everywhere::toggle_here(&hours);
         crate::everywhere::moment(&hours).to_string()
@@ -1097,11 +1113,13 @@ pub extern "C" fn sioul_dnd_toggle() -> *mut std::ffi::c_char {
 /// words now.
 ///
 /// # Safety
+/// `hours` is null or the handle `sioul_hours_new` gave this process.
 /// `json` is null or a zero-terminated text valid for the call.
 // SAFETY: no other symbol of the program has this name.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn sioul_dnd_through(json: *const std::ffi::c_char) -> *mut std::ffi::c_char {
-    let hours = crate::hours::Hours::default();
+pub unsafe extern "C" fn sioul_dnd_through(hours: *const std::ffi::c_void, json: *const std::ffi::c_char) -> *mut std::ffi::c_char {
+    // SAFETY: `hours` is null or the handle `sioul_hours_new` gave this process, alive while it runs (Java's `SioulApp` keeps it).
+    let hours = unsafe { crate::hours::handed(hours) };
     // SAFETY: `json` is not null here, and a C string valid for the call, as this function's contract says.
     let json = if json.is_null() { String::new() } else { unsafe { std::ffi::CStr::from_ptr(json) }.to_string_lossy().to_string() };
     let answer = std::panic::catch_unwind(|| {
@@ -1183,7 +1201,8 @@ mod tests {
     #[test]
     fn the_card_s_words_come_without_a_step() {
         let before = jiff::Timestamp::now().as_millisecond();
-        let text = sioul_steps_note();
+        // SAFETY: no handle (null): the call makes its own.
+        let text = unsafe { sioul_steps_note(std::ptr::null()) };
         assert!(!text.is_null());
         // SAFETY: just handed by `sioul_steps_note`, a C string, given back below.
         let said = unsafe { std::ffi::CStr::from_ptr(text) }.to_string_lossy().to_string();

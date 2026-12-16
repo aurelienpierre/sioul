@@ -200,16 +200,18 @@ fn now_in(said: &ZoneSaid, now: jiff::Zoned) -> jiff::Zoned {
 /// keyed in the old zone handed them, when it rang).
 ///
 /// # Safety
+/// `hours` is null or the handle `sioul_hours_new` gave this process.
 /// `zone` is null, or a zero-terminated text valid for the call.
 // SAFETY: no other symbol of the program has this name.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn sioul_dose_zone(zone: *const c_char) {
+pub unsafe extern "C" fn sioul_dose_zone(hours: *const std::ffi::c_void, zone: *const c_char) {
     // SAFETY: `zone` is null or a C string valid for the call, as this function's contract says.
     let zone = unsafe { key_of(zone) };
     if !zone.is_empty() {
         let _ = std::panic::catch_unwind(|| note_zone(&zone_path(), &zone, jiff::Timestamp::now().as_second()));
     }
-    let hours = crate::hours::Hours::default();
+    // SAFETY: `hours` is null or the handle `sioul_hours_new` gave this process, alive while it runs (Java's `SioulApp` keeps it).
+    let hours = unsafe { crate::hours::handed(hours) };
     let _ = std::panic::catch_unwind(|| schedule(&hours));
 }
 
@@ -342,11 +344,13 @@ pub(crate) unsafe fn key_of(key: *const c_char) -> String {
 /// Android's main thread.
 ///
 /// # Safety
+/// `hours` is null or the handle `sioul_hours_new` gave this process.
 /// `key` is null, or a zero-terminated text valid for the call.
 // SAFETY: no other symbol of the program has this name.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn sioul_alarm_decide(key: *const c_char) -> *mut c_char {
-    let hours = crate::hours::Hours::default();
+pub unsafe extern "C" fn sioul_alarm_decide(hours: *const std::ffi::c_void, key: *const c_char) -> *mut c_char {
+    // SAFETY: `hours` is null or the handle `sioul_hours_new` gave this process, alive while it runs (Java's `SioulApp` keeps it).
+    let hours = unsafe { crate::hours::handed(hours) };
     // SAFETY: `key` is null or a C string valid for the call, as this function's contract says.
     let key = unsafe { key_of(key) };
     let answer = std::panic::catch_unwind(|| crate::health::alarm_decide(&hours, &key)).unwrap_or_else(|_| {
@@ -362,11 +366,13 @@ pub unsafe extern "C" fn sioul_alarm_decide(key: *const c_char) -> *mut c_char {
 /// "Taken" on a phone's reminder (`health::alarm_taken`).
 ///
 /// # Safety
+/// `hours` is null or the handle `sioul_hours_new` gave this process.
 /// `key` is null, or a zero-terminated text valid for the call.
 // SAFETY: no other symbol of the program has this name.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn sioul_alarm_taken(key: *const c_char) -> *mut c_char {
-    let hours = crate::hours::Hours::default();
+pub unsafe extern "C" fn sioul_alarm_taken(hours: *const std::ffi::c_void, key: *const c_char) -> *mut c_char {
+    // SAFETY: `hours` is null or the handle `sioul_hours_new` gave this process, alive while it runs (Java's `SioulApp` keeps it).
+    let hours = unsafe { crate::hours::handed(hours) };
     // SAFETY: `key` is null or a C string valid for the call, as this function's contract says.
     let key = unsafe { key_of(key) };
     let answer = std::panic::catch_unwind(|| crate::health::alarm_taken(&hours, &key)).unwrap_or_else(|_| r#"{"done":false,"open":true,"line":""}"#.to_string());

@@ -498,11 +498,13 @@ fn decide(hours: &crate::hours::Hours, key: &str) -> String {
 /// to `sioul_string_free`.
 ///
 /// # Safety
+/// `hours` is null or the handle `sioul_hours_new` gave this process.
 /// `key` is null, or a zero-terminated text valid for the call.
 // SAFETY: no other symbol of the program has this name.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn sioul_event_decide(key: *const c_char) -> *mut c_char {
-    let hours = crate::hours::Hours::default();
+pub unsafe extern "C" fn sioul_event_decide(hours: *const std::ffi::c_void, key: *const c_char) -> *mut c_char {
+    // SAFETY: `hours` is null or the handle `sioul_hours_new` gave this process, alive while it runs (Java's `SioulApp` keeps it).
+    let hours = unsafe { crate::hours::handed(hours) };
     // SAFETY: `key` is null or a C string valid for the call, as this function's contract says.
     let key = unsafe { crate::alarms::key_of(key) };
     let answer = std::panic::catch_unwind(|| decide(&hours, &key)).unwrap_or_else(|_| "null".to_string());
@@ -514,11 +516,13 @@ pub unsafe extern "C" fn sioul_event_decide(key: *const c_char) -> *mut c_char {
 /// Java has it; "" when it fails, and Java keeps its list.
 ///
 /// # Safety
+/// `hours` is null or the handle `sioul_hours_new` gave this process.
 /// `zone` is null, or a zero-terminated text valid for the call.
 // SAFETY: no other symbol of the program has this name.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn sioul_event_coming(zone: *const c_char) -> *mut c_char {
-    let hours = crate::hours::Hours::default();
+pub unsafe extern "C" fn sioul_event_coming(hours: *const std::ffi::c_void, zone: *const c_char) -> *mut c_char {
+    // SAFETY: `hours` is null or the handle `sioul_hours_new` gave this process, alive while it runs (Java's `SioulApp` keeps it).
+    let hours = unsafe { crate::hours::handed(hours) };
     // SAFETY: `zone` is null or a C string valid for the call, as this function's contract says.
     let zone = unsafe { crate::alarms::key_of(zone) };
     let answer = std::panic::catch_unwind(|| {

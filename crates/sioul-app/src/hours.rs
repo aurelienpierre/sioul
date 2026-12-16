@@ -55,6 +55,43 @@ impl Hours {
     }
 }
 
+/// A handle for a process of the phone's that calls into Rust without a
+/// window (the background service, the listener, the alarms' receivers):
+/// made once by Java's `SioulApp` for its process, kept there, handed to each
+/// call (android/main.cpp), and given back by `sioul_hours_free`.
+// SAFETY: no other symbol of the program has this name.
+#[unsafe(no_mangle)]
+pub extern "C" fn sioul_hours_new() -> *mut std::ffi::c_void {
+    Box::into_raw(Box::new(Hours::default())).cast()
+}
+
+/// A handle made by `sioul_hours_new` given back.
+///
+/// # Safety
+/// `hours` is null, or a handle `sioul_hours_new` made and not given back
+/// yet, which no call uses any more.
+// SAFETY: no other symbol of the program has this name.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn sioul_hours_free(hours: *mut std::ffi::c_void) {
+    if !hours.is_null() {
+        // SAFETY: made by `Box::into_raw` in `sioul_hours_new`, given back once, as the contract says.
+        drop(unsafe { Box::from_raw(hours.cast::<Hours>()) });
+    }
+}
+
+/// The handle Java handed to an entry, as this call's own (the same caches);
+/// a fresh one when Java handed none (null: a caller older than the handle).
+///
+/// # Safety
+/// `hours` is null, or a handle `sioul_hours_new` made and not given back.
+pub(crate) unsafe fn handed(hours: *const std::ffi::c_void) -> Hours {
+    if hours.is_null() {
+        return Hours::default();
+    }
+    // SAFETY: a live handle of `sioul_hours_new`, as the contract says.
+    unsafe { (*hours.cast::<Hours>()).clone() }
+}
+
 /// When a file last changed, with its length; none when it is not there.
 /// The length too, since a file's time may not move between two writes
 /// close together (Windows' and the store's coarse clocks).

@@ -256,11 +256,13 @@ fn act(action: &str, window: Option<(&QtThread, &Arc<Shared>)>) -> bool {
 /// never on Android's main thread.
 ///
 /// # Safety
+/// `hours` is null or the handle `sioul_hours_new` gave this process.
 /// `action` is null, or a zero-terminated text valid for the call.
 // SAFETY: no other symbol of the program has this name.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn sioul_time_action(action: *const c_char) -> *mut c_char {
-    let hours = crate::hours::Hours::default();
+pub unsafe extern "C" fn sioul_time_action(hours: *const std::ffi::c_void, action: *const c_char) -> *mut c_char {
+    // SAFETY: `hours` is null or the handle `sioul_hours_new` gave this process, alive while it runs (Java's `SioulApp` keeps it).
+    let hours = unsafe { crate::hours::handed(hours) };
     // SAFETY: as the caller promises.
     let action = unsafe { crate::alarms::key_of(action) };
     let answer = std::panic::catch_unwind(|| {

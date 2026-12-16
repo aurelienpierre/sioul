@@ -1132,11 +1132,13 @@ fn log_line(event: &str, counted: &[Counted], columns: &[&str], now: &Zoned) -> 
 /// notification comes as it was sent. Given back to `sioul_string_free`.
 ///
 /// # Safety
+/// `hours` is null or the handle `sioul_hours_new` gave this process.
 /// `json` is null, or a zero-terminated text valid for the call.
 // SAFETY: no other symbol of the program has this name.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn sioul_appnotes_decide(json: *const c_char) -> *mut c_char {
-    let hours = crate::hours::Hours::default();
+pub unsafe extern "C" fn sioul_appnotes_decide(hours: *const std::ffi::c_void, json: *const c_char) -> *mut c_char {
+    // SAFETY: `hours` is null or the handle `sioul_hours_new` gave this process, alive while it runs (Java's `SioulApp` keeps it).
+    let hours = unsafe { crate::hours::handed(hours) };
     // SAFETY: `json` is null or a C string valid for the call, as this function's contract says.
     let json = unsafe { crate::alarms::key_of(json) };
     let answer = std::panic::catch_unwind(|| decide(&hours, &json)).unwrap_or_else(|_| "null".to_string());
@@ -1146,11 +1148,13 @@ pub unsafe extern "C" fn sioul_appnotes_decide(json: *const c_char) -> *mut c_ch
 /// `review`, for Java; "null" when it fails, and what is held keeps its time.
 ///
 /// # Safety
+/// `hours` is null or the handle `sioul_hours_new` gave this process.
 /// `json` is null, or a zero-terminated text valid for the call.
 // SAFETY: no other symbol of the program has this name.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn sioul_appnotes_review(json: *const c_char) -> *mut c_char {
-    let hours = crate::hours::Hours::default();
+pub unsafe extern "C" fn sioul_appnotes_review(hours: *const std::ffi::c_void, json: *const c_char) -> *mut c_char {
+    // SAFETY: `hours` is null or the handle `sioul_hours_new` gave this process, alive while it runs (Java's `SioulApp` keeps it).
+    let hours = unsafe { crate::hours::handed(hours) };
     // SAFETY: `json` is null or a C string valid for the call, as this function's contract says.
     let json = unsafe { crate::alarms::key_of(json) };
     let answer = std::panic::catch_unwind(|| review(&hours, &json)).unwrap_or_else(|_| "null".to_string());
