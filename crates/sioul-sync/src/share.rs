@@ -9029,9 +9029,12 @@ struct Standing {
 impl Standing {
     fn now(sharing: &Sharing, stores: &[Store], reads: &dyn Fn(&Store) -> bool) -> Standing {
         let mut standing = Standing { sharing: (sharing.folder.to_path_buf(), sharing.computer.to_string(), hash(&B64.encode(sharing.key))), ..Standing::default() };
+        // One pass over the stores (`files::Pass`): each sealed folder's list asked once, each
+        // file stamped from its folder's listing (perf, 16 December 2026: three stats a file).
+        let pass = crate::files::Pass::new();
         for store in stores.iter().filter(|s| reads(s)) {
             standing.stores.push((store.name.clone(), store.path.clone()));
-            stamp_below(&store.path, &mut standing.files);
+            stamp_below_in(&store.path, pass.metadata(&store.path), &mut standing.files, &pass);
         }
         let overlay = crate::remote::overlay(sharing.folder);
         for dir in std::iter::once(sharing.folder.to_path_buf()).chain(overlay.clone()) {
@@ -9063,18 +9066,25 @@ impl Standing {
     }
 }
 
-/// Every file below `path` (or `path` itself), hidden ones left out, by its stamp.
-fn stamp_below(path: &Path, out: &mut BTreeMap<PathBuf, FileStamp>) {
-    let Ok(meta) = crate::files::metadata(path) else { return };
+/// Every file below `path` (or `path` itself, `meta` what it is), hidden
+/// ones left out, by its stamp: each from its folder's listing, in a pass
+/// (`files::Pass`), a link alone asked of the disk.
+fn stamp_below_in(path: &Path, meta: std::io::Result<crate::files::Metadata>, out: &mut BTreeMap<PathBuf, FileStamp>, pass: &crate::files::Pass) {
+    let Ok(meta) = meta else { return };
     if meta.present_file() {
         out.insert(path.to_path_buf(), file_stamp(path, &meta));
         return;
     }
-    for entry in crate::files::read_dir(path).into_iter().flatten().filter_map(Result::ok) {
+    for entry in pass.read_dir(path).into_iter().flatten().filter_map(Result::ok) {
         if entry.file_name().to_string_lossy().starts_with('.') {
             continue;
         }
-        stamp_below(&entry.path(), out);
+        let below = entry.path();
+        let meta = match entry.file_type() {
+            Ok(kind) if kind.is_symlink() => pass.metadata(&below),
+            _ => entry.metadata(),
+        };
+        stamp_below_in(&below, meta, out, pass);
     }
 }
 
@@ -11947,6 +11957,25 @@ pub fn sealed(folder: &Path) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A store's stamps taken from its folders' listings, in one pass, are
+    /// each file's own (`stamp_at`), hidden files left out (perf, 16 December
+    /// 2026: each file was asked of the disk three times at every exchange).
+    #[test]
+    fn a_store_s_stamps_come_from_its_listing_as_each_file_s_own() {
+        let base = std::env::temp_dir().join(format!("sioul-stamp-below-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(base.join("a/b")).unwrap();
+        for (path, text) in [("one.vcf", "1"), ("a/two.vcf", "22"), ("a/b/three.vcf", "333"), (".hidden", "h")] {
+            std::fs::write(base.join(path), text).unwrap();
+        }
+        let pass = crate::files::Pass::new();
+        let mut stamped = BTreeMap::new();
+        stamp_below_in(&base, pass.metadata(&base), &mut stamped, &pass);
+        let wanted: BTreeMap<PathBuf, FileStamp> = ["one.vcf", "a/two.vcf", "a/b/three.vcf"].iter().map(|p| (base.join(p), stamp_at(&base.join(p)).unwrap())).collect();
+        assert_eq!(stamped, wanted);
+        let _ = std::fs::remove_dir_all(&base);
+    }
 
     /// The exchange's listing of a store in one pass names the same files as
     /// before: those below every folder, a folder reached through a link
