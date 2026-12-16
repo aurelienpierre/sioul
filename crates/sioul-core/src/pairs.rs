@@ -124,6 +124,8 @@ pub struct Appointment {
     pub cancelled: bool,
     pub recurring: bool,
     pub start: i64,
+    /// Its end (Unix seconds; 0 when it cannot be read): what a window's `END` counts from (`tiewindow`).
+    pub end: i64,
     pub all_day: bool,
 }
 
@@ -133,7 +135,7 @@ pub fn appointments_of(events: &[EventRef], zone: &TimeZone) -> BTreeMap<String,
         .iter()
         .map(|e| {
             let day = (e.start > 0).then(|| jiff::Timestamp::from_second(e.start).ok()).flatten().map(|t| t.to_zoned(zone.clone()).date());
-            (e.uid.clone(), Appointment { day, cancelled: e.cancelled, recurring: e.recurring, start: e.start, all_day: e.all_day })
+            (e.uid.clone(), Appointment { day, cancelled: e.cancelled, recurring: e.recurring, start: e.start, end: e.end, all_day: e.all_day })
         })
         .collect()
 }
@@ -749,6 +751,17 @@ pub fn followed(task: &Task, text: &str, appointment: &Appointment, now: &Zoned)
         return None;
     }
     let tie = tie_of(text)?;
+    // A window (`tiewindow`): its start and its date asked both follow the time, as the window
+    // says, while its date asked is the one the window wrote (or none, after it with no "by").
+    let window = crate::tiewindow::Window::of_words(&task.tie_from, &task.tie_by).unwrap_or_default();
+    if !window.is_empty() && appointment.start > 0 {
+        if !sioul_set(task, Some(&tie), &zone) && !(tie.written_at.is_none() && tie.written.is_none() && task.due.is_empty()) {
+            return None;
+        }
+        let uid = appointment_of(task)?;
+        let end = if appointment.end > appointment.start { appointment.end } else { appointment.start };
+        return windowed(text, task, &uid, &tie.occurrence, window, appointment.start, end, now).ok().filter(|t| t != text);
+    }
     // Its own date, given back by an earlier move: still the pairing's to follow.
     if !sioul_set(task, Some(&tie), &zone) && !given_back(task, &tie) {
         return None;
@@ -770,6 +783,71 @@ pub fn followed(task: &Task, text: &str, appointment: &Appointment, now: &Zoned)
     let at = (appointment.start > 0).then_some(appointment.start);
     let moved = tasks::apply(text, &TaskEdit { due, ..TaskEdit::of(task) }, &zone, now).ok()?;
     tasks::replace_lines(&moved, |l| pair_line(l, APPOINTMENT), vec![appointment_line(&uid, &LineSays { due: written, due_at: written_at, was: tie.was.as_deref(), at, occurrence: &tie.occurrence })], now).ok()
+}
+
+/// The task's text with the window `window` on its tie (`tiewindow`): its
+/// anchor line written with it, its start (DTSTART) and its date asked (DUE)
+/// from the appointment's time `start`–`end` as the window says, its link to
+/// the appointment set for that time, by the hour, so that the window follows
+/// when the time moves (`followed`). An edge unsaid leaves its date as the tie
+/// always had it: a start the window wrote is taken back, a DUE comes back to
+/// the appointment's start before it. Refused for a task tied to no
+/// appointment, done, or a window that closes before it opens.
+#[allow(clippy::too_many_arguments)]
+fn windowed(text: &str, task: &Task, uid: &str, occurrence: &str, window: crate::tiewindow::Window, start: i64, end: i64, now: &Zoned) -> Result<String, String> {
+    let zone = now.time_zone().clone();
+    let (from, by) = window.instants(start, end, &zone)?;
+    let tie = tie_of(text);
+    let before = crate::tiewindow::Window::of_words(&task.tie_from, &task.tie_by).unwrap_or_default();
+    let mut edit = TaskEdit::of(task);
+    match from {
+        Some(at) => edit.start = local_moment(at, &zone),
+        // A start the window wrote before goes with it.
+        None if before.from.is_some() => edit.start = String::new(),
+        None => {}
+    }
+    let due_at = match (by, task.after) {
+        (Some(at), _) => Some(at),
+        (None, false) => Some(start),
+        (None, true) => None,
+    };
+    match due_at {
+        Some(at) => edit.due = local_moment(at, &zone),
+        None if before.by.is_some() => edit.due = String::new(),
+        None => {}
+    }
+    let was = tie.as_ref().and_then(|t| t.was.clone());
+    let line = appointment_line(uid, &LineSays { due: None, due_at, was: was.as_deref(), at: Some(start), occurrence });
+    let anchored = crate::tiewindow::anchor_line(task.after, &window);
+    let moved = tasks::apply(text, &edit, &zone, now)?;
+    let linked = tasks::replace_lines(&moved, |l| pair_line(l, APPOINTMENT), vec![line], now)?;
+    tasks::replace_lines(&linked, |l| crate::lines::name(l) == crate::anchors::ANCHOR, anchored.into_iter().collect(), now)
+}
+
+/// The window `window` set on the tie of the task in `text` (MCP's
+/// `appointment_from` and `appointment_by`; the rule « Avant chaque fois »):
+/// read against `appointment`'s time now, its one time when the task names
+/// one (`occurrence`, its event's file `event_text`). Refused for a task tied
+/// to no appointment, one you only read or done, an appointment whose time
+/// cannot be read, or a window that closes before it opens.
+pub fn set_window(task: &Task, text: &str, event_text: &str, window: crate::tiewindow::Window, now: &Zoned) -> Result<String, String> {
+    let zone = now.time_zone().clone();
+    let uid = appointment_of(task).ok_or("This task is tied to no appointment: tie it first (attach_to_event).")?;
+    if task.read_only || !task.status.is_open() {
+        return Err("This task can only be read, or it is done: its window stays as it is.".into());
+    }
+    let occurrence = tie_of(text).map(|t| t.occurrence).unwrap_or_default();
+    let (start, end) = if occurrence.is_empty() {
+        let reference = agenda::event_ref(event_text, "", &zone).ok_or("Its appointment's file does not read.")?;
+        (reference.start, reference.end)
+    } else {
+        let turn = agenda::turn_named(event_text, &occurrence, &zone).ok_or("The time of its appointment it is tied to is no longer in the series.")?;
+        (turn.start, turn.end)
+    };
+    if start <= 0 {
+        return Err("Its appointment has no time to count from.".into());
+    }
+    windowed(text, task, &uid, &occurrence, window, start, end.max(start), now)
 }
 
 /// Where a paired task stands to its appointment for the one rule of what
@@ -1054,7 +1132,7 @@ pub fn given_back_where(tasks: &[Task], events: &[EventRef], now: &Zoned, gives:
         let Some(back) = tasks::set_status(&text, Status::NeedsAction, zone, &at).ok().and_then(|t| tasks::remove_lines(&t, |l| crate::lines::name(l) == SET_ASIDE, &at).ok()) else { continue };
         // Tied to it: its date follows the appointment as it is now, in the same write.
         let day = jiff::Timestamp::from_second(appointment.instants.start).ok().map(|t| t.to_zoned(zone.clone()).date());
-        let tied = Appointment { day, cancelled: false, recurring: false, start: appointment.instants.start, all_day: appointment.all_day };
+        let tied = Appointment { day, cancelled: false, recurring: false, start: appointment.instants.start, end: appointment.instants.end, all_day: appointment.all_day };
         let back = if appointment_of(&fresh).as_deref() == Some(task.set_aside.as_str()) { followed(task, &back, &tied, &at).unwrap_or(back) } else { back };
         out.push((PathBuf::from(&task.key), back));
     }
@@ -1820,6 +1898,52 @@ mod tests {
         assert_eq!((whole.due.as_str(), whole.due_written.as_str()), ("2026-10-29", "2026-10-29"));
     }
 
+    /// The tie's window (`tiewindow`, the bins' design): set on a task tied to
+    /// one time of a series, its start and its date asked written from that
+    /// time as the window says, the anchor line with it; that time moved, both
+    /// follow; the side kept by `anchors::step_side`; refused untied, or closing
+    /// before it opens; taken off, its start goes and its date comes back to the
+    /// time's start.
+    #[test]
+    fn a_window_writes_the_tie_s_dates_and_follows_its_time() {
+        let desk = Desk::new("w1");
+        desk.task("out", TaskEdit::default());
+        desk.task("loose", TaskEdit::default());
+        let path = desk.calendar.dir.join("series.ics");
+        let text = series_text("series", "", "");
+        std::fs::write(&path, &text).unwrap();
+        attach_turn(&desk.tasks(), "out", &file(&path, &text, true), Some(AFTER), &desk.refs(), &any, &now()).unwrap().write().unwrap();
+        let task = task_of(&desk, "out");
+        let window = crate::tiewindow::Window::of_words("-P1D@1900", "START").unwrap();
+        let written = set_window(&task, &read(Path::new(&task.key)), &text, window, &now()).unwrap();
+        std::fs::write(&task.key, &written).unwrap();
+        let task = task_of(&desk, "out");
+        assert_eq!((task.start.as_str(), task.due.as_str()), ("2026-10-27T19:00", "2026-10-28T11:00"), "{written}");
+        assert_eq!((task.tie_from.as_str(), task.tie_by.as_str(), task.after, task.occurrence.as_str()), ("-P1D@1900", "START", false, AFTER));
+        assert!(written.contains("X-SIOUL-ANCHOR;FROM=-P1D@1900;BY=START:BEFORE"), "{written}");
+        assert!(sabre_accepts(&written), "{written}");
+        // The time moved to 14:00 on the 29th: both follow.
+        let moved = Appointment { day: day("2026-10-29"), start: at_paris("2026-10-29T14:00"), end: at_paris("2026-10-29T14:30"), ..at("2026-10-29") };
+        let after = followed(&task, &written, &moved, &now()).unwrap();
+        let task = tasks::task_of_text(&after, &zone()).unwrap();
+        assert_eq!((task.start.as_str(), task.due.as_str()), ("2026-10-28T19:00", "2026-10-29T14:00"));
+        assert_eq!(stand(&task, &after, &moved, None, &zone()).0, true, "as the time is now");
+        // The side said after: the window stays on the line.
+        let side = crate::anchors::step_side(&after, true, &now()).unwrap();
+        assert!(side.contains("X-SIOUL-ANCHOR;FROM=-P1D@1900;BY=START:AFTER"), "{side}");
+        // Refused: untied, or a window that closes before it opens.
+        let loose = task_of(&desk, "loose");
+        assert!(set_window(&loose, &read(Path::new(&loose.key)), &text, window, &now()).is_err());
+        let backwards = crate::tiewindow::Window::of_words("P0D@1200", "P0D@1000").unwrap();
+        assert!(set_window(&task, &after, &text, backwards, &now()).is_err());
+        // Taken off: its start goes, its date asked is the time's start.
+        let task = Task { key: task_of(&desk, "out").key, ..task };
+        let plain = set_window(&task, &after, &text, crate::tiewindow::Window::default(), &now()).unwrap();
+        let task = tasks::task_of_text(&plain, &zone()).unwrap();
+        assert_eq!((task.start.as_str(), task.due.as_str(), task.tie_from.as_str()), ("", "2026-10-28T11:00", ""));
+        assert!(!plain.contains("X-SIOUL-ANCHOR"), "{plain}");
+    }
+
     /// A tie's date beside each form of start: what Sabre refuses is never written.
     #[test]
     fn a_tie_s_date_beside_each_start_is_never_refused() {
@@ -1862,7 +1986,7 @@ mod tests {
     }
 
     fn at(on: &str) -> Appointment {
-        Appointment { day: day(on), cancelled: false, recurring: false, start: 0, all_day: false }
+        Appointment { day: day(on), cancelled: false, recurring: false, start: 0, end: 0, all_day: false }
     }
 
     /// F1: untied while the event has guests: the event is never written, and
@@ -2071,7 +2195,7 @@ mod tests {
         let path = desk.event("visit", "");
         attach(&desk.tasks(), "prep", &file(&path, &read(&path), true), &desk.refs(), &any, &now()).unwrap().write().unwrap();
         let task = task_of(&desk, "prep");
-        assert!(followed(&task, &read(Path::new(&task.key)), &Appointment { day: None, cancelled: false, recurring: false, start: 0, all_day: false }, &now()).is_none());
+        assert!(followed(&task, &read(Path::new(&task.key)), &Appointment { day: None, cancelled: false, recurring: false, start: 0, end: 0, all_day: false }, &now()).is_none());
     }
 
     /// F10: a task of a Google Tasks list is never tied: Google keeps no link.
@@ -2771,7 +2895,7 @@ mod tests {
         let zone = TimeZone::get("Europe/Paris").unwrap();
         // 23:30 in Paris on 29 October: 30 October already from UTC+2 on.
         let start = "2026-10-29T23:30:00+01:00[Europe/Paris]".parse::<Zoned>().unwrap().timestamp().as_second();
-        let appointment = Appointment { day: Some(jiff::civil::date(2026, 10, 29)), cancelled: false, recurring: false, start, all_day: false };
+        let appointment = Appointment { day: Some(jiff::civil::date(2026, 10, 29)), cancelled: false, recurring: false, start, end: 0, all_day: false };
         let task = |day: Date| format!("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VTODO\r\nUID:pack\r\nDTSTAMP:20261020T100000Z\r\nSUMMARY:Pack\r\nDUE;VALUE=DATE:{}\r\n{}\r\nEND:VTODO\r\nEND:VCALENDAR\r\n", day.strftime("%Y%m%d"), appointment_line("late-visit", &LineSays { due: Some(day), ..LineSays::default() }));
         let written = task(jiff::civil::date(2026, 10, 30));
         let pack = tasks::task_of_text(&written, &zone).unwrap();
@@ -2784,7 +2908,7 @@ mod tests {
         let tied = tasks::task_of_text(&tuesday, &zone).unwrap();
         let moved = |at: &str| {
             let at: Zoned = at.parse().unwrap();
-            Appointment { day: Some(at.date()), cancelled: false, recurring: false, start: at.timestamp().as_second(), all_day: false }
+            Appointment { day: Some(at.date()), cancelled: false, recurring: false, start: at.timestamp().as_second(), end: 0, all_day: false }
         };
         let morning = stand(&tied, &tuesday, &moved("2026-11-04T10:00:00+01:00[Europe/Paris]"), None, &zone).0;
         let evening = stand(&tied, &tuesday, &moved("2026-11-02T20:00:00+01:00[Europe/Paris]"), None, &zone).0;
@@ -3030,7 +3154,7 @@ mod tests {
         let block_text = std::fs::read_to_string(&block).unwrap();
         assert_eq!(attach(&desk.tasks(), "other", &file(&block, &block_text, true), &desk.refs(), &any, &now()), Err(Refused("pair-block")));
         // The appointment moves: the date follows while it says the day written; not once you set yours.
-        let moved = Appointment { day: Some("2026-11-03".parse().unwrap()), cancelled: false, recurring: false, start: 0, all_day: false };
+        let moved = Appointment { day: Some("2026-11-03".parse().unwrap()), cancelled: false, recurring: false, start: 0, end: 0, all_day: false };
         let task = desk.tasks().into_iter().find(|t| t.uid == "doctor").unwrap();
         let text = std::fs::read_to_string(&task.key).unwrap();
         let followed_text = followed(&task, &text, &moved, &now()).unwrap();

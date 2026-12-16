@@ -589,6 +589,11 @@ impl Rhythm {
     }
 }
 
+/// A turn of a template called for an appointment (« Avant chaque fois »,
+/// TODO 15at.6): `X-SIOUL-TEMPLATE:<the template's UID>`. Its own task, made
+/// by the rule's act; an older Sioul keeps the line and sees a plain task.
+pub const TEMPLATE: &str = "X-SIOUL-TEMPLATE";
+
 /// The rhythm's line (`Rhythm`): `X-SIOUL-RHYTHM:SINCE-DONE`, or `WHEN-WANTED`
 /// for a template (no RRULE); absent for fixed dates.
 pub const RHYTHM: &str = "X-SIOUL-RHYTHM";
@@ -859,6 +864,17 @@ pub struct Task {
     /// `X-SIOUL-ANCHOR:AFTER`): laid forward from the appointment's end, said
     /// under Coming back, never dropped when the appointment is over.
     pub after: bool,
+    /// From when it can be done, relative to its appointment (`tiewindow`,
+    /// `X-SIOUL-ANCHOR;FROM=…`): `START`, `END`, `-P1D@1900`; "" unsaid.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub tie_from: String,
+    /// By when, relative to its appointment (`X-SIOUL-ANCHOR;BY=…`); "" unsaid.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub tie_by: String,
+    /// The template it is a turn of, for an appointment (« Avant chaque fois »,
+    /// `X-SIOUL-TEMPLATE:<the template's UID>`); "" for any other task.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub template_of: String,
     /// Set aside by itself once its appointment was over (`pairs::closing`,
     /// `X-SIOUL-SET-ASIDE:<the appointment's UID>`): that UID; "" for none.
     pub set_aside: String,
@@ -1396,7 +1412,13 @@ pub fn task_of_text(text: &str, zone: &TimeZone) -> Option<Task> {
             crate::supplies::RESUPPLY => task.resupply = value.trim().to_string(),
             crate::health::ERRAND => task.errand = crate::health::errand_marker_of(value),
             crate::routetasks::ORIGIN => task.origin = lines::unescape(value.trim()),
-            crate::anchors::ANCHOR => task.after = value.trim().eq_ignore_ascii_case("AFTER"),
+            crate::anchors::ANCHOR => {
+                task.after = value.trim().eq_ignore_ascii_case("AFTER");
+                let window = crate::tiewindow::Window::of_line(line);
+                task.tie_from = window.from.map(crate::tiewindow::Edge::word).unwrap_or_default();
+                task.tie_by = window.by.map(crate::tiewindow::Edge::word).unwrap_or_default();
+            }
+            TEMPLATE => task.template_of = value.trim().to_string(),
             crate::pairs::SET_ASIDE => {
                 task.set_aside = value.trim().to_string();
                 task.brought_back = lines::param(line, "BROUGHT-BACK").is_some_and(|b| b.trim().eq_ignore_ascii_case("TRUE"));

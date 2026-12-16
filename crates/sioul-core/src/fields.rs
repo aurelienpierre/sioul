@@ -140,6 +140,9 @@ const TASK_FACTS: &[Fact] = &[
     ("occurrence", ReadOnly, "String", "The time of a repeating appointment it is tied to.", PAIRING, ""),
     ("due_written", ReadOnly, "String", "The date asked the pairing wrote.", PAIRING, ""),
     ("after_appointment", ReadOnly, "bool", "A step that comes after its appointment (X-SIOUL-ANCHOR:AFTER).", PAIRING, ""),
+    ("appointment_from", ReadWrite, "String", "From when it can be done, relative to its appointment (X-SIOUL-ANCHOR;FROM=…): START, END, or a day from the appointment's and an hour, as -P1D@1900 (the day before at 19:00); \"\" unsaid (free now before it, from its end after it).", "", "On its anchor line, for a task tied to an appointment: its start (DTSTART) written from it, followed when that time moves (pairs::set_window)."),
+    ("appointment_by", ReadWrite, "String", "By when it is done, relative to its appointment (X-SIOUL-ANCHOR;BY=…): START, END, or a day and an hour, as P0D@1000 (the same day at 10:00); \"\" unsaid (by the appointment's start before it).", "", "On its anchor line, for a task tied to an appointment: its date asked (DUE) written from it, followed when that time moves (pairs::set_window)."),
+    ("template", ReadOnly, "String", "The template it is a turn of, made for one time or one day of an appointment (X-SIOUL-TEMPLATE): the template's UID; \"\" for any other task.", "Written once by the rule « Avant chaque fois » that made it (task/call-template).", ""),
     ("set_aside", ReadOnly, "String", "Set aside by itself once its appointment was over: that appointment's UID.", PAIRING, ""),
     ("brought_back", ReadOnly, "bool", "Brought back since it was set aside.", PAIRING, ""),
     ("set_aside_end", ReadOnly, "i64", "The appointment's end when it set the task aside, Unix seconds.", PAIRING, ""),
@@ -161,7 +164,7 @@ const TASK_FACTS: &[Fact] = &[
 ];
 
 /// The task's read fields (`tasks::Task`) under another name in the record.
-const TASK_READ_AS: &[(&str, &str)] = &[("key", "file"), ("completed", "done_on"), ("felt", "felt_days"), ("after", "after_appointment"), ("list", "list_name"), ("list_id", "list"), ("color", "list_color")];
+const TASK_READ_AS: &[(&str, &str)] = &[("key", "file"), ("completed", "done_on"), ("felt", "felt_days"), ("after", "after_appointment"), ("tie_from", "appointment_from"), ("tie_by", "appointment_by"), ("template_of", "template"), ("list", "list_name"), ("list_id", "list"), ("color", "list_color")];
 
 const EVENT_FORM: &[FormRule] = &[
     ("start", ReadWrite, "", "In the person's time zone; its own clock is `clock`."),
