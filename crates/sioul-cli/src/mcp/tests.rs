@@ -619,8 +619,8 @@ pub(crate) fn home_lock() -> std::sync::MutexGuard<'static, ()> {
 /// test that forgets it fails here.
 #[test]
 fn every_test_that_writes_the_shared_home_holds_its_lock() {
-    const TOOLS: [&str; 45] = [
-        "add_task", "update_task", "delete_task", "complete_task", "put_off", "task_to_event", "event_to_task", "convert_item", "move_step", "add_steps", "set_checklist", "check_item", "link", "unlink",
+    const TOOLS: [&str; 46] = [
+        "add_task", "update_task", "delete_task", "complete_task", "call_template", "put_off", "task_to_event", "event_to_task", "convert_item", "move_step", "add_steps", "set_checklist", "check_item", "link", "unlink",
         "add_letter", "update_letter", "add_paper", "update_paper", "draft_letter", "update_letter_draft", "render_letter", "set_project_state", "edit_config", "update_profile",
         // The records Sioul keeps (step 4 of the plan of 12 December 2026): time, the timer, routines, reminders' marks, calendars, projects.
         "add_time", "update_time", "delete_time", "timer", "add_routine", "update_routine", "delete_routine", "update_reminder", "update_calendar", "add_calendar", "add_project", "update_project",
@@ -894,7 +894,7 @@ fn the_agents_texts_say_this_computer() {
     }
 }
 
-const WRITING: &[&str] = &["edit_config", "hours", "meal_now", "say_now", "agenda_settings", "devices", "edit_rule", "preview_rule", "add_task", "draft_invoice", "add_steps", "complete_task", "put_off", "add_event", "update_event", "delete_event", "update_task", "move_step", "check_item", "set_checklist", "convert_item", "delete_task", "task_to_event", "attach_to_event", "detach_from_event", "event_to_task", "add_note", "draft_reply", "draft_message", "update_message", "delete_message", "update_draft", "delete_draft", "link", "unlink", "add_paper", "update_paper", "add_letter", "update_letter", "draft_letter", "update_letter_draft", "render_letter", "add_contract", "update_contract", "add_supply", "update_supply", "supply_stock", "add_movement", "update_movement", "delete_movement", "same_movement", "set_project_state", "add_time", "update_time", "delete_time", "timer", "add_routine", "update_routine", "delete_routine", "update_reminder", "update_calendar", "add_calendar", "add_project", "update_project", "update_profile", "add_contact", "update_contact"];
+const WRITING: &[&str] = &["edit_config", "hours", "meal_now", "say_now", "agenda_settings", "devices", "edit_rule", "preview_rule", "add_task", "draft_invoice", "add_steps", "complete_task", "call_template", "put_off", "add_event", "update_event", "delete_event", "update_task", "move_step", "check_item", "set_checklist", "convert_item", "delete_task", "task_to_event", "attach_to_event", "detach_from_event", "event_to_task", "add_note", "draft_reply", "draft_message", "update_message", "delete_message", "update_draft", "delete_draft", "link", "unlink", "add_paper", "update_paper", "add_letter", "update_letter", "draft_letter", "update_letter_draft", "render_letter", "add_contract", "update_contract", "add_supply", "update_supply", "supply_stock", "add_movement", "update_movement", "delete_movement", "same_movement", "set_project_state", "add_time", "update_time", "delete_time", "timer", "add_routine", "update_routine", "delete_routine", "update_reminder", "update_calendar", "add_calendar", "add_project", "update_project", "update_profile", "add_contact", "update_contact"];
 /// The bookmarks', read-only, listed after the general ones.
 const BOOKMARKS: &[&str] = &["bookmarks", "read_bookmark", "search_bookmarks"];
 /// The spam filter's, listed after the others; those that write, and the one that reads your servers.
@@ -6663,6 +6663,41 @@ fn a_task_assigned_to_others_alone_is_listed_never_planned_through_mcp() {
     }
     for uid in [theirs, shared] {
         let _ = call(&mut server, "delete_task", json!({ "task": uid }));
+    }
+}
+
+/// A template (« Quand je veux », TODO 15z) through MCP: made with `rhythm`
+/// "when-wanted", it rests out of the lists, a query finds it; call_template
+/// opens its turn for today, once; done, it rests again, its turn kept.
+#[test]
+fn a_template_is_called_and_rests_again_through_mcp() {
+    let _home = home_lock();
+    home();
+    let mut server = server();
+    let made = call(&mut server, "add_task", json!({ "title": "Zz template piano", "fields": { "rhythm": "when-wanted" } }));
+    assert_eq!(made["isError"], false, "{made}");
+    let uid = made["structuredContent"]["uid"].as_str().unwrap().to_string();
+    let listed = call(&mut server, "list_tasks", json!({}));
+    assert!(!listed["structuredContent"].to_string().contains(uid.as_str()), "at rest, in no list: {listed}");
+    let found = call(&mut server, "list_tasks", json!({ "query": "Zz template piano" }));
+    assert!(found["structuredContent"].to_string().contains(uid.as_str()), "found by its words: {found}");
+    let today = sioul_core::zone::now().date().to_string();
+    let called = call(&mut server, "call_template", json!({ "task": uid }));
+    assert_eq!((called["isError"].clone(), called["structuredContent"]["changed"].clone(), called["structuredContent"]["start"].as_str()), (json!(false), json!(true), Some(today.as_str())), "{called}");
+    let again = call(&mut server, "call_template", json!({ "task": uid }));
+    assert_eq!(again["structuredContent"]["changed"], false, "{again}");
+    let done = call(&mut server, "complete_task", json!({ "task": uid }));
+    assert_eq!(done["isError"], false, "{done}");
+    let rested = call(&mut server, "get_task", json!({ "task": uid }));
+    assert_eq!((rested["structuredContent"]["status"].as_str(), rested["structuredContent"]["start"].as_str(), rested["structuredContent"]["fields"]["rhythm"].as_str()), (Some("needs-action"), Some(""), Some("when-wanted")), "{rested}");
+    assert!(rested["structuredContent"]["fields"]["turn"].is_object(), "its turn kept: {rested}");
+    // Not a template: refused, saying why.
+    let plain = call(&mut server, "add_task", json!({ "title": "Zz plain task" }));
+    let plain_uid = plain["structuredContent"]["uid"].as_str().unwrap().to_string();
+    let refused = call(&mut server, "call_template", json!({ "task": plain_uid }));
+    assert_eq!(refused["isError"], true, "{refused}");
+    for gone in [uid, plain_uid] {
+        let _ = call(&mut server, "delete_task", json!({ "task": gone }));
     }
 }
 

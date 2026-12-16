@@ -988,6 +988,38 @@ pub fn complete_task(s: &Session, args: &Args) -> Result<Answer, String> {
     Ok(Answer { text, data: json!({ "uid": task.uid, "changed": true, "comes_back": comes_back, "effect": effect, "used": used }) })
 }
 
+/// A template called for a day (« Quand je veux », TODO 15z), as the new-task
+/// line calls it: its turn opens that day (today unsaid), and the plan lays it;
+/// one called already keeps its turn. Said in the window with Undo.
+pub fn call_template(s: &Session, args: &Args) -> Result<Answer, String> {
+    let wanted = args.needed("task")?;
+    let now = sioul_core::zone::now();
+    let day = match args.text("day")? {
+        Some(day) => day.trim().parse::<jiff::civil::Date>().map_err(|_| format!("“day” is a day, YYYY-MM-DD; not “{}”.", one_line(&day)))?,
+        None => now.date(),
+    };
+    let desk = Desk::read(s);
+    // Only the tasks an agent may see are found: a template kept from agents is never called by one.
+    let open = desk.open_tasks();
+    let task = read::find_named(s, &open, &desk.loaded.tasks, &|uid| desk.allows(uid), &wanted, "This task")?;
+    if !task.template() {
+        return Err(format!("“{}” is no template: a template comes back when wanted (`rhythm` \"when-wanted\", update_task).", one_line(&task.title)));
+    }
+    if task.read_only {
+        return Err(s.tr.text("task-read-only", None));
+    }
+    if task.called() {
+        let on = if task.start.is_empty() { task.due.clone() } else { task.start.clone() };
+        return Ok(Answer { text: s.say("agent-template-called-already", &[("title", one_line(&task.title)), ("day", on.clone())]), data: json!({ "uid": task.uid, "changed": false, "start": on }) });
+    }
+    let current = crate::files::read_to_string(&task.key).map_err(|e| format!("{}: {e}", task.key))?;
+    let text = tasks::call_template(&current, day, &sioul_core::zone::current(), &now)?;
+    vdir::write_item(Path::new(&task.key), &text)?;
+    let line = s.say("agent-template-called", &[("title", one_line(&task.title)), ("day", s.tr.day(day))]);
+    super::items::say_in_window(line.clone(), vec![sioul_core::agentwrites::FileChange::of(Path::new(&task.key), Some(current))]);
+    Ok(Answer { text: format!("{line} Sioul's window says so, with Undo."), data: json!({ "uid": task.uid, "changed": true, "start": day.to_string() }) })
+}
+
 /// "Not now" or "Not today", as the task card's Put off… says them (docs/tasks.md,
 /// principle 3; the light cards, item J): `until` "later" puts the task back after the
 /// day's other steps, offered again later today (`Today::put_back`); "tomorrow" puts it and

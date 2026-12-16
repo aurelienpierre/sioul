@@ -706,7 +706,8 @@ pub(crate) fn supplies_after(s: &Session, before: &Task, text: &str, finished: b
 /// After a turn of `was` ended, `text` its file now: the turn kept, its steps open again (TODO 15f, 15r).
 pub(crate) fn next_turn(all: &[tasks::Task], was: &tasks::Task, text: &str) -> Result<(), String> {
     let zone = sioul_core::zone::current();
-    if was.repeat.is_empty() {
+    // A task that comes back, or a template (TODO 15z), whose turn ended.
+    if was.repeat.is_empty() && !was.template() {
         return Ok(());
     }
     sioul_core::turns::keep(was, text, &zone)?;

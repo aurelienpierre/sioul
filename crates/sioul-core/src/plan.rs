@@ -990,7 +990,8 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
     let kept = |t: &Task| t.status.is_open() && !t.elsewhere && !settings.out_of_plan.contains(&t.list_id);
     // Nor one that is not yours (`Task::not_yours`): assigned to others alone, or to nobody in a list
     // someone else shares with you.
-    let open: Vec<bool> = tasks.iter().map(|&t| kept(t) && !t.not_yours).collect();
+    // Nor a template at rest (« Quand je veux », TODO 15z): in no plan until it is called.
+    let open: Vec<bool> = tasks.iter().map(|&t| kept(t) && !t.not_yours && !t.resting()).collect();
     let theirs: Vec<bool> = tasks.iter().map(|&t| kept(t) && t.not_yours).collect();
     let open_steps: Vec<usize> = (0..n).map(|i| graph.children[i].iter().filter(|&&c| open[c] || theirs[c]).count()).collect();
     let plan_zone = crate::zone::current();
@@ -1947,6 +1948,19 @@ mod tests {
 
     fn task(uid: &str, minutes: u32) -> Task {
         Task { uid: uid.into(), title: uid.into(), estimate: minutes, ..Task::default() }
+    }
+
+    /// A template at rest is in no plan; called for a day, its turn is laid
+    /// that day (TODO 15z).
+    #[test]
+    fn a_template_is_planned_only_once_called() {
+        use crate::tasks::Rhythm;
+        let today: Date = "2026-12-15".parse().unwrap();
+        let resting = Task { rhythm: Rhythm::WhenWanted, ..task("piano", 30) };
+        let called = Task { start: "2026-12-15".into(), rhythm: Rhythm::WhenWanted, ..task("laundry", 20) };
+        let made = plan(&[resting, called], today, &Settings::flat([240; 7]), &BTreeMap::new(), &BTreeSet::new());
+        assert!(!made.order.iter().any(|u| u == "piano") && !made.ready.iter().any(|u| u == "piano"), "{:?}", made.order);
+        assert_eq!(made.items["laundry"].start, Some(today));
     }
 
     /// Short or long (TODO 15g): the plan lays the version that holds

@@ -126,7 +126,14 @@ pub enum Others {
 }
 
 impl Filter {
+    /// What the views show: never a template at rest (« Quand je veux », TODO 15z),
+    /// which only Search and the new-task line find (`wants_resting_too`).
     pub fn wants(&self, task: &Task) -> bool {
+        !task.resting() && self.wants_resting_too(task)
+    }
+
+    /// `wants`, a template at rest included: what Search finds.
+    pub fn wants_resting_too(&self, task: &Task) -> bool {
         (self.kind.is_empty() || task.kind == self.kind)
             && (self.category.is_empty() || task.categories.iter().any(|c| c.eq_ignore_ascii_case(&self.category)))
             && match self.assignee.as_str() {
@@ -244,6 +251,10 @@ fn in_order<'c>(cx: &'c Context) -> Vec<&'c Task> {
     let mut theirs: Vec<&Task> = cx.tasks.iter().filter(|t| t.not_yours && t.status.is_open()).collect();
     theirs.sort_by(|a, b| (a.created, &a.title).cmp(&(b.created, &b.title)));
     ordered.extend(theirs.into_iter().filter(|t| seen.insert(t.uid.as_str())));
+    // Then the templates at rest (TODO 15z), which only a search shows (`Filter::wants`).
+    let mut resting: Vec<&Task> = cx.tasks.iter().filter(|t| t.resting()).collect();
+    resting.sort_by(|a, b| a.title.to_lowercase().cmp(&b.title.to_lowercase()));
+    ordered.extend(resting.into_iter().filter(|t| seen.insert(t.uid.as_str())));
     ordered
 }
 
@@ -1074,7 +1085,9 @@ pub fn list(cx: &Context, by: &str, done: bool, query: &str, folded: Fold) -> Li
     let fortnight = cx.today.checked_sub(Span::new().days(14)).unwrap_or(cx.today).to_zoned(crate::zone::current()).map_or(0, |z| z.timestamp().as_second());
     // What an appointment over set aside, with the done ones, however old: the way back that
     // needs no card, the appointment deleted since (review of 4d7bab4, later 8).
-    let shown = |t: &Task| (t.status.is_open() || (done && t.status == Status::Completed && t.completed.is_some_and(|c| c >= fortnight)) || (done && set_aside(t))) && matches(t) && cx.filter.wants(t);
+    // A search finds a template at rest too (TODO 15z); the lists never show it.
+    let searching = !query.trim().is_empty();
+    let shown = |t: &Task| (t.status.is_open() || (done && t.status == Status::Completed && t.completed.is_some_and(|c| c >= fortnight)) || (done && set_aside(t))) && matches(t) && if searching { cx.filter.wants_resting_too(t) } else { cx.filter.wants(t) };
     // Open tasks in the plan's order, then done and set aside ones, newest first.
     // Theirs after the plan's (`in_order`): shown when the filter asks for them.
     let mut ordered: Vec<&Task> = in_order(cx);
@@ -2123,6 +2136,19 @@ mod tests {
         let fr = Translator::new("fr");
         let cx = Context { tr: &fr, offices: Offices::always(), ..cx };
         assert_eq!(gap_words(&cx, crate::tasks::Gap::minutes(30).bounded(45, GapEnd::Ring)), "30 min après elle, au plus 45 min, sonne à la fin");
+    }
+
+    /// A template at rest is in no list, found by a search (TODO 15z).
+    #[test]
+    fn a_template_at_rest_is_found_by_a_search_only() {
+        let today: Date = "2026-12-15".parse().unwrap();
+        let tasks = vec![Task { rhythm: crate::tasks::Rhythm::WhenWanted, ..task("piano", "Piano") }, task("mail", "Answer the mail")];
+        let plan = plan(&tasks, today, &Settings::default(), &BTreeMap::new(), &BTreeSet::new());
+        let tr = Translator::new("en");
+        let cx = Context { filter: &Filter::default(), offices: Offices::always(), tasks: &tasks, plan: &plan, today, tr: &tr, projects: &[], spent: &BTreeMap::new(), stopped: &BTreeMap::new(), outings: &BTreeMap::new() };
+        let uids = |query: &str| list(&cx, "list", false, query, Fold::Open).groups.iter().flat_map(|g| g.rows.iter().map(|r| r.uid.clone())).collect::<Vec<_>>();
+        assert_eq!(uids(""), ["mail"]);
+        assert_eq!(uids("piano"), ["piano"]);
     }
 
     /// The card's two pills read today (TODO 15g): a task that comes back
