@@ -104,8 +104,8 @@
     <file>sioul/16/sidebar-expand-left.svg</file>
     <file>sioul/16/sioul-areas.svg</file>
     <file>sioul/16/sioul-supplies.svg</file>
-    <file>sioul/16/sioul-too-much.svg</file>
     <file>sioul/16/sioul-texts.svg</file>
+    <file>sioul/16/sioul-too-much.svg</file>
     <file>sioul/16/sioul-web.svg</file>
     <file>sioul/16/smiley-add.svg</file>
     <file>sioul/16/system-search.svg</file>
@@ -256,8 +256,8 @@
     <file>sioul/22/sidebar-expand-left.svg</file>
     <file>sioul/22/sioul-areas.svg</file>
     <file>sioul/22/sioul-supplies.svg</file>
-    <file>sioul/22/sioul-too-much.svg</file>
     <file>sioul/22/sioul-texts.svg</file>
+    <file>sioul/22/sioul-too-much.svg</file>
     <file>sioul/22/sioul-web.svg</file>
     <file>sioul/22/smiley-add.svg</file>
     <file>sioul/22/system-search.svg</file>
@@ -307,6 +307,7 @@
     <file>sioul/32/appointment-new.svg</file>
     <file>sioul/32/archive-insert.svg</file>
     <file>sioul/32/audio-x-generic.svg</file>
+    <file>sioul/32/bookmark-new.svg</file>
     <file>sioul/32/call-start.svg</file>
     <file>sioul/32/dialog-cancel.svg</file>
     <file>sioul/32/dialog-ok-apply.svg</file>
@@ -359,12 +360,13 @@
     <file>sioul/32/settings-configure.svg</file>
     <file>sioul/32/sioul-areas.svg</file>
     <file>sioul/32/sioul-supplies.svg</file>
-    <file>sioul/32/sioul-too-much.svg</file>
     <file>sioul/32/sioul-texts.svg</file>
+    <file>sioul/32/sioul-too-much.svg</file>
     <file>sioul/32/sioul-web.svg</file>
     <file>sioul/32/system-search.svg</file>
     <file>sioul/32/system-suspend.svg</file>
     <file>sioul/32/system-users.svg</file>
+    <file>sioul/32/tag.svg</file>
     <file>sioul/32/taxes-finances.svg</file>
     <file>sioul/32/text-x-generic.svg</file>
     <file>sioul/32/user-trash.svg</file>
@@ -508,8 +510,8 @@
     <file>sioul-dark/16/sidebar-expand-left.svg</file>
     <file>sioul-dark/16/sioul-areas.svg</file>
     <file>sioul-dark/16/sioul-supplies.svg</file>
-    <file>sioul-dark/16/sioul-too-much.svg</file>
     <file>sioul-dark/16/sioul-texts.svg</file>
+    <file>sioul-dark/16/sioul-too-much.svg</file>
     <file>sioul-dark/16/sioul-web.svg</file>
     <file>sioul-dark/16/smiley-add.svg</file>
     <file>sioul-dark/16/system-search.svg</file>
@@ -660,8 +662,8 @@
     <file>sioul-dark/22/sidebar-expand-left.svg</file>
     <file>sioul-dark/22/sioul-areas.svg</file>
     <file>sioul-dark/22/sioul-supplies.svg</file>
-    <file>sioul-dark/22/sioul-too-much.svg</file>
     <file>sioul-dark/22/sioul-texts.svg</file>
+    <file>sioul-dark/22/sioul-too-much.svg</file>
     <file>sioul-dark/22/sioul-web.svg</file>
     <file>sioul-dark/22/smiley-add.svg</file>
     <file>sioul-dark/22/system-search.svg</file>
@@ -711,6 +713,7 @@
     <file>sioul-dark/32/appointment-new.svg</file>
     <file>sioul-dark/32/archive-insert.svg</file>
     <file>sioul-dark/32/audio-x-generic.svg</file>
+    <file>sioul-dark/32/bookmark-new.svg</file>
     <file>sioul-dark/32/call-start.svg</file>
     <file>sioul-dark/32/dialog-cancel.svg</file>
     <file>sioul-dark/32/dialog-ok-apply.svg</file>
@@ -763,12 +766,13 @@
     <file>sioul-dark/32/settings-configure.svg</file>
     <file>sioul-dark/32/sioul-areas.svg</file>
     <file>sioul-dark/32/sioul-supplies.svg</file>
-    <file>sioul-dark/32/sioul-too-much.svg</file>
     <file>sioul-dark/32/sioul-texts.svg</file>
+    <file>sioul-dark/32/sioul-too-much.svg</file>
     <file>sioul-dark/32/sioul-web.svg</file>
     <file>sioul-dark/32/system-search.svg</file>
     <file>sioul-dark/32/system-suspend.svg</file>
     <file>sioul-dark/32/system-users.svg</file>
+    <file>sioul-dark/32/tag.svg</file>
     <file>sioul-dark/32/taxes-finances.svg</file>
     <file>sioul-dark/32/text-x-generic.svg</file>
     <file>sioul-dark/32/user-trash.svg</file>

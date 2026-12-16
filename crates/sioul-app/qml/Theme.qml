@@ -223,7 +223,7 @@ QtObject {
     // symbolic ones (qml/style/StyleButton.qml). Written by tools/bundle-icons.py
     // from the bundle itself: run it again rather than changing the list by hand.
     // own-colour icons: begin
-    readonly property var ownColourIcons: ["application-pdf", "audio-x-generic", "dialog-password", "dialog-warning", "folder", "folder-cloud", "folder-documents", "folder-mail", "folder-open", "folder-trash", "image-x-generic", "inode-directory", "internet-mail", "internet-web-browser", "mail-mark-junk", "notification-disabled", "package-x-generic", "security-high", "security-low", "security-medium", "text-x-generic", "user-trash", "weather-clear-night", "x-office-document"]
+    readonly property var ownColourIcons: ["application-pdf", "audio-x-generic", "dialog-password", "dialog-warning", "folder", "folder-cloud", "folder-documents", "folder-mail", "folder-open", "folder-trash", "image-x-generic", "inode-directory", "internet-mail", "internet-web-browser", "mail-mark-junk", "notification-disabled", "package-x-generic", "security-high", "security-low", "security-medium", "tag", "text-x-generic", "user-trash", "weather-clear-night", "x-office-document"]
     // own-colour icons: end
 
     // Whether an icon, by its name, keeps its own colours on a button.

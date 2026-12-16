@@ -69,6 +69,9 @@ Item {
     // "Gérer…": the page's ⚙ on the right card.
     signal manage
 
+    // FilterIcons.js's names of one word, also named here as a table of icons, so that
+    // tools/bundle-icons.py and the icons' test read them (one word is read only there).
+    readonly property var oneWordIcons: ({ "category": "tag" })
     readonly property alias unfolded: list.opened
     // Set away from the page's usual state.
     readonly property bool isSet: filter.extraShown !== "" || !filter.same(filter.chosen, filter.usual)
@@ -142,8 +145,7 @@ Item {
         objectName: "filter:" + filter.kind
         anchors.fill: parent
         theme: filter.theme
-        // Named here too, so that the bundled icons keep Breeze's "tag" (tools/bundle-icons.py reads names where an icon is named).
-        iconName: filter.kind === "category" ? "tag" : FilterIcons.of(filter.kind)
+        iconName: filter.oneWordIcons[filter.kind] || FilterIcons.of(filter.kind)
         chosen: filter.isSet
         text: filter.theme.plain(filter.said)
         Accessible.name: filter.said === filter.name ? filter.name : filter.name + " : " + filter.said
