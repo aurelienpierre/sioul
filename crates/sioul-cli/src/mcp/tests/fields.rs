@@ -199,11 +199,23 @@ fn every_field_of_a_task_is_read_and_written_through_mcp() {
         "assigned_to": [{ "name": "", "address": "kim@example.net", "contact": "" }],
         "projects": [],
         "repeat": "weekly",
+        "every": 2,
+        "rhythm": "since-done",
+        "tight": "skips",
+        "meaning": "care",
+        "estimate_long": 45,
+        "optional_on": tomorrow.to_string(),
+        // Its turn's self-care or chore and its version, as the card's pills write them (TODO 15g).
+        "meaning_on": [tomorrow.to_string(), "care"],
+        "long_on": [tomorrow.to_string(), true],
         "supplies": [{ "id": "stamps", "quantity": 1 }],
         "list": other_list_id,
     });
     changed["wait_gaps"] = Value::Object(Map::from_iter([(waited_b.clone(), json!(2880))]));
     changed["wait_months"] = Value::Object(Map::from_iter([(waited_a.clone(), json!(2))]));
+    // Its longest time and its end (TODO 15at.1): three days at most, and it rings.
+    changed["wait_at_most"] = Value::Object(Map::from_iter([(waited_b.clone(), json!(3 * 1440))]));
+    changed["wait_at_end"] = Value::Object(Map::from_iter([(waited_b.clone(), json!("ring"))]));
     let changed = changed.as_object().unwrap().clone();
     // Written apart, below: when it was done (a task done), and the errand's mark (a task
     // with it is health, kept from agents until the person opens their health); who takes a
@@ -222,7 +234,8 @@ fn every_field_of_a_task_is_read_and_written_through_mcp() {
     reads_as_written(&second, &changed, "the task");
     // Each where the window writes it: its block, the waits' gaps in the tasks waited for.
     assert_eq!(blocks.items().len(), 1, "its time block");
-    assert!(std::fs::read_to_string(task_file(&waited_b)).unwrap().contains("GAP=P2D"), "the wait's gap in the task waited for");
+    let waited_b_lines = sioul_core::lines::unfold(&std::fs::read_to_string(task_file(&waited_b)).unwrap());
+    assert!(waited_b_lines.iter().any(|l| l.contains("GAP=P2D;X-SIOUL-GAP-MAX=P3D;X-SIOUL-GAP-END=RING:")), "the wait's gap, its longest time and its end in the task waited for: {waited_b_lines:?}");
     assert!(std::fs::read_to_string(task_file(&waited_a)).unwrap().contains("X-SIOUL-GAP-MONTHS=2"), "the wait in months in the task waited for");
     // The whole record given back as read changes nothing.
     let same = call(&mut server, "update_task", json!({ "task": uid, "fields": second }));
@@ -405,7 +418,10 @@ fn fields_refuse_what_they_cannot_write_and_add_what_they_can() {
         (json!({ "task": uid, "fields": { "waits_for": ["zeugma-pay"] } }), "names no task an agent may see"),
         (json!({ "task": uid, "fields": { "projects": ["taxes"] } }), "closed to agents"),
         (json!({ "task": uid, "fields": { "energy": "huge" } }), "“energy” is light, heavy, rest"),
-        (json!({ "task": uid, "fields": { "wait_gaps": { "nobody": 60 } } }), "give a gap to a task waited for"),
+        (json!({ "task": uid, "fields": { "wait_gaps": { "nobody": 60 } } }), "speak of a task waited for"),
+        (json!({ "task": uid, "fields": { "wait_at_most": { "nobody": 60 } } }), "speak of a task waited for"),
+        (json!({ "task": uid, "fields": { "meaning_on": ["2030-01-01", "fun"] } }), "“meaning_on” says"),
+        (json!({ "task": uid, "fields": { "long_on": "long" } }), "“long_on” is [day, value]"),
         (json!({ "task": uid, "fields": "area=work" }), "“fields” is an object"),
     ] {
         let refused = call(&mut server, "update_task", arguments.clone());

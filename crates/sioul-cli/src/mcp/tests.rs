@@ -619,8 +619,8 @@ pub(crate) fn home_lock() -> std::sync::MutexGuard<'static, ()> {
 /// test that forgets it fails here.
 #[test]
 fn every_test_that_writes_the_shared_home_holds_its_lock() {
-    const TOOLS: [&str; 44] = [
-        "add_task", "update_task", "delete_task", "complete_task", "task_to_event", "event_to_task", "convert_item", "move_step", "add_steps", "set_checklist", "check_item", "link", "unlink",
+    const TOOLS: [&str; 45] = [
+        "add_task", "update_task", "delete_task", "complete_task", "put_off", "task_to_event", "event_to_task", "convert_item", "move_step", "add_steps", "set_checklist", "check_item", "link", "unlink",
         "add_letter", "update_letter", "add_paper", "update_paper", "draft_letter", "update_letter_draft", "render_letter", "set_project_state", "edit_config", "update_profile",
         // The records Sioul keeps (step 4 of the plan of 12 December 2026): time, the timer, routines, reminders' marks, calendars, projects.
         "add_time", "update_time", "delete_time", "timer", "add_routine", "update_routine", "delete_routine", "update_reminder", "update_calendar", "add_calendar", "add_project", "update_project",
@@ -894,7 +894,7 @@ fn the_agents_texts_say_this_computer() {
     }
 }
 
-const WRITING: &[&str] = &["edit_config", "hours", "meal_now", "say_now", "agenda_settings", "devices", "edit_rule", "preview_rule", "add_task", "draft_invoice", "add_steps", "complete_task", "add_event", "update_event", "delete_event", "update_task", "move_step", "check_item", "set_checklist", "convert_item", "delete_task", "task_to_event", "attach_to_event", "detach_from_event", "event_to_task", "add_note", "draft_reply", "draft_message", "update_message", "delete_message", "update_draft", "delete_draft", "link", "unlink", "add_paper", "update_paper", "add_letter", "update_letter", "draft_letter", "update_letter_draft", "render_letter", "add_contract", "update_contract", "add_supply", "update_supply", "supply_stock", "add_movement", "update_movement", "delete_movement", "same_movement", "update_external_invoice", "set_project_state", "add_time", "update_time", "delete_time", "timer", "add_routine", "update_routine", "delete_routine", "update_reminder", "update_calendar", "add_calendar", "add_project", "update_project", "update_profile", "add_contact", "update_contact"];
+const WRITING: &[&str] = &["edit_config", "hours", "meal_now", "say_now", "agenda_settings", "devices", "edit_rule", "preview_rule", "add_task", "draft_invoice", "add_steps", "complete_task", "put_off", "add_event", "update_event", "delete_event", "update_task", "move_step", "check_item", "set_checklist", "convert_item", "delete_task", "task_to_event", "attach_to_event", "detach_from_event", "event_to_task", "add_note", "draft_reply", "draft_message", "update_message", "delete_message", "update_draft", "delete_draft", "link", "unlink", "add_paper", "update_paper", "add_letter", "update_letter", "draft_letter", "update_letter_draft", "render_letter", "add_contract", "update_contract", "add_supply", "update_supply", "supply_stock", "add_movement", "update_movement", "delete_movement", "same_movement", "update_external_invoice", "set_project_state", "add_time", "update_time", "delete_time", "timer", "add_routine", "update_routine", "delete_routine", "update_reminder", "update_calendar", "add_calendar", "add_project", "update_project", "update_profile", "add_contact", "update_contact"];
 /// The bookmarks', read-only, listed after the general ones.
 const BOOKMARKS: &[&str] = &["bookmarks", "read_bookmark", "search_bookmarks"];
 /// The spam filter's, listed after the others; those that write, and the one that reads your servers.
@@ -2735,6 +2735,7 @@ fn health_never_reaches_an_agent() {
         ("add_steps", json!({ "task": "errand-category", "steps": ["A step"] }), Kept),
         ("complete_task", json!({ "task": "errand-category" }), Kept),
         ("complete_task", json!({ "task": "errand-recorded" }), Kept),
+        ("put_off", json!({ "task": "errand-category" }), Kept),
         ("add_event", json!({ "title": "Check", "start": "not a time", "end": "not a time" }), Refused),
         ("update_event", json!({ "event": "sioul:event/errand-appointment", "title": "Something else" }), Kept),
         ("update_event", json!({ "event": "sioul:event/errand-renamed", "title": "Something else" }), Kept),
@@ -3717,6 +3718,51 @@ fn only_the_mail_is_read() {
         let refused = call(&mut server, "read_message", json!({ "message": elsewhere.join("link").display().to_string() }));
         assert!(refused["isError"] == true && !text(&refused).contains("case_store"), "{refused}");
     }
+}
+
+/// "Not now" and "Not today" through MCP (the light cards, item J, 15 December 2026):
+/// `put_off` "later" keeps the task for later today, "tomorrow" puts it off until
+/// tomorrow and takes it out of "later"; `list_tasks` with `view` "now" gives both lists
+/// back; another word is refused; the task's file is never written.
+#[test]
+fn an_agent_puts_a_task_off_later_today_or_until_tomorrow() {
+    home();
+    let _home = home_lock();
+    let mut server = server();
+    ask(&mut server, "initialize", json!({ "clientInfo": { "name": "tests" } }));
+    let added = call(&mut server, "add_task", json!({ "title": "Polish the walking shoes", "estimate": 20 }));
+    assert_eq!(added["isError"], false, "{added}");
+    let uid = added["structuredContent"]["uid"].as_str().unwrap().to_string();
+    let file = PathBuf::from(added["structuredContent"]["file"].as_str().unwrap());
+    let before = std::fs::read_to_string(&file).unwrap();
+    let later = call(&mut server, "put_off", json!({ "task": uid }));
+    assert_eq!(later["isError"], false, "{later}");
+    assert_eq!((later["structuredContent"]["until"].as_str(), later["structuredContent"]["later"].as_bool()), (Some("later"), Some(true)), "{later}");
+    let now = call(&mut server, "list_tasks", json!({ "view": "now" }));
+    assert!(now["structuredContent"]["later"].as_array().is_some_and(|l| l.iter().any(|u| u.as_str() == Some(uid.as_str()))), "{now}");
+    let tomorrow = call(&mut server, "put_off", json!({ "task": uid, "until": "tomorrow" }));
+    assert_eq!((tomorrow["structuredContent"]["later"].as_bool(), tomorrow["structuredContent"]["aside"].as_bool()), (Some(false), Some(true)), "{tomorrow}");
+    let now = call(&mut server, "list_tasks", json!({ "view": "now" }));
+    assert!(now["structuredContent"]["aside"].as_array().is_some_and(|l| l.iter().any(|u| u.as_str() == Some(uid.as_str()))), "{now}");
+    assert_eq!(call(&mut server, "put_off", json!({ "task": uid, "until": "never" }))["isError"], true, "a word other than the three");
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), before, "the task's file is never written");
+    // The way back (review of the light cards, 9): offered again now, out of both lists.
+    let again = call(&mut server, "put_off", json!({ "task": uid, "until": "now" }));
+    assert_eq!((again["isError"].as_bool(), again["structuredContent"]["later"].as_bool(), again["structuredContent"]["aside"].as_bool()), (Some(false), Some(false), Some(false)), "{again}");
+    // Not negotiable: "tomorrow" refused, with why; "later" still taken.
+    let firm = call(&mut server, "update_task", json!({ "task": uid, "fields": { "non_negotiable": true } }));
+    assert_eq!(firm["isError"], false, "{firm}");
+    let refused = call(&mut server, "put_off", json!({ "task": uid, "until": "tomorrow" }));
+    let why = |language: &str| sioul_core::i18n::Translator::new(language).text("task-not-today-firm", None);
+    assert!(refused["isError"] == true && (text(&refused).contains(&why("en")) || text(&refused).contains(&why("fr"))), "{refused}");
+    assert_eq!(call(&mut server, "put_off", json!({ "task": uid }))["isError"], false);
+    // Left as found for the other tests: today's choices, and the task.
+    let path = sioul_core::today::Today::default_path();
+    let mut today = sioul_core::today::Today::load(&path, sioul_core::zone::now().date());
+    today.later.remove(&uid);
+    today.aside.remove(&uid);
+    today.save(&path).unwrap();
+    assert_eq!(call(&mut server, "delete_task", json!({ "task": uid }))["isError"], false);
 }
 
 #[test]
@@ -5824,6 +5870,36 @@ fn an_agent_sets_an_agendas_own_settings() {
     let _ = std::fs::remove_file(path);
 }
 
+/// The agenda's Filters (Show) on this device through `agenda_settings`
+/// (the standing rule of 12 December 2026: every field through MCP): listed
+/// under `show` with their defaults; one set by `show.<choice>`, yes or no,
+/// with no agenda named, and read back; the same again changes nothing; a
+/// choice it does not know, or a value that is not yes or no, refused.
+#[test]
+fn an_agent_reads_and_sets_the_agenda_s_show_choices() {
+    let _home = home_lock();
+    home();
+    let mut server = server();
+    let path = sioul_core::agendaview::path();
+    let _ = std::fs::remove_file(&path);
+    let listed = call(&mut server, "agenda_settings", json!({ "action": "list" }));
+    assert_eq!(listed["structuredContent"]["show"], json!({ "steps": true, "needs": true, "doses": true, "legs": false, "dated_tasks": false }), "{listed}");
+    let set = call(&mut server, "agenda_settings", json!({ "action": "set", "field": "show.dated_tasks", "value": "yes" }));
+    assert_eq!((set["isError"].clone(), set["structuredContent"]["changed"].clone()), (json!(false), json!(true)), "{set}");
+    let off = call(&mut server, "agenda_settings", json!({ "action": "set", "field": "show.doses", "value": "no" }));
+    assert_eq!(off["isError"], false, "{off}");
+    let listed = call(&mut server, "agenda_settings", json!({ "action": "list" }));
+    assert_eq!((listed["structuredContent"]["show"]["dated_tasks"].clone(), listed["structuredContent"]["show"]["doses"].clone()), (json!(true), json!(false)), "{listed}");
+    let again = call(&mut server, "agenda_settings", json!({ "action": "set", "field": "show.dated_tasks", "value": "yes" }));
+    assert_eq!(again["structuredContent"]["changed"], false, "{again}");
+    for (arguments, said) in [(json!({ "action": "set", "field": "show.calendars", "value": "yes" }), "takes one of"), (json!({ "action": "set", "field": "show.legs", "value": "maybe" }), "yes or no")] {
+        let refused = call(&mut server, "agenda_settings", arguments.clone());
+        assert_eq!(refused["isError"], true, "{arguments}: {refused}");
+        assert!(text(&refused).contains(said), "{arguments}: {}", text(&refused));
+    }
+    let _ = std::fs::remove_file(&path);
+}
+
 /// The devices through `devices` (issue #3): listed as Settings ▸ Devices
 /// lists them, from this computer's files alone; a device, a field, an area,
 /// a cell, a name too long, and a calls line on a device that has no
@@ -6550,8 +6626,8 @@ fn a_task_is_assigned_and_its_tags_change_through_mcp() {
 }
 
 /// Regression (14 December 2026): a task assigned to others alone was
-/// planned into the person's day. Through MCP: `list` lists it, marked
-/// `for_others` and said so on its line; the plan `now` and `today` read
+/// planned into the person's day. Through MCP: `list` lists it when asked for
+/// anyone (`assigned`), marked `for_others` and said so on its line; the plan `now` and `today` read
 /// never takes it; a task naming the person (an account's address) beside
 /// someone else stays theirs, in the plan.
 #[test]
@@ -6564,10 +6640,21 @@ fn a_task_assigned_to_others_alone_is_listed_never_planned_through_mcp() {
     assert!(theirs["isError"] == false && shared["isError"] == false, "{theirs} {shared}");
     let uid = |added: &Value| added["structuredContent"]["uid"].as_str().unwrap().to_string();
     let (theirs, shared) = (uid(&theirs), uid(&shared));
-    let listed = call(&mut server, "list_tasks", json!({ "query": "winter" }));
+    // The person's own by default (15 December 2026): theirs only when asked for anyone, or looked up by its words.
+    let own = call(&mut server, "list_tasks", json!({}));
+    assert!(!own["structuredContent"].to_string().contains(theirs.as_str()) && own["structuredContent"].to_string().contains(shared.as_str()), "{own}");
+    let mine = call(&mut server, "list_tasks", json!({ "query": "winter", "assigned": "me" }));
+    assert!(!mine["structuredContent"].to_string().contains(theirs.as_str()) && mine["structuredContent"].to_string().contains(shared.as_str()), "{mine}");
+    let looked_up = call(&mut server, "list_tasks", json!({ "query": "winter" }));
+    assert!(looked_up["structuredContent"].to_string().contains(theirs.as_str()), "a query looks up every task: {looked_up}");
+    let listed = call(&mut server, "list_tasks", json!({ "query": "winter", "assigned": "anyone" }));
     let row = |uid: &str| listed["structuredContent"]["groups"].as_array().unwrap().iter().flat_map(|g| g["rows"].as_array().unwrap()).find(|r| r["uid"] == uid).cloned().unwrap_or_else(|| panic!("{uid} not listed: {listed}"));
     assert_eq!((row(&theirs)["for_others"].clone(), row(&shared)["for_others"].clone()), (json!(true), json!(false)));
     assert_eq!(text(&listed).matches("Assigned to others alone: not in the person's plan").count(), 1, "{}", text(&listed));
+    // « Everyone but me » (16 December 2026): theirs alone; a task naming the person too is not in it.
+    let others = call(&mut server, "list_tasks", json!({ "assigned": "others" }));
+    assert_eq!(others["isError"], false, "{others}");
+    assert!(others["structuredContent"].to_string().contains(theirs.as_str()) && !others["structuredContent"].to_string().contains(shared.as_str()), "{others}");
     let s = session();
     let desk = super::read::Desk::read(&s);
     assert!(desk.plan.items[&theirs].others && !desk.plan.order.contains(&theirs) && !desk.plan.ready.contains(&theirs), "{:?}", desk.plan.items[&theirs]);
@@ -6581,6 +6668,34 @@ fn a_task_assigned_to_others_alone_is_listed_never_planned_through_mcp() {
     }
 }
 
+/// A task assigned to others alone is found by its UID or the words of its
+/// title by every tool given a task (CI of light-cards, 15 December 2026:
+/// the person filter « Assigned to me » narrowed list_tasks' query, and a
+/// task assigned to someone else was "No task matches"): get_task,
+/// update_task, complete_task and list_tasks' query; only a list without a
+/// query keeps to the person's own.
+#[test]
+fn a_task_assigned_to_others_is_found_by_its_words() {
+    let _home = home_lock();
+    home();
+    let mut server = server();
+    let added = call(&mut server, "add_task", json!({ "title": "Prune the quince hedge", "assigned_to": ["robin.quince@example.net"] }));
+    assert_eq!(added["isError"], false, "{added}");
+    let uid = added["structuredContent"]["uid"].as_str().unwrap().to_string();
+    let got = call(&mut server, "get_task", json!({ "task": "Prune the quince" }));
+    assert_eq!((got["isError"].clone(), got["structuredContent"]["uid"].as_str()), (json!(false), Some(uid.as_str())), "{got}");
+    let changed = call(&mut server, "update_task", json!({ "task": "quince hedge", "tags": ["garden"] }));
+    assert_eq!(changed["isError"], false, "{changed}");
+    let listed = call(&mut server, "list_tasks", json!({ "query": "quince" }));
+    assert!(listed["structuredContent"].to_string().contains(uid.as_str()), "{listed}");
+    let own = call(&mut server, "list_tasks", json!({}));
+    assert!(!own["structuredContent"].to_string().contains(uid.as_str()), "a list keeps to the person's own: {own}");
+    let done = call(&mut server, "complete_task", json!({ "task": "Prune the quince hedge" }));
+    assert_eq!(done["isError"], false, "{done}");
+    assert_eq!(call(&mut server, "get_task", json!({ "task": uid }))["structuredContent"]["status"], "completed");
+    let _ = call(&mut server, "delete_task", json!({ "task": uid }));
+}
+
 // Every field of a task and an event, read and written through MCP: the guard of the standing rule of 12 December 2026.
 mod fields;
 mod fields_kept;
@@ -6592,3 +6707,23 @@ mod fields_mail;
 mod now_said;
 // The scenarios of a life (tests/life/), played through MCP's tools (docs/building.md, "Scenarios of a life").
 mod life;
+
+/// list_tasks' `assigned` (decided on 15 December 2026): the person's own by
+/// default, every task for "anyone", a person's for their address; the
+/// schema offers it.
+#[test]
+fn list_tasks_says_whose_tasks() {
+    use sioul_core::tasks::{Assignee, Task};
+    let alex = Assignee { name: "Alex".into(), address: "alex@example.org".into(), contact: String::new() };
+    let mine = Task { uid: "mine".into(), ..Task::default() };
+    let theirs = Task { uid: "theirs".into(), for_others: true, not_yours: true, assigned_to: vec![alex], ..Task::default() };
+    let shown = |assigned: &str| {
+        let filter = super::read::assigned_filter(assigned);
+        [&mine, &theirs].iter().filter(|t| filter.wants(t)).map(|t| t.uid.clone()).collect::<Vec<_>>()
+    };
+    assert_eq!(shown("me"), ["mine"]);
+    assert_eq!(shown("anyone"), ["mine", "theirs"]);
+    assert_eq!(shown("mailto:Alex@example.org"), ["theirs"]);
+    let list = super::tools::find("list_tasks").expect("list_tasks");
+    assert!((list.schema)()["properties"]["assigned"].is_object(), "the argument offered");
+}

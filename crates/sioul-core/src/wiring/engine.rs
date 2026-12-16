@@ -1334,7 +1334,9 @@ impl<'a> Engine<'a> {
         let others: Vec<crate::tasks::Task> = (self.all_lists)().iter().flat_map(|l| l.items()).filter_map(|f| crate::files::read_to_string(&f).ok().and_then(|t| crate::tasks::task_of_text(&t, &self.zone))).collect();
         let open = |t: &crate::tasks::Task| matches!(t.status, crate::tasks::Status::NeedsAction | crate::tasks::Status::InProcess);
         let step = others.iter().any(|t| open(t) && t.relations.iter().any(|r| r.kind.eq_ignore_ascii_case("PARENT") && r.uid == uid));
-        let waits = task.relations.iter().filter(|r| r.kind.eq_ignore_ascii_case("DEPENDS-ON")).any(|r| others.iter().any(|t| t.uid == r.uid && open(t)));
+        // Its waits as the plan and the reminders read them (TODO 15s): its own DEPENDS-ON, and a
+        // wait with a delay written in the task it waits for (« two weeks after X »), per turn.
+        let waits = crate::composed::waits_open_on(&others, task, self.now.date());
         step || waits
     }
 
@@ -1838,7 +1840,7 @@ pub(crate) fn task_in(lists: Vec<Collection>, uid: &str) -> Option<(Collection, 
 /// The acts whose change lives in a file that travels by itself (CalDAV,
 /// CardDAV, the notes' folder): put back on the device where Undo is
 /// pressed, never a second time by the device that wrote it (`undo`).
-pub const TRAVELS: &[&str] = &["done", "closed", "whole-done", "prepared", "ended", "unblocked", "followed", "dated", "tagged", "aside", "listed", "shifted", "categorised", "grouped", "note-tag", "note-tie", "paper-for", "letter-project", "letter-done", "planned", "same", "placed", "contract-made", "billing-filled"];
+pub const TRAVELS: &[&str] = &["done", "closed", "whole-done", "prepared", "ended", "unblocked", "followed", "dated", "tagged", "aside", "listed", "shifted", "categorised", "grouped", "note-tag", "note-tie", "paper-for", "letter-project", "letter-done", "planned", "same", "placed", "contract-made", "skipped", "freed", "billing-filled"];
 
 /// An act put back while it is as the rule left it (`put_back`), and the
 /// rule never does it again for that object either way. Put back (or gone

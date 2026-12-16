@@ -28,23 +28,26 @@ use serde::Serialize;
 /// (`migrate::fold_mail_rules`). Phase 11 (14 December 2026): a letter is
 /// dealt with once the task made for it is done (a task's field `letter`,
 /// the action `letter/mark-done`, preset G.4 `letter-task-done`), which a
-/// Sioul of phase 10 does not know and never runs. Phase 12 (`FOLLOWING`,
-/// 15 December 2026): what followed a task or an appointment by itself in the
-/// window's re-plan moves into the engine as presets
-/// (`SINCE_PHASE_FOLLOWING`): a bigger task closes with its last step
-/// (`ITSELF`), each module leaving to the engine what it claims
-/// (`engine::Claims`) and doing nothing while its preset is off. Phase 13
-/// (`EXTERNAL_INVOICES`, 15 December 2026): an invoice issued at another
-/// service that an extension brought is a type of its own
-/// (`external-invoice`: its event `is-updated`, its three ties, presets F.9),
-/// which a Sioul of phase 12 keeps and never runs.
+/// Sioul of phase 10 does not know and never runs. Phase 12 (`FOLLOWING`, 15 December 2026): what
+/// followed a task or an appointment by itself in the window's re-plan moves
+/// into the engine as presets (`SINCE_PHASE_FOLLOWING`): a bigger task closes
+/// with its last step (`ITSELF`), each module leaving to the engine what it
+/// claims (`engine::Claims`) and doing nothing while its preset is off.
+/// Phase 13 (`TURNS`, 15 December 2026): a turn of a task that comes back
+/// skipped is an event (`turn-skipped`), and two presets follow it: what
+/// waited for that turn skips its own (`skip-waiting-turns`), what it waited
+/// for is free that day (`free-waited-turn`); a Sioul of phase 12 keeps them
+/// and never runs them. Phase 14 (`EXTERNAL_INVOICES`, 15 December 2026): an
+/// invoice issued at another service that an extension brought is a type of
+/// its own (`external-invoice`: its event `is-updated`, its three ties,
+/// presets F.9), which a Sioul of phase 13 keeps and never runs.
 pub const PHASE: u8 = EXTERNAL_INVOICES;
 
 /// The phase of the invoices issued at another service (Pennylane's branch):
 /// the type `external-invoice`, its event, fields, actions and presets F.9
-/// and F.10. Taken after `FOLLOWING` (12), so that this one number is the
+/// and F.10. Taken after `TURNS` (13), so that this one number is the
 /// only line to change if the branches land in another order.
-pub const EXTERNAL_INVOICES: u8 = 13;
+pub const EXTERNAL_INVOICES: u8 = 14;
 
 /// The mark of what is not planned at all: what the audit of 10 December
 /// 2026 left to the modules (automations/audit-presets.md). It was 9 until
@@ -703,6 +706,9 @@ const TASK: TypeDecl = TypeDecl {
         event("is-set-aside", 3),
         event("last-step-done", 3),
         event("is-deleted", 3),
+        // A turn of a task that comes back skipped (« Pas aujourd'hui » on a turn, TODO 15m): once per turn,
+        // named by the moment its trace says (`objects::task_happened`).
+        event("turn-skipped", TURNS),
     ],
     fields: &[
         later("title", WORDS, 2),
@@ -860,6 +866,37 @@ const TASK: TypeDecl = TypeDecl {
             run: Some(super::kept::run_set_aside_preparation),
             back: Some(super::kept::back_prepared),
             records: &["prepared"],
+        },
+        // After a turn skipped (phase 13, TODO 15m): what waited for that turn skips its own, link by link
+        // (`turns::skipped_from`), its steps open again and its turn kept in the record; never a task you
+        // may only read, nor a health errand.
+        ActionDecl {
+            id: "skip-waiting-turns",
+            group: "self",
+            params: &[],
+            writes: Writes::Task,
+            undo: true,
+            once: "rules-once-record",
+            refuses: &["rules-refused-read-only", "rules-refused-no-task"],
+            phase: TURNS,
+            run: Some(super::kept::run_skip_waiting_turns),
+            back: Some(super::kept::back_turn),
+            records: &["skipped"],
+        },
+        // After a turn skipped (phase 13): what that turn waited for, when nothing else waits for it and it
+        // is not negotiable, is free that day: offered, never laid (`turns::freed_by`, `X-SIOUL-OPTIONAL-ON`).
+        ActionDecl {
+            id: "free-waited-turn",
+            group: "self",
+            params: &[],
+            writes: Writes::Task,
+            undo: true,
+            once: "rules-once-record",
+            refuses: &["rules-refused-read-only", "rules-refused-no-task"],
+            phase: TURNS,
+            run: Some(super::kept::run_free_waited_turn),
+            back: Some(super::kept::back_turn),
+            records: &["freed"],
         },
         // A task's first estimate (preset B.7): its own module, as today.
         ActionDecl { id: "estimate", group: "self", writes: Writes::Task, ..LATER },
@@ -1730,6 +1767,8 @@ pub fn after(then_kind: &str, action: &str) -> &'static [&'static str] {
         ("task", "set-aside-preparation") => &["event/is-over"],
         // A task's time blocks ended once it is done or set aside (phase 12).
         ("event", "end") => &["task/is-done", "task/is-set-aside"],
+        // What waited for a turn skipped, and what it waited for (phase 13).
+        ("task", "skip-waiting-turns" | "free-waited-turn") => &["task/turn-skipped"],
         // A bookmark's category and folder, after the bookmark.
         ("bookmark", _) => &["bookmark"],
         // An external invoice tied by proof, after it arrives or changes at its service.
@@ -1846,9 +1885,17 @@ pub fn each_time(when_kind: &str, event: &str, then_kind: &str, action: &str, wi
 /// The phase of the acts that follow a task or an appointment, which moved
 /// into the engine from the window's re-plan (`SINCE_PHASE_FOLLOWING`): the
 /// one number to change if the branches land in another order (13 is
-/// Pennylane's, 11 the letter's preset). `PHASE`, `ITSELF`, `MOVED_PHASES`
+/// the turns' (`TURNS`), 11 the letter's preset). `ITSELF`, `MOVED_PHASES`
 /// and `moved_in` follow it; the state file is `rules/presets-since-<it>`.
 pub const FOLLOWING: u8 = 12;
+
+/// The phase of a turn skipped and its two presets (TODO 15m): the event
+/// `task/turn-skipped`, the actions `skip-waiting-turns` and
+/// `free-waited-turn`, the presets `turn-skipped-skips-waiters` and
+/// `turn-skipped-frees-first`. The one number to change if the branches land
+/// in another order (13 was Pennylane's, which had not landed when this one
+/// was made: whichever lands second takes the next).
+pub const TURNS: u8 = 13;
 
 /// The phase a rule that plans a movement by proposing it needs (`proposes`):
 /// a Sioul of phase 9 would plan its line without asking.
@@ -2230,6 +2277,9 @@ const PRESETS: &[PresetDecl] = &[
     preset("time-blocks-end-done", "B.6", ("task", "is-done"), ("event", "end"), FOLLOWING),
     preset("time-blocks-end-aside", "B.6", ("task", "is-set-aside"), ("event", "end"), FOLLOWING),
     preset("first-estimate", "B.7", ("task", "is-made"), ("task", "estimate"), NOT_PLANNED),
+    // A turn skipped (phase 13, TODO 15m): what waited for it skips its turn too; what it waited for is free that day.
+    preset("turn-skipped-skips-waiters", "B.11", ("task", "turn-skipped"), ("task", "skip-waiting-turns"), TURNS),
+    preset("turn-skipped-frees-first", "B.12", ("task", "turn-skipped"), ("task", "free-waited-turn"), TURNS),
     PresetDecl { with: &[("level", "now")], params: &[("days", "reminders.asked_days")], ..preset("date-asked-reminded", "C.3", ("task", "comes-due"), ("none", "tell"), 2) },
     PresetDecl { with: &[("level", "now")], params: &[("minutes", "reminders.before_event")], ..preset("event-reminded", "C.3", ("event", "starts-soon"), ("none", "tell"), 2) },
     // What prepared an appointment over set aside, its task closed (phase 12); never a meeting with others nor a whole day.
@@ -2363,6 +2413,8 @@ pub const BY_ENGINE: &[&str] = &[
     "paired-task-follows",
     "time-blocks-end-done",
     "time-blocks-end-aside",
+    "turn-skipped-skips-waiters",
+    "turn-skipped-frees-first",
     "external-invoice-client",
     "external-invoice-project",
     "external-invoice-event",
@@ -2635,6 +2687,7 @@ mod tests {
                 ("task", "is-set-aside"),
                 ("task", "last-step-done"),
                 ("task", "is-deleted"),
+                ("task", "turn-skipped"),
                 ("event", "is-made"),
                 ("event", "moves"),
                 ("event", "is-over"),
@@ -2721,6 +2774,8 @@ mod tests {
                 ("task", "add-step"),
                 ("task", "set-aside"),
                 ("task", "set-aside-preparation"),
+                ("task", "skip-waiting-turns"),
+                ("task", "free-waited-turn"),
                 ("event", "make"),
                 ("event", "move"),
                 ("event", "give-category"),

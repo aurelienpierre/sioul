@@ -164,27 +164,27 @@ fn it_arrives_or_changes_once_a_stamp() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// The external invoices' rules are phase 13 (`declare::EXTERNAL_INVOICES`;
+/// The external invoices' rules are phase 14 (`declare::EXTERNAL_INVOICES`;
 /// the review of 15 December 2026, N1): phase 10 shipped in 0.5.2 to 0.5.4,
-/// phase 11 is the letters' and phase 12 what follows a task or an
-/// appointment (`declare::FOLLOWING`). The type, its event, its fields, its
-/// actions and its presets all are, so that a rule naming them needs 13 and a
-/// Sioul of phase 12 keeps it and never runs it; this Sioul runs them and
-/// offers the presets.
+/// phase 11 is the letters', phase 12 what follows a task or an appointment
+/// (`declare::FOLLOWING`) and phase 13 a turn skipped (`declare::TURNS`). The
+/// type, its event, its fields, its actions and its presets all are, so that
+/// a rule naming them needs 14 and a Sioul of phase 13 keeps it and never
+/// runs it; this Sioul runs them and offers the presets.
 #[test]
-fn the_external_invoice_s_rules_are_phase_thirteen() {
+fn the_external_invoice_s_rules_are_phase_fourteen() {
     use crate::wiring::declare;
-    assert_eq!(declare::EXTERNAL_INVOICES, 13);
-    assert!(declare::available(13), "this Sioul runs phase 13");
+    assert_eq!(declare::EXTERNAL_INVOICES, 14);
+    assert!(declare::available(14), "this Sioul runs phase 14");
     let decl = declare::of(KIND).expect("declared");
-    assert_eq!(decl.phase, 13);
-    assert!(decl.events.iter().all(|e| e.phase == 13), "its event");
-    assert!(decl.fields.iter().all(|f| f.phase == 13), "its fields");
-    assert!(decl.actions.iter().all(|a| a.phase == 13), "its actions");
+    assert_eq!(decl.phase, 14);
+    assert!(decl.events.iter().all(|e| e.phase == 14), "its event");
+    assert!(decl.fields.iter().all(|f| f.phase == 14), "its fields");
+    assert!(decl.actions.iter().all(|a| a.phase == 14), "its actions");
     let presets = declare::presets();
     for id in PRESETS.iter().copied().chain(["external-invoice-billing"]) {
         let preset = presets.iter().find(|p| p.id == id).unwrap_or_else(|| panic!("{id}"));
-        assert_eq!(preset.rule.needed(), 13, "{id}");
+        assert_eq!(preset.rule.needed(), 14, "{id}");
         assert!(preset.offered, "{id}");
     }
 }

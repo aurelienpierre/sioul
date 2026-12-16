@@ -164,6 +164,9 @@ pub struct Doing {
     pub notice: Option<Notice>,
     pub ties: Vec<Edge>,
     pub topic: Option<labels::Act>,
+    /// The titles of what it acted on, by address, for its line's words
+    /// (`words::act_line`'s `Result`): a task a turn skipped reached.
+    pub named: Vec<(String, String)>,
 }
 
 /// What a pass gathers before writing.
@@ -356,6 +359,11 @@ impl Engine<'_> {
             match self.call(&mut call) {
                 Ok(doings) => {
                     for doing in doings {
+                        for (address, title) in &doing.named {
+                            if pass.subjects.iter().all(|(a, _)| a != address) {
+                                pass.subjects.push((address.clone(), title.clone()));
+                            }
+                        }
                         if mode == Mode::Preview {
                             pass.would.push((rule.id.clone(), object.clone(), said_subject.clone(), said_from.clone(), signal.at.unwrap_or(0), doing.act, *before, None));
                             continue;

@@ -2930,8 +2930,8 @@ mod tests {
         let link = |uid: &str| vec![tasks::Link { uri: format!("sioul:event/{uid}"), label: String::new(), rel: APPOINTMENT.into() }];
         let all = [
             Task { uid: "prep".into(), title: "Going to the doctor".into(), links: link("doctor"), created: 1, ..Task::default() },
-            Task { uid: "card".into(), title: "Find the card".into(), relations: vec![tasks::Relation { kind: "PARENT".into(), uid: "prep".into(), gap: 0, months: 0 }], created: 2, ..Task::default() },
-            Task { uid: "next".into(), title: "Book the next one".into(), relations: vec![tasks::Relation { kind: "PARENT".into(), uid: "prep".into(), gap: 0, months: 0 }], after: true, created: 3, ..Task::default() },
+            Task { uid: "card".into(), title: "Find the card".into(), relations: vec![tasks::Relation { kind: "PARENT".into(), uid: "prep".into(), gap: 0, months: 0, ..Default::default() }], created: 2, ..Task::default() },
+            Task { uid: "next".into(), title: "Book the next one".into(), relations: vec![tasks::Relation { kind: "PARENT".into(), uid: "prep".into(), gap: 0, months: 0, ..Default::default() }], after: true, created: 3, ..Task::default() },
             Task { uid: "papers".into(), title: "The papers".into(), links: link("doctor"), created: 4, ..Task::default() },
         ];
         let tr = crate::i18n::Translator::new("en");

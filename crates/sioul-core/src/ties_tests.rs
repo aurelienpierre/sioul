@@ -57,8 +57,8 @@ impl Fixture {
         let link = |uri: &str, rel: &str| Link { uri: uri.into(), label: String::new(), rel: rel.into() };
         let tasks = vec![
             Task { links: vec![link("mid:<rent-11@landlord.example>", "via")], projects: vec!["flat".into()], contacts: vec![ContactRef { name: "Mina Okafor".into(), uri: "sioul:contact/mina".into() }], ..task("pay-rent", "Pay the rent") },
-            Task { relations: vec![Relation { kind: "PARENT".into(), uid: "pay-rent".into(), gap: 0, months: 0 }], ..task("find-iban", "Find the IBAN") },
-            Task { relations: vec![Relation { kind: "DEPENDS-ON".into(), uid: "find-iban".into(), gap: 0, months: 0 }], ..task("send-proof", "Send the proof") },
+            Task { relations: vec![Relation { kind: "PARENT".into(), uid: "pay-rent".into(), gap: 0, months: 0, ..Default::default() }], ..task("find-iban", "Find the IBAN") },
+            Task { relations: vec![Relation { kind: "DEPENDS-ON".into(), uid: "find-iban".into(), gap: 0, months: 0, ..Default::default() }], ..task("send-proof", "Send the proof") },
             Task { links: vec![link("uid:dentist", crate::pairs::APPOINTMENT), link("sioul:note/dentist.md", "describedby")], ..task("prepare-dentist", "Prepare the dentist") },
             task("renew-card", "Renew the identity card"),
             task("answer-caf", "Answer the CAF letter"),
@@ -66,7 +66,7 @@ impl Fixture {
         let events = vec![
             EventRef { uid: "dentist".into(), summary: "Dentist".into(), start: NOV_2 + 86_400, key: "/stand-in/cal/dentist.ics".into(), people: vec!["desk@dentist.example".into()], ..EventRef::default() },
             EventRef { uid: "school-trip".into(), summary: "School trip".into(), start: NOV_2 + 3 * 86_400, key: "/stand-in/child/school-trip.ics".into(), ..EventRef::default() },
-            EventRef { uid: "trip-stand-in".into(), summary: "School trip".into(), start: NOV_2 + 3 * 86_400, key: "/stand-in/cal/trip-stand-in.ics".into(), related: vec![Relation { kind: "PARENT".into(), uid: "school-trip".into(), gap: 0, months: 0 }], ..EventRef::default() },
+            EventRef { uid: "trip-stand-in".into(), summary: "School trip".into(), start: NOV_2 + 3 * 86_400, key: "/stand-in/cal/trip-stand-in.ics".into(), related: vec![Relation { kind: "PARENT".into(), uid: "school-trip".into(), gap: 0, months: 0, ..Default::default() }], ..EventRef::default() },
             EventRef { uid: "caf-visit".into(), summary: "At the CAF".into(), start: NOV_2 + 5 * 86_400, key: "/stand-in/cal/caf-visit.ics".into(), links: vec![link("file:///stand-in/notes/letters/caf.pdf", "related")], ..EventRef::default() },
         ];
         let card = |uid: &str, name: &str, email: &str| Contact { uid: uid.into(), name: name.into(), emails: vec![Labeled { label: String::new(), value: email.into() }], ..Contact::default() };
@@ -618,7 +618,7 @@ fn act(f: &mut Fixture, dice: &mut Dice, step: usize) -> Step {
             let (a, b) = (dice.below(f.tasks.len()), dice.below(f.tasks.len()));
             let uid = f.tasks[b].uid.clone();
             let kind = ["PARENT", "DEPENDS-ON", "SIBLING"][dice.below(3)];
-            f.tasks[a].relations.push(Relation { kind: kind.into(), uid, gap: 0, months: 0 });
+            f.tasks[a].relations.push(Relation { kind: kind.into(), uid, gap: 0, months: 0, ..Default::default() });
             out.said = "a task made a step or a wait".into();
         }
         6 => {
@@ -626,7 +626,7 @@ fn act(f: &mut Fixture, dice: &mut Dice, step: usize) -> Step {
             let mut event = EventRef { uid: uid.clone(), summary: format!("Event {step}"), start: NOV_2 + step as i64 * 600, key: format!("/stand-in/cal/{uid}.ics"), ..EventRef::default() };
             match dice.below(3) {
                 // A stand-in for another event, as a child's agenda has.
-                0 if !f.events.is_empty() => event.related.push(Relation { kind: "PARENT".into(), uid: f.events[dice.below(f.events.len())].uid.clone(), gap: 0, months: 0 }),
+                0 if !f.events.is_empty() => event.related.push(Relation { kind: "PARENT".into(), uid: f.events[dice.below(f.events.len())].uid.clone(), gap: 0, months: 0, ..Default::default() }),
                 // An appointment a task prepares.
                 1 if !f.tasks.is_empty() => event.links.push(link(format!("uid:{}", f.tasks[dice.below(f.tasks.len())].uid), crate::pairs::PREPARATION)),
                 _ => event.people.push("sam@example.org".into()),

@@ -29,6 +29,9 @@ sioul-app/src/appnotes.rs	release_talk	1	sioul_core::filelock::replace(&path, te
 
 # sioul-app/src/faces.rs: the mark that the web has no picture for an address, in the pictures' cache (cache): no item.
 sioul-app/src/faces.rs	said_none	1	crate::files::write(sioul_core::faces::none_mark(folder, name), b"")
+# sioul-core/src/agendaview.rs: the agenda's Show choices on this device, set one by one for agents (state, the window's agenda-view.toml): no item.
+sioul-core/src/agendaview.rs	set_in	1	crate::filelock::replace(path, written.as_bytes())
+
 # sioul-core/src/faces.rs: the site a sender's message links to, kept for its domain, in the pictures' cache (cache): no item.
 sioul-core/src/faces.rs	note_site	1	crate::files::write(site_mark(folder, domain), site.unwrap_or_default().as_bytes())
 
@@ -809,6 +812,10 @@ sioul-core/src/timelog.rs	remove_in	1	write_atomically(&path, &toml::to_string(&
 sioul-core/src/timelog.rs	keep_running_in	1	write_atomically(&path, &toml::to_string(r).map_err(|e| e.to_string())?)
 sioul-core/src/timelog.rs	keep_running_in	1	crate::files::remove_file(&path)
 
+# sioul-core/src/turns.rs: the record of the turns of tasks that came back (turns/<year>.toml in Sioul's data, the sharing's part time), one line a turn: no calendar's item.
+sioul-core/src/turns.rs	record_in	1	crate::files::write_whole(&path, &path.with_extension("toml.new"), text)
+sioul-core/src/turns.rs	forget_in	1	crate::files::write_whole(&path, &path.with_extension("toml.new"), text)
+
 # sioul-core/src/topics/judging.rs: the topics' table (the computer that trains writes it), and what it judged of the mail kept here, a cache of this device's own: no item.
 sioul-core/src/topics/judging.rs	write_table	1	crate::filelock::replace(path, &table.to_bytes())
 sioul-core/src/topics/judging.rs	keep	1	crate::files::remove_file(entry.path())
@@ -1069,6 +1076,8 @@ sioul-sync/src/remote.rs	forget	1	crate::files::remove_file(Lane::Urgent.memory(
 sioul-sync/src/remote.rs	download	1	crate::files::rename(&temporary, path)
 sioul-sync/src/remote.rs	download	1	crate::files::remove_file(&temporary)
 sioul-sync/src/remote.rs	download_aside	1	crate::files::remove_file(&temporary)
+sioul-sync/src/remote.rs	download_resuming	6	crate::files::remove_file(part)
+sioul-sync/src/remote.rs	download_resuming	1	crate::files::OpenOptions::new()
 sioul-sync/src/remote.rs	find_with	1	crate::files::remove_dir_all(cache_of(memory))
 sioul-sync/src/remote.rs	confirm	1	crate::files::remove_dir_all(&cache)
 sioul-sync/src/remote.rs	confirm	1	crate::share::write_atomically(&cache.join("seal.toml"), seal)
@@ -1089,7 +1098,7 @@ sioul-sync/src/remote.rs	place_fetched	1	crate::files::rename(temporary, folder.
 sioul-sync/src/remote.rs	save	1	crate::share::write_atomically(&lane.memory(memory), format!("# Sioul: this device's files sent to the sharing folder's server beside the sync app (docs/database.md). Never shared.\n{text}").as_bytes())
 sioul-sync/src/remote.rs	place_urgent	1	crate::files::remove_file(&target)
 sioul-sync/src/remote.rs	place_urgent	1	crate::share::write_atomically(&target, &bytes)
-sioul-sync/src/remote.rs	fetch_one	1	crate::files::remove_file(&temporary)
+sioul-sync/src/remote.rs	fetch_one	1	crate::files::remove_file(&part)
 
 # sioul-sync/src/hostclock.rs: the servers that asked this device to wait or refused its password (state, its own): no item.
 sioul-sync/src/hostclock.rs	save	1	crate::files::remove_file(&path)

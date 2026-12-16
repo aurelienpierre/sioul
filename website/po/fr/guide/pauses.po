@@ -118,7 +118,6 @@ msgstr "Le temps libre"
 msgid "Say **Free time** in the card **Now** and now is leisure, whatever the hour, until you come back from it."
 msgstr "Dites **Temps libre** dans la carte **Maintenant** : le moment présent devient des loisirs, quelle que soit l’heure, jusqu’à ce que vous en reveniez."
 
-#. item
 #: docs/guide/pauses.md:40
 msgid "**Who reaches you**: your safe senders' calls and messages, their mail shown without a notification, and your Always through people. **Nothing at all** keeps even your safe senders away: this time, in the card's first row while Free time is on; every time, in Settings ▸ What reaches you ▸ **Do not disturb comes on by itself**. Doses and the codes you asked for still come. What waits, and what still comes: [What reaches you, by time](notifications.md#by-time)."
 msgstr "**Qui vous joint** : les appels et les messages de vos expéditeurs sûrs, leurs courriels affichés sans notification, et les personnes qui passent toujours. **Rien du tout** tient même vos expéditeurs sûrs à l’écart : cette fois-ci, dans la première ligne de la carte tant que le temps libre dure ; à chaque fois, dans Paramètres ▸ Ce qui vous joint ▸ **« Ne pas déranger » se met tout seul**. Les rappels de prises et les codes demandés viennent toujours. Ce qui attend, et ce qui vient quand même : [Ce qui vous joint, par moment](notifications.md#by-time)."
@@ -236,14 +235,13 @@ msgstr "**Essayer l’écran « Tout est en attente »** le montre tel qu’
 #. paragraph
 #: docs/guide/pauses.md:72
 msgid "**What comes during a pause** is set in What reaches you: doses, your events' alarms and, on a phone, Sioul's reminders before them, the codes you asked for, and your Always through people's calls and messages; the rest waits until you come back. On a computer, only what is to do comes then ([What reaches you](notifications.md#to-know-or-to-do)): the agenda shows the rest. The table **What comes when**, in Settings ▸ [What reaches you](notifications.md#by-time), says it in its **Pause** column; there, **Later** in the **Doses** row makes dose reminders wait until you come back, reminded once then."
-msgstr "**Ce qui vient pendant une pause** se règle dans Ce qui vous joint : les prises, les alarmes de vos événements et, sur un téléphone, les rappels de Sioul avant eux, les codes demandés, et les appels et les messages des personnes qui passent toujours ; le reste attend votre retour. Sur un ordinateur, seul ce qui est à faire vient alors ([Ce qui vous joint](notifications.md#to-know-or-to-do)) : l’agenda montre le reste. Le tableau **Ce qui vient quand**, dans Paramètres ▸ [Ce qui vous joint](notifications.md#by-time), le dit dans sa colonne **En pause** ; là, **Plus tard** sur la ligne **Prises** fait attendre les rappels de prises jusqu’à votre retour, rappelés une fois à ce moment-là."
+msgstr "**Ce qui vient pendant une pause** se règle dans Ce qui vous joint : les médicaments, les alarmes de vos événements et, sur un téléphone, les rappels de Sioul avant eux, les codes demandés, et les appels et les messages des personnes qui passent toujours ; le reste attend votre retour. Sur un ordinateur, seul ce qui est à faire vient alors ([Ce qui vous joint](notifications.md#to-know-or-to-do)) : l’agenda montre le reste. Le tableau **Ce qui vient quand**, dans Paramètres ▸ [Ce qui vous joint](notifications.md#by-time), le dit dans sa colonne **En pause** ; là, **Plus tard** sur la ligne **Médicaments** fait attendre les rappels de médicaments jusqu’à votre retour, rappelés une fois à ce moment-là."
 
 #. heading
 #: docs/guide/pauses.md:74
 msgid "Press it"
 msgstr "Appuyer"
 
-#. paragraph
 #: docs/guide/pauses.md:76
 msgid "**Too much** asks nothing. It is the open hand at the very end of the status line, apart from everything else, a thin line on each side so that it never sits against the window's buttons; on a keyboard that has one, the Pause key does the same; on a computer, the tray's menu has it too. Everything Sioul shows is held, on all your devices: nothing new on screen, no notification but dose reminders (unless you chose otherwise), your events' alarms (and on a phone their reminders), the codes you asked for, and your Always through people's calls and messages ([What reaches you, by time](notifications.md#by-time)). Free time, if it was on, ends there. A focus session running stops and counts. Today's end of work stays your usual one, even if Free time had moved it: the work of the paused hours goes to later days, never into your evening. The phone itself stays free: calls, other apps, emergency calls."
 msgstr "**C’est trop** ne demande rien. C’est la main ouverte tout au bout de la ligne d’état, à part de tout le reste, un trait fin de chaque côté pour qu’elle ne soit jamais collée aux boutons de la fenêtre ; sur un clavier qui en a une, la touche Pause fait de même ; sur un ordinateur, le menu de la zone de notification l’a aussi. Tout ce que Sioul affiche est mis en attente, sur tous vos appareils : rien de nouveau à l’écran, aucune notification, sauf les rappels de prises (si vous ne l’avez pas réglé autrement), les alarmes de vos événements (et sur un téléphone leurs rappels), les codes demandés, et les appels et les messages des personnes qui passent toujours ([Ce qui vous joint, par moment](notifications.md#by-time)). Le temps libre, s’il était en cours, prend fin. Une séance de concentration en cours s’arrête, et compte. La fin du travail du jour reste la fin habituelle, même si le temps libre l’avait décalée : le travail des heures en attente va aux jours suivants, jamais sur votre soirée. Le téléphone lui-même reste libre : appels, autres applications, appels d’urgence."
@@ -258,7 +256,6 @@ msgstr "Sur Android, **C’est trop** est aussi parmi les réglages rapides, et 
 msgid "The screen"
 msgstr "L’écran"
 
-#. paragraph
 #: docs/guide/pauses.md:82
 msgid "Sioul's window is covered with a few lines: \"Everything is on hold. Sioul is keeping everything on hold: mail, tasks, messages. Nothing new will show here until you come back. Sioul asks nothing of you until then.\" While dose reminders come, a line says so: \"Dose reminders still come.\" Under them: your line, **What helps you** (your list, folded until you open it), the breathing guide if you turned it on, and one quiet line with the emergency number and the crisis line of your country, one tap to call each; **Other numbers** unfolds the rest. One button, **Come back**: no code, no question."
 msgstr "La fenêtre de Sioul est couverte de quelques lignes : « Tout est en attente. Sioul garde tout en attente : courriels, tâches, messages. Rien de nouveau ne s’affichera ici avant votre retour. D’ici là, Sioul ne vous demande rien. » Tant que les rappels de prises viennent, une ligne le dit : « Les rappels de prises viennent toujours. » En dessous : votre ligne, **Ce qui vous aide** (votre liste, repliée tant que vous ne l’ouvrez pas), le guide de respiration si vous l’avez activé, et une ligne discrète avec le numéro d’urgence et la ligne d’écoute de votre pays, un appui pour appeler chacun ; **Autres numéros** déplie le reste. Un seul bouton, **Revenir** : pas de code, pas de question."
@@ -352,7 +349,7 @@ msgstr "vos expéditeurs sûrs et les personnes qui passent toujours, ou ces der
 #: docs/guide/pauses.md:103
 msgctxt "column: Too much"
 msgid "your Always through people's calls and messages; dose reminders, your events' alarms and the codes you asked for"
-msgstr "les appels et les messages des personnes qui passent toujours ; les rappels de prises, les alarmes de vos événements et les codes demandés"
+msgstr "les appels et les messages des personnes qui passent toujours ; les rappels de médicaments, les alarmes de vos événements et les codes demandés"
 
 #. cell
 #: docs/guide/pauses.md:104
@@ -511,10 +508,3 @@ msgstr "Le mode Concentration d’iOS et le mode Sans distractions d’Android f
 #: docs/guide/pauses.md:136
 msgid "As of October 2026, from each product's own pages, some read through other guides or reviews ([the research](../dev/research/global-pause.md), §6.1)."
 msgstr "En octobre 2026, d’après les pages de chaque produit, certaines lues à travers d’autres guides ou avis ([la recherche, en anglais](../dev/research/global-pause.md), §6.1)."
-
-#~ msgid "Pause"
-#~ msgstr "La pause"
-
-#~ msgctxt "table: "
-#~ msgid "Pause"
-#~ msgstr "Pause"

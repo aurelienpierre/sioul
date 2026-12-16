@@ -432,6 +432,33 @@ Item {
         }
     }
 
+    // The links toolbar, fixed at the bottom of a movement opened (the light cards, 15 December
+    // 2026): Add, Link to…, Links (its ties as a chain, ChainPage.qml), and Delete, its removal
+    // by what it is made from (asked once for a deletion; each with Undo); greyed for one put
+    // aside already, or one that cannot be removed.
+    // Made only while a movement is open: the page keeps its objects few.
+    Loader {
+        id: movementToolbar
+
+        objectName: "movementToolbar"
+        active: tab.detail !== null && (tab.detail.address || "") !== ""
+        visible: active
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+
+        sourceComponent: Component {
+            ThingActions {
+                sioul: tab.sioul
+                theme: tab.theme
+                window: tab.window
+                source: tab.detail !== null && (tab.detail.address || "") !== "" ? { uri: tab.detail.address, kind: "budget", key: tab.detail.address, title: tab.detail.who } : null
+                deletable: tab.detail !== null && !!tab.detail.allowed && !!tab.detail.allowed.removal && tab.detail.gone !== true
+                onDeleteAsked: actions.removeRow(tab.detail)
+            }
+        }
+    }
+
     // A movement opened: every field, its sources, what it carried, its acts.
     ScrollView {
         id: pane
@@ -439,6 +466,8 @@ Item {
         objectName: "movementDetail"
         visible: tab.detail !== null
         anchors.fill: parent
+        // The links toolbar under it, fixed (the light cards).
+        anchors.bottomMargin: movementToolbar.visible ? movementToolbar.height : 0
         contentWidth: availableWidth
 
         ColumnLayout {
@@ -474,15 +503,6 @@ Item {
                     implicitWidth: implicitContentWidth + leftPadding + rightPadding
                     text: tab.sioul.text("movement-put-back-button")
                     onClicked: actions.done(tab.sioul.putBackMovement(tab.detail.address))
-                }
-                // Its ties as a chain (ChainPage.qml).
-                Button {
-                    objectName: "movementChain"
-                    visible: tab.detail !== null && (tab.detail.address || "") !== ""
-                    flat: true
-                    implicitWidth: implicitContentWidth + leftPadding + rightPadding
-                    text: tab.sioul.text("ui-ties")
-                    onClicked: tab.window.openChain(tab.detail.address)
                 }
                 ToolButton {
                     visible: tab.detail !== null

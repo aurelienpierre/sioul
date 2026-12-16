@@ -2,7 +2,6 @@
 # negotiable either that day (decided on 15 December 2026;
 # in the window it then has no « Not today »).
 scenario: The laundry not negotiable today: the washing it waits for is not negotiable either that day
-bug: 15m
 start: 2026-03-02 08:00
 
 task wash: Run the washing machine

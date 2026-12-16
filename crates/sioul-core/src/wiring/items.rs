@@ -326,3 +326,7 @@ mod tests;
 #[cfg(test)]
 #[path = "followed_tests.rs"]
 mod followed_tests;
+
+#[cfg(test)]
+#[path = "turns_tests.rs"]
+mod turns_tests;
