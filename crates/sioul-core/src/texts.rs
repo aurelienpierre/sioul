@@ -249,6 +249,12 @@ pub struct Text {
     /// kept this copy for them all (a restore onto a new phone). Never written.
     #[serde(skip)]
     pub also: Vec<String>,
+    /// Its fingerprint (`Print::key`), as `one_each` made it from the whole
+    /// line, its raw columns included: its address is made of it
+    /// (`Text::address`), the same on every phone and computer that carries
+    /// it. "" until `one_each` read it. Never written.
+    #[serde(skip)]
+    pub print: String,
 }
 
 fn no_sim() -> i32 {
@@ -293,6 +299,14 @@ impl Text {
     pub fn late(&self) -> i64 {
         let late = self.at - self.time();
         if late >= LATE_MS { late } else { 0 }
+    }
+
+    /// Its address as a thing Sioul ties (`links::text_uri`: its fingerprint,
+    /// no number and no words readable in it), once `one_each` read it; ""
+    /// before. A task made from it, a note quoting it, a tie by "Link to…"
+    /// name it so (docs/texts.md, "A text is an object").
+    pub fn address(&self) -> String {
+        if self.print.is_empty() { String::new() } else { crate::links::text_uri(&self.print) }
     }
 
     /// The text with its sending time made from its row's columns (`sent_time`).
@@ -724,12 +738,22 @@ impl Logs {
         let found = calls::device_files(&root.join(LOG));
         let mut changed = self.files.len() != found.len() || self.files.keys().zip(&found).any(|(kept, (device, _))| kept != device);
         self.files.retain(|device, _| found.iter().any(|(d, _)| d == device));
+        self.prints.retain(|(device, _), _| found.iter().any(|(d, _)| d == device));
         for (device, path) in found {
             let entry = self.files.entry(device.clone()).or_insert_with(|| (path.clone(), LogRead::default()));
+            let mut again = false;
             if entry.0 != path {
                 *entry = (path.clone(), LogRead::default());
+                again = true;
             }
-            changed |= grow(&path, &device, &mut entry.1, sealer);
+            let (grew, whole) = grow(&path, &device, &mut entry.1, sealer);
+            changed |= grew;
+            // Read again whole (another file under its name, cut short, gone): its rows' fingerprints
+            // are made again, never the old file's kept for a row of the same name. A fingerprint is a
+            // text's address (`Text::address`): a stale one would name another text.
+            if again || whole {
+                self.prints.retain(|(d, _), _| *d != device);
+            }
         }
         changed
     }
@@ -764,16 +788,17 @@ impl Logs {
 }
 
 /// A log read on from where it was read (`LogRead`), or again whole when it
-/// is not that file grown; only whole lines. Whether its lines changed.
-fn grow(path: &Path, device: &str, read: &mut LogRead, sealer: &dyn Sealer) -> bool {
+/// is not that file grown; only whole lines. Whether its lines changed, and
+/// whether what was read before was let go (read again whole, or gone).
+fn grow(path: &Path, device: &str, read: &mut LogRead, sealer: &dyn Sealer) -> (bool, bool) {
     let Ok(meta) = crate::files::metadata(path) else {
         let had = !read.lines.is_empty();
         *read = LogRead::default();
-        return had;
+        return (had, true);
     };
     let seen = Stamp::of(&meta);
     if seen == read.seen {
-        return false;
+        return (false, false);
     }
     // The bytes before the place it was read to, as they were, and what
     // follows: the same file, grown. Only those bytes are read (a sealed
@@ -790,13 +815,13 @@ fn grow(path: &Path, device: &str, read: &mut LogRead, sealer: &dyn Sealer) -> b
         *read = LogRead::default();
         match crate::files::read_range(path, 0, seen.len) {
             Ok(bytes) => bytes,
-            Err(_) => return changed,
+            Err(_) => return (changed, true),
         }
     };
     // Whole lines only: one being written is read at the next look.
     let Some(end) = bytes.iter().rposition(|b| *b == b'\n') else {
         read.seen = Stamp::partial(read.upto);
-        return changed;
+        return (changed, !same);
     };
     let whole = &bytes[..=end];
     let lines: Vec<Text> = read_lines(&String::from_utf8_lossy(whole), sealer);
@@ -813,7 +838,7 @@ fn grow(path: &Path, device: &str, read: &mut LogRead, sealer: &dyn Sealer) -> b
     read.upto += whole.len() as u64;
     // A line still being written: the next look reads on.
     read.seen = if read.upto == seen.len { seen } else { Stamp::partial(read.upto) };
-    changed
+    (changed, !same)
 }
 
 /// Every device's requests under `root`, each with its device: its sealed
@@ -1213,8 +1238,15 @@ pub fn one_each(texts: Vec<Text>, region: Option<&Region>) -> Vec<Text> {
 
 /// `one_each` with each text's fingerprint as `print` gives it (`Print::key`
 /// with the region of the numbers, kept by phone and row between two reads:
-/// `Logs`).
+/// `Logs`). Each text kept carries its fingerprint (`Text::print`), one
+/// phone or several: its address is made of it. A text that carries one
+/// already keeps it: made from its whole line, its raw columns included,
+/// which a text read without them (the window's) no longer has.
 pub fn one_each_by(texts: Vec<Text>, print: &mut dyn FnMut(&Text) -> String) -> Vec<Text> {
+    let mut texts = texts;
+    for t in texts.iter_mut().filter(|t| t.print.is_empty()) {
+        t.print = print(t);
+    }
     let phones: BTreeSet<&str> = texts.iter().map(|t| t.device.as_str()).collect();
     if phones.len() < 2 {
         return texts;
@@ -1222,7 +1254,7 @@ pub fn one_each_by(texts: Vec<Text>, print: &mut dyn FnMut(&Text) -> String) -> 
     // By fingerprint, then by phone: each copy's place, in its log's order.
     let mut groups: BTreeMap<String, BTreeMap<String, Vec<usize>>> = BTreeMap::new();
     for (i, t) in texts.iter().enumerate() {
-        groups.entry(print(t)).or_default().entry(t.device.clone()).or_default().push(i);
+        groups.entry(t.print.clone()).or_default().entry(t.device.clone()).or_default().push(i);
     }
     let media = |t: &Text| t.parts.iter().filter(|p| p.state == "here" && !p.hash.is_empty()).count();
     let mut slots: Vec<Option<Text>> = texts.into_iter().map(Some).collect();
@@ -1896,6 +1928,10 @@ pub struct Shown {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Message {
     pub id: String,
+    /// Its address as a thing Sioul ties (`Text::address`): what Add…, Link
+    /// to… and a task's "Made from" name; "" for a text written here that its
+    /// phone has not filed yet.
+    pub address: String,
     /// When it was written (ms): a text's place in time (`Text::time`: when
     /// its sender sent it, else when the phone took it in or sent it); a
     /// text written here, when it was written.
@@ -2153,6 +2189,7 @@ pub fn messages(id: &str, texts: &[Text], requests: &[Request], outcomes: &[Outc
         let late = t.late();
         out.push(Message {
             id: format!("{}/{}", t.device, t.id),
+            address: t.address(),
             at: t.time(),
             when: when_words(t.time(), v),
             day,
@@ -2177,6 +2214,7 @@ pub fn messages(id: &str, texts: &[Text], requests: &[Request], outcomes: &[Outc
         let (day, time) = day_and_time(r.written, v);
         out.push(Message {
             id: format!("request/{}", r.key),
+            address: String::new(),
             at: r.written,
             when: when_words(r.written, v),
             day,
@@ -3037,7 +3075,10 @@ mod tests {
     fn a_text_in_two_phones_logs_shows_once_and_one_sent_twice_stays_twice() {
         for (old, new) in [("old-phone", "new-phone"), ("zz-old", "new-phone")] {
             let (old_log, new_log) = two_phones(old, new);
-            assert_eq!(one_each(logs(old_log.clone()), fr()), logs(old_log.clone()), "one phone: as it is");
+            // One phone: as it is, each text with its fingerprint, its address made of it.
+            let alone = one_each(logs(old_log.clone()), fr());
+            assert_eq!(alone.iter().map(|t| Text { print: String::new(), ..t.clone() }).collect::<Vec<_>>(), logs(old_log.clone()), "one phone: as it is");
+            assert!(alone.iter().all(|t| t.print == Print::of(t).key(fr()) && t.address() == crate::links::text_uri(&t.print)));
             let shown = one_each(logs([old_log.clone(), new_log.clone()].concat()), fr());
             assert_eq!(shown.len(), 7, "{old}: {:?}", shown.iter().map(|t| format!("{}/{}", t.device, t.id)).collect::<Vec<_>>());
             let twice: Vec<&Text> = shown.iter().filter(|t| t.body == "OK" && t.at < NOW - 2 * DAY_MS + 1000).collect();
@@ -3074,6 +3115,42 @@ mod tests {
         assert!(sent[0].id.starts_with("new-phone/sms-50") && sent[0].said.as_ref().is_some_and(|s| s.state == "sent"), "{:?}", sent[0]);
         assert!(thread.iter().any(|m| m.id == "new-phone/sms-11" && m.key.is_empty()), "another phone's row of that number: another text");
         assert_eq!(search("rendez", &shown, &requests, &outcomes, &v, 10).len(), 1);
+    }
+
+    /// A text is an object (docs/texts.md, "A text is an object"): its
+    /// address is its fingerprint's, the same whichever phone's copy is kept
+    /// and whether one phone or two carry it, so that a task made from it on
+    /// one computer still names it once the history is restored onto a new
+    /// phone; no number and no word in it. Each message of a thread carries
+    /// it; a text written here and not filed yet has none.
+    #[test]
+    fn a_text_s_address_is_the_same_wherever_it_is_kept() {
+        let (old_log, new_log) = two_phones("old-phone", "new-phone");
+        let alone: BTreeMap<String, String> = one_each(logs(old_log.clone()), fr()).into_iter().map(|t| (format!("{}|{}|{}", t.direction, t.at / 1000, t.body), t.address())).collect();
+        let both = one_each(logs([old_log.clone(), new_log.clone()].concat()), fr());
+        let mut matched = 0;
+        for t in &both {
+            let address = t.address();
+            assert!(address.starts_with("sioul:text/") && address.len() == "sioul:text/".len() + 32, "{address}");
+            assert!(!address.contains("0199001234") && !address.contains("33199001234") && (t.body.is_empty() || !address.contains(&t.body)), "{address}");
+            if let Some(seen) = alone.get(&format!("{}|{}|{}", t.direction, t.at / 1000, t.body)) {
+                assert_eq!(&address, seen, "{}: the old phone's address, whichever copy is kept", t.id);
+                matched += 1;
+            }
+        }
+        assert!(matched >= 4, "{matched}");
+        // Each message of a thread carries its address; a request not filed yet none.
+        let tr = Translator::new("en");
+        let now = paris(NOW);
+        let names = |_: &str| None;
+        let here = |_: &str| true;
+        let v = viewer(&now, &tr, &names, &here);
+        let requests = [Request { to: "0199001234".into(), body: "Not filed yet".into(), ..request("k9", "old-phone", NOW - MINUTE) }];
+        let thread = messages("+33199001234", &both, &requests, &[], &v);
+        assert!(thread.iter().filter(|m| m.id.starts_with("request/")).all(|m| m.address.is_empty()));
+        assert!(thread.iter().filter(|m| !m.id.starts_with("request/")).all(|m| m.address.starts_with("sioul:text/")));
+        // Never read through `one_each`: no address, nothing to tie.
+        assert_eq!(old_log[0].address(), "");
     }
 
     /// A row's name: the provider's id with the row's own date, so that a
@@ -3204,6 +3281,15 @@ mod tests {
             same(&mut logs);
             assert!(logs.texts().iter().any(|t| t.body == "Kourt."));
         }
+        // Another file under its name on every system (its size another), a row of the same name with
+        // other words: its fingerprint, the text's address, made again from them, never the old file's
+        // (CI run 49358681736: the old words' address was kept for the new text).
+        std::fs::remove_file(&a).unwrap();
+        append(&a, &[text(20, "Courte.")], &seal, None).unwrap();
+        assert!(logs.refresh(&dir, &seal));
+        same(&mut logs);
+        let fresh = one_each(read_logs(&dir, &seal), fr()).into_iter().find(|t| t.body == "Courte.").unwrap();
+        assert_eq!(logs.one_each(fr()).into_iter().find(|t| t.body == "Courte.").map(|t| t.address()), Some(fresh.address()));
         // A phone's file gone: its texts too.
         std::fs::remove_file(&b).unwrap();
         assert!(logs.refresh(&dir, &seal));

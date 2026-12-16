@@ -163,6 +163,18 @@ pub fn kept(what: &str) -> String {
     )
 }
 
+/// Whether the texts of the person's phones reach agents: today their
+/// switch, `[mcp] texts`, which `Consent::calls` carries for calls and texts
+/// alike (decided 27 November 2026). The one place that asks it for a
+/// text's address (`texts`, `search_texts`, `link`, `links`, `find`), so
+/// that texts follow a switch of their own once calls have theirs.
+pub fn texts_open(consent: &Consent) -> bool {
+    consent.calls
+}
+
+/// A text asked for by its address while texts are kept from agents (`texts_open`).
+pub const TEXTS_CLOSED: &str = "The texts of the person's phones are kept from agents unless the person allows them (Settings ▸ AI agents, “Texts and calls”; [mcp] texts = true).";
+
 /// A call asked for by its address while calls are kept from agents (`Consent::calls`).
 pub const CALLS_CLOSED: &str = "The calls of the person's phones are kept from agents unless the person allows texts and calls (Settings ▸ AI agents, “Texts and calls”; [mcp] texts = true). A missed call the person is to return comes as a task.";
 

@@ -29,7 +29,15 @@
 // the conversation open, the draft, the row chosen and the place read back
 // to all stay (tests/qml/tst_texts.qml). Its ⚙, at the end of the
 // list's first row, holds the multimedia messages sent from here
-// (TextsSending.qml). A phone has its own SMS app: no page there (main.qml).
+// (TextsSending.qml). Each text is an object (docs/texts.md, "A text is an
+// object"): its menu (a right click, a long press) copies it, makes
+// something new from it (Add ▸: a task, an event, a note, their number to
+// your contacts, a payment…), ties it to what exists (Link to…) and opens its
+// card (Details…, TextCard.qml); what is tied to it shows under it, each a
+// link; Add ▾ over the conversation makes things from its newest text
+// received. On a phone (`on_phone`), the same page reads the same archive and
+// writes nothing: Reply, and an agent's draft, open the phone's messages app
+// at the conversation, and the ⚙ and Attach are not there.
 
 pragma ComponentBehavior: Bound
 
@@ -98,6 +106,18 @@ Item {
     property real attachMax: 0
     // The thread held at its end while its rows take their heights, until you scroll back.
     property bool atEnd: true
+    // What each text of the conversation open is tied to (`textTies`): {address: [{uri, kind, title, …}]}.
+    property var ties: ({})
+    // The text whose menu is open (a message of the thread), for Add ▸, Link to… and Details….
+    property var menuText: null
+    // On a phone: the page reads, its messages app writes (texts.rs `conversation`'s `on_phone`).
+    readonly property bool onPhone: page.talk !== null && page.talk.on_phone === true
+    // The text Add ▾ over the conversation makes things from: its newest received, else its newest.
+    readonly property var newestText: {
+        const filed = page.messages.filter(m => !!m.address)
+        const theirs = filed.filter(m => m.direction === "in")
+        return theirs.length > 0 ? theirs[theirs.length - 1] : (filed.length > 0 ? filed[filed.length - 1] : null)
+    }
     // The list moved through with the keyboard: its ring shows; a click hides it.
     property bool keyed: false
     // In a narrow window, one at a time: the list, the conversation; Back goes the other way (main.qml).
@@ -134,6 +154,8 @@ Item {
             return
         }
         const talk = page.sioul.texts("conversation", JSON.stringify({ id: page.openId }))
+        // Its ties, whether or not its texts changed: a task made from one of them since.
+        page.readTies(JSON.parse(talk || "null"))
         if (talk === page.talkText)
             return
         page.atEnd = page.atEnd || page.talkText === "" || thread.atYEnd
@@ -188,9 +210,36 @@ Item {
             })
     }
 
+    // What the texts of a conversation (texts.rs `conversation`'s answer) are tied to.
+    function readTies(talk) {
+        const addresses = talk && talk.messages ? talk.messages.map(m => m.address).filter(a => !!a) : []
+        const read = addresses.length > 0 && typeof page.sioul.textTies === "function" ? page.sioul.textTies(JSON.stringify(addresses)) : "{}"
+        if (JSON.stringify(page.ties) !== read)
+            page.ties = JSON.parse(read || "{}")
+    }
+
+    // A text as AddMenu and Link to… tie things to it.
+    function sourceOf(m) {
+        return m && m.address ? { uri: m.address, kind: "text", key: m.address, title: page.talk !== null ? page.talk.title : "" } : null
+    }
+
+    // A text's menu (a right click, a long press, the Menu key), with what its words copy.
+    function textMenu(m, copying) {
+        page.menuText = m
+        page.copying = copying
+        copyMenu.now().popup()
+    }
+
+    // A text's card (TextCard.qml), beside the page or over it on a phone.
+    function details(m) {
+        if (m && m.address)
+            page.window.openThing({ kind: "text", uri: m.address, title: page.talk !== null ? page.talk.title : "" })
+    }
+
     // A conversation opened: from the list, the Porch's Text back, a person's
     // sheet (window.openTexts). Its newest text in view.
-    function select(id) {
+    // At one of its texts, by its address, when `text` names one (a text's card's "Open the conversation").
+    function select(id, text) {
         if (id !== page.openId) {
             page.said = ""
             page.talkText = ""
@@ -201,6 +250,17 @@ Item {
         page.openId = id
         page.reload()
         list.currentIndex = listPlace.rows.findIndex(r => r.id === id)
+        if (text)
+            Qt.callLater(() => page.showText(text))
+    }
+
+    // One text of the conversation open in view, by its address; the thread no longer held at its end.
+    function showText(address) {
+        const i = page.messages.findIndex(m => m.address === address)
+        if (i < 0)
+            return
+        page.atEnd = false
+        thread.positionViewAtIndex(i, ListView.Center)
     }
 
     // Back to the list alone.
@@ -305,6 +365,10 @@ Item {
         const waiting = page.talk !== null ? (page.talk.drafts || []) : []
         if (index < 0 || index >= waiting.length)
             return
+        if (page.onPhone) {
+            page.opener("sms:" + page.openId + "?body=" + encodeURIComponent(waiting[index].body || ""))
+            return
+        }
         draft.text = page.act("draft-use", { id: waiting[index].id }).body || draft.text
         page.reload()
     }
@@ -342,7 +406,16 @@ Item {
     // A new minute, news from your phone: read again, the draft kept.
     Connections {
         target: page.sioul
+        ignoreUnknownSignals: true
 
+        function onLinksChanged() {
+            if (page.openId !== "" && page.talkText !== "")
+                page.readTies(page.talk)
+        }
+        function onTiesRead() {
+            if (page.openId !== "" && page.talkText !== "")
+                page.readTies(page.talk)
+        }
         function onPorchChanged() {
             if (page.visible)
                 page.reload()
@@ -469,6 +542,8 @@ Item {
                 SettingsButton {
                     id: textsSettings
 
+                    objectName: "textsSettings"
+                    visible: page.sioul.telephony !== true
                     sioul: page.sioul
                     theme: page.theme
                     view: "texts"
@@ -689,6 +764,19 @@ Item {
                     elide: Text.ElideRight
                     color: page.theme.text
                 }
+                // Something new from its newest text received (a task to answer, an
+                // appointment, their number to your contacts…), tied to that text.
+                Button {
+                    id: talkAdd
+
+                    objectName: "textsAdd"
+                    visible: page.newestText !== null
+                    flat: true
+                    text: page.sioul.text("ui-add-new") + "  ▾"
+                    icon.name: "list-add"
+                    icon.color: page.theme.text
+                    onClicked: talkAddMenu.now().popup(talkAdd, 0, talkAdd.height)
+                }
                 // Archived: out of the list until its next text; in the archived view, put back.
                 Button {
                     objectName: "textsArchive"
@@ -822,6 +910,17 @@ Item {
                             radius: page.theme.radius
                             color: message.mine ? page.theme.button : page.theme.surface
 
+                            // Its menu: a right click anywhere on it, a long press on a touch screen.
+                            TapHandler {
+                                acceptedButtons: Qt.RightButton
+                                acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                                onTapped: page.textMenu(message.modelData, words.selectedText !== "" ? words.selectedText : words.plain)
+                            }
+                            TapHandler {
+                                acceptedDevices: PointerDevice.TouchScreen
+                                onLongPressed: page.textMenu(message.modelData, words.plain)
+                            }
+
                             // The words' and the line's widths unwrapped: a short text keeps to one line.
                             Label {
                                 id: wordsWidth
@@ -953,10 +1052,7 @@ Item {
                                     }
                                     TapHandler {
                                         acceptedButtons: Qt.RightButton
-                                        onTapped: {
-                                            page.copying = words.selectedText !== "" ? words.selectedText : words.plain
-                                            copyMenu.now().popup()
-                                        }
+                                        onTapped: page.textMenu(message.modelData, words.selectedText !== "" ? words.selectedText : words.plain)
                                     }
                                 }
                                 // Its time (when it was written); for a text that reached the phone
@@ -973,6 +1069,39 @@ Item {
                                     font.pixelSize: 12
                                     horizontalAlignment: message.mine ? Text.AlignRight : Text.AlignLeft
                                     color: page.theme.muted
+                                }
+                                // What is tied to it (a task made from it, a note quoting it…), each
+                                // a link to its card (docs/texts.md, "A text is an object").
+                                Flow {
+                                    id: tiedTo
+
+                                    readonly property var rows: message.modelData.address ? (page.ties[message.modelData.address] || []) : []
+
+                                    objectName: "textsTies"
+                                    visible: tiedTo.rows.length > 0
+                                    Layout.fillWidth: true
+                                    spacing: 6
+
+                                    Label {
+                                        text: page.sioul.text("texts-tied")
+                                        textFormat: Text.PlainText
+                                        font.pixelSize: 12
+                                        color: page.theme.muted
+                                    }
+                                    Repeater {
+                                        model: tiedTo.rows
+
+                                        delegate: Link {
+                                            required property var modelData
+
+                                            objectName: "textsTie"
+                                            theme: page.theme
+                                            text: modelData.title || ""
+                                            name: modelData.title || ""
+                                            font.pixelSize: 12
+                                            onActivated: page.window.openThing(modelData)
+                                        }
+                                    }
                                 }
                                 Button {
                                     id: again
@@ -1039,7 +1168,7 @@ Item {
             // What an AI agent drafted here (docs/mcp.md, "Texts"): its words go in the
             // box with Use it, and sending stays yours; Discard takes it away. Never sent by itself.
             Repeater {
-                model: page.talk !== null && page.talk.can_write ? (page.talk.drafts || []) : []
+                model: page.talk !== null && (page.talk.can_write || (page.onPhone && !page.talk.group)) ? (page.talk.drafts || []) : []
 
                 delegate: ColumnLayout {
                     id: agentDraft
@@ -1070,7 +1199,7 @@ Item {
 
                         Button {
                             flat: true
-                            text: page.sioul.text("texts-agent-draft-use")
+                            text: page.sioul.text(page.onPhone ? "texts-use-in-app" : "texts-agent-draft-use")
                             onClicked: page.useDraft(agentDraft.index)
                         }
                         Button {
@@ -1180,6 +1309,29 @@ Item {
                 }
             }
 
+            // On a phone, texts are written in its messages app (Sioul is not the SMS app): Reply opens it there.
+            RowLayout {
+                visible: page.onPhone && !page.talk.group
+                Layout.fillWidth: true
+                Layout.topMargin: 4
+                spacing: 8
+
+                Label {
+                    Layout.fillWidth: true
+                    text: page.sioul.text("texts-phone-writes-there")
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
+                    font.pixelSize: 13
+                    color: page.theme.muted
+                }
+                Button {
+                    objectName: "textsReplyInApp"
+                    text: page.sioul.text("texts-reply-in-app")
+                    icon.name: "document-send"
+                    icon.color: page.theme.text
+                    onClicked: page.opener("sms:" + page.openId)
+                }
+            }
             // Writing: the phone sends it, filed by Android in its own messages.
             RowLayout {
                 visible: page.talk !== null && page.talk.can_write
@@ -1311,16 +1463,61 @@ Item {
         }
     }
 
+    // A text's menu: its words copied; something new made from it (AddMenu.qml, the one
+    // table of what Add makes from what); a tie to what exists; its card.
     Later {
         id: copyMenu
 
         sourceComponent: Component {
             SioulMenu {
+                id: textMenu
+
+                readonly property var source: page.sourceOf(page.menuText)
+
                 MenuItem {
                     objectName: "textsCopy"
                     text: page.sioul.text("texts-copy")
                     onTriggered: page.window.copy(page.copying)
                 }
+                AddMenu {
+                    id: textAdd
+
+                    objectName: "textsAddMenu"
+                    sioul: page.sioul
+                    window: page.window
+                    kindIcons: page.theme.kindIcons
+                    source: textMenu.source
+                    enabled: textMenu.source !== null
+                    onMade: kind => page.readTies(page.talk)
+                }
+                MenuItem {
+                    objectName: "act:link"
+                    enabled: textMenu.source !== null
+                    text: page.sioul.text("ui-link-existing")
+                    onTriggered: page.window.linkFrom(textMenu.source)
+                }
+                MenuItem {
+                    objectName: "textsDetails"
+                    enabled: textMenu.source !== null
+                    text: page.sioul.text("texts-details")
+                    onTriggered: page.details(page.menuText)
+                }
+            }
+        }
+    }
+
+    // Add ▾ over the conversation: from its newest text received.
+    Later {
+        id: talkAddMenu
+
+        sourceComponent: Component {
+            AddMenu {
+                objectName: "textsTalkAddMenu"
+                sioul: page.sioul
+                window: page.window
+                kindIcons: page.theme.kindIcons
+                source: page.sourceOf(page.newestText)
+                onMade: kind => page.readTies(page.talk)
             }
         }
     }
