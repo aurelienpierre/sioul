@@ -1,0 +1,260 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright © 2026 Aurélien Pierre
+
+//! « Avant chaque fois » (phase 14; docs/rules.md, "Phase 14"; TODO 15at.6
+//! and the bins' design): when a time of an appointment comes, a week ahead
+//! (`event/time-comes`), the rule calls the template it names for that time,
+//! as a task of its own (`task/call-template`):
+//!
+//! - **One task per time**, or with `by-day` **one per day** for every
+//!   appointment the rule's conditions name that day (recycling and trash
+//!   the same Tuesday: one « Sortir les bacs »), their names its boxes.
+//! - **Its UID** is made from the template and the time (or the day), so
+//!   that two devices, and two rules calling the same template, make one task.
+//! - **What it brings** is the template's (its list, title, notes and
+//!   checklist opened, lengths, costs, place, projects…), never its rhythm:
+//!   the turn is a plain task, marked `X-SIOUL-TEMPLATE:<the template's UID>`.
+//! - **Tied** to that time (`pairs::turn_tied`): its link names the time
+//!   (`X-SIOUL-OCCURRENCE`), before it or `after` it, with its window
+//!   (`tiewindow`: `from-days`/`from-time`, `by-days`/`by-time`), its start and
+//!   date asked written from it, followed when the time moves.
+//! - **Undo** takes out a task it made while it is as made; a box it added to
+//!   a day's task stays.
+
+use crate::agentwrites::FileChange;
+use crate::links::{self, Edge};
+use crate::tasks::{Rhythm, Status, TaskEdit};
+use crate::tiewindow::{Edge as WindowEdge, Window};
+use crate::wiring::acts::Act;
+use crate::wiring::dispatch::{Call, Doing, Mode, Undoing};
+use crate::wiring::engine::{self, Engine, digest};
+use crate::wiring::kept::{every_task, param, task_here};
+use crate::wiring::objects::{self, COMING, Item};
+use crate::wiring::store::Param;
+use jiff::civil::Date;
+use jiff::tz::TimeZone;
+
+#[allow(unused_imports)]
+use crate::files::Probe as _;
+
+/// A switch of the rule's action: on when said so.
+fn flag(c: &Call, key: &str) -> bool {
+    matches!(c.rule.then.with.get(key), Some(Param::Flag(true))) || matches!(c.rule.then.with.get(key), Some(Param::Text(t)) if t.trim() == "true")
+}
+
+/// A number of the rule's action, none unsaid.
+fn number(c: &Call, key: &str) -> Option<i64> {
+    match c.rule.then.with.get(key)? {
+        Param::Number(n) => Some(*n),
+        Param::Text(t) => t.trim().parse().ok(),
+        _ => None,
+    }
+}
+
+/// A time of day of the rule's action ("19:00"), in minutes; none unsaid.
+fn minute(c: &Call, key: &str) -> Option<u16> {
+    let words = param(c, key)?;
+    let (h, m) = words.split_once(':')?;
+    let (h, m): (u16, u16) = (h.trim().parse().ok()?, m.trim().parse().ok()?);
+    (h < 24 && m < 60).then_some(h * 60 + m)
+}
+
+/// The window the rule's parameters say, for a side: days counted away from
+/// the appointment (before it: days before its day; after it: days after),
+/// at a time of that day. Unsaid: from now, by its start, before it; from its
+/// end, by nothing, after it.
+pub fn window_of(after: bool, from_days: Option<i64>, from_time: Option<u16>, by_days: Option<i64>, by_time: Option<u16>) -> Window {
+    let sign = if after { 1 } else { -1 };
+    let day = |days: Option<i64>, time: Option<u16>| -> Option<WindowEdge> {
+        let time = time.or(days.map(|_| 0))?;
+        let days = i32::try_from(days.unwrap_or(0).clamp(0, 366)).unwrap_or(0);
+        Some(WindowEdge::Day { days: sign * days, minute: time })
+    };
+    let from = day(from_days, from_time).or(after.then_some(WindowEdge::End));
+    let by = day(by_days, by_time).or((!after).then_some(WindowEdge::Start));
+    Window { from, by }
+}
+
+/// One time of an appointment, as the act ties a turn to it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Time {
+    uid: String,
+    /// Its RECURRENCE-ID's form; "" for an appointment of one time.
+    rid: String,
+    start: i64,
+    end: i64,
+    title: String,
+}
+
+/// The times of an appointment within `from`..`to`: a repeating one's from
+/// its file (each by its name), one of one time by its start; never one cancelled.
+fn times_within(item: &Item, from: i64, to: i64, zone: &TimeZone) -> Vec<Time> {
+    let uid = links::id_of(&item.address);
+    if item.cancelled {
+        return Vec::new();
+    }
+    if !item.recurring {
+        return if item.start >= from && item.start < to { vec![Time { uid, rid: String::new(), start: item.start, end: item.end.max(item.start), title: item.title.clone() }] } else { Vec::new() };
+    }
+    let Ok(text) = crate::files::read_to_string(&item.source) else { return Vec::new() };
+    crate::agenda::turns(&text, from, to, zone)
+        .into_iter()
+        .filter(|t| !t.cancelled)
+        .map(|t| Time { uid: uid.clone(), rid: t.rid, start: t.start, end: t.end.max(t.start), title: if t.title.trim().is_empty() { item.title.clone() } else { t.title } })
+        .collect()
+}
+
+/// A day's bounds in `zone`, Unix seconds.
+fn day_bounds(day: Date, zone: &TimeZone) -> Option<(i64, i64)> {
+    let start = day.to_zoned(zone.clone()).ok()?.timestamp().as_second();
+    let end = day.tomorrow().ok()?.to_zoned(zone.clone()).ok()?.timestamp().as_second();
+    Some((start, end))
+}
+
+/// The UID of the turn of `template` for `key` (a time, or a day): the same
+/// on every device, whichever rule calls it.
+pub fn turn_uid(template: &str, key: &str) -> String {
+    crate::holders::uuid_v5(&crate::holders::NAMESPACE, &format!("template-turn\n{template}\n{key}"))
+}
+
+/// The notes with a box for each name it does not have yet, in their order.
+fn with_boxes(notes: &str, names: &[String]) -> String {
+    let have: Vec<String> = crate::checklist::items(notes).iter().map(|i| crate::words::folded(&i.text)).collect();
+    let mut out = notes.to_string();
+    for name in names {
+        if !have.contains(&crate::words::folded(name)) {
+            out = crate::checklist::appended(&out, name, crate::checklist::Mark::Open, &[]);
+        }
+    }
+    out
+}
+
+/// The template a rule names: by its UID, else by its title (case and accents aside).
+fn template_named<'t>(all: &'t [crate::tasks::Task], words: &str) -> Option<&'t crate::tasks::Task> {
+    let wanted = crate::words::folded(words.trim());
+    all.iter().filter(|t| t.template()).find(|t| t.uid == words.trim()).or_else(|| all.iter().filter(|t| t.template()).find(|t| crate::words::folded(&t.title) == wanted))
+}
+
+/// « Avant chaque fois »: the template called for the time that comes (see the module).
+pub fn run_call_template(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Vec<Doing>, &'static str> {
+    let item = c.subject.item().filter(|i| i.kind == "event").ok_or("rules-problem-param")?.clone();
+    let rid = objects::time_of(&c.base.object).ok_or("rules-problem-param")?.to_string();
+    let words = param(c, "template").ok_or("rules-problem-param")?;
+    let zone = e.zone.clone();
+    let all = every_task(e);
+    let template = template_named(&all, &words).ok_or("rules-refused-no-task")?.clone();
+    let (list, _) = task_here(e, &template.uid).ok_or("rules-refused-no-task")?;
+    if list.read_only {
+        return Err("rules-refused-read-only");
+    }
+    // This time: found again in its series (a moved time where it is now).
+    let start = c.at.ok_or("rules-problem-param")?;
+    let this = times_within(&item, start - 1, start + 1, &zone).into_iter().find(|t| t.rid == rid || (item.recurring && t.start == start) || !item.recurring).ok_or("rules-refused-no-task")?;
+    let after = flag(c, "after");
+    let window = window_of(after, number(c, "from-days"), minute(c, "from-time"), number(c, "by-days"), minute(c, "by-time"));
+    let by_day = flag(c, "by-day");
+    let day = jiff::Timestamp::from_second(this.start).map_err(|_| "rules-problem-param")?.to_zoned(zone.clone()).date();
+    // By the day: every appointment the rule's conditions name that day, the earliest the one it is tied to.
+    let (tied, names, key) = if by_day {
+        let (from, to) = day_bounds(day, &zone).ok_or("rules-problem-param")?;
+        let mut times: Vec<Time> = objects::events_here().iter().filter(|i| objects::holds(&c.rule.when, i)).flat_map(|i| times_within(i, from, to, &zone)).collect();
+        if !times.iter().any(|t| t.uid == this.uid && t.start == this.start) {
+            times.push(this.clone());
+        }
+        times.sort_by(|a, b| (a.start, &a.uid).cmp(&(b.start, &b.uid)));
+        let mut names: Vec<String> = Vec::new();
+        for t in &times {
+            if !names.iter().any(|n| crate::words::folded(n) == crate::words::folded(&t.title)) {
+                names.push(t.title.clone());
+            }
+        }
+        (times[0].clone(), names, format!("day\n{day}"))
+    } else {
+        (this.clone(), Vec::new(), format!("time\n{}\n{}", this.uid, this.rid))
+    };
+    let uid = turn_uid(&template.uid, &key);
+    let result = links::task_uri(&uid);
+    let list_id = format!("{}/{}", list.account, list.id);
+    let base = Act { result: result.clone(), list: list_id.clone(), ..c.base.clone() };
+    // Stamped from the time, the same on every device: a week before it.
+    let stamp = e.stamp(Some(tied.start - COMING));
+    // There already (another device, another appointment of that day): a day's new names become boxes.
+    if let Some((found_list, path)) = task_here(e, &uid) {
+        let text = crate::files::read_to_string(&path).map_err(|_| "rules-refused-no-task")?;
+        let task = crate::tasks::task_of_text(&text, &zone).ok_or("rules-refused-no-task")?;
+        let notes = with_boxes(&task.notes, &names);
+        if notes == task.notes || found_list.read_only || !task.status.is_open() {
+            return Ok(vec![Doing { act: Act { act: "listed".into(), wrote: false, ..base }, ..Doing::default() }]);
+        }
+        let after_text = crate::tasks::apply(&text, &TaskEdit { notes, ..TaskEdit::of(&task) }, &zone, &stamp).map_err(|_| "rules-refused-write")?;
+        if c.mode != Mode::Preview {
+            crate::vdir::write_item(&path, &after_text).map_err(|_| "rules-refused-write")?;
+        }
+        let act = Act { act: "listed".into(), wrote: true, digest: digest(after_text.as_bytes()), was: digest(text.as_bytes()), ..base };
+        return Ok(vec![Doing { act, files: vec![FileChange { path, before: Some(text), after: Some(after_text) }], named: vec![(result, task.title)], ..Doing::default() }]);
+    }
+    if (e.known)(&uid) {
+        return Ok(vec![Doing { act: Act { act: "called".into(), wrote: false, ..base }, ..Doing::default() }]);
+    }
+    // Made from the template: what it brings, never its rhythm; its boxes open, the day's names added.
+    let mut edit = TaskEdit::of(&template);
+    edit.rhythm = Rhythm::default();
+    edit.repeat = String::new();
+    edit.every = 0;
+    edit.start = String::new();
+    edit.due = String::new();
+    edit.at = String::new();
+    edit.status = Status::NeedsAction;
+    edit.notes = with_boxes(&crate::checklist::reopened(&template.notes), &names);
+    let made = crate::tasks::new_task(&edit, &uid, &zone, &stamp)
+        .and_then(|t| crate::tasks::add_lines(&t, &[format!("{}:{}", crate::tasks::TEMPLATE, template.uid), format!("{}:{}", engine::RULE, crate::lines::escape(&c.rule.id))], &stamp))
+        .and_then(|t| crate::pairs::turn_tied(&t, &tied.uid, &tied.rid, tied.start, tied.end, window, after, &stamp))
+        .map_err(|_| "rules-refused-write")?;
+    let path = list.dir.join(format!("{uid}.ics"));
+    if c.mode != Mode::Preview {
+        crate::vdir::write_item(&path, &made).map_err(|_| "rules-refused-write")?;
+    }
+    let act = Act { act: "called".into(), wrote: true, digest: digest(made.as_bytes()), ..base };
+    let object = links::event_uri(&tied.uid);
+    Ok(vec![Doing { act, files: vec![FileChange { path, before: None, after: Some(made) }], ties: vec![Edge { from: result.clone(), to: object, how: engine::MADE.into() }], named: vec![(result, edit.title)], ..Doing::default() }])
+}
+
+/// Undo of « Avant chaque fois »: a turn it made taken out while it is as
+/// made (`dispatch::back_made_task`); a box it added stays.
+pub fn back_called(act: &Act, u: &Undoing) -> Result<bool, String> {
+    if act.act == "called" { crate::wiring::dispatch::back_made_task(act, u) } else { Ok(true) }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The rule's parameters as the bins say them: out from 19:00 the day before, by
+    /// the collection; back from its end, by 10:00 that day; unsaid, as a tie always was.
+    #[test]
+    fn the_rule_s_parameters_make_the_window() {
+        assert_eq!(window_of(false, Some(1), Some(19 * 60), None, None), Window::of_words("-P1D@1900", "START").unwrap());
+        assert_eq!(window_of(true, None, None, Some(0), Some(10 * 60)), Window::of_words("END", "P0D@1000").unwrap());
+        assert_eq!(window_of(false, None, None, None, None), Window::of_words("", "START").unwrap());
+        assert_eq!(window_of(true, None, None, None, None), Window::of_words("END", "").unwrap());
+        assert_eq!(window_of(false, Some(2), None, None, None).from, Some(WindowEdge::Day { days: -2, minute: 0 }));
+    }
+
+    /// One UID per template and time, whatever device or rule makes it.
+    #[test]
+    fn a_turn_s_uid_is_the_template_s_and_the_time_s() {
+        assert_eq!(turn_uid("bins-out", "day\n2026-12-22"), turn_uid("bins-out", "day\n2026-12-22"));
+        assert_ne!(turn_uid("bins-out", "day\n2026-12-22"), turn_uid("bins-out", "day\n2026-12-29"));
+        assert_ne!(turn_uid("bins-out", "day\n2026-12-22"), turn_uid("bins-back", "day\n2026-12-22"));
+    }
+
+    /// A day's names become boxes once each, after the template's own.
+    #[test]
+    fn a_day_s_names_are_boxes_once() {
+        let notes = "- [ ] Bac jaune";
+        let out = with_boxes(notes, &["Recyclage".into(), "Ordures".into(), "bac JAUNE".into()]);
+        let items: Vec<String> = crate::checklist::items(&out).into_iter().map(|i| i.text).collect();
+        assert_eq!(items, ["Bac jaune", "Recyclage", "Ordures"]);
+        assert_eq!(with_boxes(&out, &["Ordures".into()]), out);
+    }
+}

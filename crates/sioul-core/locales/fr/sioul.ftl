@@ -11968,6 +11968,7 @@ rules-event-task-comes-due = arrive à sa date
 rules-event-event-is-made = est créé
 rules-event-event-moves = est déplacé
 rules-event-event-starts-soon = commence bientôt
+rules-event-event-time-comes = a une date dans la semaine
 rules-event-event-is-over = est terminé
 rules-event-movement-appears = apparaît
 rules-event-movement-did-not-leave = n’est pas parti à son jour
@@ -12107,6 +12108,7 @@ rules-action-event-end = finir ses créneaux
 rules-action-task-set-aside-preparation = mettre de côté ce qui le préparait
 rules-action-task-skip-waiting-turns = faire sauter les tours qui l’attendaient
 rules-action-task-free-waited-turn = rendre facultatif aujourd’hui ce qu’il attendait
+rules-action-task-call-template = appeler un modèle pour cette date
 rules-action-task-set-aside = la mettre de côté
 rules-action-task-estimate = lui donner une première estimation
 rules-action-task-call-back = créer une tâche pour la rappeler
@@ -12127,6 +12129,13 @@ rules-param-type = Quelles pièces jointes
 rules-param-name = Dont le nom contient
 rules-param-kind = Le type du papier
 rules-param-title = Son nom
+rules-param-template = Le modèle (son nom)
+rules-param-after = Après (sinon avant)
+rules-param-by-day = Une tâche par jour pour tous les événements que la règle nomme
+rules-param-from-days = À partir de tant de jours
+rules-param-from-time = À partir de quelle heure
+rules-param-by-days = Au plus tard à tant de jours
+rules-param-by-time = Au plus tard à quelle heure
 rules-param-for = Pour qui
 rules-param-folder = Le dossier
 rules-param-model = Le modèle
@@ -12527,6 +12536,7 @@ rule-heading-task-comes-due = Quand une tâche arrive à sa date
 rule-heading-event-is-made = Quand un événement est créé
 rule-heading-event-moves = Quand un événement est déplacé
 rule-heading-event-starts-soon = Quand un événement commence bientôt
+rule-heading-event-time-comes = Quand une date d’un événement est dans une semaine
 rule-heading-event-is-over = Quand un événement est fini
 rule-heading-movement-appears = Quand un mouvement d’argent apparaît
 rule-heading-movement-did-not-leave = Quand un paiement n’est pas parti à sa date
@@ -12884,6 +12894,8 @@ rule-do-event-end = { $same ->
 rule-do-task-set-aside-preparation = mettre de côté les étapes qui le préparaient, et clore sa tâche quand il n’en reste aucune
 rule-do-task-skip-waiting-turns = faire sauter aussi le tour de ce qui l’attendait, de proche en proche
 rule-do-task-free-waited-turn = rendre facultatif ce jour-là ce qu’il attendait, quand plus rien d’autre ne l’attend
+rule-do-task-call-template = appeler le modèle { $template } comme tâche à part pour cette date
+rule-do-task-call-template-plain = appeler un modèle comme tâche à part pour cette date
 rule-do-task-set-aside = mettre sa préparation de côté
 rule-do-task-estimate = lui donner une première estimation
 rule-do-task-set-date-plain = { $same ->
@@ -13058,6 +13070,7 @@ rules-tell-body-item = { $event ->
         [event-is-made] Un événement a été créé : { $title }
         [event-moves] Un événement a changé d’heure : { $title }
         [event-starts-soon] Un événement commence bientôt : { $title }
+        [event-time-comes] Une date d’un événement est dans une semaine : { $title }
         [event-is-cancelled] Un événement a été annulé : { $title }
         [event-changes] Un événement a changé : { $title }
         [event-is-deleted] Un événement a été supprimé : { $title }
@@ -13994,6 +14007,14 @@ rule-act-prepared = { $wrote ->
 rule-act-skipped = { $wrote ->
         [no] Ce tour de { $Subject } est sauté : rien ne l’attendait.
        *[yes] Ce tour de { $Subject } est sauté : { $Result } saute aussi le sien.
+    }
+rule-act-called = { $wrote ->
+        [no] { $Result } existait déjà.
+       *[yes] { $Result } faite pour { $Subject }.
+    }
+rule-act-listed = { $wrote ->
+        [no] { $Result } nomme déjà { $Subject }.
+       *[yes] { $Subject } ajouté à { $Result }.
     }
 rule-act-freed = { $wrote ->
         [no] Ce tour de { $Subject } est sauté : rien à rendre facultatif.

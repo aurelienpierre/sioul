@@ -11507,6 +11507,7 @@ rules-event-task-comes-due = comes due
 rules-event-event-is-made = is made
 rules-event-event-moves = moves
 rules-event-event-starts-soon = starts soon
+rules-event-event-time-comes = has a time within a week
 rules-event-event-is-over = is over
 rules-event-movement-appears = appears
 rules-event-movement-did-not-leave = did not leave on its day
@@ -11646,6 +11647,7 @@ rules-action-event-end = end its time blocks
 rules-action-task-set-aside-preparation = set aside what prepared it
 rules-action-task-skip-waiting-turns = skip the turns that waited for it
 rules-action-task-free-waited-turn = make what it waited for optional today
+rules-action-task-call-template = call a template for that time
 rules-action-task-set-aside = set it aside
 rules-action-task-estimate = give it a first estimate
 rules-action-task-call-back = make a task to call them back
@@ -11666,6 +11668,13 @@ rules-param-type = Which attachments
 rules-param-name = Whose name contains
 rules-param-kind = The paper's type
 rules-param-title = Its name
+rules-param-template = The template (its name)
+rules-param-after = After it (else before it)
+rules-param-by-day = One task per day for every event the rule names
+rules-param-from-days = From so many days away
+rules-param-from-time = From what time
+rules-param-by-days = By so many days away
+rules-param-by-time = By what time
 rules-param-for = Whom it is for
 rules-param-folder = The folder
 rules-param-model = The model
@@ -12066,6 +12075,7 @@ rule-heading-task-comes-due = When a task comes due
 rule-heading-event-is-made = When an event is made
 rule-heading-event-moves = When an event moves
 rule-heading-event-starts-soon = When an event starts soon
+rule-heading-event-time-comes = When a time of an event is a week away
 rule-heading-event-is-over = When an event is over
 rule-heading-movement-appears = When a money movement appears
 rule-heading-movement-did-not-leave = When a payment did not leave on its day
@@ -12423,6 +12433,8 @@ rule-do-event-end = { $same ->
 rule-do-task-set-aside-preparation = set aside the steps that prepared it, and close its task once none is left
 rule-do-task-skip-waiting-turns = skip the turn of what waited for it too, link by link
 rule-do-task-free-waited-turn = make what it waited for optional that day, when nothing else waits for it
+rule-do-task-call-template = call the template { $template } as a task of its own for that time
+rule-do-task-call-template-plain = call a template as a task of its own for that time
 rule-do-task-set-aside = set its preparation aside
 rule-do-task-estimate = give it a first estimate
 rule-do-task-set-date-plain = { $same ->
@@ -12597,6 +12609,7 @@ rules-tell-body-item = { $event ->
         [event-is-made] An event was made: { $title }
         [event-moves] An event moved: { $title }
         [event-starts-soon] An event starts soon: { $title }
+        [event-time-comes] A time of an event is a week away: { $title }
         [event-is-cancelled] An event was cancelled: { $title }
         [event-changes] An event changed: { $title }
         [event-is-deleted] An event was removed: { $title }
@@ -13537,6 +13550,14 @@ rule-act-prepared = { $wrote ->
 rule-act-skipped = { $wrote ->
         [no] This turn of { $Subject } skipped: nothing waited for it.
        *[yes] This turn of { $Subject } skipped: { $Result } skips its own too.
+    }
+rule-act-called = { $wrote ->
+        [no] { $Result } was there already.
+       *[yes] { $Result } made for { $Subject }.
+    }
+rule-act-listed = { $wrote ->
+        [no] { $Result } names { $Subject } already.
+       *[yes] { $Subject } added to { $Result }.
     }
 rule-act-freed = { $wrote ->
         [no] This turn of { $Subject } skipped: nothing to make optional.

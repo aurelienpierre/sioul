@@ -161,9 +161,17 @@ A task can come before one time of a repeating event, as it does before a one-ti
 - **Passed, the task not done**: it stays open. Its line turns to the past, "Was before: …"; no mark, and nothing counts (`Task::tie_passed`: no latest start in the plan, no time budget, no "date asked" line). One button, **Next one: Thu 12 Nov**, moves it, by the same rule as tying. It never moves by itself: it is about that meeting.
 - **Cancelled, or timed away** (a time left out or marked cancelled, or a series given other times, so that its name matches nothing): the task keeps its date, its line says "That time is no longer in its agenda", **Next one** is offered, and nothing is deleted. The whole series deleted or cancelled parks it as any appointment gone.
 - **A task done** keeps its line as a record, with nothing to move.
-- **"Each time" is not built.** Repeating tasks come back through `tasks::set_status`, which works on a task's own text and its own RRULE, and knows no event. One live task showing the next time would need a rule copied from the event, which drifts when the event changes, or every way of closing a task (the window, the command line, the MCP, a bigger task closing with its steps) reading the event first; and a background pass reopening it when its time passes. That is a lifecycle of its own.
+- **"Each time"** is a rule, « Avant chaque fois » (phase 14, [rules.md](rules.md#phase-14-each-time-avant-chaque-fois-16-december-2026)): a week before each time of the events it names, it calls a template as a task of its own for that time (or, with "one per day", for each day that has such events, named after them), tied to that time with its window. A repeating task's own RRULE still knows no event: the turns are separate tasks, each following its own time.
 - **Google Tasks** keeps no link and discards the hour of a due (its API: "the time portion of the timestamp is discarded"). A task of such a list is never tied, and its form offers neither (`capabilities::task_fields_lost`, `due_hour`).
 - A tie to a whole repeating event, made before one time could be named, stays as it was: it shows on each time of it, and its date does not follow.
+
+## From when, by when: the tie's window
+A task tied to an appointment can say from when it can be done and by when, each relative to the appointment, on its anchor line (`tiewindow`): `X-SIOUL-ANCHOR;FROM=-P1D@1900;BY=START:BEFORE` is "from 19:00 the day before, by its start"; `X-SIOUL-ANCHOR;FROM=END;BY=P0D@1000:AFTER` is "from its end, by 10:00 the same day".
+- **An edge** is `START`, `END`, or a day counted from the appointment's own day and an hour of that day in the person's time zone (`-P1D@1900`, `P0D@1000`, `P2D@0800`): the local hour holds across a change of hour. Unsaid, an edge is as the tie always was: free now and done by its start before it, laid from its end after it.
+- **Its dates are written from it** (`pairs::set_window`): the task's start (DTSTART) at the window's opening and its date asked (DUE) at its close, as plain times, so that other programs and an older Sioul read "from Monday 19:00, due Tuesday 04:00". A window that closes before it opens is refused.
+- **It follows** the appointment's time by the one rule (`pairs::followed`, `moves`): moved, both dates move as the window says. A date you gave it since is yours, and nothing follows.
+- **Agents**: `appointment_from` and `appointment_by`, read and written ([mcp.md](mcp.md)). The rule « Avant chaque fois » writes it for the turns it makes.
+- **An older Sioul** reads the side from the line's value (`BEFORE`, `AFTER`) and keeps its parameters; it sees the dates as written, and does not follow them by the window.
 
 ## A date asked and its hour
 A date asked (`DUE`) is a day, or a day and an hour. The form gives it an hour beside its day, **No hour** by default and the button back to it: a day alone never gets an invented hour (Apple Reminders assumes 9:00). An hour means "done by", never a slot: it holds no time, and draws no block.
@@ -403,7 +411,7 @@ The test report of 30 November 2026 (`crates/sioul-app/src/taskwrites.rs`, `work
 | One next step, picked, with its reason; ties picked and said | built |
 | No overdue: plan date and date asked apart | built |
 | A date asked with an hour, "done by", never a slot (finding 73) | built |
-| A task before one time of a repeating event, the task alone written (finding 72) | built; "each time" is not |
+| A task before one time of a repeating event, the task alone written (finding 72) | built; "each time" by the rule « Avant chaque fois » (phase 14) |
 | Two-minute start, stopping counts | built |
 | "What makes it hard?", one help each | built, without the AI |
 | A breadcrumb when stopping | built: one line on stopping, shown when the task comes back |
