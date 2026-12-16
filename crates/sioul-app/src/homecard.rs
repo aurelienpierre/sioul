@@ -2191,7 +2191,7 @@ mod tests {
         let paused = Overrides { paused_since: Some(at("2026-10-05T09:30[Europe/Paris]").timestamp().as_second()), ..Overrides::default() };
         let made = make("2026-10-05T10:00[Europe/Paris]", &paused, true, "en", &[dose("Magnesium · 300 mg", "09:45", "2026-10-05T09:45[Europe/Paris]", 0)]);
         let frame = made.at("2026-10-05T10:00[Europe/Paris]");
-        assert_eq!((frame.kind.as_str(), frame.status.as_str()), ("paused", "Paused."));
+        assert_eq!((frame.kind.as_str(), frame.status.as_str()), ("paused", "Everything is on hold."));
         assert!(frame.porch.is_none() && frame.step.is_none() && !frame.codes && !frame.doses && !frame.events);
         // The pause lasts until you come back: one frame per day, all paused.
         assert!(made.card.frames.iter().all(|f| f.kind == "paused"));

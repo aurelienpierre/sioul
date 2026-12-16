@@ -143,9 +143,9 @@ pub fn kept_accounts(config: &sioul_core::config::Config) -> Vec<(String, std::p
 /// `index` (the mail's headers), which comes back with it.
 pub fn for_mail(s: &Session, index: MailIndex) -> (Consent, MailIndex) {
     let projects = s.config.records_root().and_then(|root| sioul_core::projects::ProjectStore::load(&root).ok()).map(|store| store.projects).unwrap_or_default();
-    let loaded = Loaded { projects, mail: index, local: LocalLinks::load(&LocalLinks::default_path()), ..Loaded::default() };
+    let loaded = Loaded { projects, mail: index.into(), local: LocalLinks::load(&LocalLinks::default_path()), ..Loaded::default() };
     let consent = of(s, &loaded);
-    (consent, loaded.mail)
+    (consent, std::sync::Arc::unwrap_or_clone(loaded.mail))
 }
 
 /// What the agent is told when things were left out: how many, never which.
@@ -162,6 +162,18 @@ pub fn kept(what: &str) -> String {
         "{what} is kept from agents: it belongs to a project the person has not opened to agents, to no project while things outside projects are closed to them, to a work or school account kept from agents, or to someone of the household the person has not opened to agents, or it is health kept from agents. Sioul neither reads nor writes it for an agent. The person opens a project on its page in Sioul; work and school accounts in Settings ▸ AI agents; someone of the household, and their health, on their page in Contacts."
     )
 }
+
+/// Whether the texts of the person's phones reach agents: today their
+/// switch, `[mcp] texts`, which `Consent::calls` carries for calls and texts
+/// alike (decided 27 November 2026). The one place that asks it for a
+/// text's address (`texts`, `search_texts`, `link`, `links`, `find`), so
+/// that texts follow a switch of their own once calls have theirs.
+pub fn texts_open(consent: &Consent) -> bool {
+    consent.calls
+}
+
+/// A text asked for by its address while texts are kept from agents (`texts_open`).
+pub const TEXTS_CLOSED: &str = "The texts of the person's phones are kept from agents unless the person allows them (Settings ▸ AI agents, “Texts and calls”; [mcp] texts = true).";
 
 /// A call asked for by its address while calls are kept from agents (`Consent::calls`).
 pub const CALLS_CLOSED: &str = "The calls of the person's phones are kept from agents unless the person allows texts and calls (Settings ▸ AI agents, “Texts and calls”; [mcp] texts = true). A missed call the person is to return comes as a task.";

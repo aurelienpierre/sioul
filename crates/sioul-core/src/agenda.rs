@@ -687,6 +687,12 @@ pub fn file_occurrences_marked(path: &Path, calendar: &Collection, marks: &crate
 /// list for all its files, never one a file, nor one of your own time.
 #[allow(clippy::too_many_arguments)]
 pub fn file_occurrences_listed(path: &Path, meta: &crate::files::Metadata, calendar: &Collection, marks: &crate::agendas::Marks, from: i64, to: i64, zone: &TimeZone, own: &[String], own_time: &crate::own_time::OwnTime) -> Vec<Occurrence> {
+    file_occurrences_listed_in(path, meta, calendar, marks, from, to, zone, own, own_time, &crate::files::Pass::new())
+}
+
+/// `file_occurrences_listed`, a file read again in the reading's pass (`files::Pass`).
+#[allow(clippy::too_many_arguments)]
+pub fn file_occurrences_listed_in(path: &Path, meta: &crate::files::Metadata, calendar: &Collection, marks: &crate::agendas::Marks, from: i64, to: i64, zone: &TimeZone, own: &[String], own_time: &crate::own_time::OwnTime, pass: &crate::files::Pass) -> Vec<Occurrence> {
     let now = Timestamp::now().as_second();
     let day = now - now.rem_euclid(86_400);
     let (first, last) = (day - KEPT_BEFORE, day + KEPT_AFTER);
@@ -695,7 +701,7 @@ pub fn file_occurrences_listed(path: &Path, meta: &crate::files::Metadata, calen
     // own: two writings of one length within a tick of the clock look alike.
     let settled = file.1.is_some_and(|time| time.elapsed().is_ok_and(|age| age > std::time::Duration::from_secs(2)));
     if from < first || to > last || !settled {
-        let mut found = read_occurrences(path, calendar, marks, from, to, zone, own);
+        let mut found = read_occurrences_in(path, calendar, marks, from, to, zone, own, pass);
         crate::own_time::apply(&mut found, own_time);
         return found;
     }
@@ -706,7 +712,7 @@ pub fn file_occurrences_listed(path: &Path, meta: &crate::files::Metadata, calen
         all.get(path).filter(|k| kept(k)).map(|k| k.found.iter().filter(|o| o.end > from && o.start < to).cloned().collect())
     }
     .unwrap_or_else(|| {
-        let whole = read_occurrences(path, calendar, marks, first, last, zone, own);
+        let whole = read_occurrences_in(path, calendar, marks, first, last, zone, own, pass);
         let asked = whole.iter().filter(|o| o.end > from && o.start < to).cloned().collect();
         let mut all = KEPT.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         if all.len() >= KEPT_FILES {
@@ -722,8 +728,15 @@ pub fn file_occurrences_listed(path: &Path, meta: &crate::files::Metadata, calen
 }
 
 /// `file_occurrences_as` from the file itself, read and parsed now, without your own time laid over it.
+#[cfg(test)]
 fn read_occurrences(path: &Path, calendar: &Collection, marks: &crate::agendas::Marks, from: i64, to: i64, zone: &TimeZone, own: &[String]) -> Vec<Occurrence> {
-    let Some(text) = crate::files::read_to_string(path).ok() else { return Vec::new() };
+    read_occurrences_in(path, calendar, marks, from, to, zone, own, &crate::files::Pass::new())
+}
+
+/// `read_occurrences`, in a pass (`files::Pass`).
+#[allow(clippy::too_many_arguments)]
+fn read_occurrences_in(path: &Path, calendar: &Collection, marks: &crate::agendas::Marks, from: i64, to: i64, zone: &TimeZone, own: &[String], pass: &crate::files::Pass) -> Vec<Occurrence> {
+    let Some(text) = pass.read_to_string(path).ok() else { return Vec::new() };
     // What its agenda is to you (`agendas`): for its availability only, nothing but its times.
     let busy = marks.busy;
     let with_others = !busy && meeting_with_others(&text, own);
@@ -994,26 +1007,33 @@ pub fn turn_named(text: &str, rid: &str, zone: &TimeZone) -> Option<Turn> {
 /// Everything between `from` and `to`, from every calendar, by start; those
 /// you declined marked (`declined`), by your accounts' addresses.
 pub fn occurrences(from: i64, to: i64) -> Vec<Occurrence> {
+    occurrences_in(from, to, &crate::files::Pass::new())
+}
+
+/// `occurrences`, in a pass (`files::Pass`): each calendar's folder asked of the disk once.
+pub fn occurrences_in(from: i64, to: i64, pass: &crate::files::Pass) -> Vec<Occurrence> {
     let zone = crate::zone::current();
-    let own = own_addresses();
+    let own = own_addresses_in(pass);
     // The calendars that take events (a task list's tasks are the task views'; its tasks show here by their time blocks),
     // but the calendars of busy blocks Sioul keeps from them for your availabilities (`availability::mirror_places`).
     let mirrors = crate::availability::mirror_places();
     let own_time = crate::own_time::current();
-    let calendars: Vec<(Collection, crate::agendas::Marks)> = vdir::collections(Kind::Calendars)
+    // The configuration read once for every calendar's marks.
+    let config = crate::agendas::read_config();
+    let calendars: Vec<(Collection, crate::agendas::Marks)> = vdir::collections_in(Kind::Calendars, pass)
         .into_iter()
         .filter(|c| c.holds("VEVENT") && !mirrors.iter().any(|(account, id)| c.account == *account && c.id == *id))
         .map(|calendar| {
-            let marks = crate::agendas::marks_of(&calendar);
+            let marks = crate::agendas::marks_of_in(&calendar, &config, pass);
             (calendar, marks)
         })
         .collect();
     // Each calendar listed once, then its files read on the process's pool
     // (`pool`): the first read of a process opens every calendar file.
-    let files: Vec<(usize, PathBuf, crate::files::Metadata)> = calendars.iter().enumerate().flat_map(|(i, (calendar, _))| calendar.items_with_metadata().into_iter().map(move |(path, meta)| (i, path, meta))).collect();
+    let files: Vec<(usize, PathBuf, crate::files::Metadata)> = calendars.iter().enumerate().flat_map(|(i, (calendar, _))| calendar.items_with_metadata_in(pass).into_iter().map(move |(path, meta)| (i, path, meta))).collect();
     let mut all: Vec<Occurrence> = crate::pool::map(&files, |(i, path, meta)| {
         let (calendar, marks) = &calendars[*i];
-        file_occurrences_listed(path, meta, calendar, marks, from, to, &zone, &own, &own_time)
+        file_occurrences_listed_in(path, meta, calendar, marks, from, to, &zone, &own, &own_time, pass)
     })
     .into_iter()
     .flatten()
@@ -1138,6 +1158,11 @@ pub fn sending_addresses(config: &crate::config::Config) -> Vec<SendingAddress> 
 /// address, and those its calendar server lists for it (`scheduling_path`).
 /// Empty for an account with neither (a calendar of this device's own).
 pub fn account_addresses(config: &crate::config::Config, account: &str) -> Vec<String> {
+    account_addresses_in(config, account, &crate::files::Pass::new())
+}
+
+/// `account_addresses`, in a pass (`files::Pass`).
+pub fn account_addresses_in(config: &crate::config::Config, account: &str, pass: &crate::files::Pass) -> Vec<String> {
     #[derive(serde::Deserialize, Default)]
     struct Said {
         #[serde(default)]
@@ -1153,7 +1178,7 @@ pub fn account_addresses(config: &crate::config::Config, account: &str) -> Vec<S
     if let Some(address) = config.every_account().find(|a| a.id == account).and_then(|a| a.address.as_deref()) {
         add(address);
     }
-    let said: Said = crate::files::read_to_string(scheduling_path(account)).ok().and_then(|t| toml::from_str(&t).ok()).unwrap_or_default();
+    let said: Said = pass.read_to_string(scheduling_path(account)).ok().and_then(|t| toml::from_str(&t).ok()).unwrap_or_default();
     for address in &said.addresses {
         add(address);
     }
@@ -1405,11 +1430,16 @@ pub fn addresses_of(config: &crate::config::Config) -> Vec<String> {
 /// files changed (a look at the configuration's time a call; at your
 /// servers' words, which change once a day at most, every few seconds).
 fn own() -> (Vec<String>, String) {
+    own_in(&crate::files::Pass::new())
+}
+
+/// `own`, its files' times asked in a pass (`files::Pass`).
+fn own_in(pass: &crate::files::Pass) -> (Vec<String>, String) {
     type Times = Vec<(std::path::PathBuf, Option<std::time::SystemTime>)>;
     type Kept = Option<(Times, std::time::Instant, Vec<String>, String)>;
     static OWN: std::sync::Mutex<Kept> = std::sync::Mutex::new(None);
     const SERVERS_EVERY: std::time::Duration = std::time::Duration::from_secs(5);
-    let time = |path: &Path| crate::files::metadata(path).and_then(|m| m.modified()).ok();
+    let time = |path: &Path| pass.metadata(path).and_then(|m| m.modified()).ok();
     let path = crate::config::default_path();
     let mut kept = OWN.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     if let Some((times, looked, addresses, language)) = kept.as_mut()
@@ -1455,6 +1485,11 @@ pub fn translator() -> std::sync::Arc<crate::i18n::Translator> {
 
 /// Your addresses, in lower case (`own`): an organizer or a guest that is one of them is you.
 pub fn own_addresses() -> Vec<String> {
+    own_addresses_in(&crate::files::Pass::new())
+}
+
+/// `own_addresses`, in a pass (`files::Pass`).
+pub fn own_addresses_in(pass: &crate::files::Pass) -> Vec<String> {
     #[cfg(feature = "test-hooks")]
     if !test_hooks() {
         return Vec::new();
@@ -1463,7 +1498,7 @@ pub fn own_addresses() -> Vec<String> {
     if let Some(own) = OWN_HERE.with(|here| here.borrow().clone()) {
         return own;
     }
-    own().0
+    own_in(pass).0
 }
 
 #[cfg(any(test, feature = "test-hooks"))]

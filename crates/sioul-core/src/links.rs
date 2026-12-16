@@ -73,7 +73,9 @@ pub enum Kind {
     Bookmark,
     /// A supply (`supplies`): something you keep a stock of, `sioul:supply/<id>`.
     Supply,
-    /// A text of one of your phones (`texts`): `sioul:text/<phone>:<ms>-<in|out>`, no number in it.
+    /// A text of one of your phones (`texts::Text`): `sioul:text/<fingerprint>`
+    /// (`text_uri`), the same on every phone and computer, no number and no
+    /// words in it.
     Text,
     Web,
     File,
@@ -551,6 +553,13 @@ fn closeness(how: &str) -> usize {
     ORDER.iter().position(|h| *h == how).unwrap_or(ORDER.len())
 }
 
+/// A tie added to `out`, unless it goes from a thing to itself (`World::edges`).
+fn push_edge(out: &mut Vec<Edge>, from: String, to: String, how: &str) {
+    if from != to {
+        out.push(Edge { from, to, how: how.to_string() });
+    }
+}
+
 /// Everything Sioul knows, to follow links both ways.
 pub struct World<'a> {
     pub tasks: &'a [Task],
@@ -643,111 +652,141 @@ impl World<'_> {
     /// Every tie, from every place that holds them.
     pub fn edges(&self) -> Vec<Edge> {
         let mut out: Vec<Edge> = Vec::new();
-        let mut push = |from: String, to: String, how: &str| {
-            if from != to {
-                out.push(Edge { from, to, how: how.to_string() });
-            }
-        };
         // A card named by its UID, `CONTACT;ALTREP="urn:uuid:…"` (an extension's door's, another program's).
         let cards = crate::contacts::ByUid::of(self.contacts);
-        let card = |uri: &str| cards.find(uri).map(|at| contact_uri(&self.contacts[at].uid));
         for task in self.tasks {
-            let me = task_uri(&task.uid);
-            for link in &task.links {
-                let how = match link.rel.as_str() {
-                    "describedby" => "note",
-                    "via" => "source",
-                    crate::pairs::APPOINTMENT => "appointment",
-                    _ => "link",
-                };
-                push(me.clone(), self.canonical(&link.uri), how);
-            }
-            for relation in &task.relations {
-                let other = task_uri(&relation.uid);
-                match relation.kind.as_str() {
-                    "DEPENDS-ON" => push(me.clone(), other, "waits"),
-                    "FINISHTOSTART" | "NEXT" => push(other, me.clone(), "waits"),
-                    "PARENT" => push(me.clone(), other, "step"),
-                    "CHILD" => push(other, me.clone(), "step"),
-                    _ => push(me.clone(), self.canonical(&format!("uid:{}", relation.uid)), "link"),
-                }
-            }
-            // Its card in either form, `urn:uuid:` as tasks are written since 26 November 2026 or
-            // Sioul's own address as older ones hold it; a card not here as an older task names it.
-            for contact in task.contacts.iter().filter(|c| !c.uri.is_empty()) {
-                push(me.clone(), card(&contact.uri).or_else(|| crate::contacts::card_address(&[], &contact.uri)).unwrap_or_else(|| self.canonical(&contact.uri)), "contact");
-            }
-            for project in &task.projects {
-                push(me.clone(), project_uri(project), "project");
-            }
+            self.task_edges(task, &cards, &mut out);
         }
         for event in self.events {
-            let me = event_uri(&event.uid);
-            for link in &event.links {
-                // The task that prepares it: the same tie as the task's own, from its end; a
-                // line the task was untied from, or one naming a task tied elsewhere, ties nothing
-                // (`pairs::line_ties`, as `pairs::preparation_of` reads it).
-                if link.rel == crate::pairs::PREPARATION {
-                    let task = self.tasks.iter().find(|t| task_uri(&t.uid) == self.canonical(&link.uri));
-                    if task.is_none_or(|t| crate::pairs::line_ties(t, &event.uid)) {
-                        push(self.canonical(&link.uri), me.clone(), "appointment");
-                    }
-                    continue;
-                }
-                let how = if link.rel == "describedby" { "note" } else if link.rel == "via" { "source" } else { "link" };
-                push(me.clone(), self.canonical(&link.uri), how);
-            }
-            for relation in &event.related {
-                push(me.clone(), self.canonical(&format!("uid:{}", relation.uid)), "link");
-            }
-            for project in &event.projects {
-                push(me.clone(), project_uri(project), "project");
-            }
-            for person in &event.people {
-                if let Some(contact) = crate::contacts::by_address(self.contacts, person) {
-                    push(me.clone(), contact_uri(&contact.uid), "contact");
-                }
-            }
-            // Whom it is with (CONTACT): a card it names by its UID, or by Sioul's address; another address, none.
-            for uri in &event.contacts {
-                if let Some(other) = card(uri).or_else(|| Some(self.canonical(uri)).filter(|c| kind_of(c) == Kind::Contact)) {
-                    push(me.clone(), other, "contact");
-                }
-            }
+            self.event_edges(event, &cards, &mut out);
         }
         if let Some(vault) = self.vault {
             for note in &vault.notes {
-                let me = note.uri();
-                for link in &note.links {
-                    let target = self.canonical(&link.target);
-                    if matches!(kind_of(&target), Kind::Web | Kind::File | Kind::Other) {
-                        continue;
-                    }
-                    let how = if kind_of(&target) == Kind::Project { "project" } else { "mention" };
-                    push(me.clone(), target, how);
-                }
+                self.note_edges(note, &mut out);
             }
         }
         for draft in self.drafts {
-            let me = draft_uri(&draft.id);
-            for link in &draft.links {
-                push(me.clone(), self.canonical(link), "link");
-            }
-            if let Some(answered) = draft.in_reply_to.as_deref().filter(|id| !id.is_empty()) {
-                push(me.clone(), mail_uri(answered), "answers");
-            }
+            self.draft_edges(draft, &mut out);
         }
-        for line in self.budget {
-            for link in &line.links {
-                push(line.uri.clone(), self.canonical(link), "source");
-            }
-        }
-        for edge in &self.local.links {
-            push(self.canonical(&edge.from), self.canonical(&edge.to), &edge.how);
-        }
+        self.line_edges(&mut out);
         let mut seen = BTreeSet::new();
         out.retain(|e| seen.insert((e.from.clone(), e.to.clone(), e.how.clone())));
         out
+    }
+
+    /// The ties a task holds (`edges`, one item's part: the tie index keeps
+    /// each item's apart, `ties::Parts`). `cards`: the contacts by UID.
+    pub fn task_edges(&self, task: &Task, cards: &crate::contacts::ByUid, out: &mut Vec<Edge>) {
+        let card = |uri: &str| cards.find(uri).map(|at| contact_uri(&self.contacts[at].uid));
+        let me = task_uri(&task.uid);
+        for link in &task.links {
+            let how = match link.rel.as_str() {
+                "describedby" => "note",
+                "via" => "source",
+                crate::pairs::APPOINTMENT => "appointment",
+                _ => "link",
+            };
+            push_edge(out, me.clone(), self.canonical(&link.uri), how);
+        }
+        for relation in &task.relations {
+            let other = task_uri(&relation.uid);
+            match relation.kind.as_str() {
+                "DEPENDS-ON" => push_edge(out, me.clone(), other, "waits"),
+                "FINISHTOSTART" | "NEXT" => push_edge(out, other, me.clone(), "waits"),
+                "PARENT" => push_edge(out, me.clone(), other, "step"),
+                "CHILD" => push_edge(out, other, me.clone(), "step"),
+                _ => push_edge(out, me.clone(), self.canonical(&format!("uid:{}", relation.uid)), "link"),
+            }
+        }
+        // Its card in either form, `urn:uuid:` as tasks are written since 26 November 2026 or
+        // Sioul's own address as older ones hold it; a card not here as an older task names it.
+        for contact in task.contacts.iter().filter(|c| !c.uri.is_empty()) {
+            push_edge(out, me.clone(), card(&contact.uri).or_else(|| crate::contacts::card_address(&[], &contact.uri)).unwrap_or_else(|| self.canonical(&contact.uri)), "contact");
+        }
+        for project in &task.projects {
+            push_edge(out, me.clone(), project_uri(project), "project");
+        }
+    }
+
+    /// The ties an event holds (`edges`, one item's part).
+    pub fn event_edges(&self, event: &EventRef, cards: &crate::contacts::ByUid, out: &mut Vec<Edge>) {
+        let card = |uri: &str| cards.find(uri).map(|at| contact_uri(&self.contacts[at].uid));
+        let me = event_uri(&event.uid);
+        for link in &event.links {
+            // The task that prepares it: the same tie as the task's own, from its end; a
+            // line the task was untied from, or one naming a task tied elsewhere, ties nothing
+            // (`pairs::line_ties`, as `pairs::preparation_of` reads it).
+            if link.rel == crate::pairs::PREPARATION {
+                if self.preparation_ties(event, &link.uri) {
+                    push_edge(out, self.canonical(&link.uri), me.clone(), "appointment");
+                }
+                continue;
+            }
+            let how = if link.rel == "describedby" { "note" } else if link.rel == "via" { "source" } else { "link" };
+            push_edge(out, me.clone(), self.canonical(&link.uri), how);
+        }
+        for relation in &event.related {
+            push_edge(out, me.clone(), self.canonical(&format!("uid:{}", relation.uid)), "link");
+        }
+        for project in &event.projects {
+            push_edge(out, me.clone(), project_uri(project), "project");
+        }
+        for person in &event.people {
+            if let Some(contact) = crate::contacts::by_address(self.contacts, person) {
+                push_edge(out, me.clone(), contact_uri(&contact.uid), "contact");
+            }
+        }
+        // Whom it is with (CONTACT): a card it names by its UID, or by Sioul's address; another address, none.
+        for uri in &event.contacts {
+            if let Some(other) = card(uri).or_else(|| Some(self.canonical(uri)).filter(|c| kind_of(c) == Kind::Contact)) {
+                push_edge(out, me.clone(), other, "contact");
+            }
+        }
+    }
+
+    /// Whether an event's line naming the task that prepares it (`uri`) ties
+    /// them: no task here by that address, or one whose own line names this
+    /// event (`pairs::line_ties`). The only place an item's ties read
+    /// another item's text: the kept index compares it (`ties::Context`).
+    pub fn preparation_ties(&self, event: &EventRef, uri: &str) -> bool {
+        let task = self.tasks.iter().find(|t| task_uri(&t.uid) == self.canonical(uri));
+        task.is_none_or(|t| crate::pairs::line_ties(t, &event.uid))
+    }
+
+    /// The ties a note holds in its text and front matter (`edges`, one item's part).
+    pub fn note_edges(&self, note: &notes::Note, out: &mut Vec<Edge>) {
+        let me = note.uri();
+        for link in &note.links {
+            let target = self.canonical(&link.target);
+            if matches!(kind_of(&target), Kind::Web | Kind::File | Kind::Other) {
+                continue;
+            }
+            let how = if kind_of(&target) == Kind::Project { "project" } else { "mention" };
+            push_edge(out, me.clone(), target, how);
+        }
+    }
+
+    /// The ties a draft holds (`edges`, one item's part).
+    pub fn draft_edges(&self, draft: &Draft, out: &mut Vec<Edge>) {
+        let me = draft_uri(&draft.id);
+        for link in &draft.links {
+            push_edge(out, me.clone(), self.canonical(link), "link");
+        }
+        if let Some(answered) = draft.in_reply_to.as_deref().filter(|id| !id.is_empty()) {
+            push_edge(out, me.clone(), mail_uri(answered), "answers");
+        }
+    }
+
+    /// The ties of the budget's lines and of `links.toml` (`edges`' last part).
+    pub fn line_edges(&self, out: &mut Vec<Edge>) {
+        for line in self.budget {
+            for link in &line.links {
+                push_edge(out, line.uri.clone(), self.canonical(link), "source");
+            }
+        }
+        for edge in &self.local.links {
+            push_edge(out, self.canonical(&edge.from), self.canonical(&edge.to), &edge.how);
+        }
     }
 
     /// What is tied to `uri`, both ways, each once: tasks first, then events,
@@ -1137,11 +1176,13 @@ pub struct Loaded {
     pub tasks: Vec<Task>,
     pub events: Vec<EventRef>,
     pub contacts: Vec<Contact>,
-    pub vault: Option<Vault>,
+    /// Shared between readings (`kept`): a reading whose notes did not change holds the same.
+    pub vault: Option<std::sync::Arc<Vault>>,
     /// Where the lists, papers and letters are, as `read` found them (`Config::places`).
     pub places: Option<crate::storage::Places>,
     pub drafts: Vec<Draft>,
-    pub mail: MailIndex,
+    /// Shared between readings (`kept`), as the notes.
+    pub mail: std::sync::Arc<MailIndex>,
     pub projects: Vec<Project>,
     pub budget: Vec<BudgetRef>,
     pub local: LocalLinks,
@@ -1190,6 +1231,76 @@ pub struct Rewrite {
     pub kind: Kind,
     pub path: PathBuf,
     pub text: String,
+}
+
+/// The budget's lines as links see them, the bank's beside (`Loaded::budget`):
+/// none when its file does not read.
+pub fn budget_refs(root: Option<&Path>, config: &crate::config::Config) -> Vec<BudgetRef> {
+    root.and_then(|r| crate::budget::Ledger::load_with_bank(r, &crate::words::Words::of(config)).ok())
+        .map(|ledger| {
+            let budgets: Vec<(String, String)> = ledger.budgets.iter().map(|b| (b.id.clone(), b.title.clone())).collect();
+            ledger
+                .lines
+                .iter()
+                .enumerate()
+                .map(|(i, line)| BudgetRef {
+                    uri: budget_uri(&line.budget, i),
+                    title: line.label.clone(),
+                    budget: budgets.iter().find(|(id, _)| *id == line.budget).map_or_else(|| line.budget.clone(), |(_, t)| t.clone()),
+                    date: line.date.to_string(),
+                    links: line.links.clone(),
+                })
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// How long each kind took to read in `Loaded::read` (the `sioul-perf` line
+/// of everything read, docs/building.md "Timing lines"): what a kept index
+/// (docs/database.md, "The local index") saves, measured.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct ReadTimes {
+    pub total: std::time::Duration,
+    pub tasks: std::time::Duration,
+    pub events: std::time::Duration,
+    pub contacts: std::time::Duration,
+    pub notes: std::time::Duration,
+    pub drafts: std::time::Duration,
+    /// The mail's index of every account (`MailIndex::build_ranked`).
+    pub mail: std::time::Duration,
+    /// The budget's lines and the bank (`Ledger::load_with_bank`).
+    pub ledger: std::time::Duration,
+    pub projects: std::time::Duration,
+    /// `links.toml`, the sites, the places.
+    pub rest: std::time::Duration,
+}
+
+impl ReadTimes {
+    /// Its line: counts and times only, never a name.
+    pub fn line(&self, loaded: &Loaded) -> String {
+        let ms = |d: std::time::Duration| d.as_millis();
+        format!(
+            "sioul-perf: everything read in {} ms: tasks {} ms ({}), events {} ms ({}), contacts {} ms ({}), notes {} ms ({}), drafts {} ms ({}), mail index {} ms ({} messages), ledger {} ms ({} lines), projects {} ms ({}), the rest {} ms",
+            ms(self.total),
+            ms(self.tasks),
+            loaded.tasks.len(),
+            ms(self.events),
+            loaded.events.len(),
+            ms(self.contacts),
+            loaded.contacts.len(),
+            ms(self.notes),
+            loaded.vault.as_deref().map_or(0, |v| v.notes.len()),
+            ms(self.drafts),
+            loaded.drafts.len(),
+            ms(self.mail),
+            loaded.mail.len(),
+            ms(self.ledger),
+            loaded.budget.len(),
+            ms(self.projects),
+            loaded.projects.len(),
+            ms(self.rest)
+        )
+    }
 }
 
 impl Loaded {
@@ -1270,7 +1381,7 @@ impl Loaded {
                 Some(Rewrite { kind: Kind::Event, path, text })
             }
             Kind::Note => {
-                let vault = self.vault.as_ref()?;
+                let vault = self.vault.as_deref()?;
                 let path = vault.file(&notes::path_of(holder)?)?;
                 let text = crate::files::read_to_string(&path).ok()?;
                 Some(Rewrite { kind: Kind::Note, path, text: notes::add_front_link(&text, other) })
@@ -1361,7 +1472,7 @@ impl Loaded {
                     }
                 }
                 Kind::Note => {
-                    if let Some(vault) = self.vault.as_ref()
+                    if let Some(vault) = self.vault.as_deref()
                         && let Some(path) = notes::path_of(holder).and_then(|p| vault.file(&p))
                         && let Ok(text) = crate::files::read_to_string(&path)
                     {
@@ -1436,7 +1547,7 @@ impl Loaded {
         }
         for (holder, other) in [(&a, &b), (&b, &a)] {
             if kind_of(holder) == Kind::Note
-                && let Some(vault) = self.vault.as_ref()
+                && let Some(vault) = self.vault.as_deref()
                 && let Some(path) = notes::path_of(holder).and_then(|p| vault.file(&p))
                 && let Ok(text) = crate::files::read_to_string(&path)
                 && notes::remove_front_link(&text, |v| world.canonical(v) == **other).1
@@ -1464,45 +1575,62 @@ impl Loaded {
 
     /// Reads every task, event, contact, draft and link, the notes of the notes
     /// folder, and the headers of the mail kept for the configured accounts.
+    /// Its cost goes to the log, by kind (`sioul-perf: everything read …`,
+    /// `ReadTimes`): counts and times only.
     pub fn read(config: &crate::config::Config) -> Loaded {
+        let (loaded, times) = Loaded::read_timed(config);
+        eprintln!("{}", times.line(&loaded));
+        loaded
+    }
+
+    /// `read`, with how long each kind took, said by no line.
+    pub fn read_timed(config: &crate::config::Config) -> (Loaded, ReadTimes) {
+        let began = std::time::Instant::now();
+        let mut times = ReadTimes::default();
         let read_at = Some(std::time::SystemTime::now());
         let zone = crate::zone::current();
         let root = config.records_root();
-        let budget = root
-            .as_deref()
-            .and_then(|r| crate::budget::Ledger::load_with_bank(r, &crate::words::Words::of(config)).ok())
-            .map(|ledger| {
-                let budgets: Vec<(String, String)> = ledger.budgets.iter().map(|b| (b.id.clone(), b.title.clone())).collect();
-                ledger
-                    .lines
-                    .iter()
-                    .enumerate()
-                    .map(|(i, line)| BudgetRef {
-                        uri: budget_uri(&line.budget, i),
-                        title: line.label.clone(),
-                        budget: budgets.iter().find(|(id, _)| *id == line.budget).map_or_else(|| line.budget.clone(), |(_, t)| t.clone()),
-                        date: line.date.to_string(),
-                        links: line.links.clone(),
-                    })
-                    .collect()
-            })
-            .unwrap_or_default();
-        Loaded {
-            tasks: crate::tasks::all(&zone),
-            events: crate::agenda::event_refs(),
-            contacts: crate::contacts::all(),
-            projects: root.as_deref().and_then(|r| crate::projects::ProjectStore::load(r).ok()).map(|s| s.projects).unwrap_or_default(),
-            // The notes are the notes folder's, wherever Sioul's own lists live: read from
-            // `root`, where the lists went once moved, the window showed no note at all.
-            vault: config.notes_root_path().as_deref().map(Vault::open),
+        // The time since `since` into `into`, and the next step's start.
+        fn timed(into: &mut std::time::Duration, since: &mut std::time::Instant) {
+            *into = since.elapsed();
+            *since = std::time::Instant::now();
+        }
+        let mut step = std::time::Instant::now();
+        let budget = budget_refs(root.as_deref(), config);
+        timed(&mut times.ledger, &mut step);
+        let tasks = crate::tasks::all(&zone);
+        timed(&mut times.tasks, &mut step);
+        let events = crate::agenda::event_refs();
+        timed(&mut times.events, &mut step);
+        let contacts = crate::contacts::all();
+        timed(&mut times.contacts, &mut step);
+        let projects = root.as_deref().and_then(|r| crate::projects::ProjectStore::load(r).ok()).map(|s| s.projects).unwrap_or_default();
+        timed(&mut times.projects, &mut step);
+        // The notes are the notes folder's, wherever Sioul's own lists live: read from
+        // `root`, where the lists went once moved, the window showed no note at all.
+        let vault = config.notes_root_path().as_deref().map(Vault::open).map(std::sync::Arc::new);
+        timed(&mut times.notes, &mut step);
+        let drafts = Draft::all();
+        timed(&mut times.drafts, &mut step);
+        let mail = std::sync::Arc::new(MailIndex::build_ranked(&MailIndex::roots_of(config)));
+        timed(&mut times.mail, &mut step);
+        let loaded = Loaded {
+            tasks,
+            events,
+            contacts,
+            projects,
+            vault,
             places: config.places(),
-            drafts: Draft::all(),
-            mail: MailIndex::build_ranked(&MailIndex::roots_of(config)),
+            drafts,
+            mail,
             budget,
             local: LocalLinks::load(&LocalLinks::default_path()),
             sites: crate::sites::sites(config),
             read_at,
-        }
+        };
+        timed(&mut times.rest, &mut step);
+        times.total = began.elapsed();
+        (loaded, times)
     }
 
     pub fn world(&self) -> World<'_> {
@@ -1510,7 +1638,7 @@ impl Loaded {
             tasks: &self.tasks,
             events: &self.events,
             contacts: &self.contacts,
-            vault: self.vault.as_ref(),
+            vault: self.vault.as_deref(),
             places: self.places.as_ref(),
             drafts: &self.drafts,
             mail: &self.mail,
@@ -1536,6 +1664,17 @@ mod tests {
     use super::*;
     use crate::tasks::{ContactRef, Link, Relation};
 
+    /// The read's timing line says counts and times, never what a thing is
+    /// called (docs/building.md, "Timing lines").
+    #[test]
+    fn the_read_s_timing_line_says_counts_never_names() {
+        let loaded = Loaded { tasks: vec![Task { uid: "t1".into(), title: "Call the notary".into(), ..Task::default() }], ..Loaded::default() };
+        let line = ReadTimes::default().line(&loaded);
+        assert!(line.starts_with("sioul-perf: everything read in 0 ms"), "{line}");
+        assert!(line.contains("tasks 0 ms (1)"), "{line}");
+        assert!(!line.contains("notary") && !line.contains("t1"), "{line}");
+    }
+
     /// Once Sioul's lists moved out of the notes folder (docs/notes-folder.md), the notes
     /// are still read from the notes folder (found on a real session, 19 November 2026:
     /// they were read from where the lists went, and the Notes page showed none).
@@ -1549,12 +1688,12 @@ mod tests {
         std::fs::write(notes.join("Plan.md"), "# Plan\n").unwrap();
         let mut config: crate::config::Config = toml::from_str(&format!("case_store = \"{}\"\n", notes.display().to_string().replace('\\', "/"))).unwrap();
         let before = Loaded::read(&config);
-        assert_eq!(before.vault.as_ref().map(|v| v.notes.len()), Some(1), "before the move");
+        assert_eq!(before.vault.as_deref().map(|v| v.notes.len()), Some(1), "before the move");
         config.storage = crate::storage::Storage { moved: 1, from: notes.display().to_string(), ..Default::default() };
         assert!(config.storage.is_moved() && config.records_root().is_some_and(|records| records != notes), "the lists live elsewhere");
         let after = Loaded::read(&config);
-        assert_eq!(after.vault.as_ref().map(|v| v.root.clone()), Some(notes.clone()), "the notes folder, not where the lists went");
-        assert_eq!(after.vault.as_ref().map(|v| v.notes.len()), Some(1), "its notes");
+        assert_eq!(after.vault.as_deref().map(|v| v.root.clone()), Some(notes.clone()), "the notes folder, not where the lists went");
+        assert_eq!(after.vault.as_deref().map(|v| v.notes.len()), Some(1), "its notes");
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -1572,7 +1711,7 @@ mod tests {
         });
         let loaded = Loaded {
             tasks: task.into_iter().collect(),
-            vault: Some(Vault::open(&dir.join("vault"))),
+            vault: Some(Vault::open(&dir.join("vault")).into()),
             contacts: vec![Contact { uid: "jane".into(), name: "Jane".into(), ..Contact::default() }],
             ..Loaded::default()
         };
@@ -1607,7 +1746,7 @@ mod tests {
         let event_file = dir.join("e.ics");
         let event_text = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:e\r\nDTSTART:20261203T100000Z\r\nSUMMARY:Facial\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
         std::fs::write(&event_file, event_text).unwrap();
-        let with_event = Loaded { events: vec![crate::agenda::EventRef { uid: "e".into(), key: event_file.display().to_string(), ..Default::default() }], ..Loaded { tasks: loaded.tasks.clone(), vault: Some(Vault::open(&dir.join("vault"))), ..Loaded::default() } };
+        let with_event = Loaded { events: vec![crate::agenda::EventRef { uid: "e".into(), key: event_file.display().to_string(), ..Default::default() }], ..Loaded { tasks: loaded.tasks.clone(), vault: Some(Vault::open(&dir.join("vault")).into()), ..Loaded::default() } };
         for (a, b) in [("sioul:event/e", "sioul:client/c-1"), ("sioul:client/c-1", "sioul:event/e"), ("sioul:task/t", "sioul:client/c-1"), ("sioul:note/plan.md", "sioul:client/c-1/db/k/r")] {
             assert_eq!(with_event.tie(a, b, &now), None, "{a} {b}");
             assert_eq!(with_event.tie_into_event("e", "sioul:client/c-1", &now), None);
@@ -1620,7 +1759,7 @@ mod tests {
         // Undone where written.
         std::fs::write(&task_file, &tied.text).unwrap();
         std::fs::write(&noted.path, &noted.text).unwrap();
-        let loaded = Loaded { vault: Some(Vault::open(&dir.join("vault"))), ..loaded };
+        let loaded = Loaded { vault: Some(Vault::open(&dir.join("vault")).into()), ..loaded };
         let undone = loaded.untie("mid:abc@example.org", "sioul:task/t", &now);
         assert_eq!(undone.len(), 1);
         assert!(!undone[0].text.contains("mid:abc@example.org"));
@@ -1653,7 +1792,7 @@ mod tests {
         mail.insert("abc@example.org", crate::mailindex::MailRef { path: message.clone(), subject: "The plan".into(), ..Default::default() });
         let other = dir.join("mail/cur/2.U1-2.sioul");
         mail.insert("other@example.org", crate::mailindex::MailRef { path: other.clone(), subject: "Another".into(), ..Default::default() });
-        let loaded = Loaded { vault: Some(Vault::open(&dir.join("vault"))), mail, ..Loaded::default() };
+        let loaded = Loaded { vault: Some(Vault::open(&dir.join("vault")).into()), mail: mail.into(), ..Loaded::default() };
         let world = loaded.world();
         for href in ["mid:<abc@example.org>", "mid:abc@example.org", "mid:abc%40example.org", " mid:%3Cabc%40example.org%3E"] {
             let target = world.link_target("sioul:note/plan.md", href);
@@ -1680,7 +1819,7 @@ mod tests {
         std::fs::create_dir_all(&state).unwrap();
         std::fs::write(vault_dir.join("plan.md"), "# Plan\n").unwrap();
         let kept = dir.join("links.toml");
-        let loaded = Loaded { vault: Some(Vault::open(&vault_dir)), ..Loaded::default() };
+        let loaded = Loaded { vault: Some(Vault::open(&vault_dir).into()), ..Loaded::default() };
         let now = jiff::Zoned::now();
         std::thread::scope(|s| {
             for writer in 0..8 {
@@ -1857,9 +1996,21 @@ mod tests {
     fn a_repeating_event_is_found_by_its_times_to_come() {
         crate::config::stand_ins_only();
         use crate::vdir;
-        let here = vdir::create(vdir::Kind::Calendars, vdir::LOCAL, "Search here", None, &["VEVENT"]).unwrap();
-        let cloud = vdir::create(vdir::Kind::Calendars, "search-cloud", "Search cloud", None, &["VEVENT"]).unwrap();
-        let series = vdir::create(vdir::Kind::Calendars, "search-cloud", "Search series", None, &["VEVENT"]).unwrap();
+        let here = vdir::create_fresh(vdir::Kind::Calendars, vdir::LOCAL, "Search here", None, &["VEVENT"]).unwrap();
+        let cloud = vdir::create_fresh(vdir::Kind::Calendars, "search-cloud", "Search cloud", None, &["VEVENT"]).unwrap();
+        let series = vdir::create_fresh(vdir::Kind::Calendars, "search-cloud", "Search series", None, &["VEVENT"]).unwrap();
+        // Its calendars taken out when it ends, whatever happened. Its series repeats for ever: left
+        // behind, it was every other day of the far years that the window's tests of What comes read,
+        // run after this crate's tests on the same stand-in folders (TODO 15az, 16 December 2026).
+        struct Gone(Vec<std::path::PathBuf>);
+        impl Drop for Gone {
+            fn drop(&mut self) {
+                for dir in &self.0 {
+                    let _ = std::fs::remove_dir_all(dir);
+                }
+            }
+        }
+        let _gone = Gone(vec![here.dir.clone(), cloud.dir.clone(), series.dir.clone()]);
         let now = crate::zone::now().timestamp().as_second();
         // Every other day at 10:00 UTC, begun a little over a week ago; its next time moved by five minutes.
         let first = now - now.rem_euclid(86_400) - 8 * 86_400 + 10 * 3_600;
@@ -1940,7 +2091,7 @@ mod tests {
         std::fs::create_dir_all(dir.join("records").join("letters")).unwrap();
         std::fs::write(dir.join("records/letters/letters.toml"), "[[letter]]\nid = \"l1\"\nfile = \"2026/l1.pdf\"\nkind = \"other\"\nstatus = \"new\"\nsender = \"Example Office\"\n").unwrap();
         let places = crate::storage::Places::apart(&dir.join("records"), Some(&dir.join("vault")), &dir.join("Papers"), &dir.join("Letters"));
-        let loaded = Loaded { vault: Some(Vault::open(&dir.join("vault"))), places: Some(places), ..Loaded::default() };
+        let loaded = Loaded { vault: Some(Vault::open(&dir.join("vault")).into()), places: Some(places), ..Loaded::default() };
         let described = loaded.world().describe(&letter_uri("l1"));
         assert_eq!(described.title, "Example Office", "{described:?}");
         let _ = std::fs::remove_dir_all(&dir);

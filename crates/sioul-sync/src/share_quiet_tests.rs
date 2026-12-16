@@ -2119,6 +2119,95 @@ fn the_notes_folder_is_listed_only_where_it_changed() {
     let _ = std::fs::remove_dir_all(&base);
 }
 
+/// The exchange's first look at the notes made from the folder's one listing
+/// (`exchange_with`, the local index's `RawListing` handed over) records
+/// what its own listing records: the same notes, sizes and times, a folder
+/// shared through left out; and a folder the listing does not hold (told of
+/// a change since) is listed by the exchange itself (16 December 2026).
+#[test]
+fn the_notes_look_from_the_shared_listing_is_the_look_listed() {
+    let base = scratch("raw-notes");
+    let folder = base.join("Sioul");
+    let key = quick_key(&folder, "four words make a passphrase").unwrap();
+    let (listed, handed) = (Computer::new(&base, "listed"), Computer::new(&base, "handed"));
+    let notes = base.join("notes");
+    std::fs::create_dir_all(notes.join("admin/old")).unwrap();
+    std::fs::create_dir_all(notes.join("shared")).unwrap();
+    for (path, text) in [("plan.md", "the plan\n"), ("admin/lease.md", "the lease\n"), ("admin/old/2020.md", "an old year\n"), ("admin/scan.png", "png"), ("shared/seal.toml", "a seal\n"), (".hidden.md", "hidden\n")] {
+        std::fs::write(notes.join(path), text).unwrap();
+    }
+    let config = Config { notes_root: Some(notes.display().to_string()), ..Config::default() };
+    let notes_of = |memory: &Path, id: &str| -> BTreeMap<String, (u64, u64)> {
+        Memory::load_all(memory, id).files.into_iter().filter(|(file, _)| file.starts_with("files/notes/")).map(|(file, stat)| (file, (stat.size, stat.modified))).collect()
+    };
+    let turn = |c: &Computer, raw: Option<&sioul_core::notes::RawListing>, now: i64| {
+        std::thread::sleep(std::time::Duration::from_millis(2));
+        let stores = stores_of(&config, &c.roots, &|part| part == "notes" || shared_by_default(part, &config));
+        exchange_with(&Sharing { folder: &folder, computer: &c.id, key: &key, memory: &c.memory, files: true, hurry: None }, &stores, now, raw).unwrap()
+    };
+    turn(&listed, None, NOW);
+    let mut raw = sioul_core::notes::RawListing::walk(&notes);
+    turn(&handed, Some(&raw), NOW);
+    let (own, shared) = (notes_of(&listed.memory, &listed.id), notes_of(&handed.memory, &handed.id));
+    assert!(own.keys().any(|f| f.ends_with("admin/old/2020.md")) && !own.keys().any(|f| f.contains("shared/")), "{:?}", own.keys().collect::<Vec<_>>());
+    assert_eq!(shared, own);
+    // A folder told of a change since the listing: the exchange lists it itself.
+    std::fs::write(notes.join("admin/deposit.md"), "the deposit\n").unwrap();
+    raw.forget(&notes.join("admin"));
+    turn(&listed, None, NOW + MINUTE);
+    turn(&handed, Some(&raw), NOW + MINUTE);
+    assert!(notes_of(&handed.memory, &handed.id).keys().any(|f| f.ends_with("admin/deposit.md")));
+    assert_eq!(notes_of(&handed.memory, &handed.id), notes_of(&listed.memory, &listed.id));
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+/// A note written in place while the window's watch runs goes at the next
+/// exchange, without waiting for the whole listing: the watch tells the
+/// folder (`told_folders`), which is listed again; a folder no watch told
+/// stays as listed (16 December 2026).
+#[cfg(unix)]
+#[test]
+fn a_note_written_in_place_goes_once_its_folder_is_told() {
+    let base = scratch("told-notes");
+    let folder = base.join("Sioul");
+    let key = quick_key(&folder, "four words make a passphrase").unwrap();
+    let (desk, phone) = (Computer::new(&base, "desk"), Computer::new(&base, "phone"));
+    let (notes, phone_notes) = (base.join("desk-notes"), base.join("phone-notes"));
+    let admin = notes.join("admin");
+    std::fs::create_dir_all(&admin).unwrap();
+    std::fs::create_dir_all(&phone_notes).unwrap();
+    for (path, text) in [(notes.join("plan.md"), "the plan\n"), (admin.join("lease.md"), "the lease\n")] {
+        std::fs::write(&path, text).unwrap();
+        a_minute_back(&[&path]);
+    }
+    a_minute_back(&[&notes, &admin]);
+    RELIST.with(|r| r.set(10 * MINUTE));
+    let mut now = NOW;
+    let mut turn = |c: &Computer, notes: &Path| {
+        now += MINUTE;
+        std::thread::sleep(std::time::Duration::from_millis(2));
+        let config = Config { notes_root: Some(notes.display().to_string()), ..Config::default() };
+        let stores = stores_of(&config, &c.roots, &|part| part == "notes" || shared_by_default(part, &config));
+        exchange(&Sharing { folder: &folder, computer: &c.id, key: &key, memory: &c.memory, files: true, hurry: None }, &stores, now).unwrap()
+    };
+    turn(&desk, &notes);
+    turn(&phone, &phone_notes);
+    turn(&desk, &notes);
+    asked();
+    // Written in place: no folder's time changes. Untold, it waits.
+    std::fs::write(admin.join("lease.md"), "the lease, signed\n").unwrap();
+    turn(&desk, &notes);
+    assert_eq!(asked(), 0, "taken as last read");
+    // The watch tells admin/: listed again, it goes now; the notes' root stays as listed.
+    told_folders(std::slice::from_ref(&admin));
+    turn(&desk, &notes);
+    assert_eq!(asked(), 1, "admin/'s one note, nothing of the others");
+    turn(&phone, &phone_notes);
+    assert_eq!(std::fs::read_to_string(phone_notes.join("admin/lease.md")).unwrap(), "the lease, signed\n");
+    RELIST.with(|r| r.set(0));
+    let _ = std::fs::remove_dir_all(&base);
+}
+
 /// A note whose size and time say it is as last read is read through again
 /// all the same when its inode's change time moved (rewritten in place, its
 /// time set back) or it is another file (put in its place by a rename, at the
@@ -2273,7 +2362,7 @@ fn a_look_never_saved_leaves_the_note_to_be_read_again() {
     let memory = Memory::read_all(&desk.memory, &desk.id);
     let (confirmed, changing) = (BTreeSet::new(), BTreeMap::new());
     let before = hashed();
-    let _dropped = gather(&stores_of_notes(&desk, &notes), &memory.files, &Look { reads: &|_| true, hurry: &|| false, confirmed: &confirmed, clock: clock_ms(), changing: &changing, quiet: true });
+    let _dropped = gather(&stores_of_notes(&desk, &notes), &memory.files, &Look { reads: &|_| true, hurry: &|| false, confirmed: &confirmed, clock: clock_ms(), changing: &changing, quiet: true, notes: None });
     assert_eq!(hashed(), before + 1, "its change time moved: read through");
     // The next exchange's memory holds the older look: read through again, and sent.
     turn(&desk, &notes);

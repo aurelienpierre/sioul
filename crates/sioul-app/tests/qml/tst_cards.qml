@@ -160,10 +160,19 @@ Item {
             // A thing made from a mail: the mail, once a reading holds the thing.
             if (mock.madeFromMail.indexOf(uri) >= 0)
                 return JSON.stringify(mock.madeRead ? [{ uri: mock.offer, kind: "mail", title: "Two small changes", detail: "Ana Exemple", how: uri === "sioul:task/t9" ? "Made from" : "Linked", when: "", found: true, key: "/mail/offer.eml" }] : [])
+            // A text's ties: the task made from it.
+            if (uri === "sioul:text/0123456789abcdef0123456789abcdef")
+                return JSON.stringify([{ uri: "sioul:task/sioul-text-1", kind: "task", title: "Fetch the parcel", detail: "Tasks", how: "made", found: true, key: "/tasks/parcel.ics" }])
             // A call's ties: the card of whom it was with, the task it made.
             if (uri.startsWith("sioul:call/"))
                 return JSON.stringify([{ uri: "sioul:contact/noa", kind: "contact", title: "Noa Linden", detail: "", how: "contact", found: true, key: "/books/noa.vcf" }, { uri: "sioul:task/sioul-call-1", kind: "task", title: "Call back Noa Linden", detail: "Tasks", how: "made", found: true, key: "/tasks/call.ics" }])
             return "[]"
+        }
+        // A text's card (`textCard`): one shown here, one gone (made up: fiction numbers only).
+        function textCard(address) {
+            if (address === "sioul:text/0123456789abcdef0123456789abcdef")
+                return JSON.stringify({ there: true, address: address, conversation: "+33199001234", title: "A text from Noa Linden", when: "Wed 4 Nov 09:30", fields: ["From", "Noa Linden", "text-card-number", "01 99 00 12 34", "Written", "Wednesday 4 November 2026 at 09:30", "On the phone", "Pocket"], words: "The parcel waits at the shop until Friday.", parts: ["A picture (220 KB)"], deleted: true, number: "+33199001234" })
+            return JSON.stringify({ there: false, gone: "text-card-gone" })
         }
         // A call's card (`callCard`): one still kept, one gone.
         function callCard(address) {
@@ -456,6 +465,7 @@ Item {
         readonly property var sioulLocale: Qt.locale("en_GB")
         property int agendaAsked: 0
         function openThing(item, fromCard) { shell.opened.push(item) }
+        function openTexts(id, text) { shell.opened.push({ kind: "texts", id: id, text: text }) }
         // Step by step (RoutinePanel.qml): the sequence asked to play.
         property var played: null
         function playRoutine(routine) { shell.played = routine }
@@ -611,6 +621,7 @@ Item {
             mock.saidOnce = []
             mock.kept = {}
             shell.opened = []
+            shell.compact = false
             keeper.forms = {}
         }
 
@@ -2138,6 +2149,63 @@ Item {
             host.show({ kind: "call", srcKey: "sioul:call/phone-1:1-in" })
             tryVerify(() => !card.there && root.find(card, "callGone").visible)
             compare(root.find(card, "callGone").text, "Each phone keeps its calls a month: this one is no longer here.")
+        }
+
+        // A text's card (docs/texts.md, "A text is an object"): opened by its address;
+        // its head says whose text it is and when it was written; its first section
+        // the text, each label with its value standing out, the number copied as a
+        // number, its words selectable, its media said, deleted on the phone said;
+        // its second its ties (the task made from it), each opening; Add ▾ and Link
+        // to… from it; no Edit, its reason in its place; its conversation one press
+        // away, at that text; one no longer shown says so.
+        function test_a_text_s_card_data() {
+            return [{ tag: "computer", compact: false, width: 900 }, { tag: "phone", compact: true, width: 412 }]
+        }
+        function test_a_text_s_card(data) {
+            shell.compact = data.compact
+            const host = makeHost()
+            host.width = data.width
+            const address = "sioul:text/0123456789abcdef0123456789abcdef"
+            compare(host.cardOf({ kind: "text", srcKey: address }), "text")
+            compare(host.cardOf({ kind: "text" }), "", "no address, no card")
+            verify(host.show({ kind: "text", srcKey: address }))
+            const card = root.all(host, c => c.objectName === "textCard")[0]
+            tryVerify(() => card !== undefined && card.there)
+            compare(card.title, "A text from Noa Linden")
+            verify(!root.find(card, "cardEdit").visible, "a text is what its phone says it was")
+            const fields = root.all(root.find(card, "textFields"), c => (c instanceof Label || c instanceof TextEdit) && c.text !== "" && c.text !== "text-card-section-text").map(c => c.text)
+            compare(fields.slice(0, 4).join("|"), "From|Noa Linden|text-card-number|01 99 00 12 34")
+            const values = root.all(root.find(card, "textFields"), c => c.objectName === "textValue")
+            compare(values.map(v => v.kind).slice(0, 2), ["plain", "phone"])
+            verify(values.every(v => v.readOnly && v.selectByMouse))
+            const words = root.find(card, "textWords")
+            verify(words.visible && words.readOnly && words.selectByMouse)
+            compare(words.text, "The parcel waits at the shop until Friday.")
+            verify(fields.indexOf("A picture (220 KB)") > 0, "its media said")
+            verify(root.find(card, "textDeleted").visible)
+            const ties = root.find(card, "textTies")
+            tryVerify(() => ties.visible && root.all(ties, c => c.text === "Fetch the parcel").length > 0)
+            verify(!root.find(card, "textNoTies").visible)
+            // Something new from it, a tie to what exists: the card's own buttons, from the text.
+            const actions = root.find(card, "textActions")
+            verify(actions.visible)
+            compare(actions.source.uri, address)
+            compare(actions.source.kind, "text")
+            verify(root.find(actions, "thingAdd").enabled)
+            // Nothing passes the card's edge, at a computer's width or a phone's.
+            verify(card.width <= data.width + 1)
+            // Its conversation, at that text.
+            root.find(card, "textOpenConversation").clicked()
+            const opened = shell.opened.filter(o => o.kind === "texts")
+            compare(opened.length, 1)
+            compare(opened[0].id, "+33199001234")
+            compare(opened[0].text, address)
+            // Gone: said.
+            host.show({ kind: "text", srcKey: "sioul:text/ffffffffffffffffffffffffffffffff" })
+            const again = root.all(host, c => c.objectName === "textCard")[0]
+            tryVerify(() => !again.there && root.find(again, "textGone").visible)
+            compare(root.find(again, "textGone").text, "text-card-gone")
+            shell.compact = false
         }
 
         // A meeting's card (part F's agenda half): when to leave and its next

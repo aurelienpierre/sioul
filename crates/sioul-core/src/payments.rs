@@ -122,6 +122,23 @@ fn fee_and_net(words: &Words, start: &str, amount: Option<&Amount>) -> (Option<A
     }
 }
 
+/// What a text of a phone says about money (docs/texts.md, "A text is an
+/// object": Add ▸ A payment, from what the text says): its words read as a
+/// message's start is, with no subject; a payment made when they name no
+/// kind. The party the sentence stating the amount names, else the one under
+/// a receipt's label, else `who`, whom the text is with.
+pub fn of_words(words: &Words, text: &str, who: &str) -> Payment {
+    let start: String = text.chars().take(READ).collect();
+    let kind = kind_in(words, &fold(&start)).unwrap_or(PaymentKind::Paid);
+    let found = money::payment_amount(&words.money, "", &start);
+    let party = money::stated_amount(&words.money, &start)
+        .and_then(|f| party(&words.payments.leads, &f.after))
+        .or_else(|| labelled_party(words, &start, kind))
+        .unwrap_or_else(|| who.to_string());
+    let amount = found.map(|f| Amount { money: f.amount.money.abs(), currency: f.amount.currency });
+    Payment { kind, amount, party, fee: None, net: None }
+}
+
 /// Receipts set who was paid, or who paid, under a label: "Paiement à" then "Exemple Web".
 fn labelled_party(words: &Words, text: &str, kind: PaymentKind) -> Option<String> {
     let labels: Vec<String> = if kind.is_credit() { &words.payments.from } else { &words.payments.to }.iter().map(|w| crate::words::folded(w)).collect();
@@ -293,6 +310,20 @@ mod tests {
         assert_eq!((billed.kind, cents(&billed), billed.party.as_str()), (PaymentKind::Bill, Some(2999), "Opérateur"));
         let receipt = detect(&card(PAY, "Reçu de votre paiement", "Merci.\r\nPaiement de\r\nMoi Même\r\nPaiement à\r\nExemple Web\r\nshop@example.org\r\n84,99 € EUR\r\n-8,49 € EUR\r\n76,50 € EUR")).unwrap();
         assert_eq!((receipt.kind, cents(&receipt), receipt.party.as_str()), (PaymentKind::Paid, Some(7650), "Exemple Web"));
+    }
+
+    /// A text's words about money (Add ▸ A payment, from what the text says):
+    /// the amount and the party they state, the kind they say; a payment made
+    /// when they say none; whom the text is with when they name nobody.
+    #[test]
+    fn a_text_s_words_about_money() {
+        let words = crate::words::Words::builtin();
+        let paid = of_words(&words, "Vous avez payé 387,00 € à Exemple Retail.", "Noa Linden");
+        assert_eq!((paid.kind, cents(&paid), paid.party.as_str()), (PaymentKind::Paid, Some(38700), "Exemple Retail"));
+        let plain = of_words(&words, "Tu me dois 12,50 € pour le cinéma.", "Noa Linden");
+        assert_eq!((cents(&plain), plain.party.as_str()), (Some(1250), "Noa Linden"));
+        let none = of_words(&words, "À demain !", "Noa Linden");
+        assert_eq!((none.kind, none.amount, none.party.as_str()), (PaymentKind::Paid, None, "Noa Linden"));
     }
 
     /// The bank's notice of your own transfer and a payment for an order are

@@ -29,7 +29,8 @@ Item {
         property string status: ""
 
         readonly property var row: ({ uid: "figures", title: "Quarterly figures", status: "needs-action", due: "", estimate: "", steps: "", waits: "", stopped: "", list: "Work", color: null, kind: "", folded: false, fold_line: "", comes_back: "", has_steps: false, read_only: false, pinned: false, pinned_time: "", due_soon: false, done_on: "", set_aside: false, depth: 0 })
-        readonly property string tasks: JSON.stringify({
+        property string tasks: mock.fresh
+        readonly property string fresh: JSON.stringify({
             view: { by: "project", done: false, project: "", filter: { kind: "", category: "" } },
             kinds: [],
             categories: [],
@@ -50,6 +51,14 @@ Item {
             agendas_full: { chosen: false, groups: [] }
         })
 
+        // How the page was left on this device (`viewText`): its tab, kept between starts.
+        property var texts: ({})
+        function viewText(name) { return mock.texts[name] || "" }
+        function setViewText(name, value) {
+            const next = Object.assign({}, mock.texts)
+            next[name] = value
+            mock.texts = next
+        }
         function text(key) { return key }
         function textWith(key, name, value) { return key + ": " + value }
         function textArgs(key, args) { return key }
@@ -104,6 +113,11 @@ Item {
         name: "TasksAsleep"
         when: windowShown
 
+        // Each test opens the page as on a first start: no tab kept from the one before.
+        function init() {
+            mock.texts = {}
+        }
+
         function all(item, test, into) {
             const found = into || []
             if (!item)
@@ -123,6 +137,35 @@ Item {
         // No line types a task (30 November 2026: a task is made in its form, its domain and
         // list first): asleep, the page holds no field above the cover, nor on it; "New task"
         // is in the page's head.
+        // The last view this device kept (lastview.rs: the lists as last shown, marked `kept`)
+        // shows at once and acts at once (each act names its task by its UID); the fresh lists replace it.
+        function test_the_last_view_kept_acts_at_once() {
+            const kept = JSON.parse(mock.fresh)
+            kept.kept = true
+            mock.tasks = JSON.stringify(kept)
+            const page = createTemporaryObject(pageComponent, root)
+            waitForRendering(page)
+            verify(page.kept, "the last view kept")
+            compare(all(page, i => i.objectName === "taskNew")[0].enabled, true, "it acts")
+            mock.tasks = mock.fresh
+            waitForRendering(page)
+            verify(!page.kept, "the fresh lists")
+            compare(all(page, i => i.objectName === "taskNew")[0].enabled, true, "and acts")
+        }
+
+        // The tab this device showed last given back at the start, each tab chosen kept, Search never.
+        function test_the_tab_left_is_given_back() {
+            mock.texts = { "tasks-mode": "list" }
+            const page = createTemporaryObject(pageComponent, root)
+            waitForRendering(page)
+            compare(page.mode, "list", "given back")
+            page.mode = "board"
+            compare(mock.texts["tasks-mode"], "board", "kept")
+            page.mode = "search"
+            compare(mock.texts["tasks-mode"], "board", "Search is not kept")
+            mock.texts = {}
+        }
+
         function test_no_line_types_a_task() {
             const page = createTemporaryObject(pageComponent, root)
             waitForRendering(page)
@@ -193,17 +236,21 @@ Item {
         }
 
         // During a meal, Now's quiet panel offers "Work now" (item 7); pressed, asked once.
-        function test_work_now_is_offered_on_now_during_a_meal() {
+        // Now's title says the time and its end (« Le repas, jusqu'à 13:00 »), never the moment's line
+        // again, and no second « Je travaille »: it is in the bar's card (the redesign of « now », choice 22).
+        function test_now_s_title_says_the_time_and_its_end() {
             const was = shell.moment
-            shell.moment = { quiet: true, sleep: false, reason: "meal", line: "Meal until 13:00.", work_now_until: "13:00" }
-            mock.worked = 0
+            shell.moment = { quiet: true, sleep: false, reason: "meal", until: "13:00", line: "Meal until 13:00.", work_now_until: "13:00" }
             const page = createTemporaryObject(pageComponent, root)
             waitForRendering(page)
-            tryVerify(() => all(page, i => i.objectName === "tasksWorkNow" && i.visible).length === 1, 2000, "Work now on Now")
-            mouseClick(all(page, i => i.objectName === "tasksWorkNow" && i.visible)[0])
-            compare(mock.worked, 1)
-            shell.moment = Object.assign({}, shell.moment, { work_now_until: "" })
-            verify(all(page, i => i.objectName === "tasksWorkNow" && i.visible).length === 0, "not offered when it does not apply")
+            tryVerify(() => all(page, i => i.objectName === "tasksNowTitle" && i.visible).length === 1, 2000, "Now's title")
+            const title = all(page, i => i.objectName === "tasksNowTitle" && i.visible)[0]
+            compare(title.text, "now-title-until", "the title with its end (the stand-in's words are their keys)")
+            verify(all(page, i => i.visible && i.text === "Meal until 13:00.").length === 0, "the line not said again")
+            verify(all(page, i => i.objectName === "tasksWorkNow").length === 0, "no second « Je travaille »")
+            // Free time has no end to watch.
+            shell.moment = { quiet: true, sleep: false, reason: "free-time", until: "22:00", line: "Free time." }
+            compare(title.text, "free-title")
             shell.moment = was
         }
 
@@ -239,8 +286,6 @@ Item {
             waitForRendering(page)
             tryVerify(() => all(page, i => i.objectName === "tasksForYouOpen" && i.visible).length === 1, 2000, "its words, a link")
             verify(all(page, i => i.visible && i.text === "capacity-gain-slot").length > 0, "titled Time for you")
-            const work = all(page, i => i.objectName === "tasksWorkNow" && i.visible)[0]
-            compare(work.text, "mode-work-now-for-you")
             const open = all(page, i => i.objectName === "tasksForYouOpen" && i.visible)[0]
             compare(open.text, "Music")
             mouseClick(open)

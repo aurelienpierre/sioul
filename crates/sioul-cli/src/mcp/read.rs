@@ -1414,7 +1414,7 @@ pub fn read_note(s: &Session, args: &Args) -> Result<Answer, String> {
     let wanted = args.needed("note")?;
     let path = notes::path_of(&wanted).unwrap_or_else(|| wanted.trim_start_matches('/').to_string());
     let loaded = Loaded::read(&s.config);
-    let vault = loaded.vault.as_ref().ok_or_else(|| s.tr.text("error-no-store", None))?;
+    let vault = loaded.vault.as_deref().ok_or_else(|| s.tr.text("error-no-store", None))?;
     let note = vault.note(&path).ok_or_else(|| s.say("note-not-found", &[("path", one_line(&path))]))?;
     let consent = access::of(s, &loaded);
     if !consent.allows_note(&note.path) {
@@ -1960,8 +1960,20 @@ pub fn links(s: &Session, args: &Args) -> Result<Answer, String> {
     let loaded = Loaded::read(&s.config);
     let consent = access::of(s, &loaded);
     let shield = Shield::of(&s.config);
-    // Every tie Sioul knows (the tie index), read in memory for this answer alone.
-    let built = sioul_core::ties::Built::of(&s.config, &loaded);
+    if links::kind_of(uri.trim()) == Kind::Text && !access::texts_open(&consent) {
+        return Err(access::TEXTS_CLOSED.to_string());
+    }
+    // Every tie Sioul knows (the tie index), read in memory for this answer alone; with the
+    // texts something is tied to (and the one asked), named, while texts reach agents.
+    let built = if access::texts_open(&consent) {
+        let mut tied: std::collections::BTreeSet<String> = loaded.world().edges().into_iter().flat_map(|e| [e.from, e.to]).filter(|a| links::kind_of(a) == Kind::Text).collect();
+        if links::kind_of(uri.trim()) == Kind::Text {
+            tied.insert(uri.trim().to_string());
+        }
+        sioul_core::ties::Built::of_with(&s.config, &loaded, super::phone::tie_sources(s, &tied))
+    } else {
+        sioul_core::ties::Built::of(&s.config, &loaded)
+    };
     let base = loaded.world();
     let rule = access::AgentRule { window: &built.gates, consent: &consent, world: &base };
     let world = loaded.world_with(&built.index, &rule);
@@ -2034,7 +2046,9 @@ pub fn find(s: &Session, args: &Args) -> Result<Answer, String> {
         // "case": the word before the one name.
         Some("project" | "case") => Some(Kind::Project),
         Some("site") => Some(Kind::Site),
-        Some(other) => return Err(format!("“kind” is task, event, mail, draft, note, contact, budget, project or site; not “{}”.", one_line(other))),
+        // A text of the person's phones (docs/texts.md, "A text is an object"): from their archive.
+        Some("text") => Some(Kind::Text),
+        Some(other) => return Err(format!("“kind” is task, event, mail, draft, note, contact, budget, project, site or text; not “{}”.", one_line(other))),
     };
     let limit = args.number("limit", 20, 1, 100)? as usize;
     let loaded = Loaded::read(&s.config);
@@ -2042,8 +2056,11 @@ pub fn find(s: &Session, args: &Args) -> Result<Answer, String> {
     // What is kept from agents is never found: taken out before the limit, never counted (a count would tell what their titles hold).
     let consent = access::of(s, &loaded);
     let world = loaded.world();
-    let open: Vec<links::Related> =
-        world.search(&query, kind, "", limit * 5 + 50).into_iter().filter(|r| consent.allows(&r.uri)).filter(|r| access::allows(&consent, &world, &r.uri)).take(limit).collect();
+    let open: Vec<links::Related> = if kind == Some(Kind::Text) {
+        Vec::new()
+    } else {
+        world.search(&query, kind, "", limit * 5 + 50).into_iter().filter(|r| consent.allows(&r.uri)).filter(|r| access::allows(&consent, &world, &r.uri)).take(limit).collect()
+    };
     let found = taskview::related_views(&s.tr, &open);
     // A message is found by the words of its subject as the agent sees it: a
     // code is not found again by its digits, nor hostile mail by its words.
@@ -2058,14 +2075,29 @@ pub fn find(s: &Session, args: &Args) -> Result<Answer, String> {
             format!("{}{detail}{when}  <{}>", field("title"), field("uri"))
         })
         .collect();
-    if lines.is_empty() {
+    // The texts of the person's phones, while they reach agents: their words are other people's,
+    // so their lines come framed, as the texts' tools give them.
+    let texts: Vec<Value> = if access::texts_open(&consent) && consent.outside && (kind.is_none() || kind == Some(Kind::Text)) { super::phone::find_texts(s, &query, limit).unwrap_or_default() } else { Vec::new() };
+    let text_lines: Vec<String> = texts
+        .iter()
+        .map(|r| {
+            let field = |name: &str| r[name].as_str().unwrap_or_default().to_string();
+            format!("{} · {} · {}  <{}>", field("title"), field("when"), field("detail"), field("uri"))
+        })
+        .collect();
+    if lines.is_empty() && text_lines.is_empty() {
         lines.push(s.say("mail-not-found", &[("query", query.clone())]));
+    }
+    let mut lines = vec![rows(&lines)].into_iter().filter(|l| !l.is_empty()).collect::<Vec<_>>();
+    if !text_lines.is_empty() {
+        lines.extend(super::read::framed("The texts found, as their people wrote them,", &text_lines.join("\n")));
     }
     if consent.closed_projects() > 0 || !consent.outside {
         lines.push("(What the person keeps from agents is not searched here.)".into());
     }
     lines.extend(access::health_doubt(&consent));
-    Ok(Answer { text: rows(&lines), data: json!({ "found": found }) })
+    let found: Vec<Value> = found.into_iter().chain(texts).collect();
+    Ok(Answer { text: lines.join("\n"), data: json!({ "found": found }) })
 }
 
 #[cfg(test)]

@@ -18,7 +18,7 @@ Sioul decides in one place when each thing reaches you: mail, calls and other ap
 From top to bottom, on a computer as on a phone:
 
 - **Now**, in a sentence: "Now: leisure, until 22:00. Mail from your safe senders comes at once."
-- **The three states**, As usual, Do not disturb and Reachable, the one on selected; **Change…** (on a phone, a tap on them) opens the card of the status line's button, where each is pressed for a length ([below](#the-button-and-its-card)).
+- **The three states**, As usual, Do not disturb and Reachable, the one on selected; **Change…** (on a phone, a tap on them) opens the card **Now**, behind the status line's door, where each is pressed for a length ([below](#the-button-and-its-card)).
 - **The usual rule**: a sentence per circle, and **Start from** ([below](#by-person)).
 - **Your exceptions**: what differs from the usual rule, a sentence each, and **Add an exception…** ([below](#your-exceptions)).
 - Folded, one line: **What Sioul tells you about**, the whole list of what may tell you ([below](#what-sioul-tells-you-about)).
@@ -328,22 +328,23 @@ Each changed in its own place, on the thing itself:
 - **A meal, a nap, the night, one day**: each can go without its notices for one day, on the [Health](health.md#meals-rest-and-sleep) page, or for good, in Settings ▸ Hours.
 - **A person's own times**: on their sheet ([below](#their-own-times)), and among your exceptions.
 
-## The button and its card {#the-button-and-its-card}
+## In the bar, and in the card Now {#the-button-and-its-card}
 
 <figure markdown="span">
   [![The card What reaches you now, on a phone 412 points wide: its title; "Now: work, until 17:00."; "Mail from everyone comes at once."; three buttons side by side, Reachable, As usual (the state now, in the accent) and Do not disturb; Let what your phone holds through; the switch Mail every minute.](../assets/screens/reach-card.png){ loading=lazy }](../assets/screens/reach-card.png "Open the picture at full size")
   <figcaption>What reaches you now: the state, and how to change it.</figcaption>
 </figure>
 
-One button in the status line says what reaches you now: at the bottom on Android, in the title bar on a computer. Its bell is plain **As usual**, crossed out under **Do not disturb**, with waves while **Reachable**; any state but As usual is in the accent, and where there is room it says until when ("Reachable until 18:00."). Screen readers hear the state and its end. A click, or a tap, opens the card **What reaches you now**:
+The status line's door says what reaches you only when it is not as usual, after what now is for: "Do not disturb until 11:00", "Reachable until 18:00", "Everything through until 10:57"; on a phone, its bell beside the time's words, crossed out under **Do not disturb**, with waves while **Reachable**. Which of your devices followed is never in the bar: the card says it, folded. Screen readers hear the state and its end. A click, or a tap, opens the card **Now**, whose part **What reaches you** holds:
 
 1. **Now**, in two sentences: what the time is for and until when, and what comes at once.
-2. **Reachable**, **As usual** and **Do not disturb**, side by side. **As usual** applies at once. Reachable or Do not disturb shows its lengths first: **30 min**, **1 h**, **2 h**, **Until 17:00** (the hours you are in), **Until tonight** (at night, **Until I wake**), **Until I turn it off**; Do not disturb also **Until 17:00** when the time you are in has an end.
-3. **What your phone holds**, on Android, by app: "Notifications held until 12:00: Signal and Messages.", with **Let them through now**; then the conversations it holds, by their titles, each with **Let it through now** and **Let them through then** ([A person's own times](#their-own-times)). Their titles never leave the phone. On a computer, **Let what your phone holds through**, without saying what it holds.
-4. **Mail every minute**: every folder of every address, each minute, and the Porch open, for a code or a password you are waiting for; it switches itself off when the hours you ticked it in end, never later than the night's start (midnight if no night is set), and after an hour when ticked at night.
-5. **Call screening**, apart, while a phone of yours screens calls: its rule in a sentence ("Numbers nobody knows go to your voicemail, at all hours."), **Expecting a call, 1 h** (or **Screen calls again**), and on the phone **Call screening settings…**. Its on/off switch stays in Settings ▸ Devices, this phone's card, under **The call screening on this phone**, so that a card you open often never turns spam protection off.
+2. **Reachable**, **As usual** and **Do not disturb**, side by side. **As usual** applies at once. Reachable or Do not disturb shows its lengths first: **30 min**, **1 h**, **2 h**, **Until 17:00** (the hours you are in), **Until tonight** (at night, **Until I wake**), **Until I turn it off**; Do not disturb also **Until 17:00** when the time you are in has an end. Under them, while do-not-disturb holds, why it holds, and **On each of your devices**, folded: how each one followed.
+3. **Let everything through for 15 minutes** and **Let everything through until I stop it** ([below](#let-everything-through)), never during **Too much**.
+4. **What your phone holds**, on Android, by app: "Notifications held until 12:00: Signal and Messages.", with **Let them through now**; then the conversations it holds, by their titles, each with **Let it through now** and **Let them through then** ([A person's own times](#their-own-times)). Their titles never leave the phone. On a computer, **Let what your phone holds through**, without saying what it holds.
+5. **Mail every minute**: every folder of every address, each minute, and the Porch open, for a code or a password you are waiting for; it switches itself off when the hours you ticked it in end, never later than the night's start (midnight if no night is set), and after an hour when ticked at night.
+6. **Call screening**, apart, while a phone of yours screens calls: its rule in a sentence ("Numbers nobody knows go to your voicemail, at all hours."), **Expecting a call, 1 h** (or **Screen calls again**), and on the phone **Call screening settings…**. Its on/off switch stays in Settings ▸ Devices, this phone's card, under **The call screening on this phone**, so that a card you open often never turns spam protection off.
 
-A right click, or a long press, on the button opens a short menu: **Reachable for an hour**, **Do not disturb for an hour**, **As usual**. On a computer, the tray's menu has the same three, the state now ticked.
+A right click, or a long press, on the door opens a short menu: **Reachable for an hour**, **Do not disturb for an hour**, **As usual**. On a computer, the tray's menu has the same three, the state now ticked.
 
 ### Reachable {#reachable}
 
@@ -359,7 +360,7 @@ While it lasts, on each of your devices that has this version of Sioul, everyone
 When something must reach you now, a bank's confirmation app asking you to approve a payment, a delivery driver's message, **Let everything through for 15 minutes** or **Let everything through until I stop it** lets every notification come at once, on all your devices with this version of Sioul: what Sioul holds on your phone (other apps' notifications, the automatic ones included), what it holds of its own, and Sioul's do-not-disturb, pause and Free time modes, which step aside. A do-not-disturb you turned on yourself in your phone's or computer's own settings stays on, and Sioul says so. What was held before you pressed comes at once. A sender you blocked, and a conversation you set to never, stay held. The call screening keeps screening numbers nobody knows ([Calls](calls.md#the-call-screening)).
 
 - **On the phone**: in Sioul's notification that stays in the shade (the one that keeps your devices in step), and on the lock screen, without unlocking. While it lasts, the notification says until when, with **Stop**.
-- **On a computer**: in the tray's menu, and on the Porch, under its first line.
+- **On a computer and a phone**: in the card **Now**, under What reaches you; on a computer, in the tray's menu too. Until 15 December 2026 it was also on the Porch, under its first line.
 - **Its end**: a quarter of an hour on, by itself; "until I stop it" lasts until **Stop**, on any device, whatever the hour. Pressing Do not disturb, As usual, Reachable or a pause afterwards ends it too: the newer choice wins. Then everything is as it was before: a pause still going, the night, do-not-disturb you had turned on.
 
 ## Do not disturb on every device {#do-not-disturb-on-every-device}
@@ -379,7 +380,7 @@ Do not disturb is one of the button's three states ([above](#the-button-and-its-
 
 In What reaches you ▸ **Do not disturb comes on by itself**:
 
-- **The switch in the status line** (on): kept from the switch before version 0.0.7; the button of what reaches you shows whatever it says.
+- **The switch in the status line** (on): kept from the switch before version 0.0.7; the status line's door and the card **Now** show whatever it says.
 - **While busy** (off): during an event marked **Busy**, and while a task marked **Busy while I work on it** has its timer running ([below](#busy)). A timer left running lets go half an hour past the time you chose, three hours for a timer without one. The first time a busy time turns do-not-disturb on, on a computer, one notice says why, once, and a click on it opens that section. A timer on a task not marked busy no longer turns it on, as **While I focus on a task** did before 18 November 2026: mark the tasks you want to be left alone for. An invitation counts there only once you accepted it, or accepted it as tentative: nobody holds your messages and calls by sending you one. In the availability you share, an invitation you have not answered is busy, as Google reads it.
 - **During the pauses** (on): Free time and the pause silence your devices too ([Pauses](pauses.md)). Unticked, they hold Sioul's own notifications only.
 - **While I sleep** (off): from winding down to waking, and during naps ([Health](health.md#meals-rest-and-sleep)).

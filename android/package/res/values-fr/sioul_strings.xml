@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-<!-- French: Sioul's do-not-disturb switch among the quick settings (DndTile);
-     "Pause" is the same word. -->
+<!-- French: Sioul's do-not-disturb switch among the quick settings (DndTile),
+     and « C'est trop » outside Sioul (the shortcut, the quick-settings tile). -->
 <resources>
     <string name="sioul_dnd">Ne pas déranger (Sioul)</string>
+    <string name="sioul_pause">C’est trop</string>
 </resources>

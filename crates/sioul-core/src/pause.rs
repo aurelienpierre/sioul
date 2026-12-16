@@ -341,11 +341,16 @@ pub fn extend(evening: &Evening, date: Date, zone: &TimeZone, lost: u32) -> Opti
 }
 
 /// Free time starts at `now` (Unix seconds), "Nothing at all" as set (GP1).
+/// What you say last replaces what you said before (`statements`): « Je
+/// travaille », for any length, ends there; a day closed stays closed, and
+/// Free time over it comes back to it.
 pub fn start_free(overrides: &mut Overrides, now: i64) {
     overrides.free_since = Some(now);
     overrides.free_nothing = None;
     // "Work now" ends there: Free time asked for is Free time (review F6).
     overrides.work_now = None;
+    // "A little longer" too: once Free time ended, it never came back (the redesign of « now », 15 December 2026).
+    overrides.work_until = None;
 }
 
 /// "Work now" pressed (the test report of 30 November 2026): Free time, when
@@ -355,12 +360,10 @@ pub fn start_free(overrides: &mut Overrides, now: i64) {
 /// (`quiet::work_now_until` over the moment once Free time ended, `moment`),
 /// nothing when work's hours are there already. Returns the end of work Free
 /// time moved, to say as coming back says it.
+/// « Je travaille » until the end of this time, the card's first length
+/// (`statements::say_work`); nothing changes when it is not offered.
 pub fn press_work_now(overrides: &mut Overrides, evening: &Evening, moves: bool, now: &Zoned, moment: impl Fn(&Overrides) -> crate::quiet::Mode) -> Option<i64> {
-    let moved = if overrides.free_from().is_some() { end_free(overrides, evening, now, moves) } else { None };
-    if let Some(until) = crate::quiet::work_now_until(&moment(overrides), now) {
-        overrides.work_now = Some(until);
-    }
-    moved
+    crate::statements::say_work(overrides, crate::statements::WorkFor::ThisTime, evening, moves, now, moment).ok().flatten()
 }
 
 /// The day closed ("Work done for today"): leisure until work comes back

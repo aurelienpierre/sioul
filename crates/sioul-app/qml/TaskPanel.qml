@@ -663,6 +663,21 @@ Panel {
             panel.reload()
         }
     }
+    // A new reading in place (`ties_read`, said with each plan, the first one too): what was
+    // looked for before it found nothing on the window's thread (`work::loaded` reads nothing
+    // there), so it is looked for again; no list opened that was not.
+    Connections {
+        target: panel.sioul
+        ignoreUnknownSignals: true
+        function onTiesRead() {
+            if (appointmentOf.text.trim() !== "")
+                appointmentOf.matches = JSON.parse(panel.sioul.searchThings(appointmentOf.text, "occurrence", "") || "[]")
+            if (stepOf.text.trim() !== "")
+                stepOf.matches = JSON.parse(panel.sioul.searchTasks(stepOf.text, panel.uid) || "[]")
+            if (waitsFor.text.trim() !== "")
+                waitsFor.matches = JSON.parse(panel.sioul.searchTasks(waitsFor.text, panel.uid) || "[]")
+        }
+    }
     // This task written, here or by another program (an agent, a sync, a box of its
     // notes ticked): read again, whatever the lists show (`items_changed`; `[]` for every item).
     Connections {

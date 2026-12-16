@@ -306,6 +306,13 @@ fn index_root() -> PathBuf {
     index_root_in(&crate::config::cache_dir())
 }
 
+/// Where the indexes are, named alone: nothing asked of the disk (a folder's
+/// index's place, asked for each folder at each look; `index_root` makes the
+/// folder and takes the older index away where an index is written).
+fn index_base() -> PathBuf {
+    crate::config::cache_dir().join("mail-index")
+}
+
 fn index_root_in(cache: &Path) -> PathBuf {
     let root = cache.join("mail-index");
     let older = cache.join("mail-index.tsv");
@@ -344,7 +351,7 @@ pub fn index_path(account: &str, local: &str) -> Option<PathBuf> {
     if !plain(account) {
         return None;
     }
-    let dir = index_root().join(account);
+    let dir = index_base().join(account);
     if local.is_empty() {
         return Some(dir.join("INBOX.tsv"));
     }
@@ -504,12 +511,16 @@ fn look(account: &str, root: &Path, local: &str, fill: usize) -> Looked {
         let read = lines.len();
         return Looked { lines, waiting: Vec::new(), index: None, read };
     };
-    // Its folders (the account's, `nested/`), yours alone as the messages are.
-    let base = index_root();
-    for dir in index.ancestors().skip(1).take_while(|dir| *dir != base && dir.starts_with(&base)).collect::<Vec<_>>().into_iter().rev() {
-        let _ = crate::files::create_dir(dir);
-        private_dir(dir);
-    }
+    // Its folders (the account's, `nested/`), yours alone as the messages are: made where the
+    // index is written, never at each look (perf, 16 December 2026: a folder made and its
+    // rights set, through the door, for every folder at every look).
+    let make_folders = || {
+        let base = index_root();
+        for dir in index.ancestors().skip(1).take_while(|dir| *dir != base && dir.starts_with(&base)).collect::<Vec<_>>().into_iter().rev() {
+            let _ = crate::files::create_dir(dir);
+            private_dir(dir);
+        }
+    };
     let header = format!("{FORMAT}\t{}", stamp(&words));
     // The newest first: a bounded look reads those, which the first page needs.
     files.sort_by_key(|f| std::cmp::Reverse(f.arrived));
@@ -541,8 +552,10 @@ fn look(account: &str, root: &Path, local: &str, fill: usize) -> Looked {
         if fresh_file || (dead > 0 && dead * 2 >= lines_after) {
             // Made again, or more dead than alive: written whole beside, then renamed.
             let all: Vec<&Line> = out.iter().map(|(_, line)| line).collect();
+            make_folders();
             let _ = write_whole(&index, &header, &all);
         } else if !added.is_empty() {
+            make_folders();
             let _ = append(&index, &added);
         }
         // Oldest first, as before: callers sort as they need.
@@ -677,7 +690,14 @@ fn read_line(file: &File, words: &crate::words::Words) -> Option<Line> {
 /// within others, as other programs lay them out ("Archive/2024"), eight
 /// levels at most. A folder that is a link is not followed.
 pub fn folders(root: &Path) -> Vec<String> {
-    let has_mail = |dir: &Path| dir.join("cur").present_dir() || dir.join("new").present_dir();
+    folders_in(root, &crate::files::Pass::new())
+}
+
+/// `folders`, in a pass (`files::Pass`): each folder's list asked of the disk
+/// once, where a walk of an account's folders asked each one at every level
+/// (its listing, then `cur` and `new` of each folder found).
+pub fn folders_in(root: &Path, pass: &crate::files::Pass) -> Vec<String> {
+    let has_mail = |dir: &Path| pass.is_dir(dir.join("cur")) || pass.is_dir(dir.join("new"));
     let mut out = Vec::new();
     if has_mail(root) {
         out.push(String::new());
@@ -688,7 +708,7 @@ pub fn folders(root: &Path) -> Vec<String> {
         if depth == 8 {
             continue;
         }
-        for entry in crate::files::read_dir(&dir).into_iter().flatten().filter_map(Result::ok) {
+        for entry in pass.read_dir(&dir).into_iter().flatten().filter_map(Result::ok) {
             // The entry itself: a link to a folder is not a folder here.
             if !entry.file_type().is_ok_and(|t| t.present_dir()) {
                 continue;

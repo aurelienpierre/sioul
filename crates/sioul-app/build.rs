@@ -112,6 +112,7 @@ fn main() {
         "qml/HadAt.qml",
         "qml/DatedCard.qml",
         "qml/CallCard.qml",
+        "qml/TextCard.qml",
         "qml/LetterDatesForm.qml",
         "qml/TimeDrag.qml",
         "qml/Clock.qml",
@@ -331,8 +332,12 @@ fn main() {
         "qml/ChainOutline.qml",
         "qml/PauseCover.qml",
         "qml/PauseSetup.qml",
-        "qml/ReachButton.qml",
-        "qml/ReachCard.qml",
+        // The bar's one door and its card « Maintenant », what reaches you inside it.
+        "qml/NowDoor.qml",
+        "qml/NowCard.qml",
+        "qml/ReachPart.qml",
+        // A pop-up of the status line, kept inside the window (the weather's, the sounds').
+        "qml/LinePopup.qml",
         "qml/DndSetup.qml",
         "qml/AppNotesSetup.qml",
         "qml/CallsSection.qml",
@@ -355,6 +360,8 @@ fn main() {
         "qml/Tabs.qml",
         "qml/PageColumn.qml",
         "qml/ListPlace.qml",
+        // A page's scroll kept between starts.
+        "qml/KeptScroll.qml",
         "qml/Section.qml",
         "qml/BareButton.qml",
         // Sioul's overrides of the Basic style, which cpp/style.cpp gives in place of Basic's own.

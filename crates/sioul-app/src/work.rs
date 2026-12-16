@@ -98,16 +98,29 @@ impl WorkState {
 
     /// The choices as you left them.
     pub(crate) fn load() -> WorkState {
-        crate::files::read_to_string(WorkState::path()).ok().and_then(|t| toml::from_str(&t).ok()).unwrap_or_default()
+        WorkState::load_from(&WorkState::path())
     }
 
-    pub(crate) fn save(&self) {
-        let path = WorkState::path();
+    /// The choices kept in the file at `path` (none: the defaults).
+    pub(crate) fn load_from(path: &Path) -> WorkState {
+        crate::files::read_to_string(path).ok().and_then(|t| toml::from_str(&t).ok()).unwrap_or_default()
+    }
+
+    /// The choices written whole at `path`. The view's writer's thread alone
+    /// calls it (`viewstate::Writer`): a setter changes the choices in memory
+    /// and hands a copy to the writer, never writing on the window's thread
+    /// nor with `Shared::work` held.
+    pub(crate) fn save_to(&self, path: &Path) {
         if let Some(parent) = path.parent() {
             let _ = crate::files::create_dir_all(parent);
         }
-        if let Ok(text) = toml::to_string(self) {
-            let _ = crate::files::write(&path, text);
+        match toml::to_string(self) {
+            Ok(text) => {
+                if let Err(e) = crate::files::write(path, text) {
+                    eprintln!("sioul: how the pages were left could not be kept ({e}): kept at the next change");
+                }
+            }
+            Err(e) => eprintln!("sioul: how the pages were left could not be written as text ({e})"),
         }
     }
 }
@@ -119,18 +132,20 @@ impl WorkState {
 /// (`show_work`, which every change that empties the cache asks). A read of
 /// every task, event, contact, note and mailbox index there held the window
 /// for minutes on a slow computer with a sealed profile (8 December 2026,
-/// Windows). Only the very first read, before anything is known, is made
-/// where it is asked.
+/// Windows). Before anything is known, the window's thread reads nothing
+/// either: it is given an empty reading, and the first reading is the jobs'
+/// that the start asks (`start_jobs`), whose plan the pages then show
+/// (io-threads/audit.md #1: a card or a list opened in the first seconds read
+/// every task, event, contact and note there, 0.3 to 5 s, and waited for the
+/// local index's lock while the Tasks job held it).
 pub(crate) fn loaded(shared: &Shared) -> Arc<Loaded> {
     if let Some(found) = shared.loaded.lock().ok().and_then(|l| l.clone()) {
         return found;
     }
-    if sioul_core::sealed::on_window_thread()
-        && let Some(known) = loaded_known(shared)
-    {
-        return known;
+    if sioul_core::sealed::on_window_thread() {
+        return loaded_known(shared).unwrap_or_default();
     }
-    let fresh = Arc::new(read_loaded(shared));
+    let fresh = read_loaded(shared);
     if let Ok(mut cache) = shared.loaded.lock() {
         *cache = Some(Arc::clone(&fresh));
     }
@@ -152,23 +167,92 @@ thread_local! {
 /// pages read from here on: what was written before it began (a task just
 /// made, a tie) is in it.
 fn read_again(shared: &Shared) -> Arc<Loaded> {
-    let fresh = Arc::new(read_loaded(shared));
+    let fresh = read_loaded(shared);
     if let Ok(mut cache) = shared.loaded.lock() {
         *cache = Some(Arc::clone(&fresh));
     }
     fresh
 }
 
-/// Reads everything again, leaving out what waits ten seconds to be deleted.
-fn read_loaded(shared: &Shared) -> Loaded {
+/// Everything as the files are now, leaving out what waits ten seconds to
+/// be deleted: the kept reading updated from what was said changed since
+/// (`sioul_core::kept`: the files named read again alone, the kinds said
+/// without names looked at by their stamps), never read whole again but at
+/// the first reading and when a setting changed. Its cost goes to the log
+/// (`sioul-perf: kept: …`).
+fn read_loaded(shared: &Shared) -> Arc<Loaded> {
     #[cfg(test)]
     LOADS.with(|n| n.set(n.get() + 1));
-    let mut fresh = Loaded::read(&load_config());
-    let (removed, _) = mail::hidden_pim(shared);
-    fresh.tasks.retain(|t| !removed.contains(Path::new(&t.key)));
     // An event deleted, a task's time block left to the plan: gone from what things are tied to, too.
-    fresh.events.retain(|e| !removed.contains(Path::new(&e.key)));
-    fresh
+    let (removed, _) = mail::hidden_pim(shared);
+    let mut told = shared.told.lock().map(|mut told| std::mem::take(&mut *told)).unwrap_or_default();
+    // Where no watch tells of other programs' changes (Windows, macOS), and in the tests, which
+    // write files as another program would: every file looked at by its stamp each time.
+    if cfg!(test) || !cfg!(any(target_os = "linux", target_os = "android")) {
+        told.all = true;
+    }
+    let config = load_config();
+    let mut kept = shared.kept.lock().unwrap_or_else(|poisoned| {
+        // A panic while it was updated: nothing kept is trusted, all read again.
+        let mut kept = poisoned.into_inner();
+        *kept = sioul_core::kept::Kept::new();
+        kept
+    });
+    // The first reading of this run: from the copy the last run kept, when it reads (not in the
+    // tests, whose stand-in folders other tests write).
+    if !cfg!(test) && kept.loaded().is_none() && !kept.restored()
+        && let Some(restored) = sioul_core::kept::read_snapshot().and_then(|bytes| sioul_core::kept::Kept::restore(&bytes))
+    {
+        *kept = restored;
+    }
+    // Restored: its reading at once; what was said waits for the look that follows it.
+    if kept.restored() {
+        if let Ok(mut pending) = shared.told.lock() {
+            pending.add(&told);
+            pending.all = true;
+        }
+        told = sioul_core::kept::Told::default();
+    }
+    // A phone's notes, on its shared storage, take seconds to stamp: looked at away from this lock.
+    kept.notes_away = cfg!(target_os = "android") && !cfg!(test);
+    let (loaded, refreshed) = kept.refresh(&config, &told, &removed);
+    // Not in the tests: a copy written on a thread of its own would land in the stand-in
+    // folders other tests share and clear.
+    let copy = if cfg!(test) { None } else { kept.snapshot_due() };
+    drop(kept);
+    eprintln!("{}", refreshed.line(&loaded));
+    if refreshed.restored {
+        shared.kept_look_due.store(true, Ordering::SeqCst);
+    }
+    if refreshed.notes_look_due {
+        shared.notes_check_due.store(true, Ordering::SeqCst);
+    }
+    // The copy for the next run, written off every lock, at most twice a minute.
+    if let Some(bytes) = copy {
+        crate::spawn_named("kept-copy", move || {
+            if let Err(e) = sioul_core::kept::save_snapshot(&bytes) {
+                eprintln!("sioul: the kept reading's copy for the next start: {e}");
+            }
+        });
+    }
+    loaded
+}
+
+/// The kept reading's next update looks at every file by its stamp: the
+/// window back in front, another program's or a sync app's files.
+pub(crate) fn look_at_everything(shared: &Shared) {
+    if let Ok(mut told) = shared.told.lock() {
+        told.all = true;
+    }
+}
+
+/// The files an exchange wrote (`share::Outcome::paths`), read again alone
+/// at the kept reading's next update, every other file looked at by its stamp.
+pub(crate) fn exchange_wrote(shared: &Shared, paths: &BTreeSet<PathBuf>) {
+    if let Ok(mut told) = shared.told.lock() {
+        told.files.extend(paths.iter().cloned());
+        told.all = true;
+    }
 }
 
 /// The room for tasks (`plan::settings_from`): read as the window reads it
@@ -487,7 +571,7 @@ pub(crate) fn tags_in_use(shared: &Shared, kind: &str) -> String {
     let config = load_config();
     let loaded = || loaded_known(shared);
     let names: Vec<String> = match kind {
-        looks::NOTE => loaded().and_then(|l| l.vault.as_ref().map(|v| v.notes.iter().flat_map(|n| n.tags.iter().cloned()).collect())).unwrap_or_default(),
+        looks::NOTE => loaded().and_then(|l| l.vault.as_deref().map(|v| v.notes.iter().flat_map(|n| n.tags.iter().cloned()).collect())).unwrap_or_default(),
         looks::GROUP => loaded().map(|l| l.contacts.iter().flat_map(|c| c.categories.iter().cloned()).collect()).unwrap_or_default(),
         looks::BOOKMARK => sioul_core::bookmarks::opened().ok().and_then(|door| sioul_core::bookmarks::list(door.as_ref()).ok()).map(|listed| listed.bookmarks.into_iter().flat_map(|b| b.categories).collect()).unwrap_or_default(),
         looks::SUPPLY => config.records_root().and_then(|r| sioul_core::supplies::List::load(&r).ok()).map(|list| list.supplies.into_iter().map(|s| s.category).collect()).unwrap_or_default(),
@@ -666,7 +750,7 @@ fn publish(shown: PlanShown) {
 #[cfg(test)]
 pub(crate) fn publish_now(shared: &Shared) {
     let stamp = sioul_core::timeline::Stamp::now();
-    let desk = Desk::new(Arc::new(read_loaded(shared)), shared);
+    let desk = Desk::new(read_loaded(shared), shared);
     let today = today_laid_out(&desk, shared);
     publish(PlanShown { stamp, made_on: sioul_core::zone::now().date(), desk: Arc::new(desk), today });
 }
@@ -676,7 +760,7 @@ pub(crate) fn publish_now(shared: &Shared) {
 #[cfg(test)]
 pub(crate) fn publish_now_with(shared: &Shared, quiet: Option<sioul_core::quiet::QuietTasks>) {
     let stamp = sioul_core::timeline::Stamp::now();
-    let mut desk = Desk::new(Arc::new(read_loaded(shared)), shared);
+    let mut desk = Desk::new(read_loaded(shared), shared);
     desk.filter.quiet = quiet;
     let today = today_laid_out(&desk, shared);
     publish(PlanShown { stamp, made_on: sioul_core::zone::now().date(), desk: Arc::new(desk), today });
@@ -935,13 +1019,14 @@ pub(crate) fn move_task(qt: &QtThread, shared: &Arc<Shared>, uid: &str, list: &s
 }
 
 /// Reads everything again, computes the task and notes pages on a thread, and shows them.
+#[track_caller]
 pub(crate) fn show_work(qt: &QtThread, shared: &Arc<Shared>) {
     shared.asked.work_now();
     replan_asked(shared);
     tell_replan_due(qt);
     shared.work_replan.store(true, Ordering::SeqCst);
     let qt = qt.clone();
-    crate::backend::coalesced(shared, |s| &s.work_job, move |shared| {
+    crate::backend::coalesced(shared, "tasks", |s| &s.work_job, move |shared| {
         work_run(&qt, shared);
         // Its own writes (the slots of time for you) are shown by this very run: no settle after them.
         shared.asked.work_now();
@@ -955,10 +1040,11 @@ pub(crate) fn show_work(qt: &QtThread, shared: &Arc<Shared>) {
 /// today, at each five minutes' turn of the window's clock and when Sioul
 /// comes back. With no plan of today, or one older than a write: the plan is
 /// made again instead.
+#[track_caller]
 pub(crate) fn relay_today(qt: &QtThread, shared: &Arc<Shared>) {
     shared.work_relay.store(true, Ordering::SeqCst);
     let qt = qt.clone();
-    crate::backend::coalesced(shared, |s| &s.work_job, move |shared| {
+    crate::backend::coalesced(shared, "tasks", |s| &s.work_job, move |shared| {
         work_run(&qt, shared);
         // Its own writes (the slots of time for you) are shown by this very run: no settle after them.
         shared.asked.work_now();
@@ -1073,9 +1159,16 @@ fn replan_now(qt: &QtThread, shared: &Arc<Shared>) {
         // program, makes this plan older (`PlanShown::current`).
         let stamp = sioul_core::timeline::Stamp::now();
         let made_on = sioul_core::zone::now().date();
+        let began = std::time::Instant::now();
         let fresh = read_again(shared);
+        let read_in = began.elapsed();
         let state = drop_vanished_filter(&qt, &shared, &fresh.tasks);
+        let planning = std::time::Instant::now();
         let desk = Desk::new(fresh, &shared);
+        let planned_in = planning.elapsed();
+        // Counts and times only (docs/building.md, "Timing lines").
+        eprintln!("sioul-perf: plan: {} tasks planned in {} ms, after everything read in {} ms", desk.loaded.tasks.len(), planned_in.as_millis(), read_in.as_millis());
+        let upkeeping = std::time::Instant::now();
         // What changed elsewhere in the blocks set right, a time given by a drag before them made one:
         // laid again then, at once (`blocks::upkeep`; nothing written when nothing differs).
         // What the rules' engine claims of the presets that left this re-plan (phase 12), read once for it.
@@ -1084,6 +1177,84 @@ fn replan_now(qt: &QtThread, shared: &Arc<Shared>) {
             show_work(&qt, &shared);
             pim::show_pim(&qt, &shared);
         }
+        let blocks_in = upkeeping.elapsed();
+        let viewing = std::time::Instant::now();
+        // The one agenda filter of every view (several agendas): a list it leaves out now is in no view here.
+        let agendas = crate::agenda::filter_now();
+        // Now and the day are yours alone: theirs, asked, show in the full views only.
+        let page_filter = Filter { project: state.project.clone(), quiet: desk.filter.quiet.clone(), fresh: fresh_lines(&desk.loaded.tasks, desk.filter.quiet.as_ref()), lists_off: agendas.hidden(), others: Others::Left, ..state.filter.clone() };
+        let cx = desk.context_with(&page_filter);
+        // The full views show every task, work, admin and leisure, whatever the hour, as the
+        // unified mailbox does: the hours shape Now alone (8 November 2026). What you said
+        // still holds there: one kind, a category, a project, a list you turned off.
+        // The lists left out are the Agenda's full views' (one filter, one logic: a set chosen shows alone).
+        let full_filter = Filter { quiet: None, fresh: BTreeMap::new(), lists_off: agendas.hidden_in_agenda_full(), others: state.filter.others, ..page_filter.clone() };
+        let full = desk.context_with(&full_filter);
+        let project = Some(state.project.as_str()).filter(|c| !c.is_empty());
+        let rest = desk.settings.rest_days();
+        let lists = writable_lists();
+        let categories = categories_of(&desk.loaded.tasks);
+        // The day's first step, as the plan had it when the day before was closed.
+        let today = sioul_core::zone::now();
+        let overrides = sioul_core::quiet::Overrides::load(&sioul_core::quiet::Overrides::default_path());
+        let first = match overrides.first_step_on(today.date()).filter(|_| desk.filter.quiet.is_none()) {
+            Some((step, uid)) => (say("first-step-line", &[("day", capitalized(&tr().text(&format!("weekday-{}", today.date().weekday().to_monday_one_offset()), None))), ("step", step.to_string())]), uid.to_string()),
+            None => (String::new(), String::new()),
+        };
+        let today_laid = today_laid_out(&desk, &shared);
+        let shown = TasksShown {
+            view: state.clone(),
+            kinds: kinds_offered(),
+            categories,
+            assignees: taskview::assignees_of(&desk.loaded.tasks).into_iter().map(|(id, name)| AssigneeChoice { id, name }).collect(),
+            others: others_shown(&desk.loaded.tasks, &full_filter.lists_off, state.filter.others, &sioul_core::persons::Persons::load(&sioul_core::persons::Persons::default_path())),
+            weather: desk.today.weather,
+            now: taskview::now(&cx, desk.today.weather, &desk.today.aside),
+            list: taskview::list(&full, if state.by.is_empty() { "project" } else { &state.by }, state.done, &state.query, taskview::Fold::Opened(&state.opened)),
+            board: taskview::board(&full, project, taskview::Fold::Opened(&state.opened)),
+            timeline: taskview::timeline(&full, project, &rest, taskview::Fold::Opened(&state.opened)),
+            no_list: lists.is_empty(),
+            lists,
+            projects: projects_offered(&desk.loaded),
+            quiet: desk.quiet,
+            first_step: first.0,
+            first_step_task: first.1,
+            budget: desk.next_budget(),
+            free: crate::pauses::offers(&desk.loaded.tasks, desk.filter.quiet.as_ref(), crate::hours::mode_now().free()),
+            agendas: agendas.shown(true),
+            agendas_full: agendas.shown_as(true, true),
+            steady: load_config().planning.steady(),
+        };
+        let tasks_json = crate::backend::json(&shown);
+        drop(shown);
+        let viewed_in = viewing.elapsed();
+        // The plan and today as laid, for the agenda, a task's card and `laid`: published before
+        // the window hears of the change, so that what it reads then is this plan.
+        let desk = Arc::new(desk);
+        // Today's meals as the plan before pushed them past today's events (Health's list reads them).
+        let shifts_before = plan_shown().filter(|p| p.made_on == made_on).map(|p| p.settings().shifts.clone());
+        publish(PlanShown { stamp, made_on, desk: Arc::clone(&desk), today: today_laid });
+        // The tasks' writes this plan read: the rows and forms no longer hold them (`taskwrites`, review F1).
+        crate::taskwrites::plan_read(stamp.written);
+        // The ticks of tasks' notes it read: its own read says them now (`fresher_notes`).
+        forget_ticked(&shared, stamp.written);
+        // The tasks' lists to the window now, before the upkeeps below: they are made from this
+        // plan alone, and what an upkeep writes asks a plan of its own (`show_work`).
+        let sent_in = began.elapsed();
+        let _ = qt.queue(move |mut sioul| {
+            // Only the newest (see `backend::show`).
+            if sioul.shared().work_generation.load(Ordering::Relaxed) != generation || sioul.shared().work_shown_generation.fetch_max(generation, Ordering::Relaxed) > generation {
+                return;
+            }
+            sioul.as_mut().set_tasks(QString::from(&tasks_json));
+            crate::perf::filled(&sioul.shared().start, crate::perf::View::Tasks, false);
+            crate::lastview::fresh(&sioul.shared(), crate::lastview::Part::Tasks, &tasks_json);
+            // A new reading is in place: the cards ask their ties again. Never left to
+            // `tasks` alone, said only when the Tasks page's JSON differs (a task made
+            // while a filter hides every task changes nothing there: 12 December 2026).
+            sioul.as_mut().ties_read();
+        });
+        let upkeeping = std::time::Instant::now();
         // What follows an appointment follows it (`moves`): a paired task's date, while it says the
         // day the pairing wrote (`pairs`), and its legs (`anchors`), by one rule.
         let now = sioul_core::zone::now();
@@ -1139,64 +1310,7 @@ fn replan_now(qt: &QtThread, shared: &Arc<Shared>) {
         }
         // The phone's home screen card: the next step as each coming time will have it (homecard.rs).
         crate::homecard::plan_seen(&desk.loaded, &desk.plan, &desk.today, &desk.spent, &desk.stopped);
-        // The one agenda filter of every view (several agendas): a list it leaves out now is in no view here.
-        let agendas = crate::agenda::filter_now();
-        // Now and the day are yours alone: theirs, asked, show in the full views only.
-        let page_filter = Filter { project: state.project.clone(), quiet: desk.filter.quiet.clone(), fresh: fresh_lines(&desk.loaded.tasks, desk.filter.quiet.as_ref()), lists_off: agendas.hidden(), others: Others::Left, ..state.filter.clone() };
-        let cx = desk.context_with(&page_filter);
-        // The full views show every task, work, admin and leisure, whatever the hour, as the
-        // unified mailbox does: the hours shape Now alone (8 November 2026). What you said
-        // still holds there: one kind, a category, a project, a list you turned off.
-        // The lists left out are the Agenda's full views' (one filter, one logic: a set chosen shows alone).
-        let full_filter = Filter { quiet: None, fresh: BTreeMap::new(), lists_off: agendas.hidden_in_agenda_full(), others: state.filter.others, ..page_filter.clone() };
-        let full = desk.context_with(&full_filter);
-        let project = Some(state.project.as_str()).filter(|c| !c.is_empty());
-        let rest = desk.settings.rest_days();
-        let lists = writable_lists();
-        let categories = categories_of(&desk.loaded.tasks);
-        // The day's first step, as the plan had it when the day before was closed.
-        let today = sioul_core::zone::now();
-        let overrides = sioul_core::quiet::Overrides::load(&sioul_core::quiet::Overrides::default_path());
-        let first = match overrides.first_step_on(today.date()).filter(|_| desk.filter.quiet.is_none()) {
-            Some((step, uid)) => (say("first-step-line", &[("day", capitalized(&tr().text(&format!("weekday-{}", today.date().weekday().to_monday_one_offset()), None))), ("step", step.to_string())]), uid.to_string()),
-            None => (String::new(), String::new()),
-        };
-        let today_laid = today_laid_out(&desk, &shared);
-        let shown = TasksShown {
-            view: state.clone(),
-            kinds: kinds_offered(),
-            categories,
-            assignees: taskview::assignees_of(&desk.loaded.tasks).into_iter().map(|(id, name)| AssigneeChoice { id, name }).collect(),
-            others: others_shown(&desk.loaded.tasks, &full_filter.lists_off, state.filter.others, &sioul_core::persons::Persons::load(&sioul_core::persons::Persons::default_path())),
-            weather: desk.today.weather,
-            now: taskview::now(&cx, desk.today.weather, &desk.today.aside),
-            list: taskview::list(&full, if state.by.is_empty() { "project" } else { &state.by }, state.done, &state.query, taskview::Fold::Opened(&state.opened)),
-            board: taskview::board(&full, project, taskview::Fold::Opened(&state.opened)),
-            timeline: taskview::timeline(&full, project, &rest, taskview::Fold::Opened(&state.opened)),
-            no_list: lists.is_empty(),
-            lists,
-            projects: projects_offered(&desk.loaded),
-            quiet: desk.quiet,
-            first_step: first.0,
-            first_step_task: first.1,
-            budget: desk.next_budget(),
-            free: crate::pauses::offers(&desk.loaded.tasks, desk.filter.quiet.as_ref(), crate::hours::mode_now().free()),
-            agendas: agendas.shown(true),
-            agendas_full: agendas.shown_as(true, true),
-            steady: load_config().planning.steady(),
-        };
-        let tasks_json = crate::backend::json(&shown);
-        drop(shown);
-        // The plan and today as laid, for the agenda, a task's card and `laid`: published before
-        // the window hears of the change, so that what it reads then is this plan.
-        let desk = Arc::new(desk);
-        // Today's meals as the plan before pushed them past today's events (Health's list reads them).
-        let shifts_before = plan_shown().filter(|p| p.made_on == made_on).map(|p| p.settings().shifts.clone());
-        publish(PlanShown { stamp, made_on, desk: Arc::clone(&desk), today: today_laid });
-        // The tasks' writes this plan read: the rows and forms no longer hold them (`taskwrites`, review F1).
-        crate::taskwrites::plan_read(stamp.written);
-        // The ticks of tasks' notes it read: its own read says them now (`fresher_notes`).
-        forget_ticked(&shared, stamp.written);
+        let upkept_in = blocks_in + upkeeping.elapsed();
         // Published: the agenda draws from it (a re-plan asked meanwhile sets it again).
         due.published();
         crate::agenda::show_agenda(&qt, &shared);
@@ -1212,21 +1326,53 @@ fn replan_now(qt: &QtThread, shared: &Arc<Shared>) {
         let focus_json = focus_json(&desk);
         // The time running, in the system's notifications as in the focus window.
         crate::timenote::follow(&qt, shared);
+        // Where the run's time went, and when the tasks' lists went to the window (docs/building.md, "Timing lines").
+        eprintln!("{}", plan_run_line([read_in, planned_in, upkept_in, viewed_in], sent_in));
         let _ = qt.queue(move |mut sioul| {
-            // Only the newest (see `backend::show`).
-            if sioul.shared().work_generation.load(Ordering::Relaxed) != generation || sioul.shared().work_shown_generation.fetch_max(generation, Ordering::Relaxed) > generation {
+            // Only the newest (see `backend::show`): a later run's lists are shown already.
+            if sioul.shared().work_shown_generation.load(Ordering::Relaxed) > generation {
                 return;
             }
-            sioul.as_mut().set_tasks(QString::from(&tasks_json));
             if focus_still_newest(focus_seen, sioul.shared().focus_said.load(Ordering::SeqCst)) {
                 sioul.as_mut().set_focus_session(QString::from(&focus_json));
             }
-            // A new reading is in place: the cards ask their ties again. Never left to
-            // `tasks` alone, said only when the Tasks page's JSON differs (a task made
-            // while a filter hides every task changes nothing there: 12 December 2026).
-            sioul.as_mut().ties_read();
         });
     }
+    // Made from the copy kept at the last run: every file looked at by its stamp now, behind
+    // what is shown, and the plan made again if anything moved (`sioul_core::kept`).
+    if shared.kept_look_due.swap(false, Ordering::SeqCst) {
+        look_at_everything(shared);
+        show_work(&qt, shared);
+    }
+    // The notes looked at by their stamps on a thread of their own, never under the kept
+    // reading's lock (a phone's notes folder takes seconds): the plan made again only when
+    // something moved (`sioul_core::kept::check_notes`).
+    if shared.notes_check_due.swap(false, Ordering::SeqCst) && !shared.notes_checking.swap(true, Ordering::SeqCst) {
+        let (qt, shared) = (qt.clone(), Arc::clone(shared));
+        crate::spawn_named("kept-notes", move || {
+            let moved = sioul_core::kept::check_notes(&shared.kept);
+            shared.notes_checking.store(false, Ordering::SeqCst);
+            if moved {
+                show_work(&qt, &shared);
+            }
+        });
+    }
+}
+
+/// One re-plan's timing line (`replan_now`): the read, the plan, the
+/// upkeeps it writes (the blocks before its views; moves, closings,
+/// children, supplies, the availability's mirrors after them), the pages'
+/// views made, and when the tasks' lists went to the window after the run
+/// began, before the upkeeps that follow the views. Times only.
+fn plan_run_line([read, planned, upkept, viewed]: [std::time::Duration; 4], sent: std::time::Duration) -> String {
+    format!(
+        "sioul-perf: plan run: read {} ms, planned {} ms, upkeep {} ms, views {} ms; the tasks' lists sent {} ms after the run began",
+        read.as_millis(),
+        planned.as_millis(),
+        upkept.as_millis(),
+        viewed.as_millis(),
+        sent.as_millis()
+    )
 }
 
 /// The plan's first step when work comes back: in words, and its task.
@@ -1378,20 +1524,21 @@ pub(crate) fn closing(shared: &Shared) -> Closed {
 
 /// The task page's choices: how the list is grouped, done tasks, a search, one project.
 pub(crate) fn set_view(qt: &QtThread, shared: &Arc<Shared>, by: &str, done: bool, query: &str, project: &str) {
-    if let Ok(mut state) = shared.work.lock() {
+    let kept = shared.work.lock().ok().map(|mut state| {
         state.by = by.to_string();
         state.done = done;
         state.query = query.to_string();
         state.project = project.to_string();
-        state.save();
-    }
+        shared.view_writer.copy(&state)
+    });
+    shared.view_writer.keep(kept);
     show_work(qt, shared);
 }
 
 /// A task with steps opened (its steps shown under it) or folded again, in
 /// List, Board and the Gantt; kept for next time, only for tasks still here.
 pub(crate) fn fold_task(qt: &QtThread, shared: &Arc<Shared>, uid: &str, open: bool) {
-    if let Ok(mut state) = shared.work.lock() {
+    let kept = shared.work.lock().ok().map(|mut state| {
         if open {
             state.opened.insert(uid.to_string());
         } else {
@@ -1400,8 +1547,9 @@ pub(crate) fn fold_task(qt: &QtThread, shared: &Arc<Shared>, uid: &str, open: bo
         if let Some(loaded) = loaded_known(shared) {
             state.opened.retain(|u| loaded.tasks.iter().any(|t| t.uid == *u));
         }
-        state.save();
-    }
+        shared.view_writer.copy(&state)
+    });
+    shared.view_writer.keep(kept);
     show_work(qt, shared);
 }
 
@@ -1421,32 +1569,35 @@ fn drop_vanished_filter(qt: &QtThread, shared: &Shared, tasks: &[Task]) -> WorkS
 /// `drop_vanished_filter` without the window: the choices as kept after the
 /// drop, saved when something was dropped, and the names dropped.
 fn drop_vanished_kept(shared: &Shared, tasks: &[Task], kinds: &[String]) -> (WorkState, Vec<String>) {
-    let Ok(mut state) = shared.work.lock() else { return (WorkState::default(), Vec::new()) };
-    let dropped = state.filter.drop_vanished(tasks, kinds);
-    if !dropped.is_empty() {
-        state.save();
-    }
-    (state.clone(), dropped)
+    let (kept, now) = {
+        let Ok(mut state) = shared.work.lock() else { return (WorkState::default(), Vec::new()) };
+        let dropped = state.filter.drop_vanished(tasks, kinds);
+        ((!dropped.is_empty()).then(|| shared.view_writer.copy(&state)), (state.clone(), dropped))
+    };
+    shared.view_writer.keep(kept);
+    now
 }
 
 /// Tasks of one kind and one category only ("" for all), kept for next time.
 pub(crate) fn set_filter(qt: &QtThread, shared: &Arc<Shared>, kind: &str, category: &str) {
-    if let Ok(mut state) = shared.work.lock() {
+    let kept = shared.work.lock().ok().map(|mut state| {
         let assignee = std::mem::take(&mut state.filter.assignee);
         let others = state.filter.others;
         state.filter = Filter { kind: kind.to_string(), category: category.to_string(), assignee, others, ..Filter::default() };
-        state.save();
-    }
+        shared.view_writer.copy(&state)
+    });
+    shared.view_writer.keep(kept);
     show_work(qt, shared);
 }
 
 /// Tasks assigned to one person only (`taskview::assignee_id`); "" for
 /// anyone. Kept for next time, beside the kind and the category.
 pub(crate) fn set_assignee_filter(qt: &QtThread, shared: &Arc<Shared>, assignee: &str) {
-    if let Ok(mut state) = shared.work.lock() {
+    let kept = shared.work.lock().ok().map(|mut state| {
         state.filter.assignee = assignee.trim().to_string();
-        state.save();
-    }
+        shared.view_writer.copy(&state)
+    });
+    shared.view_writer.keep(kept);
     show_work(qt, shared);
 }
 
@@ -1799,7 +1950,7 @@ pub(crate) fn trash_note(qt: &QtThread, shared: &Arc<Shared>, path: &str) -> Str
 /// returns {"path"} or {"error"}.
 pub(crate) fn rename_note(qt: &QtThread, shared: &Arc<Shared>, path: &str, name: &str) -> String {
     let loaded = loaded(shared);
-    let Some(vault) = loaded.vault.as_ref() else { return answer(Err(tr().text("error-no-store", None))) };
+    let Some(vault) = loaded.vault.as_deref() else { return answer(Err(tr().text("error-no-store", None))) };
     // The notes naming it are read again and changed with the notes' lock held (an agent writing one meanwhile).
     let (new_path, _) = match notes::with_lock(|| notes::rename(vault, path, name)) {
         Ok(done) => done,
@@ -1855,6 +2006,9 @@ pub(crate) fn task(shared: &Shared, uid: &str) -> String {
     let desk = match (shown, &last) {
         (Some(shown), _) => Arc::clone(&shown.desk),
         (None, Some(_)) => return String::new(),
+        // No plan yet: made here, off the window's thread alone; on it, "" as for a task the plan
+        // does not know yet, and the card reads it with the first plan (io-threads/audit.md #1).
+        (None, None) if sioul_core::sealed::on_window_thread() => return String::new(),
         (None, None) => Arc::new(Desk::new(loaded(shared), shared)),
     };
     let loaded = Arc::clone(&desk.loaded);
@@ -2435,7 +2589,7 @@ pub(crate) fn set_status_said(qt: &QtThread, shared: &Arc<Shared>, uid: &str, st
     };
     // The files as they are now, never the cache: a step ticked a moment before is read done,
     // so that the bigger task closes with its last step (review F3). Off the window's thread.
-    let fresh = Arc::new(read_loaded(shared));
+    let fresh = read_loaded(shared);
     if let Ok(mut cache) = shared.loaded.lock() {
         *cache = Some(Arc::clone(&fresh));
     }
@@ -2493,7 +2647,7 @@ pub(crate) fn set_status_said(qt: &QtThread, shared: &Arc<Shared>, uid: &str, st
         return Ok(String::new());
     }
     // What finishing it freed, said once (docs/tasks.md: close the loop fast).
-    let after = Desk::new(Arc::new(read_loaded(shared)), shared);
+    let after = Desk::new(read_loaded(shared), shared);
     let effect = taskview::done_effect(&after.context(), &before.plan, uid);
     let line = if effect.is_empty() { tr().text("task-done-said", None) } else { format!("{} {effect}", tr().text("task-done-said", None)) };
     // What it used of your supplies, applied now, with no question; "Change…" beside it (docs/supplies.md).
@@ -2860,7 +3014,7 @@ pub(crate) fn make_folder(qt: &QtThread, shared: &Arc<Shared>, parent: &str, nam
 /// returns {"path"} or {"error"}.
 pub(crate) fn rename_folder(qt: &QtThread, shared: &Arc<Shared>, path: &str, name: &str) -> String {
     let loaded = loaded(shared);
-    let Some(vault) = loaded.vault.as_ref() else { return answer(Err(tr().text("error-no-store", None))) };
+    let Some(vault) = loaded.vault.as_deref() else { return answer(Err(tr().text("error-no-store", None))) };
     let (new_path, moved) = match notes::with_lock(|| notes::rename_folder(vault, path, name)) {
         Ok(done) => done,
         Err(e) => return answer(Err(e)),
@@ -2895,14 +3049,14 @@ pub(crate) fn view_number(shared: &Shared, name: &str) -> f64 {
     shared.work.lock().ok().and_then(|state| state.numbers.get(name).copied()).filter(|n| n.is_finite()).unwrap_or(0.0)
 }
 
-/// A number kept, written at once; 0 or a value that is no finite number forgets it.
+/// A number kept, written by the view's writer when it changed
+/// (`viewstate`, within a second); 0 or a value that is no finite number forgets it.
 pub(crate) fn set_view_number(shared: &Shared, name: &str, value: f64) {
-    if let Ok(mut state) = shared.work.lock() {
+    let kept = shared.work.lock().ok().and_then(|mut state| {
         let changed = if value.is_finite() && value != 0.0 { state.numbers.insert(name.to_string(), value) != Some(value) } else { state.numbers.remove(name).is_some() };
-        if changed {
-            state.save();
-        }
-    }
+        changed.then(|| shared.view_writer.copy(&state))
+    });
+    shared.view_writer.keep(kept);
 }
 
 /// A word kept of how a page was left (`WorkState::texts`); "" when none.
@@ -2910,14 +3064,14 @@ pub(crate) fn view_text(shared: &Shared, name: &str) -> String {
     shared.work.lock().ok().and_then(|state| state.texts.get(name).cloned()).unwrap_or_default()
 }
 
-/// A word kept, written at once when it changed; "" forgets it.
+/// A word kept, written by the view's writer when it changed (`viewstate`,
+/// within a second); "" forgets it.
 pub(crate) fn set_view_text(shared: &Shared, name: &str, value: &str) {
-    if let Ok(mut state) = shared.work.lock() {
+    let kept = shared.work.lock().ok().and_then(|mut state| {
         let changed = if value.is_empty() { state.texts.remove(name).is_some() } else { state.texts.insert(name.to_string(), value.to_string()).as_deref() != Some(value) };
-        if changed {
-            state.save();
-        }
-    }
+        changed.then(|| shared.view_writer.copy(&state))
+    });
+    shared.view_writer.keep(kept);
 }
 
 /// The address book the last card made in the form on this device went into ("account/id"; "" none).
@@ -2925,28 +3079,31 @@ pub(crate) fn contact_book(shared: &Shared) -> String {
     shared.work.lock().map(|state| state.contact_book.clone()).unwrap_or_default()
 }
 
-/// A card made in the form went into `place`: kept for the next one, written when it changes.
+/// A card made in the form went into `place`: kept for the next one, written when it changes (`viewstate`).
 pub(crate) fn keep_contact_book(shared: &Shared, place: &str) {
-    if let Ok(mut state) = shared.work.lock()
-        && state.contact_book != place
-    {
-        state.contact_book = place.to_string();
-        state.save();
-    }
+    let kept = shared.work.lock().ok().and_then(|mut state| {
+        (state.contact_book != place).then(|| {
+            state.contact_book = place.to_string();
+            shared.view_writer.copy(&state)
+        })
+    });
+    shared.view_writer.keep(kept);
 }
 
+/// A flag of how a page was left, kept; written by the view's writer (`viewstate`, within a second).
 pub(crate) fn set_view_flag(shared: &Shared, name: &str, value: bool) {
-    if let Ok(mut state) = shared.work.lock() {
+    let kept = shared.work.lock().ok().map(|mut state| {
         state.flags.insert(name.to_string(), value);
-        state.save();
-    }
+        shared.view_writer.copy(&state)
+    });
+    shared.view_writer.keep(kept);
 }
 
 /// One note: its text, its blocks as read (HTML), its tags and checkboxes,
 /// its outline, and what is tied to it, as JSON.
 pub(crate) fn note(shared: &Shared, path: &str) -> String {
     let loaded = loaded(shared);
-    let Some(vault) = loaded.vault.as_ref() else { return String::new() };
+    let Some(vault) = loaded.vault.as_deref() else { return String::new() };
     let Some(file) = vault.file(path) else { return String::new() };
     // A picture, a PDF, a sound: shown or played here, tied like any note.
     if let Some(media) = vault.note(path).filter(|n| n.kind != notes::NoteKind::Text) {
@@ -3199,7 +3356,7 @@ pub(crate) fn memo_settled(url: &str) -> String {
 /// JSON [{"title", "url"}].
 pub(crate) fn calm_sounds(shared: &Shared) -> String {
     let loaded = loaded(shared);
-    let Some(vault) = loaded.vault.as_ref() else { return "[]".into() };
+    let Some(vault) = loaded.vault.as_deref() else { return "[]".into() };
     let names = sioul_core::words::current().tasks.sounds_folders.clone();
     let rows: Vec<serde_json::Value> = vault
         .notes
@@ -3254,21 +3411,40 @@ pub(crate) fn related(shared: &Arc<Shared>, uri: &str, told: impl FnOnce() + Sen
 }
 
 /// The tie index of this reading (`Shared::ties`) when it is made; else made
-/// now on a worker thread, never the window's, for the next ask, and `told`
-/// once it is: what asked got the ties the things hold alone (without the
-/// papers', the money's, the letters' own), and nothing else would ask again.
+/// by the ties' job, never on the window's thread, for the next ask, and
+/// `told` once it is: what asked got the ties the things hold alone (without
+/// the papers', the money's, the letters' own), and nothing else would ask
+/// again. Every list of ties on screen asks at once when a reading changes
+/// (each card's, each row's): one run makes the index of the newest reading
+/// for all of them, and one word tells them all (`make_ties`).
 fn ties_made(shared: &Arc<Shared>, loaded: &Arc<Loaded>, told: impl FnOnce() + Send + 'static) -> Option<Arc<sioul_core::ties::Built>> {
     if let Some(made) = kept_ties(shared, loaded) {
         return Some(made);
     }
-    let (shared, loaded) = (Arc::clone(shared), Arc::clone(loaded));
-    crate::spawn_named("work", move || {
-        // Made by another ask meanwhile: that one tells.
-        if made_ties(&shared, &loaded).1 {
+    // Every asker's word is the same, the lists' `ties_read` (each list asks again): one is kept.
+    if let Ok(mut waiting) = shared.ties_told.lock()
+        && waiting.is_none()
+    {
+        let word: Box<dyn FnOnce() + Send> = Box::new(told);
+        *waiting = Some(word);
+    }
+    make_ties(shared);
+    None
+}
+
+/// The ties' job (`backend::coalesced`): the tie index of the newest reading
+/// made (`made_ties`), however many lists asked meanwhile, then the word
+/// waiting told, once, whether this run or an earlier one made it: an ask
+/// that came while a run was ending is never left without its word.
+pub(crate) fn make_ties(shared: &Arc<Shared>) {
+    crate::backend::coalesced(shared, "ties", |s| &s.ties_job, |shared| {
+        let newest = loaded(shared);
+        let _ = made_ties(shared, &newest);
+        let told = shared.ties_told.lock().ok().and_then(|mut waiting| waiting.take());
+        if let Some(told) = told {
             told();
         }
     });
-    None
 }
 
 /// The tie index kept for this very reading, if any.
@@ -3277,28 +3453,37 @@ fn kept_ties(shared: &Shared, loaded: &Arc<Loaded>) -> Option<Arc<sioul_core::ti
     kept.as_ref().filter(|(of, _)| of.upgrade().is_some_and(|of| Arc::ptr_eq(&of, loaded))).map(|(_, built)| Arc::clone(built))
 }
 
-/// One build at a time: a second ask waits for the first's index.
-static MAKING_TIES: std::sync::Mutex<()> = std::sync::Mutex::new(());
-
-/// The tie index of this reading, made here if it was not, its cost said
-/// once as a `sioul-perf` line (counts and times only), then kept beside it;
-/// and whether it was made by this call.
+/// The tie index of this reading, made here if it was not, then kept beside
+/// it; and whether it was made by this call. The kept reading's own
+/// (`sioul_core::kept::Kept::ties`): updated from what changed since the
+/// index was last made, made whole the first time or for another reading;
+/// its cost said once as a `sioul-perf` line (counts and times only). One
+/// at a time: a second ask waits for the first's index, under the kept
+/// reading's lock, which the window's own thread never takes.
 fn made_ties(shared: &Shared, loaded: &Arc<Loaded>) -> (Arc<sioul_core::ties::Built>, bool) {
-    let _one = MAKING_TIES.lock();
     if let Some(made) = kept_ties(shared, loaded) {
         return (made, false);
     }
-    let began = std::time::Instant::now();
-    // With the phones' texts of the last days, which only the window can open (`texts::tie_sources`).
-    let built = Arc::new(sioul_core::ties::Built::of_with(&load_config(), loaded, crate::texts::tie_sources()));
-    eprintln!(
-        "sioul-perf: ties: {} built in {} ms ({} ms reading their stores), about {} KB, {} things",
-        built.index.len(),
-        began.elapsed().as_millis(),
-        built.read_in.as_millis(),
-        built.index.bytes() / 1024,
-        built.index.things()
-    );
+    // With the phones' texts of the last days, and every text something is tied to, which only the
+    // window can open (`texts::tie_sources`), and what was said since the reading was made (a store
+    // the index alone reads: the persons, the papers).
+    let tied: BTreeSet<String> = loaded.world().edges().into_iter().flat_map(|e| [e.from, e.to]).filter(|a| links::kind_of(a) == LinkKind::Text).collect();
+    let (config, texts) = (load_config(), crate::texts::tie_sources(&tied));
+    let told = shared.told.lock().map(|told| told.clone()).unwrap_or_default();
+    let mut kept = shared.kept.lock().unwrap_or_else(|poisoned| {
+        let mut kept = poisoned.into_inner();
+        *kept = sioul_core::kept::Kept::new();
+        kept
+    });
+    // Made by another ask while this one waited.
+    if let Some(made) = kept_ties(shared, loaded) {
+        return (made, false);
+    }
+    let (built, made) = kept.ties(&config, loaded, texts, &told);
+    drop(kept);
+    if made.made {
+        eprintln!("{}", made.line(&built));
+    }
     if let Ok(mut kept) = shared.ties.lock() {
         *kept = Some((Arc::downgrade(loaded), Arc::clone(&built)));
     }
@@ -3595,6 +3780,7 @@ pub(crate) fn make_linked(qt: &QtThread, shared: &Arc<Shared>, kind: &str, from:
         ("task", _) => answer(linked_edit(shared, &from, key, start).and_then(|edit| create(qt, shared, &edit, ""))),
         ("note", LinkKind::Mail) => made("path", note_from_mail(qt, shared, key)),
         ("note", LinkKind::Event) => made("path", note_from_event(qt, shared, key, start)),
+        ("note", LinkKind::Text) => made("path", note_from_text(qt, shared, &from)),
         ("note", _) => made("path", create_note(qt, shared, &source.title, &serde_json::json!([from]).to_string())),
         ("mail", LinkKind::Task) => made("draft", draft_for_task(qt, shared, &links::id_of(&from))),
         ("mail", LinkKind::Note) => made("draft", mail_note(qt, shared, &notes::path_of(&from).unwrap_or_default())),
@@ -3640,6 +3826,13 @@ fn add_facts(shared: &Shared, source: &AddSource, kind: LinkKind) -> sioul_core:
             }
         }
         LinkKind::Contact => facts.address = add_contact(shared, &source.uri).is_some_and(|(_, address)| !address.is_empty()),
+        // A text from (or to) one whole number, and whether a card of yours has it.
+        LinkKind::Text => {
+            if let Some(o) = crate::texts::object(&source.uri) {
+                facts.number = !o.number.is_empty();
+                facts.number_known = !o.card.is_empty();
+            }
+        }
         _ => {}
     }
     facts
@@ -3698,6 +3891,8 @@ struct AddFill {
     task: String,
     /// The client to bill: a client's address, a mail address.
     client: String,
+    /// A text's other person's number, as Sioul keys it ("+33199001234"): a new card's phone.
+    number: String,
 }
 
 /// What a new `kind` made from `source` starts with (JSON `AddFill`): the
@@ -3715,6 +3910,15 @@ pub(crate) fn add_fill(shared: &Shared, kind: &str, source: &str) -> String {
     let described = world.describe(&uri).title;
     fill.tie = uri.clone();
     fill.title = if described.trim().is_empty() || described == uri { source.title.clone() } else { described };
+    // A text has no subject: what it is about is its first words, copied now that you ask (its
+    // whom when it has none, a picture alone); whom it is with, and their number.
+    let text = if from == LinkKind::Text { crate::texts::object(&uri) } else { None };
+    if let Some(o) = &text {
+        let words = crate::texts::first_words(&o.text.body, 80);
+        fill.title = if words.is_empty() { o.who.clone() } else { words };
+        fill.name = o.who.clone();
+        fill.number = o.number.clone();
+    }
     match offer.uses {
         Uses::Tie => fill.title.clear(),
         Uses::Sender | Uses::Message => {
@@ -3746,7 +3950,13 @@ pub(crate) fn add_fill(shared: &Shared, kind: &str, source: &str) -> String {
             fill.task = uid;
         }
         Uses::Project => fill.project = links::id_of(&uri),
-        Uses::Title | Uses::Event | Uses::Note => {}
+        // Their number in a new card, named as your address books would (a number alone: none).
+        Uses::Number => {
+            if fill.name == sioul_core::calls::shown_number(&fill.number, sioul_core::reach::region(&load_config())) {
+                fill.name.clear();
+            }
+        }
+        Uses::Title | Uses::Event | Uses::Note | Uses::Text => {}
     }
     crate::backend::json(&fill)
 }
@@ -3773,6 +3983,7 @@ fn linked_edit(shared: &Shared, from: &str, key: &str, start: f64) -> Result<Tas
     match links::kind_of(&from) {
         LinkKind::Mail => mail_task_edit(shared, key),
         LinkKind::Event => event_task_edit(shared, key, start),
+        LinkKind::Text => text_task_edit(&from),
         other => {
             let source = world.describe(&from);
             let mut edit = TaskEdit { title: source.title.clone(), ..TaskEdit::default() };
@@ -3898,6 +4109,73 @@ pub(crate) fn note_from_mail(qt: &QtThread, shared: &Arc<Shared>, key: &str) -> 
     }
 }
 
+/// A task from a text (Add ▸ A task; docs/texts.md, "A text is an
+/// object"): its words' first line as its title (whom it is with, for a
+/// picture alone), the text as its source ("Made from", `via`), whom it is
+/// with as its contact when a card of yours has their number. Its words go
+/// into the task only now, as you ask, in a form you save or close.
+fn text_task_edit(address: &str) -> Result<TaskEdit, String> {
+    let Some(o) = crate::texts::object(address) else { return Err(tr().text("text-card-gone", None)) };
+    let words = crate::texts::first_words(&o.text.body, 80);
+    let mut edit = TaskEdit { title: if words.is_empty() { o.who.clone() } else { words }, ..TaskEdit::default() };
+    edit.links.push(Link { uri: o.text.address(), label: String::new(), rel: "via".into() });
+    if !o.card.is_empty() {
+        edit.contacts.push(ContactRef { name: o.who.clone(), uri: links::contact_uri(&o.card) });
+    }
+    Ok(edit)
+}
+
+/// A note from a text (Add ▸ A note): titled by whom it is with and the
+/// day, never by its words; one line saying whose text and when, then its
+/// words quoted, as a message's note quotes its text; the text linked in its
+/// front matter. Its path, "" when the text is not here.
+pub(crate) fn note_from_text(qt: &QtThread, shared: &Arc<Shared>, address: &str) -> String {
+    let Some(o) = crate::texts::object(address) else { return String::new() };
+    let now = sioul_core::zone::now();
+    let at = sioul_core::calls::local(o.text.time(), &now);
+    let out = o.text.direction == "out";
+    let title = say(if out { "note-text-title-out" } else { "note-text-title-in" }, &[("who", o.who.clone()), ("day", tr().day_in(at.date(), now.date()))]);
+    let head = say(if out { "note-to-text" } else { "note-from-text" }, &[("who", o.who.clone()), ("when", tr().date(&at, false))]);
+    let quoted: String = o.text.body.lines().map(|l| format!("> {l}\n")).collect();
+    let body = if quoted.is_empty() { format!("{head}\n") } else { format!("{head}\n\n{quoted}") };
+    match new_note(&title, &[("links", vec![o.text.address()])], &body) {
+        Ok(path) => {
+            show_work(qt, shared);
+            path
+        }
+        Err(e) => {
+            tell(qt, shared, e);
+            String::new()
+        }
+    }
+}
+
+/// What each text of a thread is tied to (`textTies`; docs/texts.md, "A
+/// text is an object"): JSON {address: [RelatedView]}, the texts tied to
+/// nothing left out. Every tie the things hold is read once (`World::edges`:
+/// a text holds none, the task, the note, the budget line or Sioul's own
+/// file that names it does), then each tied text's ties, through the tie
+/// index of this reading when it is made, so that a paper or a payment made
+/// from it is named as its card names it.
+pub(crate) fn text_ties(shared: &Arc<Shared>, addresses: &str) -> String {
+    let wanted: BTreeSet<String> = serde_json::from_str::<Vec<String>>(addresses).unwrap_or_default().into_iter().filter(|a| links::kind_of(a) == LinkKind::Text).collect();
+    if wanted.is_empty() {
+        return "{}".to_string();
+    }
+    let loaded = loaded(shared);
+    let tied: BTreeSet<String> = loaded.world().edges().into_iter().flat_map(|e| [e.from, e.to]).filter(|a| wanted.contains(a)).collect();
+    if tied.is_empty() {
+        return "{}".to_string();
+    }
+    let built = kept_ties(shared, &loaded);
+    let world = match &built {
+        Some(built) => built.world(&loaded),
+        None => loaded.world(),
+    };
+    let out: BTreeMap<String, Vec<taskview::RelatedView>> = tied.into_iter().map(|a| (a.clone(), taskview::related_views(tr(), &world.related(&a)))).filter(|(_, rows)| !rows.is_empty()).collect();
+    crate::backend::json(&out)
+}
+
 /// An event's file and its ties.
 fn event_ref(shared: &Shared, key: &str) -> Option<agenda::EventRef> {
     loaded(shared).events.iter().find(|e| e.key == key).cloned()
@@ -3948,7 +4226,7 @@ fn event_task_edit(shared: &Shared, key: &str, start: f64) -> Result<TaskEdit, S
 /// A task from a checkbox line of a note: its text, the note linked.
 pub(crate) fn task_from_line(qt: &QtThread, shared: &Arc<Shared>, path: &str, line: i32) -> String {
     let loaded = loaded(shared);
-    let Some(note) = loaded.vault.as_ref().and_then(|v| v.note(path)) else { return answer(Err(tr().text("note-gone", None))) };
+    let Some(note) = loaded.vault.as_deref().and_then(|v| v.note(path)) else { return answer(Err(tr().text("note-gone", None))) };
     let Some(checkbox) = note.checkboxes.iter().find(|c| c.line == line as usize) else { return answer(Err(tr().text("note-gone", None))) };
     let edit = TaskEdit { title: checkbox.text.clone(), links: vec![Link { uri: notes::uri_of(path), label: note.title.clone(), rel: "describedby".into() }], ..TaskEdit::default() };
     answer(create(qt, shared, &edit, ""))
@@ -3985,8 +4263,8 @@ pub(crate) fn draft_for_task(qt: &QtThread, shared: &Arc<Shared>, uid: &str) -> 
 /// A draft sending a note to the guests of the event it is about; returns its id.
 pub(crate) fn mail_note(qt: &QtThread, shared: &Arc<Shared>, path: &str) -> String {
     let loaded = loaded(shared);
-    let Some(note) = loaded.vault.as_ref().and_then(|v| v.note(path)).cloned() else { return String::new() };
-    let Some(file) = loaded.vault.as_ref().and_then(|v| v.file(path)) else { return String::new() };
+    let Some(note) = loaded.vault.as_deref().and_then(|v| v.note(path)).cloned() else { return String::new() };
+    let Some(file) = loaded.vault.as_deref().and_then(|v| v.file(path)) else { return String::new() };
     let text = crate::files::read_to_string(&file).unwrap_or_default();
     let (_, body_start) = notes::front_matter(&text);
     // Without the front matter and the title: the text itself.
@@ -4020,6 +4298,25 @@ pub(crate) fn mail_note(qt: &QtThread, shared: &Arc<Shared>, path: &str) -> Stri
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The exchange's files and Sioul back in front reach the kept reading's
+    /// next update (`sioul_core::kept::Told`); a reading after them is the
+    /// kept reading's, made once and updated after.
+    #[test]
+    fn the_exchange_s_files_and_a_return_reach_the_kept_reading() {
+        sioul_core::config::stand_ins_only();
+        let shared = Shared::default();
+        let file = PathBuf::from("/stand-in/calendars/local/a.ics");
+        exchange_wrote(&shared, &BTreeSet::from([file.clone()]));
+        let told = shared.told.lock().unwrap().clone();
+        assert!(told.all && told.files.contains(&file), "{told:?}");
+        *shared.told.lock().unwrap() = sioul_core::kept::Told::default();
+        look_at_everything(&shared);
+        assert!(shared.told.lock().unwrap().all);
+        let first = read_loaded(&shared);
+        assert!(shared.told.lock().unwrap().is_empty(), "taken by the update");
+        assert!(shared.kept.lock().unwrap().loaded().is_some_and(|kept| Arc::ptr_eq(&kept, &first)), "the reading given is the kept one");
+    }
 
     /// The line above the full task views (14 December 2026): someone named
     /// as the household names them (their card, or their address), else as
@@ -4186,7 +4483,8 @@ mod tests {
     #[test]
     fn a_view_number_is_kept_read_again_and_forgotten() {
         sioul_core::config::stand_ins_only();
-        let shared = Shared::default();
+        let mut shared = Shared::default();
+        shared.view_writer = crate::viewstate::Writer::at(sioul_core::config::state_dir().join("view-number-test.toml"), crate::viewstate::PAUSE);
         assert_eq!(view_number(&shared, "agenda-hour"), 0.0, "none kept: 0");
         set_view_number(&shared, "agenda-hour", 72.5);
         assert_eq!(view_number(&shared, "agenda-hour"), 72.5);
@@ -4208,7 +4506,8 @@ mod tests {
     #[test]
     fn a_view_text_is_kept_read_again_and_forgotten() {
         sioul_core::config::stand_ins_only();
-        let shared = Shared::default();
+        let mut shared = Shared::default();
+        shared.view_writer = crate::viewstate::Writer::at(sioul_core::config::state_dir().join("view-text-test.toml"), crate::viewstate::PAUSE);
         assert_eq!(view_text(&shared, "letters-node"), "", "none kept");
         set_view_text(&shared, "letters-node", "sent/Town hall");
         assert_eq!(view_text(&shared, "letters-node"), "sent/Town hall");
@@ -4229,21 +4528,31 @@ mod tests {
     #[test]
     fn a_kept_filter_on_a_category_gone_shows_every_task() {
         sioul_core::config::stand_ins_only();
-        let shared = Arc::new(Shared::default());
+        let mut shared = Shared::default();
+        shared.view_writer = crate::viewstate::Writer::at(sioul_core::config::state_dir().join("vanished-filter-test.toml"), crate::viewstate::PAUSE);
+        let shared = Arc::new(shared);
+        // What the next start reads: the file as the view's writer leaves it (flushed, written).
+        let reload = |shared: &Shared| {
+            shared.view_writer.flush();
+            assert!(shared.view_writer.wait_idle(std::time::Duration::from_secs(30)));
+            WorkState::load_from(&shared.view_writer.path())
+        };
         let tasks = vec![Task { uid: "a".into(), title: "Sort the papers".into(), categories: vec!["Home".into()], ..Task::default() }, Task { uid: "b".into(), title: "Call the plumber".into(), ..Task::default() }];
         let kinds = vec!["call".to_string()];
         shared.work.lock().unwrap().filter = Filter { category: "garden".into(), ..Filter::default() };
         let (state, dropped) = drop_vanished_kept(&shared, &tasks, &kinds);
         assert_eq!(dropped, vec!["garden".to_string()]);
         assert!(state.filter.category.is_empty() && tasks.iter().all(|t| state.filter.wants(t)), "every task shows");
-        assert!(WorkState::load().filter.category.is_empty(), "the drop is saved: the next start shows every task too");
+        assert!(reload(shared.as_ref()).filter.category.is_empty(), "the drop is saved: the next start shows every task too");
         assert!(say("task-filter-vanished", &[("name", "garden".to_string())]).contains("garden"));
         // A category still on a task: kept, as the file keeps it after a reload.
         shared.work.lock().unwrap().filter = Filter { category: "home".into(), ..Filter::default() };
-        shared.work.lock().unwrap().save();
+        let copy = shared.view_writer.copy(&shared.work.lock().unwrap());
+        shared.view_writer.keep(Some(copy));
         let (kept, none) = drop_vanished_kept(&shared, &tasks, &kinds);
         assert!(none.is_empty() && kept.filter.category == "home");
-        assert_eq!(WorkState::load().filter.category, "home", "a view's filter shows what it applies after a reload");
+        assert_eq!(reload(shared.as_ref()).filter.category, "home", "a view's filter shows what it applies after a reload");
+        let _ = crate::files::remove_file(shared.view_writer.path());
     }
 
     /// A list the form named, gone (removed on its server or in another app)
@@ -4319,6 +4628,13 @@ mod tests {
     #[test]
     fn today_s_layout_holds_what_the_hours_hide_and_now_does_not_choose_it() {
         sioul_core::config::stand_ins_only();
+        // Today's layout reads the health file's needs (meals, the night) and every block pinned
+        // today: the health tests' files wait, as do the Agenda's tests that pin a block at the
+        // same minute (they hold the same lock), and a health file another test left is taken
+        // away, so that no meal, night or block of theirs takes the half hour this test pins
+        // (every full local run of 15 December 2026, TODO 15az).
+        let _health_tests = crate::health::health_files_held();
+        let _ = std::fs::remove_file(sioul_core::health::Health::default_path());
         let shared = Arc::new(Shared::default());
         let calendar = sioul_core::vdir::create(sioul_core::vdir::Kind::Calendars, sioul_core::vdir::LOCAL, "Hidden work", None, &["VEVENT", "VTODO"]).unwrap();
         if !work_task_pinned_today(&calendar.dir, "hidden-work", "Quarterly figures") {
@@ -4326,7 +4642,7 @@ mod tests {
             let _ = std::fs::remove_dir_all(&calendar.dir);
             return;
         }
-        let mut desk = Desk::new(Arc::new(read_loaded(&shared)), &shared);
+        let mut desk = Desk::new(read_loaded(&shared), &shared);
         desk.filter.quiet = Some(hiding_work());
         let task = desk.task("hidden-work").cloned().unwrap();
         assert!(!hiding_work().keeps(&task), "the hours hide it now");
@@ -4382,10 +4698,11 @@ mod tests {
         assert!(whole.notes.contains("- [ ]"));
     }
 
-    /// On the window's thread, `loaded` with the cache just emptied gives the
-    /// last read and reads nothing (the Windows hang of 8 December 2026); the
-    /// very first read, nothing known yet, is made there; off the window's
-    /// thread, an emptied cache is read again as before.
+    /// On the window's thread, `loaded` reads nothing: before anything is
+    /// known it gives an empty reading at once, and a task's card "" (the
+    /// first seconds of a start, io-threads/audit.md #1); with the cache just
+    /// emptied, the last read (the Windows hang of 8 December 2026). Off the
+    /// window's thread, the cache is read as before.
     #[test]
     fn the_window_s_thread_never_reads_every_store_again() {
         sioul_core::config::stand_ins_only();
@@ -4393,9 +4710,16 @@ mod tests {
         forget_plan();
         LOADS.with(|n| n.set(0));
         sioul_core::sealed::mark_window_thread();
+        let empty = loaded(&shared);
+        assert_eq!(LOADS.with(std::cell::Cell::get), 0, "nothing known yet: nothing read there either");
+        assert!(empty.tasks.is_empty() && shared.loaded.lock().unwrap().is_none(), "an empty reading, the cache left for the jobs");
+        assert_eq!(task(&shared, "some-uid"), "", "no plan yet: the card waits for the first one");
+        assert_eq!(LOADS.with(std::cell::Cell::get), 0);
+        sioul_core::sealed::unmark_window_thread();
         let first = loaded(&shared);
-        assert_eq!(LOADS.with(std::cell::Cell::get), 1, "nothing known yet: read once, where asked");
+        assert_eq!(LOADS.with(std::cell::Cell::get), 1, "off the window's thread, read");
         *shared.loaded.lock().unwrap() = None;
+        sioul_core::sealed::mark_window_thread();
         let again = loaded(&shared);
         sioul_core::sealed::unmark_window_thread();
         assert_eq!(LOADS.with(std::cell::Cell::get), 1, "the window's thread read nothing again");
@@ -4569,7 +4893,7 @@ mod tests {
         let make_current = || {
             for _ in 0..40 {
                 let stamp = sioul_core::timeline::Stamp::now();
-                let desk = Desk::new(Arc::new(read_loaded(&shared)), &shared);
+                let desk = Desk::new(read_loaded(&shared), &shared);
                 publish(PlanShown { stamp, made_on: now.date(), desk: Arc::new(desk), today: Default::default() });
                 if plan_shown().is_some_and(|s| s.current()) {
                     return true;
@@ -4607,7 +4931,7 @@ mod tests {
         // A deletion waiting for its "Undo": left out by the agenda's read, by the plan's read
         // and by today's layout; undone, back at once, from the same plan (review of 1880bce, L1).
         let stamp = sioul_core::timeline::Stamp::now();
-        let desk = Desk::new(Arc::new(read_loaded(&shared)), &shared);
+        let desk = Desk::new(read_loaded(&shared), &shared);
         publish(PlanShown { stamp, made_on: now.date(), desk: Arc::new(desk), today: Default::default() });
         let first = calendar.dir.join("first.ics");
         // One of today's too, at 00:10: today's layout shows each event of the day.
@@ -4615,7 +4939,7 @@ mod tests {
         let today_event = calendar.dir.join("today.ics");
         sioul_core::vdir::write_item(&today_event, &format!("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:snapshot-today\r\nDTSTART:{}\r\nDTEND:{}\r\nSUMMARY:snapshot-today\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n", this_morning(10), this_morning(40))).unwrap();
         let stamp = sioul_core::timeline::Stamp::now();
-        let desk = Desk::new(Arc::new(read_loaded(&shared)), &shared);
+        let desk = Desk::new(read_loaded(&shared), &shared);
         assert!(today_laid_out(&desk, &shared).blocks.iter().any(|b| b.key == today_event.display().to_string()), "today's event in today's layout");
         publish(PlanShown { stamp, made_on: now.date(), desk: Arc::new(desk), today: Default::default() });
         crate::mail::wait_to_remove(&shared, first.clone());
@@ -4623,7 +4947,7 @@ mod tests {
         let (removed, skipped) = crate::mail::hidden_pim(&shared);
         let without = crate::agenda::occurrences_between(midnight, midnight + 3 * 86_400, &removed, &skipped, &[]);
         assert!(!without.iter().any(|o| o.uid == "snapshot-first"), "waiting for Undo: not in the agenda");
-        let planned = Desk::new(Arc::new(read_loaded(&shared)), &shared);
+        let planned = Desk::new(read_loaded(&shared), &shared);
         assert!(planned.read.iter().any(|o| o.uid == "snapshot-first"), "the plan's read is kept as read");
         assert!(!today_laid_out(&planned, &shared).blocks.iter().any(|b| b.key == today_event.display().to_string()), "nor in today's layout");
         shared.pending.lock().unwrap().clear();
@@ -4672,6 +4996,39 @@ mod tests {
             }
             self.told.load(Ordering::SeqCst)
         }
+    }
+
+    /// One change, one run: every list of ties on screen asks as a reading
+    /// changes; the tie index of that reading is made once, by the ties' job,
+    /// and the lists are told once, whichever asked first; asked again once
+    /// it is made, nothing more is made nor told.
+    #[test]
+    fn many_lists_asking_make_the_tie_index_once() {
+        sioul_core::config::stand_ins_only();
+        let shared = Arc::new(Shared::default());
+        let reading = loaded(&shared);
+        let lists: Vec<CardTies> = (0..8).map(|_| CardTies::new()).collect();
+        for list in &lists {
+            let _ = list.ask(&shared, "sioul:task/nothing-here");
+        }
+        let began = std::time::Instant::now();
+        while kept_ties(&shared, &reading).is_none() && began.elapsed() < std::time::Duration::from_secs(60) {
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        assert!(kept_ties(&shared, &reading).is_some(), "made for the reading the lists read");
+        let began = std::time::Instant::now();
+        while shared.ties_job.busy() && began.elapsed() < std::time::Duration::from_secs(60) {
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        let told = |lists: &[CardTies]| lists.iter().map(|l| l.told.load(Ordering::SeqCst)).sum::<usize>();
+        assert_eq!(told(&lists), 1, "eight lists asked: told once");
+        assert_eq!(lists[0].told.load(Ordering::SeqCst), 1, "the first ask's word kept");
+        for list in &lists {
+            let _ = list.ask(&shared, "sioul:task/nothing-here");
+        }
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        assert!(!shared.ties_job.busy());
+        assert_eq!(told(&lists), 1, "made already: nothing told again");
     }
 
     /// Whether a card's rows hold `uri`, tied `how` (`how-<id>`, in the words of the running language).
@@ -4738,6 +5095,8 @@ mod tests {
     #[test]
     fn every_kind_add_makes_from_a_mail_shows_the_mail_in_its_card() {
         sioul_core::config::stand_ins_only();
+        // The ties of this device (links.toml) are one file for every test: one writer at a time.
+        let _people = crate::test_locks::people();
         let shared = Arc::new(Shared::default());
         let pid = std::process::id();
         let id = format!("every-kind-{pid}@example.org");
@@ -4749,7 +5108,7 @@ mod tests {
         vdir::write_item(&agenda.dir.join(format!("{event}.ics")), &text).unwrap();
         let named = |kind: &str| format!("every-kind-{kind}-{pid}");
         // Everything the menu offers on a message: a sender not in your contacts, an attachment.
-        let facts = sioul_core::adding::Facts { sender: true, sender_known: false, attachment: true, address: false };
+        let facts = sioul_core::adding::Facts { sender: true, sender_known: false, attachment: true, ..sioul_core::adding::Facts::default() };
         let mut tied: Vec<(&str, String)> = Vec::new();
         for offer in sioul_core::adding::offers(LinkKind::Mail, &facts) {
             let made = match offer.kind {
@@ -4912,5 +5271,36 @@ mod tests {
         let plan_after = counter.load(Ordering::SeqCst);
         assert!(focus_still_newest(plan_after, counter.load(Ordering::SeqCst)));
         assert!(start < pause && pause < stop, "each answer has a number of its own");
+    }
+
+    /// The tasks' lists go to the window as soon as the plan is published,
+    /// before the upkeeps that write after it (moves, children, supplies,
+    /// the availability's mirrors, closings), which ask a plan of their own
+    /// when they write; the blocks, which the plan shown must already hold,
+    /// before its views; the agenda after the upkeeps, as before. Read from
+    /// the sources, as this order is the first page's wait on a phone.
+    #[test]
+    fn the_tasks_go_to_the_window_before_the_plan_s_upkeeps() {
+        let source = include_str!("work.rs");
+        let from = source.find("fn replan_now(").unwrap();
+        let body = &source[from..from + source[from..].find("\n}\n").unwrap()];
+        let at = |what: &str| body.find(what).unwrap_or_else(|| panic!("{what} not in replan_now"));
+        assert!(at("crate::blocks::upkeep(") < at("let tasks_json ="), "the blocks set right before the views");
+        assert!(at("publish(PlanShown") < at("set_tasks("), "the plan published before the window hears");
+        for upkeep in ["moves::module_upkeep(", "children::upkeep(", "supplies::upkeep(", "mirrors::plan_seen(", "availability_upkeep(", "pairs::module_closing(", "homecard::plan_seen("] {
+            assert!(at("set_tasks(") < at(upkeep), "{upkeep}: after the tasks are sent");
+            assert!(at(upkeep) < at("due.published();"), "{upkeep}: before the re-plan stops being due, as the agenda waits for it");
+        }
+    }
+
+    /// The re-plan's timing line says where its time went, in order, and
+    /// when the tasks' lists were sent: times only (docs/building.md).
+    #[test]
+    fn the_plan_run_s_line_says_its_steps() {
+        let ms = std::time::Duration::from_millis;
+        assert_eq!(
+            plan_run_line([ms(420), ms(130), ms(65), ms(40)], ms(700)),
+            "sioul-perf: plan run: read 420 ms, planned 130 ms, upkeep 65 ms, views 40 ms; the tasks' lists sent 700 ms after the run began"
+        );
     }
 }

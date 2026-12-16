@@ -610,20 +610,30 @@ pub(crate) fn rule_items() -> Vec<sioul_core::wiring::objects::Item> {
     sioul_core::wiring::moments::of_texts(rules::read_logs(&root(), &seal), &Senders::load(&config), &names, now.timestamp().as_millisecond(), now.time_zone())
 }
 
-/// The texts of the last days as the tie index names them
-/// (`ties::TextSource`), so that "Link to…" finds them: whom each is with,
-/// its first words, when. Read from the texts kept (`records`, read on where
-/// the logs grew), a deleted conversation's left out; none while the part
-/// "texts" is off here, or this device holds no key to open them.
-pub(crate) fn tie_sources() -> Vec<sioul_core::ties::TextSource> {
+/// The texts the tie index names (`ties::TextSource`): those of the last
+/// days, so that "Link to…" finds them, and every text something is tied to
+/// (`tied`, the addresses the things' ties name), whatever its age, so that
+/// a task made from a text months ago still says whom it came from: whom
+/// each is with, its first words, when. Read from the texts kept (`records`,
+/// read on where the logs grew), a deleted conversation's left out; none
+/// while the part "texts" is off here, or this device holds no key to open them.
+pub(crate) fn tie_sources(tied: &BTreeSet<String>) -> Vec<sioul_core::ties::TextSource> {
     let Some((here, seal, _)) = sealed() else { return Vec::new() };
     let (texts, _, _) = records(&here, &seal);
     let config = load_config();
     let names: BTreeMap<String, String> = crate::calls::phones_known(&config).into_iter().map(|p| (p.id, p.name)).collect();
     let now = sioul_core::zone::now();
     let now_ms = now.timestamp().as_millisecond();
-    let recent: Vec<Text> = texts.iter().filter(|t| now_ms - t.at <= sioul_core::wiring::moments::TEXT_DAYS * 86_400_000).cloned().collect();
-    sioul_core::wiring::moments::of_texts(recent, &Senders::load(&config), &names, now_ms, now.time_zone())
+    let days = sioul_core::wiring::moments::TEXT_DAYS * 86_400_000;
+    let senders = Senders::load(&config);
+    let recent: Vec<Text> = texts.iter().filter(|t| now_ms - t.at <= days).cloned().collect();
+    let mut items = sioul_core::wiring::moments::of_texts(recent, &senders, &names, now_ms, now.time_zone());
+    // Older ones something is tied to, named as the recent ones are (each read once: those of
+    // the last days and deleted on the phone among them, which `of_texts` leaves out).
+    let named: BTreeSet<String> = items.iter().map(|i| i.address.clone()).collect();
+    let older: Vec<Text> = if tied.is_empty() { Vec::new() } else { texts.iter().filter(|t| !t.print.is_empty() && tied.contains(&t.address()) && !named.contains(&t.address())).cloned().collect() };
+    items.extend(sioul_core::wiring::moments::of_these_texts(older, &senders, &names, now.time_zone()));
+    items
         .into_iter()
         .map(|item| {
             let words = item.fields.get("words").and_then(|w| w.first()).map(|w| w.split_whitespace().collect::<Vec<_>>().join(" ")).unwrap_or_default();
@@ -1870,6 +1880,13 @@ fn here_media(hash: &str) -> bool {
     !hash.is_empty() && media_path(hash).present()
 }
 
+/// Whether a medium's blob is in the sharing's folder here: on a phone,
+/// where every medium it read went (docs/texts.md, "A text is an object":
+/// its Texts page shows them from there).
+fn in_blobs(vault: Option<&Vault>, hash: &str) -> bool {
+    !hash.is_empty() && vault.is_some_and(|(folder, key)| sioul_sync::blobs::path(folder, key, hash).present())
+}
+
 /// The phones' logs as last seen by `fetch_media` (each file's size and
 /// time), and whether media were left for next time: nothing new, nothing done.
 static FETCHED: Mutex<(Vec<(u64, u128)>, bool)> = Mutex::new((Vec::new(), true));
@@ -1991,9 +2008,20 @@ fn open_media(hash: &str, ct: &str) -> Option<PathBuf> {
     if target.present() {
         return Some(target);
     }
-    let (_, seal, _) = sealed()?;
-    let plain = seal.open_bytes(&crate::files::read(&path).ok()?)?;
-    write_whole(&target, &plain).ok()?;
+    let (_, seal, vault) = sealed()?;
+    match crate::files::read(&path).ok().and_then(|bytes| seal.open_bytes(&bytes)) {
+        Some(plain) => write_whole(&target, &plain).ok()?,
+        // On a phone, a medium it read itself, from the sharing's blobs (opened and checked
+        // against its hash, whole or nothing), beside the copy's place, then put there.
+        None if phone() && in_blobs(vault.as_ref(), hash) => {
+            let (folder, key) = vault?;
+            crate::files::create_dir_all(&opened_folder()).ok()?;
+            let fresh = target.with_extension("part");
+            sioul_sync::blobs::get(&folder, &key, hash, &fresh).ok()?;
+            crate::files::rename(&fresh, &target).ok()?;
+        }
+        None => return None,
+    }
     Some(target)
 }
 
@@ -2257,7 +2285,8 @@ pub(crate) fn notices() -> Value {
                 ..sioul_core::notices::Notice::new(sioul_core::notices::Kind::Text, notice_of(newest), "phone")
             };
             let ids: Vec<String> = unread.iter().map(|t| notice_of(t)).collect();
-            Some((newest.at, json!({ "conversation": id, "who": who, "first": first, "when": rules::time_of_day(newest.at, &now), "count": unread.len(), "sent": sent, "late": late, "notice": notice, "ids": ids, "targets": [id] })))
+            // Its newest text's address: the row's Add… and Link to… make things from it (docs/texts.md, "A text is an object").
+            Some((newest.at, json!({ "conversation": id, "address": newest.address(), "who": who, "first": first, "when": rules::time_of_day(newest.at, &now), "count": unread.len(), "sent": sent, "late": late, "notice": notice, "ids": ids, "targets": [id] })))
         })
         .collect();
     list.sort_by(|a, b| b.0.cmp(&a.0));
@@ -2365,7 +2394,8 @@ fn forget_hidden_media(here: &str, seal: &Seal) {
 fn view(query: &str, archived: bool) -> Value {
     let tr = tr();
     let Some((here, seal, _)) = sealed() else { return json!({ "can": false, "said": tr.text("texts-page-off", None), "conversations": [] }) };
-    let Some(phone) = sending_phone() else { return json!({ "can": false, "said": tr.text("texts-page-no-phone", None), "conversations": [] }) };
+    // On a phone, its own texts and the other phones' (docs/texts.md, "A text is an object"): no phone to wait for.
+    let Some(phone) = page_phone(&here) else { return json!({ "can": false, "said": tr.text("texts-page-no-phone", None), "conversations": [] }) };
     let (config, senders) = looks();
     let now = sioul_core::zone::now();
     let name_of = names(senders);
@@ -2452,14 +2482,16 @@ fn with_drafts(conversations: Vec<rules::Conversation>, drafts: &[sioul_core::te
 /// group, attach (Attach offered: the phone said what its carrier takes),
 /// attach_said (else why not)}.
 fn conversation(id: &str) -> Value {
-    let Some((here, seal, _)) = sealed() else { return json!({ "messages": [] }) };
+    let Some((here, seal, vault)) = sealed() else { return json!({ "messages": [] }) };
     let (config, senders) = looks();
     let now = sioul_core::zone::now();
     let name_of = names(senders);
     let phone = sending_phone();
     let shared = phone.as_ref().filter(|p| p.exported > 0).map(|p| p.exported * 1000);
     let region = sioul_core::reach::region(&config);
-    let v = rules::Viewer { now: &now, tr: tr(), region, name_of: &name_of, phone_shared: shared, media_here: &here_media };
+    // On a phone, the media it read itself are in the sharing's blobs, never brought into its own media.
+    let media_here = |hash: &str| here_media(hash) || (self::phone() && in_blobs(vault.as_ref(), hash));
+    let v = rules::Viewer { now: &now, tr: tr(), region, name_of: &name_of, phone_shared: shared, media_here: &media_here };
     let (texts, requests, outcomes) = records(&here, &seal);
     let messages = rules::messages(id, &texts, &requests, &outcomes, &v);
     // A long text still on its way to a phone, its last parts not come: said under the thread.
@@ -2477,7 +2509,9 @@ fn conversation(id: &str) -> Value {
         "messages": messages,
         "on_the_way": on_the_way,
         "drafts": drafts,
-        "can_write": with.len() == 1,
+        // A phone writes its texts in its own messages app (Sioul is not the SMS app there).
+        "can_write": with.len() == 1 && !self::phone(),
+        "on_phone": self::phone(),
         "group": with.len() > 1,
         "attach": attach.is_ok(),
         "attach_said": attach.err().map_or(String::new(), |key| tr().text(key, None)),
@@ -3004,6 +3038,7 @@ pub(crate) fn call(verb: &str, json: &str) -> (String, bool) {
     let text = |key: &str| asked[key].as_str().unwrap_or_default().to_string();
     let (answer, shared) = match verb {
         "view" => (view(&text("query"), asked["archived"].as_bool().unwrap_or(false)), false),
+        "readable" => (json!({ "readable": page_readable() }), false),
         "conversation" => (conversation(&text("id")), false),
         "send" => send(&text("to"), &text("body"), "", &text("phone")),
         // A multimedia message: its media reduced already, each {ct, path} (a file of this device's).
@@ -3160,6 +3195,149 @@ pub(crate) fn texted_since(since_ms: i64) -> Vec<String> {
 /// Whether the Texts page has something to show here: the part on, and a phone that sends.
 pub(crate) fn readable() -> bool {
     sealed().is_some() && sending_phone().is_some()
+}
+
+/// The phone the Texts page says it waits for: the one that sends, on a
+/// computer; on a phone, the phone itself, which waits for nobody (its
+/// "last shared" left unsaid). None on a computer no phone shares with.
+fn page_phone(here: &str) -> Option<sioul_sync::devices::Entry> {
+    if phone() {
+        return Some(sioul_sync::devices::Entry { id: here.to_string(), kind: sioul_sync::devices::PHONE.into(), ..Default::default() });
+    }
+    sending_phone()
+}
+
+/// Whether this device's Texts page reads texts (`readable` on a computer;
+/// on a phone, the part Texts on there): else a phone's links to a
+/// conversation open its own messages app (main.qml's `openTexts`).
+pub(crate) fn page_readable() -> bool {
+    sealed().is_some() && (phone() || sending_phone().is_some())
+}
+
+// ---------------------------------------------------------------- a text as an object
+
+/// A text found by its address (docs/texts.md, "A text is an object"): the
+/// text as this device shows it, its conversation's id, whom it is with as
+/// your address books name them, the other person's number when the
+/// conversation is one whole number (else ""), and the UID of the card that
+/// has it (else "").
+pub(crate) struct Object {
+    pub text: Text,
+    pub conversation: String,
+    pub who: String,
+    pub number: String,
+    pub card: String,
+}
+
+/// The text at `address` (`sioul:text/…`, `Text::address`) among those this
+/// device shows (`records`: a conversation deleted in Sioul is not); also
+/// the newest text of a conversation named by its id ("+33199001234"), so
+/// that Add… on a conversation makes things from its newest text received,
+/// else its newest. None while the part "texts" is off here.
+pub(crate) fn object(address: &str) -> Option<Object> {
+    let (here, seal, _) = sealed()?;
+    let (texts, _, _) = records(&here, &seal);
+    let (config, senders) = looks();
+    object_among(&texts, address, &senders, sioul_core::reach::region(&config))
+}
+
+/// `object`, among `texts` (oldest first, each once).
+fn object_among(texts: &[Text], address: &str, senders: &Senders, region: Option<&'static phones::Region>) -> Option<Object> {
+    let address = address.trim();
+    let text = match address.strip_prefix("sioul:text/") {
+        Some(id) if !id.is_empty() => texts.iter().rev().find(|t| !t.print.is_empty() && t.print.starts_with(id))?,
+        Some(_) => return None,
+        None => {
+            let talk: Vec<&Text> = texts.iter().filter(|t| rules::conversation_id(&t.with) == address).collect();
+            talk.iter().rev().find(|t| t.direction == "in").or_else(|| talk.last()).copied()?
+        }
+    };
+    let name_of = |key: &str| {
+        let judged = senders.judge_number(key);
+        (!judged.card.trim().is_empty()).then_some(judged.card)
+    };
+    let who = text.with.iter().map(|k| name_of(k).unwrap_or_else(|| sioul_core::calls::shown_number(k, region))).collect::<Vec<_>>().join(", ");
+    let number = match text.with.as_slice() {
+        [one] if phones::is_whole(one) => one.clone(),
+        _ => String::new(),
+    };
+    let card = if number.is_empty() { String::new() } else { senders.contacts.cards_of_number(&number).first().and_then(|&i| senders.contacts.card(i)).map(|c| c.uid.trim().to_string()).unwrap_or_default() };
+    Some(Object { conversation: rules::conversation_id(&text.with), text: text.clone(), who, number, card })
+}
+
+/// A text's words on one line, cut at `most` characters on a word: a task's
+/// or an event's title made from it (Add…), a tie's detail.
+pub(crate) fn first_words(body: &str, most: usize) -> String {
+    let line = body.split_whitespace().collect::<Vec<_>>().join(" ");
+    if line.chars().count() <= most {
+        return line;
+    }
+    let cut: String = line.chars().take(most).collect();
+    let cut = cut.rsplit_once(' ').map_or(cut.as_str(), |(head, _)| head).trim_end_matches([',', ';', ':', '.', '-']);
+    format!("{cut}…")
+}
+
+/// A text's card (TextCard.qml; docs/texts.md, "A text is an object"):
+/// {there, address, conversation, title, when, fields: [label, value, …],
+/// words, parts (each said), deleted, number}; {there: false, gone} when
+/// this device no longer shows it.
+pub(crate) fn card(address: &str) -> Value {
+    let Some(o) = object(address) else {
+        return json!({ "there": false, "gone": tr().text("text-card-gone", None) });
+    };
+    let (config, _) = looks();
+    let region = sioul_core::reach::region(&config);
+    let now = sioul_core::zone::now();
+    let t = &o.text;
+    let out = t.direction == "out";
+    let mut fields: Vec<String> = Vec::new();
+    let mut field = |label: &str, value: String| {
+        if !value.trim().is_empty() {
+            fields.push(tr().text(label, None));
+            fields.push(value);
+        }
+    };
+    field(if out { "text-card-to" } else { "text-card-from" }, o.who.clone());
+    // In a group, who wrote it.
+    if t.with.len() > 1 && !out && !t.from.is_empty() {
+        let senders = looks().1;
+        let judged = senders.judge_number(&t.from);
+        field("text-card-writer", if judged.card.trim().is_empty() { sioul_core::calls::shown_number(&t.from, region) } else { judged.card });
+    }
+    let named = !o.who.is_empty() && !o.number.is_empty() && o.who != sioul_core::calls::shown_number(&o.number, region);
+    if named {
+        field("text-card-number", sioul_core::calls::shown_number(&o.number, region));
+    }
+    field("text-card-written", tr().date(&sioul_core::calls::local(t.time(), &now), false));
+    if t.late() > 0 {
+        let mut args = sioul_core::i18n::args();
+        args.set("time", tr().date(&sioul_core::calls::local(t.at, &now), false));
+        args.set("late", rules::late_span(t.late(), tr()));
+        field("text-card-arrived", tr().text("text-card-arrived-late", Some(&args)));
+    }
+    let phone = crate::calls::phones_known(&config).into_iter().find(|p| p.id == t.device).map(|p| p.name.trim().to_string()).filter(|n| !n.is_empty()).unwrap_or_default();
+    field("text-card-phone", phone);
+    let parts: Vec<String> = {
+        let v = rules::Viewer { now: &now, tr: tr(), region, name_of: &|_: &str| None::<String>, phone_shared: None, media_here: &here_media };
+        rules::messages(&o.conversation, std::slice::from_ref(t), &[], &[], &v).into_iter().flat_map(|m| m.parts.into_iter().map(|p| p.said)).collect()
+    };
+    let title = {
+        let mut args = sioul_core::i18n::args();
+        args.set("who", o.who.clone());
+        tr().text(if out { "text-card-title-out" } else { "text-card-title-in" }, Some(&args))
+    };
+    json!({
+        "there": true,
+        "address": t.address(),
+        "conversation": o.conversation,
+        "title": title,
+        "when": tr().date(&sioul_core::calls::local(t.time(), &now), true),
+        "fields": fields,
+        "words": t.body,
+        "parts": parts,
+        "deleted": t.deleted > 0,
+        "number": o.number,
+    })
 }
 
 /// A person's conversation on the Texts page, from their numbers as written:
@@ -4521,5 +4699,55 @@ mod tests {
         assert_eq!(said, [vec![3], vec![4], vec![]]);
         assert_eq!(rules::state_of("", &desk.outcomes()), None, "no request's state");
         assert!(rules::arriving_now(&desk.outcomes().into_iter().map(|o| Outcome { device: "phone".into(), ..o }).collect::<Vec<_>>(), NOW + 5 * MINUTE).is_empty(), "a computer reads none on its way");
+    }
+
+    /// A text is an object (docs/texts.md, "A text is an object"): found by
+    /// its address among the texts shown, or a conversation by its id, which
+    /// gives its newest text received; whom it is with by your address
+    /// books, their number when it is one whole number, the card that has it.
+    #[test]
+    fn a_text_is_found_by_its_address_with_whom_it_is_with() {
+        let france = phones::region_named("FR");
+        let card = sioul_core::contacts::Contact {
+            uid: "noa-1".into(),
+            name: "Noa Linden".into(),
+            phones: vec![sioul_core::contacts::Labeled { label: String::new(), value: "01 99 00 12 34".into() }],
+            ..sioul_core::contacts::Contact::default()
+        };
+        let senders = Senders { contacts: std::sync::Arc::new(sioul_core::porch::Book::of(&[card], france)), ..Senders::default() };
+        let text = |id: &str, at: i64, direction: &str, with: &[&str], body: &str| Text { id: id.into(), at, direction: direction.into(), with: with.iter().map(|w| w.to_string()).collect(), body: body.into(), device: "phone".into(), ..Text::default() };
+        let texts = rules::one_each(
+            vec![
+                text("sms-1@1", NOW - 3 * 60_000, "in", &["+33199001234"], "The parcel waits at the shop until Friday."),
+                text("sms-2@2", NOW - 2 * 60_000, "out", &["+33199001234"], "Thanks, I'll fetch it."),
+                text("sms-3@3", NOW - 60_000, "in", &["+33465710042"], "Rendez-vous lundi à 9 h."),
+                text("sms-4@4", NOW, "in", &["+33199001234", "+33465710042"], "Dinner at eight?"),
+            ],
+            france,
+        );
+        let first = texts[0].address();
+        let o = object_among(&texts, &first, &senders, france).unwrap();
+        assert_eq!((o.text.body.as_str(), o.conversation.as_str(), o.who.as_str(), o.number.as_str(), o.card.as_str()), ("The parcel waits at the shop until Friday.", "+33199001234", "Noa Linden", "+33199001234", "noa-1"));
+        // Nobody's card: their number as you write it, no card.
+        let stranger = object_among(&texts, &texts[2].address(), &senders, france).unwrap();
+        assert_eq!((stranger.who.as_str(), stranger.number.as_str(), stranger.card.as_str()), ("04 65 71 00 42", "+33465710042", ""));
+        // A group: every name, no one number to save.
+        let group = object_among(&texts, &texts[3].address(), &senders, france).unwrap();
+        assert_eq!((group.who.as_str(), group.number.as_str()), ("Noa Linden, 04 65 71 00 42", ""));
+        // A conversation by its id: its newest text received, never the reply after it.
+        assert_eq!(object_among(&texts, "+33199001234", &senders, france).unwrap().text.id, "sms-1@1");
+        // An address nothing here holds, or none at all: nothing.
+        assert!(object_among(&texts, "sioul:text/ffffffffffffffffffffffffffffffff", &senders, france).is_none());
+        assert!(object_among(&texts, "sioul:text/", &senders, france).is_none());
+    }
+
+    /// A task's or an event's title made from a text: its words on one line,
+    /// cut on a word at 80 characters, never in the middle of one.
+    #[test]
+    fn a_text_s_first_words_make_a_title() {
+        assert_eq!(first_words("  The parcel\nwaits at   the shop. ", 80), "The parcel waits at the shop.");
+        assert_eq!(first_words("Can you call the school before Friday about the trip, the form and the money", 40), "Can you call the school before Friday…");
+        assert_eq!(first_words("", 80), "");
+        assert_eq!(first_words("Supercalifragilistic", 5), "Super…");
     }
 }
