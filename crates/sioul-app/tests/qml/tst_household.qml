@@ -39,13 +39,20 @@ Item {
         id: testTheme
     }
 
-    // PDF forms and signatures (main.qml's PdfForms): a scan made a signature, or a picture with no ink.
+    // PDF forms and signatures (main.qml's PdfForms): a scan made a signature, or a picture with no ink,
+    // answered later by its ticket, as PdfForms reads it off the window's thread.
     property var pdfForms: formsStandIn
     QtObject {
         id: formsStandIn
 
+        signal answered(int ticket, string answer)
+        property int next: 0
         function signatureFromFile(url) {
-            return url.indexOf("blank") >= 0 ? JSON.stringify({ error: "signature-no-ink" }) : JSON.stringify({ signature: "data:image/png;base64,iVBORw0KGgo=", width: 120, height: 40 })
+            formsStandIn.next += 1
+            const ticket = formsStandIn.next
+            const answer = url.indexOf("blank") >= 0 ? JSON.stringify({ error: "signature-no-ink" }) : JSON.stringify({ signature: "data:image/png;base64,iVBORw0KGgo=", width: 120, height: 40 })
+            Qt.callLater(() => formsStandIn.answered(ticket, answer))
+            return ticket
         }
         function signatureFromDrawing(picture) {
             return JSON.stringify({ signature: picture, width: 120, height: 40 })
@@ -507,10 +514,12 @@ Item {
             find(personForm.contentItem, "personSave").clicked()
             verify(mock.saved[0].signature === undefined, "untouched: left as it is")
             personForm.edit(me)
-            personForm.signatureMade(formsStandIn.signatureFromFile("file:///stand-in/scan.jpg"))
-            verify(find(personForm.contentItem, "personSignature").visible, "shown before Save")
-            personForm.signatureMade(formsStandIn.signatureFromFile("file:///stand-in/blank.jpg"))
-            compare(personForm.problem, "signature-no-ink")
+            // As the scan's dialog does: a ticket now, the signature when its answer comes.
+            personForm.scanTicket = formsStandIn.signatureFromFile("file:///stand-in/scan.jpg")
+            verify(!find(personForm.contentItem, "personSignature").visible, "not before its answer")
+            tryVerify(() => personForm.scanTicket === 0 && find(personForm.contentItem, "personSignature").visible, 2000, "shown before Save")
+            personForm.scanTicket = formsStandIn.signatureFromFile("file:///stand-in/blank.jpg")
+            tryCompare(personForm, "problem", "signature-no-ink", 2000)
             find(personForm.contentItem, "personSave").clicked()
             compare(mock.saved[1].signature, "data:image/png;base64,iVBORw0KGgo=", "the scan's, the blank one refused")
             personForm.edit(Object.assign({}, me, { details: { phones: [], emails: [], places: [], signature: "data:image/png;base64,iVBORw0KGgo=" } }))

@@ -48,6 +48,20 @@ SafeDialog {
     property bool signatureTouched: false
     // PDF forms and signatures (main.qml's PdfForms; a test's stand-in): what makes a drawing or a scan a signature.
     readonly property var forms: form.window && form.window.pdfForms ? form.window.pdfForms : null
+    // A scan made a signature off the window's thread (pdfforms.rs): its ticket until it answers (0: none).
+    property int scanTicket: 0
+
+    Connections {
+        target: form.forms
+        ignoreUnknownSignals: true
+
+        function onAnswered(ticket, answer) {
+            if (ticket !== form.scanTicket)
+                return
+            form.scanTicket = 0
+            form.signatureMade(answer)
+        }
+    }
 
     // Saved: the person's id.
     signal saved(string id)
@@ -652,6 +666,6 @@ SafeDialog {
 
         fileMode: FileDialog.OpenFile
         nameFilters: [form.sioul.text("signature-pictures") + " (*.png *.jpg *.jpeg *.webp *.bmp *.tif *.tiff *.gif)"]
-        onAccepted: form.signatureMade(form.forms.signatureFromFile(scanPicker.selectedFile.toString()))
+        onAccepted: form.scanTicket = form.forms.signatureFromFile(scanPicker.selectedFile.toString())
     }
 }

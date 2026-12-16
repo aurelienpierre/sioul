@@ -8,7 +8,9 @@
 // the changed ones alone, the copy beside the original, said with Open; the
 // signature in the form's signature field, then at a place of the last page,
 // its sketch shown; a problem said; an XFA form said, with nothing to save;
-// a form chosen first when none is given.
+// a form chosen first when none is given. Every answer comes later, by
+// its ticket, as PdfForms gives it off the window's thread: the card opens
+// empty and fills in by itself; Save waits for the copy's answer.
 // Run by tools/qml-test.sh.
 
 import QtQuick
@@ -39,8 +41,29 @@ Item {
         property bool xfa: false
         property string problem: ""
         property var filled: []
+        // As PdfForms: a ticket now, the answer by `answered` later; held back while `held`.
+        signal answered(int ticket, string answer)
+        property int next: 0
+        property bool held: false
+        property var waiting: []
+        function later(text) {
+            forms.next += 1
+            forms.waiting.push({ ticket: forms.next, text: text })
+            if (!forms.held)
+                Qt.callLater(forms.letGo)
+            return forms.next
+        }
+        function letGo() {
+            const due = forms.waiting
+            forms.waiting = []
+            for (const one of due)
+                forms.answered(one.ticket, one.text)
+        }
         // Made up: no real form nor person.
         function form(file) {
+            return forms.later(forms.read())
+        }
+        function read() {
             if (forms.xfa)
                 return JSON.stringify({ name: "Xfa.pdf", pages: [{ number: 1, width: 210, height: 297 }], fields: [], xfa: "pdf-form-xfa-only", fillable: false, beside: true, copy_name: "Xfa – filled.pdf", signers: [] })
             return JSON.stringify({
@@ -59,11 +82,11 @@ Item {
         function fill(file, values, signature, flatten, target) {
             forms.filled.push({ file: file, values: JSON.parse(values), signature: signature === "" ? null : JSON.parse(signature), flatten: flatten, target: target })
             if (forms.problem !== "")
-                return JSON.stringify({ error: forms.problem })
-            return JSON.stringify({ copy: "/stand-in/Demande – filled.pdf", url: "file:///stand-in/Demande%20%E2%80%93%20filled.pdf", name: "Demande – filled.pdf" })
+                return forms.later(JSON.stringify({ error: forms.problem }))
+            return forms.later(JSON.stringify({ copy: "/stand-in/Demande – filled.pdf", url: "file:///stand-in/Demande%20%E2%80%93%20filled.pdf", name: "Demande – filled.pdf" }))
         }
         function signatureOf(person) {
-            return ""
+            return forms.later("")
         }
     }
 
@@ -111,6 +134,8 @@ Item {
             forms.xfa = false
             forms.problem = ""
             forms.filled = []
+            forms.held = false
+            forms.waiting = []
             root.opened = []
         }
 
@@ -121,7 +146,7 @@ Item {
         // Each kind by its label; a text typed, a box ticked, a button chosen, two of a list: the changes alone sent once.
         function test_a_form_filled_and_its_copy_saved_beside_it() {
             card.begin("/stand-in/Demande.pdf")
-            tryVerify(() => card.opened, 2000)
+            tryVerify(() => card.opened && !card.reading, 2000)
             waitForRendering(card.contentItem)
             const name = find(card.contentItem, "pdfText:identity.name")
             verify(name !== null && name.visible, "the text, by its label")
@@ -143,6 +168,7 @@ Item {
             }
             find(card.contentItem, "pdfSave").clicked()
             compare(forms.filled.length, 1)
+            tryVerify(() => !card.saving, 2000)
             const sent = forms.filled[0]
             compare(sent.file, "/stand-in/Demande.pdf")
             compare(JSON.stringify(sent.values), JSON.stringify({ "identity.name": "Alix Exemplaire", agree: true, civility: "Madame", colours: ["Rouge", "Bleu"] }))
@@ -156,7 +182,7 @@ Item {
         // Signed in the form's signature field, then at a place of the last page, its sketch shown.
         function test_a_form_signed_in_its_field_or_at_a_place() {
             card.begin("/stand-in/Demande.pdf")
-            tryVerify(() => card.opened, 2000)
+            tryVerify(() => card.opened && !card.reading, 2000)
             waitForRendering(card.contentItem)
             verify(!find(card.contentItem, "pdfNoSignature").visible, "a signature is kept")
             const sign = find(card.contentItem, "pdfSign")
@@ -166,6 +192,7 @@ Item {
             compare(card.where, "field:signature", "the form's own signature field first")
             find(card.contentItem, "pdfSave").clicked()
             compare(JSON.stringify(forms.filled[0].signature), JSON.stringify({ person: "me", field: "signature" }))
+            tryVerify(() => !card.saving, 2000)
             card.where = "place"
             waitForRendering(card.contentItem)
             verify(find(card.contentItem, "pdfSketch").visible, "the page's sketch, to drag the signature on")
@@ -182,19 +209,53 @@ Item {
         // What the backend refuses is said; an XFA form is said, nothing to save.
         function test_a_problem_and_an_xfa_form_are_said() {
             card.begin("/stand-in/Demande.pdf")
-            tryVerify(() => card.opened, 2000)
+            tryVerify(() => card.opened && !card.reading, 2000)
             forms.problem = "pdf-form-too-long"
             find(card.contentItem, "pdfSave").clicked()
+            tryVerify(() => !card.saving, 2000)
             const problem = find(card.contentItem, "pdfFormProblem")
             verify(problem.visible && problem.text === "pdf-form-too-long", problem.text)
             card.close()
             forms.xfa = true
             card.begin("/stand-in/Xfa.pdf")
-            tryVerify(() => card.opened, 2000)
+            tryVerify(() => card.opened && !card.reading, 2000)
             waitForRendering(card.contentItem)
             const said = find(card.contentItem, "pdfFormXfa")
             verify(said.visible && said.text === "pdf-form-xfa-only")
             verify(!find(card.contentItem, "pdfSave").visible && !find(card.contentItem, "pdfSaveAs").visible, "nothing to save")
+        }
+
+        // Nothing waits on the window's thread: the card opens empty while the form is read, fills in by
+        // itself when its answer comes; Save waits for the copy's answer, said then; an answer asked for
+        // another form is dropped.
+        function test_the_card_fills_in_when_the_answers_come() {
+            forms.held = true
+            card.begin("/stand-in/Demande.pdf")
+            tryVerify(() => card.opened, 2000)
+            waitForRendering(card.contentItem)
+            verify(card.reading, "the form asked, not read yet")
+            compare(find(card.contentItem, "pdfText:identity.name"), null, "nothing of it shown yet")
+            verify(!find(card.contentItem, "pdfSave").visible && !find(card.contentItem, "pdfSign").visible, "nothing to save nor sign yet")
+            forms.letGo()
+            tryVerify(() => !card.reading, 2000)
+            waitForRendering(card.contentItem)
+            verify(find(card.contentItem, "pdfText:identity.name").visible, "filled in by itself")
+            find(card.contentItem, "pdfSave").clicked()
+            verify(card.saving && !find(card.contentItem, "pdfSave").enabled, "Save waits for the copy")
+            find(card.contentItem, "pdfSave").clicked()
+            compare(forms.filled.length, 1, "asked once")
+            verify(!find(card.contentItem, "pdfFormSaved").visible, "not said before it is written")
+            forms.letGo()
+            tryVerify(() => find(card.contentItem, "pdfFormSaved").visible, 2000)
+            // Another form begun while the first's answer waits: that answer is dropped.
+            card.begin("/stand-in/Demande.pdf")
+            const stale = card.formTicket
+            forms.xfa = true
+            card.begin("/stand-in/Xfa.pdf")
+            verify(card.formTicket !== stale)
+            forms.letGo()
+            tryVerify(() => !card.reading, 2000)
+            compare(card.form.name, "Xfa.pdf", "the newest form's answer alone")
         }
     }
 }

@@ -12,6 +12,11 @@
 // beside the original under a free name ("Form – filled.pdf"), or where
 // "Save as…" says, never over the original; flattened on request. An XFA
 // form says plainly that it cannot be filled here.
+//
+// Nothing is read or written on the window's thread (pdfforms.rs): the
+// card opens at once, empty, and fills in when the form's answer comes;
+// the signature's picture and the copy written come back the same way,
+// each by its ticket (PdfForms' `answered`).
 
 pragma ComponentBehavior: Bound
 
@@ -49,9 +54,40 @@ SafeDialog {
     property real signWidth: 50
     readonly property bool wide: card.width >= 900
     readonly property var signatureFields: card.form.fields.filter(f => f.kind === "signature" && !f.read_only)
-    readonly property string signerPicture: card.signing && card.forms ? card.forms.signatureOf(card.signer) : ""
+    // The signer's kept picture, as its answer came ("" for none, or not signing).
+    property string signerPicture: ""
+    // The tickets of what was asked of PdfForms and not answered yet (0: none).
+    property int formTicket: 0
+    property int signerTicket: 0
+    property int saveTicket: 0
+    // The form asked, not read yet: the card shows nothing of it until it comes.
+    readonly property bool reading: card.formTicket !== 0
+    // The copy asked, not written yet: Save waits for it.
+    readonly property bool saving: card.saveTicket !== 0
 
-    // A form to fill: read, or chosen first when none is given.
+    onSigningChanged: card.askSigner()
+    onSignerChanged: card.askSigner()
+
+    // Each answer by its ticket (pdfforms.rs): one that no longer waits is dropped.
+    Connections {
+        target: card.forms
+        ignoreUnknownSignals: true
+
+        function onAnswered(ticket, answer) {
+            if (ticket === card.formTicket) {
+                card.formTicket = 0
+                card.took(answer)
+            } else if (ticket === card.saveTicket) {
+                card.saveTicket = 0
+                card.saidSaved(answer)
+            } else if (ticket === card.signerTicket) {
+                card.signerTicket = 0
+                card.signerPicture = answer || ""
+            }
+        }
+    }
+
+    // A form to fill: asked, the card open at once and filled in when it comes; or chosen first when none is given.
     function begin(file) {
         card.problem = ""
         card.saved = ""
@@ -62,10 +98,18 @@ SafeDialog {
         }
         card.file = file
         card.values = {}
-        const read = JSON.parse((card.forms ? card.forms.form(file) : "") || "{}")
+        card.signing = false
+        card.saveTicket = 0
+        card.form = { fields: [], pages: [], signers: [], fillable: false }
+        card.formTicket = card.forms ? card.forms.form(file) : 0
+        card.open()
+    }
+
+    // The form's answer: its fields, its signers, where to sign first.
+    function took(answer) {
+        const read = JSON.parse(answer || "{}")
         card.form = read.error ? { fields: [], pages: [], signers: [], fillable: false } : read
         card.problem = read.error || ""
-        card.signing = false
         card.signer = (card.form.signers || []).length > 0 ? card.form.signers[0].id : "me"
         card.where = card.signatureFields.length > 0 ? "field:" + card.signatureFields[0].name : "place"
         // At a place: the last page, its bottom right, 50 mm wide.
@@ -75,7 +119,16 @@ SafeDialog {
         card.signWidth = 50
         card.signX = Math.max(0, last.width - 75)
         card.signY = Math.max(0, last.height - 55)
-        card.open()
+    }
+
+    // The signer's picture asked again (signing, or whose, changed).
+    function askSigner() {
+        if (!card.signing || !card.forms) {
+            card.signerTicket = 0
+            card.signerPicture = ""
+            return
+        }
+        card.signerTicket = card.forms.signatureOf(card.signer)
     }
 
     // A field's value changed here.
@@ -101,9 +154,14 @@ SafeDialog {
 
     // The copy written: beside the original ("" target), or where Save as said.
     function save(target) {
-        if (!card.forms)
+        if (!card.forms || card.saving || card.reading)
             return
-        const answer = JSON.parse(card.forms.fill(card.file, JSON.stringify(card.values), card.signature(), flattenBox.checked, target || "") || "{}")
+        card.saveTicket = card.forms.fill(card.file, JSON.stringify(card.values), card.signature(), flattenBox.checked, target || "")
+    }
+
+    // The copy's answer: where it went, or what went wrong.
+    function saidSaved(text) {
+        const answer = JSON.parse(text || "{}")
         if (answer.error) {
             card.problem = answer.error
             card.saved = ""
@@ -507,12 +565,14 @@ SafeDialog {
                 Button {
                     objectName: "pdfSaveAs"
                     visible: card.form.fillable !== false
+                    enabled: !card.saving
                     text: card.sioul.text("pdf-form-save-as")
                     onClicked: saver.open()
                 }
                 Button {
                     objectName: "pdfSave"
                     visible: card.form.fillable !== false && card.form.beside === true
+                    enabled: !card.saving
                     highlighted: true
                     icon.name: "document-save"
                     icon.color: card.theme.text

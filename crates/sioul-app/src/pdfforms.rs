@@ -17,6 +17,18 @@
 //!   to the ink); kept with the person's details when their form is saved.
 //!   A picture of a signature is no electronic signature in the legal sense:
 //!   the window's words never say it is.
+//!
+//! **Nothing here touches a file on the window's thread** (the rule of
+//! 15 December 2026, docs/architecture.md, "Threads and I/O"). What reads a
+//! file (a form, a person's signature, a scan) is a job on this object's
+//! reading thread, and the copy is written on its writing thread: each
+//! invokable gives a ticket at once, and the answer comes by `answered`
+//! (ticket, answer). Whether a PDF holds a form (`has_form`, asked by every
+//! card that shows a PDF) is answered from what was found last, by the
+//! file's size and time, and looked at again on a thread of its own, which
+//! reads the file only when one of them changed and says by `form_known`
+//! when the answer changed. Only `signature_from_drawing` answers at once:
+//! the pad's picture is in its words, no file read.
 
 #[cxx_qt::bridge]
 pub mod qobject {
@@ -33,69 +45,235 @@ pub mod qobject {
         #[qml_element]
         type PdfForms = super::PdfFormsRust;
 
-        /// A form's fields, pages and what it is, as JSON (`form_json`); {"error"} when it cannot be read.
+        /// A form's fields, pages and what it is, read off the window's
+        /// thread: a ticket now, the JSON (`form_json`; {"error"} when it
+        /// cannot be read) by `answered`.
         #[qinvokable]
-        fn form(self: &PdfForms, file: &QString) -> QString;
+        fn form(self: &PdfForms, file: &QString) -> i32;
 
-        /// Whether a PDF holds a form to fill (or an XFA form, to say why it cannot be).
+        /// Whether a PDF holds a form to fill (or an XFA form, to say why it
+        /// cannot be), as last found: false until known. The file is looked
+        /// at again off the window's thread, and `form_known` says a changed answer.
         #[qinvokable]
         fn has_form(self: &PdfForms, file: &QString) -> bool;
 
-        /// The form filled and its copy written (`fill_json`): {"copy", "url", "name"} or {"error"}.
+        /// The form filled and its copy written on the writing thread: a
+        /// ticket now, {"copy", "url", "name"} or {"error"} (`fill_json`) by `answered`.
         #[qinvokable]
-        fn fill(self: &PdfForms, file: &QString, values: &QString, signature: &QString, flatten: bool, target: &QString) -> QString;
+        fn fill(self: &PdfForms, file: &QString, values: &QString, signature: &QString, flatten: bool, target: &QString) -> i32;
 
-        /// A person's kept signature as a data URL; "" for none.
+        /// A person's kept signature, read off the window's thread: a ticket
+        /// now, its data URL ("" for none) by `answered`.
         #[qinvokable]
-        fn signature_of(self: &PdfForms, person: &QString) -> QString;
+        fn signature_of(self: &PdfForms, person: &QString) -> i32;
 
         /// The pad's drawing made a signature: {"signature", "width", "height"} or {"error"}.
+        /// At once: the picture is in its words, no file read.
         #[qinvokable]
         fn signature_from_drawing(self: &PdfForms, data_url: &QString) -> QString;
 
-        /// A scan or a photo made a signature, its paper transparent: {"signature", "width", "height"} or {"error"}.
+        /// A scan or a photo made a signature, its paper transparent, read
+        /// off the window's thread: a ticket now, {"signature", "width",
+        /// "height"} or {"error"} by `answered`.
         #[qinvokable]
-        fn signature_from_file(self: &PdfForms, file: &QString) -> QString;
+        fn signature_from_file(self: &PdfForms, file: &QString) -> i32;
     }
+
+    #[auto_cxx_name]
+    // SAFETY: CXX-Qt makes both sides of these signals from this declaration.
+    unsafe extern "RustQt" {
+        /// What was asked under `ticket`, answered.
+        #[qsignal]
+        fn answered(self: Pin<&mut PdfForms>, ticket: i32, answer: QString);
+
+        /// Whether `file` holds a form, found changed since `has_form` last said it.
+        #[qsignal]
+        fn form_known(self: Pin<&mut PdfForms>, file: QString, has: bool);
+    }
+
+    impl cxx_qt::Threading for PdfForms {}
 }
 
 use crate::backend::{say, tr};
+use cxx_qt::{CxxQtType as _, Threading as _};
 use serde_json::{Value, json};
 use sioul_core::pdfform::{self, Fill, Given, Problem, SignAt, Signing, Xfa};
 use sioul_core::persons::{ME, Persons};
 use sioul_core::signature::{self, Rgba, Signature};
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicI32, Ordering};
+use std::sync::{Arc, Mutex, PoisonError, mpsc};
 
 #[allow(unused_imports)]
 use crate::files::Probe as _;
 
+/// The way back to the window's thread, for this object's answers.
+type Qt = cxx_qt::CxxQtThread<qobject::PdfForms>;
+
+/// A job: its ticket, and what makes its answer.
+type Job = (i32, Box<dyn FnOnce() -> String + Send>);
+
+/// What was found of one PDF: its size and time when looked at, and whether it holds a form.
+#[derive(Clone, Debug, PartialEq)]
+struct Known {
+    stamp: Option<(u64, Option<std::time::SystemTime>)>,
+    has: bool,
+}
+
+/// What `has_form` found, by file: kept small (`KNOWN_AT_MOST`).
+type Found = Arc<Mutex<HashMap<String, Known>>>;
+
+/// The most PDFs whose answer is kept; past it, all are looked at afresh.
+const KNOWN_AT_MOST: usize = 256;
+
+/// Where this object's jobs go: its reading thread, its writing thread, and
+/// the thread that looks whether a PDF holds a form. Made at the first ask.
+#[derive(Clone)]
+struct Queues {
+    reads: mpsc::Sender<Job>,
+    writes: mpsc::Sender<Job>,
+    looks: mpsc::Sender<String>,
+}
+
 #[derive(Default)]
-pub struct PdfFormsRust;
+pub struct PdfFormsRust {
+    /// The ticket of the next job.
+    next: AtomicI32,
+    queues: Mutex<Option<Queues>>,
+    found: Found,
+}
 
 impl qobject::PdfForms {
-    fn form(&self, file: &cxx_qt_lib::QString) -> cxx_qt_lib::QString {
-        cxx_qt_lib::QString::from(&form_json(&file.to_string()))
+    fn form(&self, file: &cxx_qt_lib::QString) -> i32 {
+        let url = file.to_string();
+        self.read(move || form_json(&url))
     }
 
     fn has_form(&self, file: &cxx_qt_lib::QString) -> bool {
-        has_form(&file.to_string())
+        let url = file.to_string();
+        if url.is_empty() {
+            return false;
+        }
+        let has = self.rust().found.lock().unwrap_or_else(PoisonError::into_inner).get(&url).is_some_and(|k| k.has);
+        let _ = self.queues().looks.send(url);
+        has
     }
 
-    fn fill(&self, file: &cxx_qt_lib::QString, values: &cxx_qt_lib::QString, signature: &cxx_qt_lib::QString, flatten: bool, target: &cxx_qt_lib::QString) -> cxx_qt_lib::QString {
-        cxx_qt_lib::QString::from(&fill_json(&file.to_string(), &values.to_string(), &signature.to_string(), flatten, &target.to_string()))
+    fn fill(&self, file: &cxx_qt_lib::QString, values: &cxx_qt_lib::QString, signature: &cxx_qt_lib::QString, flatten: bool, target: &cxx_qt_lib::QString) -> i32 {
+        let (url, values, signature, target) = (file.to_string(), values.to_string(), signature.to_string(), target.to_string());
+        self.write(move || fill_json(&url, &values, &signature, flatten, &target))
     }
 
-    fn signature_of(&self, person: &cxx_qt_lib::QString) -> cxx_qt_lib::QString {
-        cxx_qt_lib::QString::from(&signature_of(&person.to_string()))
+    fn signature_of(&self, person: &cxx_qt_lib::QString) -> i32 {
+        let person = person.to_string();
+        self.read(move || signature_of(&person))
     }
 
     fn signature_from_drawing(&self, data_url: &cxx_qt_lib::QString) -> cxx_qt_lib::QString {
         cxx_qt_lib::QString::from(&said_signature(Signature::from_data_url(&data_url.to_string())).to_string())
     }
 
-    fn signature_from_file(&self, file: &cxx_qt_lib::QString) -> cxx_qt_lib::QString {
-        cxx_qt_lib::QString::from(&signature_from_file(&file.to_string()).to_string())
+    fn signature_from_file(&self, file: &cxx_qt_lib::QString) -> i32 {
+        let url = file.to_string();
+        self.read(move || signature_from_file(&url).to_string())
     }
+
+    /// A job for the reading thread; its ticket.
+    fn read(&self, work: impl FnOnce() -> String + Send + 'static) -> i32 {
+        let ticket = self.ticket();
+        let _ = self.queues().reads.send((ticket, Box::new(work)));
+        ticket
+    }
+
+    /// A job for the writing thread; its ticket.
+    fn write(&self, work: impl FnOnce() -> String + Send + 'static) -> i32 {
+        let ticket = self.ticket();
+        let _ = self.queues().writes.send((ticket, Box::new(work)));
+        ticket
+    }
+
+    fn ticket(&self) -> i32 {
+        self.rust().next.fetch_add(1, Ordering::Relaxed) + 1
+    }
+
+    /// This object's queues, its three threads started at the first ask.
+    fn queues(&self) -> Queues {
+        let mut held = self.rust().queues.lock().unwrap_or_else(PoisonError::into_inner);
+        held.get_or_insert_with(|| {
+            let qt = self.qt_thread();
+            let (reads, read_jobs) = mpsc::channel::<Job>();
+            let (writes, write_jobs) = mpsc::channel::<Job>();
+            let (looks, asked) = mpsc::channel::<String>();
+            let to = qt.clone();
+            crate::spawn_named("pdf-forms read", move || answering(&to, &read_jobs));
+            let to = qt.clone();
+            crate::spawn_named("pdf-forms write", move || answering(&to, &write_jobs));
+            let found = Arc::clone(&self.rust().found);
+            crate::spawn_named("pdf-forms look", move || looking(&qt, &found, &asked));
+            Queues { reads, writes, looks }
+        })
+        .clone()
+    }
+}
+
+/// A thread's jobs made in turn, each answer handed to the window by
+/// `answered`; it ends with its object. A job that panics answers "".
+fn answering(qt: &Qt, jobs: &mpsc::Receiver<Job>) {
+    while let Ok((ticket, work)) = jobs.recv() {
+        let answer = std::panic::catch_unwind(std::panic::AssertUnwindSafe(work)).unwrap_or_default();
+        if qt.queue(move |mut forms| forms.as_mut().answered(ticket, cxx_qt_lib::QString::from(&answer))).is_err() {
+            return;
+        }
+    }
+}
+
+/// The looks asked by `has_form`, each file once however often a card asked
+/// it meanwhile; a changed answer said by `form_known`.
+fn looking(qt: &Qt, found: &Found, asked: &mpsc::Receiver<String>) {
+    while let Ok(first) = asked.recv() {
+        let mut files = vec![first];
+        while let Ok(more) = asked.try_recv() {
+            if !files.contains(&more) {
+                files.push(more);
+            }
+        }
+        for url in files {
+            let Some(has) = look(found, &url, stamp_of, form_in) else { continue };
+            if qt.queue(move |mut forms| forms.as_mut().form_known(cxx_qt_lib::QString::from(&url), has)).is_err() {
+                return;
+            }
+        }
+    }
+}
+
+/// `url` looked at again: its stamp taken (`stamp`), the file read
+/// (`read`) only when the stamp changed since, or the first time. Some(the
+/// answer) when it changed from what `has_form` said before (false while
+/// unknown).
+fn look(found: &Mutex<HashMap<String, Known>>, url: &str, stamp: impl Fn(&str) -> Option<(u64, Option<std::time::SystemTime>)>, read: impl Fn(&str) -> bool) -> Option<bool> {
+    let stamp = stamp(url);
+    let before = found.lock().unwrap_or_else(PoisonError::into_inner).get(url).cloned();
+    if before.as_ref().is_some_and(|k| k.stamp == stamp) {
+        return None;
+    }
+    let has = stamp.is_some() && read(url);
+    let mut held = found.lock().unwrap_or_else(PoisonError::into_inner);
+    if held.len() >= KNOWN_AT_MOST && !held.contains_key(url) {
+        held.clear();
+    }
+    held.insert(url.to_string(), Known { stamp, has });
+    (has != before.is_some_and(|k| k.has)).then_some(has)
+}
+
+/// A local PDF's size and time; None for a phone's document, another kind of file, or none there.
+fn stamp_of(url: &str) -> Option<(u64, Option<std::time::SystemTime>)> {
+    let path = local_file(url)?;
+    if !path.to_string_lossy().to_lowercase().ends_with(".pdf") {
+        return None;
+    }
+    let meta = crate::files::metadata(&path).ok()?;
+    Some((meta.len(), meta.modified().ok()))
 }
 
 /// A problem with a form, in the person's words.
@@ -132,8 +310,9 @@ fn local_file(url: &str) -> Option<PathBuf> {
     }
 }
 
-/// Whether a PDF holds a form (or an XFA form): what offers "Fill the form…".
-pub(crate) fn has_form(url: &str) -> bool {
+/// Whether a PDF holds a form (or an XFA form): what offers "Fill the
+/// form…". It reads the whole file: never on the window's thread (`look`).
+pub(crate) fn form_in(url: &str) -> bool {
     let Some(path) = local_file(url) else { return false };
     if !path.to_string_lossy().to_lowercase().ends_with(".pdf") {
         return false;
@@ -373,7 +552,7 @@ mod tests {
         let file = own.root.join("Demande.pdf");
         std::fs::write(&file, pdfform::sample::form()).unwrap();
         let url = crate::backend::file_url(&file);
-        assert!(has_form(&url) && has_form(&file.display().to_string()));
+        assert!(form_in(&url) && form_in(&file.display().to_string()));
         let form: Value = serde_json::from_str(&form_json(&url)).unwrap();
         assert_eq!(form["fields"].as_array().unwrap().len(), 10, "{form}");
         assert_eq!(form["fields"][0]["label"], "Nom de naissance");
@@ -445,5 +624,63 @@ mod tests {
         let copy = signed["copy"].as_str().unwrap_or_else(|| panic!("{signed}"));
         let doc = std::fs::read(copy).unwrap();
         assert!(doc.windows(6).any(|w| w == b"/SMask"), "the picture and its soft mask in the copy");
+    }
+
+    /// Whether a PDF holds a form is read once per size and time: asked
+    /// again unchanged, the file is not read; changed, it is read again and
+    /// a changed answer said; "no form" the first time is not said (the
+    /// card shows nothing until it knows). Past `KNOWN_AT_MOST` files, all
+    /// are looked at afresh.
+    #[test]
+    fn a_pdf_is_read_for_its_form_once_per_size_and_time() {
+        use std::cell::Cell;
+        let found: Mutex<HashMap<String, Known>> = Mutex::new(HashMap::new());
+        let stamp = Cell::new(Some((10_u64, None::<std::time::SystemTime>)));
+        let holds = Cell::new(true);
+        let reads = Cell::new(0);
+        let look_at = |url: &str| {
+            look(&found, url, |_| stamp.get(), |_| {
+                reads.set(reads.get() + 1);
+                holds.get()
+            })
+        };
+        assert_eq!(look_at("/a.pdf"), Some(true), "a form: said");
+        assert_eq!((look_at("/a.pdf"), reads.get()), (None, 1), "unchanged: not read again");
+        stamp.set(Some((12, None)));
+        holds.set(false);
+        assert_eq!((look_at("/a.pdf"), reads.get()), (Some(false), 2), "changed: read again, said");
+        assert_eq!(look_at("/b.pdf"), None, "no form the first time: nothing to say");
+        stamp.set(None);
+        assert_eq!((look_at("/gone.pdf"), reads.get()), (None, 3), "no file there: never read");
+        stamp.set(Some((1, None)));
+        for n in 0..=KNOWN_AT_MOST {
+            look_at(&format!("/many/{n}.pdf"));
+        }
+        assert!(found.lock().unwrap().len() <= KNOWN_AT_MOST, "kept small");
+    }
+
+    /// Nothing of PdfForms touches a file on the window's thread (the rule
+    /// of 15 December 2026): its invokables hand their work to a thread of
+    /// the object's own and give a ticket, `has_form` answers from what was
+    /// found; the files are read by the functions those threads run. Read
+    /// from the source.
+    #[test]
+    fn pdf_forms_touch_no_file_on_the_window_s_thread() {
+        let code = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/pdfforms.rs")).unwrap();
+        let invokables = code.split("impl qobject::PdfForms {").nth(1).unwrap().split("\n}\n").next().unwrap();
+        for io in ["files::", "std::fs", "chosen::take", "chosen::save", "Persons::load", "bytes_of(", "form_in(", "stamp_of("] {
+            assert!(!invokables.contains(io), "{io} on the window's thread");
+        }
+        let body = |name: &str| invokables.split(&format!("    fn {name}(")).nth(1).unwrap().split("\n    }\n").next().unwrap().to_string();
+        for (name, way) in [("form", "self.read(move || form_json("), ("signature_of", "self.read(move || signature_of("), ("signature_from_file", "self.read(move || signature_from_file("), ("fill", "self.write(move || fill_json(")] {
+            assert!(body(name).contains(way), "{name} goes through {way}");
+        }
+        let has = body("has_form");
+        assert!(has.contains(".found.lock()") && has.contains(".looks.send("), "answered from what was found, looked at elsewhere");
+        let looking = code.split("fn looking(").nth(1).unwrap().split("\n}\n").next().unwrap();
+        assert!(looking.contains("look(found, &url, stamp_of, form_in)"), "the file read on the looking thread");
+        assert_eq!(invokables.matches("crate::spawn_named(\"pdf-forms ").count(), 3, "three threads of its own");
+        // What makes a drawing a signature reads no file: it stays at once.
+        assert!(!body("signature_from_drawing").contains("self.read("));
     }
 }
