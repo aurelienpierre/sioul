@@ -63,7 +63,7 @@ fn every_test_that_writes_persons_or_ties_holds_its_lock() {
     const MARKS: [&str; 7] = ["LocalLinks::change(", "LocalLinks::add_all(", "persons::change(", "undo_remove(", "tie_role(", "tie_written(", "persons::remove("];
     let unlocked: Vec<String> = tests_in_sources()
         .into_iter()
-        .filter(|(_, name, body)| name != "every_test_that_writes_persons_or_ties_holds_its_lock" && MARKS.iter().any(|m| body.contains(m)) && !body.contains("test_locks::people()") && !body.contains("OwnSetup::new("))
+        .filter(|(file, _, body)| !file.ends_with("test_locks_tests.rs") && MARKS.iter().any(|m| body.contains(m)) && !body.contains("test_locks::people()") && !body.contains("OwnSetup::new("))
         .map(|(file, name, _)| format!("{file}: {name}"))
         .collect();
     assert!(unlocked.is_empty(), "these tests write the persons or the ties without test_locks::people(): {unlocked:?}");
