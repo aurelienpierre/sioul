@@ -2320,9 +2320,16 @@ pub(crate) mod tests {
         sioul_core::config::stand_ins_only();
         let calendar = vdir::create(Kind::Calendars, vdir::LOCAL, "Card file", None, &["VEVENT"]).unwrap();
         let (now, zone) = (Zoned::now(), TimeZone::system());
-        // A hundred days ahead: never the first thing of another test's tomorrow.
-        let tomorrow = now.date().checked_add(jiff::Span::new().days(100)).unwrap();
         let at = |date: jiff::civil::Date, hour: i8| date.at(hour, 0, 0, 0).to_zoned(zone.clone()).unwrap();
+        let days = |date: jiff::civil::Date, n: i64| date.checked_add(jiff::Span::new().days(n)).unwrap();
+        // A hundred days ahead: never the first thing of another test's tomorrow. Its five days on
+        // one clock: the series is written in UTC, so across a change to or from summer time its
+        // times move an hour on the local clock, and the time asked (9:00 here) is no time of it
+        // (the test failed on 16 December 2026, a hundred days before the change of 28 March 2027).
+        let mut tomorrow = days(now.date(), 100);
+        while at(tomorrow, 9).offset() != at(days(tomorrow, 5), 9).offset() {
+            tomorrow = days(tomorrow, 7);
+        }
         let utc = |z: Zoned| z.with_time_zone(TimeZone::UTC).strftime("%Y%m%dT%H%M%SZ").to_string();
         let file = calendar.dir.join("card-weekly.ics");
         std::fs::write(&file, format!("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:card-weekly\r\nDTSTART:{}\r\nDTEND:{}\r\nRRULE:FREQ=DAILY;COUNT=5\r\nSUMMARY:Card standup\r\nLOCATION:Room 2\r\nCATEGORIES:Admin,visio\r\nDESCRIPTION:Bring the notes.\r\nX-SIOUL-BEFORE:10\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n", utc(at(tomorrow, 9)), utc(at(tomorrow, 10)))).unwrap();
