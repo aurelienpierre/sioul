@@ -688,7 +688,7 @@ impl Kept {
                 let walked = listing.walk_of_notes().unwrap_or_else(|| Vault::walk(root));
                 self.stamped += walked.files.len() + walked.folders.len();
                 self.stamping += began.elapsed();
-                self.walked = Some((Instant::now(), root.clone(), Arc::new(walked.clone())));
+                self.walked = Some((Instant::now(), root.to_path_buf(), Arc::new(walked.clone())));
                 self.listing = Some((Instant::now(), Arc::new(listing)));
                 refreshed.files += self.apply_walk(walked, whole, &named);
             } else if let Some(walked) = handed {
