@@ -3708,11 +3708,12 @@ fn mirror_sealed(folder: &Path, own: &str, key: &[u8; 32]) -> usize {
     let Ok(Some(login)) = server_login(&state, &load_config()) else { return 0 };
     // A metered or slow connection: a large one at most every ten minutes, as the sending does.
     let pulled = sioul_sync::remote::sealed_step(&memory, folder, own, &login, key, now, frugal_now());
-    if cfg!(target_os = "android") && (pulled.fetched + pulled.held + pulled.paced + pulled.let_go > 0 || pulled.listed_bytes > 0 || pulled.problem.is_some()) {
+    if cfg!(target_os = "android") && (pulled.fetched + pulled.held + pulled.paced + pulled.let_go + pulled.same_broken > 0 || pulled.listed_bytes + pulled.discarded > 0 || pulled.problem.is_some()) {
         let code = pulled.problem.as_deref().map(|p| format!("; {}", p.split(':').next().unwrap_or_default())).unwrap_or_default();
         let failed = if pulled.listing_failed { "; blobs listing failed" } else { "" };
         // How many still wait: a backlog coming down tells itself from the same files fetched again.
-        eprintln!("sioul: sharing: sealed files: {} fetched ({} bytes), {} still waited for, {} did not open whole, {} left for later on this connection; listed {} ({} bytes read); let go of {} ({} bytes){failed}{code}", pulled.fetched, pulled.bytes, pulled.still, pulled.held, pulled.paced, pulled.listed, pulled.listed_bytes, pulled.let_go, pulled.freed);
+        // What came and was not kept, and those whose broken copy there is unchanged (not downloaded again).
+        eprintln!("sioul: sharing: sealed files: {} fetched ({} bytes), {} still waited for, {} did not open whole ({} bytes not kept), {} unchanged there since, {} left for later on this connection; listed {} ({} bytes read); let go of {} ({} bytes){failed}{code}", pulled.fetched, pulled.bytes, pulled.still, pulled.held, pulled.discarded, pulled.same_broken, pulled.paced, pulled.listed, pulled.listed_bytes, pulled.let_go, pulled.freed);
     }
     pulled.fetched
 }
