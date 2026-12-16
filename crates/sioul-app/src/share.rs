@@ -904,13 +904,15 @@ pub(crate) fn say_of_device_said(hours: &crate::hours::Hours, id: &str, field: &
     // What a phone lets ring: that phone's table again, at once when it is this one.
     if written.is_ok() && field.starts_with("calls.") {
         if id == here().id {
-            crate::spawn_named("share", || crate::calls::refresh(hours, true));
+            let hours_kept = hours.clone();
+            crate::spawn_named("share", move || crate::calls::refresh(&hours_kept, true));
         }
         return (String::new(), undo);
     }
     // This device's own line said here: its entry says its cells now, for the keeper of the notices.
     if written.is_ok() && !matches!(field, "name" | "number") && id == here().id {
-        crate::spawn_named("share", crate::devices::cells_now);
+        let hours_kept = hours.clone();
+        crate::spawn_named("share", move || crate::devices::cells_now(&hours_kept));
     }
     (written.err().unwrap_or_default(), None)
 }
@@ -2819,7 +2821,8 @@ pub(crate) fn exchange_here_within(hours: &crate::hours::Hours, fetch_first: boo
     // an alarm's pull is its own (`alarm_news`, below).
     let fetching = (fetch_first && !mirror && waits != News::Alarm).then(|| {
         let here = here.clone();
-        crate::spawn_named("share", move || fetch_from_server(hours, &here, true))
+        let hours_kept = hours.clone();
+        crate::spawn_named("share", move || fetch_from_server(&hours_kept, &here, true))
     });
     // A background step that asks the sync app nothing (you asleep and nobody
     // at another device, a file the sync app just wrote) still reads the
@@ -3099,7 +3102,8 @@ fn exchange_now(qt: &QtThread, shared: &Arc<Shared>) {
                 }
                 // Do-not-disturb pressed, a pause, a focus session or its settings from another device: applied here now.
                 if ["state/do-not-disturb.toml", "state/quiet.toml", "data/time/running.toml", "config/config.toml"].iter().any(|f| outcome.written.contains(*f)) {
-                    crate::spawn_named("share", crate::everywhere::apply);
+                    let hours_kept = shared.hours.clone();
+                    crate::spawn_named("share", move || crate::everywhere::apply(&hours_kept));
                 }
                 (!outcome.written.is_empty(), outcome.written.contains("config/config.toml"), outcome.problems, outcome.sent)
             }
@@ -3113,7 +3117,8 @@ fn exchange_now(qt: &QtThread, shared: &Arc<Shared>) {
         }
         drop(busy);
         // A code your phone let through, come with this exchange: told here at once (a computer's).
-        crate::spawn_named("share", crate::phonemsgs::tell_codes);
+        let hours_kept = shared.hours.clone();
+        crate::spawn_named("share", move || crate::phonemsgs::tell_codes(&hours_kept));
         // What was marked here goes up now, not at the sync app's next look:
         // Sioul keeping the folder itself sends it, its entry with it; beside
         // a sync app, Sioul sends this device's files too, then the sync app
@@ -4504,8 +4509,8 @@ mod tests {
         let source = |file: &str| std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(file)).unwrap();
         let wake = source("src/wake.rs");
         let next = wake.split("\nfn next(").nth(1).and_then(|rest| rest.split("\n}\n").next()).expect("wake::next");
-        assert!(next.contains("exchange_here_within(&crate::hours::Hours::default(), fetch, Some(BUSY_MOST))"), "the waking's exchange is bounded");
-        assert!(!next.contains("exchange_here(&crate::hours::Hours::default(), fetch)"));
+        assert!(next.contains("exchange_here_within(fetch, Some(BUSY_MOST))"), "the waking's exchange is bounded");
+        assert!(!next.contains("exchange_here(fetch)"));
         let share = source("src/share.rs");
         let here = share.split("\npub(crate) fn exchange_here_within(").nth(1).and_then(|rest| rest.split("\n}\n").next()).expect("exchange_here_within");
         assert!(here.contains("crate::stagewatch::start();") && here.contains("busy_within(busy_most)"));

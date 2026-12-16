@@ -217,8 +217,8 @@ pub(crate) fn items_tick(qt: &QtThread, shared: &Arc<Shared>) {
         // A letter's scan kept as a paper passes the antivirus first, as an attachment does.
         engine.scan = Box::new(scan);
         engine.can_scan = can_scan();
-        let moment_config = config.clone();
-        engine.moment = Box::new(move |notice: &Notice| moment(&shared.hours, &moment_config, notice));
+        let (moment_config, moment_hours) = (config.clone(), shared.hours.clone());
+        engine.moment = Box::new(move |notice: &Notice| moment(&moment_hours, &moment_config, notice));
         engine.reread = Box::new(with_texts);
         // This device's own lists and calendars read as the sharing last exchanged them (review of bindings-1, M3).
         engine.local_pull = crate::share::local_pull();
@@ -284,7 +284,8 @@ fn engine_here(hours: &crate::hours::Hours, config: &sioul_core::config::Config)
     engine.scan = Box::new(scan);
     engine.can_scan = can_scan;
     let config = config.clone();
-    engine.moment = Box::new(move |notice: &Notice| moment(hours, &config, notice));
+    let hours_kept = hours.clone();
+    engine.moment = Box::new(move |notice: &Notice| moment(&hours_kept, &config, notice));
     engine.reread = Box::new(with_texts);
     // This device's own lists and calendars read as the sharing last exchanged them (review of bindings-1, M3).
     engine.local_pull = crate::share::local_pull();

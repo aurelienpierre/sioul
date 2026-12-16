@@ -136,9 +136,10 @@ pub(crate) fn turn(hours: &crate::hours::Hours, on: bool) -> Result<(), String> 
         crate::steps::java("calls-ask-stars", "{}");
     }
     if on {
-        crate::spawn_named("stars", || {
+        let hours_kept = hours.clone();
+        crate::spawn_named("stars", move || {
             if here(true) {
-                crate::calls::refresh(hours, true);
+                crate::calls::refresh(&hours_kept, true);
             }
         });
     }

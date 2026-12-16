@@ -485,7 +485,8 @@ fn mail_round(hours: &crate::hours::Hours, exchanged: std::sync::mpsc::Receiver<
     let done = std::sync::Arc::new(Exchanged::default());
     let fetching = {
         let done = std::sync::Arc::clone(&done);
-        crate::spawn_named("steps", move || fetch_mail(hours, &load_config(), &done, codes))
+        let hours_kept = hours.clone();
+        crate::spawn_named("steps", move || fetch_mail(&hours_kept, &load_config(), &done, codes))
     };
     // Whether it read the other devices' words: given up waiting for, it did not.
     let read = exchanged.recv_timeout(EXCHANGE_AT_MOST).unwrap_or(false);
@@ -581,6 +582,7 @@ fn fetch_mail(hours: &crate::hours::Hours, config: &Config, exchanged: &Exchange
     std::thread::scope(|scope| {
         for account in config.accounts.iter().filter(|a| a.syncs()) {
             let (any, written) = (&any, &written);
+            let hours_kept = hours.clone();
             sioul_core::thread_names::spawn_scoped(scope, "steps-mail", move || {
                 let Ok(password) = sioul_sync::secret::password(account) else {
                     // No password on this phone: another device sorts this account (`sorting`).
@@ -597,13 +599,13 @@ fn fetch_mail(hours: &crate::hours::Hours, config: &Config, exchanged: &Exchange
                         // round at night or in a pause, the phone put away, never wakes you for a
                         // code someone else asked for, or a forged one; it waits on the Porch.
                         if codes && !report.first && !report.new.is_empty() {
-                            crate::backend::notify_codes(hours, &report.new);
+                            crate::backend::notify_codes(&hours_kept, &report.new);
                         }
                         // Its ties to projects, the tasks routes make of it, your rules, as the
                         // window does them (`arrivals`): once the step's exchange brought what
                         // other devices did and undid, before your spam filter moves anything.
                         let read = exchanged.wait();
-                        crate::arrivals::in_background(hours, &report.new, report.first);
+                        crate::arrivals::in_background(&hours_kept, &report.new, report.first);
                         // Mail's topics: the new mail judged by the topics' table, then some of the mail kept (docs/topics.md, "The model").
                         crate::topics::after_fetch(account, &report.new);
                         // The sorting on the server, as the window does it (`sorting`): what your
@@ -623,8 +625,8 @@ fn fetch_mail(hours: &crate::hours::Hours, config: &Config, exchanged: &Exchange
                         if !filtered.problem.is_empty() {
                             eprintln!("sioul: steps: {}: {}", account.id, filtered.problem);
                         }
-                        crate::mailnote::arrived(&account.id, &report.new, report.first);
-                        crate::mailnote::unfiltered(&account.id, &filtered.tell);
+                        crate::mailnote::arrived(&hours_kept, &account.id, &report.new, report.first);
+                        crate::mailnote::unfiltered(&hours_kept, &account.id, &filtered.tell);
                         came |= !filtered.tell.is_empty();
                         any.fetch_or(came, Ordering::Relaxed);
                     }
@@ -808,7 +810,7 @@ fn step(hours: &crate::hours::Hours, reason: &str) -> serde_json::Value {
     let started = jiff::Timestamp::now().as_second();
     // The moment looked at, mail fetched or not: a time that begins between two rounds is seen
     // within a step (`mailnote::look`, review of phase 2, L1).
-    crate::mailnote::look();
+    crate::mailnote::look(hours);
     // A round every quarter of an hour all day, every hour while you sleep, whatever reaches you
     // (B79): what it fetches is sorted on the server and told only as the matrix lets it through,
     // after this step's exchange (`mail_round`). Some mail that could be told now, or a code
@@ -827,7 +829,8 @@ fn step(hours: &crate::hours::Hours, reason: &str) -> serde_json::Value {
     let mut mail = due.then(|| {
         MAILED.store(started, Ordering::Relaxed);
         TOLD.store(tells_mail, Ordering::Relaxed);
-        crate::spawn_named("steps", move || mail_round(hours, exchanged, codes))
+        let hours_kept = hours.clone();
+        crate::spawn_named("steps", move || mail_round(&hours_kept, exchanged, codes))
     });
     // 6, begun now beside the mail: your availabilities' calendars, a token
     // check each, a pull and a rewrite only when one changed, at most every
@@ -879,7 +882,8 @@ fn step(hours: &crate::hours::Hours, reason: &str) -> serde_json::Value {
             let _ = done.send(exchange_read(&exchanged));
             drop(done);
             let codes = codes_now(hours, &config);
-            mail = Some(crate::spawn_named("steps", move || mail_round(hours, said, codes)));
+            let hours_kept = hours.clone();
+            mail = Some(crate::spawn_named("steps", move || mail_round(&hours_kept, said, codes)));
         }
     }
     // Whether anything came or went, for the next step's spacing (`spaced`).
@@ -1001,6 +1005,7 @@ fn step(hours: &crate::hours::Hours, reason: &str) -> serde_json::Value {
 // SAFETY: no other symbol of the program has this name.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn sioul_steps_step(reason: *const std::ffi::c_char) -> *mut std::ffi::c_char {
+    let hours = crate::hours::Hours::default();
     // SAFETY: `reason` is not null here, and a C string valid for the call, as this function's contract says.
     let reason = if reason.is_null() { String::new() } else { unsafe { std::ffi::CStr::from_ptr(reason) }.to_string_lossy().to_string() };
     let answer = std::panic::catch_unwind(|| step(&hours, &reason)).unwrap_or_else(|_| serde_json::json!({ "next": STEP_AWAKE }));
@@ -1015,6 +1020,7 @@ pub unsafe extern "C" fn sioul_steps_step(reason: *const std::ffi::c_char) -> *m
 // SAFETY: no other symbol of the program has this name.
 #[unsafe(no_mangle)]
 pub extern "C" fn sioul_steps_note() -> *mut std::ffi::c_char {
+    let hours = crate::hours::Hours::default();
     let answer = std::panic::catch_unwind(|| note(&hours).to_string()).unwrap_or_default();
     crate::alarms::handed(answer)
 }
@@ -1038,6 +1044,7 @@ pub extern "C" fn sioul_steps_in_service() {
 // SAFETY: no other symbol of the program has this name.
 #[unsafe(no_mangle)]
 pub extern "C" fn sioul_dnd_apply() -> *mut std::ffi::c_char {
+    let hours = crate::hours::Hours::default();
     let answer = std::panic::catch_unwind(|| {
         crate::everywhere::apply(&hours);
         crate::everywhere::moment(&hours).to_string()
@@ -1055,6 +1062,7 @@ pub extern "C" fn sioul_dnd_apply() -> *mut std::ffi::c_char {
 // SAFETY: no other symbol of the program has this name.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn sioul_dnd_heard(json: *const std::ffi::c_char) -> *mut std::ffi::c_char {
+    let hours = crate::hours::Hours::default();
     // SAFETY: `json` is not null here, and a C string valid for the call, as this function's contract says.
     let json = if json.is_null() { String::new() } else { unsafe { std::ffi::CStr::from_ptr(json) }.to_string_lossy().to_string() };
     let answer = std::panic::catch_unwind(|| {
@@ -1073,6 +1081,7 @@ pub unsafe extern "C" fn sioul_dnd_heard(json: *const std::ffi::c_char) -> *mut 
 // SAFETY: no other symbol of the program has this name.
 #[unsafe(no_mangle)]
 pub extern "C" fn sioul_dnd_toggle() -> *mut std::ffi::c_char {
+    let hours = crate::hours::Hours::default();
     let answer = std::panic::catch_unwind(|| {
         crate::everywhere::toggle_here(&hours);
         crate::everywhere::moment(&hours).to_string()
@@ -1092,6 +1101,7 @@ pub extern "C" fn sioul_dnd_toggle() -> *mut std::ffi::c_char {
 // SAFETY: no other symbol of the program has this name.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn sioul_dnd_through(json: *const std::ffi::c_char) -> *mut std::ffi::c_char {
+    let hours = crate::hours::Hours::default();
     // SAFETY: `json` is not null here, and a C string valid for the call, as this function's contract says.
     let json = if json.is_null() { String::new() } else { unsafe { std::ffi::CStr::from_ptr(json) }.to_string_lossy().to_string() };
     let answer = std::panic::catch_unwind(|| {
@@ -1578,7 +1588,7 @@ mod tests {
         }
         // The step reads them again after its pull, for its next (read from the source).
         let source = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/steps.rs")).unwrap();
-        let body = source.split("\nfn step(&crate::hours::Hours::default(), reason: &str)").nth(1).and_then(|rest| rest.split("\n}\n").next()).unwrap();
+        let body = source.split("\nfn step(reason: &str)").nth(1).and_then(|rest| rest.split("\n}\n").next()).unwrap();
         let (pull, again, next) = (body.find("exchange_here(fetch_first)").unwrap(), body.find("let close = keeps_close(asleep);").unwrap(), body.find("next_step(close, asleep, quiet)").unwrap());
         assert!(pull < again && again < next, "the next step from what this step's pull brought");
     }
@@ -1760,11 +1770,11 @@ mod tests {
         // outside the mail round; the batch held until the exchange.
         let source = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/steps.rs")).unwrap();
         let step = source.split("fn step(reason: &str)").nth(1).unwrap();
-        let exchange = step.find("crate::share::exchange_here(&crate::hours::Hours::default(), fetch_first)").unwrap();
+        let exchange = step.find("crate::share::exchange_here(fetch_first)").unwrap();
         assert!(step.find("crate::notices::withdraw_if_settled();").is_some_and(|at| at > exchange), "withdrawn after the exchange, each step");
         assert!(step.find("drop(exchanged_said);").is_some_and(|at| at > exchange), "the round told after the exchange");
         let round = source.split("fn mail_round(").nth(1).unwrap().split("\n}\n").next().unwrap();
-        let (held, fetched, waited, told) = (round.find("hold()").unwrap(), round.find("fetch_mail(&crate::hours::Hours::default(), ").unwrap(), round.find("recv_timeout").unwrap(), round.find("close_now()").unwrap());
+        let (held, fetched, waited, told) = (round.find("hold()").unwrap(), round.find("fetch_mail(").unwrap(), round.find("recv_timeout").unwrap(), round.find("close_now()").unwrap());
         // The drafts last, after the ledger's step, bounded well within the wake lock (re-review R2).
         let (ledger, drafts) = (round.find("background_step(").unwrap(), round.find("fetch::drafts(").unwrap());
         assert!(told < ledger && ledger < drafts && DRAFTS_AT_MOST <= std::time::Duration::from_secs(30));
@@ -1856,7 +1866,7 @@ mod tests {
         // The round's ways to speak: each one a decision of the matrix, none new.
         let steps = code("src/steps.rs");
         let fetch = steps.split("fn fetch_mail(").nth(1).unwrap().split("\n}\n").next().unwrap();
-        let speaks = ["mailnote::arrived(", "mailnote::unfiltered(", "backend::notify_codes(&crate::hours::Hours::default(), ", "arrivals::in_background(&crate::hours::Hours::default(), ", "homecard::mail_came(&crate::hours::Hours::default(), "];
+        let speaks = ["mailnote::arrived(", "mailnote::unfiltered(", "backend::notify_codes(", "arrivals::in_background(", "homecard::mail_came("];
         for way in speaks {
             assert!(fetch.contains(way), "{way}");
         }
@@ -1875,7 +1885,7 @@ mod tests {
     #[test]
     fn the_step_renews_the_sorting_before_its_exchange() {
         let source = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/steps.rs")).unwrap();
-        let body = source.split("\nfn step(&crate::hours::Hours::default(), reason: &str)").nth(1).and_then(|rest| rest.split("\n}\n").next()).unwrap();
+        let body = source.split("\nfn step(reason: &str)").nth(1).and_then(|rest| rest.split("\n}\n").next()).unwrap();
         let (off, closed, renewed, exchange) = (body.find("if !config.dnd.background {").unwrap(), body.find("crate::sorting::close();").unwrap(), body.find("crate::sorting::renew(&SORTING, 0);").unwrap(), body.find("exchange_here(fetch_first)").unwrap());
         assert!(off < closed && closed < renewed && renewed < exchange, "given back when off; renewed before the exchange");
         let switch = source.split("pub(crate) fn set_background(").nth(1).unwrap().split("\n}\n").next().unwrap();

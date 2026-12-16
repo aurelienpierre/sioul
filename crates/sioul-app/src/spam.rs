@@ -627,7 +627,7 @@ pub(crate) fn stop(qt: QtThread) {
 /// Never a notification. Off the window's thread: it may ask the system. On
 /// a phone the background service does it (`background_step`): the window's
 /// process ends with the window.
-pub(crate) fn by_itself(hours: &crate::hours::Hours, qt: QtThread) {
+pub(crate) fn by_itself(qt: QtThread) {
     #[cfg(not(target_os = "android"))]
     training::by_itself(qt);
     #[cfg(target_os = "android")]
@@ -1073,6 +1073,7 @@ mod training {
             PHONE.store(false, Ordering::SeqCst);
             return;
         }
+        let hours_kept = hours.clone();
         let started = std::thread::Builder::new().name("spam-by-itself".into()).spawn(move || {
             lower_priority(19);
             let _held = lock(&dirs, "phone.lock");
@@ -1085,7 +1086,7 @@ mod training {
             crate::steps::java("learn-awake", "{\"on\":false}");
             PHONE.store(false, Ordering::SeqCst);
             // What the entry tells the others: learning now, or no longer (the guard).
-            crate::devices::learns_now(hours);
+            crate::devices::learns_now(&hours_kept);
         });
         if started.is_err() {
             PHONE.store(false, Ordering::SeqCst);

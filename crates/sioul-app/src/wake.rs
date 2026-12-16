@@ -294,6 +294,7 @@ fn next(hours: &crate::hours::Hours, zone: &str, fetch: bool) -> String {
 // SAFETY: no other symbol of the program has this name.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn sioul_wake_next(zone: *const c_char, fetch: bool) -> *mut c_char {
+    let hours = crate::hours::Hours::default();
     // SAFETY: `zone` is null or a C string valid for the call, as this function's contract says.
     let zone = unsafe { crate::alarms::key_of(zone) };
     let answer = std::panic::catch_unwind(|| next(&hours, &zone, fetch)).unwrap_or_else(|_| unknown());

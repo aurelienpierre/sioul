@@ -2493,11 +2493,11 @@ fn remind_shown(hours: &crate::hours::Hours, key: &str, stamp: i64, held: std::s
         // About to show: a reminder it never took away (the A4 check, #3).
         crate::alarms::forget_removed(key);
         // Its own word, before it shows: the others read it reminded.
-        tell_mine(hours, key, |mine| {
+        tell_mine(key, |mine| {
             mine.maybe = stamp;
             mine.shown = stamp;
         });
-        open_canaries(hours, &[key.to_string()], stamp);
+        open_canaries(&[key.to_string()], stamp);
         drop(held);
         let _ = crate::share::exchange_here(hours, false);
     });
@@ -2931,7 +2931,7 @@ fn repair_records() {
 
 /// The records changed by `change`, under their lock; ones that cannot be
 /// trusted repaired first, then changed. Returns what went wrong, else "".
-fn change_records(hours: &crate::hours::Hours, change: impl Fn(&mut DoseRecords)) -> String {
+fn change_records(change: impl Fn(&mut DoseRecords)) -> String {
     let path = DoseRecords::default_path();
     let now = Timestamp::now().as_second();
     // Owed to your other devices until an export reads it, as the marks (`change`).
@@ -2963,27 +2963,27 @@ fn change_records(hours: &crate::hours::Hours, change: impl Fn(&mut DoseRecords)
 /// Your answer for a dose, captured here (its time `at`), in the doses'
 /// records, beside the marks: `settle` takes every other answer saying
 /// otherwise out (you chose, seeing them). Returns what went wrong, else "".
-fn record_answer(hours: &crate::hours::Hours, key: &str, state: &str, at: i64, settle: bool) -> String {
+fn record_answer(key: &str, state: &str, at: i64, settle: bool) -> String {
     let me = this_device();
     if me.is_empty() {
         return String::new();
     }
     let answer = Answer { state: state.to_string(), at, noted: Timestamp::now().as_second(), name: crate::devices::name(), kind: crate::devices::kind().to_string() };
-    change_records(hours, |records| if settle { records.choose(key, &me, answer.clone()) } else { records.answer(key, &me, answer.clone()) })
+    change_records(|records| if settle { records.choose(key, &me, answer.clone()) } else { records.answer(key, &me, answer.clone()) })
 }
 
 /// The doses due in the last hours (as far back as a dose is asked about),
 /// answered nowhere this device knows: their records opened, not taken yet
 /// (the canary), where no device opened them yet.
-fn open_due(hours: &crate::hours::Hours, health: &Health, state: &HealthState, now: &Zoned) {
+fn open_due(health: &Health, state: &HealthState, now: &Zoned) {
     let start = now.checked_sub(Span::new().hours(MISSED_HOURS)).unwrap_or_else(|_| now.clone());
     let end = now.checked_add(Span::new().seconds(1)).unwrap_or_else(|_| now.clone());
     let keys: Vec<String> = health.doses(&start, &end).into_iter().map(|d| d.key).filter(|key| !state.taken.contains_key(key) && !state.not_taken.contains_key(key)).collect();
-    open_canaries(hours, &keys, now.timestamp().as_second());
+    open_canaries(&keys, now.timestamp().as_second());
 }
 
 /// Each of `keys` opened here, not taken yet, unless a device opened or answered it already.
-fn open_canaries(hours: &crate::hours::Hours, keys: &[String], now: i64) {
+fn open_canaries(keys: &[String], now: i64) {
     let me = this_device();
     if keys.is_empty() || me.is_empty() {
         return;
@@ -2993,7 +2993,7 @@ fn open_canaries(hours: &crate::hours::Hours, keys: &[String], now: i64) {
     if keys.iter().all(|key| records.dose.get(key).is_some_and(|r| !r.opened.is_empty() || !r.answer.is_empty())) {
         return;
     }
-    let _ = change_records(hours, |records| {
+    let _ = change_records(|records| {
         for key in keys {
             records.open(key, &me, now);
         }
@@ -3924,7 +3924,7 @@ fn taken_again(hours: &crate::hours::Hours, key: &str, at: i64) -> String {
     if !problem.is_empty() {
         return problem;
     }
-    record_answer(hours, key, sioul_core::doses::TAKEN, at, false)
+    record_answer(key, sioul_core::doses::TAKEN, at, false)
 }
 
 /// A dose not taken, said afterwards: asked no more. Returns what went wrong, else "".
@@ -3940,7 +3940,7 @@ pub(crate) fn not_taken(hours: &crate::hours::Hours, key: &str) -> String {
         return problem;
     }
     // Your answer, in the doses' records too (`sioul_core::doses`).
-    record_answer(hours, key, sioul_core::doses::SKIPPED, now, false)
+    record_answer(key, sioul_core::doses::SKIPPED, now, false)
 }
 
 /// You chose, seeing answers that differ (`DoseRow::choose`): taken (at the
@@ -3980,7 +3980,7 @@ pub(crate) fn choose(hours: &crate::hours::Hours, key: &str, taken: bool) -> Str
     if !problem.is_empty() {
         return problem;
     }
-    record_answer(hours, key, if taken { sioul_core::doses::TAKEN } else { sioul_core::doses::SKIPPED }, at, true)
+    record_answer(key, if taken { sioul_core::doses::TAKEN } else { sioul_core::doses::SKIPPED }, at, true)
 }
 
 /// When a dose is due, from its key (`<medicine>@<Unix seconds>`).
@@ -4031,7 +4031,7 @@ pub(crate) fn taken_late(hours: &crate::hours::Hours, key: &str, time: &str) -> 
     });
     // Your answer, in the doses' records too, at the time you said.
     if problem.is_empty() {
-        let _ = record_answer(hours, key, sioul_core::doses::TAKEN, at, false);
+        let _ = record_answer(key, sioul_core::doses::TAKEN, at, false);
     }
     // Not marked: the doses it moved go back, in the medicines as the file holds them then.
     if !problem.is_empty()
@@ -4172,7 +4172,7 @@ pub(crate) fn set_taken(hours: &crate::hours::Hours, key: &str, taken: bool) -> 
     // Your answer, in the doses' records too: taken now; taken back, every
     // "taken" goes, on purpose (one click takes it back, wherever it was marked).
     if problem.is_empty() {
-        let _ = if taken { record_answer(hours, key, sioul_core::doses::TAKEN, now, false) } else { change_records(hours, |records| records.take_back(key)) };
+        let _ = if taken { record_answer(key, sioul_core::doses::TAKEN, now, false) } else { change_records(|records| records.take_back(key)) };
     }
     problem
 }
@@ -5005,7 +5005,8 @@ pub(crate) fn meal_said(qt: &QtThread, shared: &Arc<Shared>) {
     show_health(qt, shared);
     crate::share::exchange(qt, shared);
     // What reaches you follows the meal's row: the system's do-not-disturb too.
-    crate::spawn_named("everywhere", crate::everywhere::apply);
+    let hours_kept = shared.hours.clone();
+    crate::spawn_named("everywhere", move || crate::everywhere::apply(&hours_kept));
 }
 
 /// "I'm eating now" as the status line shows it (`backend::mode_json`'s
@@ -5206,7 +5207,7 @@ fn repair_told() {
 
 /// This computer's entry for the dose `key` changed by `change`; false when
 /// it could not be written.
-fn tell_mine(hours: &crate::hours::Hours, key: &str, change: impl FnOnce(&mut Tried)) -> bool {
+fn tell_mine(key: &str, change: impl FnOnce(&mut Tried)) -> bool {
     let me = this_device();
     let now = Timestamp::now().as_second();
     let written = DoseReminders::update(&DoseReminders::default_path(), now, &me, |all| change(all.entry(key, &me))).is_ok();
@@ -5218,8 +5219,8 @@ fn tell_mine(hours: &crate::hours::Hours, key: &str, change: impl FnOnce(&mut Tr
 
 /// This computer promises no notice of the dose `key` until `until`
 /// (`dose_reminders::NEVER`: none again); a longer promise kept.
-fn promise(hours: &crate::hours::Hours, key: &str, until: i64) -> bool {
-    tell_mine(hours, key, |mine| mine.quiet = mine.quiet.max(until))
+fn promise(key: &str, until: i64) -> bool {
+    tell_mine(key, |mine| mine.quiet = mine.quiet.max(until))
 }
 
 /// What this computer does for a dose at its tick (docs/health.md, "What
@@ -5360,6 +5361,8 @@ struct DoseNotes {
     since: i64,
     /// The entry's `maybe` before the notice last recorded going: put back if refused.
     before: Option<i64>,
+    /// The hours' handle of the process that sent it.
+    hours: crate::hours::Hours,
 }
 
 impl sioul_sync::notify::DoseRecord for DoseNotes {
@@ -5377,12 +5380,12 @@ impl sioul_sync::notify::DoseRecord for DoseNotes {
             Going::Late(why) => late_words(&self.key, self.since, Some(why)).map(Some),
         };
         let Some(words) = words else {
-            promise(&self.hours, &self.key, sioul_core::dose_reminders::NEVER);
+            promise(&self.key, sioul_core::dose_reminders::NEVER);
             return Say::Nothing;
         };
         let now = Timestamp::now().as_second();
         let mut before = 0;
-        let written = tell_mine(&self.hours, &self.key, |mine| {
+        let written = tell_mine(&self.key, |mine| {
             before = mine.maybe;
             mine.maybe = now;
         });
@@ -5398,13 +5401,13 @@ impl sioul_sync::notify::DoseRecord for DoseNotes {
 
     fn refused(&mut self) {
         if let Some(before) = self.before.take() {
-            tell_mine(&self.hours, &self.key, |mine| mine.maybe = before);
+            tell_mine(&self.key, |mine| mine.maybe = before);
         }
     }
 
     fn shown(&mut self) {
         let now = Timestamp::now().as_second();
-        tell_mine(&self.hours, &self.key, |mine| {
+        tell_mine(&self.key, |mine| {
             if mine.shown == 0 {
                 mine.shown = now;
             }
@@ -5415,7 +5418,7 @@ impl sioul_sync::notify::DoseRecord for DoseNotes {
 
     fn unshown(&mut self) {
         let now = Timestamp::now().as_second();
-        tell_mine(&self.hours, &self.key, |mine| {
+        tell_mine(&self.key, |mine| {
             if mine.unshown == 0 {
                 mine.unshown = now;
             }
@@ -5434,16 +5437,16 @@ impl sioul_sync::notify::DoseRecord for DoseNotes {
             false
         } else if still_to_remind(&self.key) {
             // Promised, or not written: quiet all the same (the thread sleeps through it).
-            promise(&self.hours, &self.key, until);
+            promise(&self.key, until);
             true
         } else {
-            promise(&self.hours, &self.key, sioul_core::dose_reminders::NEVER);
+            promise(&self.key, sioul_core::dose_reminders::NEVER);
             false
         }
     }
 
     fn over(&mut self) {
-        promise(&self.hours, &self.key, sioul_core::dose_reminders::NEVER);
+        promise(&self.key, sioul_core::dose_reminders::NEVER);
     }
 
     fn settled(&mut self) -> bool {
@@ -5536,7 +5539,7 @@ pub(crate) fn tick(qt: &QtThread, shared: &Arc<Shared>) {
     }
     // Each dose due lately, answered nowhere this device knows: its record
     // opened, not taken yet (the canary), for your devices to answer.
-    open_due(&shared.hours, &health, &state, &now);
+    open_due(&health, &state, &now);
     if let Ok(mut there) = REMINDED_THERE.lock() {
         *there = if keeper.mine { String::new() } else { say("health-reminded-there", &[("computer", keeper.name.clone())]) };
     }
@@ -5603,7 +5606,7 @@ pub(crate) fn tick(qt: &QtThread, shared: &Arc<Shared>) {
             // here until after its alarm (docs/health.md, "What became of a reminder").
             if !(keeper.mine && keeper.settled) {
                 if alarms && told_now.is_some() && stamp < quiet_until && own.is_none_or(|own| own.maybe == 0 && own.quiet < quiet_until) {
-                    promise(&shared.hours, &dose.key, quiet_until);
+                    promise(&dose.key, quiet_until);
                 }
                 continue;
             }
@@ -5611,7 +5614,7 @@ pub(crate) fn tick(qt: &QtThread, shared: &Arc<Shared>) {
             let (title, body) = match plan(own, told_now.is_some(), first_ok, since, stamp, alarms) {
                 Plan::Not => continue,
                 Plan::Quiet(until) => {
-                    promise(&shared.hours, &dose.key, until);
+                    promise(&dose.key, until);
                     continue;
                 }
                 Plan::First => {
@@ -5660,7 +5663,7 @@ pub(crate) fn tick(qt: &QtThread, shared: &Arc<Shared>) {
                     let _ = qt_taken.queue(move |mut sioul| sioul.as_mut().reminder_opened(QString::from("dose"), QString::default(), QString::from(&key)));
                     return;
                 }
-                let problem = set_taken(&shared.hours, &key, true);
+                let problem = set_taken(&shared_taken.hours, &key, true);
                 // Marked, nothing read here to move its next doses: said (review of 36002ea, can-wait 2; its check, low 22).
                 let problem = if problem.is_empty() { unmoved_note().unwrap_or_default() } else { problem };
                 if !problem.is_empty() {
@@ -5675,7 +5678,7 @@ pub(crate) fn tick(qt: &QtThread, shared: &Arc<Shared>) {
             // alarm is due (promised); sent and not known shown, listened for.
             let instant = |at: i64| std::time::Instant::now() + std::time::Duration::from_secs(u64::try_from(at - stamp).unwrap_or(0));
             let quiet = (alarms && stamp < quiet_until).then(|| (instant(since + LATE_UNTIL), instant(quiet_until), quiet_until));
-            let again = sioul_sync::notify::Again { end: instant(since + GRACE_MINUTES * 60), quiet, record: Box::new(DoseNotes { key: dose.key.clone(), since, before: None }) };
+            let again = sioul_sync::notify::Again { end: instant(since + GRACE_MINUTES * 60), quiet, record: Box::new(DoseNotes { key: dose.key.clone(), since, before: None, hours: shared.hours.clone() }) };
             sending.push((dose.key.clone(), sioul_sync::notify::remind_dose(&title, &body, (tr().text("health-taken", None), taken), again)));
         }
     }
@@ -6330,7 +6333,7 @@ mod tests {
         // Shown on the phone, its own word written as `remind_shown` writes it.
         DEVICE.with(|device| *device.borrow_mut() = Some("phone-1".into()));
         let showed = |key: &str, at: i64| {
-            tell_mine(&crate::hours::Hours::default(), key, |mine| {
+            tell_mine(key, |mine| {
                 mine.maybe = at;
                 mine.shown = at;
             })

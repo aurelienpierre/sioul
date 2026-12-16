@@ -433,6 +433,7 @@ fn mail_row(ledger: &sioul_core::budget::Ledger, r: &moneyindex::MailRow, today:
 pub(crate) fn ask_mail(hours: &crate::hours::Hours, qt: &QtThread, asked: String) {
     let generation = ASKED.fetch_add(1, Ordering::Relaxed) + 1;
     let qt = qt.clone();
+    let hours_kept = hours.clone();
     crate::spawn_named("ledger", move || {
         let give = |page: String| {
             let _ = qt.queue(move |mut sioul| {
@@ -441,10 +442,10 @@ pub(crate) fn ask_mail(hours: &crate::hours::Hours, qt: &QtThread, asked: String
                 }
             });
         };
-        let (page, waiting) = mail_page(hours, &asked, FIRST_FILL);
+        let (page, waiting) = mail_page(&hours_kept, &asked, FIRST_FILL);
         give(page);
         if waiting > 0 && ASKED.load(Ordering::Relaxed) == generation {
-            give(mail_page(hours, &asked, usize::MAX).0);
+            give(mail_page(&hours_kept, &asked, usize::MAX).0);
         }
     });
 }

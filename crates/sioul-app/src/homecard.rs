@@ -1648,12 +1648,13 @@ fn soon(hours: &crate::hours::Hours, tell: bool) {
     if RUNNING.swap(true, Ordering::SeqCst) {
         return;
     }
-    crate::spawn_named("homecard", || {
+    let hours_kept = hours.clone();
+    crate::spawn_named("homecard", move || {
         loop {
             while AGAIN.swap(false, Ordering::SeqCst) {
                 let tell = TELL.swap(false, Ordering::SeqCst);
                 // A panic on bad data leaves the next card free to be made.
-                let _ = std::panic::catch_unwind(|| refresh(hours, tell));
+                let _ = std::panic::catch_unwind(|| refresh(&hours_kept, tell));
             }
             RUNNING.store(false, Ordering::SeqCst);
             if !AGAIN.load(Ordering::SeqCst) || RUNNING.swap(true, Ordering::SeqCst) {

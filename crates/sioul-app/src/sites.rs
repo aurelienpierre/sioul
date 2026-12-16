@@ -158,7 +158,7 @@ pub(crate) fn presets_tree() -> String {
 
 /// Several usual sites pinned at once (a JSON list of the tree's rows): those
 /// already here left as they are. Returns {"added", "error"}.
-pub(crate) fn add_many(hours: &crate::hours::Hours, rows: &str) -> String {
+pub(crate) fn add_many(rows: &str) -> String {
     let rows: Vec<serde_json::Value> = serde_json::from_str(rows).unwrap_or_default();
     let mut added = 0;
     let mut problems = Vec::new();
@@ -168,7 +168,7 @@ pub(crate) fn add_many(hours: &crate::hours::Hours, rows: &str) -> String {
         if kept.contains(&sites::place_of(url)) {
             continue;
         }
-        let made: serde_json::Value = serde_json::from_str(&add(hours, &row.to_string())).unwrap_or_default();
+        let made: serde_json::Value = serde_json::from_str(&add(&row.to_string())).unwrap_or_default();
         match made.get("error").and_then(|e| e.as_str()) {
             Some(e) => problems.push(e.to_string()),
             None => added += 1,
@@ -181,7 +181,7 @@ pub(crate) fn add_many(hours: &crate::hours::Hours, rows: &str) -> String {
 /// A site added as the Add dialog gives it ({"name", "url", "kind", "area",
 /// "announced_by", "categories"}): its id made from its name, another number
 /// when taken. Returns {"id"} or {"error"}.
-pub(crate) fn add(hours: &crate::hours::Hours, edit: &str) -> String {
+pub(crate) fn add(edit: &str) -> String {
     let error = |text: String| serde_json::json!({ "error": text }).to_string();
     let edit: serde_json::Value = serde_json::from_str(edit).unwrap_or_default();
     let text = |k: &str| edit.get(k).and_then(|v| v.as_str()).unwrap_or("").trim().to_string();

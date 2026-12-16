@@ -236,7 +236,8 @@ pub(crate) fn refresh(hours: &crate::hours::Hours, now: bool) {
 /// table is made again at once, off the window's thread.
 pub(crate) fn timer_changed(hours: &crate::hours::Hours) {
     if phone() {
-        crate::spawn_named("calls", || refresh(hours, true));
+        let hours_kept = hours.clone();
+        crate::spawn_named("calls", move || refresh(&hours_kept, true));
     }
 }
 
@@ -1479,7 +1480,8 @@ pub(crate) fn setup(hours: &crate::hours::Hours) -> String {
     forget_state();
     let state = state();
     if state["held"] == true && !crate::kept::exists(&java_file(rules::TABLE)) {
-        crate::spawn_named("calls", || refresh(hours, true));
+        let hours_kept = hours.clone();
+        crate::spawn_named("calls", move || refresh(&hours_kept, true));
     }
     json!({
         // Its phone's parts where calls exist here: never a tablet without telephony.
@@ -1665,7 +1667,8 @@ pub(crate) fn setup_change(hours: &crate::hours::Hours, verb: &str, json: &str) 
             let key = asked["key"].as_str().unwrap_or_default().trim_start_matches(LINE_SWITCH);
             match screening_switch(&crate::backend::config_path(), &crate::share::here().id, key, asked["value"].as_bool().unwrap_or(true)) {
                 Ok(()) => {
-                    crate::spawn_named("calls", || refresh(hours, true));
+                    let hours_kept = hours.clone();
+                    crate::spawn_named("calls", move || refresh(&hours_kept, true));
                 }
                 Err(e) => eprintln!("sioul: calls: {e}"),
             }
@@ -1678,7 +1681,8 @@ pub(crate) fn setup_change(hours: &crate::hours::Hours, verb: &str, json: &str) 
             };
             match screening::set(&crate::backend::config_path(), key, &value) {
                 Ok(()) => {
-                    crate::spawn_named("calls", || refresh(hours, true));
+                    let hours_kept = hours.clone();
+                    crate::spawn_named("calls", move || refresh(&hours_kept, true));
                 }
                 Err(e) => eprintln!("sioul: calls: {e}"),
             }
@@ -1689,7 +1693,8 @@ pub(crate) fn setup_change(hours: &crate::hours::Hours, verb: &str, json: &str) 
             let (row, when, value) = (asked["row"].as_str().unwrap_or_default(), asked["when"].as_str().unwrap_or_default(), asked["value"].as_str().unwrap_or_default());
             match screening_cell(&crate::backend::config_path(), &crate::share::here().id, row, when, value) {
                 Ok(()) => {
-                    crate::spawn_named("calls", || refresh(hours, true));
+                    let hours_kept = hours.clone();
+                    crate::spawn_named("calls", move || refresh(&hours_kept, true));
                 }
                 Err(e) => eprintln!("sioul: calls: {e}"),
             }

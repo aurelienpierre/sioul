@@ -22,6 +22,7 @@ static BUSY: Mutex<()> = Mutex::new(());
 
 /// What is due, told; off the window's thread.
 pub(crate) fn tick(hours: &crate::hours::Hours) {
+    let hours_kept = hours.clone();
     crate::spawn_named("remind", move || {
         let Some(_busy) = crate::backend::one_at_a_time(&BUSY) else { return };
         let now = sioul_core::zone::now();
@@ -29,8 +30,8 @@ pub(crate) fn tick(hours: &crate::hours::Hours) {
         // notifications): asleep, as usual, nothing but what you chose to happen then.
         let (mut all, holds) = reminders::gather(&load_config(), tr(), &now);
         // The phone's card says the dates, waits, payments and papers due (homecard.rs).
-        crate::homecard::reminders_seen(hours, &all);
-        let holds = crate::hours::with_layers(hours, holds);
+        crate::homecard::reminders_seen(&hours_kept, &all);
+        let holds = crate::hours::with_layers(&hours_kept, holds);
         // Android tells through its own notifications and alarm clock
         // (eventalarms.rs), whatever the device is: the system's way.
         let android = cfg!(target_os = "android");
@@ -63,7 +64,7 @@ pub(crate) fn tick(hours: &crate::hours::Hours) {
                 crate::eventalarms::show(&reminders::Reminder { title, body: String::new(), ..waits[0].clone() });
             } else {
                 // About the first of them: a click opens its task.
-                told_now(hours, reminders::Reminder { title, body: String::new(), ..waits[0].clone() }, waits.iter().map(|r| r.key.clone()).collect());
+                told_now(&hours_kept, reminders::Reminder { title, body: String::new(), ..waits[0].clone() }, waits.iter().map(|r| r.key.clone()).collect());
             }
         }
         for reminder in told {
@@ -72,12 +73,12 @@ pub(crate) fn tick(hours: &crate::hours::Hours) {
                 continue;
             }
             let key = reminder.key.clone();
-            told_now(hours, reminder, vec![key]);
+            told_now(&hours_kept, reminder, vec![key]);
         }
         // On Android, the coming events' ones (those just told left out) given
         // to its alarm clock when they changed: they come with Sioul away too.
         if android {
-            crate::eventalarms::schedule_from(hours, &events, &holds, &now);
+            crate::eventalarms::schedule_from(&hours_kept, &events, &holds, &now);
         }
     });
 }

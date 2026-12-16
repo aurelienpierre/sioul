@@ -209,7 +209,8 @@ pub unsafe extern "C" fn sioul_dose_zone(zone: *const c_char) {
     if !zone.is_empty() {
         let _ = std::panic::catch_unwind(|| note_zone(&zone_path(), &zone, jiff::Timestamp::now().as_second()));
     }
-    let _ = std::panic::catch_unwind(schedule);
+    let hours = crate::hours::Hours::default();
+    let _ = std::panic::catch_unwind(|| schedule(&hours));
 }
 
 /// A reminder about to be shown again (`health::remind_shown`): never one
@@ -345,6 +346,7 @@ pub(crate) unsafe fn key_of(key: *const c_char) -> String {
 // SAFETY: no other symbol of the program has this name.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn sioul_alarm_decide(key: *const c_char) -> *mut c_char {
+    let hours = crate::hours::Hours::default();
     // SAFETY: `key` is null or a C string valid for the call, as this function's contract says.
     let key = unsafe { key_of(key) };
     let answer = std::panic::catch_unwind(|| crate::health::alarm_decide(&hours, &key)).unwrap_or_else(|_| {
@@ -364,6 +366,7 @@ pub unsafe extern "C" fn sioul_alarm_decide(key: *const c_char) -> *mut c_char {
 // SAFETY: no other symbol of the program has this name.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn sioul_alarm_taken(key: *const c_char) -> *mut c_char {
+    let hours = crate::hours::Hours::default();
     // SAFETY: `key` is null or a C string valid for the call, as this function's contract says.
     let key = unsafe { key_of(key) };
     let answer = std::panic::catch_unwind(|| crate::health::alarm_taken(&hours, &key)).unwrap_or_else(|_| r#"{"done":false,"open":true,"line":""}"#.to_string());

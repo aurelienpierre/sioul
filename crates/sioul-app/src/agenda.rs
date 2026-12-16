@@ -3328,7 +3328,7 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn health_s_list_and_the_agenda_give_lunch_one_time(hours: &crate::hours::Hours) {
+    fn health_s_list_and_the_agenda_give_lunch_one_time() {
         let _health_tests = crate::health::health_files_held();
         sioul_core::config::stand_ins_only();
         work::forget_plan();
@@ -3362,7 +3362,7 @@ pub(crate) mod tests {
         let days_file = sioul_core::needs::Days::default_path();
         let before = std::fs::read(&days_file).ok();
         let asked = serde_json::json!({ "date": yesterday.to_string(), "key": "meal:1", "action": "move", "from": "14:00", "to": "14:30" }).to_string();
-        assert_eq!(crate::health::change_need(hours, &asked), tr().text("need-past", None));
+        assert_eq!(crate::health::change_need(&crate::hours::Hours::default(), &asked), tr().text("need-past", None));
         assert_eq!(std::fs::read(&days_file).ok(), before, "nothing written for a day gone by");
         let _ = std::fs::remove_file(&health);
     }

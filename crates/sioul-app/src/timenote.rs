@@ -139,7 +139,8 @@ fn post(hours: &crate::hours::Hours, window: Option<(&QtThread, &Arc<Shared>)>) 
         put(&mut shown, note.as_ref(), window);
         shown.note = Some(note.clone());
         // Do-not-disturb while you focus follows the session at once (docs/do-not-disturb.md).
-        crate::spawn_named("timenote", crate::everywhere::apply);
+        let hours_kept = hours.clone();
+        crate::spawn_named("timenote", move || crate::everywhere::apply(&hours_kept));
     }
     note
 }
@@ -259,12 +260,13 @@ fn act(action: &str, window: Option<(&QtThread, &Arc<Shared>)>) -> bool {
 // SAFETY: no other symbol of the program has this name.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn sioul_time_action(action: *const c_char) -> *mut c_char {
+    let hours = crate::hours::Hours::default();
     // SAFETY: as the caller promises.
     let action = unsafe { crate::alarms::key_of(action) };
     let answer = std::panic::catch_unwind(|| {
         let window = WINDOW.lock().ok().and_then(|w| w.clone());
         let window = window.as_ref().map(|(qt, shared)| (qt, shared));
-        pressed_then_sent(&hours, || act(&action, window), || post(&hours, window), || drop(crate::share::exchange_here(&hours, false)), crate::calls::timer_changed)
+        pressed_then_sent(|| act(&action, window), || post(&hours, window), || drop(crate::share::exchange_here(&hours, false)), || crate::calls::timer_changed(&hours))
             .map(|note| crate::backend::json(&note))
             .unwrap_or_default()
     })
@@ -278,7 +280,7 @@ pub unsafe extern "C" fn sioul_time_action(action: *const c_char) -> *mut c_char
 /// A press's order (`sioul_time_action`): acted, the note put up at once,
 /// then the exchange, which may wait, then the note as it follows. The
 /// calls' table follows a change of the timer. Returns the last note.
-fn pressed_then_sent<N>(hours: &crate::hours::Hours, act: impl FnOnce() -> bool, mut post: impl FnMut() -> N, exchange: impl FnOnce(), timer_changed: impl FnOnce()) -> N {
+fn pressed_then_sent<N>(act: impl FnOnce() -> bool, mut post: impl FnMut() -> N, exchange: impl FnOnce(), timer_changed: impl FnOnce()) -> N {
     if act() {
         timer_changed();
     }
@@ -386,11 +388,11 @@ mod tests {
     #[test]
     fn a_press_shows_on_its_card_before_the_exchange() {
         let order = std::cell::RefCell::new(Vec::new());
-        let last = pressed_then_sent(&crate::hours::Hours::default(), || { order.borrow_mut().push("act"); true }, || { order.borrow_mut().push("post"); order.borrow().len() }, || order.borrow_mut().push("exchange"), || order.borrow_mut().push("calls"));
+        let last = pressed_then_sent(|| { order.borrow_mut().push("act"); true }, || { order.borrow_mut().push("post"); order.borrow().len() }, || order.borrow_mut().push("exchange"), || order.borrow_mut().push("calls"));
         assert_eq!(*order.borrow(), ["act", "calls", "post", "exchange", "post"]);
         assert_eq!(last, 5, "the note answered is the one put up after the exchange");
         order.borrow_mut().clear();
-        pressed_then_sent(&crate::hours::Hours::default(), || { order.borrow_mut().push("act"); false }, || order.borrow_mut().push("post"), || order.borrow_mut().push("exchange"), || order.borrow_mut().push("calls"));
+        pressed_then_sent(|| { order.borrow_mut().push("act"); false }, || order.borrow_mut().push("post"), || order.borrow_mut().push("exchange"), || order.borrow_mut().push("calls"));
         assert_eq!(*order.borrow(), ["act", "post", "exchange", "post"], "a press that changed nothing still shows the card as it is");
     }
 

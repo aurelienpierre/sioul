@@ -74,15 +74,16 @@ pub(crate) fn start(hours: &crate::hours::Hours, qt: &QtThread) {
     let teller = sioul_sync::notify::teller();
     let heard = qt.clone();
     teller.listen(Arc::new(move |press| pressed(&heard, press)));
+    let hours_kept = hours.clone();
     crate::spawn_named("tell", move || {
         let left = teller.restart(&shown_path(), jiff::Timestamp::now().as_second());
         let codes: Vec<std::path::PathBuf> = left.iter().filter(|s| s.kind == notice::Kind::Own(Row::Codes) && !s.hint.is_empty()).map(|s| std::path::PathBuf::from(&s.hint)).collect();
         if !codes.is_empty() {
-            crate::backend::retell_codes(hours, &codes);
+            crate::backend::retell_codes(&hours_kept, &codes);
         }
         let alarms: Vec<String> = left.iter().filter(|s| s.kind == notice::Kind::Own(Row::Alarms)).map(|s| s.about.clone()).collect();
         if !alarms.is_empty() {
-            crate::remind::retell(hours, &alarms);
+            crate::remind::retell(&hours_kept, &alarms);
         }
     });
 }
@@ -254,9 +255,10 @@ pub(crate) fn again(hours: &crate::hours::Hours) {
     if waiting.is_empty() {
         return;
     }
+    let hours_kept = hours.clone();
     crate::spawn_named("tell", move || {
         for w in waiting {
-            tell_with(hours, w.notice, w.out, w.settled, w.claim, true);
+            tell_with(&hours_kept, w.notice, w.out, w.settled, w.claim, true);
         }
     });
 }

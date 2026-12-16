@@ -84,7 +84,8 @@ pub(crate) fn dress(hours: &crate::hours::Hours, day: &mut DayView, tasks: &[Tas
     match slots.save(&sioul_core::attention::Slots::default_path()) {
         // Calls ring or go to voicemail in them too: the phone's table follows.
         Ok(true) => {
-            crate::spawn_named("capacity", || crate::calls::refresh(hours, true));
+            let hours_kept = hours.clone();
+            crate::spawn_named("capacity", move || crate::calls::refresh(&hours_kept, true));
         }
         Ok(false) => {}
         Err(e) => eprintln!("sioul: {e}"),

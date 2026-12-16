@@ -89,7 +89,8 @@ pub(crate) fn with_mode(shared: &Arc<Shared>, then: impl FnOnce(&Mode) + Send + 
         then(&mode);
         return;
     }
-    crate::spawn_named("now-first", move || then(&crate::hours::mode_now(&shared.hours)));
+    let hours = shared.hours.clone();
+    crate::spawn_named("now-first", move || then(&crate::hours::mode_now(&hours)));
 }
 
 /// What now is for, made at `now` from the files (never on the window's
@@ -263,8 +264,8 @@ mod tests {
         for file in ["backend.rs", "changes.rs", "everywhere.rs", "mail.rs", "health.rs", "pauses.rs", "reviews.rs"] {
             let text = std::fs::read_to_string(dir.join(file)).unwrap();
             let text = text.split("#[cfg(test)]\nmod tests").next().unwrap_or_default();
-            assert!(!text.contains("set_mode(QString::from(&mode_json()))") && !text.contains("set_mode(QString::from(&crate::backend::mode_json(&crate::hours::Hours::default())))") && !text.contains("set_mode(cxx_qt_lib::QString::from(&crate::backend::mode_json(&crate::hours::Hours::default())))"), "{file} makes the mode where it shows it");
-            assert!(!text.contains("let mode = mode_json();") && !text.contains("let mode = crate::backend::mode_json(&crate::hours::Hours::default());"), "{file} makes the mode to hand it to the window");
+            assert!(!text.contains("set_mode(QString::from(&mode_json()))") && !text.contains("set_mode(QString::from(&crate::backend::mode_json()))") && !text.contains("set_mode(cxx_qt_lib::QString::from(&crate::backend::mode_json()))"), "{file} makes the mode where it shows it");
+            assert!(!text.contains("let mode = mode_json();") && !text.contains("let mode = crate::backend::mode_json();"), "{file} makes the mode to hand it to the window");
         }
         let backend = std::fs::read_to_string(dir.join("backend.rs")).unwrap();
         let refresh = backend.split("fn refresh_mode(mut self: Pin<&mut Self>)").nth(1).and_then(|rest| rest.split("\n    fn ").next()).unwrap();

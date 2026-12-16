@@ -115,6 +115,8 @@ struct Look {
     state: Now,
     mode: sioul_core::quiet::Mode,
     now: Zoned,
+    /// The hours' handle it was read with: what its next change reads again.
+    hours: crate::hours::Hours,
 }
 
 impl Look {
@@ -126,7 +128,7 @@ impl Look {
         let blocks = blocks(hours, &now);
         let state = rules::now(&config.dnd, &sources(&overrides, &blocks, &now).with_switch(&switch), switch.latest().as_ref(), now.timestamp().as_second());
         let mode = sioul_core::quiet::mode(&config.week_hours(), &sioul_core::vacations::DaysOff::of(&config), &overrides, &blocks, &now);
-        Look { config, overrides, switch, state, mode, now }
+        Look { config, overrides, switch, state, mode, now, hours: hours.clone() }
     }
 
     /// What each mode of Sioul's asks of the system now; none: off. Whom it
@@ -205,7 +207,7 @@ impl Look {
     /// Expecting a call (Unix seconds).
     fn next_change(&self) -> Option<i64> {
         let stamp = self.now.timestamp().as_second();
-        let night = if self.config.dnd.sleep { blocks(HOURS_TODO, &self.now).kept.iter().filter(|k| (k.kind == "sleep" || k.kind == "nap") && k.start > stamp).map(|k| k.start).min() } else { None };
+        let night = if self.config.dnd.sleep { blocks(&self.hours, &self.now).kept.iter().filter(|k| (k.kind == "sleep" || k.kind == "nap") && k.start > stamp).map(|k| k.start).min() } else { None };
         let busy = if self.config.dnd.focus { sioul_core::busy::next_start(stamp) } else { None };
         let time = if self.state.gates() { self.mode.until.as_ref().map(|u| u.timestamp().as_second()) } else { None };
         let through = crate::calls::through_now(&self.switch).filter(|t| t.holds(stamp * 1000) && t.until > 0).map(|t| (t.until + 999) / 1000);
@@ -233,7 +235,7 @@ fn phone_does() -> sioul_core::attention::Phone {
 
 /// Why do-not-disturb holds now, on every device alike.
 pub(crate) fn now(hours: &crate::hours::Hours) -> Now {
-    Look::now().state
+    Look::now(hours).state
 }
 
 /// One file as a reading kept was read from: when it was last changed, its
@@ -385,7 +387,7 @@ pub(crate) fn apply(hours: &crate::hours::Hours) {
 }
 
 fn apply_once(hours: &crate::hours::Hours) {
-    let look = Look::now();
+    let look = Look::now(hours);
     let mut reports: Vec<(Which, Report)> = Vec::new();
     for (which, ask) in look.asks() {
         match ask {
@@ -414,7 +416,7 @@ fn apply_once(hours: &crate::hours::Hours) {
     let through = look.state.reachable.as_ref().is_some_and(|r| r.all);
     let acted = was && !on && !through && crate::dnd::system_off(look.config.pause.gnome);
     let still = if on || acted { None } else { crate::dnd::still_on() };
-    write_own(hours, |own| {
+    write_own(|own| {
         // Sioul runs here (again): it follows.
         own.closed = false;
         own.why = why.clone();
@@ -473,14 +475,14 @@ fn first_busy_notice(hours: &crate::hours::Hours) {
 /// line: the background service pokes the window's process when either
 /// changed since it last did (`steps`).
 pub(crate) fn wanted(hours: &crate::hours::Hours) -> (String, String) {
-    let look = Look::now();
+    let look = Look::now(hours);
     (look.signature(), moment_of(hours, &look)["line"].as_str().unwrap_or_default().to_string())
 }
 
 /// This device's own table changed (its kind and name always set), under
 /// the file's lock; written only when it changed. Sharing off, it is kept
 /// here all the same: the switch works on this device alone.
-fn write_own(hours: &crate::hours::Hours, change: impl FnOnce(&mut rules::Device)) {
+fn write_own(change: impl FnOnce(&mut rules::Device)) {
     let here = here_id();
     let now = jiff::Timestamp::now().as_millisecond();
     let result = rules::change_own(&Switch::default_path(), &here, |switch| {
@@ -517,8 +519,9 @@ pub(crate) fn toggle(mut sioul: Pin<&mut Sioul>, on: bool, minutes: i32) {
         return;
     }
     let (qt, shared) = (sioul.qt_thread(), sioul.shared());
+    let hours_kept = sioul.shared().hours.clone();
     crate::spawn_named("everywhere", move || {
-        apply(&sioul.shared().hours);
+        apply(&hours_kept);
         crate::nowkept::ask(&qt, &shared);
         crate::share::exchange(&qt, &shared);
     });
@@ -598,7 +601,7 @@ pub(crate) fn choose(mut sioul: Pin<&mut Sioul>, state: &str, length: &str) {
         Some(rules::State::Reachable) => {
             // Never during a pause (decision 9), by the pause itself, whatever do-not-disturb's
             // settings say of pauses (review of part 3, F6): the pause's button ends it.
-            if Look::now().mode.paused() {
+            if Look::now(&sioul.shared().hours).mode.paused() {
                 sioul.as_mut().set_status(QString::from(&tr().text("reach-not-in-pause", None)));
                 return;
             }
@@ -633,8 +636,9 @@ pub(crate) fn choose(mut sioul: Pin<&mut Sioul>, state: &str, length: &str) {
         return;
     }
     let (qt, shared) = (sioul.qt_thread(), sioul.shared());
+    let hours_kept = sioul.shared().hours.clone();
     crate::spawn_named("everywhere", move || {
-        apply(&sioul.shared().hours);
+        apply(&hours_kept);
         crate::nowkept::ask(&qt, &shared);
         crate::backend::follow_reachable(&qt, &shared);
         crate::share::exchange(&qt, &shared);
@@ -801,8 +805,10 @@ pub(crate) fn started(qt: &QtThread, shared: &Arc<Shared>) {
     let mut window = WINDOW.lock().unwrap_or_else(PoisonError::into_inner);
     if window.is_none() {
         *window = Some((qt.clone(), Arc::clone(shared)));
-        crate::dnd::listen(Arc::new(|on| {
-            crate::spawn_named("everywhere", move || heard_from_system(&shared.hours, on));
+        let hours = shared.hours.clone();
+        crate::dnd::listen(Arc::new(move |on| {
+            let hours = hours.clone();
+            crate::spawn_named("everywhere", move || heard_from_system(&hours, on));
         }));
     }
 }
@@ -826,12 +832,12 @@ fn told(hours: &crate::hours::Hours) {
 /// "On laptop: Sioul is closed." and never "silenced" by an inhibition that
 /// ended with Sioul; sent by the exchange that follows (`share::closing`).
 /// Nothing on a phone, whose modes stay while Sioul is closed.
-pub(crate) fn closing(hours: &crate::hours::Hours) {
+pub(crate) fn closing() {
     if cfg!(target_os = "android") {
         return;
     }
     let still = crate::dnd::still_after_quit();
-    write_own(hours, |own| own.closing(still));
+    write_own(|own| own.closing(still));
 }
 
 /// The switch pressed from the phone's quick settings (Sioul's tile): on
@@ -850,12 +856,12 @@ pub(crate) fn toggle_here(hours: &crate::hours::Hours) {
 /// switch "on" taken from this device's own system becomes the switch's own,
 /// so that Sioul's mode silences the device whatever the system does.
 pub(crate) fn again(hours: &crate::hours::Hours) {
-    if Look::now().switch.latest().is_some_and(|p| p.on && p.via == rules::VIA_SYSTEM)
+    if Look::now(hours).switch.latest().is_some_and(|p| p.on && p.via == rules::VIA_SYSTEM)
         && let Err(e) = press(true, None)
     {
         eprintln!("sioul: do-not-disturb: {e}");
     }
-    for ask in Look::now().asks().into_iter().filter_map(|(_, ask)| ask) {
+    for ask in Look::now(hours).asks().into_iter().filter_map(|(_, ask)| ask) {
         crate::dnd::again(&ask);
     }
     apply(hours);
@@ -894,7 +900,7 @@ fn when(stamp: i64, now: &Zoned) -> String {
 /// (0: until switched off), line, why_line, details, everywhere, here,
 /// button, end_time, end_at}.
 pub(crate) fn moment(hours: &crate::hours::Hours) -> serde_json::Value {
-    moment_of(hours, &Look::now())
+    moment_of(hours, &Look::now(hours))
 }
 
 fn moment_of(hours: &crate::hours::Hours, look: &Look) -> serde_json::Value {
@@ -1124,7 +1130,8 @@ pub(crate) fn change(hours: &crate::hours::Hours, verb: &str, json: &str) -> (St
     let changes = matches!(verb, "add-safe" | "add-contact" | "add" | "edit" | "remove" | "gnome" | "stars");
     let answer = change_here(hours, verb, json);
     if verb == "gnome" {
-        crate::spawn_named("everywhere", apply);
+        let hours_kept = hours.clone();
+        crate::spawn_named("everywhere", move || apply(&hours_kept));
     }
     (answer, changes)
 }
@@ -1225,7 +1232,8 @@ fn change_here(hours: &crate::hours::Hours, verb: &str, json: &str) -> String {
         }
         // "Silence this device again" (the switch's menu): the person's earlier "off" in the system set aside.
         "again" => {
-            crate::spawn_named("everywhere", again);
+            let hours_kept = hours.clone();
+            crate::spawn_named("everywhere", move || again(&hours_kept));
             String::new()
         }
         // On a phone: a person's contact (to star it), Android's form to add one, the permission.
@@ -1323,7 +1331,7 @@ mod tests {
             let state = rules::now(&config.dnd, &sources, press.as_ref(), 100);
             let now = Zoned::now();
             let mode = sioul_core::quiet::mode(&config.week_hours(), &sioul_core::vacations::DaysOff::of(&config), &Overrides::default(), &sioul_core::quiet::Blocks::default(), &now);
-            Look { config, overrides: Overrides::default(), switch: Switch::default(), state, mode, now }
+            Look { config, overrides: Overrides::default(), switch: Switch::default(), state, mode, now, hours: crate::hours::Hours::default() }
         };
         let off = look(false, false).signature();
         assert_eq!(off, "Paused:-,FreeTime:-,Global:-");
@@ -1351,7 +1359,7 @@ mod tests {
             let sources = rules::sources_at(&overrides, &sioul_core::quiet::Blocks::default(), &now);
             let state = rules::now(&config.dnd, &sources, press.as_ref(), stamp);
             let mode = sioul_core::quiet::mode(&config.week_hours(), &sioul_core::vacations::DaysOff::of(&config), &overrides, &sioul_core::quiet::Blocks::default(), &now);
-            Look { config, overrides, switch: Switch::default(), state, mode, now }
+            Look { config, overrides, switch: Switch::default(), state, mode, now, hours: crate::hours::Hours::default() }
         };
         let at = jiff::Timestamp::now().as_millisecond();
         let reach = rules::Press { at: at - 1_000, on: false, until: at + 3_600_000, from: "x".into(), via: String::new(), state: rules::State::Reachable, open: false, held_off: 0, gone: false };
@@ -1491,7 +1499,7 @@ mod tests {
         let state = rules::now(&config.dnd, &rules::sources_at(&overrides, &sioul_core::quiet::Blocks::default(), &now), None, stamp);
         assert!(!state.has(Why::Paused));
         let mode = sioul_core::quiet::mode(&config.week_hours(), &sioul_core::vacations::DaysOff::of(&config), &overrides, &sioul_core::quiet::Blocks::default(), &now);
-        let look = Look { config, overrides, switch: Switch::default(), state, mode, now };
+        let look = Look { config, overrides, switch: Switch::default(), state, mode, now, hours: crate::hours::Hours::default() };
         assert_eq!(moment_of(&crate::hours::Hours::default(), &look)["paused"], true);
     }
 

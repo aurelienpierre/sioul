@@ -651,7 +651,7 @@ fn today_laid_out(desk: &Desk, shared: &Shared) -> sioul_core::dayview::DayView 
     let (removed, skipped) = crate::mail::hidden_pim(shared);
     let events: Vec<sioul_core::agenda::Occurrence> = pim::without_waiting(desk.read.iter().filter(|o| o.end > midnight && o.start < next_midnight).cloned().collect(), &removed, &skipped);
     let two = sioul_core::dayview::today(&now, &events, &desk.plan, &desk.loaded.tasks, desk.filter.quiet.as_ref(), &desk.settings);
-    dressed_today(two, &desk.loaded.tasks, crate::capacity::dress)
+    dressed_today(two, &desk.loaded.tasks, |day, tasks| crate::capacity::dress(&shared.hours, day, tasks))
 }
 
 /// Today's two layouts dressed: the slots in force written from the one laid
@@ -5287,7 +5287,7 @@ mod tests {
         let at = |what: &str| body.find(what).unwrap_or_else(|| panic!("{what} not in replan_now"));
         assert!(at("crate::blocks::upkeep(") < at("let tasks_json ="), "the blocks set right before the views");
         assert!(at("publish(PlanShown") < at("set_tasks("), "the plan published before the window hears");
-        for upkeep in ["moves::module_upkeep(", "children::upkeep(", "supplies::upkeep(", "mirrors::plan_seen(", "availability_upkeep(", "pairs::module_closing(", "homecard::plan_seen(&crate::hours::Hours::default(), "] {
+        for upkeep in ["moves::module_upkeep(", "children::upkeep(", "supplies::upkeep(", "mirrors::plan_seen(", "availability_upkeep(", "pairs::module_closing(", "homecard::plan_seen("] {
             assert!(at("set_tasks(") < at(upkeep), "{upkeep}: after the tasks are sent");
             assert!(at(upkeep) < at("due.published();"), "{upkeep}: before the re-plan stops being due, as the agenda waits for it");
         }

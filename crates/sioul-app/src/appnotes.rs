@@ -912,7 +912,7 @@ fn review_at(hours: &crate::hours::Hours, json: &str, now: &Zoned) -> String {
         }
         (again, quiet, counted, ahead.len())
     });
-    let event = if reason.is_empty() { "review".to_string() } else { format!("review (hours, {reason})") };
+    let event = if reason.is_empty() { "review".to_string() } else { format!("review ({reason})") };
     let columns = column_words(&columns_now(&live, &now, slot(&now), gate.is_some()), nothing && live.clock.mode(&now).free(), gate.as_ref());
     let mut line = log_line(&event, &counted, &columns.iter().map(String::as_str).collect::<Vec<_>>(), &now);
     // A device's release stamp more than a day ahead of this phone's clock: passed over, said once (F3).
@@ -1136,6 +1136,7 @@ fn log_line(event: &str, counted: &[Counted], columns: &[&str], now: &Zoned) -> 
 // SAFETY: no other symbol of the program has this name.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn sioul_appnotes_decide(json: *const c_char) -> *mut c_char {
+    let hours = crate::hours::Hours::default();
     // SAFETY: `json` is null or a C string valid for the call, as this function's contract says.
     let json = unsafe { crate::alarms::key_of(json) };
     let answer = std::panic::catch_unwind(|| decide(&hours, &json)).unwrap_or_else(|_| "null".to_string());
@@ -1149,6 +1150,7 @@ pub unsafe extern "C" fn sioul_appnotes_decide(json: *const c_char) -> *mut c_ch
 // SAFETY: no other symbol of the program has this name.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn sioul_appnotes_review(json: *const c_char) -> *mut c_char {
+    let hours = crate::hours::Hours::default();
     // SAFETY: `json` is null or a C string valid for the call, as this function's contract says.
     let json = unsafe { crate::alarms::key_of(json) };
     let answer = std::panic::catch_unwind(|| review(&hours, &json)).unwrap_or_else(|_| "null".to_string());
@@ -2193,8 +2195,8 @@ mod tests {
             held("org.example.spam", "Bloqué", "messages", "blocked", "", "never", stamp + 7 * 86_400),
         ];
         let counted: Vec<Counted> = ledger.iter().map(|h| Counted::held(h, h.until)).collect();
-        let review = log_line("review (&crate::hours::Hours::default(), files)", &counted, &["leisure", "dnd"], &now);
-        assert_eq!(review, "Notes: review (&crate::hours::Hours::default(), files): held 5 (messages 3, mail 1, other apps 1); released 0; why: leisure + dnd; next release 22:00.");
+        let review = log_line("review (files)", &counted, &["leisure", "dnd"], &now);
+        assert_eq!(review, "Notes: review (files): held 5 (messages 3, mail 1, other apps 1); released 0; why: leisure + dnd; next release 22:00.");
         // One come back by Always through, the rest still held; the next release tomorrow (held for good aside).
         let mut released = vec![Counted { kind: "messages", until: None, why: Why::Always }];
         released.extend(counted.iter().skip(1).copied());
@@ -2203,9 +2205,9 @@ mod tests {
         // A review that lets one come at its time (a pause over): released now, the column why.
         let mut over = counted.clone();
         over[3].until = Some(stamp);
-        assert!(log_line("review (&crate::hours::Hours::default(), files)", &over, &["leisure"], &now).contains("released 1 (other apps 1); why: leisure;"));
+        assert!(log_line("review (files)", &over, &["leisure"], &now).contains("released 1 (other apps 1); why: leisure;"));
         // Nothing held: said so, with the columns now.
-        assert_eq!(log_line("review (&crate::hours::Hours::default(), connected)", &[], &["work", "admin"], &now), "Notes: review (&crate::hours::Hours::default(), connected): held 0; released 0; why: work + admin; next release none.");
+        assert_eq!(log_line("review (connected)", &[], &["work", "admin"], &now), "Notes: review (connected): held 0; released 0; why: work + admin; next release none.");
         // Never a name, a number, an app, a conversation nor who wrote.
         for line in [review, release] {
             for private in ["org.example", "Noa", "Courrier", "01 99 00", "Actualités", "Bloqué", "c0ffee", "safe", "neutral", "stranger", "blocked"] {

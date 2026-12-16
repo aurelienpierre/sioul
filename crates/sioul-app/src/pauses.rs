@@ -69,7 +69,8 @@ fn shown_again(sioul: Pin<&mut Sioul>) {
     show(&qt, &shared);
     crate::work::show_work(&qt, &shared);
     crate::share::exchange(&qt, &shared);
-    crate::spawn_named("pauses", apply);
+    let hours_kept = shared.hours.clone();
+    crate::spawn_named("pauses", move || apply(&hours_kept));
 }
 
 /// The system's do-not-disturb as the pauses are now, on this device: the one

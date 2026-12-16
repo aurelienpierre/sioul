@@ -24,11 +24,12 @@ pub(crate) fn start(hours: &crate::hours::Hours, qt: &QtThread) {
         return;
     }
     let qt = qt.clone();
+    let hours_kept = hours.clone();
     crate::spawn_named("languages", move || {
         // After the first fetches of the window's start.
         std::thread::sleep(std::time::Duration::from_secs(120));
         loop {
-            look(hours, &qt);
+            look(&hours_kept, &qt);
             std::thread::sleep(EVERY);
         }
     });

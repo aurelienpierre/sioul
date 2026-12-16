@@ -647,6 +647,10 @@ pub fn run() -> i32 {
     if std::env::args().any(|a| a == "--store-gate") {
         return run_gate();
     }
+    // What the hours keep, for what this function asks of them itself (an
+    // older window handed files, the read ahead, the close): the window's own
+    // threads use the window's (`Shared::hours`).
+    let hours = crate::hours::Hours::default();
     // Before anything else: no crate logs above "info", a security key's PIN never (securitykey.rs).
     sioul_sync::securitykey::cap_logging();
     // Nor a core file of a crash, which would hold them (SIOUL_CORE_DUMP=1 to debug one).
@@ -826,7 +830,8 @@ pub fn run() -> i32 {
     sioul_core::sealed::mark_window_thread();
     after_store();
     timing("the store's upkeep at start done");
-    crate::spawn_named("sioul-app", read_ahead);
+    let hours_ahead = hours.clone();
+    crate::spawn_named("sioul-app", move || read_ahead(&hours_ahead));
     crash::step("window");
     let mut engine = QQmlApplicationEngine::new();
     // SAFETY: the engine exists and outlives the call, which gives it an interceptor that lives as long as the program.
@@ -843,7 +848,8 @@ pub fn run() -> i32 {
     crash::step("running");
     // A session begins: your other devices learn this one is working (docs/database.md,
     // "Devices"). Off the window's thread: the keyring may take a moment the first time.
-    crate::spawn_named("sioul-app", devices::window_opened);
+    let hours_opened = hours.clone();
+    crate::spawn_named("sioul-app", move || devices::window_opened(&hours_opened));
     // With SIOUL_STORE_COUNTS: what the disk was asked through the profile's store, by the code
     // that asked and its thread, said each minute and at the close (`Store::asks_line`).
     if sioul_core::sealed::counting() {
@@ -875,7 +881,7 @@ pub fn run() -> i32 {
     timenote::closing();
     // On a computer, do-not-disturb's table as it holds without Sioul (its
     // inhibition ended with it): sent by the exchange that follows.
-    everywhere::closing(&hours);
+    everywhere::closing();
     // What was marked goes out, and your other devices learn this one closed.
     share::closing(&hours);
     if sioul_core::sealed::counting() {
