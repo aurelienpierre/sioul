@@ -37,8 +37,11 @@ use serde::Serialize;
 /// skipped is an event (`turn-skipped`), and two presets follow it: what
 /// waited for that turn skips its own (`skip-waiting-turns`), what it waited
 /// for is free that day (`free-waited-turn`); a Sioul of phase 12 keeps them
-/// and never runs them.
-pub const PHASE: u8 = TURNS;
+/// and never runs them. Phase 14 (`EACH_TIME`, 16 December 2026): a time of
+/// an appointment comes (`event/time-comes`, a week ahead), and a rule calls a
+/// template for it, « Avant chaque fois » (`task/call-template`), one turn per
+/// time or per day; a Sioul of phase 13 keeps such a rule and never runs it.
+pub const PHASE: u8 = EACH_TIME;
 
 /// The mark of what is not planned at all: what the audit of 10 December
 /// 2026 left to the modules (automations/audit-presets.md). It was 9 until
@@ -886,6 +889,30 @@ const TASK: TypeDecl = TypeDecl {
             back: Some(super::kept::back_turn),
             records: &["freed"],
         },
+        // « Avant chaque fois » (phase 14): a time of an appointment comes, a template is called for it as a
+        // task of its own, tied to that time with its window (`eachtime`); with `by-day`, one per day for
+        // every appointment the rule's conditions name that day, their names its boxes.
+        ActionDecl {
+            id: "call-template",
+            group: "make",
+            params: &[
+                param("template", Value::Text, true),
+                param("after", Value::Flag, false),
+                param("by-day", Value::Flag, false),
+                param("from-days", Value::Number, false),
+                param("from-time", Value::Time, false),
+                param("by-days", Value::Number, false),
+                param("by-time", Value::Time, false),
+            ],
+            writes: Writes::Task,
+            undo: true,
+            once: "rules-once-made",
+            refuses: &["rules-refused-read-only", "rules-refused-no-task"],
+            phase: EACH_TIME,
+            run: Some(super::eachtime::run_call_template),
+            back: Some(super::eachtime::back_called),
+            records: &["called", "listed"],
+        },
         // A task's first estimate (preset B.7): its own module, as today.
         ActionDecl { id: "estimate", group: "self", writes: Writes::Task, ..LATER },
     ],
@@ -900,7 +927,8 @@ const EVENT: TypeDecl = TypeDecl {
     read: Some(super::objects::events_here),
     happened: Some(super::objects::event_happened),
     yours: true,
-    events: &[event("is-made", 2), event("moves", 2), event("is-over", 2), event("starts-soon", 3), event("is-cancelled", 3), event("changes", 3), event("is-deleted", 3)],
+    // `time-comes`: each time of it, a repeating one's too, a week ahead (`objects::times_coming`).
+    events: &[event("is-made", 2), event("moves", 2), event("is-over", 2), event("starts-soon", 3), event("is-cancelled", 3), event("changes", 3), event("is-deleted", 3), event("time-comes", EACH_TIME)],
     fields: &[
         later("title", WORDS, 2),
         later("calendar", &[test("is", Value::List)], 2),
@@ -1807,6 +1835,12 @@ pub const FOLLOWING: u8 = 12;
 /// in another order (13 was Pennylane's, which had not landed when this one
 /// was made: whichever lands second takes the next).
 pub const TURNS: u8 = 13;
+
+/// The phase of « Avant chaque fois » (TODO 15at.6, the bins' design): the
+/// event `event/time-comes` and the action `task/call-template`. The one
+/// number to change if the branches land in another order (whichever lands
+/// second takes the next).
+pub const EACH_TIME: u8 = 14;
 
 /// The phase a rule that plans a movement by proposing it needs (`proposes`):
 /// a Sioul of phase 9 would plan its line without asking.

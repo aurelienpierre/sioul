@@ -760,7 +760,7 @@ pub fn followed(task: &Task, text: &str, appointment: &Appointment, now: &Zoned)
         }
         let uid = appointment_of(task)?;
         let end = if appointment.end > appointment.start { appointment.end } else { appointment.start };
-        return windowed(text, task, &uid, &tie.occurrence, window, appointment.start, end, now).ok().filter(|t| t != text);
+        return windowed(text, task, &uid, &tie.occurrence, window, appointment.start, end, task.after, now).ok().filter(|t| t != text);
     }
     // Its own date, given back by an earlier move: still the pairing's to follow.
     if !sioul_set(task, Some(&tie), &zone) && !given_back(task, &tie) {
@@ -794,7 +794,7 @@ pub fn followed(task: &Task, text: &str, appointment: &Appointment, now: &Zoned)
 /// the appointment's start before it. Refused for a task tied to no
 /// appointment, done, or a window that closes before it opens.
 #[allow(clippy::too_many_arguments)]
-fn windowed(text: &str, task: &Task, uid: &str, occurrence: &str, window: crate::tiewindow::Window, start: i64, end: i64, now: &Zoned) -> Result<String, String> {
+fn windowed(text: &str, task: &Task, uid: &str, occurrence: &str, window: crate::tiewindow::Window, start: i64, end: i64, after: bool, now: &Zoned) -> Result<String, String> {
     let zone = now.time_zone().clone();
     let (from, by) = window.instants(start, end, &zone)?;
     let tie = tie_of(text);
@@ -806,7 +806,7 @@ fn windowed(text: &str, task: &Task, uid: &str, occurrence: &str, window: crate:
         None if before.from.is_some() => edit.start = String::new(),
         None => {}
     }
-    let due_at = match (by, task.after) {
+    let due_at = match (by, after) {
         (Some(at), _) => Some(at),
         (None, false) => Some(start),
         (None, true) => None,
@@ -818,7 +818,7 @@ fn windowed(text: &str, task: &Task, uid: &str, occurrence: &str, window: crate:
     }
     let was = tie.as_ref().and_then(|t| t.was.clone());
     let line = appointment_line(uid, &LineSays { due: None, due_at, was: was.as_deref(), at: Some(start), occurrence });
-    let anchored = crate::tiewindow::anchor_line(task.after, &window);
+    let anchored = crate::tiewindow::anchor_line(after, &window);
     let moved = tasks::apply(text, &edit, &zone, now)?;
     let linked = tasks::replace_lines(&moved, |l| pair_line(l, APPOINTMENT), vec![line], now)?;
     tasks::replace_lines(&linked, |l| crate::lines::name(l) == crate::anchors::ANCHOR, anchored.into_iter().collect(), now)
@@ -847,7 +847,17 @@ pub fn set_window(task: &Task, text: &str, event_text: &str, window: crate::tiew
     if start <= 0 {
         return Err("Its appointment has no time to count from.".into());
     }
-    windowed(text, task, &uid, &occurrence, window, start, end.max(start), now)
+    windowed(text, task, &uid, &occurrence, window, start, end.max(start), task.after, now)
+}
+
+/// A new task's text (a template's turn, « Avant chaque fois »: `wiring::eachtime`)
+/// tied to the appointment `event_uid`, its time `rid` of a series ("" for an
+/// appointment of one time) from `start` to `end`, before it or `after` it,
+/// with the window `window`: its link, its anchor line, its start and date asked.
+#[allow(clippy::too_many_arguments)]
+pub fn turn_tied(text: &str, event_uid: &str, rid: &str, start: i64, end: i64, window: crate::tiewindow::Window, after: bool, now: &Zoned) -> Result<String, String> {
+    let task = tasks::task_of_text(text, now.time_zone()).ok_or("no task")?;
+    windowed(text, &task, event_uid, rid, window, start, end.max(start), after, now)
 }
 
 /// Where a paired task stands to its appointment for the one rule of what
