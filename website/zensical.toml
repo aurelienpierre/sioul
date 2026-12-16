@@ -200,6 +200,7 @@ nav = [
     { "Money and papers" = [
       { "Accounting" = "dev/accounting.md" },
       { "Papers" = "dev/papers.md" },
+      { "PDF forms and signatures" = "dev/pdf-forms.md" },
       { "Supplies" = "dev/supplies.md" },
     ] },
     { "Elsewhere" = [

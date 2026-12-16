@@ -21,6 +21,7 @@
 pub mod cii;
 pub mod edit;
 pub mod epc;
+pub mod external;
 pub mod html;
 pub mod ids;
 pub mod kept;
@@ -139,6 +140,14 @@ fn records_and_twice(dir: &Path) -> (Vec<Invoice>, Vec<Twice>) {
 /// no invoice.
 pub fn records_in(dir: &Path) -> Vec<Invoice> {
     records_and_twice(dir).0
+}
+
+/// The numbers Sioul's numbering must never give (`series::next`): its own
+/// records', and those external invoices hold (`external::taken_numbers`).
+pub fn numbers_taken(dir: &Path) -> Vec<Invoice> {
+    let mut out = records_in(dir);
+    out.extend(external::taken_numbers(dir));
+    out
 }
 
 /// The numbers two different records of `dir` hold (`Twice`).

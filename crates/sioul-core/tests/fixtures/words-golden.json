@@ -1,5 +1,5 @@
 {
- "about": "The word lists of Sioul's recognisers as the code held them on 8 October 2026 (v0.0.3), less a person's own words that left the shipped packs; the packs en, fr, FR and international merged must give each list back (crates/sioul-core/src/words.rs, its tests). Changed since, on purpose: brands.brands.Credit Agricole (every regional bank's own domain, 9 October 2026), brands.service_words (the words of a service, beside which an everyday brand's name is borrowed, 9 October 2026), brands.everyday (new: the brands whose name is also an everyday word or a place, 9 October 2026); and, after the packs' second reading of 13 October 2026, on 15 October 2026: shield.topics.support (\"plugin\", one person's word, left; \"plante\", also a plant, became \"ca plante\"), shield.topics.press (\"interview\", the French press's word, added), money.keywords and money.stated (\"you've got\", one processor's wording, left), brands.brands.Disney+ (not a brand phishing borrows most, and its one-word name set aside Disney's other senders; left), brands.brands.Amazon (\"amazonaws.com\", anyone's rented servers, left) and brands.brands.Prime Video (Amazon's national domains added); kinds.* (what a message is, the rules' kinds of phase 2, 1 December 2026, added); subjects.tags (new: the tags a filter on the way writes before a subject, which every view takes off, 12 December 2026); on 12 December 2026, for forged mail: brands.everyday (\"Prime\" and \"AMZ\", Amazon's short names, added), brands.brands.Prime and AMZ, CIC (with its Monetico payment service), Fortuneo, Hello bank, Monabanq and o2switch (added), brands.service_words (\"news\", \"video\", \"videos\", \"actu\", \"actus\", \"membership\", \"team\", \"france\", added); capture.every, capture.unit_months, capture.unit_years, capture.day_of and capture.of_the_month (new: how a task comes back, read in the one-line entry, 16 December 2026).",
+ "about": "The word lists of Sioul's recognisers as the code held them on 8 October 2026 (v0.0.3), less a person's own words that left the shipped packs; the packs en, fr, FR and international merged must give each list back (crates/sioul-core/src/words.rs, its tests). Changed since, on purpose: brands.brands.Credit Agricole (every regional bank's own domain, 9 October 2026), brands.service_words (the words of a service, beside which an everyday brand's name is borrowed, 9 October 2026), brands.everyday (new: the brands whose name is also an everyday word or a place, 9 October 2026); and, after the packs' second reading of 13 October 2026, on 15 October 2026: shield.topics.support (\"plugin\", one person's word, left; \"plante\", also a plant, became \"ca plante\"), shield.topics.press (\"interview\", the French press's word, added), money.keywords and money.stated (\"you've got\", one processor's wording, left), brands.brands.Disney+ (not a brand phishing borrows most, and its one-word name set aside Disney's other senders; left), brands.brands.Amazon (\"amazonaws.com\", anyone's rented servers, left) and brands.brands.Prime Video (Amazon's national domains added); kinds.* (what a message is, the rules' kinds of phase 2, 1 December 2026, added); subjects.tags (new: the tags a filter on the way writes before a subject, which every view takes off, 12 December 2026); on 12 December 2026, for forged mail: brands.everyday (\"Prime\" and \"AMZ\", Amazon's short names, added), brands.brands.Prime and AMZ, CIC (with its Monetico payment service), Fortuneo, Hello bank, Monabanq and o2switch (added), brands.service_words (\"news\", \"video\", \"videos\", \"actu\", \"actus\", \"membership\", \"team\", \"france\", added); capture.every, capture.unit_months, capture.unit_years, capture.day_of and capture.of_the_month (new: how a task comes back, read in the one-line entry, 16 December 2026). On 15 December 2026, public services named by a task, an appointment or a card: offices.kinds.* (each directory type and its words), offices.streets, offices.not_the_office and offices.town_before (new, France's pack).",
  "lists": {
   "codes.code": [
    "verification code",
@@ -3450,6 +3450,118 @@
   "brands.brands.o2switch": [
    "o2switch.fr",
    "o2switch.net"
+  ],
+  "offices.streets": [
+   "rue",
+   "place",
+   "avenue",
+   "boulevard",
+   "bd",
+   "chemin",
+   "impasse",
+   "allee",
+   "quai",
+   "cours",
+   "route",
+   "square",
+   "passage",
+   "parvis",
+   "esplanade",
+   "rond point",
+   "ruelle",
+   "sentier",
+   "voie",
+   "residence",
+   "arret"
+  ],
+  "offices.not_the_office": [
+   "cafe",
+   "bar",
+   "brasserie",
+   "restaurant",
+   "pharmacie",
+   "boulangerie",
+   "tabac",
+   "hotel",
+   "garage",
+   "auto ecole",
+   "salon",
+   "pizzeria",
+   "epicerie",
+   "parking",
+   "station",
+   "ecole",
+   "college",
+   "groupe scolaire",
+   "boucherie",
+   "fleuriste",
+   "agence"
+  ],
+  "offices.town_before": [
+   "de",
+   "d",
+   "du",
+   "des",
+   "a",
+   "au",
+   "sur"
+  ],
+  "offices.kinds.mairie": [
+   "mairie",
+   "hotel de ville"
+  ],
+  "offices.kinds.caf": [
+   "caf",
+   "caisse d allocations familiales"
+  ],
+  "offices.kinds.cpam": [
+   "cpam",
+   "caisse primaire d assurance maladie",
+   "assurance maladie",
+   "securite sociale"
+  ],
+  "offices.kinds.france_travail": [
+   "france travail",
+   "pole emploi"
+  ],
+  "offices.kinds.sous_pref": [
+   "sous prefecture"
+  ],
+  "offices.kinds.prefecture": [
+   "prefecture"
+  ],
+  "offices.kinds.sip": [
+   "sip",
+   "centre des finances publiques",
+   "centre des impots",
+   "service des impots des particuliers",
+   "impots"
+  ],
+  "offices.kinds.sie": [
+   "sie",
+   "service des impots des entreprises"
+  ],
+  "offices.kinds.france_services": [
+   "france services",
+   "maison france services"
+  ],
+  "offices.kinds.ccas": [
+   "ccas",
+   "centre communal d action sociale"
+  ],
+  "offices.kinds.msa": [
+   "msa",
+   "mutualite sociale agricole"
+  ],
+  "offices.kinds.urssaf": [
+   "urssaf"
+  ],
+  "offices.kinds.carsat": [
+   "carsat"
+  ],
+  "offices.kinds.maison_handicapees": [
+   "mdph",
+   "maison departementale des personnes handicapees"
   ]
  }
 }

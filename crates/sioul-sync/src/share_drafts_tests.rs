@@ -241,7 +241,10 @@ fn exchanges_running_while_copies_are_replaced_never_send_zeros() {
             while !stop.load(Ordering::Relaxed) {
                 for n in 0..COPIES {
                     if let Ok(bytes) = sioul_core::filelock::read_whole(&desk.path(&format!("data/drafts/c{n}.eml"))) {
-                        assert!(!bytes.is_empty() && bytes.iter().any(|&b| b != 0), "c{n} read as zeros");
+                        // Told apart: a copy read empty, or read as the zeros of an old copy overwritten
+                        // (CI's Windows job, run 49358607622: one of the two, once, on the Dev Drive).
+                        assert!(!bytes.is_empty(), "c{n} read empty");
+                        assert!(bytes.iter().any(|&b| b != 0), "c{n} read as {} zeros", bytes.len());
                     }
                 }
             }

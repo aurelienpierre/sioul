@@ -597,6 +597,17 @@ ColumnLayout {
             font.pixelSize: 12
             color: block.view && block.view.pattern_problem !== "" ? block.theme.warm : block.theme.muted
         }
+        // A service's numbers of the same shape as yours (an extension's external invoices): said once.
+        Label {
+            objectName: "externalOverlap"
+            Layout.fillWidth: true
+            visible: text !== ""
+            text: block.view && block.view.external_overlap ? block.view.external_overlap : ""
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            font.pixelSize: 12
+            color: block.theme.muted
+        }
         // The legal lines: each of the preset's on or off, in its words or yours; your own after them.
         Label {
             text: block.sioul.text("invoices-settings-lines")
