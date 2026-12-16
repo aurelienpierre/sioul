@@ -687,6 +687,12 @@ pub fn file_occurrences_marked(path: &Path, calendar: &Collection, marks: &crate
 /// list for all its files, never one a file, nor one of your own time.
 #[allow(clippy::too_many_arguments)]
 pub fn file_occurrences_listed(path: &Path, meta: &crate::files::Metadata, calendar: &Collection, marks: &crate::agendas::Marks, from: i64, to: i64, zone: &TimeZone, own: &[String], own_time: &crate::own_time::OwnTime) -> Vec<Occurrence> {
+    file_occurrences_listed_in(path, meta, calendar, marks, from, to, zone, own, own_time, &crate::files::Pass::new())
+}
+
+/// `file_occurrences_listed`, a file read again in the reading's pass (`files::Pass`).
+#[allow(clippy::too_many_arguments)]
+pub fn file_occurrences_listed_in(path: &Path, meta: &crate::files::Metadata, calendar: &Collection, marks: &crate::agendas::Marks, from: i64, to: i64, zone: &TimeZone, own: &[String], own_time: &crate::own_time::OwnTime, pass: &crate::files::Pass) -> Vec<Occurrence> {
     let now = Timestamp::now().as_second();
     let day = now - now.rem_euclid(86_400);
     let (first, last) = (day - KEPT_BEFORE, day + KEPT_AFTER);
@@ -695,7 +701,7 @@ pub fn file_occurrences_listed(path: &Path, meta: &crate::files::Metadata, calen
     // own: two writings of one length within a tick of the clock look alike.
     let settled = file.1.is_some_and(|time| time.elapsed().is_ok_and(|age| age > std::time::Duration::from_secs(2)));
     if from < first || to > last || !settled {
-        let mut found = read_occurrences(path, calendar, marks, from, to, zone, own);
+        let mut found = read_occurrences_in(path, calendar, marks, from, to, zone, own, pass);
         crate::own_time::apply(&mut found, own_time);
         return found;
     }
@@ -706,7 +712,7 @@ pub fn file_occurrences_listed(path: &Path, meta: &crate::files::Metadata, calen
         all.get(path).filter(|k| kept(k)).map(|k| k.found.iter().filter(|o| o.end > from && o.start < to).cloned().collect())
     }
     .unwrap_or_else(|| {
-        let whole = read_occurrences(path, calendar, marks, first, last, zone, own);
+        let whole = read_occurrences_in(path, calendar, marks, first, last, zone, own, pass);
         let asked = whole.iter().filter(|o| o.end > from && o.start < to).cloned().collect();
         let mut all = KEPT.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         if all.len() >= KEPT_FILES {
@@ -722,8 +728,15 @@ pub fn file_occurrences_listed(path: &Path, meta: &crate::files::Metadata, calen
 }
 
 /// `file_occurrences_as` from the file itself, read and parsed now, without your own time laid over it.
+#[cfg(test)]
 fn read_occurrences(path: &Path, calendar: &Collection, marks: &crate::agendas::Marks, from: i64, to: i64, zone: &TimeZone, own: &[String]) -> Vec<Occurrence> {
-    let Some(text) = crate::files::read_to_string(path).ok() else { return Vec::new() };
+    read_occurrences_in(path, calendar, marks, from, to, zone, own, &crate::files::Pass::new())
+}
+
+/// `read_occurrences`, in a pass (`files::Pass`).
+#[allow(clippy::too_many_arguments)]
+fn read_occurrences_in(path: &Path, calendar: &Collection, marks: &crate::agendas::Marks, from: i64, to: i64, zone: &TimeZone, own: &[String], pass: &crate::files::Pass) -> Vec<Occurrence> {
+    let Some(text) = pass.read_to_string(path).ok() else { return Vec::new() };
     // What its agenda is to you (`agendas`): for its availability only, nothing but its times.
     let busy = marks.busy;
     let with_others = !busy && meeting_with_others(&text, own);
@@ -1020,7 +1033,7 @@ pub fn occurrences_in(from: i64, to: i64, pass: &crate::files::Pass) -> Vec<Occu
     let files: Vec<(usize, PathBuf, crate::files::Metadata)> = calendars.iter().enumerate().flat_map(|(i, (calendar, _))| calendar.items_with_metadata_in(pass).into_iter().map(move |(path, meta)| (i, path, meta))).collect();
     let mut all: Vec<Occurrence> = crate::pool::map(&files, |(i, path, meta)| {
         let (calendar, marks) = &calendars[*i];
-        file_occurrences_listed(path, meta, calendar, marks, from, to, &zone, &own, &own_time)
+        file_occurrences_listed_in(path, meta, calendar, marks, from, to, &zone, &own, &own_time, pass)
     })
     .into_iter()
     .flatten()
