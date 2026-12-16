@@ -46,11 +46,14 @@ pub(crate) struct PimState {
     /// What comes, the list (`agenda::Mode::Comes`), however many days it holds: it
     /// loads on as the list is scrolled, never cut at two weeks.
     pub comes: bool,
+    /// Words searched in the Agenda's Jour, Semaine and Mois (the views' one
+    /// head): the grid draws the events that hold them all; "" draws every one.
+    pub words: String,
 }
 
 impl Default for PimState {
     fn default() -> PimState {
-        PimState { filter: sioul_core::contactfilter::Filter::load(&sioul_core::contactfilter::Filter::default_path()), from: sioul_core::zone::now().date(), days: crate::agenda::COMES_FIRST_DAYS, upcoming: true, comes: true }
+        PimState { filter: sioul_core::contactfilter::Filter::load(&sioul_core::contactfilter::Filter::default_path()), from: sioul_core::zone::now().date(), days: crate::agenda::COMES_FIRST_DAYS, upcoming: true, comes: true, words: String::new() }
     }
 }
 

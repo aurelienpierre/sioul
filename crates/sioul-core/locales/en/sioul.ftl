@@ -14532,3 +14532,4 @@ view-sort-due = By due date
 mailbox-no-topic = No category
 mailbox-chip-forged = Forged
 view-sort-category = By category
+agenda-search-every-date = Search every date

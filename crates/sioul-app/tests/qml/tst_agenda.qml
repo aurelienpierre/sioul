@@ -63,6 +63,9 @@ Item {
         property var viewSaved: null
         function setAgendaView(view) { mock.viewSaved = JSON.parse(view); return "" }
         function showDays(from, count, upcoming) { mock.asked.push(count) }
+        // The grids' words, as Rust takes them (`agenda::search_days`).
+        property var searched: []
+        function searchDays(words) { mock.searched = mock.searched.concat([words]) }
         function refreshHealth() { mock.healthAsked++ }
         function relayToday() { mock.relaid++ }
         // What the last "Don't mention it again" gave.
@@ -674,6 +677,30 @@ Item {
             verify(!loader.visible)
             page.mode = "search"
             verify(loader.visible && loader.item === made, "kept, not made again")
+        }
+
+        // The grids' short search (the views' one head): in Jour, Semaine and Mois, never in
+        // What comes; its words go to Rust after a pause; nothing found in the period offers
+        // « Chercher dans toutes les dates », which opens « Liste » with the same words.
+        function test_the_grids_search_in_place() {
+            const page = makePage()
+            mock.searched = []
+            const field = root.find(page, "agendaGridSearch")
+            verify(!field.visible, "What comes: a door, no search")
+            page.mode = "week"
+            tryVerify(() => field.visible)
+            field.text = "choir"
+            field.textEdited()
+            tryCompare(mock, "searched", ["choir"], 2000)
+            compare(page.gridWords, "choir")
+            verify(!root.find(page, "agendaSearchEveryDate").visible)
+            mock.agenda = JSON.stringify(Object.assign(JSON.parse(mock.agenda || "{}"), { found_none: true }))
+            page.takeShown()
+            tryVerify(() => root.find(page, "agendaSearchEveryDate").visible, 2000)
+            root.find(page, "agendaSearchEveryDate").clicked()
+            compare(page.mode, "search")
+            const loader = root.find(page, "agendaSearch")
+            tryVerify(() => loader.item !== null && loader.item.words === "choir", 2000, "« Liste » with the words")
         }
 
         // Show leaves out of What comes and the Month what it leaves out of the Day

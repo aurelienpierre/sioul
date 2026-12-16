@@ -949,6 +949,11 @@ pub mod qobject {
         #[qinvokable]
         fn show_days(self: Pin<&mut Sioul>, from: &QString, days: i32, upcoming: bool, comes: bool);
 
+        /// Words searched in the Agenda's Jour, Semaine and Mois: the grid draws the
+        /// events holding them all, made again off the window's thread; "" for every one.
+        #[qinvokable]
+        fn search_days(self: Pin<&mut Sioul>, words: &QString);
+
         /// The calendars a new event can go into, as JSON.
         #[qinvokable]
         fn calendars(self: &Sioul) -> QString;
@@ -8193,6 +8198,10 @@ impl qobject::Sioul {
             state.comes = comes;
         }
         crate::agenda::asked(&self.qt_thread(), &shared);
+    }
+
+    fn search_days(self: Pin<&mut Self>, words: &QString) {
+        crate::agenda::search_days(&self.qt_thread(), &self.shared(), &words.to_string());
     }
 
     fn calendars(&self) -> QString {

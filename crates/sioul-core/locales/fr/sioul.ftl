@@ -14996,3 +14996,4 @@ view-sort-due = Par échéance
 mailbox-no-topic = Sans catégorie
 mailbox-chip-forged = Usurpations
 view-sort-category = Par catégorie
+agenda-search-every-date = Chercher dans toutes les dates
