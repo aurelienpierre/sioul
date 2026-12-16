@@ -29,6 +29,14 @@ sioul-app/src/appnotes.rs	release_talk	1	sioul_core::filelock::replace(&path, te
 
 # sioul-app/src/faces.rs: the mark that the web has no picture for an address, in the pictures' cache (cache): no item.
 sioul-app/src/faces.rs	said_none	1	crate::files::write(sioul_core::faces::none_mark(folder, name), b"")
+
+# sioul-app/src/pdfforms.rs: a filled PDF form's copy, beside the original or where Save as said, never over a file (docs/pdf-forms.md): no item.
+sioul-app/src/pdfforms.rs	fill_json	1	crate::files::write(&path, &filled)
+sioul-app/src/pdfforms.rs	fill_json	1	crate::files::write(path, &filled)
+
+# sioul-cli/src/mcp/forms.rs: a PDF form an agent filled, its copy beside the original, never over a file (docs/pdf-forms.md): no item.
+sioul-cli/src/mcp/forms.rs	fill_pdf_form	1	crate::files::write(&copy, &filled)
+
 # sioul-core/src/agendaview.rs: the agenda's Show choices on this device, set one by one for agents (state, the window's agenda-view.toml): no item.
 sioul-core/src/agendaview.rs	set_in	1	crate::filelock::replace(path, written.as_bytes())
 

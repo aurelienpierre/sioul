@@ -1430,6 +1430,15 @@ fn your_details_and_a_removal_travel_entry_by_entry() {
     on_desk.me.phones.insert("ph-desk".into(), sioul_core::persons::Reach { label: "work".into(), value: "+33 1 00 00 00 02".into(), ..Default::default() });
     on_desk.me.places.get_mut("home1").unwrap().city = "Paris".into();
     on_desk.me.places.get_mut("home1").unwrap().state = "IDF".into();
+    // A signature drawn on the desk (format 4): one field, its picture whole.
+    let signature = |width: u32| {
+        let mut ink = sioul_core::signature::Rgba::blank(width, 30);
+        for x in 3..width - 3 {
+            ink.set(x, 15, [0, 0, 90, 255]);
+        }
+        sioul_core::signature::Signature::from_rgba(ink).unwrap()
+    };
+    on_desk.me.signature = signature(400).to_base64();
     on_desk.save(&desk.path(PERSONS)).unwrap();
     let mut on_phone = read(&phone);
     on_phone.me.phones.insert("ph-phone".into(), sioul_core::persons::Reach { label: "mobile".into(), value: "+33 6 00 00 00 01".into(), order: 1, ..Default::default() });
@@ -1446,7 +1455,17 @@ fn your_details_and_a_removal_travel_entry_by_entry() {
     assert_eq!((home.city.as_str(), home.label.as_str()), ("Paris", "Home in Paris"), "both fields kept: {}", phone.read(PERSONS));
     assert_eq!((home.state.as_str(), home.name.as_str()), ("IDF", "Résidence Exemple"), "a place's state and name too: {}", phone.read(PERSONS));
     assert!(desk_now.get("p-lea").unwrap().place("school").is_some(), "Léa's school on the desk: {}", desk.read(PERSONS));
+    assert_eq!(me.signature(), Some(signature(400)), "the signature whole on the phone");
     assert_eq!(me.id, ME);
+    // Drawn again on the phone: the new picture whole on the desk, never a mix of two.
+    sioul_core::persons::change(&phone.path(PERSONS), |p| {
+        let mut me = p.me();
+        me.signature = signature(300).to_base64();
+        p.put(me)
+    })
+    .unwrap();
+    rounds(&mut now);
+    assert_eq!(read(&desk).me().signature(), Some(signature(300)), "{}", desk.read(PERSONS));
     // Tom removed on the desk: gone on the phone too, and never made again from an old text there.
     sioul_core::persons::change(&desk.path(PERSONS), |p| p.take_out("p-tom")).unwrap();
     rounds(&mut now);
