@@ -70,9 +70,18 @@ pub(crate) fn asks(spam: &str, trust_level: &str, hostile: bool, role: sioul_cor
 /// The picture beside `address`, as a URL, "" for its initials; when the row
 /// `asks`, what is missing noted for the next tick. `file`: the row's
 /// message, read for its links only when its sender is `verified`
-/// (`sioul_core::faces::linked_domain`), never another's.
+/// (`sioul_core::faces::linked_domain`), never another's. A usurped row
+/// (`trust_level` "forged": `MailItem::usurped`, the folder for forged mail)
+/// gets none, not even one kept already (decided 16 December 2026): a forgery
+/// of a domain you get genuine mail from would wear that domain's icon.
 pub(crate) fn row_picture(shared: &Shared, faces: &Faces, address: &str, asks: bool, file: &str, trust_level: &str) -> String {
-    if asks { picture(shared, faces, address, if trust_level == "verified" { file } else { "" }) } else { faces.picture(address) }
+    if trust_level == "forged" {
+        String::new()
+    } else if asks {
+        picture(shared, faces, address, if trust_level == "verified" { file } else { "" })
+    } else {
+        faces.picture(address)
+    }
 }
 
 /// The picture beside `address`, as a URL, "" for its initials; what is
@@ -283,13 +292,20 @@ fn said_none(folder: &std::path::Path, name: &str) {
 
 /// A message laid out for reading with its sender's picture as kept
 /// (`face`, a file URL, "" for their initials): what the list's row found;
-/// nothing is asked of the web for an open message.
+/// nothing is asked of the web for an open message. A usurped message (its
+/// state, `standing`, or its banner, `forged`) shows none, as its row.
 pub(crate) fn with_face(reading: &str, shared: &Shared) -> String {
+    with_face_of(reading, |address| faces(shared).picture(address))
+}
+
+/// `with_face`, the picture kept for an address given by `kept`.
+fn with_face_of(reading: &str, kept: impl FnOnce(&str) -> String) -> String {
     let Ok(mut value) = serde_json::from_str::<serde_json::Value>(reading) else { return reading.to_string() };
     let address = value.get("from_address").and_then(|a| a.as_str()).unwrap_or_default().to_string();
+    let usurped = value.pointer("/standing/now").and_then(|n| n.as_str()) == Some("usurped") || value.get("forged").is_some_and(|f| !f.is_null());
     match value.as_object_mut() {
         Some(fields) if !address.is_empty() => {
-            fields.insert("face".into(), serde_json::Value::String(faces(shared).picture(&address)));
+            fields.insert("face".into(), serde_json::Value::String(if usurped { String::new() } else { kept(&address) }));
             value.to_string()
         }
         _ => reading.to_string(),
@@ -389,6 +405,26 @@ mod tests {
         assert_eq!(shows(0), 0);
         assert_eq!(shows(1), 1);
         assert_eq!(shows(6), 2, "the first at once, the five others together");
+    }
+
+    /// A usurped row gets no picture, not even one kept already (decided 16
+    /// December 2026): the mailbox's, a folder's and a search's rows alike
+    /// (`row_picture`), and the reader of a usurped message (`with_face`,
+    /// by its state or its banner). Genuine mail keeps it.
+    #[test]
+    fn usurped_mail_wears_no_picture() {
+        let shared = Shared::default();
+        let kept = "file:///pictures/web.example.png";
+        let faces = Faces { photos: [("service@web.example".to_string(), kept.to_string())].into(), ..Faces::default() };
+        let address = "service@web.example";
+        assert_eq!(row_picture(&shared, &faces, address, false, "", "forged"), "");
+        assert_eq!(row_picture(&shared, &faces, address, true, "/mail/cur/1", "forged"), "");
+        assert!(shared.faces_wanted.lock().unwrap().is_empty(), "nothing asked of the web either");
+        assert_eq!(row_picture(&shared, &faces, address, false, "", "verified"), kept);
+        let face = |reading: serde_json::Value| serde_json::from_str::<serde_json::Value>(&with_face_of(&reading.to_string(), |_| kept.to_string())).unwrap()["face"].clone();
+        assert_eq!(face(serde_json::json!({ "from_address": address, "standing": { "now": "usurped" }, "forged": null })), "");
+        assert_eq!(face(serde_json::json!({ "from_address": address, "standing": { "now": "legitimate" }, "forged": { "brand": "PayPal" } })), "");
+        assert_eq!(face(serde_json::json!({ "from_address": address, "standing": { "now": "legitimate" }, "forged": null })), kept);
     }
 
     /// Nothing in Junk or Trash, spam, forged or hostile asks the web for its
