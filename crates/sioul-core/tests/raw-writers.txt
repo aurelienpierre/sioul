@@ -265,8 +265,8 @@ sioul-app/src/texts.rs	call	1	crate::files::remove_dir_all(opened_folder())
 # sioul-app/src/topics.rs: the topics started on day one, kept for the Porch's card that names them once (state): no item.
 sioul-app/src/topics.rs	day_one_by_itself	1	sioul_core::filelock::replace(&card_path(), text.as_bytes())
 
-# sioul-app/src/work.rs: the work page's own state: no item.
-sioul-app/src/work.rs	save	1	crate::files::write(&path, text)
+# sioul-app/src/work.rs: how the pages were left (state), written by the view's writer (viewstate.rs): no item.
+sioul-app/src/work.rs	save_to	1	crate::files::write(path, text)
 
 # sioul-cli/src/mcp/log.rs: the agents' log: no item.
 sioul-cli/src/mcp/log.rs	open	1	crate::files::OpenOptions::new()

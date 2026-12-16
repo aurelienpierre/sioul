@@ -3985,9 +3985,10 @@ pub mod qobject {
         #[qinvokable]
         fn grab_steps(self: &Sioul) -> QString;
 
-        /// What the window's thread asked of what Sioul keeps since the start
-        /// (docs/store.md, "Threads"), as JSON: `{sealed, opened, kept, looked}`;
-        /// the step lists "speed" and "window-reads" say it for each act.
+        /// What the window's thread asked of what Sioul keeps, of the disk and
+        /// of the keyring since the start (docs/store.md, "Threads"), as JSON:
+        /// `{sealed, opened, kept, looked, written, stat, keyring}`; the step
+        /// lists "speed" and "window-reads" say it for each act.
         #[qinvokable]
         fn store_window_reads(self: &Sioul) -> QString;
 
@@ -4523,6 +4524,9 @@ pub(crate) struct Shared {
     pub(crate) dav_watchers: Mutex<BTreeMap<String, Arc<Control>>>,
     /// The task and notes pages' choices.
     pub(crate) work: Mutex<work::WorkState>,
+    /// Their writer: each change written within a second off the window's
+    /// thread, at once when Sioul goes away (`viewstate`).
+    pub(crate) view_writer: crate::viewstate::Writer,
     pub(crate) work_generation: AtomicU64,
     pub(crate) work_shown_generation: AtomicU64,
     /// Each time the time running was shown at once (`work::focus_said`): a
@@ -7580,9 +7584,14 @@ impl qobject::Sioul {
     }
 
     fn flush(self: Pin<&mut Self>) {
+        // How the pages were left, written by its own thread at once (`viewstate`).
+        let views = self.shared().view_writer.clone();
+        views.flush();
         // The tasks' changes on their way: written, three seconds at most; what is left is kept
         // on disk and sent at the next start (`taskwrites`, review F5).
         crate::taskwrites::wait_idle(std::time::Duration::from_secs(3));
+        // The window closes: its view's write waited for, two seconds at most, by then mostly done.
+        views.wait_idle(std::time::Duration::from_secs(2));
         mail::flush(&self.shared());
         // A text's Read waiting for its ten seconds: read in Texts now.
         crate::notices::flush();
@@ -9785,6 +9794,9 @@ impl qobject::Sioul {
     fn going_away(mut self: Pin<&mut Self>) {
         self.as_mut().set_away(true);
         AWAY.store(true, Ordering::SeqCst);
+        // How the pages were left, written at once by its own thread, and each change until
+        // Sioul is back (the page shown, a scroll, kept as it leaves): Android may end it now.
+        self.shared().view_writer.flush();
         crate::spawn_named("backend", crate::alarms::schedule);
         // The events' reminders as they are, for Android's alarm clock (`eventalarms`).
         crate::spawn_named("backend", crate::eventalarms::schedule);
@@ -9806,6 +9818,12 @@ impl qobject::Sioul {
             return;
         }
         HIDDEN.store(hidden, Ordering::SeqCst);
+        // Hidden in the tray: how the pages were left, written at once (`viewstate`); shown, the usual second again.
+        if hidden {
+            self.shared().view_writer.flush();
+        } else {
+            self.shared().view_writer.back();
+        }
         // Shown again: the others' news each minute again, then slower (`remote::CALM`).
         if !hidden {
             crate::share::stir();
@@ -9823,6 +9841,7 @@ impl qobject::Sioul {
         if let Some(zone) = sioul_core::zone::here() {
             zone.look();
         }
+        self.shared().view_writer.back();
         self.as_mut().take_taps();
         // On the screen: the notices to know posted while the phone was not in use start their minutes now.
         crate::spawn_named("backend", crate::eventalarms::seen);
@@ -11094,8 +11113,16 @@ impl qobject::Sioul {
                 Ok(())
             }
             ("home_card_details", config::SettingValue::Bool(on)) => {
-                work::set_view_flag(&self.shared(), crate::homecard::PLAIN, !on);
-                crate::homecard::now();
+                let shared = self.shared();
+                work::set_view_flag(&shared, crate::homecard::PLAIN, !on);
+                // The card reads the switch from the file (a dose's alarm draws it without the
+                // window): written first, by the view's writer, then drawn, off this thread.
+                let views = shared.view_writer.clone();
+                crate::spawn_named("homecard", move || {
+                    views.write_now();
+                    views.wait_idle(std::time::Duration::from_secs(5));
+                    crate::homecard::now();
+                });
                 Ok(())
             }
             (_, v) => sioul_core::settings::change(&config_path(), &key, shown.as_ref(), &v),
@@ -11328,7 +11355,7 @@ impl qobject::Sioul {
     fn store_window_reads(&self) -> QString {
         let reads = sioul_core::sealed::window_reads();
         let sealed = sioul_core::sealed::opened().is_ok();
-        QString::from(&serde_json::json!({ "sealed": sealed, "opened": reads.opened, "kept": reads.kept, "looked": reads.looked }).to_string())
+        QString::from(&serde_json::json!({ "sealed": sealed, "opened": reads.opened, "kept": reads.kept, "looked": reads.looked, "written": reads.written, "stat": reads.stat, "keyring": reads.keyring }).to_string())
     }
 
     fn grab_steps(&self) -> QString {
@@ -12495,8 +12522,11 @@ mod tests {
     fn a_flag_saved_reads_true_before_start() {
         sioul_core::config::stand_ins_only();
         let flag = "porch-join-left";
-        // The session before: "Leave as is" pressed (`setViewFlag`).
-        crate::work::set_view_flag(&Shared::default(), flag, true);
+        // The session before: "Leave as is" pressed (`setViewFlag`), written as the window closes.
+        let before = Shared::default();
+        crate::work::set_view_flag(&before, flag, true);
+        before.view_writer.flush();
+        assert!(before.view_writer.wait_idle(std::time::Duration::from_secs(30)));
         // The next start: the window's object as CXX-Qt makes it, `start` not called yet.
         let window = SioulRust::default();
         let shared: &Shared = &window.shared.0;

@@ -2645,34 +2645,79 @@ SioulWindow {
                         sioul.setTaskStatus(grabber.speedUid, "needs-action")
                 }),
                 () => {},
+                // How a page was left, kept (a tab, a zoom, a fold): in memory at once, written by
+                // the view's writer later, never on the window's thread (docs/store.md, "Threads").
+                () => grabber.timeAct("a view's word kept", () => {
+                    sioul.setViewText("speed-check", "one")
+                    sioul.setViewText("speed-check", "")
+                }),
+                () => grabber.timeAct("a view's number kept", () => {
+                    for (let i = 1; i <= 10; i++)
+                        sioul.setViewNumber("speed-check", i)
+                    sioul.setViewNumber("speed-check", 0)
+                }),
+                () => grabber.timeAct("a view's flag kept", () => {
+                    sioul.setViewFlag("speed-check", true)
+                    sioul.setViewFlag("speed-check", false)
+                }),
+                () => {},
                 () => grabber.speedEnd()
             ]
             // What the window's thread asked of what Sioul keeps during each act and
             // until the next (docs/store.md, "Threads"): a content decrypted there is a
             // freeze, said in the log; "window-reads" (on a sealed profile:
             // SEALED=1 tools/demo/run.sh OUT en window-reads) fails on one.
-            property var readsAt: ({ "opened": 0, "kept": 0, "looked": 0 })
+            // A write, a question to the disk (a plain file's metadata, a plain folder's listing) or
+            // a keyring call made on the window's thread fails the check too, unless the act is
+            // allowed it below. The allow-list holds what still does so until the branch that
+            // moves it off the window's thread lands (the rule of 15 December 2026: every I/O on a
+            // thread of its own), and only shrinks: each run says
+            // the entries no act needed, to be taken out. How a page was left (a word, a number, a
+            // flag kept) is allowed nothing: the view's writer writes it on a thread of its own.
+            readonly property var windowAllowed: ({
+                "written": ["Tasks, made", "Mailbox, made", "Agenda, made", "Notes, made", "Budgets, made", "Porch, again", "Tasks, again", "Mailbox, again", "Agenda, again", "Notes, again", "Budgets, again", "Porch, a third time", "Porch, a message opened", "Mailbox, a third time", "Mailbox, a message opened", "Tasks, a third time", "a task ticked", "the task unticked"],
+                "stat": ["Tasks, made", "Mailbox, made", "Agenda, made", "Notes, made", "Budgets, made", "Porch, again", "Tasks, again", "Mailbox, again", "Agenda, again", "Notes, again", "Budgets, again", "Porch, a third time", "Porch, a message opened", "Mailbox, a third time", "Mailbox, a message opened", "Tasks, a third time", "a task ticked", "the task unticked"],
+                "keyring": ["Tasks, made", "Mailbox, made", "Agenda, made", "Notes, made", "Budgets, made", "Porch, again", "Tasks, again", "Mailbox, again", "Agenda, again", "Notes, again", "Budgets, again", "Porch, a third time", "Porch, a message opened", "Mailbox, a third time", "Mailbox, a message opened", "Tasks, a third time", "a task ticked", "the task unticked"]
+            })
+            property var readsAt: ({ "opened": 0, "kept": 0, "looked": 0, "written": 0, "stat": 0, "keyring": 0 })
             property string readsLabel: "the start, to the first act"
             property var readsFailed: []
+            // The allowed entries an act used in this run ("written: Tasks, made").
+            property var allowedUsed: ({})
             function readsSince() {
                 if (grabber.readsAt === null)
                     return
                 const now = JSON.parse(sioul.storeWindowReads())
                 const opened = now.opened - grabber.readsAt.opened
-                console.info("sioul-perf: speed: " + grabber.readsLabel + ": on the window's thread, " + opened + " contents decrypted, " + (now.kept - grabber.readsAt.kept) + " given from memory, " + (now.looked - grabber.readsAt.looked) + " lists asked")
-                if (opened > 0 && grabber.readsLabel !== "the start, to the first act")
-                    grabber.readsFailed.push(grabber.readsLabel + " (" + opened + ")")
+                const io = { "written": now.written - grabber.readsAt.written, "stat": now.stat - grabber.readsAt.stat, "keyring": now.keyring - grabber.readsAt.keyring }
+                console.info("sioul-perf: speed: " + grabber.readsLabel + ": on the window's thread, " + opened + " contents decrypted, " + (now.kept - grabber.readsAt.kept) + " given from memory, " + (now.looked - grabber.readsAt.looked) + " lists asked, " + io.written + " written, " + io.stat + " asked of the disk, " + io.keyring + " keyring calls")
+                const start = grabber.readsLabel === "the start, to the first act"
+                if (opened > 0 && !start)
+                    grabber.readsFailed.push(grabber.readsLabel + " (" + opened + " decrypted)")
+                for (const kind of ["written", "stat", "keyring"]) {
+                    if (io[kind] <= 0 || start)
+                        continue
+                    if (grabber.windowAllowed[kind].indexOf(grabber.readsLabel) >= 0)
+                        grabber.allowedUsed[kind + ": " + grabber.readsLabel] = true
+                    else
+                        grabber.readsFailed.push(grabber.readsLabel + " (" + io[kind] + " " + kind + ")")
+                }
                 grabber.readsAt = null
             }
             function speedEnd() {
                 grabber.readsSince()
                 if (sioul.grabSteps() === "window-reads") {
+                    let unused = []
+                    for (const kind of ["written", "stat", "keyring"])
+                        unused = unused.concat(grabber.windowAllowed[kind].filter(act => !grabber.allowedUsed[kind + ": " + act]).map(act => kind + ": " + act))
+                    if (unused.length > 0)
+                        console.info("sioul-store: window reads: allowed but not needed in this run (to take out of `windowAllowed` once seen so twice): " + unused.join("; "))
                     if (!JSON.parse(sioul.storeWindowReads()).sealed)
                         console.warn("sioul-store: window reads: FAILED: the profile is not sealed (a build with the test key, and SEALED=1)")
                     else if (grabber.readsFailed.length > 0)
-                        console.warn("sioul-store: window reads: FAILED: the window's thread decrypted during: " + grabber.readsFailed.join(", "))
+                        console.warn("sioul-store: window reads: FAILED: the window's thread decrypted, wrote, asked the disk or called the keyring outside the allow-list during: " + grabber.readsFailed.join(", "))
                     else
-                        console.info("sioul-store: window reads: none decrypted on the window's thread during a page switch, a message opened or a tick")
+                        console.info("sioul-store: window reads: none decrypted on the window's thread during a page switch, a message opened or a tick, and nothing written, asked of the disk or of the keyring there outside the allow-list")
                 }
                 window.close()
             }

@@ -293,11 +293,13 @@ pub(crate) fn search_texts(qt: &QtThread, shared: &Arc<Shared>) {
 /// Show and Type chosen: kept on this device, never shared, and the list
 /// made again; with words typed, the texts looked in at once.
 pub(crate) fn set_view(qt: &QtThread, shared: &Arc<Shared>, show: &str, kinds: &str) {
-    if let Ok(mut state) = shared.work.lock() {
+    // Written by the view's writer, never here (`viewstate`).
+    let kept = shared.work.lock().ok().map(|mut state| {
         state.notes_show = Show::named(show).name().to_string();
         state.notes_type = Kinds::named(kinds).name().to_string();
-        state.save();
-    }
+        shared.view_writer.copy(&state)
+    });
+    shared.view_writer.keep(kept);
     let question = GATE.ask();
     answer_names(qt, shared, question);
     answer_texts(qt, shared, question);
