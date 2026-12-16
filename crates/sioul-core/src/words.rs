@@ -1973,7 +1973,9 @@ mod tests {
         let english = config("language = \"en\"\n[words]\nlanguages = [\"en\"]\ncountries = []\n");
         let words = Words::of(&english);
         assert!(words.codes.code.iter().all(|w| !w.starts_with("code de")), "no French");
-        assert!(words.brands.brands.iter().all(|(n, _)| n != "Ameli"), "no French names");
+        // Another country's brands are read too, to mark only (the owner's word of 15 December 2026:
+        // "use all available data to cover as many cases as possible").
+        assert!(words.brands.brands.iter().any(|(n, _)| n == "Ameli"), "France's names, read to mark");
         assert!(words.brands.brands.iter().any(|(n, _)| n == "Amazon"), "the international pack, always");
         assert!(words.folders.sent.iter().any(|w| w == "envoyés"), "folders' names, whatever you read");
         assert_eq!(words.ocr.tesseract, ["eng"]);

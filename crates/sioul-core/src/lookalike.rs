@@ -406,8 +406,9 @@ mod tests {
         assert!(impersonation(Some("Banque Exemple"), Some("phish.example"), &[]).is_none());
         assert!(super::impersonation(&yours.brands, Some("Banque Exemple Sécurité"), Some("phish.example"), &[]).is_some());
         assert!(super::impersonation(&yours.brands, Some("Banque Exemple"), Some("mail.banque-exemple.example"), &[]).is_none());
-        // Without France's names, its public bodies are no brands.
-        assert!(super::impersonation(&yours.brands, Some("Assurance Maladie"), Some("remboursement.example"), &[]).is_none());
+        // Without France among your countries, its public bodies are still read, to mark
+        // (the owner's word of 15 December 2026: "use all available data").
+        assert!(super::impersonation(&yours.brands, Some("Assurance Maladie"), Some("remboursement.example"), &[]).is_some());
     }
 
     #[test]
