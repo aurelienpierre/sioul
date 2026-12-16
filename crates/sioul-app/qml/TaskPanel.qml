@@ -1591,11 +1591,14 @@ Panel {
                         }
                         // Self-care or chore (TODO 15g, tasks-model/model.md §9.1): « Corvée », « Soin de
                         // soi », « Ne pas le dire »; faint « Corvée ou soin de soi » while unsaid. A task
-                        // done once says it for itself; one that comes back, for today's turn.
+                        // done once says it for itself; one that comes back, for today's turn. On a phone,
+                        // while unsaid, no pill: it wrapped the row (a row added, 16 December 2026); the
+                        // length's menu offers « Corvée » and « Soin de soi » there instead.
                         Pill {
                             id: meaningPill
 
                             objectName: "taskMeaning"
+                            visible: !panel.theme.compact || panel.meaningNow() !== ""
                             enabled: panel.canEdit && panel.keeps("meaning")
                             word: panel.meaningNow() === "" ? panel.sioul.text("task-pill-meaning-empty") : panel.sioul.text("task-meaning-" + panel.meaningNow())
                             faint: panel.meaningNow() === ""
@@ -3361,6 +3364,22 @@ Panel {
 
         sourceComponent: Component {
             SioulMenu {
+                // On a phone, self-care or chore while unsaid: its pill is not shown there (`meaningPill`).
+                Repeater {
+                    model: panel.theme.compact && panel.meaningNow() === "" && panel.canEdit && panel.keeps("meaning") ? ["chore", "care"] : []
+
+                    delegate: MenuItem {
+                        required property string modelData
+
+                        objectName: "taskLengthMeaning:" + modelData
+                        text: panel.sioul.text("task-meaning-" + modelData)
+                        onTriggered: panel.setMeaning(modelData)
+                    }
+                }
+                MenuSeparator {
+                    visible: panel.theme.compact && panel.meaningNow() === "" && panel.canEdit && panel.keeps("meaning")
+                    height: visible ? implicitHeight : 0
+                }
                 MenuItem {
                     objectName: "taskLengthShort"
                     visible: panel.twoLengths() && !panel.form

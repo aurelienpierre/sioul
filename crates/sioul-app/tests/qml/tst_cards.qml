@@ -84,7 +84,11 @@ Item {
             "/c/holidays.ics": { id: "event:c/holidays.ics", key: "/c/holidays.ics", uid: "holidays", start: 4000086400, end: 4000090000, all_day: false, summary: "Town fair", when: "Tuesday · 09:00 – 10:00", before: 0, after: 0, location: "", calendar: "Holidays", color: null, recurring: false, cancelled: false, tentative: false, read_only: true, with_others: false, task: "", list: "", notes: "", organizer: "", attendees: [], why: "This calendar can only be read." }
         })
 
-        function text(key) { return key }
+        // The keys, but the card's faint pills in their English words: a phone's first row of pills
+        // is measured (`test_a_card_read_keeps_its_bars_and_title_in_sight`), and three keys
+        // longer than their words wrapped it where the words fit (« Corvée ou soin de soi », 15g).
+        readonly property var pillWords: ({ "task-pill-area-empty": "Domain", "task-pill-meaning-empty": "Chore or self-care", "task-pill-category-empty": "Category" })
+        function text(key) { return mock.pillWords[key] || key }
         // The event card's place, status and suggestions (5 November 2026): what was asked, recorded.
         property var kept: ({})
         property var saidOnce: []
@@ -1708,7 +1712,7 @@ Item {
             const panel = host.taskPanel
             const pill = root.find(panel, "taskMeaning")
             verify(pill !== null && pill.visible && pill.faint, "faint while unsaid")
-            compare(pill.word, "task-pill-meaning-empty")
+            compare(pill.word, "Chore or self-care")
             // Done once: its own field, saved.
             mock.calls = []
             panel.setMeaning("chore")
@@ -1726,8 +1730,11 @@ Item {
             const length = root.find(panel, "taskLength")
             compare(length.word, "task-length-short")
             const menu = panel.menu("length")
-            const long = root.find(menu.contentItem, "taskLengthLong") || Array.from(menu.contentData).find(o => o.objectName === "taskLengthLong")
-            verify(long !== null && long.visible, "short or long for today, in its menu")
+            menu.popup(length, 0, length.height)
+            const long = Array.from(menu.contentData).find(o => o.objectName === "taskLengthLong")
+            verify(long !== undefined, "short or long for today, in its menu")
+            tryVerify(() => long.visible, 2000, "shown while the menu is open")
+            menu.close()
             mock.calls = []
             panel.setLength("long")
             compare(JSON.stringify(mock.calls.map(c => [c.turn, c.value])), JSON.stringify([["length", "long"]]))
@@ -3033,6 +3040,8 @@ Item {
                 const notes = root.find(panel, "taskNotes")
                 const room = toolbar.mapToItem(host, 0, 0).y - notes.mapToItem(host, 0, 0).y
                 verify(room >= 630, "the description has " + room + " points at opening")
+                // Self-care or chore unsaid: no pill on a phone, where it wrapped its row (15g).
+                verify(!root.find(panel, "taskMeaning").visible, "no care pill while unsaid on a phone")
                 const max = flick.contentHeight - flick.height
                 verify(max > 0, "sixty boxes: it scrolls")
                 for (const at of [0, max / 3, max / 2, max]) {
@@ -3078,7 +3087,7 @@ Item {
                 verify(root.find(panel, "thingActions").visible)
                 verify(!root.find(panel, "taskList").visible, "one list only: no list pill")
                 verify(root.find(panel, "taskCategory").faint, "no category: faint")
-                compare(root.find(panel, "taskCategory").word, "task-pill-category-empty")
+                compare(root.find(panel, "taskCategory").word, "Category")
                 compare(CardCheck.problems(panel), [], "its « ‹ » at the top left")
             } finally {
                 leavePhone()
@@ -3109,7 +3118,7 @@ Item {
             compare(means("taskGiveUp"), "task-give-up-said-repeat")
             compare(means("taskNotToday"), "task-not-today-said", "no task can be skipped yet (the next branch)")
             compare(panel.spentShown, "8 min today")
-            compare(root.find(panel, "taskWhen").word, "repeat-daily", "the repeat in the date's place")
+            compare(root.find(panel, "taskWhen").word, "repeat-every-daily", "the repeat in the date's place, in words (TODO 15y)")
             // A task with steps: Give up says it takes its open steps along (review 5).
             host.show({ kind: "step", owner: "t3" })
             wait(50)
