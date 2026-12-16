@@ -238,6 +238,11 @@ pub fn preset_settings(config: &Config, id: &str) -> PresetSettings {
 /// reads too.
 pub fn preset_on(config: &Config, id: &str) -> bool {
     if let Some(on) = declare::old_switch(id).and_then(|key| old_switch_on(config, key)) {
+        // Public services' hours (phase 16): their one switch, and a preset's own "off" where one
+        // was written (`[presets.<id>] on = false`), which the Rules page never writes for them.
+        if declare::PUBLIC_HOURS_PRESETS.contains(&id) {
+            return on && config.presets.get(id).and_then(|s| s.on) != Some(false);
+        }
         return on;
     }
     let set = preset_settings(config, id);
@@ -250,6 +255,7 @@ pub fn old_switch_on(config: &Config, key: &str) -> Option<bool> {
         "dnd.pauses" => Some(config.dnd.pauses),
         "dnd.sleep" => Some(config.dnd.sleep),
         "dnd.focus" => Some(config.dnd.focus),
+        crate::wiring::declare::PUBLIC_HOURS_SWITCH => Some(config.contacts.public_hours()),
         _ => None,
     }
 }

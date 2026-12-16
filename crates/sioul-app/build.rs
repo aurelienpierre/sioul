@@ -203,6 +203,7 @@ fn main() {
         "qml/MoneyMailTab.qml",
         // Money ▸ Invoices: the list, the editor, its dialogs; client profiles; Settings ▸ Invoices.
         "qml/InvoicesTab.qml",
+        "qml/ExternalInvoicePane.qml",
         "qml/InvoiceEditor.qml",
         "qml/InvoicePaidDialog.qml",
         "qml/InvoiceCreditDialog.qml",
@@ -213,6 +214,7 @@ fn main() {
         "qml/OpeningHours.qml",
         "qml/OpeningHoursForm.qml",
         "qml/OpeningHoursLookup.qml",
+        "qml/HoursLinks.qml",
         "qml/SitesPage.qml",
         "qml/SitesWeb.qml",
         "qml/SiteDownloads.qml",

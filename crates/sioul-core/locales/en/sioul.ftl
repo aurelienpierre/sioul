@@ -2266,6 +2266,12 @@ focus-already = A session is already running, on { $title }.
 focus-started = Focus on { $title } for { $minutes } minutes.
 focus-status = { $task }: { $elapsed } minutes so far, { $left } left.
 focus-none = No focus session is running.
+cli-background-put = { $title } is in the background.
+cli-background-back = { $title } is back in hand: the timer runs on it.
+cli-background-more = { $title } has { $minutes } more min in the background.
+cli-background-asked = { $title } asks for you: it is said once, when the moment allows it.
+cli-background-left = { $title } left the background.
+cli-background-not-there = { $title } is not in the background.
 focus-stopped = { $n ->
         [one] One minute, kept.
        *[other] { $n } minutes, kept.
@@ -2520,6 +2526,12 @@ agent-timer-paused = An AI agent paused the timer on “{ $what }”.
 agent-timer-resumed = An AI agent started the timer again on “{ $what }”.
 agent-timer-extended = An AI agent gave the timer on “{ $what }” { $minutes } more min.
 agent-timer-stopped = An AI agent stopped the timer on “{ $what }”: { $minutes } min noted.
+agent-background-put = An AI agent put “{ $what }” in the background.
+agent-background-back = An AI agent took “{ $what }” back in hand: the timer runs on it.
+agent-background-more = An AI agent gave “{ $what }” { $minutes } more min in the background.
+agent-background-asked = An AI agent says “{ $what }” needs you.
+agent-background-left = An AI agent took “{ $what }” out of the background.
+agent-background-changed = An AI agent changed the time “{ $what }” spent in the background.
 agent-routine-made = An AI agent added the routine “{ $title }”.
 agent-routine-changed = An AI agent changed the routine “{ $title }”.
 agent-routine-taken-out = An AI agent took out the routine “{ $title }”.
@@ -2622,6 +2634,28 @@ focus-not-started = The timer did not start: { $why }
 focus-breadcrumb = Next time, start by…
 focus-done = Done
 focus-keep = Keep
+# Tasks in the background (docs/tasks.md, "In the background"): the button beside Pause and Stop, its menu, and one line per task there.
+focus-background = In the background
+focus-background-ask = Put it in the background: it goes on without your hands, and stays on your mind.
+focus-background-15 = Back in 15 min
+focus-background-30 = Back in 30 min
+focus-background-at = Choose the time…
+focus-background-at-hint = The time to come back, as 10:45
+focus-background-whenever = When I want
+focus-background-line = Where you stopped (optional)
+focus-background-held = In the background: { $title }, back in { $minutes } min
+focus-background-held-open = In the background: { $title }
+focus-background-held-due = In the background: { $title }, its time has come
+focus-background-asks = { $title }: { $words }
+focus-background-touch = Touch a line to take its task back in hand.
+focus-background-not-put = It did not go in the background: { $why }
+focus-background-not-back = It did not come back in hand: { $why }
+focus-background-ended = { $title } stopped, { $minutes } min kept.
+focus-keep-in-background = Keep it in the background
+focus-background-meanwhile = What to do meanwhile?
+focus-background-meanwhile-none = Nothing short and light fits the time left.
+focus-background-meanwhile-item = { $title }, { $minutes } min
+time-background-apart = { $minutes } min, and { $background } min in the background
 # The time running, in the system's notifications: since when, with the time chosen or without an end; paused, the time so far.
 focus-notification-planned = Since { $time }, { $minutes } min chosen
 focus-notification-open = Since { $time }, without an end
@@ -4489,6 +4523,7 @@ extension-sites = { $count ->
 extension-keeps-sign-in = It keeps a sign-in on this device, in its keyring; you sign in on the site's own page.
 extension-keeps-credentials = It keeps a sign-in on this device, in its keyring; you sign in through a form Sioul shows, framed by Sioul, where you type your details.
 extension-keeps-no-sign-in = It keeps no sign-in.
+extension-only-reads = It only reads: it never sends a change to the service, whatever its sign-in would allow.
 extension-needs-newer-sioul = It needs a newer Sioul.
 extension-never-ran = Enabled; it has not run yet.
 extension-ran = Last ran { $when }.
@@ -4510,6 +4545,7 @@ extension-update-asks = Version { $version } asks for more than the one in use{ 
            *[no] {": "}
         }these sites: { $sites }
     }. It waits for your yes; the version in use goes on meanwhile.
+extension-update-writes = It would also send changes to the service.
 extension-enable = Enable
 extension-sign-in = Sign in…
 extension-sign-in-again = Sign in again…
@@ -4731,6 +4767,10 @@ extension-book-for = The address book for { $name }
 extension-book-chosen = The contacts of { $name } go into this address book from now on.
 extension-book-not-kept = The address book chosen could not be kept in your settings.
 extension-brings-tasks = It brings tasks: each of its sets goes into a task list of yours that you choose, or is not brought. A task you already have with the same link is kept as it is and only marked; what you change on a task stays yours.
+extension-brings-invoices = It brings invoices issued at the service: they are kept in Budgets ▸ Invoices, read only, beside your own, never numbered nor counted in your books by Sioul.
+extension-invoices-read = { $name }: { $count } invoices kept in Budgets ▸ Invoices, read { $when }.
+extension-invoices-next = { $name }: kept in Budgets ▸ Invoices once a refresh of this device writes them.
+extension-invoices-not-written = { $name }: the invoices could not be written on this device; the next refresh tries again.
 extension-tasks-not-brought = Not brought. Choose a task list to bring these tasks.
 extension-tasks-gone = The task list chosen for it is gone, or can no longer receive these tasks: nothing was written. Choose another.
 extension-tasks-refused = Some of its tasks could not be written into { $list }; the extension's log on this device says how many.
@@ -9155,6 +9195,8 @@ words-line-spam = Your provider's spam marks
 words-line-spam-help = A mark your provider puts at the start of a subject (“[SPAM]”, “***Possible-SPAM***”) is taken off before your own spam filter reads the message, so that it never learns to copy your provider. A change counts from the filter's next training, on every device at once.
 words-line-shield = A public address
 words-line-shield-help = Mail to an address you protect is read first: these words make it hostile (set aside without its words shown) or rude, and say what it is about. Take a word away, and it weighs nothing.
+words-line-offices = Public services
+words-line-offices-help = A task to call or go out, an appointment, or an organisation's card that names one of these services is looked up in the State's directory by its type and its commune's code alone, never these words. A street, a square, a shop or a café named after one is none. Take a word away, and it names no public service.
 words-list-codes-code = Names of a code
 words-list-codes-password = A password given
 words-list-codes-reset = A password to reset
@@ -9250,6 +9292,10 @@ words-list-shield-topics-support = Topic: a question, support
 words-list-shield-topics-press = Topic: the press
 words-list-shield-topics-thanks = Topic: thanks
 words-list-shield-topics-donation = Topic: a donation
+words-list-offices-kinds = Public services, by the directory's type
+words-named-offices-kinds = One to a chip: the directory's type (mairie, caf, cpam…), a colon, then the words that name it, separated by commas.
+words-list-offices-streets = Streets and squares, never an office
+words-list-offices-not-the-office = Shops and cafés named after an office
 words-line-count = { $n ->
     [0] No word yet
     [one] One word, in { $languages }
@@ -9604,6 +9650,12 @@ agent-task-made = An AI agent added the task “{ $title }”.
 agent-event-made = An AI agent added the event “{ $title }”.
 agent-own-time-changed = An AI agent set your own time around the meeting “{ $title }”: kept in your own file, never in the meeting.
 agent-tied = An AI agent tied “{ $from }” to “{ $to }”.
+agent-external-invoice = An AI agent changed { $what } of “{ $title }”.
+agent-external-note = the note
+agent-external-not-this = what it is not tied to
+agent-external-client = the client
+agent-external-project = the project
+agent-external-event = the appointment
 agent-untied = An AI agent undid the tie between “{ $from }” and “{ $to }”.
 agent-contact-made = An AI agent added the contact “{ $name }”.
 agent-contact-changed = An AI agent changed the contact “{ $name }”.
@@ -10208,6 +10260,7 @@ books-vat-line-untaxed = { $name }: { $base }, no VAT here.
 books-vat-credits = Credit notes on services with money still to pay back, not counted until it is paid back: { $numbers }.
 books-vat-foreign = Invoices in another currency, not counted: { $numbers }.
 books-vat-files-nothing = Sioul prepares your VAT return; it files nothing.
+books-external-not-counted = Invoices from { $sources } are not counted here: they are kept in Budgets ▸ Invoices, read only.
 books-threshold-franchise-all = VAT franchise's threshold
 books-threshold-franchise-goods = VAT franchise's threshold for sales
 books-threshold-franchise-service = VAT franchise's threshold for services
@@ -10306,6 +10359,8 @@ invoices-status-paid = paid
 invoices-status-credited = credited
 invoices-status-credit-note = credit note
 invoices-status-to-pay-back = to pay back
+invoices-status-cancelled = cancelled
+invoices-status-other = in another state at the service
 invoices-left-to-pay = { $amount } left to pay
 invoices-left-to-pay-back = { $amount } to pay back
 invoices-sent-on = sent on { $day }
@@ -10538,6 +10593,43 @@ invoices-settings-reset-yearly = from 1 each year
 invoices-settings-reset-never = never from 1 again
 invoices-settings-credit-pattern = Credit notes' own numbering
 invoices-settings-next = The next number: { $number }
+invoices-external-overlap = Invoices from another service have numbers of the same shape as yours, such as { $number }. Sioul never gives a number one of them holds. Two series of one shape are allowed only for a reason, such as two ways of issuing.
+invoices-external-from = From { $source }, read only
+invoices-external-keeps = { $source } keeps this invoice: what it says is changed in { $source }, never here. It is not counted in your books.
+invoices-external-gone-short = no longer at the service
+invoices-external-client = Client
+invoices-external-project = Project
+invoices-external-event = Appointment
+invoices-external-also = Also tied:
+invoices-external-found = found by its card
+invoices-external-with = With { $name }?
+invoices-external-this-one = This one
+invoices-external-not-this-client = Not this client
+invoices-external-not-this-project = Not this project
+invoices-external-not-this-event = Not this one
+invoices-external-a-client = a client
+invoices-external-open-pdf = Open the PDF
+invoices-external-no-pdf = Its PDF is not kept on this device yet: the next refresh asks for it again.
+invoices-external-note = Your note
+invoices-external-note-hint = A note of yours: it stays here, never sent to the service.
+invoices-external-note-kept = Your note is kept.
+invoices-external-not-this-said = Sioul no longer ties it there.
+invoices-external-again-said = Sioul ties it there again when it finds it.
+invoices-external-client-tied = The invoice is tied to this client.
+invoices-external-client-untied = The invoice is no longer tied to this client.
+invoices-external-no-store = Your clients are not open on this device yet.
+invoices-external-vat-e = exempt from VAT
+invoices-external-vat-z = VAT at 0%
+invoices-external-vat-k = intra-community supply
+invoices-external-vat-g = export outside the EU
+invoices-external-vat-ae = reverse charge
+invoices-external-conflict-other-client = { $source } bills { $billed }, but you tied this invoice to { $tied }.
+invoices-external-conflict-shared-card = Two customers of { $source } are on one card: Same as… on the card tells Sioul which is which.
+invoices-external-conflict-same-number = Number { $number } is also one of your own invoices'.
+invoices-external-conflict-same-shape = Its number has the shape of yours: Sioul never gives a number it holds.
+invoices-external-conflict-gone = It is no longer in { $source }. A numbered invoice stays here, marked so.
+invoices-external-conflict-no-file = Its PDF could not be fetched yet: the next refresh asks { $source } for it again.
+invoices-external-conflict-not-factur-x = { $source } says it carries Factur-X data, but its PDF holds none.
 invoices-settings-lines = Lines printed
 invoices-settings-own-line = A line of your own
 invoices-settings-line-own-words = In your own words (empty: as written above)
@@ -11492,6 +11584,7 @@ rules-type-paper = A paper
 rules-type-letter = A paper letter
 rules-type-contract = A contract
 rules-type-invoice = An invoice
+rules-type-external-invoice = An invoice from another service
 rules-type-site = A site
 rules-type-clock = The clock
 rules-type-none = Sioul
@@ -11520,6 +11613,7 @@ rules-event-letter-scan-arrives = is scanned
 rules-event-contract-notice-nears = nears its last day of notice
 rules-event-invoice-is-issued = is issued
 rules-event-invoice-is-due = comes due
+rules-event-external-invoice-is-updated = arrives or changes at its service
 rules-event-site-offers-file = offers a file
 rules-event-site-notifies = sends a notification
 rules-event-clock-moment-begins = a moment of your day begins
@@ -11685,6 +11779,8 @@ rules-param-words = What the notice says
 rules-level-now = As What reaches you allows
 rules-level-quiet = Never told: kept in what this rule did
 rules-once-tie = The tie itself: the same pair on every device, made once.
+rules-refused-external-gone = This invoice is no longer kept on this device.
+rules-refused-no-clients = The clients' files are not open on this device yet.
 rules-once-topic = Your word on the message, written once; never over a word of yours.
 rules-once-paper = Each file kept once, by the rule, the message and the file's content; a file kept already gets the tie.
 rules-once-server = Marked on the server before it is done, as mail filters do.
@@ -11861,6 +11957,7 @@ rules-section-paper = Papers
 rules-section-letter = Paper letters
 rules-section-contract = Contracts
 rules-section-invoice = Invoices
+rules-section-external-invoice = Invoices from another service
 rules-section-bookmark = Bookmarks
 rules-section-project = Projects
 rules-section-site = Sites
@@ -12018,6 +12115,10 @@ rule-preset-name-invoice-due-told = An unpaid invoice's due day, told
 rule-preset-name-supplies-used = What a finished task used, taken out
 rule-preset-name-letter-task-done = A letter dealt with once its task is done
 rule-preset-name-resupply-task = A supply running low, bought again
+rule-preset-name-external-invoice-client = An invoice from another service, tied to its client
+rule-preset-name-external-invoice-project = An invoice from another service, tied to its project
+rule-preset-name-external-invoice-event = An invoice from another service, tied to its appointment
+rule-preset-name-external-invoice-billing = A client's address and identifiers, filled from the service
 rules-presets-fold = Start from a preset · { $n }
 rules-presets-fold-under = Presets under { $name } · { $n }
 rules-presets-col-name = Preset
@@ -12364,6 +12465,7 @@ rule-heading-letter-scan-arrives = When a letter's scan arrives
 rule-heading-contract-notice-nears = When a contract's notice day nears
 rule-heading-invoice-is-issued = When an invoice is issued
 rule-heading-invoice-is-due = When an invoice is due
+rule-heading-external-invoice-is-updated = When an invoice from another service arrives or changes there
 rule-heading-site-offers-file = When a site offers a file
 rule-heading-site-notifies = When a site notifies you
 rule-heading-clock-moment-begins = When a moment of the day begins
@@ -12410,6 +12512,10 @@ rule-do-movement-plan-plain = { $same ->
     }
 rule-do-supply-take-out = take what it used out of your supplies
 rule-do-movement-same = say it is the same as the one planned in the budget { $budget }
+rule-do-external-invoice-tie-to-client = tie it to the client its customer's card proves
+rule-do-external-invoice-fill-client-billing = fill in its client's address and identifiers from what the service says, where they are empty
+rule-do-external-invoice-tie-to-project = tie it to its client's one open project
+rule-do-external-invoice-tie-to-event = tie it to its client's appointment on the days it bills
 rule-do-movement-place = place it in the budget { $budget }
 rule-do-supply-came-in = say what the task to buy more brought
 rule-do-supply-resupply = make the task to buy more
@@ -12532,6 +12638,10 @@ rule-preset-money-mail-planned = When a message tells of a payment, a bill, an o
 rule-preset-money-mail-joined = When a message tells of a payment already counted in your budgets, it is joined to it without a question.
 rule-preset-supplies-used = When a task is done, the supplies it planned to use are taken out of your stock.
 rule-preset-resupply-task = When a supply runs low, a task to buy more is made, once.
+rule-preset-external-invoice-client = When an invoice from another service arrives or changes, it is tied to the client its customer's card proves, never by a name alone.
+rule-preset-external-invoice-project = When an invoice from another service arrives or changes, it is tied to its client's project when the client has exactly one open project.
+rule-preset-external-invoice-event = When an invoice from another service arrives or changes, it is tied to its client's appointment on the days it bills, when there is exactly one.
+rule-preset-external-invoice-billing = When an invoice from another service arrives or changes, its client's address and identifiers are filled in from what the service says, only where they are empty and were never filled in before: what you clear or change stays.
 rule-preset-repeating-task-next-turn = When a repeating task is done, it comes back at its next turn.
 rule-preset-bigger-task-closes = When the last step of a bigger task is done, the bigger task is done too.
 rule-preset-wait-over-told = When a task is done, what waits for it starts its clock, and you are told when the wait is over.
@@ -12592,6 +12702,9 @@ rules-tell-body-item = { $event ->
         [task-last-step-done] A task has its last step done: { $title }
         [task-turn-skipped] A task has a turn skipped: { $title }
         [task-is-deleted] A task was removed: { $title }
+        [task-goes-in-background] A task went in the background: { $title }
+        [task-asks-for-you] A task in the background asks for you: { $title }
+        [task-back-in-hand] A task is back in hand: { $title }
         [event-is-made] An event was made: { $title }
         [event-moves] An event moved: { $title }
         [event-starts-soon] An event starts soon: { $title }
@@ -12605,6 +12718,10 @@ rules-tell-body-item = { $event ->
         [contact-is-made] A contact was added: { $title }
         [contact-changes] A contact changed: { $title }
         [contact-birthday-nears] A birthday within a week: { $title }
+        [task-names-office] A task names a public service: { $title }
+        [event-names-office] An event names a public service: { $title }
+        [contact-names-office] A card names a public service: { $title }
+        [contact-hours-due] A public service's hours are worth checking again: { $title }
         [contact-is-deleted] A contact was removed: { $title }
         [paper-is-made] A paper was kept: { $title }
         [paper-renewal-nears] A paper is soon to renew: { $title }
@@ -13427,6 +13544,23 @@ rules-event-task-is-set-aside = is set aside
 rules-event-task-last-step-done = has its last step done
 rules-event-task-turn-skipped = has a turn skipped
 rules-event-task-is-deleted = is removed
+rules-event-task-goes-in-background = goes in the background
+rules-event-task-asks-for-you = asks for you
+rules-event-task-back-in-hand = is back in hand
+rule-heading-task-goes-in-background = When a task goes in the background
+rule-heading-task-asks-for-you = When a task in the background asks for you
+rule-heading-task-back-in-hand = When a task is back in hand
+rules-field-task-in-background = it is in the background
+rule-if-task-in-background = { $test ->
+        [missing] not in the background
+       *[exists] in the background
+    }
+rule-preset-name-background-asks-told = A task in the background calls you back
+rule-preset-background-asks-told = When a task you put in the background asks for you (the time you chose to come back has come, or an agent or a program says it needs you), Sioul says so once, when do-not-disturb allows it, with Go back to it, and Ten more minutes for a time you chose.
+# A task in the background asks for you (the rules' preset): its title and the minutes it was given; the notice's two buttons.
+background-called-back = { $title }: { $minutes } min have passed.
+background-back = Go back to it
+background-more = 10 more minutes
 rules-event-event-is-cancelled = is cancelled
 rules-event-event-changes = changes
 rules-event-event-is-deleted = is removed
@@ -13687,6 +13821,8 @@ rules-field-invoice-project = its project
 rules-field-invoice-total = its total
 rules-field-invoice-series = its series
 rules-field-invoice-document = invoice or credit note
+rules-field-external-invoice-source = where it comes from
+rules-field-external-invoice-document = invoice or credit note
 rules-choice-direction-in = money in
 rules-choice-direction-out = money out
 rules-choice-direction-between = between your accounts
@@ -13705,6 +13841,26 @@ rules-choice-status-to-pay-back = to pay back
 rules-choice-document-invoice = an invoice
 rules-choice-document-credit-note = a credit note
 rules-action-movement-same = say it is the same as one planned in a budget
+rules-action-external-invoice-tie-to-client = tie it to its client, by its customer's card
+rules-action-external-invoice-tie-to-project = tie it to its client's one open project
+rules-action-external-invoice-tie-to-event = tie it to its client's appointment on its days
+rules-action-external-invoice-fill-client-billing = fill in its client's empty address and identifiers from its service
+rule-act-external-client = { $wrote ->
+        [no] An invoice from another service was with its client already.
+       *[yes] An invoice from another service tied to its client.
+    }
+rule-act-external-project = { $wrote ->
+        [no] An invoice from another service was in its project already.
+       *[yes] An invoice from another service tied to its client's project.
+    }
+rule-act-external-event = { $wrote ->
+        [no] An invoice from another service was with its appointment already.
+       *[yes] An invoice from another service tied to its client's appointment.
+    }
+rule-act-billing-filled = { $wrote ->
+        [no] An invoice from another service: its client's address and identifiers had nothing left to fill in.
+       *[yes] An invoice from another service: its client's address and identifiers filled in from the service.
+    }
 rules-action-movement-place = place it in a budget
 rules-action-supply-came-in = say what the task to resupply brought
 rules-action-supply-resupply = make the task to resupply it
@@ -14373,6 +14529,72 @@ for-you-opens-clear = Open nothing
 agent-for-you-busy = An AI agent said your times for you count as busy in a shared availability.
 agent-for-you-not-busy = An AI agent said your times for you no longer count as busy in a shared availability.
 task-step-by-step = Go through it step by step
+
+# Public services' hours, looked up by themselves (phase 16, publicservices.rs, wiring/offices.rs).
+rules-event-task-names-office = names a public service
+rules-event-event-names-office = names a public service
+rules-event-contact-names-office = names a public service
+rules-event-contact-hours-due = has hours from the State's directory, with something planned within a week
+rules-field-task-office = a public service it names
+rules-field-event-office = a public service it names
+rules-field-contact-office = a public service it names
+rule-if-task-office = { $test ->
+        [missing] naming no public service
+       *[exists] naming a public service
+    }
+rule-if-event-office = { $test ->
+        [missing] naming no public service
+       *[exists] naming a public service
+    }
+rule-if-contact-office = { $test ->
+        [missing] naming no public service
+       *[exists] naming a public service
+    }
+rules-action-contact-look-up-hours = look its hours up in the State's directory
+rules-action-contact-office-card = make its public service's card
+rule-do-contact-look-up-hours = { $same ->
+        [no] look the hours of its card up in the State's directory
+       *[yes] look its hours up in the State's directory
+    }
+rule-do-contact-office-card = make the card of the public service it names, with its hours, and tie it
+rule-preset-name-office-card-for-task = A public service a task names, its card made
+rule-preset-name-office-card-for-event = A public service an event names, its card made
+rule-preset-name-office-hours-on-card = A public service's hours on its card
+rule-preset-name-office-hours-refreshed = A public service's hours checked again
+rule-preset-office-card-for-task = When a call or an outing names a public service in France (a town hall, the CAF, a tax office) and is tied to no card, the State's directory is asked for that service, sending only its type and its commune's code; one answer alone becomes its card in your usual address book, with its hours, and the task follows them.
+rule-preset-office-card-for-event = When an event names a public service in France and is tied to no card, the State's directory is asked for that service, sending only its type and its commune's code; one answer alone becomes its card in your usual address book, with its hours, tied to the event.
+rule-preset-office-hours-on-card = When an organisation's card names a public service in France, its hours are asked of the State's directory, sending only its type and its commune's code; one answer alone is written with its source and its dates. Hours you typed are never replaced: different ones show beside them.
+rule-preset-office-hours-refreshed = While something tied to a public service is planned within a week, its hours from the State's directory are checked again once a day; the card is written only when they changed.
+rule-act-hours-found = { $wrote ->
+        [no] { $Subject }: its hours in the State's directory are the same.
+       *[yes] { $Subject }: hours found in the State's directory (only its type and its commune's code were sent).
+    }
+rule-act-office-card = { $Subject }: its public service's card made, with its hours from the State's directory (only its type and its commune's code were sent).
+rule-act-office-tied = { $wrote ->
+        [no] { $Subject } was tied to its public service's card already.
+       *[yes] { $Subject } tied to its public service's card.
+    }
+rules-refused-hours-asking = The State's directory is being asked.
+rules-refused-hours-none = The State's directory has no such service there.
+rules-refused-hours-several = The State's directory has several such services there: the card offers the choice.
+rules-refused-no-commune = No commune is known to ask for: no town is named, and your home is not on the You page.
+rules-refused-has-card = It is tied to a card already.
+rules-refused-not-office = It is no organisation's card, or not in France.
+rules-refused-no-book = No address book can take a new card.
+rules-kept-public-hours = Its switch is in Contacts ⚙, under Public services' hours, one switch for the four.
+rules-open-public-hours = Open Contacts ⚙
+set-public-hours-group = Public services' hours (France)
+set-contacts-public-hours = Look public services' hours up by themselves
+set-contacts-public-hours-help = When a card, an appointment, a call or an outing names a public service in France (a town hall, the CAF, the CPAM, a tax office…), Sioul asks the State's directory for its hours, sending only the type of service and the commune's code, never your words or a name; for “the CAF” with no town, your own commune's code. Each lookup is said, with its source.
+public-hours-first = Sioul asked the State's directory for a public service's hours, sending only its type and its commune's code. To stop it: Contacts ⚙, Public services' hours.
+hours-source-directory-dated = State's directory (Service-Public.gouv.fr / DILA): changed there on { $updated }, checked by Sioul on { $date }
+hours-source-short-directory = Service-Public, { $updated }
+hours-other-directory = The State's directory says otherwise: { $hours }
+hours-follow-other = Follow these instead
+hours-see-page = See its page
+hours-own-site = Its site
+hours-which-office = Which one? The State's directory has several:
+hours-closures-said = One-day closures (bridges, events) are announced by the office itself.
 
 ## The light task cards (docs/tasks.md, "A task's card"): the bars, the pills, "+ Detail", "Put off…".
 task-minutes-short = { $minutes } min

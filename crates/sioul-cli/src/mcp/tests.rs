@@ -842,8 +842,8 @@ fn unreadable_lines_are_said() {
 }
 
 const READING: &[&str] = &[
-    "porch", "search_mail", "mailbox", "read_message", "get_draft", "list_tasks", "get_task", "agenda", "get_event", "search_contacts", "get_contact", "budgets", "movements", "get_movement", "money_mail", "search_notes", "read_note", "list_projects", "get_project", "list_rules", "links", "find", "phone_messages", "papers", "persons", "profile", "contracts",
-    "letters", "get_paper", "get_letter", "get_contract", "supplies", "get_supply", "time", "invoices", "books", "reminders", "routines", "now", "weather", "docs", "check_address", "pdf_form",
+    "porch", "search_mail", "mailbox", "read_message", "get_draft", "list_tasks", "get_task", "agenda", "get_event", "search_contacts", "get_contact", "look_up_hours", "budgets", "movements", "get_movement", "money_mail", "search_notes", "read_note", "list_projects", "get_project", "list_rules", "links", "find", "phone_messages", "papers", "persons", "profile", "contracts",
+    "letters", "get_paper", "get_letter", "get_contract", "supplies", "get_supply", "time", "invoices", "external_invoices", "books", "reminders", "routines", "now", "weather", "docs", "check_address", "pdf_form",
 ];
 /// The command line and the agents run on a computer only: what they say
 /// names "this computer", never "this device" (docs/i18n.md; decided 3
@@ -894,7 +894,7 @@ fn the_agents_texts_say_this_computer() {
     }
 }
 
-const WRITING: &[&str] = &["edit_config", "hours", "meal_now", "say_now", "agenda_settings", "devices", "edit_rule", "preview_rule", "add_task", "draft_invoice", "add_steps", "complete_task", "put_off", "add_event", "update_event", "delete_event", "update_task", "move_step", "check_item", "set_checklist", "convert_item", "delete_task", "task_to_event", "attach_to_event", "detach_from_event", "event_to_task", "add_note", "draft_reply", "draft_message", "update_message", "delete_message", "update_draft", "delete_draft", "link", "unlink", "add_paper", "update_paper", "add_letter", "update_letter", "draft_letter", "update_letter_draft", "render_letter", "add_contract", "update_contract", "add_supply", "update_supply", "supply_stock", "add_movement", "update_movement", "delete_movement", "same_movement", "set_project_state", "add_time", "update_time", "delete_time", "timer", "add_routine", "update_routine", "delete_routine", "update_reminder", "update_calendar", "add_calendar", "add_project", "update_project", "update_profile", "add_contact", "update_contact", "fill_pdf_form"];
+const WRITING: &[&str] = &["edit_config", "hours", "meal_now", "say_now", "agenda_settings", "devices", "edit_rule", "preview_rule", "add_task", "draft_invoice", "add_steps", "complete_task", "put_off", "add_event", "update_event", "delete_event", "update_task", "move_step", "check_item", "set_checklist", "convert_item", "delete_task", "task_to_event", "attach_to_event", "detach_from_event", "event_to_task", "add_note", "draft_reply", "draft_message", "update_message", "delete_message", "update_draft", "delete_draft", "link", "unlink", "add_paper", "update_paper", "add_letter", "update_letter", "draft_letter", "update_letter_draft", "render_letter", "add_contract", "update_contract", "add_supply", "update_supply", "supply_stock", "add_movement", "update_movement", "delete_movement", "same_movement", "update_external_invoice", "set_project_state", "add_time", "update_time", "delete_time", "timer", "add_routine", "update_routine", "delete_routine", "update_reminder", "update_calendar", "add_calendar", "add_project", "update_project", "update_profile", "add_contact", "update_contact", "fill_pdf_form"];
 /// The bookmarks', read-only, listed after the general ones.
 const BOOKMARKS: &[&str] = &["bookmarks", "read_bookmark", "search_bookmarks"];
 /// The spam filter's, listed after the others; those that write, and the one that reads your servers.
@@ -917,7 +917,7 @@ fn the_tools_listed() {
         }
         let hints = &tool["annotations"];
         // Only the corpus's download, a message read or answered that is not on this device (your mail servers, read-only), and a message's change asked of the window (its server, after its Undo), reach beyond this computer.
-        assert_eq!((hints["destructiveHint"].as_bool(), hints["openWorldHint"].as_bool()), (Some(name.starts_with("delete_")), Some(matches!(name, "spam_fetch" | "read_message" | "draft_reply" | "update_message" | "delete_message"))), "{name}");
+        assert_eq!((hints["destructiveHint"].as_bool(), hints["openWorldHint"].as_bool()), (Some(name.starts_with("delete_")), Some(matches!(name, "spam_fetch" | "read_message" | "draft_reply" | "update_message" | "delete_message" | "look_up_hours"))), "{name}");
         let writes = WRITING.contains(&name) || SPAM_WRITING.contains(&name);
         assert_eq!(hints["readOnlyHint"].as_bool(), Some(!writes), "{name}");
         assert!(!tool["title"].as_str().unwrap().is_empty());
@@ -2757,6 +2757,7 @@ fn health_never_reaches_an_agent() {
         ("agenda", json!({ "from": last_week.to_string(), "days": 8 }), Answers),
         ("search_contacts", json!({ "query": "Thistlewick" }), Answers),
         ("get_contact", json!({ "contact": "sioul:contact/none-such" }), Refused),
+        ("look_up_hours", json!({ "contact": "sioul:contact/none-such" }), Refused),
         ("add_contact", json!({ "fields": { "emails": [] } }), Refused),
         ("update_contact", json!({ "contact": "sioul:contact/none-such", "fields": { "notes": "x" } }), Refused),
         ("budgets", json!({}), Answers),
@@ -2807,6 +2808,8 @@ fn health_never_reaches_an_agent() {
         ("fill_pdf_form", json!({ "file": "../outside.pdf", "values": { "name": "x" } }), Refused),
         ("time", json!({}), Answers),
         ("invoices", json!({}), Answers),
+        ("external_invoices", json!({}), Answers),
+        ("update_external_invoice", json!({ "address": "sioul:external-invoice/none-such/0123456789abcdef0123456789abcdef", "fields": { "note": "x" } }), Refused),
         ("books", json!({}), Answers),
         ("draft_invoice", json!({ "client": "North Studio", "lines": [{ "description": "Workshop", "price": 100 }] }), Answers),
         ("reminders", json!({ "days": 30 }), Answers),
@@ -6758,6 +6761,47 @@ fn a_task_assigned_to_others_alone_is_listed_never_planned_through_mcp() {
     for uid in [theirs, shared] {
         let _ = call(&mut server, "delete_task", json!({ "task": uid }));
     }
+}
+
+/// `look_up_hours` (decided 15 December 2026, point 16): a type of service
+/// and a town become a type and a commune's code, found on the device; the
+/// answer of the device's book serves (no call to the State's directory in
+/// tests); a card kept from agents is refused without its name; words that
+/// name no type of service are refused, saying the types.
+#[test]
+fn an_agent_looks_a_public_service_s_hours_up() {
+    use sioul_core::publicservices::{Book, Question};
+    let _home = home_lock();
+    home();
+    let mut server = server();
+    let today = sioul_core::zone::now().date();
+    let question = Question::serving("mairie", "38185").unwrap();
+    let path = Book::path();
+    let mut book = Book::load(&path);
+    let office = sioul_core::hourslookup::Found {
+        source: sioul_core::opening::DIRECTORY.into(),
+        name: "Mairie - Exemple".into(),
+        hours: "Mo-Fr 08:00-17:00; PH off".into(),
+        updated: "2026-05-05".into(),
+        reference: "ex-record-3".into(),
+        page: "https://lannuaire.service-public.gouv.fr/example/ex-record-3".into(),
+        ..Default::default()
+    };
+    book.answered(&question, vec![office], today);
+    book.save(&path).unwrap();
+    let answer = call(&mut server, "look_up_hours", json!({ "kind": "mairie", "town": "Grenoble" }));
+    assert_eq!(answer["isError"], false, "{answer}");
+    let data = &answer["structuredContent"];
+    assert_eq!(data["sent"].as_str(), Some("mairie, 38185"), "{data}");
+    assert_eq!((data["found"][0]["name"].as_str(), data["found"][0]["updated"].as_str(), data["found"][0]["reference"].as_str()), (Some("Mairie - Exemple"), Some("2026-05-05"), Some("ex-record-3")), "{data}");
+    assert!(text(&answer).contains("Nothing is written") && text(&answer).contains("changed there on 2026-05-05"), "{}", text(&answer));
+    // A card kept from agents: refused, never named.
+    let kept = call(&mut server, "look_up_hours", json!({ "contact": "sioul:contact/zeugma-ltd" }));
+    assert!(kept["isError"] == true && !text(&kept).to_lowercase().contains("zeugma"), "{kept}");
+    // Words that name no public service.
+    let unknown = call(&mut server, "look_up_hours", json!({ "kind": "a bakery", "town": "Grenoble" }));
+    assert!(unknown["isError"] == true && text(&unknown).contains("caf"), "{unknown}");
+    let _ = std::fs::remove_file(&path);
 }
 
 /// A task assigned to others alone is found by its UID or the words of its

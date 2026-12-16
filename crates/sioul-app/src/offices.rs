@@ -50,6 +50,11 @@ struct HoursView {
     stale: bool,
     /// What is true now: "Open until 12:00"; "" when it counts no hours.
     now: String,
+    /// The record's page on its source's site ("See its page"), https; "" none.
+    page: String,
+    /// The office's own site ("Its site"), the card's first web address, for
+    /// hours from the State's directory; "" otherwise.
+    site: String,
 }
 
 fn hours_view(hours: &Hours, holidays: &std::collections::BTreeSet<jiff::civil::Date>, now: &jiff::Zoned) -> HoursView {
@@ -66,7 +71,46 @@ fn hours_view(hours: &Hours, holidays: &std::collections::BTreeSet<jiff::civil::
         source: opening::source_line(hours, tr()),
         stale: opening::stale(hours, now.date()),
         now: opening::now_line(&followed, holidays, now, None, tr()),
+        page: if opening::web_page(&hours.page) { hours.page.trim().to_string() } else { String::new() },
+        site: String::new(),
     }
+}
+
+/// A set of hours of the State's directory with its links: its page, and
+/// the office's own site (the card's first web address).
+fn directory_view(hours: &Hours, contact: &Contact, holidays: &std::collections::BTreeSet<jiff::civil::Date>, now: &jiff::Zoned) -> HoursView {
+    let mut view = hours_view(hours, holidays, now);
+    if hours.from_directory() {
+        view.site = contact.urls.iter().map(|u| u.trim()).find(|u| u.to_ascii_lowercase().starts_with("https://") || u.to_ascii_lowercase().starts_with("http://")).unwrap_or_default().to_string();
+    }
+    view
+}
+
+/// What a set of hours would be picked as (`pick`): the office as found, for "Follow these instead".
+fn as_found(hours: &Hours, name: &str) -> Found {
+    Found { source: hours.source.clone(), name: name.to_string(), hours: hours.value.clone(), holidays_open: hours.holidays_open, updated: hours.updated.clone(), reference: hours.reference.clone(), page: hours.page.clone(), ..Found::default() }
+}
+
+/// The offices the State's directory gave for this card, when it gave
+/// several and the card follows none of its hours (decided 15 December 2026,
+/// point 6): offered quietly on the card, never a notice. Read from the
+/// device's book alone: nothing is asked here.
+fn choices(contact: &Contact) -> Vec<FoundView> {
+    if contact.card != "org" || contact.hours.open.as_ref().is_some_and(|h| h.from_directory()) || contact.hours.other.is_some() {
+        return Vec::new();
+    }
+    let words = sioul_core::words::Words::of(&load_config()).offices.clone();
+    let Some(spotted) = sioul_core::publicservices::spot_in(&words, &[contact.org.as_str(), contact.name.as_str()]) else { return Vec::new() };
+    let all = sioul_core::communes::all();
+    let home = sioul_core::publicservices::Home::at(&sioul_core::persons::Persons::default_path());
+    let places: Vec<&str> = contact.addresses.iter().map(|a| a.value.as_str()).collect();
+    let Some(question) = sioul_core::publicservices::question_for(Some(&spotted), "", &places, home.as_ref(), &all) else { return Vec::new() };
+    let book = sioul_core::publicservices::Book::load(&sioul_core::publicservices::Book::path());
+    let found = book.answers.get(&question.key()).map(|a| a.found.clone()).unwrap_or_default();
+    if found.len() < 2 {
+        return Vec::new();
+    }
+    found.into_iter().map(|f| FoundView { lines: opening::day_lines(&opening::parse(&f.hours).windows, tr()), source_name: tr().text("hours-source-label-directory", None), found: f }).collect()
 }
 
 /// The public holidays around now, as the tasks read them (`quiet::Situation::now`).
@@ -112,7 +156,11 @@ fn map_stopped() -> &'static str {
 /// card that is neither an organisation's nor holds hours), mark (the link
 /// "This is an office, a shop or a practice" offered), sources (who it would
 /// be sent to, in words; "" when nobody can be asked), map ("off",
-/// "waiting" or ""), map_name, holidays_known, offline}. "" for a card that is gone.
+/// "waiting" or ""), map_name, holidays_known, offline, other (another
+/// source's hours beside those followed: {view, follow}, or null), choices
+/// (the offices the State's directory gave when it gave several)}. Hours
+/// from the directory carry their page and the office's site. "" for a card
+/// that is gone.
 /// Read each time the section shows and each minute after (what is true
 /// now changes).
 pub(crate) fn contact_hours(key: &str) -> String {
@@ -126,7 +174,11 @@ pub(crate) fn contact_hours(key: &str) -> String {
         "name": contact.name,
         "card": contact.card,
         "read_only": contact.read_only,
-        "open": contact.hours.open.as_ref().map(|h| hours_view(h, &holidays, &now)),
+        "open": contact.hours.open.as_ref().map(|h| directory_view(h, &contact, &holidays, &now)),
+        // Another source's hours beside those followed (the directory's beside yours): never counted;
+        // "Follow these instead" picks them (`follow`, as a lookup's pick).
+        "other": contact.hours.other.as_ref().map(|h| serde_json::json!({ "view": directory_view(h, &contact, &holidays, &now), "follow": as_found(h, &contact.name) })),
+        "choices": choices(&contact),
         "phone": contact.hours.phone.as_ref().map(|h| hours_view(h, &holidays, &now)),
         "note": contact.hours.clone().folded().note,
         "numbers": contact.phones.iter().map(|p| p.value.clone()).collect::<Vec<_>>(),
@@ -248,7 +300,7 @@ fn typed_hours(text: &str, was: Option<&Hours>, holidays_tick: bool, today: jiff
     if parsed.windows.is_empty() {
         return None;
     }
-    Some(Hours { value: opening::written(&parsed.windows, holidays_off), source: opening::TYPED.into(), checked: today.to_string(), holidays_open: !holidays_off })
+    Some(Hours { value: opening::written(&parsed.windows, holidays_off), source: opening::TYPED.into(), checked: today.to_string(), holidays_open: !holidays_off, ..Hours::default() })
 }
 
 /// The card's hours once the form is saved (`typed`, as JSON) on `today`:
@@ -264,7 +316,7 @@ fn saved_hours(card: &CardHours, typed: &Typed, today: jiff::civil::Date) -> Car
             note = if note.is_empty() { part } else { format!("{note}; {part}") };
         }
     }
-    CardHours { open, phone, note, extra: card.extra.clone() }.folded()
+    CardHours { open, phone, note, other: card.other.clone(), extra: card.extra.clone() }.folded()
 }
 
 /// What writing a card's hours did.
@@ -449,7 +501,9 @@ fn asked_for(contact: &Contact, typed: &str) -> Result<(Asked, u64), String> {
     let card = Asked::of(contact, region_france()).ok_or_else(refused)?;
     let press: Press = serde_json::from_str(typed).map_err(|e| e.to_string())?;
     // What may go to the directory is what the card says of where it is, as Sioul reads it.
-    Ok((Asked { france: card.france && hourslookup::in_france(&press.asked.place, region_france()), ..press.asked }, press.press))
+    // A town hall is asked of the map as it names them there ("Hôtel de Ville, <town>"), by the country's words.
+    let words = sioul_core::words::Words::of(&load_config()).offices.clone();
+    Ok((Asked { france: card.france && hourslookup::in_france(&press.asked.place, region_france()), ..press.asked }.town_hall_by(&words), press.press))
 }
 
 /// Looks the hours of a card up, because the person pressed Look up: what

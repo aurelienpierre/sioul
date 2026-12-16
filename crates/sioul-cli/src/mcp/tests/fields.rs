@@ -27,7 +27,7 @@ use sioul_core::tasks::{self, Assignee, ContactRef, Link, Status, TaskEdit};
 use sioul_core::vdir::{self, Kind};
 
 /// The types this file guards: every type with a table (`fields::table`).
-const GUARDED: &[&str] = &["task", "event", "contact", "person", "message", "draft"];
+const GUARDED: &[&str] = &["task", "event", "contact", "person", "message", "draft", "external-invoice"];
 
 /// Every type is guarded here once it has a table, else it is a known gap,
 /// with the step that brings its table.
@@ -480,6 +480,81 @@ fn a_tie_is_made_and_undone_with_undo() {
     let _ = std::fs::remove_file(&file);
 }
 
+/// Every field of an external invoice (an extension's, issued at a service):
+/// read whole through `external_invoices`, every field the table names; the
+/// person's own fields written through `update_external_invoice` and read
+/// back as written (the client refused while the clients are not open on
+/// this computer, as here), each said in the window with Undo, which puts the
+/// life file back; the service's fields refused in words; one of a closed
+/// project kept.
+#[test]
+fn every_field_of_an_external_invoice_is_read_and_its_own_written_through_mcp() {
+    let _home = super::home_lock();
+    home();
+    let mut server = server();
+    let folder = sioul_core::invoice::folder();
+    let set = sioul_core::extensions::reply::refresh_reply(
+        &json!({ "invoices": { "id": "invoices", "name": "Invoices", "customers": "customers", "items": [
+            { "id": "zz-1", "number": "ZZ-0042", "state": "late", "date": "2026-11-20", "due": "2026-12-20", "currency": "EUR", "total": "120.00", "before_tax": "100.00", "tax": "20.00", "left": "120.00", "customer": "c-1", "customer_name": "North Studio", "label": "Workshop", "lines": [{ "label": "Workshop", "quantity": "1", "unit_price": "100.00", "vat": "FR_200", "amount": "100.00" }] }
+        ] } })
+        .to_string(),
+    )
+    .unwrap()
+    .invoices
+    .unwrap();
+    sioul_core::invoice::external::take_in(&folder, "zz-guard", &set, &std::collections::BTreeMap::new()).unwrap();
+    let address = sioul_core::invoice::external::address("zz-guard", &sioul_core::invoice::external::key("zz-guard", "zz-1"));
+    let read = |server: &mut super::super::protocol::Server| record(&call(server, "external_invoices", json!({ "address": address })), "external-invoice");
+    let fields = read(&mut server);
+    assert_eq!((fields["number"].as_str(), fields["status"].as_str(), fields["source"].as_str()), (Some("ZZ-0042"), Some("unpaid"), Some("Zz-guard")), "{fields:?}");
+    assert_eq!(fields["state"], "late", "the service's word, as it said it; Sioul's own is unpaid");
+    assert!(!fields["customer"].as_str().unwrap().contains("c-1"), "the customer's id is never given as it is");
+    // The list holds it, with every field too.
+    let listed = call(&mut server, "external_invoices", json!({}));
+    assert!(listed["structuredContent"]["invoices"].as_array().unwrap().iter().any(|i| i["address"] == address.as_str()), "{listed}");
+    assert!(text(&listed).contains("not paid yet") && !text(&listed).to_lowercase().contains(" late"), "{}", text(&listed));
+    // The person's own fields, written and read back as written.
+    let written = json!({ "note": "Paid at the desk.", "not_this": ["sioul:event/zz-not-this"] });
+    let answer = call(&mut server, "update_external_invoice", json!({ "address": address, "fields": written }));
+    assert_eq!(answer["isError"], false, "{answer}");
+    let fields = read(&mut server);
+    reads_as_written(&fields, written.as_object().unwrap(), "external invoice");
+    let said = said_about("ZZ-0042");
+    assert!(said.line.contains("agent"), "{}", said.line);
+    assert!(said.put_back(), "Undo");
+    let fields = read(&mut server);
+    assert_eq!((fields["note"].as_str(), fields["not_this"].clone()), (Some(""), json!([])), "put back");
+    // Taken back through the list given: an empty list says it is tied to everything again.
+    assert_eq!(call(&mut server, "update_external_invoice", json!({ "address": address, "fields": { "not_this": ["sioul:event/zz-not-this"] } }))["isError"], false);
+    assert_eq!(call(&mut server, "update_external_invoice", json!({ "address": address, "fields": { "not_this": [] } }))["isError"], false);
+    assert_eq!(read(&mut server)["not_this"], json!([]));
+    // A project tied by hand.
+    let project = call(&mut server, "update_external_invoice", json!({ "address": address, "fields": { "project": "sioul:project/housing" } }));
+    assert_eq!(project["isError"], false, "{project}");
+    assert_eq!(read(&mut server)["project"], json!({ "tie": "hand", "items": ["sioul:project/housing"] }));
+    assert!(said_about("ZZ-0042").put_back(), "Undo unties it");
+    assert_eq!(read(&mut server)["project"]["tie"], "none");
+    // The client: refused while the clients are not open on this computer.
+    let client = call(&mut server, "update_external_invoice", json!({ "address": address, "fields": { "client": "c-north" } }));
+    assert_eq!(client["isError"], true, "{client}");
+    assert!(text(&client).contains("not open"), "{}", text(&client));
+    // The service's fields: the service's, said so; a field it has not, said so.
+    for key in ["number", "total", "state", "lines"] {
+        let mut given = Map::new();
+        given.insert(key.to_string(), json!("x"));
+        let refused = call(&mut server, "update_external_invoice", json!({ "address": address, "fields": Value::Object(given) }));
+        assert_eq!(refused["isError"], true, "{key}: {refused}");
+        assert!(text(&refused).contains("Zz-guard keeps this"), "{key}: {}", text(&refused));
+    }
+    let unknown = call(&mut server, "update_external_invoice", json!({ "address": address, "fields": { "colour": "red" } }));
+    assert!(text(&unknown).contains("no field of an external invoice"), "{}", text(&unknown));
+    // Every field the table writes is written above (the client by its own refusal).
+    for name in sioul_core::fields::writable("external-invoice") {
+        assert!(["note", "not_this", "project", "event", "client"].contains(&name.as_str()), "{name} is not written here");
+    }
+    sioul_core::invoice::external::forget(&folder, "zz-guard");
+}
+
 /// Who takes a child's task (`holder`, the standing rule's step 3): written
 /// as the child's page answers it, in a child's list alone, for the person
 /// or the child's other parent, its line taken off with null, put back by
@@ -627,7 +702,13 @@ fn every_field_of_a_contact_is_read_and_written_through_mcp() {
         "urls": ["https://example.org/camille-b"],
         "categories": ["Friends"],
         "book": format!("{}/{}", other.account, other.id),
-        "hours": { "open": { "value": "Mo-Sa 10:00-18:00; PH off", "source": "typed", "checked": "2026-12-01", "holidays_open": false }, "phone": { "value": "Mo-Fr 09:00-10:00; PH off", "source": "", "checked": "", "holidays_open": false }, "note": "By appointment" },
+        // Every field of its hours (15 December 2026): the source's own day and its reference, and another source's beside them.
+        "hours": {
+            "open": { "value": "Mo-Sa 10:00-18:00; PH off", "source": "service-public.gouv.fr", "checked": "2026-12-01", "holidays_open": false, "updated": "2026-11-28", "reference": "ex-record-7", "page": "https://lannuaire.service-public.gouv.fr/example/ex-record-7" },
+            "phone": { "value": "Mo-Fr 09:00-10:00; PH off", "source": "", "checked": "", "holidays_open": false, "updated": "", "reference": "", "page": "" },
+            "other": { "value": "Mo-Fr 08:00-12:00; PH off", "source": "mairie.example.org", "checked": "2026-12-01", "holidays_open": false, "updated": "", "reference": "", "page": "" },
+            "note": "By appointment"
+        },
         "kind": "org",
     });
     let changed = changed.as_object().unwrap().clone();

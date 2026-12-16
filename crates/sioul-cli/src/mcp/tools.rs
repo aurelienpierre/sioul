@@ -557,6 +557,27 @@ pub const TOOLS: &[Tool] = &[
         schema: || object(json!({ "contact": { "type": "string", "description": "Its address, sioul:contact/<UID> (search_contacts gives them), or its UID." } }), &["contact"]),
         run: super::contacts::get_contact,
     },
+    Tool {
+        name: "look_up_hours",
+        title: "Look a public service's hours up",
+        description: "A public service's opening hours in France, looked up in the State's directory (Service-Public.gouv.fr / DILA) now, as the person's press of Look up would, whatever Sioul's automatic switch says: for a contact card (an organisation's, never a person's), or for a type of service (kind: mairie, caf, cpam, france_travail, prefecture, sous_pref, sip, sie, france_services, ccas, msa, urssaf, carsat, maison_handicapees; or words naming one) and a town (with its postcode when several communes bear its name; with neither, the person's own commune). Only the type of service and the commune's code leave the device, or the reference of a record the card holds; OpenStreetMap only with map: true, for a card. Gives each office found with its hours (OpenStreetMap's syntax), its source, the day the directory last changed it, its reference, its page and its site. Nothing is written: update_contact writes hours with their source, checked, updated and reference. A card kept from agents is refused.",
+        writes: false,
+        idempotent: true,
+        open_world: true,
+        schema: || {
+            object(
+                json!({
+                    "contact": { "type": "string", "description": "A card's address, sioul:contact/<UID>: its organisation, address and the reference its hours hold say what to ask." },
+                    "kind": { "type": "string", "description": "Without a card: the directory's type of service, or words naming one (“la CAF”)." },
+                    "town": { "type": "string", "description": "Without a card: the commune, as it is named (“Saint-Malo”)." },
+                    "postcode": { "type": "string", "description": "Without a card: its postal code, when several communes bear the name, or alone." },
+                    "map": { "type": "boolean", "description": "Also ask OpenStreetMap for the card, under its turn (one request a second, never by batch)." }
+                }),
+                &[],
+            )
+        },
+        run: super::contacts::look_up_hours,
+    },
     // Money.
     Tool {
         name: "budgets",
@@ -952,7 +973,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "time",
         title: "Time noted",
-        description: "Time noted, by the timer or by hand, from a day to another (the last 30 days by default), one project or all: by project, the time, its billable part and what is not billed yet; then each stretch, with its day, length, task, and the invoice that billed it, and in `fields` every field of it as update_time takes them (its `key` names it); `running`, the timer running now, every field of it (timer works it). Read-only.",
+        description: "Time noted, by the timer or by hand, from a day to another (the last 30 days by default), one project or all: by project, the time, its billable part and what is not billed yet; then each stretch, with its day, length, task, and the invoice that billed it, and in `fields` every field of it as update_time takes them (its `key` names it); `running`, the timer running now, every field of it (timer works it); `background`, the tasks in the background now, every field of each, and `background_stretches`, the stretches they spent there in the range, apart from the time noted and never billed (timer works them). Read-only.",
         writes: false,
         idempotent: true,
         open_world: false,
@@ -977,6 +998,16 @@ pub const TOOLS: &[Tool] = &[
         open_world: false,
         schema: || object(json!({}), &[]),
         run: records::invoices,
+    },
+    Tool {
+        name: "external_invoices",
+        title: "External invoices",
+        description: "The invoices an extension brought from a service (an accounting service's customer invoices, for instance), kept read only beside the person's own, never numbered nor counted in the books by Sioul: every field of each (the service's number, kind, draft, its own state and Sioul's calm status, never \"late\", days, currency, amounts as decimal strings, lines, customer, file), what it is tied to (its client, project and appointment: by the person's hand, found by proof, or offered by a name), the person's note, \"not this one\" and what is at odds. Newest first; or one, by its address. Each kept from agents as an invoice is (its project's consent, health). Nothing is written.",
+        writes: false,
+        idempotent: true,
+        open_world: false,
+        schema: || object(json!({ "address": { "type": "string", "description": "One external invoice's address, sioul:external-invoice/<extension>/<key>; absent: every one." } }), &[]),
+        run: super::external::external_invoices,
     },
     Tool {
         name: "books",
@@ -2156,6 +2187,34 @@ pub const TOOLS: &[Tool] = &[
         run: money::same_movement,
     },
     Tool {
+        name: "update_external_invoice",
+        title: "Change your own fields of an external invoice",
+        description: "Writes the person's own fields of one external invoice, given in fields: client (a client's id; \"\" unties the one tied by hand), project (sioul:project/…), event (sioul:event/…: its appointment), not_this (the addresses it is not tied to: clients', projects', appointments'; the list given replaces the one said), note (\"\" takes it away). The service's own fields are refused, saying they change at the service: it changes nothing there. Said in Sioul's window with Undo. Only when the person asked for it.",
+        writes: true,
+        idempotent: true,
+        open_world: false,
+        schema: || {
+            object(
+                json!({
+                    "address": { "type": "string", "description": "Its address, sioul:external-invoice/<extension>/<key>." },
+                    "fields": {
+                        "type": "object",
+                        "properties": {
+                            "client": { "type": "string", "description": "Its client, by its id: tied by hand, over what Sioul found; \"\" unties it." },
+                            "project": { "type": "string", "description": "Its project, sioul:project/<id>: tied by hand." },
+                            "event": { "type": "string", "description": "Its appointment, sioul:event/<uid>: tied by hand." },
+                            "not_this": { "type": "array", "items": { "type": "string" }, "description": "The clients', projects' and appointments' addresses it is not tied to (\"not this one\"), in place of those said." },
+                            "note": { "type": "string", "description": "The person's note on it; \"\" takes it away." },
+                        },
+                        "additionalProperties": true,
+                    },
+                }),
+                &["address"],
+            )
+        },
+        run: super::external::update_external_invoice,
+    },
+    Tool {
         name: "set_project_state",
         title: "Close, archive or reopen a project",
         description: "Only when the person asks for it in this conversation, never on your own judgement: changes where a project stands: closed (done: out of the current list, its routes bring no new mail into it), archived (done and put away: out of every list and picker) or opened again. Its open tasks are left as they are. Said in Sioul's window with Undo.",
@@ -2223,17 +2282,22 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "timer",
         title: "The timer",
-        description: "Only when the person asked for it: changes the timer as its buttons do: start on a task (minutes chosen, 25 unsaid, 0 counting up; a task not started is then started), pause, resume, extend by minutes, stop (the stretch noted, with a note of where the person stopped). One timer at a time: stop the one running first. complete_task marks a task done. Said in Sioul's window with Undo. time gives the timer running.",
+        description: "Only when the person asked for it, or to say the person is needed: changes the timer as its buttons do: start on a task (minutes chosen, 25 unsaid, 0 counting up; a task not started is then started; one in the background comes back in hand), pause, resume, extend by minutes, stop (the stretch noted, with a note of where the person stopped). One task in hand at a time: stop the one running first. Tasks in the background (they go on without the person's hands and stay on their mind): background puts one there (task, else the one in hand, whose time is then noted; minutes or at for when to come back, none for when they want; note, where they stopped; fields, any field of its entry as time gives it in background), back takes it back in hand, more gives it minutes more (10 unsaid), leave takes it out without taking it up, stretch changes a stretch it spent there (stretch, its id; stretch_fields). ask says the person is needed for a task in the background, in words: plain text, one line, said once by Sioul when the moment allows it (while a build runs, the agent calls the person back when there is something to review). complete_task marks a task done. Said in Sioul's window with Undo. time gives the timer running and the tasks in the background.",
         writes: true,
         idempotent: false,
         open_world: false,
         schema: || {
             object(
                 json!({
-                    "action": { "type": "string", "enum": ["start", "pause", "resume", "extend", "stop"], "description": "What to do with it." },
-                    "task": { "type": "string", "description": "For start: the task, its UID or sioul:task/<uid>." },
-                    "minutes": { "type": "integer", "minimum": 0, "maximum": 600, "description": "For start, the minutes chosen (25 unsaid, 0 counting up); for extend, how many more." },
-                    "note": { "type": "string", "description": "For stop: where the person stopped, kept with the stretch." },
+                    "action": { "type": "string", "enum": ["start", "pause", "resume", "extend", "stop", "background", "back", "more", "ask", "leave", "stretch"], "description": "What to do with it." },
+                    "task": { "type": "string", "description": "For start, background, back, more, ask and leave: the task, its UID or sioul:task/<uid>; background takes the task in hand unsaid." },
+                    "minutes": { "type": "integer", "minimum": 0, "maximum": 1440, "description": "For start, the minutes chosen (25 unsaid, 0 counting up); for extend, how many more; for background, in how many minutes the person comes back (unsaid: when they want); for more, how many more (10 unsaid)." },
+                    "at": { "type": "string", "description": "For background: when the person comes back, 2026-10-05T10:45 in their time, in place of minutes." },
+                    "note": { "type": "string", "description": "For stop and background: where the person stopped, kept with the stretch." },
+                    "words": { "type": "string", "description": "For ask: what needs the person, plain text on one line (cut at 140 characters), as Sioul shows it: “Sioul needs you: 2 decisions to take”." },
+                    "fields": super::fields::schema_read_by("background", "time's background"),
+                    "stretch": { "type": "string", "description": "For stretch: its id, as time gives it in background_stretches." },
+                    "stretch_fields": super::fields::schema_read_by("background-stretch", "time's background_stretches"),
                 }),
                 &["action"],
             )

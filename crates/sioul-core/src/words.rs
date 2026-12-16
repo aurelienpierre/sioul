@@ -70,7 +70,7 @@ const SHIPPED: &[(&str, &str)] = &[
 ];
 
 /// The lists that are named lists (`Named`): their entries are names, not words.
-pub const MAPS: &[&str] = &["brands.brands", "letters.senders", "letters.months", "letters.numbers", "letters.fixed_delays", "capture.months"];
+pub const MAPS: &[&str] = &["brands.brands", "letters.senders", "letters.months", "letters.numbers", "letters.fixed_delays", "capture.months", "offices.kinds"];
 
 /// The languages read before the configuration says: Sioul's first two, as every list was until 8 October 2026.
 pub const FIRST_LANGUAGES: [&str; 2] = ["fr", "en"];
@@ -608,6 +608,21 @@ pub struct DetectWords {
     pub common: Vec<String>,
 }
 
+/// Public services whose hours a country's directory gives (`publicservices`):
+/// France's in its pack. Only a type and a commune's code are ever sent.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct OfficeWords {
+    /// Each type of the directory, by its code ("mairie", "caf"), then the words that name it.
+    pub kinds: Named,
+    /// Words of a street or a square: "rue de la Mairie" names no office.
+    pub streets: Vec<String>,
+    /// A shop or a café named after an office: "Café de la Mairie" is no office.
+    pub not_the_office: Vec<String>,
+    /// The words between an office and its town: "la mairie d’Exempleville".
+    pub town_before: Vec<String>,
+}
+
 /// Every list Sioul looks for, as the packs in use and your changes make them.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -636,6 +651,7 @@ pub struct Words {
     pub spam: SpamWords,
     pub ocr: OcrWords,
     pub detect: DetectWords,
+    pub offices: OfficeWords,
     /// The languages whose packs made these words.
     #[serde(skip)]
     pub languages: Vec<String>,

@@ -2524,3 +2524,85 @@ fn a_meal_started_now_reaches_the_other_device() {
     assert_eq!(moment(&on_desk, 15, 20).reason, Reason::Meal);
     let _ = std::fs::remove_dir_all(&base);
 }
+
+/// The tasks in the background (`data/time/background.toml`, TODO 15p)
+/// between a desk and a phone. The phone on an older Sioul, which has no
+/// such store and shares its folder of sessions with the running file alone
+/// left out: the background is neither sent nor read there, nothing waits
+/// that it cannot place, no file is written, and no stretch reaches its
+/// sessions, so nothing is counted twice; the desk keeps its own. Once the
+/// phone says it has the store, the desk's next exchange sends it, nothing
+/// lost, and from then on the two merge task by task: a task put in the
+/// background on the phone and another brought back in hand on the desk,
+/// before either heard of the other, are both kept.
+#[test]
+fn tasks_in_the_background_wait_for_every_device_then_merge_task_by_task() {
+    use sioul_core::background as bg;
+    use sioul_core::timelog;
+    let base = scratch("background-gate");
+    let folder = base.join("Sioul");
+    let key = quick_key(&folder, "four words make a passphrase").unwrap();
+    let (desk, phone) = (Computer::new(&base, "desk"), Computer::new(&base, "phone"));
+    let (on_desk, on_phone) = (desk.roots.data.join("time"), phone.roots.data.join("time"));
+    let (left_desk, left_phone) = (desk.roots.state.join("stopped.toml"), phone.roots.state.join("stopped.toml"));
+    let mut now = NOW;
+    let at = |now: i64| now / 1000;
+    entry(&desk, &folder, &key, |e| {
+        e.start(now / 1000);
+        e.background = BACKGROUND_SHARED;
+    });
+    entry(&phone, &folder, &key, |e| e.start(now / 1000));
+    assert_eq!(stores(&Config::default(), &desk.roots).iter().find(|s| s.name == BACKGROUND).map(|s| (s.part, s.path.clone())), Some(("time", on_desk.join(bg::FILE))));
+    // On the desk: Sioul in hand 40 minutes, then in the background, back in 15.
+    timelog::keep_running_in(&on_desk, Some(&timelog::Running { task: "sioul".into(), start: at(now) - 40 * 60, ..timelog::Running::default() })).unwrap();
+    bg::put_in(&on_desk, &left_desk, "sioul", at(now), Some(at(now) + 15 * 60), "the build runs").unwrap();
+    background(&desk, &folder, &key, now);
+    // The phone as an older Sioul: no such store, none known, its folder of sessions as it was.
+    let older = stores(&Config::default(), &phone.roots)
+        .into_iter()
+        .filter(|s| s.name != BACKGROUND)
+        .map(|mut s| {
+            if s.name == "data/time/" {
+                s.skip = &["running.toml"];
+            }
+            s
+        })
+        .collect::<Vec<_>>();
+    super::tests::OLDER.with(|o| *o.borrow_mut() = vec![BACKGROUND.to_string()]);
+    for _ in 0..3 {
+        now += MINUTE;
+        std::thread::sleep(std::time::Duration::from_millis(2));
+        let outcome = exchange(&Sharing { folder: &folder, computer: &phone.id, key: &key, memory: &phone.memory, files: false, hurry: None }, &older, now).unwrap();
+        assert_eq!(outcome.pending, 0, "nothing it cannot place: {outcome:?}");
+        now += MINUTE;
+        background(&desk, &folder, &key, now);
+    }
+    assert!(!on_phone.join(bg::FILE).exists(), "nothing written there");
+    let sessions = timelog::sessions_in(&on_phone);
+    assert_eq!(sessions.iter().map(|s| (s.task.as_str(), s.minutes)).collect::<Vec<_>>(), [("sioul", 40)], "the session came, never the stretch");
+    assert!(bg::read_in(&on_desk).held.contains_key("sioul"), "the desk keeps its own");
+    // The phone updated: its entry says it has the store; the desk's next exchange sends it, nothing lost.
+    super::tests::OLDER.with(|o| o.borrow_mut().clear());
+    entry(&phone, &folder, &key, |e| e.background = BACKGROUND_SHARED);
+    now += MINUTE;
+    background(&desk, &folder, &key, now);
+    now += MINUTE;
+    let came = background(&phone, &folder, &key, now);
+    assert!(came.written.contains(BACKGROUND), "{came:?}");
+    assert_eq!(bg::read_in(&on_phone), bg::read_in(&on_desk), "{}", phone.read("data/time/background.toml"));
+    assert_eq!(bg::read_in(&on_phone).held["sioul"].line, "the build runs");
+    // Apart, before either hears of the other: the laundry put in the background on the phone,
+    // Sioul brought back in hand on the desk. Both kept, task by task.
+    bg::put_in(&on_phone, &left_phone, "laundry", at(now) + 60, None, "").unwrap();
+    bg::bring_back_in(&on_desk, &left_desk, "sioul", at(now) + 60, false).unwrap();
+    for c in [&desk, &phone, &desk, &phone] {
+        now += MINUTE;
+        background(c, &folder, &key, now);
+    }
+    let (here, there) = (bg::read_in(&on_desk), bg::read_in(&on_phone));
+    assert_eq!(here, there, "{}\n{}", desk.read("data/time/background.toml"), phone.read("data/time/background.toml"));
+    assert_eq!(here.held.keys().collect::<Vec<_>>(), ["laundry"], "Sioul back in hand, the laundry in the background");
+    assert_eq!(here.stretches.values().map(|s| (s.task.as_str(), s.ended.as_str())).collect::<Vec<_>>(), [("sioul", "hand")]);
+    assert!(timelog::sessions_in(&on_phone).iter().all(|s| s.task != "laundry"), "a stretch is never a session");
+    let _ = std::fs::remove_dir_all(&base);
+}
