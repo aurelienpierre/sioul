@@ -885,7 +885,7 @@ fn porch_at(m: &Moment, input: &PorchInput, mode: &Mode, at: &Zoned) -> PorchMad
     let mut listed: Vec<(i64, Mail)> = shown
         .lanes
         .iter()
-        .filter(|l| !l.folded && !matches!(l.key.as_str(), "set-aside" | "forged" | "review" | "hostile"))
+        .filter(|l| !l.folded && !matches!(l.key.as_str(), sioul_core::view::JUNK | "forged" | "hostile"))
         .flat_map(|l| l.items.iter())
         // Dismissed or settled on any device: gone from the card as from the Porch; read, listed as a mail card lists it, not bold.
         .filter(|i| !i.hidden && !i.spam && !matches!(input.states.of(&i.notice.id, sioul_core::notices::State::default()).mark, sioul_core::notices::Mark::Dismissed | sioul_core::notices::Mark::Done))
@@ -2267,6 +2267,7 @@ mod tests {
         forged.priority = Priority::Above;
         let mut doubtful = sent_at("Offers <deals@shop.example>", "Big sale", stamp("2026-10-05T09:55[Europe/Paris]"), false);
         doubtful.lane = Lane::Review;
+        doubtful.priority = Priority::Above;
         input.items = vec![
             sent_at("Marie Dupont <marie@example.org>", "Dinner on Saturday", stamp("2026-10-04T18:30[Europe/Paris]"), true),
             club,

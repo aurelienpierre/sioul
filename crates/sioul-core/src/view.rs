@@ -282,6 +282,10 @@ fn from_yourself(t: &Triaged) -> bool {
     t.lane == Lane::People && t.reasons.contains(&Reason::FromYourself)
 }
 
+/// The key of the Porch's one section « Indésirables » (docs/porch.md):
+/// the `SetAside` and `Review` lanes shown together.
+pub const JUNK: &str = "junk";
+
 /// A lane of the Porch, empty or not: what it holds and how mail lands there.
 pub struct LaneInfo {
     /// `people`, `project:<id>`, `public:<account>`.
@@ -302,12 +306,15 @@ impl LaneInfo {
     /// Whether a message is shown in this lane: its own lane's; People's
     /// split in two, what you sent yourself apart.
     pub fn holds(&self, t: &Triaged) -> bool {
-        t.lane == self.lane
-            && match self.key.as_str() {
-                "yourself" => from_yourself(t),
-                "people" => !from_yourself(t),
-                _ => true,
-            }
+        match self.key.as_str() {
+            // One section for what a filter keeps out: the provider's spam
+            // and blocked senders (`SetAside`), and what your own filter
+            // caught (`Review`); the two lanes stay apart in the triage.
+            JUNK => matches!(t.lane, Lane::SetAside | Lane::Review),
+            "yourself" => t.lane == self.lane && from_yourself(t),
+            "people" => t.lane == self.lane && !from_yourself(t),
+            _ => t.lane == self.lane,
+        }
     }
 }
 
@@ -321,8 +328,8 @@ pub const RULES_ELSEWHERE: &[&str] = &["rule-where-shield", "rule-where-rank", "
 /// Every lane mail can land in, in the order the Porch shows them (the
 /// Porch's own sections come between: docs/porch.md): projects, public
 /// addresses, what you sent yourself, people; then filed mail, the
-/// screener, less important mail, what waits for your review, what is set
-/// aside, hostile mail when an address is shielded.
+/// screener, less important mail, what a filter keeps out (one section,
+/// « Indésirables »), forged mail, hostile mail when an address is shielded.
 pub fn lanes(config: &Config, store: Option<&ProjectStore>, tr: &Translator) -> Vec<LaneInfo> {
     let say = |id: &str, pairs: &[(&str, String)]| {
         let mut args = i18n::args();
@@ -360,33 +367,26 @@ pub fn lanes(config: &Config, store: Option<&ProjectStore>, tr: &Translator) -> 
     lanes.push(lane("screener", tr.text("lane-screener", None), Lane::Screener, false, tr.text("lane-about-screener", None), vec![tr.text("rule-screener", None)]));
     let below: Vec<String> = config.accounts.iter().filter(|a| a.priority == Priority::Below).map(|a| address_of(&a.id)).collect();
     lanes.push(lane("low", tr.text("lane-low", None), Lane::Low, true, tr.text("lane-about-low", None), if below.is_empty() { vec![tr.text("rule-low-none", None)] } else { vec![say("rule-low", &[("addresses", below.join(", "))]), tr.text("rule-where-rank", None)] }));
-    // What your own spam filter flagged or moved, as you chose for each of
-    // its verdicts: folded, never counted, never notified.
-    lanes.push(lane("review", tr.text("lane-review", None), Lane::Review, true, tr.text("lane-about-review", None), {
+    // What a filter keeps out, in one section folded at first, never
+    // counted, never notified: your provider's spam and your blocked
+    // senders (`SetAside`), and what your own spam filter flagged or moved
+    // (`Review`), as you chose for each of its verdicts. No button: what a
+    // filter says counts until you say otherwise in the row's menu.
+    lanes.push(lane(JUNK, tr.text("lane-junk", None), Lane::Review, true, tr.text("lane-about-junk", None), {
         let (spam, unsure) = config.spam.thresholds();
         let actions = config.spam.actions();
-        let mut rules: Vec<String> = crate::spam::Class::ALL
-            .iter()
-            .map(|class| {
-                let p = match class {
-                    crate::spam::Class::Spam => spam,
-                    crate::spam::Class::Unsure | crate::spam::Class::Ham => unsure,
-                };
-                let named = say(&format!("rule-review-class-{}", class.as_str()), &[("p", i18n::percent(p))]);
-                say(&format!("rule-review-{}", actions.of(*class).as_str()), &[("class", named)])
-            })
-            .collect();
-        rules.extend(["rule-review-protected", "rule-review-buttons", "rule-review-where"].iter().map(|id| tr.text(id, None)));
+        let mut rules: Vec<String> = ["rule-spam", "rule-blocked"].iter().map(|id| tr.text(id, None)).collect();
+        rules.extend(crate::spam::Class::ALL.iter().map(|class| {
+            let p = match class {
+                crate::spam::Class::Spam => spam,
+                crate::spam::Class::Unsure | crate::spam::Class::Ham => unsure,
+            };
+            let named = say(&format!("rule-review-class-{}", class.as_str()), &[("p", i18n::percent(p))]);
+            say(&format!("rule-review-{}", actions.of(*class).as_str()), &[("class", named)])
+        }));
+        rules.extend(["rule-review-protected", "rule-review-buttons", "rule-review-where", "rule-where-blocked"].iter().map(|id| tr.text(id, None)));
         rules
     }));
-    lanes.push(lane(
-        "set-aside",
-        tr.text("lane-set-aside", None),
-        Lane::SetAside,
-        true,
-        tr.text("lane-about-set-aside", None),
-        ["rule-spam", "rule-blocked", "rule-where-blocked"].iter().map(|id| tr.text(id, None)).collect(),
-    ));
     lanes.push(lane(
         "forged",
         tr.text("lane-forged", None),
@@ -583,9 +583,12 @@ fn item_view(t: &Triaged, store: Option<&ProjectStore>, tr: &Translator, config:
         held: crate::wiring::engine::held(t),
         summary: t.assessment.as_ref().map(|a| a.summary.clone()).unwrap_or_default(),
         notice: crate::notices::Notice::default(),
+        // What your own filter only doubts keeps its word and its ink: the
+        // row to look at among the struck ones (docs/porch.md).
         standing: match t.lane {
             Lane::Forged => "usurped",
             Lane::SetAside => "spam",
+            Lane::Review if t.reasons.contains(&Reason::MovedToJunk) || !matches!(learned, Some((crate::spam::Class::Unsure | crate::spam::Class::Ham, _))) => "spam",
             _ => "legitimate",
         },
         origin: if t.lane == Lane::Forged { "" } else { trust::origin(t.checks.as_ref(), t.card.sender_domain()).as_str() },
@@ -2974,6 +2977,38 @@ host = "imap.example.com"
         assert_eq!((plain.spam, plain.review, plain.spam_word.as_str()), (false, false, ""));
         // The mail rows' fields (16 December 2026): set aside is spam, its filter's doubt is no sign.
         assert_eq!((aside.standing, maybe.standing, plain.standing, plain.origin, plain.waits), ("spam", "legitimate", "legitimate", "unknown", false));
+        // Your own filter's verdict is a state too (17 December 2026): moved
+        // or flagged as spam is struck; a doubt keeps its word and its ink.
+        let flagged = item_view(&triaged(Lane::Review, vec![Reason::LearnedSpam { p: 0.97 }]), None, &tr, &Config::default(), crate::words::Words::builtin_ref(), "");
+        assert_eq!((moved.standing, flagged.standing, wanted.standing), ("spam", "spam", "legitimate"));
+    }
+
+    /// The Porch's one section « Indésirables » (decided 16 December 2026):
+    /// the provider's spam, blocked senders and what your own filter caught,
+    /// together, folded at first, never counted; forged mail keeps its own
+    /// section; how mail lands there said once, both filters' rules.
+    #[test]
+    fn the_porch_s_junk_is_one_section() {
+        for (language, title) in [("en", "Spam"), ("fr", "Indésirables")] {
+            let tr = Translator::new(language);
+            let lanes = lanes(&Config::default(), None, &tr);
+            let keys: Vec<&str> = lanes.iter().map(|l| l.key.as_str()).collect();
+            assert!(keys.contains(&JUNK) && !keys.contains(&"review") && !keys.contains(&"set-aside"), "{keys:?}");
+            let junk = lanes.iter().find(|l| l.key == JUNK).unwrap();
+            assert_eq!((junk.title.as_str(), junk.folded, junk.counted), (title, true, false));
+            for id in ["rule-spam", "rule-blocked", "rule-review-protected", "rule-where-blocked"] {
+                assert!(junk.rules.contains(&tr.text(id, None)), "{id}");
+            }
+        }
+        let tr = Translator::new("en");
+        let card = Card::from_bytes(b"From: Desk <desk@quick-parcels.test>\r\nSubject: Your parcel\r\n\r\nPay 1.99 EUR.\r\n").unwrap();
+        let triaged = |lane: Lane| Triaged { card: card.clone(), lane, trust: Trust::Unverified, code: None, reasons: Vec::new(), priority: Priority::Average, checks: None, assessment: None };
+        let lanes = lanes(&Config::default(), None, &tr);
+        let held_by = |t: &Triaged| lanes.iter().filter(|l| l.holds(t)).map(|l| l.key.as_str()).collect::<Vec<_>>();
+        assert_eq!(held_by(&triaged(Lane::SetAside)), [JUNK]);
+        assert_eq!(held_by(&triaged(Lane::Review)), [JUNK]);
+        assert_eq!(held_by(&triaged(Lane::Forged)), ["forged"]);
+        assert_eq!(held_by(&triaged(Lane::Screener)), ["screener"]);
     }
 
     /// Usurped mail never shows a verified shield (decided 16 December 2026):

@@ -6383,16 +6383,16 @@ SioulWindow {
                 () => window.page = 0,
                 () => {},
                 // The review queue, opened: what the filter flagged or moved, Spam and Not spam on each.
-                () => porchPage.openLane("review"),
+                () => porchPage.openLane("junk"),
                 () => {},
-                () => porchPage.scrollToLane("review"),
+                () => porchPage.scrollToLane("junk"),
                 () => {},
                 () => grabber.save("spam-porch"),
                 () => porchPage.openSpam(""),
                 () => {},
                 () => porchPage.showReasons(),
                 // The Porch's column, narrower beside the message, scrolled to the queue again.
-                () => porchPage.scrollToLane("review"),
+                () => porchPage.scrollToLane("junk"),
                 () => {},
                 () => grabber.save("spam-reader"),
                 () => window.close()
