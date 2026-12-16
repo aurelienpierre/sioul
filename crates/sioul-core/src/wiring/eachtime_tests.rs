@@ -39,7 +39,8 @@ fn collection(calendar: &Collection, uid: &str, title: &str, first: &str, weeks:
 }
 
 fn engine<'a>(dir: &Path, device: &str, rule: Rule) -> Engine<'a> {
-    let rules = Rules { rules: vec![rule], ..Rules::default() };
+    let mut rules = Rules::default();
+    rules.rules.push(rule);
     let mut engine = Engine::of(&crate::config::Config::default(), device, &noon(), rules, None, crate::porch::Senders::default(), Vec::new());
     engine.zone = TimeZone::UTC;
     engine.acts = Acts::read(&dir.join("acts"));
