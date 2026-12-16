@@ -8557,8 +8557,9 @@ SioulWindow {
                 readonly property Places shown: placesContent.item as Places
 
                 z: 2
-                // With names, as wide as "Refresh everything" needs at its size.
-                width: places.named ? 216 : 56
+                // With names, as wide as "Refresh everything" needs at its size, or as
+                // its edge was dragged (railEdge); a phone's drawer keeps 216.
+                width: places.named ? (window.compact ? 216 : railEdge.columnWidth) : 56
                 height: parent.height
                 x: !window.compact || window.placesOpen ? 0 : -width - 1
                 color: theme.surface
@@ -8578,6 +8579,34 @@ SioulWindow {
                     width: 1
                     height: parent.height
                     color: theme.line
+                }
+                // Its right edge drags (CardEdge.qml, as every column's): 160 to 320 points
+                // with names; dragged under 120, the icons alone, the same as the title
+                // bar's switch (`places_named`); dragged out again, the names.
+                CardEdge {
+                    id: railEdge
+
+                    objectName: "railEdge"
+                    anchors.right: parent.right
+                    anchors.rightMargin: -railEdge.width / 2
+                    height: parent.height
+                    z: 3
+                    visible: !window.compact
+                    sioul: sioul
+                    theme: theme
+                    side: "right"
+                    keyBase: "pane-width.rail"
+                    least: 160
+                    most: 320
+                    foldBelow: 120
+                    naturalWidth: 216
+                    folded: !window.placesNamed
+                    areaWidth: window.width
+                    windowWidth: window.width
+                    name: sioul.text("ui-places")
+                    help: sioul.text("rail-width-help")
+                    onFold: sioul.setSetting("places_named", "false")
+                    onUnfold: sioul.setSetting("places_named", "true")
                 }
 
                 // Not made before they show (placesMade).

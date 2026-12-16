@@ -9638,7 +9638,7 @@ agent-agenda-show-changed = { $value ->
         [on] Un agent d’IA a coché « { $choice } » dans les Filtres de l’agenda sur cet appareil.
        *[off] Un agent d’IA a décoché « { $choice } » dans les Filtres de l’agenda sur cet appareil.
     }
-agent-view-display-changed = Un agent d’IA a réglé « { $field } » de la vue « { $view } » sur { $value }, sur cet appareil.
+agent-view-display-changed = Un agent d’IA a réglé « { $field } » de la vue « { $view } » sur { $value }, sur cet appareil.
 agent-device-changed = Un agent d’IA a réglé « { $field } » de l’appareil « { $device } » sur { $value }.
 agent-hours-set = Un agent d’IA a réglé vos { $kind ->
         [admin] heures pour vos démarches
@@ -9774,6 +9774,9 @@ dose-card-undo = Annuler « Pris » pour { $name }
 dose-card-open-health = Ouvrir dans Santé
 card-width = Largeur de la fiche
 card-width-help = Faites glisser ce bord pour régler la largeur de la fiche ; au clavier, ← et →. Entrée ou un double appui lui rend sa propre largeur.
+column-width = Largeur de la colonne
+column-width-help = Faites glisser ce bord pour régler la largeur de la colonne ; au clavier, ← et →. Entrée ou un double appui lui rend sa propre largeur.
+rail-width-help = Faites glisser ce bord pour régler la largeur des lieux ; tiré loin vers la gauche, ils ne montrent plus que leurs icônes. Au clavier, ← et → ; Entrée ou un double appui leur rend leur propre largeur.
 agenda-doses-unread = Vos médicaments n’ont pas pu être lus ici : ils ne sont pas montrés.
 agenda-errand-refill = Pharmacie
 agenda-errand-renew = Médecin
