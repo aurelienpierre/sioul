@@ -14251,6 +14251,7 @@ forged-moved-by-itself = { $n ->
 forged-undo-not-here = Some moved messages are not on this device yet: sync, then try again.
 forged-words-unread = Forged mail that just came stays where it arrived, marked: what you said on your other devices could not be read now. The next fetches try again for two days; it also moves when you say it is forged.
 mailbox-forged = forged
+mail-borrowed-name = It uses the name { $brand } but comes from { $domain }.
 forged-genuine-done = Back in the inbox. Mail from { $domain } now passes for { $brand }, on every device.
 forged-genuine-back = “{ $subject }” is back in the inbox.
 forged-genuine-said = Said genuine, on all your devices.
