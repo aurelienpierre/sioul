@@ -343,7 +343,7 @@ fn decide_at(hours: &crate::hours::Hours, json: &str, now: &Zoned) -> String {
     let (decision, released, returning, quiet, people, waited) = sioul_core::filelock::with_lock_or_unlocked(&path, || {
         let mut ledger = Ledger::load(&path);
         let returning = ledger.returning(&hash, stamp);
-        let mut decision = appnotes::decide(hours, &kind, who, admitted, &choices, &ask);
+        let mut decision = appnotes::decide(&kind, who, admitted, &choices, &ask);
         // A later text never takes a still valid code out of the shade: its notification is let through as the
         // code's was; nothing more is told (it is no code itself). Never for what is held for good (the blocked).
         if earlier_code && decision.until.is_some() && decision.why != Why::Never {
@@ -2278,7 +2278,7 @@ mod tests {
         let never = |_: &Zoned| false;
         let sources = sioul_core::attention::source_rows(&posted.package, "");
         let ask = Ask { now: &now, clock: &Work, attention: &attention, gathered: &gathered, area: None, gate: Some(Gate { until: focus.until }), slot_at: &never, nothing: false, also: &[], sources: &sources, reachable: None, through: None, silenced: false, circle: false };
-        let decision = appnotes::decide(&crate::hours::Hours::default(), &kind, Some(Who::Neutral), false, &choices, &ask);
+        let decision = appnotes::decide(&kind, Some(Who::Neutral), false, &choices, &ask);
         assert_eq!(decision.until, focus.until, "held until the session's end");
         let cause = appnotes::cause(&posted.package, &kind, Some(Who::Neutral), false, &choices, &ask);
         let said = hold_line("held", kind_word(&kind), &decision, cause.as_ref(), Some(&focus), &now);

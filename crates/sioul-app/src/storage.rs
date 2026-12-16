@@ -69,7 +69,7 @@ fn moved_now(hours: &crate::hours::Hours, papers: &str, letters: &str, carry: bo
         sioul_core::config::set_value(&path, key, &sioul_core::config::SettingValue::Text(folder.display().to_string()))?;
     }
     let now = jiff::Timestamp::now().as_second();
-    let moved = storage::move_now(hours, &folders, now, crate::share::hold_exchanges).map_err(said)?;
+    let moved = storage::move_now(&folders, now, crate::share::hold_exchanges).map_err(said)?;
     if carry && !crate::share::carries_lists() {
         let problem = crate::share::carry_lists(hours);
         if !problem.is_empty() {

@@ -627,11 +627,11 @@ pub(crate) fn stop(qt: QtThread) {
 /// Never a notification. Off the window's thread: it may ask the system. On
 /// a phone the background service does it (`background_step`): the window's
 /// process ends with the window.
-pub(crate) fn by_itself(qt: QtThread) {
+pub(crate) fn by_itself(hours: &crate::hours::Hours, qt: QtThread) {
     #[cfg(not(target_os = "android"))]
-    training::by_itself(qt);
+    training::by_itself(hours, qt);
     #[cfg(target_os = "android")]
-    drop(qt);
+    drop((hours, qt));
 }
 
 /// A phone's background step (`steps::step`): training by itself, in this
