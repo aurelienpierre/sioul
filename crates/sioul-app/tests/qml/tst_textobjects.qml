@@ -46,6 +46,15 @@ Item {
         signal textsAttached(string attached)
         signal linksChanged()
         signal tiesRead()
+        signal answered(string key, string answer)
+        // The page asks its view and its conversation off the window's thread (`ask`); the stand-in answers at once.
+        function ask(kind, json) {
+            if (kind === "texts-view")
+                return mock.texts("view", json)
+            if (kind === "texts-conversation")
+                return mock.texts("conversation", json)
+            return ""
+        }
 
         function text(key) {
             return key
