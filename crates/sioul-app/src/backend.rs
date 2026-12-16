@@ -11522,6 +11522,8 @@ impl qobject::Sioul {
             "notices-view" => Arc::new(|| crate::notices::view().to_string()),
             "calls-view" => Arc::new(crate::calls::view),
             "phone-messages-view" => Arc::new(crate::phonemsgs::view),
+            // Accounts' quiet line "did not reach its server": the lines each account holds, counted.
+            "refused-counts" => Arc::new(crate::refused::counts_json),
             // The Texts page's list and conversation: the phones' logs read and opened whole
             // (megabytes each), which the window's thread read at every start (perf, 16 December 2026).
             "texts-view" | "texts-conversation" => {
@@ -12608,6 +12610,20 @@ mod tests {
         assert!(page.contains("ask(\"texts-view\"") && page.contains("ask(\"texts-conversation\""), "asked through `ask`");
         let backend = std::fs::read_to_string(dir.join("src/backend.rs")).unwrap();
         assert!(backend.contains("\"texts-view\" | \"texts-conversation\" =>"), "`ask` makes both");
+    }
+
+    /// Accounts counts each account's lines of "did not reach its server" off
+    /// the window's thread: each card asked the whole log there, each line made
+    /// whole and its targets read from every calendar (perf, 16 December 2026:
+    /// some 10 000 `stat`s on the window's thread as the page showed).
+    #[test]
+    fn accounts_count_what_did_not_reach_its_server_off_the_window_s_thread() {
+        let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        let page = std::fs::read_to_string(dir.join("qml/AccountsPage.qml")).unwrap();
+        assert!(!page.contains("sioul.refusedLog("), "AccountsPage.qml reads the log on the window's thread");
+        assert!(page.contains("kind: \"refused-counts\""), "asked through `ask`");
+        let backend = std::fs::read_to_string(dir.join("src/backend.rs")).unwrap();
+        assert!(backend.contains("\"refused-counts\" => Arc::new(crate::refused::counts_json)"), "`ask` makes it");
     }
 
     /// Accounts lists your accounts from the configuration alone, before the
