@@ -1227,6 +1227,9 @@ fn made(shared: &Shared) -> (String, std::time::Duration) {
     appointment_lines(&mut items, &occurrences, &tasks, &zone);
     let mut doses_note = String::new();
     let plan = work::plan_shown().filter(|p| p.made_on == today);
+    // Whether nothing was written since the plan read the calendars: asked once for this making
+    // (each ask looks at every calendar's folder), never once per part of it.
+    let plan_current = plan.as_ref().is_some_and(|p| p.current());
     let mut health_read = None;
     if mode == Mode::Comes {
         if let Some(plan) = &plan {
@@ -1243,8 +1246,8 @@ fn made(shared: &Shared) -> (String, std::time::Duration) {
             }));
         }
         let needs = sioul_core::needs::Needs::read(&sioul_core::health::Health::default_path());
-        let days = plan.as_ref().filter(|p| p.current()).map_or_else(|| sioul_core::needs::Days::load(&sioul_core::needs::Days::default_path()), |p| p.settings().needs_days.clone());
-        let shifts_today = plan.as_ref().filter(|p| p.current()).map(|p| p.settings().shifts.clone());
+        let days = plan.as_ref().filter(|_| plan_current).map_or_else(|| sioul_core::needs::Days::load(&sioul_core::needs::Days::default_path()), |p| p.settings().needs_days.clone());
+        let shifts_today = plan.as_ref().filter(|_| plan_current).map(|p| p.settings().shifts.clone());
         items.extend(needs_items(&needs, &days, shifts_today.as_ref(), &occurrences, state.from, state.days, &now));
         let health = sioul_core::health::Health::read(&sioul_core::health::Health::default_path());
         match &health {
@@ -1274,8 +1277,8 @@ fn made(shared: &Shared) -> (String, std::time::Duration) {
             }));
         }
         let needs = sioul_core::needs::Needs::read(&sioul_core::health::Health::default_path());
-        let days = plan.as_ref().filter(|p| p.current()).map_or_else(|| sioul_core::needs::Days::load(&sioul_core::needs::Days::default_path()), |p| p.settings().needs_days.clone());
-        let shifts_today = plan.as_ref().filter(|p| p.current()).map(|p| p.settings().shifts.clone());
+        let days = plan.as_ref().filter(|_| plan_current).map_or_else(|| sioul_core::needs::Days::load(&sioul_core::needs::Days::default_path()), |p| p.settings().needs_days.clone());
+        let shifts_today = plan.as_ref().filter(|_| plan_current).map(|p| p.settings().shifts.clone());
         items.extend(needs_items(&needs, &days, shifts_today.as_ref(), &occurrences, state.from, state.days, &now));
         // The times for you, each day's own as it has them (docs/areas.md, "Time for you").
         items.extend(for_you_items(&load_config().for_you, &sioul_core::quiet::Overrides::load(&sioul_core::quiet::Overrides::default_path()).for_you, state.from, state.days, &now));
