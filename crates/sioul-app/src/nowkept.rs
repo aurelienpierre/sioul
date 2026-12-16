@@ -226,7 +226,8 @@ mod tests {
         overrides.save(&Overrides::default_path()).unwrap();
         let paused = keeper.keep(make(&sioul_core::zone::now()));
         assert!(paused.mode.paused(), "the pause pressed is in the making");
-        assert_eq!(paused.json, crate::backend::mode_json(), "the same JSON as made on any thread");
+        let said: serde_json::Value = serde_json::from_str(&paused.json).unwrap();
+        assert_eq!(said["reason"], serde_json::to_value(sioul_core::quiet::Reason::Paused).unwrap(), "and in the JSON the window is handed");
         overrides.paused_ended = Some(stamp);
         overrides.save(&Overrides::default_path()).unwrap();
         let back = keeper.keep(make(&sioul_core::zone::now()));
@@ -266,10 +267,10 @@ mod tests {
             assert!(!text.contains("let mode = mode_json();") && !text.contains("let mode = crate::backend::mode_json();"), "{file} makes the mode to hand it to the window");
         }
         let backend = std::fs::read_to_string(dir.join("backend.rs")).unwrap();
-        let refresh = backend.split("fn refresh_mode(mut self").nth(1).and_then(|rest| rest.split("\n    fn ").next()).unwrap();
+        let refresh = backend.split("fn refresh_mode(mut self: Pin<&mut Self>)").nth(1).and_then(|rest| rest.split("\n    fn ").next()).unwrap();
         assert!(!refresh.contains("mode_json") && !refresh.contains("hours::mode_at") && !refresh.contains("settle_mailbox_areas"), "refresh_mode makes the mode on the window's thread");
         assert!(refresh.contains("crate::nowkept::minute("), "refresh_mode asks the minute's making");
-        for invokable in ["fn tick_mail_areas", "fn tick_budget_areas", "fn tick_project_areas", "fn step_areas_as_hours"] {
+        for invokable in ["fn tick_mail_areas(self: Pin<&mut Self>", "fn tick_budget_areas(self: Pin<&mut Self>", "fn tick_project_areas(self: Pin<&mut Self>", "fn step_areas_as_hours(self: Pin<&mut Self>"] {
             let body = backend.split(invokable).nth(1).and_then(|rest| rest.split("\n    fn ").next()).unwrap();
             assert!(!body.contains("hours::mode_at") && !body.contains("hours::mode_now"), "{invokable} makes the mode on the window's thread");
         }
