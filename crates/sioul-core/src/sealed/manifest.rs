@@ -365,12 +365,8 @@ impl Store {
     /// journal: so the state given is the folder's at the moment of the
     /// `stat`s, never an older one. None inside a change, whose rules the
     /// lock's way keeps (`lock::take_folder`).
-    pub(crate) fn current(&self, folder: &LogicalPath) -> Option<Arc<Folder>> {
-        self.current_in(folder, None)
-    }
-
-    /// `current`, in a pass (`pass.rs`): a list found current in it with
-    /// the very identities the store keeps now is not asked of the disk again.
+    /// In a pass (`pass.rs`), a list found current in it with the very
+    /// identities the store keeps now is not asked of the disk again.
     pub(crate) fn current_in(&self, folder: &LogicalPath, pass: Option<&Pass>) -> Option<Arc<Folder>> {
         // Inside a change (a folder's lock held by this thread): the lock's way, which refuses another folder or its own.
         if super::lock::holds_folder() {
