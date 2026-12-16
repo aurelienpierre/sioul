@@ -3285,11 +3285,13 @@ mod tests {
         // other words: its fingerprint, the text's address, made again from them, never the old file's
         // (CI run 49358681736: the old words' address was kept for the new text).
         std::fs::remove_file(&a).unwrap();
-        append(&a, &[text(20, "Courte.")], &seal, None).unwrap();
+        // Longer, and a moment later: a sealed log is padded, and Windows may give one time to two quick writes.
+        std::thread::sleep(std::time::Duration::from_millis(30));
+        append(&a, &[text(20, "Courte, et bien plus longue que celle d'avant, pour changer de taille.")], &seal, None).unwrap();
         assert!(logs.refresh(&dir, &seal));
         same(&mut logs);
-        let fresh = one_each(read_logs(&dir, &seal), fr()).into_iter().find(|t| t.body == "Courte.").unwrap();
-        assert_eq!(logs.one_each(fr()).into_iter().find(|t| t.body == "Courte.").map(|t| t.address()), Some(fresh.address()));
+        let fresh = one_each(read_logs(&dir, &seal), fr()).into_iter().find(|t| t.body.starts_with("Courte,")).unwrap();
+        assert_eq!(logs.one_each(fr()).into_iter().find(|t| t.body.starts_with("Courte,")).map(|t| t.address()), Some(fresh.address()));
         // A phone's file gone: its texts too.
         std::fs::remove_file(&b).unwrap();
         assert!(logs.refresh(&dir, &seal));
