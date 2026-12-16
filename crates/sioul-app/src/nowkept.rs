@@ -126,11 +126,11 @@ pub(crate) fn minute(qt: &QtThread, shared: &Arc<Shared>) {
 /// The job's run: made, kept, Mail's ticks settled at the minute, a wait
 /// for an end before the next minute, and the window handed the result.
 fn made(qt: &QtThread, shared: &Arc<Shared>) {
-    let minute = shared.now_kept.minute.swap(false, Ordering::SeqCst);
+    let at_minute = shared.now_kept.minute.swap(false, Ordering::SeqCst);
     let now = sioul_core::zone::now();
     let moment = make(&now);
     // Mail's filter: the areas you ticked forgotten once the hours changed (a write, here, off the window's thread).
-    let settled = minute && crate::mail::settle_mailbox_areas(&moment.mode, moment.made);
+    let settled = at_minute && crate::mail::settle_mailbox_areas(&moment.mode, moment.made);
     let moment = shared.now_kept.keep(moment);
     if let Some(until) = wake_at(&moment)
         && shared.now_kept.waiting.swap(until, Ordering::SeqCst) != until
@@ -147,7 +147,7 @@ fn made(qt: &QtThread, shared: &Arc<Shared>) {
         });
     }
     let json = moment.json.clone();
-    let _ = qt.queue(move |sioul| shown(sioul, &json, minute, settled));
+    let _ = qt.queue(move |sioul| shown(sioul, &json, at_minute, settled));
 }
 
 /// On the window's thread: the JSON made shown, and at the minute what
@@ -244,7 +244,7 @@ mod tests {
         let now: jiff::Zoned = "2026-10-05T16:59:30[Europe/Paris]".parse().unwrap();
         let config = sioul_core::config::Config::default();
         let mut mode = sioul_core::quiet::mode(&config.week_hours(), &sioul_core::vacations::DaysOff::of(&config), &Overrides::default(), &sioul_core::quiet::Blocks::default(), &now);
-        let at = |until: &str| {
+        let mut at = |until: &str| {
             mode.until = Some(until.parse().unwrap());
             Moment { json: String::new(), mode: mode.clone(), made: now.timestamp().as_second() }
         };

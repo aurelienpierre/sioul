@@ -9853,7 +9853,7 @@ impl qobject::Sioul {
         QString::from(&crate::phonecard::view())
     }
 
-    fn device_say(mut self: Pin<&mut Self>, id: &QString, field: &QString, value: &QString) -> QString {
+    fn device_say(self: Pin<&mut Self>, id: &QString, field: &QString, value: &QString) -> QString {
         let (id, field) = (id.to_string(), field.to_string());
         // A phone's calls: their value before, for Undo.
         let before = field.starts_with("calls.").then(|| sioul_core::calls_line::raw(&config_path(), &id)).flatten();
