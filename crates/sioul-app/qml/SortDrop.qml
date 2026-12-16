@@ -1,0 +1,137 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright © 2026 Aurélien Pierre
+
+// The sort of a view's head (ViewHead.qml; docs/qt-quick.md, rule 14): one
+// drop-down, the sort's icon before the order it says ("Par projet"), a
+// little apart from the filters, since it hides nothing. Its list: the
+// orders the type stores a date for, then "Ordre inverse", a checkbox. It
+// always says its value and never takes the selected look: a sort is not a
+// filter.
+
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import QtQuick.Controls.Basic
+import QtQuick.Layouts
+import "FilterIcons.js" as FilterIcons
+
+Item {
+    id: sort
+
+    required property var sioul
+    required property var theme
+    // The orders offered: { id, text }.
+    property var options: []
+    // The order shown, by id.
+    property string chosen: ""
+    // Reversed.
+    property bool reverse: false
+    // "Ordre inverse" offered (a grouped order may not take it).
+    property bool offersReverse: true
+
+    signal picked(string id)
+    signal reversed(bool on)
+
+    readonly property alias unfolded: list.opened
+    readonly property string said: {
+        const found = sort.options.find(o => o.id === sort.chosen)
+        return found ? String(found.text) : ""
+    }
+
+    implicitWidth: button.implicitWidth
+    implicitHeight: button.implicitHeight
+
+    function fold() {
+        list.close()
+    }
+
+    function unfold() {
+        const at = button.mapToItem(list.parent, 0, button.height)
+        list.x = Math.max(list.leftMargin, Math.min(at.x, list.parent.width - list.width - list.rightMargin))
+        list.y = at.y + 2
+        list.open()
+        return list
+    }
+
+    DropDown {
+        id: button
+
+        objectName: "sort"
+        anchors.fill: parent
+        theme: sort.theme
+        iconName: FilterIcons.of("sort")
+        text: sort.theme.plain(sort.said)
+        Accessible.name: sort.said
+        onClicked: {
+            if (list.opened)
+                list.close()
+            else if (Date.now() - list.closedAt > 300)
+                sort.unfold()
+        }
+    }
+
+    SafePopup {
+        id: list
+
+        property real closedAt: 0
+
+        parent: Overlay.overlay
+        modal: false
+        focus: true
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+        padding: 8
+        width: Math.min(Math.max(lines.implicitWidth + 2 * list.padding, 200), (list.parent ? list.roomWidth : 412) - 2 * list.safeGap)
+        onClosed: list.closedAt = Date.now()
+
+        background: Rectangle {
+            color: sort.theme.surface
+            radius: sort.theme.radius
+            border.color: sort.theme.line
+        }
+
+        contentItem: ColumnLayout {
+            id: lines
+
+            spacing: 2
+
+            Repeater {
+                model: sort.options
+
+                delegate: Button {
+                    id: one
+
+                    required property var modelData
+
+                    objectName: "sort:" + one.modelData.id
+                    Layout.fillWidth: true
+                    flat: true
+                    highlighted: sort.chosen === one.modelData.id
+                    text: sort.theme.plain(String(one.modelData.text))
+                    onClicked: {
+                        sort.picked(one.modelData.id)
+                        list.close()
+                    }
+                }
+            }
+            Rectangle {
+                visible: sort.offersReverse
+                Layout.fillWidth: true
+                Layout.preferredHeight: 1
+                color: sort.theme.line
+            }
+            CheckBox {
+                id: reverseBox
+
+                objectName: "sort:reverse"
+                visible: sort.offersReverse
+                Layout.fillWidth: true
+                text: sort.sioul.text("view-sort-reverse")
+                checked: sort.reverse
+                onToggled: {
+                    sort.reversed(reverseBox.checked)
+                    reverseBox.checked = Qt.binding(() => sort.reverse)
+                }
+            }
+        }
+    }
+}

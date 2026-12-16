@@ -14483,3 +14483,14 @@ agent-now-done = An AI agent said, as you asked: work done for today.
 agent-now-plan = An AI agent said, as you asked: back to the plan.
 agent-now-too-much = An AI agent put everything on hold, as you asked: “Too much”.
 agent-now-too-much-back = An AI agent ended “Too much”, as you asked.
+
+## The views' one head (docs/qt-quick.md, rule 14): its filters, its sort, its selection
+view-filter-all = All
+view-show-all = Show all
+view-manage = Manage…
+view-sort-reverse = Reverse order
+view-filter-counted = { $name } ({ $n })
+view-select-all-counted = Select all ({ $n })
+view-let-go = Clear the selection
+view-more-actions = More actions
+view-memo-recording = Audio memo
