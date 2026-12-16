@@ -67,6 +67,44 @@ pub struct AuthResults {
     pub dmarc_domain: Option<String>,
     /// What that domain asks of receivers when DMARC fails (`policy.dmarc`): none, quarantine, reject.
     pub dmarc_policy: Option<String>,
+    /// Sioul's own checks, made long after the message arrived (`checked_late`):
+    /// they keep only what passed (`late_stamp`), the rest is your provider's
+    /// arrival results, or nothing.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub late: bool,
+    /// The provider's id whose arrival results said what Sioul's own checks
+    /// left unsaid (`read_auth_results`); none when nothing was filled.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub filled_by: Option<String>,
+}
+
+impl AuthResults {
+    /// What `self` leaves unsaid, method by method, from `other`, each method
+    /// with the domains and policy that go with it. Whether anything was taken.
+    fn fill_from(&mut self, other: &AuthResults) -> bool {
+        let mut took = false;
+        if self.spf.is_none() && other.spf.is_some() {
+            (self.spf, self.spf_domain) = (other.spf, other.spf_domain.clone());
+            took = true;
+        }
+        if self.dkim.is_none() && other.dkim.is_some() {
+            (self.dkim, self.dkim_domain, self.dkim_passed) = (other.dkim, other.dkim_domain.clone(), other.dkim_passed.clone());
+            took = true;
+        }
+        if self.dmarc.is_none() && other.dmarc.is_some() {
+            (self.dmarc, self.dmarc_domain, self.dmarc_policy) = (other.dmarc, other.dmarc_domain.clone(), other.dmarc_policy.clone());
+            took = true;
+        }
+        if self.arc.is_none() && other.arc.is_some() {
+            self.arc = other.arc;
+            took = true;
+        }
+        if self.iprev.is_none() && other.iprev.is_some() {
+            self.iprev = other.iprev;
+            took = true;
+        }
+        took
+    }
 }
 
 /// How far the sender can be believed.
@@ -98,12 +136,59 @@ pub enum Proof {
     NoResults,
 }
 
-/// The topmost Authentication-Results header written by a server you trust.
+/// What the servers you trust recorded of a message: the topmost
+/// Authentication-Results header written by one of them, what it leaves
+/// unsaid taken from the others Sioul trusts as much (`trusted_results`).
+///
+/// Sioul's own checks sit on top (`sioul_sync::verify`). Made when the
+/// message arrived, they say everything they could check; made long after
+/// (`checked_late`), they keep only what passed (`late_stamp`), and below
+/// such a late stamp lies the one made on arrival, when there was one. What
+/// the newest leaves unsaid is read from the older one, then from your
+/// provider's results, written when the message arrived: a check that runs
+/// late can only raise what the arrival said, never lower it (the owner's
+/// rule of 16 December 2026: old mail and badly set servers are not to be
+/// taken for forgeries).
 pub fn read_auth_results(headers: &RawHeaders, trusted_ids: &[String]) -> Option<AuthResults> {
-    headers
-        .all("Authentication-Results")
-        .filter_map(parse_auth_results)
-        .find(|r| trusted_ids.iter().any(|id| id.eq_ignore_ascii_case(&r.authserv_id)))
+    let mut found = trusted_results(headers, trusted_ids).into_iter().map(|(_, r)| r);
+    let mut results = found.next()?;
+    for more in found {
+        if results.fill_from(&more) && !own_id(&more.authserv_id) {
+            results.filled_by = Some(more.authserv_id.clone());
+        }
+    }
+    Some(results)
+}
+
+/// Whether an authserv-id is one Sioul writes its own checks under
+/// (`config::sioul_authserv_id`: `sioul-….invalid`, on this installation
+/// or another); a provider's is a host name, never under `.invalid`.
+fn own_id(id: &str) -> bool {
+    id.trim().to_ascii_lowercase().ends_with(".invalid")
+}
+
+/// The Authentication-Results headers that count, each with what it says,
+/// top to bottom: the topmost one written under an id you trust; then, only
+/// when that one is Sioul's own, Sioul's other stamps and the topmost one
+/// your provider wrote (the one read when Sioul has not checked). Below your
+/// provider's topmost header, one under its id may be the sender's (RFC 8601
+/// §5): never read.
+fn trusted_results<'h>(headers: &'h RawHeaders, trusted_ids: &[String]) -> Vec<(&'h str, AuthResults)> {
+    let trusted = |r: &AuthResults| trusted_ids.iter().any(|id| id.eq_ignore_ascii_case(&r.authserv_id));
+    let mut out: Vec<(&str, AuthResults)> = Vec::new();
+    let mut provider_read = false;
+    for (value, results) in headers.all("Authentication-Results").filter_map(|v| parse_auth_results(v).map(|r| (v, r))).filter(|(_, r)| trusted(r)) {
+        let own = own_id(&results.authserv_id);
+        match out.first() {
+            None => {}
+            Some((_, first)) if !own_id(&first.authserv_id) => break,
+            Some(_) if !own && provider_read => continue,
+            Some(_) => {}
+        }
+        provider_read |= !own;
+        out.push((value, results));
+    }
+    out
 }
 
 /// A DKIM signature that passed, as a results header records it: the
@@ -121,8 +206,8 @@ pub struct DkimPass {
 /// reads (the topmost from a server you trust); none from a header that
 /// cannot be read to its end.
 pub fn dkim_passes(headers: &RawHeaders, trusted_ids: &[String]) -> Vec<DkimPass> {
-    let trusted = |value: &&str| parse_auth_results(value).is_some_and(|r| trusted_ids.iter().any(|id| id.eq_ignore_ascii_case(&r.authserv_id)));
-    let Some(value) = headers.all("Authentication-Results").find(trusted) else { return Vec::new() };
+    // The first that says anything of DKIM, as `read_auth_results` reads them.
+    let Some(value) = trusted_results(headers, trusted_ids).into_iter().find(|(_, r)| r.dkim.is_some()).map(|(v, _)| v) else { return Vec::new() };
     let (parts, balanced) = results_of(value);
     if !balanced {
         return Vec::new();
@@ -196,7 +281,7 @@ fn parse_auth_results(value: &str) -> Option<AuthResults> {
         let fails = value.to_ascii_lowercase().contains("dmarc=fail");
         return Some(AuthResults { authserv_id, dmarc: fails.then_some(Outcome::Fail), ..AuthResults::default() });
     }
-    let mut results = AuthResults { authserv_id, ..AuthResults::default() };
+    let mut results = AuthResults { authserv_id, late: value.contains(LATE_COMMENT), ..AuthResults::default() };
     for part in parts {
         record_method(&mut results, &part);
     }
@@ -534,6 +619,114 @@ pub fn boundary(headers: &RawHeaders) -> Option<Boundary> {
 pub fn mail_from(headers: &RawHeaders) -> Option<String> {
     let value = headers.first("Return-Path")?.trim();
     Some(value.trim_start_matches('<').trim_end_matches('>').trim().to_string())
+}
+
+/// How long after a message arrived Sioul's own check of it still says what
+/// was true then: 7 days, in seconds. Later, keys may have rotated or gone
+/// (some signatures also expire within days) and servers moved, so a
+/// failure says something of today's DNS and nothing of the message; a pass
+/// is still a proof, since the key or the server its domain names today
+/// verifies it. The number is this design's own (mail rows, question 29,
+/// 16 December 2026), long enough for a device left off a week; how long
+/// senders keep an old key published was not researched. Not the spam
+/// filter's `spam::features::LATE` (30 days), which only weighs features.
+pub const ARRIVAL_WINDOW: i64 = 7 * 86_400;
+
+/// Written after the id of a stamp of Sioul's made late (`late_stamp`):
+/// what did not pass was left out. Read back by `parse_auth_results`.
+pub const LATE_COMMENT: &str = "(checked late: only what passed is kept)";
+
+/// When the message reached your provider, Unix seconds: the date of its
+/// topmost `Received` line, which your provider writes as it delivers it
+/// (a sender writes only below it, RFC 5321 §4.4); without any such line
+/// (a message copied into the mailbox, never delivered), its Date. None
+/// when the one that counts does not read: a sender's Date is never taken
+/// for a provider's line that does not.
+pub fn arrived_at(headers: &RawHeaders) -> Option<i64> {
+    let seconds = |text: &str| mail_parser::DateTime::parse_rfc822(&format!("{}\n", text.trim())).filter(mail_parser::DateTime::is_valid).map(|d| d.to_timestamp());
+    match headers.first("Received") {
+        Some(received) => received.rsplit_once(';').and_then(|(_, date)| seconds(date)),
+        None => headers.first("Date").and_then(seconds),
+    }
+}
+
+/// Whether checks made at `now` (Unix seconds) are late for this message:
+/// more than `ARRIVAL_WINDOW` after it arrived (`arrived_at`), or when that
+/// is unknown. Late, a check counts only where it passes.
+pub fn checked_late(headers: &RawHeaders, now: i64) -> bool {
+    arrived_at(headers).is_none_or(|at| now - at > ARRIVAL_WINDOW)
+}
+
+/// A stamp of Sioul's ("Authentication-Results: sioul-….invalid; dkim=… ;
+/// spf=…", as `sioul_sync::verify` writes it, each result on a line of its
+/// own) made late: its passes alone, `LATE_COMMENT` after its id, "none"
+/// when nothing passed. A failure, an error (`temperror`, `permerror`), an
+/// expired signature (`neutral`) found late says nothing of the message.
+pub fn late_stamp(header: &str) -> String {
+    let body = header.trim_end_matches(['\r', '\n']);
+    let mut parts = body.split(";\r\n\t");
+    let first = parts.next().unwrap_or_default();
+    let first = first.strip_suffix("; none").unwrap_or(first);
+    let first = if first.contains(LATE_COMMENT) { first.to_string() } else { format!("{first} {LATE_COMMENT}") };
+    let passed: Vec<&str> = parts.filter(|part| passes(part)).collect();
+    if passed.is_empty() { format!("{first};\r\n\tnone\r\n") } else { format!("{first};\r\n\t{}\r\n", passed.join(";\r\n\t")) }
+}
+
+/// Whether one result of a stamp ("dkim=pass header.d=…") passed.
+fn passes(part: &str) -> bool {
+    part.split_once('=').is_some_and(|(_, rest)| words_of(rest).first().is_some_and(|w| Outcome::parse(w) == Outcome::Pass))
+}
+
+/// Sioul's own stamps on top of a stored message, under `own_id`: each
+/// whole (its folded lines and their line ends), top to bottom, and where
+/// the message below them starts.
+pub fn own_stamps<'r>(raw: &'r [u8], own_id: &str) -> (Vec<&'r [u8]>, usize) {
+    let start = format!("Authentication-Results: {own_id}");
+    let (mut stamps, mut at) = (Vec::new(), 0);
+    while raw[at..].starts_with(start.as_bytes()) && raw[at + start.len()..].first().is_some_and(|b| matches!(b, b';' | b' ' | b'\t')) {
+        let mut end = at;
+        for line in raw[at..].split_inclusive(|b| *b == b'\n') {
+            if end > at && !line.starts_with(b" ") && !line.starts_with(b"\t") {
+                break;
+            }
+            end += line.len();
+        }
+        stamps.push(&raw[at..end]);
+        at = end;
+    }
+    (stamps, at)
+}
+
+/// A stored message whose stamp an earlier Sioul wrote late, softened: the
+/// first stamp under `own_id`, written with no `LATE_COMMENT` by a version
+/// that wrote failures whenever it checked, is taken as made when the file
+/// was stored (`fetched`, Unix seconds, its name's first number: Sioul
+/// checks as it stores); stored more than `ARRIVAL_WINDOW` after the message
+/// arrived (or either unknown), it keeps its passes alone (`late_stamp`).
+/// None when there is nothing to change. The limit: mail stored before
+/// Sioul checked anything, and checked at a later start, was checked later
+/// than its name says; stored within the window, its failures stay.
+pub fn soften_legacy(raw: &[u8], own_id: &str, fetched: Option<i64>) -> Option<Vec<u8>> {
+    let (stamps, rest) = own_stamps(raw, own_id);
+    let first = String::from_utf8_lossy(stamps.first()?).to_string();
+    if first.contains(LATE_COMMENT) {
+        return None;
+    }
+    let message = &raw[rest..];
+    let late = match (fetched, arrived_at(&RawHeaders::parse(message))) {
+        (Some(fetched), Some(arrived)) => fetched - arrived > ARRIVAL_WINDOW,
+        _ => true,
+    };
+    // Nothing but passes: nothing to take back.
+    if !late || first.trim_end_matches(['\r', '\n']).split(";\r\n\t").skip(1).all(passes) {
+        return None;
+    }
+    let mut out = late_stamp(&first).into_bytes();
+    for stamp in &stamps[1..] {
+        out.extend_from_slice(stamp);
+    }
+    out.extend_from_slice(message);
+    Some(out)
 }
 
 /// Whether an address is on the public Internet: not private, loopback,

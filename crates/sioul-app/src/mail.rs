@@ -1604,6 +1604,34 @@ fn brought_back(config: &Config, dealings: Arc<sioul_core::spam::vouched::Dealin
     files.iter().filter(|file| bringing.takes(account, file, &dealings)).cloned().collect()
 }
 
+/// Every folder of every address that syncs, by its key (`account/folder`),
+/// with its directory: what the passes made once on this device walk.
+fn synced_folders(config: &Config) -> Vec<(String, PathBuf)> {
+    let mut folders = Vec::new();
+    for account in config.accounts.iter().filter(|a| a.syncs()) {
+        let root = account.maildir_path();
+        for local in sioul_core::mailcache::folders(&root) {
+            folders.push((format!("{}/{local}", account.id), root.join(&local)));
+        }
+    }
+    folders
+}
+
+/// The index lines of files written again in place (`written`, each with its
+/// folder's key), forgotten: they are read again at the next look.
+fn forget_lines(written: &[(String, PathBuf)]) {
+    let mut by_folder: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    for (key, path) in written {
+        let unique = path.file_name().map(|n| maildir::unique_part(&n.to_string_lossy()).to_string()).unwrap_or_default();
+        by_folder.entry(key.clone()).or_default().push(unique);
+    }
+    for (key, uniques) in &by_folder {
+        if let Some((account, local)) = key.split_once('/') {
+            sioul_core::mailcache::forget(account, local, uniques);
+        }
+    }
+}
+
 /// Mail stored before Sioul knew your provider's subject tags (part 2 of 4
 /// November 2026), checked again once on this device, in the background
 /// (`verify::recheck_tagged_once`): every folder of every address that
@@ -1613,29 +1641,25 @@ fn brought_back(config: &Config, dealings: Arc<sioul_core::spam::vouched::Dealin
 /// back as on arrival (`bring_back`). How many were written again.
 pub(crate) fn recheck_tagged(qt: &QtThread, shared: &Arc<Shared>, config: &Config) -> usize {
     let accounts: Vec<&Account> = config.accounts.iter().filter(|a| a.syncs()).collect();
-    let mut folders = Vec::new();
-    for account in &accounts {
-        let root = account.maildir_path();
-        for local in sioul_core::mailcache::folders(&root) {
-            folders.push((format!("{}/{local}", account.id), root.join(&local)));
-        }
-    }
-    let written = sioul_sync::verify::recheck_tagged_once(&folders);
+    let written = sioul_sync::verify::recheck_tagged_once(&synced_folders(config));
     // Each folder's index forgets them: their lines are read again, Subjects restored.
-    let mut by_folder: BTreeMap<String, Vec<String>> = BTreeMap::new();
-    for (key, path) in &written {
-        let unique = path.file_name().map(|n| maildir::unique_part(&n.to_string_lossy()).to_string()).unwrap_or_default();
-        by_folder.entry(key.clone()).or_default().push(unique);
-    }
-    for (key, uniques) in &by_folder {
-        if let Some((account, local)) = key.split_once('/') {
-            sioul_core::mailcache::forget(account, local, uniques);
-        }
-    }
+    forget_lines(&written);
     for account in accounts {
         let files: Vec<PathBuf> = written.iter().filter(|(key, _)| key.split_once('/').is_some_and(|(id, _)| id == account.id)).map(|(_, path)| path.clone()).collect();
         bring_back(qt, shared, account, &files);
     }
+    written.len()
+}
+
+/// Stamps an earlier Sioul wrote long after the message arrived, softened
+/// once on this device (`verify::soften_late_once`, the owner's rule of 16
+/// December 2026): their failures said something of today's keys and
+/// servers, not of the message, and turned old mail into forgeries. Every
+/// folder of every address that syncs; the index lines of the files written
+/// again forgotten. No DNS asked. How many were written again.
+pub(crate) fn soften_late(config: &Config) -> usize {
+    let written = sioul_sync::verify::soften_late_once(&synced_folders(config));
+    forget_lines(&written);
     written.len()
 }
 

@@ -995,8 +995,13 @@ fn block_command(s: &Session, entry: Option<&str>) -> Result<(), String> {
 
 fn verify_command(s: &Session, again: bool) -> Result<(), String> {
     for source in s.config.mail_sources() {
-        let checked = sioul_sync::verify::verify_folder(&source.folder, again);
-        let mut args = s.tr.counted(checked);
+        let written = sioul_sync::verify::verify_folder(&source.folder, again);
+        // The window's index reads them again, with their checks (`mailcache::forget`).
+        if let Some(account) = source.account.as_deref() {
+            let uniques: Vec<String> = written.iter().filter_map(|p| p.file_name()).map(|n| sioul_core::maildir::unique_part(&n.to_string_lossy()).to_string()).collect();
+            sioul_core::mailcache::forget(account, "", &uniques);
+        }
+        let mut args = s.tr.counted(written.len());
         args.set("account", source.account.unwrap_or_default());
         println!("{}", s.tr.text("verify-done", Some(&args)));
     }

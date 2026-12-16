@@ -599,7 +599,8 @@ fn item_view(t: &Triaged, store: Option<&ProjectStore>, tr: &Translator, config:
 pub fn checks(results: Option<&AuthResults>, tr: &Translator) -> String {
     let Some(r) = results else { return tr.text("checks-none", None) };
     let by = if r.authserv_id.starts_with("sioul-") {
-        tr.text("checks-by-sioul", None)
+        // Made long after the message arrived: only what passed was kept (`trust::late_stamp`).
+        tr.text(if r.late { "checks-by-sioul-late" } else { "checks-by-sioul" }, None)
     } else {
         let mut args = i18n::args();
         args.set("id", r.authserv_id.clone());
@@ -640,7 +641,13 @@ pub fn checks(results: Option<&AuthResults>, tr: &Translator) -> String {
     if lines.is_empty() {
         return tr.text("checks-none", None);
     }
-    std::iter::once(by).chain(lines).collect::<Vec<_>>().join("\n")
+    // What Sioul's own checks left unsaid, as your provider checked it on arrival (`trust::read_auth_results`).
+    let filled = r.filled_by.as_ref().map(|id| {
+        let mut args = i18n::args();
+        args.set("id", id.clone());
+        tr.text("checks-filled-by-provider", Some(&args))
+    });
+    std::iter::once(by).chain(lines).chain(filled).collect::<Vec<_>>().join("\n")
 }
 
 fn outcome_id(outcome: Outcome) -> &'static str {
