@@ -1191,6 +1191,7 @@ fn replan_now(qt: &QtThread, shared: &Arc<Shared>) {
             kinds: kinds_offered(),
             categories,
             assignees: assignee_choices(&desk.loaded.tasks, &full_filter.lists_off, &sioul_core::persons::Persons::load(&sioul_core::persons::Persons::default_path()), &sioul_core::agenda::own_addresses()),
+            not_yours: desk.loaded.tasks.iter().filter(|t| t.not_yours && t.status.is_open()).count(),
             weather: desk.today.weather,
             now: taskview::now(&cx, desk.today.weather, &desk.today.aside),
             list: taskview::list(&full, if state.by.is_empty() { "project" } else { &state.by }, state.done, &state.query, taskview::Fold::Opened(&state.opened)),

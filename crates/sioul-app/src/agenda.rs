@@ -910,7 +910,7 @@ pub(crate) struct Turned {
 pub(crate) fn turn_later(qt: &QtThread, shared: &Arc<Shared>, turned: Turned) {
     queue_turn(shared, turned);
     let qt = qt.clone();
-    crate::backend::coalesced(shared, |s| &s.agenda_turn_job, move |shared| {
+    crate::backend::coalesced(shared, "agenda-turns", |s| &s.agenda_turn_job, move |shared| {
         let problem = write_turns(shared);
         if !problem.is_empty() {
             crate::backend::tell(&qt, shared, problem);
