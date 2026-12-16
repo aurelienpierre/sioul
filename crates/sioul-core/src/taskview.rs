@@ -1600,7 +1600,7 @@ mod tests {
         // You are « Me », never offered by your name; the household's name is the one said.
         let alex_is_me = crate::tasks::Me { cards: Vec::new(), addresses: vec!["alex@example.org".into()] };
         assert_eq!(offered(&four, &alex_is_me), vec![("urn:uuid:sam-2".to_string(), "Sam".to_string(), 1)]);
-        let named = assignees_of(&four, &BTreeSet::new(), &none, |who| if who.contact.is_empty() { String::new() } else { "Sam Reed".into() });
+        let named = assignees_of(&four, &BTreeSet::new(), &none, |who| if who.contact == "urn:uuid:sam-2" { "Sam Reed".into() } else { String::new() });
         assert_eq!(named.iter().map(|a| a.name.as_str()).collect::<Vec<_>>(), ["Alex", "Sam Reed"]);
         // A list left out: its tasks are counted nowhere.
         let off: BTreeSet<String> = [String::new()].into();

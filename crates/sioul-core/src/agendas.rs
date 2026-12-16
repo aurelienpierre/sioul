@@ -606,8 +606,11 @@ pub fn marks_of(collection: &Collection) -> Marks {
     let transparent = if !agenda.theirs() {
         !counts
     } else {
-        // A calendar subscribed by its address takes none of your time unless you said it is yours (F41).
-        !counts && (vdir::calendar_transparent(&collection.account, &collection.id) || (collection.account == vdir::SUBSCRIBED && crate::subscribed::takes_no_time(&config, &collection.id)))
+        // A calendar subscribed by its address takes none of your time unless you said it is yours (F41);
+        // nor does one someone else shares with you, write access or not (`Collection::shared_by`: since
+        // 15 December 2026 it is theirs by its owner, and its events, never yours, never remind you as yours).
+        let shared_with_you = collection.account != vdir::SUBSCRIBED && collection.shared_by().is_some();
+        !counts && (vdir::calendar_transparent(&collection.account, &collection.id) || shared_with_you || (collection.account == vdir::SUBSCRIBED && crate::subscribed::takes_no_time(&config, &collection.id)))
     };
     // Yours by ownership (review R1): by your word, else unless its server says someone else owns it.
     let authored = agenda.whose == Whose::Yours && (agenda.said.whose_word() == Some(Whose::Yours) || vdir::calendar_server(&collection.account, &collection.id).owned != Some(false));
