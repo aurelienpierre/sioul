@@ -41,9 +41,30 @@ ColumnLayout {
         return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate())
     }
 
-    function reload() {
-        detail.shown = detail.budget !== "" ? JSON.parse(detail.sioul.budgetDetail(detail.budget, detail.iso(detail.anchor), detail.step) || "null") : null
+    // Made off the window's thread (`ask`, docs/store.md, "Threads"): the budget's
+    // movements are read and counted there; what was last made for it shows at once.
+    function asked() {
+        return JSON.stringify({ id: detail.budget, anchor: detail.iso(detail.anchor), step: detail.step })
     }
+    function reload() {
+        if (detail.budget === "") {
+            detail.shown = null
+            return
+        }
+        // A stand-in for Sioul without `ask` (the window's tests) gives its own at once.
+        if (typeof detail.sioul.ask !== "function") {
+            detail.shown = JSON.parse(detail.sioul.budgetDetail(detail.budget, detail.iso(detail.anchor), detail.step) || "null")
+            return
+        }
+        const kept = detail.sioul.ask("budget-detail", detail.asked())
+        // Another budget or another stretch than the one shown: nothing of the other kept meanwhile.
+        if (kept !== "")
+            detail.shown = JSON.parse(kept)
+        else if (detail.shownKey !== detail.asked())
+            detail.shown = null
+        detail.shownKey = detail.asked()
+    }
+    property string shownKey: ""
 
     // A month or a year away, on the same day or on that month's last: from
     // 31 October, back is 30 September, never 1 October again.
@@ -61,9 +82,15 @@ ColumnLayout {
 
     Connections {
         target: detail.sioul
+        ignoreUnknownSignals: true
 
         function onBudgetsChanged() {
             detail.reload()
+        }
+        // The detail asked (`reload`), the answer to what is asked now only.
+        function onAnswered(key, answer) {
+            if (key === "budget-detail " + detail.asked() && answer !== "")
+                detail.shown = JSON.parse(answer)
         }
     }
 

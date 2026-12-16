@@ -1080,8 +1080,14 @@ fn midnight(date: jiff::civil::Date, zone: &TimeZone) -> i64 {
 /// (`work::PlanShown::current`), read here elsewhere; each occurrence once, in
 /// the order `agenda::occurrences` gives them.
 fn read_between(from: i64, to: i64, zone: &TimeZone) -> Vec<Occurrence> {
+    read_between_with(from, to, zone, work::plan_shown().filter(|s| s.current()).as_deref())
+}
+
+/// `read_between`, the plan found current handed over (`current`: asked once
+/// by the making that reads, each ask looking at every calendar's folder).
+fn read_between_with(from: i64, to: i64, zone: &TimeZone, current: Option<&work::PlanShown>) -> Vec<Occurrence> {
     let today = sioul_core::zone::now().date();
-    let Some(plan) = work::plan_shown().filter(|s| s.made_on == today && s.current()) else {
+    let Some(plan) = current.filter(|s| s.made_on == today) else {
         return agenda::occurrences(from, to);
     };
     let (reach_from, reach_to) = (midnight(today, zone), midnight(today, zone) + sioul_core::plan::HORIZON_DAYS * 86_400);
@@ -1104,7 +1110,12 @@ fn read_between(from: i64, to: i64, zone: &TimeZone) -> Vec<Occurrence> {
 /// deletion waits ("Undo") aside, a task's time block marked as the task it
 /// is, with its list (`agenda::mark_tasks`).
 pub(crate) fn occurrences_between(from: i64, to: i64, removed: &std::collections::BTreeSet<std::path::PathBuf>, skipped: &std::collections::BTreeSet<(std::path::PathBuf, i64)>, tasks: &[sioul_core::tasks::Task]) -> Vec<Occurrence> {
-    let mut items = pim::without_waiting(read_between(from, to, &sioul_core::zone::current()), removed, skipped);
+    occurrences_between_with(from, to, removed, skipped, tasks, work::plan_shown().filter(|s| s.current()).as_deref())
+}
+
+/// `occurrences_between`, the plan found current handed over (`read_between_with`).
+fn occurrences_between_with(from: i64, to: i64, removed: &std::collections::BTreeSet<std::path::PathBuf>, skipped: &std::collections::BTreeSet<(std::path::PathBuf, i64)>, tasks: &[sioul_core::tasks::Task], current: Option<&work::PlanShown>) -> Vec<Occurrence> {
+    let mut items = pim::without_waiting(read_between_with(from, to, &sioul_core::zone::current(), current), removed, skipped);
     agenda::mark_tasks(&mut items, tasks);
     items
 }
@@ -1115,7 +1126,12 @@ pub(crate) fn occurrences_between(from: i64, to: i64, removed: &std::collections
 /// read now: never everything (`Loaded::read`), which may write the mail's
 /// index (review of 1880bce, L9).
 fn tasks_known(shared: &Shared) -> Vec<sioul_core::tasks::Task> {
-    if let Some(plan) = work::plan_shown().filter(|p| p.current()) {
+    tasks_known_with(shared, work::plan_shown().filter(|p| p.current()).as_deref())
+}
+
+/// `tasks_known`, the plan found current handed over (`read_between_with`).
+fn tasks_known_with(shared: &Shared, current: Option<&work::PlanShown>) -> Vec<sioul_core::tasks::Task> {
+    if let Some(plan) = current {
         return plan.loaded().tasks.clone();
     }
     if work::plan_shown().is_none()
@@ -1179,8 +1195,12 @@ fn made(shared: &Shared) -> (String, std::time::Duration) {
     let mut to = from + state.days * 86_400 + 3_600;
     let (removed, skipped) = mail::hidden_pim(shared);
     let stamp = now.timestamp().as_second();
+    // The plan last made, and whether nothing was written since it read the calendars: asked
+    // once for this whole making and handed over (each ask looks at every calendar's folder).
+    let plan_last = work::plan_shown();
+    let current = plan_last.clone().filter(|p| p.current());
     // A task's time block shows as the task it is, with its list (`agenda::mark_tasks`).
-    let tasks = tasks_known(shared);
+    let tasks = tasks_known_with(shared, current.as_deref());
     let started = std::time::Instant::now();
     // The Day and the Week draw every kind, the day before's night too (its morning); the
     // Month its dates and appointments; What comes today in full and what differs (§4.7).
@@ -1197,7 +1217,7 @@ fn made(shared: &Shared) -> (String, std::time::Duration) {
     }
     // What comes reads on a year past its days, in the same read, for the next event (`next`).
     let read_to = if mode == Mode::Comes { to + COMES_LOOK_DAYS * 86_400 } else { to };
-    let (occurrences, beyond): (Vec<Occurrence>, Vec<Occurrence>) = occurrences_between(read_from, read_to, &removed, &skipped, &tasks)
+    let (occurrences, beyond): (Vec<Occurrence>, Vec<Occurrence>) = occurrences_between_with(read_from, read_to, &removed, &skipped, &tasks, current.as_deref())
         .into_iter()
         // What comes: an event over is the past, shown only when you go back to it.
         .filter(|o| !state.upcoming || o.end.max(o.start) > stamp)
@@ -1226,7 +1246,9 @@ fn made(shared: &Shared) -> (String, std::time::Duration) {
     // Each appointment's line, part F's agenda half: "Leave at 13:05 · Next: …".
     appointment_lines(&mut items, &occurrences, &tasks, &zone);
     let mut doses_note = String::new();
-    let plan = work::plan_shown().filter(|p| p.made_on == today);
+    let plan = plan_last.filter(|p| p.made_on == today);
+    // Whether nothing was written since the plan read the calendars: asked once above.
+    let plan_current = plan.is_some() && current.is_some();
     let mut health_read = None;
     if mode == Mode::Comes {
         if let Some(plan) = &plan {
@@ -1243,8 +1265,8 @@ fn made(shared: &Shared) -> (String, std::time::Duration) {
             }));
         }
         let needs = sioul_core::needs::Needs::read(&sioul_core::health::Health::default_path());
-        let days = plan.as_ref().filter(|p| p.current()).map_or_else(|| sioul_core::needs::Days::load(&sioul_core::needs::Days::default_path()), |p| p.settings().needs_days.clone());
-        let shifts_today = plan.as_ref().filter(|p| p.current()).map(|p| p.settings().shifts.clone());
+        let days = plan.as_ref().filter(|_| plan_current).map_or_else(|| sioul_core::needs::Days::load(&sioul_core::needs::Days::default_path()), |p| p.settings().needs_days.clone());
+        let shifts_today = plan.as_ref().filter(|_| plan_current).map(|p| p.settings().shifts.clone());
         items.extend(needs_items(&needs, &days, shifts_today.as_ref(), &occurrences, state.from, state.days, &now));
         let health = sioul_core::health::Health::read(&sioul_core::health::Health::default_path());
         match &health {
@@ -1274,8 +1296,8 @@ fn made(shared: &Shared) -> (String, std::time::Duration) {
             }));
         }
         let needs = sioul_core::needs::Needs::read(&sioul_core::health::Health::default_path());
-        let days = plan.as_ref().filter(|p| p.current()).map_or_else(|| sioul_core::needs::Days::load(&sioul_core::needs::Days::default_path()), |p| p.settings().needs_days.clone());
-        let shifts_today = plan.as_ref().filter(|p| p.current()).map(|p| p.settings().shifts.clone());
+        let days = plan.as_ref().filter(|_| plan_current).map_or_else(|| sioul_core::needs::Days::load(&sioul_core::needs::Days::default_path()), |p| p.settings().needs_days.clone());
+        let shifts_today = plan.as_ref().filter(|_| plan_current).map(|p| p.settings().shifts.clone());
         items.extend(needs_items(&needs, &days, shifts_today.as_ref(), &occurrences, state.from, state.days, &now));
         // The times for you, each day's own as it has them (docs/areas.md, "Time for you").
         items.extend(for_you_items(&load_config().for_you, &sioul_core::quiet::Overrides::load(&sioul_core::quiet::Overrides::default_path()).for_you, state.from, state.days, &now));
@@ -1371,7 +1393,7 @@ fn made(shared: &Shared) -> (String, std::time::Duration) {
         }
         _ => days.iter().map(|_| None).collect(),
     };
-    let head = if mode == Mode::Comes && days.iter().any(|d| d.today) { head_frames(&items, plan.as_deref(), &occurrences, (read_from, to), &tasks, &hidden, &filtered, &now) } else { head };
+    let head = if mode == Mode::Comes && days.iter().any(|d| d.today) { head_frames(&items, plan.as_deref().filter(|_| plan_current), &occurrences, (read_from, to), &tasks, &hidden, &filtered, &now) } else { head };
     // A day off shades its Month cell, from all the items: days off over several days are a bar, not at its head.
     let off = |d: &timeline::Day| d.date.parse::<jiff::civil::Date>().is_ok_and(|date| timeline::day_off(&items, date));
     let lines: Vec<(Vec<Placed>, bool)> = days.iter().map(|d| if mode == Mode::Month { (timeline::month_lines(d), off(d)) } else { (Vec::new(), false) }).collect();
@@ -1888,9 +1910,14 @@ fn run(shared: &Shared) -> Run {
 /// Makes the overlaps of the next two weeks at every run, for the Porch, and
 /// the agenda's days once they are wanted (`days_wanted`), on a thread, then
 /// shows them: whenever the plan or a calendar changes.
+#[track_caller]
 pub(crate) fn show_agenda(qt: &QtThread, shared: &Arc<Shared>) {
+    // One change, one run: a re-plan asked and not begun asks the agenda as it ends.
+    if left_to_the_replan(shared) {
+        return;
+    }
     let qt = qt.clone();
-    crate::backend::coalesced(shared, |s| &s.agenda_job, move |shared| {
+    crate::backend::coalesced(shared, "agenda", |s| &s.agenda_job, move |shared| {
         // A kept filter on agendas that are gone (a chosen set none of whose agendas is
         // left) is dropped first, and said once: the full views showed nothing, while the
         // filter named none of what it applied (0c, 13 December 2026).
@@ -1913,13 +1940,28 @@ pub(crate) fn show_agenda(qt: &QtThread, shared: &Arc<Shared>) {
             {
                 shared.agenda_prefilled.store(true, Ordering::Relaxed);
                 sioul.as_mut().set_agenda(QString::from(agenda));
+                crate::perf::filled(&shared.start, crate::perf::View::Agenda, false);
             }
             let shared = sioul.shared();
             if shared.agenda_generation.load(Ordering::Relaxed) == generation && shared.agenda_shown_generation.fetch_max(generation, Ordering::Relaxed) <= generation {
                 sioul.as_mut().set_overlaps(QString::from(&overlaps));
+                crate::perf::filled(&shared.start, crate::perf::View::Overlaps, false);
+                crate::lastview::fresh(&shared, crate::lastview::Part::Overlaps, &overlaps);
             }
         });
     });
+}
+
+/// Whether an ask of the agenda is left to the re-plan asked meanwhile: a
+/// re-plan asked and not begun yet (`Shared::work_replan`) ends by asking
+/// the agenda itself (`work::replan_now`, published or not; the next one when
+/// yet another is asked meanwhile), and that run reads the calendars after
+/// it, so it holds whatever this ask was for. A write, an exchange or a sync
+/// asks both, the agenda first: run then, it made the overlaps again for
+/// nothing, then once more after the plan. Never before the agenda was shown
+/// once: at the start, the Porch's overlaps do not wait for the first plan.
+pub(crate) fn left_to_the_replan(shared: &Shared) -> bool {
+    shared.work_replan.load(Ordering::SeqCst) && shared.agenda_shown_generation.load(Ordering::Relaxed) > 0
 }
 
 /// The days the agenda page shows from now on (`show_days`): it has asked.
@@ -1932,6 +1974,28 @@ pub(crate) fn asked(qt: &QtThread, shared: &Arc<Shared>) {
 pub(crate) mod tests {
     use super::*;
     use sioul_core::vdir::{self, Kind};
+
+    /// One change, one run: an ask of the agenda while a re-plan is asked
+    /// and not begun is left to it (it asks the agenda as it ends), but never
+    /// before the agenda was shown once (the start's overlaps), nor once the
+    /// re-plan began.
+    #[test]
+    fn an_ask_is_left_to_the_replan_asked_meanwhile() {
+        let shared = Shared::default();
+        assert!(!left_to_the_replan(&shared), "nothing asked");
+        shared.work_replan.store(true, Ordering::SeqCst);
+        assert!(!left_to_the_replan(&shared), "the start: the Porch's overlaps never wait for the first plan");
+        shared.agenda_shown_generation.store(1, Ordering::Relaxed);
+        assert!(left_to_the_replan(&shared), "shown once, a re-plan asked: it asks the agenda as it ends");
+        shared.work_replan.store(false, Ordering::SeqCst);
+        assert!(!left_to_the_replan(&shared), "the re-plan began (or none asked): the agenda runs");
+        // The re-plan asks the agenda however it ends: published, or not (`ReplanDue`).
+        let work = include_str!("work.rs");
+        let replan = &work[work.find("fn replan_now(").unwrap()..];
+        let replan = &replan[..replan.find("\n}\n").unwrap()];
+        assert!(replan.contains("if !published {\n            crate::agenda::show_agenda(&qt, shared);"), "not published: the agenda asked");
+        assert!(replan.contains("due.published();\n        crate::agenda::show_agenda(&qt, &shared);"), "published: the agenda asked");
+    }
 
     /// The Day and the Week draw no task done or given up (the person's word of
     /// 15 December 2026): a done mark never, a time block only while its task

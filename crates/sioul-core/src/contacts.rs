@@ -178,8 +178,18 @@ pub fn parse(text: &str) -> Option<calcard::vcard::VCard> {
 
 /// One contact from its file.
 pub fn read(path: &Path, book: &Collection) -> Option<Contact> {
-    let text = crate::files::read_to_string(path).ok()?;
-    let lines = lines::unfold(&text);
+    of_text(path, &crate::files::read_to_string(path).ok()?, book)
+}
+
+/// `read`, in a pass (`files::Pass`).
+pub fn read_in(path: &Path, book: &Collection, pass: &crate::files::Pass) -> Option<Contact> {
+    of_text(path, &pass.read_to_string(path).ok()?, book)
+}
+
+/// A card from its file's text, read already (`read`): the kept index
+/// reads a card's text from what it kept at the last start.
+pub fn of_text(path: &Path, text: &str, book: &Collection) -> Option<Contact> {
+    let lines = lines::unfold(text);
     lines.iter().any(|l| lines::name(l) == "BEGIN").then(|| contact(&lines, path, book))
 }
 
@@ -1110,13 +1120,23 @@ pub fn as_vcard3(card: &str) -> String {
 }
 
 /// Every contact of every address book, by name.
+/// One pass (`files::Pass`): each address book's folder asked of the disk
+/// once, not three times for each card (perf, 16 December 2026: five jobs
+/// each read every card at each minute, some 500 `stat`s each).
 pub fn all() -> Vec<Contact> {
-    let mut contacts: Vec<Contact> = vdir::collections(Kind::Contacts)
+    let pass = crate::files::Pass::new();
+    let mut contacts: Vec<Contact> = vdir::collections_in(Kind::Contacts, &pass)
         .iter()
-        .flat_map(|book| book.items().into_iter().filter_map(|path| read(&path, book)).collect::<Vec<_>>())
+        .flat_map(|book| book.items_in(&pass).into_iter().filter_map(|path| read_in(&path, book, &pass)).collect::<Vec<_>>())
         .collect();
-    contacts.sort_by_key(|c| sort_key(&c.name));
+    sort_by_name(&mut contacts);
     contacts
+}
+
+/// Contacts in the one order `all` gives, by name, accents and case aside;
+/// those named alike as their address books and files come.
+pub fn sort_by_name(contacts: &mut [Contact]) {
+    contacts.sort_by_key(|c| sort_key(&c.name));
 }
 
 /// Names sort without their accents and case: "Émile" next to "Emma".

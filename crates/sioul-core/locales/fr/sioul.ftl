@@ -347,6 +347,7 @@ sync-nothing = Rien à relever pour l’instant : les comptes s’ajoutent dan
 watch-started = Surveillance de { $accounts }. Les codes et les liens que vous demandez aux sites arrivent en notification. Ctrl+C arrête.
 watch-line = { $time } · { $line }
 done-closed = C’est fait. Ce qui arrive maintenant attend la prochaine fenêtre.
+porch-kept-gone = Ce message a quitté le Porche entre-temps : rien n’a été fait.
 done-nothing = Rien n’était affiché, donc rien à fermer.
 notify-copy = Copier le code
 notify-open-message = Ouvrir le courriel

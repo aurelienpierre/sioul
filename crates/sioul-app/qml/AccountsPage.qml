@@ -140,6 +140,15 @@ Item {
     }
     function readAccounts() {
         accountsAsked.again()
+        refusedAsked.again()
+    }
+    // How many lines of "did not reach its server" each account holds, by its id (refused.rs's `counts_json`).
+    property var refusedCounts: ({})
+    readonly property Asked refusedAsked: Asked {
+        sioul: page.sioul
+        kind: "refused-counts"
+        direct: () => typeof page.sioul.refusedCounts === "function" ? page.sioul.refusedCounts() : ""
+        onArrived: text => page.refusedCounts = JSON.parse(text) || ({})
     }
     readonly property var found: page.sioul.found ? JSON.parse(page.sioul.found) : null
     // Google's or Microsoft's mail: never its password, its own sign-in (or Google's app password).
@@ -1983,7 +1992,8 @@ Item {
         RowLayout {
             id: refusedLine
 
-            readonly property bool holds: service.modelData.service !== "mail" && typeof page.sioul.refusedLog === "function" && JSON.parse(page.sioul.refusedLog(service.modelData.id) || "[]").length > 0
+            // Counted off the window's thread (`refusedAsked`): the whole log, each line made, was read here per card.
+            readonly property bool holds: service.modelData.service !== "mail" && (page.refusedCounts[service.modelData.id] || 0) > 0
 
             objectName: "accountRefused"
             visible: refusedLine.holds

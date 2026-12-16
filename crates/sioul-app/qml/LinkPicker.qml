@@ -47,6 +47,19 @@ SafeDialog {
         picker.found = picker.source ? JSON.parse(picker.sioul.searchThings(query.text, picker.kind, picker.source.uri)) : []
     }
 
+    // A new reading in place (`ties_read`, said with each plan, the first one too): open in
+    // the first seconds of a start, the picker found nothing (`work::loaded` reads nothing on
+    // the window's thread before it); it looks again by itself.
+    readonly property Connections reread: Connections {
+        target: picker.sioul
+        ignoreUnknownSignals: true
+
+        function onTiesRead() {
+            if (picker.opened)
+                picker.search()
+        }
+    }
+
     // For the window's tests: as if typed, and its picture (the dialog floats outside the page's).
     function type(text) {
         query.text = text

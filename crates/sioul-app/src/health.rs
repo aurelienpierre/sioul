@@ -2146,9 +2146,10 @@ fn shown_read_at(doses: &DosesToday) -> f64 {
 /// The Health page, the doses due while closed, today's meals and naps and
 /// today's doses for their card, made on a thread (they read the doses' record and the other devices'
 /// claims, a shared folder that may be slow) and shown.
+#[track_caller]
 pub(crate) fn show_health(qt: &QtThread, shared: &Arc<Shared>) {
     let qt = qt.clone();
-    crate::backend::coalesced(shared, |s| &s.health_job, move |shared| {
+    crate::backend::coalesced(shared, "health", |s| &s.health_job, move |shared| {
         let (view, missed, needs, today, cards) = views(&crate::mail::hidden_pim(shared));
         let (marks, read_at) = (dose_marks_json(&today, &TimeZone::system()), shown_read_at(&today));
         if cfg!(target_os = "android") {

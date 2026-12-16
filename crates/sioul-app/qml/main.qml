@@ -33,7 +33,26 @@ import com.aurelienpierre.sioul
 SioulWindow {
     id: window
 
-    property int page: 0
+    // Sioul's Rust side, declared first: QML makes it before the window's other objects, and its
+    // making starts the read of the last view this device showed (lastview.rs), which then runs
+    // while the engine makes the rest of the window.
+    Sioul {
+        id: sioul
+    }
+
+    // The page shown: the one this device showed last (`startPage`), else the Porch.
+    property int page: window.startPage
+    // The page this device showed last, kept with how each page was left (`viewNumber("open-page")`,
+    // its place plus one: tasks-view.toml, read before any page is made, kept when Android ends Sioul)
+    // and given back at the start; the Porch on a first start, when it was the last, and for the
+    // pictures. Never the chain of ties (it shows one thing, opened from another page) nor a page
+    // this device has no file for.
+    readonly property int startPage: {
+        if (sioul.grabFolder() !== "" || typeof sioul.viewNumber !== "function")
+            return 0
+        const kept = Math.round(sioul.viewNumber("open-page")) - 1
+        return kept > 0 && kept < window.pageFiles.length && kept !== 16 && window.pageFiles[kept] !== "" ? kept : 0
+    }
 
     // The documentation's pictures (SIOUL_GRAB_STEPS=demo) are a landscape screen;
     // with SIOUL_GRAB_PHONE (or SIOUL_GRAB_STEPS=phone), a phone's: 412 by 891, its layout.
@@ -209,8 +228,25 @@ SioulWindow {
     // Each page is made when it is first shown, then kept: the window opens
     // with the Porch alone, and a page asked for (a link, "New") is made
     // before it is used, as the page is set first.
-    property var made: sioul.grabFolder() !== "" && !["memory", "rest", "rest-shared", "idle", "speed", "window-reads"].includes(sioul.grabSteps()) ? ({ 0: true, 1: true, 2: true, 3: true, 4: true, 5: true, 6: true, 7: true, 8: true, 9: true, 10: true, 11: true, 12: true, 13: true, 14: true, 15: true, 16: true, 17: true, 18: true, 19: true }) : ({ 0: true })
+    property var made: sioul.grabFolder() !== "" && !["memory", "rest", "rest-shared", "idle", "speed", "window-reads"].includes(sioul.grabSteps()) ? ({ 0: true, 1: true, 2: true, 3: true, 4: true, 5: true, 6: true, 7: true, 8: true, 9: true, 10: true, 11: true, 12: true, 13: true, 14: true, 15: true, 16: true, 17: true, 18: true, 19: true }) : ({ [window.startPage]: true })
+    // The page shown kept for the next start (`startPage`): on a phone when Sioul goes to the
+    // background, where Android may end it (a write at each page change would hold the window's
+    // thread); on a computer at each change, as quitting gives no such moment.
+    function keepPage() {
+        if (sioul.grabFolder() === "" && window.page !== 16 && typeof sioul.setViewNumber === "function")
+            sioul.setViewNumber("open-page", window.page + 1)
+    }
+    Connections {
+        target: Qt.application
+
+        function onStateChanged() {
+            if (Qt.application.state !== Qt.ApplicationActive)
+                window.keepPage()
+        }
+    }
     onPageChanged: {
+        if (Qt.platform.os !== "android")
+            window.keepPage()
         window.placesOpen = false
         // The crash log's page, by its id alone (docs/crash-log.md).
         if (typeof sioul.crashPlace === "function")
@@ -345,6 +381,43 @@ SioulWindow {
             sioul.firstFrame()
             sitesWarm.start()
             window.loadTray()
+        }
+        // The first page's views drawn, at the frame after they were filled: what you waited
+        // for, said once from the last view this device kept and once fresh (perf.rs).
+        if (window.toDraw.length > 0) {
+            for (const what of window.toDraw)
+                sioul.shown(what)
+            window.toDraw = []
+        }
+    }
+    // The views filled since the last frame, for their line at the next (`onFrameSwapped`), in
+    // the first minute only, and only those the page in view shows.
+    property var toDraw: []
+    property bool startTimed: true
+    function filledNow(what, page) {
+        if (window.startTimed && window.page === page && window.toDraw.indexOf(what) < 0)
+            window.toDraw = window.toDraw.concat([what])
+    }
+    Timer {
+        interval: 60000
+        running: window.startTimed
+        onTriggered: window.startTimed = false
+    }
+    Connections {
+        target: sioul
+        enabled: window.startTimed
+
+        function onPorchChanged() {
+            window.filledNow("porch", 0)
+        }
+        function onOverlapsChanged() {
+            window.filledNow("overlaps", 0)
+        }
+        function onTasksChanged() {
+            window.filledNow("tasks", 1)
+        }
+        function onAgendaChanged() {
+            window.filledNow("agenda", 4)
         }
     }
     // Sites kept open (their notifications) live in the Sites page: made a
@@ -1360,10 +1433,6 @@ SioulWindow {
         onChosenChanged: sioul.followIcons(dark, chosen !== "")
     }
 
-    Sioul {
-        id: sioul
-    }
-
     // The phone's on-screen keyboard (KeyboardRoom.java, devicekind.rs): its
     // room left at the bottom of the window while it is up, as the system
     // bars' is (Qt's safe area, which every page, dialog and popup leaves), so
@@ -1480,7 +1549,7 @@ SioulWindow {
     Component.onCompleted: {
         sioul.mark("the window's own objects made")
         window.makePages()
-        sioul.mark("the Porch made")
+        sioul.mark("the first page made")
         // The crash log's first page (later ones follow `page`).
         if (typeof sioul.crashPlace === "function")
             sioul.crashPlace(window.pageNames[window.page] || "")
