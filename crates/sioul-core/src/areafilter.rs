@@ -69,6 +69,23 @@ impl AreaFilter {
         *self = if areas == said { AreaFilter::default() } else { AreaFilter { ticked: Some(areas.id()), under: said.id(), until: Some(until) } };
     }
 
+    /// A full list's ticks (docs/areas.md, "A full list never follows the hours"):
+    /// `areas` held until the person changes them, whatever the hour; ticking
+    /// what the list shows by itself (`said`, every area) is the usual state.
+    pub fn hold(&mut self, areas: Area, said: Area) {
+        *self = if areas == said { AreaFilter::default() } else { AreaFilter { ticked: Some(areas.id()), under: said.id(), until: None } };
+    }
+
+    /// A full list's ticks, kept: held for good when the list shows every
+    /// area by itself (`said`), else as `tick` holds them under the hours.
+    pub fn keep(&mut self, areas: Area, said: Area, mode: &Mode, now: i64) {
+        if said == Area::ALL {
+            self.hold(areas, said);
+        } else {
+            self.tick(areas, said, mode.until.as_ref().map(|z| z.timestamp().as_second()), now);
+        }
+    }
+
     /// "As the hours say": the ticks of the person forgotten.
     pub fn as_hours(&mut self) {
         *self = AreaFilter::default();
@@ -83,6 +100,20 @@ impl AreaFilter {
         }
         false
     }
+}
+
+/// What a full list shows when nothing is ticked (docs/areas.md, "A full
+/// list never follows the hours"): every area, at any hour; the hours' areas
+/// only once "Selon vos heures" is ticked in its Domaine (`hours`,
+/// `viewdisplay`). The doors and what reaches the person keep `hours_say`.
+pub fn full_list_says(hours: bool, mode: &Mode) -> Area {
+    if hours { hours_say(mode) } else { Area::ALL }
+}
+
+/// Whether "Selon vos heures" is ticked for `view`, as the views' file beside
+/// a page's own file (`page_file`, in the same state folder) says.
+pub fn follows_hours(page_file: &std::path::Path, view: &str) -> bool {
+    crate::viewdisplay::of(&page_file.with_file_name("view-display.toml"), view).hours
 }
 
 /// An area as written in the filter's file: "work+admin"; "" for none.

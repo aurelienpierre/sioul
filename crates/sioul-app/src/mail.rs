@@ -187,9 +187,19 @@ pub(crate) fn mailbox_filter(mode: &sioul_core::quiet::Mode, now: i64) -> (sioul
     mailbox_filter_in(&mailbox_view_path(), mode, now)
 }
 
+/// What Mail's list shows when you ticked nothing (docs/areas.md, "A full
+/// list never follows the hours"): every area, at any hour, the night
+/// included; the hours' areas only once "Selon vos heures" is ticked in
+/// Domaine (`viewdisplay`, `hours`), read beside the list's own file. What
+/// reaches you (the Porch, notifications) keeps `mailbox::hours_say`.
+fn list_says(path: &Path, mode: &sioul_core::quiet::Mode) -> sioul_core::areas::Area {
+    let display = path.with_file_name("view-display.toml");
+    if sioul_core::viewdisplay::of(&display, "mail").hours { sioul_core::mailbox::hours_say(mode) } else { sioul_core::areas::Area::ALL }
+}
+
 fn mailbox_filter_in(path: &Path, mode: &sioul_core::quiet::Mode, now: i64) -> (sioul_core::mailbox::Filter, sioul_core::areafilter::Shown) {
     let kept = kept_view(path);
-    let said = sioul_core::mailbox::hours_say(mode);
+    let said = list_says(path, mode);
     let shown = sioul_core::areafilter::shown(&kept.areas, said, now, tr()).on(tr(), mode);
     (sioul_core::mailbox::Filter { areas: kept.areas.shown(said, now), off: kept.off }, shown)
 }
@@ -203,7 +213,13 @@ pub(crate) fn tick_mailbox_areas(areas: &str, mode: &sioul_core::quiet::Mode, no
 fn tick_mailbox_areas_in(path: &Path, areas: &str, mode: &sioul_core::quiet::Mode, now: i64) {
     let mut view = kept_view(path);
     let ticked = sioul_core::areas::Area::parse(areas).unwrap_or_default();
-    view.areas.tick(ticked, sioul_core::mailbox::hours_say(mode), mode.until.as_ref().map(|z| z.timestamp().as_second()), now);
+    let said = list_says(path, mode);
+    if said == sioul_core::areas::Area::ALL {
+        // Held until you change them: a full list never follows the hours by itself.
+        view.areas.hold(ticked, said);
+    } else {
+        view.areas.tick(ticked, said, mode.until.as_ref().map(|z| z.timestamp().as_second()), now);
+    }
     write_view(path, &view);
 }
 
@@ -252,9 +268,13 @@ fn switch_mailbox_address_in(path: &Path, id: &str, on: bool) {
 /// window's minute), so that a later time saying the same never brings them
 /// back; whether they were.
 pub(crate) fn settle_mailbox_areas(mode: &sioul_core::quiet::Mode, now: i64) -> bool {
-    let path = mailbox_view_path();
+    settle_mailbox_areas_in(&mailbox_view_path(), mode, now)
+}
+
+fn settle_mailbox_areas_in(path: &Path, mode: &sioul_core::quiet::Mode, now: i64) -> bool {
+    let path = path.to_path_buf();
     let mut view = kept_view(&path);
-    let settled = view.areas.settle(sioul_core::mailbox::hours_say(mode), now);
+    let settled = view.areas.settle(list_says(&path, mode), now);
     if settled {
         write_view(&path, &view);
     }
@@ -3301,11 +3321,14 @@ mod tests {
         let _ = std::fs::remove_dir_all(&fresh);
     }
 
-    /// Mail's filter, kept on this device (part 1 of 4 November 2026): an
-    /// older Sioul's file read (its chip kept, its one address never used);
-    /// an address switched off, then on again; the areas ticked holding
-    /// until the hours change, the hours' again then; the chip changed
-    /// beside them, the filter kept.
+    /// Mail's filter, kept on this device (part 1 of 4 November 2026; the
+    /// views' one head, 16 December 2026): an older Sioul's file read (its
+    /// chip kept, its one address never used); with nothing ticked the list
+    /// shows every area at work, in the evening and at night (it was empty
+    /// while you slept); an address switched off, then on again; the areas
+    /// ticked held at any hour, never expiring; ticked as they show by
+    /// themselves, nothing of the filter left in the file; "Selon vos heures"
+    /// ticked, the hours' areas again.
     #[test]
     fn mail_s_filter_is_kept_on_this_device() {
         use sioul_core::areas::{Area, Time, Week};
@@ -3321,11 +3344,16 @@ mod tests {
         let week = Week { work_hours: true, admin_hours: true, ..Week::default() };
         let at_work = Mode { quiet: false, time: Time::Work, week, reason: Reason::Working, until: Some(end), back: None, label: String::new(), here: sioul_core::areas::Here::default() };
         let evening = Mode { quiet: true, time: Time::Leisure, reason: Reason::Evening, until: None, ..at_work.clone() };
+        let night = Mode { time: Time::Sleep, ..evening.clone() };
+        assert!(night.sleeps() && sioul_core::mailbox::hours_say(&night) == Area::default(), "what reaches you rests at night");
         let (filter, shown) = mailbox_filter_in(&path, &at_work, now);
-        assert_eq!(filter, sioul_core::mailbox::Filter { areas: Area::WORK, off: Vec::new() }, "the older file's address is no filter");
-        assert!(!shown.own && shown.work && !shown.leisure);
+        assert_eq!(filter, sioul_core::mailbox::Filter { areas: Area::ALL, off: Vec::new() }, "the older file's address is no filter; every area");
+        assert!(!shown.own && shown.work && shown.admin && shown.leisure);
         assert_eq!(kept_view(&path).chip, sioul_core::mailbox::Chip::Spam);
-        // Home off, leisure ticked at work.
+        // Regression: the list was empty at night until the person ticked every area again.
+        assert_eq!(mailbox_filter_in(&path, &night, now).0.areas, Area::ALL, "the night shows every area");
+        assert_eq!(mailbox_filter_in(&path, &evening, now).0.areas, Area::ALL);
+        // Home off, work and leisure ticked at work.
         switch_mailbox_address_in(&path, "home", false);
         tick_mailbox_areas_in(&path, "work+leisure", &at_work, now);
         let (filter, shown) = mailbox_filter_in(&path, &at_work, now + 60);
@@ -3335,15 +3363,18 @@ mod tests {
         keep_mailbox_view_in(&path, &sioul_core::mailbox::Ask::default());
         let kept = kept_view(&path);
         assert_eq!((kept.chip, kept.off.clone(), kept.areas.ticked.clone()), (sioul_core::mailbox::Chip::All, vec!["home".to_string()], Some("work+leisure".into())));
-        let text = std::fs::read_to_string(&path).unwrap();
-        assert!(text.contains("[areas]") && text.contains("off = [\"home\"]"), "{text}");
-        // Work ends: the hours' again.
-        assert_eq!(mailbox_filter_in(&path, &evening, now + 3600).0.areas, Area::LEISURE);
-        assert_eq!(mailbox_filter_in(&path, &at_work, now + 3600).0.areas, Area::WORK, "its time over");
-        // Home on again, the hours' own ticked: nothing of the filter left in the file.
+        // Work ends, a week passes: the ticks hold, never brought back by the hours.
+        assert_eq!(mailbox_filter_in(&path, &evening, now + 3600).0.areas, Area { leisure: true, ..Area::WORK });
+        assert_eq!(mailbox_filter_in(&path, &night, now + 7 * 86_400).0.areas, Area { leisure: true, ..Area::WORK });
+        assert!(!settle_mailbox_areas_in(&path, &night, now + 7 * 86_400), "nothing settles them");
+        // "Selon vos heures" ticked in Domaine: the hours' areas, your ticks aside.
+        sioul_core::viewdisplay::set_field_in(&path.with_file_name("view-display.toml"), "mail", "areas", "all").unwrap();
         switch_mailbox_address_in(&path, "home", true);
-        tick_mailbox_areas_in(&path, "work", &at_work, now + 120);
-        assert_eq!(std::fs::read_to_string(&path).unwrap(), "chip = \"all\"\naccount = \"\"\n");
+        tick_mailbox_areas_in(&path, "work+admin+leisure", &at_work, now + 120);
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "chip = \"all\"\naccount = \"\"\n", "ticked as it shows by itself: nothing kept");
+        sioul_core::viewdisplay::set_field_in(&path.with_file_name("view-display.toml"), "mail", "hours", "yes").unwrap();
+        assert_eq!(mailbox_filter_in(&path, &at_work, now + 180).0.areas, Area::WORK);
+        assert_eq!(mailbox_filter_in(&path, &night, now + 180).0.areas, Area::default());
         let _ = std::fs::remove_dir_all(&fresh);
     }
 

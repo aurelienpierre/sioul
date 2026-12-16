@@ -23,7 +23,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 /// The full views that keep a display, by the name the file gives them.
-pub const VIEWS: &[&str] = &["mail", "tasks", "agenda", "projects", "time", "movements", "invoices", "supplies", "letters", "bookmarks", "notes", "papers", "texts", "contacts"];
+pub const VIEWS: &[&str] = &["mail", "tasks", "agenda", "projects", "time", "budgets", "movements", "invoices", "supplies", "letters", "bookmarks", "notes", "papers", "texts", "contacts"];
 
 /// The fields of a view's display, as the file and the agents name them.
 pub const FIELDS: &[&str] = &["states", "areas", "hours", "categories", "project", "sources_off", "own", "sort", "reverse"];
