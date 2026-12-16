@@ -31,7 +31,11 @@ Item {
     // The folder chosen in the tree ("" for every bookmark), the words and category filtering.
     readonly property string folder: folderTree.selected
     property string words: ""
-    property string category: ""
+    // The categories ticked in the head's Catégorie; none: every bookmark.
+    property var categories: []
+    // The order: "name" (the usual), "made", "changed"; reversed or not; kept on this device.
+    property string sortBy: "name"
+    property bool reversed: false
     // The bookmark whose page is open in Sioul's view; null for the list.
     property var viewing: null
     property string line: ""
@@ -39,11 +43,30 @@ Item {
     readonly property var rows: page.shown.bookmarks.filter(b => {
         if (page.folder !== "" && b.folder !== page.folder && !b.folder.startsWith(page.folder + "/"))
             return false
-        if (page.category !== "" && !b.categories.includes(page.category))
+        if (page.categories.length > 0 && !page.categories.some(c => b.categories.includes(c)))
             return false
         const w = page.words.trim().toLowerCase()
         return w === "" || (b.title + " " + b.address + " " + b.file + " " + b.note).toLowerCase().includes(w)
+    }).sort((a, b) => {
+        // A date the bookmark lacks puts it last.
+        const by = page.sortBy === "name" ? a.title.localeCompare(b.title) : (b[page.sortBy] || "").localeCompare(a[page.sortBy] || "")
+        return page.reversed ? -by : by
     })
+
+    function keepDisplay() {
+        page.sioul.setViewDisplay("bookmarks", JSON.stringify({ categories: page.categories, sort: page.sortBy === "name" ? "" : page.sortBy, reverse: page.reversed }))
+    }
+
+    Connections {
+        target: page.sioul
+
+        function onViewDisplaysChanged() {
+            const kept = JSON.parse(page.sioul.viewDisplay("bookmarks") || "{}")
+            page.categories = kept.categories || []
+            page.sortBy = kept.sort || "name"
+            page.reversed = kept.reverse === true
+        }
+    }
 
     // The calls to Rust waiting for their answers, by ticket: each made on
     // the bookmarks' own thread, never the window's (review of the bookmarks, B1).
@@ -124,7 +147,10 @@ Item {
     }
 
     onVisibleChanged: if (visible) page.reload()
-    Component.onCompleted: page.reload()
+    Component.onCompleted: {
+        page.reload()
+        page.sioul.reloadViewDisplays()
+    }
 
     // The list.
     RowLayout {
@@ -185,52 +211,66 @@ Item {
             Layout.fillHeight: true
             spacing: 8
 
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 8
+            // The one head (ViewHead.qml): Chercher, Catégorie, the order; ⋮ (Exporter…) and ⚙.
+            // No title (the rail names the page), no « Ajouter » (« Nouveau ▸ Un signet »).
+            ViewHead {
+                id: head
 
-                Label {
-                    Layout.fillWidth: true
-                    text: page.sioul.text("ui-bookmarks")
-                    font.pixelSize: 22
-                    elide: Text.ElideRight
-                    color: page.theme.text
+                objectName: "bookmarksHead"
+                Layout.fillWidth: true
+                sioul: page.sioul
+                theme: page.theme
+                searchText: page.words
+                filtersSet: page.categories.length > 0 ? 1 : 0
+                onSearched: words => page.words = words
+                onNewAsked: page.window.showNewMenu(head.toolsLine)
+                onShowAll: {
+                    page.categories = []
+                    page.keepDisplay()
                 }
-                Button {
-                    objectName: "bookmarkAdd"
-                    enabled: page.shown.store === "open"
-                    text: page.sioul.text("bookmarks-add")
-                    icon.name: "list-add"
-                    onClicked: addForm.begin(page.folder)
-                }
-                Button {
-                    enabled: page.shown.store === "open" && page.shown.bookmarks.length > 0
-                    flat: true
-                    text: page.sioul.text("bookmarks-export")
-                    onClicked: exportFolder.open()
-                }
+                moreActions: [
+                    Action {
+                        text: page.sioul.text("bookmarks-export")
+                        enabled: page.shown.store === "open" && page.shown.bookmarks.length > 0
+                        onTriggered: exportFolder.open()
+                    }
+                ]
                 // Its categories' icons and colours (`looks.bookmark`, docs/looks.md).
-                SettingsButton {
+                settings: SettingsButton {
                     sioul: page.sioul
                     theme: page.theme
                     view: "bookmarks"
                 }
-            }
-            RowLayout {
-                visible: page.shown.bookmarks.length > 0
-                Layout.fillWidth: true
-                spacing: 8
-
-                TextField {
-                    objectName: "bookmarkWords"
-                    Layout.fillWidth: true
-                    placeholderText: page.sioul.text("bookmarks-filter-words")
-                    onTextChanged: page.words = text
+                sort: SortDrop {
+                    sioul: page.sioul
+                    theme: page.theme
+                    options: [{ id: "name", text: page.sioul.text("view-sort-name") }, { id: "made", text: page.sioul.text("view-sort-created") }, { id: "changed", text: page.sioul.text("view-sort-changed") }]
+                    chosen: page.sortBy
+                    reverse: page.reversed
+                    onPicked: id => {
+                        page.sortBy = id
+                        page.keepDisplay()
+                    }
+                    onReversed: on => {
+                        page.reversed = on
+                        page.keepDisplay()
+                    }
                 }
-                ComboBox {
+
+                FilterDrop {
                     visible: (page.shown.categories || []).length > 0
-                    model: [page.sioul.text("bookmarks-filter-any")].concat((page.shown.categories || []).map(c => page.theme.plain(c)))
-                    onActivated: index => page.category = index === 0 ? "" : page.shown.categories[index - 1]
+                    sioul: page.sioul
+                    theme: page.theme
+                    kind: "category"
+                    name: page.sioul.text("view-filter-category")
+                    options: (page.shown.categories || []).map(c => ({ id: c, text: c }))
+                    // None ticked by you: every one shows, the usual state.
+                    chosen: page.categories.length > 0 ? page.categories : (page.shown.categories || [])
+                    usual: page.shown.categories || []
+                    onPicked: ids => {
+                        page.categories = ids.length === (page.shown.categories || []).length ? [] : ids
+                        page.keepDisplay()
+                    }
                 }
             }
             // What goes here, and what goes in Papers and Letters: said while nothing is kept, and in the add form.

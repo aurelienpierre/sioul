@@ -56,6 +56,18 @@ Item {
         }
     }
 
+    Component {
+        id: bookmarksComponent
+
+        App.BookmarksPage {
+            width: root.width
+            height: root.height
+            sioul: root.stand
+            theme: look
+            window: shell
+        }
+    }
+
     function all(item, test, into) {
         const found = into || []
         if (!item)
@@ -83,6 +95,31 @@ Item {
                 compare(all(page, i => i.visible && i.text === words).length, 0, "« " + words + " » is gone")
             verify(named(head, "viewHeadToolsLine").visible)
             return head
+        }
+
+        function test_bookmarks() {
+            const page = createTemporaryObject(bookmarksComponent, root)
+            page.shown = { store: "open", problem: "", folders: [], categories: ["Home", "Work"], bookmarks: [
+                { title: "Bank", address: "https://bank.example", file: "", note: "", folder: "", categories: ["Home"], made: "2026-01-02T10:00:00+01:00", changed: "2026-03-01T10:00:00+01:00" },
+                { title: "Atlas", address: "https://atlas.example", file: "", note: "", folder: "", categories: ["Work"], made: "2026-02-02T10:00:00+01:00", changed: "" }
+            ] }
+            waitForRendering(page)
+            const head = checkHead(page, "bookmarksHead", ["ui-bookmarks", "bookmarks-add"])
+            compare(page.rows.map(b => b.title), ["Atlas", "Bank"], "by name")
+            const sort = named(head, "sort").parent
+            sort.picked("made")
+            compare(page.rows.map(b => b.title), ["Atlas", "Bank"], "the newest made first")
+            sort.picked("changed")
+            compare(page.rows.map(b => b.title), ["Bank", "Atlas"], "one never changed comes last")
+            const category = named(head, "filter:category")
+            compare(category.iconName, "tag")
+            verify(!category.chosen, "every category: at rest")
+            category.parent.picked(["Work"])
+            compare(page.rows.map(b => b.title), ["Atlas"])
+            verify(category.chosen)
+            head.showAll()
+            compare(page.rows.length, 2)
+            verify(named(head, "viewMore").visible, "Exporter… in ⋮")
         }
 
         function test_papers() {
