@@ -5558,6 +5558,40 @@ const JOBS_AFTER_FRAME_AT_MOST: std::time::Duration = std::time::Duration::from_
 /// The start's views' jobs (the Porch and the budgets, the contacts and the
 /// agenda, the tasks), started once: at `start`, or with the first frame
 /// when the last view shows meanwhile (`JOBS_AFTER_FRAME_AT_MOST` at most).
+/// A budget's detail (`view::budget_detail`), "" when there is none: made off
+/// the window's thread through `ask` ("budget-detail", BudgetDetail.qml).
+/// It read the whole world before (`World::load`: every senders' list, the
+/// persons, every address book) for the configuration alone, on the window's
+/// thread, at each budget opened (perf, 16 December 2026).
+pub(crate) fn budget_detail_view(id: &str, anchor: &str, step: &str) -> String {
+    let config = load_config();
+    let today = sioul_core::zone::now().date();
+    let Some(root) = config.records_root().filter(|root| sioul_core::budget::Ledger::load(root).is_ok()) else { return String::new() };
+    let books = sioul_core::movements::books(&root, &sioul_core::words::Words::of(&config), today);
+    let Some(found) = books.counted.budgets.iter().find(|b| b.id == id) else { return String::new() };
+    let anchor = anchor.parse().unwrap_or(today);
+    json(&view::budget_detail(&books.counted, found, &books.movements, anchor, step, tr(), today))
+}
+
+/// The configuration brought to this version's shape, once per start, before
+/// the views' jobs read it (`start`): off the window's thread.
+fn migrate_at_start() {
+    // Sites an older file kept among the accounts move to their own list, a copy kept beside, made once.
+    if let Err(e) = config::migrate_sites_at_start(&config_path()) {
+        eprintln!("{e}");
+    }
+    // The single share of your availability of before, read once as an availability of the list.
+    crate::mirrors::migrate_at_start();
+    // The matrix's row of the working day before, taken out of `[attention]` once (format 4).
+    if let Err(e) = config::migrate_attention(&config_path()) {
+        eprintln!("{e}");
+    }
+    // The call-back switches of Porch ⚙ ▸ Calls of before, carried once into their presets.
+    if let Err(e) = config::migrate_presets(&config_path()) {
+        eprintln!("{e}");
+    }
+}
+
 pub(crate) fn start_jobs(qt: &QtThread, shared: &Arc<Shared>) {
     if shared.jobs_started.swap(true, Ordering::SeqCst) {
         return;
@@ -6791,20 +6825,8 @@ impl qobject::Sioul {
             crate::spawn_named("backend", move || crate::remind::tell_once_since_whose(&qt));
         }
         // Nothing ends when a window starts or closes (decision 10): each state has its own end.
-        // Sites an older file kept among the accounts move to their own list, a copy kept beside, made once.
-        if let Err(e) = config::migrate_sites_at_start(&config_path()) {
-            eprintln!("{e}");
-        }
-        // The single share of your availability of before, read once as an availability of the list.
-        crate::mirrors::migrate_at_start();
-        // The matrix's row of the working day before, taken out of `[attention]` once (format 4).
-        if let Err(e) = config::migrate_attention(&config_path()) {
-            eprintln!("{e}");
-        }
-        // The call-back switches of Porch ⚙ ▸ Calls of before, carried once into their presets.
-        if let Err(e) = config::migrate_presets(&config_path()) {
-            eprintln!("{e}");
-        }
+        // The configuration's migrations run first on a thread of their own, the views' jobs
+        // started at their end (below, `migrate_at_start`).
         // The invitations Sioul sends itself, and its servers' word on those they send (outbox.rs).
         crate::outbox::start(&self.qt_thread(), &self.shared());
         self.as_mut().set_reading(QString::from(&reading_json()));
@@ -6836,14 +6858,20 @@ impl qobject::Sioul {
         // On a phone, the last view shown, the views' jobs begin with the first frame (`start_jobs`):
         // started now, they took the phone's few cores from the window drawing it (15 December 2026: a
         // first frame at 1,551 ms against 983 ms while the kept reading's copy was read beside it).
-        if crate::lastview::show_at_start(self.as_mut(), &qt, early) && cfg!(target_os = "android") {
+        let after_frame = crate::lastview::show_at_start(self.as_mut(), &qt, early) && cfg!(target_os = "android");
+        {
+            // The configuration's migrations (each a read, a decryption and a parse of the whole
+            // file, two under its exclusive lock) were made here, on the window's thread, before
+            // the first frame at every start (io-threads/audit.md #6): now on a thread of their
+            // own, the views' jobs started at their end, so that none reads the configuration before.
             let (later, held) = (qt.clone(), Arc::clone(&shared));
             crate::spawn_named("backend", move || {
-                std::thread::sleep(JOBS_AFTER_FRAME_AT_MOST);
+                migrate_at_start();
+                if after_frame {
+                    std::thread::sleep(JOBS_AFTER_FRAME_AT_MOST);
+                }
                 start_jobs(&later, &held);
             });
-        } else {
-            start_jobs(&qt, &shared);
         }
         // The tasks' changes the last run closed or was stopped before writing: sent now.
         crate::taskwrites::resume(&qt, &shared);
@@ -9030,13 +9058,7 @@ impl qobject::Sioul {
     }
 
     fn budget_detail(&self, id: &QString, anchor: &QString, step: &QString) -> QString {
-        let world = World::load();
-        let today = sioul_core::zone::now().date();
-        let Some(root) = world.config.records_root().filter(|root| sioul_core::budget::Ledger::load(root).is_ok()) else { return QString::default() };
-        let books = sioul_core::movements::books(&root, &sioul_core::words::Words::of(&world.config), today);
-        let Some(found) = books.counted.budgets.iter().find(|b| b.id == id.to_string()) else { return QString::default() };
-        let anchor = anchor.to_string().parse().unwrap_or(today);
-        QString::from(&json(&view::budget_detail(&books.counted, found, &books.movements, anchor, &step.to_string(), tr(), today)))
+        QString::from(&budget_detail_view(&id.to_string(), &anchor.to_string(), &step.to_string()))
     }
 
     fn keep_folder(self: Pin<&mut Self>, account: &QString, folder: &QString, kept: bool) -> QString {
@@ -11524,6 +11546,13 @@ impl qobject::Sioul {
             "phone-messages-view" => Arc::new(crate::phonemsgs::view),
             // Accounts' quiet line "did not reach its server": the lines each account holds, counted.
             "refused-counts" => Arc::new(crate::refused::counts_json),
+            // A budget's detail, by {id, anchor, step} (BudgetDetail.qml).
+            "budget-detail" => {
+                let asked: serde_json::Value = serde_json::from_str(&json).unwrap_or_default();
+                let text = move |key: &str| asked[key].as_str().unwrap_or_default().to_string();
+                let (id, anchor, step) = (text("id"), text("anchor"), text("step"));
+                Arc::new(move || budget_detail_view(&id, &anchor, &step))
+            }
             // The Texts page's list and conversation: the phones' logs read and opened whole
             // (megabytes each), which the window's thread read at every start (perf, 16 December 2026).
             "texts-view" | "texts-conversation" => {
@@ -12624,6 +12653,38 @@ mod tests {
         assert!(page.contains("kind: \"refused-counts\""), "asked through `ask`");
         let backend = std::fs::read_to_string(dir.join("src/backend.rs")).unwrap();
         assert!(backend.contains("\"refused-counts\" => Arc::new(crate::refused::counts_json)"), "`ask` makes it");
+    }
+
+    /// The configuration's migrations run off the window's thread at start,
+    /// before the views' jobs, which start at their end (io-threads/audit.md
+    /// #6: four reads of the whole configuration, two under its exclusive
+    /// lock, on the window's thread before the first frame).
+    #[test]
+    fn the_configuration_is_migrated_off_the_window_s_thread_before_the_jobs() {
+        let backend = std::fs::read_to_string(std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src/backend.rs")).unwrap();
+        let start = backend.find("    fn start(mut self: Pin<&mut Self>) {").unwrap();
+        let body = &backend[start..start + backend[start..].find("\n    }\n").unwrap()];
+        assert!(!body.contains("config::migrate_") && !body.contains("mirrors::migrate_at_start"), "a migration on the window's thread");
+        let spawned = body.find("crate::spawn_named(\"backend\", move || {\n                migrate_at_start();").expect("the migrations on a thread of their own");
+        let jobs = body[spawned..].find("start_jobs(&later, &held)").expect("the jobs started at their end");
+        assert!(jobs > 0);
+        assert_eq!(body.matches("start_jobs(").count(), 1, "the jobs started once, after the migrations");
+    }
+
+    /// A budget's detail is made off the window's thread, from the
+    /// configuration alone (perf, 16 December 2026: each budget opened read
+    /// the whole world there, every senders' list and address book).
+    #[test]
+    fn a_budget_s_detail_is_made_off_the_window_s_thread() {
+        let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        let detail = std::fs::read_to_string(dir.join("qml/BudgetDetail.qml")).unwrap();
+        assert!(detail.contains("sioul.ask(\"budget-detail\""), "asked through `ask`");
+        assert_eq!(detail.matches("sioul.budgetDetail(").count(), 1, "the direct call for stand-ins alone");
+        let backend = std::fs::read_to_string(dir.join("src/backend.rs")).unwrap();
+        assert!(backend.contains("\"budget-detail\" => {"), "`ask` makes it");
+        let made = backend.find("pub(crate) fn budget_detail_view(").unwrap();
+        let body = &backend[made..made + backend[made..].find("\n}\n").unwrap()];
+        assert!(!body.contains("World::load"), "the configuration alone");
     }
 
     /// Accounts lists your accounts from the configuration alone, before the
