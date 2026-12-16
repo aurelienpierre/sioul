@@ -266,13 +266,13 @@ pub(crate) fn health_written(outcome: &sioul_sync::share::Outcome) -> bool {
 /// to be armed and rung again if their dose comes back, and the dose that
 /// replaced one, already past, rung once at once (`REPLACES`). A change of
 /// zone or of the clock hands them at once (`sioul_dose_zone`).
-pub(crate) fn schedule() {
+pub(crate) fn schedule(hours: &crate::hours::Hours) {
     if !cfg!(target_os = "android") {
         return;
     }
     // The zone in force written down when it never was (an update with no change of zone since).
     seed_zone(&zone_path(), &system_zone());
-    crate::wake::schedule();
+    crate::wake::schedule(hours);
     // The reminders of doses marked since (here, or come from another device) taken away.
     let gone: Vec<(String, i64)> = crate::health::marked_lately().into_iter().filter(|(key, reminded)| REMOVED.lock().is_ok_and(|removed| removed.get(key) != Some(reminded))).collect();
     for (key, reminded) in gone {
@@ -292,7 +292,7 @@ pub(crate) fn schedule() {
             remove_reminder_of(key, *reminded);
         }
     }
-    crate::health::note_taken_away(&taken_away);
+    crate::health::note_taken_away(hours, &taken_away);
     // Nothing reads here, the health file nor its last read: Android keeps the alarms it has.
     let Some(coming) = crate::health::alarms_coming() else { return };
     let Ok(text) = CString::new(coming) else { return };
@@ -347,7 +347,7 @@ pub(crate) unsafe fn key_of(key: *const c_char) -> String {
 pub unsafe extern "C" fn sioul_alarm_decide(key: *const c_char) -> *mut c_char {
     // SAFETY: `key` is null or a C string valid for the call, as this function's contract says.
     let key = unsafe { key_of(key) };
-    let answer = std::panic::catch_unwind(|| crate::health::alarm_decide(&key)).unwrap_or_else(|_| {
+    let answer = std::panic::catch_unwind(|| crate::health::alarm_decide(&hours, &key)).unwrap_or_else(|_| {
         // Something broke: never silence, never a claim. A dose is due, to be checked in Sioul.
         let body = std::panic::catch_unwind(|| crate::backend::tr().text("dose-alarm-fallback", None)).unwrap_or_else(|_| "A dose is due: open Sioul to check it.".into());
         serde_json::json!({ "show": true, "title": "Sioul", "body": body, "again_at": 0 }).to_string()
@@ -366,7 +366,7 @@ pub unsafe extern "C" fn sioul_alarm_decide(key: *const c_char) -> *mut c_char {
 pub unsafe extern "C" fn sioul_alarm_taken(key: *const c_char) -> *mut c_char {
     // SAFETY: `key` is null or a C string valid for the call, as this function's contract says.
     let key = unsafe { key_of(key) };
-    let answer = std::panic::catch_unwind(|| crate::health::alarm_taken(&key)).unwrap_or_else(|_| r#"{"done":false,"open":true,"line":""}"#.to_string());
+    let answer = std::panic::catch_unwind(|| crate::health::alarm_taken(&hours, &key)).unwrap_or_else(|_| r#"{"done":false,"open":true,"line":""}"#.to_string());
     // The home screen's card says the doses as they are now (homecard.rs).
     let _ = std::panic::catch_unwind(crate::homecard::doses_changed);
     handed(answer)

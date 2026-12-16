@@ -151,9 +151,9 @@ fn informative_ms() -> i64 {
 /// ask for the list again (a day on, in steps of six hours, so that the list
 /// given is the same from one minute to the next); `lasts_ms`, how long a
 /// notice to know lasts once seen; `words`.
-pub(crate) fn coming(now: &Zoned) -> String {
+pub(crate) fn coming(hours: &crate::hours::Hours, now: &Zoned) -> String {
     let (all, holds) = reminders::gather_events(&load_config(), tr(), now);
-    listed(&all, &crate::hours::with_layers(holds), now)
+    listed(hours, &all, &crate::hours::with_layers(hours, holds), now)
 }
 
 /// Whether a reminder is one Android tells here, and its alarm clock is
@@ -246,7 +246,7 @@ fn handover_json(app: Option<&(String, String)>, now: i64) -> Option<serde_json:
 /// may come (`reviews::coming_work`, `health::coming_night`,
 /// `health::coming_needs`), "day" their kind, with no words: Rust alone says
 /// them, or nothing (`day_note`).
-fn listed(all: &[Reminder], holds: &Holds, now: &Zoned) -> String {
+fn listed(hours: &crate::hours::Hours, all: &[Reminder], holds: &Holds, now: &Zoned) -> String {
     let stamp = now.timestamp().as_second();
     let rings = calendar_app().is_some();
     let dir = reminders::told_dir();
@@ -258,7 +258,7 @@ fn listed(all: &[Reminder], holds: &Holds, now: &Zoned) -> String {
         .collect();
     due.sort_by_key(|(at, r)| (*at, r.key.clone()));
     let mut list: Vec<serde_json::Value> = due.iter().take(AT_MOST).map(|(at, r)| listed_entry(r, *at)).collect();
-    let days = crate::reviews::coming_work(now).into_iter().chain(crate::health::coming_night(now)).chain(crate::health::coming_needs(now));
+    let days = crate::reviews::coming_work(now).into_iter().chain(crate::health::coming_night(hours, now)).chain(crate::health::coming_needs(hours, now));
     list.extend(days.map(|(key, at)| serde_json::json!({ "key": key, "kind": "day", "at": at * 1000, "title": "", "body": "" })));
     let look = (stamp / LOOK_STEP + LOOK_AGAIN / LOOK_STEP) * LOOK_STEP;
     serde_json::json!({ "reminders": list, "look": look * 1000, "lasts_ms": informative_ms(), "words": words() }).to_string()
@@ -305,21 +305,21 @@ fn hand(json: String) {
 
 /// The coming events' reminders given to Android's alarm clock when they
 /// changed: as Sioul is put away, and after each ring. Nothing elsewhere.
-pub(crate) fn schedule() {
+pub(crate) fn schedule(hours: &crate::hours::Hours) {
     if !cfg!(target_os = "android") {
         return;
     }
-    hand(coming(&sioul_core::zone::now()));
+    hand(coming(hours, &sioul_core::zone::now()));
     handover(calendar_app().as_ref());
 }
 
 /// The same from the window's minute, with the reminders it gathered
 /// (`remind::tick`): the calendars read once a minute, not twice.
-pub(crate) fn schedule_from(all: &[Reminder], holds: &Holds, now: &Zoned) {
+pub(crate) fn schedule_from(hours: &crate::hours::Hours, all: &[Reminder], holds: &Holds, now: &Zoned) {
     if !cfg!(target_os = "android") {
         return;
     }
-    hand(listed(all, holds, now));
+    hand(listed(hours, all, holds, now));
     handover(calendar_app().as_ref());
 }
 
@@ -452,24 +452,24 @@ fn step_after(stamp: i64, step: i64) -> i64 {
 /// {} (moved, cancelled, told already, too late). The coming list is given
 /// again after, as the calendars are now. The end of work's, the night's and
 /// the meals' ("day:work:…", "day:night:…", "day:need:…") are theirs to decide.
-fn decide(key: &str) -> String {
+fn decide(hours: &crate::hours::Hours, key: &str) -> String {
     let now = sioul_core::zone::now();
     if let Some(day) = key.strip_prefix("day:") {
         let answer = if day.starts_with("work:") {
-            crate::reviews::decide_work(&now)
+            crate::reviews::decide_work(hours, &now)
         } else if day.starts_with("night:") {
-            crate::health::decide_night(&now)
+            crate::health::decide_night(hours, &now)
         } else if let Some(need) = day.strip_prefix("need:") {
-            crate::health::decide_need(&now, need)
+            crate::health::decide_need(hours, &now, need)
         } else {
             serde_json::json!({})
         };
-        schedule();
+        schedule(hours);
         return answer.to_string();
     }
     let stamp = now.timestamp().as_second();
     let (all, holds) = reminders::gather_events(&load_config(), tr(), &now);
-    let holds = crate::hours::with_layers(holds);
+    let holds = crate::hours::with_layers(hours, holds);
     let dir = reminders::told_dir();
     // An older build's alarm of an event's own, armed before the list changed: a calendar app rings it now.
     let rings = calendar_app().is_some();
@@ -489,7 +489,7 @@ fn decide(key: &str) -> String {
         }
         _ => serde_json::json!({}),
     };
-    schedule();
+    schedule(hours);
     answer.to_string()
 }
 
@@ -504,7 +504,7 @@ fn decide(key: &str) -> String {
 pub unsafe extern "C" fn sioul_event_decide(key: *const c_char) -> *mut c_char {
     // SAFETY: `key` is null or a C string valid for the call, as this function's contract says.
     let key = unsafe { crate::alarms::key_of(key) };
-    let answer = std::panic::catch_unwind(|| decide(&key)).unwrap_or_else(|_| "null".to_string());
+    let answer = std::panic::catch_unwind(|| decide(&hours, &key)).unwrap_or_else(|_| "null".to_string());
     crate::alarms::handed(answer)
 }
 
@@ -522,7 +522,7 @@ pub unsafe extern "C" fn sioul_event_coming(zone: *const c_char) -> *mut c_char 
     let answer = std::panic::catch_unwind(|| {
         // The zone the phone just said, unless one is chosen in Settings (`zone::chosen_or`).
         let zone = sioul_core::zone::chosen_or(TimeZone::get(&zone).unwrap_or_else(|_| TimeZone::system()));
-        let json = coming(&Zoned::now().with_time_zone(zone));
+        let json = coming(&hours, &Zoned::now().with_time_zone(zone));
         if let Ok(mut given) = GIVEN.lock() {
             *given = json.clone();
         }
@@ -530,7 +530,7 @@ pub unsafe extern "C" fn sioul_event_coming(zone: *const c_char) -> *mut c_char 
     })
     .unwrap_or_default();
     // The calls' table too, at this daily look: its frames never run out while Sioul stays closed.
-    let _ = std::panic::catch_unwind(|| crate::calls::refresh(false));
+    let _ = std::panic::catch_unwind(|| crate::calls::refresh(&hours, false));
     crate::alarms::handed(answer)
 }
 
@@ -868,10 +868,10 @@ mod tests {
         std::fs::create_dir_all(config.parent().unwrap()).unwrap();
         let had = std::fs::read_to_string(&config).ok();
         sioul_core::agendas::set_field(&config, &sioul_core::agendas::place(&theirs), "whose", "someone").unwrap();
-        let listed = coming(&now);
+        let listed = coming(&crate::hours::Hours::default(), &now);
         assert!(listed.contains("phone-test-mine") && !listed.contains("phone-test-theirs"), "{listed}");
         for key in [format!("before:phone-test-theirs:{soon}"), format!("alarm:phone-test-theirs:{soon}:-3600")] {
-            assert_eq!(decide(&key), "{}", "{key}: nothing shown");
+            assert_eq!(decide(&crate::hours::Hours::default(), &key), "{}", "{key}: nothing shown");
         }
         match had {
             Some(text) => std::fs::write(&config, text).unwrap(),

@@ -402,14 +402,14 @@ fn fetches_for_codes(attention: &sioul_core::attention::Attention, now: &sioul_c
 /// quarter of an hour by day and every hour at night whatever reaches you
 /// (B79), so a code someone else asked for, or a forged one, would wake you
 /// at night (the review of phone-sorts, B1). It waits on the Porch.
-fn codes_now(config: &Config) -> bool {
+fn codes_now(hours: &crate::hours::Hours, config: &Config) -> bool {
     let now = sioul_core::zone::now();
-    codes_in(config, &crate::hours::mode_at(&now), &now, phone_in_use())
+    codes_in(hours, config, &crate::hours::mode_at(hours, &now), &now, phone_in_use())
 }
 
 /// `codes_now` in `mode` at `now`, the phone in use or not.
-fn codes_in(config: &Config, mode: &sioul_core::quiet::Mode, now: &jiff::Zoned, in_use: bool) -> bool {
-    fetches_for_codes(&sioul_core::attention::Attention::of(config), &crate::hours::attention_at(mode, now), in_use)
+fn codes_in(hours: &crate::hours::Hours, config: &Config, mode: &sioul_core::quiet::Mode, now: &jiff::Zoned, in_use: bool) -> bool {
+    fetches_for_codes(&sioul_core::attention::Attention::of(config), &crate::hours::attention_at(hours, mode, now), in_use)
 }
 
 /// Whether a code may be on its way, so that mail is fetched every two
@@ -442,27 +442,27 @@ fn phone_in_use() -> bool {
 /// `could_tell`; that, or a code wanted, `fetches_for_codes`). The first
 /// sets when a time that tells begins (`mail_due`'s `opens`), both the
 /// night's rhythm (`mail_every`).
-fn tellable(config: &Config) -> (bool, bool) {
+fn tellable(hours: &crate::hours::Hours, config: &Config) -> (bool, bool) {
     let now = sioul_core::zone::now();
-    let mode = crate::hours::mode_at(&now);
-    (tells_mail_in(config, &mode, &now), tellable_in(config, &mode, &now, phone_in_use()))
+    let mode = crate::hours::mode_at(hours, &now);
+    (tells_mail_in(hours, config, &mode, &now), tellable_in(hours, config, &mode, &now, phone_in_use()))
 }
 
 /// Whether some new mail fetched now could be told in `mode` at `now`: new
 /// mail's switch on, and `could_tell`.
-fn tells_mail_in(config: &Config, mode: &sioul_core::quiet::Mode, now: &jiff::Zoned) -> bool {
-    let moment = crate::hours::attention_at(mode, now);
+fn tells_mail_in(hours: &crate::hours::Hours, config: &Config, mode: &sioul_core::quiet::Mode, now: &jiff::Zoned) -> bool {
+    let moment = crate::hours::attention_at(hours, mode, now);
     let attention = sioul_core::attention::Attention::of(config);
     let people = sioul_core::everywhere::People::load(&sioul_core::everywhere::People::default_path());
     config.reminders.mail && could_tell(config, &attention, people.people.iter().any(|p| !p.emails.is_empty()), &moment)
 }
 
 /// Some mail could be told, or a code is wanted, in `mode` at `now`, the phone in use or not.
-fn tellable_in(config: &Config, mode: &sioul_core::quiet::Mode, now: &jiff::Zoned, in_use: bool) -> bool {
-    let moment = crate::hours::attention_at(mode, now);
+fn tellable_in(hours: &crate::hours::Hours, config: &Config, mode: &sioul_core::quiet::Mode, now: &jiff::Zoned, in_use: bool) -> bool {
+    let moment = crate::hours::attention_at(hours, mode, now);
     let attention = sioul_core::attention::Attention::of(config);
     // New mail never told (its switch off, an exception) speeds no round at night, a code does.
-    tells_mail_in(config, mode, now) || fetches_for_codes(&attention, &moment, in_use)
+    tells_mail_in(hours, config, mode, now) || fetches_for_codes(&attention, &moment, in_use)
 }
 
 /// The step waits this long at most for its exchange before telling its mail.
@@ -478,14 +478,14 @@ const EXCHANGE_AT_MOST: std::time::Duration = std::time::Duration::from_secs(60)
 /// (`codes_now`: the phone in hand, codes at once now); else it waits on
 /// the Porch, as a round at night or in a pause comes with the phone put
 /// away (the review of phone-sorts, B1).
-fn mail_round(exchanged: std::sync::mpsc::Receiver<bool>, codes: bool) {
+fn mail_round(hours: &crate::hours::Hours, exchanged: std::sync::mpsc::Receiver<bool>, codes: bool) {
     crate::mailnote::hold();
     // The accounts fetched beside the exchange; what follows a fetch (your rules first)
     // waits for the exchange, which brings what other devices did and undid (`Exchanged`).
     let done = std::sync::Arc::new(Exchanged::default());
     let fetching = {
         let done = std::sync::Arc::clone(&done);
-        crate::spawn_named("steps", move || fetch_mail(&load_config(), &done, codes))
+        crate::spawn_named("steps", move || fetch_mail(hours, &load_config(), &done, codes))
     };
     // Whether it read the other devices' words: given up waiting for, it did not.
     let read = exchanged.recv_timeout(EXCHANGE_AT_MOST).unwrap_or(false);
@@ -495,8 +495,8 @@ fn mail_round(exchanged: std::sync::mpsc::Receiver<bool>, codes: bool) {
     if fetching.join().is_ok_and(|fetched| fetched.claims_written) {
         crate::share::claims_now();
     }
-    crate::mailnote::close_now();
-    crate::mailnote::tick();
+    crate::mailnote::close_now(hours);
+    crate::mailnote::tick(hours);
     crate::ledger::background_step(&load_config());
     // The drafts saved here, to their accounts' Drafts folders, once the mail is told: nothing
     // new waits for an upload (docs/client.md, "Drafts on the server"). No connection without
@@ -575,7 +575,7 @@ fn exchange_read(exchanged: &Option<Result<sioul_sync::share::Outcome, String>>)
 /// and the step's exchange done (`mail_round`, `mailnote::close_now`), and to
 /// the home screen's card when any came (`homecard::mail_came`); whether
 /// your rules' pass wrote this phone's page of the logbook of claims.
-fn fetch_mail(config: &Config, exchanged: &Exchanged, codes: bool) -> Fetched {
+fn fetch_mail(hours: &crate::hours::Hours, config: &Config, exchanged: &Exchanged, codes: bool) -> Fetched {
     let any = std::sync::atomic::AtomicBool::new(false);
     let written = std::sync::atomic::AtomicBool::new(false);
     std::thread::scope(|scope| {
@@ -597,13 +597,13 @@ fn fetch_mail(config: &Config, exchanged: &Exchanged, codes: bool) -> Fetched {
                         // round at night or in a pause, the phone put away, never wakes you for a
                         // code someone else asked for, or a forged one; it waits on the Porch.
                         if codes && !report.first && !report.new.is_empty() {
-                            crate::backend::notify_codes(&report.new);
+                            crate::backend::notify_codes(hours, &report.new);
                         }
                         // Its ties to projects, the tasks routes make of it, your rules, as the
                         // window does them (`arrivals`): once the step's exchange brought what
                         // other devices did and undid, before your spam filter moves anything.
                         let read = exchanged.wait();
-                        crate::arrivals::in_background(&report.new, report.first);
+                        crate::arrivals::in_background(hours, &report.new, report.first);
                         // Mail's topics: the new mail judged by the topics' table, then some of the mail kept (docs/topics.md, "The model").
                         crate::topics::after_fetch(account, &report.new);
                         // The sorting on the server, as the window does it (`sorting`): what your
@@ -637,7 +637,7 @@ fn fetch_mail(config: &Config, exchanged: &Exchanged, codes: bool) -> Fetched {
     let _ = sioul_core::topics::judging::judge_kept(config, 500);
     let any = any.into_inner();
     if any {
-        crate::homecard::mail_came();
+        crate::homecard::mail_came(hours);
     }
     Fetched { claims_written: written.into_inner() }
 }
@@ -686,7 +686,7 @@ fn rounds_wait() {
 /// at each change of time only to say it; its text, while this phone screens
 /// calls only, the calls screened or every call ringing until when; `calls`,
 /// the words of its buttons (`calls::words`), shown while calls are screened.
-pub(crate) fn note() -> serde_json::Value {
+pub(crate) fn note(hours: &crate::hours::Hours) -> serde_json::Value {
     let calls = crate::calls::words();
     let text = match (calls["screening"] == true, calls["through"] == true) {
         (false, _) => String::new(),
@@ -694,7 +694,7 @@ pub(crate) fn note() -> serde_json::Value {
         (true, false) => tr().text("steps-note-calls-screened", None),
     };
     // "Let everything through", said first while it lasts (docs/do-not-disturb.md).
-    let through = through_words(crate::everywhere::reachable().filter(|r| r.all), &sioul_core::zone::now(), tr());
+    let through = through_words(crate::everywhere::reachable(hours).filter(|r| r.all), &sioul_core::zone::now(), tr());
     let text = match through["line"].as_str().filter(|l| !l.is_empty()) {
         Some(line) if text.is_empty() => line.to_string(),
         Some(line) => format!("{line}\n{text}"),
@@ -739,11 +739,11 @@ pub(crate) fn through_words(reach: Option<sioul_core::everywhere::Reach>, now: &
 /// them only when they changed, and never words older than those shown: no
 /// copy kept here, which the service's own steps would make stale. Nothing
 /// on a computer, nor from the service's own process, whose step says it.
-pub(crate) fn tell_note() {
+pub(crate) fn tell_note(hours: &crate::hours::Hours) {
     if !cfg!(target_os = "android") || in_service() {
         return;
     }
-    java("note", &note().to_string());
+    java("note", &note(hours).to_string());
 }
 
 /// Whether the phone keeps its two-minute steps (docs/android.md, "Its
@@ -773,7 +773,7 @@ fn keeps_close_of(entries: &[sioul_sync::devices::Entry], own: &str, now: i64, a
 /// or {skip} for a folder's step with nothing new (the alarm left as it is).
 /// `reason`: `alarm`, `folder:<names>` ("/" between them), `messages`,
 /// `heard`, `calls`, `start`, `restart`.
-fn step(reason: &str) -> serde_json::Value {
+fn step(hours: &crate::hours::Hours, reason: &str) -> serde_json::Value {
     let config = load_config();
     let Some((own, vault)) = crate::share::vault() else { return serde_json::json!({ "stop": true }) };
     let Some((folder, _)) = vault else {
@@ -799,7 +799,7 @@ fn step(reason: &str) -> serde_json::Value {
     // close (nothing is coming: the pull's own pace is enough); a file the sync
     // app just wrote, read at once. Whether it keeps close, as the last pull left
     // the others' entries: read again after this step's pull, for the next step.
-    let (asleep, paused) = crate::everywhere::rest_now();
+    let (asleep, paused) = crate::everywhere::rest_now(hours);
     let asleep = asleep && !paused;
     let in_use = keeps_close(asleep);
     // 3, begun now: mail at its rhythm, fetched beside the exchange, so that the
@@ -813,7 +813,7 @@ fn step(reason: &str) -> serde_json::Value {
     // (B79): what it fetches is sorted on the server and told only as the matrix lets it through,
     // after this step's exchange (`mail_round`). Some mail that could be told now, or a code
     // wanted, keeps the quarter of an hour at night; a time that tells beginning brings one at once.
-    let (tells_mail, tells) = tellable(&config);
+    let (tells_mail, tells) = tellable(hours, &config);
     // The phone unlocked lately, the faster fetch turned on here (`[dnd] code_fetch`, off unless you turn
     // it on): for ten minutes while it stays in use, a code may be on its way (`code_expected`).
     let unlocked = if config.dnd.code_fetch { unlocked_at() } else { 0 };
@@ -822,12 +822,12 @@ fn step(reason: &str) -> serde_json::Value {
     let every = mail_every(asleep, tells, sioul_sync::filters::owes());
     let opens = tells_mail && !TOLD.load(Ordering::Relaxed);
     // A code this round fetches is told only with the phone in hand (B1 of the review).
-    let codes = codes_now(&config);
+    let codes = codes_now(hours, &config);
     let due = mail_due(&config, started, MAILED.load(Ordering::Relaxed), every, opens) || (expecting && code_round_due(&config, started, MAILED.load(Ordering::Relaxed)));
     let mut mail = due.then(|| {
         MAILED.store(started, Ordering::Relaxed);
         TOLD.store(tells_mail, Ordering::Relaxed);
-        crate::spawn_named("steps", move || mail_round(exchanged, codes))
+        crate::spawn_named("steps", move || mail_round(hours, exchanged, codes))
     });
     // 6, begun now beside the mail: your availabilities' calendars, a token
     // check each, a pull and a rewrite only when one changed, at most every
@@ -847,13 +847,13 @@ fn step(reason: &str) -> serde_json::Value {
     // Expecting a call pressed on the notification: carried into the switch
     // and the calls' table first, and sent at once, the sync app not waited for.
     let pressed = reason == "calls";
-    let calls = if pressed { Some(crate::calls::step(true)) } else { None };
+    let calls = if pressed { Some(crate::calls::step(hours, true)) } else { None };
     // A press heard from this phone's own do-not-disturb (DndReceiver): sent at once too; and
     // a message's line for your computers (`phonemsgs`, the listener's "messages").
     // At the unlock, a code's round is not kept waiting for the sync app.
     let fetch_first = reason != "folder" && reason != "heard" && reason != "messages" && reason != "unlocked" && !pressed && (in_use || !asleep);
     rounds_wait();
-    let exchanged = crate::share::exchange_here(fetch_first);
+    let exchanged = crate::share::exchange_here(hours, fetch_first);
     // Notes, papers and letters as plain files on your server, where the sharing runs, when due (`plainsync`).
     let plain = crate::spawn_named("steps", crate::plainsync::background_step);
     // The exchange done: the mail round may tell what it fetched, what another device told now known,
@@ -865,21 +865,21 @@ fn step(reason: &str) -> serde_json::Value {
     crate::notices::withdraw_if_settled();
     // Your rules: what another device undid taken back here, what waits tried again, the
     // papers kept unchecked read where an antivirus can (`arrivals::settle_in_background`).
-    crate::arrivals::settle_in_background();
+    crate::arrivals::settle_in_background(hours);
     // Reachable, or someone on Always through, brought by this exchange: a round now, if it turned
     // due (review of phase 2, L4); its exchange is the one just done.
     if mail.is_none() {
         let config = load_config();
         let now = jiff::Timestamp::now().as_second();
-        let (tells_mail, tells) = tellable(&config);
+        let (tells_mail, tells) = tellable(hours, &config);
         if mail_due(&config, now, MAILED.load(Ordering::Relaxed), mail_every(asleep, tells, sioul_sync::filters::owes()), tells_mail && !TOLD.load(Ordering::Relaxed)) {
             MAILED.store(now, Ordering::Relaxed);
             TOLD.store(tells_mail, Ordering::Relaxed);
             let (done, said) = std::sync::mpsc::channel::<bool>();
             let _ = done.send(exchange_read(&exchanged));
             drop(done);
-            let codes = codes_now(&config);
-            mail = Some(crate::spawn_named("steps", move || mail_round(said, codes)));
+            let codes = codes_now(hours, &config);
+            mail = Some(crate::spawn_named("steps", move || mail_round(hours, said, codes)));
         }
     }
     // Whether anything came or went, for the next step's spacing (`spaced`).
@@ -891,7 +891,7 @@ fn step(reason: &str) -> serde_json::Value {
     if crate::texts::phone_step() || replied {
         news = true;
         rounds_wait();
-        rearm_after(crate::share::exchange_here(false));
+        rearm_after(crate::share::exchange_here(hours, false));
     }
     // The others' sealed notes and papers this phone waits for, fetched
     // from the server by their names beside the mail (`share::fetch_wanted_here`;
@@ -906,9 +906,9 @@ fn step(reason: &str) -> serde_json::Value {
     // October 2026, F9). Waited for before the answer, as the mail is.
     let look = crate::spawn_named("steps", crate::crypto::seal_clear_drafts);
     // The calls' table as your devices' news left it, and the notification's words for them.
-    let calls = calls.unwrap_or_else(|| crate::calls::step(false));
+    let calls = calls.unwrap_or_else(|| crate::calls::step(hours, false));
     // 2. Do-not-disturb: Sioul's own process asked when what it should ask changed.
-    let (signature, line) = crate::everywhere::wanted();
+    let (signature, line) = crate::everywhere::wanted(hours);
     if let Ok(mut poked) = POKED.lock()
         && (poked.0 != signature || poked.1 != line)
     {
@@ -916,7 +916,7 @@ fn step(reason: &str) -> serde_json::Value {
         *poked = (signature, line.clone());
     }
     // The notification's words shown now, before mail ends, which may take a while.
-    java("note", &note().to_string());
+    java("note", &note(hours).to_string());
     // 3. Mail, done: every account fetched and its batch told (no wait after it).
     if let Some(mail) = mail
         && mail.join().is_err()
@@ -964,7 +964,7 @@ fn step(reason: &str) -> serde_json::Value {
     };
     // The notification's words now (fixed: no step is asked to change them at a change of time).
     let now = jiff::Timestamp::now().as_second();
-    let note = note();
+    let note = note(hours);
     let mailed = MAILED.load(Ordering::Relaxed);
     let after = next_step(close, asleep, quiet);
     // Spaced looks (awake only) never past mail's next round: a round every quarter of an hour by day.
@@ -974,7 +974,7 @@ fn step(reason: &str) -> serde_json::Value {
     // later than the end of this time, so that its first round and "The Porch opens" come then,
     // not a step later (`mail_due`'s `opens`).
     let resting = !tells_mail && syncs;
-    let next = rest_cap(next, now, resting.then(|| crate::hours::mode_now().until.map(|until| until.timestamp().as_second())).flatten());
+    let next = rest_cap(next, now, resting.then(|| crate::hours::mode_now(hours).until.map(|until| until.timestamp().as_second())).flatten());
     // A code may be on its way: the next step within two minutes, while it may.
     let next = if code_expected(unlocked, now, expecting) { next.min(CODE_MAIL_EVERY) } else { next };
     let words = words();
@@ -1003,7 +1003,7 @@ fn step(reason: &str) -> serde_json::Value {
 pub unsafe extern "C" fn sioul_steps_step(reason: *const std::ffi::c_char) -> *mut std::ffi::c_char {
     // SAFETY: `reason` is not null here, and a C string valid for the call, as this function's contract says.
     let reason = if reason.is_null() { String::new() } else { unsafe { std::ffi::CStr::from_ptr(reason) }.to_string_lossy().to_string() };
-    let answer = std::panic::catch_unwind(|| step(&reason)).unwrap_or_else(|_| serde_json::json!({ "next": STEP_AWAKE }));
+    let answer = std::panic::catch_unwind(|| step(&hours, &reason)).unwrap_or_else(|_| serde_json::json!({ "next": STEP_AWAKE }));
     crate::alarms::handed(answer.to_string())
 }
 
@@ -1015,7 +1015,7 @@ pub unsafe extern "C" fn sioul_steps_step(reason: *const std::ffi::c_char) -> *m
 // SAFETY: no other symbol of the program has this name.
 #[unsafe(no_mangle)]
 pub extern "C" fn sioul_steps_note() -> *mut std::ffi::c_char {
-    let answer = std::panic::catch_unwind(|| note().to_string()).unwrap_or_default();
+    let answer = std::panic::catch_unwind(|| note(&hours).to_string()).unwrap_or_default();
     crate::alarms::handed(answer)
 }
 
@@ -1039,8 +1039,8 @@ pub extern "C" fn sioul_steps_in_service() {
 #[unsafe(no_mangle)]
 pub extern "C" fn sioul_dnd_apply() -> *mut std::ffi::c_char {
     let answer = std::panic::catch_unwind(|| {
-        crate::everywhere::apply();
-        crate::everywhere::moment().to_string()
+        crate::everywhere::apply(&hours);
+        crate::everywhere::moment(&hours).to_string()
     })
     .unwrap_or_default();
     crate::alarms::handed(answer)
@@ -1060,9 +1060,9 @@ pub unsafe extern "C" fn sioul_dnd_heard(json: *const std::ffi::c_char) -> *mut 
     let answer = std::panic::catch_unwind(|| {
         let asked: serde_json::Value = serde_json::from_str(&json).unwrap_or_default();
         if let Some(on) = asked["on"].as_bool() {
-            crate::everywhere::heard_from_system(on);
+            crate::everywhere::heard_from_system(&hours, on);
         }
-        crate::everywhere::moment().to_string()
+        crate::everywhere::moment(&hours).to_string()
     })
     .unwrap_or_default();
     crate::alarms::handed(answer)
@@ -1074,8 +1074,8 @@ pub unsafe extern "C" fn sioul_dnd_heard(json: *const std::ffi::c_char) -> *mut 
 #[unsafe(no_mangle)]
 pub extern "C" fn sioul_dnd_toggle() -> *mut std::ffi::c_char {
     let answer = std::panic::catch_unwind(|| {
-        crate::everywhere::toggle_here();
-        crate::everywhere::moment().to_string()
+        crate::everywhere::toggle_here(&hours);
+        crate::everywhere::moment(&hours).to_string()
     })
     .unwrap_or_default();
     crate::alarms::handed(answer)
@@ -1098,8 +1098,8 @@ pub unsafe extern "C" fn sioul_dnd_through(json: *const std::ffi::c_char) -> *mu
         let asked: serde_json::Value = serde_json::from_str(&json).unwrap_or_default();
         let minutes = asked["minutes"].as_i64().filter(|m| *m > 0);
         let pressed = asked["at"].as_i64().filter(|at| *at > 0).unwrap_or_else(|| jiff::Timestamp::now().as_millisecond());
-        crate::everywhere::through_pressed(asked["on"].as_bool().unwrap_or(false), minutes, pressed);
-        note().to_string()
+        crate::everywhere::through_pressed(&hours, asked["on"].as_bool().unwrap_or(false), minutes, pressed);
+        note(&hours).to_string()
     })
     .unwrap_or_default();
     crate::alarms::handed(answer)
@@ -1122,12 +1122,12 @@ fn rearm_after(exchanged: Option<Result<sioul_sync::share::Outcome, String>>) {
 /// the tile): sent at once by the background service, or, while it does not
 /// run, by this process itself (one exchange, the sync app not asked first).
 /// Nothing on a computer: the window sends its own.
-pub(crate) fn send_now() {
+pub(crate) fn send_now(hours: &crate::hours::Hours) {
     if !cfg!(target_os = "android") {
         return;
     }
     if java("heard", "{}")["stepped"] != true
-        && let Some(Err(e)) = crate::share::exchange_here(false)
+        && let Some(Err(e)) = crate::share::exchange_here(hours, false)
     {
         eprintln!("sioul: do-not-disturb: {e}");
     }
@@ -1578,7 +1578,7 @@ mod tests {
         }
         // The step reads them again after its pull, for its next (read from the source).
         let source = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/steps.rs")).unwrap();
-        let body = source.split("\nfn step(reason: &str)").nth(1).and_then(|rest| rest.split("\n}\n").next()).unwrap();
+        let body = source.split("\nfn step(&crate::hours::Hours::default(), reason: &str)").nth(1).and_then(|rest| rest.split("\n}\n").next()).unwrap();
         let (pull, again, next) = (body.find("exchange_here(fetch_first)").unwrap(), body.find("let close = keeps_close(asleep);").unwrap(), body.find("next_step(close, asleep, quiet)").unwrap());
         assert!(pull < again && again < next, "the next step from what this step's pull brought");
     }
@@ -1736,35 +1736,35 @@ mod tests {
         let evening = mode(sioul_core::areas::Time::Leisure, sioul_core::quiet::Reason::Evening);
         let people = sioul_core::everywhere::People::default_path();
         let _ = std::fs::remove_file(&people);
-        assert!(!tellable_in(&config, &evening, &now, false), "nothing could be told");
-        assert!(tellable_in(&config, &evening, &now, true), "the phone in hand: a code may be wanted");
-        assert!(!tellable_in(&config, &mode(sioul_core::areas::Time::Sleep, sioul_core::quiet::Reason::Sleep), &now, false), "asleep, put away");
-        assert!(tellable_in(&config, &mode(sioul_core::areas::Time::Sleep, sioul_core::quiet::Reason::Sleep), &now, true), "asleep, the phone in hand: a code may be wanted");
+        assert!(!tellable_in(&crate::hours::Hours::default(), &config, &evening, &now, false), "nothing could be told");
+        assert!(tellable_in(&crate::hours::Hours::default(), &config, &evening, &now, true), "the phone in hand: a code may be wanted");
+        assert!(!tellable_in(&crate::hours::Hours::default(), &config, &mode(sioul_core::areas::Time::Sleep, sioul_core::quiet::Reason::Sleep), &now, false), "asleep, put away");
+        assert!(tellable_in(&crate::hours::Hours::default(), &config, &mode(sioul_core::areas::Time::Sleep, sioul_core::quiet::Reason::Sleep), &now, true), "asleep, the phone in hand: a code may be wanted");
         let mut listed = sioul_core::everywhere::People::default();
         listed.add(sioul_core::everywhere::Person { name: "Lou".into(), emails: vec!["lou@example.org".into()], ..Default::default() }, None);
         listed.save(&people).unwrap();
-        assert!(tellable_in(&config, &evening, &now, false), "someone on Always through: told to any address");
+        assert!(tellable_in(&crate::hours::Hours::default(), &config, &evening, &now, false), "someone on Always through: told to any address");
         // New mail never told (its switch off, as an exception "New mail: never told" leaves it): nothing told, Always
         // through's neither, but a code is fetched for with the phone in hand, at work time as asleep.
         let mut silent = config.clone();
         silent.reminders.mail = false;
         let work = mode(sioul_core::areas::Time::Work, sioul_core::quiet::Reason::Working);
-        assert!(!tellable_in(&silent, &evening, &now, false), "no mail told");
-        assert!(!tellable_in(&silent, &work, &now, false), "work time, put away: nothing told");
+        assert!(!tellable_in(&crate::hours::Hours::default(), &silent, &evening, &now, false), "no mail told");
+        assert!(!tellable_in(&crate::hours::Hours::default(), &silent, &work, &now, false), "work time, put away: nothing told");
         for moment in [&evening, &work, &mode(sioul_core::areas::Time::Sleep, sioul_core::quiet::Reason::Sleep)] {
-            assert!(tellable_in(&silent, moment, &now, true), "the phone in hand: a code is fetched for");
-            assert!(mail_due(&silent, 10_000, 10_000 - MAIL_EVERY, mail_every(true, tellable_in(&silent, moment, &now, true), false), false), "and its round every quarter of an hour, at night too");
+            assert!(tellable_in(&crate::hours::Hours::default(), &silent, moment, &now, true), "the phone in hand: a code is fetched for");
+            assert!(mail_due(&silent, 10_000, 10_000 - MAIL_EVERY, mail_every(true, tellable_in(&crate::hours::Hours::default(), &silent, moment, &now, true), false), false), "and its round every quarter of an hour, at night too");
         }
         let _ = std::fs::remove_file(&people);
         // The step's order, read from its source: the settled notice taken away at every step,
         // outside the mail round; the batch held until the exchange.
         let source = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/steps.rs")).unwrap();
         let step = source.split("fn step(reason: &str)").nth(1).unwrap();
-        let exchange = step.find("crate::share::exchange_here(fetch_first)").unwrap();
+        let exchange = step.find("crate::share::exchange_here(&crate::hours::Hours::default(), fetch_first)").unwrap();
         assert!(step.find("crate::notices::withdraw_if_settled();").is_some_and(|at| at > exchange), "withdrawn after the exchange, each step");
         assert!(step.find("drop(exchanged_said);").is_some_and(|at| at > exchange), "the round told after the exchange");
         let round = source.split("fn mail_round(").nth(1).unwrap().split("\n}\n").next().unwrap();
-        let (held, fetched, waited, told) = (round.find("hold()").unwrap(), round.find("fetch_mail(").unwrap(), round.find("recv_timeout").unwrap(), round.find("close_now()").unwrap());
+        let (held, fetched, waited, told) = (round.find("hold()").unwrap(), round.find("fetch_mail(&crate::hours::Hours::default(), ").unwrap(), round.find("recv_timeout").unwrap(), round.find("close_now()").unwrap());
         // The drafts last, after the ledger's step, bounded well within the wake lock (re-review R2).
         let (ledger, drafts) = (round.find("background_step(").unwrap(), round.find("fetch::drafts(").unwrap());
         assert!(told < ledger && ledger < drafts && DRAFTS_AT_MOST <= std::time::Duration::from_secs(30));
@@ -1789,8 +1789,8 @@ mod tests {
         use sioul_core::quiet::Reason;
         for (time, reason) in [(Time::Sleep, Reason::Sleep), (Time::Sleep, Reason::Nap), (Time::Sleep, Reason::Paused), (Time::Leisure, Reason::Evening), (Time::Work, Reason::Working)] {
             let at = mode(time, reason);
-            assert!(!codes_in(&config, &at, &now, false), "{:?}, the phone put away: the code waits on the Porch", at.reason);
-            assert!(codes_in(&config, &at, &now, true), "{:?}, the phone in hand: told at once", at.reason);
+            assert!(!codes_in(&crate::hours::Hours::default(), &config, &at, &now, false), "{:?}, the phone put away: the code waits on the Porch", at.reason);
+            assert!(codes_in(&crate::hours::Hours::default(), &config, &at, &now, true), "{:?}, the phone in hand: told at once", at.reason);
         }
         // The round tells codes only through that gate.
         let source = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/steps.rs")).unwrap();
@@ -1856,7 +1856,7 @@ mod tests {
         // The round's ways to speak: each one a decision of the matrix, none new.
         let steps = code("src/steps.rs");
         let fetch = steps.split("fn fetch_mail(").nth(1).unwrap().split("\n}\n").next().unwrap();
-        let speaks = ["mailnote::arrived(", "mailnote::unfiltered(", "backend::notify_codes(", "arrivals::in_background(", "homecard::mail_came("];
+        let speaks = ["mailnote::arrived(", "mailnote::unfiltered(", "backend::notify_codes(&crate::hours::Hours::default(), ", "arrivals::in_background(&crate::hours::Hours::default(), ", "homecard::mail_came(&crate::hours::Hours::default(), "];
         for way in speaks {
             assert!(fetch.contains(way), "{way}");
         }
@@ -1875,7 +1875,7 @@ mod tests {
     #[test]
     fn the_step_renews_the_sorting_before_its_exchange() {
         let source = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/steps.rs")).unwrap();
-        let body = source.split("\nfn step(reason: &str)").nth(1).and_then(|rest| rest.split("\n}\n").next()).unwrap();
+        let body = source.split("\nfn step(&crate::hours::Hours::default(), reason: &str)").nth(1).and_then(|rest| rest.split("\n}\n").next()).unwrap();
         let (off, closed, renewed, exchange) = (body.find("if !config.dnd.background {").unwrap(), body.find("crate::sorting::close();").unwrap(), body.find("crate::sorting::renew(&SORTING, 0);").unwrap(), body.find("exchange_here(fetch_first)").unwrap());
         assert!(off < closed && closed < renewed && renewed < exchange, "given back when off; renewed before the exchange");
         let switch = source.split("pub(crate) fn set_background(").nth(1).unwrap().split("\n}\n").next().unwrap();

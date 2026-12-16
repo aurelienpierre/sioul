@@ -75,7 +75,7 @@ thread_local! {
 /// changed, for every process of this device: what can wait, waits (G18b),
 /// whichever process decides it (the window, the listener of other apps, a
 /// phone's background step, `sioul remind --watch`, the calls' table).
-pub(crate) fn dress(day: &mut DayView, tasks: &[Task]) {
+pub(crate) fn dress(hours: &crate::hours::Hours, day: &mut DayView, tasks: &[Task]) {
     #[cfg(test)]
     DRESSED.with(|n| n.set(n.get() + 1));
     dress_words(day, tasks);
@@ -84,7 +84,7 @@ pub(crate) fn dress(day: &mut DayView, tasks: &[Task]) {
     match slots.save(&sioul_core::attention::Slots::default_path()) {
         // Calls ring or go to voicemail in them too: the phone's table follows.
         Ok(true) => {
-            crate::spawn_named("capacity", || crate::calls::refresh(true));
+            crate::spawn_named("capacity", || crate::calls::refresh(hours, true));
         }
         Ok(false) => {}
         Err(e) => eprintln!("sioul: {e}"),

@@ -119,12 +119,12 @@ pub(crate) fn follow(qt: &QtThread, shared: &Arc<Shared>) {
     {
         *window = Some((qt.clone(), Arc::clone(shared)));
     }
-    post(Some((qt, shared)));
+    post(&shared.hours, Some((qt, shared)));
 }
 
 /// The note made again from the session on disk, and put up if it changed;
 /// one at a time, so that the one put up last is the latest. Returns it.
-fn post(window: Option<(&QtThread, &Arc<Shared>)>) -> Option<Note> {
+fn post(hours: &crate::hours::Hours, window: Option<(&QtThread, &Arc<Shared>)>) -> Option<Note> {
     let mut shown = SHOWN.lock().unwrap_or_else(PoisonError::into_inner);
     if shown.over {
         return None;
@@ -134,7 +134,7 @@ fn post(window: Option<(&QtThread, &Arc<Shared>)>) -> Option<Note> {
     let note = note_of(running.as_ref(), &title, Timestamp::now().as_second(), tr(), &sioul_core::zone::current());
     // At a time the matrix of what reaches you says "Not at all" for it (as usual, never), the
     // note is taken away until that time ends; the session runs on.
-    let note = note.filter(|_| crate::hours::comes(sioul_core::attention::Kind::Time));
+    let note = note.filter(|_| crate::hours::comes(hours, sioul_core::attention::Kind::Time));
     if shown.note.as_ref() != Some(&note) {
         put(&mut shown, note.as_ref(), window);
         shown.note = Some(note.clone());
@@ -209,7 +209,7 @@ fn put(_shown: &mut Shown, note: Option<&Note>, _window: Option<(&QtThread, &Arc
 fn pressed(qt: &QtThread, shared: &Arc<Shared>, key: &str) {
     if key != "default" {
         act(key, Some((qt, shared)));
-        post(Some((qt, shared)));
+        post(&shared.hours, Some((qt, shared)));
         return;
     }
     let Some(uid) = timelog::running().map(|r| r.task).filter(|t| !t.is_empty()) else { return };
@@ -264,7 +264,7 @@ pub unsafe extern "C" fn sioul_time_action(action: *const c_char) -> *mut c_char
     let answer = std::panic::catch_unwind(|| {
         let window = WINDOW.lock().ok().and_then(|w| w.clone());
         let window = window.as_ref().map(|(qt, shared)| (qt, shared));
-        pressed_then_sent(|| act(&action, window), || post(window), || drop(crate::share::exchange_here(false)), crate::calls::timer_changed)
+        pressed_then_sent(&hours, || act(&action, window), || post(&hours, window), || drop(crate::share::exchange_here(&hours, false)), crate::calls::timer_changed)
             .map(|note| crate::backend::json(&note))
             .unwrap_or_default()
     })
@@ -278,7 +278,7 @@ pub unsafe extern "C" fn sioul_time_action(action: *const c_char) -> *mut c_char
 /// A press's order (`sioul_time_action`): acted, the note put up at once,
 /// then the exchange, which may wait, then the note as it follows. The
 /// calls' table follows a change of the timer. Returns the last note.
-fn pressed_then_sent<N>(act: impl FnOnce() -> bool, mut post: impl FnMut() -> N, exchange: impl FnOnce(), timer_changed: impl FnOnce()) -> N {
+fn pressed_then_sent<N>(hours: &crate::hours::Hours, act: impl FnOnce() -> bool, mut post: impl FnMut() -> N, exchange: impl FnOnce(), timer_changed: impl FnOnce()) -> N {
     if act() {
         timer_changed();
     }
@@ -386,11 +386,11 @@ mod tests {
     #[test]
     fn a_press_shows_on_its_card_before_the_exchange() {
         let order = std::cell::RefCell::new(Vec::new());
-        let last = pressed_then_sent(|| { order.borrow_mut().push("act"); true }, || { order.borrow_mut().push("post"); order.borrow().len() }, || order.borrow_mut().push("exchange"), || order.borrow_mut().push("calls"));
+        let last = pressed_then_sent(&crate::hours::Hours::default(), || { order.borrow_mut().push("act"); true }, || { order.borrow_mut().push("post"); order.borrow().len() }, || order.borrow_mut().push("exchange"), || order.borrow_mut().push("calls"));
         assert_eq!(*order.borrow(), ["act", "calls", "post", "exchange", "post"]);
         assert_eq!(last, 5, "the note answered is the one put up after the exchange");
         order.borrow_mut().clear();
-        pressed_then_sent(|| { order.borrow_mut().push("act"); false }, || order.borrow_mut().push("post"), || order.borrow_mut().push("exchange"), || order.borrow_mut().push("calls"));
+        pressed_then_sent(&crate::hours::Hours::default(), || { order.borrow_mut().push("act"); false }, || order.borrow_mut().push("post"), || order.borrow_mut().push("exchange"), || order.borrow_mut().push("calls"));
         assert_eq!(*order.borrow(), ["act", "post", "exchange", "post"], "a press that changed nothing still shows the card as it is");
     }
 

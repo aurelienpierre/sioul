@@ -112,7 +112,7 @@ pub(crate) fn published_start() -> i64 {
 /// and into the folder when sharing is on. Never fails loudly: the doses of
 /// the others say what they cannot know when it is not written. Whether it
 /// went into the folder.
-fn write(change: impl FnOnce(&mut Entry)) -> bool {
+fn write(hours: &crate::hours::Hours, change: impl FnOnce(&mut Entry)) -> bool {
     let Some((id, vault)) = crate::share::vault() else { return false };
     let path = sioul_sync::devices::own_path(&sioul_core::config::state_dir());
     // Its doses said known only while their part travels: held under a newer
@@ -123,7 +123,7 @@ fn write(change: impl FnOnce(&mut Entry)) -> bool {
     // A phone's word on each computer's opening it read (none on a computer: `health::acknowledged_openings`).
     let acked = crate::health::acknowledged_openings();
     // Its own cells and the cells it acts on of each other device, read before the entry's lock.
-    let cells = crate::dispatch::said_in_entry();
+    let cells = crate::dispatch::said_in_entry(hours);
     // The parts it shares, for the others to show (Settings ▸ Devices); none while it does not share.
     let parts = if vault.is_some() { crate::share::parts_shared() } else { Vec::new() };
     // A phone's own number as Android gives it, asked before the entry's lock (`calls::own_number`).
@@ -222,22 +222,22 @@ fn write(change: impl FnOnce(&mut Entry)) -> bool {
 /// What this device's entry tells the others of the tables, written again
 /// when it changed (`spam::learns_level`): a training made a table here, the
 /// guard stopped one, "Train here" turned, a table came from elsewhere.
-pub(crate) fn learns_now() {
+pub(crate) fn learns_now(hours: &crate::hours::Hours) {
     let path = sioul_sync::devices::own_path(&sioul_core::config::state_dir());
     if sioul_sync::devices::own(&path).learns != crate::spam::learns_level() {
-        let _ = write(|_| {});
+        let _ = write(hours, |_| {});
     }
 }
 
 /// This device's lists moved (`sioul_core::storage`): its entry says so now (`Entry::storage`).
-pub(crate) fn storage_now() {
-    let _ = write(|_| {});
+pub(crate) fn storage_now(hours: &crate::hours::Hours) {
+    let _ = write(hours, |_| {});
 }
 
 /// This device's kind changed (Settings ▸ This device): its entry says so
 /// now, for the others to name it (`Entry::form`).
-pub(crate) fn form_changed() {
-    let _ = write(|_| {});
+pub(crate) fn form_changed(hours: &crate::hours::Hours) {
+    let _ = write(hours, |_| {});
 }
 
 /// What this device shares may have changed (a part switched, the notes
@@ -250,20 +250,20 @@ pub(crate) fn form_changed() {
 /// brought by the sharing, the hours, another device's entry learned): its
 /// entry says it now when it differs from what it last said; nothing
 /// written otherwise. Every exchange says it too (`write`).
-pub(crate) fn cells_now() {
+pub(crate) fn cells_now(hours: &crate::hours::Hours) {
     let Some((_, Some(_))) = crate::share::vault() else { return };
     let said = sioul_sync::devices::own(&sioul_sync::devices::own_path(&sioul_core::config::state_dir()));
-    if (said.cells, said.known) != crate::dispatch::said_in_entry() {
-        let _ = write(|_| {});
+    if (said.cells, said.known) != crate::dispatch::said_in_entry(hours) {
+        let _ = write(hours, |_| {});
     }
 }
 
 /// What this device's entry says of its parts (`parts_now`'s comment below).
-pub(crate) fn parts_now() {
+pub(crate) fn parts_now(hours: &crate::hours::Hours) {
     let Some((_, Some(_))) = crate::share::vault() else { return };
     let said = sioul_sync::devices::own(&sioul_sync::devices::own_path(&sioul_core::config::state_dir())).parts;
     if said.as_deref() != Some(crate::share::parts_shared().as_slice()) {
-        let _ = write(|_| {});
+        let _ = write(hours, |_| {});
     }
 }
 
@@ -297,32 +297,32 @@ pub(crate) fn here() -> Here {
 /// The window opened, or a phone's Sioul back on the screen: up. Found up
 /// already (the last session ended without closing: a crash), what it left
 /// is owed an export before the next close.
-pub(crate) fn window_opened() {
+pub(crate) fn window_opened(hours: &crate::hours::Hours) {
     let mut open = sessions();
     open.window = true;
-    raise_opened();
+    raise_opened(hours);
     // With no sharing set up, a leg may be a step's time: said for `sioul mcp` (part 7).
     let _ = crate::share::legs_offered();
 }
 
 /// Up, said; a session found up already owes an export. A computer says
 /// too whether someone is at it (`active_here`).
-fn raise() {
-    raise_with(false);
+fn raise(hours: &crate::hours::Hours) {
+    raise_with(hours, false);
 }
 
 /// Up as Sioul's window comes on the screen: the day said among the days
 /// of use too (`Entry::days`), which choose the device that rings your
 /// alarms (`sioul_sync::ringer`).
-fn raise_opened() {
-    raise_with(true);
+fn raise_opened(hours: &crate::hours::Hours) {
+    raise_with(hours, true);
 }
 
-fn raise_with(opened: bool) {
+fn raise_with(hours: &crate::hours::Hours, opened: bool) {
     let active = active_here();
     let today = sioul_core::zone::now().date();
     // Not written into the folder: no opening of this process said there yet.
-    if !write(|entry| {
+    if !write(hours, |entry| {
         if entry.working {
             recorded();
         }
@@ -339,11 +339,11 @@ fn raise_with(opened: bool) {
 /// The alarms this device rings as the one chosen (`sioul_sync::ringer::claims`),
 /// said in its entry when they changed, for your other devices to show them
 /// silently: nothing written while sharing is off or they are the same.
-pub(crate) fn claim_rings(rings: Vec<i64>) {
+pub(crate) fn claim_rings(hours: &crate::hours::Hours, rings: Vec<i64>) {
     let Some((_, Some(_))) = crate::share::vault() else { return };
     let said = sioul_sync::devices::own(&sioul_sync::devices::own_path(&sioul_core::config::state_dir()));
     if said.rings != rings {
-        let _ = write(|entry| entry.rings = rings);
+        let _ = write(hours, |entry| entry.rings = rings);
     }
 }
 
@@ -351,8 +351,8 @@ pub(crate) fn claim_rings(rings: Vec<i64>) {
 /// machine frozen): a new opening, as a start, so that every phone's word on
 /// it is asked anew before it is a dose's first (`health::tick`; the seventh
 /// review's C1).
-pub(crate) fn resumed() {
-    raise();
+pub(crate) fn resumed(hours: &crate::hours::Hours) {
+    raise(hours);
 }
 
 /// When a press was last made in Sioul on this computer: in its window, or
@@ -452,12 +452,12 @@ fn active_of(phone: bool, reading: Option<(sioul_sync::power::Session, std::time
 /// Down, said, the last step of a session, once all it recorded went out;
 /// else it stays up, and the others say what they cannot know until the
 /// next session's export.
-fn lower() -> bool {
+fn lower(hours: &crate::hours::Hours) -> bool {
     if !may_lower(all_out(), crate::share::holds_doses()) {
         eprintln!("sioul: devices: what was recorded here has not gone out; this device stays up");
         return false;
     }
-    write(|entry| entry.close(now()));
+    write(hours, |entry| entry.close(now()));
     true
 }
 
@@ -478,14 +478,14 @@ fn may_lower(all_out: bool, held: bool) -> bool {
 /// The window's session ended, its final export done (`share::closing`):
 /// down, unless a receiver is still at work, or `ended` says it is not over
 /// after all (a phone's Sioul brought back meanwhile).
-pub(crate) fn window_closed(ended: impl Fn() -> bool) {
+pub(crate) fn window_closed(hours: &crate::hours::Hours, ended: impl Fn() -> bool) {
     let mut open = sessions();
     if !ended() {
         return;
     }
     open.window = false;
     if open.receivers == 0 {
-        lower();
+        lower(hours);
     }
 }
 
@@ -494,11 +494,11 @@ pub(crate) fn window_closed(ended: impl Fn() -> bool) {
 /// leaves the others in doubt rather than sure; down after, then the sync app
 /// asked to carry it (`share::nudge_carriers`): the lowered entry goes up,
 /// not the raised one.
-pub(crate) fn receiver<T>(work: impl FnOnce() -> T) -> T {
+pub(crate) fn receiver<T>(hours: &crate::hours::Hours, work: impl FnOnce() -> T) -> T {
     {
         let mut open = sessions();
         if !open.window && open.receivers == 0 {
-            raise();
+            raise(hours);
         }
         open.receivers += 1;
     }
@@ -506,7 +506,7 @@ pub(crate) fn receiver<T>(work: impl FnOnce() -> T) -> T {
     let lowered = {
         let mut open = sessions();
         open.receivers = open.receivers.saturating_sub(1);
-        !open.window && open.receivers == 0 && lower()
+        !open.window && open.receivers == 0 && lower(hours)
     };
     if lowered {
         crate::share::nudge_carriers();
@@ -525,7 +525,7 @@ pub(crate) fn in_receiver() -> bool {
 /// The first export of a session is carried at once (a phone's sync app
 /// asked to look): the others see this device in use with fresh news, not
 /// with what it last shared before it was put away.
-pub(crate) fn exported(outcome: &sioul_sync::share::Outcome) {
+pub(crate) fn exported(hours: &crate::hours::Hours, outcome: &sioul_sync::share::Outcome) {
     if outcome.looked <= 0 {
         return;
     }
@@ -534,7 +534,7 @@ pub(crate) fn exported(outcome: &sioul_sync::share::Outcome) {
     // the same cadence either way): while you sleep, a phone steps slower when nobody is.
     let active = active_here();
     let first = std::sync::atomic::AtomicBool::new(false);
-    write(|entry| {
+    write(hours, |entry| {
         first.store(entry.working && entry.exported < entry.started, std::sync::atomic::Ordering::Relaxed);
         entry.exported(outcome.looked, outcome.wrote, now());
         entry.active = active;
@@ -548,16 +548,16 @@ pub(crate) fn exported(outcome: &sioul_sync::share::Outcome) {
 /// lost), as you said when it joined (`join::replace`): written into its
 /// entry, sealed, for every device to read (`Entry::replaces`), what that
 /// one last said with it. Whether it went into the folder.
-pub(crate) fn replace(replaced: sioul_sync::devices::Replaced) -> bool {
-    write(|entry| {
+pub(crate) fn replace(hours: &crate::hours::Hours, replaced: sioul_sync::devices::Replaced) -> bool {
+    write(hours, |entry| {
         entry.replaces.retain(|r| r.id != replaced.id);
         entry.replaces.push(replaced);
     })
 }
 
 /// Sharing stopped here: down, and said to count no more.
-pub(crate) fn left() {
-    write(|entry| {
+pub(crate) fn left(hours: &crate::hours::Hours) {
+    write(hours, |entry| {
         entry.close(now());
         entry.left = true;
     });

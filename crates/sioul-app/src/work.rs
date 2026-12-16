@@ -274,7 +274,7 @@ fn settings(weather: Weather, situation: &sioul_core::quiet::Situation, loaded: 
         pins,
         needs: &needs,
         days: crate::health::days(),
-        hour_blocks: crate::hours::blocks(&now),
+        hour_blocks: crate::hours::blocks(&shared.hours, &now),
         weather,
         situation,
         projects: &loaded.projects,
@@ -352,7 +352,7 @@ fn others_shown(tasks: &[Task], lists_off: &BTreeSet<String>, others: Others, ho
 /// The tasks made on the page, each with the line its row says while the
 /// hours hide it: when it comes back, from the hours of the coming week
 /// (`quiet::back_for`); none made, nothing read.
-fn fresh_lines(tasks: &[Task], quiet: Option<&sioul_core::quiet::QuietTasks>) -> BTreeMap<String, String> {
+fn fresh_lines(hours: &crate::hours::Hours, tasks: &[Task], quiet: Option<&sioul_core::quiet::QuietTasks>) -> BTreeMap<String, String> {
     let fresh: Vec<String> = FRESH.lock().map(|f| f.iter().cloned().collect()).unwrap_or_default();
     if fresh.is_empty() {
         return BTreeMap::new();
@@ -364,7 +364,7 @@ fn fresh_lines(tasks: &[Task], quiet: Option<&sioul_core::quiet::QuietTasks>) ->
             let config = load_config();
             let overrides = sioul_core::quiet::Overrides::load(&sioul_core::quiet::Overrides::default_path());
             let horizon = now.checked_add(jiff::Span::new().days(7)).unwrap_or_else(|_| now.clone());
-            sioul_core::quiet::frames(&config.week_hours(), &sioul_core::vacations::DaysOff::of(&config), &overrides, &crate::hours::blocks(&now), &config.porch_windows(), &now, &horizon, &[], 400)
+            sioul_core::quiet::frames(&config.week_hours(), &sioul_core::vacations::DaysOff::of(&config), &overrides, &crate::hours::blocks(hours, &now), &config.porch_windows(), &now, &horizon, &[], 400)
         }
         _ => Vec::new(),
     };
@@ -388,12 +388,12 @@ fn fresh_lines(tasks: &[Task], quiet: Option<&sioul_core::quiet::QuietTasks>) ->
 
 /// The moment, for the task pages: quiet or not, offices open or not (each
 /// task's office by its card's hours, when it has some).
-pub(crate) fn situation(loaded: &Loaded) -> sioul_core::quiet::Situation {
+pub(crate) fn situation(hours: &crate::hours::Hours, loaded: &Loaded) -> sioul_core::quiet::Situation {
     let overrides = sioul_core::quiet::Overrides::load(&sioul_core::quiet::Overrides::default_path());
     let now = sioul_core::zone::now();
     let cards = sioul_core::opening::Cards::of(&loaded.contacts);
     // On this device: the task pages keep what comes forward on it (`Situation::on`).
-    sioul_core::quiet::Situation::now(&load_config(), &overrides, &crate::hours::blocks(&now), &now, tr(), &loaded.projects, &cards).on(&crate::dispatch::lines())
+    sioul_core::quiet::Situation::now(&load_config(), &overrides, &crate::hours::blocks(hours, &now), &now, tr(), &loaded.projects, &cards).on(&crate::dispatch::lines())
 }
 
 /// The plan, and what it needs, from what was read.
@@ -427,7 +427,7 @@ impl Desk {
         let sessions = timelog::sessions();
         let spent = timelog::spent(&sessions, 0, i64::MAX);
         let stopped = sessions.iter().filter(|s| !s.note.is_empty()).map(|s| (s.task.clone(), s.note.clone())).collect();
-        let situation = situation(&loaded);
+        let situation = situation(&shared.hours, &loaded);
         // The plan's one read of the calendars (`read`), kept as read; the plan leaves out what waits for Undo.
         let midnight = date.to_zoned(now.time_zone().clone()).map_or(0, |z| z.timestamp().as_second());
         let read = Arc::new(sioul_core::agenda::occurrences(midnight, midnight + sioul_core::plan::HORIZON_DAYS * 86_400));
@@ -1182,7 +1182,7 @@ fn replan_now(qt: &QtThread, shared: &Arc<Shared>) {
         // The one agenda filter of every view (several agendas): a list it leaves out now is in no view here.
         let agendas = crate::agenda::filter_now();
         // Now and the day are yours alone: theirs, asked, show in the full views only.
-        let page_filter = Filter { project: state.project.clone(), quiet: desk.filter.quiet.clone(), fresh: fresh_lines(&desk.loaded.tasks, desk.filter.quiet.as_ref()), lists_off: agendas.hidden(), others: Others::Left, ..state.filter.clone() };
+        let page_filter = Filter { project: state.project.clone(), quiet: desk.filter.quiet.clone(), fresh: fresh_lines(&shared.hours, &desk.loaded.tasks, desk.filter.quiet.as_ref()), lists_off: agendas.hidden(), others: Others::Left, ..state.filter.clone() };
         let cx = desk.context_with(&page_filter);
         // The full views show every task, work, admin and leisure, whatever the hour, as the
         // unified mailbox does: the hours shape Now alone (8 November 2026). What you said
@@ -1220,7 +1220,7 @@ fn replan_now(qt: &QtThread, shared: &Arc<Shared>) {
             first_step: first.0,
             first_step_task: first.1,
             budget: desk.next_budget(),
-            free: crate::pauses::offers(&desk.loaded.tasks, desk.filter.quiet.as_ref(), crate::hours::mode_now().free()),
+            free: crate::pauses::offers(&desk.loaded.tasks, desk.filter.quiet.as_ref(), crate::hours::mode_now(&shared.hours).free()),
             agendas: agendas.shown(true),
             agendas_full: agendas.shown_as(true, true),
             steady: load_config().planning.steady(),
@@ -1309,7 +1309,7 @@ fn replan_now(qt: &QtThread, shared: &Arc<Shared>) {
             show_work(&qt, &shared);
         }
         // The phone's home screen card: the next step as each coming time will have it (homecard.rs).
-        crate::homecard::plan_seen(&desk.loaded, &desk.plan, &desk.today, &desk.spent, &desk.stopped);
+        crate::homecard::plan_seen(&shared.hours, &desk.loaded, &desk.plan, &desk.today, &desk.spent, &desk.stopped);
         let upkept_in = blocks_in + upkeeping.elapsed();
         // Published: the agenda draws from it (a re-plan asked meanwhile sets it again).
         due.published();
@@ -1442,7 +1442,7 @@ pub(crate) fn closing(shared: &Shared) -> Closed {
     let today = Today::load(&Today::default_path(), date);
     let sessions = timelog::sessions();
     let spent = timelog::spent(&sessions, 0, i64::MAX);
-    let mut situation = situation(&loaded);
+    let mut situation = situation(&shared.hours, &loaded);
     // The calendars read once for both plans, what waits for Undo left out (`Desk::new`).
     let midnight = date.to_zoned(now.time_zone().clone()).map_or(0, |z| z.timestamp().as_second());
     let (removed, skipped) = mail::hidden_pim(shared);
@@ -2910,7 +2910,7 @@ pub(crate) fn focus_start(qt: &QtThread, shared: &Arc<Shared>, uid: &str, minute
     }
     focus_said(qt, shared);
     // A busy task is busy while its timer runs: the phone's calls' table again.
-    crate::calls::timer_changed();
+    crate::calls::timer_changed(&shared.hours);
     // Started, it is in the "Started" column; a task that cannot be changed (a list shared
     // read only) is timed all the same, and left as it is.
     if find(shared, uid).is_ok_and(|t| t.status == Status::NeedsAction && !t.read_only)
@@ -2959,7 +2959,7 @@ pub(crate) fn focus_stop(qt: &QtThread, shared: &Arc<Shared>, done: bool, note: 
             return e;
         }
     };
-    crate::calls::timer_changed();
+    crate::calls::timer_changed(&shared.hours);
     let mut args = tr().counted(session.minutes as usize);
     args.set("minutes", session.minutes.to_string());
     let kept = tr().text("focus-stopped", Some(&args));
@@ -5287,7 +5287,7 @@ mod tests {
         let at = |what: &str| body.find(what).unwrap_or_else(|| panic!("{what} not in replan_now"));
         assert!(at("crate::blocks::upkeep(") < at("let tasks_json ="), "the blocks set right before the views");
         assert!(at("publish(PlanShown") < at("set_tasks("), "the plan published before the window hears");
-        for upkeep in ["moves::module_upkeep(", "children::upkeep(", "supplies::upkeep(", "mirrors::plan_seen(", "availability_upkeep(", "pairs::module_closing(", "homecard::plan_seen("] {
+        for upkeep in ["moves::module_upkeep(", "children::upkeep(", "supplies::upkeep(", "mirrors::plan_seen(", "availability_upkeep(", "pairs::module_closing(", "homecard::plan_seen(&crate::hours::Hours::default(), "] {
             assert!(at("set_tasks(") < at(upkeep), "{upkeep}: after the tasks are sent");
             assert!(at(upkeep) < at("due.published();"), "{upkeep}: before the re-plan stops being due, as the agenda waits for it");
         }

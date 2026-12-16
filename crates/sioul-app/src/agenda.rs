@@ -1181,7 +1181,7 @@ fn overlaps_now(shared: &Shared) -> String {
     let zone = sioul_core::zone::current();
     let reach = midnight(sioul_core::zone::now().date(), &zone);
     let (removed, skipped) = mail::hidden_pim(shared);
-    pim::overlaps_of(&pim::without_waiting(read_between(reach, reach + 14 * 86_400, &zone), &removed, &skipped))
+    pim::overlaps_of(&shared.hours, &pim::without_waiting(read_between(reach, reach + 14 * 86_400, &zone), &removed, &skipped))
 }
 
 /// The days the page asks for (`pim::PimState`: from, how many, what comes
@@ -1459,7 +1459,7 @@ fn made(shared: &Shared) -> (String, std::time::Duration) {
         bars: spans.bars.clone(),
         bars_more: spans.bars_more.clone(),
         filter: if steps_drawn { filter.shown_with_lists(by_hand) } else { filter.shown_as(false, by_hand) },
-        steps_areas: drawn.then(|| steps_filter(steps_ticked, &crate::hours::mode_at(&now))),
+        steps_areas: drawn.then(|| steps_filter(steps_ticked, &crate::hours::mode_at(&shared.hours, &now))),
         hidden: filtered.clone(),
     };
     (json(&shown), read)
@@ -3328,7 +3328,7 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn health_s_list_and_the_agenda_give_lunch_one_time() {
+    fn health_s_list_and_the_agenda_give_lunch_one_time(hours: &crate::hours::Hours) {
         let _health_tests = crate::health::health_files_held();
         sioul_core::config::stand_ins_only();
         work::forget_plan();
@@ -3362,7 +3362,7 @@ pub(crate) mod tests {
         let days_file = sioul_core::needs::Days::default_path();
         let before = std::fs::read(&days_file).ok();
         let asked = serde_json::json!({ "date": yesterday.to_string(), "key": "meal:1", "action": "move", "from": "14:00", "to": "14:30" }).to_string();
-        assert_eq!(crate::health::change_need(&asked), tr().text("need-past", None));
+        assert_eq!(crate::health::change_need(hours, &asked), tr().text("need-past", None));
         assert_eq!(std::fs::read(&days_file).ok(), before, "nothing written for a day gone by");
         let _ = std::fs::remove_file(&health);
     }

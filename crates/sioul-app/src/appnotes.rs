@@ -164,15 +164,15 @@ fn blocked_sender(kind: &Kind, senders: &Senders, always: &People, config: &Conf
 
 /// Reachable's end, for the listener's question (`Ask::reachable`, Unix
 /// seconds): while it lasts, everyone not blocked comes at once (part 3).
-fn reachable_until() -> Option<i64> {
-    crate::everywhere::reachable().map(|r| r.until.unwrap_or(i64::MAX))
+fn reachable_until(hours: &crate::hours::Hours) -> Option<i64> {
+    crate::everywhere::reachable(hours).map(|r| r.until.unwrap_or(i64::MAX))
 }
 
 /// "Let everything through"'s end, for the listener's question (`Ask::through`,
 /// Unix seconds; `i64::MAX` until you stop it): while it lasts, everything
 /// comes at once, a pause's hold included (docs/do-not-disturb.md).
-fn through_until() -> Option<i64> {
-    crate::everywhere::reachable().filter(|r| r.all).map(|r| r.until.unwrap_or(i64::MAX))
+fn through_until(hours: &crate::hours::Hours) -> Option<i64> {
+    crate::everywhere::reachable(hours).filter(|r| r.all).map(|r| r.until.unwrap_or(i64::MAX))
 }
 
 /// The why of a text gathered because its number is one ARCEP keeps for
@@ -235,8 +235,8 @@ fn account_of<'a>(accounts: &'a [sioul_core::config::Account], to: &str) -> Opti
 /// Do-not-disturb's switch or a busy stretch, holding now: when it ends,
 /// when that is known (a layer of the matrix), and which of them holds (for
 /// the log).
-fn gate() -> Option<Gated> {
-    crate::everywhere::gated()
+fn gate(hours: &crate::hours::Hours) -> Option<Gated> {
+    crate::everywhere::gated(hours)
 }
 
 /// One notification decided (`AppNotes.decide`): {"hold": milliseconds (0:
@@ -251,12 +251,12 @@ fn gate() -> Option<Gated> {
 /// Only for the apps you send to your computers, while that part of the
 /// sharing is on, its messages also go, sealed (`phonemsgs::note`; "shared":
 /// a line was written, Java asks for a step soon).
-fn decide(json: &str) -> String {
-    decide_at(json, &sioul_core::zone::now())
+fn decide(hours: &crate::hours::Hours, json: &str) -> String {
+    decide_at(hours, json, &sioul_core::zone::now())
 }
 
 /// `decide` at `now` (the tests' fixed clock).
-fn decide_at(json: &str, now: &Zoned) -> String {
+fn decide_at(hours: &crate::hours::Hours, json: &str, now: &Zoned) -> String {
     let Ok(posted) = serde_json::from_str::<Posted>(json) else { return "null".into() };
     let config = load_config();
     // What reaches you when (Settings ▸ What reaches you); people's messages worked out once from it (A2).
@@ -265,7 +265,7 @@ fn decide_at(json: &str, now: &Zoned) -> String {
     let kind = appnotes::classify(&posted, &choices, &sioul_core::words::Words::of(&config));
     let now = now.clone();
     let stamp = now.timestamp().as_second();
-    let gate = gate();
+    let gate = gate(hours);
     let senders = Senders::load(&config);
     let always = People::load(&People::default_path());
     // A code from someone you blocked is held as their every text is, whatever it says, a copy Android
@@ -307,7 +307,7 @@ fn decide_at(json: &str, now: &Zoned) -> String {
     let live = live(&config, &now);
     let gathered = config.reminders.gathered_times();
     // Today's slots of time for you, as the window wrote them; where they begin and end.
-    let slots = crate::hours::slots();
+    let slots = crate::hours::slots(hours);
     let slot = |at: &Zoned| slots.at(at);
     let also = slots.edges();
     // Free time's "Nothing at all".
@@ -318,8 +318,8 @@ fn decide_at(json: &str, now: &Zoned) -> String {
         _ => String::new(),
     };
     let sources = sioul_core::attention::source_rows_with(&posted.package, &conversation, &persons);
-    let reachable = reachable_until();
-    let through = through_until();
+    let reachable = reachable_until(hours);
+    let through = through_until(hours);
     // Android silences it now (Sioul's mode or yours): a text whose cell says ◑ comes, without a sound (decision 13).
     let silenced = posted.intercepted;
     let ask = Ask { now: &now, clock: &live, attention: &attention, gathered: &gathered, area, gate: gate.map(|g| Gate { until: g.until }), slot_at: &slot, nothing, also: &also, sources: &sources, reachable, through, silenced, circle };
@@ -343,7 +343,7 @@ fn decide_at(json: &str, now: &Zoned) -> String {
     let (decision, released, returning, quiet, people, waited) = sioul_core::filelock::with_lock_or_unlocked(&path, || {
         let mut ledger = Ledger::load(&path);
         let returning = ledger.returning(&hash, stamp);
-        let mut decision = appnotes::decide(&kind, who, admitted, &choices, &ask);
+        let mut decision = appnotes::decide(hours, &kind, who, admitted, &choices, &ask);
         // A later text never takes a still valid code out of the shade: its notification is let through as the
         // code's was; nothing more is told (it is no code itself). Never for what is held for good (the blocked).
         if earlier_code && decision.until.is_some() && decision.why != Why::Never {
@@ -812,12 +812,12 @@ fn look_at(asked: &Value, now: &Zoned) -> String {
 /// listener writes in the phone's log (`log_line`). Marks of notifications
 /// Android no longer holds (their app took them away, or they came back
 /// unseen) are let go.
-fn review(json: &str) -> String {
-    review_at(json, &sioul_core::zone::now())
+fn review(hours: &crate::hours::Hours, json: &str) -> String {
+    review_at(hours, json, &sioul_core::zone::now())
 }
 
 /// `review` at `now` (the tests' fixed clock).
-fn review_at(json: &str, now: &Zoned) -> String {
+fn review_at(hours: &crate::hours::Hours, json: &str, now: &Zoned) -> String {
     let asked: Value = serde_json::from_str(json).unwrap_or(Value::Null);
     let keys: Vec<String> = asked["snoozed"].as_array().map(|a| a.iter().filter_map(|k| k.as_str().map(str::to_string)).collect()).unwrap_or_default();
     // Why the review runs, as Java says it ("files", "connected"): a word of its own, never a name.
@@ -833,16 +833,16 @@ fn review_at(json: &str, now: &Zoned) -> String {
     let choices = settled_choices(&attention, true);
     let now = now.clone();
     let stamp = now.timestamp().as_second();
-    let gate = gate();
+    let gate = gate(hours);
     let live = live(&config, &now);
     let gathered = config.reminders.gathered_times();
-    let slots = crate::hours::slots();
+    let slots = crate::hours::slots(hours);
     let slot = |at: &Zoned| slots.at(at);
     let also = slots.edges();
     let nothing = sioul_core::pause::nothing_now(&sioul_core::quiet::Overrides::load(&sioul_core::quiet::Overrides::default_path()), &config.free_time);
     // A conversation answered from a computer in the last twenty minutes: what Sioul holds of it comes now, but in a pause (`replies`).
-    let reachable = reachable_until();
-    let through = through_until();
+    let reachable = reachable_until(hours);
+    let through = through_until(hours);
     // "Let everything through" lifts a pause's hold too: what was held comes now.
     let paused = live.clock.mode(&now).paused() && through.is_none();
     // A release asked since the last one applied (Reachable pressed on any device, or "Let what your phone
@@ -912,7 +912,7 @@ fn review_at(json: &str, now: &Zoned) -> String {
         }
         (again, quiet, counted, ahead.len())
     });
-    let event = if reason.is_empty() { "review".to_string() } else { format!("review ({reason})") };
+    let event = if reason.is_empty() { "review".to_string() } else { format!("review (hours, {reason})") };
     let columns = column_words(&columns_now(&live, &now, slot(&now), gate.is_some()), nothing && live.clock.mode(&now).free(), gate.as_ref());
     let mut line = log_line(&event, &counted, &columns.iter().map(String::as_str).collect::<Vec<_>>(), &now);
     // A device's release stamp more than a day ahead of this phone's clock: passed over, said once (F3).
@@ -1138,7 +1138,7 @@ fn log_line(event: &str, counted: &[Counted], columns: &[&str], now: &Zoned) -> 
 pub unsafe extern "C" fn sioul_appnotes_decide(json: *const c_char) -> *mut c_char {
     // SAFETY: `json` is null or a C string valid for the call, as this function's contract says.
     let json = unsafe { crate::alarms::key_of(json) };
-    let answer = std::panic::catch_unwind(|| decide(&json)).unwrap_or_else(|_| "null".to_string());
+    let answer = std::panic::catch_unwind(|| decide(&hours, &json)).unwrap_or_else(|_| "null".to_string());
     crate::alarms::handed(answer)
 }
 
@@ -1151,7 +1151,7 @@ pub unsafe extern "C" fn sioul_appnotes_decide(json: *const c_char) -> *mut c_ch
 pub unsafe extern "C" fn sioul_appnotes_review(json: *const c_char) -> *mut c_char {
     // SAFETY: `json` is null or a C string valid for the call, as this function's contract says.
     let json = unsafe { crate::alarms::key_of(json) };
-    let answer = std::panic::catch_unwind(|| review(&json)).unwrap_or_else(|_| "null".to_string());
+    let answer = std::panic::catch_unwind(|| review(&hours, &json)).unwrap_or_else(|_| "null".to_string());
     crate::alarms::handed(answer)
 }
 
@@ -1276,13 +1276,13 @@ fn talk_then(held: &appnotes::Held, now: &sioul_core::attention::Now) -> (String
 /// row when a card or a number knows them (their card's first), else on the
 /// conversation's: under do-not-disturb, that layer; during work, Work and
 /// Admin together; else the time now. Said in a sentence.
-pub(crate) fn let_talk_then(key: &str) -> String {
+pub(crate) fn let_talk_then(hours: &crate::hours::Hours, key: &str) -> String {
     let path = Ledger::default_path();
     let ledger = Ledger::load(&path);
     // The newest of it still held (review of part 6, F5).
     let stamp = jiff::Timestamp::now().as_second();
     let Some(held) = ledger.held.values().filter(|h| h.conversation == key && h.until > stamp).max_by_key(|h| h.since) else { return String::new() };
-    let (id, columns) = talk_then(held, &crate::hours::attention_here());
+    let (id, columns) = talk_then(held, &crate::hours::attention_here(hours));
     let words: Vec<String> = columns.iter().map(|c| c.id().to_string()).collect();
     if let Err(e) = sioul_core::attention::apply_change(&crate::backend::config_path(), &format!("attention.{id}"), None, &sioul_core::config::SettingValue::Texts(words)) {
         return e;
@@ -1742,20 +1742,20 @@ mod tests {
             v["snooze"].as_array().unwrap().iter().filter(|s| s["ms"].as_i64() == Some(1000)).map(|s| s["key"].as_str().unwrap().to_string()).collect()
         };
         let all = json!({ "snoozed": [PEOPLE, SHOP_KEY], "reason": "files" }).to_string();
-        assert!(released(&review(&all)).is_empty(), "nothing let through during the pause");
+        assert!(released(&review(&crate::hours::Hours::default(), &all)).is_empty(), "nothing let through during the pause");
         assert!(Ledger::load(&Ledger::default_path()).released_by.is_empty(), "the stamp waits");
         // The shop's notification back at its time during the pause: held, never "released".
         let mut ledger = Ledger::load(&Ledger::default_path());
         ledger.held.get_mut(&appnotes::key_hash(SHOP_KEY)).unwrap().until = stamp;
         ledger.save(&Ledger::default_path()).unwrap();
-        let back: serde_json::Value = serde_json::from_str(&decide(SHOP)).unwrap();
+        let back: serde_json::Value = serde_json::from_str(&decide(&crate::hours::Hours::default(), SHOP)).unwrap();
         assert_ne!(back["why"], "released", "{back}");
         // The pause over: what was held before the press comes, once, the shop's too, though
         // it came back and was held again meanwhile (it was first held before the press).
         overrides.paused_ended = Some(stamp);
         overrides.save(&sioul_core::quiet::Overrides::default_path()).unwrap();
-        assert_eq!(released(&review(&all)), vec![PEOPLE.to_string(), SHOP_KEY.to_string()]);
-        assert!(released(&review(&all)).is_empty(), "once");
+        assert_eq!(released(&review(&crate::hours::Hours::default(), &all)), vec![PEOPLE.to_string(), SHOP_KEY.to_string()]);
+        assert!(released(&review(&crate::hours::Hours::default(), &all)).is_empty(), "once");
         crate::everywhere::files_cleared();
     }
 
@@ -1811,9 +1811,9 @@ mod tests {
         let ms = |time: &str| at(time).timestamp().as_millisecond();
         let second = |time: &str| at(time).timestamp().as_second();
         // Decided at 12:58: the shop's, two minutes, quiet, no person's; a person's at once (no hours set here).
-        let shop: serde_json::Value = serde_json::from_str(&decide_at(SHOP, &at("12:58:00"))).unwrap();
+        let shop: serde_json::Value = serde_json::from_str(&decide_at(&crate::hours::Hours::default(), SHOP, &at("12:58:00"))).unwrap();
         assert_eq!((shop["hold"].as_i64(), shop["quiet"].as_bool(), shop["why"].as_str(), shop["people"].as_bool()), (Some(120_000), Some(true), Some("gathered"), Some(false)), "{shop}");
-        let noa: serde_json::Value = serde_json::from_str(&decide_at(NOA, &at("12:58:00"))).unwrap();
+        let noa: serde_json::Value = serde_json::from_str(&decide_at(&crate::hours::Hours::default(), NOA, &at("12:58:00"))).unwrap();
         assert_eq!((noa["hold"].as_i64(), noa["quiet"].as_bool(), noa["waited"].as_bool()), (Some(0), Some(false), Some(false)), "{noa}");
         let _ = std::fs::remove_file(Ledger::default_path());
         let held = |app: &str, kind: &str, via: &str, who: &str, until: i64| appnotes::Held { app: app.into(), label: app.into(), kind: kind.into(), via: via.into(), who: who.into(), since: second("12:00:00"), until, ..Default::default() };
@@ -1831,19 +1831,19 @@ mod tests {
         let moved = |answer: &serde_json::Value, key: &str| answer["snooze"].as_array().unwrap().iter().find(|s| s["key"] == key).map(|s| (s["ms"].as_i64().unwrap(), s["quiet"].as_bool().unwrap()));
         // 12:58: the shop's at 13:00 exactly, quiet, not moved; the person's, who may come now, now, quiet, as a
         // person's (B2: planned on every Android version, told once).
-        let reviewed: serde_json::Value = serde_json::from_str(&review_at(&all, &at("12:58:00"))).unwrap();
+        let reviewed: serde_json::Value = serde_json::from_str(&review_at(&crate::hours::Hours::default(), &all, &at("12:58:00"))).unwrap();
         assert_eq!(quiet(&reviewed), [(PEOPLE.to_string(), ms("12:58:00")), (SHOP_KEY.to_string(), ms("13:00:00"))], "{reviewed}");
         assert_eq!(moved(&reviewed, SHOP_KEY), None, "{reviewed}");
         assert_eq!(moved(&reviewed, PEOPLE), Some((1000, true)), "{reviewed}");
         let person_of = |answer: &serde_json::Value, key: &str| answer["quiet"].as_array().unwrap().iter().find(|q| q["key"] == key).map(|q| q["people"] == true);
         assert_eq!((person_of(&reviewed, PEOPLE), person_of(&reviewed, SHOP_KEY)), (Some(true), Some(false)), "{reviewed}");
         // 13:02, two minutes after its gathering: now, quiet, never at 18:00.
-        let reviewed: serde_json::Value = serde_json::from_str(&review_at(&all, &at("13:02:00"))).unwrap();
+        let reviewed: serde_json::Value = serde_json::from_str(&review_at(&crate::hours::Hours::default(), &all, &at("13:02:00"))).unwrap();
         assert!(quiet(&reviewed).contains(&(SHOP_KEY.to_string(), ms("13:02:00"))), "{reviewed}");
         assert_eq!(moved(&reviewed, SHOP_KEY), Some((1000, true)), "{reviewed}");
         // 13:20, past LATE: at the next gathering, 18:00, quiet.
         shop_until(second("13:00:00"));
-        let reviewed: serde_json::Value = serde_json::from_str(&review_at(&all, &at("13:20:00"))).unwrap();
+        let reviewed: serde_json::Value = serde_json::from_str(&review_at(&crate::hours::Hours::default(), &all, &at("13:20:00"))).unwrap();
         assert!(quiet(&reviewed).contains(&(SHOP_KEY.to_string(), ms("18:00:00"))), "{reviewed}");
         assert_eq!(moved(&reviewed, SHOP_KEY), Some((ms("18:00:00") - ms("13:20:00"), true)), "{reviewed}");
         // 13:30: the person's conversation gathered with the automatons (so held until 18:00), and
@@ -1856,7 +1856,7 @@ mod tests {
         ledger.save(&Ledger::default_path()).unwrap();
         let laptop = sioul_core::everywhere::Device { kind: "computer".into(), release: ms("13:29:00"), at: ms("13:29:00"), ..Default::default() };
         sioul_core::everywhere::Switch { device: [("laptop-1".to_string(), laptop)].into_iter().collect(), ..Default::default() }.save(&sioul_core::everywhere::Switch::default_path()).unwrap();
-        let reviewed: serde_json::Value = serde_json::from_str(&review_at(&all, &at("13:30:00"))).unwrap();
+        let reviewed: serde_json::Value = serde_json::from_str(&review_at(&crate::hours::Hours::default(), &all, &at("13:30:00"))).unwrap();
         assert!(quiet(&reviewed).contains(&(PEOPLE.to_string(), ms("13:30:00"))), "{reviewed}");
         assert_eq!(moved(&reviewed, PEOPLE), Some((1000, true)), "{reviewed}");
         assert!(reviewed["line"].as_str().unwrap().contains("released as you asked"), "{reviewed}");
@@ -1910,7 +1910,7 @@ mod tests {
         let shown: serde_json::Value = serde_json::from_str(&shade_at("show", "{}", &now)).unwrap();
         assert_eq!(shown["released"], true, "{shown}");
         assert!(sioul_core::everywhere::Switch::read(&sioul_core::everywhere::Switch::default_path()).unwrap().release_stamps().iter().any(|(_, at)| *at >= now.timestamp().as_millisecond()));
-        let reviewed: serde_json::Value = serde_json::from_str(&review_at(&json!({ "snoozed": [SIGNAL, SHOP_KEY, BLOCKED], "reason": "show" }).to_string(), &now)).unwrap();
+        let reviewed: serde_json::Value = serde_json::from_str(&review_at(&crate::hours::Hours::default(), &json!({ "snoozed": [SIGNAL, SHOP_KEY, BLOCKED], "reason": "show" }).to_string(), &now)).unwrap();
         let now_ms = stamp * 1000;
         let quiet: Vec<(String, i64)> = reviewed["quiet"].as_array().unwrap().iter().map(|q| (q["key"].as_str().unwrap().to_string(), q["at"].as_i64().unwrap())).collect();
         let now_too: Vec<&str> = reviewed["snooze"].as_array().unwrap().iter().filter(|s| s["ms"].as_i64() == Some(1000)).filter_map(|s| s["key"].as_str()).collect();
@@ -1952,7 +1952,7 @@ mod tests {
         // would hold the message for the night, whatever the pause says.
         let now = sioul_core::zone::now().with().hour(10).minute(0).second(0).subsec_nanosecond(0).build().unwrap();
         let stamp = now.timestamp().as_second();
-        let decided = |json: &str| -> serde_json::Value { serde_json::from_str(&decide_at(json, &now)).unwrap() };
+        let decided = |json: &str| -> serde_json::Value { serde_json::from_str(&decide_at(&crate::hours::Hours::default(), json, &now)).unwrap() };
         // In a pause: held, quiet, as a person's; not come, so nothing waited yet.
         let mut overrides = sioul_core::quiet::Overrides { paused_since: Some(stamp - 600), ..Default::default() };
         overrides.save(&sioul_core::quiet::Overrides::default_path()).unwrap();
@@ -2008,7 +2008,7 @@ mod tests {
         ledger.conversations.insert("talk-noa".into(), appnotes::SeenTalk { app: "org.thoughtcrime.securesms".into(), label: "Signal".into(), title: "Noa Martin".into(), group: false, seen: stamp });
         ledger.save(&Ledger::default_path()).unwrap();
         // The phone just started: Android holds only the shop's (its app posted it again). A review meanwhile keeps the rest.
-        let _ = review_at(&json!({ "snoozed": [SHOP_KEY], "reason": "connected", "keep": true }).to_string(), &now);
+        let _ = review_at(&crate::hours::Hours::default(), &json!({ "snoozed": [SHOP_KEY], "reason": "connected", "keep": true }).to_string(), &now);
         assert_eq!(Ledger::load(&Ledger::default_path()).held.len(), 4, "kept until the look");
         let looked: serde_json::Value = serde_json::from_str(&shade_at("lost", &json!({ "snoozed": [SHOP_KEY], "active": [] }).to_string(), &now)).unwrap();
         assert_eq!(looked["count"], 2, "{looked}");
@@ -2028,7 +2028,7 @@ mod tests {
         assert_eq!(shown["count"], 0, "{shown}");
         // Without the look pending, a review lets go of what Android no longer holds, as before.
         ledger.save(&Ledger::default_path()).unwrap();
-        let _ = review_at(&json!({ "snoozed": [SHOP_KEY], "reason": "files" }).to_string(), &now);
+        let _ = review_at(&crate::hours::Hours::default(), &json!({ "snoozed": [SHOP_KEY], "reason": "files" }).to_string(), &now);
         assert_eq!(Ledger::load(&Ledger::default_path()).held.len(), 1);
         crate::everywhere::files_cleared();
     }
@@ -2193,8 +2193,8 @@ mod tests {
             held("org.example.spam", "Bloqué", "messages", "blocked", "", "never", stamp + 7 * 86_400),
         ];
         let counted: Vec<Counted> = ledger.iter().map(|h| Counted::held(h, h.until)).collect();
-        let review = log_line("review (files)", &counted, &["leisure", "dnd"], &now);
-        assert_eq!(review, "Notes: review (files): held 5 (messages 3, mail 1, other apps 1); released 0; why: leisure + dnd; next release 22:00.");
+        let review = log_line("review (&crate::hours::Hours::default(), files)", &counted, &["leisure", "dnd"], &now);
+        assert_eq!(review, "Notes: review (&crate::hours::Hours::default(), files): held 5 (messages 3, mail 1, other apps 1); released 0; why: leisure + dnd; next release 22:00.");
         // One come back by Always through, the rest still held; the next release tomorrow (held for good aside).
         let mut released = vec![Counted { kind: "messages", until: None, why: Why::Always }];
         released.extend(counted.iter().skip(1).copied());
@@ -2203,9 +2203,9 @@ mod tests {
         // A review that lets one come at its time (a pause over): released now, the column why.
         let mut over = counted.clone();
         over[3].until = Some(stamp);
-        assert!(log_line("review (files)", &over, &["leisure"], &now).contains("released 1 (other apps 1); why: leisure;"));
+        assert!(log_line("review (&crate::hours::Hours::default(), files)", &over, &["leisure"], &now).contains("released 1 (other apps 1); why: leisure;"));
         // Nothing held: said so, with the columns now.
-        assert_eq!(log_line("review (connected)", &[], &["work", "admin"], &now), "Notes: review (connected): held 0; released 0; why: work + admin; next release none.");
+        assert_eq!(log_line("review (&crate::hours::Hours::default(), connected)", &[], &["work", "admin"], &now), "Notes: review (&crate::hours::Hours::default(), connected): held 0; released 0; why: work + admin; next release none.");
         // Never a name, a number, an app, a conversation nor who wrote.
         for line in [review, release] {
             for private in ["org.example", "Noa", "Courrier", "01 99 00", "Actualités", "Bloqué", "c0ffee", "safe", "neutral", "stranger", "blocked"] {
@@ -2272,7 +2272,7 @@ mod tests {
         let never = |_: &Zoned| false;
         let sources = sioul_core::attention::source_rows(&posted.package, "");
         let ask = Ask { now: &now, clock: &Work, attention: &attention, gathered: &gathered, area: None, gate: Some(Gate { until: focus.until }), slot_at: &never, nothing: false, also: &[], sources: &sources, reachable: None, through: None, silenced: false, circle: false };
-        let decision = appnotes::decide(&kind, Some(Who::Neutral), false, &choices, &ask);
+        let decision = appnotes::decide(&crate::hours::Hours::default(), &kind, Some(Who::Neutral), false, &choices, &ask);
         assert_eq!(decision.until, focus.until, "held until the session's end");
         let cause = appnotes::cause(&posted.package, &kind, Some(Who::Neutral), false, &choices, &ask);
         let said = hold_line("held", kind_word(&kind), &decision, cause.as_ref(), Some(&focus), &now);
@@ -2330,7 +2330,7 @@ mod tests {
         crate::backend::TEST_CONFIG.with(|own| *own.borrow_mut() = Some(config.clone()));
         const SIGNAL: &str = r#"{"key":"0|org.thoughtcrime.securesms|3|null|10300","package":"org.thoughtcrime.securesms","app":"Signal","category":"msg","template":"android.app.Notification$MessagingStyle","title":"Noa","shortcut":"7","is_conversation":true,"messages":[{"sender":{"name":"Noa","key":"7"},"text":"Tu dors ?"}]}"#;
         let evening: Zoned = "2026-10-06T20:37:00+02:00[Europe/Paris]".parse().unwrap();
-        let decided: serde_json::Value = serde_json::from_str(&decide_at(SIGNAL, &evening)).unwrap();
+        let decided: serde_json::Value = serde_json::from_str(&decide_at(&crate::hours::Hours::default(), SIGNAL, &evening)).unwrap();
         assert_eq!((decided["hold"].as_i64(), decided["why"].as_str()), (Some(0), Some("allowed")), "{decided}");
         assert_eq!(decided["line"], "Notes: passed: messages 1; why: sender unknown (judged as a contact).", "{decided}");
         assert_eq!(Ledger::load(&Ledger::default_path()).apps["org.thoughtcrime.securesms"].why, UNKNOWN);
@@ -2409,13 +2409,13 @@ mod tests {
         const PEOPLE: &str = "0|com.google.android.apps.messaging|2|sms|10001";
         let evening: Zoned = "2026-10-06T20:41:00+02:00[Europe/Paris]".parse().unwrap();
         let stamp = evening.timestamp().as_second();
-        let decided: serde_json::Value = serde_json::from_str(&decide_at(TEXT, &evening)).unwrap();
+        let decided: serde_json::Value = serde_json::from_str(&decide_at(&crate::hours::Hours::default(), TEXT, &evening)).unwrap();
         assert_eq!((decided["hold"].as_i64(), decided["why"].as_str()), (Some(0), Some("people-off")), "{decided}");
         assert!(decided.get("line").is_none(), "{decided}");
         let mut ledger = Ledger::default();
         ledger.held.insert(appnotes::key_hash(PEOPLE), appnotes::Held { app: "com.google.android.apps.messaging".into(), label: "Messages".into(), kind: "people".into(), via: "messages".into(), who: "stranger".into(), since: stamp - 3600, until: stamp + 12 * 3600, ..Default::default() });
         ledger.save(&Ledger::default_path()).unwrap();
-        let reviewed: serde_json::Value = serde_json::from_str(&review_at(&json!({ "snoozed": [PEOPLE], "reason": "files" }).to_string(), &evening)).unwrap();
+        let reviewed: serde_json::Value = serde_json::from_str(&review_at(&crate::hours::Hours::default(), &json!({ "snoozed": [PEOPLE], "reason": "files" }).to_string(), &evening)).unwrap();
         // Quiet, as a person's (held apps phase 1, B2): it comes back in Sioul's window, and is not told, since
         // turning people's messages off was your doing on this phone (`appnotes::waited`).
         assert_eq!(reviewed["snooze"], json!([{ "key": PEOPLE, "ms": 1000, "people": true, "quiet": true }]), "{reviewed}");
@@ -2448,7 +2448,7 @@ mod tests {
         crate::backend::TEST_CONFIG.with(|own| *own.borrow_mut() = Some(config.clone()));
         const PAYMENT: &str = r#"{"key":"0|foundation.e.message|7|null|10123","package":"foundation.e.message","app":"Message","channel":"notifications_default","category":"msg","title":"36123","text":"ExamplePay: 482913 est le code de votre transaction de 23,90 EUR chez Boutique Exemple. Gardez ce code pour vous","sms_app":true,"intercepted":true,"importance":4,"alerted":true}"#;
         let evening: Zoned = "2026-10-06T21:40:00+02:00[Europe/Paris]".parse().unwrap();
-        let decided: serde_json::Value = serde_json::from_str(&decide_at(PAYMENT, &evening)).unwrap();
+        let decided: serde_json::Value = serde_json::from_str(&decide_at(&crate::hours::Hours::default(), PAYMENT, &evening)).unwrap();
         assert_eq!((decided["hold"].as_i64(), decided["why"].as_str()), (Some(0), Some("code")), "{decided}");
         let code = &decided["code"];
         assert_eq!(code["tag"], json!(format!("code:{}", appnotes::key_hash("0|foundation.e.message|7|null|10123"))), "{decided}");
@@ -2462,7 +2462,7 @@ mod tests {
         assert!(code["ends"].as_i64().is_some_and(|ends| ends > 0), "{code}");
         // Not silenced by do-not-disturb: the app's own notification sounds; nothing of Sioul's.
         let heard = PAYMENT.replace("\"intercepted\":true", "\"intercepted\":false");
-        let decided: serde_json::Value = serde_json::from_str(&decide_at(&heard, &evening)).unwrap();
+        let decided: serde_json::Value = serde_json::from_str(&decide_at(&crate::hours::Hours::default(), &heard, &evening)).unwrap();
         assert_eq!((decided["hold"].as_i64(), decided["why"].as_str()), (Some(0), Some("code")), "{decided}");
         assert!(decided.get("code").is_none(), "{decided}");
         // Posted again three hours after its message (a restart): its code is over, nothing of Sioul's;
@@ -2471,7 +2471,7 @@ mod tests {
         let at = |minutes: i64| (evening.timestamp().as_second() - minutes * 60) * 1000;
         for (minutes, said) in [(180, false), (60, false), (10, true)] {
             let late = PAYMENT.replace("\"intercepted\":true", &format!("\"intercepted\":true,\"when\":{}", at(minutes)));
-            let decided: serde_json::Value = serde_json::from_str(&decide_at(&late, &evening)).unwrap();
+            let decided: serde_json::Value = serde_json::from_str(&decide_at(&crate::hours::Hours::default(), &late, &evening)).unwrap();
             assert_eq!(decided.get("code").is_some(), said, "{minutes} minutes: {decided}");
             if said {
                 assert_eq!(decided["code"]["ends"].as_i64(), Some(at(minutes) + 30 * 60_000), "{decided}");
@@ -2489,7 +2489,7 @@ mod tests {
                 "messages": [{ "text": code_text, "sender": { "name": "36123" }, "at": at(minutes) }, { "text": receipt, "sender": { "name": "36123" }, "at": at(0) }],
             })
             .to_string();
-            let decided: serde_json::Value = serde_json::from_str(&decide_at(&two, &evening)).unwrap();
+            let decided: serde_json::Value = serde_json::from_str(&decide_at(&crate::hours::Hours::default(), &two, &evening)).unwrap();
             assert_eq!(decided["hold"].as_i64() == Some(0), through, "{minutes} minutes: {decided}");
             assert!(decided.get("code").is_none(), "nothing more told: {decided}");
         }
@@ -2519,7 +2519,7 @@ mod tests {
         crate::backend::TEST_CONFIG.with(|own| *own.borrow_mut() = Some(config.clone()));
         const BLOCKED: &str = r#"{"key":"0|foundation.e.message|9|null|10123","package":"foundation.e.message","app":"Message","category":"msg","title":"+33 1 99 00 12 34","text":"Code : 4821","sms_app":true,"contacts":true,"intercepted":true,"importance":4,"alerted":true}"#;
         let evening: Zoned = "2026-10-06T21:40:00+02:00[Europe/Paris]".parse().unwrap();
-        let decided: serde_json::Value = serde_json::from_str(&decide_at(BLOCKED, &evening)).unwrap();
+        let decided: serde_json::Value = serde_json::from_str(&decide_at(&crate::hours::Hours::default(), BLOCKED, &evening)).unwrap();
         let week = sioul_core::appnotes::FOR_GOOD * 1000;
         assert_eq!((decided["hold"].as_i64(), decided["why"].as_str()), (Some(week), Some("never")), "{decided}");
         assert!(decided.get("code").is_none(), "no notice of Sioul's own for a blocked number: {decided}");
@@ -2527,23 +2527,23 @@ mod tests {
         // A copy Android redacted (a code it found itself): held all the same.
         let redacted = BLOCKED.replace("\"text\":\"Code : 4821\"", "\"text\":\"\",\"redacted\":true").replace("10123", "10124");
         assert!(redacted.contains("\"redacted\":true"));
-        let decided: serde_json::Value = serde_json::from_str(&decide_at(&redacted, &evening)).unwrap();
+        let decided: serde_json::Value = serde_json::from_str(&decide_at(&crate::hours::Hours::default(), &redacted, &evening)).unwrap();
         assert_eq!((decided["hold"].as_i64(), decided["why"].as_str()), (Some(week), Some("never")), "{decided}");
         // A short number you blocked, named by its digits alone as /e/OS's Message names it (the review of 28
         // November 2026, F2): its code held for good, no notice, no line; its other texts too.
         for (key, words) in [("10130", "Votre code de validation est 482913. Ne le communiquez à personne."), ("10131", "Boutique Exemple : -20 % ce week-end.")] {
             let short = json!({ "key": format!("0|foundation.e.message|11|null|{key}"), "package": "foundation.e.message", "app": "Message", "category": "msg", "template": "android.app.Notification$MessagingStyle", "title": "36111", "text": words, "sms_app": true, "contacts": true, "intercepted": true, "importance": 4, "alerted": true, "messages": [{ "text": words, "sender": { "name": "36111" } }] }).to_string();
-            let decided: serde_json::Value = serde_json::from_str(&decide_at(&short, &evening)).unwrap();
+            let decided: serde_json::Value = serde_json::from_str(&decide_at(&crate::hours::Hours::default(), &short, &evening)).unwrap();
             assert_eq!((decided["hold"].as_i64(), decided["why"].as_str()), (Some(week), Some("never")), "{words}: {decided}");
             assert!(decided.get("code").is_none() && decided["shared"] == json!(false), "{words}: {decided}");
         }
         // Another short number, not blocked: its code comes at once, with Sioul's notice under do-not-disturb.
         let free = json!({ "key": "0|foundation.e.message|12|null|10132", "package": "foundation.e.message", "app": "Message", "category": "msg", "title": "36222", "text": "Votre code de validation est 482913.", "sms_app": true, "contacts": true, "intercepted": true, "importance": 4, "alerted": true }).to_string();
-        let decided: serde_json::Value = serde_json::from_str(&decide_at(&free, &evening)).unwrap();
+        let decided: serde_json::Value = serde_json::from_str(&decide_at(&crate::hours::Hours::default(), &free, &evening)).unwrap();
         assert_eq!((decided["hold"].as_i64(), decided["code"]["body"].as_str()), (Some(0), Some("482913")), "{decided}");
         // The same words from a number nobody blocked: Sioul's notice, through do-not-disturb.
         let free = BLOCKED.replace("+33 1 99 00 12 34", "+33 1 99 00 56 78");
-        let decided: serde_json::Value = serde_json::from_str(&decide_at(&free, &evening)).unwrap();
+        let decided: serde_json::Value = serde_json::from_str(&decide_at(&crate::hours::Hours::default(), &free, &evening)).unwrap();
         assert_eq!(decided["code"]["body"], json!("4821"), "{decided}");
         // And `phonemsgs::note`'s rule: no line of a blocked sender's.
         let posted: Posted = serde_json::from_str(BLOCKED).unwrap();
@@ -2589,7 +2589,7 @@ mod tests {
         let (short, number, blocked_short) = ("0|foundation.e.message|8|null|10125", "0|foundation.e.message|9|null|10126", "0|foundation.e.message|10|null|10127");
         // Held first: the short number's with the automatons, the blocked numbers' for good.
         for (key, title) in [(short, "36123"), (number, "+33 1 99 00 12 34"), (blocked_short, "36111")] {
-            let decided: Value = serde_json::from_str(&decide_at(&text(key, title, None).to_string(), &evening)).unwrap();
+            let decided: Value = serde_json::from_str(&decide_at(&crate::hours::Hours::default(), &text(key, title, None).to_string(), &evening)).unwrap();
             assert!(decided["hold"].as_i64().is_some_and(|hold| hold > 0), "{title}: {decided}");
         }
         let look = |held: Vec<Value>| -> Value { serde_json::from_str(&shade_at("look", &json!({ "held": held, "why": "texted" }).to_string(), &evening)).unwrap() };

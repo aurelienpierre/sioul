@@ -183,7 +183,7 @@ static BUSY: Mutex<()> = Mutex::new(());
 /// by, or `now` says so (a press, a number blocked, the role given). On a
 /// phone only; never two at once (one asked meanwhile, unforced, is let go:
 /// the next look makes it).
-pub(crate) fn refresh(now: bool) {
+pub(crate) fn refresh(hours: &crate::hours::Hours, now: bool) {
     if !phone() {
         return;
     }
@@ -214,7 +214,7 @@ pub(crate) fn refresh(now: bool) {
     // The switch as every reader reads it: a gone device's Expecting a call read as "Screen
     // calls again" at its stamp, which opens nothing (review of part 3, R-1).
     let switch = switches::read_switch(&here_id());
-    let table = make(&config, &switch, &at);
+    let table = make(hours, &config, &switch, &at);
     // The numbers called lately, kept only the days they count (none, the setting off).
     if let Err(e) = prune_called(at.timestamp().as_millisecond(), table.screening.as_ref().map_or(0, |s| s.called_days)) {
         eprintln!("sioul: calls: {}: {e}", rules::CALLED);
@@ -234,9 +234,9 @@ pub(crate) fn refresh(now: bool) {
 /// A task's timer started or stopped: a task marked busy is busy while its
 /// timer runs (`sioul_core::busy`), a column of this phone's own line, so the
 /// table is made again at once, off the window's thread.
-pub(crate) fn timer_changed() {
+pub(crate) fn timer_changed(hours: &crate::hours::Hours) {
     if phone() {
-        crate::spawn_named("calls", || refresh(true));
+        crate::spawn_named("calls", || refresh(hours, true));
     }
 }
 
@@ -286,7 +286,7 @@ fn numbers() -> &'static screening::Numbers {
 /// this phone's own line in Settings ▸ Devices when it says something
 /// (`sioul_core::calls_line`), the busy stretches among its moments;
 /// otherwise from the shared screening, as before (`rules::build`).
-fn make(config: &Config, switch: &Switch, now: &Zoned) -> rules::Table {
+fn make(hours: &crate::hours::Hours, config: &Config, switch: &Switch, now: &Zoned) -> rules::Table {
     let senders = Senders::load(config);
     let attention = Attention::of(config);
     let clock = if crate::steps::in_service() {
@@ -308,7 +308,7 @@ fn make(config: &Config, switch: &Switch, now: &Zoned) -> rules::Table {
             senders: &senders,
             attention: &attention,
             clock: &clock,
-            layers: &layers(),
+            layers: &layers(hours),
             people: &people,
             expecting: rules::through_of(switch),
             screening: Screening::of(config),
@@ -419,17 +419,17 @@ pub(crate) fn unknown_rings(config: &Config, hours: bool) -> bool {
 /// (`state/slots.toml`), and do-not-disturb from its switch or a focus
 /// session, from when, until when (none: until turned off; the table is
 /// written again at each change, `everywhere::apply`).
-fn layers() -> rules::Layers {
+fn layers(hours: &crate::hours::Hours) -> rules::Layers {
     let since = jiff::Timestamp::now().as_second();
     // Read now, once, both layers alike: never a reading kept by time, since the table
     // made of it is kept until its inputs change (review of part 3, F4).
-    let state = crate::everywhere::now();
+    let state = crate::everywhere::now(hours);
     let gated = crate::everywhere::gated_of(&state);
     let dnd = gated.as_ref().map(|g| (since, g.until));
     let reachable = state.reachable.map(|r| (r.since, r.until));
     // Held by a busy stretch alone: a phone's own line reads its busy column then (H2).
     let dnd_busy = gated.as_ref().is_some_and(|g| g.busy && !g.switch);
-    rules::Layers { slots: crate::hours::slots().slots, dnd, reachable, dnd_busy }
+    rules::Layers { slots: crate::hours::slots(hours).slots, dnd, reachable, dnd_busy }
 }
 
 // ---------------------------------------------------------------- Expecting a call
@@ -487,11 +487,11 @@ pub(crate) fn moment() -> serde_json::Value {
 /// (at once after a press on the notification), and the notification's words
 /// for the calls (StepService): {screening, through, line, hour, off, again};
 /// nothing while this phone does not screen calls.
-pub(crate) fn step(pressed: bool) -> serde_json::Value {
+pub(crate) fn step(hours: &crate::hours::Hours, pressed: bool) -> serde_json::Value {
     if pressed {
         forget_state();
     }
-    refresh(pressed);
+    refresh(hours, pressed);
     words()
 }
 
@@ -528,7 +528,7 @@ static COPIED: Mutex<Option<(u64, Option<SystemTime>)>> = Mutex::new(None);
 /// and the others' long after theirs (a phone gone for good never takes its
 /// own out), and a phone's older seen file made a line of its seen log. Cheap
 /// when nothing changed: Java's file is read again only when it changed.
-pub(crate) fn before_exchange() {
+pub(crate) fn before_exchange(hours: &crate::hours::Hours) {
     let here = here_id();
     if here.is_empty() {
         return;
@@ -545,7 +545,7 @@ pub(crate) fn before_exchange() {
     if !phone() {
         return;
     }
-    carry_history(&root, &here, now);
+    carry_history(hours, &root, &here, now);
     let java = java_file(rules::HELD);
     let Some(stamp) = crate::kept::stamp(&java).map(|(size, at)| (size, Some(at))) else { return };
     let mut copied = COPIED.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -569,7 +569,7 @@ const HISTORY_EVERY_MS: i64 = 30_000;
 /// (`calls::carry_history`), at most every half minute; each new one, once,
 /// to the rules about calls (`call_back`). Two processes reading at once copy
 /// each call once, and only the one that copied it gives it to the rules.
-fn carry_history(root: &Path, here: &str, now: i64) {
+fn carry_history(hours: &crate::hours::Hours, root: &Path, here: &str, now: i64) {
     let due = HISTORY_READ.lock().is_ok_and(|mut last| {
         let due = now - *last >= HISTORY_EVERY_MS;
         if due {
@@ -606,7 +606,7 @@ fn carry_history(root: &Path, here: &str, now: i64) {
     }
     fresh.sort_by_key(|l| l.at);
     if !fresh.is_empty() {
-        call_back(&fresh, here, &config, &senders);
+        call_back(hours, &fresh, here, &config, &senders);
     }
 }
 
@@ -630,7 +630,7 @@ fn contact_of(senders: &Senders, key: &str, hidden: bool) -> Option<sioul_core::
 /// the status line). Nothing when no rule about calls runs, or no call is
 /// with someone of your address books (no rule acts on one: `callback::Book`).
 /// The sync takes them to their server at its next round.
-fn call_back(fresh: &[rules::Logged], here: &str, config: &Config, senders: &Senders) {
+fn call_back(hours: &crate::hours::Hours, fresh: &[rules::Logged], here: &str, config: &Config, senders: &Senders) {
     use sioul_core::callback::{Kept, Write};
     use sioul_core::wiring::{acts, call, engine};
     let own = sioul_core::wiring::store::Rules::load(&sioul_core::wiring::store::path()).unwrap_or_default();
@@ -652,7 +652,7 @@ fn call_back(fresh: &[rules::Logged], here: &str, config: &Config, senders: &Sen
     let record = acts::Acts::read(&place.acts);
     let now_ms = sioul_core::zone::now().timestamp().as_millisecond();
     // Your rules that tell or make a task from a model: any call, with someone of your address books or not.
-    more_of_calls(&calls, &ruled, &record, &place, config, senders, &zone, now_ms);
+    more_of_calls(hours, &calls, &ruled, &record, &place, config, senders, &zone, now_ms);
     if calls.iter().all(|s| s.call.contact.is_none()) {
         return;
     }
@@ -696,7 +696,7 @@ fn call_back(fresh: &[rules::Logged], here: &str, config: &Config, senders: &Sen
 /// what it says is done. A notice the moment holds is recorded as waiting,
 /// and the phone tells it at a later step (`retell`).
 #[allow(clippy::too_many_arguments)]
-fn more_of_calls(calls: &[sioul_core::wiring::call::Seen], ruled: &[sioul_core::wiring::store::Rule], record: &sioul_core::wiring::acts::Acts, place: &sioul_core::wiring::engine::Place, config: &Config, senders: &Senders, zone: &jiff::tz::TimeZone, now_ms: i64) {
+fn more_of_calls(hours: &crate::hours::Hours, calls: &[sioul_core::wiring::call::Seen], ruled: &[sioul_core::wiring::store::Rule], record: &sioul_core::wiring::acts::Acts, place: &sioul_core::wiring::engine::Place, config: &Config, senders: &Senders, zone: &jiff::tz::TimeZone, now_ms: i64) {
     use sioul_core::wiring::{acts, call, store};
     if !ruled.iter().any(|r| matches!((r.then.kind.as_str(), r.then.action.as_str()), ("none", "tell") | ("task", "make"))) {
         return;
@@ -718,7 +718,7 @@ fn more_of_calls(calls: &[sioul_core::wiring::call::Seen], ruled: &[sioul_core::
         }
         if act.act == "tell" && act.wrote {
             let Some(notice) = more.notices.iter().find(|n| n.about == act.object) else { continue };
-            if !post_call_notice(config, notice) {
+            if !post_call_notice(hours, config, notice) {
                 written.push(acts::Act { pending: "rules-refused-moment".into(), wrote: false, ..act });
                 continue;
             }
@@ -738,11 +738,11 @@ fn more_of_calls(calls: &[sioul_core::wiring::call::Seen], ruled: &[sioul_core::
 
 /// A rule's notice about a call, posted on this phone as a notice to know
 /// when its moment lets one come; false: it waits.
-fn post_call_notice(config: &Config, notice: &sioul_core::notice::Notice) -> bool {
+fn post_call_notice(hours: &crate::hours::Hours, config: &Config, notice: &sioul_core::notice::Notice) -> bool {
     let now = sioul_core::zone::now();
     let moment = sioul_core::notice::moment_from_files(config, &now, true);
     // As What reaches you says of a rule's notice (its row, the rule's own); held, it waits.
-    let out = notice.as_rule(&sioul_core::attention::Attention::of(config), &crate::hours::attention_here()).unwrap_or_else(|| sioul_core::notice::told(None));
+    let out = notice.as_rule(&sioul_core::attention::Attention::of(config), &crate::hours::attention_here(hours)).unwrap_or_else(|| sioul_core::notice::told(None));
     match sioul_core::notice::decide(notice, &out, moment, config.notices.minutes(), now.timestamp().as_second()) {
         sioul_core::notice::Decision::Post(_) => {
             crate::eventalarms::day_note(&notice.key(), notice);
@@ -754,7 +754,7 @@ fn post_call_notice(config: &Config, notice: &sioul_core::notice::Notice) -> boo
 
 /// A phone's step: the notices of rules about calls that waited for their
 /// moment (a pending line, within the week), told now if it came, each once.
-pub(crate) fn retell() {
+pub(crate) fn retell(hours: &crate::hours::Hours) {
     use sioul_core::wiring::{acts, call, engine, store};
     let here = here_id();
     if here.is_empty() || !phone() {
@@ -778,7 +778,7 @@ pub(crate) fn retell() {
         let event = call::events(&seen.call, rules::threshold(&config)).into_iter().find(|e| *e == rule.when.event).unwrap_or("ends");
         let title = rule.then.with.get("words").and_then(store::Param::text).filter(|w| !w.is_empty()).map(|w| sioul_core::masking::text(&w)).unwrap_or_else(|| tr().text("rules-tell-title", None));
         let notice = sioul_core::notice::Notice::new(act.object.clone(), sioul_core::notice::Kind::Own(sioul_core::attention::Kind::Told), title, call::said(seen, event, region, tr())).of_rule(rule.id.clone(), None);
-        if post_call_notice(&config, &notice) {
+        if post_call_notice(hours, &config, &notice) {
             told.push(acts::Act { at: now_ms, pending: String::new(), wrote: true, result: "now".into(), ..act });
         }
     }
@@ -948,7 +948,7 @@ pub(crate) fn link_apps() -> (bool, bool) {
 /// caller's Calls row lets them through (a row that rings at no time at all,
 /// in work and admin time: `Attention::listed`), on every device: this
 /// phone's own calls, and every phone's while `[porch] calls` says so.
-pub(crate) fn view() -> String {
+pub(crate) fn view(hours: &crate::hours::Hours) -> String {
     let empty = || json!({ "lines": [] }).to_string();
     let root = rules::folder();
     // No phone ever shared a call with this computer: nothing to read.
@@ -956,7 +956,7 @@ pub(crate) fn view() -> String {
         return empty();
     }
     if phone() {
-        before_exchange();
+        before_exchange(hours);
     }
     let config = load_config();
     let here = here_id();
@@ -974,7 +974,7 @@ pub(crate) fn view() -> String {
         return empty();
     }
     let attention = Attention::of(&config);
-    let moment = crate::hours::attention_now();
+    let moment = crate::hours::attention_now(hours);
     let always = People::load(&People::default_path());
     let shows = |h: &Held| match who_now(&senders, h) {
         None => attention.listed(Person::Hidden, false, &moment),
@@ -1475,11 +1475,11 @@ pub(crate) fn act(verb: &str, json: &str) -> String {
 /// Settings ▸ Calls (CallsSetup.qml): {android, state, moment}; the table
 /// made at once when the role was just given. Who rings when is What
 /// reaches you's (its Calls rows, Always through).
-pub(crate) fn setup() -> String {
+pub(crate) fn setup(hours: &crate::hours::Hours) -> String {
     forget_state();
     let state = state();
     if state["held"] == true && !crate::kept::exists(&java_file(rules::TABLE)) {
-        crate::spawn_named("calls", || refresh(true));
+        crate::spawn_named("calls", || refresh(hours, true));
     }
     json!({
         // Its phone's parts where calls exist here: never a tablet without telephony.
@@ -1657,7 +1657,7 @@ fn screening_cell(path: &Path, id: &str, row: &str, when: &str, value: &str) -> 
 /// at once, off the window's thread), "cell" {row, when, value} (a
 /// moment of numbers not in your contacts or of hidden numbers on this
 /// phone's calls line, once it has one: `line_rows`). The tab again.
-pub(crate) fn setup_change(verb: &str, json: &str) -> String {
+pub(crate) fn setup_change(hours: &crate::hours::Hours, verb: &str, json: &str) -> String {
     let asked: serde_json::Value = serde_json::from_str(json).unwrap_or_default();
     match verb {
         // A switch of this phone's calls line, shown in the screening's place once there is one.
@@ -1665,7 +1665,7 @@ pub(crate) fn setup_change(verb: &str, json: &str) -> String {
             let key = asked["key"].as_str().unwrap_or_default().trim_start_matches(LINE_SWITCH);
             match screening_switch(&crate::backend::config_path(), &crate::share::here().id, key, asked["value"].as_bool().unwrap_or(true)) {
                 Ok(()) => {
-                    crate::spawn_named("calls", || refresh(true));
+                    crate::spawn_named("calls", || refresh(hours, true));
                 }
                 Err(e) => eprintln!("sioul: calls: {e}"),
             }
@@ -1678,7 +1678,7 @@ pub(crate) fn setup_change(verb: &str, json: &str) -> String {
             };
             match screening::set(&crate::backend::config_path(), key, &value) {
                 Ok(()) => {
-                    crate::spawn_named("calls", || refresh(true));
+                    crate::spawn_named("calls", || refresh(hours, true));
                 }
                 Err(e) => eprintln!("sioul: calls: {e}"),
             }
@@ -1689,7 +1689,7 @@ pub(crate) fn setup_change(verb: &str, json: &str) -> String {
             let (row, when, value) = (asked["row"].as_str().unwrap_or_default(), asked["when"].as_str().unwrap_or_default(), asked["value"].as_str().unwrap_or_default());
             match screening_cell(&crate::backend::config_path(), &crate::share::here().id, row, when, value) {
                 Ok(()) => {
-                    crate::spawn_named("calls", || refresh(true));
+                    crate::spawn_named("calls", || refresh(hours, true));
                 }
                 Err(e) => eprintln!("sioul: calls: {e}"),
             }
@@ -1717,7 +1717,7 @@ pub(crate) fn setup_change(verb: &str, json: &str) -> String {
         }
         _ => {}
     }
-    setup()
+    setup(hours)
 }
 
 #[cfg(test)]
@@ -1853,10 +1853,10 @@ mod tests {
         if phone() || rules::folder().join(rules::LOG).is_dir() {
             return;
         }
-        refresh(true);
-        assert_eq!(view(), json!({ "lines": [] }).to_string());
+        refresh(&crate::hours::Hours::default(), true);
+        assert_eq!(view(&crate::hours::Hours::default()), json!({ "lines": [] }).to_string());
         assert!(history(&["+33199001234".to_string()]).is_empty());
-        assert_eq!(step(false), json!({}));
+        assert_eq!(step(&crate::hours::Hours::default(), false), json!({}));
         assert_eq!(state(), serde_json::Value::Null);
         assert!(!screens_here());
         assert!(!path(rules::TABLE).exists());
@@ -1876,9 +1876,9 @@ mod tests {
         let device = |pressed: i64, state: switches::State, until: i64, seen: i64| switches::Device { kind: "computer".into(), pressed, on: state == switches::State::Dnd, mode: state.id().into(), until, seen, at: pressed, ..switches::Device::default() };
         let save = |d: switches::Device| Switch { device: [("laptop-1".to_string(), d)].into_iter().collect(), ..Switch::default() }.save(&Switch::default_path()).unwrap();
         save(device(ms - 60_000, switches::State::Reachable, ms + 3_600_000, 0));
-        assert!(crate::everywhere::reachable().is_some() && layers().reachable.is_some());
+        assert!(crate::everywhere::reachable(&crate::hours::Hours::default()).is_some() && layers(&crate::hours::Hours::default()).reachable.is_some());
         save(device(ms - 1_000, switches::State::Dnd, 0, ms - 60_000));
-        let now = layers();
+        let now = layers(&crate::hours::Hours::default());
         assert!(now.reachable.is_none() && now.dnd.is_some(), "{now:?}");
         crate::everywhere::files_cleared();
     }
@@ -1927,7 +1927,7 @@ mod tests {
         rules::set_screens(&mut switch, "phone-1", true);
         rules::press(&mut switch, "old-laptop", true, 0, ms - 2 * DAY);
         switch.save(&Switch::default_path()).unwrap();
-        refresh(true);
+        refresh(&crate::hours::Hours::default(), true);
         let table: rules::Table = rules::read_json(&path(rules::TABLE)).unwrap();
         assert!(table.expecting.is_none_or(|e| !e.holds(ms)), "{:?}", table.expecting);
         assert_eq!(moment()["through"], false);
@@ -1937,7 +1937,7 @@ mod tests {
         rules::press(&mut switch, "phone-1", true, 0, ms - 3 * DAY);
         rules::press(&mut switch, "old-laptop", false, 0, ms - 2 * DAY);
         switch.save(&Switch::default_path()).unwrap();
-        refresh(true);
+        refresh(&crate::hours::Hours::default(), true);
         let table: rules::Table = rules::read_json(&path(rules::TABLE)).unwrap();
         assert!(table.expecting.is_none_or(|e| !e.holds(ms)), "{:?}", table.expecting);
         assert_eq!(moment()["through"], false);
@@ -2033,7 +2033,7 @@ mod tests {
         let config = Config::default();
         let mut switch = Switch::default();
         rules::press(&mut switch, "desk", true, 0, now.timestamp().as_millisecond());
-        let table = make(&config, &switch, &now);
+        let table = make(&crate::hours::Hours::default(), &config, &switch, &now);
         assert_eq!((table.v, table.through), (rules::VERSION, None));
         assert!(table.expecting.is_some_and(|e| e.on && e.holds(now.timestamp().as_millisecond())));
         let s = table.screening.clone().unwrap();
@@ -2043,10 +2043,10 @@ mod tests {
         assert_eq!(s.impossible_prefixes, vec!["089".to_string()]);
         assert!(table.frames.iter().all(|f| !f.ring.contains_key("stranger") && !f.ring.contains_key("hidden")));
         let later: Zoned = "2027-05-08T10:00:00+02:00[Europe/Paris]".parse().unwrap();
-        assert_eq!(make(&config, &switch, &later).screening.unwrap().impossible_prefixes, vec!["089".to_string()]);
+        assert_eq!(make(&crate::hours::Hours::default(), &config, &switch, &later).screening.unwrap().impossible_prefixes, vec!["089".to_string()]);
         // Hidden numbers held at every time: voicemail at all hours, from their row.
         let held: Config = toml::from_str("[attention]\n\"calls.hidden\" = [\"work:later\", \"admin:later\", \"leisure:later\", \"meals:later\", \"sleep:later\", \"pause:later\", \"free:later\", \"slot:later\", \"dnd:later\"]\n").unwrap();
-        assert_eq!(make(&held, &switch, &now).screening.unwrap().hidden, screening::Rule::Voicemail);
+        assert_eq!(make(&crate::hours::Hours::default(), &held, &switch, &now).screening.unwrap().hidden, screening::Rule::Voicemail);
         // For the phone's modes: hidden numbers ring in work hours as usual; held at every time, never; all, the screening off.
         assert!(unknown_rings(&config, true) && !unknown_rings(&config, false));
         assert!(!unknown_rings(&held, true) && !unknown_rings(&held, false));

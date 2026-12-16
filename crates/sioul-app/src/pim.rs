@@ -66,7 +66,7 @@ pub(crate) fn show_pim(qt: &QtThread, shared: &Arc<Shared>) {
         let state = shared.pim.lock().map(|s| s.clone()).unwrap_or_default();
         let (removed, skipped) = mail::hidden_pim(shared);
         // The phone's home-screen card reads its month of events again (homecard.rs).
-        crate::homecard::agenda_seen(&removed, &skipped);
+        crate::homecard::agenda_seen(&shared.hours, &removed, &skipped);
         let everyone: Vec<contacts::Contact> = contacts::all().into_iter().filter(|c| !removed.contains(Path::new(&c.key))).collect();
         let contacts = json(&view::contacts_filtered(&everyone, &state.filter, &load_config(), tr()));
         let _ = qt.queue(move |mut sioul| {
@@ -391,7 +391,7 @@ fn reported(qt: &QtThread, shared: &Arc<Shared>, account: &Account, result: Resu
                 tell(qt, shared, say("dav-kept-both", &[("n", report.kept_both.len().to_string()), ("names", names.join(", "))]));
             }
             // A book whose groups stopped deciding who reaches you, its writers changed (review V3).
-            crate::addressbooks::tell_groups_stopped();
+            crate::addressbooks::tell_groups_stopped(&shared.hours);
             // Moved here, a meeting in both calendars by then: both stay, yours to choose, said once (M7).
             for (kind, title) in &report.moved_both {
                 tell(qt, shared, moved_both_line(kind, title));
@@ -666,7 +666,7 @@ struct EventView {
 ///   and `keys` its pairs, what its "Don't mention it again" sets aside
 ///   (`set_overlap_aside`); `others` how many other events it overlaps,
 ///   `others_today` those today.
-pub(crate) fn overlaps_of(events: &[agenda::Occurrence]) -> String {
+pub(crate) fn overlaps_of(hours: &crate::hours::Hours, events: &[agenda::Occurrence]) -> String {
     let now = sioul_core::zone::now();
     let stamp = now.timestamp().as_second();
     let found = conflicts_among(events);
@@ -676,7 +676,7 @@ pub(crate) fn overlaps_of(events: &[agenda::Occurrence]) -> String {
         let _ = notices.save(&path);
     }
     let aside = sioul_core::overlaps::SetAside::load(&sioul_core::overlaps::SetAside::default_path());
-    let mode = crate::hours::mode_now();
+    let mode = crate::hours::mode_now(hours);
     let said: Vec<sioul_core::overlaps::Overlap> = notices.to_say(&found, &aside, stamp, |area| mode.brings(area)).into_iter().cloned().collect();
     json(&warning_rows(said, &aside, &now))
 }

@@ -94,7 +94,7 @@ pub(crate) fn here(force: bool) -> bool {
 /// once, informative: their names, where, and that the list is theirs to
 /// change; it opens the list. On a phone through Java's notices, on a
 /// computer through the window's.
-pub(crate) fn tell_kept() {
+pub(crate) fn tell_kept(hours: &crate::hours::Hours) {
     let waiting = stars::take_kept();
     if waiting.is_empty() {
         return;
@@ -113,7 +113,7 @@ pub(crate) fn tell_kept() {
                 crate::steps::java("notice", &json.to_string());
             }
         } else {
-            let _ = crate::tell::tell(notice);
+            let _ = crate::tell::tell(hours, notice);
         }
     }
 }
@@ -126,7 +126,7 @@ pub(crate) fn writable_here() -> bool {
 /// Starred people both ways turned on or off, on every device. On this
 /// phone, turned on: Android is asked first for the permission to modify
 /// contacts, when it was not given; the first look comes once it is.
-pub(crate) fn turn(on: bool) -> Result<(), String> {
+pub(crate) fn turn(hours: &crate::hours::Hours, on: bool) -> Result<(), String> {
     sioul_core::config::set_value(&crate::backend::config_path(), "dnd.stars", &sioul_core::config::SettingValue::Bool(on))?;
     if !on {
         // Forgotten at once here; each device forgets its own at its next look (H3).
@@ -138,7 +138,7 @@ pub(crate) fn turn(on: bool) -> Result<(), String> {
     if on {
         crate::spawn_named("stars", || {
             if here(true) {
-                crate::calls::refresh(true);
+                crate::calls::refresh(hours, true);
             }
         });
     }

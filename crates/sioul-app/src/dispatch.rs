@@ -78,9 +78,9 @@ pub(crate) fn judge(keeper: &str, since: i64, entry: Option<&sioul_sync::devices
 /// What this device says in its entry: its own cells, in its week now, and
 /// the cells it acts on of each other device (`devices::Entry::cells`,
 /// `known`), so that the keeper reads them (docs/areas.md, "Which device tells").
-pub(crate) fn said_in_entry() -> (std::collections::BTreeMap<String, String>, std::collections::BTreeMap<String, String>) {
+pub(crate) fn said_in_entry(hours: &crate::hours::Hours) -> (std::collections::BTreeMap<String, String>, std::collections::BTreeMap<String, String>) {
     let known = known();
-    let week = crate::hours::hours_mode_at(&sioul_core::zone::now()).week;
+    let week = crate::hours::hours_mode_at(hours, &sioul_core::zone::now()).week;
     (sioul_core::areas::Cells::Line(known.mine).words(week), known.acts_on())
 }
 
@@ -98,6 +98,6 @@ mod tests {
         assert!(known.lines().say_nothing() && known.older.is_empty() && known.others.is_empty());
         assert_eq!((judge(&known.me, 0, None).lines, judge("", 0, None).lines), (lines(), lines()));
         assert_eq!(judge("another", 0, None).sure, sioul_sync::dispatch::Sure::Keep, "a keeper whose entry does not read: keep");
-        assert_eq!(said_in_entry(), (Default::default(), Default::default()));
+        assert_eq!(said_in_entry(&crate::hours::Hours::default()), (Default::default(), Default::default()));
     }
 }

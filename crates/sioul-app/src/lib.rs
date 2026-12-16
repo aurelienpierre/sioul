@@ -702,7 +702,7 @@ pub fn run() -> i32 {
         // An older Sioul open, which does not know calendar files: never a second
         // window beside it; the files wait for this version, and that is said.
         outside::HandOver::Older if addresses.is_empty() && !calendar_files.is_empty() => {
-            outside::to_older(&calendar_files);
+            outside::to_older(&hours, &calendar_files);
             return 0;
         }
         _ => {}
@@ -875,9 +875,9 @@ pub fn run() -> i32 {
     timenote::closing();
     // On a computer, do-not-disturb's table as it holds without Sioul (its
     // inhibition ended with it): sent by the exchange that follows.
-    everywhere::closing();
+    everywhere::closing(&hours);
     // What was marked goes out, and your other devices learn this one closed.
-    share::closing();
+    share::closing(&hours);
     if sioul_core::sealed::counting() {
         say_store_asks();
     }
@@ -1066,12 +1066,12 @@ pub unsafe extern "C" fn sioul_android_init(vm: *mut std::ffi::c_void, context: 
 /// (the tasks' view, the contacts' filter, the weather and the air, do-not-disturb's),
 /// what now is for (the devices, the switch), the mailbox's kept view and the
 /// topics, the agenda's view and its questions.
-fn read_ahead() {
+fn read_ahead(hours: &crate::hours::Hours) {
     for path in [work::WorkState::path(), sioul_core::contactfilter::Filter::default_path(), backend::weather_cache(), backend::air_cache(), sioul_core::config::state_dir().join("dnd.toml")] {
         let _ = crate::files::read(&path);
     }
     let _ = dispatch::known();
-    let _ = everywhere::now();
+    let _ = everywhere::now(hours);
     let _ = mail::mailbox_view();
     let _ = topics::view();
     let _ = agenda::view();

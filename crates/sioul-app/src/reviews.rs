@@ -40,32 +40,32 @@ fn work_end_on(config: &sioul_core::config::Config, date: Date, zone: &jiff::tz:
 }
 
 /// The night going on or coming next, as Health keeps it: (winding down from, bed at).
-fn night(now: &Zoned) -> Option<(i64, i64)> {
+fn night(hours: &crate::hours::Hours, now: &Zoned) -> Option<(i64, i64)> {
     let stamp = now.timestamp().as_second();
-    crate::hours::blocks(now).kept.iter().filter(|k| k.kind == "sleep" && k.end > stamp).min_by_key(|k| k.start).map(|k| (k.start, k.at))
+    crate::hours::blocks(hours, now).kept.iter().filter(|k| k.kind == "sleep" && k.end > stamp).min_by_key(|k| k.start).map(|k| (k.start, k.at))
 }
 
 /// Where the day stands at `now`, as the offer reads it: today's end of work,
 /// the night, whether the work day was closed, and the reviews of yesterday and today.
-fn standing(now: &Zoned) -> (Option<Zoned>, Option<(i64, i64)>, bool, Reviews) {
+fn standing(hours: &crate::hours::Hours, now: &Zoned) -> (Option<Zoned>, Option<(i64, i64)>, bool, Reviews) {
     let config = load_config();
     let overrides = Overrides::load(&Overrides::default_path());
     let today = now.date();
     let reviews = Reviews::load_between(&Reviews::default_path(), today.yesterday().unwrap_or(today), today);
-    (work_end(&config, now), night(now), overrides.closed_today(now), reviews)
+    (work_end(&config, now), night(hours, now), overrides.closed_today(now), reviews)
 }
 
 /// What the status line offers at `now`, in `mode`.
-fn offer_at(now: &Zoned, mode: &Mode) -> Option<Offer> {
-    let (work_end, night, closed_today, reviews) = standing(now);
+fn offer_at(hours: &crate::hours::Hours, now: &Zoned, mode: &Mode) -> Option<Offer> {
+    let (work_end, night, closed_today, reviews) = standing(hours, now);
     reviews::offer(&Moment { now, mode, work_end, night, closed_today }, &reviews)
 }
 
 /// What the notice "Work hours are over" would offer at `now`, as the status
 /// line does, whatever the time now is for: the matrix of what reaches you
 /// says apart when it may come (`work_notice`).
-fn notice_offer(now: &Zoned, mode: &Mode) -> Option<Offer> {
-    let (work_end, night, closed_today, reviews) = standing(now);
+fn notice_offer(hours: &crate::hours::Hours, now: &Zoned, mode: &Mode) -> Option<Offer> {
+    let (work_end, night, closed_today, reviews) = standing(hours, now);
     reviews::offer_any_time(&Moment { now, mode, work_end, night, closed_today }, &reviews)
 }
 
@@ -81,8 +81,8 @@ fn asked(what: &str) -> Option<(Kind, Option<Date>)> {
 
 /// For the status line (`mode_json`): {kind, date, line, button}; kind "" when
 /// nothing is offered: at work, while you sleep, once said.
-pub(crate) fn offer_json(now: &Zoned, mode: &Mode) -> serde_json::Value {
-    match offer_at(now, mode) {
+pub(crate) fn offer_json(hours: &crate::hours::Hours, now: &Zoned, mode: &Mode) -> serde_json::Value {
+    match offer_at(hours, now, mode) {
         Some(offer) => serde_json::json!({
             "kind": offer.kind.id(),
             "date": offer.date.to_string(),
@@ -95,10 +95,10 @@ pub(crate) fn offer_json(now: &Zoned, mode: &Mode) -> serde_json::Value {
 
 /// The day a review closes, given now: the night's day (after midnight, the
 /// evening before); the work day's, today (before 05:00, yesterday).
-fn day_of(kind: Kind, now: &Zoned) -> Date {
-    let mode = crate::hours::mode_at(now);
+fn day_of(hours: &crate::hours::Hours, kind: Kind, now: &Zoned) -> Date {
+    let mode = crate::hours::mode_at(hours, now);
     let config = load_config();
-    let moment = Moment { now, mode: &mode, work_end: work_end(&config, now), night: night(now), closed_today: false };
+    let moment = Moment { now, mode: &mode, work_end: work_end(&config, now), night: night(hours, now), closed_today: false };
     match kind {
         Kind::Night => moment.evening().1,
         Kind::Work => work_day(now),
@@ -184,14 +184,14 @@ fn memo_html(review: Option<&Review>) -> Option<String> {
 /// A notice's press carries its day ("work:2026-10-14"): pressed once the
 /// day turned (05:00 for the work day, the evening for the night), it opens
 /// nothing ("null"), rather than the sheet of a day not begun.
-pub(crate) fn view(what: &str) -> String {
+pub(crate) fn view(hours: &crate::hours::Hours, what: &str) -> String {
     let (kind, for_day) = match asked(what) {
         Some(asked) => asked,
         None if what.contains(':') => return "null".into(),
         None => (Kind::Work, None),
     };
     let now = sioul_core::zone::now();
-    let date = day_of(kind, &now);
+    let date = day_of(hours, kind, &now);
     if for_day.is_some_and(|day| day != date) {
         return "null".into();
     }
@@ -241,7 +241,7 @@ pub(crate) fn view(what: &str) -> String {
 pub(crate) fn close(mut sioul: Pin<&mut Sioul>, kind: &str, date: &str, felt: &str, mix: &str, memo: &str) -> QString {
     let Some(kind) = Kind::parse(kind) else { return QString::default() };
     let now = sioul_core::zone::now();
-    let today = day_of(kind, &now);
+    let today = day_of(&sioul.shared().hours, kind, &now);
     let date = date.parse::<Date>().unwrap_or(today);
     let review = Review { at: now.timestamp().as_second(), felt: Felt::parse(felt), mix: Mix::parse(mix), memo: memo.trim().to_string() };
     let kept = reviews::save(&Reviews::default_path(), date, kind, &review, now.time_zone());
@@ -287,17 +287,17 @@ pub(crate) fn weather_said(weather: sioul_core::today::Weather) {
 /// A day on the Health page, as JSON: its words when some were said ("How the
 /// day went: Morning: haze · End of work: heavy…") and its notes; today, the
 /// button to close it while the evening offers it, and during the night.
-pub(crate) fn line(date: &str) -> String {
+pub(crate) fn line(hours: &crate::hours::Hours, date: &str) -> String {
     let now = sioul_core::zone::now();
     let Ok(date) = date.parse::<Date>() else { return "null".into() };
     let reviews = Reviews::load_between(&Reviews::default_path(), date, date);
     let day = reviews.day(date);
     let words = day.filter(|d| d.said()).map(|d| reviews::back_line(d, tr())).unwrap_or_default();
     let memos: Vec<String> = day.map(|d| [memo_html(d.work.as_ref()), memo_html(d.night.as_ref())].into_iter().flatten().collect()).unwrap_or_default();
-    let mode = crate::hours::mode_at(&now);
-    let offered = offer_at(&now, &mode).is_some_and(|o| o.kind == Kind::Night && o.date == date);
+    let mode = crate::hours::mode_at(hours, &now);
+    let offered = offer_at(hours, &now, &mode).is_some_and(|o| o.kind == Kind::Night && o.date == date);
     // Winding down or asleep in this day's night, the page still offers it: you came to it.
-    let tonight = mode.sleeps() && night(&now).is_some_and(|(from, bed)| from <= now.timestamp().as_second() && reviews::night_day(bed, now.time_zone()) == Some(date));
+    let tonight = mode.sleeps() && night(hours, &now).is_some_and(|(from, bed)| from <= now.timestamp().as_second() && reviews::night_day(bed, now.time_zone()) == Some(date));
     let open = day.is_none_or(|d| d.night.is_none()) && (offered || tonight);
     serde_json::json!({
         "said": if words.is_empty() { String::new() } else { tr().text("review-line-said", None) },
@@ -354,12 +354,12 @@ pub(crate) enum WorkNotice {
 /// then it is told for the day, never asked again; from the device you are
 /// at, as `keeper` says it (the "notices" lease), asked last. The window's
 /// minute and a phone's alarm both decide it here (`tick`, `decide_work`).
-pub(crate) fn work_notice(now: &Zoned, keeper: impl FnOnce() -> sioul_sync::lease::Keeper) -> WorkNotice {
+pub(crate) fn work_notice(hours: &crate::hours::Hours, now: &Zoned, keeper: impl FnOnce() -> sioul_sync::lease::Keeper) -> WorkNotice {
     let stamp = now.timestamp().as_second();
     let Some(end) = work_end(&load_config(), now) else { return WorkNotice::No };
     let due = still_due(stamp, end.timestamp().as_second()) && !told(now.date());
-    let offer = || notice_offer(now, &crate::hours::mode_at(now));
-    let comes = || crate::hours::comes(sioul_core::attention::Kind::WorkOver);
+    let offer = || notice_offer(hours, now, &crate::hours::mode_at(hours, now));
+    let comes = || crate::hours::comes(hours, sioul_core::attention::Kind::WorkOver);
     let (notice, told_for) = notice_decision(due, offer, comes, || meeting(stamp), keeper, now.date());
     // A notice that comes is marked told once posted (`tick`, `decide_work`): one that waits comes later.
     if let Some(day) = told_for
@@ -419,17 +419,17 @@ pub(crate) fn tick(shared: &Arc<Shared>) {
         let active = shared.active.load(std::sync::atomic::Ordering::Relaxed);
         let keeper = || crate::share::keeper("notices", sioul_sync::lease::Rule::FollowsYou, active, false).0;
         let now = sioul_core::zone::now();
-        if let WorkNotice::Comes(date) = work_notice(&now, keeper) {
+        if let WorkNotice::Comes(date) = work_notice(&shared.hours, &now, keeper) {
             let day = work_day(&now).to_string();
             let close = Offered { label: tr().text("review-close-work", None), kind: "review", key: format!("work:{day}") };
             // Worth telling until the evening's leisure is over: the night's start, else the day's end.
             let stamp = now.timestamp().as_second();
-            let night = crate::hours::blocks(&now).kept.iter().filter(|k| k.kind == "sleep" && k.start > stamp).map(|k| k.start).min();
+            let night = crate::hours::blocks(&shared.hours, &now).kept.iter().filter(|k| k.kind == "sleep" && k.start > stamp).map(|k| k.start).min();
             let claim: crate::tell::Claim = Box::new(move || {
                 mark_told(date);
                 true
             });
-            show_notice(&sioul_core::notice::address::work_day(&day), sioul_core::attention::Kind::WorkOver, &tr().text("review-notice-title", None), &tr().text("review-notice-text", None), vec![close], night, Some(claim));
+            show_notice(&shared.hours, &sioul_core::notice::address::work_day(&day), sioul_core::attention::Kind::WorkOver, &tr().text("review-notice-title", None), &tr().text("review-notice-text", None), vec![close], night, Some(claim));
         }
     });
 }
@@ -468,9 +468,9 @@ impl Offered {
 /// worth telling (`relevant`), its source's mark (`claim`) made once it is
 /// posted. On Windows through Sioul's icon in the tray (`tell`). A phone's
 /// are its alarm's (`decide_work`, `health::decide_night`).
-pub(crate) fn show_notice(about: &str, kind: sioul_core::attention::Kind, title: &str, body: &str, offered: Vec<Offered>, relevant: Option<i64>, claim: Option<crate::tell::Claim>) -> crate::tell::Fate {
+pub(crate) fn show_notice(hours: &crate::hours::Hours, about: &str, kind: sioul_core::attention::Kind, title: &str, body: &str, offered: Vec<Offered>, relevant: Option<i64>, claim: Option<crate::tell::Claim>) -> crate::tell::Fate {
     let notice = closing_notice(about, kind, title, body, offered, relevant);
-    crate::tell::tell_with(notice, sioul_core::notice::told(Some(kind)), None, claim, true)
+    crate::tell::tell_with(hours, notice, sioul_core::notice::told(Some(kind)), None, claim, true)
 }
 
 /// A closing notice as both devices make it (`show_notice`; a phone's
@@ -540,7 +540,7 @@ pub(crate) fn coming_work(now: &Zoned) -> Vec<(String, i64)> {
 /// matrix while its ten minutes last, asked each minute as a computer's
 /// minute asks it; {} when it does not come, nor asked again that day once
 /// it cannot (`work_notice`).
-pub(crate) fn decide_work(now: &Zoned) -> serde_json::Value {
+pub(crate) fn decide_work(hours: &crate::hours::Hours, now: &Zoned) -> serde_json::Value {
     let stamp = now.timestamp().as_second();
     let end = work_end(&load_config(), now);
     let end_at = end.as_ref().map(|end| end.timestamp().as_second());
@@ -549,13 +549,13 @@ pub(crate) fn decide_work(now: &Zoned) -> serde_json::Value {
     {
         return serde_json::json!({ "again_at": end * 1000 });
     }
-    match work_notice(now, || phone_keeper(crate::devices::computer_in_use())) {
+    match work_notice(hours, now, || phone_keeper(crate::devices::computer_in_use())) {
         WorkNotice::Comes(date) => {
             let day = work_day(now).to_string();
             let close = Offered { label: tr().text("review-close-work", None), kind: "review", key: format!("work:{day}") };
             // Worth telling until the evening's leisure is over: the night's start, else the day's
             // end; never past the turn of the day after the hours' end (`next_turn`).
-            let night = crate::hours::blocks(now).kept.iter().filter(|k| k.kind == "sleep" && k.start > stamp).map(|k| k.start).min();
+            let night = crate::hours::blocks(hours, now).kept.iter().filter(|k| k.kind == "sleep" && k.start > stamp).map(|k| k.start).min();
             let relevant = phone_relevance(night, end.as_ref().map(next_turn));
             let notice = closing_notice(&sioul_core::notice::address::work_day(&day), sioul_core::attention::Kind::WorkOver, &tr().text("review-notice-title", None), &tr().text("review-notice-text", None), vec![close], relevant);
             crate::eventalarms::day_note(&format!("day:work:{date}"), &notice);
@@ -677,7 +677,7 @@ mod tests {
         assert_eq!(asked("work:yesterday"), None);
         assert_eq!(asked("settings:2026-10-14"), None);
         // Words that are no day: nothing, read before anything is.
-        assert_eq!(view("work:yesterday"), "null");
+        assert_eq!(view(&crate::hours::Hours::default(), "work:yesterday"), "null");
     }
 
     /// On a phone the end of work comes only while nobody is at a computer

@@ -133,7 +133,7 @@ pub(crate) fn page_rows(shared: &Shared) -> String {
 /// The same, each row saying whether it waits as `plan` says its tasks wait.
 fn page_rows_with(shared: &Shared, plan: Option<&Plan>) -> String {
     let now = sioul_core::zone::now();
-    let (ticked, filter) = filter(&crate::hours::mode_at(&now), now.timestamp().as_second());
+    let (ticked, filter) = filter(&crate::hours::mode_at(&shared.hours, &now), now.timestamp().as_second());
     let loaded = loaded(shared);
     let rows = listed(projectview::rows(&loaded, &entries(shared), &loaded.projects, plan), ticked);
     json(&serde_json::json!({ "rows": rows, "filter": filter }))
@@ -462,7 +462,7 @@ pub(crate) fn time(shared: &Shared, period: &str, anchor: &str, project: &str) -
     // The projects' filter (docs/areas.md, "A page's filter by area"): time on a project
     // whose area is not ticked folds, and the lines say so; one project chosen by hand shows
     // whatever the ticks. What is left to bill stays whole (`timereport::view`).
-    let (ticked, filter) = filter(&crate::hours::mode_at(&now), now.timestamp().as_second());
+    let (ticked, filter) = filter(&crate::hours::mode_at(&shared.hours, &now), now.timestamp().as_second());
     // Each project's area once, each task's once, then a look-up a stretch (`StretchAreas`).
     let task_areas = sioul_core::areas::TaskAreas::of_config(&config, &loaded.projects);
     let stretches = timereport::StretchAreas::of(&loaded.projects, &loaded.tasks, &task_areas);
