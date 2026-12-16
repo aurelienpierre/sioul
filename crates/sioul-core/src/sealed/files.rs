@@ -1560,8 +1560,18 @@ impl DirEntry {
             Entry::Listed { path, .. } => path.file_name().map(OsString::from).unwrap_or_default(),
         }
     }
+    /// Its metadata (`std::fs::DirEntry::metadata`), a folder's asked of the
+    /// folder itself on Windows: there the listing's data comes from the
+    /// parent's index (`FindNextFile`), which NTFS updates lazily for a
+    /// folder, so a folder's time read from it may not have moved yet after
+    /// a file was added or taken out inside it (CI, 16 December 2026). A
+    /// file's size and time from the listing are exact everywhere, and so is
+    /// everything on Unix, where the entry's metadata is the system's
+    /// `fstatat` of it.
     pub fn metadata(&self) -> io::Result<Metadata> {
         match &self.0 {
+            #[cfg(windows)]
+            Entry::Plain(e, _) if e.file_type().is_ok_and(|t| t.is_dir()) => std::fs::symlink_metadata(e.path()).map(|m| Metadata(Meta::Plain(m))),
             Entry::Plain(e, _) => e.metadata().map(|m| Metadata(Meta::Plain(m))),
             Entry::Listed { meta: Some(meta), .. } => Ok(meta.clone()),
             Entry::Listed { path, meta: None } => metadata(path),

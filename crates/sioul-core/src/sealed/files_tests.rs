@@ -579,3 +579,26 @@ fn a_folder_s_time_is_taken_from_what_the_store_keeps() {
     assert!(pass.asked() - before <= 2, "once: {}", pass.asked() - before);
     let _ = std::fs::remove_dir_all(&base);
 }
+
+/// A folder's time read from its parent's listing is the folder's own, once
+/// a file was added inside it and once one was taken out: Windows keeps it
+/// in the parent's index and updates it there lazily (CI, 16 December 2026:
+/// the calendars' stamp did not move when an item was taken out).
+#[test]
+fn a_folder_s_time_from_its_parent_s_listing_is_the_folder_s_own() {
+    let base = scratch("folder-time");
+    let inner = base.join("calendar");
+    std::fs::create_dir_all(&inner).unwrap();
+    let listed = || -> std::time::SystemTime {
+        let entry = files::read_dir(&base).unwrap().map(Result::unwrap).find(|e| e.file_name() == "calendar").unwrap();
+        entry.metadata().unwrap().modified().unwrap()
+    };
+    let own = || std::fs::metadata(&inner).unwrap().modified().unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(50));
+    std::fs::write(inner.join("item.ics"), "BEGIN:VCALENDAR\nEND:VCALENDAR\n").unwrap();
+    assert_eq!(listed(), own(), "a file added inside");
+    std::thread::sleep(std::time::Duration::from_millis(50));
+    std::fs::remove_file(inner.join("item.ics")).unwrap();
+    assert_eq!(listed(), own(), "a file taken out");
+    let _ = std::fs::remove_dir_all(&base);
+}
