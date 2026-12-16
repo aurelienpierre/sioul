@@ -1583,7 +1583,8 @@ impl Context<'_> {
         if judged.who == crate::reach::Who::Blocked {
             return Sender { who: judged.who, knows: false, listed: false, unproven: false };
         }
-        if !authenticated {
+        // A domain that disowns its message proves nothing either (« Non confirmé », 16 December 2026).
+        if !authenticated || trust == Trust::Forged {
             return Sender { who: crate::reach::Who::Stranger, knows: false, listed: false, unproven: true };
         }
         let knows = self.known.knows(card) || judged.who == crate::reach::Who::Safe || matches!(judged.by, By::Address | By::Card | By::Category | By::Book | By::LetIn);

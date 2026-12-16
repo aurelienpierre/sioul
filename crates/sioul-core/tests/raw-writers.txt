@@ -1208,6 +1208,7 @@ sioul-core/src/replies.rs	save	1	crate::filelock::replace(&path, text.as_bytes()
 
 # sioul-sync/src/verify.rs: stored mail's own stamp checked again once, and its folders' state: no calendar item.
 sioul-sync/src/verify.rs	recheck_tagged_once	1	sioul_core::filelock::replace(&path, text.as_bytes())
+sioul-sync/src/verify.rs	soften_late_once	1	sioul_core::filelock::replace(&path, text.as_bytes())
 sioul-sync/src/verify.rs	write_in_place	1	crate::files::rename(&temporary, path)
 sioul-sync/src/verify.rs	write_in_place	1	crate::files::File::options()
 sioul-sync/src/verify.rs	write_in_place	1	crate::files::remove_file(&temporary)

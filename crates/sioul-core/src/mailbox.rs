@@ -1705,7 +1705,7 @@ mod tests {
         let usurped = row(&forged, "Votre compte");
         assert_eq!((usurped.standing, usurped.origin, usurped.unconfirmed.as_str(), usurped.waits), ("usurped", "", "", false));
         let genuine = row(&every, "Genuine");
-        assert_eq!((genuine.standing, genuine.origin), ("legitimate", "unknown"));
+        assert_eq!((genuine.standing, genuine.origin), ("legitimate", "domain"));
         assert_eq!(Chip::parse("forged"), Chip::Forged);
         // The one verdict: the Porch's, for the same message and the same words.
         let mut card = maildir::read_one(&fake).unwrap();
