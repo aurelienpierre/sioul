@@ -1766,9 +1766,12 @@ mod tests {
         let stand = Stand::new("ownspoof");
         let hour = 3600;
         let none = "Authentication-Results: mx.example.org; spf=none smtp.mailfrom=work.example.org; dkim=none\r\n";
-        let lenient = "Authentication-Results: mx.example.org; spf=fail smtp.mailfrom=work.example.org; dkim=none; dmarc=fail (p=none) header.from=work.example.org\r\n";
+        let lenient = "Authentication-Results: mx.example.org; spf=fail smtp.mailfrom=work.example.org; dkim=none; dmarc=fail policy.dmarc=none header.from=work.example.org\r\n";
+        // Its domain disowns it under a policy: usurped, under Spam (decided 16 December 2026).
+        let disowned = "Authentication-Results: mx.example.org; spf=fail smtp.mailfrom=work.example.org; dkim=none; dmarc=fail header.from=work.example.org\r\n";
         stand.put(0, "Junk", 1, "hacked@example.org", "Noa <noa@work.example.org>", "noa@work.example.org", "I hacked your account", NOW - hour, NOW - hour, "S", none, "Pay.");
         stand.put(0, "INBOX", 2, "lenient@example.org", "Noa <noa@work.example.org>", "noa@work.example.org", "Your mailbox is full", NOW - 2 * hour, NOW - 2 * hour, "S", lenient, "Click.");
+        stand.put(0, "INBOX", 7, "disowned@example.org", "Noa <noa@work.example.org>", "noa@work.example.org", "Your account is suspended", NOW - 2 * hour - 60, NOW - 2 * hour - 60, "S", disowned, "Click.");
         stand.put(0, "INBOX", 3, "form@example.org", "Noa <noa@work.example.org>", "noa@work.example.org", "Contact form: a question", NOW - 3 * hour, NOW - 3 * hour, "S", "Reply-To: Visitor <visitor@example.com>\r\n", "Hello.");
         stand.put(0, "INBOX", 4, "alert@example.org", "Noa <noa@work.example.org>", "noa@work.example.org", "Backup failed", NOW - 4 * hour, NOW - 4 * hour, "S", "Auto-Submitted: auto-generated\r\n", "Disk full.");
         stand.put(0, "Sent", 5, "across@example.org", "Noa <noa@work.example.org>", "Noa <noa@home.example.org>", "To my other address", NOW - 5 * hour, NOW - 5 * hour, "S", none, "…");
@@ -1776,8 +1779,9 @@ mod tests {
         let world = world_at(crate::areas::Time::Any, "", "");
         let page = |chip: Chip| stand.page(&world, &Ask { chip, ..Ask::default() }, &BTreeSet::new());
         let spam = page(Chip::Spam);
-        assert_eq!(subjects(&spam), ["I hacked your account"], "its Junk copy keeps its spam word");
+        assert_eq!(subjects(&spam), ["I hacked your account", "Your account is suspended"], "its Junk copy keeps its spam word; the disowned one is usurped");
         assert!(!row(&spam, "I hacked your account").spam.is_empty());
+        assert_eq!(row(&spam, "Your account is suspended").trust_level, "forged");
         let all = page(Chip::All);
         assert_eq!(subjects(&all), ["Your mailbox is full", "Contact form: a question", "Backup failed"]);
         assert!(all.rows.iter().all(|r| r.kinds == ["received"]), "{:?}", all.rows.iter().map(|r| (&r.subject, &r.kinds)).collect::<Vec<_>>());
