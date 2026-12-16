@@ -149,6 +149,15 @@ pub struct Project {
     /// device; shown first on its page. Its other files are `files`.
     #[serde(default, deserialize_with = "text_of")]
     pub record: Option<String>,
+    /// When it was made (`created`), "2026-12-16T21:30:00Z", written once by
+    /// the Sioul that made it; unsaid for a project made before 0.6 or by
+    /// hand: such a project sorts last, its date never guessed.
+    #[serde(default, deserialize_with = "text_of")]
+    pub created: Option<String>,
+    /// When it last changed (`changed`), renewed by every writer of its entry
+    /// that changes it (`touch`); unsaid until it first changes.
+    #[serde(default, deserialize_with = "text_of")]
+    pub changed: Option<String>,
 }
 
 /// A key's text, whatever TOML type it was written in (a date written bare,
@@ -387,7 +396,9 @@ pub fn set_state(file: &Path, project_id: &str, state: State) -> Result<StateWas
         let mut doc = read_doc(file, false)?;
         let project = entry_mut(&mut doc, project_id).ok_or_else(|| format!("{}: no project {project_id}", file.display()))?;
         let was = StateWas { status: project.get("status").and_then(Item::as_str).map(str::to_string), archived: project.get("archived").and_then(Item::as_bool) };
+        let before = project.to_string();
         write_state(project, state);
+        touch(project, &before);
         write_doc(file, &doc)?;
         Ok(was)
     })
@@ -399,6 +410,7 @@ pub fn put_state_back(file: &Path, project_id: &str, was: &StateWas) -> Result<(
     crate::filelock::with_lock(file, || {
         let mut doc = read_doc(file, false)?;
         let Some(project) = entry_mut(&mut doc, project_id) else { return Ok(()) };
+        let before = project.to_string();
         match &was.status {
             Some(status) => project["status"] = toml_edit::value(status.as_str()),
             None => {
@@ -411,6 +423,7 @@ pub fn put_state_back(file: &Path, project_id: &str, was: &StateWas) -> Result<(
                 project.remove("archived");
             }
         }
+        touch(project, &before);
         write_doc(file, &doc)
     })
 }
@@ -572,6 +585,15 @@ pub struct ProjectEdit {
     /// outside it; "" for none (`Project::record`).
     #[serde(default)]
     pub record: Option<String>,
+    /// When it was made, an instant ("2026-12-16T21:30:00Z") or a day; given,
+    /// it is written as given (an import, an agent setting history); absent,
+    /// the file's stays, and a new project takes now.
+    #[serde(default)]
+    pub created: Option<String>,
+    /// When it last changed, as `created`; absent, a save that changes the
+    /// entry writes now (`touch`).
+    #[serde(default)]
+    pub changed: Option<String>,
 }
 
 impl ProjectEdit {
@@ -591,6 +613,8 @@ impl ProjectEdit {
             waiting_for: Some(project.waiting_for.clone().unwrap_or_default()),
             look_again: Some(project.look_again.clone().unwrap_or_default()),
             record: Some(project.record.clone().unwrap_or_default()),
+            created: Some(project.created.clone().unwrap_or_default()),
+            changed: Some(project.changed.clone().unwrap_or_default()),
         }
     }
 }
@@ -620,6 +644,30 @@ fn look_again_checked(asked: Option<&str>) -> Result<(), String> {
     match asked.map(str::trim).filter(|d| !d.is_empty()) {
         Some(day) if day_of(day).is_none() || day.len() != 10 => Err(format!("“{day}” is no date: a day to look again is written as 2026-12-20.")),
         _ => Ok(()),
+    }
+}
+
+/// A project's instant as asked: "" (unsaid), an instant (RFC 3339) or a day; anything else refused.
+fn instant_checked(key: &str, asked: Option<&str>) -> Result<(), String> {
+    match asked.map(str::trim).filter(|d| !d.is_empty()) {
+        Some(when) if when.parse::<jiff::Timestamp>().is_err() && (day_of(when).is_none() || when.len() != 10) => Err(format!("“{when}” is no date: `{key}` is written as 2026-12-16T21:30:00Z, or a day as 2026-12-16.")),
+        _ => Ok(()),
+    }
+}
+
+/// Now, as a project's stamps say it: "2026-12-16T21:30:00Z".
+fn stamp_now() -> String {
+    crate::zone::now().timestamp().strftime("%Y-%m-%dT%H:%M:%SZ").to_string()
+}
+
+/// A project's entry changed by a writer (its text before, `before`): its
+/// `changed` renewed; nothing when the writer left it as it was, so that a
+/// save of the same values is no change.
+fn touch(project: &mut Table, before: &str) {
+    if project.to_string() != before {
+        // Last among the entry's keys, so that the keys a writer puts side by side stay so.
+        project.remove("changed");
+        project.insert("changed", toml_edit::value(stamp_now()));
     }
 }
 
@@ -709,6 +757,8 @@ fn entry_mut<'d>(doc: &'d mut DocumentMut, id: &str) -> Option<&'d mut Table> {
 /// projects' file (`file_in`): a file not there yet is made.
 pub fn save_project(file: &Path, id: &str, edit: &ProjectEdit) -> Result<String, String> {
     look_again_checked(edit.look_again.as_deref())?;
+    instant_checked("created", edit.created.as_deref())?;
+    instant_checked("changed", edit.changed.as_deref())?;
     // Read, changed and written under the file's lock, which the sharing takes too.
     crate::filelock::with_lock(file, || {
         use toml_edit::{ArrayOfTables, value};
@@ -725,6 +775,7 @@ pub fn save_project(file: &Path, id: &str, edit: &ProjectEdit) -> Result<String,
             list.push(table);
         }
         let project = entry_mut(&mut doc, &id).ok_or_else(|| fail(format!("no project {id}")))?;
+        let before = project.to_string();
         project["title"] = value(edit.title.trim());
         // What it is for: only what the switches changed (`area_written`), so that a save never
         // takes out a word another Sioul wrote and this one reads the same.
@@ -771,6 +822,18 @@ pub fn save_project(file: &Path, id: &str, edit: &ProjectEdit) -> Result<String,
         if let Some(open) = edit.ai.or(new.then_some(true)) {
             write_ai(project, open);
         }
+        // Its stamps: as given, else a new project made now, and changed now when the save changed it.
+        put_text(project, "created", edit.created.as_deref());
+        if new && project.get("created").is_none() {
+            project["created"] = value(stamp_now());
+        }
+        match edit.changed.as_deref().map(str::trim) {
+            Some(given) if !given.is_empty() && project.get("changed").and_then(Item::as_str) != Some(given) => {
+                project.remove("changed");
+                project.insert("changed", value(given));
+            }
+            _ => touch(project, &before),
+        }
         write_doc(file, &doc)?;
         Ok(id)
     })
@@ -794,7 +857,9 @@ pub fn set_ai(file: &Path, project_id: &str, open: bool) -> Result<(), String> {
     crate::filelock::with_lock(file, || {
         let mut doc = read_doc(file, false)?;
         let project = entry_mut(&mut doc, project_id).ok_or_else(|| format!("{}: no project {project_id}", file.display()))?;
+        let before = project.to_string();
         write_ai(project, open);
+        touch(project, &before);
         write_doc(file, &doc)
     })
 }
@@ -1378,7 +1443,9 @@ pub fn set_routes(file: &Path, project_id: &str, routes: &[RouteValue]) -> Resul
     crate::filelock::with_lock(file, || {
         let mut doc = read_doc(file, false)?;
         let project = entry_mut(&mut doc, project_id).ok_or_else(|| format!("{}: no project {project_id}", file.display()))?;
+        let before = project.to_string();
         write_routes(project, project_id, routes);
+        touch(project, &before);
         write_doc(file, &doc)
     })
 }
@@ -1390,6 +1457,7 @@ pub fn set_files(file: &Path, project_id: &str, files: &[String]) -> Result<(), 
     crate::filelock::with_lock(file, || {
         let mut doc = read_doc(file, false)?;
         let project = entry_mut(&mut doc, project_id).ok_or_else(|| format!("{}: no project {project_id}", file.display()))?;
+        let before = project.to_string();
         let mut kept: Vec<&str> = Vec::new();
         for name in files.iter().map(|f| f.trim()).filter(|f| !f.is_empty()) {
             if !kept.contains(&name) {
@@ -1401,6 +1469,7 @@ pub fn set_files(file: &Path, project_id: &str, files: &[String]) -> Result<(), 
         } else {
             project["files"] = toml_edit::value(kept.into_iter().collect::<toml_edit::Array>());
         }
+        touch(project, &before);
         write_doc(file, &doc)
     })
 }
@@ -1415,6 +1484,7 @@ pub fn set_models(file: &Path, project_id: &str, models: &[ModelValue]) -> Resul
     crate::filelock::with_lock(file, || {
         let mut doc = read_doc(file, false)?;
         let project = entry_mut(&mut doc, project_id).ok_or_else(|| format!("{}: no project {project_id}", file.display()))?;
+        let before = project.to_string();
         let mut ids: Vec<String> = Vec::new();
         for model in models {
             let id = write_model(project, model).map_err(|e| format!("{}: {e}", file.display()))?;
@@ -1436,6 +1506,7 @@ pub fn set_models(file: &Path, project_id: &str, models: &[ModelValue]) -> Resul
         } else {
             project["model"] = Item::ArrayOfTables(list);
         }
+        touch(project, &before);
         write_doc(file, &doc)?;
         Ok(ids)
     })
@@ -1619,6 +1690,7 @@ pub fn save_route_task(file: &Path, project_id: &str, route: &RouteValue, model:
             .map(|p| p.routes.iter().map(RouteValue::from).collect())
             .unwrap_or_default();
         let project = entry_mut(&mut doc, project_id).ok_or_else(|| fail(&format!("no project {project_id}")))?;
+        let before = project.to_string();
         let model_id = write_model(project, model).map_err(|e| fail(&e))?;
         let wanted = route.id.trim();
         let at = routes.iter().position(|r| !wanted.is_empty() && r.id == wanted).or_else(|| routes.iter().position(|r| r.same_words(route)));
@@ -1640,6 +1712,7 @@ pub fn save_route_task(file: &Path, project_id: &str, route: &RouteValue, model:
         };
         let ids = write_routes(project, project_id, &routes);
         let route_id = ids.get(at).cloned().flatten().ok_or_else(|| fail("a route takes some mail: a sender, words of the subject…"))?;
+        touch(project, &before);
         write_doc(file, &doc)?;
         Ok(RouteTask { project: project_id.to_string(), route: route_id, model: model_id })
     })
@@ -1993,6 +2066,45 @@ mod tests {
         // No words at all and no route of that id: refused, nothing written.
         let before = std::fs::read_to_string(&file).unwrap();
         assert!(save_route_task(&file, "gift-cards", &RouteValue::default(), &model).is_err());
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), before);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A project's stamps (the views redesign: « Par création », « Par modification »): a
+    /// new one made now; a save that changes it renews `changed`, one that changes nothing
+    /// leaves the file as it was; the state, the routes and the files renew it too; a project
+    /// written before says none, never guessed; given dates are written as given, anything
+    /// else refused.
+    #[test]
+    fn a_project_says_when_it_was_made_and_changed() {
+        let dir = scratch("stamps");
+        let file = dir.join(FILE);
+        std::fs::write(&file, "[[project]]\nid = \"old\"\ntitle = \"Old\"\n").unwrap();
+        let read = |id: &str| ProjectStore::load(&dir).unwrap().get(id).unwrap().clone();
+        assert_eq!((read("old").created, read("old").changed), (None, None), "written before: no date guessed");
+        let id = save_project(&file, "", &ProjectEdit { title: "Garden".into(), ..ProjectEdit::default() }).unwrap();
+        let made = read(&id);
+        let created = made.created.clone().expect("a new project says when it was made");
+        assert!(created.parse::<jiff::Timestamp>().is_ok(), "{created}");
+        // The same values given back: nothing written.
+        let before = std::fs::read_to_string(&file).unwrap();
+        save_project(&file, &id, &ProjectEdit::of(&made)).unwrap();
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), before, "no change, no stamp");
+        // A change: `changed` said, `created` kept.
+        save_project(&file, &id, &ProjectEdit { title: "Garden 2027".into(), ..ProjectEdit::of(&made) }).unwrap();
+        let changed = read(&id);
+        assert!(changed.changed.as_deref().is_some_and(|c| c.parse::<jiff::Timestamp>().is_ok()));
+        assert_eq!(changed.created.as_deref(), Some(created.as_str()));
+        // The state, the files and the routes renew it on a project written before.
+        set_state(&file, "old", State::Closed).unwrap();
+        assert!(read("old").changed.is_some() && read("old").created.is_none());
+        let text = std::fs::read_to_string(&file).unwrap();
+        assert!(text.contains("status = \"closed\"\nchanged = "), "the stamp last among its keys: {text}");
+        // Given dates, as an import or an agent gives them; anything else refused, nothing written.
+        save_project(&file, &id, &ProjectEdit { created: Some("2024-03-01".into()), changed: Some("2025-01-02T10:00:00Z".into()), ..ProjectEdit::of(&read(&id)) }).unwrap();
+        assert_eq!((read(&id).created.as_deref(), read(&id).changed.as_deref()), (Some("2024-03-01"), Some("2025-01-02T10:00:00Z")));
+        let before = std::fs::read_to_string(&file).unwrap();
+        assert!(save_project(&file, &id, &ProjectEdit { created: Some("last spring".into()), ..ProjectEdit::of(&read(&id)) }).is_err());
         assert_eq!(std::fs::read_to_string(&file).unwrap(), before);
         let _ = std::fs::remove_dir_all(&dir);
     }

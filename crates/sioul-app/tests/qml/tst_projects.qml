@@ -263,6 +263,16 @@ Item {
             compare(listed(page), ["Community garden", "Studio Lumen site", "Tax return"], "by name")
             sort.reversed(true)
             compare(listed(page), ["Tax return", "Studio Lumen site", "Community garden"], "reversed")
+            // By creation and by modification: the newest first, a record without the date last.
+            compare(sort.options.map(o => o.id), ["own", "name", "area", "created", "changed"])
+            const rows = [{ title: "A", created: "2025-01-01T00:00:00Z", changed: "" }, { title: "B", created: "", changed: "2026-12-01T09:00:00Z" }, { title: "C", created: "2026-03-01", changed: "2026-11-01T09:00:00Z" }]
+            sort.reversed(false)
+            sort.picked("created")
+            compare(page.sorted(rows).map(r => r.title), ["C", "A", "B"])
+            sort.picked("changed")
+            compare(page.sorted(rows).map(r => r.title), ["B", "C", "A"])
+            sort.reversed(true)
+            compare(page.sorted(rows).map(r => r.title), ["C", "B", "A"], "reversed, the undated still last")
         }
 
         function test_the_list_shows_what_the_filter_ticks() {

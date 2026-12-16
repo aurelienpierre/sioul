@@ -39,7 +39,7 @@ Item {
     property var views: ["current"]
     // The first of them, for what is said when none shows.
     readonly property string view: page.views.length > 0 ? page.views[0] : "current"
-    // The order: "own" (your order, `projects.rs`), "name", "area"; reversed or not.
+    // The order: "own" (your order, `projects.rs`), "name", "area", "created", "changed"; reversed or not.
     property string sortBy: "own"
     property bool reversed: false
     // « Selon vos heures » ticked in Domaine.
@@ -57,6 +57,15 @@ Item {
             out.sort((a, b) => a.title.localeCompare(b.title))
         else if (page.sortBy === "area")
             out.sort((a, b) => (a.area || "~").localeCompare(b.area || "~") || a.title.localeCompare(b.title))
+        else if (page.sortBy === "created" || page.sortBy === "changed") {
+            // The newest first; a project whose record says no date last, whichever the direction.
+            const dated = out.filter(r => (r[page.sortBy] || "") !== "")
+            const undated = out.filter(r => (r[page.sortBy] || "") === "")
+            dated.sort((a, b) => b[page.sortBy].localeCompare(a[page.sortBy]))
+            if (page.reversed)
+                dated.reverse()
+            return dated.concat(undated)
+        }
         if (page.reversed)
             out.reverse()
         return out
@@ -361,7 +370,7 @@ Item {
                 sort: SortDrop {
                     sioul: page.sioul
                     theme: page.theme
-                    options: [{ id: "own", text: page.sioul.text("view-sort-own") }, { id: "name", text: page.sioul.text("view-sort-name") }, { id: "area", text: page.sioul.text("view-sort-area") }]
+                    options: [{ id: "own", text: page.sioul.text("view-sort-own") }, { id: "name", text: page.sioul.text("view-sort-name") }, { id: "area", text: page.sioul.text("view-sort-area") }, { id: "created", text: page.sioul.text("view-sort-created") }, { id: "changed", text: page.sioul.text("view-sort-changed") }]
                     chosen: page.sortBy
                     reverse: page.reversed
                     onPicked: id => {

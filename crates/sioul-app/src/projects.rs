@@ -1026,7 +1026,7 @@ mod tests {
         assert_eq!(filter_in(&path, &mode(Time::Work), now).0, Area::WORK, "at work, work's projects");
         assert_eq!(filter_in(&path, &mode(Time::Leisure), now).0, Area::LEISURE);
         // The rows: each with whether it shows, in their order.
-        let row = |id: &str, area: &str| projectview::ProjectRow { id: id.into(), title: id.into(), for_client: false, status: String::new(), state: "open".into(), client: String::new(), open_tasks: 0, unbilled: String::new(), area: area.into(), ai: false, waiting: false, look_now: false };
+        let row = |id: &str, area: &str| projectview::ProjectRow { id: id.into(), title: id.into(), for_client: false, status: String::new(), state: "open".into(), client: String::new(), open_tasks: 0, unbilled: String::new(), area: area.into(), ai: false, waiting: false, look_now: false, created: String::new(), changed: String::new() };
         let rows = || vec![row("lumen", "work"), row("garden", "admin+leisure"), row("choir", "leisure"), row("old", "")];
         let shown = |ticked: Area| listed(rows(), ticked).into_iter().map(|l| (l.row.id, l.shown)).collect::<Vec<_>>();
         let at = |ids: &[(&str, bool)]| ids.iter().map(|(id, on)| (id.to_string(), *on)).collect::<Vec<_>>();
