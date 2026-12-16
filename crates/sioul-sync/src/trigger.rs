@@ -100,23 +100,29 @@ impl Stamps {
     /// The files `stores` carry, as they are now: each file, each folder's
     /// files below it (hidden ones left out: locks, files half written); the
     /// notes and papers folders left out.
+    ///
+    /// In one pass (`files::Pass`): each sealed folder's list asked of the
+    /// disk once for the whole look, where each store and each folder asked
+    /// it again (perf, 16 December 2026: some 2 800 `stat`s a minute from the
+    /// sharing's watcher, which wakes for any sealed file beside them).
     pub fn of(stores: &[Store]) -> Stamps {
+        let pass = crate::files::Pass::new();
         let mut stamps = Stamps::default();
         for store in stores.iter().filter(|s| watched(s)) {
-            stamps.add(&store.path);
+            stamps.add(&store.path, &pass);
         }
         stamps
     }
 
-    fn add(&mut self, path: &Path) {
-        let Ok(meta) = crate::files::metadata(path) else { return };
+    fn add(&mut self, path: &Path, pass: &crate::files::Pass) {
+        let Ok(meta) = pass.metadata(path) else { return };
         if meta.present_file() {
             self.0.insert(path.to_path_buf(), stamp(&meta));
             return;
         }
         let mut stack = vec![path.to_path_buf()];
         while let Some(dir) = stack.pop() {
-            for entry in crate::files::read_dir(&dir).into_iter().flatten().filter_map(Result::ok) {
+            for entry in pass.read_dir(&dir).into_iter().flatten().filter_map(Result::ok) {
                 if self.0.len() >= LARGEST_WATCH {
                     return;
                 }
@@ -142,14 +148,16 @@ impl Stamps {
     /// store not made yet, the nearest folder above it that is, where it
     /// will appear. As many as `Stamps::of` looks through, at most.
     pub fn dirs_of(stores: &[Store]) -> BTreeSet<PathBuf> {
+        // One pass for the whole look (`files::Pass`), as `of`.
+        let pass = crate::files::Pass::new();
         let mut out = BTreeSet::new();
         for store in stores.iter().filter(|s| watched(s)) {
             let mut at = store.path.as_path();
-            while !at.present() {
+            while !pass.exists(at) {
                 let Some(parent) = at.parent() else { break };
                 at = parent;
             }
-            if at != store.path || !at.present_dir() {
+            if at != store.path || !pass.is_dir(at) {
                 if at == store.path {
                     at = at.parent().unwrap_or(at);
                     // A file reached through a link (dotfiles kept elsewhere): its own folder too,
@@ -168,7 +176,7 @@ impl Stamps {
                 if out.len() >= LARGEST_WATCH {
                     return out;
                 }
-                for entry in crate::files::read_dir(&dir).into_iter().flatten().filter_map(Result::ok) {
+                for entry in pass.read_dir(&dir).into_iter().flatten().filter_map(Result::ok) {
                     if !entry.file_name().to_string_lossy().starts_with('.') && entry.file_type().is_ok_and(|kind| kind.present_dir()) {
                         stack.push(entry.path());
                     }
