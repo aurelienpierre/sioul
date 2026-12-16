@@ -511,12 +511,16 @@ fn look(account: &str, root: &Path, local: &str, fill: usize) -> Looked {
         let read = lines.len();
         return Looked { lines, waiting: Vec::new(), index: None, read };
     };
-    // Its folders (the account's, `nested/`), yours alone as the messages are.
-    let base = index_root();
-    for dir in index.ancestors().skip(1).take_while(|dir| *dir != base && dir.starts_with(&base)).collect::<Vec<_>>().into_iter().rev() {
-        let _ = crate::files::create_dir(dir);
-        private_dir(dir);
-    }
+    // Its folders (the account's, `nested/`), yours alone as the messages are: made where the
+    // index is written, never at each look (perf, 16 December 2026: a folder made and its
+    // rights set, through the door, for every folder at every look).
+    let make_folders = || {
+        let base = index_root();
+        for dir in index.ancestors().skip(1).take_while(|dir| *dir != base && dir.starts_with(&base)).collect::<Vec<_>>().into_iter().rev() {
+            let _ = crate::files::create_dir(dir);
+            private_dir(dir);
+        }
+    };
     let header = format!("{FORMAT}\t{}", stamp(&words));
     // The newest first: a bounded look reads those, which the first page needs.
     files.sort_by_key(|f| std::cmp::Reverse(f.arrived));
@@ -548,8 +552,10 @@ fn look(account: &str, root: &Path, local: &str, fill: usize) -> Looked {
         if fresh_file || (dead > 0 && dead * 2 >= lines_after) {
             // Made again, or more dead than alive: written whole beside, then renamed.
             let all: Vec<&Line> = out.iter().map(|(_, line)| line).collect();
+            make_folders();
             let _ = write_whole(&index, &header, &all);
         } else if !added.is_empty() {
+            make_folders();
             let _ = append(&index, &added);
         }
         // Oldest first, as before: callers sort as they need.

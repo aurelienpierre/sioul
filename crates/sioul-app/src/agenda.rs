@@ -1080,8 +1080,14 @@ fn midnight(date: jiff::civil::Date, zone: &TimeZone) -> i64 {
 /// (`work::PlanShown::current`), read here elsewhere; each occurrence once, in
 /// the order `agenda::occurrences` gives them.
 fn read_between(from: i64, to: i64, zone: &TimeZone) -> Vec<Occurrence> {
+    read_between_with(from, to, zone, work::plan_shown().filter(|s| s.current()).as_deref())
+}
+
+/// `read_between`, the plan found current handed over (`current`: asked once
+/// by the making that reads, each ask looking at every calendar's folder).
+fn read_between_with(from: i64, to: i64, zone: &TimeZone, current: Option<&work::PlanShown>) -> Vec<Occurrence> {
     let today = sioul_core::zone::now().date();
-    let Some(plan) = work::plan_shown().filter(|s| s.made_on == today && s.current()) else {
+    let Some(plan) = current.filter(|s| s.made_on == today) else {
         return agenda::occurrences(from, to);
     };
     let (reach_from, reach_to) = (midnight(today, zone), midnight(today, zone) + sioul_core::plan::HORIZON_DAYS * 86_400);
@@ -1104,7 +1110,12 @@ fn read_between(from: i64, to: i64, zone: &TimeZone) -> Vec<Occurrence> {
 /// deletion waits ("Undo") aside, a task's time block marked as the task it
 /// is, with its list (`agenda::mark_tasks`).
 pub(crate) fn occurrences_between(from: i64, to: i64, removed: &std::collections::BTreeSet<std::path::PathBuf>, skipped: &std::collections::BTreeSet<(std::path::PathBuf, i64)>, tasks: &[sioul_core::tasks::Task]) -> Vec<Occurrence> {
-    let mut items = pim::without_waiting(read_between(from, to, &sioul_core::zone::current()), removed, skipped);
+    occurrences_between_with(from, to, removed, skipped, tasks, work::plan_shown().filter(|s| s.current()).as_deref())
+}
+
+/// `occurrences_between`, the plan found current handed over (`read_between_with`).
+fn occurrences_between_with(from: i64, to: i64, removed: &std::collections::BTreeSet<std::path::PathBuf>, skipped: &std::collections::BTreeSet<(std::path::PathBuf, i64)>, tasks: &[sioul_core::tasks::Task], current: Option<&work::PlanShown>) -> Vec<Occurrence> {
+    let mut items = pim::without_waiting(read_between_with(from, to, &sioul_core::zone::current(), current), removed, skipped);
     agenda::mark_tasks(&mut items, tasks);
     items
 }
@@ -1115,7 +1126,12 @@ pub(crate) fn occurrences_between(from: i64, to: i64, removed: &std::collections
 /// read now: never everything (`Loaded::read`), which may write the mail's
 /// index (review of 1880bce, L9).
 fn tasks_known(shared: &Shared) -> Vec<sioul_core::tasks::Task> {
-    if let Some(plan) = work::plan_shown().filter(|p| p.current()) {
+    tasks_known_with(shared, work::plan_shown().filter(|p| p.current()).as_deref())
+}
+
+/// `tasks_known`, the plan found current handed over (`read_between_with`).
+fn tasks_known_with(shared: &Shared, current: Option<&work::PlanShown>) -> Vec<sioul_core::tasks::Task> {
+    if let Some(plan) = current {
         return plan.loaded().tasks.clone();
     }
     if work::plan_shown().is_none()
@@ -1179,8 +1195,12 @@ fn made(shared: &Shared) -> (String, std::time::Duration) {
     let mut to = from + state.days * 86_400 + 3_600;
     let (removed, skipped) = mail::hidden_pim(shared);
     let stamp = now.timestamp().as_second();
+    // The plan last made, and whether nothing was written since it read the calendars: asked
+    // once for this whole making and handed over (each ask looks at every calendar's folder).
+    let shown = work::plan_shown();
+    let current = shown.clone().filter(|p| p.current());
     // A task's time block shows as the task it is, with its list (`agenda::mark_tasks`).
-    let tasks = tasks_known(shared);
+    let tasks = tasks_known_with(shared, current.as_deref());
     let started = std::time::Instant::now();
     // The Day and the Week draw every kind, the day before's night too (its morning); the
     // Month its dates and appointments; What comes today in full and what differs (§4.7).
@@ -1197,7 +1217,7 @@ fn made(shared: &Shared) -> (String, std::time::Duration) {
     }
     // What comes reads on a year past its days, in the same read, for the next event (`next`).
     let read_to = if mode == Mode::Comes { to + COMES_LOOK_DAYS * 86_400 } else { to };
-    let (occurrences, beyond): (Vec<Occurrence>, Vec<Occurrence>) = occurrences_between(read_from, read_to, &removed, &skipped, &tasks)
+    let (occurrences, beyond): (Vec<Occurrence>, Vec<Occurrence>) = occurrences_between_with(read_from, read_to, &removed, &skipped, &tasks, current.as_deref())
         .into_iter()
         // What comes: an event over is the past, shown only when you go back to it.
         .filter(|o| !state.upcoming || o.end.max(o.start) > stamp)
@@ -1226,10 +1246,9 @@ fn made(shared: &Shared) -> (String, std::time::Duration) {
     // Each appointment's line, part F's agenda half: "Leave at 13:05 · Next: …".
     appointment_lines(&mut items, &occurrences, &tasks, &zone);
     let mut doses_note = String::new();
-    let plan = work::plan_shown().filter(|p| p.made_on == today);
-    // Whether nothing was written since the plan read the calendars: asked once for this making
-    // (each ask looks at every calendar's folder), never once per part of it.
-    let plan_current = plan.as_ref().is_some_and(|p| p.current());
+    let plan = shown.filter(|p| p.made_on == today);
+    // Whether nothing was written since the plan read the calendars: asked once above.
+    let plan_current = plan.is_some() && current.is_some();
     let mut health_read = None;
     if mode == Mode::Comes {
         if let Some(plan) = &plan {
@@ -1374,7 +1393,7 @@ fn made(shared: &Shared) -> (String, std::time::Duration) {
         }
         _ => days.iter().map(|_| None).collect(),
     };
-    let head = if mode == Mode::Comes && days.iter().any(|d| d.today) { head_frames(&items, plan.as_deref(), &occurrences, (read_from, to), &tasks, &hidden, &filtered, &now) } else { head };
+    let head = if mode == Mode::Comes && days.iter().any(|d| d.today) { head_frames(&items, plan.as_deref().filter(|_| plan_current), &occurrences, (read_from, to), &tasks, &hidden, &filtered, &now) } else { head };
     // A day off shades its Month cell, from all the items: days off over several days are a bar, not at its head.
     let off = |d: &timeline::Day| d.date.parse::<jiff::civil::Date>().is_ok_and(|date| timeline::day_off(&items, date));
     let lines: Vec<(Vec<Placed>, bool)> = days.iter().map(|d| if mode == Mode::Month { (timeline::month_lines(d), off(d)) } else { (Vec::new(), false) }).collect();
