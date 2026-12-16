@@ -114,7 +114,8 @@ pub(crate) fn watch(s: &Session, for_session: bool) -> Result<(), String> {
                 }
             }
         }
-        if !wait_a_minute(&mut entry, &mut follow, for_session, || reminders::window_alive(&window_lock)) {
+        // A window started meanwhile is seen at the next minute (the marks keep each reminder told once).
+        if !wait_a_minute(&mut entry, &mut follow, for_session, || false) {
             return Ok(());
         }
     }
