@@ -470,6 +470,14 @@ unit_days = ["jour", "jours"]
 unit_weeks = ["semaine", "semaines"]
 # Ordinal suffixes of a day.
 ordinals = ["er"]
+# How it comes back: "every" before a number and a unit (a delay since the last time), or a day's name (fixed dates).
+every = ["tous les", "toutes les", "chaque"]
+# Months and years, after "every" and a number.
+unit_months = ["mois"]
+unit_years = ["an", "ans", "année", "années"]
+# A day of the month: "le 5 du mois", "le 1er de chaque mois".
+day_of = ["le"]
+of_the_month = ["du mois", "de chaque mois", "de tous les mois"]
 
 # Day names.
 [capture.weekdays]

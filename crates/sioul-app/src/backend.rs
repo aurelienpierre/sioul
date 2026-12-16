@@ -1573,11 +1573,6 @@ pub mod qobject {
         #[qinvokable]
         fn forget_new_tasks(self: Pin<&mut Sioul>);
 
-        /// The full task views show the tasks assigned to others alone (`on`), or yours again
-        /// (docs/tasks.md, "Assigned to"): never kept, yours again once the page is left.
-        #[qinvokable]
-        fn show_tasks_of_others(self: Pin<&mut Sioul>, on: bool);
-
         /// One task in full, with its steps and what it is tied to, as JSON.
         #[qinvokable]
         fn task(self: &Sioul, uid: &QString) -> QString;
@@ -1588,6 +1583,12 @@ pub mod qobject {
         /// written: `save_task` with an empty UID makes it. Or {"error"}.
         #[qinvokable]
         fn new_task_form(self: &Sioul, from: &QString, key: &QString, start: f64, list: &QString) -> QString;
+
+        /// Today's turn told by the card's pills (TODO 15g): `what` "meaning"
+        /// ("care", "chore", "") or "length" ("long", "short", ""), written
+        /// off the window's thread (`taskwrites::turn`).
+        #[qinvokable]
+        fn set_task_turn(self: Pin<&mut Sioul>, uid: &QString, what: &QString, value: &QString);
 
         /// Saves the task form (JSON); an empty UID makes a new task in `list`.
         /// Returns {"uid": …} or {"error": …}.
@@ -1639,13 +1640,19 @@ pub mod qobject {
 
         /// The task waits for `other`, or no longer; with `gap_minutes`, or
         /// `gap_months` calendar months (which win when given), that long after
-        /// `other` is done (`work::set_waits`). Returns what went wrong, else "".
+        /// `other` is done (`work::set_waits`); at most `at_most_minutes` (0:
+        /// unsaid), and what happens at its end, `at_end` ("tell", "ring",
+        /// "quiet", TODO 15at.1). Returns what went wrong, else "".
         #[qinvokable]
-        fn set_waits(self: Pin<&mut Sioul>, uid: &QString, other: &QString, wait: bool, gap_minutes: i32, gap_months: i32) -> QString;
+        fn set_waits(self: Pin<&mut Sioul>, uid: &QString, other: &QString, wait: bool, gap_minutes: i32, gap_months: i32, at_most_minutes: i32, at_end: &QString) -> QString;
 
-        /// Puts a task off until tomorrow.
+        /// "Not now": a task back after the day's other steps, offered again later today.
         #[qinvokable]
         fn not_now(self: Pin<&mut Sioul>, uid: &QString);
+
+        /// "Not today": a task and its stream put off until tomorrow.
+        #[qinvokable]
+        fn not_today(self: Pin<&mut Sioul>, uid: &QString);
 
         /// How today is: "clear", "haze", "fog".
         #[qinvokable]
@@ -4648,6 +4655,11 @@ pub(crate) struct Shared {
     /// The Projects page (`projects::show_page`), and the project it asked open last.
     pub(crate) projects_job: Job,
     pub(crate) projects_asked: Mutex<String>,
+    /// The agenda filter's turns pressed (`agenda::turn_later`), in their order,
+    /// written by a writer's thread (`agenda_turn_job`), never on the window's:
+    /// the page shows each at once from what it holds (15 December 2026).
+    pub(crate) agenda_turns: Mutex<Vec<crate::agenda::Turned>>,
+    pub(crate) agenda_turn_job: Job,
     /// The agenda's days (`agenda::show_agenda`), and only the newest shown.
     pub(crate) agenda_job: Job,
     pub(crate) agenda_generation: AtomicU64,
@@ -8307,21 +8319,19 @@ impl qobject::Sioul {
         QString::from(&crate::batch::apply(&self.qt_thread(), &self.shared(), &things.to_string(), &asked.to_string()))
     }
 
+    // A turn of the agenda filter (15 December 2026: it took seconds on a phone): queued and
+    // written by the filter's writer thread, never here; the page shows it at once from what it
+    // holds, and every view follows once it is written (`agenda::turn_later`).
     fn turn_agendas_by_hand(self: Pin<&mut Self>, ids: &QString, on: bool) -> QString {
         let ids: Vec<String> = serde_json::from_str(&ids.to_string()).unwrap_or_default();
-        let problem = crate::agenda::turn_by_hand(&ids, on);
-        crate::agenda::show_agenda(&self.qt_thread(), &self.shared());
-        work::show_work(&self.qt_thread(), &self.shared());
-        QString::from(&problem)
+        crate::agenda::turn_later(&self.qt_thread(), &self.shared(), crate::agenda::Turned { ids, on, by_hand: true });
+        QString::default()
     }
 
     fn turn_agendas(self: Pin<&mut Self>, ids: &QString, on: bool) -> QString {
         let ids: Vec<String> = serde_json::from_str(&ids.to_string()).unwrap_or_default();
-        let problem = crate::agenda::turn(&ids, on);
-        // Every view follows the one filter: the agenda's days and the task views.
-        crate::agenda::show_agenda(&self.qt_thread(), &self.shared());
-        work::show_work(&self.qt_thread(), &self.shared());
-        QString::from(&problem)
+        crate::agenda::turn_later(&self.qt_thread(), &self.shared(), crate::agenda::Turned { ids, on, by_hand: false });
+        QString::default()
     }
 
     fn agendas_as_hours(self: Pin<&mut Self>) -> QString {
@@ -8850,10 +8860,6 @@ impl qobject::Sioul {
         work::forget_fresh(&self.qt_thread(), &self.shared());
     }
 
-    fn show_tasks_of_others(self: Pin<&mut Self>, on: bool) {
-        work::show_others(&self.qt_thread(), &self.shared(), on);
-    }
-
     fn fold_task(self: Pin<&mut Self>, uid: &QString, open: bool) {
         work::fold_task(&self.qt_thread(), &self.shared(), &uid.to_string(), open);
     }
@@ -8892,6 +8898,10 @@ impl qobject::Sioul {
         QString::default()
     }
 
+    fn set_task_turn(self: Pin<&mut Self>, uid: &QString, what: &QString, value: &QString) {
+        crate::taskwrites::turn(&self.qt_thread(), &self.shared(), &uid.to_string(), &what.to_string(), &value.to_string());
+    }
+
     fn save_task_apart(self: Pin<&mut Self>, uid: &QString, edit: &QString) {
         crate::taskwrites::save(&self.qt_thread(), &self.shared(), &uid.to_string(), &edit.to_string());
     }
@@ -8926,17 +8936,22 @@ impl qobject::Sioul {
         QString::from(&work::set_felt(&self.qt_thread(), &self.shared(), &uid.to_string(), &felt.to_string()))
     }
 
-    fn set_waits(self: Pin<&mut Self>, uid: &QString, other: &QString, wait: bool, gap_minutes: i32, gap_months: i32) -> QString {
+    fn set_waits(self: Pin<&mut Self>, uid: &QString, other: &QString, wait: bool, gap_minutes: i32, gap_months: i32, at_most_minutes: i32, at_end: &QString) -> QString {
         // Calendar months, when given, say the wait; else its minutes.
         let gap = match u32::try_from(gap_months).ok().filter(|m| *m > 0) {
             Some(months) => sioul_core::tasks::Gap::months(months),
             None => sioul_core::tasks::Gap::minutes(i64::from(gap_minutes)),
         };
+        let gap = gap.bounded(i64::from(at_most_minutes), sioul_core::tasks::GapEnd::of_word(&at_end.to_string()).unwrap_or_default());
         QString::from(&work::set_waits(&self.qt_thread(), &self.shared(), &uid.to_string(), &other.to_string(), wait, gap))
     }
 
     fn not_now(self: Pin<&mut Self>, uid: &QString) {
         work::not_now(&self.qt_thread(), &self.shared(), &uid.to_string());
+    }
+
+    fn not_today(self: Pin<&mut Self>, uid: &QString) {
+        work::not_today(&self.qt_thread(), &self.shared(), &uid.to_string());
     }
 
     fn plan_again(self: Pin<&mut Self>) {

@@ -117,6 +117,8 @@ const TASK_FORM: &[FormRule] = &[
     ("felt", ReadWrite, "", "As today's rating, as the window's “How was it?”: each day's kept, the newest last (felt_days)."),
     ("wait_gaps", ReadWrite, "", "In the task waited for, as the window writes a wait with a gap (RELATED-TO;RELTYPE=FINISHTOSTART;GAP=…): minutes by the UID waited for."),
     ("wait_months", ReadWrite, "", "In the task waited for, as wait_gaps, for a wait in calendar months."),
+    ("wait_at_most", ReadWrite, "", "In the task waited for, beside its gap (X-SIOUL-GAP-MAX): the wait's longest time, minutes by the UID waited for; only longer than its least counts."),
+    ("wait_at_end", ReadWrite, "", "In the task waited for, beside its gap (X-SIOUL-GAP-END): what happens when the wait ends, \"tell\" (unsaid), \"ring\" or \"quiet\", by the UID waited for."),
     ("sort_order", ReadOnly, "A step's place among its bigger task's steps: move_step changes it, after or before another step.", ""),
 ];
 
@@ -145,11 +147,17 @@ const TASK_FACTS: &[Fact] = &[
     ("holder", ReadWrite, "Option<Holder>", "Who takes a child's task: name, address, answer (needs-action, accepted, declined), since, back.", "", "As the child's page answers who takes it: its holder line (X-SIOUL-TAKEN-BY), in a child's list only, for the person or the child's other parent, stamped now; null takes it off. The other parent is never asked by mail from here."),
     ("elsewhere", ReadOnly, "bool", "Someone else takes it, or nobody yet, in a child's list.", "Computed from the child's holders.", ""),
     ("for_others", ReadOnly, "bool", "Assigned to others alone: it names people and none is the person, or it is a step naming nobody of such a task; never in the plan.", "Computed from assigned_to and the person's own cards and addresses; change assigned_to to change it.", ""),
+    ("not_yours", ReadOnly, "bool", "Not the person's: assigned to others alone, or to nobody in a list someone else shares with the person; never in the plan, shown when list_tasks asks for anyone.", "Computed from assigned_to, the person's own cards and addresses, and whose the list is; change assigned_to to change it.", ""),
     ("supplies_used", ReadWrite, "Vec<Use>", "What it used, once done.", "", "As the window's “What it used” puts it right, for a task done: its lines of what it used written anew (a supply it planned and not given, at 0), the stock following (supplies::with_used, settle)."),
     ("used_said", ReadOnly, "bool", "It says what it used.", "Noted with supplies_used.", ""),
     ("resupply", ReadOnly, "String", "The supply a resupply task refills.", "Written by Sioul when it makes the resupply task.", ""),
     ("origin", ReadOnly, "String", "The message a project's route made it from (mid:…).", "Written once by the route that made it.", ""),
     ("brought", ReadOnly, "Option<About>", "What an extension brought it from: the service's state, labels, people assigned.", "The service's own: changed there.", ""),
+    ("series_day", ReadOnly, "Option<Date>", "The day a series on fixed dates was made for (X-SIOUL-SERIES-DAY): each turn is counted from it, clamped to the month.", "Written when a turn ends; editing the dates or the repeat starts a new series.", ""),
+    ("turn", ReadOnly, "Option<Turn>", "Its last turn: how it ended (done, skipped), the day it was for, when (X-SIOUL-TURN-ENDED).", "Written when a turn ends: complete_task, or put_off until tomorrow on a turn that skips.", ""),
+    ("meaning_on", ReadWrite, "Option<(Date, Meaning)>", "Self-care or chore said for one turn (X-SIOUL-MEANING dated).", "", "As the card's pill says it for a turn: [day, \"care\" or \"chore\"], the line of any other day dropped (one turn is open at a time); null, or [day, \"\"], takes it off (tasks::set_meaning_on)."),
+    ("long_on", ReadWrite, "Option<(Date, bool)>", "The version chosen for one turn, true for the long one (X-SIOUL-LENGTH dated).", "", "As the card's length pill chooses it for a turn: [day, true] for the long version, [day, false] for the short one; null takes the choice off (tasks::set_long_on)."),
+    ("optional_on", ReadWrite, "Option<Date>", "The day it is free for: offered, never laid (X-SIOUL-OPTIONAL-ON).", "", "Written by the rules when the turn of what waited for it is skipped (turn-skipped-frees-first); written here as a day, YYYY-MM-DD, null taking it off (tasks::set_optional_on)."),
 ];
 
 /// The task's read fields (`tasks::Task`) under another name in the record.
@@ -695,7 +703,14 @@ mod tests {
     /// the form writes that the catalogue would miss (a skipped one) is said.
     #[test]
     fn the_task_form_as_written_is_in_the_table() {
-        let edit = crate::tasks::TaskEdit { wait_gaps: [("a".to_string(), 60)].into(), wait_months: [("b".to_string(), 2)].into(), errand: Some("refill".into()), ..Default::default() };
+        let edit = crate::tasks::TaskEdit {
+            wait_gaps: [("a".to_string(), 60)].into(),
+            wait_months: [("b".to_string(), 2)].into(),
+            wait_at_most: [("a".to_string(), 120)].into(),
+            wait_at_end: [("a".to_string(), crate::tasks::GapEnd::Ring)].into(),
+            errand: Some("refill".into()),
+            ..Default::default()
+        };
         let names = readable("task");
         for key in serde_json::to_value(&edit).unwrap().as_object().unwrap().keys() {
             assert!(names.contains(key), "{key}");
@@ -778,6 +793,9 @@ mod tests {
         assert_eq!(waits, ["form", "letter", "claim"]);
         assert_eq!(gaps.into_iter().collect::<Vec<_>>(), [("letter".to_string(), 14 * 1440)]);
         assert_eq!(months.into_iter().collect::<Vec<_>>(), [("claim".to_string(), 2)]);
+        // Neither a longest time nor an end said: none read (TODO 15at.1).
+        let (most, ends) = tasks::wait_bounds_of(&all, "waiting");
+        assert!(most.is_empty() && ends.is_empty());
         let without = tasks::without_gap(&answer, "waiting", &now).unwrap();
         assert!(tasks::task_of_text(&without, &zone).unwrap().relations.is_empty(), "{without}");
         assert_eq!(tasks::without_gap(&without, "waiting", &now).unwrap(), without, "none: as it was");

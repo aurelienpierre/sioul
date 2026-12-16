@@ -315,14 +315,15 @@ Item {
             within(shown(page, "contactsMore"))
         }
 
-        // Delete beside Edit, pressed: the card closed, its deletion asked of the
-        // backend (which waits ten seconds with Undo in the status line, as the row
-        // menu's Delete does). A card of a book you only read offers neither.
+        // Delete on the links toolbar at the card's bottom (the light cards), Edit at its top,
+        // pressed: the card closed, its deletion asked of the backend (which waits ten seconds
+        // with Undo in the status line, as the row menu's Delete does). A card of a book you
+        // only read keeps Delete's place, greyed, and has no Edit.
         function test_delete_on_the_card() {
             const page = opened(root.jeanne)
-            const remove = shown(page, "contactCardDelete")
-            verify(remove, "Delete under the card")
-            verify(says(page, "ui-edit"), "beside Edit")
+            const remove = shown(page, "thingDelete")
+            verify(remove, "Delete on the toolbar")
+            verify(shown(page, "contactCardEdit"), "Edit at its top")
             compare(remove.text, "ui-delete")
             verify(!remove.highlighted, "a colour that does not shout")
             within(remove)
@@ -332,23 +333,25 @@ Item {
             compare(page.openKey, "")
             const readOnly = opened(root.shared)
             verify(readOnly.person !== null)
-            verify(!shown(readOnly, "contactCardDelete"), "no Delete on a card of a book read only")
+            verify(!shown(readOnly, "thingActions").deletable, "Delete greyed on a card of a book read only")
             verify(!says(readOnly, "ui-edit"), "nor Edit")
             verify(says(readOnly, "ui-close"), "Close stays")
         }
 
-        // The card closes by its ✕ at its top right (CardClose.qml); a card of a book you
-        // only read has no action of its own: no foot, its body down to the card's bottom.
+        // The card closes by its ✕ at its top right (CardClose.qml); the links toolbar is
+        // fixed at its bottom; a card of a book you only read has no action of its own: its
+        // body down to the toolbar.
         function test_the_card_closes_by_its_cross() {
             const page = opened(root.jeanne)
             const card = shown(page, "contactCard")
             verify(card, "the card")
             compare(CardCheck.problems(card), [])
-            verify(shown(page, "contactCardFoot"), "Edit and Delete under it")
+            verify(shown(page, "thingActions"), "the links toolbar under it")
             const readOnly = opened(root.shared)
             const other = shown(readOnly, "contactCard")
-            verify(!shown(readOnly, "contactCardFoot"), "no foot")
-            compare(CardCheck.problems(other, { body: shown(readOnly, "contactCardBody") }), [])
+            verify(!shown(readOnly, "contactCardEdit"), "no Edit")
+            const toolbar = shown(readOnly, "thingActions")
+            compare(CardCheck.problems(other, { body: shown(readOnly, "contactCardBody"), slack: 40 + toolbar.height }), [])
             CardCheck.all(other, c => c.visible === true && CardCheck.cross(c, "ui-close"))[0].clicked()
             compare(readOnly.person, null, "the ✕ closes the card")
         }

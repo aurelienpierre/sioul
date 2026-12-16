@@ -59,7 +59,9 @@ Item {
         property bool longWords: false
         function textArgs(key, args) { return mock.longWords ? key + ": " + args : key }
         function agendaView() { return "{}" }
-        function setAgendaView(view) { return "" }
+        // Show's last word, as the page gave it.
+        property var viewSaved: null
+        function setAgendaView(view) { mock.viewSaved = JSON.parse(view); return "" }
         function showDays(from, count, upcoming) { mock.asked.push(count) }
         function refreshHealth() { mock.healthAsked++ }
         function relayToday() { mock.relaid++ }
@@ -70,6 +72,8 @@ Item {
         // The agenda filter's word: what the page asked, last.
         property var turned: null
         function turnAgendas(ids, on) { mock.turned = { ids: JSON.parse(ids), on: on }; return "" }
+        // The full views' turn (`turn_agendas_by_hand`): the same word, by hand.
+        function turnAgendasByHand(ids, on) { return mock.turnAgendas(ids, on) }
         function agendasAsHours() { mock.turned = "hours"; return "" }
         // The Day's and the Week's steps by area.
         property var stepAreas: []
@@ -214,6 +218,45 @@ Item {
             mock.overlaps = "[]"
             mock.asideGiven = ""
             shell.railShown = true
+        }
+
+        // A turn of the agenda filter shows at once, from what the page holds (15 December 2026:
+        // seconds on a phone): its agenda's things leave the days before Sioul writes anything,
+        // and its box says so; the agenda's JSON that agrees drops the turn kept meanwhile.
+        function test_a_turn_of_the_filter_shows_at_once() {
+            const page = makePage()
+            page.mode = "agenda"
+            const today = day(0)
+            const choir = placed("Choir", "event", today.start, 1080, 1140, { when: "18:00 – 19:00" }, { source: { type: "calendar", key: "choir.ics", uid: "choir", start: today.start + 1080 * 60, recurring: false, calendar: "Leisure", collection: "local/leisure" } })
+            today.comes = { rows: [placed("Doctor", "event", today.start, 840, 870, { when: "14:00 – 14:30" }), choir], doses: [], plan: "" }
+            const filter = (on) => ({ chosen: false, groups: [{ key: "yours:", title: "agendas-group-yours", agendas: [{ id: "local/leisure", name: "Leisure", on: on, usual: true }] }] })
+            mock.agenda = JSON.stringify({ version: 3, from: "2099-01-05", sentence: "", hidden: [], filter: filter(true), days: [today] })
+            wait(50)
+            const rows = () => root.all(page, c => c.timeWidth !== undefined && c.known !== undefined && c.visible).map(r => r.title).join(" | ")
+            compare(rows(), "Doctor | Choir")
+            mock.turned = null
+            root.find(page, "agendaFilter").turn(["local/leisure"], false)
+            compare(rows(), "Doctor", "left out at once")
+            compare(mock.turned.on, false, "asked of Sioul too")
+            verify(!page.filterShown.groups[0].agendas[0].on, "its box says so at once")
+            mock.agenda = JSON.stringify({ version: 3, from: "2099-01-05", sentence: "", hidden: ["local/leisure"], filter: filter(false), days: [today] })
+            wait(50)
+            compare(Object.keys(page.turnedNow).length, 0, "the JSON says it: nothing kept meanwhile")
+            compare(rows(), "Doctor")
+        }
+
+        // Show's « Tasks with a date » (the person's word of 15 December 2026): off unless said;
+        // ticked, the view's choice is saved with it on, the other parts as they were.
+        function test_show_offers_tasks_with_a_date_off_unless_said() {
+            const page = makePage()
+            mock.viewSaved = null
+            const menu = page.openShow()
+            const item = root.find(menu.contentItem, "agendaShowDatedTasks")
+            verify(item !== null && !item.checked, "off unless said")
+            item.toggle()
+            item.triggered()
+            verify(mock.viewSaved !== null && mock.viewSaved.dated_tasks === true, JSON.stringify(mock.viewSaved))
+            page.closeShow()
         }
 
         // New event: none on the page beside the places' New; where they fold into ☰

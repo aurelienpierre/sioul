@@ -1,0 +1,114 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright © 2026 Aurélien Pierre
+
+// Put off… (« Temporiser… », the light cards of 15 December 2026): four lines
+// under its button, each saying on its right what it does. Not now: later
+// today, after the day's other steps. Not today: back tomorrow with its
+// stream (or this turn skipped, for a task that comes back and can be
+// skipped), absent for a task that is not negotiable. Do at…: choose the
+// time. Give up, set apart by a line, since it is final and not a delay: kept
+// struck out, or, on a task that comes back, it will not come back. One menu
+// for every place that puts a task off: a task's card (TaskPanel.qml) and
+// Now's card (TasksPage.qml). The place does each act (its signals).
+//
+//     PutOffMenu {
+//         sioul: card.sioul
+//         theme: card.theme
+//         firm: task.non_negotiable
+//         repeats: task.repeats
+//         onNotNow: card.sioul.notNow(uid)
+//         onNotToday: card.sioul.notToday(uid)
+//         onDoAt: card.askDoAt()
+//         onGiveUp: card.sioul.setTaskStatus(uid, "cancelled")
+//     }
+
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import QtQuick.Controls.Basic
+import QtQuick.Layouts
+
+SioulMenu {
+    id: putOff
+
+    // Sioul's backend (backend.rs): its words in your language.
+    required property var sioul
+    // The window's colours, sizes and fonts (Theme.qml).
+    required property var theme
+    // Not negotiable: no « Not today ».
+    property bool firm: false
+    // It comes back (a repeat).
+    property bool repeats: false
+    // A task that comes back and can be skipped on a tight day loses its turn with « Not today »
+    // (the next branch, chores-model, says it; none can yet).
+    property bool skippable: false
+    // Give up can be pressed (the task can be changed, and nothing of it is being written).
+    property bool canGiveUp: true
+    // Its open steps: Give up gives them up too, and its line says how many.
+    property int openSteps: 0
+
+    signal notNow
+    signal notToday
+    signal doAt
+    signal giveUp
+
+    objectName: "taskPutOffMenu"
+
+    // A line of the menu: what it does, and on its right what that means.
+    component SaidItem: MenuItem {
+        id: said
+
+        property string word: ""
+        property string means: ""
+
+        text: said.word
+        Accessible.name: said.word + (said.means !== "" ? ", " + said.means : "")
+        contentItem: RowLayout {
+            spacing: 16
+
+            Label {
+                Layout.fillWidth: true
+                text: said.word
+                textFormat: Text.PlainText
+                color: said.enabled ? putOff.theme.text : putOff.theme.muted
+            }
+            Label {
+                visible: said.means !== ""
+                text: said.means
+                textFormat: Text.PlainText
+                font.pixelSize: 13
+                color: putOff.theme.muted
+            }
+        }
+    }
+
+    SaidItem {
+        objectName: "taskNotNow"
+        word: putOff.sioul.text("task-not-now")
+        means: putOff.sioul.text("task-not-now-said")
+        onTriggered: putOff.notNow()
+    }
+    // Not today: absent for a task that is not negotiable.
+    SaidItem {
+        objectName: "taskNotToday"
+        visible: !putOff.firm
+        height: visible ? implicitHeight : 0
+        word: putOff.sioul.text("task-not-today")
+        means: putOff.repeats && putOff.skippable ? putOff.sioul.text("task-skip-turn-said") : putOff.sioul.text("task-not-today-said")
+        onTriggered: putOff.notToday()
+    }
+    SaidItem {
+        objectName: "taskDoAt"
+        word: putOff.sioul.text("task-do-at")
+        means: putOff.sioul.text("task-do-at-said")
+        onTriggered: putOff.doAt()
+    }
+    MenuSeparator {}
+    SaidItem {
+        objectName: "taskGiveUp"
+        word: putOff.sioul.text("task-give-up")
+        means: putOff.openSteps > 0 ? putOff.sioul.textCounted("task-give-up-said-steps", putOff.openSteps) : putOff.repeats ? putOff.sioul.text("task-give-up-said-repeat") : putOff.sioul.text("task-give-up-said-once")
+        enabled: putOff.canGiveUp
+        onTriggered: putOff.giveUp()
+    }
+}

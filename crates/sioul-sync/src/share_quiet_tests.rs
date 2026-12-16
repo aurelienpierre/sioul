@@ -1685,6 +1685,56 @@ fn the_pairs_not_the_same_wait_for_a_device_that_has_the_store() {
     let _ = std::fs::remove_dir_all(&base);
 }
 
+/// The turns that ended of tasks that come back (`TURNS`, TODO 15f): kept on
+/// each device while one of them has no such store (an older Sioul never holds
+/// a record it would keep waiting); once every device says it has it, both
+/// hold every turn, a turn recorded on both stays one, and one taken out by
+/// Undo leaves everywhere.
+#[test]
+fn the_turns_wait_for_a_device_that_has_the_store() {
+    use sioul_core::turns::{Ended, all_in, forget_in, record_in};
+    let base = scratch("turns-gate");
+    let folder = base.join("Sioul");
+    let key = quick_key(&folder, "four words make a passphrase").unwrap();
+    let (desk, phone) = (Computer::new(&base, "desk"), Computer::new(&base, "phone"));
+    let mut now = NOW;
+    entry(&desk, &folder, &key, |e| {
+        e.start(now / 1000);
+        e.turns = TURNS_SHARED;
+    });
+    entry(&phone, &folder, &key, |e| e.start(now / 1000));
+    let dir = |c: &Computer| c.roots.data.join("turns");
+    let turn = |task: &str, at: i64| Ended { task: task.into(), day: "2026-12-15".into(), how: "done".into(), at, ticked: Vec::new() };
+    let held = |c: &Computer| all_in(&dir(c)).into_iter().map(|t| t.task).collect::<Vec<_>>();
+    // 15 December 2026, at 09:00 and 10:00 UTC.
+    record_in(&dir(&desk), &turn("laundry", 1_765_789_200)).unwrap();
+    record_in(&dir(&phone), &turn("plants", 1_765_792_800)).unwrap();
+    let rounds = |now: &mut i64| {
+        for _ in 0..2 {
+            background(&desk, &folder, &key, *now);
+            *now += MINUTE;
+            background(&phone, &folder, &key, *now);
+            *now += MINUTE;
+        }
+    };
+    rounds(&mut now);
+    assert_eq!((held(&desk), held(&phone)), (vec!["laundry".to_string()], vec!["plants".to_string()]), "each its own while the phone has no store");
+    // The phone updated: its entry says it has the store; the next exchanges join both.
+    entry(&phone, &folder, &key, |e| e.turns = TURNS_SHARED);
+    rounds(&mut now);
+    for c in [&desk, &phone] {
+        assert_eq!(held(c), ["laundry", "plants"], "{}", c.id);
+    }
+    // The same turn recorded on both stays one; a turn taken out by Undo leaves everywhere.
+    record_in(&dir(&phone), &turn("laundry", 1_765_789_200)).unwrap();
+    forget_in(&dir(&desk), "plants", 1_765_792_800).unwrap();
+    rounds(&mut now);
+    for c in [&desk, &phone] {
+        assert_eq!(held(c), ["laundry"], "{}", c.id);
+    }
+    let _ = std::fs::remove_dir_all(&base);
+}
+
 /// A table trained on a device at `now` (its clock's time): its file written,
 /// dated then; never after this computer's real clock, whose files dated
 /// ahead would wait as still changing (a test that runs months ahead).

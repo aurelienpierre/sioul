@@ -166,7 +166,7 @@ def repeat_of(text: str, line: int) -> tuple:
 
 
 def wait_of(text: str, line: int) -> Wait:
-    """`NAME` or `NAME, 2 days after` (hours, days, weeks, months)."""
+    """`NAME` or `NAME, 2 days after` (minutes, hours, days, weeks, months)."""
     name, _, delay = text.partition(",")
     name = name.strip()
     if not NAME.match(name):
@@ -175,10 +175,12 @@ def wait_of(text: str, line: int) -> Wait:
     if not delay:
         return Wait(name)
     m = re.fullmatch(r"(\d+) (\w+) after", delay)
-    unit = m and {"hour": "hour", "hours": "hour", **UNITS}.get(m.group(2))
+    unit = m and {"min": "min", "minute": "min", "minutes": "min", "hour": "hour", "hours": "hour", **UNITS}.get(m.group(2))
     if not m or not unit:
-        raise Unread(line, f"“{delay}” is not a delay, as 2 days after (hours, days, weeks, months)")
+        raise Unread(line, f"“{delay}” is not a delay, as 2 days after (minutes, hours, days, weeks, months)")
     number = int(m.group(1))
+    if unit == "min":
+        return Wait(name, (number, "minute"))
     if unit == "hour":
         return Wait(name, (number * 60, "minute"))
     if unit == "year":
