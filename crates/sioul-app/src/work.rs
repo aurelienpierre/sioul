@@ -214,7 +214,9 @@ fn read_loaded(shared: &Shared) -> Arc<Loaded> {
     // A phone's notes, on its shared storage, take seconds to stamp: looked at away from this lock.
     kept.notes_away = cfg!(target_os = "android") && !cfg!(test);
     let (loaded, refreshed) = kept.refresh(&config, &told, &removed);
-    let copy = kept.snapshot_due();
+    // Not in the tests: a copy written on a thread of its own would land in the stand-in
+    // folders other tests share and clear.
+    let copy = if cfg!(test) { None } else { kept.snapshot_due() };
     drop(kept);
     eprintln!("{}", refreshed.line(&loaded));
     if refreshed.restored {
