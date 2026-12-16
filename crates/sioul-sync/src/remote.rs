@@ -3457,7 +3457,7 @@ fn fetch_wanted_into_copy(server: &Server, memory: &Path, folder: &Path, (own, a
                     let at = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                     let Some((name, want, address)) = planned.get(at) else { break };
                     let came = fetch_one(server, folder, key, name, want, address);
-                    if matches!(came, Came::Failed(_) | Came::Cut(..)) {
+                    if matches!(came, Came::Failed(_) | Came::Cut { .. }) {
                         stop.store(true, std::sync::atomic::Ordering::Relaxed);
                     }
                     if sender.send((at, came)).is_err() {
