@@ -348,18 +348,19 @@ fn part_words(part: &str) -> (String, String) {
 fn synced_roots() -> Vec<PathBuf> {
     let home = expand_home("~");
     let mut roots: Vec<PathBuf> = ["Nextcloud", "Dropbox", "ownCloud", "Sync", "Syncthing", "OneDrive", "pCloudDrive", "Seafile"].iter().map(|n| home.join(n)).filter(|p| p.present_dir()).collect();
-    let data = |name: &str, file: &str| std::env::var_os(name).map(|a| PathBuf::from(a).join(file)).unwrap_or_default();
+    // The sync apps' own lists, at their places on this system alone (`sync_lists`).
+    let lists = sioul_core::sealed::sync_lists(&home);
     let read = |paths: &[PathBuf]| paths.iter().filter_map(|c| crate::files::read_to_string(c).ok()).collect::<Vec<_>>();
     let mut found: Vec<PathBuf> = Vec::new();
-    for text in read(&[home.join(".config/Nextcloud/nextcloud.cfg"), home.join("Library/Preferences/Nextcloud/nextcloud.cfg"), data("APPDATA", "Nextcloud/nextcloud.cfg")]) {
+    for text in read(&lists.nextcloud) {
         found.extend(text.lines().filter_map(|line| line.split_once("localPath=")).map(|(_, path)| PathBuf::from(path.trim().trim_end_matches('/'))));
     }
     // Syncthing's folders, wherever they are (its config.xml).
-    for text in read(&[home.join(".config/syncthing/config.xml"), home.join(".local/state/syncthing/config.xml"), home.join("Library/Application Support/Syncthing/config.xml"), data("LOCALAPPDATA", "Syncthing/config.xml")]) {
+    for text in read(&lists.syncthing) {
         found.extend(syncthing_folders(&text).iter().map(|path| expand_home(path)));
     }
     // Dropbox, wherever it was put (its info.json: the personal and business folders).
-    for text in read(&[home.join(".dropbox/info.json"), data("APPDATA", "Dropbox/info.json"), data("LOCALAPPDATA", "Dropbox/info.json")]) {
+    for text in read(&lists.dropbox) {
         found.extend(dropbox_folders(&text).into_iter().map(PathBuf::from));
     }
     for path in found {

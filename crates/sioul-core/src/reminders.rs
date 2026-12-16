@@ -1028,6 +1028,39 @@ pub fn watcher_wanted() -> bool {
     watcher_entry().is_some_and(|entry| entry_on(&entry))
 }
 
+/// `watcher_wanted` for a watcher that asks every few seconds: the entry
+/// read again only when its stamp moved (its size, time and identity), one
+/// `stat` otherwise. Until 16 December 2026 the watcher opened and read it
+/// every five seconds (58 openings and 116 reads in five idle minutes).
+/// Owned by the loop that asks: nothing is shared.
+#[derive(Debug, Default)]
+pub struct EntryLook {
+    /// The entry's stamp when last read, and what it said then; none before the first look.
+    seen: Option<(Option<(u64, Option<std::time::SystemTime>, (u64, i128))>, bool)>,
+}
+
+impl EntryLook {
+    /// Whether reminders still come with the window closed (`watcher_wanted`).
+    pub fn wanted(&mut self) -> bool {
+        let Some(entry) = watcher_entry() else { return false };
+        self.wanted_at(&entry)
+    }
+
+    /// `wanted`, for the entry at `entry` (tests).
+    pub fn wanted_at(&mut self, entry: &Path) -> bool {
+        let stamp = crate::files::metadata(entry).ok().map(|m| (m.len(), m.modified().ok(), crate::filelock::identity(entry, &m)));
+        if let Some((seen, wanted)) = self.seen
+            && seen == stamp
+            && stamp.is_some_and(|(_, modified, _)| modified.is_some_and(|m| m.elapsed().is_ok_and(|age| age >= std::time::Duration::from_secs(2))))
+        {
+            return wanted;
+        }
+        let wanted = stamp.is_some() && entry_on(entry);
+        self.seen = Some((stamp, wanted));
+        wanted
+    }
+}
+
 /// Whether the entry at `path` starts the watcher with the session (`watcher_wanted`).
 pub fn entry_on(path: &Path) -> bool {
     let Ok(text) = crate::files::read_to_string(path) else { return false };
@@ -1136,6 +1169,33 @@ pub fn to_tell(reminders: Vec<Reminder>, dir: &Path, now: i64, holds: &Holds) ->
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The watcher's entry is read again only when its stamp moved: a look
+    /// at an unchanged entry gives what it said, a change (turned off by the
+    /// desktop, removed) is seen at the next look.
+    #[test]
+    fn the_watcher_s_entry_is_read_again_only_when_it_changed() {
+        let dir = std::env::temp_dir().join(format!("sioul-entry-look-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let entry = dir.join("sioul-reminders.desktop");
+        let settled = |text: &str| {
+            std::fs::write(&entry, text).unwrap();
+            let old = std::time::SystemTime::now() - std::time::Duration::from_secs(60);
+            std::fs::File::options().write(true).open(&entry).unwrap().set_modified(old).unwrap();
+        };
+        settled("[Desktop Entry]\nExec=sioul remind --watch --session\n");
+        let mut look = EntryLook::default();
+        assert!(look.wanted_at(&entry));
+        let kept = look.seen;
+        assert!(look.wanted_at(&entry), "unchanged: what it said");
+        assert_eq!(look.seen, kept, "nothing read again");
+        settled("[Desktop Entry]\nExec=sioul remind --watch --session\nHidden=true\n");
+        assert!(!look.wanted_at(&entry), "turned off: seen at the next look");
+        std::fs::remove_file(&entry).unwrap();
+        assert!(!look.wanted_at(&entry), "removed: not wanted");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     fn zone() -> TimeZone {
         TimeZone::get("Europe/Paris").unwrap()

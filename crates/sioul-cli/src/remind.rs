@@ -59,6 +59,8 @@ pub(crate) fn watch(s: &Session, for_session: bool) -> Result<(), String> {
     let mut follow = crate::mcp::follow::Follow::start();
     // The end of relevance each reminder had when it first waited, by its notice's key.
     let mut relevant: Vec<(String, i64)> = Vec::new();
+    // The entry read again only when it changed: one `stat` every five seconds otherwise.
+    let mut entry = reminders::EntryLook::default();
     loop {
         // Read again each time: settings, tasks and events change while it runs.
         let config = Config::load(&s.config_path).unwrap_or_default();
@@ -105,7 +107,7 @@ pub(crate) fn watch(s: &Session, for_session: bool) -> Result<(), String> {
         // A minute, its program and its entry looked at every five seconds.
         for _ in 0..12 {
             std::thread::sleep(std::time::Duration::from_secs(5));
-            if for_session && !wanted() {
+            if for_session && !entry.wanted() {
                 return Ok(());
             }
             if let Some(follow) = follow.as_mut() {
