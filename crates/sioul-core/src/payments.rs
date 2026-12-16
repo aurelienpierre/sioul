@@ -88,6 +88,25 @@ pub fn detect(words: &Words, card: &Card) -> Option<Payment> {
     Some(read(words, card, kind, &start))
 }
 
+/// The kind alone of a list's message about money, read as `detect` reads
+/// any other (its subject, then the top of its text): a receipt, an order or
+/// a bill sent through a mailing platform. `detect` itself reads no list's
+/// mail, so budgets propose nothing from it; this kind serves the lists'
+/// ink and the rules' kinds only (`wiring::message::kinds_in`), asked for a
+/// sender something proves (the owner's rule of 16 December 2026: a
+/// purchase is never a newsletter, whatever its headers).
+pub fn kind_of_list(words: &Words, card: &Card) -> Option<PaymentKind> {
+    if !card.is_list {
+        return None;
+    }
+    let subject = fold(&card.subject);
+    if words.payments.not_payments.iter().any(|p| find_word(&subject, p, 0).is_some()) {
+        return None;
+    }
+    let start: String = card.excerpt.chars().take(READ).collect();
+    kind_in(words, &subject).or_else(|| paid_in_subject(words, &subject)).or_else(|| order_subject(words, &subject)).or_else(|| kind_in(words, &fold(&start)))
+}
+
 /// The amount and the party, for a message known to be about money (a rule says so).
 /// The party comes from the sentence stating the payment, else from a receipt's
 /// label ("Paiement à" and the name under it), else it is the sender.

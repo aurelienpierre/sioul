@@ -1962,20 +1962,58 @@ pub struct MailItem {
     /// configured servers and old keys are not usurpers.
     #[serde(skip)]
     pub borrowed: bool,
+    /// Its state (`standing::Standing`): "legitimate", "usurped", "spam"
+    /// (the rows' first place: their sign in the picture's place).
+    pub standing: &'static str,
+    /// How far its origin is proven (`trust::Origin`): "unknown", "server",
+    /// "domain", "author"; "" for your own mail and for usurped mail, which
+    /// carries no confidence mark.
+    pub origin: &'static str,
+    /// The domain whose check failed when it arrived (`porch::unconfirmed`):
+    /// « Non confirmé », said in its tooltip and its open head, never on the
+    /// row; "" for most.
+    pub unconfirmed: String,
+    /// It can wait (`waits`): who and the subject in muted ink, never a dot.
+    pub waits: bool,
+}
+
+/// It can wait (the fade; the owner's decisions of 16 December 2026,
+/// questions 38 and 39): a list's message in which Sioul recognises nothing
+/// but the newsletter itself (`wiring::message::kinds_in`). Whatever its
+/// headers, a code, a password, a sign-in notice, a refused or made
+/// payment, an order, a bill, a refund, a parcel, an invitation keeps its
+/// full ink, read from a proven sender's words where only they count
+/// (`proven`); an automatic sender's message without a list's headers is
+/// never faded. `invitation`: a calendar comes with it (an index's line
+/// keeps no parts).
+pub fn waits(card: &Card, proven: bool, invitation: bool, words: &crate::words::Words) -> bool {
+    card.is_list && !recognised(card, proven, invitation, words)
+}
+
+/// Whether Sioul recognises in a message anything but a newsletter (`waits`):
+/// a code, an invitation, a payment, a sign-in notice, a parcel…
+pub fn recognised(card: &Card, proven: bool, invitation: bool, words: &crate::words::Words) -> bool {
+    invitation || card.code == Some(true) || crate::wiring::message::kinds_in(card, None, !proven, words).iter().any(|k| *k != "newsletter")
 }
 
 impl MailItem {
     /// Usurped (`porch::usurped`; decided 16 December 2026): its shield
     /// is never verified, whatever its servers' checks say, since a forger
     /// signs with its own domain. Its word is "forged", and a borrowed
-    /// name's claim leads its tip, before each check. A borrowed name, or
-    /// the folder for usurped mail (`placed`), also takes its picture away
-    /// (`borrowed`).
+    /// name's claim leads its tip, before each check. Usurped, whatever
+    /// says so (a borrowed name, a known identity's domain disowning it, the
+    /// folder for usurped mail), its picture gives way to the sign
+    /// (`borrowed`; decided 16 December 2026). A domain's failed check alone
+    /// is never usurped there: « Non confirmé » keeps its picture
+    /// (`porch::unconfirmed`). `placed` is kept for the callers' word.
     pub fn usurped(&mut self, reason: &Reason, placed: bool, tr: &Translator) {
         if self.trust_level == "own" {
             return;
         }
-        self.borrowed = placed || matches!(reason, Reason::Impersonation { .. });
+        let _ = placed;
+        self.borrowed = true;
+        // No confidence mark beside a borrowed name, nor « Non confirmé »: « Usurpé » says it all.
+        (self.standing, self.origin, self.unconfirmed, self.waits) = ("usurped", "", String::new(), false);
         if let Reason::Impersonation { brand, domain } = reason {
             let mut args = i18n::args();
             args.set("brand", brand.clone());
@@ -2169,8 +2207,8 @@ pub fn sender_trust(card: &Card, trusted_ids: &[String], own_domains: &[String],
 
 pub fn mail_item(card: &Card, role: Role, own: bool, flags: &str, trusted_ids: &[String], own_domains: &[String], words: &crate::words::Words, tr: &Translator) -> MailItem {
     let outgoing = matches!(role, Role::Sent | Role::Drafts);
-    let (trust_level, trust, checks) = if outgoing || own {
-        ("own", String::new(), String::new())
+    let (trust_level, trust, checks, origin, unconfirmed, waits) = if outgoing || own {
+        ("own", String::new(), String::new(), "", String::new(), false)
     } else {
         let (judged, results) = sender_trust(card, trusted_ids, own_domains, words);
         let level = match judged {
@@ -2178,7 +2216,11 @@ pub fn mail_item(card: &Card, role: Role, own: bool, flags: &str, trusted_ids: &
             Trust::Unverified => "unverified",
             Trust::Forged => "forged",
         };
-        (level, tr.trust(judged), self::checks(results.as_ref(), tr))
+        let origin = trust::origin(results.as_ref(), card.sender_domain()).as_str();
+        // A known identity's domain failing is usurped instead, by whoever judges it (`usurped`).
+        let unconfirmed = crate::porch::unconfirmed(card, judged, false, false).unwrap_or_default();
+        let invitation = card.shape.parts.iter().any(|(name, mime)| crate::rules::attachment_kind(name, mime) == "calendar");
+        (level, tr.trust(judged), self::checks(results.as_ref(), tr), origin, unconfirmed, self::waits(card, judged == Trust::Verified, invitation, words))
     };
     let who = if outgoing || own {
         let mut args = i18n::args();
@@ -2216,6 +2258,15 @@ pub fn mail_item(card: &Card, role: Role, own: bool, flags: &str, trusted_ids: &
         topic: RowTopic::default(),
         hostile: false,
         borrowed: false,
+        // A message in Junk is spam, in the folder for usurped mail usurped (`standing::of`), until said.
+        standing: match role {
+            Role::Junk => "spam",
+            Role::Forged => "usurped",
+            _ => "legitimate",
+        },
+        origin: if role == Role::Forged { "" } else { origin },
+        unconfirmed,
+        waits: waits && !matches!(role, Role::Junk | Role::Forged),
     }
 }
 
@@ -2554,7 +2605,7 @@ mod tests {
         let row = |key: &str, unread: bool| MailItem {
             key: key.into(), who: String::new(), address: String::new(), subject: key.into(), date: String::new(),
             unread, flagged: false, answered: false, attachments: false, trust_level: "own", trust: String::new(),
-            checks: String::new(), thread: String::new(), size: 1, member: false, face: String::new(), uri: String::new(), undelivered: String::new(), spam: String::new(), topic: RowTopic::default(), hostile: false, borrowed: false,
+            checks: String::new(), thread: String::new(), size: 1, member: false, face: String::new(), uri: String::new(), undelivered: String::new(), spam: String::new(), topic: RowTopic::default(), hostile: false, borrowed: false, standing: "legitimate", origin: "unknown", unconfirmed: String::new(), waits: false,
         };
         let ids = |own: &str, parent: &str| {
             let mut v = vec![own.to_string()];
@@ -2918,12 +2969,10 @@ host = "imap.example.com"
         assert_eq!((row.trust_level, row.trust.as_str()), ("forged", "forged"));
         assert_eq!(row.checks, format!("It uses the name PayPal but comes from web.example.\n{checked}"));
         assert!(row.borrowed, "a borrowed name: no picture");
-        // Its own domain disowning it, no name borrowed: forged, its picture kept; in the folder for usurped mail, none.
+        // A known identity's own domain disowning it (only such a failure is usurped): no picture either.
         let mut disowned = mail_item(&card, Role::Inbox, false, "", &trusted, &[], crate::words::Words::builtin_ref(), &tr);
         disowned.usurped(&Reason::Forged, false, &tr);
-        assert_eq!((disowned.trust_level, disowned.borrowed), ("forged", false));
-        disowned.usurped(&Reason::Forged, true, &tr);
-        assert!(disowned.borrowed);
+        assert_eq!((disowned.trust_level, disowned.borrowed), ("forged", true));
         let mut own = mail_item(&card, Role::Sent, false, "", &trusted, &[], crate::words::Words::builtin_ref(), &tr);
         own.usurped(&claim, false, &tr);
         assert_eq!(own.trust_level, "own");

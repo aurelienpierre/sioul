@@ -1008,6 +1008,14 @@ fn a_refused_payment_is_recognised_as_billers_write_it() {
     assert!(!kinds(answer).contains(&"payment-refused"), "an answer in a conversation is a person writing about it");
     let bank = raw_in(&desk, "", 6, "10:05", &bulk(6, GENUINE, "", "Connexion à votre Espace Client depuis un nouvel appareil", "Si ce n'est pas vous, contactez-nous.").replace("Precedence: bulk\r\nList-Unsubscribe: <mailto:leave@shop.example.org>\r\n", ""));
     assert!(kinds(bank).contains(&"sign-in-notice"));
+    // Under a newsletter's headers, from a proven sender (the owner's rule of 16 December 2026): a sign-in
+    // notice, a site's notice and a receipt are recognised; the same receipt from a sender nothing proves is not.
+    let alert = raw_in(&desk, "", 7, "10:06", &bulk(7, GENUINE, "", "New sign-in to your account", "Was it you?"));
+    assert!(kinds(alert).contains(&"sign-in-notice"));
+    let receipt = raw_in(&desk, "", 8, "10:07", &bulk(8, GENUINE, "", "Your receipt for your payment", "Thank you."));
+    assert!(kinds(receipt).contains(&"payment-made"));
+    let bait = raw_in(&desk, "", 9, "10:08", &bulk(9, FORGED, "", "Your receipt for your payment", "Click."));
+    assert!(!kinds(bait).contains(&"payment-made"), "never from a sender nothing proves");
     let _ = std::fs::remove_dir_all(&base);
 }
 

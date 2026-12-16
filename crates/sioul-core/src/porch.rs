@@ -1680,6 +1680,12 @@ pub enum Admission {
     /// domain does not take it; one on its subject, its text or an attachment,
     /// its conversation, a tie, still do.
     Unproven,
+    /// Its domain disowns it, a known identity's or not (a check failed when
+    /// it arrived: « Non confirmé », the owner's decisions of 16 December
+    /// 2026): it keeps its ordinary lane, never set aside, but no project
+    /// takes it (no route, no conversation, no tie Sioul makes), as forged
+    /// mail before: a forger writes a client's address.
+    Disowned,
     /// Any route may take it.
     Admitted,
 }
@@ -1689,7 +1695,7 @@ impl Admission {
     /// aside; without its sender when nothing authenticates it.
     pub fn for_routes(&self, card: &Card) -> Option<Card> {
         match self {
-            Admission::Refused(..) => None,
+            Admission::Refused(..) | Admission::Disowned => None,
             Admission::Unproven => Some(Card { from_address: None, ..card.clone() }),
             Admission::Admitted => Some(card.clone()),
         }
@@ -1706,6 +1712,7 @@ fn admission_of(card: &Card, ctx: &Context, checks: &Checks) -> Admission {
         .or_else(|| checks.assessment.as_ref().filter(|a| a.tone == crate::shield::Tone::Hostile).map(|_| (Lane::Hostile, Reason::Hostile)));
     match refused {
         Some((lane, reason)) => Admission::Refused(lane, reason),
+        None if checks.trust == Trust::Forged => Admission::Disowned,
         None if checks.sender.unproven => Admission::Unproven,
         None => Admission::Admitted,
     }
@@ -1738,7 +1745,7 @@ pub fn triage(card: Card, ctx: &Context) -> Triaged {
     // Why its sender counts as nobody you know: in place of "the first
     // message" in the screener (letting them in would change nothing), else
     // beside its lane's reason. Forged mail says so itself, set aside.
-    if sender.unproven && trust != Trust::Forged {
+    if sender.unproven && lane != Lane::Forged {
         match reasons.iter_mut().find(|r| **r == Reason::FirstMessage) {
             Some(first) => *first = Reason::NotAuthenticated,
             None => reasons.push(Reason::NotAuthenticated),
@@ -1797,8 +1804,9 @@ fn choose_lane(card: &Card, ctx: &Context, checks: &Checks, admission: &Admissio
         return (lane.clone(), reason.clone());
     }
     review(learned)
-        .or_else(|| right_now(checks.code.as_ref()))
-        .or_else(|| in_project(card, ctx, *admission == Admission::Unproven))
+        // A code from a domain that disowns its message never comes first (« Non confirmé »).
+        .or_else(|| (trust != Trust::Forged).then(|| right_now(checks.code.as_ref())).flatten())
+        .or_else(|| (*admission != Admission::Disowned).then(|| in_project(card, ctx, *admission == Admission::Unproven)).flatten())
         .or_else(|| ctx.from_yourself(card, trust).then_some((Lane::People, Reason::FromYourself)))
         .or_else(|| public(card, checks.assessment.as_ref(), sender))
         .or_else(|| (ctx.priority == Priority::Below).then_some((Lane::Low, Reason::LowPriority)))
@@ -1869,7 +1877,11 @@ pub fn usurped(card: &Card, trust: Trust, knows: bool, wanted: bool, words: &cra
     if wanted {
         return None;
     }
-    if trust == Trust::Forged {
+    // A domain that disowns its message usurps only a known identity's (a brand, a public service,
+    // your provider, yourself); anyone else's is "not confirmed" (`unconfirmed`), kept with its
+    // picture in its ordinary lane, since servers set up wrongly, forwards and lists cause it too
+    // (the owner's decisions of 16 December 2026, questions 26 and 28). A borrowed name still counts below.
+    if trust == Trust::Forged && lookalike::identity_of(&words.brands, card.sender_domain(), own_addresses).is_some() {
         return Some(Reason::Forged);
     }
     let yours = trust == Trust::Verified && card.from_address.as_deref().is_some_and(|from| own_addresses.iter().any(|own| own.eq_ignore_ascii_case(from.trim())));
@@ -1880,6 +1892,15 @@ pub fn usurped(card: &Card, trust: Trust, knows: bool, wanted: bool, words: &cra
         // A list echoes your own messages under your address: never taken for a claim there.
         .or_else(|| (!card.is_list).then(|| lookalike::own_address_claimed(card.from_name.as_deref(), card.from_address.as_deref(), own_addresses)).flatten())
         .map(|fake| Reason::Impersonation { brand: fake.brand, domain: fake.domain })
+}
+
+/// The domain whose check failed when the message arrived, gently said
+/// (« Non confirmé »): its domain disowns it (`Trust::Forged`, DMARC under
+/// a strict rule, late checks aside: `trust::read_auth_results`), it is not
+/// usurped (`usurped`: that domain is no known identity's, no name is
+/// borrowed) and you did not say it is wanted. None for any other message.
+pub fn unconfirmed(card: &Card, trust: Trust, usurped: bool, wanted: bool) -> Option<String> {
+    (trust == Trust::Forged && !usurped && !wanted).then(|| card.sender_domain().map(str::to_ascii_lowercase)).flatten()
 }
 
 /// Whether a `usurped` verdict falls for a reply to one of your messages
@@ -3008,10 +3029,18 @@ mod tests {
         assert_eq!(triage(card("Someone <someone@elsewhere.example>"), &ctx).lane, Lane::Screener);
         // Their own entry makes them known.
         assert_eq!(triage(card("Cousin <cousin@family.example>"), &ctx).lane, Lane::People);
-        let forged = Card::from_bytes(b"From: Jane <jane@example.org>\r\nAuthentication-Results: mx.example.net; dmarc=fail (p=reject) header.from=example.org\r\nSubject: Hello\r\n\r\nHi.\r\n").unwrap();
+        let forged = Card::from_bytes(b"From: Jane <jane@example.org>\r\nAuthentication-Results: mx.example.net; dmarc=fail policy.dmarc=reject header.from=example.org\r\nSubject: Hello\r\n\r\nHi.\r\n").unwrap();
         let trusted = ["mx.example.net".to_string()];
         let strict = Context { trusted_ids: &trusted, ..ctx };
-        assert_eq!(triage(forged, &strict).lane, Lane::Forged);
+        // A person's domain that disowns it: « Non confirmé », never a safe sender's lane (the owner's decision
+        // of 16 December 2026, question 26); a known identity's domain: usurped, set aside (question 28).
+        let judged = triage(forged.clone(), &strict);
+        assert!(judged.lane != Lane::Forged && judged.lane != Lane::People, "{:?}", judged.lane);
+        assert_eq!(unconfirmed(&judged.card, judged.trust, false, false).as_deref(), Some("example.org"));
+        let bank = Card::from_bytes(b"From: PayPal <service@paypal.com>\r\nAuthentication-Results: mx.example.net; dmarc=fail policy.dmarc=reject header.from=paypal.com\r\nSubject: Hello\r\n\r\nHi.\r\n").unwrap();
+        assert_eq!(triage(bank, &strict).lane, Lane::Forged);
+        let own = ["me@example.org".to_string()];
+        assert_eq!(triage(forged, &Context { own_addresses: &own, ..strict }).lane, Lane::Forged, "your own domain is a known identity");
     }
 
     /// A sender named only by a domain on one of your lists (neutral or
@@ -3565,12 +3594,13 @@ mod tests {
             card.account = Some("home".into());
             card
         };
-        let disowned = || mail("dmarc-1@atelier.example", "Atelier <news@atelier.example>", "dmarc=fail (p=reject) header.from=atelier.example");
+        // A known identity's own domain that disowns its message (question 28 of 16 December 2026).
+        let disowned = || mail("dmarc-1@paypal.com", "PayPal <news@paypal.com>", "dmarc=fail policy.dmarc=reject header.from=paypal.com");
         let borrowed = || mail("name-1@survey.example", "PayPal <survey@survey.example>", "dkim=pass header.d=survey.example; spf=pass smtp.mailfrom=survey.example; dmarc=pass header.from=survey.example");
         assert_eq!(triage(disowned(), &ctx).lane, Lane::Forged);
         assert_eq!(triage(borrowed(), &ctx).lane, Lane::Forged);
         let log = crate::spam::labels::own_log(&crate::spam::labels::state(), "porch-genuine");
-        for (uid, id) in [(1, "dmarc-1@atelier.example"), (2, "name-1@survey.example")] {
+        for (uid, id) in [(1, "dmarc-1@paypal.com"), (2, "name-1@survey.example")] {
             let said = crate::spam::labels::Entry { at: 100, account: "home".into(), folder: "Usurpations".into(), uidvalidity: 1, uid, message_id: Some(id.into()), label: crate::spam::labels::Label::Ham, source: crate::spam::labels::Source::Genuine };
             crate::spam::labels::append_to(&log, &said).unwrap();
         }
@@ -4410,8 +4440,9 @@ mod tests {
         assert_eq!(triage(mail("Jane <jane@example.org>", "spf=softfail smtp.mailfrom=example.org; dkim=fail header.d=example.org", "", "Lunch"), &ctx).lane, Lane::People);
         // A blocked address stays blocked, proven or not; forged mail (DMARC failing under a policy) stays forged, said once.
         assert_eq!(triage(mail("Pest <pest@example.org>", failed, "", "Hi"), &ctx).reasons.last(), Some(&Reason::Blocked));
+        // A domain that is no known identity's: « Non confirmé » (16 December 2026), never Jane's lane, never set aside.
         let forged = triage(mail("Jane <jane@example.org>", &format!("{failed}; dmarc=fail header.from=example.org policy.dmarc=reject"), "", "Lunch"), &ctx);
-        assert_eq!((forged.lane.clone(), forged.reasons.last()), (Lane::Forged, Some(&Reason::Forged)));
+        assert!(forged.lane != Lane::Forged && forged.lane != Lane::People && forged.lane != Lane::SetAside, "{:?}", forged.lane);
         // A code keeps its lane and its warning: it never rested on who sent it.
         let code = triage(mail("Shop <codes@shop.example>", failed, "", "Your verification code: 482913"), &ctx);
         assert_eq!(code.lane, Lane::RightNow);
@@ -4458,8 +4489,10 @@ mod tests {
         assert_eq!(admission(&real), Admission::Admitted);
         assert_eq!(admission(&store_one("you@you.example.org", "", "", "My answer.")), Admission::Admitted);
         // Forged, blocked, a borrowed name: refused, with the Porch's own reason.
+        // Its domain disowning it, no known identity's: « Non confirmé », in its lane, never a project's.
         let fake = store_one(jane, forged, "", "The plans attached: new bank details.");
-        assert_eq!(admission(&fake), Admission::Refused(Lane::Forged, Reason::Forged));
+        assert_eq!(admission(&fake), Admission::Disowned);
+        assert!(Admission::Disowned.for_routes(&maildir::read_one(&fake).unwrap()).is_none() && !Admission::Disowned.refused());
         assert_eq!(admission(&store_one("Pest <pest@lumen.example.net>", genuine, "", "The plans attached.")), Admission::Refused(Lane::SetAside, Reason::Blocked));
         assert!(matches!(admission(&store_one("PayPal <billing@lumen.example.net>", genuine, "", "The plans attached.")), Admission::Refused(Lane::Forged, Reason::Impersonation { .. })));
         // Not authenticated: no route on its sender takes it.
@@ -4471,7 +4504,8 @@ mod tests {
         assert!(matches!(admission(&store_one("Prize <win@lottery.test>", "", flagged, "The plans attached.")), Admission::Refused(Lane::SetAside, Reason::Spam { .. })));
         // The Porch decides the same: one function.
         let ctx = Context { projects: None, known: &SenderList::default(), senders: &Senders::default(), trusted_ids: &ids, now: None, priority: Priority::Average, own_domains: &[], shielded: false, assessments: None, words: None, own_addresses: &[], spam: None };
-        assert_eq!(triage(maildir::read_one(&fake).unwrap(), &ctx).lane, Lane::Forged);
+        let judged = triage(maildir::read_one(&fake).unwrap(), &ctx);
+        assert!(judged.lane != Lane::Forged && !matches!(judged.lane, Lane::Project(_)), "{:?}", judged.lane);
         // Tied when routes change (text routes): the genuine and the unproven, never the forged or the blocked.
         let plans = Route { text_contains: vec!["plans attached".into()], ..Route::default() };
         let files: Vec<PathBuf> = (1..=stored).map(|n| root.join("cur").join(format!("{n}.U1-{n}.sioul{}2,S", maildir::INFO))).collect();

@@ -3263,6 +3263,11 @@ mod tests {
             face: String::new(),
             undelivered: String::new(),
             borrowed: false,
+            standing: "legitimate",
+            origin: "unknown",
+            unconfirmed: String::new(),
+            waits: false,
+            asks: String::new(),
         };
         let marks = vec![Mark { account: "work".into(), letter: "N".into(), tint: 0, title: "noa@work.example.org".into() }, Mark { account: "home".into(), letter: "H".into(), tint: 1, title: "noa@home.example.org".into() }];
         let (ask, shown) = (sioul_core::mailbox::Ask::default(), sioul_core::areafilter::Shown { work: true, admin: false, leisure: false, label: "Work".into(), own: false, device: String::new() });

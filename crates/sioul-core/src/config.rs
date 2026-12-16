@@ -2240,6 +2240,11 @@ impl Config {
         for account in self.accounts.iter_mut().chain(self.accounts_off.iter_mut()) {
             account.history_weeks = account.history_weeks.or(history);
         }
+        // A preset's category still named as the preset shows in the window's language (question 20, 16 December 2026).
+        if self.topics.iter().any(|t| t.preset.is_some()) {
+            let language = self.language.clone().filter(|l| !l.is_empty()).unwrap_or_else(crate::i18n::system_language);
+            crate::topics::presets::localize(&mut self.topics, &crate::topics::presets::built_in(), &language);
+        }
     }
 
     /// The site with this id.

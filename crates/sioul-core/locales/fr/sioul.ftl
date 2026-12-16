@@ -14951,3 +14951,23 @@ agent-now-done = Un agent d’IA a dit, à votre demande : travail fini pour a
 agent-now-plan = Un agent d’IA a dit, à votre demande : retour au plan.
 agent-now-too-much = Un agent d’IA a tout mis en attente, à votre demande : « C’est trop ».
 agent-now-too-much-back = Un agent d’IA a mis fin à « C’est trop », à votre demande.
+
+# What a message asks of you: one mark on its row (wiring::asks, 16 December 2026).
+rules-action-message-mark-asks = Marquer ce qu’il vous demande
+rule-do-message-mark-asks = { $same ->
+        [no] marquer sur son courriel ce qu’il vous demande
+       *[yes] marquer ce qu’il vous demande
+    }
+rules-once-mark = La marque elle-même : gardée dans le registre des actes, la même sur chaque appareil, faite une fois.
+rule-act-asks = { $wrote ->
+        [no] { $Subject } était déjà marqué.
+       *[yes] { $Subject } marqué avec ce qu’il vous demande.
+    }
+rule-preset-name-invitation-asks = Une invitation, à laquelle répondre
+rule-preset-name-bill-asks = Une facture, à vérifier
+rule-preset-name-payment-refused-asks = Un paiement refusé, à vérifier
+rule-preset-name-code-asks = Un code, à utiliser
+rule-preset-invitation-asks = Quand un courriel apporte une invitation, sa ligne est marquée : il demande une réponse.
+rule-preset-bill-asks = Quand un courriel apporte une facture, sa ligne est marquée : il demande une vérification.
+rule-preset-payment-refused-asks = Quand un courriel dit qu’un paiement a été refusé, sa ligne est marquée : il demande une vérification.
+rule-preset-code-asks = Quand un courriel contient un code, un mot de passe ou un lien de connexion, sa ligne est marquée : il demande à être utilisé.

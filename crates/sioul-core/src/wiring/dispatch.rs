@@ -524,6 +524,12 @@ pub fn run_tie_to_sent(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Vec<Doing
     e.tie_to_sent(seen, c.base.clone(), c.work)
 }
 
+/// What a message asks of you (`asks`): its mark is the act, by what Sioul recognises in it.
+pub fn run_mark_asks(_: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Vec<Doing>, &'static str> {
+    let what = super::asks::what(&message_of(c)?.kinds);
+    Ok(vec![Doing { act: Act { act: super::asks::ACT.into(), result: what.into(), wrote: true, ..c.base.clone() }, ..Doing::default() }])
+}
+
 pub fn run_make_task(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Vec<Doing>, &'static str> {
     e.make_task(c)
 }
@@ -623,6 +629,11 @@ pub fn back_closed(act: &Act, u: &Undoing) -> Result<bool, String> {
             Ok(as_left)
         }
     }
+}
+
+/// A message's mark (`asks`): nothing was written but the act, whose undone line takes it away.
+pub fn back_mark(_: &Act, _: &Undoing) -> Result<bool, String> {
+    Ok(true)
 }
 
 /// A call's time added to its person's task: no way back of its own (the task is yours to edit).

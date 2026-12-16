@@ -14487,3 +14487,23 @@ agent-now-done = An AI agent said, as you asked: work done for today.
 agent-now-plan = An AI agent said, as you asked: back to the plan.
 agent-now-too-much = An AI agent put everything on hold, as you asked: “Too much”.
 agent-now-too-much-back = An AI agent ended “Too much”, as you asked.
+
+# What a message asks of you: one mark on its row (wiring::asks, 16 December 2026).
+rules-action-message-mark-asks = Mark what it asks of you
+rule-do-message-mark-asks = { $same ->
+        [no] mark on its message what it asks of you
+       *[yes] mark what it asks of you
+    }
+rules-once-mark = The mark itself: kept in the record of acts, the same on every device, made once.
+rule-act-asks = { $wrote ->
+        [no] { $Subject } was marked already.
+       *[yes] { $Subject } marked with what it asks of you.
+    }
+rule-preset-name-invitation-asks = An invitation, to answer
+rule-preset-name-bill-asks = A bill, to check
+rule-preset-name-payment-refused-asks = A refused payment, to check
+rule-preset-name-code-asks = A code, to use
+rule-preset-invitation-asks = When a message brings an invitation, its row is marked: it asks for an answer.
+rule-preset-bill-asks = When a message brings a bill, its row is marked: it asks for a check.
+rule-preset-payment-refused-asks = When a message says a payment was refused, its row is marked: it asks for a check.
+rule-preset-code-asks = When a message holds a code, a password or a sign-in link, its row is marked: it asks to be used.

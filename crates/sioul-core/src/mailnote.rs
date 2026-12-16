@@ -381,7 +381,8 @@ pub fn never(t: &Triaged, newsletters: bool) -> bool {
         Lane::Filed if !newsletters && t.reasons.contains(&Reason::Newsletter) => return true,
         _ => {}
     }
-    t.reasons.iter().any(|r| matches!(r, Reason::FromYourself | Reason::OwnAddress | Reason::Blocked)) || read_already(t) || draft(t)
+    // A check failed on arrival (« Non confirmé », left in its lane): never told (16 December 2026).
+    t.trust == crate::trust::Trust::Forged || t.reasons.iter().any(|r| matches!(r, Reason::FromYourself | Reason::OwnAddress | Reason::Blocked)) || read_already(t) || draft(t)
 }
 
 /// A draft (Maildir's `D`): one a mail client left in an inbox is yours, not news.
@@ -789,7 +790,9 @@ mod tests {
         let mut read = message("home", "Carol <carol@example.org>", "", "Read on the phone", "9@example.org", &senders, usual);
         read.card.path = Some(PathBuf::from("/mail/home/cur/1759400000.U1-9.sioul:2,S"));
         assert_eq!(bill.lane, Lane::Filed, "an automatic sender is filed");
-        assert_eq!((news.lane.clone(), code.lane.clone(), forged.lane.clone(), low.lane.clone()), (Lane::Filed, Lane::RightNow, Lane::Forged, Lane::Low));
+        assert_eq!((news.lane.clone(), code.lane.clone(), low.lane.clone()), (Lane::Filed, Lane::RightNow, Lane::Low));
+        // A person's domain that disowns it: « Non confirmé », in its lane, never told (16 December 2026).
+        assert!(forged.lane != Lane::Forged && forged.trust == crate::trust::Trust::Forged && never(&forged, false), "{:?}", forged.lane);
         let arrivals = vec![bill.clone(), alice.clone(), bob.clone(), news.clone(), code, forged, own, low, read];
 
         // In view: the safe sender always; the others as the matrix says (here: the bill and Bob too).

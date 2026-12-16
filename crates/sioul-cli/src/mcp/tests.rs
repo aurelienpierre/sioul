@@ -2420,13 +2420,20 @@ fn the_mailbox_for_agents() {
     assert!(!listed.contains(&"mid:junk@ads.example".to_string()) && !listed.contains(&"mid:blocked@bad.example".to_string()), "no spam, no blocked sender: {listed:?}");
     assert_eq!(all["structuredContent"]["blocked"], 1);
     assert!(listed.iter().any(|u| u.starts_with("sioul:mail/box-a/")), "a message without an id, by its digest: {listed:?}");
-    assert_eq!(messages(&all).into_iter().find(|m| m["uri"] == "mid:unread@example.org").unwrap()["unread"], true);
+    let unread = messages(&all).into_iter().find(|m| m["uri"] == "mid:unread@example.org").unwrap();
+    assert_eq!(unread["unread"], true);
+    // The mail rows' fields (16 December 2026), on every message.
+    assert_eq!((unread["standing"].as_str(), unread["waits"].as_bool(), unread["asks"].as_str(), unread["unconfirmed"].as_str(), unread["flagged"].as_bool()), (Some("legitimate"), Some(false), Some(""), Some(""), Some(false)), "{unread}");
+    assert!(messages(&all).iter().all(|m| m.get("origin").is_some() && m.get("standing").is_some()), "{all}");
     assert!(!listed.contains(&"mid:routed@example.org".to_string()) && !all.to_string().contains("Quillon"), "a closed project's route on its text: {listed:?}");
     // Never a file's path, in the data or the text.
     let said = all.to_string();
     assert!(!said.contains(&a.display().to_string()) && !said.contains("\"key\""), "no path: {said}");
     // Kinds, unread, one address.
-    assert_eq!(uris(&call(&mut server, "mailbox", json!({ "kind": "spam" }))), ["mid:junk@ads.example"]);
+    let spam = call(&mut server, "mailbox", json!({ "kind": "spam" }));
+    assert_eq!(uris(&spam), ["mid:junk@ads.example"]);
+    assert_eq!(messages(&spam)[0]["standing"], "spam");
+    assert!(uris(&call(&mut server, "mailbox", json!({ "kind": "forged" }))).is_empty(), "nothing usurped here");
     assert_eq!(uris(&call(&mut server, "mailbox", json!({ "kind": "sent" }))), ["mid:sent@example.org"]);
     assert_eq!(uris(&call(&mut server, "mailbox", json!({ "unread": true }))), ["mid:unread@example.org"]);
     assert_eq!(uris(&call(&mut server, "mailbox", json!({ "account": "box-b" }))), ["mid:both@lists.example", "mid:tie-a@example.org", "mid:tie-b@example.org"]);
