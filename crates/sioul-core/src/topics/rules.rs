@@ -406,7 +406,6 @@ mod tests {
         assert_eq!(shipped.presets[shipped.find_subject(Some("x.example"), "Votre colis est en route").unwrap()].id, "orders");
         // A purchase sent through a mailing platform takes its subject's preset before "any list"
         // (the owner's rule of 16 December 2026); a plain newsletter still takes "any list".
-        use crate::topics::presets::By;
         let (p, by) = shipped.take(Some("shop.example"), Some("news.shop.example"), true, Some("Votre colis est en route")).unwrap();
         assert_eq!((shipped.presets[p].id.as_str(), by), ("orders", By::Subject));
         assert_eq!(shipped.take(Some("shop.example"), Some("news.shop.example"), true, Some("Our December news")).map(|(_, by)| by), Some(By::List));
