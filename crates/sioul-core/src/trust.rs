@@ -683,7 +683,7 @@ fn passes(part: &str) -> bool {
 pub fn own_stamps<'r>(raw: &'r [u8], own_id: &str) -> (Vec<&'r [u8]>, usize) {
     let start = format!("Authentication-Results: {own_id}");
     let (mut stamps, mut at) = (Vec::new(), 0);
-    while raw[at..].starts_with(start.as_bytes()) && raw[at + start.len()..].first().is_some_and(|b| matches!(b, b';' | b' ' | b'\t')) {
+    while raw[at..].starts_with(start.as_bytes()) && raw[at + start.len()..].first().is_some_and(|b| matches!(*b, b';' | b' ' | b'\t')) {
         let mut end = at;
         for line in raw[at..].split_inclusive(|b| *b == b'\n') {
             if end > at && !line.starts_with(b" ") && !line.starts_with(b"\t") {
