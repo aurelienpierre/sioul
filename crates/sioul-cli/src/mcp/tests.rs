@@ -2734,6 +2734,7 @@ fn health_never_reaches_an_agent() {
         ("complete_task", json!({ "task": "errand-category" }), Kept),
         ("complete_task", json!({ "task": "errand-recorded" }), Kept),
         ("put_off", json!({ "task": "errand-category" }), Kept),
+        ("call_template", json!({ "task": "errand-category" }), Kept),
         ("add_event", json!({ "title": "Check", "start": "not a time", "end": "not a time" }), Refused),
         ("update_event", json!({ "event": "sioul:event/errand-appointment", "title": "Something else" }), Kept),
         ("update_event", json!({ "event": "sioul:event/errand-renamed", "title": "Something else" }), Kept),
