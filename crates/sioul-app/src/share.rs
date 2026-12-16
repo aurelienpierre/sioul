@@ -2935,6 +2935,10 @@ pub(crate) fn exchange(qt: &QtThread, shared: &Arc<Shared>) {
     want(|soon, now| soon.ask(now));
 }
 
+/// How recent the local index's listing of the notes must be for the window's exchange to take it
+/// (`exchange_now`): the first exchange comes about a minute after the start's reading.
+const NOTES_LISTING_FRESH: std::time::Duration = std::time::Duration::from_secs(120);
+
 /// The minute's scheduled exchange: left out when one started less than 50
 /// seconds ago (a save's), which did its work (`trigger::Soon::tick`).
 pub(crate) fn exchange_tick(qt: &QtThread, shared: &Arc<Shared>) {
@@ -3003,7 +3007,11 @@ fn exchange_now(qt: &QtThread, shared: &Arc<Shared>) {
         let readable = files_readable();
         let sharing = share::Sharing { folder: &folder, computer: &here.id, key: &key, memory: &memory, files: readable, hurry: Some(&HURRY) };
         let (mut received, mut pending, mut waits, mut no_blob) = (0, 0, String::new(), false);
-        let answer = share::exchange(&sharing, &stores, now.as_millisecond());
+        // The notes folder's listing the local index made a moment ago (`Kept::notes_listing`),
+        // its folders told of a change since taken out: the exchange's first look takes it rather
+        // than listing the folder again; none when the index is busy or its listing older.
+        let notes = load_config().notes_root_path().and_then(|root| shared.kept.try_lock().ok().and_then(|kept| kept.notes_listing(&root, NOTES_LISTING_FRESH)));
+        let answer = share::exchange_with(&sharing, &stores, now.as_millisecond(), notes.as_deref());
         // Whether it read every other device's words, for what acts on them by itself (forged mail).
         if let Ok(mut read) = LAST_READ.lock() {
             *read = Some((now.as_second(), words_read(Some(&answer))));

@@ -885,6 +885,135 @@ pub struct Vault {
     pub folders: Vec<String>,
 }
 
+/// One listing of the notes folder (16 December 2026): every entry of every
+/// folder, its kind, a file's metadata, and each folder's own, made once by
+/// whichever of its readers walks first, then handed to the others as a
+/// value: the local index (`walk_of_notes`, the notes as `Vault::walk` finds
+/// them), the window's watch (from that walk), and the sharing's first look
+/// at the notes (each folder's time, entries and files). Hidden folders and
+/// tools' own (`node_modules`, `target`) are not gone into, as none of its
+/// readers goes into them; links are never followed.
+#[derive(Debug, Clone, Default)]
+pub struct RawListing {
+    pub root: PathBuf,
+    pub dirs: BTreeMap<PathBuf, RawDir>,
+}
+
+/// One folder of a `RawListing`.
+#[derive(Debug, Clone, Default)]
+pub struct RawDir {
+    /// What the folder itself said when listed (its time read before its entries).
+    pub metadata: Option<crate::files::Metadata>,
+    /// Whether it read whole: its listing and every entry's kind.
+    pub whole: bool,
+    pub entries: Vec<RawEntry>,
+}
+
+/// One entry of a folder: its name as the system gave it, its kind, and a file's metadata from the listing.
+#[derive(Debug, Clone)]
+pub struct RawEntry {
+    pub name: std::ffi::OsString,
+    pub kind: RawKind,
+    pub metadata: Option<crate::files::Metadata>,
+}
+
+/// What an entry is, as its folder's listing says (a link never followed).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RawKind {
+    Folder,
+    File,
+    Link,
+    Other,
+}
+
+impl RawListing {
+    /// The folder at `root` listed now, once.
+    pub fn walk(root: &Path) -> RawListing {
+        let mut listing = RawListing { root: root.to_path_buf(), dirs: BTreeMap::new() };
+        let mut stack = vec![root.to_path_buf()];
+        while let Some(dir) = stack.pop() {
+            let metadata = crate::files::metadata(&dir).ok();
+            let mut raw = RawDir { metadata, whole: true, entries: Vec::new() };
+            match crate::files::read_dir(&dir) {
+                Err(_) => raw.whole = false,
+                Ok(entries) => {
+                    for entry in entries {
+                        let Ok(entry) = entry else {
+                            raw.whole = false;
+                            continue;
+                        };
+                        let Ok(kind) = entry.file_type() else {
+                            raw.whole = false;
+                            continue;
+                        };
+                        let name = entry.file_name();
+                        let kind = if kind.is_symlink() {
+                            RawKind::Link
+                        } else if kind.present_dir() {
+                            RawKind::Folder
+                        } else if kind.present_file() {
+                            RawKind::File
+                        } else {
+                            RawKind::Other
+                        };
+                        let metadata = (kind == RawKind::File).then(|| entry.metadata().ok()).flatten();
+                        let text = name.to_string_lossy();
+                        if kind == RawKind::Folder && !text.starts_with('.') && !matches!(text.as_ref(), "node_modules" | "target") {
+                            stack.push(entry.path());
+                        }
+                        raw.entries.push(RawEntry { name, kind, metadata });
+                    }
+                }
+            }
+            listing.dirs.insert(dir, raw);
+        }
+        listing
+    }
+
+    /// A file's metadata as its folder's listing gave it.
+    pub fn file(&self, path: &Path) -> Option<&crate::files::Metadata> {
+        let (dir, name) = (path.parent()?, path.file_name()?);
+        self.dirs.get(dir)?.entries.iter().find(|e| e.kind == RawKind::File && e.name == name)?.metadata.as_ref()
+    }
+
+    /// The folder `dir` taken out, as a change there was told: its readers list it themselves again.
+    pub fn forget(&mut self, dir: &Path) {
+        self.dirs.remove(dir);
+    }
+
+    /// The notes as `Vault::walk` finds them, from this listing, nothing asked
+    /// of the disk; none when a folder it would go into is not in it (taken
+    /// out, `forget`): then the folder is walked itself.
+    pub fn walk_of_notes(&self) -> Option<Walk> {
+        let root = &self.root;
+        let mut walk = Walk::default();
+        let mut stack = vec![root.clone()];
+        while let Some(dir) = stack.pop() {
+            let listed = self.dirs.get(&dir)?;
+            for entry in &listed.entries {
+                let name = entry.name.to_string_lossy().to_string();
+                if name.starts_with('.') || SKIPPED.contains(&name.as_str()) {
+                    continue;
+                }
+                let path = dir.join(&entry.name);
+                match entry.kind {
+                    RawKind::Folder => {
+                        walk.folders.push(relative_in(root, &path));
+                        stack.push(path);
+                    }
+                    RawKind::File => {
+                        if let Some(file_kind) = kind_of_file(&name) {
+                            walk.files.push(Listed { relative: relative_in(root, &path), metadata: entry.metadata.clone(), path, name, kind: file_kind });
+                        }
+                    }
+                    RawKind::Link | RawKind::Other => {}
+                }
+            }
+        }
+        Some(walk)
+    }
+}
+
 impl Vault {
     /// Reads every Markdown file under `root`, and lists the pictures, PDFs
     /// and sounds beside them; hidden folders and tools' own are skipped.
@@ -1764,6 +1893,40 @@ mod find_tests;
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The notes as one listing of the folder gives them (`RawListing`, the
+    /// one made at start and handed to the folder's other readers) are those
+    /// `Vault::walk` finds: every note and folder, hidden ones and tools'
+    /// own left out, a link never followed; a folder taken out of the listing
+    /// (told of a change) makes it walk again.
+    #[test]
+    fn the_notes_from_one_listing_are_those_walked() {
+        let root = std::env::temp_dir().join(format!("sioul-raw-listing-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        for dir in ["admin/old", ".obsidian", "node_modules/x", "empty"] {
+            std::fs::create_dir_all(root.join(dir)).unwrap();
+        }
+        for (path, text) in [("plan.md", "plan"), ("admin/lease.md", "lease"), ("admin/old/2020.txt", "old"), ("admin/scan.png", "png"), (".obsidian/app.json", "{}"), ("node_modules/x/a.md", "a"), ("notes~", "backup"), ("admin/seal.toml", "seal")] {
+            std::fs::write(root.join(path), text).unwrap();
+        }
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(root.join("admin"), root.join("linked")).unwrap();
+        let view = |walk: &Walk| {
+            let mut files: Vec<(String, Option<u64>)> = walk.files.iter().map(|f| (f.relative.clone(), f.metadata.as_ref().map(crate::files::Metadata::len))).collect();
+            let mut folders = walk.folders.clone();
+            files.sort();
+            folders.sort();
+            (files, folders)
+        };
+        let listing = RawListing::walk(&root);
+        assert_eq!(view(&listing.walk_of_notes().unwrap()), view(&Vault::walk(&root)));
+        assert!(listing.file(&root.join("admin/lease.md")).is_some_and(|m| m.len() == 5), "a file's metadata from its folder's listing");
+        assert!(listing.dirs.get(&root.join("admin")).is_some_and(|d| d.metadata.is_some() && d.whole), "each folder's own");
+        let mut told = listing.clone();
+        told.forget(&root.join("admin"));
+        assert!(told.walk_of_notes().is_none(), "a folder told of a change: walked again");
+        let _ = std::fs::remove_dir_all(&root);
+    }
 
     /// A tick and an untick change one byte and keep every other byte of the
     /// file (CRLF, a byte-order mark, no last line break, its permissions); a

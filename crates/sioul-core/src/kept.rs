@@ -477,6 +477,10 @@ pub struct Kept {
     /// window's watch when it plans its folders (`notes_walked`), rather than
     /// a second walk of the same folder at start.
     walked: Option<(Instant, PathBuf, Arc<crate::notes::Walk>)>,
+    /// The listing that walk was made from (`notes::RawListing`): every file
+    /// of the notes folder and each folder's time, for the sharing's first
+    /// look (`notes_listing`); a folder told of a change taken out of it.
+    listing: Option<(Instant, Arc<crate::notes::RawListing>)>,
     /// The notes are looked at away from the lock (`check_notes`), never by an
     /// update: where stamping them takes seconds (a phone's shared storage).
     /// Elsewhere (a computer's disk: a millisecond or two) an update looks at them itself.
@@ -539,6 +543,24 @@ impl Kept {
     /// walking it again (the window's watch, at start).
     pub fn notes_walked(&self, root: &Path, fresh: Duration) -> Option<Arc<crate::notes::Walk>> {
         self.walked.as_ref().filter(|(at, of, _)| of.as_path() == root && at.elapsed() < fresh).map(|(_, _, walk)| Arc::clone(walk))
+    }
+
+    /// The notes folder's listing at `root` made here within `fresh`
+    /// (`RawListing`): what the sharing's first look takes rather than
+    /// listing the folder again.
+    pub fn notes_listing(&self, root: &Path, fresh: Duration) -> Option<Arc<crate::notes::RawListing>> {
+        self.listing.as_ref().filter(|(at, listing)| listing.root.as_path() == root && at.elapsed() < fresh).map(|(_, listing)| Arc::clone(listing))
+    }
+
+    /// Folders of the notes told of a change by the window's watch: taken out
+    /// of the listing kept (`notes_listing`), so that its readers list them themselves.
+    pub fn notes_told(&mut self, dirs: &[PathBuf]) {
+        if let Some((_, listing)) = self.listing.as_mut() {
+            let listing = Arc::make_mut(listing);
+            for dir in dirs {
+                listing.forget(dir);
+            }
+        }
     }
 
     pub fn new() -> Kept {
@@ -660,10 +682,14 @@ impl Kept {
             if here {
                 // The first reading, an empty folder, or a look where stamping the notes is quick: walked here.
                 let began = Instant::now();
-                let walked = Vault::walk(root);
+                // One listing of the folder, the notes' walk made from it, both kept a moment for
+                // the folder's other readers (the window's watch, the sharing's first look).
+                let listing = crate::notes::RawListing::walk(root);
+                let walked = listing.walk_of_notes().unwrap_or_else(|| Vault::walk(root));
                 self.stamped += walked.files.len() + walked.folders.len();
                 self.stamping += began.elapsed();
                 self.walked = Some((Instant::now(), root.clone(), Arc::new(walked.clone())));
+                self.listing = Some((Instant::now(), Arc::new(listing)));
                 refreshed.files += self.apply_walk(walked, whole, &named);
             } else if let Some(walked) = handed {
                 // Walked away from the lock: only what moved is read.

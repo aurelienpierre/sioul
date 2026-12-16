@@ -1092,6 +1092,11 @@ pub(crate) fn watch(qt: &QtThread, shared: &Arc<Shared>) {
                 let notes_told: Vec<std::path::PathBuf> = disk.folders.iter().filter(|(dir, seen)| seen.kind == Kind::Notes && (heard.all || heard.folders.contains(*dir))).map(|(dir, _)| dir.clone()).collect();
                 if !notes_told.is_empty() {
                     sioul_sync::share::told_folders(&notes_told);
+                    // Out of the notes' listing kept for the sharing's first look too (`Kept::notes_told`):
+                    // waited for, on this thread of the watch's own, never taken as unchanged.
+                    if let Ok(mut kept) = shared.kept.lock() {
+                        kept.notes_told(&notes_told);
+                    }
                 }
                 // Shown again: what changed while away, every folder looked at.
                 disk.told(&heard.folders, heard.all || std::mem::take(&mut away), woke);
@@ -1526,9 +1531,13 @@ mod tests {
         let skip: BTreeSet<std::path::PathBuf> = [notes.join("papers")].into_iter().collect();
         let walk = sioul_core::notes::Vault::walk(&notes);
         let listed = Disk::plan(Some(notes.clone()), Vec::new(), skip.clone(), None);
-        let walked = Disk::plan(Some(notes.clone()), Vec::new(), skip, Some(&walk));
+        let walked = Disk::plan(Some(notes.clone()), Vec::new(), skip.clone(), Some(&walk));
+        // From the one listing of the folder the index makes at start (`notes::RawListing`) too.
+        let from_listing = sioul_core::notes::RawListing::walk(&notes).walk_of_notes().unwrap();
+        let shared = Disk::plan(Some(notes.clone()), Vec::new(), skip, Some(&from_listing));
         let view = |disk: &Disk| disk.folders.iter().map(|(dir, seen)| (dir.clone(), seen.files.clone())).collect::<BTreeMap<_, _>>();
         assert_eq!(view(&walked), view(&listed));
+        assert_eq!(view(&shared), view(&listed));
         assert!(!walked.folders.contains_key(&notes.join("papers")) && walked.folders.contains_key(&notes.join("empty")));
         let _ = std::fs::remove_dir_all(&base);
     }

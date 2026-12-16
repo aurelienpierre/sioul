@@ -2119,6 +2119,48 @@ fn the_notes_folder_is_listed_only_where_it_changed() {
     let _ = std::fs::remove_dir_all(&base);
 }
 
+/// The exchange's first look at the notes made from the folder's one listing
+/// (`exchange_with`, the local index's `RawListing` handed over) records
+/// what its own listing records: the same notes, sizes and times, a folder
+/// shared through left out; and a folder the listing does not hold (told of
+/// a change since) is listed by the exchange itself (16 December 2026).
+#[test]
+fn the_notes_look_from_the_shared_listing_is_the_look_listed() {
+    let base = scratch("raw-notes");
+    let folder = base.join("Sioul");
+    let key = quick_key(&folder, "four words make a passphrase").unwrap();
+    let (listed, handed) = (Computer::new(&base, "listed"), Computer::new(&base, "handed"));
+    let notes = base.join("notes");
+    std::fs::create_dir_all(notes.join("admin/old")).unwrap();
+    std::fs::create_dir_all(notes.join("shared")).unwrap();
+    for (path, text) in [("plan.md", "the plan\n"), ("admin/lease.md", "the lease\n"), ("admin/old/2020.md", "an old year\n"), ("admin/scan.png", "png"), ("shared/seal.toml", "a seal\n"), (".hidden.md", "hidden\n")] {
+        std::fs::write(notes.join(path), text).unwrap();
+    }
+    let config = Config { notes_root: Some(notes.display().to_string()), ..Config::default() };
+    let notes_of = |memory: &Path, id: &str| -> BTreeMap<String, (u64, u64)> {
+        Memory::load_all(memory, id).files.into_iter().filter(|(file, _)| file.starts_with("files/notes/")).map(|(file, stat)| (file, (stat.size, stat.modified))).collect()
+    };
+    let turn = |c: &Computer, raw: Option<&sioul_core::notes::RawListing>, now: i64| {
+        std::thread::sleep(std::time::Duration::from_millis(2));
+        let stores = stores_of(&config, &c.roots, &|part| part == "notes" || shared_by_default(part, &config));
+        exchange_with(&Sharing { folder: &folder, computer: &c.id, key: &key, memory: &c.memory, files: true, hurry: None }, &stores, now, raw).unwrap()
+    };
+    turn(&listed, None, NOW);
+    let mut raw = sioul_core::notes::RawListing::walk(&notes);
+    turn(&handed, Some(&raw), NOW);
+    let (own, shared) = (notes_of(&listed.memory, &listed.id), notes_of(&handed.memory, &handed.id));
+    assert!(own.keys().any(|f| f.ends_with("admin/old/2020.md")) && !own.keys().any(|f| f.contains("shared/")), "{:?}", own.keys().collect::<Vec<_>>());
+    assert_eq!(shared, own);
+    // A folder told of a change since the listing: the exchange lists it itself.
+    std::fs::write(notes.join("admin/deposit.md"), "the deposit\n").unwrap();
+    raw.forget(&notes.join("admin"));
+    turn(&listed, None, NOW + MINUTE);
+    turn(&handed, Some(&raw), NOW + MINUTE);
+    assert!(notes_of(&handed.memory, &handed.id).keys().any(|f| f.ends_with("admin/deposit.md")));
+    assert_eq!(notes_of(&handed.memory, &handed.id), notes_of(&listed.memory, &listed.id));
+    let _ = std::fs::remove_dir_all(&base);
+}
+
 /// A note written in place while the window's watch runs goes at the next
 /// exchange, without waiting for the whole listing: the watch tells the
 /// folder (`told_folders`), which is listed again; a folder no watch told
@@ -2320,7 +2362,7 @@ fn a_look_never_saved_leaves_the_note_to_be_read_again() {
     let memory = Memory::read_all(&desk.memory, &desk.id);
     let (confirmed, changing) = (BTreeSet::new(), BTreeMap::new());
     let before = hashed();
-    let _dropped = gather(&stores_of_notes(&desk, &notes), &memory.files, &Look { reads: &|_| true, hurry: &|| false, confirmed: &confirmed, clock: clock_ms(), changing: &changing, quiet: true });
+    let _dropped = gather(&stores_of_notes(&desk, &notes), &memory.files, &Look { reads: &|_| true, hurry: &|| false, confirmed: &confirmed, clock: clock_ms(), changing: &changing, quiet: true, notes: None });
     assert_eq!(hashed(), before + 1, "its change time moved: read through");
     // The next exchange's memory holds the older look: read through again, and sent.
     turn(&desk, &notes);

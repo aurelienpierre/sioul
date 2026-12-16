@@ -1537,7 +1537,7 @@ pub fn shaped(stores: &[Store], format: u32) -> Vec<Store> {
 pub fn estimate(stores: &[Store]) -> (usize, u64, usize) {
     let (mut found, mut files, known, confirmed) = (Found::default(), Vec::new(), BTreeMap::new(), BTreeSet::new());
     for store in stores.iter().filter(|s| matches!(s.shape, Shape::Files) && s.path.present_dir()) {
-        Listing { store: &store.name, root: &store.path, skip: store.skip, never: &store.never, known: &known, confirmed: &confirmed, files: &mut files, found: &mut found, sweep: false, listed: None, carried: &mut Vec::new(), clock: 0 }.list(&store.path);
+        Listing { store: &store.name, root: &store.path, skip: store.skip, never: &store.never, known: &known, confirmed: &confirmed, files: &mut files, found: &mut found, sweep: false, listed: None, carried: &mut Vec::new(), clock: 0, raw: None }.list(&store.path);
     }
     files.iter().filter_map(|(_, path)| crate::files::metadata(path).ok()).fold((0, 0, 0), |(count, bytes, big), meta| if meta.len() > crate::blobs::LARGEST { (count, bytes, big + 1) } else { (count + 1, bytes + meta.len(), big) })
 }
@@ -1699,6 +1699,9 @@ struct Look<'a> {
     /// change since this process last listed them are taken as listed then
     /// (`Listed`), every one listed whole again each `RELIST_MS`.
     quiet: bool,
+    /// The notes folder's listing handed over (`exchange_with`): its folders
+    /// and files' metadata taken from it where it holds them.
+    notes: Option<&'a sioul_core::notes::RawListing>,
 }
 
 /// How the folders of notes and papers were last listed by this process, by
@@ -1869,7 +1872,9 @@ fn gather(stores: &[Store], known: &BTreeMap<String, Stat>, look: &Look) -> Foun
                 if let Some(l) = listed.as_mut().filter(|_| whole) {
                     *l = Listed { whole_at: look.clock, dirs: BTreeMap::new() };
                 }
-                let mut listing = Listing { store: &store.name, root: &store.path, skip: store.skip, never: &store.never, known, confirmed: look.confirmed, files: &mut files, found: &mut found, sweep: true, listed: listed.as_mut(), carried: &mut carried, clock: look.clock };
+                // The notes' listing handed over (`exchange_with`), when it is this store's folder.
+                let raw = look.notes.filter(|raw| raw.root == store.path);
+                let mut listing = Listing { store: &store.name, root: &store.path, skip: store.skip, never: &store.never, known, confirmed: look.confirmed, files: &mut files, found: &mut found, sweep: true, listed: listed.as_mut(), carried: &mut carried, clock: look.clock, raw };
                 listing.list(&store.path);
                 if let (Some(listed), Ok(mut all)) = (listed, LISTED.lock()) {
                     all.insert(store.path.clone(), listed);
@@ -1883,8 +1888,11 @@ fn gather(stores: &[Store], known: &BTreeMap<String, Stat>, look: &Look) -> Foun
                 files.retain(|(relative, _)| flat_own(relative));
                 carried.retain(|(relative, _)| flat_own(relative));
             }
+            let raw = look.notes.filter(|raw| raw.root == store.path);
             for (relative, path) in files {
-                read_file(store, &format!("{}{relative}", store.name), &path, known, look, &mut found, &pass);
+                // A file's metadata as the notes' listing handed over gave it, else asked here.
+                let listed = raw.and_then(|raw| raw.file(&path));
+                read_file_as(store, &format!("{}{relative}", store.name), &path, known, look, &mut found, &pass, listed);
             }
             for (relative, path) in carried {
                 carry_file(store, &format!("{}{relative}", store.name), &path, known, look, &mut found, &pass);
@@ -1955,6 +1963,9 @@ struct Listing<'a> {
     /// read, without asking the disk (`carry_file`).
     carried: &'a mut Vec<(String, PathBuf)>,
     clock: i64,
+    /// The notes folder's listing handed over (`exchange_with`): a folder it
+    /// holds is taken from it, its time, its entries, its seal, nothing asked.
+    raw: Option<&'a sioul_core::notes::RawListing>,
 }
 
 impl Listing<'_> {
@@ -1973,7 +1984,7 @@ impl Listing<'_> {
         // A folder shared through (it holds a seal) is none of the notes, whichever way it is reached:
         // a folder taken as listed checks it too (review of wt/sync, R5: a sync app making the folder
         // first and its seal after, the folder was read as notes until the whole listing).
-        if dir != self.root && dir.join("seal.toml").present_file() {
+        if dir != self.root && self.sealed_here(dir) {
             if let Some(listed) = self.listed.as_deref_mut() {
                 listed.dirs.remove(dir);
                 if let Some(parent) = dir.parent() {
@@ -2000,7 +2011,10 @@ impl Listing<'_> {
             return 0;
         }
         // Its time before it is read: a change while it is read shows next time.
-        let modified = crate::files::metadata(dir).map_or(0, |m| modified_ns(&m));
+        let modified = match self.raw.and_then(|raw| raw.dirs.get(dir)) {
+            Some(listed) => listed.metadata.as_ref().map_or(0, modified_ns),
+            None => crate::files::metadata(dir).map_or(0, |m| modified_ns(&m)),
+        };
         // Unchanged since this process listed it (`Listed`): as listed then.
         let unchanged = self.listed.as_deref().and_then(|l| l.dirs.get(dir)).filter(|seen| modified > 0 && seen.modified == modified && seen.listed - (modified / 1_000_000) as i64 > RACY_MS).cloned();
         if let Some(seen) = unchanged {
@@ -2024,25 +2038,21 @@ impl Listing<'_> {
         // What this folder holds, for the next look (`Listed`), while it has nothing to say.
         let mut clean = true;
         let (mut own_files, mut own_dirs): (Vec<String>, Vec<String>) = (Vec::new(), Vec::new());
-        match crate::files::read_dir(dir) {
-            Err(_) => whole = false,
+        // Its entries: from the notes' listing handed over when it holds this folder, else read now.
+        match self.entries_of(dir) {
+            Err(()) => whole = false,
             Ok(entries) => {
                 for entry in entries {
-                    let Ok(entry) = entry else {
+                    let Some((name, kind)) = entry else {
                         whole = false;
                         continue;
                     };
-                    let Ok(kind) = entry.file_type() else {
-                        whole = false;
-                        continue;
-                    };
-                    let name = entry.file_name();
+                    let path = dir.join(&name);
                     let Some(name) = name.to_str() else {
                         self.found.said.push(format!("share-not-text:{prefix}{}", name.to_string_lossy()));
                         clean = false;
                         continue;
                     };
-                    let path = entry.path();
                     if is_leftover(name) {
                         if self.sweep {
                             remove_if_old(&path);
@@ -2050,7 +2060,7 @@ impl Listing<'_> {
                         clean = false;
                         continue;
                     }
-                    if kind.is_symlink() {
+                    if kind == EntryKind::Link {
                         clean = false;
                         // A folder or a file put back as a link (moved out of
                         // the notes, and linked back): links are never
@@ -2072,12 +2082,12 @@ impl Listing<'_> {
                     if made_by_tools(name) || (dir == self.root && self.skip.iter().any(|skip| skip.eq_ignore_ascii_case(name))) {
                         continue;
                     }
-                    if kind.present_dir() {
-                        if !matches!(name, "node_modules" | "target") && !path.join("seal.toml").present_file() {
+                    if kind == EntryKind::Folder {
+                        if !matches!(name, "node_modules" | "target") && !self.sealed_here(&path) {
                             count += self.list(&path);
                             own_dirs.push(name.to_string());
                         }
-                    } else if kind.present_file() {
+                    } else if kind == EntryKind::File {
                         self.files.push((format!("{within}{name}"), path));
                         own_files.push(name.to_string());
                         count += 1;
@@ -2102,6 +2112,69 @@ impl Listing<'_> {
             }
         }
         count
+    }
+}
+
+/// What a listed entry is (a link never followed).
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum EntryKind {
+    Folder,
+    File,
+    Link,
+    Other,
+}
+
+impl Listing<'_> {
+    /// A folder's entries, each its name and kind, `None` for one that did
+    /// not read: from the notes' listing handed over when it holds the
+    /// folder (`raw`), else listed now; `Err` when the folder does not list.
+    fn entries_of(&self, dir: &Path) -> Result<Vec<Option<(std::ffi::OsString, EntryKind)>>, ()> {
+        use sioul_core::notes::RawKind;
+        if let Some(listed) = self.raw.and_then(|raw| raw.dirs.get(dir)) {
+            let mut out: Vec<Option<(std::ffi::OsString, EntryKind)>> = listed
+                .entries
+                .iter()
+                .map(|e| {
+                    let kind = match e.kind {
+                        RawKind::Folder => EntryKind::Folder,
+                        RawKind::File => EntryKind::File,
+                        RawKind::Link => EntryKind::Link,
+                        RawKind::Other => EntryKind::Other,
+                    };
+                    Some((e.name.clone(), kind))
+                })
+                .collect();
+            if !listed.whole {
+                out.push(None);
+            }
+            return Ok(out);
+        }
+        let entries = crate::files::read_dir(dir).map_err(|_| ())?;
+        Ok(entries
+            .map(|entry| {
+                let entry = entry.ok()?;
+                let kind = entry.file_type().ok()?;
+                let kind = if kind.is_symlink() {
+                    EntryKind::Link
+                } else if kind.present_dir() {
+                    EntryKind::Folder
+                } else if kind.present_file() {
+                    EntryKind::File
+                } else {
+                    EntryKind::Other
+                };
+                Some((entry.file_name(), kind))
+            })
+            .collect())
+    }
+
+    /// Whether a folder holds a seal (shared through): from the notes'
+    /// listing handed over when it holds the folder, else asked now.
+    fn sealed_here(&self, dir: &Path) -> bool {
+        match self.raw.and_then(|raw| raw.dirs.get(dir)) {
+            Some(listed) => listed.entries.iter().any(|e| e.kind == sioul_core::notes::RawKind::File && e.name == "seal.toml"),
+            None => dir.join("seal.toml").present_file(),
+        }
     }
 }
 
@@ -2256,7 +2329,17 @@ fn note_stamp(path: &Path, stamp: FileStamp, clock: i64, seen: i64, fresh: bool)
 }
 
 fn read_file(store: &Store, file: &str, path: &Path, known: &BTreeMap<String, Stat>, look: &Look, found: &mut Found, pass: &crate::files::Pass) {
-    let Ok(meta) = pass.metadata(path) else {
+    read_file_as(store, file, path, known, look, found, pass, None);
+}
+
+/// `read_file`, its metadata given (`listed`: the notes' listing's) or asked here.
+#[allow(clippy::too_many_arguments)]
+fn read_file_as(store: &Store, file: &str, path: &Path, known: &BTreeMap<String, Stat>, look: &Look, found: &mut Found, pass: &crate::files::Pass, listed: Option<&crate::files::Metadata>) {
+    let meta = match listed {
+        Some(meta) => Ok(meta.clone()),
+        None => pass.metadata(path),
+    };
+    let Ok(meta) = meta else {
         found.unknown.insert(file.to_string());
         return;
     };
@@ -6509,7 +6592,7 @@ fn flush(sharing: &Sharing, memory: &mut Memory, stores: &[Store], now_ms: i64) 
     let joining = |store: &Store| !memory.places.is_empty() && !known_place(&memory, store);
     let subset: Vec<Store> = stores.iter().filter(|s| matches!(s.shape, Shape::Toml(rules) if rules.next.is_some()) && !joining(s) && !memory.newer.contains_key(s.part)).cloned().collect();
     let confirmed = BTreeSet::new();
-    let found = gather(&subset, &memory.files, &Look { reads: &|_| true, hurry: &|| false, confirmed: &confirmed, clock: clock_ms(), changing: &BTreeMap::new(), quiet: false });
+    let found = gather(&subset, &memory.files, &Look { reads: &|_| true, hurry: &|| false, confirmed: &confirmed, clock: clock_ms(), changing: &BTreeMap::new(), quiet: false, notes: None });
     let mut out: Vec<(String, Option<String>, u64, String)> = Vec::new();
     for (key, h) in &found.hashes {
         if memory.entries.get(key).is_some_and(|k| k.h == *h) {
@@ -6989,6 +7072,16 @@ fn keep_late_items(stores: &[Store]) {
 /// time on this computer, whatever runs it (`exchange_lock`): another running,
 /// a quick one waits for it; a whole one does nothing, and says so (`share-busy`).
 pub fn exchange(sharing: &Sharing, stores: &[Store], now_ms: i64) -> Result<Outcome, String> {
+    exchange_with(sharing, stores, now_ms, None)
+}
+
+/// `exchange`, the notes folder's listing made a moment ago by another of its
+/// readers handed over (`notes`: the window's local index's,
+/// `sioul_core::notes::RawListing`): the notes' look takes each folder's
+/// time, entries and files' metadata from it rather than listing the folder
+/// again; a folder it does not hold (told of a change since, `Kept::notes_told`)
+/// is listed here.
+pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Option<&sioul_core::notes::RawListing>) -> Result<Outcome, String> {
     remember_notes_key(sharing.folder, sharing.key);
     // The folder as it was set up, its seal opening with this device's key;
     // else nothing is read, written or made, and it is said (`sealed_for`).
@@ -7264,7 +7357,7 @@ pub fn exchange(sharing: &Sharing, stores: &[Store], now_ms: i64) -> Result<Outc
     let clock = clock_ms();
     let confirmed = memory.sealed.confirmed.clone();
     _stage = sioul_core::stages::enter("share: files looked at");
-    let mut found = gather(stores, &memory.files, &Look { reads: &reads, hurry: &hurried, confirmed: &confirmed, clock, changing: &memory.sealed.changing, quiet: true });
+    let mut found = gather(stores, &memory.files, &Look { reads: &reads, hurry: &hurried, confirmed: &confirmed, clock, changing: &memory.sealed.changing, quiet: true, notes });
     // Large notes and papers settling: those of the stores read now as this
     // look found them, the others' as they were (`Sealed::changing`).
     let mut changing = std::mem::take(&mut found.changing);
@@ -15898,7 +15991,7 @@ mod probe {
         let roots = super::Roots { config: base.join("config"), data: base.join("data"), state: base.join("state") };
         let config: sioul_core::config::Config = std::fs::read_to_string(roots.config.join("config.toml")).ok().and_then(|t| toml::from_str(&t).ok()).unwrap_or_default();
         let stores = super::stores(&config, &roots);
-        let look = super::Look { reads: &|_| true, hurry: &|| false, confirmed: &Default::default(), clock: super::clock_ms(), changing: &Default::default(), quiet: false };
+        let look = super::Look { reads: &|_| true, hurry: &|| false, confirmed: &Default::default(), clock: super::clock_ms(), changing: &Default::default(), quiet: false, notes: None };
         let found = super::gather(&stores, &Default::default(), &look);
         for store in &stores {
             let count = found.hashes.keys().filter(|k| super::file_of(k).starts_with(store.name.as_str()) && (store.folder || super::file_of(k) == store.name)).count();
