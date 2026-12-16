@@ -2015,7 +2015,7 @@ mod tests {
     /// day with room; a long version shortens to its short one before its turn
     /// moves; with room, nothing gives way.
     #[test]
-    fn a_tight_day_gives_way_in_her_order() {
+    fn a_tight_day_gives_way_in_the_order_said() {
         use crate::tasks::{Meaning, Tight};
         let today: Date = "2026-03-02".parse().unwrap();
         let tomorrow: Date = "2026-03-03".parse().unwrap();
@@ -2034,8 +2034,8 @@ mod tests {
         let letter = Task { priority: 2, ..task("letter", 15) };
         let made = laid(50, &[first, letter, report.clone()]);
         assert_eq!((made.items["report"].start, made.items["letter"].start, made.items["laundry"].start), (Some(today), Some(today), Some(tomorrow)));
-        // A long version shortens before its turn moves: self-care, 30 long, 15 short, after 30 of the report.
-        let shower = Task { meaning: Meaning::Care, estimate_long: 30, priority: 2, ..turn("shower", 15, Tight::Unsaid) };
+        // A long version shortens before its turn moves: today's turn self-care, 30 long, 15 short, after 30 of the report.
+        let shower = Task { meaning_on: Some((today, Meaning::Care)), estimate_long: 30, priority: 2, ..turn("shower", 15, Tight::Unsaid) };
         let made = laid(45, &[Task { priority: 1, ..task("report", 30) }, shower.clone()]);
         let showered = &made.items["shower"];
         assert_eq!((showered.start, showered.shortened), (Some(today), true), "{showered:?}");
