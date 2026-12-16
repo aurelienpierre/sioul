@@ -367,6 +367,9 @@ sioul-core/src/agentwrites.rs	mark_seen	1	crate::files::write(seen, at.to_string
 # sioul-core/src/anchors.rs: whether a leg may be a step's time, as the window found it (state): no item.
 sioul-core/src/anchors.rs	say_steps_offered	1	crate::files::write(&path, format!("{word}\n"))
 
+# sioul-core/src/background.rs: the tasks in the background (`time/background.toml`, beside the timer's `running.toml`): no item.
+sioul-core/src/background.rs	change_in	1	crate::files::write_whole(&path, &path.with_extension("toml.new"), text)
+
 # sioul-core/src/bank.rs: a bank statement's lines: no item.
 sioul-core/src/bank.rs	write	1	crate::files::write_whole(&path, &temporary, doc.to_string())
 
