@@ -197,7 +197,8 @@ pub(crate) fn schedule(hours: &crate::hours::Hours) {
         return;
     }
     if sioul_core::sealed::on_window_thread() {
-        schedule_off_window(hours);
+        let hours = hours.clone();
+        schedule_off_window(move || schedule_now(&hours));
     } else {
         schedule_now(hours);
     }
@@ -210,18 +211,17 @@ static AGAIN: AtomicBool = AtomicBool::new(false);
 /// The worker making them for the window's thread runs.
 static RUNNING: AtomicBool = AtomicBool::new(false);
 
-/// `schedule_now` on a thread of its own, coalesced: asked again while it runs, it runs once more after.
-fn schedule_off_window(hours: &crate::hours::Hours) {
+/// `make` on a thread of its own, coalesced: asked again while it runs, it runs once more after.
+fn schedule_off_window(make: impl Fn() + Send + std::panic::RefUnwindSafe + 'static) {
     AGAIN.store(true, Ordering::SeqCst);
     if RUNNING.swap(true, Ordering::SeqCst) {
         return;
     }
-    let hours = hours.clone();
     crate::spawn_named("wake", move || {
         loop {
             while AGAIN.swap(false, Ordering::SeqCst) {
                 // A panic on bad data leaves the next makings free to run.
-                let _ = std::panic::catch_unwind(|| schedule_now(&hours));
+                let _ = std::panic::catch_unwind(&make);
             }
             RUNNING.store(false, Ordering::SeqCst);
             // Asked between the two lines above: once more, unless another thread took it.
