@@ -635,72 +635,20 @@ Item {
                     }
                 }
                 // "Show all mail now" (decision 12): a look at every lane and address, at
-                // any hour, on this device alone, which tells nothing ("Work now" went:
-                // Reachable and "Work until tonight" have its two jobs, part 3). Under the
-                // first row, which it widened past a phone's edge in French (part 5).
-                Button {
+                // any hour, on this device alone, which tells nothing. A link under the
+                // Porch's first row, not a large button (the redesign of « now », choice
+                // 20): it only widens this device's Porch, and its words say « ici ». Let
+                // everything through, which acts on every device, went to the card
+                // « Maintenant » (choice 19); the tray and the phone's notification keep theirs.
+                Link {
                     objectName: "show-all-mail"
                     visible: page.view.open === true && page.view.all !== true
                     Layout.maximumWidth: parent.width
-                    flat: true
+                    theme: page.theme
                     text: page.sioul.text("ui-show-all-mail")
-                    Accessible.name: page.sioul.text("ui-show-all-mail")
+                    wrapMode: Text.Wrap
                     Accessible.description: page.sioul.text("ui-show-all-mail-help")
-                    ToolTip.visible: hovered
-                    ToolTip.text: page.sioul.text("ui-show-all-mail-help")
-                    ToolTip.delay: 400
-                    onClicked: page.sioul.openAnyway()
-                }
-
-                // "Let everything through" (docs/do-not-disturb.md): a quarter of an hour, or until
-                // you stop it; while on, what lets through until when, and Stop. On every device:
-                // a bank's confirmation app held on the phone comes at once.
-                Flow {
-                    id: throughRow
-
-                    readonly property var through: page.window.moment && page.window.moment.dnd ? page.window.moment.dnd.through : null
-
-                    objectName: "porch-through"
-                    Layout.fillWidth: true
-                    spacing: 6
-
-                    Label {
-                        visible: throughRow.through !== null && throughRow.through !== undefined
-                        width: Math.min(implicitWidth, throughRow.width)
-                        text: visible ? throughRow.through.line : ""
-                        textFormat: Text.PlainText
-                        wrapMode: Text.Wrap
-                    }
-                    Button {
-                        objectName: "porch-through-stop"
-                        visible: throughRow.through !== null && throughRow.through !== undefined
-                        flat: true
-                        width: Math.min(implicitWidth, throughRow.width)
-                        text: page.sioul.text("through-stop")
-                        onClicked: page.sioul.letEverythingThrough(false, 0)
-                    }
-                    Button {
-                        objectName: "porch-through-quarter"
-                        visible: throughRow.through === null || throughRow.through === undefined
-                        flat: true
-                        width: Math.min(implicitWidth, throughRow.width)
-                        text: page.sioul.text("through-quarter")
-                        ToolTip.visible: hovered
-                        ToolTip.text: page.sioul.text("through-help")
-                        ToolTip.delay: 400
-                        onClicked: page.sioul.letEverythingThrough(true, 15)
-                    }
-                    Button {
-                        objectName: "porch-through-open"
-                        visible: throughRow.through === null || throughRow.through === undefined
-                        flat: true
-                        width: Math.min(implicitWidth, throughRow.width)
-                        text: page.sioul.text("through-open")
-                        ToolTip.visible: hovered
-                        ToolTip.text: page.sioul.text("through-help")
-                        ToolTip.delay: 400
-                        onClicked: page.sioul.letEverythingThrough(true, 0)
-                    }
+                    onActivated: page.sioul.openAnyway()
                 }
 
                 // On a phone: other apps' notifications held until their time, and those back (docs/android.md).

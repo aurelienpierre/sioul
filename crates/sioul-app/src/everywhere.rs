@@ -531,15 +531,6 @@ pub(crate) fn press(on: bool, until: Option<i64>) -> Result<(), String> {
     press_via(on, until, "")
 }
 
-/// Tonight: when the night begins next, by day, as Health knows it (Unix
-/// seconds); none at night, or with no night known ("Work until tonight").
-pub(crate) fn tonight(now: &Zoned) -> Option<i64> {
-    match night_and_waking(now) {
-        (night, None) => night,
-        _ => None,
-    }
-}
-
 /// When the night begins next (by day) and when the night you are in ends
 /// (at night), as Health knows them (Unix seconds): for Reachable's ends.
 fn night_and_waking(now: &Zoned) -> (Option<i64>, Option<i64>) {

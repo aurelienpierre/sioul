@@ -515,6 +515,9 @@ pub(crate) struct Filtered {
     pub(crate) trashed: Vec<(String, sioul_core::card::ImapOrigin)>,
     /// This device's page of the logbook of claims was written: a phone sends it at once.
     pub(crate) claims_written: bool,
+    /// Automatic replies that could not be sent from here: this device lists
+    /// the account no more for the sorting a while (`sorting::SEND_FAILED_FOR`).
+    pub(crate) replies_failed: usize,
     pub(crate) budget_fold: Option<sioul_core::wiring::migrate::FoldedMail>,
     /// What that fold says, on a line of its own ("" with no fold).
     pub(crate) budget_said: String,
@@ -626,7 +629,7 @@ pub(crate) fn after_fetch(account: &Account, new: &[PathBuf], first: bool) -> Fi
         args.set("account", address);
         lines.push(tr().text("rules-replies-no-keywords", Some(&args)));
     }
-    Filtered { acted: done.acted.len(), problem: failures(&done).unwrap_or_default(), tell: done.to_tell(), said: lines.join(" "), trashed, claims_written: done.claims_written, budget_fold, budget_said }
+    Filtered { acted: done.acted.len(), problem: failures(&done).unwrap_or_default(), tell: done.to_tell(), said: lines.join(" "), trashed, claims_written: done.claims_written, replies_failed: done.replies_failed, budget_fold, budget_said }
 }
 
 /// Whether `account`'s filters are due for another pass at its watcher's

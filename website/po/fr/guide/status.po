@@ -164,18 +164,18 @@ msgstr "oui"
 #: docs/guide/status.md:61 docs/guide/status.md:62 docs/guide/status.md:63
 #: docs/guide/status.md:66 docs/guide/status.md:67 docs/guide/status.md:68
 #: docs/guide/status.md:69 docs/guide/status.md:75 docs/guide/status.md:76
-#: docs/guide/status.md:77 docs/guide/status.md:78 docs/guide/status.md:79
-#: docs/guide/status.md:80 docs/guide/status.md:81 docs/guide/status.md:82
-#: docs/guide/status.md:83 docs/guide/status.md:84 docs/guide/status.md:85
-#: docs/guide/status.md:86 docs/guide/status.md:87 docs/guide/status.md:88
-#: docs/guide/status.md:94 docs/guide/status.md:95 docs/guide/status.md:96
-#: docs/guide/status.md:97 docs/guide/status.md:98 docs/guide/status.md:99
-#: docs/guide/status.md:106 docs/guide/status.md:107 docs/guide/status.md:108
-#: docs/guide/status.md:114 docs/guide/status.md:115 docs/guide/status.md:116
-#: docs/guide/status.md:117 docs/guide/status.md:119 docs/guide/status.md:120
-#: docs/guide/status.md:121 docs/guide/status.md:122 docs/guide/status.md:123
-#: docs/guide/status.md:131 docs/guide/status.md:132 docs/guide/status.md:133
-#: docs/guide/status.md:134 docs/guide/status.md:135
+#: docs/guide/status.md:77 docs/guide/status.md:78 docs/guide/status.md:80
+#: docs/guide/status.md:81 docs/guide/status.md:82 docs/guide/status.md:83
+#: docs/guide/status.md:84 docs/guide/status.md:85 docs/guide/status.md:86
+#: docs/guide/status.md:87 docs/guide/status.md:88 docs/guide/status.md:94
+#: docs/guide/status.md:95 docs/guide/status.md:96 docs/guide/status.md:97
+#: docs/guide/status.md:98 docs/guide/status.md:99 docs/guide/status.md:106
+#: docs/guide/status.md:107 docs/guide/status.md:108 docs/guide/status.md:114
+#: docs/guide/status.md:115 docs/guide/status.md:116 docs/guide/status.md:117
+#: docs/guide/status.md:119 docs/guide/status.md:120 docs/guide/status.md:121
+#: docs/guide/status.md:122 docs/guide/status.md:123 docs/guide/status.md:131
+#: docs/guide/status.md:132 docs/guide/status.md:133 docs/guide/status.md:134
+#: docs/guide/status.md:135
 msgctxt "column: In 0.4.0"
 msgid "yes"
 msgstr "oui"
@@ -683,14 +683,20 @@ msgstr "Ne pas déranger selon ses raisons, et les séries mises en pause pendan
 #. cell
 #: docs/guide/status.md:79
 msgctxt "column: Part"
-msgid "[Free time and Pause](pauses.md)"
-msgstr "[Temps libre et Pause](pauses.md)"
+msgid "[Free time and Too much](pauses.md) (until 15 December 2026, Pause)"
+msgstr "[Temps libre et C’est trop](pauses.md) (jusqu’au 15 décembre 2026, Pause)"
+
+#. cell
+#: docs/guide/status.md:79
+msgctxt "column: In 0.4.0"
+msgid "yes, as Pause, with its buttons in the status line"
+msgstr "oui, sous le nom de Pause, avec ses boutons dans la ligne d’état"
 
 #. cell
 #: docs/guide/status.md:79
 msgctxt "column: Tried for real"
-msgid "unknown; the phone's Pause tile never tried"
-msgstr "inconnu ; la tuile Pause du téléphone jamais essayée"
+msgid "unknown; the phone's tile never tried"
+msgstr "inconnu ; la tuile du téléphone jamais essayée"
 
 #. cell
 #: docs/guide/status.md:80
@@ -1116,3 +1122,7 @@ msgstr "Pas construit"
 #: docs/guide/status.md:139
 msgid "Among what people ask for most, not in main yet: quotes, bank statements read from their PDF files, currency conversion, France's accounting reports, electronic invoices sent through an approved platform (needed in France before September 2027), sending mail later, exporting `.ics` files, changing the title or place of one time of a repeating event, a contact's photo changed in Sioul, Microsoft's calendars and contacts, filing a site's page into a project, a task split into steps by AI, the AI companion, iPhone and iPad. Each with its reasons: [the roadmap](../dev/roadmap.md)."
 msgstr "Parmi ce qu’on demande le plus, pas encore dans main : les devis, les relevés bancaires lus dans leurs PDF, la conversion des devises, les états comptables français, les factures électroniques envoyées par une plateforme agréée (nécessaires en France avant septembre 2027), l’envoi différé d’un courriel, l’export de fichiers `.ics`, le changement du titre ou du lieu d’une seule occurrence d’un événement répété, la photo d’un contact changée dans Sioul, les agendas et les contacts de Microsoft, le classement de la page d’un site dans un projet, une tâche découpée en étapes par l’IA, le compagnon d’IA, l’iPhone et l’iPad. Chacun avec ses raisons : [la feuille de route](../dev/roadmap.md) (en anglais)."
+
+#~ msgctxt "column: Part"
+#~ msgid "[Free time and Pause](pauses.md)"
+#~ msgstr "[Temps libre et Pause](pauses.md)"

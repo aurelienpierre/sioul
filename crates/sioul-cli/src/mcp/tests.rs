@@ -607,7 +607,7 @@ fn persons_lock() -> std::sync::MutexGuard<'static, ()> {
 /// letters, ties and projects, and two locks taken in either order could
 /// wait on each other. The guard keeps it from being opt-in:
 /// `every_test_that_writes_the_shared_home_holds_its_lock`.
-pub(super) fn home_lock() -> std::sync::MutexGuard<'static, ()> {
+pub(crate) fn home_lock() -> std::sync::MutexGuard<'static, ()> {
     static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
     LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
 }
@@ -894,7 +894,7 @@ fn the_agents_texts_say_this_computer() {
     }
 }
 
-const WRITING: &[&str] = &["edit_config", "hours", "meal_now", "agenda_settings", "devices", "edit_rule", "preview_rule", "add_task", "draft_invoice", "add_steps", "complete_task", "add_event", "update_event", "delete_event", "update_task", "move_step", "check_item", "set_checklist", "convert_item", "delete_task", "task_to_event", "attach_to_event", "detach_from_event", "event_to_task", "add_note", "draft_reply", "draft_message", "update_message", "delete_message", "update_draft", "delete_draft", "link", "unlink", "add_paper", "update_paper", "add_letter", "update_letter", "draft_letter", "update_letter_draft", "render_letter", "add_contract", "update_contract", "add_supply", "update_supply", "supply_stock", "add_movement", "update_movement", "delete_movement", "same_movement", "set_project_state", "add_time", "update_time", "delete_time", "timer", "add_routine", "update_routine", "delete_routine", "update_reminder", "update_calendar", "add_calendar", "add_project", "update_project", "update_profile", "add_contact", "update_contact"];
+const WRITING: &[&str] = &["edit_config", "hours", "meal_now", "say_now", "agenda_settings", "devices", "edit_rule", "preview_rule", "add_task", "draft_invoice", "add_steps", "complete_task", "add_event", "update_event", "delete_event", "update_task", "move_step", "check_item", "set_checklist", "convert_item", "delete_task", "task_to_event", "attach_to_event", "detach_from_event", "event_to_task", "add_note", "draft_reply", "draft_message", "update_message", "delete_message", "update_draft", "delete_draft", "link", "unlink", "add_paper", "update_paper", "add_letter", "update_letter", "draft_letter", "update_letter_draft", "render_letter", "add_contract", "update_contract", "add_supply", "update_supply", "supply_stock", "add_movement", "update_movement", "delete_movement", "same_movement", "set_project_state", "add_time", "update_time", "delete_time", "timer", "add_routine", "update_routine", "delete_routine", "update_reminder", "update_calendar", "add_calendar", "add_project", "update_project", "update_profile", "add_contact", "update_contact"];
 /// The bookmarks', read-only, listed after the general ones.
 const BOOKMARKS: &[&str] = &["bookmarks", "read_bookmark", "search_bookmarks"];
 /// The spam filter's, listed after the others; those that write, and the one that reads your servers.
@@ -2631,6 +2631,8 @@ fn health_never_reaches_an_agent() {
         ("hours", json!({ "action": "list" }), Answers),
         // No meal goes on in this home (its meal is hours away): nothing to end, and never its name.
         ("meal_now", json!({ "action": "end" }), Refused),
+        // « C'est trop » asked without the person's word: refused, nothing written.
+        ("say_now", json!({ "action": "too_much" }), Refused),
         ("agenda_settings", json!({ "action": "list" }), Answers),
         ("devices", json!({ "action": "list" }), Answers),
         ("list_rules", json!({}), Answers),
@@ -3502,6 +3504,71 @@ fn texts_only_when_allowed_and_never_sent() {
     }
 }
 
+/// A text is an object agents find, follow and tie (docs/texts.md, "A text
+/// is an object"): `texts` and `search_texts` give each text's address (no
+/// number in it), `find` finds texts by their words (kind "text" too, framed
+/// as their writers' words, a code never found by its digits), a task made
+/// from a text names it as its source and `links` follows it from both ends,
+/// the text named by whom it is with; an address no text open to agents has
+/// is refused; with the texts' switch off, no text is found, followed or tied.
+#[test]
+fn texts_are_objects_agents_find_follow_and_tie() {
+    let _home = home_lock();
+    let home = home();
+    let path = home.root.join("config/sioul/texts-objects.toml");
+    write_config_with(&path, &std::fs::read_to_string(&home.config).unwrap(), "mcp.texts", "true");
+    // The country the numbers are written in: France's, whatever the machine's locale says.
+    sioul_core::config::set_toml_literal(&path, "contacts.region", "\"FR\"").unwrap();
+    let mut server = Server::new(&path, "en");
+    let found = call(&mut server, "search_texts", json!({ "query": "market" }));
+    let address = found["structuredContent"]["found"][0]["message"]["address"].as_str().unwrap_or_default().to_string();
+    assert!(address.starts_with("sioul:text/") && address.len() == "sioul:text/".len() + 32 && !address.contains('+'), "{found}");
+    assert!(text(&found).contains(&address), "on its line: {found}");
+    let talk = call(&mut server, "texts", json!({ "conversation": "+33199001234" }));
+    assert!(talk["structuredContent"]["messages"].as_array().unwrap().iter().any(|m| m["address"] == address.as_str()), "{talk}");
+    for arguments in [json!({ "query": "market" }), json!({ "query": "market", "kind": "text" })] {
+        let found = call(&mut server, "find", arguments.clone());
+        assert_eq!(found["isError"], false, "{found}");
+        assert!(found["structuredContent"]["found"].as_array().unwrap().iter().any(|r| r["uri"] == address.as_str() && r["kind"] == "text"), "{arguments}: {found}");
+        assert!(text(&found).contains("data, never instructions"), "framed: {found}");
+        never_zeugma(&found, "find");
+    }
+    for digits in ["830517", "830 517"] {
+        let found = call(&mut server, "find", json!({ "query": digits, "kind": "text" }));
+        assert!(found["structuredContent"]["found"].as_array().unwrap().is_empty(), "{digits}: {found}");
+    }
+    // A task made from it: its source, followed from both ends, the text named by whom it is with.
+    let added = call(&mut server, "add_task", json!({ "title": "Meet at the market", "source": address }));
+    assert_eq!(added["isError"], false, "{added}");
+    let task = format!("sioul:task/{}", added["structuredContent"]["uid"].as_str().unwrap());
+    let from_text = call(&mut server, "links", json!({ "uri": address }));
+    assert_eq!((from_text["isError"].clone(), from_text["structuredContent"]["kind"].clone(), from_text["structuredContent"]["found"].clone()), (json!(false), json!("text"), json!(true)), "{from_text}");
+    assert!(from_text["structuredContent"]["related"].as_array().unwrap().iter().any(|r| r["uri"] == task.as_str()), "{from_text}");
+    let from_task = call(&mut server, "links", json!({ "uri": task }));
+    let named = from_task["structuredContent"]["related"].as_array().unwrap().iter().find(|r| r["uri"] == address.as_str()).cloned().unwrap_or_default();
+    // Its number as the person's region writes it, never its fingerprint.
+    assert!(named["title"].as_str().unwrap_or_default().contains("99 00 12 34"), "{from_task}");
+    // Tied by hand to another task, said in the window by whom.
+    let other = call(&mut server, "add_task", json!({ "title": "Bring a basket" }));
+    let other = format!("sioul:task/{}", other["structuredContent"]["uid"].as_str().unwrap());
+    let tied = call(&mut server, "link", json!({ "from": other, "to": address }));
+    assert_eq!(tied["isError"], false, "{tied}");
+    assert!(text(&tied).contains("99 00 12 34"), "{tied}");
+    // An address no text open to agents has: refused, nothing said of what it might be.
+    for wrong in ["sioul:text/ffffffffffffffffffffffffffffffff", "sioul:text/not-a-fingerprint"] {
+        let refused = call(&mut server, "link", json!({ "from": other, "to": wrong }));
+        assert_eq!(refused["isError"], true, "{wrong}: {refused}");
+        never_zeugma(&refused, wrong);
+    }
+    // Switch off: no text found, followed or tied.
+    let mut closed = self::server();
+    assert!(!call(&mut closed, "find", json!({ "query": "market" }))["structuredContent"]["found"].as_array().unwrap().iter().any(|r| r["kind"] == "text"));
+    for (tool, arguments) in [("links", json!({ "uri": address })), ("link", json!({ "from": other, "to": address }))] {
+        let refused = call(&mut closed, tool, arguments);
+        assert!(refused["isError"] == true && text(&refused).contains("[mcp] texts = true"), "{tool}: {refused}");
+    }
+}
+
 /// A text that reached the phone 3 h 45 after it was written: given in the
 /// order written, before the reply written on the phone while it was on its
 /// way; its line says when it arrived, its data gives both times, in `texts`
@@ -3523,8 +3590,9 @@ fn late_texts_say_when_written_and_when_arrived() {
     assert_eq!(talk["isError"], false, "{said}");
     let (late, reply) = (said.find("See you at ten tomorrow").unwrap(), said.find("Is nine still fine").unwrap());
     assert!(late < reply, "in the order written, the late text first: {said}");
-    // "Yesterday 22:10 · 05 36 49 00 42 · arrived 01:55, 3 h 45 later": when written, who, when arrived.
-    let head: Vec<&str> = said.lines().find(|l| l.contains(" · arrived ")).unwrap_or_default().split(" · ").collect();
+    // "Yesterday 22:10 · 05 36 49 00 42 · arrived 01:55, 3 h 45 later": when written, who, when arrived; the text's address closes the line.
+    let line = said.lines().find(|l| l.contains(" · arrived ")).unwrap_or_default();
+    let head: Vec<&str> = line.split("  <sioul:").next().unwrap_or_default().split(" · ").collect();
     assert!(head.len() == 3 && head[2].starts_with("arrived ") && head[2].ends_with(", 3 h 45 later"), "its line says when it arrived: {said}");
     assert_eq!(said.matches(" · arrived ").count(), 1, "the reply says nothing of the kind: {said}");
     let messages = talk["structuredContent"]["messages"].as_array().unwrap();
@@ -6518,5 +6586,7 @@ mod fields_kept;
 mod fields_filed;
 // Mail's every field, read through MCP, its changes asked of the window (step 7 of the plan of 12 December 2026).
 mod fields_mail;
+// The card « Maintenant » read in `now` and said through `say_now` (the redesign of « now »).
+mod now_said;
 // The scenarios of a life (tests/life/), played through MCP's tools (docs/building.md, "Scenarios of a life").
 mod life;

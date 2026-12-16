@@ -3,7 +3,7 @@
 
 // Sioul's icon in the tray (qml-desktop/Tray.qml): its menu holds Close the
 // work day (Work done for today) and the whole day (Day done, before sleep), each opening its sheet in the window, in
-// a short menu (the window, the two closings, "I'm eating now", Quit); a click on one of its
+// a short menu (the window, the two closings, "I'm eating now", « C'est trop », Quit); a click on one of its
 // messages goes to the window, which opens what the notice offered (on
 // Windows, the end of work's and the night's notices: main.qml's
 // `trayMessageClicked`). On a stand-in for the window and for Sioul, which
@@ -66,6 +66,9 @@ TestCase {
             words.pressed = words.pressed.concat(["done eating"])
             return ""
         }
+        function pauseNow() {
+            words.pressed = words.pressed.concat(["too much"])
+        }
     }
 
     Tray {
@@ -98,11 +101,30 @@ TestCase {
 
     function test_the_menu_stays_short() {
         // The window, the three states, letting everything through, the two closings, "I'm eating
-        // now", Quit: eleven entries (two of the three "let everything through" shown at a time,
-        // the meal's while a meal is set), four separators.
+        // now", « C'est trop », Quit: twelve entries (two of the three "let everything through"
+        // shown at a time, the meal's while a meal is set), five separators.
         const entries = tray.menu.items.filter(item => !item.separator)
-        compare(entries.map(item => item.text), ["tray-hide", "reach-for-60", "reach-usual", "reach-menu-dnd", "through-quarter", "through-open", "through-stop", "review-close-work", "review-close-night", "meal-now", "tray-quit"])
-        compare(tray.menu.items.length, 15)
+        compare(entries.map(item => item.text), ["tray-hide", "reach-for-60", "reach-usual", "reach-menu-dnd", "through-quarter", "through-open", "through-stop", "review-close-work", "review-close-night", "meal-now", "too-much", "tray-quit"])
+        compare(tray.menu.items.length, 17)
+    }
+
+    // « C'est trop » (the redesign of « now », choice 18): the tray gains it, apart, before
+    // Quit; a press holds everything and brings the window back on its screen.
+    function test_the_menu_offers_too_much() {
+        words.pressed = []
+        shownWindow.asked = []
+        const tooMuch = root.entry("trayTooMuch")
+        verify(tooMuch !== null && tooMuch.visible)
+        const items = tray.menu.items
+        const at = items.indexOf(tooMuch)
+        verify(items[at - 1].separator && items[at + 1].separator, "apart from the rest")
+        tooMuch.triggered()
+        compare(words.pressed, ["too much"])
+        compare(shownWindow.asked, [], "shown already: the window stays as it is")
+        shownWindow.visible = false
+        tooMuch.triggered()
+        compare(shownWindow.asked, ["toggle"], "hidden: brought back")
+        shownWindow.visible = true
     }
 
     // "I'm eating now" (docs/health.md), as the status line's button: shown while a meal is set,

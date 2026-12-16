@@ -15,6 +15,7 @@ use cxx_qt::Threading;
 use cxx_qt_lib::QString;
 use jiff::Zoned;
 use sioul_core::pause::{self, After, Day};
+use sioul_core::statements;
 use sioul_core::quiet::Overrides;
 use std::pin::Pin;
 use std::sync::{Arc, Mutex};
@@ -139,15 +140,19 @@ pub(crate) fn moment(config: &sioul_core::config::Config, overrides: &Overrides,
 /// once (GP10, GP16): the line said, else "".
 pub(crate) fn set_free(mut sioul: Pin<&mut Sioul>, on: bool) -> QString {
     let now = sioul_core::zone::now();
-    let stamp = now.timestamp().as_second();
     // A free time that ended by itself (the night came) is said ended first.
     settle(&now);
     let mut overrides = load();
     if on {
-        if overrides.paused_from().is_some() || overrides.free_from().is_some() {
-            return QString::from("false");
-        }
-        pause::start_free(&mut overrides, stamp);
+        // What you say last replaces what you said before (`statements::say_free`); while a
+        // meal you started goes on, Free time begins after it, and says so.
+        let previous = overrides.clone();
+        let config = load_config();
+        let blocks = crate::hours::blocks(&now);
+        let after_meal = match statements::say_free(&mut overrides, &blocks, &now, moment_with(&config, &blocks, &now)) {
+            Ok(after_meal) => after_meal,
+            Err(_) => return QString::from("false"),
+        };
         if !save(&mut sioul, &overrides) {
             return QString::from("false");
         }
@@ -157,6 +162,11 @@ pub(crate) fn set_free(mut sioul: Pin<&mut Sioul>, on: bool) -> QString {
             crate::work::focus_stop(&qt, &shared, false, "");
         }
         sioul.as_mut().set_status(QString::default());
+        let line = match after_meal {
+            Some(end) => say("free-said-after-meal", &[("time", hm(end, &now))]),
+            None => tr().text("free-said", None),
+        };
+        crate::mail::rest(&qt, &shared, previous, overrides, line);
         shown_again(sioul);
         return QString::from(if stopped { "true" } else { "false" });
     }
@@ -176,20 +186,140 @@ pub(crate) fn set_free(mut sioul: Pin<&mut Sioul>, on: bool) -> QString {
 /// "Work now" (the test report of 30 November 2026; `pause::press_work_now`):
 /// in Free time, Free time ends first, as coming back does, said as it says
 /// it; then work until the time it is pressed in ends. The hours unchanged.
-pub(crate) fn work_now(mut sioul: Pin<&mut Sioul>) {
+pub(crate) fn work_now(sioul: Pin<&mut Sioul>) {
+    // « Je travaille » until the end of this time, the card's first length; refused, nothing changes.
+    let _ = say_work(sioul, "this-time");
+}
+
+/// What now is for with these overrides, by the hours alone (the plan's and
+/// the card's offers read this, never what this device is for).
+fn moment_with<'a>(config: &'a sioul_core::config::Config, blocks: &'a sioul_core::quiet::Blocks, now: &'a Zoned) -> impl Fn(&Overrides) -> sioul_core::quiet::Mode + 'a {
+    move |o: &Overrides| sioul_core::quiet::mode(&config.week_hours(), &sioul_core::vacations::DaysOff::of(config), o, blocks, now)
+}
+
+/// What an agent or the window is told when a statement cannot be said now; nothing changed.
+pub(crate) fn refused(why: statements::NotNow) -> String {
+    tr().text(&format!("now-refused-{}", why.id()), None)
+}
+
+/// A meal's name as the window says it: the person's own, else its usual one.
+fn meal_name(kept: &sioul_core::needs::Kept) -> String {
+    crate::health::block_name("meal", &kept.key, &kept.name)
+}
+
+/// The words of a time's end: "17:00", "tomorrow at 9:00".
+fn said(stamp: i64, now: &Zoned) -> String {
+    jiff::Timestamp::from_second(stamp).map(|t| sioul_core::quiet::until_text(tr(), &t.to_zoned(now.time_zone().clone()), now)).unwrap_or_default()
+}
+
+/// Whether what you say here holds on your other devices: sharing set up and
+/// its time part shared (the time part carries `quiet.toml`).
+fn time_shared(config: &sioul_core::config::Config) -> bool {
+    let here = crate::share::here();
+    here.folder_path().is_some() && here.shares("time", config)
+}
+
+/// The bar's door and the card « Maintenant » (the redesign of « now »;
+/// docs/design.md, "The status line"), for `mode_json`: what now is for in a
+/// few words (`short`, and `then` with the need that follows), its kind for
+/// the icon, whether you said it, what comes next, what the card offers
+/// (`statements::offers`, each length with its end), the end of « Je mange »
+/// for the meal a press starts (`meal`: `meal_moment`'s), and whether what you
+/// say here holds on every device.
+pub(crate) fn now_json(config: &sioul_core::config::Config, overrides: &Overrides, mode: &sioul_core::quiet::Mode, meal: &serde_json::Value, now: &Zoned) -> serde_json::Value {
+    let blocks = crate::hours::blocks(now);
+    let moment = moment_with(config, &blocks, now);
+    let offered = statements::offers(overrides, &blocks, now, &moment);
+    let line = statements::line(tr(), mode, &blocks, now, &meal_name);
+    // What comes after this time, in the card: its own line with its need.
+    // Health's blocks around now hold today and tomorrow: read once, never again for the end.
+    let next = mode.until.as_ref().filter(|_| !mode.paused()).map(|until| {
+        let after = sioul_core::quiet::mode(&config.week_hours(), &sioul_core::vacations::DaysOff::of(config), overrides, &blocks, until);
+        statements::line(tr(), &after, &blocks, until, &meal_name).then
+    });
+    // « Je mange »: the meal a press starts, until its usual length ends.
+    let eat_until = meal["next"]["key"].as_str().and_then(|key| key.strip_prefix("meal:")).and_then(|i| i.parse::<usize>().ok()).and_then(|i| crate::health::needs().meals.get(i).map(|m| m.minutes)).map(|minutes| said(now.timestamp().as_second() + i64::from(minutes) * 60, now));
+    let work: Vec<serde_json::Value> = offered.work.iter().map(|(length, end)| serde_json::json!({ "length": length.id(), "end": said(*end, now), "end_at": end })).collect();
+    serde_json::json!({
+        "short": line.short,
+        "then": line.then,
+        "kind": line.kind,
+        "by_you": offered.by_you,
+        "next": next.unwrap_or_default(),
+        "work": work,
+        "lengths": offered.lengths,
+        "over_for_you": offered.over_for_you,
+        "free": offered.free,
+        "free_after": offered.free_after.map(|end| said(end, now)).unwrap_or_default(),
+        "done": offered.done,
+        "back": offered.back.map(statements::Back::id).unwrap_or_default(),
+        "eat_until": eat_until.unwrap_or_default(),
+        // What you say here holds on all your devices, or on this one alone.
+        "everywhere": time_shared(config),
+    })
+}
+
+/// Do-not-disturb in the bar's few words (the redesign's choice 2): nothing
+/// while As usual, nor while it only holds for the time itself (the night,
+/// « C'est trop », Free time: the time's own words say it); else the state
+/// and its end, never which devices followed, which the card says.
+pub(crate) fn dnd_short(dnd: &serde_json::Value) -> String {
+    let words = |key: &str, until: &str| if until.is_empty() { tr().text(&format!("{key}-open"), None) } else { say(key, &[("until", until.to_string())]) };
+    if dnd["state"] == "reachable" && dnd["on"] != true {
+        let reach = &dnd["reachable"];
+        let until = reach["until"].as_str().unwrap_or_default();
+        return words(if reach["all"] == true { "through-short" } else { "reach-short" }, until);
+    }
+    if dnd["on"] == true && (dnd["manual"] == true || dnd["why"] == "busy") {
+        return words("dnd-short", dnd["until"].as_str().unwrap_or_default());
+    }
+    String::new()
+}
+
+/// « Je travaille » for `length` (`statements::WorkFor`'s id: "this-time",
+/// "60", "120", "tonight"), said with Undo for ten seconds (`mail::rest`):
+/// Free time ends as coming back from it does, a day closed opens again, the
+/// last said replaces the one before (`statements::say_work`). What went
+/// wrong, else "".
+pub(crate) fn say_work(mut sioul: Pin<&mut Sioul>, length: &str) -> QString {
+    let Some(length) = statements::WorkFor::parse(length) else { return QString::from(&refused(statements::NotNow::NotOffered)) };
     let now = sioul_core::zone::now();
     settle(&now);
-    let mut overrides = load();
+    let previous = load();
+    let mut overrides = previous.clone();
     let config = load_config();
     let day = today(&now);
-    let moved = pause::press_work_now(&mut overrides, &day.evening(), config.free_time.moves, &now, |o| {
-        sioul_core::quiet::mode(&config.week_hours(), &sioul_core::vacations::DaysOff::of(&config), o, &crate::hours::blocks(&now), &now).on(&crate::dispatch::lines())
-    });
+    let moved = match statements::say_work(&mut overrides, length, &day.evening(), config.free_time.moves, &now, moment_with(&config, &day.blocks, &now)) {
+        Ok(moved) => moved,
+        Err(why) => return QString::from(&refused(why)),
+    };
     if !save(&mut sioul, &overrides) {
+        return QString::default();
+    }
+    let until = crate::hours::mode_at(&now).until.map(|u| sioul_core::quiet::until_text(tr(), &u, &now)).unwrap_or_default();
+    let mut line = say("work-said", &[("time", until)]);
+    if let Some(end) = moved {
+        line = format!("{line} {}", say("free-back-moved", &[("time", hm(end, &now))]));
+    }
+    let (qt, shared) = (sioul.qt_thread(), sioul.shared());
+    crate::mail::rest(&qt, &shared, previous, overrides, line);
+    shown_again(sioul);
+    QString::default()
+}
+
+/// « Revenir aux heures habituelles » or « Reprendre le plan du jour »: what
+/// you said of work ends (`statements::back_to_plan`), with Undo.
+pub(crate) fn back_to_plan(mut sioul: Pin<&mut Sioul>) {
+    let previous = load();
+    let closed = previous.rest_until.is_some_and(|r| r > sioul_core::zone::now().timestamp().as_second());
+    let mut overrides = previous.clone();
+    statements::back_to_plan(&mut overrides);
+    if overrides == previous || !save(&mut sioul, &overrides) {
         return;
     }
-    let line = moved.map(|end| say("free-back-moved", &[("time", hm(end, &now))])).unwrap_or_default();
-    sioul.as_mut().set_status(QString::from(&line));
+    let line = tr().text(if closed { "now-plan-said" } else { "now-back-said" }, None);
+    let (qt, shared) = (sioul.qt_thread(), sioul.shared());
+    crate::mail::rest(&qt, &shared, previous, overrides, line);
     shown_again(sioul);
 }
 
@@ -378,6 +508,28 @@ pub(crate) fn offers(tasks: &[sioul_core::tasks::Task], quiet: Option<&sioul_cor
 
 #[cfg(test)]
 mod tests {
+    use crate::backend::{say, tr};
+
+    /// The bar's reach (the redesign of « now », choice 2): nothing while As
+    /// usual, nor while do-not-disturb only holds for the night, « C'est trop »
+    /// or Free time, whose own words say it; else the state and its end alone,
+    /// never which devices followed.
+    #[test]
+    fn the_bar_says_reach_only_when_it_is_not_as_usual() {
+        use serde_json::json;
+        let short = super::dnd_short;
+        assert_eq!(short(&json!({ "state": "usual", "on": false })), "");
+        for why in ["sleep", "paused", "free-time"] {
+            assert_eq!(short(&json!({ "state": "dnd", "on": true, "why": why, "manual": false, "until": "07:00" })), "", "{why}");
+        }
+        assert_eq!(short(&json!({ "state": "dnd", "on": true, "why": "manual", "manual": true, "until": "11:00", "line": "Do not disturb here; news from your other devices arrives." })), say("dnd-short", &[("until", "11:00".into())]));
+        assert_eq!(short(&json!({ "state": "dnd", "on": true, "why": "sleep", "manual": true, "until": "" })), tr().text("dnd-short-open", None), "pressed on at night: the switch, said");
+        assert_eq!(short(&json!({ "state": "dnd", "on": true, "why": "busy", "manual": false, "until": "15:00" })), say("dnd-short", &[("until", "15:00".into())]));
+        assert_eq!(short(&json!({ "state": "reachable", "on": false, "reachable": { "until": "11:00", "all": false } })), say("reach-short", &[("until", "11:00".into())]));
+        assert_eq!(short(&json!({ "state": "reachable", "on": false, "reachable": { "until": "10:57", "all": true } })), say("through-short", &[("until", "10:57".into())]));
+        assert_eq!(short(&json!({ "state": "reachable", "on": false, "reachable": { "until": "", "all": true } })), tr().text("through-short-open", None));
+    }
+
     #[test]
     fn porch_back_without_hours_is_tomorrow_morning() {
         let now: jiff::Zoned = "2026-10-05T15:00[Europe/Paris]".parse().unwrap();

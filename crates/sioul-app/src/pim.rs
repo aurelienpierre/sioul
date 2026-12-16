@@ -3098,6 +3098,8 @@ mod tests {
     #[test]
     fn a_meeting_you_organize_keeps_yours_in_your_own_files() {
         sioul_core::config::stand_ins_only();
+        // The ties of this device (links.toml) are one file for every test: one writer at a time.
+        let _people = crate::test_locks::people();
         let dir = sioul_core::config::data_dir().join(format!("organized-own-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let config = dir.join("config.toml");
