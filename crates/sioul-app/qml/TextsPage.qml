@@ -106,8 +106,10 @@ Item {
     property real attachMax: 0
     // The thread held at its end while its rows take their heights, until you scroll back.
     property bool atEnd: true
-    // What each text of the conversation open is tied to (`textTies`): {address: [{uri, kind, title, …}]}.
+    // What each text of the conversation open is tied to (`ask("text-ties")`): {address: [{uri, kind, title, …}]}.
     property var ties: ({})
+    // The addresses last asked for, the key their answer comes back with.
+    property string tiesAsked: ""
     // The text whose menu is open (a message of the thread), for Add ▸, Link to… and Details….
     property var menuText: null
     // On a phone: the page reads, its messages app writes (texts.rs `conversation`'s `on_phone`).
@@ -230,9 +232,13 @@ Item {
     // What the texts of a conversation (texts.rs `conversation`'s answer) are tied to.
     function readTies(talk) {
         const addresses = talk && talk.messages ? talk.messages.map(m => m.address).filter(a => !!a) : []
-        const read = addresses.length > 0 && typeof page.sioul.textTies === "function" ? page.sioul.textTies(JSON.stringify(addresses)) : "{}"
-        if (JSON.stringify(page.ties) !== read)
-            page.ties = JSON.parse(read || "{}")
+        // Made off the window's thread: every tie the things hold is walked (`ask`).
+        page.tiesAsked = addresses.length > 0 ? JSON.stringify(addresses) : ""
+        page.takeTies(page.tiesAsked === "" ? "{}" : page.sioul.ask("text-ties", page.tiesAsked))
+    }
+    function takeTies(read) {
+        if (read !== "" && JSON.stringify(page.ties) !== read)
+            page.ties = JSON.parse(read)
     }
 
     // A text as AddMenu and Link to… tie things to it.
@@ -451,6 +457,8 @@ Item {
                 page.takeListed(answer)
             else if (page.openId !== "" && key === "texts-conversation " + page.talkAsked())
                 page.takeTalk(answer)
+            else if (page.tiesAsked !== "" && key === "text-ties " + page.tiesAsked)
+                page.takeTies(answer)
         }
         // What you attached, made fit (`attachFiles`): the round last asked only.
         function onTextsAttached(attached) {

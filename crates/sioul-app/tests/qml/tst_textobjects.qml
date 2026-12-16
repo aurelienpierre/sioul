@@ -36,8 +36,12 @@ Item {
         property bool telephony: false
         // What Add was asked about, in order (its sources, as JSON read back).
         property var offersAsked: []
-        // What each text is tied to (`textTies`).
+        // What each text is tied to (`ask("text-ties")`).
         property var tied: ({})
+        // The answers `ask` gave last, by key, as asked.rs keeps them; and how often the
+        // window's own `textTies` was called (never: the ties are walked off its thread).
+        property var lastAnswers: ({})
+        property int windowTies: 0
         // An agent's draft waiting in the conversation.
         property var drafts: []
 
@@ -53,6 +57,16 @@ Item {
                 return mock.texts("view", json)
             if (kind === "texts-conversation")
                 return mock.texts("conversation", json)
+            // As asked.rs: the answer last made for this key at once, the new one later by `answered`.
+            if (kind === "text-ties") {
+                const key = kind + " " + json
+                const given = mock.lastAnswers[key] || ""
+                const made = mock.tiesOf(json)
+                mock.lastAnswers[key] = made
+                if (made !== given)
+                    Qt.callLater(() => mock.answered(key, made))
+                return given
+            }
             return ""
         }
 
@@ -69,6 +83,10 @@ Item {
             return JSON.parse(source).kind === "text" ? JSON.stringify(["task", "event", "note", "contact", "movement"].map(k => ({ kind: k, uses: "text", words: "add-" + k }))) : "[]"
         }
         function textTies(addresses) {
+            mock.windowTies += 1
+            return mock.tiesOf(addresses)
+        }
+        function tiesOf(addresses) {
             const out = {}
             for (const a of JSON.parse(addresses))
                 if (mock.tied[a])
@@ -151,6 +169,8 @@ Item {
         function init() {
             mock.telephony = false
             mock.tied = {}
+            mock.lastAnswers = {}
+            mock.windowTies = 0
             mock.drafts = []
             mock.offersAsked = []
             stand.compact = false
@@ -267,6 +287,7 @@ Item {
             mock.tied = { [mock.address(2)]: [{ uri: "sioul:task/parcel", kind: "task", title: "Fetch the parcel", detail: "", how: "made", found: true, key: "/tasks/parcel.ics" }] }
             mock.linksChanged()
             tryVerify(() => shown().length === 1)
+            compare(mock.windowTies, 0, "the ties are walked off the window's thread")
             const links = root.all(shown()[0], c => c.objectName === "textsTie")
             compare(links.map(l => l.text), ["Fetch the parcel"])
             links[0].activated()

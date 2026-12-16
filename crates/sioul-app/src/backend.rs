@@ -11598,6 +11598,12 @@ impl qobject::Sioul {
                 let (verb, asked) = (kind.trim_start_matches("texts-").to_string(), json.clone());
                 Arc::new(move || crate::texts::call(&verb, &asked).0)
             }
+            // What each text of the conversation open is tied to: every tie the things hold
+            // walked, then the tie index, at each open and each change of ties (TextsPage.qml).
+            "text-ties" => {
+                let (shared, addresses) = (self.shared(), json.clone());
+                Arc::new(move || work::text_ties(&shared, &addresses))
+            }
             "holder-questions" => Arc::new(crate::children::questions),
             "rules-view" => {
                 let shared = self.shared();
