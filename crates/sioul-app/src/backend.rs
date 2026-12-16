@@ -48,6 +48,9 @@ pub mod qobject {
         #[qproperty(QString, accounts)]
         #[qproperty(QString, blocked)]
         #[qproperty(QString, status)]
+        // The last routine fetch of mail ("Mail fetched at 10:14."): the refresh button's tip
+        // says it, never the status line, which keeps what now is for in sight.
+        #[qproperty(QString, synced)]
         #[qproperty(bool, busy)]
         #[qproperty(QString, found)]
         #[qproperty(QString, scouted)]
@@ -3093,6 +3096,19 @@ pub mod qobject {
         #[qinvokable]
         fn call_card(self: &Sioul, address: &QString) -> QString;
 
+        /// A text's card (texts.rs, `card`; docs/texts.md, "A text is an
+        /// object"): whom it is with, their number, when it was written and
+        /// when it arrived, on which phone, its words and its media said;
+        /// JSON, {gone} once this device no longer shows it.
+        #[qinvokable]
+        fn text_card(self: &Sioul, address: &QString) -> QString;
+
+        /// What texts are tied to (a JSON list of their addresses), for the
+        /// Texts page's thread: JSON {address: [{uri, kind, title, detail,
+        /// how}]}, the texts tied to nothing left out.
+        #[qinvokable]
+        fn text_ties(self: &Sioul, addresses: &QString) -> QString;
+
         /// What "Add a rule…" offers to start from, found off the window's
         /// thread; `rules_starts_found` brings {messages, presets} as JSON.
         #[qinvokable]
@@ -3421,6 +3437,12 @@ pub mod qobject {
         /// until the time it is pressed in ends (`quiet::work_now_until`); the hours unchanged.
         #[qinvokable]
         fn work_now(self: Pin<&mut Sioul>);
+
+        /// « Je travaille » for a length (the card « Maintenant »): "this-time", "60",
+        /// "120" or "tonight" (`statements::WorkFor`), said with Undo; what you said
+        /// before replaced. What went wrong, else "" (`pauses::say_work`).
+        #[qinvokable]
+        fn say_work(self: Pin<&mut Sioul>, length: &QString) -> QString;
 
         /// Free time on or off (docs/pauses.md, `pauses::set_free`): on, "true"
         /// when a focus session stopped; off, the line said once on the end of work, else "".
@@ -4389,6 +4411,7 @@ pub struct SioulRust {
     accounts: QString,
     blocked: QString,
     status: QString,
+    synced: QString,
     busy: bool,
     found: QString,
     scouted: QString,
@@ -4451,6 +4474,9 @@ pub(crate) struct Shared {
     /// The last "I'm eating now" pressed here, for "Dinner instead" to put
     /// back the meal it started (`health::eat_now`): in memory only.
     pub(crate) meal_pressed: Mutex<Option<crate::health::MealPressed>>,
+    /// How the watchers' fetches went, and what they fetched while another
+    /// device sorted it, for the sorting of new mail (`sorting`): in memory only.
+    pub(crate) sorting: Mutex<crate::sorting::Here>,
     /// A sealing being prepared on the store's page (storesettings.rs): in memory only, none on the disk.
     pub(crate) store_sealing: Mutex<Option<sioul_sync::storekey::Prepared>>,
     /// A new recovery code shown on the store's page, kept only once said kept (storesettings.rs).
@@ -5379,7 +5405,10 @@ pub(crate) fn mode_json() -> String {
     // A time for you going on, and the next one (docs/areas.md, "Time for you"); set apart: the macro below reaches its depth.
     let for_you = for_you_now(&config, &now);
     let for_you_next = crate::hours::blocks(&now).next_for_you(now.timestamp().as_second()).and_then(|at| jiff::Timestamp::from_second(at).ok()).map(|at| serde_json::json!({ "at": at.as_second(), "said": sioul_core::quiet::until_text(tr(), &at.to_zoned(now.time_zone().clone()), &now) }));
-    serde_json::json!({
+    let meal = crate::health::meal_moment(&now);
+    let now_card = crate::pauses::now_json(&config, &overrides, &mode, &meal, &now);
+    let dnd = crate::everywhere::moment();
+    let mut value = serde_json::json!({
         "quiet": mode.quiet,
         "sleep": mode.sleeps(),
         "time": mode.time.id(),
@@ -5401,17 +5430,22 @@ pub(crate) fn mode_json() -> String {
         // Free time's choices and today's end of work (docs/pauses.md).
         "pauses": crate::pauses::moment(&config, &overrides, &now),
         // "I'm eating now": the meal going on, the one a press starts, today's meals (docs/health.md).
-        "meal": crate::health::meal_moment(&now),
+        "meal": meal,
         // The time for you going on: the person's words, and what they open when one was given (a note, a project…).
         "for_you": for_you,
         // The next time for you (docs/areas.md, "Time for you"): where an extension of work stops, said in its menu.
         "for_you_next": for_you_next,
         // Do-not-disturb on every device (docs/do-not-disturb.md): its switch and where it holds.
-        "dnd": crate::everywhere::moment(),
+        "dnd": dnd,
         // Expecting a call, while a phone of yours screens calls (docs/android.md, "Calls").
         "calls": crate::calls::moment()
-    })
-    .to_string()
+    });
+    // Set apart, as the macro above reaches its depth: the bar's door and the card
+    // « Maintenant » (docs/design.md, "The status line"), and do-not-disturb in the
+    // bar's few words, "" while As usual.
+    value["dnd_short"] = serde_json::Value::String(crate::pauses::dnd_short(&value["dnd"]));
+    value["now"] = now_card;
+    value.to_string()
 }
 
 /// The time for you going on at `now` (docs/areas.md, "Time for you"): its
@@ -5486,9 +5520,8 @@ fn compute(shared: &Shared, porch_made: &dyn Fn(&str, &BTreeMap<String, ImapOrig
     crate::notices::apply_mail(&mut porch, &notices, &read_here);
     // After a pause, the Porch rests until the next admin hours, unless opened (docs/pauses.md).
     crate::pauses::porch_rests(&mut porch, opened, &now);
-    if mode.quiet {
-        porch.status = serde_json::from_str::<serde_json::Value>(&mode_json()).ok().and_then(|v| v["line"].as_str().map(str::to_string)).unwrap_or_default();
-    }
+    // The Porch's head keeps its own words (when it opens, while closed): what now is for is
+    // the bar's door, never said again here (the redesign of « now », choice 21).
     // Closed, the Porch shows only codes: "Done for now" has nothing to close. It closes what this
     // device is for: an address that is another device's, shown here through a door ("Show all
     // mail now"), stays open on the device it is for (docs/areas.md, "Opened elsewhere"; review of
@@ -6014,6 +6047,8 @@ fn reported(qt: &QtThread, shared: &Arc<Shared>, account: &Account, result: Resu
         statuses.insert(account.id.clone(), (line.clone(), problem));
     }
     want_password(shared, &account.id, result.as_ref().err());
+    // Whether this device fetches the account now, for its claim on the sorting (`sorting`).
+    crate::sorting::fetched(&shared.sorting, &account.id, result.is_ok());
     if let Ok(report) = &result {
         if !report.new.is_empty() {
             learn(qt, shared, &account.id);
@@ -6048,9 +6083,10 @@ fn reported(qt: &QtThread, shared: &Arc<Shared>, account: &Account, result: Resu
             // a mail filter would take waits for it (told after, if it could not act).
             let window = crate::mailnote::Window { active: shared.active.load(Ordering::Relaxed) };
             crate::mailnote::arrived_in_window(window, &account.id, &report.new, report.first);
-        } else if !report.first && crate::filters::due(account) {
+        } else if !report.first && (crate::filters::due(account) || crate::sorting::takes_over(&shared.sorting, account, shared.active.load(Ordering::Relaxed))) {
             // Nothing new, but a filter's failure to try again, another device's mark to look at again,
-            // or this device's word in the logbook of claims (an automatic reply rule on, sharing set up).
+            // this device's word in the logbook of claims (an automatic reply rule on, sharing set up),
+            // or what came while another device sorted this account, which stopped (`sorting`).
             sort_on_server(qt, shared, account, Vec::new());
         }
         read_shielded(qt, &account.id);
@@ -6058,9 +6094,14 @@ fn reported(qt: &QtThread, shared: &Arc<Shared>, account: &Account, result: Resu
     // Routine news waits while the line says what became of something you did.
     let recent = shared.said_at.lock().ok().and_then(|s| *s).is_some_and(|at| at.elapsed() < SAID_FOR);
     let quiet = recent && !problem;
+    // A routine fetch is a past event: the refresh button's tip says it, never the status line,
+    // which keeps what now is for in sight (the redesign of « now », choice 9).
+    let routine = matches!(&result, Ok(report) if !report.first && report.drafts_refused.is_empty());
     let _ = qt.queue(move |mut sioul| {
         sioul.as_mut().set_busy(false);
-        if !quiet {
+        if routine {
+            sioul.as_mut().set_synced(QString::from(&line));
+        } else if !quiet {
             sioul.as_mut().set_status(QString::from(&line));
         }
     });
@@ -6168,32 +6209,37 @@ fn mail_unchanged(account: &str, root: &Path) -> bool {
 }
 
 /// After a fetch of `account` (`new`: its inbox's arrivals, maybe none), on a
-/// thread of its own (it reaches the server; this is the watcher's): what your
-/// own spam filter moves, as you chose, into the Junk folder; then your mail
-/// filters (docs/client.md, "Filters"), on the arrivals still unread and what
-/// waits for another look, never on what the spam filter reviews. What a filter
-/// could not act on is told as new mail, and why said in the status line; the
-/// Porch is read again when something moved.
+/// thread of its own (it reaches the server; this is the watcher's): its
+/// topics judged here; then, when this device sorts the account now (a
+/// phone sorts first: `sorting`), what your own spam filter moves, as you
+/// chose, into the Junk folder, and your mail filters (docs/client.md,
+/// "Filters"), on the arrivals still unread and what waits for another
+/// look, never on what the spam filter reviews. What a filter could not act
+/// on is told as new mail, and why said in the status line; the Porch is
+/// read again when something moved.
 fn sort_on_server(qt: &QtThread, shared: &Arc<Shared>, account: &Account, new: Vec<PathBuf>) {
     let (account, qt, shared) = (account.clone(), qt.clone(), Arc::clone(shared));
     let window = crate::mailnote::Window { active: shared.active.load(Ordering::Relaxed) };
     crate::spawn_named("backend", move || {
-        // Forged mail first, into its folder when the address says so (docs/porch.md, "Forged mail"):
-        // never judged as spam, each move said with Undo, which brings it back as your word that it is genuine;
-        // only once an exchange asked now read every device's latest words (review of the second build, SF3).
-        let forged = crate::spam::forged_after_fetch(&account, &new, false, || crate::share::words_read_now(&qt, &shared)).moved_or_said(&qt);
+        // Mail's topics: the new mail judged by the topics' table (docs/topics.md, "The model").
+        if crate::topics::after_fetch(&account, &new) > 0 {
+            crate::mail::show_mail(&qt, &shared);
+        }
+        // The sorting on the server, the one the phone's background step runs too (`sorting`): forged mail
+        // first, into its folder when the account says so (docs/porch.md, "Forged mail"), never judged as
+        // spam, each move said with Undo, which brings it back as your word that it is genuine; only once an
+        // exchange asked now read every device's latest words (review of the second build, SF3).
+        // Forged mail left where it arrived for want of the words is said in the status line (third review, 9).
+        let sorted = crate::sorting::after_fetch(&shared.sorting, &account, &new, false, window.active, || crate::share::words_read_now(&qt, &shared));
+        let forged = sorted.forged.moved_or_said(&qt);
         if !forged.is_empty() {
             let line = crate::mail::forged_moved_line(&account, &forged);
             let (account, forged) = (account.clone(), forged.clone());
             crate::mail::offer_back(&qt, &shared, line, move |_, _| crate::spam::forged_back(&account, &forged));
         }
-        // What this device moved there that you said since is genuine, elsewhere: back where it came from (third review, 6).
-        let moved = forged.len() + crate::spam::forged_bring_back(&account) + crate::spam::after_fetch(&account, &new, false);
-        // Mail's topics: the new mail judged by the topics' table (docs/topics.md, "The model").
-        if crate::topics::after_fetch(&account, &new) > 0 {
-            crate::mail::show_mail(&qt, &shared);
-        }
-        let filtered = crate::filters::after_fetch(&account, &new, false);
+        // What this device moved there that you said since is genuine, elsewhere: back where it came from,
+        // whoever sorts the account now, the move having been this device's (third review, 6).
+        let (moved, filtered) = (sorted.moved + crate::spam::forged_bring_back(&account), sorted.filtered);
         // Each act its own line and its own Undo (`filters::told`).
         for told in crate::filters::told(&filtered) {
             match told {
@@ -10641,11 +10687,8 @@ impl qobject::Sioul {
     }
 
     fn work_a_while(self: Pin<&mut Self>, minutes: i32) {
-        let until = sioul_core::zone::now().timestamp().as_second() + i64::from(minutes.max(1)) * 60;
-        self.change_overrides(|o| {
-            o.rest_until = None;
-            o.work_until = Some(until);
-        });
+        // « Je travaille » for so many minutes (`statements::say_work`): Free time ends, with Undo.
+        let _ = crate::pauses::say_work(self, &minutes.max(1).to_string());
     }
 
     pub(crate) fn done_for_the_day(mut self: Pin<&mut Self>) -> QString {
@@ -10706,11 +10749,7 @@ impl qobject::Sioul {
     }
 
     fn usual_hours(self: Pin<&mut Self>) {
-        self.change_overrides(|o| {
-            o.work_until = None;
-            o.rest_until = None;
-            o.work_now = None;
-        });
+        crate::pauses::back_to_plan(self);
     }
 
     fn refresh_lists(&self) {
@@ -10721,12 +10760,12 @@ impl qobject::Sioul {
         crate::pauses::work_now(self);
     }
 
+    fn say_work(self: Pin<&mut Self>, length: &QString) -> QString {
+        crate::pauses::say_work(self, &length.to_string())
+    }
+
     fn work_until_tonight(self: Pin<&mut Self>) {
-        let Some(night) = crate::everywhere::tonight(&sioul_core::zone::now()) else { return };
-        self.change_overrides(|o| {
-            o.rest_until = None;
-            o.work_until = Some(night);
-        });
+        let _ = crate::pauses::say_work(self, "tonight");
     }
 
     fn set_free_time(self: Pin<&mut Self>, on: bool) -> QString {
@@ -12240,6 +12279,14 @@ impl qobject::Sioul {
 
     fn call_card(&self, address: &QString) -> QString {
         QString::from(&crate::calls::card(&address.to_string()))
+    }
+
+    fn text_card(&self, address: &QString) -> QString {
+        QString::from(&crate::texts::card(&address.to_string()).to_string())
+    }
+
+    fn text_ties(&self, addresses: &QString) -> QString {
+        QString::from(&work::text_ties(&self.shared(), &addresses.to_string()))
     }
 
     fn rules_starts_ask(self: Pin<&mut Self>) {

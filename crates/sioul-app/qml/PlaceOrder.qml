@@ -11,15 +11,17 @@
 // their own, only actions between objects; Places.qml). Only the order
 // the menu draws: each place keeps its page's number (`page`), which the code
 // and the tour use everywhere. A place that is not here on this device is
-// left out and the others keep their order: Texts where the device has
-// telephony of its own (its SMS app has them), Bookmarks on a phone.
+// left out and the others keep their order: Bookmarks on a phone. Texts is
+// a place on every device: a phone shows its texts there as objects to make
+// things from, read from the sharing's archive, and writes them in its own
+// messages app (docs/texts.md, "A text is an object").
 
 import QtQuick
 
 QtObject {
     id: order
 
-    // Whether the device has calls and texts of its own (`sioul.telephony`).
+    // Whether the device has calls and texts of its own (`sioul.telephony`): no place left out for it.
     property bool telephony: false
     // Whether Sioul runs on Android.
     property bool android: Qt.platform.os === "android"
@@ -46,7 +48,7 @@ QtObject {
         // client's profile is on their contact's page or their project's).
     ]
     // The places this device shows, in that order.
-    readonly property var shown: order.all.filter(place => (place.page !== 14 || order.telephony !== true) && (place.page !== 18 || order.android !== true))
+    readonly property var shown: order.all.filter(place => place.page !== 18 || order.android !== true)
 
     // The key of the place at `index` among those shown: Ctrl+1 to Ctrl+9, then Ctrl+0; "" past the tenth.
     function keyAt(index) {

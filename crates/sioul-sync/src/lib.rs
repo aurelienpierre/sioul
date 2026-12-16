@@ -189,6 +189,8 @@ pub mod storekey;
 pub mod securitykey;
 pub mod send;
 pub mod share;
+// One device sorts each account's new mail on the server, a phone first (a lease, docs/client.md "Filters").
+pub mod sorting;
 // Each wait for the network bounded, on ureq's transport (`ureq::unversioned`, no semver): this module alone.
 mod stalls;
 pub mod suggest;

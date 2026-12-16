@@ -73,7 +73,9 @@ pub enum Kind {
     Bookmark,
     /// A supply (`supplies`): something you keep a stock of, `sioul:supply/<id>`.
     Supply,
-    /// A text of one of your phones (`texts`): `sioul:text/<phone>:<ms>-<in|out>`, no number in it.
+    /// A text of one of your phones (`texts::Text`): `sioul:text/<fingerprint>`
+    /// (`text_uri`), the same on every phone and computer, no number and no
+    /// words in it.
     Text,
     Web,
     File,
@@ -1982,9 +1984,21 @@ mod tests {
     fn a_repeating_event_is_found_by_its_times_to_come() {
         crate::config::stand_ins_only();
         use crate::vdir;
-        let here = vdir::create(vdir::Kind::Calendars, vdir::LOCAL, "Search here", None, &["VEVENT"]).unwrap();
-        let cloud = vdir::create(vdir::Kind::Calendars, "search-cloud", "Search cloud", None, &["VEVENT"]).unwrap();
-        let series = vdir::create(vdir::Kind::Calendars, "search-cloud", "Search series", None, &["VEVENT"]).unwrap();
+        let here = vdir::create_fresh(vdir::Kind::Calendars, vdir::LOCAL, "Search here", None, &["VEVENT"]).unwrap();
+        let cloud = vdir::create_fresh(vdir::Kind::Calendars, "search-cloud", "Search cloud", None, &["VEVENT"]).unwrap();
+        let series = vdir::create_fresh(vdir::Kind::Calendars, "search-cloud", "Search series", None, &["VEVENT"]).unwrap();
+        // Its calendars taken out when it ends, whatever happened. Its series repeats for ever: left
+        // behind, it was every other day of the far years that the window's tests of What comes read,
+        // run after this crate's tests on the same stand-in folders (TODO 15az, 16 December 2026).
+        struct Gone(Vec<std::path::PathBuf>);
+        impl Drop for Gone {
+            fn drop(&mut self) {
+                for dir in &self.0 {
+                    let _ = std::fs::remove_dir_all(dir);
+                }
+            }
+        }
+        let _gone = Gone(vec![here.dir.clone(), cloud.dir.clone(), series.dir.clone()]);
         let now = crate::zone::now().timestamp().as_second();
         // Every other day at 10:00 UTC, begun a little over a week ago; its next time moved by five minutes.
         let first = now - now.rem_euclid(86_400) - 8 * 86_400 + 10 * 3_600;

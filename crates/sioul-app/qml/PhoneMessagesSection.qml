@@ -19,7 +19,8 @@
 // with ten seconds to undo; neither touches the phone's notification. The
 // rest is in the row's menu (⋮, a right click, a long press, the Menu key or
 // Shift+F10): Mark as read in the app, with its warning, how they reach you,
-// add to your contacts, block.
+// add to your contacts, block; a text's row, Add ▸ and Link to…, made from
+// its newest text, as a message's row offers them.
 
 pragma ComponentBehavior: Bound
 
@@ -222,6 +223,9 @@ ColumnLayout {
             note: notice.modelData.sent ? section.sioul.textArgs("texts-notice-late", JSON.stringify({ sent: notice.modelData.sent, late: notice.modelData.late || "" })) : ""
             mainText: section.sioul.text("ui-open")
             mainIcon: "sioul-texts"
+            // Its newest text, as Add… and Link to… in its menu make things from it (docs/texts.md, "A text is an object").
+            source: notice.modelData.address ? { uri: notice.modelData.address, kind: "text", key: notice.modelData.address, title: notice.modelData.who || "" } : null
+            window: section.window
             onOpened: section.window.openTexts(notice.modelData.conversation)
             onMainPressed: section.window.openTexts(notice.modelData.conversation)
             onReadPressed: section.porch.say("read", notice.modelData)

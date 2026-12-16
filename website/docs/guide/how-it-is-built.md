@@ -24,7 +24,7 @@ The phone wakes every two to fifteen minutes, and sleeps in between. Measured on
 
 **What it needs**: sharing set up on the phone (the background work starts with it); **Keep this phone in step in the background**, on unless you turn it off, in **Settings ▸ Devices**, this phone's card; **Allow in the background** there too, or Android may stop Sioul to save the battery; and each mail account's password typed once on the phone, since passwords never travel.
 
-**When the phone fetches mail**: every quarter of an hour, while some new mail could reach you then, as your hours and [what reaches you](notifications.md) say, with new mail's notifications on. While you sleep, during a pause, or while every address rests, the phone fetches no mail, and the next round sorts what came in the meantime. A computer whose Sioul is open, or that runs `sioul watch`, fetches and sorts at any hour.
+**When the phone fetches mail**: every quarter of an hour all day, and every hour during the night you declared in your [hours](hours.md) (a nap too), whatever reaches you, so that your mail is sorted on the server around the clock. It says nothing unless something reaches you: what it fetches is told only as your hours and [what reaches you](notifications.md) say. At night, as usual, nothing is told; in the morning, "The Porch opens" names what came. When someone on **Always through** may reach you at night, the phone looks every quarter of an hour then too. These rounds come with the phone's usual wake-ups, so its radio wakes no more often; each costs one connection per address.
 
 ## Configure once, every device follows {#configure-once}
 
@@ -42,7 +42,7 @@ The phone wakes every two to fifteen minutes, and sleeps in between. Measured on
 
 Your mail filters and your own spam filter act on the IMAP server itself: a message is moved, archived, marked read, flagged, given a keyword or put in the Junk folder there, not only in Sioul's window. So every mail program finds the inbox already sorted: Sioul on your other devices, and equally a webmail, Thunderbird or your phone's own mail app.
 
-- **Set once, run by whichever device fetches first.** Your filters travel with your settings. The first device that fetches a new message marks it on the server and acts on it; the others leave it alone. If that device stops half-way (closed, out of battery), another one finishes the work ten minutes later ([Filters](mail.md#filters)).
+- **Set once, run by one device, the phone first.** Your filters travel with your settings. The computer you are using sorts your mail at once, as it arrives. The rest of the time, while a phone keeps in step in the background, the phone sorts it, and your computers leave the sorting to it; with no phone running, the computer you used last does it. Each message is marked on the server before it is moved, so it is sorted once, even while one device hands the sorting to another. If the phone stops (switched off, out of battery), a computer takes the sorting over within an hour and a half, and sorts what came meanwhile ([Filters](mail.md#filters)).
 - **Kept going by the phone.** With the phone in the background, this goes on while every computer is closed, at the rhythm above.
 
 Sorting that every client sees usually takes a server of your own, running scripts on a schedule. Here it takes the phone you carry anyway, and the accounts you already have.
@@ -57,6 +57,5 @@ Sioul's language tools come from there too. Its tokenizer, which both the spam f
 
 ## Not there yet {#not-there-yet}
 
-- **Mail fetched by the phone at every hour**: today it waits while no mail could reach you (above).
 - **A phone that does not share**: the background work runs only once sharing is set up on the phone.
 - **Phones other than Android's**: none yet.

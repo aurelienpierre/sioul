@@ -3464,9 +3464,11 @@ fn made_ties(shared: &Shared, loaded: &Arc<Loaded>) -> (Arc<sioul_core::ties::Bu
     if let Some(made) = kept_ties(shared, loaded) {
         return (made, false);
     }
-    // With the phones' texts of the last days, which only the window can open (`texts::tie_sources`),
-    // and what was said since the reading was made (a store the index alone reads: the persons, the papers).
-    let (config, texts) = (load_config(), crate::texts::tie_sources());
+    // With the phones' texts of the last days, and every text something is tied to, which only the
+    // window can open (`texts::tie_sources`), and what was said since the reading was made (a store
+    // the index alone reads: the persons, the papers).
+    let tied: BTreeSet<String> = loaded.world().edges().into_iter().flat_map(|e| [e.from, e.to]).filter(|a| links::kind_of(a) == LinkKind::Text).collect();
+    let (config, texts) = (load_config(), crate::texts::tie_sources(&tied));
     let told = shared.told.lock().map(|told| told.clone()).unwrap_or_default();
     let mut kept = shared.kept.lock().unwrap_or_else(|poisoned| {
         let mut kept = poisoned.into_inner();
@@ -3778,6 +3780,7 @@ pub(crate) fn make_linked(qt: &QtThread, shared: &Arc<Shared>, kind: &str, from:
         ("task", _) => answer(linked_edit(shared, &from, key, start).and_then(|edit| create(qt, shared, &edit, ""))),
         ("note", LinkKind::Mail) => made("path", note_from_mail(qt, shared, key)),
         ("note", LinkKind::Event) => made("path", note_from_event(qt, shared, key, start)),
+        ("note", LinkKind::Text) => made("path", note_from_text(qt, shared, &from)),
         ("note", _) => made("path", create_note(qt, shared, &source.title, &serde_json::json!([from]).to_string())),
         ("mail", LinkKind::Task) => made("draft", draft_for_task(qt, shared, &links::id_of(&from))),
         ("mail", LinkKind::Note) => made("draft", mail_note(qt, shared, &notes::path_of(&from).unwrap_or_default())),
@@ -3823,6 +3826,13 @@ fn add_facts(shared: &Shared, source: &AddSource, kind: LinkKind) -> sioul_core:
             }
         }
         LinkKind::Contact => facts.address = add_contact(shared, &source.uri).is_some_and(|(_, address)| !address.is_empty()),
+        // A text from (or to) one whole number, and whether a card of yours has it.
+        LinkKind::Text => {
+            if let Some(o) = crate::texts::object(&source.uri) {
+                facts.number = !o.number.is_empty();
+                facts.number_known = !o.card.is_empty();
+            }
+        }
         _ => {}
     }
     facts
@@ -3881,6 +3891,8 @@ struct AddFill {
     task: String,
     /// The client to bill: a client's address, a mail address.
     client: String,
+    /// A text's other person's number, as Sioul keys it ("+33199001234"): a new card's phone.
+    number: String,
 }
 
 /// What a new `kind` made from `source` starts with (JSON `AddFill`): the
@@ -3898,6 +3910,15 @@ pub(crate) fn add_fill(shared: &Shared, kind: &str, source: &str) -> String {
     let described = world.describe(&uri).title;
     fill.tie = uri.clone();
     fill.title = if described.trim().is_empty() || described == uri { source.title.clone() } else { described };
+    // A text has no subject: what it is about is its first words, copied now that you ask (its
+    // whom when it has none, a picture alone); whom it is with, and their number.
+    let text = if from == LinkKind::Text { crate::texts::object(&uri) } else { None };
+    if let Some(o) = &text {
+        let words = crate::texts::first_words(&o.text.body, 80);
+        fill.title = if words.is_empty() { o.who.clone() } else { words };
+        fill.name = o.who.clone();
+        fill.number = o.number.clone();
+    }
     match offer.uses {
         Uses::Tie => fill.title.clear(),
         Uses::Sender | Uses::Message => {
@@ -3929,7 +3950,13 @@ pub(crate) fn add_fill(shared: &Shared, kind: &str, source: &str) -> String {
             fill.task = uid;
         }
         Uses::Project => fill.project = links::id_of(&uri),
-        Uses::Title | Uses::Event | Uses::Note => {}
+        // Their number in a new card, named as your address books would (a number alone: none).
+        Uses::Number => {
+            if fill.name == sioul_core::calls::shown_number(&fill.number, sioul_core::reach::region(&load_config())) {
+                fill.name.clear();
+            }
+        }
+        Uses::Title | Uses::Event | Uses::Note | Uses::Text => {}
     }
     crate::backend::json(&fill)
 }
@@ -3956,6 +3983,7 @@ fn linked_edit(shared: &Shared, from: &str, key: &str, start: f64) -> Result<Tas
     match links::kind_of(&from) {
         LinkKind::Mail => mail_task_edit(shared, key),
         LinkKind::Event => event_task_edit(shared, key, start),
+        LinkKind::Text => text_task_edit(&from),
         other => {
             let source = world.describe(&from);
             let mut edit = TaskEdit { title: source.title.clone(), ..TaskEdit::default() };
@@ -4079,6 +4107,73 @@ pub(crate) fn note_from_mail(qt: &QtThread, shared: &Arc<Shared>, key: &str) -> 
             String::new()
         }
     }
+}
+
+/// A task from a text (Add ▸ A task; docs/texts.md, "A text is an
+/// object"): its words' first line as its title (whom it is with, for a
+/// picture alone), the text as its source ("Made from", `via`), whom it is
+/// with as its contact when a card of yours has their number. Its words go
+/// into the task only now, as you ask, in a form you save or close.
+fn text_task_edit(address: &str) -> Result<TaskEdit, String> {
+    let Some(o) = crate::texts::object(address) else { return Err(tr().text("text-card-gone", None)) };
+    let words = crate::texts::first_words(&o.text.body, 80);
+    let mut edit = TaskEdit { title: if words.is_empty() { o.who.clone() } else { words }, ..TaskEdit::default() };
+    edit.links.push(Link { uri: o.text.address(), label: String::new(), rel: "via".into() });
+    if !o.card.is_empty() {
+        edit.contacts.push(ContactRef { name: o.who.clone(), uri: links::contact_uri(&o.card) });
+    }
+    Ok(edit)
+}
+
+/// A note from a text (Add ▸ A note): titled by whom it is with and the
+/// day, never by its words; one line saying whose text and when, then its
+/// words quoted, as a message's note quotes its text; the text linked in its
+/// front matter. Its path, "" when the text is not here.
+pub(crate) fn note_from_text(qt: &QtThread, shared: &Arc<Shared>, address: &str) -> String {
+    let Some(o) = crate::texts::object(address) else { return String::new() };
+    let now = sioul_core::zone::now();
+    let at = sioul_core::calls::local(o.text.time(), &now);
+    let out = o.text.direction == "out";
+    let title = say(if out { "note-text-title-out" } else { "note-text-title-in" }, &[("who", o.who.clone()), ("day", tr().day_in(at.date(), now.date()))]);
+    let head = say(if out { "note-to-text" } else { "note-from-text" }, &[("who", o.who.clone()), ("when", tr().date(&at, false))]);
+    let quoted: String = o.text.body.lines().map(|l| format!("> {l}\n")).collect();
+    let body = if quoted.is_empty() { format!("{head}\n") } else { format!("{head}\n\n{quoted}") };
+    match new_note(&title, &[("links", vec![o.text.address()])], &body) {
+        Ok(path) => {
+            show_work(qt, shared);
+            path
+        }
+        Err(e) => {
+            tell(qt, shared, e);
+            String::new()
+        }
+    }
+}
+
+/// What each text of a thread is tied to (`textTies`; docs/texts.md, "A
+/// text is an object"): JSON {address: [RelatedView]}, the texts tied to
+/// nothing left out. Every tie the things hold is read once (`World::edges`:
+/// a text holds none, the task, the note, the budget line or Sioul's own
+/// file that names it does), then each tied text's ties, through the tie
+/// index of this reading when it is made, so that a paper or a payment made
+/// from it is named as its card names it.
+pub(crate) fn text_ties(shared: &Arc<Shared>, addresses: &str) -> String {
+    let wanted: BTreeSet<String> = serde_json::from_str::<Vec<String>>(addresses).unwrap_or_default().into_iter().filter(|a| links::kind_of(a) == LinkKind::Text).collect();
+    if wanted.is_empty() {
+        return "{}".to_string();
+    }
+    let loaded = loaded(shared);
+    let tied: BTreeSet<String> = loaded.world().edges().into_iter().flat_map(|e| [e.from, e.to]).filter(|a| wanted.contains(a)).collect();
+    if tied.is_empty() {
+        return "{}".to_string();
+    }
+    let built = kept_ties(shared, &loaded);
+    let world = match &built {
+        Some(built) => built.world(&loaded),
+        None => loaded.world(),
+    };
+    let out: BTreeMap<String, Vec<taskview::RelatedView>> = tied.into_iter().map(|a| (a.clone(), taskview::related_views(tr(), &world.related(&a)))).filter(|(_, rows)| !rows.is_empty()).collect();
+    crate::backend::json(&out)
 }
 
 /// An event's file and its ties.
@@ -4533,6 +4628,13 @@ mod tests {
     #[test]
     fn today_s_layout_holds_what_the_hours_hide_and_now_does_not_choose_it() {
         sioul_core::config::stand_ins_only();
+        // Today's layout reads the health file's needs (meals, the night) and every block pinned
+        // today: the health tests' files wait, as do the Agenda's tests that pin a block at the
+        // same minute (they hold the same lock), and a health file another test left is taken
+        // away, so that no meal, night or block of theirs takes the half hour this test pins
+        // (every full local run of 15 December 2026, TODO 15az).
+        let _health_tests = crate::health::health_files_held();
+        let _ = std::fs::remove_file(sioul_core::health::Health::default_path());
         let shared = Arc::new(Shared::default());
         let calendar = sioul_core::vdir::create(sioul_core::vdir::Kind::Calendars, sioul_core::vdir::LOCAL, "Hidden work", None, &["VEVENT", "VTODO"]).unwrap();
         if !work_task_pinned_today(&calendar.dir, "hidden-work", "Quarterly figures") {
@@ -4993,6 +5095,8 @@ mod tests {
     #[test]
     fn every_kind_add_makes_from_a_mail_shows_the_mail_in_its_card() {
         sioul_core::config::stand_ins_only();
+        // The ties of this device (links.toml) are one file for every test: one writer at a time.
+        let _people = crate::test_locks::people();
         let shared = Arc::new(Shared::default());
         let pid = std::process::id();
         let id = format!("every-kind-{pid}@example.org");
@@ -5004,7 +5108,7 @@ mod tests {
         vdir::write_item(&agenda.dir.join(format!("{event}.ics")), &text).unwrap();
         let named = |kind: &str| format!("every-kind-{kind}-{pid}");
         // Everything the menu offers on a message: a sender not in your contacts, an attachment.
-        let facts = sioul_core::adding::Facts { sender: true, sender_known: false, attachment: true, address: false };
+        let facts = sioul_core::adding::Facts { sender: true, sender_known: false, attachment: true, ..sioul_core::adding::Facts::default() };
         let mut tied: Vec<(&str, String)> = Vec::new();
         for offer in sioul_core::adding::offers(LinkKind::Mail, &facts) {
             let made = match offer.kind {

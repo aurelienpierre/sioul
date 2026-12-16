@@ -77,6 +77,10 @@ Item {
 
         signal porchChanged()
 
+        // Add ▸ on a text's row: the one table's entries for a text, two of them here.
+        function addOffers(source) {
+            return JSON.parse(source).kind === "text" ? JSON.stringify([{ kind: "task", uses: "text", words: "add-task" }, { kind: "contact", uses: "number", words: "add-contact-number" }]) : "[]"
+        }
         function text(key) {
             return ({ "notice-dismiss": "Dismiss", "notice-read": "Mark read", "calls-text-back": "Text back", "calls-call-back": "Call back", "ui-undo": "Undo", "phonemsgs-title": "From your phone", "replies-you": "You" })[key] || key
         }
@@ -158,9 +162,18 @@ Item {
         property var now: 0
         property bool compact: false
 
+        property var linked: []
+        property var added: []
+
         function openTexts(id) {
             mock.openedTexts = id
             mock.notices = []
+        }
+        function linkFrom(source) {
+            stand.linked = stand.linked.concat([source])
+        }
+        function addLinked(kind, source) {
+            stand.added = stand.added.concat([[kind, source]])
         }
     }
 
@@ -258,6 +271,51 @@ Item {
             compare(JSON.stringify(porchStand.said), JSON.stringify([["read", ["text:p1:7:sms-1@1"], ["+33465714770"]]]))
             wait(50)
             compare(walk(section, i => i.visible && i.objectName === "textNotice", []).length, 0, "read: gone")
+        }
+
+        // A text's row is an object as a message's is (docs/texts.md, "A text is an
+        // object"): its menu makes something new from its newest text (Add ▸, the
+        // table's entries for a text) and ties that text to what exists (Link to…);
+        // a row with no text's address (an older Sioul's) offers neither.
+        function test_a_text_s_row_makes_things_from_its_newest_text() {
+            const address = "sioul:text/00000000000000000000000000000007"
+            mock.lines = []
+            stand.linked = []
+            stand.added = []
+            mock.notices = [{ conversation: "+33465714770", address: address, who: "Dr Elena Varga", ids: ["text:p1:7:sms-1@1"], targets: ["+33465714770"], notice: { id: "text:p1:7:sms-1@1", kind: "text", who: "Dr Elena Varga", what: "Rappelez-moi.", when: "14:04", readable: true, state: { mark: "new" } }, count: 1 }]
+            section.reload()
+            wait(50)
+            const row = walk(section, i => i.visible && i.objectName === "textNotice", [])[0]
+            compare(row.source.uri, address)
+            row.showMenu(null)
+            let link = null
+            tryVerify(() => (link = walk(root.Window.window.contentItem, i => i.objectName === "act:link" && i.triggered !== undefined, [])[0] || null) !== null)
+            const menu = link.menu
+            const added = []
+            for (let i = 0; i < menu.count; ++i) {
+                const item = menu.itemAt(i)
+                if (item && item.subMenu)
+                    for (let j = 0; j < item.subMenu.count; ++j)
+                        added.push(item.subMenu.itemAt(j))
+            }
+            compare(added.map(a => a.objectName), ["add:task", "add:contact"])
+            added[0].triggered()
+            compare(stand.added.length, 1)
+            compare(stand.added[0][0], "task")
+            compare(stand.added[0][1].uri, address)
+            menu.close()
+            row.showMenu(null)
+            wait(50)
+            link.triggered()
+            compare(stand.linked.length, 1)
+            compare(stand.linked[0].uri, address)
+            compare(stand.linked[0].kind, "text")
+            menu.close()
+            // An older Sioul's row, with no address: nothing made from it.
+            mock.notices = [Object.assign({}, mock.notices[0], { address: "" })]
+            section.reload()
+            wait(50)
+            compare(walk(section, i => i.visible && i.objectName === "textNotice", [])[0].source, null)
         }
 
         // A text that reached the phone 5 minutes or more after it was sent: its

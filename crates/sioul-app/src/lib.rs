@@ -256,6 +256,7 @@ mod sitefill;
 mod sites;
 // A site opened inside Sioul on Android, in a screen of its own around the system's web view (docs/android.md, "Sites").
 mod siteview;
+mod sorting;
 mod spam;
 mod stars;
 // stagewatch: a step that lasts said in the log (sioul_core::stages).
@@ -1167,6 +1168,11 @@ mod windows_log_tests {
 /// (sioul-core's feature `stand-in-guard`, `config::stand_in_guard`; review
 /// of rules-crud, A): run in folders not made for tests, a test that asks for
 /// Sioul's folders stops before it is given one, and nothing is written.
+// Locks for this crate's tests alone, one per file of the stand-in home they share (TODO 15az).
+#[cfg(test)]
+#[path = "test_locks_tests.rs"]
+mod test_locks;
+
 #[cfg(test)]
 mod guard_tests {
     /// Run alone by the test below, in folders not made for tests: never on its own.
