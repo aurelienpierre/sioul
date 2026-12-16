@@ -2006,7 +2006,7 @@ mod tests {
         // reads, once in Porch ⚙, Mail ⚙ and Notes' "Aa", is Settings ▸ Display's alone).
         let mut seen: std::collections::BTreeMap<String, &str> = std::collections::BTreeMap::new();
         let look: Vec<String> = for_view("parameters", &config, &tr, &[], None).into_iter().filter(|s| s.section == "look").map(|s| s.key).collect();
-        assert_eq!(look, ["language", "theme", "places_named", "passwords_shown", "reading.family", "reading.size", "reading.spacing"], "what this device is: its card in Devices alone");
+        assert_eq!(look, ["language", "theme", "places_named", "passwords_shown", "reading.family", "reading.size", "reading.spacing", "weather.air_quality"], "what this device is: its card in Devices alone");
         assert!(for_view("reading", &config, &tr, &[], None).is_empty(), "no reading panel of its own");
         // Who is on which list; when each list reaches you is the matrix's (What reaches you ▸ By person).
         assert_eq!(keys("senders"), vec!["safe", "restricted", "blocked"]);
