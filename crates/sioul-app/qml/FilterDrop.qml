@@ -32,14 +32,16 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
-import "FilterIcons.js" as FilterIcons
 
 Item {
     id: filter
 
+    // The filters' icons (FilterIcons.qml).
+    readonly property FilterIcons icons: FilterIcons {}
+
     required property var sioul
     required property var theme
-    // Which filter it is (FilterIcons.js): "state", "areas", "category", "project", a source…
+    // Which filter it is (FilterIcons.qml): "state", "areas", "category", "project", a source…
     property string kind: ""
     // Its name, said at rest.
     property string name: ""
@@ -69,7 +71,7 @@ Item {
     // "Gérer…": the page's ⚙ on the right card.
     signal manage
 
-    // FilterIcons.js's names of one word, also named here as a table of icons, so that
+    // FilterIcons.qml's names of one word, also named here as a table of icons, so that
     // tools/bundle-icons.py and the icons' test read them (one word is read only there).
     readonly property var oneWordIcons: ({ "category": "tag" })
     readonly property alias unfolded: list.opened
@@ -145,7 +147,7 @@ Item {
         objectName: "filter:" + filter.kind
         anchors.fill: parent
         theme: filter.theme
-        iconName: filter.oneWordIcons[filter.kind] || FilterIcons.of(filter.kind)
+        iconName: filter.oneWordIcons[filter.kind] || filter.icons.of(filter.kind)
         chosen: filter.isSet
         text: filter.theme.plain(filter.said)
         Accessible.name: filter.said === filter.name ? filter.name : filter.name + " : " + filter.said

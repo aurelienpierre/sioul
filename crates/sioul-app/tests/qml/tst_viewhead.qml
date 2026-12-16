@@ -13,10 +13,13 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtTest
 import "../../qml" as App
-import "../../qml/FilterIcons.js" as FilterIcons
 
 Item {
     id: root
+
+    App.FilterIcons {
+        id: filterIcons
+    }
 
     width: 1400
     height: 800
@@ -183,9 +186,9 @@ Item {
 
         function test_each_drop_down_has_its_icon_and_says_its_name_at_rest() {
             const head = make()
-            compare(find(head, "filter:areas").iconName, FilterIcons.of("areas"))
-            compare(FilterIcons.of("areas"), "sioul-areas")
-            compare(FilterIcons.of("category"), "tag")
+            compare(find(head, "filter:areas").iconName, filterIcons.of("areas"))
+            compare(filterIcons.of("areas"), "sioul-areas")
+            compare(filterIcons.of("category"), "tag")
             compare(find(head, "filter:state").iconName, "task-complete")
             compare(find(head, "sort").iconName, "view-sort")
             compare(head.areaFilter.said, "Domaine")

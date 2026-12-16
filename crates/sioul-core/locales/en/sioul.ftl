@@ -14524,3 +14524,5 @@ view-sort-created = By creation
 view-sort-changed = By modification
 view-sort-title = By title
 projects-search-all = Search every state
+view-more-criteria = More criteria
+contacts-find-duplicates = Find duplicates

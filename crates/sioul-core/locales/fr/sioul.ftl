@@ -14988,3 +14988,5 @@ view-sort-created = Par création
 view-sort-changed = Par modification
 view-sort-title = Par titre
 projects-search-all = Chercher dans tous les états
+view-more-criteria = Plus de critères
+contacts-find-duplicates = Chercher les doublons
