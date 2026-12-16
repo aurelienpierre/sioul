@@ -447,6 +447,8 @@ mod tests {
     #[test]
     fn an_older_form_is_seen_afresh() {
         crate::config::stand_ins_only();
+        // It writes the shared file whole and removes it: every other test of it waits.
+        let _seen = crate::test_locks::moves_seen();
         let path = Seen::path();
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(&path, "[days]\nvisit = 2026-10-29\n").unwrap();
