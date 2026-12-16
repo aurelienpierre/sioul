@@ -249,9 +249,9 @@ fn hours_you_typed_stay_and_the_directory_s_show_beside_them() {
     let after = crate::contacts::all().into_iter().find(|c| c.uid == uid).unwrap();
     let open = after.hours.open.clone().unwrap();
     assert_eq!((open.source.as_str(), open.value.as_str()), ("typed", "Mo-Fr 09:00-12:00; PH off"), "yours stay");
-    let other = after.hours.other.clone().expect("the directory's beside them");
-    assert_eq!((other.source.as_str(), other.updated.as_str(), other.reference.as_str()), (crate::opening::DIRECTORY, "2026-05-05", "ex-hall-9"));
-    assert!(other.value.contains("08:00-17:00"));
+    let directory = after.hours.other.clone().expect("the directory's beside them");
+    assert_eq!((directory.source.as_str(), directory.updated.as_str(), directory.reference.as_str()), (crate::opening::DIRECTORY, "2026-05-05", "ex-hall-9"));
+    assert!(directory.value.contains("08:00-17:00"));
     // Undo: the card's hours as they were.
     let here = engine(&dir, "desk", Vec::new(), crate::config::Config::default());
     let u = crate::wiring::dispatch::Undoing { place: &here.place, places: None, find_list: &no_list, all_lists: &no_lists, now_ms: noon().timestamp().as_millisecond() };
