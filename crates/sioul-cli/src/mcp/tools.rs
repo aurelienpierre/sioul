@@ -1202,7 +1202,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "view_display",
         title: "What a view's head shows",
-        description: "Lists, for each full view of Sioul's window on this computer (mail, tasks, agenda, projects, time, movements, invoices, supplies, letters, bookmarks, notes, papers, texts, contacts), what its head shows: the states ticked, the domains (all, or some; `hours` yes when they follow the person's hours), the categories, the project, the sources switched off, the view's own filter, the sort and whether it is reversed; or sets one field of one view, as the drop-downs of that view's head do. Kept on this computer only, never shared; nothing expires. A change is said in Sioul's window with Undo. Only when the person asked for it; say the change first.",
+        description: "Lists, for each full view of Sioul's window on this computer (mail, tasks, agenda, projects, time, movements, invoices, supplies, letters, bookmarks, notes, papers, texts, contacts), what its head shows: the states ticked, the domains (all, or some; `hours` yes when they follow the person's hours), the categories, the project, the sources switched off, the view's own filter, the sort and whether it is reversed; or changes one field of one view, as the drop-downs of that view's head do. Kept on this computer only, never shared; nothing expires. A change is said in Sioul's window with Undo. Only when the person asked for it; say the change first.",
         writes: true,
         idempotent: true,
         open_world: false,
