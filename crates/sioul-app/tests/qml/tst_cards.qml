@@ -751,6 +751,14 @@ Item {
             const card = host.eventCard
             verify(card !== null)
             compare(card.title, "Dentist")
+            // The cards' one frame (16 December 2026): no margin, the type's mark first on the bar, ✕ last.
+            compare(card.x, 0, "no margin around the card")
+            const bar = root.find(card, "cardBar")
+            const mark = root.find(bar, "cardType")
+            const close = root.find(bar, "cardClose")
+            verify(mark !== null && mark.visible && close !== null && close.visible)
+            compare(root.find(mark, "cardTypeWord").text, "chain-kind-event")
+            verify(close.mapToItem(bar, 0, 0).x > mark.mapToItem(bar, 0, 0).x, "✕ last on the bar")
             verify(root.find(card, "cardEdit").visible, "Edit offered")
             verify(!root.find(card, "cardWhy").visible)
             compare(card.stateLine, "agenda-kept", "the time kept before it, said")

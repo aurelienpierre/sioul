@@ -15007,3 +15007,8 @@ mail-asks-check = Paiement : à vérifier
 mail-asks-use = Code : à utiliser
 mail-row-flagged-tip = Suivi : vous l’avez marqué
 mail-row-waits = peut attendre
+
+# The message's card: its full head (Reader.qml; the cards' design, 16 December 2026).
+reader-head-full = Afficher l’en-tête complet
+reader-head-fold = Replier l’en-tête
+reader-received-at = Reçu à

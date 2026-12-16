@@ -360,7 +360,8 @@ Item {
         id: eventLoader
 
         anchors.fill: parent
-        anchors.margins: host.window.compact ? 0 : host.theme.gap
+        // No margin around the card (the cards' one frame, 16 December 2026): the ground and the line are the place's.
+        anchors.margins: 0
         active: host.made.event === true
         visible: host.kind === "event"
 
@@ -480,7 +481,8 @@ Item {
         id: datedLoader
 
         anchors.fill: parent
-        anchors.margins: host.window.compact ? 0 : host.theme.gap
+        // No margin around the card (the cards' one frame, 16 December 2026): the ground and the line are the place's.
+        anchors.margins: 0
         active: host.made.dated === true
         visible: host.kind === "dated"
 
@@ -500,7 +502,8 @@ Item {
         id: callLoader
 
         anchors.fill: parent
-        anchors.margins: host.window.compact ? 0 : host.theme.gap
+        // No margin around the card (the cards' one frame, 16 December 2026): the ground and the line are the place's.
+        anchors.margins: 0
         active: host.made.call === true
         visible: host.kind === "call"
 
@@ -519,7 +522,8 @@ Item {
         id: textLoader
 
         anchors.fill: parent
-        anchors.margins: host.window.compact ? 0 : host.theme.gap
+        // No margin around the card (the cards' one frame, 16 December 2026): the ground and the line are the place's.
+        anchors.margins: 0
         active: host.made.text === true
         visible: host.kind === "text"
 
@@ -538,7 +542,8 @@ Item {
         id: doseLoader
 
         anchors.fill: parent
-        anchors.margins: host.window.compact ? 0 : host.theme.gap
+        // No margin around the card (the cards' one frame, 16 December 2026): the ground and the line are the place's.
+        anchors.margins: 0
         active: host.made.dose === true
         visible: host.kind === "dose"
 
@@ -559,7 +564,8 @@ Item {
         id: needLoader
 
         anchors.fill: parent
-        anchors.margins: host.window.compact ? 0 : host.theme.gap
+        // No margin around the card (the cards' one frame, 16 December 2026): the ground and the line are the place's.
+        anchors.margins: 0
         active: host.made.need === true
         visible: host.kind === "need"
 

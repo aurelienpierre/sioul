@@ -1500,6 +1500,9 @@ pub struct MessageView {
     pub forged: Option<ForgedView>,
     /// Legitimate, usurped or spam, and what each choice does (`standing_view`); the window fills it.
     pub standing: StandingView,
+    /// The address of the person's that received it (its account's), whoever it was written to:
+    /// the full head's « À » (the cards' design, 16 December 2026); the window fills it.
+    pub received_at: String,
 }
 
 /// A message's state, legitimate, usurped or spam, as the card's one control
@@ -1750,6 +1753,7 @@ pub fn message_from(
             && !triaged.reasons.iter().any(|r| r.is_spam() || matches!(r, Reason::Impersonation { .. } | Reason::NotAuthenticated)),
         forged: None,
         standing: StandingView::default(),
+        received_at: String::new(),
     })
 }
 

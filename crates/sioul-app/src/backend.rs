@@ -6782,6 +6782,8 @@ fn message_view(key: &str, fetched: HashMap<String, Vec<u8>>) -> Option<view::Me
         // Legitimate, usurped or spam: the card's one control, with its account's folder for
         // usurped mail, or what the first-time question offers (docs/porch.md, "Spam, usurped or legitimate").
         shown.standing = standing_view(&triaged, shown.role, located.as_ref().map(|(account, _)| account));
+        // Which of the person's addresses received it, for the full head (whoever it was written to).
+        shown.received_at = located.as_ref().and_then(|(account, _)| account.address.clone()).unwrap_or_default();
         // Sent and not delivered: the delivery report tied to it, which the mark opens (`view::undelivered`).
         if !shown.uri.is_empty() {
             shown.undelivered = view::undelivered(&sioul_core::links::LocalLinks::load(&sioul_core::links::LocalLinks::default_path())).remove(&shown.uri).unwrap_or_default();

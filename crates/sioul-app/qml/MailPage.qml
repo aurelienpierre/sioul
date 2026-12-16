@@ -1897,6 +1897,8 @@ Item {
                     key: page.openKey
                     item: page.opened
                     answer: page.answer
+                    // Its ground reaches the page's edges: no margin around the card.
+                    bleed: page.window.compact ? 0 : page.theme.gap
                     onCloseRequested: page.leaveMessage()
                 }
             }

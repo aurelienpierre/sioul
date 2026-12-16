@@ -14543,3 +14543,8 @@ mail-asks-check = Payment: to check
 mail-asks-use = Code: to use
 mail-row-flagged-tip = Followed: you marked it
 mail-row-waits = can wait
+
+# The message's card: its full head (Reader.qml; the cards' design, 16 December 2026).
+reader-head-full = Show the full head
+reader-head-fold = Fold the head
+reader-received-at = Received at
