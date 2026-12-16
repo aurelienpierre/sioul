@@ -725,7 +725,10 @@ fn listed_folder(dir: &std::path::Path, notes: bool) -> (BTreeMap<String, (std::
             continue;
         }
         let path = entry.path();
-        if path.present_dir() {
+        // A folder by its listing's entry (a link alone asked of the disk): each entry was
+        // asked apart before, then asked again for its time (perf, 16 December 2026).
+        let folder = entry.file_type().is_ok_and(|kind| if kind.is_symlink() { path.present_dir() } else { kind.present_dir() });
+        if folder {
             folders.push(path);
         } else if (!notes || is_note(&name))
             && let Ok(meta) = entry.metadata()
