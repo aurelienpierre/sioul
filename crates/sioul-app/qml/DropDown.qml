@@ -14,7 +14,7 @@
 // it (Space, Return, Enter, Down, Alt+Down).
 //
 // A filter's drop-down carries an icon before its words (`iconName`), the
-// same icon for the same filter on every page (FilterIcons.js), quiet at rest
+// same icon for the same filter on every page (FilterIcons.qml), quiet at rest
 // and in the text's colour once the filter is set; set (`chosen`), the box
 // takes the selected look: the accent's tint, its 2-point frame, strong
 // words (docs/qt-quick.md, rule 5).
