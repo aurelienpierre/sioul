@@ -209,6 +209,10 @@ pub mod agendamoves;
 pub mod anchors;
 #[cfg(test)]
 mod test_marks_tests;
+// Locks for this crate's tests alone, one per file of the stand-in home they share (TODO 15az).
+#[cfg(test)]
+#[path = "test_locks_tests.rs"]
+pub(crate) mod test_locks;
 pub mod agentmail;
 pub mod agentwrites;
 // The air at the weather's place, for cycling (docs/weather.md).

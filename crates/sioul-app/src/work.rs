@@ -4447,6 +4447,13 @@ mod tests {
     #[test]
     fn today_s_layout_holds_what_the_hours_hide_and_now_does_not_choose_it() {
         sioul_core::config::stand_ins_only();
+        // Today's layout reads the health file's needs (meals, the night) and every block pinned
+        // today: the health tests' files wait, as do the Agenda's tests that pin a block at the
+        // same minute (they hold the same lock), and a health file another test left is taken
+        // away, so that no meal, night or block of theirs takes the half hour this test pins
+        // (every full local run of 15 December 2026, TODO 15az).
+        let _health_tests = crate::health::health_files_held();
+        let _ = std::fs::remove_file(sioul_core::health::Health::default_path());
         let shared = Arc::new(Shared::default());
         let calendar = sioul_core::vdir::create(sioul_core::vdir::Kind::Calendars, sioul_core::vdir::LOCAL, "Hidden work", None, &["VEVENT", "VTODO"]).unwrap();
         if !work_task_pinned_today(&calendar.dir, "hidden-work", "Quarterly figures") {
@@ -4866,6 +4873,8 @@ mod tests {
     #[test]
     fn every_kind_add_makes_from_a_mail_shows_the_mail_in_its_card() {
         sioul_core::config::stand_ins_only();
+        // The ties of this device (links.toml) are one file for every test: one writer at a time.
+        let _people = crate::test_locks::people();
         let shared = Arc::new(Shared::default());
         let pid = std::process::id();
         let id = format!("every-kind-{pid}@example.org");

@@ -1213,21 +1213,26 @@ mod tests {
     /// offered as theirs; a name taken refused.
     /// A test's own configuration and notes folder, on its thread (`backend::TEST_CONFIG`),
     /// and the persons it made taken out of the shared store when it ends, whatever happened.
+    /// The persons and the ties are one pair of files for every test (`test_locks::people`):
+    /// held from the start to after that clean-up, so that no other test writes them between a
+    /// removal and its Undo (TODO 15az).
     struct OwnSetup {
         root: std::path::PathBuf,
         made: std::cell::RefCell<Vec<String>>,
+        _people: std::sync::MutexGuard<'static, ()>,
     }
 
     impl OwnSetup {
         fn new(name: &str) -> OwnSetup {
             sioul_core::config::stand_ins_only();
+            let people = crate::test_locks::people();
             let root = sioul_core::config::data_dir().join(format!("{name}-{}", std::process::id()));
             let _ = std::fs::remove_dir_all(&root);
             std::fs::create_dir_all(root.join("notes")).unwrap();
             let config = root.join("config.toml");
             std::fs::write(&config, format!("case_store = {:?}\n", root.join("notes").display().to_string())).unwrap();
             crate::backend::TEST_CONFIG.with(|own| *own.borrow_mut() = Some(config));
-            OwnSetup { root, made: std::cell::RefCell::new(Vec::new()) }
+            OwnSetup { root, made: std::cell::RefCell::new(Vec::new()), _people: people }
         }
 
         fn notes(&self) -> std::path::PathBuf {
