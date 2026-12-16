@@ -206,7 +206,7 @@ sioul-app/src/sites.rs	login	1	crate::files::write(chosen_path(), text)
 # sioul-app/src/spam.rs: the training's lock files (the window's, a phone's run by itself): no item.
 sioul-app/src/spam.rs	lock	1	crate::files::OpenOptions::new()
 # sioul-app/src/spam.rs: the filter's moves that failed, kept to be tried again (`spam/retry.toml`, state, this device's own): no item.
-sioul-app/src/spam.rs	note	1	crate::files::write(path, text)
+sioul-app/src/spam.rs	rewrite	1	crate::files::write(path, text)
 
 # sioul-app/src/lib.rs: the window's log on Windows, the last one kept as sioul.old.log (state/log, in clear by rule): no item.
 sioul-app/src/lib.rs	windows_log	1	crate::files::rename(&path, folder.join("sioul.old.log"))
@@ -1018,9 +1018,12 @@ sioul-sync/src/mailbox.rs	delete_folder	1	crate::files::remove_dir_all(dir)
 sioul-sync/src/mailbox.rs	forget_folder	1	crate::files::remove_file(entry.path())
 sioul-sync/src/mailbox.rs	save	1	crate::files::write(&path, text)
 sioul-sync/src/mailbox.rs	reconcile	1	crate::files::remove_file(&path)
-sioul-sync/src/mailbox.rs	act	1	crate::files::remove_file(&file)
+sioul-sync/src/mailbox.rs	finish	1	crate::files::remove_file(&file)
 sioul-sync/src/mailbox.rs	follow_all_with	1	crate::files::remove_file(file)
 sioul-sync/src/mailbox.rs	act_many	1	crate::files::remove_file(&file)
+
+# sioul-sync/src/sorting.rs: the lock that says which device sorts an account's mail (state, this device's own): no item.
+sioul-sync/src/sorting.rs	hold	1	crate::files::OpenOptions::new()
 
 # sioul-sync/src/notify.rs: the notifications' relay, and what shows (notices-shown.json, state): no item.
 sioul-sync/src/notify.rs	slow_relay	1	std::fs::remove_file(&socket)
