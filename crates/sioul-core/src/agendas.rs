@@ -1781,6 +1781,20 @@ impl Matrix {
 mod tests {
     use super::*;
 
+    /// Each calendar's marks made in one pass with the configuration read
+    /// once are those made one by one (perf, 16 December 2026).
+    #[test]
+    fn marks_made_in_a_pass_are_those_made_alone() {
+        crate::config::stand_ins_only();
+        vdir::prepare(vdir::Kind::Calendars, "marks-pass", "cal", "Cal", None).unwrap();
+        let config = read_config();
+        let pass = crate::files::Pass::new();
+        for collection in vdir::collections_in(vdir::Kind::Calendars, &pass) {
+            assert_eq!(marks_of_in(&collection, &config, &pass), marks_of(&collection), "{}", collection.id);
+        }
+        let _ = std::fs::remove_dir_all(vdir::Kind::Calendars.root().join("marks-pass"));
+    }
+
     /// A list kept out of your plan by your word (review R7): `plan = "no"`
     /// written and read back, nothing else; any other word refused; unsaid
     /// again, in the plan.
