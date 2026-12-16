@@ -132,16 +132,18 @@ impl WorkState {
 /// (`show_work`, which every change that empties the cache asks). A read of
 /// every task, event, contact, note and mailbox index there held the window
 /// for minutes on a slow computer with a sealed profile (8 December 2026,
-/// Windows). Only the very first read, before anything is known, is made
-/// where it is asked.
+/// Windows). Before anything is known, the window's thread reads nothing
+/// either: it is given an empty reading, and the first reading is the jobs'
+/// that the start asks (`start_jobs`), whose plan the pages then show
+/// (io-threads/audit.md #1: a card or a list opened in the first seconds read
+/// every task, event, contact and note there, 0.3 to 5 s, and waited for the
+/// local index's lock while the Tasks job held it).
 pub(crate) fn loaded(shared: &Shared) -> Arc<Loaded> {
     if let Some(found) = shared.loaded.lock().ok().and_then(|l| l.clone()) {
         return found;
     }
-    if sioul_core::sealed::on_window_thread()
-        && let Some(known) = loaded_known(shared)
-    {
-        return known;
+    if sioul_core::sealed::on_window_thread() {
+        return loaded_known(shared).unwrap_or_default();
     }
     let fresh = read_loaded(shared);
     if let Ok(mut cache) = shared.loaded.lock() {
@@ -2004,6 +2006,9 @@ pub(crate) fn task(shared: &Shared, uid: &str) -> String {
     let desk = match (shown, &last) {
         (Some(shown), _) => Arc::clone(&shown.desk),
         (None, Some(_)) => return String::new(),
+        // No plan yet: made here, off the window's thread alone; on it, "" as for a task the plan
+        // does not know yet, and the card reads it with the first plan (io-threads/audit.md #1).
+        (None, None) if sioul_core::sealed::on_window_thread() => return String::new(),
         (None, None) => Arc::new(Desk::new(loaded(shared), shared)),
     };
     let loaded = Arc::clone(&desk.loaded);
@@ -4591,10 +4596,11 @@ mod tests {
         assert!(whole.notes.contains("- [ ]"));
     }
 
-    /// On the window's thread, `loaded` with the cache just emptied gives the
-    /// last read and reads nothing (the Windows hang of 8 December 2026); the
-    /// very first read, nothing known yet, is made there; off the window's
-    /// thread, an emptied cache is read again as before.
+    /// On the window's thread, `loaded` reads nothing: before anything is
+    /// known it gives an empty reading at once, and a task's card "" (the
+    /// first seconds of a start, io-threads/audit.md #1); with the cache just
+    /// emptied, the last read (the Windows hang of 8 December 2026). Off the
+    /// window's thread, the cache is read as before.
     #[test]
     fn the_window_s_thread_never_reads_every_store_again() {
         sioul_core::config::stand_ins_only();
@@ -4602,9 +4608,16 @@ mod tests {
         forget_plan();
         LOADS.with(|n| n.set(0));
         sioul_core::sealed::mark_window_thread();
+        let empty = loaded(&shared);
+        assert_eq!(LOADS.with(std::cell::Cell::get), 0, "nothing known yet: nothing read there either");
+        assert!(empty.tasks.is_empty() && shared.loaded.lock().unwrap().is_none(), "an empty reading, the cache left for the jobs");
+        assert_eq!(task(&shared, "some-uid"), "", "no plan yet: the card waits for the first one");
+        assert_eq!(LOADS.with(std::cell::Cell::get), 0);
+        sioul_core::sealed::unmark_window_thread();
         let first = loaded(&shared);
-        assert_eq!(LOADS.with(std::cell::Cell::get), 1, "nothing known yet: read once, where asked");
+        assert_eq!(LOADS.with(std::cell::Cell::get), 1, "off the window's thread, read");
         *shared.loaded.lock().unwrap() = None;
+        sioul_core::sealed::mark_window_thread();
         let again = loaded(&shared);
         sioul_core::sealed::unmark_window_thread();
         assert_eq!(LOADS.with(std::cell::Cell::get), 1, "the window's thread read nothing again");
