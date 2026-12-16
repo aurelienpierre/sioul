@@ -109,7 +109,7 @@ pub type Stamps = Vec<(PathBuf, Option<Stamp>)>;
 pub fn stamps(paths: &[PathBuf]) -> Stamps {
     fn into(path: &Path, depth: usize, out: &mut Stamps) {
         match crate::files::metadata(path) {
-            Ok(meta) if meta.is_dir() => {
+            Ok(meta) if meta.present_dir() => {
                 if depth >= 4 {
                     return;
                 }
