@@ -18,9 +18,11 @@
 //! (`skipped_with`, `freed_by`), and the actions write through `tasks`.
 //!
 //! The turns that ended are kept, one line a turn, in `turns/<year>.toml`
-//! of Sioul's own data (`record_in`), in the sharing's part "time": a file of
-//! its own, so that an older Sioul, which does not know it, reads every
-//! month of time as before.
+//! of Sioul's own data (`record_in`), in the sharing's part "time"
+//! (`sioul_sync::share::TURNS`, each turn by its task and the instant it
+//! ended): a folder of its own, so that an older Sioul, which does not know
+//! it, reads every month of time as before, and the store travels once
+//! every device says it has it (`turns_shared`).
 
 use crate::tasks::{Status, Task, TurnEnd, turn_day};
 use jiff::civil::Date;

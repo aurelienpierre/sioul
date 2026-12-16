@@ -383,6 +383,28 @@ fn own_time_shared(sharing: &Sharing, memory: &Memory, now_ms: i64) -> bool {
     let present = present(sharing.folder, sharing.key, sharing.computer, memory, now_ms);
     !present.is_empty() && present.iter().all(|(_, entry, _)| entry.as_ref().is_some_and(|e| e.own_time >= OWN_TIME_SHARED))
 }
+/// The turns that ended of tasks that come back (`sioul_core::turns`, TODO
+/// 15f): each turn by its task and the instant it ended, so that a turn
+/// recorded on two devices stays one, and one taken out by Undo leaves.
+static TURNS_RULES: Rules = Rules { keyed: &[keyed("turn", &["task", "at"])], whole: &[], local: &[], next: None };
+
+/// The store of the turns that ended, one file a year (`turns/<year>.toml`).
+pub const TURNS: &str = "data/turns/";
+
+/// What a device's entry says once its Sioul has the turns' store (`devices::Entry::turns`).
+pub const TURNS_SHARED: u32 = 1;
+
+/// Whether the turns that ended travel: at least one other device counts
+/// (`present`), and every one of them says in its sealed entry that its Sioul
+/// has the store (`devices::Entry::turns`), as the pairs of cards not one
+/// person wait (`apart_shared`): until then each device keeps its turns to
+/// itself, and an older Sioul (0.5.x), which has no such store, never holds a
+/// record it would keep waiting at every exchange.
+fn turns_shared(sharing: &Sharing, memory: &Memory, now_ms: i64) -> bool {
+    let present = present(sharing.folder, sharing.key, sharing.computer, memory, now_ms);
+    !present.is_empty() && present.iter().all(|(_, entry, _)| entry.as_ref().is_some_and(|e| e.turns >= TURNS_SHARED))
+}
+
 /// Sioul's own lines of meetings with others (`sioul_core::meeting_lines`:
 /// who takes a child's event, its kind, a block's task): each entry by its
 /// UID, each line by its time and its name, never a table whole. A kind set on
@@ -1366,6 +1388,10 @@ pub fn stores_of(config: &Config, roots: &Roots, shares: &dyn Fn(&str) -> bool) 
         // How each day went, with the plan it is the outcome of (today.toml, quiet.toml, the sessions):
         // every device that plans learns the same (docs/reviews.md).
         folder("time", "data/reviews/", d.join("reviews"), Shape::Toml(&REVIEWS_RULES), &[]),
+        // The turns that ended of tasks that come back, one file a year (TODO 15f): beside
+        // `data/time/`, never in it, so that an older Sioul reads every month of time as
+        // before; travels once every other device says it has the store (`turns_shared`).
+        folder("time", TURNS, d.join("turns"), Shape::Toml(&TURNS_RULES), &[]),
         folder("drafts", "data/drafts/", d.join("drafts"), Shape::Whole, &[]),
         folder("drafts", "data/invoices/", d.join("invoices"), Shape::Whole, &[]),
         folder("senders", "data/pgp/others/", d.join("pgp").join("others"), Shape::Whole, &[]),
@@ -3776,6 +3802,12 @@ struct Memory {
     /// older Sioul reads a memory with it and writes it back without it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     meeting_lines_open: bool,
+    /// The turns that ended (`TURNS`) travelled from here once every device
+    /// said it has the store (`turns_shared`): from then on they stay in this
+    /// device's exchanges, as `apart_open` keeps the pairs. Missing: not yet.
+    /// An older Sioul reads a memory with it and writes it back without it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    turns_open: bool,
     /// How far each other computer's records were read: its round and the bytes read in it.
     #[serde(default)]
     read: BTreeMap<String, (u32, u64)>,
@@ -7070,6 +7102,10 @@ pub fn exchange(sharing: &Sharing, stores: &[Store], now_ms: i64) -> Result<Outc
     if apart && !memory.apart_open && apart_shared(sharing, &memory, now_ms) {
         memory.apart_open = true;
     }
+    let turns = stores.iter().any(|s| s.name == TURNS);
+    if turns && !memory.turns_open && turns_shared(sharing, &memory, now_ms) {
+        memory.turns_open = true;
+    }
     let meeting_lines = stores.iter().any(|s| s.name == MEETING_LINES);
     if meeting_lines && !memory.meeting_lines_open && meeting_lines_shared(sharing, &memory, now_ms) {
         // What opens is in its present form: an older form's file would travel as lists of a
@@ -7088,6 +7124,7 @@ pub fn exchange(sharing: &Sharing, stores: &[Store], now_ms: i64) -> Result<Outc
             || ((s.name == RULES || s.name == RULES_ACTS) && !memory.rules_open)
             || (s.name == CLIENT_FILES_STORE && (!memory.client_files_open || !client_files_here(s)))
             || (s.name == APART && !memory.apart_open)
+            || (s.name == TURNS && !memory.turns_open)
     };
     let stores: &[Store] = if stores.iter().any(left_out) {
         gated = stores.iter().filter(|s| !left_out(s)).cloned().collect();

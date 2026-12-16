@@ -337,6 +337,8 @@ pub(crate) fn known_kinds_of(store: &str) -> Option<Vec<Kind>> {
         // meeting's card read; and the time spent (`timelog`), which the plan reads into each task
         // (the review of live-refresh-2, 14 December 2026: they told no view).
         share::OWN_TIME | "data/time/" | "data/time/running.toml" => vec![Kind::Calendars],
+        // The turns that ended, which the plan reads for what waits for a turn, and Now's « Done this week ».
+        share::TURNS => vec![Kind::Calendars],
         "data/contacts/local/" => vec![Kind::Contacts],
         // Two cards said not to be the same person: the duplicates the contacts offer.
         share::APART => vec![Kind::Contacts],
