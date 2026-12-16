@@ -168,7 +168,9 @@ Item {
             const edge = area.edge
             compare(edge.cardWidth, 560, "the card's own width")
             compare(edge.sizeClass, "large")
-            verify(root.find(edge, "cardEdgeGrip").visible, "a grip shows")
+            // No grip at rest; focused, a 2-point line in the accent over the whole height.
+            verify(root.find(edge, "cardEdgeGrip").visible === edge.activeFocus, "the line only under the pointer or the focus")
+            compare(root.find(edge, "cardEdgeGrip").width, 2)
             const x = edge.x + 5
             mousePress(area, x, 300)
             for (let i = 1; i <= 5; i++)

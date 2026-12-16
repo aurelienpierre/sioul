@@ -132,7 +132,8 @@ Item {
             const bar = all(tree, i => i.objectName === "treeScrollBar")[0]
             verify(bar !== undefined, "the tree's own scroll bar")
             const handle = named(bar, "treeScrollHandle")
-            verify(handle.implicitWidth <= 6 && !Qt.colorEqual(handle.color, look.accent), "thin, never the accent")
+            verify(handle.implicitWidth === 3 && !Qt.colorEqual(handle.color, look.accent), "3 points, never the accent")
+            verify(!named(edge, "cardEdgeGrip").visible, "no grip at rest")
         }
 
         function test_papers() {

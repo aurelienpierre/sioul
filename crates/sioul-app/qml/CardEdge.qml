@@ -13,7 +13,9 @@
 // again. No letter is a shortcut here. The width is kept on this device for
 // the window's size class (`viewNumber("card-width.<class>")`, the window's
 // own state, never shared), between the narrowest a card is made for (a
-// phone's) and the room the page keeps beside it. A page's own column keeps
+// phone's) and the room the page keeps beside it. Nothing shows at rest but
+// the 1-point border of an edge `lined`; under the pointer, pressed or
+// focused, a 2-point line in the accent over the whole height. A page's own column keeps
 // its own width (`keyBase`: "pane-width.<page>.<column>"), within its own
 // bounds (`least`, `most`). The rail folds to its icons when dragged under
 // `foldBelow`, and comes back with its names dragged past it again
@@ -159,14 +161,16 @@ Item {
         height: parent.height
         color: edge.theme.line
     }
-    // The grip: a short bar in the edge's middle, darker while pointed at, pressed or focused.
+    // No grip at rest (the mail rows' design, 16 December 2026: a short coloured bar read as a
+    // row's address mark): under the pointer, pressed or focused, a 2-point line in the accent
+    // over the whole height says the edge moves.
     Rectangle {
         objectName: "cardEdgeGrip"
-        anchors.centerIn: parent
-        width: 4
-        height: 40
-        radius: 2
-        color: grip.containsMouse || grip.pressed || edge.activeFocus ? edge.theme.accent : edge.theme.line
+        visible: grip.containsMouse || grip.pressed || edge.activeFocus
+        anchors.horizontalCenter: parent.horizontalCenter
+        width: 2
+        height: parent.height
+        color: edge.theme.accent
     }
 
     MouseArea {
