@@ -630,7 +630,7 @@ pub fn every_collection_in(kind: Kind, pass: &crate::files::Pass) -> Vec<Collect
     let chosen_config = (kind == Kind::Calendars).then(crate::agendas::read_config);
     // An account switched off keeps its folders, out of the pages (`set_account_off`).
     // A folder listed says it is one (its entry's type), never asked again.
-    let is_dir = |e: &crate::files::DirEntry| e.file_type().is_ok_and(|t| if t.is_symlink() { pass.is_dir(e.path()) } else { t.is_dir() });
+    let is_dir = |e: &crate::files::DirEntry| e.file_type().is_ok_and(|t| if t.is_symlink() { pass.is_dir(e.path()) } else { t.present_dir() });
     for account in accounts.filter_map(Result::ok).filter(|e| is_dir(e) && !pass.exists(e.path().join(OFF))) {
         let account_id = account.file_name().to_string_lossy().to_string();
         let Ok(dirs) = pass.read_dir(account.path()) else { continue };
@@ -1886,7 +1886,7 @@ pub fn calendars_stamp() -> u64 {
                     Ok(kind) if kind.is_symlink() => pass.metadata(&path),
                     _ => e.metadata(),
                 };
-                meta.ok().filter(|m| m.is_dir()).map(|m| (path, m.modified().ok()))
+                meta.ok().filter(|m| m.present_dir()).map(|m| (path, m.modified().ok()))
             })
             .collect();
         entries.sort();

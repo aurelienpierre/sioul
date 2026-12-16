@@ -122,7 +122,7 @@ pub fn stamps(paths: &[PathBuf]) -> Stamps {
 pub fn stamps_in(paths: &[PathBuf], pass: &crate::files::Pass) -> Stamps {
     fn into(path: &Path, meta: std::io::Result<crate::files::Metadata>, depth: usize, out: &mut Stamps, pass: &crate::files::Pass) {
         match meta {
-            Ok(meta) if meta.is_dir() => {
+            Ok(meta) if meta.present_dir() => {
                 if depth >= 4 {
                     return;
                 }

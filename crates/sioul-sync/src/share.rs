@@ -1907,7 +1907,7 @@ fn list_files_in(root: &Path, dir: &Path, skip: &[&str], out: &mut Vec<(String, 
             continue;
         }
         let path = entry.path();
-        let folder = entry.file_type().is_ok_and(|t| if t.is_symlink() { pass.is_dir(&path) } else { t.is_dir() });
+        let folder = entry.file_type().is_ok_and(|t| if t.is_symlink() { pass.is_dir(&path) } else { t.present_dir() });
         if folder {
             list_files_in(root, &path, skip, out, pass);
         } else if let Ok(relative) = path.strip_prefix(root) {

@@ -1068,7 +1068,7 @@ impl WindowHeld {
 
 /// Whether a window of this profile runs now: it holds its lock (`WindowHeld`).
 pub fn window_alive(path: &Path) -> bool {
-    crate::files::OpenOptions::new().write(true).open(path).is_ok_and(|file| matches!(file.try_lock_shared(), Err(std::fs::TryLockError::WouldBlock)))
+    crate::files::OpenOptions::new().write(true).open(path).is_ok_and(|file| matches!(file.try_lock_shared(), Err(crate::files::TryLockError::WouldBlock)))
 }
 
 /// Said once the window holding `path` lets it go (or it cannot be
