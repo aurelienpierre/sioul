@@ -3096,6 +3096,7 @@ mod tests {
             ("sioul-core/src/appointments.rs", "tasks' tags"),
             ("sioul-core/src/areas.rs", "tasks' categories for their areas"),
             ("sioul-core/src/viewdisplay.rs", "the categories ticked in a view's head, kept on this device: never a card's groups"),
+            ("sioul-app/src/viewdisplays.rs", "the same ticks, held for the window: never a card's groups"),
             ("sioul-core/src/calls_line.rs", "a phone's card: the groups offered a row, by name (`Book::names`), shown; who is in a group's row is read in calls.rs through the index (`calls::group_rows`)"),
             ("sioul-core/src/capabilities.rs", "what a task's server keeps"),
             ("sioul-core/src/capture.rs", "a task's tags, typed"),
