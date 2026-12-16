@@ -169,9 +169,19 @@ pub fn kept(what: &str) -> String {
 
 /// Whether the texts of the person's phones reach agents (`Consent::texts`,
 /// the texts' tools): the texts' row of Settings ▸ AI agents read at least.
-pub fn texts_open(config: &sioul_core::config::Config) -> bool {
+pub fn texts_open_in(config: &sioul_core::config::Config) -> bool {
     sioul_core::agents::Access::of(config).reach("texts").reads()
 }
+
+/// Whether the texts reach agents, as a consent read them (`Consent::texts`,
+/// the texts' row, `texts_open_in`): the one place that asks it for a
+/// text's address (`texts`, `search_texts`, `link`, `links`, `find`).
+pub fn texts_open(consent: &Consent) -> bool {
+    consent.texts
+}
+
+/// A text asked for by its address while texts are kept from agents (`texts_open`).
+pub const TEXTS_CLOSED: &str = "The texts of the person's phones are kept from agents unless the person opens them (Settings ▸ AI agents, “Texts”; [mcp] texts = true).";
 
 /// Whether the calls of the person's phones reach agents (`Consent::calls`,
 /// the calls' tools): their own switch on Settings ▸ AI agents

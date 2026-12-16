@@ -367,6 +367,10 @@ pub(super) fn known(world: &World, consent: &Consent, uri: &str) -> Result<Strin
         Kind::File | Kind::Other => Err(unknown()),
         Kind::Project if world.describe(&canonical).found && !consent.is_open(&links::id_of(&canonical)) => Err(access::closed_project(&links::id_of(&canonical))),
         Kind::Call if !consent.calls => Err(access::CALLS_CLOSED.to_string()),
+        // A text of a phone (`texts` and `search_texts` give their addresses): behind the texts'
+        // switch; its archive is sealed and read by `phone::text_named` where the tool can (`link`).
+        Kind::Text if !access::texts_open(consent) => Err(access::TEXTS_CLOSED.to_string()),
+        Kind::Text if sioul_core::links::id_of(&canonical).len() == 32 && sioul_core::links::id_of(&canonical).chars().all(|c| c.is_ascii_hexdigit()) => Ok(canonical),
         _ if world.describe(&canonical).found && !access::allows(consent, world, &canonical) => Err(access::kept(&format!("“{}”", shown()))),
         _ if world.describe(&canonical).found => Ok(canonical),
         _ => Err(unknown()),
@@ -1187,6 +1191,9 @@ pub fn link(s: &Session, args: &Args) -> Result<Answer, String> {
     if from == to {
         return Err("A thing is not tied to itself.".into());
     }
+    // A text: one the person's texts hold, of a conversation open to agents, named by whom it is with.
+    let name = |uri: &str| -> Result<String, String> { if sioul_core::links::kind_of(uri) == Kind::Text { super::phone::text_named(s, uri) } else { Ok(shown_title(s, &world, uri)) } };
+    let (from_name, to_name) = (name(&from)?, name(&to)?);
     // Its label and relation (`fields`, the standing rule of 12 December 2026), checked before anything is written.
     let asked = match super::fields::given(args)? {
         Some(given) => tie_asked(&loaded, &from, &to, &given)?,
@@ -1220,10 +1227,10 @@ pub fn link(s: &Session, args: &Args) -> Result<Answer, String> {
         }
     }
     files.retain(|f| f.before != f.after);
-    let text = s.say("link-made", &[("title", one_line(&shown_title(s, &world, &to)))]);
+    let text = s.say("link-made", &[("title", one_line(&to_name))]);
     // Said in the window with Undo, as every write of an agent's (R9 of the field audit, 12 December 2026).
     if !files.is_empty() {
-        let (from_title, to_title) = (one_line(&shown_title(s, &world, &from)), one_line(&shown_title(s, &world, &to)));
+        let (from_title, to_title) = (one_line(&from_name), one_line(&to_name));
         let line = if made { s.say("agent-tied", &[("from", from_title), ("to", to_title)]) } else { s.say("agent-tie-changed", &[("from", from_title), ("to", to_title)]) };
         super::items::say_in_window(line, files);
     }

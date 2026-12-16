@@ -548,6 +548,10 @@ fn is_rerouted(e: &io::Error) -> bool {
 /// its folder made on the disk for it, the store keeping folders in its
 /// lists alone.
 fn plain_write<T>(paths: &[&Path], write: impl FnOnce() -> io::Result<T>) -> io::Result<T> {
+    // Counted on the window's thread (docs/store.md, "Threads"): a write there is a freeze.
+    if let Some(target) = paths.last() {
+        super::window::note(super::window::Cost::Written, &super::window::plain_folder(target));
+    }
     if let Some(target) = paths.last() {
         let profile = Folders::of_profile();
         let inside = Root::ALL.iter().any(|root| target.starts_with(normal(profile.of(*root)))) || mounted().iter().any(|store| Root::ALL.iter().any(|root| target.starts_with(normal(store.profile().of(*root)))));
@@ -1298,13 +1302,19 @@ fn sealed_permissions() -> std::fs::Permissions {
 pub fn metadata<P: AsRef<Path>>(path: P) -> io::Result<Metadata> {
     let path = path.as_ref();
     again(path, |routed| match routed {
-        Route::Plain(p) => std::fs::metadata(p).map(|m| Metadata(Meta::Plain(m))),
+        Route::Plain(p) => {
+            super::window::note(super::window::Cost::Stat, &super::window::plain_folder(&p));
+            std::fs::metadata(p).map(|m| Metadata(Meta::Plain(m)))
+        }
         Route::Sealed(store, logical) => match settle_then(&store, &logical).stat(&logical).map_err(io_error)? {
             Some(entry) => Ok(Metadata(Meta::Sealed { len: entry.size, written_ms: entry.written_ms, dir: false, generation: entry.generation })),
             None if dir_exists(&store, &logical) => Ok(Metadata(Meta::Sealed { len: 0, written_ms: store.folder_changed_ms(&logical), dir: true, generation: 0 })),
             None => Err(not_found(path)),
         },
-        Route::Top(_, top) => std::fs::metadata(top).map(|m| Metadata(Meta::Plain(m))),
+        Route::Top(_, top) => {
+            super::window::note(super::window::Cost::Stat, &super::window::plain_folder(&top));
+            std::fs::metadata(top).map(|m| Metadata(Meta::Plain(m)))
+        }
         Route::Closed => Err(closed()),
     })
 }
@@ -1313,7 +1323,10 @@ pub fn metadata<P: AsRef<Path>>(path: P) -> io::Result<Metadata> {
 pub fn symlink_metadata<P: AsRef<Path>>(path: P) -> io::Result<Metadata> {
     let path = path.as_ref();
     again(path, |routed| match routed {
-        Route::Plain(p) => std::fs::symlink_metadata(p).map(|m| Metadata(Meta::Plain(m))),
+        Route::Plain(p) => {
+            super::window::note(super::window::Cost::Stat, &super::window::plain_folder(&p));
+            std::fs::symlink_metadata(p).map(|m| Metadata(Meta::Plain(m)))
+        }
         _ => metadata(path),
     })
 }
@@ -1483,7 +1496,10 @@ pub fn read_dir<P: AsRef<Path>>(path: P) -> io::Result<ReadDir> {
     let path = path.as_ref();
     let written: Arc<Path> = Arc::from(path);
     let (store, logical, real) = match route(path) {
-        Route::Plain(p) => return std::fs::read_dir(p).map(|r| ReadDir(ReadDirInner::Plain(r, written))),
+        Route::Plain(p) => {
+            super::window::note(super::window::Cost::Stat, &p.display().to_string());
+            return std::fs::read_dir(p).map(|r| ReadDir(ReadDirInner::Plain(r, written)));
+        }
         Route::Closed => return Err(closed()),
         Route::Sealed(store, logical) => {
             if !dir_exists(&store, &logical) {

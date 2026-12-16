@@ -413,6 +413,10 @@ fn message_lines(m: &sioul_core::texts::Message, title: &str) -> Vec<String> {
     if let Some(said) = &m.said {
         head.push_str(&format!(" · {}", said.text));
     }
+    // Its address, for `link` and `links` (a text written here and not filed yet has none).
+    if !m.address.is_empty() {
+        head.push_str(&format!("  <{}>", m.address));
+    }
     let mut lines = vec![one_line(&head)];
     let words = m.body.split_whitespace().collect::<Vec<_>>().join(" ");
     if !words.is_empty() {
@@ -523,6 +527,69 @@ pub fn search_texts(s: &Session, args: &Args) -> Result<Answer, String> {
     let mut text = if lines.is_empty() { vec![format!("No text holds “{}”.", one_line(&query))] } else { super::read::framed("The texts found, as their people wrote them,", &lines.join("\n")) };
     text.extend(access::left_out(shelf.kept));
     Ok(Answer { text: text.join("\n"), data: json!({ "found": found, "kept_from_agents": shelf.kept }) })
+}
+
+// ---------------------------------------------------------------- a text as an object
+
+/// Whom a text is with, as the texts' tools name a conversation: the address
+/// books' names, else the numbers as the person writes them.
+fn whom(s: &Session, loaded: &Loaded, with: &[String]) -> String {
+    let region = sioul_core::reach::region(&s.config);
+    with.iter().map(|k| known_name(s, loaded, k).unwrap_or_else(|| calls::shown_number(k, region))).collect::<Vec<_>>().join(", ")
+}
+
+/// A text of the person's phones by its address (`sioul:text/…`, as `texts`
+/// and `search_texts` give it; docs/texts.md, "A text is an object"), for
+/// `link`: whom it is with. A text this computer does not hold is refused,
+/// and one of a conversation kept from agents as the tools leave it out.
+pub(super) fn text_named(s: &Session, uri: &str) -> Result<String, String> {
+    let seal = sealer()?;
+    let shelf = Shelf::read(s, &seal);
+    let id = links::id_of(uri);
+    match shelf.texts.iter().rev().find(|t| !t.print.is_empty() && !id.is_empty() && t.print.starts_with(&id)) {
+        Some(t) => Ok(whom(s, &shelf.loaded, &t.with)),
+        None if shelf.kept > 0 => Err(access::kept("This text, if it is one,")),
+        None => Err(format!("No text at “{}”: `texts` and `search_texts` give their addresses.", one_line(uri))),
+    }
+}
+
+/// The texts the tie index names for agents (`ties::TextSource`), so that
+/// `links` follows a text and names it: those `tied` names (what the things'
+/// ties point at, and the address asked), of conversations open to agents,
+/// by whom each is with and its first words, masked as the texts' tools mask
+/// them. None while the texts cannot be opened here.
+pub(super) fn tie_sources(s: &Session, tied: &BTreeSet<String>) -> Vec<sioul_core::ties::TextSource> {
+    if tied.is_empty() {
+        return Vec::new();
+    }
+    let Ok(seal) = sealer() else { return Vec::new() };
+    let shelf = Shelf::read(s, &seal);
+    shelf
+        .texts
+        .iter()
+        .filter(|t| tied.contains(&t.address()))
+        .map(|t| sioul_core::ties::TextSource { address: t.address(), title: whom(s, &shelf.loaded, &t.with), detail: t.body.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(80).collect(), when: t.time().div_euclid(1000) })
+        .collect()
+}
+
+/// The texts holding every word of `query`, for `find` (kind "text", or
+/// any): in their words as agents are given them (masked: a code is never
+/// found by its digits), a medium's name, or their people's names or
+/// numbers; the newest written first, `limit` at most. Each as `find` gives
+/// a thing: {uri, kind, title, detail, how, when, found}.
+pub(super) fn find_texts(s: &Session, query: &str, limit: usize) -> Result<Vec<serde_json::Value>, String> {
+    let seal = sealer()?;
+    let shelf = Shelf::read(s, &seal);
+    let now = sioul_core::zone::now();
+    let name_of = |key: &str| known_name(s, &shelf.loaded, key);
+    let media_here = |_: &str| false;
+    let v = viewer(s, &now, &name_of, &media_here);
+    let found = sioul_core::texts::search(query, &shelf.texts, &shelf.requests, &shelf.outcomes, &v, limit);
+    Ok(found
+        .into_iter()
+        .filter(|f| !f.message.address.is_empty())
+        .map(|f| json!({ "uri": f.message.address, "kind": "text", "title": f.title, "detail": one_line(&f.message.body.chars().take(80).collect::<String>()), "how": "", "when": f.message.when, "found": true }))
+        .collect())
 }
 
 pub fn draft_text(s: &Session, args: &Args) -> Result<Answer, String> {

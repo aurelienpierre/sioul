@@ -112,6 +112,7 @@ fn main() {
         "qml/HadAt.qml",
         "qml/DatedCard.qml",
         "qml/CallCard.qml",
+        "qml/TextCard.qml",
         "qml/LetterDatesForm.qml",
         "qml/TimeDrag.qml",
         "qml/Clock.qml",

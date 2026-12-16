@@ -249,6 +249,7 @@ sioul-app/src/texts.rs	write_flushed	1	crate::files::rename(&beside, path)
 sioul-app/src/texts.rs	fetch_media	1	crate::files::remove_file(&incoming)
 sioul-app/src/texts.rs	fetch_media	1	write_whole(&media_path(&hash), &seal.seal_bytes(&bytes))
 sioul-app/src/texts.rs	open_media	1	write_whole(&target, &plain)
+sioul-app/src/texts.rs	open_media	1	crate::files::rename(&fresh, &target)
 sioul-app/src/texts.rs	measure_clock	1	write_whole(&Clock::path(), text.as_bytes())
 sioul-app/src/texts.rs	forget_hidden_media	1	crate::files::remove_file(media_path(hash))
 sioul-app/src/texts.rs	send_mms	2	write_whole(&source, bytes)
@@ -265,8 +266,8 @@ sioul-app/src/texts.rs	call	1	crate::files::remove_dir_all(opened_folder())
 # sioul-app/src/topics.rs: the topics started on day one, kept for the Porch's card that names them once (state): no item.
 sioul-app/src/topics.rs	day_one_by_itself	1	sioul_core::filelock::replace(&card_path(), text.as_bytes())
 
-# sioul-app/src/work.rs: the work page's own state: no item.
-sioul-app/src/work.rs	save	1	crate::files::write(&path, text)
+# sioul-app/src/work.rs: how the pages were left (state), written by the view's writer (viewstate.rs): no item.
+sioul-app/src/work.rs	save_to	1	crate::files::write(path, text)
 
 # sioul-cli/src/mcp/log.rs: the agents' log: no item.
 sioul-cli/src/mcp/log.rs	open	1	crate::files::OpenOptions::new()
@@ -1058,11 +1059,11 @@ sioul-sync/src/remote.rs	round	1	crate::files::remove_file(&temporary)
 sioul-sync/src/remote.rs	begin_as	1	crate::files::remove_dir_all(cache_of(memory))
 sioul-sync/src/remote.rs	blobs_looked	1	crate::files::remove_file(&path)
 sioul-sync/src/remote.rs	fetch_wanted_into_copy	1	crate::files::remove_file(temporary)
-sioul-sync/src/remote.rs	fetch_wanted_into_copy	1	crate::files::remove_file(&temporary)
 sioul-sync/src/remote.rs	place_fetched	1	crate::files::rename(temporary, folder.join(relative))
 sioul-sync/src/remote.rs	save	1	crate::share::write_atomically(&lane.memory(memory), format!("# Sioul: this device's files sent to the sharing folder's server beside the sync app (docs/database.md). Never shared.\n{text}").as_bytes())
 sioul-sync/src/remote.rs	place_urgent	1	crate::files::remove_file(&target)
 sioul-sync/src/remote.rs	place_urgent	1	crate::share::write_atomically(&target, &bytes)
+sioul-sync/src/remote.rs	fetch_one	1	crate::files::remove_file(&temporary)
 
 # sioul-sync/src/hostclock.rs: the servers that asked this device to wait or refused its password (state, its own): no item.
 sioul-sync/src/hostclock.rs	save	1	crate::files::remove_file(&path)

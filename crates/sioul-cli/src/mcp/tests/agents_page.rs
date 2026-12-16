@@ -151,13 +151,13 @@ fn the_instructions_say_the_page_as_it_is() {
     for said in ["[code hidden]", "[link hidden]", "kept from you: texts", "no message is deleted for good from the trash", "the phones' calls kept from you", "their own health kept from you", "nothing here sends mail but what the person opened", "no rule turned on, no automatic reply, no unsubscription by you", "a meeting with others is never written", "Settings ▸ AI agents", "no tool changes it"] {
         assert!(usual.contains(said), "{said}: {usual}");
     }
-    assert!(!usual.contains("sioul:call/") && usual.chars().count() <= 3_600, "{} characters", usual.chars().count());
+    assert!(!usual.contains("sioul:call/") && !usual.contains("sioul:text/") && usual.chars().count() <= 3_600, "{} characters", usual.chars().count());
     let path = with(
         "open",
         &[("mcp.show_codes", "true"), ("mcp.show_numbers", "true"), ("mcp.purge_trash", "true"), ("mcp.calls", "true"), ("mcp.texts", "true"), ("mcp.reach.mail", "\"read\""), ("mcp.reach.money", "\"off\""), ("mcp.reach.notes", "\"off\""), ("mcp.rules_on", "true")],
     );
     let open = instructions(&mut Server::new(&path, "en"));
-    for said in ["given as written", "given whole", "may be deleted for good, only when the person asks", "the phones' calls given", "sioul:call/", "read only, mail and drafts", "kept from you, notes, budgets and payments", "special permissions given, each only when the person asks: turning rules on", "nothing here sends mail but what the person opened", "a meeting with others is never written"] {
+    for said in ["given as written", "given whole", "may be deleted for good, only when the person asks", "the phones' calls given", "sioul:call/", "sioul:text/", "read only, mail and drafts", "kept from you, notes, budgets and payments", "special permissions given, each only when the person asks: turning rules on", "nothing here sends mail but what the person opened", "a meeting with others is never written"] {
         assert!(open.contains(said), "{said}: {open}");
     }
     assert!(!open.contains("[code hidden]") && !open.contains("[link hidden]"), "{open}");

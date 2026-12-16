@@ -8039,6 +8039,8 @@ pub fn exchange(sharing: &Sharing, stores: &[Store], now_ms: i64) -> Result<Outc
     // Sealed files the others' changes name: not here yet (their content's hash and size), or here.
     let mut wanted: BTreeMap<String, (String, u64)> = BTreeMap::new();
     let mut there: BTreeSet<String> = BTreeSet::new();
+    // The sealed files asked of the server so far (`blobs::Wanted`), read once when a content missing a day is said (`missing_said`).
+    let mut asked: Option<crate::blobs::Wanted> = None;
     // The others' changes to notes and papers this exchange may write, noted
     // in the journal on the disk before the first is written, all at once
     // (one write to the disk however many: a device joining receives
@@ -8083,7 +8085,10 @@ pub fn exchange(sharing: &Sharing, stores: &[Store], now_ms: i64) -> Result<Outc
             }
             continue;
         };
-        if wrote_one && writing_since.elapsed() >= writing_for && !of_the_doses(store) && !of_medicines(store) && !sent_again.contains(file.as_str()) {
+        let out_of_time = wrote_one && writing_since.elapsed() >= writing_for && !of_the_doses(store) && !of_medicines(store) && !sent_again.contains(file.as_str());
+        // A note or paper left for the next exchange is still asked for below
+        // (its sealed file fetched meanwhile where Sioul keeps the folder itself).
+        if out_of_time && !matches!(store.shape, Shape::Files) {
             *outcome.waits.entry("time".into()).or_default() += 1;
             continue;
         }
@@ -8094,7 +8099,7 @@ pub fn exchange(sharing: &Sharing, stores: &[Store], now_ms: i64) -> Result<Outc
             // A device that learns keeps the table it trained: another
             // device's record of it is noted, for the sweeps, never written
             // over it (`Tables::learner`).
-            if tables.learner && table_key(key) {
+            if !out_of_time && tables.learner && table_key(key) {
                 settled.insert(key.clone());
                 memory.sealed.missing.remove(key);
                 memory.sealed.failing.remove(key);
@@ -8111,14 +8116,16 @@ pub fn exchange(sharing: &Sharing, stores: &[Store], now_ms: i64) -> Result<Outc
             // folder as unknown and waited, and one pressed on two devices came
             // back at every exchange, the whole folder hashed each time.
             let never = never_travels(store, file) || (value.is_none() && memory.never_takes.contains(key));
-            if never && value.is_none() && reads(store) && !hurried() {
+            if !out_of_time && never && value.is_none() && reads(store) && !hurried() {
                 settled.insert(key.clone());
                 memory.sealed.missing.remove(key);
                 memory.sealed.failing.remove(key);
                 left_where_it_is.push(file.clone());
                 continue;
             }
-            let why = if !reads(store) {
+            let why = if out_of_time {
+                "time"
+            } else if !reads(store) {
                 "not-read"
             } else if hurried() {
                 "hurried"
@@ -8137,7 +8144,13 @@ pub fn exchange(sharing: &Sharing, stores: &[Store], now_ms: i64) -> Result<Outc
                 // window writes them as soon as it opens, offline too (review of
                 // 18 October 2026, L-2). Never for a folder that never travels:
                 // its content would never be written (the third review, C3).
+                // Those left for the next exchange by the time it writes in
+                // (`THEIRS_TIME`) too: until 15 December 2026 their contents
+                // were asked for only once an exchange reached them. Never a
+                // table this device trains itself (`Tables::learner`): it
+                // never writes another's.
                 if !never
+                    && !(tables.learner && table_key(key))
                     && keeps_itself(sharing)
                     && let Some(reference) = value.as_deref().and_then(|v| serde_json::from_str::<Reference>(v).ok())
                 {
@@ -8228,8 +8241,10 @@ pub fn exchange(sharing: &Sharing, stores: &[Store], now_ms: i64) -> Result<Outc
                 // folder's server (`remote::fetch_wanted`), and is written then; said after a day.
                 Err(crate::blobs::Fault::Missing) => {
                     *outcome.waits.entry("no-blob".into()).or_default() += 1;
-                    if now_ms - *memory.sealed.missing.entry(key.clone()).or_insert(now_ms) > DAY {
-                        outcome.problems.push(format!("share-missing:{file}"));
+                    if now_ms - *memory.sealed.missing.entry(key.clone()).or_insert(now_ms) > DAY
+                        && let Some(said) = missing_said(sharing, &mut asked, &blob, file)
+                    {
+                        outcome.problems.push(said);
                     }
                 }
                 Err(crate::blobs::Fault::Broken) => outcome.problems.push(format!("share-damaged:{file}")),
@@ -9308,6 +9323,24 @@ fn note_wanted(sharing: &Sharing, memory: &Memory, missing: &BTreeMap<String, (S
             wanted.blobs.entry(name.clone()).or_insert_with(|| crate::blobs::Want { hash: hash.clone(), size: *size, since: now_ms / 1000, ..Default::default() });
         }
     });
+}
+
+/// A note's or paper's content missing a day after its change came, said
+/// (`share-missing:<file>`), or not. Beside a sync app, it has not brought
+/// it: said so. Sioul keeping the folder itself (no sync app), said only
+/// once it was asked of the server and did not come whole
+/// (`share-missing-server:<file>`: the device that changed it has not sent
+/// it, or it came damaged); one not asked yet is on its way, the fetch
+/// taking the longest waited for first (`remote::fetch_wanted_into_copy`),
+/// and nothing is said while it catches up. Until 15 December 2026 the
+/// connector's mode said the sync app's words, on a phone with none, for
+/// files a backlog had not reached yet. `asked`: the wants, read once.
+fn missing_said(sharing: &Sharing, asked: &mut Option<crate::blobs::Wanted>, blob: &str, file: &str) -> Option<String> {
+    if !keeps_itself(sharing) {
+        return Some(format!("share-missing:{file}"));
+    }
+    let asked = asked.get_or_insert_with(|| crate::blobs::Wanted::load(sharing.memory));
+    asked.blobs.get(blob).is_some_and(|want| want.tries > 0).then(|| format!("share-missing-server:{file}"))
 }
 
 /// What came of another device's change to a file sealed apart.

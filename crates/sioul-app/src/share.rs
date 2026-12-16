@@ -967,6 +967,8 @@ fn problem_text(code: &str) -> String {
         Some(("share-damaged", name)) => say("share-damaged", &[("file", file(name))]),
         Some(("share-too-big", name)) => say("share-too-big", &[("file", file(name))]),
         Some(("share-missing", name)) => say("share-missing", &[("file", file(name))]),
+        // Sioul keeping the folder itself: asked of the server in vain, no sync app to blame.
+        Some(("share-missing-server", name)) => say("share-missing-server", &[("file", file(name))]),
         Some(("share-no-room", name)) => say("share-no-room", &[("file", file(name))]),
         Some(("share-name-clash", name)) => say("share-name-clash", &[("file", file(name))]),
         Some(("share-refused", name)) => say("share-refused", &[("file", file(name))]),
@@ -2868,10 +2870,9 @@ pub(crate) fn exchange_here_within(fetch_first: bool, busy_most: Option<std::tim
         // On a phone, each quick exchange said in its log (adb logcat -s sioul), counts and codes
         // only: how often a background step or an alarm found nothing new (docs/android.md, "Its cost").
         if cfg!(target_os = "android") {
-            let codes: Vec<&str> = outcome.problems.iter().map(|p| p.split(':').next().unwrap_or_default()).collect();
             match outcome.quiet {
                 true => eprintln!("sioul: sharing: nothing new, nothing read"),
-                false => eprintln!("sioul: sharing: {} sent, {} received, {} waiting{}{}{}", outcome.sent, outcome.received, outcome.pending, waits_said(&outcome.waits), if codes.is_empty() { "" } else { "; " }, codes.join("; ")),
+                false => eprintln!("sioul: sharing: {} sent, {} received, {} waiting{}{}", outcome.sent, outcome.received, outcome.pending, waits_said(&outcome.waits), codes_said(&outcome.problems)),
             }
         }
         // Inside a reminder's own session, the sync app is asked once it is down (`devices::receiver`).
@@ -3088,9 +3089,8 @@ fn exchange_now(qt: &QtThread, shared: &Arc<Shared>) {
         // On a phone nobody reads the status line: what each exchange did goes to its
         // log (adb logcat), counts and problems only, never what was exchanged.
         if cfg!(target_os = "android") {
-            // Codes alone: a note's name is what was exchanged.
-            let codes: Vec<&str> = problems.iter().map(|p| p.split(':').next().unwrap_or_default()).collect();
-            eprintln!("sioul: sharing: {sent} sent, {received} received, {pending} waiting{waits}{}{}", if codes.is_empty() { "" } else { "; " }, codes.join("; "));
+            // Codes alone, each counted once: a note's name is what was exchanged.
+            eprintln!("sioul: sharing: {sent} sent, {received} received, {pending} waiting{waits}{}", codes_said(&problems));
         }
         // A part met in a newer form than this Sioul reads: said once in the
         // status line, calmly, the first time this Sioul meets it (Settings
@@ -3103,7 +3103,7 @@ fn exchange_now(qt: &QtThread, shared: &Arc<Shared>) {
         if !readable && stores.iter().any(|s| matches!(s.shape, share::Shape::Files)) {
             said.push("share-files-unreadable".into());
         }
-        said.dedup();
+        once_each(&mut said);
         remember(&said, now.as_second());
         if let Ok(mut last) = LAST.lock() {
             *last = Some((now.as_second(), said));
@@ -3135,6 +3135,28 @@ fn exchange_now(qt: &QtThread, shared: &Arc<Shared>) {
 }
 
 // ---------------------------------------------------------------- shared as soon as it is saved
+
+/// The problems of an exchange for a phone's log: each code once, with how
+/// many files said it ("; problems: share-missing-server 16"), never a
+/// file's name; "" when none. Until 15 December 2026 each problem's code was
+/// written in turn, sixteen « share-missing » joined in one line.
+fn codes_said(problems: &[String]) -> String {
+    let mut counted: std::collections::BTreeMap<&str, usize> = std::collections::BTreeMap::new();
+    for problem in problems {
+        *counted.entry(problem.split(':').next().unwrap_or_default()).or_default() += 1;
+    }
+    if counted.is_empty() {
+        return String::new();
+    }
+    format!("; problems: {}", counted.iter().map(|(code, n)| format!("{code} {n}")).collect::<Vec<_>>().join(", "))
+}
+
+/// The same problem said once, where it came first: one notice per file at
+/// most, whatever path said it twice (`dedup` left those not side by side).
+fn once_each(said: &mut Vec<String>) {
+    let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
+    said.retain(|problem| seen.insert(problem.clone()));
+}
 
 /// Why notes and papers received wait, for the log: " (unknown 2, backoff 1)", "" when none.
 fn waits_said(waits: &std::collections::BTreeMap<String, usize>) -> String {
@@ -3610,11 +3632,14 @@ fn mirror_step_for(folder: &Path, own: &str, whole: bool, urgent: bool) {
     // On a phone, its log (adb logcat): counts and a code, never a name nor
     // an address; what the listings read, in bytes, so that a night's mobile
     // data says where it went (review of 17 October 2026, M4).
-    // A step that only looked (a few kilobytes) is not said at each minute;
-    // the bytes are those read, the server's compression undone.
-    if cfg!(target_os = "android") && (stepped.fetched + stepped.sent > 0 || stepped.listed_bytes >= 64 << 10 || stepped.problem.is_some()) {
+    // A step that only listed a little (a few kilobytes) is not said at each
+    // minute; one that found the folder unchanged (its ETag, a few hundred
+    // bytes) says « listed: unchanged », so that the log shows the listings
+    // left out. The bytes are those read, the server's compression undone.
+    if cfg!(target_os = "android") && (stepped.fetched + stepped.sent > 0 || stepped.listed_bytes >= 64 << 10 || stepped.problem.is_some() || stepped.unchanged) {
         let code = stepped.problem.as_deref().map(|p| format!("; {}", p.split(':').next().unwrap_or_default())).unwrap_or_default();
-        eprintln!("sioul: sharing: {} fetched ({} bytes), {} sent by Sioul itself; listed {} ({} bytes read){code}", stepped.fetched, stepped.bytes, stepped.sent, stepped.listed, stepped.listed_bytes);
+        let listed = if stepped.unchanged { format!("listed: unchanged ({} bytes read)", stepped.listed_bytes) } else { format!("listed {} ({} bytes read)", stepped.listed, stepped.listed_bytes) };
+        eprintln!("sioul: sharing: {} fetched ({} bytes), {} sent by Sioul itself; {listed}{code}", stepped.fetched, stepped.bytes, stepped.sent);
     }
 }
 
@@ -3641,7 +3666,8 @@ fn mirror_sealed(folder: &Path, own: &str, key: &[u8; 32]) -> usize {
     if cfg!(target_os = "android") && (pulled.fetched + pulled.held + pulled.paced + pulled.let_go > 0 || pulled.listed_bytes > 0 || pulled.problem.is_some()) {
         let code = pulled.problem.as_deref().map(|p| format!("; {}", p.split(':').next().unwrap_or_default())).unwrap_or_default();
         let failed = if pulled.listing_failed { "; blobs listing failed" } else { "" };
-        eprintln!("sioul: sharing: sealed files: {} fetched ({} bytes), {} did not open whole, {} left for later on this connection; listed {} ({} bytes read); let go of {} ({} bytes){failed}{code}", pulled.fetched, pulled.bytes, pulled.held, pulled.paced, pulled.listed, pulled.listed_bytes, pulled.let_go, pulled.freed);
+        // How many still wait: a backlog coming down tells itself from the same files fetched again.
+        eprintln!("sioul: sharing: sealed files: {} fetched ({} bytes), {} still waited for, {} did not open whole, {} left for later on this connection; listed {} ({} bytes read); let go of {} ({} bytes){failed}{code}", pulled.fetched, pulled.bytes, pulled.still, pulled.held, pulled.paced, pulled.listed, pulled.listed_bytes, pulled.let_go, pulled.freed);
     }
     pulled.fetched
 }
@@ -4807,6 +4833,30 @@ mod tests {
         assert_eq!(waits_said(&std::collections::BTreeMap::new()), "");
         let waits: std::collections::BTreeMap<String, usize> = [("no-blob".to_string(), 2), ("backoff".to_string(), 1)].into();
         assert_eq!(waits_said(&waits), " (backoff 1, no-blob 2)");
+    }
+
+    /// 15 December 2026: a phone's log said sixteen « share-missing » joined
+    /// in one line. Each code once, counted, never a file's name; and a
+    /// problem said twice is one notice.
+    #[test]
+    fn the_log_counts_each_problem_once_and_a_file_is_said_once() {
+        assert_eq!(codes_said(&[]), "");
+        let problems: Vec<String> = (0..16).map(|n| format!("share-missing-server:files/notes/n{n}.md")).chain(["share-damaged:files/notes/x.md".to_string()]).collect();
+        let line = codes_said(&problems);
+        assert_eq!(line, "; problems: share-damaged 1, share-missing-server 16");
+        assert!(!line.contains("files/"), "never a name: {line}");
+        let mut said = vec!["share-missing-server:files/notes/a.md".to_string(), "share-damaged:files/notes/b.md".to_string(), "share-missing-server:files/notes/a.md".to_string()];
+        once_each(&mut said);
+        assert_eq!(said, vec!["share-missing-server:files/notes/a.md".to_string(), "share-damaged:files/notes/b.md".to_string()]);
+    }
+
+    /// The connector's words for a content missing: Sioul asks the server
+    /// again by itself, and no sync app is spoken of (none carries the folder).
+    #[test]
+    fn a_content_missing_in_the_connectors_mode_speaks_of_the_server() {
+        let said = problem_text("share-missing-server:files/notes/a.md");
+        assert!(!said.is_empty() && !said.starts_with("share-missing-server"), "in words: {said}");
+        assert_ne!(said, problem_text("share-missing:files/notes/a.md"));
     }
 
     /// A dose's alarm (`health::alarm_decide`) asks for the others' news

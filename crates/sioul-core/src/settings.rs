@@ -1655,7 +1655,8 @@ pub fn apply(config_path: &Path, config: &Config, key: &str, value: &SettingValu
                 return Err(format!("{name}: not a time zone"));
             }
             set_value(config_path, key, &SettingValue::Text(name.to_string()))?;
-            crate::zone::forget();
+            // Shown at once by this thread's keeper of the zone (the window's), read again off it.
+            crate::zone::written(name);
             Ok(())
         }
         // Secrets go to the keyring (the window's to do), never into the configuration.
