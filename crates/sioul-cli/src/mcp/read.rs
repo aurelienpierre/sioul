@@ -652,18 +652,19 @@ impl Desk {
         let now = sioul_core::zone::now();
         let today = Today::load(&Today::default_path(), now.date());
         let sessions = timelog::sessions();
-        let spent = timelog::spent(&sessions, 0, i64::MAX);
+        let spent = timelog::spent_now(&sessions, &loaded.tasks);
         let stopped = sessions.iter().filter(|x| !x.note.is_empty()).map(|x| (x.task.clone(), x.note.clone())).collect();
         let overrides = sioul_core::quiet::Overrides::load(&sioul_core::quiet::Overrides::default_path());
         let situation = sioul_core::quiet::Situation::now(&s.config, &overrides, &sioul_core::quiet::Blocks::read_now_with(&now, &s.config.for_you), &now, &s.tr, &loaded.projects, &sioul_core::opening::Cards::of(&loaded.contacts));
         let (mut settings, reach, read) = crate::tasks::settings_read(s, today.weather, &situation, &loaded.projects, &loaded.tasks);
         // As the window plans: what your record says of a day (docs/capacity.md), a block counted as its task.
         let own = |from: i64, to: i64| sioul_core::blocks::without_blocks(sioul_core::agenda::occurrences(from, to), &loaded.tasks);
-        settings.capacity = sioul_core::capacity::gather(&loaded.tasks, &sessions, &settings, &s.config.planning, &own, &now).planning;
+        settings.capacity = sioul_core::capacity::gather(&loaded.tasks, &sessions, &sioul_core::background::stretches_of(&loaded.tasks, now.timestamp().as_second()), &settings, &s.config.planning, &own, &now).planning;
         // As the window plans: a task that prepares an appointment gone waits for a date (`pairs`).
         settings.appointments = Some(sioul_core::pairs::appointments_here(&loaded.events, now.time_zone()));
         // As the window plans: today's order as first planned, in a steady plan (docs/tasks.md).
         settings.kept = today.kept_for(&s.config.planning);
+        settings.later = today.later.clone();
         let plan = plan::plan(&loaded.tasks, now.date(), &settings, &spent, &today.aside);
         let filter = Filter { quiet: situation.quiet_tasks(), ..Filter::default() };
         let seen: Vec<sioul_core::agenda::EventRef> = loaded.events.iter().filter(|e| consent.allows(&links::event_uri(&e.uid))).cloned().collect();
@@ -878,6 +879,11 @@ pub fn list_tasks(s: &Session, args: &Args) -> Result<Answer, String> {
     let wanted = args.text("view")?.unwrap_or_else(|| "list".into());
     let query = args.text("query")?.unwrap_or_default();
     let done = args.flag("done")?;
+    // Whose tasks (decided on 15 December 2026): the person's by default, everyone's only when asked.
+    // A query looks tasks up by their words, as the window's Search does: every task, whoever it is
+    // assigned to, unless `assigned` narrows it; the person filter is for a list, never for a lookup
+    // (CI of light-cards, 15 December 2026: a task assigned to others was no longer found by its title).
+    let assigned = args.text("assigned")?.map(|a| a.trim().to_string()).filter(|a| !a.is_empty()).unwrap_or_else(|| if query.trim().is_empty() { "me".into() } else { "anyone".into() });
     // "case", the word before the one name, reads as "project".
     let by = args.text("by")?.map(|by| if by == "case" { "project".to_string() } else { by }).unwrap_or_else(|| "project".into());
     if !matches!(by.as_str(), "project" | "list" | "deadline") {
@@ -893,7 +899,7 @@ pub fn list_tasks(s: &Session, args: &Args) -> Result<Answer, String> {
     Ok(match wanted.as_str() {
         "now" => tasks_now(s, &desk),
         "today" => tasks_today(s, &desk),
-        _ => tasks_list(s, &desk, &by, done, &query),
+        _ => tasks_list_of(s, &desk, &by, done, &query, &assigned),
     })
 }
 
@@ -951,6 +957,10 @@ fn tasks_now(s: &Session, desk: &Desk) -> Answer {
             data[field] = Value::Null;
         }
     }
+    // Today's own choices, as Put off… made them (`put_off`): put back for later today, and put
+    // off until tomorrow; those open to agents only.
+    data["later"] = json!(desk.today.later.iter().filter(|uid| desk.allows(uid)).collect::<Vec<_>>());
+    data["aside"] = json!(desk.today.aside.iter().filter(|uid| desk.allows(uid)).collect::<Vec<_>>());
     data["kept_from_agents"] = json!(closed);
     Answer { text: rows(&lines), data }
 }
@@ -1038,11 +1048,30 @@ pub(super) fn tasks_today(s: &Session, desk: &Desk) -> Answer {
 }
 
 pub(super) fn tasks_list(s: &Session, desk: &Desk, by: &str, done: bool, query: &str) -> Answer {
+    tasks_list_of(s, desk, by, done, query, "anyone")
+}
+
+/// The person filter of list_tasks' `assigned` (decided on 15 December 2026, as the
+/// Tasks page's): "me" the person's own (assigned to them, or to nobody in a list of
+/// theirs), "anyone" every task whoever it is assigned to, "others" those given to others
+/// alone (« Everyone but me »), else someone's address or card.
+pub(super) fn assigned_filter(assigned: &str) -> Filter {
+    match assigned {
+        "me" => Filter::default(),
+        "anyone" | "everyone" | "*" => Filter { assignee: sioul_core::taskview::ANYONE.into(), others: sioul_core::taskview::Others::Too, ..Filter::default() },
+        // « Everyone but me » (16 December 2026): the tasks given to others alone, and their steps.
+        "others" => Filter { assignee: sioul_core::taskview::OTHERS.into(), ..Filter::default() },
+        who => Filter { assignee: who.trim().trim_start_matches("mailto:").to_lowercase(), ..Filter::default() },
+    }
+}
+
+pub(super) fn tasks_list_of(s: &Session, desk: &Desk, by: &str, done: bool, query: &str, assigned: &str) -> Answer {
     // The tasks as data whatever the hour (27 October 2026: in the evening,
-    // the window's quiet time hid the work tasks from agents too), those
-    // assigned to others alone included, as `assigned_to` says (14 December
-    // 2026: `now` and `today` follow the plan, which never takes them).
-    let every = Filter { others: sioul_core::taskview::Others::Too, ..Filter::default() };
+    // the window's quiet time hid the work tasks from agents too); whose, as
+    // `assigned` asks (`assigned_filter`): those not the person's are listed
+    // only for "anyone" or the person they are assigned to (14 December 2026:
+    // `now` and `today` follow the plan, which never takes them).
+    let every = assigned_filter(assigned);
     let mut view = taskview::list(&desk.context_with(s, &every), by, done, query, taskview::Fold::Open);
     // Tasks kept from agents, and a group that held only them: left out, counted.
     let mut closed = 0;
@@ -1414,7 +1443,7 @@ pub fn read_note(s: &Session, args: &Args) -> Result<Answer, String> {
     let wanted = args.needed("note")?;
     let path = notes::path_of(&wanted).unwrap_or_else(|| wanted.trim_start_matches('/').to_string());
     let loaded = Loaded::read(&s.config);
-    let vault = loaded.vault.as_ref().ok_or_else(|| s.tr.text("error-no-store", None))?;
+    let vault = loaded.vault.as_deref().ok_or_else(|| s.tr.text("error-no-store", None))?;
     let note = vault.note(&path).ok_or_else(|| s.say("note-not-found", &[("path", one_line(&path))]))?;
     let consent = access::of(s, &loaded);
     if !consent.allows_note(&note.path) {
@@ -1960,8 +1989,20 @@ pub fn links(s: &Session, args: &Args) -> Result<Answer, String> {
     let loaded = Loaded::read(&s.config);
     let consent = access::of(s, &loaded);
     let shield = Shield::of(&s.config);
-    // Every tie Sioul knows (the tie index), read in memory for this answer alone.
-    let built = sioul_core::ties::Built::of(&s.config, &loaded);
+    if links::kind_of(uri.trim()) == Kind::Text && !access::texts_open(&consent) {
+        return Err(access::TEXTS_CLOSED.to_string());
+    }
+    // Every tie Sioul knows (the tie index), read in memory for this answer alone; with the
+    // texts something is tied to (and the one asked), named, while texts reach agents.
+    let built = if access::texts_open(&consent) {
+        let mut tied: std::collections::BTreeSet<String> = loaded.world().edges().into_iter().flat_map(|e| [e.from, e.to]).filter(|a| links::kind_of(a) == Kind::Text).collect();
+        if links::kind_of(uri.trim()) == Kind::Text {
+            tied.insert(uri.trim().to_string());
+        }
+        sioul_core::ties::Built::of_with(&s.config, &loaded, super::phone::tie_sources(s, &tied))
+    } else {
+        sioul_core::ties::Built::of(&s.config, &loaded)
+    };
     let base = loaded.world();
     let rule = access::AgentRule { window: &built.gates, consent: &consent, world: &base };
     let world = loaded.world_with(&built.index, &rule);
@@ -2034,7 +2075,9 @@ pub fn find(s: &Session, args: &Args) -> Result<Answer, String> {
         // "case": the word before the one name.
         Some("project" | "case") => Some(Kind::Project),
         Some("site") => Some(Kind::Site),
-        Some(other) => return Err(format!("“kind” is task, event, mail, draft, note, contact, budget, project or site; not “{}”.", one_line(other))),
+        // A text of the person's phones (docs/texts.md, "A text is an object"): from their archive.
+        Some("text") => Some(Kind::Text),
+        Some(other) => return Err(format!("“kind” is task, event, mail, draft, note, contact, budget, project, site or text; not “{}”.", one_line(other))),
     };
     let limit = args.number("limit", 20, 1, 100)? as usize;
     let loaded = Loaded::read(&s.config);
@@ -2042,8 +2085,11 @@ pub fn find(s: &Session, args: &Args) -> Result<Answer, String> {
     // What is kept from agents is never found: taken out before the limit, never counted (a count would tell what their titles hold).
     let consent = access::of(s, &loaded);
     let world = loaded.world();
-    let open: Vec<links::Related> =
-        world.search(&query, kind, "", limit * 5 + 50).into_iter().filter(|r| consent.allows(&r.uri)).filter(|r| access::allows(&consent, &world, &r.uri)).take(limit).collect();
+    let open: Vec<links::Related> = if kind == Some(Kind::Text) {
+        Vec::new()
+    } else {
+        world.search(&query, kind, "", limit * 5 + 50).into_iter().filter(|r| consent.allows(&r.uri)).filter(|r| access::allows(&consent, &world, &r.uri)).take(limit).collect()
+    };
     let found = taskview::related_views(&s.tr, &open);
     // A message is found by the words of its subject as the agent sees it: a
     // code is not found again by its digits, nor hostile mail by its words.
@@ -2058,14 +2104,29 @@ pub fn find(s: &Session, args: &Args) -> Result<Answer, String> {
             format!("{}{detail}{when}  <{}>", field("title"), field("uri"))
         })
         .collect();
-    if lines.is_empty() {
+    // The texts of the person's phones, while they reach agents: their words are other people's,
+    // so their lines come framed, as the texts' tools give them.
+    let texts: Vec<Value> = if access::texts_open(&consent) && consent.outside && (kind.is_none() || kind == Some(Kind::Text)) { super::phone::find_texts(s, &query, limit).unwrap_or_default() } else { Vec::new() };
+    let text_lines: Vec<String> = texts
+        .iter()
+        .map(|r| {
+            let field = |name: &str| r[name].as_str().unwrap_or_default().to_string();
+            format!("{} · {} · {}  <{}>", field("title"), field("when"), field("detail"), field("uri"))
+        })
+        .collect();
+    if lines.is_empty() && text_lines.is_empty() {
         lines.push(s.say("mail-not-found", &[("query", query.clone())]));
+    }
+    let mut lines = vec![rows(&lines)].into_iter().filter(|l| !l.is_empty()).collect::<Vec<_>>();
+    if !text_lines.is_empty() {
+        lines.extend(super::read::framed("The texts found, as their people wrote them,", &text_lines.join("\n")));
     }
     if consent.closed_projects() > 0 || !consent.outside {
         lines.push("(What the person keeps from agents is not searched here.)".into());
     }
     lines.extend(access::health_doubt(&consent));
-    Ok(Answer { text: rows(&lines), data: json!({ "found": found }) })
+    let found: Vec<Value> = found.into_iter().chain(texts).collect();
+    Ok(Answer { text: lines.join("\n"), data: json!({ "found": found }) })
 }
 
 #[cfg(test)]

@@ -1,9 +1,8 @@
 # The basil repotted every month, and fed a week after: the week counts
 # from the day the turn was done, and its reminder comes then.
-# Today the delay never starts: both need a date done, which a turn does
-# not leave (the turn comes back open instead).
+# Before chores-model (TODO 15m) the delay never started: both needed a date
+# done, which a turn did not leave; the turn's trace gives it now.
 scenario: A wait with a delay after a turn: the delay counts from the turn done, and its reminder comes
-bug: 15m
 start: 2026-03-02 08:00
 
 task repot: Repot the basil

@@ -9,6 +9,15 @@
 // own actions, gone when none applies, the body taking its room. A card
 // opened from another says so at its top, "‹ Doctor", which goes back to it.
 // The head's words can be selected and copied (CopyText.qml).
+//
+// A card made light (`light`, the light cards of 15 December 2026: an
+// appointment's, a date asked's, a call's) keeps only its title in the head,
+// whole at the top and two lines at most once its body scrolls; its own
+// actions go to its top, beside "‹ Doctor"; when, where it comes from and its
+// state scroll with the body; and the links toolbar (ThingActions.qml: Add,
+// Link to…, Links, Delete) stays fixed at its bottom (`toolSource`).
+
+pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Controls.Basic
@@ -31,11 +40,24 @@ Panel {
     property string when: ""
     property string from: ""
     property string stateLine: ""
-    // The kind's body, under the head; the kind's actions, in the foot.
+    // The kind's body, under the head; the kind's actions, in the foot (at the top, `light`).
     default property alias body: bodyColumn.data
     property alias actions: actionsRow.data
+    // The light cards: the title alone fixed, the actions at the top, the toolbar at the bottom.
+    property bool light: false
+    // The thing the links toolbar acts on ({uri, kind, key, title}); null: no toolbar.
+    property var toolSource: null
+    // Delete offered on the toolbar; else greyed, `deleteWhy` saying why.
+    property bool deletable: false
+    property string deleteWhy: ""
+    // "‹ Doctor": the card it was opened from, on a computer.
+    readonly property bool backShown: frame.host.previous !== null && !frame.host.window.compact
+    // The body scrolled: the title on two lines at most.
+    readonly property bool scrolled: (scroll.contentItem as Flickable) !== null && (scroll.contentItem as Flickable).contentY > 2
 
     signal editAsked
+    // Delete pressed on the links toolbar: the kind deletes, with Undo.
+    signal deleteAsked
 
     // Named by its title: the card takes the focus as it opens, and a screen reader said an
     // empty panel (accessibility pass 1).
@@ -46,18 +68,36 @@ Panel {
         spacing: 8
 
         // The card you came from, one level deep: a link, reached by Tab and followed by Enter or
-        // Space too (it was words a screen reader could not reach; accessibility pass 1).
-        Link {
-            objectName: "cardBack"
-            visible: frame.host.previous !== null && !frame.host.window.compact
+        // Space too (it was words a screen reader could not reach; accessibility pass 1). A light
+        // card's own actions beside it, at its top.
+        RowLayout {
+            // Never from what it holds: hidden, it would hide them, and their size with them.
+            visible: frame.backShown || frame.light
             Layout.fillWidth: true
-            theme: frame.theme
-            text: "‹  " + (frame.host.previous ? frame.host.previous.title || "" : "")
-            name: frame.sioul.text("ui-back")
-            Accessible.description: frame.host.previous ? frame.host.previous.title || "" : ""
-            wrapMode: Text.NoWrap
-            elide: Text.ElideRight
-            onActivated: frame.host.back()
+            spacing: 8
+
+            Link {
+                id: back
+
+                objectName: "cardBack"
+                visible: frame.backShown
+                Layout.fillWidth: true
+                theme: frame.theme
+                text: "‹  " + (frame.host.previous ? frame.host.previous.title || "" : "")
+                name: frame.sioul.text("ui-back")
+                Accessible.description: frame.host.previous ? frame.host.previous.title || "" : ""
+                wrapMode: Text.NoWrap
+                elide: Text.ElideRight
+                onActivated: frame.host.back()
+            }
+            // A light card's own actions, at its right, wrapping when they need more than a line.
+            Item {
+                id: topSlot
+
+                visible: frame.light
+                Layout.fillWidth: true
+                Layout.preferredHeight: frame.light ? actionsRow.implicitHeight : 0
+            }
         }
         RowLayout {
             Layout.fillWidth: true
@@ -82,6 +122,9 @@ Panel {
             CopyText {
                 objectName: "cardTitle"
                 Layout.fillWidth: true
+                // Whole at the top; two lines at most once the body scrolls (a light card).
+                Layout.maximumHeight: frame.light && frame.scrolled ? 2 * titleLines.lineSpacing + 4 : -1
+                clip: frame.light && frame.scrolled
                 sioul: frame.sioul
                 theme: frame.theme
                 // The card's heading for a screen reader, which can go from heading to heading.
@@ -108,47 +151,19 @@ Panel {
                 onClicked: frame.host.close()
             }
         }
-        CopyText {
-            objectName: "cardWhen"
-            visible: frame.when !== ""
-            Layout.fillWidth: true
-            sioul: frame.sioul
-            theme: frame.theme
-            kind: "date"
-            text: frame.when
-            wrapMode: TextEdit.Wrap
+        FontMetrics {
+            id: titleLines
+
+            font.pixelSize: 20
         }
-        CopyText {
-            visible: frame.from !== ""
+        // When, where it comes from, its state, and why nothing can be changed here (in Edit's
+        // place): in the head; on a light card, under its title in the body (`lightLines`).
+        // Made in one place only: a card keeps its objects few.
+        Loader {
+            active: !frame.light
+            visible: active
             Layout.fillWidth: true
-            sioul: frame.sioul
-            theme: frame.theme
-            text: frame.from
-            wrapMode: TextEdit.Wrap
-            color: frame.theme.muted
-        }
-        CopyText {
-            objectName: "cardState"
-            visible: frame.stateLine !== ""
-            Layout.fillWidth: true
-            sioul: frame.sioul
-            theme: frame.theme
-            copyButton: false
-            text: frame.stateLine
-            wrapMode: TextEdit.Wrap
-            color: frame.theme.muted
-        }
-        // Where nothing can be changed here, why, in Edit's place.
-        CopyText {
-            objectName: "cardWhy"
-            visible: !frame.editable && frame.why !== ""
-            Layout.fillWidth: true
-            sioul: frame.sioul
-            theme: frame.theme
-            copyButton: false
-            text: frame.why
-            wrapMode: TextEdit.Wrap
-            color: frame.theme.muted
+            sourceComponent: lines
         }
         ScrollView {
             id: scroll
@@ -164,17 +179,112 @@ Panel {
 
                 width: scroll.availableWidth
                 spacing: 8
+
+                // A light card's when, where it comes from, its state and why nothing changes
+                // here: under its title, scrolling with the body, before the kind's own body.
+                Loader {
+                    active: frame.light
+                    visible: active
+                    Layout.fillWidth: true
+                    sourceComponent: lines
+                }
             }
         }
-        // The kind's actions: none applying, the row has no height and the
-        // body reaches the card's bottom. Never hidden itself: a hidden row
-        // tells nothing of its actions coming back, and would stay hidden.
-        Flow {
-            id: actionsRow
+        // The kind's actions' place in the foot: no height when none applies, or on a light card.
+        Item {
+            id: footSlot
 
-            objectName: "cardActions"
             Layout.fillWidth: true
-            spacing: 6
+            Layout.preferredHeight: frame.light ? 0 : actionsRow.implicitHeight
+        }
+        // The links toolbar, fixed at the bottom: Add, Link to…, Links, Delete. Made only on a
+        // light card that has a thing to tie: the other cards keep their objects few.
+        Loader {
+            id: toolbar
+
+            objectName: "cardToolbar"
+            active: frame.light && frame.toolSource !== null
+            visible: active
+            Layout.fillWidth: true
+
+            sourceComponent: Component {
+                ThingActions {
+                    sioul: frame.sioul
+                    theme: frame.theme
+                    window: frame.host.window
+                    source: frame.toolSource
+                    deletable: frame.deletable
+                    deleteWhy: frame.deleteWhy
+                    onDeleteAsked: frame.deleteAsked()
+                }
+            }
+        }
+    }
+
+    // The kind's actions: none applying, the row has no height and the
+    // body reaches the card's bottom. Never hidden itself: a hidden row
+    // tells nothing of its actions coming back, and would stay hidden.
+    // A light card shows them at its top (`topSlot`).
+    Flow {
+        id: actionsRow
+
+        objectName: "cardActions"
+        // In the foot, or at the top of a light card (its foot then empty).
+        parent: frame.light ? topSlot : footSlot
+        width: parent ? parent.width : 0
+        spacing: 6
+        layoutDirection: frame.light ? Qt.RightToLeft : Qt.LeftToRight
+    }
+
+    // The lines under the title (`when`, `from`, `stateLine`, `why`), each shown when it says something.
+    Component {
+        id: lines
+
+        ColumnLayout {
+            spacing: 8
+
+                CopyText {
+                    objectName: "cardWhen"
+                    visible: frame.when !== ""
+                    Layout.fillWidth: true
+                    sioul: frame.sioul
+                    theme: frame.theme
+                    kind: "date"
+                    text: frame.when
+                    wrapMode: TextEdit.Wrap
+                }
+                CopyText {
+                    visible: frame.from !== ""
+                    Layout.fillWidth: true
+                    sioul: frame.sioul
+                    theme: frame.theme
+                    text: frame.from
+                    wrapMode: TextEdit.Wrap
+                    color: frame.theme.muted
+                }
+                CopyText {
+                    objectName: "cardState"
+                    visible: frame.stateLine !== ""
+                    Layout.fillWidth: true
+                    sioul: frame.sioul
+                    theme: frame.theme
+                    copyButton: false
+                    text: frame.stateLine
+                    wrapMode: TextEdit.Wrap
+                    color: frame.theme.muted
+                }
+                // Where nothing can be changed here, why, in Edit's place.
+                CopyText {
+                    objectName: "cardWhy"
+                    visible: !frame.editable && frame.why !== ""
+                    Layout.fillWidth: true
+                    sioul: frame.sioul
+                    theme: frame.theme
+                    copyButton: false
+                    text: frame.why
+                    wrapMode: TextEdit.Wrap
+                    color: frame.theme.muted
+                }
         }
     }
 }

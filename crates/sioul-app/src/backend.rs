@@ -48,6 +48,9 @@ pub mod qobject {
         #[qproperty(QString, accounts)]
         #[qproperty(QString, blocked)]
         #[qproperty(QString, status)]
+        // The last routine fetch of mail ("Mail fetched at 10:14."): the refresh button's tip
+        // says it, never the status line, which keeps what now is for in sight.
+        #[qproperty(QString, synced)]
         #[qproperty(bool, busy)]
         #[qproperty(QString, found)]
         #[qproperty(QString, scouted)]
@@ -1570,11 +1573,6 @@ pub mod qobject {
         #[qinvokable]
         fn forget_new_tasks(self: Pin<&mut Sioul>);
 
-        /// The full task views show the tasks assigned to others alone (`on`), or yours again
-        /// (docs/tasks.md, "Assigned to"): never kept, yours again once the page is left.
-        #[qinvokable]
-        fn show_tasks_of_others(self: Pin<&mut Sioul>, on: bool);
-
         /// One task in full, with its steps and what it is tied to, as JSON.
         #[qinvokable]
         fn task(self: &Sioul, uid: &QString) -> QString;
@@ -1585,6 +1583,12 @@ pub mod qobject {
         /// written: `save_task` with an empty UID makes it. Or {"error"}.
         #[qinvokable]
         fn new_task_form(self: &Sioul, from: &QString, key: &QString, start: f64, list: &QString) -> QString;
+
+        /// Today's turn told by the card's pills (TODO 15g): `what` "meaning"
+        /// ("care", "chore", "") or "length" ("long", "short", ""), written
+        /// off the window's thread (`taskwrites::turn`).
+        #[qinvokable]
+        fn set_task_turn(self: Pin<&mut Sioul>, uid: &QString, what: &QString, value: &QString);
 
         /// Saves the task form (JSON); an empty UID makes a new task in `list`.
         /// Returns {"uid": …} or {"error": …}.
@@ -1636,13 +1640,19 @@ pub mod qobject {
 
         /// The task waits for `other`, or no longer; with `gap_minutes`, or
         /// `gap_months` calendar months (which win when given), that long after
-        /// `other` is done (`work::set_waits`). Returns what went wrong, else "".
+        /// `other` is done (`work::set_waits`); at most `at_most_minutes` (0:
+        /// unsaid), and what happens at its end, `at_end` ("tell", "ring",
+        /// "quiet", TODO 15at.1). Returns what went wrong, else "".
         #[qinvokable]
-        fn set_waits(self: Pin<&mut Sioul>, uid: &QString, other: &QString, wait: bool, gap_minutes: i32, gap_months: i32) -> QString;
+        fn set_waits(self: Pin<&mut Sioul>, uid: &QString, other: &QString, wait: bool, gap_minutes: i32, gap_months: i32, at_most_minutes: i32, at_end: &QString) -> QString;
 
-        /// Puts a task off until tomorrow.
+        /// "Not now": a task back after the day's other steps, offered again later today.
         #[qinvokable]
         fn not_now(self: Pin<&mut Sioul>, uid: &QString);
+
+        /// "Not today": a task and its stream put off until tomorrow.
+        #[qinvokable]
+        fn not_today(self: Pin<&mut Sioul>, uid: &QString);
 
         /// How today is: "clear", "haze", "fog".
         #[qinvokable]
@@ -1691,6 +1701,24 @@ pub mod qobject {
         /// Ends the focus session, kept with where you stopped; returns what it changed.
         #[qinvokable]
         fn focus_stop(self: Pin<&mut Sioul>, done: bool, note: &QString) -> QString;
+
+        /// Puts a task in the background (`uid`, "" for the task in hand),
+        /// back in `minutes` or at `at` ("10:45"), else when you want, with
+        /// where you stopped; returns what went wrong, else "".
+        #[qinvokable]
+        fn focus_background(self: Pin<&mut Sioul>, uid: &QString, minutes: i32, at: &QString, line: &QString) -> QString;
+
+        /// Takes a task back in hand from the background; returns what went wrong, else "".
+        #[qinvokable]
+        fn focus_back(self: Pin<&mut Sioul>, uid: &QString) -> QString;
+
+        /// More minutes for a task in the background before it calls you back.
+        #[qinvokable]
+        fn focus_more(self: Pin<&mut Sioul>, uid: &QString, minutes: i32);
+
+        /// What to do meanwhile, as JSON: up to three tasks that fit whole in `minutes`, light for the mind.
+        #[qinvokable]
+        fn focus_meanwhile(self: &Sioul, minutes: i32) -> QString;
 
         /// Shows the notes whose names hold the words of `query`, at once
         /// (`notesview::search`): a new question, its number in the answer.
@@ -1806,6 +1834,12 @@ pub mod qobject {
         /// A step of the start, said with how long the start took so far, when timed (`crate::timing`).
         #[qinvokable]
         fn mark(self: &Sioul, what: &QString);
+
+        /// A view of the first page drawn ("porch", "tasks", "overlaps",
+        /// "agenda"): said once from the last view kept and once fresh,
+        /// with how long after the start (`perf::drawn`).
+        #[qinvokable]
+        fn shown(self: &Sioul, what: &QString);
 
         /// Whether this system keeps accounts Sioul may be shown (Android's: Murena, Google…).
         #[qinvokable]
@@ -3087,6 +3121,19 @@ pub mod qobject {
         #[qinvokable]
         fn call_card(self: &Sioul, address: &QString) -> QString;
 
+        /// A text's card (texts.rs, `card`; docs/texts.md, "A text is an
+        /// object"): whom it is with, their number, when it was written and
+        /// when it arrived, on which phone, its words and its media said;
+        /// JSON, {gone} once this device no longer shows it.
+        #[qinvokable]
+        fn text_card(self: &Sioul, address: &QString) -> QString;
+
+        /// What texts are tied to (a JSON list of their addresses), for the
+        /// Texts page's thread: JSON {address: [{uri, kind, title, detail,
+        /// how}]}, the texts tied to nothing left out.
+        #[qinvokable]
+        fn text_ties(self: &Sioul, addresses: &QString) -> QString;
+
         /// What "Add a rule…" offers to start from, found off the window's
         /// thread; `rules_starts_found` brings {messages, presets} as JSON.
         #[qinvokable]
@@ -3415,6 +3462,12 @@ pub mod qobject {
         /// until the time it is pressed in ends (`quiet::work_now_until`); the hours unchanged.
         #[qinvokable]
         fn work_now(self: Pin<&mut Sioul>);
+
+        /// « Je travaille » for a length (the card « Maintenant »): "this-time", "60",
+        /// "120" or "tonight" (`statements::WorkFor`), said with Undo; what you said
+        /// before replaced. What went wrong, else "" (`pauses::say_work`).
+        #[qinvokable]
+        fn say_work(self: Pin<&mut Sioul>, length: &QString) -> QString;
 
         /// Free time on or off (docs/pauses.md, `pauses::set_free`): on, "true"
         /// when a focus session stopped; off, the line said once on the end of work, else "".
@@ -3773,6 +3826,21 @@ pub mod qobject {
         #[qinvokable]
         fn invoice_shown(self: &Sioul, number: &QString) -> QString;
 
+        /// An external invoice's card (an extension's, issued at a service), by
+        /// its address: what the service says, where it stands, its ties and
+        /// conflicts, your note (`invoices::external_shown`); {"error"} when it is gone.
+        #[qinvokable]
+        fn external_invoice_shown(self: &Sioul, address: &QString) -> QString;
+
+        /// An external invoice's PDF copied where your invoices go: {"pdf"} or {"error"}.
+        #[qinvokable]
+        fn external_invoice_file(self: &Sioul, address: &QString) -> QString;
+
+        /// An act on an external invoice's card, your own fields alone (JSON
+        /// {act, value}: `invoices::external_act`), with Undo; returns what went wrong.
+        #[qinvokable]
+        fn external_invoice_act(self: Pin<&mut Sioul>, address: &QString, act: &QString) -> QString;
+
         /// "Paid…" (on a credit note, "Paid back…"): JSON {day, means,
         /// amount}, with Undo; returns what went wrong.
         #[qinvokable]
@@ -3985,9 +4053,10 @@ pub mod qobject {
         #[qinvokable]
         fn grab_steps(self: &Sioul) -> QString;
 
-        /// What the window's thread asked of what Sioul keeps since the start
-        /// (docs/store.md, "Threads"), as JSON: `{sealed, opened, kept, looked}`;
-        /// the step lists "speed" and "window-reads" say it for each act.
+        /// What the window's thread asked of what Sioul keeps, of the disk and
+        /// of the keyring since the start (docs/store.md, "Threads"), as JSON:
+        /// `{sealed, opened, kept, looked, written, stat, keyring}`; the step
+        /// lists "speed" and "window-reads" say it for each act.
         #[qinvokable]
         fn store_window_reads(self: &Sioul) -> QString;
 
@@ -4382,6 +4451,7 @@ pub struct SioulRust {
     accounts: QString,
     blocked: QString,
     status: QString,
+    synced: QString,
     busy: bool,
     found: QString,
     scouted: QString,
@@ -4444,6 +4514,9 @@ pub(crate) struct Shared {
     /// The last "I'm eating now" pressed here, for "Dinner instead" to put
     /// back the meal it started (`health::eat_now`): in memory only.
     pub(crate) meal_pressed: Mutex<Option<crate::health::MealPressed>>,
+    /// How the watchers' fetches went, and what they fetched while another
+    /// device sorted it, for the sorting of new mail (`sorting`): in memory only.
+    pub(crate) sorting: Mutex<crate::sorting::Here>,
     /// A sealing being prepared on the store's page (storesettings.rs): in memory only, none on the disk.
     pub(crate) store_sealing: Mutex<Option<sioul_sync::storekey::Prepared>>,
     /// A new recovery code shown on the store's page, kept only once said kept (storesettings.rs).
@@ -4523,6 +4596,9 @@ pub(crate) struct Shared {
     pub(crate) dav_watchers: Mutex<BTreeMap<String, Arc<Control>>>,
     /// The task and notes pages' choices.
     pub(crate) work: Mutex<work::WorkState>,
+    /// Their writer: each change written within a second off the window's
+    /// thread, at once when Sioul goes away (`viewstate`).
+    pub(crate) view_writer: crate::viewstate::Writer,
     pub(crate) work_generation: AtomicU64,
     pub(crate) work_shown_generation: AtomicU64,
     /// Each time the time running was shown at once (`work::focus_said`): a
@@ -4530,6 +4606,22 @@ pub(crate) struct Shared {
     pub(crate) focus_said: AtomicU64,
     /// Everything links reach, read after the last change.
     pub(crate) loaded: Mutex<Option<Arc<sioul_core::links::Loaded>>>,
+    /// What links reach and the tie index, kept between changes and updated
+    /// from what changed (`sioul_core::kept`, docs/database.md "The local
+    /// index"): locked by the threads that read for the pages, never by the
+    /// window's own, which reads the `Arc`s it gives (`loaded`, `ties`).
+    pub(crate) kept: Mutex<sioul_core::kept::Kept>,
+    /// What was said changed since the kept reading was last updated
+    /// (`changes::listen`, the exchange's files, Sioul back in front): held
+    /// only to add to it or take it, never while anything is read.
+    pub(crate) told: Mutex<sioul_core::kept::Told>,
+    /// The reading was made from the copy the last run kept: the re-plan
+    /// that showed it asks a look at every file next (`work::read_loaded`).
+    pub(crate) kept_look_due: AtomicBool,
+    /// An update asked a look at the notes (`work::read_loaded`), made after
+    /// the re-plan on a thread of its own; and whether one runs now.
+    pub(crate) notes_check_due: AtomicBool,
+    pub(crate) notes_checking: AtomicBool,
     /// The last read of everything, kept when the cache is emptied: what the
     /// window's thread is given meanwhile (`work::loaded`), never read there again.
     pub(crate) loaded_last: Mutex<Option<Arc<sioul_core::links::Loaded>>>,
@@ -4544,6 +4636,10 @@ pub(crate) struct Shared {
     /// reads beyond it changes (persons, papers, letters, money, agendas,
     /// sites: `changes::listen`). Never written anywhere.
     pub(crate) ties: Mutex<Option<(std::sync::Weak<sioul_core::links::Loaded>, Arc<sioul_core::ties::Built>)>>,
+    /// The job that makes it (`work::make_ties`), one run for every list
+    /// that asked meanwhile, and the word it tells them once it is made.
+    pub(crate) ties_job: Job,
+    pub(crate) ties_told: Mutex<Option<Box<dyn FnOnce() + Send>>>,
     /// Real time: every folder each minute, the Porch open.
     pub(crate) realtime: AtomicBool,
     /// When Real time ends by itself at the latest (Unix seconds; 0 none:
@@ -4587,6 +4683,11 @@ pub(crate) struct Shared {
     /// The Projects page (`projects::show_page`), and the project it asked open last.
     pub(crate) projects_job: Job,
     pub(crate) projects_asked: Mutex<String>,
+    /// The agenda filter's turns pressed (`agenda::turn_later`), in their order,
+    /// written by a writer's thread (`agenda_turn_job`), never on the window's:
+    /// the page shows each at once from what it holds (15 December 2026).
+    pub(crate) agenda_turns: Mutex<Vec<crate::agenda::Turned>>,
+    pub(crate) agenda_turn_job: Job,
     /// The agenda's days (`agenda::show_agenda`), and only the newest shown.
     pub(crate) agenda_job: Job,
     pub(crate) agenda_generation: AtomicU64,
@@ -4599,6 +4700,24 @@ pub(crate) struct Shared {
     pub(crate) agenda_asked: AtomicBool,
     /// The days shown once already, made from the first plan before the page asked (`agenda::days_wanted`).
     pub(crate) agenda_prefilled: AtomicBool,
+    /// The first page's views as they came, from the last view kept or fresh, for their timing lines (`perf`).
+    pub(crate) start: crate::perf::Start,
+    /// The views the window shows now, kept for the next start (`lastview::fresh`), and whether their write is asked.
+    pub(crate) last_view: Mutex<crate::lastview::LastView>,
+    pub(crate) last_view_writing: AtomicBool,
+    /// The read of the last view this device showed, begun as the window's
+    /// object was made (`WindowShared`, `lastview::read_early`): its
+    /// receiving end, taken once by `start` (`lastview::show_at_start`).
+    pub(crate) last_view_early: Mutex<Option<std::sync::mpsc::Receiver<Option<crate::lastview::Shown>>>>,
+    /// The start's views' jobs started (`start_jobs`): at `start`, or with the first frame.
+    pub(crate) jobs_started: AtomicBool,
+    /// The Porch's triages kept for the next start (`porchcopy`): read back
+    /// once, a making since the last write, and the write waiting `porchcopy::GATHER`.
+    pub(crate) triages_restored: AtomicBool,
+    pub(crate) triages_dirty: AtomicBool,
+    pub(crate) triages_saving: Arc<AtomicBool>,
+    /// Mail reports' changes waiting `REPORTS_GATHER` to make the views once (`settled`).
+    pub(crate) reports_settling: Arc<AtomicBool>,
 }
 
 /// The window's `Shared` (`SioulRust`), made as QML makes the window's
@@ -4612,7 +4731,10 @@ struct WindowShared(Arc<Shared>);
 
 impl Default for WindowShared {
     fn default() -> WindowShared {
-        WindowShared(Arc::new(Shared { work: Mutex::new(work::WorkState::load()), ..Shared::default() }))
+        // The last view this device showed, read from here on while QML makes the rest of the
+        // window (main.qml declares `Sioul` first), handed to `start` through this object alone.
+        let last_view_early = Mutex::new(Some(crate::lastview::read_early()));
+        WindowShared(Arc::new(Shared { work: Mutex::new(work::WorkState::load()), last_view_early, ..Shared::default() }))
     }
 }
 
@@ -4900,6 +5022,8 @@ pub(crate) struct Job {
     again: AtomicBool,
     /// Asked while Sioul was put away: done once it is back.
     deferred: AtomicBool,
+    /// Who asked since its last run, in the first minute: said with each run (`perf::job_line`).
+    asked_by: crate::perf::Askers,
 }
 
 impl Job {
@@ -5019,9 +5143,14 @@ pub(crate) fn settings_rows(shared: &Arc<Shared>, view: &str) -> String {
     json(&rows)
 }
 
-/// Runs `work` on a thread for the job `which` picks out (see `Job`).
-pub(crate) fn coalesced(shared: &Arc<Shared>, which: fn(&Shared) -> &Job, work: impl Fn(&Arc<Shared>) + Send + 'static) {
+/// Runs `work` on a thread for the job `which` picks out (see `Job`). Each
+/// run is said in the first minute (`perf::job_line`: `name`, how long, on
+/// which thread, and who asked since the last run, by the place of the
+/// first function up the calls that is not `#[track_caller]`).
+#[track_caller]
+pub(crate) fn coalesced(shared: &Arc<Shared>, name: &'static str, which: fn(&Shared) -> &Job, work: impl Fn(&Arc<Shared>) + Send + 'static) {
     let job = which(shared);
+    job.asked_by.asked(std::panic::Location::caller(), crate::since_start());
     if AWAY.load(Ordering::SeqCst) {
         job.deferred.store(true, Ordering::SeqCst);
         return;
@@ -5035,8 +5164,11 @@ pub(crate) fn coalesced(shared: &Arc<Shared>, which: fn(&Shared) -> &Job, work: 
         let job = which(&shared);
         loop {
             while job.again.swap(false, Ordering::SeqCst) {
+                let asks = job.asked_by.take();
+                let began = std::time::Instant::now();
                 // A panic on bad data leaves the next computations free to run.
                 let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| work(&shared)));
+                crate::perf::job_ran(name, began.elapsed(), &asks);
             }
             job.running.store(false, Ordering::SeqCst);
             // Asked between the two lines above: once more, unless another thread took it.
@@ -5131,8 +5263,13 @@ impl World {
 
     /// The mail waiting in the Porch; with `state` empty, all the mail kept.
     fn gather(&self, state: &PorchState) -> Vec<Triaged> {
+        self.gather_timed(state).0
+    }
+
+    /// `gather`, with what the making met, read and decided (`porch::GatherTimes`).
+    fn gather_timed(&self, state: &PorchState) -> (Vec<Triaged>, porch::GatherTimes) {
         let now = sioul_core::zone::now().timestamp().as_second();
-        porch::gather(&self.config.mail_sources(), self.store.as_ref(), &self.known, &self.senders, state, now)
+        porch::gather_timed(&self.config.mail_sources(), self.store.as_ref(), &self.known, &self.senders, state, now)
     }
 
     fn ledger(&self) -> Option<Ledger> {
@@ -5313,7 +5450,10 @@ pub(crate) fn mode_json() -> String {
     // A time for you going on, and the next one (docs/areas.md, "Time for you"); set apart: the macro below reaches its depth.
     let for_you = for_you_now(&config, &now);
     let for_you_next = crate::hours::blocks(&now).next_for_you(now.timestamp().as_second()).and_then(|at| jiff::Timestamp::from_second(at).ok()).map(|at| serde_json::json!({ "at": at.as_second(), "said": sioul_core::quiet::until_text(tr(), &at.to_zoned(now.time_zone().clone()), &now) }));
-    serde_json::json!({
+    let meal = crate::health::meal_moment(&now);
+    let now_card = crate::pauses::now_json(&config, &overrides, &mode, &meal, &now);
+    let dnd = crate::everywhere::moment();
+    let mut value = serde_json::json!({
         "quiet": mode.quiet,
         "sleep": mode.sleeps(),
         "time": mode.time.id(),
@@ -5335,17 +5475,22 @@ pub(crate) fn mode_json() -> String {
         // Free time's choices and today's end of work (docs/pauses.md).
         "pauses": crate::pauses::moment(&config, &overrides, &now),
         // "I'm eating now": the meal going on, the one a press starts, today's meals (docs/health.md).
-        "meal": crate::health::meal_moment(&now),
+        "meal": meal,
         // The time for you going on: the person's words, and what they open when one was given (a note, a project…).
         "for_you": for_you,
         // The next time for you (docs/areas.md, "Time for you"): where an extension of work stops, said in its menu.
         "for_you_next": for_you_next,
         // Do-not-disturb on every device (docs/do-not-disturb.md): its switch and where it holds.
-        "dnd": crate::everywhere::moment(),
+        "dnd": dnd,
         // Expecting a call, while a phone of yours screens calls (docs/android.md, "Calls").
         "calls": crate::calls::moment()
-    })
-    .to_string()
+    });
+    // Set apart, as the macro above reaches its depth: the bar's door and the card
+    // « Maintenant » (docs/design.md, "The status line"), and do-not-disturb in the
+    // bar's few words, "" while As usual.
+    value["dnd_short"] = serde_json::Value::String(crate::pauses::dnd_short(&value["dnd"]));
+    value["now"] = now_card;
+    value.to_string()
 }
 
 /// The time for you going on at `now` (docs/areas.md, "Time for you"): its
@@ -5359,16 +5504,27 @@ fn for_you_now(config: &sioul_core::config::Config, now: &jiff::Zoned) -> serde_
     serde_json::json!({ "words": block.name, "open": open, "kind": if open.is_empty() { serde_json::Value::Null } else { serde_json::to_value(sioul_core::links::kind_of(&open)).unwrap_or_default() } })
 }
 
-fn compute(shared: &Shared) -> Views {
+/// One making of the views, timed by step: the world read, the Porch's
+/// messages gathered (what was read and triaged anew, `porch::GatherTimes`),
+/// the Porch made, then the budgets (`views_line`). `porch_made` hears the
+/// Porch as soon as it is made, before the budgets and the money lines,
+/// which the Porch never waits for.
+fn compute(shared: &Shared, porch_made: &dyn Fn(&str, &BTreeMap<String, ImapOrigin>)) -> Views {
+    let began = std::time::Instant::now();
     if let Ok(mut made) = VIEWS_MADE.lock() {
         *made = Some(std::time::Instant::now());
     }
     // One look at the mail: the Porch, then the money lines, each message parsed once (`maildir::CardsKept`).
     let _cards = sioul_core::maildir::CardsKept::begin();
     let world = World::load();
+    let world_in = began.elapsed();
+    // Each account's mail as these views begin to read it: its next report that brings nothing leaves them be.
+    note_mail_seen(&world.config);
     let now = sioul_core::zone::now();
     let hidden = mail::hidden_files(shared);
-    let mut items = world.gather(&PorchState::load(&PorchState::default_path()));
+    let gathering = std::time::Instant::now();
+    let (mut items, gathered) = world.gather_timed(&PorchState::load(&PorchState::default_path()));
+    let gather_in = gathering.elapsed();
     items.retain(|t| t.card.path.as_ref().is_none_or(|p| !hidden.contains(p)));
     // Every message's notice, whatever the hour shows: what the words said of them are kept for (`notices::forget`).
     let notices: Vec<String> = items.iter().map(|t| sioul_core::notices::mail_id_of(&t.card)).collect();
@@ -5409,9 +5565,8 @@ fn compute(shared: &Shared) -> Views {
     crate::notices::apply_mail(&mut porch, &notices, &read_here);
     // After a pause, the Porch rests until the next admin hours, unless opened (docs/pauses.md).
     crate::pauses::porch_rests(&mut porch, opened, &now);
-    if mode.quiet {
-        porch.status = serde_json::from_str::<serde_json::Value>(&mode_json()).ok().and_then(|v| v["line"].as_str().map(str::to_string)).unwrap_or_default();
-    }
+    // The Porch's head keeps its own words (when it opens, while closed): what now is for is
+    // the bar's door, never said again here (the redesign of « now », choice 21).
     // Closed, the Porch shows only codes: "Done for now" has nothing to close. It closes what this
     // device is for: an address that is another device's, shown here through a door ("Show all
     // mail now"), stays open on the device it is for (docs/areas.md, "Opened elsewhere"; review of
@@ -5419,6 +5574,11 @@ fn compute(shared: &Shared) -> Views {
     let another = |t: &Triaged| t.card.account.as_deref().and_then(|id| world.config.account(id)).is_some_and(|account| crate::mail::read_here_only(account, &mode));
     let ours: Vec<Triaged> = items.iter().filter(|t| !another(t)).cloned().collect();
     let shown = if porch.open { PorchState::newest_shown(&ours) } else { BTreeMap::new() };
+    // On a phone, a line on other apps' notifications held and come back (docs/android.md).
+    let porch = crate::appnotes::with_line(json(&porch));
+    porch_made(&porch, &shown);
+    let porch_in = began.elapsed();
+    let budgeting = std::time::Instant::now();
     let budgets = world.config.records_root().filter(|root| sioul_core::budget::Ledger::load(root).is_ok()).map_or_else(String::new, |root| {
         // The money read once (`movements::books`, made again only when a file changed).
         let words = sioul_core::words::Words::of(&world.config);
@@ -5442,9 +5602,9 @@ fn compute(shared: &Shared) -> Views {
     });
     let statuses = shared.statuses.lock().map(|s| s.clone()).unwrap_or_default();
     let wanted = passwords_wanted(shared, &world.config);
+    eprintln!("{}", views_line(world_in, gather_in, &gathered, porch_in, budgeting.elapsed()));
     Views {
-        // On a phone, a line on other apps' notifications held and come back (docs/android.md).
-        porch: crate::appnotes::with_line(json(&porch)),
+        porch,
         budgets,
         accounts: json(&view::accounts(&world.config, tr(), &statuses, &wanted)),
         blocked: json(&world.senders.blocked.entries()),
@@ -5452,7 +5612,75 @@ fn compute(shared: &Shared) -> Views {
     }
 }
 
+/// One making of the views' timing line (`compute`): counts and times only.
+fn views_line(world: std::time::Duration, gather: std::time::Duration, gathered: &porch::GatherTimes, porch: std::time::Duration, budgets: std::time::Duration) -> String {
+    format!(
+        "sioul-perf: views: world read {} ms; {} inbox messages gathered in {} ms ({} cards read in {} ms, {} triaged in {} ms, the rest kept); the Porch sent {} ms after the making began; budgets {} ms",
+        world.as_millis(),
+        gathered.messages,
+        gather.as_millis(),
+        gathered.cards_read,
+        gathered.read.as_millis(),
+        gathered.triaged,
+        gathered.triage.as_millis(),
+        porch.as_millis(),
+        budgets.as_millis()
+    )
+}
+
+/// How long the views' jobs wait for the first frame at most (`start`), the
+/// last view shown on a phone: a window that draws nothing yet (put away at
+/// once) never holds them longer.
+const JOBS_AFTER_FRAME_AT_MOST: std::time::Duration = std::time::Duration::from_millis(400);
+
+/// The start's views' jobs (the Porch and the budgets, the contacts and the
+/// agenda, the tasks), started once: at `start`, or with the first frame
+/// when the last view shows meanwhile (`JOBS_AFTER_FRAME_AT_MOST` at most).
+/// A budget's detail (`view::budget_detail`), "" when there is none: made off
+/// the window's thread through `ask` ("budget-detail", BudgetDetail.qml).
+/// It read the whole world before (`World::load`: every senders' list, the
+/// persons, every address book) for the configuration alone, on the window's
+/// thread, at each budget opened (perf, 16 December 2026).
+pub(crate) fn budget_detail_view(id: &str, anchor: &str, step: &str) -> String {
+    let config = load_config();
+    let today = sioul_core::zone::now().date();
+    let Some(root) = config.records_root().filter(|root| sioul_core::budget::Ledger::load(root).is_ok()) else { return String::new() };
+    let books = sioul_core::movements::books(&root, &sioul_core::words::Words::of(&config), today);
+    let Some(found) = books.counted.budgets.iter().find(|b| b.id == id) else { return String::new() };
+    let anchor = anchor.parse().unwrap_or(today);
+    json(&view::budget_detail(&books.counted, found, &books.movements, anchor, step, tr(), today))
+}
+
+/// The configuration brought to this version's shape, once per start, before
+/// the views' jobs read it (`start`): off the window's thread.
+fn migrate_at_start() {
+    // Sites an older file kept among the accounts move to their own list, a copy kept beside, made once.
+    if let Err(e) = config::migrate_sites_at_start(&config_path()) {
+        eprintln!("{e}");
+    }
+    // The single share of your availability of before, read once as an availability of the list.
+    crate::mirrors::migrate_at_start();
+    // The matrix's row of the working day before, taken out of `[attention]` once (format 4).
+    if let Err(e) = config::migrate_attention(&config_path()) {
+        eprintln!("{e}");
+    }
+    // The call-back switches of Porch ⚙ ▸ Calls of before, carried once into their presets.
+    if let Err(e) = config::migrate_presets(&config_path()) {
+        eprintln!("{e}");
+    }
+}
+
+pub(crate) fn start_jobs(qt: &QtThread, shared: &Arc<Shared>) {
+    if shared.jobs_started.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    show(qt, shared);
+    pim::show_pim(qt, shared);
+    work::show_work(qt, shared);
+}
+
 /// Computes the views on a thread and shows them, unless newer ones came first.
+#[track_caller]
 pub(crate) fn show(qt: &QtThread, shared: &Arc<Shared>) {
     crate::mailsearch::changed(qt, shared);
     // The window hidden in the tray, no other window of Sioul's open: the
@@ -5466,7 +5694,7 @@ pub(crate) fn show(qt: &QtThread, shared: &Arc<Shared>) {
         }
     }
     let qt = qt.clone();
-    coalesced(shared, |s| &s.views_job, move |shared| {
+    coalesced(shared, "views", |s| &s.views_job, move |shared| {
         // Your accounts first, while none is listed yet: the Porch below reads all the mail,
         // a minute and more on a slow disk, and Accounts said "No account yet" meanwhile (issue #6).
         let accounts = accounts_view(shared);
@@ -5479,9 +5707,30 @@ pub(crate) fn show(qt: &QtThread, shared: &Arc<Shared>) {
         // page shows (the inbox, most often) is parsed once for both, not once
         // each (the question was whether the phone parses each message once).
         let _cards = sioul_core::maildir::CardsKept::begin();
-        mail::show_mail_here(&qt, shared);
+        // The triages the last run kept, before the first making: it triages only what changed since.
+        crate::porchcopy::restore_once(shared);
         let generation = shared.generation.fetch_add(1, Ordering::Relaxed) + 1;
-        let views = compute(shared);
+        // The Porch shown as soon as it is made, before the budgets and the Mail page's look.
+        let early = qt.clone();
+        let porch_made = move |porch: &str, shown: &BTreeMap<String, ImapOrigin>| {
+            let (porch, shown) = (porch.to_string(), shown.clone());
+            let _ = early.queue(move |mut sioul| {
+                let shared = Arc::clone(&sioul.rust().shared.0);
+                if shared.generation.load(Ordering::Relaxed) != generation || shared.shown_generation.fetch_max(generation, Ordering::Relaxed) > generation {
+                    return;
+                }
+                if let Ok(mut kept) = shared.shown.lock() {
+                    *kept = shown;
+                }
+                sioul.as_mut().set_porch(QString::from(&porch));
+                crate::perf::filled(&shared.start, crate::perf::View::Porch, false);
+                crate::lastview::fresh(&shared, crate::lastview::Part::Porch, &porch);
+            });
+        };
+        let views = compute(shared, &porch_made);
+        crate::porchcopy::made(shared);
+        // The Mail page's look, after the Porch: the cards the Porch read are kept for it (`CardsKept`).
+        mail::show_mail_here(&qt, shared);
         let _ = qt.queue(move |mut sioul| {
             let shared = Arc::clone(&sioul.rust().shared.0);
             // Only the newest: results queued while the window was frozen (a phone
@@ -5493,6 +5742,8 @@ pub(crate) fn show(qt: &QtThread, shared: &Arc<Shared>) {
                 *shown = views.shown;
             }
             sioul.as_mut().set_porch(QString::from(&views.porch));
+            crate::perf::filled(&shared.start, crate::perf::View::Porch, false);
+            crate::lastview::fresh(&shared, crate::lastview::Part::Porch, &views.porch);
             sioul.as_mut().set_budgets(QString::from(&views.budgets));
             sioul.as_mut().set_accounts(QString::from(&views.accounts));
             sioul.as_mut().set_blocked(QString::from(&views.blocked));
@@ -5841,6 +6092,8 @@ fn reported(qt: &QtThread, shared: &Arc<Shared>, account: &Account, result: Resu
         statuses.insert(account.id.clone(), (line.clone(), problem));
     }
     want_password(shared, &account.id, result.as_ref().err());
+    // Whether this device fetches the account now, for its claim on the sorting (`sorting`).
+    crate::sorting::fetched(&shared.sorting, &account.id, result.is_ok());
     if let Ok(report) = &result {
         if !report.new.is_empty() {
             learn(qt, shared, &account.id);
@@ -5875,9 +6128,10 @@ fn reported(qt: &QtThread, shared: &Arc<Shared>, account: &Account, result: Resu
             // a mail filter would take waits for it (told after, if it could not act).
             let window = crate::mailnote::Window { active: shared.active.load(Ordering::Relaxed) };
             crate::mailnote::arrived_in_window(window, &account.id, &report.new, report.first);
-        } else if !report.first && crate::filters::due(account) {
+        } else if !report.first && (crate::filters::due(account) || crate::sorting::takes_over(&shared.sorting, account, shared.active.load(Ordering::Relaxed))) {
             // Nothing new, but a filter's failure to try again, another device's mark to look at again,
-            // or this device's word in the logbook of claims (an automatic reply rule on, sharing set up).
+            // this device's word in the logbook of claims (an automatic reply rule on, sharing set up),
+            // or what came while another device sorted this account, which stopped (`sorting`).
             sort_on_server(qt, shared, account, Vec::new());
         }
         read_shielded(qt, &account.id);
@@ -5885,9 +6139,14 @@ fn reported(qt: &QtThread, shared: &Arc<Shared>, account: &Account, result: Resu
     // Routine news waits while the line says what became of something you did.
     let recent = shared.said_at.lock().ok().and_then(|s| *s).is_some_and(|at| at.elapsed() < SAID_FOR);
     let quiet = recent && !problem;
+    // A routine fetch is a past event: the refresh button's tip says it, never the status line,
+    // which keeps what now is for in sight (the redesign of « now », choice 9).
+    let routine = matches!(&result, Ok(report) if !report.first && report.drafts_refused.is_empty());
     let _ = qt.queue(move |mut sioul| {
         sioul.as_mut().set_busy(false);
-        if !quiet {
+        if routine {
+            sioul.as_mut().set_synced(QString::from(&line));
+        } else if !quiet {
             sioul.as_mut().set_status(QString::from(&line));
         }
     });
@@ -5898,7 +6157,9 @@ fn reported(qt: &QtThread, shared: &Arc<Shared>, account: &Account, result: Resu
         let _ = qt.queue(move |mut sioul| sioul.as_mut().set_accounts(QString::from(&accounts)));
         return;
     }
-    show(qt, shared);
+    // Several accounts report together (the start, a return): their changes made into the views once.
+    let (later, views) = (qt.clone(), Arc::clone(shared));
+    settled(&shared.reports_settling, REPORTS_GATHER, move || show(&later, &views));
 }
 
 /// How often the views are made again at least while mail accounts report
@@ -5943,6 +6204,41 @@ fn codes_until(items: &[Triaged]) -> i64 {
     items.iter().filter(|t| t.lane == sioul_core::porch::Lane::RightNow).filter_map(|t| t.code.as_ref().zip(porch::sent(&t.card)).map(|(code, sent)| sent + i64::from(code.lasts_minutes()) * 60 + 1)).min().unwrap_or(0)
 }
 
+/// Each syncing account's Maildir noted as the views begin to read it
+/// (`compute`), as a report notes it (`mail_unchanged`): the first report of
+/// an account in this process, with nothing new and its Maildir as these
+/// views read it, then leaves the views as they are, as any later report
+/// does. Until 16 December 2026 each account's first report made them again,
+/// since nothing was noted yet: at a phone's start, five accounts' first
+/// reports made the Porch again four times within a second of its first
+/// making (2.3 s), for nothing.
+fn note_mail_seen(config: &Config) {
+    for account in config.accounts.iter().filter(|a| a.syncs()) {
+        let _ = mail_unchanged(&account.id, &account.maildir_path());
+    }
+}
+
+/// How long the views wait after a mail report that changes them, so that
+/// the reports of several accounts, which come together at the start and on
+/// each return, make them once (`settled`).
+const REPORTS_GATHER: std::time::Duration = std::time::Duration::from_millis(300);
+
+/// `then` run once `after` the first of a burst of calls, on a thread of its
+/// own: the calls made meanwhile (while `waiting` is set) are the same run.
+/// Whether this call began the wait.
+pub(crate) fn settled(waiting: &Arc<AtomicBool>, after: std::time::Duration, then: impl FnOnce() + Send + 'static) -> bool {
+    if waiting.swap(true, Ordering::SeqCst) {
+        return false;
+    }
+    let waiting = Arc::clone(waiting);
+    crate::spawn_named("backend", move || {
+        std::thread::sleep(after);
+        waiting.store(false, Ordering::SeqCst);
+        then();
+    });
+    true
+}
+
 /// Whether an account's Maildir is as its last look left it; noted as it is now.
 fn mail_unchanged(account: &str, root: &Path) -> bool {
     let time = |path: PathBuf| {
@@ -5958,32 +6254,37 @@ fn mail_unchanged(account: &str, root: &Path) -> bool {
 }
 
 /// After a fetch of `account` (`new`: its inbox's arrivals, maybe none), on a
-/// thread of its own (it reaches the server; this is the watcher's): what your
-/// own spam filter moves, as you chose, into the Junk folder; then your mail
-/// filters (docs/client.md, "Filters"), on the arrivals still unread and what
-/// waits for another look, never on what the spam filter reviews. What a filter
-/// could not act on is told as new mail, and why said in the status line; the
-/// Porch is read again when something moved.
+/// thread of its own (it reaches the server; this is the watcher's): its
+/// topics judged here; then, when this device sorts the account now (a
+/// phone sorts first: `sorting`), what your own spam filter moves, as you
+/// chose, into the Junk folder, and your mail filters (docs/client.md,
+/// "Filters"), on the arrivals still unread and what waits for another
+/// look, never on what the spam filter reviews. What a filter could not act
+/// on is told as new mail, and why said in the status line; the Porch is
+/// read again when something moved.
 fn sort_on_server(qt: &QtThread, shared: &Arc<Shared>, account: &Account, new: Vec<PathBuf>) {
     let (account, qt, shared) = (account.clone(), qt.clone(), Arc::clone(shared));
     let window = crate::mailnote::Window { active: shared.active.load(Ordering::Relaxed) };
     crate::spawn_named("backend", move || {
-        // Forged mail first, into its folder when the address says so (docs/porch.md, "Forged mail"):
-        // never judged as spam, each move said with Undo, which brings it back as your word that it is genuine;
-        // only once an exchange asked now read every device's latest words (review of the second build, SF3).
-        let forged = crate::spam::forged_after_fetch(&account, &new, false, || crate::share::words_read_now(&qt, &shared)).moved_or_said(&qt);
+        // Mail's topics: the new mail judged by the topics' table (docs/topics.md, "The model").
+        if crate::topics::after_fetch(&account, &new) > 0 {
+            crate::mail::show_mail(&qt, &shared);
+        }
+        // The sorting on the server, the one the phone's background step runs too (`sorting`): forged mail
+        // first, into its folder when the account says so (docs/porch.md, "Forged mail"), never judged as
+        // spam, each move said with Undo, which brings it back as your word that it is genuine; only once an
+        // exchange asked now read every device's latest words (review of the second build, SF3).
+        // Forged mail left where it arrived for want of the words is said in the status line (third review, 9).
+        let sorted = crate::sorting::after_fetch(&shared.sorting, &account, &new, false, window.active, || crate::share::words_read_now(&qt, &shared));
+        let forged = sorted.forged.moved_or_said(&qt);
         if !forged.is_empty() {
             let line = crate::mail::forged_moved_line(&account, &forged);
             let (account, forged) = (account.clone(), forged.clone());
             crate::mail::offer_back(&qt, &shared, line, move |_, _| crate::spam::forged_back(&account, &forged));
         }
-        // What this device moved there that you said since is genuine, elsewhere: back where it came from (third review, 6).
-        let moved = forged.len() + crate::spam::forged_bring_back(&account) + crate::spam::after_fetch(&account, &new, false);
-        // Mail's topics: the new mail judged by the topics' table (docs/topics.md, "The model").
-        if crate::topics::after_fetch(&account, &new) > 0 {
-            crate::mail::show_mail(&qt, &shared);
-        }
-        let filtered = crate::filters::after_fetch(&account, &new, false);
+        // What this device moved there that you said since is genuine, elsewhere: back where it came from,
+        // whoever sorts the account now, the move having been this device's (third review, 6).
+        let (moved, filtered) = (sorted.moved + crate::spam::forged_bring_back(&account), sorted.filtered);
         // Each act its own line and its own Undo (`filters::told`).
         for told in crate::filters::told(&filtered) {
             match told {
@@ -6579,6 +6880,7 @@ impl qobject::Sioul {
     }
 
     fn start(mut self: Pin<&mut Self>) {
+        let began = std::time::Instant::now();
         // Each kind of object said changed by the one place that writes it: the views hear it (changes.rs).
         crate::changes::listen(&self.qt_thread(), &self.shared());
         // What another program changes (the command line, the agents' tools), by its stamps; what an
@@ -6614,20 +6916,8 @@ impl qobject::Sioul {
             crate::spawn_named("backend", move || crate::remind::tell_once_since_whose(&qt));
         }
         // Nothing ends when a window starts or closes (decision 10): each state has its own end.
-        // Sites an older file kept among the accounts move to their own list, a copy kept beside, made once.
-        if let Err(e) = config::migrate_sites_at_start(&config_path()) {
-            eprintln!("{e}");
-        }
-        // The single share of your availability of before, read once as an availability of the list.
-        crate::mirrors::migrate_at_start();
-        // The matrix's row of the working day before, taken out of `[attention]` once (format 4).
-        if let Err(e) = config::migrate_attention(&config_path()) {
-            eprintln!("{e}");
-        }
-        // The call-back switches of Porch ⚙ ▸ Calls of before, carried once into their presets.
-        if let Err(e) = config::migrate_presets(&config_path()) {
-            eprintln!("{e}");
-        }
+        // The configuration's migrations run first on a thread of their own, the views' jobs
+        // started at their end (below, `migrate_at_start`).
         // The invitations Sioul sends itself, and its servers' word on those they send (outbox.rs).
         crate::outbox::start(&self.qt_thread(), &self.shared());
         self.as_mut().set_reading(QString::from(&reading_json()));
@@ -6653,9 +6943,27 @@ impl qobject::Sioul {
         update_weather(&self.qt_thread(), &self.shared());
         // The task pages as you left them are read already, with the window's object (`WindowShared`).
         let (qt, shared) = (self.qt_thread(), self.shared());
-        show(&qt, &shared);
-        pim::show_pim(&qt, &shared);
-        work::show_work(&qt, &shared);
+        // The Porch, its overlaps and the tasks' lists as this device last showed them, with the
+        // first frame, until the fresh ones below replace them in place (lastview.rs).
+        let early = shared.last_view_early.lock().ok().and_then(|mut early| early.take());
+        // On a phone, the last view shown, the views' jobs begin with the first frame (`start_jobs`):
+        // started now, they took the phone's few cores from the window drawing it (15 December 2026: a
+        // first frame at 1,551 ms against 983 ms while the kept reading's copy was read beside it).
+        let after_frame = crate::lastview::show_at_start(self.as_mut(), &qt, early) && cfg!(target_os = "android");
+        {
+            // The configuration's migrations (each a read, a decryption and a parse of the whole
+            // file, two under its exclusive lock) were made here, on the window's thread, before
+            // the first frame at every start (io-threads/audit.md #6): now on a thread of their
+            // own, the views' jobs started at their end, so that none reads the configuration before.
+            let (later, held) = (qt.clone(), Arc::clone(&shared));
+            crate::spawn_named("backend", move || {
+                migrate_at_start();
+                if after_frame {
+                    std::thread::sleep(JOBS_AFTER_FRAME_AT_MOST);
+                }
+                start_jobs(&later, &held);
+            });
+        }
         // The tasks' changes the last run closed or was stopped before writing: sent now.
         crate::taskwrites::resume(&qt, &shared);
         start_watchers(&qt, &shared);
@@ -6695,6 +7003,8 @@ impl qobject::Sioul {
         crate::remind::keep_watching();
         // The languages your mail is written in: decided once, a new one offered (languages.rs).
         crate::languages::start(&qt);
+        // What the start held the window's thread for, before its first frame (docs/building.md, "Timing lines").
+        eprintln!("sioul-perf: start: {} ms on the window's thread", began.elapsed().as_millis());
         // Mail fetched before Sioul checked senders itself is checked once,
         // quietly; the checks ask DNS, so not in a demo.
         if offline() {
@@ -7580,9 +7890,14 @@ impl qobject::Sioul {
     }
 
     fn flush(self: Pin<&mut Self>) {
+        // How the pages were left, written by its own thread at once (`viewstate`).
+        let views = self.shared().view_writer.clone();
+        views.flush();
         // The tasks' changes on their way: written, three seconds at most; what is left is kept
         // on disk and sent at the next start (`taskwrites`, review F5).
         crate::taskwrites::wait_idle(std::time::Duration::from_secs(3));
+        // The window closes: its view's write waited for, two seconds at most, by then mostly done.
+        views.wait_idle(std::time::Duration::from_secs(2));
         mail::flush(&self.shared());
         // A text's Read waiting for its ten seconds: read in Texts now.
         crate::notices::flush();
@@ -8018,21 +8333,19 @@ impl qobject::Sioul {
         QString::from(&crate::batch::apply(&self.qt_thread(), &self.shared(), &things.to_string(), &asked.to_string()))
     }
 
+    // A turn of the agenda filter (15 December 2026: it took seconds on a phone): queued and
+    // written by the filter's writer thread, never here; the page shows it at once from what it
+    // holds, and every view follows once it is written (`agenda::turn_later`).
     fn turn_agendas_by_hand(self: Pin<&mut Self>, ids: &QString, on: bool) -> QString {
         let ids: Vec<String> = serde_json::from_str(&ids.to_string()).unwrap_or_default();
-        let problem = crate::agenda::turn_by_hand(&ids, on);
-        crate::agenda::show_agenda(&self.qt_thread(), &self.shared());
-        work::show_work(&self.qt_thread(), &self.shared());
-        QString::from(&problem)
+        crate::agenda::turn_later(&self.qt_thread(), &self.shared(), crate::agenda::Turned { ids, on, by_hand: true });
+        QString::default()
     }
 
     fn turn_agendas(self: Pin<&mut Self>, ids: &QString, on: bool) -> QString {
         let ids: Vec<String> = serde_json::from_str(&ids.to_string()).unwrap_or_default();
-        let problem = crate::agenda::turn(&ids, on);
-        // Every view follows the one filter: the agenda's days and the task views.
-        crate::agenda::show_agenda(&self.qt_thread(), &self.shared());
-        work::show_work(&self.qt_thread(), &self.shared());
-        QString::from(&problem)
+        crate::agenda::turn_later(&self.qt_thread(), &self.shared(), crate::agenda::Turned { ids, on, by_hand: false });
+        QString::default()
     }
 
     fn agendas_as_hours(self: Pin<&mut Self>) -> QString {
@@ -8561,10 +8874,6 @@ impl qobject::Sioul {
         work::forget_fresh(&self.qt_thread(), &self.shared());
     }
 
-    fn show_tasks_of_others(self: Pin<&mut Self>, on: bool) {
-        work::show_others(&self.qt_thread(), &self.shared(), on);
-    }
-
     fn fold_task(self: Pin<&mut Self>, uid: &QString, open: bool) {
         work::fold_task(&self.qt_thread(), &self.shared(), &uid.to_string(), open);
     }
@@ -8603,6 +8912,10 @@ impl qobject::Sioul {
         QString::default()
     }
 
+    fn set_task_turn(self: Pin<&mut Self>, uid: &QString, what: &QString, value: &QString) {
+        crate::taskwrites::turn(&self.qt_thread(), &self.shared(), &uid.to_string(), &what.to_string(), &value.to_string());
+    }
+
     fn save_task_apart(self: Pin<&mut Self>, uid: &QString, edit: &QString) {
         crate::taskwrites::save(&self.qt_thread(), &self.shared(), &uid.to_string(), &edit.to_string());
     }
@@ -8637,17 +8950,22 @@ impl qobject::Sioul {
         QString::from(&work::set_felt(&self.qt_thread(), &self.shared(), &uid.to_string(), &felt.to_string()))
     }
 
-    fn set_waits(self: Pin<&mut Self>, uid: &QString, other: &QString, wait: bool, gap_minutes: i32, gap_months: i32) -> QString {
+    fn set_waits(self: Pin<&mut Self>, uid: &QString, other: &QString, wait: bool, gap_minutes: i32, gap_months: i32, at_most_minutes: i32, at_end: &QString) -> QString {
         // Calendar months, when given, say the wait; else its minutes.
         let gap = match u32::try_from(gap_months).ok().filter(|m| *m > 0) {
             Some(months) => sioul_core::tasks::Gap::months(months),
             None => sioul_core::tasks::Gap::minutes(i64::from(gap_minutes)),
         };
+        let gap = gap.bounded(i64::from(at_most_minutes), sioul_core::tasks::GapEnd::of_word(&at_end.to_string()).unwrap_or_default());
         QString::from(&work::set_waits(&self.qt_thread(), &self.shared(), &uid.to_string(), &other.to_string(), wait, gap))
     }
 
     fn not_now(self: Pin<&mut Self>, uid: &QString) {
         work::not_now(&self.qt_thread(), &self.shared(), &uid.to_string());
+    }
+
+    fn not_today(self: Pin<&mut Self>, uid: &QString) {
+        work::not_today(&self.qt_thread(), &self.shared(), &uid.to_string());
     }
 
     fn plan_again(self: Pin<&mut Self>) {
@@ -8690,6 +9008,22 @@ impl qobject::Sioul {
 
     fn focus_stop(self: Pin<&mut Self>, done: bool, note: &QString) -> QString {
         QString::from(&work::focus_stop(&self.qt_thread(), &self.shared(), done, &note.to_string()))
+    }
+
+    fn focus_background(self: Pin<&mut Self>, uid: &QString, minutes: i32, at: &QString, line: &QString) -> QString {
+        QString::from(&work::focus_background(&self.qt_thread(), &self.shared(), &uid.to_string(), minutes, &at.to_string(), &line.to_string()))
+    }
+
+    fn focus_back(self: Pin<&mut Self>, uid: &QString) -> QString {
+        QString::from(&work::focus_back(&self.qt_thread(), &self.shared(), &uid.to_string()))
+    }
+
+    fn focus_more(self: Pin<&mut Self>, uid: &QString, minutes: i32) {
+        work::focus_more(&self.qt_thread(), &self.shared(), &uid.to_string(), minutes);
+    }
+
+    fn focus_meanwhile(&self, minutes: i32) -> QString {
+        QString::from(&work::focus_meanwhile(minutes))
     }
 
     fn search_notes(self: Pin<&mut Self>, query: &QString) {
@@ -8798,10 +9132,20 @@ impl qobject::Sioul {
 
     fn first_frame(&self) {
         crate::timing("the first frame drawn");
+        // On every system, timed or not (docs/building.md, "Timing lines").
+        eprintln!("sioul-perf: the first frame drawn {} ms after the start", crate::since_start().as_millis());
+        // The views' jobs held for it (`start`), now.
+        start_jobs(&self.qt_thread(), &self.shared());
     }
 
     fn mark(&self, what: &QString) {
         crate::timing(&what.to_string());
+    }
+
+    fn shown(&self, what: &QString) {
+        if let Some(view) = crate::perf::View::from_word(&what.to_string()) {
+            crate::perf::drawn(&self.shared().start, view);
+        }
     }
 
     fn phone_accounts(&self) -> bool {
@@ -8824,13 +9168,7 @@ impl qobject::Sioul {
     }
 
     fn budget_detail(&self, id: &QString, anchor: &QString, step: &QString) -> QString {
-        let world = World::load();
-        let today = sioul_core::zone::now().date();
-        let Some(root) = world.config.records_root().filter(|root| sioul_core::budget::Ledger::load(root).is_ok()) else { return QString::default() };
-        let books = sioul_core::movements::books(&root, &sioul_core::words::Words::of(&world.config), today);
-        let Some(found) = books.counted.budgets.iter().find(|b| b.id == id.to_string()) else { return QString::default() };
-        let anchor = anchor.to_string().parse().unwrap_or(today);
-        QString::from(&json(&view::budget_detail(&books.counted, found, &books.movements, anchor, &step.to_string(), tr(), today)))
+        QString::from(&budget_detail_view(&id.to_string(), &anchor.to_string(), &step.to_string()))
     }
 
     fn keep_folder(self: Pin<&mut Self>, account: &QString, folder: &QString, kept: bool) -> QString {
@@ -9785,7 +10123,19 @@ impl qobject::Sioul {
     fn going_away(mut self: Pin<&mut Self>) {
         self.as_mut().set_away(true);
         AWAY.store(true, Ordering::SeqCst);
+        // How the pages were left, written at once by its own thread, and each change until
+        // Sioul is back (the page shown, a scroll, kept as it leaves): Android may end it now.
+        self.shared().view_writer.flush();
         crate::spawn_named("backend", crate::alarms::schedule);
+        // The views as Sioul leaves them, and the Porch's triages, kept now for the next start:
+        // Android may end Sioul put away (lastview.rs, porchcopy.rs).
+        {
+            let shared = self.shared();
+            crate::spawn_named("lastview", move || {
+                crate::lastview::write_now(&shared);
+                crate::porchcopy::write_now(&shared);
+            });
+        }
         // The events' reminders as they are, for Android's alarm clock (`eventalarms`).
         crate::spawn_named("backend", crate::eventalarms::schedule);
         // The home screen's card as Sioul leaves it, drawn at once (homecard.rs).
@@ -9806,11 +10156,21 @@ impl qobject::Sioul {
             return;
         }
         HIDDEN.store(hidden, Ordering::SeqCst);
+        // Hidden in the tray: how the pages were left, written at once (`viewstate`); shown, the usual second again.
+        if hidden {
+            self.shared().view_writer.flush();
+        } else {
+            self.shared().view_writer.back();
+        }
         // Shown again: the others' news each minute again, then slower (`remote::CALM`).
         if !hidden {
             crate::share::stir();
         }
         let shared = self.shared();
+        // Shown again: the kept reading's next update looks at every file by its stamp.
+        if !hidden {
+            crate::work::look_at_everything(&shared);
+        }
         if !hidden && shared.views_job.deferred.swap(false, Ordering::SeqCst) {
             show(&self.qt_thread(), &shared);
         }
@@ -9823,11 +10183,14 @@ impl qobject::Sioul {
         if let Some(zone) = sioul_core::zone::here() {
             zone.look();
         }
+        self.shared().view_writer.back();
         self.as_mut().take_taps();
         // On the screen: the notices to know posted while the phone was not in use start their minutes now.
         crate::spawn_named("backend", crate::eventalarms::seen);
         // What was asked while away, computed once now.
         let (qt, shared) = (self.qt_thread(), self.shared());
+        // What another program or a sync app wrote meanwhile: found by the stamps at the next update.
+        crate::work::look_at_everything(&shared);
         if shared.views_job.deferred.swap(false, Ordering::SeqCst) | shared.mail_job.deferred.swap(false, Ordering::SeqCst) {
             show(&qt, &shared);
         }
@@ -9848,6 +10211,9 @@ impl qobject::Sioul {
         }
         if shared.projects_job.deferred.swap(false, Ordering::SeqCst) {
             crate::projects::show_page(&qt, &shared);
+        }
+        if shared.ties_job.deferred.swap(false, Ordering::SeqCst) {
+            crate::work::make_ties(&shared);
         }
         crate::share::set_shown(true);
         // Something shared to Sioul, a mailto: link opened with it: its draft (docs/android.md, "Sharing").
@@ -10385,11 +10751,8 @@ impl qobject::Sioul {
     }
 
     fn work_a_while(self: Pin<&mut Self>, minutes: i32) {
-        let until = sioul_core::zone::now().timestamp().as_second() + i64::from(minutes.max(1)) * 60;
-        self.change_overrides(|o| {
-            o.rest_until = None;
-            o.work_until = Some(until);
-        });
+        // « Je travaille » for so many minutes (`statements::say_work`): Free time ends, with Undo.
+        let _ = crate::pauses::say_work(self, &minutes.max(1).to_string());
     }
 
     pub(crate) fn done_for_the_day(mut self: Pin<&mut Self>) -> QString {
@@ -10450,11 +10813,7 @@ impl qobject::Sioul {
     }
 
     fn usual_hours(self: Pin<&mut Self>) {
-        self.change_overrides(|o| {
-            o.work_until = None;
-            o.rest_until = None;
-            o.work_now = None;
-        });
+        crate::pauses::back_to_plan(self);
     }
 
     fn refresh_lists(&self) {
@@ -10465,12 +10824,12 @@ impl qobject::Sioul {
         crate::pauses::work_now(self);
     }
 
+    fn say_work(self: Pin<&mut Self>, length: &QString) -> QString {
+        crate::pauses::say_work(self, &length.to_string())
+    }
+
     fn work_until_tonight(self: Pin<&mut Self>) {
-        let Some(night) = crate::everywhere::tonight(&sioul_core::zone::now()) else { return };
-        self.change_overrides(|o| {
-            o.rest_until = None;
-            o.work_until = Some(night);
-        });
+        let _ = crate::pauses::say_work(self, "tonight");
     }
 
     fn set_free_time(self: Pin<&mut Self>, on: bool) -> QString {
@@ -10953,6 +11312,18 @@ impl qobject::Sioul {
         QString::from(&crate::invoices::show(&number.to_string()))
     }
 
+    fn external_invoice_shown(&self, address: &QString) -> QString {
+        QString::from(&crate::invoices::external_shown(&self.shared(), &address.to_string()))
+    }
+
+    fn external_invoice_file(&self, address: &QString) -> QString {
+        QString::from(&crate::invoices::external_file(&self.shared(), &address.to_string()))
+    }
+
+    fn external_invoice_act(self: Pin<&mut Self>, address: &QString, act: &QString) -> QString {
+        QString::from(&crate::invoices::external_act(&self.qt_thread(), &self.shared(), &address.to_string(), &act.to_string()))
+    }
+
     fn pay_invoice(self: Pin<&mut Self>, number: &QString, paying: &QString) -> QString {
         QString::from(&crate::invoices::pay(&self.qt_thread(), &self.shared(), &number.to_string(), &paying.to_string()))
     }
@@ -11094,8 +11465,16 @@ impl qobject::Sioul {
                 Ok(())
             }
             ("home_card_details", config::SettingValue::Bool(on)) => {
-                work::set_view_flag(&self.shared(), crate::homecard::PLAIN, !on);
-                crate::homecard::now();
+                let shared = self.shared();
+                work::set_view_flag(&shared, crate::homecard::PLAIN, !on);
+                // The card reads the switch from the file (a dose's alarm draws it without the
+                // window): written first, by the view's writer, then drawn, off this thread.
+                let views = shared.view_writer.clone();
+                crate::spawn_named("homecard", move || {
+                    views.write_now();
+                    views.wait_idle(std::time::Duration::from_secs(5));
+                    crate::homecard::now();
+                });
                 Ok(())
             }
             (_, v) => sioul_core::settings::change(&config_path(), &key, shown.as_ref(), &v),
@@ -11280,6 +11659,27 @@ impl qobject::Sioul {
             "notices-view" => Arc::new(|| crate::notices::view().to_string()),
             "calls-view" => Arc::new(crate::calls::view),
             "phone-messages-view" => Arc::new(crate::phonemsgs::view),
+            // Accounts' quiet line "did not reach its server": the lines each account holds, counted.
+            "refused-counts" => Arc::new(crate::refused::counts_json),
+            // A budget's detail, by {id, anchor, step} (BudgetDetail.qml).
+            "budget-detail" => {
+                let asked: serde_json::Value = serde_json::from_str(&json).unwrap_or_default();
+                let text = move |key: &str| asked[key].as_str().unwrap_or_default().to_string();
+                let (id, anchor, step) = (text("id"), text("anchor"), text("step"));
+                Arc::new(move || budget_detail_view(&id, &anchor, &step))
+            }
+            // The Texts page's list and conversation: the phones' logs read and opened whole
+            // (megabytes each), which the window's thread read at every start (perf, 16 December 2026).
+            "texts-view" | "texts-conversation" => {
+                let (verb, asked) = (kind.trim_start_matches("texts-").to_string(), json.clone());
+                Arc::new(move || crate::texts::call(&verb, &asked).0)
+            }
+            // What each text of the conversation open is tied to: every tie the things hold
+            // walked, then the tie index, at each open and each change of ties (TextsPage.qml).
+            "text-ties" => {
+                let (shared, addresses) = (self.shared(), json.clone());
+                Arc::new(move || work::text_ties(&shared, &addresses))
+            }
             "holder-questions" => Arc::new(crate::children::questions),
             "rules-view" => {
                 let shared = self.shared();
@@ -11328,7 +11728,7 @@ impl qobject::Sioul {
     fn store_window_reads(&self) -> QString {
         let reads = sioul_core::sealed::window_reads();
         let sealed = sioul_core::sealed::opened().is_ok();
-        QString::from(&serde_json::json!({ "sealed": sealed, "opened": reads.opened, "kept": reads.kept, "looked": reads.looked }).to_string())
+        QString::from(&serde_json::json!({ "sealed": sealed, "opened": reads.opened, "kept": reads.kept, "looked": reads.looked, "written": reads.written, "stat": reads.stat, "keyring": reads.keyring }).to_string())
     }
 
     fn grab_steps(&self) -> QString {
@@ -11963,6 +12363,14 @@ impl qobject::Sioul {
         QString::from(&crate::calls::card(&address.to_string()))
     }
 
+    fn text_card(&self, address: &QString) -> QString {
+        QString::from(&crate::texts::card(&address.to_string()).to_string())
+    }
+
+    fn text_ties(&self, addresses: &QString) -> QString {
+        QString::from(&work::text_ties(&self.shared(), &addresses.to_string()))
+    }
+
     fn rules_starts_ask(self: Pin<&mut Self>) {
         crate::wiring::starts(&self.qt_thread(), &self.shared());
     }
@@ -12043,6 +12451,104 @@ impl qobject::Sioul {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A burst of mail reports makes the views once (`settled`): five calls
+    /// within the wait, one run; a call after it, another.
+    #[test]
+    fn a_burst_of_reports_makes_the_views_once() {
+        use std::sync::atomic::AtomicUsize;
+        let waiting = Arc::new(AtomicBool::new(false));
+        let runs = Arc::new(AtomicUsize::new(0));
+        let call = || {
+            let runs = Arc::clone(&runs);
+            settled(&waiting, std::time::Duration::from_millis(200), move || {
+                runs.fetch_add(1, Ordering::SeqCst);
+            })
+        };
+        assert!(call(), "the first begins the wait");
+        for _ in 0..4 {
+            assert!(!call(), "the others join it");
+        }
+        let began = std::time::Instant::now();
+        while runs.load(Ordering::SeqCst) == 0 && began.elapsed() < std::time::Duration::from_secs(60) {
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        assert_eq!(runs.load(Ordering::SeqCst), 1, "five reports: once");
+        assert!(call(), "after it, a new wait");
+        while runs.load(Ordering::SeqCst) == 1 && began.elapsed() < std::time::Duration::from_secs(60) {
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        assert_eq!(runs.load(Ordering::SeqCst), 2);
+    }
+
+    /// The views' making notes each account's mail as it reads it: the
+    /// account's first report with its Maildir as read finds it unchanged; a
+    /// message come since, changed.
+    #[test]
+    fn the_views_note_the_mail_they_read() {
+        let root = std::env::temp_dir().join(format!("sioul-views-seen-{}", std::process::id()));
+        for part in ["new", "cur", "tmp"] {
+            std::fs::create_dir_all(root.join(part)).unwrap();
+        }
+        let account = format!("views-seen-{}", std::process::id());
+        assert!(!mail_unchanged(&account, &root), "nothing noted: changed");
+        assert!(mail_unchanged(&account, &root), "noted, the same");
+        // A message come: the folder's time moves (a second later, for coarse clocks).
+        std::thread::sleep(std::time::Duration::from_millis(1100));
+        std::fs::write(root.join("new").join("1797000000.M1P1.here"), "Subject: x\r\n\r\n").unwrap();
+        assert!(!mail_unchanged(&account, &root), "a message come: changed");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// One change, one run (`coalesced`): a job asked once runs once; asked
+    /// ten times while a run goes on, it runs once more after it, with
+    /// everything asked meanwhile, never once per ask; and each run says who
+    /// asked it (`perf::Askers`), here this test's two places.
+    #[test]
+    fn a_job_asked_many_times_while_it_runs_runs_once_more() {
+        use std::sync::atomic::AtomicUsize;
+        let shared = Arc::new(Shared::default());
+        let runs = Arc::new(AtomicUsize::new(0));
+        // The first run waits here until the asks are made.
+        let gate = Arc::new((Mutex::new(false), std::sync::Condvar::new()));
+        let (entered, first) = std::sync::mpsc::channel::<()>();
+        let entered = Arc::new(Mutex::new(entered));
+        let ask = || {
+            let (runs, gate, entered) = (Arc::clone(&runs), Arc::clone(&gate), Arc::clone(&entered));
+            coalesced(&shared, "test", |s| &s.ties_job, move |_| {
+                if runs.fetch_add(1, Ordering::SeqCst) == 0 {
+                    let _ = entered.lock().map(|e| e.send(()));
+                    let (open, opened) = &*gate;
+                    let mut open = open.lock().unwrap();
+                    while !*open {
+                        open = opened.wait(open).unwrap();
+                    }
+                }
+            });
+        };
+        let rest = || {
+            let began = std::time::Instant::now();
+            while shared.ties_job.busy() && began.elapsed() < std::time::Duration::from_secs(60) {
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
+        };
+        ask();
+        first.recv_timeout(std::time::Duration::from_secs(60)).expect("the first run began");
+        for _ in 0..10 {
+            ask();
+        }
+        assert_eq!(shared.ties_job.asked_by.take().1, 10, "the ten asks made meanwhile, counted for the next run's line");
+        {
+            let (open, opened) = &*gate;
+            *open.lock().unwrap() = true;
+            opened.notify_all();
+        }
+        rest();
+        assert_eq!(runs.load(Ordering::SeqCst), 2, "ten asks while it ran: one run more");
+        ask();
+        rest();
+        assert_eq!(runs.load(Ordering::SeqCst), 3, "asked once at rest: once");
+    }
 
     /// The issue of 9 December 2026 (a Yahoo account said its password was
     /// refused, and Accounts offered no Password…): a refused password stays
@@ -12246,6 +12752,68 @@ mod tests {
         for kind in ["_ if kind.starts_with(\"settings-\")", "\"accounts\" =>", "\"devices\" =>", "\"share-status\" =>", "\"share-candidates\" =>", "\"reaches-view\" =>", "\"app-notes-setup\" =>", "\"agendas-setup\" =>"] {
             assert!(backend.contains(kind), "`ask` makes {kind}");
         }
+    }
+
+    /// The Texts page reads the phones' logs off the window's thread: they
+    /// are read and opened whole, megabytes each, and the page asked them at
+    /// every start, made with the window (perf, 16 December 2026: 19 MB read
+    /// on the window's thread in the first seconds).
+    #[test]
+    fn the_texts_page_is_made_off_the_window_s_thread() {
+        let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        let page = std::fs::read_to_string(dir.join("qml/TextsPage.qml")).unwrap();
+        for synchronous in ["texts(\"view\"", "texts(\"conversation\""] {
+            assert!(!page.contains(synchronous), "TextsPage.qml asks {synchronous} on the window's thread");
+        }
+        assert!(page.contains("ask(\"texts-view\"") && page.contains("ask(\"texts-conversation\""), "asked through `ask`");
+        let backend = std::fs::read_to_string(dir.join("src/backend.rs")).unwrap();
+        assert!(backend.contains("\"texts-view\" | \"texts-conversation\" =>"), "`ask` makes both");
+    }
+
+    /// Accounts counts each account's lines of "did not reach its server" off
+    /// the window's thread: each card asked the whole log there, each line made
+    /// whole and its targets read from every calendar (perf, 16 December 2026:
+    /// some 10 000 `stat`s on the window's thread as the page showed).
+    #[test]
+    fn accounts_count_what_did_not_reach_its_server_off_the_window_s_thread() {
+        let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        let page = std::fs::read_to_string(dir.join("qml/AccountsPage.qml")).unwrap();
+        assert!(!page.contains("sioul.refusedLog("), "AccountsPage.qml reads the log on the window's thread");
+        assert!(page.contains("kind: \"refused-counts\""), "asked through `ask`");
+        let backend = std::fs::read_to_string(dir.join("src/backend.rs")).unwrap();
+        assert!(backend.contains("\"refused-counts\" => Arc::new(crate::refused::counts_json)"), "`ask` makes it");
+    }
+
+    /// The configuration's migrations run off the window's thread at start,
+    /// before the views' jobs, which start at their end (io-threads/audit.md
+    /// #6: four reads of the whole configuration, two under its exclusive
+    /// lock, on the window's thread before the first frame).
+    #[test]
+    fn the_configuration_is_migrated_off_the_window_s_thread_before_the_jobs() {
+        let backend = std::fs::read_to_string(std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src/backend.rs")).unwrap();
+        let start = backend.find("    fn start(mut self: Pin<&mut Self>) {").unwrap();
+        let body = &backend[start..start + backend[start..].find("\n    }\n").unwrap()];
+        assert!(!body.contains("config::migrate_") && !body.contains("mirrors::migrate_at_start"), "a migration on the window's thread");
+        let spawned = body.find("crate::spawn_named(\"backend\", move || {\n                migrate_at_start();").expect("the migrations on a thread of their own");
+        let jobs = body[spawned..].find("start_jobs(&later, &held)").expect("the jobs started at their end");
+        assert!(jobs > 0);
+        assert_eq!(body.matches("start_jobs(").count(), 1, "the jobs started once, after the migrations");
+    }
+
+    /// A budget's detail is made off the window's thread, from the
+    /// configuration alone (perf, 16 December 2026: each budget opened read
+    /// the whole world there, every senders' list and address book).
+    #[test]
+    fn a_budget_s_detail_is_made_off_the_window_s_thread() {
+        let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        let detail = std::fs::read_to_string(dir.join("qml/BudgetDetail.qml")).unwrap();
+        assert!(detail.contains("sioul.ask(\"budget-detail\""), "asked through `ask`");
+        assert_eq!(detail.matches("sioul.budgetDetail(").count(), 1, "the direct call for stand-ins alone");
+        let backend = std::fs::read_to_string(dir.join("src/backend.rs")).unwrap();
+        assert!(backend.contains("\"budget-detail\" => {"), "`ask` makes it");
+        let made = backend.find("pub(crate) fn budget_detail_view(").unwrap();
+        let body = &backend[made..made + backend[made..].find("\n}\n").unwrap()];
+        assert!(!body.contains("World::load"), "the configuration alone");
     }
 
     /// Accounts lists your accounts from the configuration alone, before the
@@ -12495,8 +13063,11 @@ mod tests {
     fn a_flag_saved_reads_true_before_start() {
         sioul_core::config::stand_ins_only();
         let flag = "porch-join-left";
-        // The session before: "Leave as is" pressed (`setViewFlag`).
-        crate::work::set_view_flag(&Shared::default(), flag, true);
+        // The session before: "Leave as is" pressed (`setViewFlag`), written as the window closes.
+        let before = Shared::default();
+        crate::work::set_view_flag(&before, flag, true);
+        before.view_writer.flush();
+        assert!(before.view_writer.wait_idle(std::time::Duration::from_secs(30)));
         // The next start: the window's object as CXX-Qt makes it, `start` not called yet.
         let window = SioulRust::default();
         let shared: &Shared = &window.shared.0;

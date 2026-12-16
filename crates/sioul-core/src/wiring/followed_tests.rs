@@ -318,6 +318,8 @@ fn an_appointment_over_sets_its_preparation_aside_once() {
 #[test]
 fn a_paired_task_follows_its_appointment_once() {
     crate::config::stand_ins_only();
+    // What this device saw of appointments (`moves::Seen`) is one file for every test: one at a time.
+    let _seen = crate::test_locks::moves_seen();
     let dir = scratch("follows");
     let zone = jiff::tz::TimeZone::UTC;
     let list = crate::vdir::create(Kind::Calendars, crate::vdir::LOCAL, "follows errands", None, &["VTODO"]).unwrap();
@@ -388,10 +390,8 @@ fn a_task_done_ends_its_time_blocks_once() {
     let dir = scratch("blocks");
     let zone = jiff::tz::TimeZone::UTC;
     let list = list(&dir);
-    let blocks = crate::vdir::collections(Kind::Calendars)
-        .into_iter()
-        .find(|c| c.account == crate::vdir::LOCAL && c.id == crate::blocks::CALENDAR)
-        .unwrap_or_else(|| crate::vdir::create_as(Kind::Calendars, crate::vdir::LOCAL, crate::blocks::CALENDAR, "Planned tasks", None, &["VEVENT"]).unwrap());
+    let mut config = only(&["time-blocks-end-done"]);
+    let blocks = own_blocks("blocks-once", &mut config);
     write(&list, "blocks-write", TaskEdit::default(), &at("2026-11-22T09:00"));
     let task = tasks_of(&list).into_iter().find(|t| t.uid == "blocks-write").unwrap();
     let block = |uid: &str, from: &str, to: &str| {
@@ -403,10 +403,6 @@ fn a_task_done_ends_its_time_blocks_once() {
     let later = block("blocks-write-later", "2026-11-24T10:00", "2026-11-24T11:00");
     let run = |device: &str, memory: &mut Memory| {
         let items = steps_counted(&tasks_of(&list));
-        let mut config = crate::config::Config::default();
-        for id in declare::BY_ENGINE.iter().filter(|id| **id != "time-blocks-end-done") {
-            config.presets.insert((*id).to_string(), crate::config::PresetSettings { on: Some(false), ..Default::default() });
-        }
         let mut engine = engine_of(&dir, device, &config);
         let (one, two) = (list.clone(), list.clone());
         engine.all_lists = Box::new(move || vec![one.clone()]);
@@ -453,9 +449,7 @@ fn a_task_done_ends_its_time_blocks_once() {
     assert_eq!(did, [("unblocked", "sioul:event/blocks-meet-own")]);
     assert!(!own.exists(), "its own block freed");
     assert_eq!(std::fs::read_to_string(&guest).unwrap(), text, "the meeting byte for byte");
-    let _ = std::fs::remove_file(guest);
-    let _ = std::fs::remove_file(later);
-    let _ = std::fs::remove_file(now_block);
+    let _ = std::fs::remove_dir_all(&blocks.dir);
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -506,12 +500,16 @@ fn appointment_item(calendar: &Collection, uid: &str) -> objects::Item {
     objects::of_event(&event, &format!("{}/{}", calendar.account, calendar.id))
 }
 
-/// The calendar of time blocks, made when missing.
-fn blocks_calendar() -> Collection {
-    crate::vdir::collections(Kind::Calendars)
-        .into_iter()
-        .find(|c| c.account == crate::vdir::LOCAL && c.id == crate::blocks::CALENDAR)
-        .unwrap_or_else(|| crate::vdir::create_as(Kind::Calendars, crate::vdir::LOCAL, crate::blocks::CALENDAR, "Planned tasks", None, &["VEVENT"]).unwrap())
+/// A calendar of time blocks of the test's own (`name`), chosen for blocks in
+/// `config` (`tasks.blocks`), as Tasks ⚙ chooses one: never the shared
+/// "Planned tasks". Two tests that looked for it at once both found none and
+/// made it, the second as "planned-tasks-2", which is no calendar of blocks:
+/// its blocks were never read and nothing was freed (full sioul-core runs of
+/// 15 December 2026, TODO 15az).
+fn own_blocks(name: &str, config: &mut crate::config::Config) -> Collection {
+    let blocks = crate::vdir::create_fresh(Kind::Calendars, crate::vdir::LOCAL, &format!("{name} blocks"), None, &["VEVENT"]).unwrap();
+    config.tasks.blocks = Some(format!("{}/{}", blocks.account, blocks.id));
+    blocks
 }
 
 /// Each preset that left the window's re-plan, switched off, is done by
@@ -521,6 +519,8 @@ fn blocks_calendar() -> Collection {
 /// Sioul's rules' list), the module does it: what the switch alone changes.
 #[test]
 fn a_following_preset_switched_off_is_done_by_nobody() {
+    // What this device saw of appointments (`moves::Seen`) is one file for every test: one at a time.
+    let _seen = crate::test_locks::moves_seen();
     let zone = jiff::tz::TimeZone::UTC;
     let now = noon().timestamp().as_second();
     let since = at("2026-11-20T00:00").timestamp().as_second();
@@ -577,6 +577,8 @@ fn a_following_preset_switched_off_is_done_by_nobody() {
 #[test]
 fn a_paired_task_follows_each_move_back_and_forth() {
     crate::config::stand_ins_only();
+    // What this device saw of appointments (`moves::Seen`) is one file for every test: one at a time.
+    let _seen = crate::test_locks::moves_seen();
     let dir = scratch("back-and-forth");
     let list = crate::vdir::create(Kind::Calendars, crate::vdir::LOCAL, "back and forth errands", None, &["VTODO"]).unwrap();
     let calendar = crate::vdir::create(Kind::Calendars, crate::vdir::LOCAL, "back and forth agenda", None, &["VEVENT"]).unwrap();
@@ -610,7 +612,8 @@ fn a_paired_task_follows_each_move_back_and_forth() {
 fn a_task_done_again_frees_its_new_blocks_again() {
     let dir = scratch("done-again");
     let list = list(&dir);
-    let blocks = blocks_calendar();
+    let mut config = only(&["time-blocks-end-done"]);
+    let blocks = own_blocks("done-again", &mut config);
     write(&list, "again-write", TaskEdit::default(), &at("2026-11-22T09:00"));
     let block = |uid: &str, from: &str, to: &str| {
         let task = tasks_of(&list).into_iter().find(|t| t.uid == "again-write").unwrap();
@@ -619,7 +622,6 @@ fn a_task_done_again_frees_its_new_blocks_again() {
         path
     };
     let first = block("again-write-first", "2026-11-24T10:00", "2026-11-24T11:00");
-    let config = only(&["time-blocks-end-done"]);
     let mut desk = Memory::load(&dir.join("desk.json"));
     let mut run = || {
         let items = steps_counted(&tasks_of(&list));
@@ -641,6 +643,7 @@ fn a_task_done_again_frees_its_new_blocks_again() {
     set(&list, "again-write", Status::Completed, &at("2026-11-23T11:00"));
     assert_eq!(acts(&run()), [("unblocked".to_string(), "sioul:event/again-write-second".to_string())], "done again");
     assert!(!second.exists());
+    let _ = std::fs::remove_dir_all(&blocks.dir);
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -736,6 +739,8 @@ fn the_last_step_set_aside_closes_nothing() {
 #[test]
 fn a_follow_half_done_is_tried_again_until_all_follows() {
     crate::config::stand_ins_only();
+    // What this device saw of appointments (`moves::Seen`) is one file for every test: one at a time.
+    let _seen = crate::test_locks::moves_seen();
     let dir = scratch("half-followed");
     let zone = jiff::tz::TimeZone::UTC;
     let list = crate::vdir::create(Kind::Calendars, crate::vdir::LOCAL, "half errands", None, &["VTODO"]).unwrap();
@@ -842,9 +847,9 @@ fn a_device_without_the_data_records_nothing() {
     let _ = std::fs::remove_dir_all(&tasks.dir);
     // B.6: the task done, its block not here yet.
     let list = list(&dir);
-    let blocks = blocks_calendar();
+    let mut config = only(&["time-blocks-end-done"]);
+    let blocks = own_blocks("without-data", &mut config);
     write(&list, "without-call", TaskEdit::default(), &at("2026-11-22T09:00"));
-    let config = only(&["time-blocks-end-done"]);
     let mut desk = Memory::load(&dir.join("desk-blocks.json"));
     let mut run = || {
         let items = steps_counted(&tasks_of(&list));
@@ -862,6 +867,7 @@ fn a_device_without_the_data_records_nothing() {
     let did: Vec<String> = run().done.iter().map(|d| d.act.act.clone()).collect();
     assert_eq!(did, ["unblocked"], "its block arrived");
     assert!(!block.exists());
+    let _ = std::fs::remove_dir_all(&blocks.dir);
     let _ = std::fs::remove_dir_all(&dir);
 }
 

@@ -14,7 +14,7 @@
 //! home's, on the You page).
 //!
 //! What spots, asks and writes are presets of the rules (`wiring::offices`,
-//! docs/rules.md "Phase 15"): on until you turn them off, all four with one
+//! docs/rules.md "Phase 16"): on until you turn them off, all four with one
 //! switch (`[contacts] public_hours`). The requests themselves go out off the
 //! window's thread, on the networks the device allows (`sioul_sync::hours`):
 //! a rule that needs an answer leaves its question in this device's book

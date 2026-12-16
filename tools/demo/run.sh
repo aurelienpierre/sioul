@@ -28,8 +28,10 @@
 # SEALED=1 seals the demo profile at the window's start under the tests' key
 # (SIOUL_TEST_STORE_KEY; a build with `--features sioul-sync/test-store-key`,
 # else it stays in clear). "window-reads" on it is the check that the window's
-# thread decrypts nothing during a page switch, a message opened or a tick
-# (docs/store.md, "Threads"): it fails when the window says it did.
+# thread decrypts nothing during a page switch, a message opened or a tick, and
+# writes, asks the disk and calls the keyring only where main.qml's allow-list
+# (`windowAllowed`) still lets it (docs/store.md, "Threads"): it fails when the
+# window says it did.
 #
 # The sandbox, bubblewrap's (no bwrap, no run):
 # - the real home out of reach (a tmpfs on /home), the profile mounted as the
@@ -193,10 +195,10 @@ if grep -qE "TypeError|ReferenceError" "$shots/log"; then
     exit 1
 fi
 if [[ -n "${SEALED:-}" ]]; then
-    grep -E "the window's thread decrypted in|window reads:" "$shots/log" | head -40 || true
+    grep -E "the window's thread (decrypted|wrote|called the keyring|asked the disk) in|window reads:" "$shots/log" | head -40 || true
 fi
 if grep -q "window reads: FAILED" "$shots/log"; then
-    echo "run.sh: the window's thread decrypted what Sioul keeps during a page switch, a message opened or a tick (above)." >&2
+    echo "run.sh: the window's thread decrypted what Sioul keeps, or wrote, asked the disk or called the keyring outside the allow-list, during an act (above)." >&2
     exit 1
 fi
 # The check passes only when the window said it passed: a run that never reached its end checked nothing.

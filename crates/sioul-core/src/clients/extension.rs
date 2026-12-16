@@ -12,6 +12,18 @@
 //! person's mark (the same on every device), `from` the set. "Not a client"
 //! for one keeps a small mark so that no refresh makes them again.
 //!
+//! **What the service says of a client's billing identity** (the first
+//! postal address it keeps as its billing address, its identifiers: a SIREN,
+//! a VAT number) is kept beside the client at each refresh (`keep_service`,
+//! `data/clients/<id>/service.toml`), shown nowhere. Filling the client's
+//! own billing details from it is a rule's, never this module's (the
+//! standing rule of 14 December 2026: no hard-coded binding between data
+//! objects): the preset `external-invoice-billing`, on until the person turns
+//! it off, with Undo (`fill_from_service`, `unfill`; `wiring::external`).
+//! It fills a part only where the client's is empty and never filled before
+//! (`Filled`), so that what the person cleared or changed is never put back
+//! by a later refresh. Since 15 December 2026 (an accounting service's customers).
+//!
 //! **Whom an appointment is with** is the extension door's own: the event
 //! names the person (`X-SIOUL-PERSON`) and the door writes the person's card
 //! into it (`CONTACT;ALTREP="urn:uuid:<UID>"`, `extensions::door`), which the
@@ -20,7 +32,9 @@
 use super::door::{Door, Expect};
 use super::record::{self, Client};
 use super::{Error, Read};
-use crate::extensions::reply::ContactSet;
+use crate::extensions::reply::{ContactSet, Person};
+use crate::invoice::{Address, Identifier};
+use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
 /// The id of the client an extension's person becomes: the same on every device.
@@ -66,6 +80,187 @@ fn card_uid(path: &Path) -> Option<String> {
     crate::lines::unfold(&text).iter().find(|l| crate::lines::name(l) == "UID").map(|l| crate::lines::value(l).trim().to_string()).filter(|u| !u.is_empty())
 }
 
+/// Where what the service last said of a client's billing identity is kept (`Service`).
+pub fn service_path(id: &str) -> String {
+    format!("{}/service.toml", record::folder(id))
+}
+
+/// Where the parts the preset filled once are remembered (`Filled`).
+pub fn filled_path(id: &str) -> String {
+    format!("{}/service-filled.toml", record::folder(id))
+}
+
+/// What an extension's service last said of a client's billing identity:
+/// the first postal address it keeps as its billing address, and its
+/// identifiers. Kept by each refresh (`keep_service`), shown nowhere; the
+/// client's own details are filled from it by a rule alone (`fill_from_service`).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Service {
+    pub address: Address,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub ids: Vec<ServiceId>,
+}
+
+/// An identifier as the service gives it: its kind (`reply::ID_KINDS`) and its value.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ServiceId {
+    pub kind: String,
+    pub value: String,
+}
+
+impl Service {
+    /// What `person` says: its first postal address, its identifiers.
+    pub fn of(person: &Person) -> Service {
+        let address = person.addresses.first().map(|a| Address { lines: a.lines.clone(), postcode: a.postcode.clone(), city: a.city.clone(), country: a.country.clone() }).unwrap_or_default();
+        Service { address, ids: person.ids.iter().map(|i| ServiceId { kind: i.kind.clone(), value: i.value.clone() }).collect() }
+    }
+
+    /// It says nothing to fill.
+    pub fn is_empty(&self) -> bool {
+        self.address.is_empty() && self.ids.is_empty()
+    }
+}
+
+/// What `person`'s service says kept for the client `id`: written when it
+/// changed, taken out when the service says nothing to fill any more. The
+/// client's own billing details are never touched here. Whether it wrote.
+pub fn keep_service(door: &dyn Door, id: &str, person: &Person) -> Result<bool, Error> {
+    let now = Service::of(person);
+    let path = service_path(id);
+    if now.is_empty() {
+        return door.remove(&path);
+    }
+    let text = toml::to_string(&now).map_err(|_| Error::Refused("service"))?;
+    if door.read(&path)?.is_some_and(|o| o.bytes == text.as_bytes()) {
+        return Ok(false);
+    }
+    door.write(&path, text.as_bytes(), Expect::Any)?;
+    Ok(true)
+}
+
+/// What the service said kept for the client `id`; none while it said
+/// nothing, or when its file does not read.
+pub fn service_of(door: &dyn Door, id: &str) -> Result<Option<Service>, Error> {
+    Ok(door.read(&service_path(id))?.and_then(|o| std::str::from_utf8(&o.bytes).ok().and_then(|text| toml::from_str(text).ok())))
+}
+
+/// The parts of a client's billing identity the preset filled once: never
+/// filled again, so that what the person clears or changes afterwards stays
+/// as they left it whatever later refreshes say. Undo leaves the mark.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Filled {
+    pub address: bool,
+    pub ids: bool,
+}
+
+/// The parts filled once for the client `id`; none when its file does not read.
+pub fn filled_of(door: &dyn Door, id: &str) -> Result<Filled, Error> {
+    Ok(door.read(&filled_path(id))?.and_then(|o| std::str::from_utf8(&o.bytes).ok().and_then(|text| toml::from_str(text).ok())).unwrap_or_default())
+}
+
+/// What one fill writes into a client's billing identity: its address, its
+/// identifiers, or both.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Fill {
+    pub address: Option<Address>,
+    pub ids: Option<Vec<Identifier>>,
+}
+
+impl Fill {
+    /// Nothing to write.
+    pub fn is_empty(&self) -> bool {
+        self.address.is_none() && self.ids.is_none()
+    }
+
+    /// The parts it writes, as its act records them ("address", "ids", "address,ids").
+    pub fn parts(&self) -> String {
+        [self.address.is_some().then_some("address"), self.ids.is_some().then_some("ids")].into_iter().flatten().collect::<Vec<_>>().join(",")
+    }
+}
+
+/// The digest of the parts named (`Fill::parts`) of a client's billing
+/// identity as they stand: Undo takes them back only while they are as the
+/// fill wrote them.
+pub fn billing_digest(client: &Client, parts: &str) -> String {
+    let mut text = String::new();
+    for part in parts.split(',') {
+        match part {
+            "address" => text.push_str(&serde_json::to_string(&client.billing.address).unwrap_or_default()),
+            "ids" => text.push_str(&serde_json::to_string(&client.billing.ids).unwrap_or_default()),
+            _ => {}
+        }
+        text.push('\n');
+    }
+    crate::invoice::kept::sha256(text.as_bytes())
+}
+
+/// The client `id`'s billing identity filled from what its service said
+/// (`service_of`): each part that is empty in the client, was never filled
+/// before (`Filled`) and that the service gives; never over what the person
+/// set, never removed. Nothing is written when `preview`. The parts filled
+/// are remembered first, so that a part is filled once at most. The client
+/// as it stands and what was (or would be) filled; none when there is no
+/// such client.
+pub fn fill_from_service(door: &dyn Door, id: &str, preview: bool) -> Result<Option<(Client, Fill)>, Error> {
+    let Some(client) = record::read(door, id)? else { return Ok(None) };
+    let Some(service) = service_of(door, id)? else { return Ok(Some((client, Fill::default()))) };
+    let filled = filled_of(door, id)?;
+    let mut fill = Fill::default();
+    if !filled.address && client.billing.address.is_empty() && !service.address.is_empty() {
+        fill.address = Some(service.address.clone());
+    }
+    if !filled.ids && client.billing.ids.is_empty() && !service.ids.is_empty() {
+        fill.ids = Some(service.ids.iter().map(|i| Identifier { kind: i.kind.clone(), value: i.value.clone(), printed: true }).collect());
+    }
+    if fill.is_empty() || preview {
+        return Ok(Some((client, fill)));
+    }
+    let marks = Filled { address: filled.address || fill.address.is_some(), ids: filled.ids || fill.ids.is_some() };
+    let text = toml::to_string(&marks).map_err(|_| Error::Refused("filled"))?;
+    door.write(&filled_path(id), text.as_bytes(), Expect::Any)?;
+    let mut change = super::ProfileChange::default();
+    if let Some(address) = &fill.address {
+        change.lines = Some(address.lines.clone());
+        change.postcode = Some(address.postcode.clone());
+        change.city = Some(address.city.clone());
+        change.country = Some(address.country.clone());
+    }
+    if let Some(ids) = &fill.ids {
+        change.ids = Some(ids.clone());
+    }
+    let client = record::change(door, id, &record::Change { billing: Some(change), ..record::Change::default() })?;
+    Ok(Some((client, fill)))
+}
+
+/// A fill taken back: the parts it wrote (`parts`, as `Fill::parts`) made
+/// empty again, while they are as it wrote them (`digest`, `billing_digest`).
+/// The mark of the fill stays: the part is never filled again by itself.
+/// Whether it was put back; false when the client changed it since, or is gone.
+pub fn unfill(door: &dyn Door, id: &str, parts: &str, digest: &str) -> Result<bool, Error> {
+    let Some(client) = record::read(door, id)? else { return Ok(false) };
+    if parts.is_empty() || billing_digest(&client, parts) != digest {
+        return Ok(false);
+    }
+    let mut change = super::ProfileChange::default();
+    for part in parts.split(',') {
+        match part {
+            "address" => {
+                change.lines = Some(Vec::new());
+                change.postcode = Some(String::new());
+                change.city = Some(String::new());
+                change.country = Some(String::new());
+            }
+            "ids" => change.ids = Some(Vec::new()),
+            _ => {}
+        }
+    }
+    record::change(door, id, &record::Change { billing: Some(change), ..record::Change::default() })?;
+    Ok(true)
+}
+
 /// A set's people made clients, each with the card that is theirs now
 /// (`cards::Done::cards`: mark → card file). Only while `set_says`; a person
 /// declined is left; a client already holding the card keeps its record
@@ -77,6 +272,14 @@ pub fn take(door: &dyn Door, extension: &str, set: &ContactSet, cards: &[(String
     }
     let clients = record::every(door)?.items;
     let from = set_key(extension, &set.id);
+    // Each person by their mark: what its service says of its billing identity, kept beside its client.
+    let people: std::collections::BTreeMap<String, &Person> = set.people.iter().map(|p| (crate::extensions::person_mark(extension, &set.id, &p.id), p)).collect();
+    let fill = |client: &Client, mark: &str| -> Result<(), Error> {
+        if let Some(person) = people.get(mark) {
+            keep_service(door, &client.id, person)?;
+        }
+        Ok(())
+    };
     for (mark, path) in cards {
         if is_declined(door, mark)? {
             taken.declined += 1;
@@ -86,6 +289,7 @@ pub fn take(door: &dyn Door, extension: &str, set: &ContactSet, cards: &[(String
             if found.declined.is_some() {
                 taken.declined += 1;
             } else {
+                fill(found, mark)?;
                 taken.known += 1;
             }
             continue;
@@ -95,6 +299,7 @@ pub fn take(door: &dyn Door, extension: &str, set: &ContactSet, cards: &[(String
             if found.mark.is_empty() {
                 record::change(door, &found.id, &record::Change { mark: Some(mark.clone()), ..record::Change::default() })?;
             }
+            fill(found, mark)?;
             taken.known += 1;
             continue;
         }
@@ -110,6 +315,9 @@ pub fn take(door: &dyn Door, extension: &str, set: &ContactSet, cards: &[(String
         }
         let was = record::read(door, &client.id)?.is_some();
         record::make_as(door, &client)?;
+        if let Some(made) = record::read(door, &client.id)? {
+            fill(&made, mark)?;
+        }
         if was { taken.known += 1 } else { taken.made += 1 }
     }
     Ok(taken)
@@ -277,6 +485,81 @@ mod tests {
         assert_eq!((t.made, t.declined), (1, 2), "C made, A and B left erased");
         assert!(record::read(&door, &other).unwrap().is_none() && record::read(&door, &keep).unwrap().is_none());
         assert!(is_declined(&door, &mark("p-2")).unwrap(), "declined again");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A refresh keeps what the service says of each client's billing
+    /// identity beside the client and never touches the client's own details
+    /// (the review of 15 December 2026, S3: the fill is a rule's). The fill,
+    /// asked: each empty part filled once, never over what the person set;
+    /// once cleared by the person, never put back by a later refresh nor a
+    /// later fill; Undo empties what it wrote while it is as written, and the
+    /// part stays unfilled; a preview writes nothing.
+    #[test]
+    fn a_service_s_billing_identity_is_kept_and_filled_only_when_asked() {
+        let dir = std::env::temp_dir().join(format!("sioul-clients-ext-billing-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let reply = refresh_reply(
+            &serde_json::json!({ "contacts": [{ "id": "customers", "name": "Customers", "clients": true, "people": [
+                { "id": "7", "name": "Exemple SARL", "addresses": [{ "lines": ["1 rue de l'Exemple"], "postcode": "75001", "city": "Paris", "country": "FR" }], "ids": [{ "kind": "siren", "value": "123456789" }] },
+                { "id": "8", "name": "Jean Exemple", "addresses": [{ "lines": ["2 avenue Exemple"], "postcode": "69001", "city": "Lyon", "country": "FR" }] },
+                { "id": "9", "name": "Sans Adresse" }
+            ] }] })
+            .to_string(),
+        )
+        .unwrap();
+        let mark = |person: &str| crate::extensions::person_mark("ledger", "customers", person);
+        let cards = vec![(mark("7"), card(&dir, "a.vcf", "card-7")), (mark("8"), card(&dir, "b.vcf", "card-8")), (mark("9"), card(&dir, "c.vcf", "card-9"))];
+        let door = Memory::new();
+        // Jean's own billing address, set by the person before.
+        let jean = record::make_from_card(&door, "card-8", record::Billing { address: Address { lines: vec!["Own street".into()], postcode: "13001".into(), city: "Marseille".into(), country: "FR".into() }, ..record::Billing::default() }).unwrap();
+        take(&door, "ledger", &reply.contacts[0], &cards, true).unwrap();
+        let clients = record::list(&door).unwrap().items;
+        let sarl = clients.iter().find(|c| c.cards == vec!["card-7".to_string()]).unwrap().clone();
+        let none = clients.iter().find(|c| c.cards == vec!["card-9".to_string()]).unwrap().clone();
+        // Kept, never filled by the refresh itself.
+        assert!(sarl.billing.address.is_empty() && sarl.billing.ids.is_empty(), "a refresh fills nothing: {:?}", sarl.billing);
+        let kept = service_of(&door, &sarl.id).unwrap().expect("kept");
+        assert_eq!((kept.address.city.as_str(), kept.ids[0].value.as_str()), ("Paris", "123456789"));
+        assert_eq!(service_of(&door, &none.id).unwrap(), None, "nothing said: nothing kept");
+        assert!(!keep_service(&door, &sarl.id, &reply.contacts[0].people[0]).unwrap(), "the same word: not written again");
+        // A preview writes nothing.
+        let (_, would) = fill_from_service(&door, &sarl.id, true).unwrap().unwrap();
+        assert_eq!(would.parts(), "address,ids");
+        assert!(record::read(&door, &sarl.id).unwrap().unwrap().billing.address.is_empty());
+        // Filled once, where empty; never over the person's own.
+        let (filled, fill) = fill_from_service(&door, &sarl.id, false).unwrap().unwrap();
+        assert_eq!((filled.billing.address.postcode.as_str(), filled.billing.address.city.as_str()), ("75001", "Paris"));
+        assert_eq!(filled.billing.ids.iter().map(|i| (i.kind.as_str(), i.value.as_str(), i.printed)).collect::<Vec<_>>(), [("siren", "123456789", true)]);
+        assert_eq!(fill.parts(), "address,ids");
+        let (jean_now, jean_fill) = fill_from_service(&door, &jean.id, false).unwrap().unwrap();
+        assert_eq!(jean_now.billing.address.city, "Marseille", "never over what the person set");
+        assert!(jean_fill.is_empty());
+        assert!(fill_from_service(&door, &sarl.id, false).unwrap().unwrap().1.is_empty(), "nothing left to fill");
+        // Undo: what it wrote made empty again, while as written; the parts stay unfilled after.
+        let digest = billing_digest(&filled, &fill.parts());
+        assert!(unfill(&door, &sarl.id, &fill.parts(), &digest).unwrap());
+        let undone = record::read(&door, &sarl.id).unwrap().unwrap();
+        assert!(undone.billing.address.is_empty() && undone.billing.ids.is_empty(), "{:?}", undone.billing);
+        assert!(fill_from_service(&door, &sarl.id, false).unwrap().unwrap().1.is_empty(), "undone: never filled again");
+        take(&door, "ledger", &reply.contacts[0], &cards, true).unwrap();
+        assert!(record::read(&door, &sarl.id).unwrap().unwrap().billing.address.is_empty(), "nor by a later refresh");
+        // A part changed by the person since the fill: Undo leaves it.
+        let (robin, robin_fill) = fill_from_service(&door, &none.id, false).unwrap().unwrap();
+        assert!(robin_fill.is_empty() && robin.billing.address.is_empty(), "nothing said: nothing filled");
+        let other = record::make_from_card(&door, "card-x", record::Billing::default()).unwrap();
+        keep_service(&door, &other.id, &reply.contacts[0].people[0]).unwrap();
+        let (_, other_fill) = fill_from_service(&door, &other.id, false).unwrap().unwrap();
+        let digest = billing_digest(&record::read(&door, &other.id).unwrap().unwrap(), &other_fill.parts());
+        record::change(&door, &other.id, &record::Change { billing: Some(crate::clients::ProfileChange { city: Some("Lille".into()), ..Default::default() }), ..record::Change::default() }).unwrap();
+        assert!(!unfill(&door, &other.id, &other_fill.parts(), &digest).unwrap(), "changed since: left as it is");
+        assert_eq!(record::read(&door, &other.id).unwrap().unwrap().billing.address.city, "Lille");
+        // The person clears a part filled: a later refresh and a later fill leave it empty.
+        record::change(&door, &other.id, &record::Change { billing: Some(crate::clients::ProfileChange { ids: Some(Vec::new()), ..Default::default() }), ..record::Change::default() }).unwrap();
+        take(&door, "ledger", &reply.contacts[0], &cards, true).unwrap();
+        assert!(fill_from_service(&door, &other.id, false).unwrap().unwrap().1.is_empty());
+        assert!(record::read(&door, &other.id).unwrap().unwrap().billing.ids.is_empty(), "cleared stays cleared");
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

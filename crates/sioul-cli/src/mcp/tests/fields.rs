@@ -27,7 +27,7 @@ use sioul_core::tasks::{self, Assignee, ContactRef, Link, Status, TaskEdit};
 use sioul_core::vdir::{self, Kind};
 
 /// The types this file guards: every type with a table (`fields::table`).
-const GUARDED: &[&str] = &["task", "event", "contact", "person", "message", "draft"];
+const GUARDED: &[&str] = &["task", "event", "contact", "person", "message", "draft", "external-invoice"];
 
 /// Every type is guarded here once it has a table, else it is a known gap,
 /// with the step that brings its table.
@@ -199,11 +199,23 @@ fn every_field_of_a_task_is_read_and_written_through_mcp() {
         "assigned_to": [{ "name": "", "address": "kim@example.net", "contact": "" }],
         "projects": [],
         "repeat": "weekly",
+        "every": 2,
+        "rhythm": "since-done",
+        "tight": "skips",
+        "meaning": "care",
+        "estimate_long": 45,
+        "optional_on": tomorrow.to_string(),
+        // Its turn's self-care or chore and its version, as the card's pills write them (TODO 15g).
+        "meaning_on": [tomorrow.to_string(), "care"],
+        "long_on": [tomorrow.to_string(), true],
         "supplies": [{ "id": "stamps", "quantity": 1 }],
         "list": other_list_id,
     });
     changed["wait_gaps"] = Value::Object(Map::from_iter([(waited_b.clone(), json!(2880))]));
     changed["wait_months"] = Value::Object(Map::from_iter([(waited_a.clone(), json!(2))]));
+    // Its longest time and its end (TODO 15at.1): three days at most, and it rings.
+    changed["wait_at_most"] = Value::Object(Map::from_iter([(waited_b.clone(), json!(3 * 1440))]));
+    changed["wait_at_end"] = Value::Object(Map::from_iter([(waited_b.clone(), json!("ring"))]));
     let changed = changed.as_object().unwrap().clone();
     // Written apart, below: when it was done (a task done), and the errand's mark (a task
     // with it is health, kept from agents until the person opens their health); who takes a
@@ -222,7 +234,8 @@ fn every_field_of_a_task_is_read_and_written_through_mcp() {
     reads_as_written(&second, &changed, "the task");
     // Each where the window writes it: its block, the waits' gaps in the tasks waited for.
     assert_eq!(blocks.items().len(), 1, "its time block");
-    assert!(std::fs::read_to_string(task_file(&waited_b)).unwrap().contains("GAP=P2D"), "the wait's gap in the task waited for");
+    let waited_b_lines = sioul_core::lines::unfold(&std::fs::read_to_string(task_file(&waited_b)).unwrap());
+    assert!(waited_b_lines.iter().any(|l| l.contains("GAP=P2D;X-SIOUL-GAP-MAX=P3D;X-SIOUL-GAP-END=RING:")), "the wait's gap, its longest time and its end in the task waited for: {waited_b_lines:?}");
     assert!(std::fs::read_to_string(task_file(&waited_a)).unwrap().contains("X-SIOUL-GAP-MONTHS=2"), "the wait in months in the task waited for");
     // The whole record given back as read changes nothing.
     let same = call(&mut server, "update_task", json!({ "task": uid, "fields": second }));
@@ -405,7 +418,10 @@ fn fields_refuse_what_they_cannot_write_and_add_what_they_can() {
         (json!({ "task": uid, "fields": { "waits_for": ["zeugma-pay"] } }), "names no task an agent may see"),
         (json!({ "task": uid, "fields": { "projects": ["taxes"] } }), "closed to agents"),
         (json!({ "task": uid, "fields": { "energy": "huge" } }), "“energy” is light, heavy, rest"),
-        (json!({ "task": uid, "fields": { "wait_gaps": { "nobody": 60 } } }), "give a gap to a task waited for"),
+        (json!({ "task": uid, "fields": { "wait_gaps": { "nobody": 60 } } }), "speak of a task waited for"),
+        (json!({ "task": uid, "fields": { "wait_at_most": { "nobody": 60 } } }), "speak of a task waited for"),
+        (json!({ "task": uid, "fields": { "meaning_on": ["2030-01-01", "fun"] } }), "“meaning_on” says"),
+        (json!({ "task": uid, "fields": { "long_on": "long" } }), "“long_on” is [day, value]"),
         (json!({ "task": uid, "fields": "area=work" }), "“fields” is an object"),
     ] {
         let refused = call(&mut server, "update_task", arguments.clone());
@@ -462,6 +478,81 @@ fn a_tie_is_made_and_undone_with_undo() {
     let none = call(&mut server, "unlink", json!({ "from": task, "to": "https://example.org/never" }));
     assert_eq!(none["structuredContent"]["undone"], false, "{none}");
     let _ = std::fs::remove_file(&file);
+}
+
+/// Every field of an external invoice (an extension's, issued at a service):
+/// read whole through `external_invoices`, every field the table names; the
+/// person's own fields written through `update_external_invoice` and read
+/// back as written (the client refused while the clients are not open on
+/// this computer, as here), each said in the window with Undo, which puts the
+/// life file back; the service's fields refused in words; one of a closed
+/// project kept.
+#[test]
+fn every_field_of_an_external_invoice_is_read_and_its_own_written_through_mcp() {
+    let _home = super::home_lock();
+    home();
+    let mut server = server();
+    let folder = sioul_core::invoice::folder();
+    let set = sioul_core::extensions::reply::refresh_reply(
+        &json!({ "invoices": { "id": "invoices", "name": "Invoices", "customers": "customers", "items": [
+            { "id": "zz-1", "number": "ZZ-0042", "state": "late", "date": "2026-11-20", "due": "2026-12-20", "currency": "EUR", "total": "120.00", "before_tax": "100.00", "tax": "20.00", "left": "120.00", "customer": "c-1", "customer_name": "North Studio", "label": "Workshop", "lines": [{ "label": "Workshop", "quantity": "1", "unit_price": "100.00", "vat": "FR_200", "amount": "100.00" }] }
+        ] } })
+        .to_string(),
+    )
+    .unwrap()
+    .invoices
+    .unwrap();
+    sioul_core::invoice::external::take_in(&folder, "zz-guard", &set, &std::collections::BTreeMap::new()).unwrap();
+    let address = sioul_core::invoice::external::address("zz-guard", &sioul_core::invoice::external::key("zz-guard", "zz-1"));
+    let read = |server: &mut super::super::protocol::Server| record(&call(server, "external_invoices", json!({ "address": address })), "external-invoice");
+    let fields = read(&mut server);
+    assert_eq!((fields["number"].as_str(), fields["status"].as_str(), fields["source"].as_str()), (Some("ZZ-0042"), Some("unpaid"), Some("Zz-guard")), "{fields:?}");
+    assert_eq!(fields["state"], "late", "the service's word, as it said it; Sioul's own is unpaid");
+    assert!(!fields["customer"].as_str().unwrap().contains("c-1"), "the customer's id is never given as it is");
+    // The list holds it, with every field too.
+    let listed = call(&mut server, "external_invoices", json!({}));
+    assert!(listed["structuredContent"]["invoices"].as_array().unwrap().iter().any(|i| i["address"] == address.as_str()), "{listed}");
+    assert!(text(&listed).contains("not paid yet") && !text(&listed).to_lowercase().contains(" late"), "{}", text(&listed));
+    // The person's own fields, written and read back as written.
+    let written = json!({ "note": "Paid at the desk.", "not_this": ["sioul:event/zz-not-this"] });
+    let answer = call(&mut server, "update_external_invoice", json!({ "address": address, "fields": written }));
+    assert_eq!(answer["isError"], false, "{answer}");
+    let fields = read(&mut server);
+    reads_as_written(&fields, written.as_object().unwrap(), "external invoice");
+    let said = said_about("ZZ-0042");
+    assert!(said.line.contains("agent"), "{}", said.line);
+    assert!(said.put_back(), "Undo");
+    let fields = read(&mut server);
+    assert_eq!((fields["note"].as_str(), fields["not_this"].clone()), (Some(""), json!([])), "put back");
+    // Taken back through the list given: an empty list says it is tied to everything again.
+    assert_eq!(call(&mut server, "update_external_invoice", json!({ "address": address, "fields": { "not_this": ["sioul:event/zz-not-this"] } }))["isError"], false);
+    assert_eq!(call(&mut server, "update_external_invoice", json!({ "address": address, "fields": { "not_this": [] } }))["isError"], false);
+    assert_eq!(read(&mut server)["not_this"], json!([]));
+    // A project tied by hand.
+    let project = call(&mut server, "update_external_invoice", json!({ "address": address, "fields": { "project": "sioul:project/housing" } }));
+    assert_eq!(project["isError"], false, "{project}");
+    assert_eq!(read(&mut server)["project"], json!({ "tie": "hand", "items": ["sioul:project/housing"] }));
+    assert!(said_about("ZZ-0042").put_back(), "Undo unties it");
+    assert_eq!(read(&mut server)["project"]["tie"], "none");
+    // The client: refused while the clients are not open on this computer.
+    let client = call(&mut server, "update_external_invoice", json!({ "address": address, "fields": { "client": "c-north" } }));
+    assert_eq!(client["isError"], true, "{client}");
+    assert!(text(&client).contains("not open"), "{}", text(&client));
+    // The service's fields: the service's, said so; a field it has not, said so.
+    for key in ["number", "total", "state", "lines"] {
+        let mut given = Map::new();
+        given.insert(key.to_string(), json!("x"));
+        let refused = call(&mut server, "update_external_invoice", json!({ "address": address, "fields": Value::Object(given) }));
+        assert_eq!(refused["isError"], true, "{key}: {refused}");
+        assert!(text(&refused).contains("Zz-guard keeps this"), "{key}: {}", text(&refused));
+    }
+    let unknown = call(&mut server, "update_external_invoice", json!({ "address": address, "fields": { "colour": "red" } }));
+    assert!(text(&unknown).contains("no field of an external invoice"), "{}", text(&unknown));
+    // Every field the table writes is written above (the client by its own refusal).
+    for name in sioul_core::fields::writable("external-invoice") {
+        assert!(["note", "not_this", "project", "event", "client"].contains(&name.as_str()), "{name} is not written here");
+    }
+    sioul_core::invoice::external::forget(&folder, "zz-guard");
 }
 
 /// Who takes a child's task (`holder`, the standing rule's step 3): written

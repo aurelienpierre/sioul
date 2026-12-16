@@ -667,7 +667,7 @@ pub(crate) fn view(shared: &Shared) -> String {
         }
         row.lately = lately(&acts, &rule.id, &names);
         mark_preset(&mut row, &rule, &preset.rule);
-        // Public services' hours (phase 15): the four presets have one switch, in Contacts ⚙ (its one
+        // Public services' hours (phase 16): the four presets have one switch, in Contacts ⚙ (its one
         // place); each row says where it is and opens it, as do-not-disturb's reasons do.
         if let Some(key) = declare::old_switch(preset.id).filter(|k| *k == declare::PUBLIC_HOURS_SWITCH) {
             row.kind = "kept";

@@ -337,6 +337,38 @@ Item {
             compare(rows(people), ["Ana 1", "Ana 2"])
         }
 
+        // The headings stand out from their rows (the redesign of « now », choice 23): the
+        // rulebook's look, larger and in the accent, a heading to screen readers, space above
+        // them, the arrow before the words and the "?" right after them; the rows on one surface;
+        // the rest of the line folds the section too.
+        function test_the_headings_stand_out_from_their_rows() {
+            const people = section("people")
+            const heading = named(people, "sectionHeading")[0]
+            const title = named(people, "sectionTitle")[0]
+            compare(title.Accessible.role, Accessible.Heading)
+            compare(title.font.pixelSize, 17)
+            compare(title.font.weight, Font.DemiBold)
+            compare(String(title.color), String(testTheme.accent))
+            const surface = named(people, "sectionSurface")[0]
+            compare(heading.y, 24, "24 points above the heading")
+            compare(surface.y - (heading.y + heading.height), 6, "6 under it")
+            const header = named(people, "sectionHeader")[0]
+            const help = named(people, "sectionHelp")[0]
+            const caret = all(header, i => i.iconName !== undefined && (i.text === "▾" || i.text === "▸"))[0]
+            verify(caret.mapToItem(header, 0, 0).x < title.mapToItem(header, 0, 0).x, "the arrow before the words")
+            const titleEnd = title.mapToItem(heading, title.implicitWidth, 0).x
+            const helpAt = help.mapToItem(heading, 0, 0).x
+            verify(helpAt >= titleEnd && helpAt - titleEnd < 40, "the \"?\" right after the words: " + titleEnd + " then " + helpAt)
+            verify(surface.visible, "the rows on one surface")
+            // A click past the "?" folds it too.
+            const past = help.mapToItem(heading, help.width + 30, 0).x
+            mouseClick(heading, past, heading.height / 2)
+            verify(people.folded, "folded by a click at " + past + " of " + heading.width)
+            verify(!surface.visible)
+            mouseClick(heading, past, heading.height / 2)
+            verify(!people.folded)
+        }
+
         // Filed starts folded; opened by hand, it stays opened.
         function test_a_folded_section_opens_by_hand() {
             const filed = section("filed")

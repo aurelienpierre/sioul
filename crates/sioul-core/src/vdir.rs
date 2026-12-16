@@ -99,12 +99,34 @@ impl Collection {
     }
 
     /// Its name and where it lives: "Agenda · example.org", "Maison · on this computer only";
-    /// a calendar taking events and tasks, "Personnel · example.org · events and tasks".
+    /// a calendar taking events and tasks, "Personnel · example.org · events and tasks";
+    /// one someone else shares with you, its owner after its name: "Club · Sam · example.org"
+    /// (`shared_by`; "shared with you" when its owner is not named).
     pub fn label(&self, config: &crate::config::Config, tr: &crate::i18n::Translator) -> String {
         let place = self.place(config);
         let place = if place.is_empty() { tr.text("collection-here", None) } else { place };
+        let name = match self.shared_by() {
+            Some(owner) if !owner.is_empty() => format!("{} · {owner}", self.name),
+            Some(_) => format!("{} · {}", self.name, tr.text("collection-shared-with-you", None)),
+            None => self.name.clone(),
+        };
         // One that takes events and tasks says so, wherever it is offered (21 October 2026).
-        if self.takes_both() { format!("{} · {place} · {}", self.name, tr.text("collection-events-and-tasks", None)) } else { format!("{} · {place}", self.name) }
+        if self.takes_both() { format!("{name} · {place} · {}", tr.text("collection-events-and-tasks", None)) } else { format!("{name} · {place}") }
+    }
+
+    /// Whose it is when someone else shares it with you (the person's word
+    /// of 15 December 2026: a calendar shared with the person sat among their own):
+    /// its owner's name as far as Sioul knows it (Nextcloud's
+    /// `…_shared_by_<owner>`), "" when not named; None when it is yours, or
+    /// unknown. Its server's word first (`State::owned`, `DAV:owner` against
+    /// your principal), else Nextcloud's name; never a guess on its title.
+    pub fn shared_by(&self) -> Option<String> {
+        let named = owner_named(&self.id);
+        match State::load(&self.state_path()).owned {
+            Some(true) => None,
+            Some(false) => Some(named.unwrap_or_default()),
+            None => named,
+        }
     }
 
     /// Whether it takes items of this kind ("VEVENT", "VTODO"): when the server says nothing, it does.
@@ -183,7 +205,12 @@ impl Kept {
 impl Collection {
     /// Its contacts or events, by file.
     pub fn items(&self) -> Vec<PathBuf> {
-        let Ok(entries) = crate::files::read_dir(&self.dir) else { return Vec::new() };
+        self.items_in(&crate::files::Pass::new())
+    }
+
+    /// `items`, in a pass (`files::Pass`).
+    pub fn items_in(&self, pass: &crate::files::Pass) -> Vec<PathBuf> {
+        let Ok(entries) = pass.read_dir(&self.dir) else { return Vec::new() };
         let mut items: Vec<PathBuf> = entries
             .filter_map(Result::ok)
             .map(|e| e.path())
@@ -198,14 +225,19 @@ impl Collection {
     /// files, never once a file (the agenda asked each calendar file's
     /// metadata in turn). A link listed is followed, as `metadata` follows it.
     pub fn items_with_metadata(&self) -> Vec<(PathBuf, crate::files::Metadata)> {
-        let Ok(entries) = crate::files::read_dir(&self.dir) else { return Vec::new() };
+        self.items_with_metadata_in(&crate::files::Pass::new())
+    }
+
+    /// `items_with_metadata`, in a pass (`files::Pass`): each folder's list asked of the disk once in it.
+    pub fn items_with_metadata_in(&self, pass: &crate::files::Pass) -> Vec<(PathBuf, crate::files::Metadata)> {
+        let Ok(entries) = pass.read_dir(&self.dir) else { return Vec::new() };
         let mut items: Vec<(PathBuf, crate::files::Metadata)> = entries
             .filter_map(Result::ok)
             .filter(|e| e.path().extension().is_some_and(|x| x == self.kind.extension()))
             .filter_map(|e| {
                 let path = e.path();
                 let meta = match e.file_type() {
-                    Ok(kind) if kind.is_symlink() => crate::files::metadata(&path),
+                    Ok(kind) if kind.is_symlink() => pass.metadata(&path),
                     _ => e.metadata(),
                 };
                 Some((path, meta.ok()?))
@@ -222,14 +254,32 @@ impl Collection {
 }
 
 /// Where sync keeps what it knows of a collection.
+/// The owner Nextcloud names in the id of a collection shared with you
+/// (`personal_shared_by_sam` → "Sam"), its first letter in capitals;
+/// None when the id says no such thing.
+pub fn owner_named(id: &str) -> Option<String> {
+    let (_, owner) = id.rsplit_once("_shared_by_")?;
+    let owner = owner.trim();
+    let mut letters = owner.chars();
+    Some(letters.next().map(|first| first.to_uppercase().chain(letters).collect()).unwrap_or_default())
+}
+
 pub fn state_path(account: &str, kind: Kind, id: &str) -> PathBuf {
     state_dir().join("dav").join(account).join(kind.folder()).join(format!("{id}.toml"))
 }
 
 /// Every collection of a kind, from every account, by account then name.
 pub fn collections(kind: Kind) -> Vec<Collection> {
-    every_collection(kind).into_iter().filter(|c| {
-        let state = State::load(&c.state_path());
+    collections_in(kind, &crate::files::Pass::new())
+}
+
+/// `collections`, in a pass (`files::Pass`): each folder's list asked of the
+/// disk once, where a look at every collection asked each account's and
+/// collection's folder several times, then its state, its name, its colour
+/// and every file it holds, at each of the many calls a start makes.
+pub fn collections_in(kind: Kind, pass: &crate::files::Pass) -> Vec<Collection> {
+    every_collection_in(kind, pass).into_iter().filter(|c| {
+        let state = State::load_in(&c.state_path(), pass);
         !state.deleted && !state.removed
     }).collect()
 }
@@ -601,16 +651,25 @@ pub fn switched_off_dirs(kind: Kind) -> Vec<PathBuf> {
 
 /// Every collection kept here, those deleted and not yet gone from the server included.
 pub fn every_collection(kind: Kind) -> Vec<Collection> {
+    every_collection_in(kind, &crate::files::Pass::new())
+}
+
+/// `every_collection`, in a pass (`files::Pass`).
+pub fn every_collection_in(kind: Kind, pass: &crate::files::Pass) -> Vec<Collection> {
     let mut found = Vec::new();
-    let Ok(accounts) = crate::files::read_dir(kind.root()) else { return found };
+    let Ok(accounts) = pass.read_dir(kind.root()) else { return found };
+    // Your word on each agenda's access, read once for them all (`agendas::chosen_read_only`).
+    let chosen_config = (kind == Kind::Calendars).then(crate::agendas::read_config);
     // An account switched off keeps its folders, out of the pages (`set_account_off`).
-    for account in accounts.filter_map(Result::ok).filter(|e| e.path().present_dir() && !e.path().join(OFF).present()) {
+    // A folder listed says it is one (its entry's type), never asked again.
+    let is_dir = |e: &crate::files::DirEntry| e.file_type().is_ok_and(|t| if t.is_symlink() { pass.is_dir(e.path()) } else { t.present_dir() });
+    for account in accounts.filter_map(Result::ok).filter(|e| is_dir(e) && !pass.exists(e.path().join(OFF))) {
         let account_id = account.file_name().to_string_lossy().to_string();
-        let Ok(dirs) = crate::files::read_dir(account.path()) else { continue };
-        for dir in dirs.filter_map(Result::ok).map(|e| e.path()).filter(|p| p.present_dir()) {
+        let Ok(dirs) = pass.read_dir(account.path()) else { continue };
+        for dir in dirs.filter_map(Result::ok).filter(|e| is_dir(e)).map(|e| e.path()) {
             let id = dir.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
-            let read = |name: &str| crate::files::read_to_string(dir.join(name)).ok().map(|t| t.trim().to_string()).filter(|t| !t.is_empty());
-            let mut state = State::load(&state_path(&account_id, kind, &id));
+            let read = |name: &str| pass.read_to_string(dir.join(name)).ok().map(|t| t.trim().to_string()).filter(|t| !t.is_empty());
+            let mut state = State::load_in(&state_path(&account_id, kind, &id), pass);
             if kind == Kind::Calendars && account_id == LOCAL && state.components.is_empty() {
                 settle_kinds(&dir, &mut state, &state_path(&account_id, kind, &id));
             }
@@ -618,7 +677,7 @@ pub fn every_collection(kind: Kind) -> Vec<Collection> {
             // calendar said to take events alone (another device's, an older
             // Sioul's, an import) is never hidden (the review of 22 October 2026, F3).
             if kind == Kind::Calendars && !state.components.is_empty() {
-                for held in kinds_held(&dir) {
+                for held in kinds_held(&dir, pass) {
                     if !state.components.iter().any(|c| c.eq_ignore_ascii_case(held)) {
                         state.components.push(held.to_string());
                     }
@@ -626,7 +685,7 @@ pub fn every_collection(kind: Kind) -> Vec<Collection> {
             }
             // Read only by its server's rights, or by your word on its agenda (`agendas`):
             // every view and every writer then leaves it as it is.
-            let chosen = kind == Kind::Calendars && crate::agendas::chosen_read_only(&account_id, &id);
+            let chosen = chosen_config.as_ref().is_some_and(|config| crate::agendas::chosen_read_only_in(config, &account_id, &id));
             found.push(Collection {
                 kind,
                 account: account_id.clone(),
@@ -645,10 +704,10 @@ pub fn every_collection(kind: Kind) -> Vec<Collection> {
 
 /// The kinds a calendar's folder holds ("VEVENT", "VTODO"), read again only
 /// when its list of files changed (its time and count), else as last read.
-fn kinds_held(dir: &Path) -> Vec<&'static str> {
+fn kinds_held(dir: &Path, pass: &crate::files::Pass) -> Vec<&'static str> {
     static SEEN: std::sync::Mutex<Option<std::collections::HashMap<PathBuf, (Option<std::time::SystemTime>, usize, Vec<&'static str>)>>> = std::sync::Mutex::new(None);
-    let items: Vec<PathBuf> = crate::files::read_dir(dir).into_iter().flatten().filter_map(Result::ok).map(|e| e.path()).filter(|p| p.extension().is_some_and(|e| e == "ics")).collect();
-    let time = crate::files::metadata(dir).and_then(|m| m.modified()).ok();
+    let items: Vec<PathBuf> = pass.read_dir(dir).into_iter().flatten().filter_map(Result::ok).map(|e| e.path()).filter(|p| p.extension().is_some_and(|e| e == "ics")).collect();
+    let time = pass.metadata(dir).and_then(|m| m.modified()).ok();
     let mut seen = SEEN.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let known = seen.get_or_insert_with(Default::default);
     if let Some((t, n, held)) = known.get(dir)
@@ -659,7 +718,7 @@ fn kinds_held(dir: &Path) -> Vec<&'static str> {
     }
     let (mut events, mut tasks) = (false, false);
     for item in &items {
-        let text = crate::files::read_to_string(item).unwrap_or_default().to_ascii_uppercase();
+        let text = pass.read_to_string(item).unwrap_or_default().to_ascii_uppercase();
         events |= text.contains("BEGIN:VEVENT");
         tasks |= text.contains("BEGIN:VTODO");
     }
@@ -1514,7 +1573,12 @@ pub struct ItemState {
 
 impl State {
     pub fn load(path: &Path) -> State {
-        crate::files::read_to_string(path).ok().and_then(|t| toml::from_str(&t).ok()).unwrap_or_default()
+        State::load_in(path, &crate::files::Pass::new())
+    }
+
+    /// `load`, in a pass (`files::Pass`).
+    pub fn load_in(path: &Path, pass: &crate::files::Pass) -> State {
+        pass.read_to_string(path).ok().and_then(|t| toml::from_str(&t).ok()).unwrap_or_default()
     }
 
     /// Written next to its place, then moved: an interruption never leaves half a state.
@@ -1739,7 +1803,12 @@ pub fn server_read_only(account: &str, id: &str) -> bool {
 /// Whether a calendar's server says it takes none of your time as a whole
 /// (`State::transparent`).
 pub fn calendar_transparent(account: &str, id: &str) -> bool {
-    marks_of(&state_path(account, Kind::Calendars, id)).transparent
+    calendar_transparent_in(account, id, &crate::files::Pass::new())
+}
+
+/// `calendar_transparent`, in a pass (`files::Pass`).
+pub fn calendar_transparent_in(account: &str, id: &str, pass: &crate::files::Pass) -> bool {
+    marks_of_in(&state_path(account, Kind::Calendars, id), pass).transparent
 }
 
 /// What a calendar's server says of it as a whole, as its last sync read it,
@@ -1747,10 +1816,15 @@ pub fn calendar_transparent(account: &str, id: &str) -> bool {
 /// (`schedule-calendar-transp`), transparent or not, when its server keeps
 /// one; and whether it is yours (`State::owned`), when its server says.
 pub fn calendar_server(account: &str, id: &str) -> crate::agendas::Server {
+    calendar_server_in(account, id, &crate::files::Pass::new())
+}
+
+/// `calendar_server`, in a pass (`files::Pass`).
+pub fn calendar_server_in(account: &str, id: &str, pass: &crate::files::Pass) -> crate::agendas::Server {
     if account == SUBSCRIBED || account == LOCAL {
         return crate::agendas::Server::default();
     }
-    let marks = marks_of(&state_path(account, Kind::Calendars, id));
+    let marks = marks_of_in(&state_path(account, Kind::Calendars, id), pass);
     crate::agendas::Server { mark: marks.transp_known.then_some(marks.transparent), owned: marks.owned }
 }
 
@@ -1783,9 +1857,14 @@ struct Marks {
 /// changed (its time or its size), never at each write: the state holds a
 /// row per item its server has (review of 36002ea, can-wait 13).
 fn marks_of(state: &Path) -> Marks {
+    marks_of_in(state, &crate::files::Pass::new())
+}
+
+/// `marks_of`, in a pass (`files::Pass`).
+fn marks_of_in(state: &Path, pass: &crate::files::Pass) -> Marks {
     type Seen = std::collections::BTreeMap<PathBuf, (Option<std::time::SystemTime>, u64, Marks)>;
     static SEEN: std::sync::Mutex<Seen> = std::sync::Mutex::new(std::collections::BTreeMap::new());
-    let meta = crate::files::metadata(state).ok();
+    let meta = pass.metadata(state).ok();
     let (when, size) = (meta.as_ref().and_then(|m| m.modified().ok()), meta.as_ref().map_or(0, crate::files::Metadata::len));
     let mut seen = SEEN.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     if let Some((at, length, marks)) = seen.get(state)
@@ -1795,7 +1874,7 @@ fn marks_of(state: &Path) -> Marks {
     }
     // A state that does not read now is never kept for its stamp (the check
     // of ef8c0ca, low 21): the marks last read meanwhile, read again next time.
-    match crate::files::read_to_string(state).ok().and_then(|text| toml::from_str::<State>(&text).ok()) {
+    match pass.read_to_string(state).ok().and_then(|text| toml::from_str::<State>(&text).ok()) {
         Some(read) => {
             let marks = Marks { read_only: read.read_only, components: read.components, transparent: read.transparent, transp_known: read.transp_known, owned: read.owned };
             seen.insert(state.to_path_buf(), (when, size, marks.clone()));
@@ -1832,23 +1911,42 @@ pub fn store_item(path: &Path, text: &str) -> Result<(), String> {
 /// `sioul`, `sioul mcp`, the sync, another application), since Sioul writes
 /// each item next to its place and moves it in (`store_item`). A layout made
 /// before such a change is older than it (`timeline::Stamp`).
+///
+/// In one pass (`files::Pass`), each folder's time taken from its listing:
+/// asked by every view that checks the plan is current, many times a minute,
+/// it listed each folder and asked each entry's kind and each folder's time
+/// apart (perf, 16 December 2026: some 25 000 `stat`s in the first minute).
 pub fn calendars_stamp() -> u64 {
     use std::hash::{Hash, Hasher};
+    let pass = crate::files::Pass::new();
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
-    let time = |path: &Path| crate::files::metadata(path).and_then(|m| m.modified()).ok();
+    // Each folder below `dir`, with its time, from `dir`'s listing (a link alone followed).
     let sorted = |dir: &Path| {
-        let mut entries: Vec<PathBuf> = crate::files::read_dir(dir).into_iter().flatten().flatten().map(|e| e.path()).filter(|p| p.present_dir()).collect();
+        let mut entries: Vec<(PathBuf, Option<std::time::SystemTime>)> = pass
+            .read_dir(dir)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .filter_map(|e| {
+                let path = e.path();
+                let meta = match e.file_type() {
+                    Ok(kind) if kind.is_symlink() => pass.metadata(&path),
+                    _ => e.metadata(),
+                };
+                meta.ok().filter(|m| m.present_dir()).map(|m| (path, m.modified().ok()))
+            })
+            .collect();
         entries.sort();
         entries
     };
     let root = Kind::Calendars.root();
-    time(&root).hash(&mut hasher);
-    for account in sorted(&root) {
+    pass.metadata(&root).and_then(|m| m.modified()).ok().hash(&mut hasher);
+    for (account, time) in sorted(&root) {
         account.hash(&mut hasher);
-        time(&account).hash(&mut hasher);
-        for collection in sorted(&account) {
+        time.hash(&mut hasher);
+        for (collection, time) in sorted(&account) {
             collection.hash(&mut hasher);
-            time(&collection).hash(&mut hasher);
+            time.hash(&mut hasher);
         }
     }
     hasher.finish()
@@ -1871,6 +1969,36 @@ pub fn new_name() -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The calendars' stamp moves with an item made or taken out in any
+    /// collection, by any program, and stays while nothing changed; made in
+    /// one pass from the folders' listings (perf, 16 December 2026).
+    #[test]
+    fn the_calendars_stamp_moves_with_an_item_and_only_then() {
+        crate::config::stand_ins_only();
+        let dir = prepare(Kind::Calendars, "stamped", "cal", "Stamped", None).unwrap();
+        // The stamp covers every calendar, which tests running beside this one write too:
+        // nothing changed means two readings in a row agree, within a few tries.
+        let before = (0..50)
+            .find_map(|_| {
+                let first = calendars_stamp();
+                (calendars_stamp() == first).then_some(first).or_else(|| {
+                    std::thread::sleep(std::time::Duration::from_millis(20));
+                    None
+                })
+            })
+            .expect("nothing changed: the same");
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        let item = dir.join("stamped-1.ics");
+        std::fs::write(item.with_extension("tmp"), "BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n").unwrap();
+        std::fs::rename(item.with_extension("tmp"), &item).unwrap();
+        let made = calendars_stamp();
+        assert_ne!(made, before, "an item made by another program: moved");
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        std::fs::remove_file(&item).unwrap();
+        assert_ne!(calendars_stamp(), made, "taken out: moved");
+        let _ = std::fs::remove_dir_all(Kind::Calendars.root().join("stamped"));
+    }
 
     /// A collection prepared again as it is (each sync prepares every one)
     /// writes nothing: its folder's time, which says a calendar changed

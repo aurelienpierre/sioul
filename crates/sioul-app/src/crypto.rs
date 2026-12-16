@@ -612,14 +612,14 @@ mod tests {
         let source = |file: &str| std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join(file)).unwrap();
         let body = |text: &str, start: &str| text.split(start).nth(1).and_then(|rest| rest.split("\n}\n").next()).unwrap_or_else(|| panic!("{start}")).to_string();
         let share = source("src/share.rs");
-        let alarm = body(&share, "\npub(crate) fn exchange_here_within(");
+        let alarm = body(&share, "\nfn exchange_counting(");
         assert!(!alarm.contains("seal_clear_drafts(") && !alarm.contains("seal_clear_drafts_if_idle") && !alarm.contains("Keys::load"), "the alarm's path looks at the copies");
         let window = body(&share, "\nfn exchange_now(");
         let (look, busy) = (window.find("crate::crypto::seal_clear_drafts();").expect("the window's exchange looks"), window.find("BUSY.lock()").unwrap());
         assert!(look < busy, "the look before BUSY");
         let steps = source("src/steps.rs");
         let step = body(&steps, "\nfn step(reason: &str)");
-        let (pull, look) = (step.find("exchange_here(fetch_first)").unwrap(), step.find("crate::crypto::seal_clear_drafts").expect("the background step looks"));
+        let (pull, look) = (step.find("exchange_here_counted(fetch_first)").unwrap(), step.find("crate::crypto::seal_clear_drafts").expect("the background step looks"));
         assert!(pull < look, "after the step's exchange");
         for file in ["src/health.rs", "src/wake.rs", "src/timenote.rs", "src/alarms.rs"] {
             assert!(!source(file).contains("seal_clear_drafts("), "{file}");

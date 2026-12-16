@@ -11,7 +11,7 @@
 // (EventCard), a task's (the window's one TaskPanel: a step, a time block
 // and a task done open their task), a meal's, a nap's or the night's
 // (NeedCard), a date asked's (DatedCard; a task's date opens its task), a call's (CallCard),
-// a dose's (DoseCard: the doses due at one minute, marked there; Health a link away).
+// a text's (TextCard), a dose's (DoseCard: the doses due at one minute, marked there; Health a link away).
 // It keeps the card you came from, one level deep (`follow`,
 // `back`); Back and Escape close it first, and on a phone a place opened
 // closes it (`leave`).
@@ -28,7 +28,7 @@ Item {
     required property var theme
     required property var window
 
-    // The card open: {card: "event" | "task" | "need" | "dated" | "call" | "dose", kind, srcKey,
+    // The card open: {card: "event" | "task" | "need" | "dated" | "call" | "text" | "dose", kind, srcKey,
     // srcStart, srcDate, owner, date, itemId, title, when, at, until, certainty, making,
     // keys (a dose's: those due at its minute)}; else null.
     property var ref: null
@@ -79,6 +79,9 @@ Item {
         // A call of a phone, by its address (CallCard.qml).
         if (ref.kind === "call")
             return (ref.srcKey || ref.key || "") !== "" ? "call" : ""
+        // A text of a phone, by its address (TextCard.qml).
+        if (ref.kind === "text")
+            return (ref.srcKey || ref.key || "") !== "" ? "text" : ""
         // A dose, by its day and the doses due at its minute (DoseCard.qml).
         if (ref.kind === "dose")
             return (ref.date || ref.srcDate || "") !== "" && host.keysOf(ref).length > 0 ? "dose" : ""
@@ -146,7 +149,7 @@ Item {
         // the task's card, once made, as the Tasks page kept its panel (made
         // again, some 700 items, at every tap on a step: review of 590eb18, later 1).
         if (host.window.compact) {
-            for (const other of ["event", "need", "dated", "call", "dose"]) {
+            for (const other of ["event", "need", "dated", "call", "text", "dose"]) {
                 if (other !== card && (host.previous === null || host.previous.card !== other))
                     made[other] = false
             }
@@ -178,8 +181,11 @@ Item {
             host.ref = Object.assign({}, host.ref, itemId !== "" ? { itemId: itemId } : {}, title !== "" ? { title: title } : {})
     }
 
-    // Back: to the card it came from, else closed.
+    // Back: to the card it came from, else closed. A task's card being written in
+    // (its title, its notes) goes back to reading first, saved.
     function back() {
+        if (host.kind === "task" && host.taskPanel && host.taskPanel.stepBack())
+            return
         if (host.previous !== null) {
             host.leaveTask()
             host.opened++
@@ -387,6 +393,9 @@ Item {
         onLoaded: {
             const panel = taskLoader.item
             panel.closed.connect(host.close)
+            // « ‹ Tasks », or the card it came from: Back.
+            panel.backAsked.connect(host.back)
+            panel.backTitle = Qt.binding(() => host.previous !== null ? host.previous.title || "" : "")
             // Started at once, or why not said on the card itself.
             panel.focusRequested.connect((uid, minutes) => panel.focusSaid(host.sioul.focusStart(uid, minutes)))
             // The form's title given: the task made goes on in its card, unless it was being closed.
@@ -502,6 +511,25 @@ Item {
                 window: host.window
                 host: host
                 address: host.kind === "call" ? host.ref.srcKey : ""
+            }
+        }
+    }
+
+    Loader {
+        id: textLoader
+
+        anchors.fill: parent
+        anchors.margins: host.window.compact ? 0 : host.theme.gap
+        active: host.made.text === true
+        visible: host.kind === "text"
+
+        sourceComponent: Component {
+            TextCard {
+                sioul: host.sioul
+                theme: host.theme
+                window: host.window
+                host: host
+                address: host.kind === "text" ? host.ref.srcKey : ""
             }
         }
     }

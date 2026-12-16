@@ -100,12 +100,14 @@ impl Item {
     }
 
     /// Its content as a rule reads it, as a short digest: the same on every
-    /// device for the same object, whatever the bytes of its file.
+    /// device for the same object, whatever the bytes of its file. Where a
+    /// task is in the time (`IN_TIME`) is left out: a task put in the
+    /// background or back in hand has its own events, never "changes".
     pub fn digest(&self) -> String {
         let mut hasher = Sha256::new();
         hasher.update(self.title.as_bytes());
         // What is read from its other fields (`DERIVED`) changes nothing of its own.
-        for (key, values) in self.fields.iter().filter(|(k, _)| !DERIVED.contains(*k)) {
+        for (key, values) in self.fields.iter().filter(|(k, _)| !DERIVED.contains(*k) && !IN_TIME.contains(*k)) {
             hasher.update([0]);
             hasher.update(key.as_bytes());
             for v in values {
@@ -113,7 +115,7 @@ impl Item {
                 hasher.update(v.as_bytes());
             }
         }
-        for (key, value) in self.memo.iter().filter(|(k, _)| !DERIVED.contains(*k)) {
+        for (key, value) in self.memo.iter().filter(|(k, _)| !DERIVED.contains(*k) && !IN_TIME.contains(*k)) {
             hasher.update([2]);
             hasher.update(key.as_bytes());
             hasher.update([3]);
@@ -123,19 +125,60 @@ impl Item {
     }
 }
 
-/// The public service an object names (phase 15, `publicservices`): its
+/// The public service an object names (phase 16, `publicservices`): its
 /// field, the directory's type ("mairie"), and its memo, what was spotted
 /// whole (`publicservices::Spotted::memo`), "" for none.
 pub const OFFICE: &str = "office";
 
 /// A card's memo "yes" while its hours from the State's directory are worth a
-/// refresh: something tied to it is planned within a week (phase 15).
+/// refresh: something tied to it is planned within a week (phase 16).
 pub const HOURS_DUE: &str = "hours-due";
 
 /// What a reader works out from an object's other fields: never part of its
 /// digest, so that a newer Sioul reading more of the same object never makes
 /// it "change".
 pub const DERIVED: &[&str] = &[OFFICE, HOURS_DUE];
+
+/// What an item says of where a task is in the time (`in_background`), kept
+/// out of its digest: the field "in the background", and the memos of when
+/// it went there, when it comes back, when it last asked for you and in which
+/// words, how long it was given, and when it last came back in hand.
+pub const IN_TIME: &[&str] = &["in-background", "background", "back-at", "asked", "asks", "away", "back"];
+
+/// The tasks in the background (`sioul_core::background`, TODO 15p) marked
+/// among `items`: the field "in-background", and the memos its three events
+/// read (`task_happened`): "background" (when it went there), "back-at" (its
+/// return time: a moment a pass must not miss, `Memory::next_moment`),
+/// "asked" (when it last asked for you, by `now`), "asks" (someone's words,
+/// when they asked last), "away" (the minutes it was given); and "back", the
+/// start of its last stretch that ended back in hand. The background is the
+/// task's own place in the time, read here as a letter's task is.
+pub fn in_background(items: &mut [Item], background: &crate::background::Background, now: i64) {
+    let mut back: BTreeMap<&str, i64> = BTreeMap::new();
+    for stretch in background.stretches.values().filter(|s| s.ended == "hand") {
+        let latest = back.entry(stretch.task.as_str()).or_insert(stretch.start);
+        *latest = (*latest).max(stretch.start);
+    }
+    for item in items.iter_mut().filter(|i| i.kind == "task") {
+        let uid = crate::links::id_of(&item.address);
+        if let Some(at) = back.get(uid.as_str()) {
+            item.memo.insert("back", at.to_string());
+        }
+        let Some(held) = background.held.get(&uid) else { continue };
+        item.fields.insert("in-background", vec!["yes".to_string()]);
+        item.memo.insert("background", held.since.to_string());
+        if let Some(at) = held.back_at {
+            item.memo.insert("back-at", at.to_string());
+            item.memo.insert("away", ((at - held.since).max(0) / 60).to_string());
+        }
+        if let Some(asked) = held.asked(now) {
+            item.memo.insert("asked", asked.to_string());
+            if held.asked_by_someone(now) && !held.asks.is_empty() {
+                item.memo.insert("asks", held.asks.clone());
+            }
+        }
+    }
+}
 
 fn flag(on: bool) -> Vec<String> {
     if on { vec!["yes".to_string()] } else { Vec::new() }
@@ -182,6 +225,10 @@ pub fn of_task(task: &Task) -> Item {
     let mut memo = BTreeMap::new();
     memo.insert("due", task.due.get(..10).unwrap_or_default().to_string());
     memo.insert("status", format!("{:?}", task.status));
+    // The last turn of a task that comes back (TODO 15f): how it ended, and when.
+    if let Some(turn) = task.turn {
+        memo.insert("turn", format!("{}:{}", turn.how.word(), turn.at));
+    }
     Item {
         kind: "task",
         address: crate::links::task_uri(&task.uid),
@@ -291,6 +338,7 @@ pub fn tasks_here() -> Vec<Item> {
     for item in items.iter_mut().filter(|i| i.kind == "task") {
         tasks_office(item, &words);
     }
+    in_background(&mut items, &crate::background::read(), crate::zone::now().timestamp().as_second());
     items
 }
 
@@ -302,7 +350,7 @@ pub fn office_words() -> crate::words::OfficeWords {
 
 /// What an object names of a public service, marked: its field and its memo
 /// (`OFFICE`), an empty memo for none, so that "it names a public service"
-/// is told apart from a memory kept before phase 15 (`names_office`).
+/// is told apart from a memory kept before phase 16 (`names_office`).
 pub fn mark_office(item: &mut Item, spotted: Option<crate::publicservices::Spotted>) {
     match spotted {
         Some(spotted) => {
@@ -680,9 +728,9 @@ fn lifecycle(item: &Item, before: Option<&Mark>, moment: &Moment) -> Vec<Happeni
     out
 }
 
-/// A public service named (phase 15): first, when the object is made
+/// A public service named (phase 16): first, when the object is made
 /// naming one (when it was made); anew, when what it names is not what this
-/// device saw it name. A memory kept before phase 15, which never said, raises
+/// device saw it name. A memory kept before phase 16, which never said, raises
 /// nothing: an upgrade looks nothing up for what was there.
 fn names_office(item: &Item, before: Option<&Mark>, moment: &Moment) -> Option<Happening> {
     let now = item.memo.get(OFFICE).filter(|m| !m.is_empty())?;
@@ -716,16 +764,37 @@ pub fn task_happened(item: &Item, before: Option<&Mark>, moment: &Moment) -> Vec
         let at = due.to_zoned(moment.zone.clone()).map_or(moment.now, |z| z.timestamp().as_second());
         out.push(Happening::of("comes-due", at, item.address.clone()));
     }
+    // A turn of a task that comes back ended (TODO 15f): done is "is done", once for that
+    // turn; skipped is "a turn is skipped". Its dates moved because of it: never "is put off".
+    let turn = item.memo.get("turn").and_then(|t| t.split_once(':')).and_then(|(how, at)| Some((how, at.parse::<i64>().ok()?)));
+    let turn_moved = item.memo.get("turn").map(String::as_str) != memo_of(before, "turn");
+    if let Some((how, at)) = turn {
+        let event = if how == "DONE" { "is-done" } else { "turn-skipped" };
+        out.push(Happening::of(event, at, moment_object(&item.address, event, &at.to_string())));
+    }
     let was_due = memo_of(before, "due").and_then(|d| d.parse::<Date>().ok());
     if let (Some(was), Some(now)) = (was_due, item.due)
         && item.open
         && now > was
+        && !(turn.is_some() && turn_moved)
     {
         out.push(Happening::of("is-put-off", moment.now, moment_object(&item.address, "is-put-off", &now.to_string())));
     }
     // Set aside: stamped with its file's own stamp of that change, the same on every device (`change_stamp`).
     if item.cancelled && memo_of(before, "status").is_some_and(|s| s != "Cancelled") {
         out.push(Happening::of("is-set-aside", change_stamp(item.modified, moment.now), moment_object(&item.address, "is-set-aside", &item.digest())));
+    }
+    // In the background (TODO 15p): put there, asking for you (its return time come, or someone's
+    // words), back in hand; each moment an object of its own, named from when it was, alike on every
+    // device. A task first seen here is in the background already: no "goes", no "back".
+    if let Some(since) = item.memo.get("background").map(String::as_str).filter(|since| before.is_some() && memo_of(before, "background") != Some(*since)) {
+        out.push(Happening::of("goes-in-background", moment.now, moment_object(&item.address, "goes-in-background", since)));
+    }
+    if let Some(asked) = item.memo.get("asked").map(String::as_str).filter(|asked| memo_of(before, "asked") != Some(*asked)) {
+        out.push(Happening::of("asks-for-you", asked.parse().unwrap_or(moment.now), moment_object(&item.address, "asks-for-you", asked)));
+    }
+    if let Some(back) = item.memo.get("back").map(String::as_str).filter(|back| before.is_some() && memo_of(before, "back") != Some(*back)) {
+        out.push(Happening::of("back-in-hand", moment.now, moment_object(&item.address, "back-in-hand", back)));
     }
     // Its last step done: a state, read from what the task is now on every device, whatever this device saw
     // before (review of bindings-1, M1): the task open, its steps all closed, the last of them closed a step
@@ -963,7 +1032,8 @@ impl Memory {
             .values()
             .filter_map(|m| match m.kind.as_str() {
                 "event" => m.memo.get("start").and_then(|s| s.parse::<i64>().ok()).map(|s| s - SOON),
-                "task" => day(m, "due", 0),
+                // A task's date asked; in the background, its return time (TODO 15p).
+                "task" => [day(m, "due", 0), m.memo.get("back-at").and_then(|at| at.parse::<i64>().ok())].into_iter().flatten().filter(|at| *at > now).min(),
                 // A paper's renewal starts, the day after it ends; a letter's date asked is a week
                 // away; a contract's last notice day is two weeks away (`filed`).
                 "paper" => [day(m, "renew-from", 0), day(m, "until", 1)].into_iter().flatten().filter(|at| *at > now).min(),
@@ -1005,7 +1075,11 @@ pub fn worth_a_pass(path: &Path, now: i64) -> bool {
     if next.is_some_and(|at| at <= now) {
         return true;
     }
-    let newest = crate::vdir::collections(crate::vdir::Kind::Calendars).iter().flat_map(|c| c.items()).map(|file| time(&file)).max().unwrap_or(0);
+    // One pass, each file's time from its calendar's listing (perf, 16 December 2026: a
+    // metadata for every calendar file, some 1 300 stats at each ask).
+    let pass = crate::files::Pass::new();
+    let seconds = |m: &crate::files::Metadata| m.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |d| i64::try_from(d.as_secs()).unwrap_or(0));
+    let newest = crate::vdir::collections_in(crate::vdir::Kind::Calendars, &pass).iter().flat_map(|c| c.items_with_metadata_in(&pass)).map(|(_, meta)| seconds(&meta)).max().unwrap_or(0);
     newest >= last
 }
 

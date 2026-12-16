@@ -20,7 +20,12 @@
 //!   the bank's line, never counts twice (`settled_id`);
 //! - `[[removed]]`: an entry taken back by its id (an Undo, "Not paid",
 //!   "Not the same payment"), whichever device wrote it;
-//! - `[[sent]]`: the day an invoice was sent.
+//! - `[[sent]]`: the day an invoice was sent;
+//! - `[[note]]`: the person's note on an external invoice (`external`), the
+//!   latest said winning on every device;
+//! - `[[refused]]`: "not this one" on an external invoice, a tie Sioul found
+//!   that the person refused (a client, a project, an appointment), or that
+//!   refusal taken back, the latest said winning.
 //!
 //! Reading merges every device's file by union, an id once (the first
 //! file's word on it), a removal winning; a bank line split across
@@ -100,6 +105,42 @@ pub struct Book {
     pub told: Vec<Told>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub declared: Vec<Declared>,
+    #[serde(default, rename = "note", skip_serializing_if = "Vec::is_empty")]
+    pub notes: Vec<Noted>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub refused: Vec<NotThis>,
+}
+
+/// The person's note on an external invoice, by its address: the latest said
+/// (`at`) wins on every device; an empty text takes the note away.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Noted {
+    pub id: String,
+    /// The external invoice's address (`external::address`).
+    pub invoice: String,
+    pub text: String,
+    /// When it was said, Unix milliseconds.
+    #[serde(default)]
+    pub at: i64,
+}
+
+/// "Not this one" on an external invoice: a tie Sioul found (or offered) that
+/// the person refused (`on`), or that refusal taken back; the latest said wins.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NotThis {
+    pub id: String,
+    pub invoice: String,
+    /// What was refused: a client's, a project's, an appointment's address.
+    pub other: String,
+    #[serde(default = "yes")]
+    pub on: bool,
+    #[serde(default)]
+    pub at: i64,
+}
+
+/// A note's or a refusal's id, made of what it says: two devices never give one.
+pub fn word_id(kind: &str, invoice: &str, device: &str, at: i64) -> String {
+    format!("{kind}:{invoice}/{device}/{at}")
 }
 
 fn one() -> u32 {
@@ -209,6 +250,12 @@ fn device_file(dir: &Path, device: &str) -> PathBuf {
     dir.join(FOLDER).join(format!("{name}.toml"))
 }
 
+/// This device's own life file in the invoices' folder `dir`: what an
+/// agent's change of it is said with, for Undo.
+pub fn own_path(dir: &Path, device: &str) -> PathBuf {
+    device_file(dir, device)
+}
+
 /// A file's `format`, as written (1 when it says none).
 pub(crate) fn format_of(text: &str) -> u32 {
     text.parse::<toml::Table>().ok().and_then(|t| t.get("format").and_then(toml::Value::as_integer)).map_or(1, |f| u32::try_from(f).unwrap_or(u32::MAX))
@@ -262,6 +309,10 @@ pub struct Lives {
     pub told: BTreeSet<String>,
     /// The declarations said made, by key: the first day it was said, its entries not taken back.
     pub declared: BTreeMap<String, String>,
+    /// The person's note on each external invoice, by its address (the latest said, not empty).
+    pub notes: BTreeMap<String, String>,
+    /// "Not this one" said and not taken back: (the external invoice's address, what was refused).
+    pub refused: BTreeSet<(String, String)>,
 }
 
 impl Lives {
@@ -327,7 +378,25 @@ impl Lives {
             }
         }
         let declared: BTreeMap<String, String> = latest.into_iter().filter(|(_, d)| d.on).map(|(k, d)| (k, d.date.clone())).collect();
-        Lives { payments, settled, sent, removed, ids, newer: Vec::new(), booked, told, declared }
+        // Each external invoice's latest note, and each refusal's latest word, on every device.
+        let mut notes: BTreeMap<String, &Noted> = BTreeMap::new();
+        for n in books.iter().flat_map(|b| &b.notes) {
+            ids.insert(n.id.clone());
+            if !removed.contains(&n.id) && notes.get(&n.invoice).is_none_or(|kept| (n.at, &n.id) > (kept.at, &kept.id)) {
+                notes.insert(n.invoice.clone(), n);
+            }
+        }
+        let notes: BTreeMap<String, String> = notes.into_iter().filter(|(_, n)| !n.text.trim().is_empty()).map(|(k, n)| (k, n.text.clone())).collect();
+        let mut words: BTreeMap<(String, String), &NotThis> = BTreeMap::new();
+        for r in books.iter().flat_map(|b| &b.refused) {
+            ids.insert(r.id.clone());
+            let pair = (r.invoice.clone(), r.other.clone());
+            if !removed.contains(&r.id) && words.get(&pair).is_none_or(|kept| (r.at, &r.id) > (kept.at, &kept.id)) {
+                words.insert(pair, r);
+            }
+        }
+        let refused: BTreeSet<(String, String)> = words.into_iter().filter(|(_, r)| r.on).map(|(pair, _)| pair).collect();
+        Lives { payments, settled, sent, removed, ids, newer: Vec::new(), booked, told, declared, notes, refused }
     }
 
     /// The records given their life: their payments as read (`counted`),
@@ -615,5 +684,27 @@ mod tests {
         assert!(change_own(&dir, "laptop-3", |b| b.sent.clear()).is_err(), "never written over");
         assert!(std::fs::read_to_string(&laptop).unwrap().contains("something new"));
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A note and "not this one" on an external invoice: the latest said wins
+    /// on every device, an empty note takes it away, a refusal taken back is none.
+    #[test]
+    fn notes_and_refusals_on_external_invoices_merge_by_their_latest_word() {
+        let invoice = "sioul:external-invoice/ledger/0123456789abcdef0123456789abcdef";
+        let note = |text: &str, device: &str, at: i64| Noted { id: word_id("note", invoice, device, at), invoice: invoice.into(), text: text.into(), at };
+        let not = |on: bool, device: &str, at: i64| NotThis { id: word_id("refused", invoice, device, at), invoice: invoice.into(), other: "sioul:event/a1".into(), on, at };
+        let desk = Book { notes: vec![note("Paid by card at the desk.", "desk", 10)], refused: vec![not(true, "desk", 10)], ..Book::default() };
+        let phone = Book { notes: vec![note("Gift card.", "phone", 20)], ..Book::default() };
+        let lives = Lives::of(&[desk.clone(), phone.clone()]);
+        assert_eq!(lives.notes.get(invoice).map(String::as_str), Some("Gift card."));
+        assert!(lives.refused.contains(&(invoice.to_string(), "sioul:event/a1".to_string())));
+        let later = Book { notes: vec![note("", "desk", 30)], refused: vec![not(false, "desk", 30)], ..Book::default() };
+        let lives = Lives::of(&[desk, phone, later]);
+        assert_eq!(lives.notes.get(invoice), None, "an empty note takes it away");
+        assert!(lives.refused.is_empty(), "taken back");
+        // Written and read back through the file, as an older Sioul's reader passes over them.
+        let text = toml::to_string(&Book { notes: vec![note("x", "desk", 1)], ..Book::default() }).unwrap();
+        assert!(text.contains("[[note]]"), "{text}");
+        assert_eq!(toml::from_str::<Book>(&text).unwrap().notes.len(), 1);
     }
 }

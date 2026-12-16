@@ -238,7 +238,7 @@ pub fn preset_settings(config: &Config, id: &str) -> PresetSettings {
 /// reads too.
 pub fn preset_on(config: &Config, id: &str) -> bool {
     if let Some(on) = declare::old_switch(id).and_then(|key| old_switch_on(config, key)) {
-        // Public services' hours (phase 15): their one switch, and a preset's own "off" where one
+        // Public services' hours (phase 16): their one switch, and a preset's own "off" where one
         // was written (`[presets.<id>] on = false`), which the Rules page never writes for them.
         if declare::PUBLIC_HOURS_PRESETS.contains(&id) {
             return on && config.presets.get(id).and_then(|s| s.on) != Some(false);

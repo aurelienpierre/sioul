@@ -250,7 +250,9 @@ Item {
                 iconName: "view-refresh"
                 name: column.sioul.text("ui-refresh-short")
                 keys: "F5"
-                tip: column.sioul.busy ? column.sioul.text("ui-refreshing") : column.sioul.text("ui-refresh-all")
+                // The last fetch ("Mail fetched at 10:14.") on its own line: a past event, which the
+                // status line no longer says (the redesign of « now », docs/design.md).
+                tip: column.sioul.busy ? column.sioul.text("ui-refreshing") : column.sioul.text("ui-refresh-all") + ((column.sioul.synced || "") !== "" ? "\n" + column.sioul.synced : "")
                 enabled: !column.sioul.busy
                 sayTip: column.window.sayRailTip
                 onChosen: column.sioul.syncNow()

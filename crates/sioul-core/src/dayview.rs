@@ -682,8 +682,16 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
             view.unlaid.push(task.uid.clone());
             continue;
         }
-        // After what it waits for, laid that day.
-        let after = planned.waits_for.iter().filter_map(|w| laid.get(w.as_str())).max().map_or(i64::MIN, |end| end + pause);
+        // After what it waits for, laid that day, and its wait counted to the minute after it (TODO
+        // 15ad: "30 min after"); never before the hour a wait after a task done ends: the day lays other
+        // tasks in the gap.
+        let after = planned
+            .waits_for
+            .iter()
+            .filter_map(|w| laid.get(w.as_str()).map(|end| end + planned.wait_minutes.get(w).map_or(pause, |m| m.saturating_mul(60).max(pause))))
+            .max()
+            .unwrap_or(i64::MIN)
+            .max(planned.not_before_at.unwrap_or(i64::MIN));
         // A heavy step is followed by a light one or a quarter of an hour's break, and two heavy ones never touch.
         let mut held = busy.clone();
         if step.level != crate::demands::Level::Light && step.level != crate::demands::Level::Rest {
@@ -1006,9 +1014,37 @@ mod tests {
         // A step waiting for one that does not fit today is not laid before it.
         let hours = vec![window("monday", "09:00", "11:00", "work")];
         let visit = Occurrence { key: "v.ics".into(), summary: "Visit".into(), start: at("2026-10-05T09:55").timestamp().as_second(), end: at("2026-10-05T10:05").timestamp().as_second(), ..Occurrence::default() };
-        let small = Task { relations: vec![crate::tasks::Relation { kind: "DEPENDS-ON".into(), uid: "big".into(), gap: 0, months: 0 }], ..task("small", 15, "") };
+        let small = Task { relations: vec![crate::tasks::Relation { kind: "DEPENDS-ON".into(), uid: "big".into(), gap: 0, months: 0, ..Default::default() }], ..task("small", 15, "") };
         let view = laid_out(&now, &hours, &[visit], &[task("big", 60, ""), small]);
         assert_eq!((laid(&view), view.more), (vec![("Visit", 595)], 2));
+    }
+
+    /// A wait counted to the minute (TODO 15ad): the step that waits half an
+    /// hour after one done at 09:00 is laid at 09:30, and the day lays another
+    /// task in the gap; a step waiting 30 minutes after one laid that day
+    /// starts 30 minutes after its end, not 5.
+    #[test]
+    fn a_wait_under_a_day_keeps_its_gap_and_the_day_fills_it() {
+        let now = at("2026-10-05T09:10");
+        let hours = vec![window("monday", "09:00", "13:00", "work")];
+        let settings = Settings { now: Some(now.timestamp().as_second()), ..Settings::of_hours(&hours, TaskAreas::usual()).with_events(&now, &[]) };
+        let fold = Task { status: crate::tasks::Status::Completed, completed: Some(at("2026-10-05T09:00").timestamp().as_second()), ..task("fold", 3, "") };
+        let waits = |uid: &str, on: &str, minutes: u32| Task { relations: vec![crate::tasks::Relation { kind: "DEPENDS-ON".into(), uid: on.into(), gap: 30, months: 0, ..Default::default() }], ..task(uid, minutes, "") };
+        let tasks = vec![fold, waits("shape", "fold", 5), task("letter", 15, "")];
+        let made = plan(&tasks, now.date(), &settings, &BTreeMap::new(), &BTreeSet::new());
+        let view = day(&now, &[], &made, &tasks, &settings);
+        let laid = steps_of(&view);
+        assert!(laid.contains(&("letter", 550, 565)), "the gap filled: {laid:?}");
+        // At its hour, 09:30; laid for a quarter of an hour, the shortest step the day lays alone.
+        assert!(laid.iter().any(|s| s.0 == "shape" && s.1 == 570), "at its hour: {laid:?}");
+        // Both to do, the second waiting half an hour after the first laid that day.
+        let tasks = vec![task("mix", 10, ""), waits("rest", "mix", 5)];
+        let made = plan(&tasks, now.date(), &settings, &BTreeMap::new(), &BTreeSet::new());
+        let view = day(&now, &[], &made, &tasks, &settings);
+        let laid = steps_of(&view);
+        let end = laid.iter().find(|s| s.0 == "mix").map(|s| s.2).unwrap();
+        let rest = laid.iter().find(|s| s.0 == "rest").map(|s| s.1).unwrap();
+        assert!(rest >= end + 30, "half an hour after its end: {laid:?}");
     }
 
     #[test]
@@ -1032,7 +1068,7 @@ mod tests {
         // Work 9–13: four steps of "doctor" without estimates, then a letter.
         let now = at("2026-10-05T08:00");
         let hours = vec![window("monday", "09:00", "13:00", "work")];
-        let step = |uid: &str, place: i64| Task { relations: vec![crate::tasks::Relation { kind: "PARENT".into(), uid: "doctor".into(), gap: 0, months: 0 }], sort_order: Some(place), ..task(uid, 0, "") };
+        let step = |uid: &str, place: i64| Task { relations: vec![crate::tasks::Relation { kind: "PARENT".into(), uid: "doctor".into(), gap: 0, months: 0, ..Default::default() }], sort_order: Some(place), ..task(uid, 0, "") };
         let tasks = vec![task("doctor", 0, ""), step("brush", 1), step("bag", 2), step("keys", 3), step("coat", 4), task("letter", 30, "")];
         let view = laid_out(&now, &hours, &[], &tasks);
         let laid = steps_of(&view);
@@ -1485,7 +1521,7 @@ mod tests {
         doctor.margins = crate::demands::Margins { before: 30, after: 15 };
         let mut prep = task("prep", 0, "");
         prep.links = vec![crate::tasks::Link { uri: "sioul:event/doc".into(), label: String::new(), rel: crate::pairs::APPOINTMENT.into() }];
-        let step = |uid: &str, minutes: u32, created: i64| Task { relations: vec![crate::tasks::Relation { kind: "PARENT".into(), uid: "prep".into(), gap: 0, months: 0 }], created, ..task(uid, minutes, "") };
+        let step = |uid: &str, minutes: u32, created: i64| Task { relations: vec![crate::tasks::Relation { kind: "PARENT".into(), uid: "prep".into(), gap: 0, months: 0, ..Default::default() }], created, ..task(uid, minutes, "") };
         let tasks = vec![prep, step("bus", 20, 1), step("papers", 15, 2)];
         let mut made = plan(&tasks, now.date(), &settings.clone().with_events(&now, std::slice::from_ref(&doctor)), &BTreeMap::new(), &BTreeSet::new());
         let tuesday = jiff::civil::date(2026, 10, 6);
@@ -1526,7 +1562,7 @@ mod tests {
         doctor.margins = crate::demands::Margins { before: 30, after: 15 };
         let mut prep = task("prep", 0, "");
         prep.links = vec![crate::tasks::Link { uri: "sioul:event/doc".into(), label: String::new(), rel: crate::pairs::APPOINTMENT.into() }];
-        let step = |uid: &str, minutes: u32, created: i64| Task { relations: vec![crate::tasks::Relation { kind: "PARENT".into(), uid: "prep".into(), gap: 0, months: 0 }], created, ..task(uid, minutes, "") };
+        let step = |uid: &str, minutes: u32, created: i64| Task { relations: vec![crate::tasks::Relation { kind: "PARENT".into(), uid: "prep".into(), gap: 0, months: 0, ..Default::default() }], created, ..task(uid, minutes, "") };
         let tasks = vec![prep, step("bus", 20, 1), Task { after: true, ..step("book", 15, 2) }];
         let mut made = plan(&tasks, now.date(), &settings.clone().with_events(&now, std::slice::from_ref(&doctor)), &BTreeMap::new(), &BTreeSet::new());
         let tuesday = jiff::civil::date(2026, 10, 6);
@@ -1594,7 +1630,7 @@ mod tests {
         assert_eq!((view.more, view.unlaid.clone()), (1, vec!["call".to_string()]));
         let hours = vec![window("monday", "09:00", "11:00", "work")];
         let visit = Occurrence { key: "v.ics".into(), summary: "Visit".into(), start: at("2026-10-05T09:55").timestamp().as_second(), end: at("2026-10-05T10:05").timestamp().as_second(), ..Occurrence::default() };
-        let small = Task { relations: vec![crate::tasks::Relation { kind: "DEPENDS-ON".into(), uid: "big".into(), gap: 0, months: 0 }], ..task("small", 15, "") };
+        let small = Task { relations: vec![crate::tasks::Relation { kind: "DEPENDS-ON".into(), uid: "big".into(), gap: 0, months: 0, ..Default::default() }], ..task("small", 15, "") };
         let view = laid_out(&now, &hours, &[visit], &[task("big", 60, ""), small]);
         let mut unlaid = view.unlaid.clone();
         unlaid.sort();
@@ -1674,7 +1710,7 @@ mod tests {
         let hours = [window("monday", "09:00", "17:00", "work")];
         let t = |text: &str| at(text).timestamp().as_second();
         let block = |view: &DayView, uid: &str| view.blocks.iter().find(|b| b.kind == "task" && b.key == uid).map(|b| (b.start, b.end));
-        let step = |uid: &str, of: &str, place: i64, minutes: u32| Task { relations: vec![crate::tasks::Relation { kind: "PARENT".into(), uid: of.into(), gap: 0, months: 0 }], sort_order: Some(place), ..task(uid, minutes, "") };
+        let step = |uid: &str, of: &str, place: i64, minutes: u32| Task { relations: vec![crate::tasks::Relation { kind: "PARENT".into(), uid: of.into(), gap: 0, months: 0, ..Default::default() }], sort_order: Some(place), ..task(uid, minutes, "") };
         let leave = Task { due: "2026-10-05T08:10".into(), non_negotiable: true, ..task("leave", 0, "") };
         let full = (0..10).map(|k| task(&format!("work {k}"), 60, ""));
         let tasks: Vec<Task> = [leave, step("dress", "leave", 1, 20), step("bags", "leave", 2, 15), step("windows", "leave", 3, 15)].into_iter().chain(full).collect();
@@ -1706,7 +1742,7 @@ mod tests {
         let mut settings = Settings::of_hours(&hours, TaskAreas::usual()).with_events(&now, &[]);
         settings.capacity.gain_slot = 30;
         let leave = Task { due: "2026-10-05T08:10".into(), non_negotiable: true, ..task("leave", 0, "") };
-        let heavy = Task { relations: vec![crate::tasks::Relation { kind: "PARENT".into(), uid: "leave".into(), gap: 0, months: 0 }], sort_order: Some(1), ..rated("bags", 40, 8, 2) };
+        let heavy = Task { relations: vec![crate::tasks::Relation { kind: "PARENT".into(), uid: "leave".into(), gap: 0, months: 0, ..Default::default() }], sort_order: Some(1), ..rated("bags", 40, 8, 2) };
         let tasks = vec![leave, heavy, rated("light", 20, 1, 1)];
         let made = plan(&tasks, now.date(), &settings, &BTreeMap::new(), &BTreeSet::new());
         let view = day(&now, &[], &made, &tasks, &settings);

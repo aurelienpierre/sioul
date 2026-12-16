@@ -28,13 +28,21 @@ use serde::Serialize;
 /// (`migrate::fold_mail_rules`). Phase 11 (14 December 2026): a letter is
 /// dealt with once the task made for it is done (a task's field `letter`,
 /// the action `letter/mark-done`, preset G.4 `letter-task-done`), which a
-/// Sioul of phase 10 does not know and never runs. Phase 12 (`FOLLOWING`,
-/// 15 December 2026): what followed a task or an appointment by itself in the
-/// window's re-plan moves into the engine as presets
-/// (`SINCE_PHASE_FOLLOWING`): a bigger task closes with its last step
-/// (`ITSELF`), each module leaving to the engine what it claims
-/// (`engine::Claims`) and doing nothing while its preset is off. Phases 13
-/// and 14 are the Pennylane and background-tasks branches'. Phase 15
+/// Sioul of phase 10 does not know and never runs. Phase 12 (`FOLLOWING`, 15 December 2026): what
+/// followed a task or an appointment by itself in the window's re-plan moves
+/// into the engine as presets (`SINCE_PHASE_FOLLOWING`): a bigger task closes
+/// with its last step (`ITSELF`), each module leaving to the engine what it
+/// claims (`engine::Claims`) and doing nothing while its preset is off.
+/// Phase 13 (`TURNS`, 15 December 2026): a turn of a task that comes back
+/// skipped is an event (`turn-skipped`), and two presets follow it: what
+/// waited for that turn skips its own (`skip-waiting-turns`), what it waited
+/// for is free that day (`free-waited-turn`); a Sioul of phase 12 keeps them
+/// and never runs them. Phase 14 (`EXTERNAL_INVOICES`, 15 December 2026): an
+/// invoice issued at another service that an extension brought is a type of
+/// its own (`external-invoice`: its event `is-updated`, its three ties,
+/// presets F.9), which a Sioul of phase 13 keeps and never runs. Phase 15
+/// (15 December 2026, `BACKGROUND`): a task in the background, its three
+/// events and the preset that tells you when it asks for you. Phase 16
 /// (15 December 2026, `PUBLIC_HOURS`): public services' hours looked up by
 /// themselves (the field `office` of a task, an appointment and a card, their
 /// event `names-office`, a card's `hours-due`, the actions
@@ -42,11 +50,26 @@ use serde::Serialize;
 /// which an older Sioul keeps and never runs.
 pub const PHASE: u8 = PUBLIC_HOURS;
 
+/// The phase of the invoices issued at another service (Pennylane's branch):
+/// the type `external-invoice`, its event, fields, actions and presets F.9
+/// and F.10. Taken after `TURNS` (13), so that this one number is the
+/// only line to change if the branches land in another order.
+pub const EXTERNAL_INVOICES: u8 = 14;
+
+/// The phase of the tasks in the background (TODO 15p): a task goes in the
+/// background, asks for you (its return time came, or an agent or a program
+/// said so), comes back in hand; the field "in the background"; the preset
+/// `background-asks-told`. A Sioul of an earlier phase keeps such a rule and
+/// never runs it. Phase 12 is `FOLLOWING`, 13 `TURNS` and 14
+/// `EXTERNAL_INVOICES`; taken after them, so that this one number is the only
+/// line to change if the order differs.
+pub const BACKGROUND: u8 = 15;
+
 /// The phase of public services' hours looked up by themselves (docs/rules.md,
-/// "Phase 15"). Phase 12 is `FOLLOWING` (bindings-1, landed); 13 and 14 are
-/// other branches' (pennylane, background-tasks): if they land after this one
-/// with other numbers, only this constant and `PHASE` change.
-pub const PUBLIC_HOURS: u8 = 15;
+/// "Phase 16"). Phase 12 is `FOLLOWING`, 13 `TURNS`, 14 `EXTERNAL_INVOICES`
+/// and 15 `BACKGROUND`: if they land in another order, only this constant and
+/// `PHASE` change.
+pub const PUBLIC_HOURS: u8 = 16;
 
 /// The mark of what is not planned at all: what the audit of 10 December
 /// 2026 left to the modules (automations/audit-presets.md). It was 9 until
@@ -165,6 +188,9 @@ pub enum Writes {
     Card,
     /// A contract you noted: made from a recurring payment, never ended nor its notice sent.
     Contract,
+    /// A client's billing details, only where empty and never filled before:
+    /// never over what you set, never what you cleared.
+    Client,
     /// A bookmark of your store: a category, a folder; never removed, never captured.
     Bookmark,
     /// A message sent, but an automatic reply (`Reply`): no rule may.
@@ -185,7 +211,7 @@ pub fn forbidden(writes: Writes) -> Option<&'static str> {
         Writes::Pay => Some("rules-refused-pays"),
         Writes::Setting => Some("rules-refused-setting"),
         Writes::Health => Some("rules-refused-health"),
-        Writes::Tie | Writes::Task | Writes::Topic | Writes::Notice | Writes::MailMark | Writes::MailFolder | Writes::Trash | Writes::Reply | Writes::Event | Writes::Movement | Writes::Paper | Writes::Supply | Writes::Call | Writes::Letter | Writes::Mode | Writes::Note | Writes::Card | Writes::Contract | Writes::Bookmark => None,
+        Writes::Tie | Writes::Task | Writes::Topic | Writes::Notice | Writes::MailMark | Writes::MailFolder | Writes::Trash | Writes::Reply | Writes::Event | Writes::Movement | Writes::Paper | Writes::Supply | Writes::Call | Writes::Letter | Writes::Mode | Writes::Note | Writes::Card | Writes::Contract | Writes::Client | Writes::Bookmark => None,
     }
 }
 
@@ -703,6 +729,13 @@ const TASK: TypeDecl = TypeDecl {
         event("is-set-aside", 3),
         event("last-step-done", 3),
         event("is-deleted", 3),
+        // In the background (TODO 15p): put there, asking for you, back in hand.
+        event("goes-in-background", BACKGROUND),
+        event("asks-for-you", BACKGROUND),
+        event("back-in-hand", BACKGROUND),
+        // A turn of a task that comes back skipped (« Pas aujourd'hui » on a turn, TODO 15m): once per turn,
+        // named by the moment its trace says (`objects::task_happened`).
+        event("turn-skipped", TURNS),
         // A public service named by its title or its place, first or anew (`objects::names_office`).
         event("names-office", PUBLIC_HOURS),
     ],
@@ -726,6 +759,8 @@ const TASK: TypeDecl = TypeDecl {
         later("supplies", PRESENT, 3),
         // Made for a letter: a letter names it as its task (`letters::Letter::made_for`, `objects::tasks_here`).
         later("letter", PRESENT, 11),
+        // In the background now (`objects::in_background`).
+        later("in-background", PRESENT, BACKGROUND),
         // The public service it names, by the directory's type: a call, an outing, or no kind with a place (`publicservices`).
         later("office", PRESENT, PUBLIC_HOURS),
     ],
@@ -864,6 +899,37 @@ const TASK: TypeDecl = TypeDecl {
             run: Some(super::kept::run_set_aside_preparation),
             back: Some(super::kept::back_prepared),
             records: &["prepared"],
+        },
+        // After a turn skipped (phase 13, TODO 15m): what waited for that turn skips its own, link by link
+        // (`turns::skipped_from`), its steps open again and its turn kept in the record; never a task you
+        // may only read, nor a health errand.
+        ActionDecl {
+            id: "skip-waiting-turns",
+            group: "self",
+            params: &[],
+            writes: Writes::Task,
+            undo: true,
+            once: "rules-once-record",
+            refuses: &["rules-refused-read-only", "rules-refused-no-task"],
+            phase: TURNS,
+            run: Some(super::kept::run_skip_waiting_turns),
+            back: Some(super::kept::back_turn),
+            records: &["skipped"],
+        },
+        // After a turn skipped (phase 13): what that turn waited for, when nothing else waits for it and it
+        // is not negotiable, is free that day: offered, never laid (`turns::freed_by`, `X-SIOUL-OPTIONAL-ON`).
+        ActionDecl {
+            id: "free-waited-turn",
+            group: "self",
+            params: &[],
+            writes: Writes::Task,
+            undo: true,
+            once: "rules-once-record",
+            refuses: &["rules-refused-read-only", "rules-refused-no-task"],
+            phase: TURNS,
+            run: Some(super::kept::run_free_waited_turn),
+            back: Some(super::kept::back_turn),
+            records: &["freed"],
         },
         // A task's first estimate (preset B.7): its own module, as today.
         ActionDecl { id: "estimate", group: "self", writes: Writes::Task, ..LATER },
@@ -1257,6 +1323,81 @@ const INVOICE: TypeDecl = TypeDecl {
         FieldDecl { id: "document", tests: CHOICE_TESTS, choices: DOCUMENTS, open: false, proof: false, phase: 5 },
     ],
     actions: &[],
+};
+
+/// An invoice issued at a service an extension brought (`invoice::external`,
+/// `wiring::external`): it arrives or changes at its service. Its three
+/// actions tie it, by proof alone, to its client, its client's one open
+/// project and its client's appointment on the days it bills, each a tie in
+/// Sioul's links (`how = "found"`), with Undo: the presets that carry every
+/// automatic tie of an external invoice (the standing rule of 14 December
+/// 2026). What the service says of it is the service's: no rule changes it.
+const EXTERNAL_INVOICE: TypeDecl = TypeDecl {
+    id: "external-invoice",
+    feature: None,
+    group: "money",
+    phase: EXTERNAL_INVOICES,
+    read: Some(super::external::externals_here),
+    happened: Some(super::external::external_happened),
+    yours: true,
+    events: &[event("is-updated", EXTERNAL_INVOICES)],
+    fields: &[later("source", SAME_TEXT, EXTERNAL_INVOICES), FieldDecl { id: "document", tests: CHOICE_TESTS, choices: DOCUMENTS, open: false, proof: false, phase: EXTERNAL_INVOICES }],
+    actions: &[
+        ActionDecl {
+            id: "tie-to-client",
+            group: "tie",
+            params: &[],
+            writes: Writes::Tie,
+            undo: true,
+            once: "rules-once-tie",
+            refuses: &["rules-refused-external-gone"],
+            phase: EXTERNAL_INVOICES,
+            run: Some(super::external::run_tie_client),
+            back: Some(super::external::back_tie),
+            records: &["external-client"],
+        },
+        ActionDecl {
+            id: "tie-to-project",
+            group: "tie",
+            params: &[],
+            writes: Writes::Tie,
+            undo: true,
+            once: "rules-once-tie",
+            refuses: &["rules-refused-external-gone"],
+            phase: EXTERNAL_INVOICES,
+            run: Some(super::external::run_tie_project),
+            back: Some(super::external::back_tie),
+            records: &["external-project"],
+        },
+        ActionDecl {
+            id: "tie-to-event",
+            group: "tie",
+            params: &[],
+            writes: Writes::Tie,
+            undo: true,
+            once: "rules-once-tie",
+            refuses: &["rules-refused-external-gone"],
+            phase: EXTERNAL_INVOICES,
+            run: Some(super::external::run_tie_event),
+            back: Some(super::external::back_tie),
+            records: &["external-event"],
+        },
+        // Its client's billing details filled from what the service says of its customer,
+        // where empty and never filled before (`clients::extension::fill_from_service`).
+        ActionDecl {
+            id: "fill-client-billing",
+            group: "make",
+            params: &[],
+            writes: Writes::Client,
+            undo: true,
+            once: "rules-once-record",
+            refuses: &["rules-refused-external-gone", "rules-refused-no-clients", "rules-refused-write"],
+            phase: EXTERNAL_INVOICES,
+            run: Some(super::external::run_fill_billing),
+            back: Some(super::external::back_billing),
+            records: &["billing-filled"],
+        },
+    ],
 };
 
 /// The families of papers (`papers::Kind::family`).
@@ -1706,8 +1847,12 @@ pub fn after(then_kind: &str, action: &str) -> &'static [&'static str] {
         ("task", "set-aside-preparation") => &["event/is-over"],
         // A task's time blocks ended once it is done or set aside (phase 12).
         ("event", "end") => &["task/is-done", "task/is-set-aside"],
+        // What waited for a turn skipped, and what it waited for (phase 13).
+        ("task", "skip-waiting-turns" | "free-waited-turn") => &["task/turn-skipped"],
         // A bookmark's category and folder, after the bookmark.
         ("bookmark", _) => &["bookmark"],
+        // An external invoice tied by proof, after it arrives or changes at its service.
+        ("external-invoice", _) => &["external-invoice"],
         ("task" | "event", _) | ("none", "tie") => NOT_THE_CLOCK,
         // A planned movement: never each working day, nor labelled with a text's sender (review of rules-3-4, B5).
         ("movement", "plan") => &["message", "task", "event", "note", "contact", "movement", "supply", "call", "paper", "letter", "contract", "invoice", "bookmark", "project", "site"],
@@ -1820,9 +1965,17 @@ pub fn each_time(when_kind: &str, event: &str, then_kind: &str, action: &str, wi
 /// The phase of the acts that follow a task or an appointment, which moved
 /// into the engine from the window's re-plan (`SINCE_PHASE_FOLLOWING`): the
 /// one number to change if the branches land in another order (13 is
-/// Pennylane's, 11 the letter's preset). `PHASE`, `ITSELF`, `MOVED_PHASES`
+/// the turns' (`TURNS`), 11 the letter's preset). `ITSELF`, `MOVED_PHASES`
 /// and `moved_in` follow it; the state file is `rules/presets-since-<it>`.
 pub const FOLLOWING: u8 = 12;
+
+/// The phase of a turn skipped and its two presets (TODO 15m): the event
+/// `task/turn-skipped`, the actions `skip-waiting-turns` and
+/// `free-waited-turn`, the presets `turn-skipped-skips-waiters` and
+/// `turn-skipped-frees-first`. The one number to change if the branches land
+/// in another order (13 was Pennylane's, which had not landed when this one
+/// was made: whichever lands second takes the next).
+pub const TURNS: u8 = 13;
 
 /// The phase a rule that plans a movement by proposing it needs (`proposes`):
 /// a Sioul of phase 9 would plan its line without asking.
@@ -1898,7 +2051,7 @@ pub fn recording(act: &str) -> Option<&'static ActionDecl> {
 }
 
 /// Every type, in the order the editor offers them.
-pub const TYPES: &[TypeDecl] = &[MESSAGE, TASK, EVENT, NOTE, CONTACT, MOVEMENT, SUPPLY, CALL, TEXT, PAPER, LETTER, CONTRACT, INVOICE, BOOKMARK, PROJECT, SITE, CLOCK, SIOUL];
+pub const TYPES: &[TypeDecl] = &[MESSAGE, TASK, EVENT, NOTE, CONTACT, MOVEMENT, SUPPLY, CALL, TEXT, PAPER, LETTER, CONTRACT, INVOICE, EXTERNAL_INVOICE, BOOKMARK, PROJECT, SITE, CLOCK, SIOUL];
 
 /// The type a parameter taken from the trigger names when it is no field
 /// of a condition: an appointment's day (`start`, phase 12), else a message's.
@@ -2205,11 +2358,18 @@ const PRESETS: &[PresetDecl] = &[
     // A bigger task without an estimate of its own, which does not come back, done with its last step (phase 12).
     PresetDecl { conditions: &[("estimate", "missing", &[]), ("repeats", "missing", &[])], ..preset("bigger-task-closes", "B.4", ("task", "last-step-done"), ("task", "mark-done"), ITSELF) },
     PresetDecl { with: &[("level", "now")], setting: Some("reminders.waits"), ..preset("wait-over-told", "B.5", ("task", "is-done"), ("none", "tell"), 2) },
+    // A task in the background asks for you: its return time came, or an agent or a program said
+    // so (TODO 15p). Said once, when the moment allows it (do-not-disturb, a pause), with Go back
+    // to it, and Ten more minutes for a return time. Only while it is still in the background.
+    PresetDecl { conditions: &[("in-background", "exists", &[])], with: &[("level", "now")], ..preset("background-asks-told", "C.13", ("task", "asks-for-you"), ("none", "tell"), BACKGROUND) },
     preset("time-blocks-follow", "B.6", ("task", "is-put-off"), ("event", "move"), NOT_PLANNED),
     // A task done or set aside: its time blocks to come go, one under way ends then (phase 12).
     preset("time-blocks-end-done", "B.6", ("task", "is-done"), ("event", "end"), FOLLOWING),
     preset("time-blocks-end-aside", "B.6", ("task", "is-set-aside"), ("event", "end"), FOLLOWING),
     preset("first-estimate", "B.7", ("task", "is-made"), ("task", "estimate"), NOT_PLANNED),
+    // A turn skipped (phase 13, TODO 15m): what waited for it skips its turn too; what it waited for is free that day.
+    preset("turn-skipped-skips-waiters", "B.11", ("task", "turn-skipped"), ("task", "skip-waiting-turns"), TURNS),
+    preset("turn-skipped-frees-first", "B.12", ("task", "turn-skipped"), ("task", "free-waited-turn"), TURNS),
     PresetDecl { with: &[("level", "now")], params: &[("days", "reminders.asked_days")], ..preset("date-asked-reminded", "C.3", ("task", "comes-due"), ("none", "tell"), 2) },
     PresetDecl { with: &[("level", "now")], params: &[("minutes", "reminders.before_event")], ..preset("event-reminded", "C.3", ("event", "starts-soon"), ("none", "tell"), 2) },
     // What prepared an appointment over set aside, its task closed (phase 12); never a meeting with others nor a whole day.
@@ -2253,6 +2413,11 @@ const PRESETS: &[PresetDecl] = &[
     PresetDecl { with: &[("level", "now")], ..preset("paper-renewal-told", "G.2", ("paper", "renewal-nears"), ("none", "tell"), 4) },
     // A file a secure mailbox offers (a bank's statement, the tax office's notice) kept as a paper, without its card: off until you turn it on.
     PresetDecl { conditions: &[("type", "is", &["mailbox"])], ..preset("site-file-kept", "G.3", ("site", "offers-file"), ("paper", "keep"), 4) },
+    // An invoice issued at a service, tied by proof alone (the standing rule of 14 December 2026: every automatic tie a rule).
+    preset("external-invoice-client", "F.9", ("external-invoice", "is-updated"), ("external-invoice", "tie-to-client"), EXTERNAL_INVOICES),
+    preset("external-invoice-project", "F.9", ("external-invoice", "is-updated"), ("external-invoice", "tie-to-project"), EXTERNAL_INVOICES),
+    preset("external-invoice-event", "F.9", ("external-invoice", "is-updated"), ("external-invoice", "tie-to-event"), EXTERNAL_INVOICES),
+    preset("external-invoice-billing", "F.10", ("external-invoice", "is-updated"), ("external-invoice", "fill-client-billing"), EXTERNAL_INVOICES),
 ];
 
 /// Presets the engine could run but whose own module runs them already:
@@ -2307,7 +2472,7 @@ pub const EVERYWHERE_PRESETS: &[&str] = &["dnd-pauses", "dnd-sleep", "dnd-busy",
 /// device and an older Sioul read it; an upgrade keeps what you had).
 pub fn old_switch(preset: &str) -> Option<&'static str> {
     match preset {
-        // Public services' hours (phase 15): the four presets, one switch in Contacts ⚙.
+        // Public services' hours (phase 16): the four presets, one switch in Contacts ⚙.
         id if PUBLIC_HOURS_PRESETS.contains(&id) => Some(PUBLIC_HOURS_SWITCH),
         "dnd-pauses" => Some("dnd.pauses"),
         "dnd-sleep" => Some("dnd.sleep"),
@@ -2316,7 +2481,7 @@ pub fn old_switch(preset: &str) -> Option<&'static str> {
     }
 }
 
-/// The presets of public services' hours (phase 15), turned on and off together.
+/// The presets of public services' hours (phase 16), turned on and off together.
 pub const PUBLIC_HOURS_PRESETS: &[&str] = &["office-card-for-task", "office-card-for-event", "office-hours-on-card", "office-hours-refreshed"];
 
 /// Their one switch, in Contacts ⚙: on unless said (`config::ContactSettings::public_hours`).
@@ -2325,7 +2490,39 @@ pub const PUBLIC_HOURS_SWITCH: &str = "contacts.public_hours";
 /// Presets the rules' engine runs (`wiring::call` for calls, `engine` for
 /// the others): no module of their own; their switch and choices are theirs
 /// (`[presets.<id>]`), each on until you turn it off.
-pub const BY_ENGINE: &[&str] = &["missed-call-task", "call-closes-task", "payment-refused-task", "send-closes-task", "sign-in-joins-code", "site-notice-folds", "bounce-said", "paper-renewal-told", "contract-notice-told", "site-file-kept", "invoice-due-told", "supplies-used", "resupply-task", "away-reply", "letter-task-done", "bigger-task-closes", "preparation-set-aside", "paired-task-follows", "time-blocks-end-done", "time-blocks-end-aside", "office-card-for-task", "office-card-for-event", "office-hours-on-card", "office-hours-refreshed"];
+pub const BY_ENGINE: &[&str] = &[
+    "missed-call-task",
+    "call-closes-task",
+    "payment-refused-task",
+    "send-closes-task",
+    "sign-in-joins-code",
+    "site-notice-folds",
+    "bounce-said",
+    "paper-renewal-told",
+    "contract-notice-told",
+    "site-file-kept",
+    "invoice-due-told",
+    "supplies-used",
+    "resupply-task",
+    "away-reply",
+    "letter-task-done",
+    "bigger-task-closes",
+    "preparation-set-aside",
+    "paired-task-follows",
+    "time-blocks-end-done",
+    "time-blocks-end-aside",
+    "turn-skipped-skips-waiters",
+    "turn-skipped-frees-first",
+    "external-invoice-client",
+    "external-invoice-project",
+    "external-invoice-event",
+    "external-invoice-billing",
+    "background-asks-told",
+    "office-card-for-task",
+    "office-card-for-event",
+    "office-hours-on-card",
+    "office-hours-refreshed",
+];
 
 /// Presets the engine runs that stay off until you turn them on (phase 4):
 /// a site's file kept as a paper skips the card that asks where it goes.
@@ -2569,7 +2766,7 @@ mod tests {
         let by: Vec<(&str, Vec<&str>)> = GROUPS.iter().map(|g| (*g, TYPES.iter().filter(|t| t.group == *g).map(|t| t.id).collect())).collect();
         assert_eq!(
             by,
-            [("sent", vec!["message", "call", "text", "letter"]), ("kept", vec!["task", "event", "note", "contact", "paper", "bookmark", "project"]), ("money", vec!["movement", "supply", "contract", "invoice"]), ("moments", vec!["site", "clock"])]
+            [("sent", vec!["message", "call", "text", "letter"]), ("kept", vec!["task", "event", "note", "contact", "paper", "bookmark", "project"]), ("money", vec!["movement", "supply", "contract", "invoice", "external-invoice"]), ("moments", vec!["site", "clock"])]
         );
         let tr = crate::i18n::Translator::new("en");
         let catalogue = catalogue(&tr);
@@ -2593,6 +2790,10 @@ mod tests {
                 ("task", "is-set-aside"),
                 ("task", "last-step-done"),
                 ("task", "is-deleted"),
+                ("task", "goes-in-background"),
+                ("task", "asks-for-you"),
+                ("task", "back-in-hand"),
+                ("task", "turn-skipped"),
                 ("task", "names-office"),
                 ("event", "is-made"),
                 ("event", "moves"),
@@ -2643,6 +2844,7 @@ mod tests {
                 ("invoice", "is-partly-paid"),
                 ("invoice", "is-paid"),
                 ("invoice", "is-due"),
+                ("external-invoice", "is-updated"),
                 ("bookmark", "is-made"),
                 ("bookmark", "changes"),
                 ("bookmark", "is-deleted"),
@@ -2682,6 +2884,8 @@ mod tests {
                 ("task", "add-step"),
                 ("task", "set-aside"),
                 ("task", "set-aside-preparation"),
+                ("task", "skip-waiting-turns"),
+                ("task", "free-waited-turn"),
                 ("event", "make"),
                 ("event", "move"),
                 ("event", "give-category"),
@@ -2701,6 +2905,10 @@ mod tests {
                 ("letter", "tie-to-project"),
                 ("letter", "mark-done"),
                 ("contract", "make-from-payment"),
+                ("external-invoice", "tie-to-client"),
+                ("external-invoice", "tie-to-project"),
+                ("external-invoice", "tie-to-event"),
+                ("external-invoice", "fill-client-billing"),
                 ("bookmark", "give-category"),
                 ("bookmark", "file-in-folder"),
                 ("none", "tell"),

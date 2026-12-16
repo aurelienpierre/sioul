@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright © 2026 Aurélien Pierre
 
-//! The actions of public services' hours (docs/rules.md, "Phase 15";
+//! The actions of public services' hours (docs/rules.md, "Phase 16";
 //! `publicservices`): a card's hours asked of the State's directory
 //! (`contact/look-up-hours`, presets H.3 and H.4), and the card of a public
 //! service a task or an appointment names, made in your usual address book

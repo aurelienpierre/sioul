@@ -323,6 +323,20 @@ pub fn time(s: &Session, args: &Args) -> Result<Answer, String> {
         .collect();
     // The timer running now, every field of it, when its task reaches the agent (`timer` sets it).
     let running = super::timenoted::timer_shown(&consent, &loaded).map_or(Value::Null, Value::Object);
+    // The tasks in the background now, and the stretches they spent there in the range (TODO 15p):
+    // apart from the sessions, never added to their minutes.
+    let zone = sioul_core::zone::current();
+    let instant = |day: Date| day.to_zoned(zone.clone()).map_or(0, |z| z.timestamp().as_second());
+    let background = super::timenoted::background_shown(&consent, &loaded);
+    let background_stretches = super::timenoted::background_stretches_shown(&consent, &loaded, instant(from), to.tomorrow().map_or(i64::MAX, instant));
+    for held in &background {
+        let back = held["back_at"].as_i64().map_or_else(String::new, |at| format!(", back at {}", local_time(at)));
+        lines.push(format!("  In the background now: {} (since {}){back}", held["title"].as_str().unwrap_or_default(), held["when"].as_str().unwrap_or_default()));
+    }
+    let away: u32 = background_stretches.iter().filter_map(|s| s["minutes"].as_u64()).map(|m| u32::try_from(m).unwrap_or(0)).sum();
+    if away > 0 {
+        lines.push(format!("  In the background, apart from the time above: {}", timereport::duration(away)));
+    }
     if shown.is_empty() {
         lines.push("  Nothing noted then.".into());
     } else {
@@ -337,7 +351,7 @@ pub fn time(s: &Session, args: &Args) -> Result<Answer, String> {
     }
     lines.extend(access::left_out(closed));
     lines.extend(access::health_doubt(&consent));
-    Ok(Answer { text: rows(&lines), data: json!({ "from": from.to_string(), "to": to.to_string(), "projects": projects, "sessions": sessions, "running": running, "kept_from_agents": closed }) })
+    Ok(Answer { text: rows(&lines), data: json!({ "from": from.to_string(), "to": to.to_string(), "projects": projects, "sessions": sessions, "running": running, "background": background, "background_stretches": background_stretches, "kept_from_agents": closed }) })
 }
 
 pub fn invoices(s: &Session, _args: &Args) -> Result<Answer, String> {
@@ -664,6 +678,9 @@ pub fn now(s: &Session, _args: &Args) -> Result<Answer, String> {
     if let Some(meal) = eating {
         lines.push(format!("A meal goes on until {}{}.", instant(meal.end), if meal.taken { ", started now by the person (“I'm eating now”)" } else { "" }));
     }
+    // The card « Maintenant »: what it offers now, as `say_now` may say it (docs/pauses.md).
+    let card = super::nowsaid::card(s, &overrides, &blocks, &mode, &now);
+    lines.extend(super::nowsaid::card_lines(&card));
     lines.push("What reaches the person now:".into());
     for group in ["Mail", "Calls", "Messages from other apps", "Sioul's own"] {
         if let Some(rows) = by_group.get(group) {
@@ -679,7 +696,7 @@ pub fn now(s: &Session, _args: &Args) -> Result<Answer, String> {
     if for_you.is_some() {
         lines.push("This time is the person's own: do not remind them of what it is for, and do not ask whether it was used.".into());
     }
-    let data = json!({
+    let mut data = json!({
         "time": mode.time.id(), "kind": kind, "reason": serde_json::to_value(&mode.reason).unwrap_or(Value::Null), "quiet": mode.quiet,
         "until": mode.until.as_ref().map(|z| instant(z.timestamp().as_second())), "until_said": until, "line": line,
         "back": mode.back.as_ref().map(|z| instant(z.timestamp().as_second())),
@@ -690,5 +707,12 @@ pub fn now(s: &Session, _args: &Args) -> Result<Answer, String> {
         "for_you": for_you,
         "reaches": reach,
     });
+    // Every state the card can set, read here (the standing rule of 12 December 2026).
+    data["card"] = card;
     Ok(Answer { text: rows(&lines), data })
+}
+
+/// Unix seconds as the person's local time, "2026-10-05T09:00".
+fn local_time(seconds: i64) -> String {
+    jiff::Timestamp::from_second(seconds).map(|t| t.to_zoned(sioul_core::zone::current()).strftime("%Y-%m-%dT%H:%M").to_string()).unwrap_or_default()
 }

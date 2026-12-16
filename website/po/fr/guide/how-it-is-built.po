@@ -56,7 +56,7 @@ msgstr "Un ordinateur se met en veille, se ferme et voyage dans un sac. Un tél�
 #. item
 #: docs/guide/how-it-is-built.md:19
 msgid "**your devices kept in step**: do-not-disturb pressed at a computer reaches the phone within minutes, and a dose marked on one device is known on the others ([Sharing, on Android](sharing.md#on-a-phone));"
-msgstr "**vos appareils tenus à jour** : « Ne pas déranger » activé sur un ordinateur arrive sur le téléphone en quelques minutes, et une prise notée sur un appareil est connue des autres ([Partager, sur Android](sharing.md#on-a-phone)) ;"
+msgstr "**vos appareils tenus à jour** : « Ne pas déranger » activé sur un ordinateur arrive sur le téléphone en quelques minutes, et un médicament noté pris sur un appareil est connu des autres ([Partager, sur Android](sharing.md#on-a-phone)) ;"
 
 #. item
 #: docs/guide/how-it-is-built.md:20
@@ -80,8 +80,8 @@ msgstr "**Ce qu’il lui faut** : le partage mis en place sur le téléphone (
 
 #. paragraph
 #: docs/guide/how-it-is-built.md:27
-msgid "**When the phone fetches mail**: every quarter of an hour, while some new mail could reach you then, as your hours and [what reaches you](notifications.md) say, with new mail's notifications on. While you sleep, during a pause, or while every address rests, the phone fetches no mail, and the next round sorts what came in the meantime. A computer whose Sioul is open, or that runs `sioul watch`, fetches and sorts at any hour."
-msgstr "**Quand le téléphone relève les courriels** : tous les quarts d’heure, tant qu’un nouveau courriel pourrait vous parvenir à ce moment-là, comme le disent vos heures et [ce qui vous joint](notifications.md), avec les notifications des nouveaux courriels activées. Pendant votre sommeil, pendant une pause, ou tant que toutes vos adresses se reposent, le téléphone ne relève aucun courriel, et le passage suivant trie ce qui est arrivé entre-temps. Un ordinateur dont Sioul est ouvert, ou qui fait tourner `sioul watch`, relève et trie à toute heure."
+msgid "**When the phone fetches mail**: every quarter of an hour all day, and every hour during the night you declared in your [hours](hours.md) (a nap too), whatever reaches you, so that your mail is sorted on the server around the clock. It says nothing unless something reaches you: what it fetches is told only as your hours and [what reaches you](notifications.md) say. At night, as usual, nothing is told; in the morning, \"The Porch opens\" names what came. When someone on **Always through** may reach you at night, the phone looks every quarter of an hour then too. These rounds come with the phone's usual wake-ups, so its radio wakes no more often; each costs one connection per address."
+msgstr "**Quand le téléphone relève les courriels** : tous les quarts d’heure toute la journée, et toutes les heures pendant la nuit déclarée dans vos [heures](hours.md) (une sieste aussi), quoi qu’il vous parvienne, pour que vos courriels soient triés sur le serveur jour et nuit. Il ne dit rien tant que rien ne vous joint : ce qu’il relève n’est dit que comme le disent vos heures et [ce qui vous joint](notifications.md). La nuit, comme d’habitude, rien n’est dit ; au matin, « Le Porche ouvre » nomme ce qui est arrivé. Quand quelqu’un de **Passent toujours** peut vous joindre la nuit, le téléphone regarde alors aussi tous les quarts d’heure. Ces passages viennent avec les réveils habituels du téléphone : sa radio ne se réveille pas plus souvent ; chacun coûte une connexion par adresse."
 
 #. heading
 #: docs/guide/how-it-is-built.md:29
@@ -135,8 +135,8 @@ msgstr "Vos filtres des courriels et votre propre filtre à indésirables agisse
 
 #. item
 #: docs/guide/how-it-is-built.md:45
-msgid "**Set once, run by whichever device fetches first.** Your filters travel with your settings. The first device that fetches a new message marks it on the server and acts on it; the others leave it alone. If that device stops half-way (closed, out of battery), another one finishes the work ten minutes later ([Filters](mail.md#filters))."
-msgstr "**Réglés une fois, appliqués par l’appareil qui relève le premier.** Vos filtres voyagent avec vos paramètres. Le premier appareil qui relève un nouveau courriel le marque sur le serveur et agit ; les autres n’y touchent pas. Si cet appareil s’arrête en chemin (fermé, sans batterie), un autre termine le travail dix minutes plus tard ([Filtres](mail.md#filters))."
+msgid "**Set once, run by one device, the phone first.** Your filters travel with your settings. The computer you are using sorts your mail at once, as it arrives. The rest of the time, while a phone keeps in step in the background, the phone sorts it, and your computers leave the sorting to it; with no phone running, the computer you used last does it. Each message is marked on the server before it is moved, so it is sorted once, even while one device hands the sorting to another. If the phone stops (switched off, out of battery), a computer takes the sorting over within an hour and a half, and sorts what came meanwhile ([Filters](mail.md#filters))."
+msgstr "**Réglés une fois, appliqués par un seul appareil, le téléphone d’abord.** Vos filtres voyagent avec vos paramètres. L’ordinateur dont vous vous servez trie vos courriels tout de suite, dès leur arrivée. Le reste du temps, tant qu’un téléphone reste à jour en arrière-plan, c’est lui qui les trie, et vos ordinateurs lui laissent le tri ; sans téléphone qui tourne, l’ordinateur dont vous vous êtes servi en dernier s’en charge. Chaque courriel est marqué sur le serveur avant d’être déplacé : il est trié une fois, même pendant qu’un appareil passe le tri à un autre. Si le téléphone s’arrête (éteint, sans batterie), un ordinateur reprend le tri dans l’heure et demie, et trie ce qui est arrivé entre-temps ([Filtres](mail.md#filters))."
 
 #. item
 #: docs/guide/how-it-is-built.md:46
@@ -175,15 +175,19 @@ msgstr "Pas encore là"
 
 #. item
 #: docs/guide/how-it-is-built.md:60
-msgid "**Mail fetched by the phone at every hour**: today it waits while no mail could reach you (above)."
-msgstr "**Des courriels relevés par le téléphone à toute heure** : aujourd’hui, il attend tant qu’aucun courriel ne pourrait vous parvenir (ci-dessus)."
-
-#. item
-#: docs/guide/how-it-is-built.md:61
 msgid "**A phone that does not share**: the background work runs only once sharing is set up on the phone."
 msgstr "**Un téléphone qui ne partage pas** : le travail en arrière-plan ne tourne qu’une fois le partage mis en place sur le téléphone."
 
 #. item
-#: docs/guide/how-it-is-built.md:62
+#: docs/guide/how-it-is-built.md:61
 msgid "**Phones other than Android's**: none yet."
 msgstr "**D’autres téléphones que ceux d’Android** : aucun encore."
+
+#~ msgid "**When the phone fetches mail**: every quarter of an hour, while some new mail could reach you then, as your hours and [what reaches you](notifications.md) say, with new mail's notifications on. While you sleep, during a pause, or while every address rests, the phone fetches no mail, and the next round sorts what came in the meantime. A computer whose Sioul is open, or that runs `sioul watch`, fetches and sorts at any hour."
+#~ msgstr "**Quand le téléphone relève les courriels** : tous les quarts d’heure, tant qu’un nouveau courriel pourrait vous parvenir à ce moment-là, comme le disent vos heures et [ce qui vous joint](notifications.md), avec les notifications des nouveaux courriels activées. Pendant votre sommeil, pendant une pause, ou tant que toutes vos adresses se reposent, le téléphone ne relève aucun courriel, et le passage suivant trie ce qui est arrivé entre-temps. Un ordinateur dont Sioul est ouvert, ou qui fait tourner `sioul watch`, relève et trie à toute heure."
+
+#~ msgid "**Set once, run by whichever device fetches first.** Your filters travel with your settings. The first device that fetches a new message marks it on the server and acts on it; the others leave it alone. If that device stops half-way (closed, out of battery), another one finishes the work ten minutes later ([Filters](mail.md#filters))."
+#~ msgstr "**Réglés une fois, appliqués par l’appareil qui relève le premier.** Vos filtres voyagent avec vos paramètres. Le premier appareil qui relève un nouveau courriel le marque sur le serveur et agit ; les autres n’y touchent pas. Si cet appareil s’arrête en chemin (fermé, sans batterie), un autre termine le travail dix minutes plus tard ([Filtres](mail.md#filters))."
+
+#~ msgid "**Mail fetched by the phone at every hour**: today it waits while no mail could reach you (above)."
+#~ msgstr "**Des courriels relevés par le téléphone à toute heure** : aujourd’hui, il attend tant qu’aucun courriel ne pourrait vous parvenir (ci-dessus)."

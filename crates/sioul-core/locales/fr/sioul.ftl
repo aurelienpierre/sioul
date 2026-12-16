@@ -347,6 +347,7 @@ sync-nothing = Rien à relever pour l’instant : les comptes s’ajoutent dan
 watch-started = Surveillance de { $accounts }. Les codes et les liens que vous demandez aux sites arrivent en notification. Ctrl+C arrête.
 watch-line = { $time } · { $line }
 done-closed = C’est fait. Ce qui arrive maintenant attend la prochaine fenêtre.
+porch-kept-gone = Ce message a quitté le Porche entre-temps : rien n’a été fait.
 done-nothing = Rien n’était affiché, donc rien à fermer.
 notify-copy = Copier le code
 notify-open-message = Ouvrir le courriel
@@ -536,7 +537,7 @@ devices-older = Son Sioul est plus ancien : tout y arrive encore.
 devices-cells-apart = Ses propres réglages disent autre chose pour l’instant : il suit ceux-là jusqu’à ce que les vôtres lui parviennent.
 devices-settings-twice = Cet appareil ne partage pas vos réglages : il lit les autres selon ses propres heures et n’apprend pas ce qu’ils ont dit, il peut donc redire ce qu’un autre appareil a déjà dit.
 devices-unheld = Aucun appareil n’est pour { $areas } : en attendant, cela arrive sur tous vos appareils, selon vos heures.
-devices-never-held = Quel que soit ce à quoi sert un appareil, ceci arrive toujours : les prises et tout ce qui est de Santé, les codes que vous demandez, les alarmes et les rappels propres à un événement, les personnes de votre liste Passent toujours, et tout pendant que vous êtes Joignable. Les appels et les SMS gardent leur propre tableau.
+devices-never-held = Quel que soit ce à quoi sert un appareil, ceci arrive toujours : les médicaments et tout ce qui est de Santé, les codes que vous demandez, les alarmes et les rappels propres à un événement, les personnes de votre liste Passent toujours, et tout pendant que vous êtes Joignable. Les appels et les SMS gardent leur propre tableau.
 devices-cell-refused = { $said } : work, admin, leisure, joints par +, ou none.
 devices-for-refused = { $said } : work, admin, leisure, joints par +, ou everything.
 devices-time-refused = { $said } : work, admin, leisure, meals ou sleep.
@@ -1052,7 +1053,7 @@ ui-reply-all = Répondre à tous
 ui-forward = Transférer
 ui-archive = Archiver
 ui-trash = Supprimer
-ui-delete-for-good = Supprimer définitivement
+ui-delete-for-good = Supprimer pour de bon
 ui-junk = Indésirable
 ui-not-junk = Pas indésirable
 ui-not-spam = Pas indésirable
@@ -1490,6 +1491,31 @@ repeat-daily = Tous les jours
 repeat-weekly = Toutes les semaines
 repeat-monthly = Tous les mois
 repeat-yearly = Tous les ans
+repeat-every-daily = { $n ->
+    [one] Tous les jours
+   *[other] Tous les { $count } jours
+}
+repeat-every-weekly = { $n ->
+    [one] Toutes les semaines
+   *[other] Toutes les { $countf } semaines
+}
+repeat-every-monthly = { $n ->
+    [one] Tous les mois
+   *[other] Tous les { $count } mois
+}
+repeat-every-yearly = { $n ->
+    [one] Tous les ans
+   *[other] Tous les { $count } ans
+}
+repeat-since-done = { $repeat }, depuis la dernière fois
+task-repeat-unit-years = { $n ->
+    [one] an
+   *[other] ans
+}
+task-repeat-every = Revient tous les (0 : jamais)
+task-rhythm = Compté
+task-rhythm-fixed = À dates fixes
+task-rhythm-since-done = Depuis la dernière fois
 # Une série qui finit, et qui fait une pause (18 novembre 2026, docs/client.md).
 event-repeat-ends = Fin
 event-repeat-ends-never = Jamais
@@ -1911,7 +1937,9 @@ task-left-months = encore { $count } mois
 task-due = Pour le { $date } : { $left }
 task-date-asked = Date demandée : le { $date }
 task-waits-for = Attend : { $titles }
+task-waits-for-given-up = { $title }, abandonnée
 task-waits-until = Attend le { $date }
+task-waits-until-hour = Attend jusqu’à { $time }
 task-steps-left = { $Countf } { $n ->
         [one] étape reste
        *[other] étapes restent
@@ -2180,6 +2208,34 @@ call-card-rang = Il a sonné
 call-card-phone = Sur le téléphone
 call-card-screened = Le filtrage
 call-card-hidden = Un numéro masqué
+# texts: a text as an object (docs/texts.md, "A text is an object"): its card, its ties, Add… from it.
+text-card-title-in = Un SMS de { $who }
+text-card-title-out = Un SMS à { $who }
+text-card-gone-title = Un SMS qui n’est plus ici
+text-card-gone = Ce SMS n’est plus parmi vos SMS ici : sa conversation a été supprimée dans Sioul, ou la partie SMS est coupée sur cet appareil.
+text-card-why = Un SMS est ce que son téléphone dit de lui : rien à changer ici.
+text-card-section-text = Le SMS
+text-card-section-ties = Ce qui y est lié
+text-card-no-ties = Rien n’y est encore lié. Ajouter en fait quelque chose ; Lier à… le lie à ce qui existe.
+text-card-from = De
+text-card-to = À
+text-card-writer = Écrit par
+text-card-number = Numéro
+text-card-written = Écrit
+text-card-arrived = Arrivé
+text-card-arrived-late = { $time }, { $late } plus tard
+text-card-phone = Sur le téléphone
+text-card-open = Ouvrir la conversation
+texts-details = Détails…
+texts-tied = Lié à :
+note-from-text = Un SMS de { $who }, { $when } :
+note-to-text = Un SMS à { $who }, { $when } :
+note-text-title-in = SMS de { $who }, { $day }
+note-text-title-out = SMS à { $who }, { $day }
+payment-origin-text = D’un SMS de { $title }, ajouté par Sioul le { $date }.
+texts-reply-in-app = Répondre dans votre application de messages
+texts-phone-writes-there = On écrit les SMS dans l’application de messages de votre téléphone : Sioul les montre ici et en fait des choses.
+texts-use-in-app = L’utiliser dans votre application de messages
 chain-count-web = { $n } { $n ->
         [one] page web
        *[other] pages web
@@ -2232,6 +2288,12 @@ focus-already = Une séance tourne déjà, sur { $title }.
 focus-started = Concentration sur { $title } pendant { $minutes } minutes.
 focus-status = { $task } : { $elapsed } minutes jusqu’ici, encore { $left }.
 focus-none = Aucune séance en cours.
+cli-background-put = { $title } est en fond.
+cli-background-back = { $title } revient en main : le minuteur tourne dessus.
+cli-background-more = { $title } a { $minutes } min de plus en fond.
+cli-background-asked = { $title } vous demande : c’est dit une fois, quand le moment le permet.
+cli-background-left = { $title } n’est plus en fond.
+cli-background-not-there = { $title } n’est pas en fond.
 focus-stopped = { $n ->
         [one] Une minute, gardée.
        *[other] { $n } minutes, gardées.
@@ -2239,6 +2301,7 @@ focus-stopped = { $n ->
 note-not-found = Aucune note à { $path }.
 task-no-list-yet = Pas encore de liste de tâches. La page Tâches peut en créer une.
 task-gone = Cette tâche n’est plus là.
+task-turn-skipped = Ce tour est sauté : la tâche revient à sa prochaine date.
 task-set-aside = Mise de côté jusqu’à demain.
 undo-task-deleted = Tâche supprimée.
 note-untitled = Note sans titre
@@ -2494,6 +2557,12 @@ agent-timer-paused = Un agent d’IA a mis en pause le minuteur sur « { $what
 agent-timer-resumed = Un agent d’IA a relancé le minuteur sur « { $what } ».
 agent-timer-extended = Un agent d’IA a donné { $minutes } min de plus au minuteur sur « { $what } ».
 agent-timer-stopped = Un agent d’IA a arrêté le minuteur sur « { $what } » : { $minutes } min notées.
+agent-background-put = Un agent d’IA a mis « { $what } » en fond.
+agent-background-back = Un agent d’IA a repris « { $what } » en main : le minuteur tourne dessus.
+agent-background-more = Un agent d’IA a donné à « { $what } » { $minutes } min de plus en fond.
+agent-background-asked = Un agent d’IA dit que « { $what } » a besoin de vous.
+agent-background-left = Un agent d’IA a sorti « { $what } » du fond.
+agent-background-changed = Un agent d’IA a changé le temps que « { $what } » a passé en fond.
 agent-routine-made = Un agent d’IA a ajouté la routine « { $title } ».
 agent-routine-changed = Un agent d’IA a changé la routine « { $title } ».
 agent-routine-taken-out = Un agent d’IA a retiré la routine « { $title } ».
@@ -2511,6 +2580,9 @@ task-step-later = Descendre
 task-waits-title = Attend
 task-waits-add = Attend… (le titre d’une tâche)
 task-waits-remove = Ne l’attend plus
+task-waits-given-up = abandonnée
+task-waits-give-up-too = Abandonner aussi
+task-waits-no-longer-needed = N’en a plus besoin
 task-waits-gap = Puis attendre
 task-waits-gap-help = Pour la prochaine attente ajoutée : cette tâche attend ce temps-là une fois l’autre faite (« la réponse arrive sous deux semaines », « deux mois de silence valent refus »). Les mois se comptent sur le calendrier. 0 : dès qu’elle est faite.
 task-waits-gap-days = { $n ->
@@ -2525,6 +2597,24 @@ task-waits-gap-months = { $n ->
     [one] mois
    *[other] mois
 }
+task-waits-gap-minutes = { $n ->
+    [one] minute
+   *[other] minutes
+}
+task-waits-gap-hours = { $n ->
+    [one] heure
+   *[other] heures
+}
+task-waits-least = Au moins
+task-waits-most = Au plus
+task-waits-end = À la fin
+task-waits-end-tell = Me prévenir
+task-waits-end-ring-choice = Sonner
+task-waits-end-quiet-choice = Ne rien dire
+task-waits-after-time = { $time } après elle
+task-waits-at-most = au plus { $time }
+task-waits-end-ring = sonne à la fin
+task-waits-end-quiet = ne dit rien à la fin
 task-waits-after-days = { $n ->
     [one] un jour après elle
    *[other] { $count } jours après elle
@@ -2575,6 +2665,28 @@ focus-not-started = Le minuteur n’a pas démarré : { $why }
 focus-breadcrumb = La prochaine fois, commencer par…
 focus-done = Fait
 focus-keep = Garder
+# Les tâches en fond (docs/tasks.md, « In the background ») : le bouton à côté de Pause et Arrêter, son menu, et une ligne par tâche en fond.
+focus-background = En fond
+focus-background-ask = La mettre en fond : elle continue sans vos mains, et reste dans votre tête.
+focus-background-15 = Revenir dans 15 min
+focus-background-30 = Revenir dans 30 min
+focus-background-at = Choisir l’heure…
+focus-background-at-hint = L’heure du retour, comme 10:45
+focus-background-whenever = Quand je veux
+focus-background-line = Là où vous en êtes (facultatif)
+focus-background-held = En fond : { $title }, retour dans { $minutes } min
+focus-background-held-open = En fond : { $title }
+focus-background-held-due = En fond : { $title }, c’est l’heure
+focus-background-asks = { $title } : { $words }
+focus-background-touch = Touchez une ligne pour reprendre sa tâche en main.
+focus-background-not-put = Elle n’est pas passée en fond : { $why }
+focus-background-not-back = Elle n’est pas revenue en main : { $why }
+focus-background-ended = { $title } s’est arrêtée, { $minutes } min gardées.
+focus-keep-in-background = La garder en fond
+focus-background-meanwhile = Que faire en attendant ?
+focus-background-meanwhile-none = Rien de court et de léger ne tient dans le temps qui reste.
+focus-background-meanwhile-item = { $title }, { $minutes } min
+time-background-apart = { $minutes } min, et { $background } min en fond
 # Le temps qui court, dans les notifications du système : depuis quand, avec le temps choisi ou sans fin ; en pause, le temps jusqu’ici.
 focus-notification-planned = Depuis { $time }, { $minutes } min choisies
 focus-notification-open = Depuis { $time }, sans fin fixée
@@ -2594,7 +2706,8 @@ note-open-lines = Lignes non cochées
 note-make-task = En faire une tâche
 task-group-joy = Si vous en avez envie
 task-group-someday = Quand vous le direz
-task-group-deadline = Avec une date demandée, la plus proche d’abord
+task-group-date-passed = Date passée
+task-group-date-coming = À venir
 task-joy = Si vous en avez envie
 
 ## Réglages, chacun là où il s’applique (une phrase chacun).
@@ -3093,6 +3206,8 @@ add-time-task = Du temps passé sur cette tâche
 add-time-project = Du temps passé sur ce projet
 add-task-event = Une tâche pour le préparer
 add-mail-contact = Un courriel à ce contact
+add-contact-number = Son numéro, dans vos contacts
+add-movement-text = Un paiement, d’après ce que dit le SMS
 link-title = Lier « { $title } » à…
 link-search = Quelques mots de son titre
 link-kind-all = Tout
@@ -3917,19 +4032,19 @@ health-pro-every-hours = { $hours ->
    *[other] toutes les { $hours } heures
 }
 health-pro-none = Aucun médicament à montrer.
-health-no-take = Ajoutez une prise : l’heure où il se prend chaque jour.
-health-no-take-of = { $name } : ajoutez une prise, l’heure où il se prend chaque jour.
+health-no-take = Ajoutez une heure : celle où il se prend chaque jour.
+health-no-take-of = { $name } : ajoutez une heure, celle où il se prend chaque jour.
 health-take-unreadable = « { $time } » n’est pas une heure.
 health-take-unreadable-of = { $name } : « { $time } » n’est pas une heure.
-health-take-twice = Deux prises à { $time }. Gardez-en une, avec sa quantité.
-health-take-twice-of = { $name } : deux prises à { $time }. Gardez-en une, avec sa quantité.
+health-take-twice = Deux fois à { $time }. Gardez-en une, avec sa quantité.
+health-take-twice-of = { $name } : deux fois à { $time }. Gardez-en une, avec sa quantité.
 health-medicine-no-name = Chaque médicament a besoin de son nom.
-health-field-takes = Prises
-health-add-take = Ajouter une prise
-health-take-hour = Heure de la prise
-health-take-minute = Minute de la prise
+health-field-takes = Heures
+health-add-take = Ajouter une heure
+health-take-hour = Heure
+health-take-minute = Minute
 health-take-amount-hint = Sa propre quantité
-health-take-remove = Retirer cette prise
+health-take-remove = Retirer cette heure
 health-row-removed = { $name } est retiré à l’enregistrement : plus de rappels pour lui.
 health-keep-it = Le garder
 health-row-other-schedule = { $when } ; sa propre fiche change quand il se prend.
@@ -3937,12 +4052,12 @@ health-taken = Pris
 health-errand-refill = Pharmacie : { $title }
 health-errand-renew = Médecin : renouveler l’ordonnance de { $title }
 health-category = santé
-health-unreadable = Vos médicaments n’ont pas pu être lus ici : leurs prises ne sont pas montrées.
+health-unreadable = Vos médicaments n’ont pas pu être lus ici : ils ne sont pas montrés.
 health-card-unread = Vos médicaments n’ont pas pu être lus ici : vérifiez avant d’en prendre un.
-health-last-known = Vos médicaments n’ont pas pu être lus ici : les prises montrées sont celles connues en dernier. Vérifiez avant d’en prendre une.
+health-last-known = Vos médicaments n’ont pas pu être lus ici : ceux montrés sont les derniers connus. Vérifiez avant d’en prendre un.
 health-not-written = Vos médicaments n’ont pas pu être lus ici : rien n’a été écrit par-dessus.
 ui-health = Santé
-health-local = Vos médicaments, ordonnances et prises restent sur cet appareil. Les passages à la pharmacie et les renouvellements deviennent des tâches dans la liste choisie plus bas, pour que votre téléphone les ait : leur titre nomme le médicament.
+health-local = Vos médicaments, ordonnances et ce que vous en avez pris restent sur cet appareil. Les passages à la pharmacie et les renouvellements deviennent des tâches dans la liste choisie plus bas, pour que votre téléphone les ait : leur titre nomme le médicament.
 health-taken-at = Pris à { $time }
 health-medicines = Médicaments
 health-add-medicine = Ajouter un médicament
@@ -4411,7 +4526,7 @@ settings-about-hours = Fuseau horaire, heures de travail, heures pour vos démar
 settings-about-attention = Qui vous joint, et quand : la règle habituelle et vos exceptions ; « Ne pas déranger » sur tous vos appareils.
 settings-about-words = Les mots que Sioul cherche dans les courriels, les papiers, les appels et les tâches, dans vos langues.
 settings-about-reminders = Rappels des dates demandées, fenêtre de Sioul fermée aussi.
-settings-about-pauses = Temps libre et pause : quand le travail finit, ce qui vous aide, l’écran de la pause.
+settings-about-pauses = Temps libre et C’est trop : quand le travail finit, ce qui vous aide, l’écran « Tout est en attente ».
 settings-about-files = Vos appareils au même point, par un dossier ou un serveur, scellés ; ce que porte chaque partie.
 settings-about-devices = Vos appareils : ce qu’est chacun, à quoi il sert, ce qui passe devant sur chacun ; les appels de chaque téléphone, et ce qu’Android doit permettre sur celui-ci.
 settings-about-calls = Appels : numéros inconnus de vos contacts, numéros masqués, qui bloquer, le filtrage des appels de chaque téléphone.
@@ -4438,6 +4553,7 @@ extension-sites = { $count ->
 extension-keeps-sign-in = Elle garde une connexion sur cet appareil, dans son trousseau ; vous vous connectez sur la page du site lui-même.
 extension-keeps-credentials = Elle garde une connexion sur cet appareil, dans son trousseau ; vous vous connectez par un formulaire présenté par Sioul, encadré par Sioul, où vous saisissez vos informations.
 extension-keeps-no-sign-in = Elle ne garde aucune connexion.
+extension-only-reads = Elle ne fait que lire : elle n’envoie jamais de changement au service, quoi que sa connexion permette.
 extension-needs-newer-sioul = Elle demande un Sioul plus récent.
 extension-never-ran = Activée ; elle n’a pas encore tourné.
 extension-ran = Dernier passage { $when }.
@@ -4459,6 +4575,7 @@ extension-update-asks = La version { $version } demande plus que celle en servic
            *[no] {" : "}
         }ces sites : { $sites }
     }. Elle attend votre accord ; la version en service continue d’ici là.
+extension-update-writes = Elle enverrait aussi des changements au service.
 extension-enable = Activer
 extension-sign-in = Se connecter…
 extension-sign-in-again = Se reconnecter…
@@ -4678,6 +4795,10 @@ extension-book-for = Le carnet d’adresses pour { $name }
 extension-book-chosen = Les contacts de { $name } vont désormais dans ce carnet d’adresses.
 extension-book-not-kept = Le carnet d’adresses choisi n’a pas pu être gardé dans vos réglages.
 extension-brings-tasks = Elle apporte des tâches : chacun de ses ensembles va dans une de vos listes de tâches, que vous choisissez, ou n’est pas apporté. Une tâche que vous avez déjà avec le même lien est gardée telle quelle et seulement marquée ; ce que vous changez sur une tâche reste à vous.
+extension-brings-invoices = Elle apporte des factures émises sur le service : elles sont gardées dans Budgets ▸ Factures, en lecture seule, à côté des vôtres, jamais numérotées ni comptées dans vos livres par Sioul.
+extension-invoices-read = { $name } : { $count } factures gardées dans Budgets ▸ Factures, lues { $when }.
+extension-invoices-next = { $name } : gardées dans Budgets ▸ Factures dès qu’une actualisation de cet appareil les écrit.
+extension-invoices-not-written = { $name } : les factures n’ont pas pu être écrites sur cet appareil ; la prochaine actualisation réessaie.
 extension-tasks-not-brought = Pas apportées. Choisissez une liste de tâches pour apporter ces tâches.
 extension-tasks-gone = La liste de tâches choisie pour lui n’existe plus, ou ne peut plus recevoir ces tâches : rien n’a été écrit. Choisissez-en une autre.
 extension-tasks-refused = Certaines de ses tâches n’ont pas pu être écrites dans { $list } ; le journal de l’extension sur cet appareil dit combien.
@@ -4761,21 +4882,9 @@ task-assigned-to = Assigné à
 task-assigned-add = quelqu’un
 task-assigned-remove = Retirer { $name } de cette tâche
 task-filter-assignee = Assigné à
+task-filter-assignee-me = Moi
 task-filter-assignee-any = Tout le monde
-# Dit une fois au-dessus des vues complètes des tâches tant que des tâches confiées à d’autres seulement en sont laissées hors (docs/tasks.md, « Assigned to ») : $people vaut 1 quand une personne est nommée ($name), 2 pour plusieurs.
-task-others-left = { $people ->
-        [one] { $n ->
-            [one] Une tâche confiée à { $name } n’est pas dans votre plan.
-           *[other] { $Countf } tâches confiées à { $name } ne sont pas dans votre plan.
-        }
-       *[other] { $n ->
-            [one] Une tâche confiée à d’autres n’est pas dans votre plan.
-           *[other] { $Countf } tâches confiées à d’autres ne sont pas dans votre plan.
-        }
-    }
-task-others-show = Les voir
-task-others-shown = Les tâches confiées à d’autres. Elles ne sont pas dans votre plan.
-task-others-back = Revenir à vos tâches
+task-filter-assignee-others = Tout le monde sauf moi
 task-tag-remove = Retirer l’étiquette { $tag }
 note-folder-new = Nouveau dossier
 note-folder-new-inside = Nouveau dossier dedans…
@@ -4851,8 +4960,8 @@ share-device-own-time = Jusqu’à sa mise à jour là-bas, ou jusqu’à ce que
 share-device-own-time-heard = Connu ici par ce qu’il a partagé, entendu pour la dernière fois { $when } : jusqu’à sa mise à jour là-bas, ou jusqu’à ce que vous l’oubliiez ici, le temps que vous gardez autour des réunions reste sur chacun de vos appareils.
 share-device-own-time-unknown = Connu ici par ce qu’il a partagé : jusqu’à sa mise à jour là-bas, ou jusqu’à ce que vous l’oubliiez ici, le temps que vous gardez autour des réunions reste sur chacun de vos appareils.
 share-device-off = Compté comme éteint, comme vous l’avez dit, jusqu’à ce qu’il partage de nouveau.
-share-device-silent = Silencieux depuis { $when } : il ne compte plus pour vos prises.
-share-device-apart = Il ne partage pas ses prises.
+share-device-silent = Silencieux depuis { $when } : il ne compte plus pour vos médicaments.
+share-device-apart = Il ne partage pas vos médicaments.
 share-device-ahead = Son horloge est en avance d’au moins { $minutes ->
     [one] une minute
    *[other] { $minutes } minutes
@@ -4896,9 +5005,9 @@ share-keyring-late = Le trousseau n’a pas répondu à l’instant : le parta
 share-let-go-kept = Le partage est arrêté. Son mot de passe d’application sur { $host } n’a pas été rendu au serveur, ni oublié ici : le trousseau n’a pas répondu. Vous pouvez le déconnecter dans les réglages de sécurité de votre serveur.
 share-let-go-failed = Le partage est arrêté. Son mot de passe d’application sur { $host } n’a pas pu être rendu au serveur. Vous pouvez le déconnecter dans les réglages de sécurité de votre serveur.
 share-host-full-status = Le serveur de votre dossier, { $host }, n’a plus que { $left } de libre, et { $behind } d’enregistrements de cet appareil attendent d’y monter. Libérez de la place là-bas (ses fichiers supprimés comptent tant qu’ils ne sont pas vidés) : ils y monteront dès qu’il y en aura.
-share-other-gap = Des enregistrements d’un autre appareil manquent ici : ce qu’il a fait entre-temps n’est pas connu (une prise de médicament affiche le doute) jusqu’à ce qu’il reprenne tout.
+share-other-gap = Des enregistrements d’un autre appareil manquent ici : ce qu’il a fait entre-temps n’est pas connu (un médicament affiche le doute) jusqu’à ce qu’il reprenne tout.
 share-other-cut = L’application de synchronisation a remis une copie plus ancienne des enregistrements d’un autre appareil : ils sont relus.
-share-other-line = Une ligne des enregistrements d’un autre appareil n’a pas pu être lue ici : ce qu’elle contenait n’est pas connu (une prise de médicament affiche le doute).
+share-other-line = Une ligne des enregistrements d’un autre appareil n’a pas pu être lue ici : ce qu’elle contenait n’est pas connu (un médicament affiche le doute).
 share-unreadable = { $file } n’a pas pu être lu : ce qui est venu pour lui attend qu’il puisse l’être.
 share-key-missing = Tapez à nouveau la phrase de passe sur cet appareil : le trousseau ne la garde plus.
 share-not-shared = Pas partagé : la disposition des pages sur cet écran, les dossiers où chaque appareil garde ses fichiers, les notifications du navigateur de cet appareil, vos propres clés PGP (copiez-les à la main), les caches.
@@ -4921,9 +5030,9 @@ share-part-texts-carries = Les SMS de votre téléphone, tout l’historique ave
 share-part-spam = Filtre à indésirables
 share-part-spam-carries = La table que fait l’apprentissage sur votre ordinateur, pour que chaque appareil juge les courriels pareil, et ce que vous avez dit indésirable ou pas, authentique ou usurpé, sur chaque appareil, et les usurpations que chacun a rangées (quel courriel, où et quand ; jamais un mot de lui), pour qu’aucun appareil ne signale ou ne range à nouveau ce que vous avez corrigé sur un autre : scellés. Jamais les courriels dont il a appris, ni les mots qu’il a appris.
 share-part-health = Santé
-share-part-health-carries = Les médicaments, les ordonnances et les prises.
+share-part-health-carries = Les médicaments, les ordonnances et ce que vous en avez pris.
 share-part-time = Temps
-share-part-time-carries = Le temps noté, la séance en cours, les choix du jour, où vous vous êtes arrêté, travailler tard ou fini pour aujourd’hui.
+share-part-time-carries = Le temps noté, la séance en cours, les tours des tâches qui reviennent, les choix du jour, où vous vous êtes arrêté, travailler tard ou fini pour aujourd’hui.
 share-part-drafts = Brouillons et factures
 share-part-drafts-carries = Les courriels en cours d’écriture, les factures faites.
 share-part-projects = Projets et argent
@@ -5114,7 +5223,7 @@ share-leaving-next = { $count ->
     [one] Un contenu retiré ici, { $size }, quitte le serveur au prochain échange.
    *[other] { $count } contenus retirés ici, { $size }, quittent le serveur au prochain échange.
 }
-share-remove-live = Il compte encore ici : il est d’abord oublié, pour vos prises aussi, jusqu’à ce qu’il dise du nouveau. S’il sert encore, il partage de nouveau de lui-même et renvoie tout ce qu’il a.
+share-remove-live = Il compte encore ici : il est d’abord oublié, pour vos médicaments aussi, jusqu’à ce qu’il dise du nouveau. S’il sert encore, il partage de nouveau de lui-même et renvoie tout ce qu’il a.
 share-remove-rounds = { $count ->
     [0] Ce qui part : les petits fichiers qu’il y tenait, { $size }.
     [one] Ce qui part : ses enregistrements (un fichier) et les petits fichiers qu’il y tenait, { $size }.
@@ -5129,9 +5238,9 @@ share-remove-sealed-later = { $count ->
     [one] Un autre, scellé récemment, part quand il a { $days } jours.
    *[other] { $count } autres, scellés récemment, partent quand ils ont { $days } jours.
 }
-share-remove-entry-stays = Ce qu’il a dit de lui en dernier reste, quelques centaines d’octets : vos autres appareils y lisent qu’il a quitté le partage, vos prises d’abord.
-share-remove-in-use = Dernier partage { $when } : il sert peut-être encore. Si c’est le cas, il partage de nouveau de lui-même et renvoie tout ce qu’il a ; vos prises continuent de le compter, en disant le doute, jusqu’à ce qu’il dise quoi que ce soit de plus récent, ou jusqu’à ce que vous choisissiez « L’oublier maintenant » une fois qu’il s’est tu un jour.
-share-remove-small-stay = Ce qu’il a dit de lui en dernier et jusqu’où il a lu restent, quelques centaines d’octets : vos autres appareils peuvent encore le compter, vos prises d’abord, et y lire comment il s’est fermé.
+share-remove-entry-stays = Ce qu’il a dit de lui en dernier reste, quelques centaines d’octets : vos autres appareils y lisent qu’il a quitté le partage, pour vos médicaments d’abord.
+share-remove-in-use = Dernier partage { $when } : il sert peut-être encore. Si c’est le cas, il partage de nouveau de lui-même et renvoie tout ce qu’il a ; vos médicaments continuent de le compter, en disant le doute, jusqu’à ce qu’il dise quoi que ce soit de plus récent, ou jusqu’à ce que vous choisissiez « L’oublier maintenant » une fois qu’il s’est tu un jour.
+share-remove-small-stay = Ce qu’il a dit de lui en dernier et jusqu’où il a lu restent, quelques centaines d’octets : vos autres appareils peuvent encore le compter, pour vos médicaments d’abord, et y lire comment il s’est fermé.
 share-remove-stays = Ce qui reste : tout ce que vos appareils ont déjà lu de lui, sur chacun ; les médias des SMS que nomme le journal d’un autre téléphone. Un appareil qui arrive plus tard ne reçoit aucun de ses enregistrements, sauf si ceux d’un autre appareil les portent (des SMS restaurés sur un nouveau téléphone).
 share-remove-unread = { $count ->
     [one] { $devices } n’a pas encore tout lu de lui : ce qu’il n’a pas lu ne lui parviendra jamais.
@@ -5244,7 +5353,7 @@ join-needs-title = Reste à vous connecter sur cet appareil :
 join-needs-password = { $account } : son mot de passe, dans Comptes.
 join-needs-sign-in = { $account } : vous connecter à nouveau, dans Comptes.
 join-replace-ask = Ce téléphone remplace-t-il { $name }, silencieux depuis { $when } ?
-join-replace-help = Oui : vos autres appareils n’attendent plus sa parole sur vos prises, et il compte à nouveau s’il partage un jour encore. Rien de ce qu’il a dit n’est perdu : seuls ses enregistrements anciens, que ses derniers reprennent, et ses versions remplacées depuis quittent le dossier. Dit d’un téléphone encore utilisé, cela laisserait vos prises sans la parole de ce téléphone : tous deux pourraient alors vous rappeler la même prise.
+join-replace-help = Oui : vos autres appareils n’attendent plus sa parole sur vos médicaments, et il compte à nouveau s’il partage un jour encore. Rien de ce qu’il a dit n’est perdu : seuls ses enregistrements anciens, que ses derniers reprennent, et ses versions remplacées depuis quittent le dossier. Dit d’un téléphone encore utilisé, cela laisserait vos médicaments sans la parole de ce téléphone : tous deux pourraient alors vous rappeler le même médicament.
 join-unchecked = Sioul n’a pas pu parcourir tous vos fichiers sur { $host } : cherchez de nouveau, ou donnez la place du dossier là-bas et votre phrase de passe.
 join-look-again = Chercher de nouveau
 join-not-there = Aucun dossier partagé par Sioul n’est à { $place } sur { $host } : vérifiez sa place, ou cherchez de nouveau.
@@ -5270,7 +5379,7 @@ share-add-place = Le dossier là-bas, { $place }, est trouvé de lui-même.
 share-add-folder = Choisissez « J’utilise une application de synchronisation », et le même dossier, porté par votre application de synchronisation sur cet appareil aussi.
 share-add-passphrase = Puis tapez la phrase de passe : celle choisie pour ce partage. Sioul ne la montre jamais.
 share-device-forget-now = L’oublier maintenant
-share-device-forget-now-help = Silencieux depuis un jour ou plus. Oublié, il ne retient plus ici les rappels de vos prises, ni les enregistrements anciens de cet appareil dans le dossier : vos autres appareils gardent les leurs jusqu’à ce qu’ils l’oublient aussi, ou qu’un nouveau téléphone dise le remplacer. Il compte à nouveau s’il partage un jour encore. Rien de ce qu’il a dit n’est perdu : seuls ses enregistrements anciens, que ses derniers reprennent, et ses versions remplacées depuis quittent le dossier.
+share-device-forget-now-help = Silencieux depuis un jour ou plus. Oublié, il ne retient plus ici les rappels de vos médicaments, ni les enregistrements anciens de cet appareil dans le dossier : vos autres appareils gardent les leurs jusqu’à ce qu’ils l’oublient aussi, ou qu’un nouveau téléphone dise le remplacer. Il compte à nouveau s’il partage un jour encore. Rien de ce qu’il a dit n’est perdu : seuls ses enregistrements anciens, que ses derniers reprennent, et ses versions remplacées depuis quittent le dossier.
 share-backup-why-quota = son espace est plein
 share-send-switch = Envoyer aussi les changements de cet appareil directement à { $host }
 share-send-switch-none = Envoyer aussi les changements de cet appareil directement au serveur
@@ -6057,10 +6166,11 @@ agenda-in-plan = Ses tâches dans votre plan
 agenda-in-plan-help = Décoché, ses tâches restent sur la page Tâches, et ne prennent aucun temps dans votre plan, Maintenant, le Jour ni la Semaine, quelles que soient vos heures.
 agendas-set-now = maintenant
 agendas-set-forget = Oublier « { $name } »
-agendas-set-save = Garder ces agendas comme un ensemble…
+agendas-set-save = Enregistrer ce choix sous un nom…
+agendas-set-hint = Pour retrouver ces agendas d’un appui : « Travail », « Maison ».
 agendas-set-name = Un nom pour ces agendas
-agendas-set-times = Vient de lui-même en
-agendas-set-keep = Garder
+agendas-set-times = S’affiche de lui-même pendant :
+agendas-set-keep = Enregistrer
 holder-question = { $child } : « { $title } », { $when }. Qui s’en charge ?
 holder-proposed = { $who } vous propose d’emmener { $child } à « { $title } », { $when }.
 holder-reopened = { $who } ne peut pas emmener { $child } à « { $title } », { $when } : c’est de nouveau libre. Qui s’en charge ?
@@ -6549,7 +6659,7 @@ health-missed = Pendant que Sioul était fermé
 health-missed-body = Avez-vous pris { $doses } ?
 health-missed-open = Répondre
 health-missed-question = Prévus pendant que Sioul était fermé, et notés nulle part où Sioul peut voir : les avez-vous pris ?
-health-missed-some = Prises prévues plus tôt
+health-missed-some = Médicaments prévus plus tôt
 health-unshown = Un rappel n’a pas pu s’afficher
 health-unshown-question = Prévus pendant que Sioul tournait, mais leur rappel n’a pas pu s’afficher (les notifications ne marchaient pas alors), et notés nulle part où Sioul peut voir : les avez-vous pris ?
 health-maybe = Un rappel ne s’est peut-être pas affiché
@@ -6559,22 +6669,22 @@ health-taken-when = Pris…
 dose-taken-title = Pris en retard
 dose-taken-due = { $name }, prévu à { $due }.
 dose-taken-when = Pris à
-dose-next-after = La prise suivante vient { $hours } heures après l’heure où vous avez pris celle-ci : les heures entre deux prises sont gardées.
+dose-next-after = Le suivant vient { $hours } heures après l’heure où vous avez pris celui-ci : les heures entre deux fois sont gardées.
 dose-time-wrong = Une heure, comme 09:30.
-dose-day-to-come = Cette prise est pour un jour à venir : marquée maintenant, son rappel ne viendrait pas. Marquez-la le jour venu.
-dose-not-known = Cette prise n’est pas une que Sioul connaît ici : rien n’a été marqué.
-dose-last-known = Vos médicaments n’ont pas pu être lus ici : cette prise est celle connue en dernier, vérifiez avant de la prendre.
+dose-day-to-come = Ce médicament est pour un jour à venir : marqué maintenant, son rappel ne viendrait pas. Marquez-le le jour venu.
+dose-not-known = Ce médicament n’est pas un que Sioul connaît ici : rien n’a été marqué.
+dose-last-known = Vos médicaments n’ont pas pu être lus ici : celui-ci est le dernier connu, vérifiez avant de le prendre.
 dose-reading = Lecture de ce que vos appareils ont dit…
 dose-reading-old = Sioul lit ce que vos appareils savent. Vérifiez avant de la prendre.
-dose-next-unmoved = Marquée prise. Vos médicaments n’ont pas pu être lus ici : si ses prochaines prises suivent l’heure où elle est prise, elles n’ont pas pu être déplacées.
-dose-taken-lately = Dernière prise à { $time } : la suivante peut être prise à partir de { $next }.
+dose-next-unmoved = Marqué pris. Vos médicaments n’ont pas pu être lus ici : si les prochaines fois suivent l’heure où il est pris, elles n’ont pas pu être déplacées.
+dose-taken-lately = Pris la dernière fois à { $time } : le suivant peut être pris à partir de { $next }.
 dose-reminded-before = Déjà rappelée à { $time } : vérifiez avant de la prendre.
-dose-last-marked = Dernière prise marquée à { $time }.
-dose-marked-later = Une heure plus tardive décale la prise suivante d’autant d’heures après elle : les heures entre deux prises sont gardées. Une heure plus tôt laisse la prise suivante où elle est.
-dose-already-marked = Déjà marquée prise à { $time }.
-dose-doubt = Sioul ne peut pas savoir si elle a été prise : { $why }. Vérifiez avant de la prendre.
-dose-doubt-now = Des prises notées sur vos autres appareils peuvent manquer ici : { $why }.
-dose-doubt-record = le registre des prises de cet appareil n’a pas pu être lu { $when }
+dose-last-marked = Marqué pris la dernière fois à { $time }.
+dose-marked-later = Une heure plus tardive décale la fois suivante d’autant d’heures après elle : les heures entre deux fois sont gardées. Une heure plus tôt laisse la fois suivante où elle est.
+dose-already-marked = Déjà marqué pris à { $time }.
+dose-doubt = Sioul ne peut pas savoir s’il a été pris : { $why }. Vérifiez avant de le prendre.
+dose-doubt-now = Des médicaments notés pris sur vos autres appareils peuvent manquer ici : { $why }.
+dose-doubt-record = le registre des médicaments pris sur cet appareil n’a pas pu être lu { $when }
 dose-doubt-never = { $name } n’a jamais dit jusqu’où va son registre (un Sioul plus ancien ?)
 share-other-device = un autre de vos appareils
 dose-doubt-closed = { $name } s’est fermé { $when }, et ses nouvelles peuvent tarder à arriver
@@ -6583,15 +6693,15 @@ dose-doubt-broken = une partie de ce qu’a écrit { $name } n’a pas pu être 
 dose-doubt-working = { $name } était utilisé et a partagé pour la dernière fois { $when }
 dose-doubt-quiet = { $name } était utilisé quand il a partagé pour la dernière fois, { $when }, et n’a rien dit depuis : il s’est peut-être arrêté sans se fermer
 dose-doubt-coming = ce que { $name } a partagé { $when } n’est pas encore tout arrivé ici
-dose-doubt-apart = { $name } ne partage pas ses prises (la santé n’y est pas partagée)
-dose-doubt-late = son rappel, prévu { $when }, n’a pas pu s’afficher à temps, et elle a peut-être été prise depuis sans être notée
+dose-doubt-apart = { $name } ne partage pas vos médicaments (la santé n’y est pas partagée)
+dose-doubt-late = son rappel, prévu { $when }, n’a pas pu s’afficher à temps, et il a peut-être été pris depuis sans être noté
 dose-doubt-maybe = { $name } a peut-être affiché son rappel { $when }
 dose-doubt-maybe-late = { $name } n’a pas pu afficher son rappel { $when }, et l’a peut-être affiché depuis
 dose-doubt-unknown = { $name } était utilisé et vous l’a peut-être rappelée { $when }
 dose-doubt-alarm = { $name } vous l’a peut-être rappelée aussi, par sa propre alarme
 dose-doubt-ahead = { $name } a son horloge en avance de plus de dix minutes sur celle de cet appareil, et ce qu’il dit est mis de côté ici
 dose-doubt-other = un autre de vos appareils vous l’a peut-être rappelée { $when }
-dose-doubt-unconfirmed = son rappel, prévu { $when }, n’a pas été confirmé à temps, et elle a peut-être été prise depuis sans être notée
+dose-doubt-unconfirmed = son rappel, prévu { $when }, n’a pas été confirmé à temps, et il a peut-être été pris depuis sans être noté
 dose-doubt-and = { $first } ; { $then }
 dose-doubt-reminders = ce que vos autres appareils ont fait pour vous la rappeler n’a pas pu être lu ici
 dose-doubt-untold = cet ordinateur n’a pas pu dire à vos autres appareils qu’il était ouvert, et l’un d’eux vous la rappellera peut-être aussi
@@ -6658,21 +6768,21 @@ device-the-s = { $form ->
 when-at = à { $time }
 device-off = Cet appareil est éteint
 device-off-named = { $name } est éteint
-dose-off-note = { $name } compte comme éteint, comme vous l’avez dit : une prise notée là-bas n’apparaîtrait pas ici avant qu’il partage de nouveau.
+dose-off-note = { $name } compte comme éteint, comme vous l’avez dit : un médicament noté pris là-bas n’apparaîtrait pas ici avant qu’il partage de nouveau.
 dose-answers = Marquée { $answers }. Vérifiez ce qui est juste avant de la prendre.
-dose-answer-taken-here = prise ici { $when }
-dose-answer-taken-on = prise sur { $name } { $when }
-dose-answer-taken = prise { $when }
-dose-answer-skipped-here = pas prise ici { $when }
-dose-answer-skipped-on = pas prise sur { $name } { $when }
-dose-answer-skipped = pas prise { $when }
+dose-answer-taken-here = pris ici { $when }
+dose-answer-taken-on = pris sur { $name } { $when }
+dose-answer-taken = pris { $when }
+dose-answer-skipped-here = pas pris ici { $when }
+dose-answer-skipped-on = pas pris sur { $name } { $when }
+dose-answer-skipped = pas pris { $when }
 dose-answer-other-on = répondue sur { $name } { $when }, en des mots que ce Sioul ne connaît pas
 dose-check-title = À vérifier d’abord : { $dose }
-dose-alarm-fallback = Une prise est prévue : ouvrez Sioul pour vérifier.
+dose-alarm-fallback = Un médicament est prévu : ouvrez Sioul pour vérifier.
 dose-alarm-late = Pris en retard : touchez pour dire à quelle heure.
-dose-notifications-off = Android n’affiche pas les notifications de Sioul, ou son canal « Doses » est coupé : les rappels de prises ne peuvent pas s’afficher sur ce téléphone.
+dose-notifications-off = Android n’affiche pas les notifications de Sioul, ou son canal « Doses » est coupé : les rappels de médicaments ne peuvent pas s’afficher sur ce téléphone.
 dose-alarms-inexact = Android ne laisse pas Sioul poser d’alarmes exactes : les rappels peuvent arriver en retard, jusqu’à une heure. Paramètres ▸ Applications ▸ Sioul ▸ Alarmes et rappels.
-dose-record-broken = Le registre des prises ne peut pas être écrit. Sioul a mis l’ancien de côté et le reconstruit depuis vos autres appareils ; notez ailleurs ce que vous prenez en attendant.
+dose-record-broken = Le registre des médicaments pris ne peut pas être écrit. Sioul a mis l’ancien de côté et le reconstruit depuis vos autres appareils ; notez ailleurs ce que vous prenez en attendant.
 need-meal-0 = Petit déjeuner
 need-meal-1 = Déjeuner
 need-meal-2 = Dîner
@@ -6754,10 +6864,10 @@ health-day-empty = Aucun repas, repos ni sommeil habituel n’est encore réglé
 health-day-empty-set = Régler vos repas et votre sommeil habituels
 health-day-nothing = Rien de prévu ce jour-là.
 health-errand-day = { $what } (dans vos tâches à partir de ce jour)
-health-alone = Ces prises ne sont connues que de cet appareil. Si Sioul tourne aussi sur un autre, partagez entre eux (Paramètres ▸ Partage) : une prise notée sur l’un compte alors sur tous, et seul celui où vous êtes vous la rappelle.
-health-others-unknown = Le partage est en place, mais sa clé ne peut pas être lue pour l’instant (le trousseau est verrouillé ou n’a pas répondu) : une prise notée sur un autre appareil n’est peut-être pas encore connue ici.
-health-unchecked = Vos autres appareils ont été entendus pour la dernière fois à { $time } : une prise notée là-bas n’apparaît peut-être pas encore ici.
-health-unchecked-yet = Vos autres appareils n’ont pas encore été entendus : une prise notée là-bas n’apparaît peut-être pas encore ici.
+health-alone = Ces médicaments pris ne sont connus que de cet appareil. Si Sioul tourne aussi sur un autre, partagez entre eux (Paramètres ▸ Partage) : un médicament noté pris sur l’un compte alors sur tous, et seul celui où vous êtes vous le rappelle.
+health-others-unknown = Le partage est en place, mais sa clé ne peut pas être lue pour l’instant (le trousseau est verrouillé ou n’a pas répondu) : un médicament noté pris sur un autre appareil n’est peut-être pas encore connu ici.
+health-unchecked = Vos autres appareils ont été entendus pour la dernière fois à { $time } : un médicament noté pris là-bas n’apparaît peut-être pas encore ici.
+health-unchecked-yet = Vos autres appareils n’ont pas encore été entendus : un médicament noté pris là-bas n’apparaît peut-être pas encore ici.
 health-reminded-there = Les rappels viennent sur { $computer }, l’appareil où vous êtes.
 invoice-unchecked = Votre dossier de partage ne peut pas être écrit pour l’instant : vos autres appareils ne sauraient rien de cette facture. Réessayez quand il sera joignable.
 invoice-elsewhere = Les factures sont numérotées sur { $computer } : un appareil à la fois, pour qu’un numéro ne soit jamais donné deux fois.
@@ -6825,6 +6935,7 @@ folder-new-button = Nouveau dossier
 folder-new-title = Nouveau dossier dans { $account }
 folder-new-make = Le créer
 collection-here = sur cet appareil seulement
+collection-shared-with-you = partagé avec vous
 collection-kept-here = Sur cet appareil seulement
 collection-kept-on = Sur { $server }
 health-move = Un moment pour bouger
@@ -7019,7 +7130,7 @@ set-sender-person = Une personne
 set-sender-person-help = Toutes ses adresses et tous ses numéros, sauf ceux qui ont leur propre liste.
 sender-card-elsewhere = Une fiche que cet appareil n’a pas
 porch-night-none = Votre nuit n’est pas réglée : rien n’éloigne les notifications pendant que vous dormez.
-porch-night-why = Dites quand vous vous couchez et vous levez, dans Paramètres ▸ Heures : du moment de se détendre au réveil, rien ne dérange, sauf les prises que vous demandez.
+porch-night-why = Dites quand vous vous couchez et vous levez, dans Paramètres ▸ Heures : du moment de se détendre au réveil, rien ne dérange, sauf les rappels de médicaments que vous demandez.
 porch-night-set = Régler ma nuit
 
 # Les deux rituels : la fin de la journée de travail, la fin de la journée (docs/reviews.md, DayReview.qml).
@@ -7094,15 +7205,15 @@ review-line-said = Comment s’est passée la journée :
 
 ## Les deux pauses : temps libre et pause (docs/pauses.md)
 # La ligne d’état : quelle pause est en cours, avec ses mots.
-mode-free-time = Temps libre : seuls vos expéditeurs sûrs, les rappels de prises et vos codes vous joignent. Le travail reprend à votre retour.
-mode-free-time-nothing = Temps libre : seuls les rappels de prises et vos codes vous joignent. Le travail reprend à votre retour.
-mode-paused = En pause.
+mode-free-time = Temps libre : seuls vos expéditeurs sûrs, les rappels de médicaments et vos codes vous joignent. Le travail reprend à votre retour.
+mode-free-time-nothing = Temps libre : seuls les rappels de médicaments et vos codes vous joignent. Le travail reprend à votre retour.
+mode-paused = Tout est en attente.
 # La rangée du bas : le temps libre, un interrupteur ; la pause, à part.
 free-time = Temps libre
 free-time-tip = Temps libre maintenant : loisirs quelle que soit l’heure ; seuls vos expéditeurs sûrs vous joignent.
 free-time-back = Revenir du temps libre
-pause-button = Pause
-pause-tip = Pause : Sioul garde tout en attente jusqu’à votre retour. Il n’envoie rien.
+pause-button = C’est trop
+pause-tip = C’est trop : Sioul garde tout en attente jusqu’à votre retour, sur tous vos appareils. Il n’envoie rien.
 # « Je mange maintenant » (la ligne d’état, à côté du Temps libre et de la pause ; docs/health.md) : un repas maintenant, quelle que soit l’heure.
 meal-now = Je mange maintenant
 meal-now-tip = { $name } commence maintenant, pour sa durée habituelle, quelle que soit l’heure. Clic droit ou appui long : un autre repas.
@@ -7125,9 +7236,9 @@ free-title = Temps libre
 free-offers = Si vous voulez :
 free-offers-none = Rien à faire ici.
 # L’écran de la pause : des faits sur Sioul, jamais sur vous (P11–P12).
-pause-title = En pause.
+pause-title = Tout est en attente.
 pause-text = Sioul garde tout en attente : courriels, tâches, messages. Rien de nouveau ne s’affichera ici avant votre retour. D’ici là, Sioul ne vous demande rien.
-pause-doses-come = Les rappels de prises viennent toujours.
+pause-doses-come = Les rappels de médicaments viennent toujours.
 pause-helps = Ce qui vous aide
 pause-breathing = Guide de respiration
 pause-numbers-more = Autres numéros
@@ -7154,15 +7265,15 @@ porch-rests = Après la pause, le Porche ouvre { $when }. D’ici là, ce qui ar
 settings-tab-pauses = Pauses
 set-free-time-group = Temps libre
 set-free-nothing = Rien du tout
-set-free-nothing-help = En temps libre, même vos expéditeurs sûrs ne vous joignent pas. Les personnes qui passent toujours, les rappels de prises et les codes demandés viennent toujours.
+set-free-nothing-help = En temps libre, même vos expéditeurs sûrs ne vous joignent pas. Les personnes qui passent toujours, les rappels de médicaments et les codes demandés viennent toujours.
 set-free-moves = La fin du travail se décale
 set-free-moves-help = Le temps libre pris sur les heures de travail repousse d’autant la fin du travail du jour, jamais au-delà d’une heure avant de vous préparer à dormir, de votre fin au plus tard ou du temps pour vous du soir. Désactivé, le travail garde sa fin habituelle, et ce qui n’y tient plus va aux jours suivants.
 set-free-latest = Fin du travail au plus tard
 set-free-latest-help = Au plus tant après votre fin habituelle.
 set-free-movement = Proposer le mouvement et l’exercice
 set-free-movement-help = Parmi les loisirs que propose le temps libre. À désactiver si une maladie limite votre énergie : aucun exercice n’est alors suggéré.
-set-pause-group = Pause
-set-pause-about = Sioul n’est pas un service d’urgence. Il ne vous surveille pas. Il n’agit que lorsque vous appuyez sur Pause.
+set-pause-group = C’est trop
+set-pause-about = Sioul n’est pas un service d’urgence. Il ne vous surveille pas. Il n’agit que lorsque vous appuyez sur « C’est trop ».
 set-pause-helps = Ce qui vous aide
 set-pause-helps-help = Avec vos mots, une chose par ligne. Une ligne avec un lien ou le chemin d’un fichier l’ouvre depuis la pause : une playlist, des photos, un film.
 set-pause-breathing = Guide de respiration
@@ -7177,7 +7288,7 @@ set-pause-after-lighter = Allégé, comme un jour de brume
 set-pause-after-rest = Plus de travail aujourd’hui
 set-pause-after-as-is = Comme prévu
 set-pause-country = Numéros pour
-set-pause-country-help = Le numéro d’urgence et la ligne d’écoute montrés pendant une pause.
+set-pause-country-help = Le numéro d’urgence et la ligne d’écoute montrés quand tout est en attente.
 set-pause-country-usual = Le pays des numéros de téléphone
 set-pause-country-fr = France
 set-pause-country-gb = Royaume-Uni
@@ -7185,7 +7296,7 @@ set-pause-country-us = États-Unis
 set-pause-country-ca = Canada
 set-pause-country-eu = Ailleurs dans l’Union européenne
 pause-setup-dnd = Ne pas déranger
-pause-setup-try = Essayer l’écran de pause
+pause-setup-try = Essayer l’écran « Tout est en attente »
 pause-setup-try-help = Montre l’écran tel qu’il sera. Rien n’est mis en attente.
 pause-setup-forget = Oublier la dernière pause
 pause-setup-forget-help = Sioul ne garde que le début et la fin de la dernière pause, pour annuler.
@@ -7195,13 +7306,13 @@ pause-setup-forgotten = Oubliée.
 ## a mis en silence et ce qu’il n’a pas pu, dit tel quel sur la ligne de la pause et dans ses réglages.
 dnd-name-pause = En pause
 dnd-name-free-time = Temps libre
-dnd-trigger-pause = Quand vous appuyez sur Pause dans Sioul
+dnd-trigger-pause = Quand vous appuyez sur « C’est trop » dans Sioul
 dnd-trigger-free-time = Quand vous prenez du temps libre dans Sioul
 dnd-trigger-global = Quand Ne pas déranger est activé dans Sioul, sur l’un de vos appareils
 dnd-name-global = Ne pas déranger (Sioul)
-dnd-doses-channel = Prises pendant une pause
+dnd-doses-channel = Médicaments pendant une pause
 dnd-own-held = Sioul retient ses propres notifications.
-dnd-own-held-doses = Sioul retient ses propres notifications, sauf les rappels de prises.
+dnd-own-held-doses = Sioul retient ses propres notifications, sauf les rappels de médicaments.
 dnd-offer-access = Ouvrir la page d’Android
 dnd-offer-starred = Contacts favoris
 dnd-offer-plasma = Paramètres de notification de Plasma
@@ -7219,12 +7330,12 @@ dnd-phone-starred = Les appels et messages { device-of-yours } sont en silence, 
 dnd-phone-nobody = Les appels et messages { device-of-yours } sont en silence, pour tout le monde.
 dnd-phone-as-set = { device-yours-cap } est en silence comme son mode « { $name } » est réglé dans les paramètres d’Android.
 dnd-phone-set-there = Ce mode est réglé autrement dans les paramètres d’Android, qui l’emportent.
-dnd-phone-alarms-doses = Les alarmes et les rappels de prises viennent quand même.
+dnd-phone-alarms-doses = Les alarmes et les rappels de médicaments viennent quand même.
 dnd-phone-alarms = Les alarmes sonnent quand même.
 dnd-phone-alarms-silenced = Les alarmes sont en silence aussi, comme ce mode est réglé.
-dnd-phone-doses = Les rappels de prises s’affichent quand même.
-dnd-phone-doses-shade = Les rappels de prises attendent dans le volet des notifications, sans son.
-dnd-phone-doses-blocked = Les rappels de prises sont en silence aussi : leur canal a été changé dans les paramètres d’Android.
+dnd-phone-doses = Les rappels de médicaments s’affichent quand même.
+dnd-phone-doses-shade = Les rappels de médicaments attendent dans le volet des notifications, sans son.
+dnd-phone-doses-blocked = Les rappels de médicaments sont en silence aussi : leur canal a été changé dans les paramètres d’Android.
 dnd-phone-already = Un mode Ne pas déranger était déjà actif ; Sioul le laisse comme il était.
 dnd-phone-failed = { $form ->
     [tablet] Votre tablette n’a pas pu être mise en silence
@@ -7259,8 +7370,8 @@ dnd-phone-events = Les alarmes de vos événements sonnent aussi.
 dnd-phone-events-blocked = Les alarmes de vos événements sont en silence aussi : leur canal a été changé dans les paramètres d’Android.
 dnd-plasma-can = Sioul peut mettre en silence les notifications de ce bureau, avec le mode « Ne pas déranger » de Plasma.
 dnd-plasma-on = Les notifications de ce bureau sont en silence, avec le mode « Ne pas déranger » de Plasma.
-dnd-plasma-doses = Les rappels de prises de Sioul s’affichent quand même.
-dnd-plasma-doses-hidden = Plasma est réglé pour cacher même les notifications importantes en mode « Ne pas déranger » : les rappels de prises de Sioul ne peuvent donc pas s’afficher ici pendant qu’il met ce bureau en silence, sauf si Sioul peut « Afficher dans le mode Ne pas déranger » dans les paramètres de notification de Plasma.
+dnd-plasma-doses = Les rappels de médicaments de Sioul s’affichent quand même.
+dnd-plasma-doses-hidden = Plasma est réglé pour cacher même les notifications importantes en mode « Ne pas déranger » : les rappels de médicaments de Sioul ne peuvent donc pas s’afficher ici pendant qu’il met ce bureau en silence, sauf si Sioul peut « Afficher dans le mode Ne pas déranger » dans les paramètres de notification de Plasma.
 dnd-plasma-failed = Les notifications de ce bureau n’ont pas pu être mises en silence : { $why }
 dnd-plasma-off = Les notifications de ce bureau s’affichent de nouveau.
 dnd-gnome-can = GNOME ne laisse Sioul mettre ce bureau en silence qu’en activant votre propre « Ne pas déranger » : Sioul ne le fait que si vous l’autorisez ici, et le désactive après.
@@ -7330,7 +7441,7 @@ dnd-why-manual = Activé avec l’interrupteur.
 dnd-why-manual-from = Activé depuis { $device }.
 dnd-why-busy = Pendant que vous êtes indisponible.
 dnd-why-sleep = Pendant votre sommeil.
-dnd-why-paused = Pendant la pause.
+dnd-why-paused = Tant que tout est en attente.
 dnd-why-free-time = Pendant votre temps libre.
 dnd-switch = Ne pas déranger
 dnd-switch-tip-off = Ne pas déranger, sur tous vos appareils : appels, messages et courriels attendent, sauf ceux des personnes qui passent toujours. Un clic droit, ou un appui long, pour choisir jusqu’à quand.
@@ -7349,9 +7460,9 @@ set-dnd-focus-help = Pendant un événement ou le minuteur d’une tâche marqu�
 set-dnd-pauses = Pendant les pauses
 set-dnd-pauses-help = Le temps libre et la pause mettent aussi vos appareils en silence, comme leurs propres réglages le disent. Décoché, elles ne retiennent que les notifications de Sioul.
 set-dnd-sleep = Pendant mon sommeil
-set-dnd-sleep-help = « Ne pas déranger » tient du moment de se préparer au coucher jusqu’au réveil, et pendant les siestes, sur tous vos appareils. Les alarmes et les rappels de prises viennent toujours.
+set-dnd-sleep-help = « Ne pas déranger » tient du moment de se préparer au coucher jusqu’au réveil, et pendant les siestes, sur tous vos appareils. Les alarmes et les rappels de médicaments viennent toujours.
 set-dnd-background = Garder { device-this } à jour en arrière-plan
-set-dnd-background-help = Sioul fermé, une notification discrète reste dans le volet pendant que Sioul suit vos autres appareils : « Ne pas déranger » en quelques minutes, les courriels à leurs heures. Décoché, les changements arrivent quand vous ouvrez Sioul. { device-this-cap } seulement.
+set-dnd-background-help = Sioul fermé, une notification discrète reste dans le volet pendant que Sioul suit vos autres appareils : « Ne pas déranger » en quelques minutes, les courriels à leurs heures. Il trie aussi vos courriels sur le serveur tous les quarts d’heure, toutes les heures la nuit, quand vous n’êtes pas devant vos ordinateurs. Décoché, les changements arrivent quand vous ouvrez Sioul. { device-this-cap } seulement.
 set-dnd-code-fetch = Relever le courrier toutes les deux minutes après un déverrouillage, pour un code en route
 set-dnd-code-fetch-help = Pendant les dix minutes qui suivent le déverrouillage de { device-this }, tant que vous vous en servez, Sioul relève votre courrier toutes les deux minutes au lieu de quinze, pour qu’un code demandé par courriel vous arrive en deux minutes environ. Chaque relève se connecte à chacun de vos comptes de courriel : plus de batterie et de données, ce qui n’est pas encore mesuré. Désactivé tant que vous ne l’activez pas. { device-this-cap } seulement.
 dnd-setup-here = Sur cet appareil
@@ -7461,7 +7572,7 @@ home-card-overlap-plain = Aujourd’hui, deux événements en même temps.
 home-card-stopped = Où vous en étiez : { $text }
 home-card-stopped-plain = Votre ligne sur où vous en étiez attend dans Sioul.
 set-home-card-details = Détails sur l’écran d’accueil
-set-home-card-details-help = Les cartes de Sioul sur l’écran d’accueil { device-of-this } nomment ce qu’elles montrent : une prise prévue, un code que vous venez de demander à un site, vos rappels, un appel refusé, le titre de la prochaine étape ; les derniers courriels du Porche, avec leur expéditeur, leur objet et leur première ligne ; les prochains événements, avec leur titre. Sans ce réglage, elles ne nomment rien : la date, la météo et ce à quoi sert ce moment, puis qu’un code, un rappel ou des courriels attendent, l’heure des événements sans leur titre, et qu’une prochaine étape attend : pour un téléphone dont d’autres voient l’écran d’accueil. Ce téléphone seulement.
+set-home-card-details-help = Les cartes de Sioul sur l’écran d’accueil { device-of-this } nomment ce qu’elles montrent : un médicament prévu, un code que vous venez de demander à un site, vos rappels, un appel refusé, le titre de la prochaine étape ; les derniers courriels du Porche, avec leur expéditeur, leur objet et leur première ligne ; les prochains événements, avec leur titre. Sans ce réglage, elles ne nomment rien : la date, la météo et ce à quoi sert ce moment, puis qu’un code, un rappel ou des courriels attendent, l’heure des événements sans leur titre, et qu’une prochaine étape attend : pour un téléphone dont d’autres voient l’écran d’accueil. Ce téléphone seulement.
 
 # Quitter une liste de diffusion depuis un courriel (Reader.qml, unsubscribe.rs) : un clic, dix secondes pour annuler.
 unsubscribe-label = Se désabonner
@@ -8288,8 +8399,8 @@ attention-person-blocked = Bloqués
 attention-person-blocked-help = Jamais, sur aucun canal, quoi que dise le reste.
 attention-row-codes = Codes et liens demandés
 attention-row-codes-help = Un code à usage unique ou un lien de connexion d’un site que vous venez d’utiliser, dans vos courriels. Un code ou une validation dans une autre application n’est jamais retenu.
-attention-row-doses = Prises
-attention-row-doses-help = Le rappel d’une prise à son heure, et la question sur les prises dues pendant que Sioul était fermé. Retenu pendant le sommeil ou une pause, il vient au réveil ou à votre retour.
+attention-row-doses = Médicaments
+attention-row-doses-help = Le rappel d’un médicament à son heure, et la question sur les médicaments dus pendant que Sioul était fermé. Retenu pendant le sommeil ou une pause, il vient au réveil ou à votre retour.
 attention-row-wake = Le réveil
 attention-row-wake-help = Le réveil au lever réglé dans Paramètres ▸ Heures, sur Android.
 attention-row-alarms = Les alarmes d’un événement
@@ -8319,7 +8430,7 @@ attention-row-app-automatons-help = Boutiques, actualités, réseaux sociaux, le
 attention-row-app-at-once = Applications réglées sur Tout de suite
 attention-row-app-at-once-help = Les applications et les sites du navigateur que vous avez réglés sur Tout de suite.
 attention-lock-blocked = Fixe : les bloqués ne vous joignent jamais, sur aucun canal, même sur votre liste Passent toujours.
-attention-lock-doses = Fixe : une prise vient à son heure, c’est vous qui l’avez réglée, et elle n’est jamais abandonnée. Seuls le sommeil et une pause peuvent la retenir, jusqu’à votre réveil ou votre retour.
+attention-lock-doses = Fixe : un médicament vient à son heure, c’est vous qui l’avez réglé, et il n’est jamais abandonné. Seuls le sommeil et une pause peuvent le retenir, jusqu’à votre réveil ou votre retour.
 attention-lock-codes = Fixe : vous venez de le demander, et il ne vaut que quelques minutes. Le retenir ne ferait que casser la connexion ou le paiement que vous avez commencé : il vient donc tout de suite, à toute heure, par courriel comme par SMS, sur votre téléphone comme sur vos ordinateurs.
 attention-lock-alarms = Fixe : une alarme que vous avez réglée. La pause et « Ne pas déranger » promettent toutes deux que les alarmes viennent toujours.
 attention-lock-wake = Fixe : un réveil que vous avez réglé sonne, quel que soit le moment.
@@ -8615,7 +8726,7 @@ phone-allow-texts-for = vos SMS sur vos ordinateurs
 phone-allow-dnd = Accès à « Ne pas déranger »
 phone-allow-dnd-for = les modes de Sioul sur ce téléphone
 phone-allow-alarms = Alarmes exactes
-phone-allow-alarms-for = les prises, le réveil et les événements à l’heure
+phone-allow-alarms-for = les médicaments, le réveil et les événements à l’heure
 phone-allow-battery = Aucune restriction de batterie
 phone-allow-battery-for = garde vos appareils au même point quand Sioul est fermé
 phone-allow-camera = L’appareil photo
@@ -8934,7 +9045,7 @@ attention-of-messages = les messages
 attention-from = { $channels } { $who }
 attention-what-reminders = vos rappels
 attention-what-codes = les codes et liens que vous demandez
-attention-what-doses = vos prises
+attention-what-doses = vos médicaments
 attention-what-wake = le réveil
 attention-what-alarms = les alarmes de vos événements
 attention-what-before = les rappels de Sioul avant vos événements
@@ -9033,7 +9144,7 @@ attention-system-repeat = un deuxième appel en moins de 15 minutes
 attention-system-conversations = les conversations importantes
 attention-system-alarms = les alarmes
 attention-system-events = les alarmes de vos événements
-attention-system-doses = les prises
+attention-system-doses = les médicaments
 attention-when-days = du { $from } au { $to }
 attention-when-range = de { $from } à { $to }
 attention-when-list = { $one } ; { $other }
@@ -9370,7 +9481,7 @@ reach-not-in-pause = « Joignable » n’est pas proposé pendant une pause�
 reach-no-end = « Joignable » a besoin d’une fin, et aucune n’est connue pour ce choix : choisissez une demi-heure, une heure ou deux heures.
 reach-switch-tip-on = { $line } Tous ceux qui écrivent et ne sont pas bloqués, et les personnes que vous connaissez qui appellent, vous joignent tout de suite, sur chacun de vos appareils qui a cette version de Sioul ; une conversation que vous avez réglée sur jamais reste retenue. Un clic revient à l’habitude.
 mode-work-until-tonight = Travailler jusqu’à ce soir, { $time }
-ui-show-all-mail = Montrer tous les courriels maintenant
+ui-show-all-mail = Montrer tous les courriels ici, maintenant
 ui-show-all-mail-help = Toutes les voies et toutes les adresses, à toute heure, sur cet appareil, jusqu’à « Terminé pour l’instant » ; rien n’est annoncé.
 calls-context-reachable = pendant que vous étiez joignable
 calls-context-busy = pendant que vous étiez indisponible
@@ -9569,6 +9680,10 @@ agent-task-to-event = Un agent d’IA a fait de la tâche « { $title } » u
 agent-event-to-task = Un agent d’IA a fait de l’événement « { $title } » une tâche, dans { $list }.
 agent-setting-changed = Un agent d’IA a réglé « { $key } » sur { $value }.
 agent-agenda-changed = Un agent d’IA a réglé « { $field } » de l’agenda « { $agenda } » sur { $value }.
+agent-agenda-show-changed = { $value ->
+        [on] Un agent d’IA a coché « { $choice } » dans les Filtres de l’agenda sur cet appareil.
+       *[off] Un agent d’IA a décoché « { $choice } » dans les Filtres de l’agenda sur cet appareil.
+    }
 agent-device-changed = Un agent d’IA a réglé « { $field } » de l’appareil « { $device } » sur { $value }.
 agent-hours-set = Un agent d’IA a réglé vos { $kind ->
         [admin] heures pour vos démarches
@@ -9599,6 +9714,12 @@ agent-task-made = Un agent d’IA a ajouté la tâche « { $title } ».
 agent-event-made = Un agent d’IA a ajouté l’événement « { $title } ».
 agent-own-time-changed = Un agent d’IA a réglé votre temps autour de la réunion « { $title } » : gardé dans votre propre fichier, jamais dans la réunion.
 agent-tied = Un agent d’IA a lié « { $from } » à « { $to } ».
+agent-external-invoice = Un agent d’IA a changé { $what } de « { $title } ».
+agent-external-note = la note
+agent-external-not-this = ce à quoi elle n’est pas reliée
+agent-external-client = le client
+agent-external-project = le projet
+agent-external-event = le rendez-vous
 agent-untied = Un agent d’IA a défait le lien entre « { $from } » et « { $to } ».
 agent-contact-made = Un agent d’IA a ajouté le contact « { $name } ».
 agent-contact-changed = Un agent d’IA a modifié le contact « { $name } ».
@@ -9659,8 +9780,8 @@ task-day-in-agenda = Toute la journée
 agenda-month-list = Dates et rendez-vous de ce mois
 agenda-no-alarm = Sans réveil
 agenda-doses = { $n ->
-    [one] Prise
-   *[other] { $Countf } prises
+    [one] Médicament
+   *[other] { $Countf } médicaments
 }
 agenda-more = { $n ->
     [one] Une étape de plus d’aujourd’hui ne tient pas avant la fin de la journée : { $steps }.
@@ -9684,27 +9805,27 @@ head-paused = En pause jusqu’à { $until }.
 head-paused-now = En pause.
 head-work = Travail
 head-admin = Vos démarches
-agenda-dose = Prise
-agenda-dose-at = Prise à { $time }
+agenda-dose = Médicament
+agenda-dose-at = Médicament à { $time }
 agenda-chips-more = { $n } de plus
 agenda-show-not-saved = Ce qu’il faut montrer n’a pas été enregistré.
 agenda-show = Filtres
 agenda-show-steps = Les étapes du plan
 agenda-show-needs = Repas, siestes et nuit
-agenda-show-doses = Prises
+agenda-show-doses = Les médicaments
 agenda-wake = Réveil
 card-gone = Ce n’est plus là.
 card-pinned = Fixée : { $when }
 card-plan-places = Le plan la place ici : { $when }. Elle bouge quand les jours changent.
 card-needs-usual = Vos repas et siestes habituels…
 card-typed-back = Vos changements de { $time } sont revenus.
-# La carte d’une prise (DoseCard.qml) : plusieurs prises à une même minute ; Annuler sur son bouton « Pris » ; son jour dans Santé.
-dose-card-doses-at = Prises à { $time }
+# La carte d’un médicament (DoseCard.qml) : plusieurs médicaments à une même minute ; Annuler sur son bouton « Pris » ; son jour dans Santé.
+dose-card-doses-at = Médicaments à { $time }
 dose-card-undo = Annuler « Pris » pour { $name }
 dose-card-open-health = Ouvrir dans Santé
 card-width = Largeur de la fiche
 card-width-help = Faites glisser ce bord pour régler la largeur de la fiche ; au clavier, ← et →. Entrée ou un double appui lui rend sa propre largeur.
-agenda-doses-unread = Vos médicaments n’ont pas pu être lus ici : leurs prises ne sont pas montrées.
+agenda-doses-unread = Vos médicaments n’ont pas pu être lus ici : ils ne sont pas montrés.
 agenda-errand-refill = Pharmacie
 agenda-errand-renew = Médecin
 
@@ -9790,6 +9911,7 @@ legs-kept-back = { $n ->
    *[other] { $Count } trajets tenus à l’écart des agents ne sont pas écrits ici : Sioul les remet en place à son prochain passage.
 }
 agenda-show-legs = Chaque trajet comme un événement à part
+agenda-show-dated-tasks = Les tâches qui ont une date
 reminder-legs-unconfirmed = (horaire non vérifié)
 task-step-after = Après le rendez-vous
 step-after-said = « { $title } » vient maintenant après son rendez-vous.
@@ -10376,7 +10498,7 @@ cli-verify--again = Vérifier à nouveau tous les courriels, en remplaçant les 
 cli-tasks = Les tâches : la prochaine étape, la liste, le tableau, la frise ; ajouter, importer
 cli-tasks-now = La prochaine étape, pourquoi, et celle d’après
 cli-tasks-list = Chaque tâche ouverte, une tâche plus grande suivie de ses étapes, dans l’ordre du plan
-cli-tasks-list--by = "project" (par défaut), "list", ou "deadline" (seulement les tâches avec une date demandée, la plus proche d’abord) ; "case", le mot d’avant, se lit "project"
+cli-tasks-list--by = "project" (par défaut), "list", ou "deadline" (seulement les tâches avec une date demandée, la plus ancienne d’abord, les dates passées puis celles à venir) ; "case", le mot d’avant, se lit "project"
 cli-tasks-list--done = Aussi les tâches faites ces deux dernières semaines
 cli-tasks-search = Les tâches et les événements par mots et par filtres, quelle que soit l’heure (le moteur de l’onglet Recherche, `thingsearch`) : ce qui vient d’abord, puis le passé, puis ce qui n’a pas de date
 cli-tasks-search--words = Des mots, chacun dans le titre, les notes ou le lieu
@@ -10412,7 +10534,9 @@ cli-tasks-attach--on = Quelle fois d’un événement qui se répète : un jou
 cli-tasks-attach--no-sync = L’écrire ici seulement ; la prochaine synchronisation l’envoie
 cli-tasks-done = Marque une tâche faite (une tâche qui se répète revient à son prochain tour)
 cli-tasks-start = Marque une tâche commencée
-cli-tasks-not-now = Remet une tâche à demain
+cli-tasks-not-now = Remet une tâche après les autres étapes du jour : elle revient plus tard aujourd’hui
+cli-tasks-not-today = Remet une tâche, et les tâches qui lui sont liées, à demain (refusé pour une tâche non négociable)
+cli-tasks-again = Propose de nouveau, maintenant, une tâche remise : le retour de not-now et de not-today
 cli-tasks-weather = Comment est aujourd’hui : clair, brume ou brouillard
 cli-tasks-lists = Les listes de tâches
 cli-tasks-new-list = Crée une liste de tâches ; la prochaine synchronisation la crée sur le serveur du compte
@@ -10424,6 +10548,11 @@ cli-focus = Une séance de concentration sur une tâche : commencer, état, ar
 cli-focus-start = Commence une séance de concentration sur une tâche
 cli-focus-status = La séance en cours
 cli-focus-stop = Termine la séance ; --done marque la tâche faite ; --note garde où vous vous êtes arrêté
+cli-focus-background = Met une tâche en arrière-plan (sans tâche dite, celle en main : sa séance se termine, gardée) : elle avance sans vos mains et reste dans votre tête. --minutes : quand y revenir (Sioul vous rappelle alors, une fois) ; sans, quand vous voulez. --note garde où vous en étiez.
+cli-focus-back = Reprend en main une tâche en arrière-plan : le minuteur tourne sur elle
+cli-focus-more = Dix minutes de plus (ou --minutes) pour une tâche en arrière-plan
+cli-focus-ask = Dit qu’une tâche en arrière-plan a besoin de vous, en MOTS (simples, une ligne), dits une fois quand le moment le permet : un programme qui tourne longtemps vous rappelle quand il y a quelque chose pour vous (--by : son nom)
+cli-focus-leave = Sort une tâche de l’arrière-plan sans la reprendre en main
 cli-links = Ce à quoi une chose est liée, dans les deux sens : { "`sioul:task/<UID>`" }, { "`mid:<Message-ID>`" }, { "`sioul:note/<path>`" }…
 cli-links--chain = La chaîne des liens à partir d’elle, en plan : ce à quoi elle est liée, ce à quoi ceux-là sont liés, jusqu’à quatre pas, les chaînes les plus fortes d’abord ; les collections l’arrêtent, comptées
 cli-links--depth = Avec --chain : les pas à partir d’elle, au plus (1 à 4 ; 4 sans rien dire)
@@ -10600,6 +10729,7 @@ books-vat-line-untaxed = { $name } : { $base }, sans TVA ici.
 books-vat-credits = Avoirs sur des services avec de l’argent encore à rendre, non comptés tant qu’il n’est pas rendu : { $numbers }.
 books-vat-foreign = Factures en une autre devise, non comptées : { $numbers }.
 books-vat-files-nothing = Sioul prépare votre déclaration de TVA ; il ne dépose rien.
+books-external-not-counted = Les factures de { $sources } ne sont pas comptées ici : elles sont gardées dans Budgets ▸ Factures, en lecture seule.
 books-threshold-franchise-all = seuil de la franchise en base de TVA
 books-threshold-franchise-goods = seuil de la franchise en base de TVA pour les ventes
 books-threshold-franchise-service = seuil de la franchise en base de TVA pour les services
@@ -10698,6 +10828,8 @@ invoices-status-paid = payée
 invoices-status-credited = annulée par un avoir
 invoices-status-credit-note = avoir
 invoices-status-to-pay-back = à rembourser
+invoices-status-cancelled = annulée
+invoices-status-other = dans un autre état sur le service
 invoices-left-to-pay = { $amount } restent à payer
 invoices-left-to-pay-back = { $amount } à rembourser
 invoices-sent-on = envoyée le { $day }
@@ -10930,6 +11062,43 @@ invoices-settings-reset-yearly = depuis 1 chaque année
 invoices-settings-reset-never = jamais depuis 1 à nouveau
 invoices-settings-credit-pattern = Numérotation propre aux avoirs
 invoices-settings-next = Le prochain numéro : { $number }
+invoices-external-overlap = Des factures d’un autre service ont des numéros de la même forme que les vôtres, comme { $number }. Sioul ne donne jamais un numéro que l’une d’elles porte. Deux séries d’une même forme ne sont admises que pour une raison, comme deux modes d’émission.
+invoices-external-from = De { $source }, en lecture seule
+invoices-external-keeps = { $source } garde cette facture : ce qu’elle dit se change dans { $source }, jamais ici. Elle n’est pas comptée dans vos livres.
+invoices-external-gone-short = n’est plus sur le service
+invoices-external-client = Client
+invoices-external-project = Projet
+invoices-external-event = Rendez-vous
+invoices-external-also = Aussi relié à :
+invoices-external-found = trouvé par sa fiche
+invoices-external-with = Avec { $name } ?
+invoices-external-this-one = Celui-ci
+invoices-external-not-this-client = Pas ce client
+invoices-external-not-this-project = Pas ce projet
+invoices-external-not-this-event = Pas celui-ci
+invoices-external-a-client = un client
+invoices-external-open-pdf = Ouvrir le PDF
+invoices-external-no-pdf = Son PDF n’est pas encore gardé sur cet appareil : la prochaine actualisation le redemande.
+invoices-external-note = Votre note
+invoices-external-note-hint = Une note à vous : elle reste ici, jamais envoyée au service.
+invoices-external-note-kept = Votre note est gardée.
+invoices-external-not-this-said = Sioul ne la relie plus là.
+invoices-external-again-said = Sioul la relie de nouveau là quand il le trouve.
+invoices-external-client-tied = La facture est reliée à ce client.
+invoices-external-client-untied = La facture n’est plus reliée à ce client.
+invoices-external-no-store = Vos clients ne sont pas encore ouverts sur cet appareil.
+invoices-external-vat-e = exonérée de TVA
+invoices-external-vat-z = TVA à 0 %
+invoices-external-vat-k = livraison intracommunautaire
+invoices-external-vat-g = export hors UE
+invoices-external-vat-ae = autoliquidation
+invoices-external-conflict-other-client = { $source } facture { $billed }, mais vous avez relié cette facture à { $tied }.
+invoices-external-conflict-shared-card = Deux clients de { $source } sont sur une même fiche : « Même personne que… » sur la fiche dit à Sioul qui est qui.
+invoices-external-conflict-same-number = Le numéro { $number } est aussi celui d’une de vos propres factures.
+invoices-external-conflict-same-shape = Son numéro a la forme des vôtres : Sioul ne donne jamais un numéro qu’elle porte.
+invoices-external-conflict-gone = Elle n’est plus dans { $source }. Une facture numérotée reste ici, marquée ainsi.
+invoices-external-conflict-no-file = Son PDF n’a pas encore pu être récupéré : la prochaine actualisation le redemande à { $source }.
+invoices-external-conflict-not-factur-x = { $source } dit qu’elle porte des données Factur-X, mais son PDF n’en contient pas.
 invoices-settings-lines = Lignes imprimées
 invoices-settings-own-line = Une ligne à vous
 invoices-settings-line-own-words = Avec vos mots (vide : tel qu’écrit au-dessus)
@@ -11881,6 +12050,7 @@ rules-type-paper = Un papier
 rules-type-letter = Une lettre papier
 rules-type-contract = Un contrat
 rules-type-invoice = Une facture
+rules-type-external-invoice = Une facture d’un autre service
 rules-type-site = Un site
 rules-type-clock = L’horloge
 rules-type-none = Sioul
@@ -11909,6 +12079,7 @@ rules-event-letter-scan-arrives = est numérisée
 rules-event-contract-notice-nears = approche de son dernier jour de préavis
 rules-event-invoice-is-issued = est émise
 rules-event-invoice-is-due = arrive à échéance
+rules-event-external-invoice-is-updated = arrive ou change sur son service
 rules-event-site-offers-file = propose un fichier
 rules-event-site-notifies = envoie une notification
 rules-event-clock-moment-begins = un moment de votre journée commence
@@ -12031,6 +12202,8 @@ rules-action-task-move-to-list = la déplacer dans une liste
 rules-action-task-add-step = ajouter une étape
 rules-action-event-end = finir ses créneaux
 rules-action-task-set-aside-preparation = mettre de côté ce qui le préparait
+rules-action-task-skip-waiting-turns = faire sauter les tours qui l’attendaient
+rules-action-task-free-waited-turn = rendre facultatif aujourd’hui ce qu’il attendait
 rules-action-task-set-aside = la mettre de côté
 rules-action-task-estimate = lui donner une première estimation
 rules-action-task-call-back = créer une tâche pour la rappeler
@@ -12072,6 +12245,8 @@ rules-param-words = Ce que dit la notification
 rules-level-now = Comme le permet Ce qui vous joint
 rules-level-quiet = Jamais dit : gardé dans ce que cette règle a fait
 rules-once-tie = Le lien lui-même : la même paire sur chaque appareil, faite une fois.
+rules-refused-external-gone = Cette facture n’est plus gardée sur cet appareil.
+rules-refused-no-clients = Les fichiers des clients ne sont pas encore ouverts sur cet appareil.
 rules-once-topic = Un mot sur le courriel, écrit une fois ; jamais par-dessus le vôtre.
 rules-once-paper = Chaque fichier gardé une fois, d’après la règle, le courriel et le contenu du fichier ; un fichier déjà gardé reçoit le lien.
 rules-once-server = Marqué sur le serveur avant d’être fait, comme le font les filtres.
@@ -12247,6 +12422,7 @@ rules-section-paper = Papiers
 rules-section-letter = Lettres papier
 rules-section-contract = Contrats
 rules-section-invoice = Factures
+rules-section-external-invoice = Factures d’un autre service
 rules-section-bookmark = Signets
 rules-section-project = Projets
 rules-section-site = Sites
@@ -12385,6 +12561,8 @@ rule-preset-name-wait-over-told = La fin d’une attente, dite
 rule-preset-name-date-asked-reminded = La date demandée d’une tâche, rappelée
 rule-preset-name-event-reminded = Un rendez-vous, rappelé
 rule-preset-name-preparation-set-aside = Une préparation mise de côté après son rendez-vous
+rule-preset-name-turn-skipped-skips-waiters = Un tour sauté fait sauter ce qui l’attendait
+rule-preset-name-turn-skipped-frees-first = Un tour sauté rend facultatif ce qu’il attendait
 rule-preset-name-time-blocks-end-done = Une tâche faite libère ses créneaux
 rule-preset-name-time-blocks-end-aside = Une tâche mise de côté libère ses créneaux
 rule-preset-name-paired-task-follows = La tâche liée suit son rendez-vous
@@ -12403,6 +12581,10 @@ rule-preset-name-invoice-due-told = L’échéance d’une facture impayée, dit
 rule-preset-name-supplies-used = Ce qu’une tâche finie a utilisé, retiré
 rule-preset-name-letter-task-done = Une lettre traitée une fois sa tâche faite
 rule-preset-name-resupply-task = Une fourniture qui s’épuise, rachetée
+rule-preset-name-external-invoice-client = Une facture d’un autre service, reliée à son client
+rule-preset-name-external-invoice-project = Une facture d’un autre service, reliée à son projet
+rule-preset-name-external-invoice-event = Une facture d’un autre service, reliée à son rendez-vous
+rule-preset-name-external-invoice-billing = L’adresse et les identifiants d’un client, remplis par le service
 rules-presets-fold = Partir d’un préréglage · { $n }
 rules-presets-fold-under = Préréglages sous « { $name } » · { $n }
 rules-presets-col-name = Préréglage
@@ -12749,6 +12931,7 @@ rule-heading-letter-scan-arrives = Quand le scan d’une lettre arrive
 rule-heading-contract-notice-nears = Quand le préavis d’un contrat approche
 rule-heading-invoice-is-issued = Quand une facture est émise
 rule-heading-invoice-is-due = Quand une facture arrive à échéance
+rule-heading-external-invoice-is-updated = Quand une facture d’un autre service y arrive ou y change
 rule-heading-site-offers-file = Quand un site propose un fichier
 rule-heading-site-notifies = Quand un site vous notifie
 rule-heading-clock-moment-begins = Quand un moment de la journée commence
@@ -12795,6 +12978,10 @@ rule-do-movement-plan-plain = { $same ->
     }
 rule-do-supply-take-out = retirer de vos stocks ce qu’elle a utilisé
 rule-do-movement-same = dire que c’est le même que celui prévu dans le budget { $budget }
+rule-do-external-invoice-tie-to-client = la relier au client que prouve la fiche de son client sur le service
+rule-do-external-invoice-fill-client-billing = remplir l’adresse et les identifiants de son client avec ce que dit le service, là où ils sont vides
+rule-do-external-invoice-tie-to-project = la relier au seul projet ouvert de son client
+rule-do-external-invoice-tie-to-event = la relier au rendez-vous de son client aux jours qu’elle facture
 rule-do-movement-place = le placer dans le budget { $budget }
 rule-do-supply-came-in = dire ce que la tâche de réassort a apporté
 rule-do-supply-resupply = créer la tâche pour en racheter
@@ -12804,6 +12991,8 @@ rule-do-event-end = { $same ->
        *[yes] le finir
     }
 rule-do-task-set-aside-preparation = mettre de côté les étapes qui le préparaient, et clore sa tâche quand il n’en reste aucune
+rule-do-task-skip-waiting-turns = faire sauter aussi le tour de ce qui l’attendait, de proche en proche
+rule-do-task-free-waited-turn = rendre facultatif ce jour-là ce qu’il attendait, quand plus rien d’autre ne l’attend
 rule-do-task-set-aside = mettre sa préparation de côté
 rule-do-task-estimate = lui donner une première estimation
 rule-do-task-set-date-plain = { $same ->
@@ -12855,6 +13044,7 @@ rule-if-event-all-day = { $test ->
 rule-do-paper-keep = le garder dans Papiers
 rule-do-none-do-not-disturb = activer « Ne pas déranger »
 rule-a-paper = sa pièce jointe
+rule-a-task = une tâche
 rule-folder-junk = votre dossier des indésirables
 rule-folder-inbox = votre boîte de réception
 rule-folder-trash = votre corbeille
@@ -12914,6 +13104,10 @@ rule-preset-money-mail-planned = Quand un courriel parle d’un paiement, d’un
 rule-preset-money-mail-joined = Quand un courriel parle d’un paiement déjà compté dans vos budgets, il lui est joint sans question.
 rule-preset-supplies-used = Quand une tâche est faite, les fournitures qu’elle prévoyait sont retirées de votre stock.
 rule-preset-resupply-task = Quand un stock devient bas, une tâche pour en racheter est créée, une seule fois.
+rule-preset-external-invoice-client = Quand une facture d’un autre service arrive ou change, elle est reliée au client que prouve la fiche de son client sur le service, jamais au seul nom.
+rule-preset-external-invoice-project = Quand une facture d’un autre service arrive ou change, elle est reliée au projet de son client quand le client a exactement un projet ouvert.
+rule-preset-external-invoice-event = Quand une facture d’un autre service arrive ou change, elle est reliée au rendez-vous de son client aux jours qu’elle facture, quand il y en a exactement un.
+rule-preset-external-invoice-billing = Quand une facture d’un autre service arrive ou change, l’adresse et les identifiants de son client sont remplis avec ce que dit le service, seulement là où ils sont vides et n’ont jamais été remplis : ce que vous effacez ou changez reste.
 rule-preset-repeating-task-next-turn = Quand une tâche qui se répète est faite, elle revient à son prochain tour.
 rule-preset-bigger-task-closes = Quand la dernière étape d’une tâche plus grande est faite, la tâche plus grande l’est aussi.
 rule-preset-wait-over-told = Quand une tâche est faite, ce qui l’attend démarre son délai, et vous êtes prévenu quand l’attente est finie.
@@ -12922,6 +13116,8 @@ rule-preset-first-estimate = Quand une tâche est créée, Sioul écrit sa premi
 rule-preset-date-asked-reminded = Quand la date demandée d’une tâche approche, un rappel vient autant de jours avant que vous l’avez choisi.
 rule-preset-event-reminded = Quand un événement approche, un rappel vient aussi longtemps avant que vous l’avez choisi.
 rule-preset-preparation-set-aside = Quand un rendez-vous est fini, les étapes encore ouvertes de la tâche qui le préparait sont mises de côté, et cette tâche est close une fois qu’il n’en reste aucune.
+rule-preset-turn-skipped-skips-waiters = Quand un tour d’une tâche qui revient est sauté, ce qui attendait ce tour saute aussi le sien, et revient à sa prochaine date.
+rule-preset-turn-skipped-frees-first = Quand un tour est sauté, ce qu’il attendait devient facultatif ce jour-là : toujours proposé, jamais prévu, sauf si autre chose l’attend ou s’il ne peut pas attendre.
 rule-preset-time-blocks-end-done = Quand une tâche est faite, ses créneaux à venir sont retirés et celui en cours finit.
 rule-preset-time-blocks-end-aside = Quand une tâche est mise de côté, ses créneaux à venir sont retirés et celui en cours finit.
 rule-preset-paired-task-follows = Quand un rendez-vous est déplacé, la date de la tâche qui lui est liée et ses trajets suivent.
@@ -12970,7 +13166,11 @@ rules-tell-body-item = { $event ->
         [task-changes] Une tâche a changé : { $title }
         [task-is-set-aside] Une tâche a été mise de côté : { $title }
         [task-last-step-done] Une tâche a sa dernière étape faite : { $title }
+        [task-turn-skipped] Une tâche a un tour sauté : { $title }
         [task-is-deleted] Une tâche a été supprimée : { $title }
+        [task-goes-in-background] Une tâche est passée en fond : { $title }
+        [task-asks-for-you] Une tâche en fond vous demande : { $title }
+        [task-back-in-hand] Une tâche est revenue en main : { $title }
         [event-is-made] Un événement a été créé : { $title }
         [event-moves] Un événement a changé d’heure : { $title }
         [event-starts-soon] Un événement commence bientôt : { $title }
@@ -13496,10 +13696,10 @@ store-way-forget = Retirer
 store-way-done = Un moyen de retour est gardé.
 store-versions = Versions précédentes de chaque fichier
 store-versions-help = Combien de versions précédentes de chaque fichier Sioul garde, pour réparer un fichier abîmé ou revenir en arrière : 2 tant que vous n’y touchez pas, 0 pour aucune.
-store-phone-offer = Sur ce téléphone, ce que Sioul garde est en clair dans le stockage propre à l’application, qu’Android chiffre quand le téléphone est éteint. Scellé, chaque fichier l’est sous une clé que le trousseau d’Android garde pour Sioul seul, comme sur un ordinateur : une copie du stockage de l’application ne se lit pas sans elle. Les alarmes des prises, la liste des réveils et la table du filtrage des appels restent à part, sous le seul chiffrement d’Android, pour fonctionner sans attendre la fenêtre de Sioul ni sa clé. Cela prend quelques minutes, Sioul reste ouvert pendant ce temps, et vous pouvez revenir en arrière.
+store-phone-offer = Sur ce téléphone, ce que Sioul garde est en clair dans le stockage propre à l’application, qu’Android chiffre quand le téléphone est éteint. Scellé, chaque fichier l’est sous une clé que le trousseau d’Android garde pour Sioul seul, comme sur un ordinateur : une copie du stockage de l’application ne se lit pas sans elle. Les alarmes des médicaments, la liste des réveils et la table du filtrage des appels restent à part, sous le seul chiffrement d’Android, pour fonctionner sans attendre la fenêtre de Sioul ni sa clé. Cela prend quelques minutes, Sioul reste ouvert pendant ce temps, et vous pouvez revenir en arrière.
 store-phone-sealing = Scellement : { $done } fichiers sur { $of }.
 store-phone-sealed = Ce que Sioul garde sur ce téléphone est scellé.
-store-phone-unseal-help = Chaque fichier revient en clair là où il est, dans le stockage propre à l’application, et la clé n’est plus utile. Les alarmes des prises et le filtrage des appels ne changent pas. Sioul se ferme à la fin : rouvrez-le.
+store-phone-unseal-help = Chaque fichier revient en clair là où il est, dans le stockage propre à l’application, et la clé n’est plus utile. Les alarmes des médicaments et le filtrage des appels ne changent pas. Sioul se ferme à la fin : rouvrez-le.
 store-phone-unsealing = Retour en clair : { $done } fichiers sur { $of }.
 store-phone-unsealed = Ce que Sioul garde sur ce téléphone est de nouveau en clair. Sioul se ferme maintenant : rouvrez-le.
 store-phone-not-unsealed = Ce que Sioul garde sur ce téléphone reste scellé ({ $why }). Rien n’est perdu.
@@ -13804,7 +14004,25 @@ rules-type-contact = Un contact
 rules-event-task-changes = change
 rules-event-task-is-set-aside = est mise de côté
 rules-event-task-last-step-done = a sa dernière étape faite
+rules-event-task-turn-skipped = a un tour sauté
 rules-event-task-is-deleted = est supprimée
+rules-event-task-goes-in-background = passe en fond
+rules-event-task-asks-for-you = vous demande
+rules-event-task-back-in-hand = revient en main
+rule-heading-task-goes-in-background = Quand une tâche passe en fond
+rule-heading-task-asks-for-you = Quand une tâche en fond vous demande
+rule-heading-task-back-in-hand = Quand une tâche revient en main
+rules-field-task-in-background = elle est en fond
+rule-if-task-in-background = { $test ->
+        [missing] pas en fond
+       *[exists] en fond
+    }
+rule-preset-name-background-asks-told = Une tâche en fond vous rappelle
+rule-preset-background-asks-told = Quand une tâche mise en fond vous demande (l’heure choisie pour y revenir est venue, ou un agent ou un programme dit qu’elle a besoin de vous), Sioul le dit une fois, quand le mode Ne pas déranger le permet, avec « Y retourner », et « Encore 10 min » pour une heure choisie.
+# Une tâche en fond vous demande (le préréglage des règles) : son titre et les minutes qu’on lui a données ; les deux boutons de la notification.
+background-called-back = { $title } : { $minutes } min sont passées.
+background-back = Y retourner
+background-more = Encore 10 min
 rules-event-event-is-cancelled = est annulé
 rules-event-event-changes = change
 rules-event-event-is-deleted = est supprimé
@@ -13909,6 +14127,14 @@ rule-act-unblocked = { $Subject } : un créneau à venir est retiré.
 rule-act-prepared = { $wrote ->
         [no] { $Subject } est fini : rien de ce qui le préparait n’était à mettre de côté.
        *[yes] { $Subject } est fini : ce qui le préparait est mis de côté.
+    }
+rule-act-skipped = { $wrote ->
+        [no] Ce tour de { $Subject } est sauté : rien ne l’attendait.
+       *[yes] Ce tour de { $Subject } est sauté : { $Result } saute aussi le sien.
+    }
+rule-act-freed = { $wrote ->
+        [no] Ce tour de { $Subject } est sauté : rien à rendre facultatif.
+       *[yes] { $Result } est facultatif aujourd’hui : plus rien ne l’attend.
     }
 rule-act-aside = { $wrote ->
         [no] { $Subject } était déjà mise de côté.
@@ -14057,6 +14283,8 @@ rules-field-invoice-project = son projet
 rules-field-invoice-total = son total
 rules-field-invoice-series = sa série
 rules-field-invoice-document = facture ou avoir
+rules-field-external-invoice-source = d’où elle vient
+rules-field-external-invoice-document = facture ou avoir
 rules-choice-direction-in = argent qui entre
 rules-choice-direction-out = argent qui sort
 rules-choice-direction-between = entre vos comptes
@@ -14075,6 +14303,26 @@ rules-choice-status-to-pay-back = à rembourser
 rules-choice-document-invoice = une facture
 rules-choice-document-credit-note = un avoir
 rules-action-movement-same = dire que c’est le même qu’un mouvement prévu dans un budget
+rules-action-external-invoice-tie-to-client = la relier à son client, par la fiche de son client sur le service
+rules-action-external-invoice-tie-to-project = la relier au seul projet ouvert de son client
+rules-action-external-invoice-tie-to-event = la relier au rendez-vous de son client à ses jours
+rules-action-external-invoice-fill-client-billing = remplir l’adresse et les identifiants vides de son client depuis son service
+rule-act-external-client = { $wrote ->
+        [no] Une facture d’un autre service était déjà avec son client.
+       *[yes] Une facture d’un autre service reliée à son client.
+    }
+rule-act-external-project = { $wrote ->
+        [no] Une facture d’un autre service était déjà dans son projet.
+       *[yes] Une facture d’un autre service reliée au projet de son client.
+    }
+rule-act-external-event = { $wrote ->
+        [no] Une facture d’un autre service était déjà avec son rendez-vous.
+       *[yes] Une facture d’un autre service reliée au rendez-vous de son client.
+    }
+rule-act-billing-filled = { $wrote ->
+        [no] Une facture d’un autre service : l’adresse et les identifiants de son client n’avaient plus rien à remplir.
+       *[yes] Une facture d’un autre service : l’adresse et les identifiants de son client remplis depuis le service.
+    }
 rules-action-movement-place = le placer dans un budget
 rules-action-supply-came-in = dire ce que la tâche de réassort a apporté
 rules-action-supply-resupply = créer la tâche pour en racheter
@@ -14623,7 +14871,7 @@ forged-moved-by-itself = { $n ->
    *[other] { $n } usurpations rangées dans « { $folder } ».
 }
 forged-undo-not-here = Certains courriels déplacés ne sont pas encore sur cet appareil : synchronisez, puis réessayez.
-forged-words-unread = Les usurpations qui viennent d’arriver restent là où elles sont, marquées : ce que vous avez dit sur vos autres appareils n’a pas pu être lu. Elles ne se rangent plus que quand vous dites que c’en est une.
+forged-words-unread = Les usurpations qui viennent d’arriver restent là où elles sont, marquées : ce que vous avez dit sur vos autres appareils n’a pas pu être lu. Les relèves suivantes réessaient pendant deux jours ; elles se rangent aussi dès que vous dites que c’en est une.
 mailbox-forged = usurpé
 forged-genuine-done = De retour dans la boîte de réception. Les courriels de { $domain } passent désormais pour { $brand }, sur chaque appareil.
 forged-genuine-back = « { $subject } » est de retour dans la boîte de réception.
@@ -14682,7 +14930,7 @@ agent-for-you-busy = Un agent d’IA a dit que vos moments pour vous comptent co
 agent-for-you-not-busy = Un agent d’IA a dit que vos moments pour vous ne comptent plus comme occupés dans une disponibilité partagée.
 task-step-by-step = La faire pas à pas
 
-# Horaires des services publics, cherchés tout seuls (phase 15, publicservices.rs, wiring/offices.rs).
+# Horaires des services publics, cherchés tout seuls (phase 16, publicservices.rs, wiring/offices.rs).
 rules-event-task-names-office = nomme un service public
 rules-event-event-names-office = nomme un service public
 rules-event-contact-names-office = nomme un service public
@@ -14747,3 +14995,182 @@ hours-see-page = Voir sa page
 hours-own-site = Son site
 hours-which-office = Lequel ? L’annuaire de l’État en a plusieurs :
 hours-closures-said = Les fermetures d’un jour (ponts, événements) sont annoncées par l’accueil lui-même.
+
+## Les fiches de tâche allégées (docs/tasks.md, « La fiche d’une tâche ») : les barres, les étiquettes, « + Détail », « Temporiser… ».
+task-minutes-short = { $minutes } min
+task-hours-short = { $hours } h
+task-hours-minutes-short = { $hours } h { $minutes }
+task-spent-said = { $n ->
+        [one] { $time } passée
+       *[other] { $time } passées
+    }
+task-spent-today = { $time } aujourd’hui
+task-back = Tâches
+task-new-back = Nouvelle tâche
+task-timer-running = En cours · { $time }
+task-timer-paused = En pause · { $time }
+task-timer-running-short = { $time }
+task-timer-paused-short = ‖ { $time }
+task-timer-running-stop = Minuteur en cours, { $time } : appuyer pour l’arrêter
+task-timer-paused-stop = Minuteur en pause, { $time } : appuyer pour l’arrêter
+task-put-off = Temporiser…
+task-not-now-said = plus tard aujourd’hui
+task-not-today = Pas aujourd’hui
+task-not-today-said = revient demain
+task-skip-turn-said = saute ce tour
+task-do-at-said = choisir l’heure
+task-give-up = Abandonner
+task-give-up-said-once = gardée barrée, peut se rouvrir
+task-give-up-said-repeat = ne revient plus, gardée barrée
+task-given-up = Abandonnée : { $title }.
+task-given-up-repeat = Abandonnée : { $title }. Elle ne reviendra plus.
+task-given-up-steps = { $n ->
+        [one] Abandonnée : { $title }, et son étape ouverte.
+       *[other] Abandonnée : { $title }, et ses { $count } étapes ouvertes.
+    }
+task-give-up-said-steps = { $n ->
+        [one] gardée barrée, avec son étape ouverte
+       *[other] gardée barrée, avec ses { $count } étapes ouvertes
+    }
+task-not-today-firm = Cette tâche n’est pas négociable : elle reste à sa date demandée. « Pas maintenant » la remet à plus tard aujourd’hui.
+task-offered-again = De nouveau proposée maintenant.
+task-set-later = Remise à plus tard aujourd’hui.
+task-new-line = Une nouvelle tâche, en une ligne
+task-title-field = Titre
+task-pill-category-empty = Catégorie
+task-pill-when-empty = Sans date
+task-pill-area-empty = Domaine
+task-pill-length-empty = Durée
+task-line-keep = Garder « { $words } » dans le titre
+task-pill-add = Ajouter un détail
+task-pill-list = Liste : { $name }
+task-pill-area = Domaine : { $names }
+task-pill-category = Catégorie : { $name }
+task-pill-length = Durée : { $length }
+task-pill-when = Quand : { $when }
+task-pill-due = Pour { $date }
+task-length-other = Autre durée…
+task-length-other-minutes = Minutes
+task-pill-meaning-empty = Corvée ou soin de soi
+task-pill-meaning = Corvée ou soin de soi : { $name }
+task-meaning-chore = Corvée
+task-meaning-care = Soin de soi
+task-meaning-unsaid = Ne pas le dire
+task-length-short = Courte, { $length }
+task-length-long = Longue, { $length }
+task-length-other-long = Version longue, minutes (0 : aucune)
+task-tight-day = Un jour chargé
+task-tight-day-waits = Il attend un jour avec de la place
+task-tight-day-skips = Ce tour est sauté
+task-category-none = Sans catégorie
+task-category-create = Créer « { $name } »
+task-category-type = Tapez ou choisissez une catégorie
+task-detail-more = Détail
+task-detail-steps = Étapes
+task-detail-notes = Notes
+task-detail-repeat = Répétition
+task-detail-project = Projet
+task-detail-assigned = Avec quelqu’un
+task-detail-waits = Attend autre chose
+task-detail-margins = Trajet, préparation
+task-detail-costs = Ce que ça coûte et apporte
+task-detail-office = Bureau ouvert, facturation
+task-detail-start = Peut commencer un jour donné
+task-detail-kind = Type de tâche
+task-detail-appointment = Avant un rendez-vous
+task-detail-step-of = Étape d’une autre tâche
+task-detail-supplies = Stocks qu’elle utilise
+task-links-more = { $n ->
+        [one] et une autre
+       *[other] et { $count } autres
+    }
+notes-saved = Notes enregistrées : { $what }.
+notes-saved-over = Notes enregistrées : { $what }. Une autre version était là ; Annuler la ramène.
+task-categories-taken = Catégories retirées : { $what }.
+card-notes-read = Revenir à la lecture
+card-notes-edit = Modifier les notes
+project-cannot-delete = Un projet se ferme ou s’archive depuis son menu (⋯) ; il ne se supprime pas.
+budget-delete-where = Un budget se retire depuis son formulaire (Modifier).
+ui-actions-cannot-delete = Ceci ne peut pas être supprimé ici.
+
+## Ce à quoi sert maintenant, en quelques mots dans la barre (la refonte de « maintenant », docs/pauses.md).
+now-short-work = Travail jusqu’à { $until }
+now-short-work-open = Travail
+now-short-admin = Démarches jusqu’à { $until }
+now-short-admin-open = Démarches
+now-short-leisure = Loisirs jusqu’à { $until }
+now-short-leisure-open = Loisirs
+now-short-time-off = { $label ->
+    [none] Congés
+   *[other] { $label }
+} jusqu’à { $until }
+now-short-time-off-open = { $label ->
+    [none] Congés
+   *[other] { $label }
+}
+now-short-meal = Repas jusqu’à { $until }
+now-short-meal-open = Repas
+now-short-nap = Sieste jusqu’à { $until }
+now-short-nap-open = Sieste
+now-short-night = Nuit jusqu’à { $until }
+now-short-night-open = Nuit
+now-short-for-you = Du temps pour vous jusqu’à { $until }
+now-short-for-you-open = Du temps pour vous
+now-short-free = Temps libre
+now-short-hold = Tout est en attente
+now-short-any = Maintenant
+now-then = { $line }, puis { $need }
+now-need-nap = la sieste
+now-need-night = la nuit
+work-said = Je travaille jusqu’à { $time }.
+free-said = Temps libre.
+free-said-after-meal = Temps libre après le repas, à { $time }.
+now-back-said = Retour aux heures habituelles.
+now-plan-said = Retour au plan du jour.
+now-refused-too-much = Tout est en attente : seul « Revenir » y met fin. Rien n’a changé.
+now-refused-asleep = La nuit passe avant ce que vous dites. Rien n’a changé.
+now-refused-eating = Vous mangez un repas commencé : « Je travaille » attend « J’ai fini ». Rien n’a changé.
+now-refused-already = C’est déjà le cas.
+now-refused-not-offered = Ce n’est pas proposé maintenant. Rien n’a changé.
+dnd-short = Ne pas déranger jusqu’à { $until }
+dnd-short-open = Ne pas déranger
+reach-short = Joignable jusqu’à { $until }
+reach-short-open = Joignable
+through-short = Tout passe jusqu’à { $until }
+through-short-open = Tout passe
+now-card-title = Maintenant
+now-door-help = Ce que vous pouvez dire maintenant, et ce qui vous joint
+now-by-you = à votre demande
+now-as-planned = comme prévu
+now-head = { $line }, { $who }.
+now-next = Ensuite : { $line }.
+now-say = Vous pouvez dire
+now-reach = Ce qui vous joint
+now-scope-all = Ce que vous dites ici vaut sur tous vos appareils.
+now-scope-here = Cet appareil ne partage pas l’heure : ce que vous dites ici ne vaut que pour lui.
+now-order-name = Ce qui passe avant
+now-order-help = Ce que vous dites passe avant le plan. Ce que vous dites en dernier remplace ce que vous aviez dit, sauf un repas, qui se glisse dedans : ce que vous faisiez reprend après lui. La nuit et « C’est trop » passent avant tout.
+now-devices = Sur chacun de vos appareils
+now-sounds = Sons…
+meal-say = Je mange
+meal-say-until = { $name }, jusqu’à { $until }
+meal-say-other = Un autre repas
+work-say = Je travaille
+work-say-for-you = Je travaille, sur ce temps pour vous
+work-len-until = jusqu’à { $time }
+work-len-60 = une heure
+work-len-120 = deux heures
+work-len-tonight = jusqu’à ce soir
+work-len-name = Je travaille jusqu’à { $time }
+free-until-back = jusqu’à votre retour
+free-after-meal = après le repas
+too-much = C’est trop
+too-much-name = C’est trop : tout mettre en attente, sur tous vos appareils
+now-title-until = { $title }, jusqu’à { $until }
+agent-now-work = Un agent d’IA a dit, à votre demande : je travaille jusqu’à { $until }.
+agent-now-free = Un agent d’IA a dit, à votre demande : temps libre.
+agent-now-free-back = Un agent d’IA a dit, à votre demande : retour du temps libre.
+agent-now-done = Un agent d’IA a dit, à votre demande : travail fini pour aujourd’hui.
+agent-now-plan = Un agent d’IA a dit, à votre demande : retour au plan.
+agent-now-too-much = Un agent d’IA a tout mis en attente, à votre demande : « C’est trop ».
+agent-now-too-much-back = Un agent d’IA a mis fin à « C’est trop », à votre demande.

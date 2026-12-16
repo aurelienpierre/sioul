@@ -126,9 +126,9 @@ Nothing about what you eat or how you sleep is asked or recorded: no counts, no 
 
 ### I'm eating now {#im-eating-now}
 
-When you eat at another time than planned, press **I'm eating now** in the status line, beside **Free time** and **Pause** (on a phone, its food icon; on a computer, also in the menu of Sioul's icon in the tray). The meal nearest in time starts now, for its usual length, whatever the clock says: after its time, once it is over, or after you said **Not today** or removed it. It takes that meal's place that day: a late lunch moves that day's lunch, and never adds a second one. Then:
+When you eat at another time than planned, say **I'm eating** in the card **Now**, behind the status line's door (the row says which meal and until when; ⇕ beside it chooses another; on a computer, **I'm eating now** is also in the menu of Sioul's icon in the tray). The meal nearest in time starts now, for its usual length, whatever the clock says: after its time, once it is over, or after you said **Not today** or removed it. It takes that meal's place that day: a late lunch moves that day's lunch, and never adds a second one. Then:
 
-- now is the meal: what reaches you follows the meal's row ([What reaches you](notifications.md#sioul-s-own)), even over **Free time** or **Work now** pressed before it, which come back after it;
+- now is the meal: what reaches you follows the meal's row ([What reaches you](notifications.md#sioul-s-own)), even over **Free time** or **I'm working** said before it, which come back after it: a meal fits inside what you said ([What comes first](pauses.md#what-comes-first)); while it lasts, the card offers **I've finished** and the other meal instead, and not **I'm working**;
 - the plan lays the rest of the day's steps after it;
 - no notice comes for that meal any more;
 - your other devices know it too, when you share with them.

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright © 2026 Aurélien Pierre
 
-//! Public services' hours through the rules (phase 15): a task naming a
+//! Public services' hours through the rules (phase 16): a task naming a
 //! public service waits for the State's directory, then gets its office's
 //! card made and tied, once, with Undo; several answers write nothing and
 //! say nothing; an organisation's card keeps the hours you typed, the

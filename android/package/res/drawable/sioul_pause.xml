@@ -1,13 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-<!-- "Pause": two bars, for the quick-settings tile and Sioul's do-not-disturb
-     modes in Android's settings (PauseTile.java, PauseMode.java). Android
-     tints it: one colour. -->
+<!-- « C'est trop » ("Too much"): an open hand, held up, as Sioul's own line icon
+     draws it (icons/sioul/22/sioul-too-much.svg), for the quick-settings tile
+     and Sioul's do-not-disturb modes in Android's settings (PauseTile.java,
+     PauseMode.java); until 15 December 2026 the media player's two bars, which
+     said "pause" whatever the words. Android tints it: one colour. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
-    <path android:fillColor="#ffffff" android:pathData="M8,5h1a1,1 0,0 1,1 1v12a1,1 0,0 1,-1 1h-1a1,1 0,0 1,-1 -1v-12a1,1 0,0 1,1 -1z" />
-    <path android:fillColor="#ffffff" android:pathData="M15,5h1a1,1 0,0 1,1 1v12a1,1 0,0 1,-1 1h-1a1,1 0,0 1,-1 -1v-12a1,1 0,0 1,1 -1z" />
+    <group android:translateX="2.5" android:translateY="1">
+        <path android:strokeColor="#ffffff" android:strokeWidth="1.5" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M6.5,12.5V5.5a1,1 0,0 1,2 0V10.5" />
+        <path android:strokeColor="#ffffff" android:strokeWidth="1.5" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M8.5,10.5V3.5a1,1 0,0 1,2 0V10.5" />
+        <path android:strokeColor="#ffffff" android:strokeWidth="1.5" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M10.5,10.5V4.5a1,1 0,0 1,2 0V10.5" />
+        <path android:strokeColor="#ffffff" android:strokeWidth="1.5" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M12.5,10.5V6.5a1,1 0,0 1,2 0V13.5" />
+        <path android:strokeColor="#ffffff" android:strokeWidth="1.5" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M14.5,13.5V15a4.5,4.5 0,0 1,-4.5 4.5H9.5a4,4 0,0 1,-3 -1.4L3.8,15a1,1 0,0 1,1.5 -1.3L6.5,15V12.5" />
+    </group>
 </vector>

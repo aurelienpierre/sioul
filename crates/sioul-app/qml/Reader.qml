@@ -464,7 +464,9 @@ Panel {
                     }
                     // Something new tied to it, of any kind a person makes (AddMenu.qml):
                     // a task for what it asks, its sender as a contact, its attachment as a
-                    // paper, a contract, a payment… Only there: ⋮ makes nothing.
+                    // paper, a contract, a payment… Only there: ⋮ makes nothing. Since the
+                    // light cards (15 December 2026) it is the links toolbar's, at the card's
+                    // bottom: kept here unseen, for its menu and the keys that open it.
                     ActionButton {
                         id: addButton
 
@@ -472,6 +474,7 @@ Panel {
                         theme: reader.theme
                         folds: reader.folds
                         rank: 5
+                        offered: false
                         iconName: "list-add"
                         label: reader.sioul.text("ui-add-new")
                         // From ⋮ when it waits there: its menu opens under ⋮.
@@ -480,7 +483,8 @@ Panel {
                             addMenu.now().popup(at, 0, at.height)
                         }
                     }
-                    // Tied to what is there already, of any kind: the picker, as on every card.
+                    // Tied to what is there already, of any kind: the picker, as on every card
+                    // (the links toolbar's, at the card's bottom, since the light cards).
                     ActionButton {
                         id: linkButton
 
@@ -488,6 +492,7 @@ Panel {
                         theme: reader.theme
                         folds: reader.folds
                         rank: 6
+                        offered: false
                         enabled: reader.source.uri !== ""
                         iconName: "insert-link"
                         label: reader.sioul.text("ui-link-existing")
@@ -510,6 +515,8 @@ Panel {
                         label: reader.sioul.text("ui-archive")
                         onClicked: reader.act("archive")
                     }
+                    // To the trash (for good, from the trash): the links toolbar's Delete, at the
+                    // card's bottom, since the light cards.
                     ActionButton {
                         id: trashButton
 
@@ -517,6 +524,7 @@ Panel {
                         theme: reader.theme
                         folds: reader.folds
                         rank: 2
+                        offered: false
                         iconName: "user-trash"
                         label: reader.role === "trash" ? reader.sioul.text("ui-delete-for-good") : reader.sioul.text("ui-trash")
                         onClicked: reader.act("trash")
@@ -1799,6 +1807,21 @@ Panel {
                 text: reader.sioul.text("ui-let-in")
                 onClicked: reader.sioul.letIn(reader.item.address)
             }
+        }
+        // The links toolbar, fixed at the card's bottom (the light cards, 15 December 2026):
+        // Add, Link to…, Links, and Delete, which puts the message in the trash (for good,
+        // from the trash), as Trash did, with Undo. A message not here has nothing to tie.
+        ThingActions {
+            visible: !reader.missing && !reader.waiting && reader.reading !== null
+            Layout.fillWidth: true
+            sioul: reader.sioul
+            theme: reader.theme
+            window: reader.window
+            source: reader.source
+            deletable: reader.key !== "" || !!reader.rowKeys
+            // In the Trash it deletes for good, and says so (the review of the light cards, 10).
+            deleteWord: reader.role === "trash" ? reader.sioul.text("ui-delete-for-good") : reader.sioul.text("ui-delete")
+            onDeleteAsked: reader.act("trash")
         }
     }
 

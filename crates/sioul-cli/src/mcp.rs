@@ -46,6 +46,8 @@
 //! servers (the training corpus, read-only) or trains; none moves mail.
 
 mod access;
+// external: the invoices an extension brought from a service, read whole, the person's own fields written.
+mod external;
 // contacts: every field of a contact card, read and written, as the window writes a card.
 mod contacts;
 // fields: every field of a task and an event, read and written (the standing rule of 12 December 2026).
@@ -72,6 +74,8 @@ mod mailbox;
 mod messages;
 mod drafts;
 mod money;
+// nowsaid: the card « Maintenant », read in `now` and said through `say_now`, as the window says it.
+mod nowsaid;
 pub(crate) mod mask;
 mod phone;
 mod profile;

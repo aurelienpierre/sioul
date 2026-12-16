@@ -63,6 +63,15 @@ impl Fold<'_> {
     }
 }
 
+/// The person filter's « Everyone » (`Filter::assignee`): every task, whoever it
+/// is assigned to, chosen by the person, never the default.
+pub const ANYONE: &str = "*";
+
+/// The person filter's « Everyone but me » (`Filter::assignee`, 16 December
+/// 2026): the tasks assigned to others alone (`Task::for_others`), and their
+/// steps; "others" through MCP too. Never someone's id: an id is an address.
+pub const OTHERS: &str = "others";
+
 /// What the task pages show: tasks of one kind, of one category; empty, all of them.
 /// The plan stays whole: a call that waits for a message still waits for it.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -71,8 +80,11 @@ pub struct Filter {
     pub kind: String,
     #[serde(default)]
     pub category: String,
-    /// Whom the tasks shown are assigned to ("" for anyone): a mail address,
-    /// or a card's address for someone without one (`assignee_id`).
+    /// Whom the tasks shown are assigned to: "" for the person (« Me », the
+    /// default: theirs, and those that name nobody in a list of
+    /// theirs, `Task::not_yours`), `ANYONE` for everyone, `OTHERS` for
+    /// everyone but the person, else someone's mail address, or a card's
+    /// address for someone without one (`assignee_id`).
     #[serde(default)]
     pub assignee: String,
     /// One project ("" for all); kept apart, as the page's own choice.
@@ -93,22 +105,22 @@ pub struct Filter {
     /// hand): their tasks are in no view, the plan whole as ever.
     #[serde(skip)]
     pub lists_off: std::collections::BTreeSet<String>,
-    /// The tasks assigned to others alone (`Task::for_others`) shown or not:
-    /// the page's own choice while it shows, never kept (`Others`).
+    /// Whether the tasks not the person's are read whatever `assignee` says
+    /// (`Others`): agents' list only; never kept.
     #[serde(skip)]
     pub others: Others,
 }
 
-/// Which tasks assigned to others alone (`Task::for_others`) a view shows
-/// (docs/tasks.md, "Assigned to"). They are never in the plan, whatever is shown.
+/// Whether a view reads the tasks not the person's (`Task::not_yours`)
+/// whatever the person filter says (docs/tasks.md, "Assigned to"). They are
+/// never in the plan, whatever is shown.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Others {
-    /// Yours: theirs only while the person filter names one of them (the pages' default).
+    /// Yours: theirs only while the person filter names one of them, or
+    /// everyone, or everyone but you (the pages' default).
     #[default]
     Left,
-    /// Theirs alone, asked on the page (its line's **Show them**).
-    Only,
     /// Every task: what agents' `list` reads.
     Too,
 }
@@ -117,14 +129,18 @@ impl Filter {
     pub fn wants(&self, task: &Task) -> bool {
         (self.kind.is_empty() || task.kind == self.kind)
             && (self.category.is_empty() || task.categories.iter().any(|c| c.eq_ignore_ascii_case(&self.category)))
-            && (self.assignee.is_empty() || assigned_to(task, &self.assignee))
+            && match self.assignee.as_str() {
+                "" | ANYONE => true,
+                OTHERS => task.for_others,
+                who => assigned_to(task, who),
+            }
             && (self.project.is_empty() || task.projects.iter().any(|c| c == &self.project))
             && !self.lists_off.contains(&task.list_id)
             && (self.fresh.contains_key(&task.uid) || self.quiet.as_ref().is_none_or(|quiet| quiet.keeps(task)))
             && match self.others {
-                // Named by the person filter: shown as it asks (it matched above).
-                Others::Left => !task.for_others || !self.assignee.is_empty(),
-                Others::Only => task.for_others,
+                // « Me » (the person filter left as it is): yours alone; everyone, everyone
+                // but you, or someone named by the filter: shown as it asks (it matched above).
+                Others::Left => !task.not_yours || !self.assignee.is_empty(),
                 Others::Too => true,
             }
     }
@@ -143,7 +159,7 @@ impl Filter {
     }
 
     pub fn is_empty(&self) -> bool {
-        self.kind.is_empty() && self.category.is_empty() && self.assignee.is_empty() && self.project.is_empty() && self.quiet.is_none() && self.lists_off.is_empty() && self.others != Others::Only
+        self.kind.is_empty() && self.category.is_empty() && self.assignee.is_empty() && self.project.is_empty() && self.quiet.is_none() && self.lists_off.is_empty()
     }
 
     /// Drops the kept choices that no longer match anything: a category no
@@ -165,7 +181,7 @@ impl Filter {
         if !self.kind.is_empty() && !kinds.iter().any(|k| k == &self.kind) && !tasks.iter().any(|t| t.kind == self.kind) {
             dropped.push(std::mem::take(&mut self.kind));
         }
-        if !self.assignee.is_empty() && !tasks.iter().any(|t| assigned_to(t, &self.assignee)) {
+        if !matches!(self.assignee.as_str(), "" | ANYONE | OTHERS) && !tasks.iter().any(|t| assigned_to(t, &self.assignee)) {
             dropped.push(std::mem::take(&mut self.assignee));
         }
         dropped
@@ -184,25 +200,39 @@ pub fn assignee_id(who: &crate::tasks::Assignee) -> String {
     if who.address.trim().is_empty() { who.contact.trim().to_string() } else { who.address.trim().to_lowercase() }
 }
 
-/// The people open tasks are assigned to, for the filter: (id, name), the
-/// most assigned first, each once, named as first written (their address
-/// when no name is given).
-pub fn assignees_of(tasks: &[Task]) -> Vec<(String, String)> {
+/// Someone else open tasks are assigned to, as the person filter offers
+/// them (16 December 2026): what the filter keeps (`assignee_id`), their
+/// name, and how many open tasks name them, the count its menu says
+/// (« Alex · 20 »).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Assigned {
+    pub id: String,
+    pub name: String,
+    pub count: usize,
+}
+
+/// The people open tasks are assigned to, for the filter: each once, the
+/// most assigned first, named by `name_of` (the household's name, else as
+/// first written, else their address); you (`me`) never, « Me » says you,
+/// nor the lists left out (`lists_off`). A task is counted once per person,
+/// as choosing them shows it (`assigned_to`).
+pub fn assignees_of(tasks: &[Task], lists_off: &std::collections::BTreeSet<String>, me: &crate::tasks::Me, name_of: impl Fn(&crate::tasks::Assignee) -> String) -> Vec<Assigned> {
     let mut counted: BTreeMap<String, (usize, String)> = BTreeMap::new();
-    for task in tasks.iter().filter(|t| t.status.is_open()) {
-        for who in &task.assigned_to {
+    for task in tasks.iter().filter(|t| t.status.is_open() && !lists_off.contains(&t.list_id)) {
+        let mut seen: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
+        for who in task.assigned_to.iter().filter(|who| !me.is(who)) {
             let id = assignee_id(who);
-            if id.is_empty() {
+            if id.is_empty() || !seen.insert(id.clone()) {
                 continue;
             }
-            let name = if who.name.trim().is_empty() { id.clone() } else { who.name.trim().to_string() };
-            let entry = counted.entry(id).or_insert((0, name));
-            entry.0 += 1;
+            let named = name_of(who);
+            let name = if !named.trim().is_empty() { named.trim().to_string() } else if who.name.trim().is_empty() { id.clone() } else { who.name.trim().to_string() };
+            counted.entry(id).or_insert((0, name)).0 += 1;
         }
     }
-    let mut out: Vec<(String, usize, String)> = counted.into_iter().map(|(id, (n, name))| (id, n, name)).collect();
-    out.sort_by(|a, b| b.1.cmp(&a.1).then(a.2.to_lowercase().cmp(&b.2.to_lowercase())));
-    out.into_iter().map(|(id, _, name)| (id, name)).collect()
+    let mut out: Vec<Assigned> = counted.into_iter().map(|(id, (count, name))| Assigned { id, name, count }).collect();
+    out.sort_by(|a, b| b.count.cmp(&a.count).then(a.name.to_lowercase().cmp(&b.name.to_lowercase())));
+    out
 }
 
 /// The tasks in the order the views list them: the plan's, then the open
@@ -211,67 +241,10 @@ pub fn assignees_of(tasks: &[Task]) -> Vec<(String, String)> {
 fn in_order<'c>(cx: &'c Context) -> Vec<&'c Task> {
     let mut seen: std::collections::BTreeSet<&str> = std::collections::BTreeSet::new();
     let mut ordered: Vec<&Task> = cx.plan.order.iter().filter_map(|u| cx.task(u)).filter(|t| seen.insert(t.uid.as_str())).collect();
-    let mut theirs: Vec<&Task> = cx.tasks.iter().filter(|t| t.for_others && t.status.is_open()).collect();
+    let mut theirs: Vec<&Task> = cx.tasks.iter().filter(|t| t.not_yours && t.status.is_open()).collect();
     theirs.sort_by(|a, b| (a.created, &a.title).cmp(&(b.created, &b.title)));
     ordered.extend(theirs.into_iter().filter(|t| seen.insert(t.uid.as_str())));
     ordered
-}
-
-/// The people a task is assigned to, or those of its nearest bigger task
-/// that names some (`tasks::mark_given`): none when nobody is named.
-fn people_of<'t>(tasks: &'t [Task], task: &'t Task) -> &'t [crate::tasks::Assignee] {
-    let mut seen = std::collections::BTreeSet::new();
-    let mut at = Some(task);
-    while let Some(t) = at {
-        if !t.assigned_to.is_empty() {
-            return &t.assigned_to;
-        }
-        if !seen.insert(t.uid.as_str()) {
-            break;
-        }
-        at = t.parent().and_then(|p| tasks.iter().find(|x| x.uid == p));
-    }
-    &[]
-}
-
-/// The open tasks assigned to others alone that your views leave out
-/// (`Others::Left`), in the lists shown (`lists_off` aside): how many, whom
-/// they are given to (each once, the most given first, as `name_of` names
-/// them), and the line the Tasks page says once above its views.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
-pub struct LeftToOthers {
-    pub count: usize,
-    pub people: Vec<String>,
-    /// "20 tasks given to Alex are not in your plan."; "" when none.
-    pub line: String,
-}
-
-pub fn left_to_others(tasks: &[Task], lists_off: &std::collections::BTreeSet<String>, tr: &Translator, name_of: impl Fn(&crate::tasks::Assignee) -> String) -> LeftToOthers {
-    let mut seen: std::collections::BTreeSet<&str> = std::collections::BTreeSet::new();
-    let theirs: Vec<&Task> = tasks.iter().filter(|t| t.for_others && t.status.is_open() && !lists_off.contains(&t.list_id) && seen.insert(t.uid.as_str())).collect();
-    if theirs.is_empty() {
-        return LeftToOthers::default();
-    }
-    let mut counted: BTreeMap<String, (usize, String)> = BTreeMap::new();
-    for task in &theirs {
-        for who in people_of(tasks, task) {
-            let id = assignee_id(who);
-            if id.is_empty() {
-                continue;
-            }
-            let name = name_of(who);
-            let name = if name.trim().is_empty() { id.clone() } else { name.trim().to_string() };
-            counted.entry(id).or_insert((0, name)).0 += 1;
-        }
-    }
-    let mut people: Vec<(usize, String)> = counted.into_values().collect();
-    people.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.to_lowercase().cmp(&b.1.to_lowercase())));
-    let people: Vec<String> = people.into_iter().map(|(_, name)| name).collect();
-    let mut args = tr.counted(theirs.len());
-    // One person named; several, or none known, "others".
-    args.set("people", if people.len() == 1 { 1usize } else { 2usize });
-    args.set("name", people.first().cloned().unwrap_or_default());
-    LeftToOthers { count: theirs.len(), line: tr.text("task-others-left", Some(&args)), people }
 }
 
 /// Whether offices are open now, for tasks that need one.
@@ -335,6 +308,12 @@ impl Context<'_> {
 
     fn title(&self, uid: &str) -> String {
         self.task(uid).map(|t| t.title.clone()).unwrap_or_else(|| uid.to_string())
+    }
+
+    /// Whether the task `uid` was given up for good (`turns::given_up`): what
+    /// waits for it is held, until it is given up too or no longer needs it.
+    fn given_up(&self, uid: &str) -> bool {
+        self.task(uid).is_some_and(crate::turns::given_up)
     }
 
     fn project_title(&self, id: &str) -> String {
@@ -544,6 +523,12 @@ pub struct CardView {
     pub pinned_time: String,
     /// A step that comes after its appointment (`Task::after`, part E6).
     pub after: bool,
+    /// Not negotiable (`Task::non_negotiable`): Put off… offers no "Not today" (the light cards).
+    pub non_negotiable: bool,
+    /// It comes back (a repeat): Put off…'s Give up says it will not come back.
+    pub repeats: bool,
+    /// Its steps not done yet (`Planned::open_steps`): Give up gives them up too, and says how many.
+    pub open_steps: usize,
 }
 
 /// Where a task is pinned, as its panel shows it.
@@ -593,10 +578,15 @@ pub fn card(cx: &Context, task: &Task) -> CardView {
     let waits = if planned.parked {
         cx.tr.text("pair-parked", None)
     } else if !planned.waits_for.is_empty() {
-        let titles: Vec<String> = planned.waits_for.iter().map(|u| cx.title(u)).collect();
+        // One given up for good says so: « Attend Lancer la lessive, abandonnée » (TODO 15m).
+        let titles: Vec<String> = planned.waits_for.iter().map(|u| if cx.given_up(u) { cx.say("task-waits-for-given-up", &[("title", cx.title(u))]) } else { cx.title(u) }).collect();
         cx.say("task-waits-for", &[("titles", titles.join(", "))])
     } else if let Some(day) = planned.not_before.filter(|d| *d > cx.today) {
         cx.say("task-waits-until", &[("date", cx.tr.day(day))])
+    } else if let Some(at) = planned.not_before_at {
+        // A wait counted to the minute that ends today (TODO 15ad): its hour.
+        let zone = cx.offices.now.as_ref().map_or_else(crate::zone::current, |z| z.time_zone().clone());
+        cx.say("task-waits-until-hour", &[("time", Timestamp::from_second(at).map(|t| t.to_zoned(zone).strftime("%H:%M").to_string()).unwrap_or_default())])
     } else {
         String::new()
     };
@@ -657,6 +647,9 @@ pub fn card(cx: &Context, task: &Task) -> CardView {
         tight,
         in_loop: planned.in_loop,
         after: task.after,
+        non_negotiable: task.non_negotiable,
+        repeats: !task.repeat.is_empty(),
+        open_steps: planned.open_steps,
         done_on,
         folded: false,
         fold_line: String::new(),
@@ -818,6 +811,10 @@ pub fn now(cx: &Context, weather: Weather, aside: &std::collections::BTreeSet<St
         view.tied_note = cx.tr.text("task-only-tied", None);
     }
     let free: Vec<&Task> = if others.is_empty() { not_aside } else { others };
+    // "Not now" (`Plan::later`): after the others, by name, a step before its free siblings
+    // too, and on a fog day as well (the light cards, review 3).
+    let (put_back, kept): (Vec<&Task>, Vec<&Task>) = free.into_iter().partition(|t| cx.plan.later.contains(&t.uid));
+    let free: Vec<&Task> = kept.into_iter().chain(put_back).collect();
     // A step pinned to a time later (its block, `blocks`; or a time given today
     // by a drag before blocks) waits for it: the others come first; it is still
     // proposed when nothing else is free.
@@ -832,7 +829,8 @@ pub fn now(cx: &Context, weather: Weather, aside: &std::collections::BTreeSet<St
         if !held.is_empty() {
             held
         } else if small.is_empty() {
-            free.iter().copied().min_by_key(|t| cx.planned(&t.uid).map_or(u32::MAX, |p| p.left)).into_iter().collect()
+            // The smallest; one put back for later only when nothing else is free.
+            free.iter().copied().min_by_key(|t| (cx.plan.later.contains(&t.uid), cx.planned(&t.uid).map_or(u32::MAX, |p| p.left))).into_iter().collect()
         } else {
             small
         }
@@ -927,8 +925,15 @@ pub fn now(cx: &Context, weather: Weather, aside: &std::collections::BTreeSet<St
     view.loops = cx.plan.loops.iter().map(|l| cx.say("task-loop", &[("titles", l.iter().map(|u| cx.title(u)).collect::<Vec<_>>().join(", "))])).collect();
     let week_start = cx.today.checked_sub(Span::new().days(i64::from(cx.today.weekday().to_monday_zero_offset()))).unwrap_or(cx.today);
     let from = week_start.to_zoned(crate::zone::current()).map_or(0, |z| z.timestamp().as_second());
-    let mut done: Vec<&Task> = cx.tasks.iter().filter(|t| t.status == Status::Completed && t.completed.is_some_and(|c| c >= from) && cx.filter.wants(t)).collect();
-    done.sort_by_key(|t| std::cmp::Reverse(t.completed));
+    // A task that comes back shows its turn done this week (TODO 15f): its file keeps the trace.
+    let done_at = |t: &Task| -> Option<i64> {
+        if t.status == Status::Completed {
+            return t.completed;
+        }
+        t.turn.filter(|turn| turn.how == crate::tasks::TurnEnd::Done).map(|turn| turn.at)
+    };
+    let mut done: Vec<&Task> = cx.tasks.iter().filter(|t| done_at(t).is_some_and(|c| c >= from) && cx.filter.wants(t)).collect();
+    done.sort_by_key(|t| std::cmp::Reverse(done_at(t)));
     view.done_week = done.iter().map(|t| card(cx, t)).collect();
     // What you do for joy (`words.tasks.joy`).
     let joy = crate::words::current().tasks.joy.clone();
@@ -1055,8 +1060,9 @@ pub struct ListView {
 /// row unless opened (`folded`, composed tasks §7.2), its steps not listed but
 /// those set aside when `done` is asked; a search opens every task.
 ///
-/// "deadline" (8 November 2026): only the tasks with a date asked, in one
-/// group, the nearest date first, each on its own row whatever its steps.
+/// "deadline" (8 November 2026): only the tasks with a date asked, the
+/// oldest date first, each on its own row whatever its steps, under two quiet
+/// headings (16 December 2026): « Date passed », « Coming » (`by_deadline`).
 pub fn list(cx: &Context, by: &str, done: bool, query: &str, folded: Fold) -> ListView {
     if by == "deadline" {
         return by_deadline(cx, done, query);
@@ -1162,8 +1168,12 @@ pub fn list(cx: &Context, by: &str, done: bool, query: &str, folded: Fold) -> Li
     ListView { groups }
 }
 
-/// The tasks with a date asked, the nearest first (`list`'s "deadline"); the
-/// done ones of the last two weeks after them when `done` is asked.
+/// The tasks with a date asked, the oldest first (`list`'s "deadline"),
+/// under two headings: « Date passed » (asked before today) and « Coming »
+/// (today on), with no colour, no count and no word of lateness: nothing is
+/// overdue. The done ones of the last two weeks come after the open ones
+/// when `done` is asked, at the end of the last heading shown, under the one
+/// of their own date when no open task has a date.
 fn by_deadline(cx: &Context, done: bool, query: &str) -> ListView {
     let fold = |t: &str| crate::text::fold(t).into_iter().collect::<String>();
     let words: Vec<String> = query.split_whitespace().map(fold).collect();
@@ -1178,10 +1188,29 @@ fn by_deadline(cx: &Context, done: bool, query: &str) -> ListView {
     // "2026-11-12" before "2026-11-12T09:00": a whole day, then its hours; open before done.
     dated.sort_by(|a, b| (!a.status.is_open(), a.due_date(), a.due.len(), &a.due, &a.title).cmp(&(!b.status.is_open(), b.due_date(), b.due.len(), &b.due, &b.title)));
     // Each its own row: a step says its bigger task in its line ("Part of: …"), never by its place.
-    let rows: Vec<CardView> = dated.into_iter().map(|t| CardView { depth: 0, ..card(cx, t) }).collect();
-    let groups = if rows.is_empty() { Vec::new() } else { vec![GroupView { id: "\u{1}deadline".to_string(), title: cx.tr.text("task-group-deadline", None), rows }] };
+    let row = |t: &Task| CardView { depth: 0, ..card(cx, t) };
+    let passed = |t: &Task| t.due_date().is_some_and(|d| d < cx.today);
+    let (open, done): (Vec<&Task>, Vec<&Task>) = dated.into_iter().partition(|t| t.status.is_open());
+    let mut before: Vec<CardView> = open.iter().filter(|t| passed(t)).map(|t| row(t)).collect();
+    let mut coming: Vec<CardView> = open.iter().filter(|t| !passed(t)).map(|t| row(t)).collect();
+    // The done ones after them all: under « Coming » when it shows, else « Date passed ».
+    let done_rows = done.iter().map(|t| row(t));
+    if !coming.is_empty() || (before.is_empty() && done.first().is_some_and(|t| !passed(t))) {
+        coming.extend(done_rows);
+    } else {
+        before.extend(done_rows);
+    }
+    let groups = [(DEADLINE_PASSED, "task-group-date-passed", before), (DEADLINE_COMING, "task-group-date-coming", coming)]
+        .into_iter()
+        .filter(|(_, _, rows)| !rows.is_empty())
+        .map(|(id, title, rows)| GroupView { id: id.to_string(), title: cx.tr.text(title, None), rows })
+        .collect();
     ListView { groups }
 }
+
+/// The two headings of the list by date asked (`by_deadline`).
+const DEADLINE_PASSED: &str = "\u{1}deadline-passed";
+const DEADLINE_COMING: &str = "\u{1}deadline-coming";
 
 /// The groups of the list that hold optional tasks.
 const OPTIONAL_JOY: &str = "\u{1}joy";
@@ -1351,8 +1380,22 @@ pub struct DetailView {
     /// it", "" without one); what waits for it: (uid, title).
     pub waits_for: Vec<(String, String, String)>,
     pub frees: Vec<(String, String)>,
+    /// The UIDs among `waits_for` given up for good (`turns::given_up`): its
+    /// card offers « Give up too » and « No longer needs it » beside each.
+    pub given_up: Vec<String>,
+    /// Self-care or chore as it holds today (TODO 15g): a task done once's
+    /// own, a turn's for a task that comes back ("care", "chore", "" unsaid;
+    /// `Task::meaning_for`), what the card's pill says.
+    pub meaning_now: String,
+    /// The long version holds today (`Task::long_for`): what the length pill says.
+    pub long_now: bool,
     /// "Thursday 1 October: 25 minutes", newest first.
     pub sessions: Vec<String>,
+    /// The time spent, as its card says it after its title, in grey (the
+    /// light cards, 15 December 2026): "12 min spent"; on a task that comes
+    /// back, today's turn alone, "8 min today"; a bigger task adds its
+    /// steps'; "" when nothing was spent (`spent_said`).
+    pub spent_said: String,
     pub related: Vec<RelatedView>,
     /// What its tags say it is for, its own area aside: "admin", "work+leisure".
     pub area_tags: String,
@@ -1464,34 +1507,85 @@ pub fn office_view(cx: &Context, task: &Task) -> Option<OfficeView> {
 fn wait_gap(cx: &Context, task: &Task, other: &str) -> crate::tasks::Gap {
     let theirs = cx.task(other).and_then(|t| t.relations.iter().find(|r| matches!(r.kind.as_str(), "FINISHTOSTART" | "NEXT") && r.uid == task.uid));
     let mine = || task.relations.iter().find(|r| r.kind == "DEPENDS-ON" && r.uid == other);
-    theirs.or_else(mine).map_or(crate::tasks::Gap::default(), |r| crate::tasks::Gap { minutes: r.gap.max(0), months: r.months })
+    theirs.or_else(mine).map_or(crate::tasks::Gap::default(), |r| crate::tasks::Gap { minutes: r.gap.max(0), ..r.wait() })
 }
 
 /// A wait's gap in words: "a day after it", "two weeks after it", "two
-/// months after it" (calendar months), "three hours after it" (a gap
-/// another program wrote in hours); "" without one.
+/// months after it" (calendar months), "three hours after it", "1 h 30
+/// after it" (to the minute, TODO 15ad); then its longest time and its end,
+/// in the same words (TODO 15at.1): "30 min after it, at most 45 min, rings
+/// at the end"; "" for a wait that says none of them.
 fn gap_words(cx: &Context, gap: crate::tasks::Gap) -> String {
     let n = |m: i64| usize::try_from(m).unwrap_or(0);
-    if gap.months > 0 && gap.minutes > 0 {
-        return cx.counted("task-waits-after-months", gap.months as usize, &[]);
+    let least = if gap.months > 0 && gap.minutes > 0 {
+        cx.counted("task-waits-after-months", gap.months as usize, &[])
+    } else {
+        match gap.minutes {
+            m if m <= 0 => String::new(),
+            m if m % (7 * 1440) == 0 => cx.counted("task-waits-after-weeks", n(m / (7 * 1440)), &[]),
+            m if m % 1440 == 0 => cx.counted("task-waits-after-days", n(m / 1440), &[]),
+            m if m % 60 == 0 => cx.counted("task-waits-after-hours", n(m / 60), &[]),
+            m => cx.say("task-waits-after-time", &[("time", span_words(cx, m))]),
+        }
+    };
+    let most = gap.at_most().map(|m| cx.say("task-waits-at-most", &[("time", span_words(cx, m))]));
+    let end = match gap.end {
+        crate::tasks::GapEnd::Tell => None,
+        crate::tasks::GapEnd::Ring => Some(cx.tr.text("task-waits-end-ring", None)),
+        crate::tasks::GapEnd::Quiet => Some(cx.tr.text("task-waits-end-quiet", None)),
+    };
+    [Some(least).filter(|l| !l.is_empty()), most, end].into_iter().flatten().collect::<Vec<_>>().join(", ")
+}
+
+/// A span in a word or two: "45 min", "1 h 30" under a day; "3 days" in
+/// whole days; "26 h" otherwise.
+fn span_words(cx: &Context, minutes: i64) -> String {
+    let days = minutes / 1440;
+    if minutes >= 1440 && minutes % 1440 == 0 {
+        return format!("{days} {}", cx.counted("task-waits-gap-days", usize::try_from(days).unwrap_or(0), &[]));
     }
-    match gap.minutes {
-        m if m <= 0 => String::new(),
-        m if m % (7 * 1440) == 0 => cx.counted("task-waits-after-weeks", n(m / (7 * 1440)), &[]),
-        m if m % 1440 == 0 => cx.counted("task-waits-after-days", n(m / 1440), &[]),
-        m => cx.counted("task-waits-after-hours", n((m + 59) / 60), &[]),
+    short_minutes(cx, u32::try_from(minutes.max(0)).unwrap_or(u32::MAX))
+}
+
+/// "12 min", "1 h 15", "2 h": minutes as a card's grey label says them.
+fn short_minutes(cx: &Context, minutes: u32) -> String {
+    match (minutes / 60, minutes % 60) {
+        (0, m) => cx.say("task-minutes-short", &[("minutes", m.to_string())]),
+        (h, 0) => cx.say("task-hours-short", &[("hours", h.to_string())]),
+        (h, m) => cx.say("task-hours-minutes-short", &[("hours", h.to_string()), ("minutes", format!("{m:02}"))]),
     }
+}
+
+/// The time spent on `task`, said after its title on its card: its own
+/// sessions and its steps' (`steps`); on a task that comes back, today's
+/// alone (TODO 15k: the sum of every turn says nothing of this one); ""
+/// when nothing was spent. Longer than planned reads the same: no remark.
+pub fn spent_said(cx: &Context, task: &Task, steps: &[&Task], sessions: &[crate::timelog::Session]) -> String {
+    let (zone, _) = moment(cx);
+    let comes_back = !task.repeat.is_empty();
+    let on_today = |start: i64| Timestamp::from_second(start).is_ok_and(|t| t.to_zoned(zone.clone()).date() == cx.today);
+    let ours = |uid: &str| uid == task.uid || steps.iter().any(|s| s.uid == uid);
+    let minutes: u32 = sessions.iter().filter(|s| ours(&s.task) && (!comes_back || on_today(s.start))).fold(0u32, |sum, s| sum.saturating_add(s.minutes));
+    if minutes == 0 {
+        return String::new();
+    }
+    let mut args = cx.tr.counted(minutes as usize);
+    args.set("time", short_minutes(cx, minutes));
+    cx.tr.text(if comes_back { "task-spent-today" } else { "task-spent-said" }, Some(&args))
 }
 
 pub fn detail(cx: &Context, task: &Task, sessions: &[crate::timelog::Session], related: &[Related]) -> DetailView {
     // Its steps in their sequence, those done in their place: the order you gave them (`tasks::steps_of`).
     let steps: Vec<&Task> = crate::tasks::steps_of(cx.tasks, &task.uid).into_iter().filter(|t| t.status != Status::Cancelled).collect();
     let total: u32 = steps.iter().fold(0u32, |sum, t| sum.saturating_add(t.estimate));
-    let waits_for = cx.planned(&task.uid).map(|p| p.waits_for.iter().map(|u| (u.clone(), cx.title(u), gap_words(cx, wait_gap(cx, task, u)))).collect()).unwrap_or_default();
+    let waits_for: Vec<(String, String, String)> = cx.planned(&task.uid).map(|p| p.waits_for.iter().map(|u| (u.clone(), cx.title(u), gap_words(cx, wait_gap(cx, task, u)))).collect()).unwrap_or_default();
     let frees = cx.plan.items.values().filter(|p| p.waits_for.contains(&task.uid)).map(|p| (p.uid.clone(), cx.title(&p.uid))).collect();
+    // Its time spent as the card says it after its title: read from every session, before
+    // `sessions` below becomes the lines of the last eight.
+    let spent_said = spent_said(cx, task, &steps, sessions);
     let mut mine: Vec<&crate::timelog::Session> = sessions.iter().filter(|s| s.task == task.uid).collect();
     mine.sort_by_key(|s| std::cmp::Reverse(s.start));
-    let sessions = mine
+    let sessions: Vec<String> = mine
         .iter()
         .take(8)
         .map(|s| {
@@ -1500,10 +1594,14 @@ pub fn detail(cx: &Context, task: &Task, sessions: &[crate::timelog::Session], r
         })
         .collect();
     DetailView {
+        spent_said,
         card: card(cx, task),
         edit: TaskEdit::of(task),
         steps: steps.iter().map(|t| card(cx, t)).collect(),
         steps_total: if total > 0 && steps.len() > 1 { cx.say("task-steps-total", &[("estimate", estimate_text(cx.tr, total).to_lowercase())]) } else { String::new() },
+        given_up: waits_for.iter().map(|w| w.0.clone()).filter(|u| cx.given_up(u)).collect(),
+        meaning_now: task.meaning_for(cx.today).word().to_string(),
+        long_now: task.long_for(cx.today),
         waits_for,
         frees,
         sessions,
@@ -1570,28 +1668,40 @@ mod tests {
         assert_eq!(kept(&by("sioul:contact/sam-2")), ["both"], "either form of the card");
         assert!(!by("alex@example.org").is_empty());
         let done = Task { status: crate::tasks::Status::Completed, assigned_to: vec![Assignee { name: "Old".into(), address: "old@example.org".into(), contact: String::new() }], ..task("done", "Done") };
-        assert_eq!(assignees_of(&[both.clone(), only_alex.clone(), nobody.clone(), done]), vec![("alex@example.org".to_string(), "Alex".to_string()), ("urn:uuid:sam-2".to_string(), "Sam".to_string())]);
+        let none = crate::tasks::Me { cards: Vec::new(), addresses: Vec::new() };
+        let offered = |tasks: &[Task], me: &crate::tasks::Me| assignees_of(tasks, &BTreeSet::new(), me, |_| String::new()).into_iter().map(|a| (a.id, a.name, a.count)).collect::<Vec<_>>();
+        let four = [both.clone(), only_alex.clone(), nobody.clone(), done];
+        assert_eq!(offered(&four, &none), vec![("alex@example.org".to_string(), "Alex".to_string(), 2), ("urn:uuid:sam-2".to_string(), "Sam".to_string(), 1)], "each with how many open tasks name them");
+        // You are « Me », never offered by your name; the household's name is the one said.
+        let alex_is_me = crate::tasks::Me { cards: Vec::new(), addresses: vec!["alex@example.org".into()] };
+        assert_eq!(offered(&four, &alex_is_me), vec![("urn:uuid:sam-2".to_string(), "Sam".to_string(), 1)]);
+        let named = assignees_of(&four, &BTreeSet::new(), &none, |who| if who.contact == "urn:uuid:sam-2" { "Sam Reed".into() } else { String::new() });
+        assert_eq!(named.iter().map(|a| a.name.as_str()).collect::<Vec<_>>(), ["Alex", "Sam Reed"]);
+        // A list left out: its tasks are counted nowhere.
+        let off: BTreeSet<String> = [String::new()].into();
+        assert!(assignees_of(&four, &off, &none, |_| String::new()).is_empty(), "every test task is in the list \"\"");
     }
 
     /// Regression (14 December 2026): tasks assigned to the other person
     /// alone filled the owner's views. They leave the default views now; the
-    /// person filter naming one of them shows them; « Confiées à d'autres »
+    /// person filter naming one of them shows them; « Everyone but me »
     /// shows them alone; agents' list reads every task. The list and the
     /// board find them though the plan never takes them; a step of yours
-    /// under one of theirs shows, theirs not. The line says how many, to whom.
+    /// under one of theirs shows, theirs not.
     #[test]
     fn tasks_assigned_to_others_alone_leave_your_views_until_asked() {
         use crate::tasks::Assignee;
         let alex = Assignee { name: "Alex".into(), address: "alex@example.org".into(), contact: String::new() };
         let sam = Assignee { name: "Sam".into(), address: "sam@example.org".into(), contact: String::new() };
         let me = Assignee { name: "Camille".into(), address: "camille@example.org".into(), contact: String::new() };
-        let theirs = |t: Task, who: &Assignee| Task { for_others: true, assigned_to: vec![who.clone()], ..t };
+        let theirs = |t: Task, who: &Assignee| Task { for_others: true, not_yours: true, assigned_to: vec![who.clone()], ..t };
         let mut my_step = task("my-step", "Read the draft");
-        my_step.relations.push(Relation { kind: "PARENT".into(), uid: "their-big".into(), gap: 0, months: 0 });
+        my_step.relations.push(Relation { kind: "PARENT".into(), uid: "their-big".into(), gap: 0, months: 0, ..Default::default() });
         my_step.assigned_to = vec![me.clone()];
         let mut their_step = task("their-step", "Print the flyers");
-        their_step.relations.push(Relation { kind: "PARENT".into(), uid: "their-big".into(), gap: 0, months: 0 });
+        their_step.relations.push(Relation { kind: "PARENT".into(), uid: "their-big".into(), gap: 0, months: 0, ..Default::default() });
         their_step.for_others = true;
+        their_step.not_yours = true;
         let tasks = vec![
             theirs(task("offer", "Publish the offer"), &alex),
             theirs(task("photos", "Sort the photos"), &alex),
@@ -1620,31 +1730,23 @@ mod tests {
         // Filtered by one of them: every task naming them, theirs alone too.
         let (listed, _) = rows(&Filter { assignee: "alex@example.org".into(), ..Filter::default() });
         assert_eq!(listed, set(&["offer", "photos", "together", "their-big"]));
-        // « Confiées à d'autres »: theirs alone, the board too; narrowed by the person filter.
-        let (listed, boarded) = rows(&Filter { others: Others::Only, ..Filter::default() });
+        // « Everyone but me » (16 December 2026): theirs alone and their steps, the board too;
+        // a task that names you as well is yours, not in it.
+        let (listed, boarded) = rows(&Filter { assignee: OTHERS.into(), ..Filter::default() });
         assert_eq!(listed, set(&["offer", "photos", "their-big", "their-step", "sams"]));
         assert_eq!(boarded, ["offer", "photos", "sams", "their-step"], "a bigger task with an open step stands for its steps");
-        let (listed, _) = rows(&Filter { others: Others::Only, assignee: "sam@example.org".into(), ..Filter::default() });
-        assert_eq!(listed, set(&["sams"]));
+        // « Everyone »: every task.
+        let (listed, _) = rows(&Filter { assignee: ANYONE.into(), ..Filter::default() });
+        assert_eq!(listed.len(), tasks.len());
         // Agents' list: every task.
         let (listed, _) = rows(&Filter { others: Others::Too, ..Filter::default() });
         assert_eq!(listed.len(), tasks.len());
-        assert!(Filter::default().is_empty() && !Filter { others: Others::Only, ..Filter::default() }.is_empty());
-        // The line: how many, to whom; a step naming nobody counts its bigger task's people.
-        let left = left_to_others(&tasks, &BTreeSet::new(), &tr, |a| a.name.clone());
-        assert_eq!((left.count, left.people.clone()), (5, vec!["Alex".to_string(), "Sam".to_string()]));
-        assert_eq!(left.line, "Five tasks given to others are not in your plan.");
-        let alexs: Vec<Task> = tasks.iter().filter(|t| t.uid != "sams").cloned().collect();
-        let one = left_to_others(&alexs, &BTreeSet::new(), &tr, |a| a.name.clone());
-        assert_eq!(one.line, "Four tasks given to Alex are not in your plan.");
-        let fr = left_to_others(&alexs, &BTreeSet::new(), &Translator::new("fr"), |a| a.name.clone());
-        assert_eq!(fr.line, "Quatre tâches confiées à Alex ne sont pas dans votre plan.");
-        let single = left_to_others(&alexs[..1], &BTreeSet::new(), &tr, |a| a.name.clone());
-        assert_eq!(single.line, "One task given to Alex is not in your plan.");
-        // A list turned off: its tasks are in no view, nor in the line.
-        let off: BTreeSet<String> = [String::new()].into();
-        assert_eq!(left_to_others(&tasks, &off, &tr, |a| a.name.clone()), LeftToOthers::default(), "every test task is in the list \"\"");
-        assert_eq!(left_to_others(&[task("mine", "Mine")], &BTreeSet::new(), &tr, |a| a.name.clone()).line, "");
+        assert!(Filter::default().is_empty() && !Filter { assignee: OTHERS.into(), ..Filter::default() }.is_empty());
+        // Kept, « Everyone » and « Everyone but me » are never dropped as a person no task names.
+        for kept in [ANYONE, OTHERS] {
+            let mut filter = Filter { assignee: kept.into(), ..Filter::default() };
+            assert!(filter.drop_vanished(&tasks, &[]).is_empty() && filter.assignee == kept);
+        }
     }
 
     /// A kept filter on a category removed from every task (12 December 2026): dropped when
@@ -1720,10 +1822,10 @@ mod tests {
         let mut form = task("form", "Fill the housing form");
         form.due = "2026-10-30".into();
         let mut send = task("send", "Send the certificate");
-        send.relations.push(Relation { kind: "DEPENDS-ON".into(), uid: "form".into(), gap: 0, months: 0 });
+        send.relations.push(Relation { kind: "DEPENDS-ON".into(), uid: "form".into(), gap: 0, months: 0, ..Default::default() });
         let mut gone = task("gone", "Pay the bill");
         gone.due = "2026-10-01".into();
-        gone.relations.push(Relation { kind: "DEPENDS-ON".into(), uid: "form".into(), gap: 0, months: 0 });
+        gone.relations.push(Relation { kind: "DEPENDS-ON".into(), uid: "form".into(), gap: 0, months: 0, ..Default::default() });
         let tasks = vec![form, send, gone];
         let plan = plan(&tasks, today, &Settings::default(), &BTreeMap::new(), &BTreeSet::new());
         let tr = Translator::new("en");
@@ -1769,15 +1871,29 @@ mod tests {
             Task { due: "2026-11-12".into(), ..task("day", "Fill the form") },
             task("none", "Read the book"),
             Task { due: "2026-11-01".into(), status: Status::Completed, completed: Some(4_102_444_800), ..task("done", "Pay the rent") },
+            Task { due: "2026-11-03".into(), ..task("passed", "Return the form") },
         ];
         let plan = plan(&tasks, "2026-11-08".parse().unwrap(), &Settings::default(), &BTreeMap::new(), &BTreeSet::new());
         let filter = Filter::default();
         let (spent, stopped, outings) = (BTreeMap::new(), BTreeMap::new(), BTreeMap::new());
         let cx = Context { filter: &filter, offices: Offices::always(), tasks: &tasks, plan: &plan, today: "2026-11-08".parse().unwrap(), tr: &tr, projects: &[], spent: &spent, stopped: &stopped, outings: &outings };
-        let uids = |done: bool| list(&cx, "deadline", done, "", Fold::Open).groups.iter().flat_map(|g| g.rows.iter().map(|r| r.uid.clone())).collect::<Vec<_>>();
-        assert_eq!(uids(false), ["day", "hour", "late"], "a whole day, then its hours; none without a date");
-        assert_eq!(uids(true), ["day", "hour", "late", "done"], "the done ones after");
-        assert_eq!(list(&cx, "deadline", false, "", Fold::Open).groups[0].title, "With a date asked, the nearest first");
+        // Two quiet headings (16 December 2026): the date passed, then what comes; no count, no lateness.
+        fn headed(cx: &Context, done: bool) -> Vec<(String, Vec<String>)> {
+            list(cx, "deadline", done, "", Fold::Open).groups.iter().map(|g| (g.title.clone(), g.rows.iter().map(|r| r.uid.clone()).collect())).collect()
+        }
+        let said = |title: &str, uids: &[&str]| (title.to_string(), uids.iter().map(|u| u.to_string()).collect::<Vec<_>>());
+        assert_eq!(headed(&cx, false), [said("Date passed", &["passed"]), said("Coming up", &["day", "hour", "late"])], "a whole day, then its hours; none without a date");
+        assert_eq!(headed(&cx, true), [said("Date passed", &["passed"]), said("Coming up", &["day", "hour", "late", "done"])], "the done ones after them all");
+        // Asked for today: coming up.
+        let on_the_day = Context { today: "2026-11-12".parse().unwrap(), offices: Offices::always(), ..cx };
+        assert_eq!(headed(&on_the_day, false)[1].1, ["day", "hour", "late"]);
+        // Nothing coming: the done ones end « Date passed ».
+        let few: Vec<Task> = tasks.iter().filter(|t| ["passed", "done"].contains(&t.uid.as_str())).cloned().collect();
+        let fr = Translator::new("fr");
+        let past = Context { tasks: &few, offices: Offices::always(), ..on_the_day };
+        assert_eq!(headed(&past, true), [said("Date passed", &["passed", "done"])]);
+        let french = Context { tr: &fr, offices: Offices::always(), ..past };
+        assert_eq!(list(&french, "deadline", false, "", Fold::Open).groups[0].title, "Date passée");
     }
 
     #[test]
@@ -1815,7 +1931,7 @@ mod tests {
         call.kind = "call".into();
         call.categories = vec!["Money".into()];
         // Waits for a message: the plan keeps the wait when messages are not shown.
-        call.relations.push(Relation { kind: "DEPENDS-ON".into(), uid: "write".into(), gap: 0, months: 0 });
+        call.relations.push(Relation { kind: "DEPENDS-ON".into(), uid: "write".into(), gap: 0, months: 0, ..Default::default() });
         let mut write = task("write", "Write to the bank");
         write.kind = "write".into();
         let mut other = task("other", "Call the CAF");
@@ -1861,7 +1977,7 @@ mod tests {
     fn steps_of_each_other_are_still_listed() {
         // Two tasks each a step of the other (a file from elsewhere): listed once each, not lost.
         let today: Date = "2026-10-05".parse().unwrap();
-        let step_of = |uid: &str, title: &str, parent: &str| Task { relations: vec![Relation { kind: "PARENT".into(), uid: parent.into(), gap: 0, months: 0 }], ..task(uid, title) };
+        let step_of = |uid: &str, title: &str, parent: &str| Task { relations: vec![Relation { kind: "PARENT".into(), uid: parent.into(), gap: 0, months: 0, ..Default::default() }], ..task(uid, title) };
         let tasks = vec![step_of("a", "First", "b"), step_of("b", "Second", "a"), task("c", "Third")];
         let plan = plan(&tasks, today, &Settings::default(), &BTreeMap::new(), &BTreeSet::new());
         let tr = Translator::new("en");
@@ -1877,7 +1993,7 @@ mod tests {
     /// the teeth and the bag; and a set-aside one.
     fn doctor() -> (Vec<Task>, BTreeMap<String, crate::pairs::Outing>, Date) {
         let today: Date = "2099-01-05".parse().unwrap();
-        let step = |uid: &str, title: &str, created: i64| Task { relations: vec![Relation { kind: "PARENT".into(), uid: "prep".into(), gap: 0, months: 0 }], created, ..task(uid, title) };
+        let step = |uid: &str, title: &str, created: i64| Task { relations: vec![Relation { kind: "PARENT".into(), uid: "prep".into(), gap: 0, months: 0, ..Default::default() }], created, ..task(uid, title) };
         let prep = Task { links: vec![crate::tasks::Link { uri: "sioul:event/doctor".into(), label: String::new(), rel: crate::pairs::APPOINTMENT.into() }], ..task("prep", "Going to the doctor") };
         let done = Task { status: Status::Completed, completed: Some(1), ..step("card", "Find the card", 1) };
         let aside = Task { status: Status::Cancelled, set_aside: "older".into(), set_aside_end: 1, ..step("form", "Print the form", 2) };
@@ -1974,17 +2090,17 @@ mod tests {
     fn a_waits_gap_is_said() {
         let today: Date = "2026-10-05".parse().unwrap();
         let mut letter = task("letter", "Send the letter");
-        letter.relations.push(Relation { kind: "FINISHTOSTART".into(), uid: "call".into(), gap: 14 * 1440, months: 0 });
+        letter.relations.push(Relation { kind: "FINISHTOSTART".into(), uid: "call".into(), gap: 14 * 1440, months: 0, ..Default::default() });
         let mut form = task("form", "Fill the form");
-        form.relations.push(Relation { kind: "NEXT".into(), uid: "call".into(), gap: 3 * 1440, months: 0 });
+        form.relations.push(Relation { kind: "NEXT".into(), uid: "call".into(), gap: 3 * 1440, months: 0, ..Default::default() });
         let mut call = task("call", "Call about the answer");
-        call.relations.push(Relation { kind: "DEPENDS-ON".into(), uid: "photo".into(), gap: 90, months: 0 });
-        call.relations.push(Relation { kind: "DEPENDS-ON".into(), uid: "copy".into(), gap: 0, months: 0 });
+        call.relations.push(Relation { kind: "DEPENDS-ON".into(), uid: "photo".into(), gap: 90, months: 0, ..Default::default() });
+        call.relations.push(Relation { kind: "DEPENDS-ON".into(), uid: "copy".into(), gap: 0, months: 0, ..Default::default() });
         let tasks = vec![letter, form, call, task("photo", "Take the photo"), task("copy", "Copy the form")];
         let plan = plan(&tasks, today, &Settings::default(), &BTreeMap::new(), &BTreeSet::new());
         for (language, said) in [
-            ("en", [("letter", "two weeks after it"), ("form", "three days after it"), ("photo", "two hours after it"), ("copy", "")]),
-            ("fr", [("letter", "deux semaines après elle"), ("form", "trois jours après elle"), ("photo", "deux heures après elle"), ("copy", "")]),
+            ("en", [("letter", "two weeks after it"), ("form", "three days after it"), ("photo", "1 h 30 after it"), ("copy", "")]),
+            ("fr", [("letter", "deux semaines après elle"), ("form", "trois jours après elle"), ("photo", "1 h 30 après elle"), ("copy", "")]),
         ] {
             let tr = Translator::new(language);
             let everything = Filter::default();
@@ -1998,6 +2114,84 @@ mod tests {
         let cx = Context { filter: &Filter::default(), offices: Offices::always(), tasks: &tasks, plan: &plan, today, tr: &Translator::new("en"), projects: &[], spent: &BTreeMap::new(), stopped: &BTreeMap::new(), outings: &BTreeMap::new() };
         assert_eq!(gap_words(&cx, crate::tasks::Gap::minutes(1440)), "a day after it");
         assert_eq!(gap_words(&cx, crate::tasks::Gap::months(2)), "two months after it");
+        assert_eq!(gap_words(&cx, crate::tasks::Gap::minutes(120)), "two hours after it");
+        // Its longest time and its end, in the same words (TODO 15at.1); none said, as before.
+        use crate::tasks::GapEnd;
+        assert_eq!(gap_words(&cx, crate::tasks::Gap::minutes(30).bounded(45, GapEnd::Ring)), "30 min after it, at most 45 min, rings at the end");
+        assert_eq!(gap_words(&cx, crate::tasks::Gap::minutes(1440).bounded(3 * 1440, GapEnd::Quiet)), "a day after it, at most 3 days, says nothing at the end");
+        assert_eq!(gap_words(&cx, crate::tasks::Gap::minutes(0).bounded(120, GapEnd::Tell)), "at most 2 h");
+        let fr = Translator::new("fr");
+        let cx = Context { tr: &fr, offices: Offices::always(), ..cx };
+        assert_eq!(gap_words(&cx, crate::tasks::Gap::minutes(30).bounded(45, GapEnd::Ring)), "30 min après elle, au plus 45 min, sonne à la fin");
+    }
+
+    /// The card's two pills read today (TODO 15g): a task that comes back
+    /// says today's turn's meaning and version, nothing from another day's;
+    /// a task done once, its own meaning.
+    #[test]
+    fn the_pills_read_today_s_turn() {
+        use crate::tasks::Meaning;
+        let today: Date = "2026-12-15".parse().unwrap();
+        let comes_back = Task { repeat: "weekly".into(), estimate: 20, estimate_long: 45, meaning: Meaning::Chore, meaning_on: Some((today, Meaning::Care)), ..task("shower", "Shower") };
+        let yesterday = Task { meaning_on: Some(("2026-12-14".parse().unwrap(), Meaning::Care)), long_on: Some(("2026-12-14".parse().unwrap(), true)), ..comes_back.clone() };
+        let once = Task { meaning: Meaning::Chore, ..task("once", "Clean the oven") };
+        let tasks = vec![comes_back, yesterday.clone(), once];
+        let plan = plan(&tasks, today, &Settings::default(), &BTreeMap::new(), &BTreeSet::new());
+        let tr = Translator::new("en");
+        let cx = Context { filter: &Filter::default(), offices: Offices::always(), tasks: &tasks, plan: &plan, today, tr: &tr, projects: &[], spent: &BTreeMap::new(), stopped: &BTreeMap::new(), outings: &BTreeMap::new() };
+        let said = |t: &Task| {
+            let view = detail(&cx, t, &[], &[]);
+            (view.meaning_now, view.long_now)
+        };
+        assert_eq!(said(&tasks[0]), ("care".to_string(), true), "self-care today: the long version");
+        assert_eq!(said(&yesterday), (String::new(), false), "yesterday's turn says nothing of today's");
+        assert_eq!(said(&tasks[2]), ("chore".to_string(), false));
+    }
+
+    /// A wait counted to the minute (TODO 15ad) says its hour on the card
+    /// while it runs: « Attend jusqu'à 09:30 ».
+    #[test]
+    fn a_wait_of_minutes_says_its_hour() {
+        let zone = crate::zone::current();
+        let today: Date = "2026-10-05".parse().unwrap();
+        let at = |hm: &str| today.to_datetime(hm.parse::<jiff::civil::Time>().unwrap()).to_zoned(zone.clone()).unwrap().timestamp().as_second();
+        let fold = Task { status: Status::Completed, completed: Some(at("09:00")), ..task("fold", "First fold") };
+        let mut next = task("next", "Second fold");
+        next.relations.push(Relation { kind: "DEPENDS-ON".into(), uid: "fold".into(), gap: 30, months: 0, ..Default::default() });
+        let tasks = vec![fold, next];
+        let plan = plan(&tasks, today, &Settings { now: Some(at("09:10")), ..Settings::default() }, &BTreeMap::new(), &BTreeSet::new());
+        for (language, said) in [("en", "Waits until 09:30"), ("fr", "Attend jusqu’à 09:30")] {
+            let tr = Translator::new(language);
+            let everything = Filter::default();
+            let cx = Context { filter: &everything, offices: Offices::always(), tasks: &tasks, plan: &plan, today, tr: &tr, projects: &[], spent: &BTreeMap::new(), stopped: &BTreeMap::new(), outings: &BTreeMap::new() };
+            assert_eq!(card(&cx, &tasks[1]).waits, said, "{language}");
+        }
+    }
+
+    /// A task that waits for one given up for good says so on its card
+    /// (« Attend Lancer la lessive, abandonnée », TODO 15m), and its details
+    /// name that one, for « Give up too » and « No longer needs it »; one
+    /// set aside by its appointment is not given up.
+    #[test]
+    fn a_wait_for_a_task_given_up_says_so() {
+        let today: Date = "2026-03-02".parse().unwrap();
+        let wash = Task { status: Status::Cancelled, repeat: "daily".into(), ..task("wash", "Run the washing machine") };
+        let mut hang = task("hang", "Hang the laundry");
+        hang.relations.push(Relation { kind: "DEPENDS-ON".into(), uid: "wash".into(), gap: 0, months: 0, ..Default::default() });
+        let aside = Task { status: Status::Cancelled, set_aside: "visit".into(), ..task("aside", "Find the card") };
+        let mut call = task("call", "Call the clinic");
+        call.relations.push(Relation { kind: "DEPENDS-ON".into(), uid: "aside".into(), gap: 0, months: 0, ..Default::default() });
+        let tasks = vec![wash, hang, aside, call];
+        let plan = plan(&tasks, today, &Settings::default(), &BTreeMap::new(), &BTreeSet::new());
+        for (language, said) in [("en", "Waits for: Run the washing machine, given up"), ("fr", "Attend\u{202f}: Run the washing machine, abandonnée")] {
+            let tr = Translator::new(language);
+            let everything = Filter::default();
+            let cx = Context { filter: &everything, offices: Offices::always(), tasks: &tasks, plan: &plan, today, tr: &tr, projects: &[], spent: &BTreeMap::new(), stopped: &BTreeMap::new(), outings: &BTreeMap::new() };
+            let view = detail(&cx, &tasks[1], &[], &[]);
+            assert_eq!(view.card.waits, said, "{language}");
+            assert_eq!(view.given_up, ["wash"]);
+            assert!(detail(&cx, &tasks[3], &[], &[]).given_up.is_empty(), "set aside by its appointment: not given up");
+        }
     }
 
     /// Not negotiable on Now (docs/tasks.md, "Not negotiable"): on a foggy day,
@@ -2009,7 +2203,7 @@ mod tests {
     fn what_cannot_wait_comes_first_on_now() {
         let today: Date = "2026-10-05".parse().unwrap();
         let step = |uid: &str, title: &str, place: i64, minutes: u32| Task {
-            relations: vec![Relation { kind: "PARENT".into(), uid: "leave".into(), gap: 0, months: 0 }],
+            relations: vec![Relation { kind: "PARENT".into(), uid: "leave".into(), gap: 0, months: 0, ..Default::default() }],
             sort_order: Some(place),
             estimate: minutes,
             demands: crate::demands::Demands { cognitive: Some(8), ..crate::demands::Demands::default() },
@@ -2054,4 +2248,84 @@ mod tests {
         let view = now(&cx, Weather::Fog, &BTreeSet::new());
         assert_eq!((view.firm_note.as_str(), view.now.as_ref().map(|c| c.title.as_str())), ("", Some("Water the plant")));
     }
+
+    /// Regression (review of light-cards, 3): Now proposed again at once a step put back
+    /// "Not now" when its sibling was free, and on a fog day a task not negotiable today
+    /// whatever its "later". It is now proposed after the others, by name.
+    #[test]
+    fn now_proposes_a_step_put_back_after_the_others() {
+        let today: Date = "2026-10-05".parse().unwrap();
+        let mut socks = task("socks", "Socks");
+        socks.relations.push(Relation { kind: "PARENT".into(), uid: "case".into(), gap: 0, months: 0, ..Default::default() });
+        let mut shirts = task("shirts", "Shirts");
+        shirts.relations.push(Relation { kind: "PARENT".into(), uid: "case".into(), gap: 0, months: 0, ..Default::default() });
+        let tasks = vec![task("case", "Pack the case"), socks, shirts];
+        let later = Settings { later: ["socks".to_string()].into(), ..Settings::default() };
+        let planned = plan(&tasks, today, &later, &BTreeMap::new(), &BTreeSet::new());
+        let tr = Translator::new("en");
+        let everything = Filter::default();
+        let cx = Context { filter: &everything, offices: Offices::always(), tasks: &tasks, plan: &planned, today, tr: &tr, projects: &[], spent: &BTreeMap::new(), stopped: &BTreeMap::new(), outings: &BTreeMap::new() };
+        for weather in [Weather::Clear, Weather::Fog] {
+            assert_eq!(now(&cx, weather, &BTreeSet::new()).now.map(|c| c.uid).as_deref(), Some("shirts"), "{weather:?}");
+        }
+    }
+
+    /// The time spent after a card's title (the light cards, 15 December
+    /// 2026): every session of a task done once, its steps' added; on a task
+    /// that comes back, today's turn alone (TODO 15k); nothing spent, no
+    /// label; hours said as hours; and in French.
+    #[test]
+    fn the_time_spent_after_the_title() {
+        use crate::timelog::Session;
+        let today: Date = "2026-10-05".parse().unwrap();
+        let at = |when: &str| when.parse::<Timestamp>().unwrap().as_second();
+        let mut once = task("valise", "Pack the case");
+        let mut step = task("socks", "Socks");
+        step.relations.push(Relation { kind: "PARENT".into(), uid: "valise".into(), gap: 0, months: 0, ..Default::default() });
+        let mut makeup = task("makeup", "Makeup");
+        makeup.repeat = "daily".into();
+        let idle = task("idle", "Polish the shoes");
+        once.estimate = 45;
+        let tasks = vec![once.clone(), step.clone(), makeup.clone(), idle.clone()];
+        let plan = plan(&tasks, today, &Settings::default(), &BTreeMap::new(), &BTreeSet::new());
+        let sessions = vec![
+            Session { task: "valise".into(), start: at("2026-10-04T09:00:00Z"), minutes: 5, ..Session::default() },
+            Session { task: "socks".into(), start: at("2026-10-05T09:00:00Z"), minutes: 7, ..Session::default() },
+            Session { task: "makeup".into(), start: at("2026-10-04T08:00:00Z"), minutes: 20, ..Session::default() },
+            Session { task: "makeup".into(), start: at("2026-10-05T08:00:00Z"), minutes: 8, ..Session::default() },
+        ];
+        let offices = Offices { now: Some("2026-10-05T12:00:00+00:00[UTC]".parse().unwrap()), ..Offices::always() };
+        let everything = Filter::default();
+        for (language, spent, today_only, long) in [("en", "12 min spent", "8 min today", "1 h 05 spent"), ("fr", "12 min passées", "8 min aujourd’hui", "1 h 05 passées")] {
+            let tr = Translator::new(language);
+            let cx = Context { filter: &everything, offices: offices.clone(), tasks: &tasks, plan: &plan, today, tr: &tr, projects: &[], spent: &BTreeMap::new(), stopped: &BTreeMap::new(), outings: &BTreeMap::new() };
+            assert_eq!(spent_said(&cx, &once, &[&step], &sessions), spent, "every session, its step's added");
+            assert_eq!(spent_said(&cx, &makeup, &[], &sessions), today_only, "a task that comes back: today's turn alone");
+            assert_eq!(spent_said(&cx, &idle, &[], &sessions), "", "nothing spent: no label");
+            let hour = [Session { task: "idle".into(), start: at("2026-10-05T09:00:00Z"), minutes: 65, ..Session::default() }];
+            assert_eq!(spent_said(&cx, &idle, &[], &hour), long);
+            assert_eq!(detail(&cx, &once, &sessions, &[]).spent_said, spent, "its card's view says it");
+            // What Put off… reads of a task on Now and on its card: not negotiable, and coming back.
+            let firm = Task { non_negotiable: true, ..once.clone() };
+            assert_eq!((card(&cx, &firm).non_negotiable, card(&cx, &firm).repeats), (true, false));
+            assert_eq!((card(&cx, &makeup).non_negotiable, card(&cx, &makeup).repeats), (false, true));
+            assert_eq!((card(&cx, &once).open_steps, card(&cx, &idle).open_steps), (1, 0), "its open steps, which Give up takes along");
+        }
+    }
+
+    /// The person filter (decided on 15 December 2026): « Me » by
+    /// default shows yours alone; « Everyone » every task; a person theirs.
+    #[test]
+    fn the_person_filter_is_yours_by_default_and_everyone_on_choice() {
+        let alex = crate::tasks::Assignee { name: "Alex".into(), address: "alex@example.org".into(), contact: String::new() };
+        let mine = Task { uid: "mine".into(), ..Task::default() };
+        let theirs = Task { uid: "theirs".into(), for_others: true, not_yours: true, assigned_to: vec![alex.clone()], ..Task::default() };
+        let nobodys = Task { uid: "nobodys".into(), not_yours: true, ..Task::default() };
+        let shown = |f: &Filter| [&mine, &theirs, &nobodys].iter().filter(|t| f.wants(t)).map(|t| t.uid.clone()).collect::<Vec<_>>();
+        assert_eq!(shown(&Filter::default()), ["mine"]);
+        assert_eq!(shown(&Filter { assignee: ANYONE.into(), ..Filter::default() }), ["mine", "theirs", "nobodys"]);
+        assert_eq!(shown(&Filter { assignee: "alex@example.org".into(), ..Filter::default() }), ["theirs"]);
+        assert!(!Filter { assignee: ANYONE.into(), ..Filter::default() }.is_empty(), "everyone is a filter set");
+    }
+
 }

@@ -50,6 +50,8 @@ ColumnLayout {
     signal check(int line, string state)
     // An item made a step ("step") or a task ("task"), by its line.
     signal convert(int line, string to)
+    // A double tap on the words, outside a box or a link (a card writes its notes then: CardNotes.qml).
+    signal plainDoubleTap
 
     spacing: 4
 
@@ -138,6 +140,13 @@ ColumnLayout {
             // A touch has no buttons: on a touch screen, the long press below.
             acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
             onTapped: eventPoint => notes.boxMenu(words.linkAt(eventPoint.position.x, eventPoint.position.y))
+        }
+        // A double tap outside a box or a link: said, for a card that writes its notes in place.
+        TapHandler {
+            onDoubleTapped: eventPoint => {
+                if (words.linkAt(eventPoint.position.x, eventPoint.position.y) === "")
+                    notes.plainDoubleTap()
+            }
         }
         TapHandler {
             id: boxHold
