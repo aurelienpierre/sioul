@@ -1,0 +1,237 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright © 2026 Aurélien Pierre
+
+//! What a full view's head shows, kept on this device (`view-display.toml`
+//! in the state folder): its states, its domains, its categories, its
+//! project, the sources switched off, its own filter, its sort and the
+//! sort's direction, one table per view (docs/qt-quick.md, rule 14, "What a
+//! view keeps"). One shape for every view; a view uses the fields it has.
+//!
+//! A full list never follows the hours by itself (docs/areas.md): `areas`
+//! is every domain until you tick others, and stays as you left it at any
+//! hour. "Selon vos heures" ticked (`hours`) gives the choice back to the
+//! hours. Nothing here expires.
+//!
+//! Never shared with other devices: screens and habits differ. Read and
+//! set field by field for agents (the standing rule of 12 December 2026:
+//! every field through MCP; `view_display` in the MCP tools). The window
+//! writes one view at a time, under the file's lock, the others kept as
+//! they are on disk: what an agent set for another view stays.
+
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+
+/// The full views that keep a display, by the name the file gives them.
+pub const VIEWS: &[&str] = &["mail", "tasks", "agenda", "projects", "time", "movements", "invoices", "supplies", "letters", "bookmarks", "notes", "papers", "texts", "contacts"];
+
+/// The fields of a view's display, as the file and the agents name them.
+pub const FIELDS: &[&str] = &["states", "areas", "hours", "categories", "project", "sources_off", "own", "sort", "reverse"];
+
+/// The three domains, as `areas` names them.
+pub const AREAS: &[&str] = &["work", "admin", "leisure"];
+
+/// What one view's head shows. Every field empty or off is the view's usual state.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
+pub struct Display {
+    /// The states ticked, by the type's own words ("todo", "open"…); none: the view's usual states.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub states: Option<Vec<String>>,
+    /// The domains ticked; none: every domain.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub areas: Option<Vec<String>>,
+    /// "Selon vos heures" ticked: the domains as the hours say, not `areas`.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub hours: bool,
+    /// The categories ticked, by id ("none" for what has no category); empty: every one.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub categories: Vec<String>,
+    /// One project, by id; empty: every project.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub project: String,
+    /// The sources switched off (addresses, agendas, lists, address books, accounts), by id.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sources_off: Vec<String>,
+    /// The view's own filter (the person in Papers, the client in Invoices…); empty: none.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub own: String,
+    /// The order, by the view's own words ("date", "created"…); empty: the view's usual.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub sort: String,
+    /// The order reversed.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub reverse: bool,
+}
+
+/// The file, in Sioul's state folder.
+pub fn path() -> PathBuf {
+    crate::config::state_dir().join("view-display.toml")
+}
+
+/// Every view's display as the file at `path` says it; a view it does not
+/// name, or a file that does not read, is the usual state.
+pub fn read_in(path: &Path) -> BTreeMap<String, Display> {
+    crate::files::read_to_string(path).ok().and_then(|t| toml::from_str(&t).ok()).unwrap_or_default()
+}
+
+/// One view's display, as the file at `path` says it.
+pub fn of(path: &Path, view: &str) -> Display {
+    read_in(path).remove(view).unwrap_or_default()
+}
+
+fn known(view: &str) -> Result<(), String> {
+    if VIEWS.contains(&view) { Ok(()) } else { Err(format!("“{view}” is none of the views that keep a display: {}.", VIEWS.join(", "))) }
+}
+
+/// One view's display written into the file at `path`, under its lock, the
+/// other views kept as the file holds them; whether it changed. A view the
+/// list does not know is refused, and nothing is written.
+pub fn set_in(path: &Path, view: &str, display: &Display) -> Result<bool, String> {
+    known(view)?;
+    crate::filelock::with_lock(path, || -> Result<bool, String> {
+        let text = crate::files::read_to_string(path).unwrap_or_default();
+        let mut all: BTreeMap<String, Display> = toml::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?;
+        let before = all.get(view).cloned().unwrap_or_default();
+        if before == *display {
+            return Ok(false);
+        }
+        if *display == Display::default() {
+            all.remove(view);
+        } else {
+            all.insert(view.to_string(), display.clone());
+        }
+        let written = toml::to_string(&all).map_err(|e| e.to_string())?;
+        if let Some(dir) = path.parent() {
+            crate::files::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+        }
+        crate::filelock::replace(path, written.as_bytes()).map_err(|e| format!("{}: {e}", path.display()))?;
+        Ok(true)
+    })
+}
+
+/// A list as an agent writes it: words between commas, blanks dropped.
+fn list(value: &str) -> Vec<String> {
+    value.split(',').map(str::trim).filter(|w| !w.is_empty()).map(str::to_string).collect()
+}
+
+fn yes_or_no(field: &str, value: &str) -> Result<bool, String> {
+    match value.trim() {
+        "yes" | "true" | "on" => Ok(true),
+        "no" | "false" | "off" | "" => Ok(false),
+        other => Err(format!("“{field}” is yes or no; not “{other}”.")),
+    }
+}
+
+/// One field of a view's display as an agent gives it, as text: lists
+/// between commas; `areas` "all" (or nothing) for every domain; `states`
+/// nothing for the view's usual states; `hours` and `reverse` yes or no.
+pub fn with_field(mut display: Display, field: &str, value: &str) -> Result<Display, String> {
+    match field {
+        "states" => display.states = if value.trim().is_empty() { None } else { Some(list(value)) },
+        "areas" => {
+            let areas = list(value);
+            if areas.is_empty() || (areas.len() == 1 && areas[0] == "all") {
+                display.areas = None;
+            } else {
+                if let Some(wrong) = areas.iter().find(|a| !AREAS.contains(&a.as_str())) {
+                    return Err(format!("“{wrong}” is no domain: {} (or all).", AREAS.join(", ")));
+                }
+                display.areas = Some(AREAS.iter().filter(|a| areas.iter().any(|b| b == *a)).map(|a| (*a).to_string()).collect());
+            }
+        }
+        "hours" => display.hours = yes_or_no(field, value)?,
+        "categories" => display.categories = list(value),
+        "project" => display.project = value.trim().to_string(),
+        "sources_off" => display.sources_off = list(value),
+        "own" => display.own = value.trim().to_string(),
+        "sort" => display.sort = value.trim().to_string(),
+        "reverse" => display.reverse = yes_or_no(field, value)?,
+        other => return Err(format!("“{other}” is none of a view's display fields: {}.", FIELDS.join(", "))),
+    }
+    Ok(display)
+}
+
+/// One field of one view set in the file at `path`; whether it changed.
+pub fn set_field_in(path: &Path, view: &str, field: &str, value: &str) -> Result<bool, String> {
+    known(view)?;
+    let display = with_field(of(path, view), field, value)?;
+    set_in(path, view, &display)
+}
+
+/// A field said as text, the way an agent writes it back (`with_field`).
+pub fn field_text(display: &Display, field: &str) -> String {
+    match field {
+        "states" => display.states.as_ref().map(|s| s.join(",")).unwrap_or_default(),
+        "areas" => display.areas.as_ref().map(|s| s.join(",")).unwrap_or_else(|| "all".to_string()),
+        "hours" => if display.hours { "yes" } else { "no" }.to_string(),
+        "categories" => display.categories.join(","),
+        "project" => display.project.clone(),
+        "sources_off" => display.sources_off.join(","),
+        "own" => display.own.clone(),
+        "sort" => display.sort.clone(),
+        "reverse" => if display.reverse { "yes" } else { "no" }.to_string(),
+        _ => String::new(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn scratch(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("sioul-viewdisplay-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        dir
+    }
+
+    /// Nothing kept is the usual state: every domain, no hours; a view
+    /// written, then another, the first kept; the usual state written
+    /// again leaves the file without that view.
+    #[test]
+    fn each_view_keeps_its_own_display_and_the_others_stay() {
+        let dir = scratch("views");
+        let file = dir.join("view-display.toml");
+        assert_eq!(of(&file, "mail"), Display::default());
+        assert_eq!(of(&file, "mail").areas, None, "every domain until you tick others");
+        let mail = Display { areas: Some(vec!["work".into(), "leisure".into()]), sort: "conversation".into(), ..Display::default() };
+        assert_eq!(set_in(&file, "mail", &mail), Ok(true));
+        assert_eq!(set_in(&file, "mail", &mail), Ok(false), "the same again changes nothing");
+        let projects = Display { states: Some(vec!["open".into(), "closed".into()]), ..Display::default() };
+        assert_eq!(set_in(&file, "projects", &projects), Ok(true));
+        assert_eq!(of(&file, "mail"), mail);
+        assert_eq!(of(&file, "projects"), projects);
+        assert_eq!(set_in(&file, "mail", &Display::default()), Ok(true));
+        assert!(!std::fs::read_to_string(&file).unwrap().contains("[mail]"));
+        assert!(set_in(&file, "kitchen", &mail).is_err(), "an unknown view is refused");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// Each field as an agent writes it, read back as it wrote it; a wrong
+    /// domain, field or yes-or-no refused with nothing written.
+    #[test]
+    fn every_field_is_set_and_read_as_text() {
+        let dir = scratch("fields");
+        let file = dir.join("view-display.toml");
+        for (field, value) in [("states", "todo,doing"), ("areas", "work,admin"), ("hours", "yes"), ("categories", "home,none"), ("project", "garden"), ("sources_off", "a/b,c/d"), ("own", "me"), ("sort", "created"), ("reverse", "yes")] {
+            assert_eq!(set_field_in(&file, "tasks", field, value), Ok(true), "{field}");
+            assert_eq!(field_text(&of(&file, "tasks"), field), value, "{field}");
+        }
+        assert_eq!(set_field_in(&file, "tasks", "areas", "leisure, work"), Ok(true));
+        assert_eq!(of(&file, "tasks").areas, Some(vec!["work".to_string(), "leisure".to_string()]), "in the domains' order");
+        assert_eq!(set_field_in(&file, "tasks", "areas", "all"), Ok(true));
+        assert_eq!(of(&file, "tasks").areas, None);
+        let before = std::fs::read_to_string(&file).unwrap();
+        assert!(set_field_in(&file, "tasks", "areas", "garden").is_err());
+        assert!(set_field_in(&file, "tasks", "colour", "red").is_err());
+        assert!(set_field_in(&file, "tasks", "reverse", "maybe").is_err());
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), before, "nothing written on a refusal");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// Kept choices never depend on the hour: the file holds no time.
+    #[test]
+    fn a_display_holds_no_time_and_never_expires() {
+        let text = toml::to_string(&BTreeMap::from([("mail".to_string(), Display { areas: Some(vec!["work".into()]), ..Display::default() })])).unwrap();
+        assert!(!text.contains("until") && !text.contains("expires"), "{text}");
+    }
+}

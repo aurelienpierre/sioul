@@ -9574,6 +9574,7 @@ agent-agenda-show-changed = { $value ->
         [on] An AI agent turned on “{ $choice }” in the agenda's Filters on this device.
        *[off] An AI agent turned off “{ $choice }” in the agenda's Filters on this device.
     }
+agent-view-display-changed = An AI agent set “{ $field }” of the view “{ $view }” to { $value } on this device.
 agent-device-changed = An AI agent set “{ $field }” of the device “{ $device }” to { $value }.
 agent-hours-set = An AI agent set your { $kind ->
         [admin] admin hours

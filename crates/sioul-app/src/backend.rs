@@ -2325,6 +2325,22 @@ pub mod qobject {
         #[qinvokable]
         fn set_view_text(self: Pin<&mut Sioul>, name: &QString, value: &QString);
 
+        /// What a full view's head shows on this device (`viewdisplay`,
+        /// viewdisplays.rs), as JSON with every field; the view's usual state
+        /// until the file is read (`reload_view_displays`).
+        #[qinvokable]
+        fn view_display(self: &Sioul, view: &QString) -> QString;
+
+        /// A full view's head changed (its filters, its sort): held at once,
+        /// written off the window's thread.
+        #[qinvokable]
+        fn set_view_display(self: Pin<&mut Sioul>, view: &QString, display: &QString);
+
+        /// Every view's display read again, off the window's thread (an agent
+        /// may have set one); `view_displays_changed` once read.
+        #[qinvokable]
+        fn reload_view_displays(self: Pin<&mut Sioul>);
+
 
         /// A movement added by hand, once or recurring (JSON); returns what went wrong, else "".
         #[qinvokable]
@@ -4095,6 +4111,10 @@ pub mod qobject {
         #[qsignal]
         fn topics_changed(self: Pin<&mut Sioul>);
 
+        /// What the full views' heads show was read again (viewdisplays.rs).
+        #[qsignal]
+        fn view_displays_changed(self: Pin<&mut Sioul>);
+
         /// What an agenda is changed (its role, its person, its area; your
         /// availability's share; a calendar made, renamed or removed): Agenda ⚙
         /// and a person's page read it again.
@@ -4631,6 +4651,8 @@ pub(crate) struct Shared {
     /// When the plan was last made again on the clock (Unix seconds), and for which day.
     pub(crate) planned_at: std::sync::atomic::AtomicI64,
     pub(crate) planned_day: std::sync::atomic::AtomicI64,
+    /// What the full views' heads show, held for the window (viewdisplays.rs).
+    pub(crate) view_displays: crate::viewdisplays::Displays,
     /// One computation at a time for each set of pages (`coalesced`).
     views_job: Job,
     pub(crate) mail_job: Job,
@@ -10267,6 +10289,18 @@ impl qobject::Sioul {
 
     fn set_view_text(self: Pin<&mut Self>, name: &QString, value: &QString) {
         work::set_view_text(&self.shared(), &name.to_string(), &value.to_string());
+    }
+
+    fn view_display(&self, view: &QString) -> QString {
+        QString::from(&crate::viewdisplays::shown(&self.shared(), &view.to_string()))
+    }
+
+    fn set_view_display(self: Pin<&mut Self>, view: &QString, display: &QString) {
+        crate::viewdisplays::keep(&self.qt_thread(), &self.shared(), &view.to_string(), &display.to_string());
+    }
+
+    fn reload_view_displays(self: Pin<&mut Self>) {
+        crate::viewdisplays::reload(&self.qt_thread(), &self.shared());
     }
 
     fn add_movement(mut self: Pin<&mut Self>, edit: &QString) -> QString {

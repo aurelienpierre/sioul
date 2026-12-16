@@ -9638,6 +9638,7 @@ agent-agenda-show-changed = { $value ->
         [on] Un agent d’IA a coché « { $choice } » dans les Filtres de l’agenda sur cet appareil.
        *[off] Un agent d’IA a décoché « { $choice } » dans les Filtres de l’agenda sur cet appareil.
     }
+agent-view-display-changed = Un agent d’IA a réglé « { $field } » de la vue « { $view } » sur { $value }, sur cet appareil.
 agent-device-changed = Un agent d’IA a réglé « { $field } » de l’appareil « { $device } » sur { $value }.
 agent-hours-set = Un agent d’IA a réglé vos { $kind ->
         [admin] heures pour vos démarches

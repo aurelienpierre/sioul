@@ -1200,6 +1200,26 @@ pub const TOOLS: &[Tool] = &[
         run: super::settings::devices,
     },
     Tool {
+        name: "view_display",
+        title: "What a view's head shows",
+        description: "Lists, for each full view of Sioul's window on this computer (mail, tasks, agenda, projects, time, movements, invoices, supplies, letters, bookmarks, notes, papers, texts, contacts), what its head shows: the states ticked, the domains (all, or some; `hours` yes when they follow the person's hours), the categories, the project, the sources switched off, the view's own filter, the sort and whether it is reversed; or sets one field of one view, as the drop-downs of that view's head do. Kept on this computer only, never shared; nothing expires. A change is said in Sioul's window with Undo. Only when the person asked for it; say the change first.",
+        writes: true,
+        idempotent: true,
+        open_world: false,
+        schema: || {
+            object(
+                json!({
+                    "action": { "type": "string", "enum": ["list", "set"], "description": "List every view's display, or set one field of one." },
+                    "view": { "type": "string", "enum": sioul_core::viewdisplay::VIEWS, "description": "For set: the view." },
+                    "field": { "type": "string", "enum": sioul_core::viewdisplay::FIELDS, "description": "For set: states, areas, categories and sources_off are lists between commas (areas: work, admin, leisure, or all); hours and reverse are yes or no; project, own and sort one word." },
+                    "value": { "type": "string", "description": "For set: the field's value as text; empty: back to the view's usual state for that field." }
+                }),
+                &["action"],
+            )
+        },
+        run: super::settings::view_display,
+    },
+    Tool {
         name: "edit_rule",
         title: "Add or edit a rule",
         description: "Adds or changes one automation rule of the agent's own, or turns one off; it changes the rules store. Read sioul:rules/catalogue.json and list_rules first. `action` is add, edit, set_on or set_stays. Add needs `rule`; edit needs `id` and `rule`; set_on needs `id` and `on` (false only, for a rule an agent wrote; for one of Sioul's own presets, `preset:<id>` as list_rules gives it, true or false when the person asks: only a preset the rules' engine runs, never one that sends mail turned on, written as the Rules page's switch writes it); set_stays needs `stays` and either `budget` or `id`: a budget's mail rules still in the budgets' file (list_rules' in_budgets_file), all of them or the one of that id, kept there (true: never made rules by themselves) or let become rules at the next fetch (false), their lines proposed as before either way. A rule is one when/then JSON object: when.type and when.event, optional when.match (all or any), and when.if conditions; then.type, then.action, and then.with parameters. Parameter values are fixed JSON values or {\"from\":\"subject\"}. A rule an agent writes is saved off, marked as an agent's; the person turns it on in Sioul's Rules page after its preview. It must hold to projects open to agents with a condition \"project is …\" joined to every other one (match all), name only open projects, and never change what reaches the person (mail marked, moved or hidden, calls, do-not-disturb, pauses); at every run Sioul checks it again, and a project closed since stops it. An agent never turns a rule on, and never edits or turns off a rule the person wrote. The person must ask for the change. Each change is said in Sioul's window with Undo.",

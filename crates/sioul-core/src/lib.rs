@@ -428,6 +428,7 @@ pub mod unsubscribe;
 pub mod vacations;
 pub mod vdir;
 pub mod view;
+pub mod viewdisplay;
 pub mod voicemail;
 pub mod weather;
 pub mod window;

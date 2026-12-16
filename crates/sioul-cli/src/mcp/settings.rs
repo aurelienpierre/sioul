@@ -722,6 +722,44 @@ pub(super) fn agenda_settings(s: &Session, args: &Args) -> Result<Answer, String
     Ok(Answer { text, data: json!({ "agenda": agenda.id, "field": field, "value": value, "changed": said.is_some() }) })
 }
 
+// ---------------------------------------------------------------- views' heads
+
+/// What each full view's head shows on this computer (`viewdisplay`), listed
+/// field by field, or one field of one view set, as that view's drop-downs set
+/// it. The window reads the file again as it shows a view.
+pub(super) fn view_display(s: &Session, args: &Args) -> Result<Answer, String> {
+    use sioul_core::viewdisplay;
+    let action = args.needed("action")?;
+    if !matches!(action.as_str(), "list" | "set") {
+        return Err("action is list or set.".into());
+    }
+    let path = viewdisplay::path();
+    if action == "list" {
+        let kept = viewdisplay::read_in(&path);
+        let mut lines = Vec::new();
+        let mut views = serde_json::Map::new();
+        for view in viewdisplay::VIEWS {
+            let display = kept.get(*view).cloned().unwrap_or_default();
+            let fields: serde_json::Map<String, Value> = viewdisplay::FIELDS.iter().map(|f| ((*f).to_string(), json!(viewdisplay::field_text(&display, f)))).collect();
+            if display != viewdisplay::Display::default() {
+                lines.push(format!("{view}: {}.", viewdisplay::FIELDS.iter().map(|f| (f, viewdisplay::field_text(&display, f))).filter(|(_, v)| !v.is_empty() && v != "no" && v != "all").map(|(f, v)| format!("{f} {v}")).collect::<Vec<_>>().join(", ")));
+            }
+            views.insert((*view).to_string(), Value::Object(fields));
+        }
+        if lines.is_empty() {
+            lines.push("Every view shows its usual state: every domain, at any hour.".to_string());
+        }
+        return Ok(Answer { text: lines.join("\n"), data: json!({ "views": views }) });
+    }
+    let view = args.needed("view")?;
+    let field = args.needed("field")?;
+    let value = args.line("value")?.unwrap_or_default();
+    let shown = if value.is_empty() { "its usual state".to_string() } else { value.clone() };
+    let line = s.say("agent-view-display-changed", &[("view", view.clone()), ("field", field.clone()), ("value", one_line(&shown))]);
+    let said = change_and_say(&path, || viewdisplay::set_field_in(&path, &view, &field, &value), |_| line)?;
+    Ok(Answer { text: told(said.clone()), data: json!({ "view": view, "field": field, "value": viewdisplay::field_text(&viewdisplay::of(&path, &view), &field), "changed": said.is_some() }) })
+}
+
 // ---------------------------------------------------------------- devices
 
 /// The devices as Settings ▸ Devices lists them (`device_table`), read from

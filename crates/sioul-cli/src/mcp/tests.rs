@@ -894,7 +894,7 @@ fn the_agents_texts_say_this_computer() {
     }
 }
 
-const WRITING: &[&str] = &["edit_config", "hours", "meal_now", "say_now", "agenda_settings", "devices", "edit_rule", "preview_rule", "add_task", "draft_invoice", "add_steps", "complete_task", "put_off", "add_event", "update_event", "delete_event", "update_task", "move_step", "check_item", "set_checklist", "convert_item", "delete_task", "task_to_event", "attach_to_event", "detach_from_event", "event_to_task", "add_note", "draft_reply", "draft_message", "update_message", "delete_message", "update_draft", "delete_draft", "link", "unlink", "add_paper", "update_paper", "add_letter", "update_letter", "draft_letter", "update_letter_draft", "render_letter", "add_contract", "update_contract", "add_supply", "update_supply", "supply_stock", "add_movement", "update_movement", "delete_movement", "same_movement", "set_project_state", "add_time", "update_time", "delete_time", "timer", "add_routine", "update_routine", "delete_routine", "update_reminder", "update_calendar", "add_calendar", "add_project", "update_project", "update_profile", "add_contact", "update_contact"];
+const WRITING: &[&str] = &["edit_config", "hours", "meal_now", "say_now", "agenda_settings", "devices", "view_display", "edit_rule", "preview_rule", "add_task", "draft_invoice", "add_steps", "complete_task", "put_off", "add_event", "update_event", "delete_event", "update_task", "move_step", "check_item", "set_checklist", "convert_item", "delete_task", "task_to_event", "attach_to_event", "detach_from_event", "event_to_task", "add_note", "draft_reply", "draft_message", "update_message", "delete_message", "update_draft", "delete_draft", "link", "unlink", "add_paper", "update_paper", "add_letter", "update_letter", "draft_letter", "update_letter_draft", "render_letter", "add_contract", "update_contract", "add_supply", "update_supply", "supply_stock", "add_movement", "update_movement", "delete_movement", "same_movement", "set_project_state", "add_time", "update_time", "delete_time", "timer", "add_routine", "update_routine", "delete_routine", "update_reminder", "update_calendar", "add_calendar", "add_project", "update_project", "update_profile", "add_contact", "update_contact"];
 /// The bookmarks', read-only, listed after the general ones.
 const BOOKMARKS: &[&str] = &["bookmarks", "read_bookmark", "search_bookmarks"];
 /// The spam filter's, listed after the others; those that write, and the one that reads your servers.
@@ -2635,6 +2635,7 @@ fn health_never_reaches_an_agent() {
         ("say_now", json!({ "action": "too_much" }), Refused),
         ("agenda_settings", json!({ "action": "list" }), Answers),
         ("devices", json!({ "action": "list" }), Answers),
+        ("view_display", json!({ "action": "list" }), Answers),
         ("list_rules", json!({}), Answers),
         ("preview_rule", json!({
             "rule": {
@@ -6724,4 +6725,34 @@ fn list_tasks_says_whose_tasks() {
     assert_eq!(shown("mailto:Alex@example.org"), ["theirs"]);
     let list = super::tools::find("list_tasks").expect("list_tasks");
     assert!((list.schema)()["properties"]["assigned"].is_object(), "the argument offered");
+}
+
+/// What a view's head shows, through MCP (the standing rule of 12 December
+/// 2026: every field): listed with every view at its usual state, each field
+/// set and read back, the same again changing nothing, a wrong view, field
+/// or value refused with nothing written.
+#[test]
+fn an_agent_reads_and_sets_what_a_view_s_head_shows() {
+    let _home = home_lock();
+    home();
+    let mut server = server();
+    let path = sioul_core::viewdisplay::path();
+    let _ = std::fs::remove_file(&path);
+    let listed = call(&mut server, "view_display", json!({ "action": "list" }));
+    assert_eq!(listed["structuredContent"]["views"]["mail"]["areas"], "all", "{listed}");
+    assert_eq!(listed["structuredContent"]["views"]["mail"]["hours"], "no", "{listed}");
+    for (field, value) in [("states", "open,closed"), ("areas", "work,leisure"), ("hours", "yes"), ("categories", "home"), ("project", "garden"), ("sources_off", "a/b"), ("own", "me"), ("sort", "created"), ("reverse", "yes")] {
+        let set = call(&mut server, "view_display", json!({ "action": "set", "view": "projects", "field": field, "value": value }));
+        assert_eq!((set["isError"].clone(), set["structuredContent"]["changed"].clone()), (json!(false), json!(true)), "{field}: {set}");
+        let listed = call(&mut server, "view_display", json!({ "action": "list" }));
+        assert_eq!(listed["structuredContent"]["views"]["projects"][field], value, "{field}: {listed}");
+    }
+    let again = call(&mut server, "view_display", json!({ "action": "set", "view": "projects", "field": "sort", "value": "created" }));
+    assert_eq!(again["structuredContent"]["changed"], false, "{again}");
+    for arguments in [json!({ "action": "set", "view": "kitchen", "field": "sort", "value": "name" }), json!({ "action": "set", "view": "mail", "field": "colour", "value": "red" }), json!({ "action": "set", "view": "mail", "field": "areas", "value": "garden" })] {
+        let refused = call(&mut server, "view_display", arguments.clone());
+        assert_eq!(refused["isError"], true, "{arguments}: {refused}");
+    }
+    assert_eq!(sioul_core::viewdisplay::of(&path, "mail"), sioul_core::viewdisplay::Display::default(), "nothing written on a refusal");
+    let _ = std::fs::remove_file(&path);
 }
