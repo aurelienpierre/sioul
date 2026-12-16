@@ -301,7 +301,8 @@ Item {
         function test_new_opens_the_editor() {
             const tab = createTemporaryObject(tabComponent, root, { width: 900, height: 700 })
             tryVerify(() => named(tab, "invoiceRow").length === 3, 5000)
-            named(tab, "invoicesNew")[0].clicked()
+            compare(named(tab, "invoicesNew").length, 0, "no « Nouvelle facture »: « Nouveau ▸ Une facture » makes one")
+            tab.startNew()
             compare(mock.made.length, 1)
             compare(tab.draftId, "20261117-090000-abcdef")
             const editor = editorOf(tab)

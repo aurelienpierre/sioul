@@ -231,15 +231,6 @@ Item {
                     visible: !page.narrow
                     Layout.preferredWidth: 180
                 }
-                Button {
-                    Layout.preferredWidth: page.narrow ? 40 : -1
-                    text: page.sioul.text("time-note")
-                    icon.name: "chronometer-start"
-                    icon.color: page.theme.text
-                    display: page.narrow ? AbstractButton.IconOnly : AbstractButton.TextBesideIcon
-                    Accessible.name: page.sioul.text("time-note")
-                    onClicked: timeDialog.now().begin(page.project)
-                }
                 // A project's billable time, as a spreadsheet.
                 ToolButton {
                     icon.name: "document-export"

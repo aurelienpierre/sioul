@@ -248,13 +248,6 @@ Item {
             spacing: 6
 
             Button {
-                objectName: "invoicesNew"
-                text: tab.sioul.text("invoices-new")
-                icon.name: "list-add"
-                icon.color: tab.theme.text
-                onClicked: tab.startNew()
-            }
-            Button {
                 objectName: "invoicesDeclaration"
                 visible: tab.shown.declares
                 flat: true

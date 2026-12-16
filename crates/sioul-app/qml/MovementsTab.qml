@@ -241,16 +241,6 @@ Item {
                 Accessible.name: tab.sioul.text("movements-filters")
                 onClicked: filters.now().edit()
             }
-            Button {
-                objectName: "movementsNew"
-                // As wide as what it shows: the style's buttons are 100 pixels at least.
-                implicitWidth: implicitContentWidth + leftPadding + rightPadding
-                text: tab.compact ? "" : tab.sioul.text("movements-new")
-                icon.name: "list-add"
-                icon.color: tab.theme.text
-                Accessible.name: tab.sioul.text("movements-new")
-                onClicked: tab.startNew()
-            }
         }
         // The filters in use, as words, each with its ×; the hour's areas; the declaration.
         Flow {
