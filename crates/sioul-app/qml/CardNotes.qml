@@ -62,8 +62,12 @@ ColumnLayout {
     property string started: ""
     // The text as typed (the field's, kept here so that the field can come and go).
     property string text: ""
+    // The field shows the item's notes: set once they are in it (`begin`, the field made). Until
+    // then nothing typed is ever saved, so that a field that came up empty never writes over the
+    // notes (16 December 2026: a double tap opened an empty field, and its save wiped a task's).
+    property bool loaded: false
     // Something typed that the item does not hold yet.
-    readonly property bool changed: block.editing && block.text !== block.started
+    readonly property bool changed: block.editing && block.loaded && block.text !== block.started
     // Shown: the field while edited, the notes while read when there are some.
     readonly property bool shown: block.editing || block.markdown.trim() !== ""
     // Their parts, for the cards and the window's tests; the field null while read.
@@ -81,21 +85,35 @@ ColumnLayout {
     // Writing them ended (Escape, "Back to reading"): what was typed is given to save first.
     signal doneAsked
 
-    // The text given the item's notes: editing begins, or nothing was typed since.
+    // The text given the item's notes: editing begins, or nothing was typed since. The field,
+    // made by the Loader before or after this runs, is given them either way (`fill`).
     function begin() {
         block.started = block.markdown
         block.text = block.markdown
-        if (block.field !== null && block.field.text !== block.markdown)
-            block.field.text = block.markdown
+        block.fill()
     }
 
-    // What was typed, given to the card to save now: true when there was something.
+    // The field given the text, once it exists: loaded from then on.
+    function fill() {
+        const field = editor.item ? editor.item.field : null
+        if (field === null)
+            return
+        if (field.text !== block.text)
+            field.text = block.text
+        block.loaded = field.text === block.text
+    }
+
+    // What was typed, given to the card to save now: true when there was something. Never
+    // while the field did not show the notes; emptied by the person, it says so (`cleared`).
     function commit() {
         if (!block.changed)
             return false
         block.saveAsked(block.text)
         return true
     }
+
+    // The person emptied notes that had words: a clearing on purpose, which the card's save says.
+    readonly property bool cleared: block.loaded && block.text.trim() === "" && block.started.trim() !== ""
 
     // The cursor in the text, at its end (editing begun by keys).
     function focusText() {
@@ -151,7 +169,10 @@ ColumnLayout {
     }
 
     onEditingChanged: {
-        if (block.editing)
+        // The field goes with the writing; made again, it loads the notes again.
+        if (!block.editing)
+            block.loaded = false
+        else
             block.begin()
     }
     onMarkdownChanged: {
@@ -187,6 +208,24 @@ ColumnLayout {
         onPlainDoubleTap: {
             if (block.writable)
                 block.editAsked()
+        }
+    }
+    // Written in place, said in words (the word of 16 December 2026: no explicit way to edit the
+    // notes): « Modifier les notes », after them; Enter or F2 on the focused notes too.
+    Button {
+        objectName: "cardNotesEdit"
+        visible: !block.editing && block.writable && block.markdown.trim() !== ""
+        Layout.alignment: Qt.AlignRight
+        flat: true
+        icon.name: "document-edit"
+        text: block.sioul.text("card-notes-edit")
+        Accessible.name: text
+        onClicked: block.editAsked()
+    }
+    Keys.onPressed: event => {
+        if (!block.editing && block.writable && (event.key === Qt.Key_F2 || event.key === Qt.Key_Return || event.key === Qt.Key_Enter)) {
+            block.editAsked()
+            event.accepted = true
         }
     }
     // Written: made while the card is edited.
@@ -231,7 +270,14 @@ ColumnLayout {
                         document: field.textDocument
                         spacing: block.theme.readingSpacing
                     }
-                    Component.onCompleted: field.text = block.text
+                    // Its text the item's notes, whichever of this and `begin` comes first.
+                    Component.onCompleted: {
+                        if (!block.loaded)
+                            block.started = block.markdown
+                        block.text = block.loaded ? block.text : block.markdown
+                        field.text = block.text
+                        block.loaded = true
+                    }
                     onTextChanged: block.text = field.text
                     // Left (another field, another card, a click elsewhere): saved.
                     onEditingFinished: block.commit()

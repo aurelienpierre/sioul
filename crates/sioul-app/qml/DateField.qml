@@ -109,9 +109,10 @@ Item {
             // A phone's row has an hour beside it, and a date needs no more.
             Layout.preferredWidth: field.sheet ? 110 : 130
             text: field.date
-            placeholderText: "2026-10-05"
+            // Its form, never a date of its own: an example date read as one asked (16 December 2026).
+            placeholderText: field.sioul ? field.sioul.text("date-format-hint") : "YYYY-MM-DD"
             // The mask while a date is typed or held. An empty field at rest has none, and shows
-            // its example instead of the mask's bare dashes.
+            // its form instead of the mask's bare dashes.
             inputMask: text.activeFocus || /[0-9]/.test(field.date) ? "9999-99-99" : ""
             onTextEdited: {
                 // Dashes alone are no date: the field was emptied, and is typed again from its first place.

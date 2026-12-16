@@ -2454,6 +2454,12 @@ pub(crate) fn save_said(qt: &QtThread, shared: &Arc<Shared>, uid: &str, edit: &s
     // Undo (the review of the light cards, 6).
     let notes_base: Option<String> = serde_json::from_str::<serde_json::Value>(edit).ok().and_then(|v| v.get("notes_base").and_then(serde_json::Value::as_str).map(str::to_string));
     let mut notes_over = false;
+    // Notes the person emptied on purpose (`notes_cleared`, the card's field showed them, then
+    // nothing): only then are words written over by nothing (16 December 2026: a field that
+    // came up empty, its save wiped a task's notes).
+    let notes_cleared = serde_json::from_str::<serde_json::Value>(edit).ok().and_then(|v| v.get("notes_cleared").and_then(serde_json::Value::as_bool)).unwrap_or(false);
+    // The file as it was before its notes were written from the card, kept as an earlier version.
+    let mut notes_file_before: Option<String> = None;
     // Its categories all taken away from its card (« No category », `categories_undo`): said
     // with Undo, which gives them back (`categories_back`; the review of the light cards, 11).
     let categories_undo = serde_json::from_str::<serde_json::Value>(edit).ok().and_then(|v| v.get("categories_undo").and_then(serde_json::Value::as_bool)).unwrap_or(false);
@@ -2486,6 +2492,16 @@ pub(crate) fn save_said(qt: &QtThread, shared: &Arc<Shared>, uid: &str, edit: &s
                 edit.office_hours = true;
             }
             written_busy = edit.busy;
+            if notes_undo && let Some(was) = &was {
+                let (edit_notes, refusal) = guarded_notes(&was.notes, notes_base.as_deref(), &edit.notes, notes_cleared);
+                if let Some(word) = refusal {
+                    return Err(tr().text(word, None));
+                }
+                if edit_notes != edit.notes {
+                    edit.notes = edit_notes;
+                    notes_over = true;
+                }
+            }
             if notes_undo
                 && let (Some(base), Some(was)) = (&notes_base, &was)
                 && was.notes != *base
@@ -2510,9 +2526,18 @@ pub(crate) fn save_said(qt: &QtThread, shared: &Arc<Shared>, uid: &str, edit: &s
             if notes_undo && let Some(was) = &was && was.notes != edit.notes {
                 let written = tasks::task_of_text(&applied, &zone).map_or_else(|| edit.notes.clone(), |t| t.notes);
                 notes_changed = Some((was.notes.clone(), written, edit.title.clone()));
+                notes_file_before = Some(text.to_string());
             }
             Ok(applied)
         })?;
+        // Past Undo too, the notes before can be put back: the file as it was, kept among this
+        // device's earlier versions (never shared). Not kept, the save stands, said in the log.
+        if let Some(before) = notes_file_before
+            && let Ok(task) = find(shared, uid)
+            && let Err(e) = keep_earlier_version(Path::new(&task.key), &before)
+        {
+            eprintln!("sioul: the notes before could not be kept as an earlier version ({e})");
+        }
         if let Some((before, typed, title)) = notes_changed {
             let back_uid = uid.to_string();
             // Quietly: offering Undo makes nothing again (`offer_back` would make the Porch and the mailbox again).
@@ -2547,6 +2572,46 @@ pub(crate) fn save_said(qt: &QtThread, shared: &Arc<Shared>, uid: &str, edit: &s
         busy_follows(shared, uid, written_busy);
         Ok(uid.to_string())
     })
+}
+
+/// The notes a card's save writes over `was`, the file's: what was typed
+/// (`typed`), unless it would lose words the person never saw go. Emptied while
+/// the file holds words, refused unless the person emptied them (`cleared`):
+/// a field that came up empty never writes over notes. Begun from no notes
+/// (`base` empty) while the file holds some: the field never showed them
+/// (or they came meanwhile), so both are kept, the file's first; begun from
+/// notes without the file's checklist, typed without one, the file's list is
+/// kept under what was typed. Returns the
+/// notes to write and the refusal's word, if any.
+pub(crate) fn guarded_notes(was: &str, base: Option<&str>, typed: &str, cleared: bool) -> (String, Option<&'static str>) {
+    let words = |text: &str| !text.trim().is_empty();
+    if was == typed || !words(was) {
+        return (typed.to_string(), None);
+    }
+    if !words(typed) {
+        return (typed.to_string(), (!cleared).then_some("notes-kept-empty"));
+    }
+    if base.is_some_and(|base| !words(base)) && !typed.contains(was.trim()) {
+        return (format!("{}\n\n{}", was.trim_end(), typed.trim()), None);
+    }
+    // Begun from notes without the list the file holds (it came meanwhile, or was never
+    // shown): the list kept as the file has it, under what was typed.
+    let listed = |text: &str| !sioul_core::checklist::items(text).is_empty();
+    if listed(was) && !listed(typed) && base.is_some_and(|base| !listed(base)) {
+        return (sioul_core::checklist::with_free_text(was, typed), None);
+    }
+    (typed.to_string(), None)
+}
+
+/// A calendar's item as it was, kept among this device's earlier versions
+/// (`sioul_sync::history`, your calendars' items: `ACCOUNTS`), listed there by
+/// its title and put back from the window as any item set aside by its sync:
+/// a task's notes written from its card, their Undo gone (16 December 2026).
+fn keep_earlier_version(path: &Path, before: &str) -> Result<(), String> {
+    let relative = path.strip_prefix(sioul_core::config::data_dir()).map_err(|_| format!("{}: not in the data folder", path.display()))?;
+    let file = format!("data/{}", relative.components().map(|c| c.as_os_str().to_string_lossy()).collect::<Vec<_>>().join("/"));
+    let root = sioul_sync::history::root(&crate::share::memory_path());
+    sioul_sync::history::keep_bytes(&root, sioul_sync::history::ACCOUNTS, &file, before.as_bytes(), Timestamp::now().as_millisecond()).map(drop)
 }
 
 /// The order that gives a task's categories back, the Undo of « No category »
@@ -4839,6 +4904,62 @@ mod tests {
         assert_eq!(check_written(&shared, &uid, passport, "open", "Visa"), Err(tr().text("checklist-stale", None)));
         assert_eq!(std::fs::read_to_string(&file).unwrap(), written);
         let _ = std::fs::remove_dir_all(&calendar.dir);
+    }
+
+    /// Regression (16 December 2026: a double tap opened the card's notes in an
+    /// empty field, and its save wiped a task's notes): a card's save never
+    /// writes nothing over words unless the person emptied them (`cleared`);
+    /// begun from no notes while the file holds some, both are kept; saved
+    /// unchanged, its DESCRIPTION is the same to the byte; a word changed
+    /// keeps every line of the checklist; the file before is kept among the
+    /// earlier versions, to be put back once Undo is gone.
+    #[test]
+    fn a_card_s_notes_save_never_loses_the_notes() {
+        sioul_core::config::stand_ins_only();
+        let (calendar, uid, notes) = ticking_task("Notes kept", "notes-kept");
+        let file = calendar.dir.join(format!("{uid}.ics"));
+        let zone = TimeZone::system();
+        let text = std::fs::read_to_string(&file).unwrap();
+        let task = tasks::task_of_text(&text, &zone).unwrap();
+        // An empty field: refused, the notes stay; emptied on purpose: written empty.
+        assert_eq!(guarded_notes(&notes, Some(&notes), "", false), (String::new(), Some("notes-kept-empty")));
+        assert_eq!(guarded_notes(&notes, Some(&notes), "  \n", false).1, Some("notes-kept-empty"));
+        assert_eq!(guarded_notes(&notes, Some(&notes), "", true), (String::new(), None));
+        // Begun from no notes, the file's holding some: both, the file's first.
+        assert_eq!(guarded_notes(&notes, Some(""), "Call first.", false), (format!("{notes}\n\nCall first."), None));
+        // Typed over them as shown, or nothing there before: what was typed.
+        assert_eq!(guarded_notes(&notes, Some(&notes), "Call first.", false), ("Call first.".to_string(), None));
+        assert_eq!(guarded_notes("", Some(""), "Call first.", false), ("Call first.".to_string(), None));
+        // Begun from its free text alone, the list never shown: the list kept, line for line.
+        let (kept, refused) = guarded_notes(&notes, Some("Before leaving:"), "Before we leave:", false);
+        assert_eq!((kept.as_str(), refused), ("Before we leave:\n\nBefore leaving:\n- [ ] Passport\n- [ ] Tickets", None));
+        // Its list taken out by hand, from notes that showed it: as typed.
+        assert_eq!(guarded_notes(&notes, Some(&notes), "Before leaving.", false), ("Before leaving.".to_string(), None));
+        // Saved unchanged: the same DESCRIPTION, to the byte.
+        let description = |text: &str| sioul_core::lines::unfold(text).into_iter().find(|l| sioul_core::lines::name(l) == "DESCRIPTION").unwrap();
+        let same = tasks::apply(&text, &TaskEdit::of(&task), &zone, &Zoned::now()).unwrap();
+        assert_eq!(description(&same), description(&text));
+        // A word of its free text changed: every item of its list as it was.
+        let typed = notes.replace("Before leaving:", "Before we leave:");
+        let edit = TaskEdit { notes: typed.clone(), ..TaskEdit::of(&task) };
+        let written = tasks::task_of_text(&tasks::apply(&text, &edit, &zone, &Zoned::now()).unwrap(), &zone).unwrap();
+        assert_eq!(written.notes, typed);
+        let marks = |notes: &str| sioul_core::checklist::items(notes).into_iter().map(|i| (i.line, i.text, i.mark)).collect::<Vec<_>>();
+        assert_eq!(marks(&written.notes), marks(&notes));
+        // The file before, kept as an earlier version of this device.
+        keep_earlier_version(&file, &text).unwrap();
+        let root = sioul_sync::history::root(&crate::share::memory_path());
+        let name = format!("data/{}", file.strip_prefix(sioul_core::config::data_dir()).unwrap().components().map(|c| c.as_os_str().to_string_lossy()).collect::<Vec<_>>().join("/"));
+        let versions = sioul_sync::history::versions(&root, sioul_sync::history::ACCOUNTS, &name);
+        let Some(sioul_sync::history::Kept::Copy(copy)) = sioul_sync::history::version(&root, sioul_sync::history::ACCOUNTS, &name, &versions[0].stamp) else { panic!("{versions:?}") };
+        assert_eq!(std::fs::read_to_string(copy).unwrap(), text);
+        // `save_said` asks all three.
+        let source = std::fs::read_to_string(std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src").join("work.rs")).unwrap();
+        let at = source.find("pub(crate) fn save_said(").unwrap();
+        let body = source[at..].split("\n}\n").next().unwrap();
+        assert!(body.contains("\"notes_cleared\"") && body.contains("guarded_notes(") && body.contains("keep_earlier_version("), "{body}");
+        let _ = std::fs::remove_dir_all(&calendar.dir);
+        let _ = std::fs::remove_dir_all(root.join(sioul_sync::history::ACCOUNTS));
     }
 
     /// A task's notes written from its card (read and edited in place, 14

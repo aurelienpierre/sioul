@@ -95,6 +95,13 @@ SafeDialog {
 
     // A supply's card, by its id.
     function show(id) {
+        // A field being written is left first, saved to the one it was written for: never to the next one.
+        const writing = card.contentItem.Window.activeFocusItem
+        let inside = writing
+        while (inside && inside !== card.contentItem)
+            inside = inside.parent
+        if (inside && writing.editingFinished !== undefined)
+            writing.focus = false
         card.tie = ""
         card.supplyId = id
         card.historyAll = false
