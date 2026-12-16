@@ -27,7 +27,7 @@
 //!   Sioul can (`apply`), and says what stays.
 
 use crate::backend::qobject::Sioul;
-use crate::backend::{QtThread, Shared, load_config, mode_json, say, tr};
+use crate::backend::{QtThread, Shared, load_config, say, tr};
 use crate::dnd::{Ask, Report, Which};
 use cxx_qt::Threading;
 use cxx_qt_lib::QString;
@@ -519,7 +519,7 @@ pub(crate) fn toggle(mut sioul: Pin<&mut Sioul>, on: bool, minutes: i32) {
     let (qt, shared) = (sioul.qt_thread(), sioul.shared());
     crate::spawn_named("everywhere", move || {
         apply();
-        let _ = qt.queue(|mut sioul| sioul.as_mut().set_mode(QString::from(&mode_json())));
+        crate::nowkept::ask(&qt, &shared);
         crate::share::exchange(&qt, &shared);
     });
 }
@@ -635,7 +635,7 @@ pub(crate) fn choose(mut sioul: Pin<&mut Sioul>, state: &str, length: &str) {
     let (qt, shared) = (sioul.qt_thread(), sioul.shared());
     crate::spawn_named("everywhere", move || {
         apply();
-        let _ = qt.queue(|mut sioul| sioul.as_mut().set_mode(QString::from(&mode_json())));
+        crate::nowkept::ask(&qt, &shared);
         crate::backend::follow_reachable(&qt, &shared);
         crate::share::exchange(&qt, &shared);
     });
@@ -814,7 +814,7 @@ fn told() {
     let window = WINDOW.lock().ok().and_then(|window| window.clone());
     match window {
         Some((qt, shared)) => {
-            let _ = qt.queue(|mut sioul| sioul.as_mut().set_mode(QString::from(&mode_json())));
+            crate::nowkept::ask(&qt, &shared);
             crate::share::exchange(&qt, &shared);
         }
         None => crate::steps::send_now(),
@@ -1250,7 +1250,16 @@ fn change_here(verb: &str, json: &str) -> String {
         // This phone kept in step in the background, or not (its own setting).
         "background" => crate::steps::set_background(asked["on"] == true).err().unwrap_or_default(),
         // The faster fetch for codes after an unlock, or not (this phone's own setting, off unless turned on).
-        "code_fetch" => sioul_core::settings::apply(&crate::backend::config_path(), &config, "dnd.code_fetch", &sioul_core::config::SettingValue::Bool(asked["on"] == true)).err().unwrap_or_default(),
+        // Its line too, when another device (an agent) said it there: the switch is the phone's word again.
+        "code_fetch" => {
+            let path = crate::backend::config_path();
+            let on = asked["on"] == true;
+            let here = crate::notices::here_id();
+            sioul_core::settings::apply(&path, &config, "dnd.code_fetch", &sioul_core::config::SettingValue::Bool(on))
+                .and_then(|()| if config.devices.get(&here).is_some_and(|said| said.code_fetch.is_some()) { sioul_core::device_said::set_code_fetch(&path, &here, Some(on)) } else { Ok(()) })
+                .err()
+                .unwrap_or_default()
+        }
         // Starred people both ways, on every device (`stars::turn`: on a phone, Android asked first).
         "stars" => crate::stars::turn(asked["on"] == true).err().unwrap_or_default(),
         // GNOME's consent, the same one the pauses use.

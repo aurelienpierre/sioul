@@ -145,6 +145,28 @@ pub struct BroughtTasks {
     pub problem: Option<String>,
 }
 
+/// The invoices an extension brought, as last seen here: kept as external
+/// invoices in the invoices' folder, which travels with the sharing.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BroughtInvoices {
+    pub id: String,
+    pub name: String,
+    /// The external invoices of this extension kept now.
+    #[serde(default)]
+    pub kept: usize,
+    /// When they were last read and written here (seconds since 1970); 0 never.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub read: i64,
+    /// Why they were not written at the last refresh, one word ("written"
+    /// when the invoices' folder refused); none when they were.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub problem: Option<String>,
+}
+
+fn is_zero_u32(n: &u32) -> bool {
+    *n == 0
+}
+
 /// The most agendas, and the most sets of contacts, the record keeps of one extension.
 pub const MOST_KEPT: usize = 64;
 
@@ -190,11 +212,23 @@ pub struct Installed {
     /// ask, and its sign-in is still to forget while the keyring refuses.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub leaving: bool,
+    /// The invoices it brought (`reply::InvoiceSet`), as last seen here.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub invoices: Option<BroughtInvoices>,
+    /// The service's ids of its invoices whose files are still wanted
+    /// (`reply::MOST_WANTED` at most): the next refresh asks for them again.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub wanted: Vec<String>,
+    /// The refreshes in a row its replies asked for (`more`): while above
+    /// zero, it runs again a minute after its last run, `reply::MOST_MORE`
+    /// times in a row at most.
+    #[serde(default, skip_serializing_if = "is_zero_u32")]
+    pub more: u32,
 }
 
 impl Installed {
     pub fn new(offer: Offer) -> Self {
-        Self { offer, enabled: true, waiting: None, signed_in: false, last_run: 0, last_brought: 0, agendas: Vec::new(), contacts: Vec::new(), tasks: Vec::new(), problem: None, detail: String::new(), leaving: false }
+        Self { offer, enabled: true, waiting: None, signed_in: false, last_run: 0, last_brought: 0, agendas: Vec::new(), contacts: Vec::new(), tasks: Vec::new(), problem: None, detail: String::new(), leaving: false, invoices: None, wanted: Vec::new(), more: 0 }
     }
 
     /// Its last problem noted, with its detail as the card shows it
@@ -654,5 +688,21 @@ mod tests {
         forget_memo(id).unwrap();
         forget_memo(id).unwrap();
         assert_eq!(memo(id), None);
+    }
+
+    /// What an extension's invoices left on this device is kept, and read
+    /// back; a record without it (an older Sioul's) reads as none.
+    #[test]
+    fn the_invoices_brought_the_files_wanted_and_more_are_kept() {
+        let offer = crate::extensions::manifest::parse(crate::extensions::manifest::SAMPLE).unwrap().offers.remove(0);
+        let mut installed = Installed::new(offer.clone());
+        installed.invoices = Some(BroughtInvoices { id: "invoices".into(), name: "Invoices".into(), kept: 42, read: 1_795_000_000, problem: None });
+        installed.wanted = vec!["inv-1001".into()];
+        installed.more = 3;
+        let state = State { extensions: vec![installed.clone()], ..State::default() };
+        let read: State = toml::from_str(&toml::to_string(&state).unwrap()).unwrap();
+        assert_eq!(read.extensions[0], installed);
+        let bare: State = toml::from_str(&toml::to_string(&State { extensions: vec![Installed::new(offer)], ..State::default() }).unwrap()).unwrap();
+        assert_eq!((bare.extensions[0].invoices.clone(), bare.extensions[0].wanted.len(), bare.extensions[0].more), (None, 0, 0));
     }
 }

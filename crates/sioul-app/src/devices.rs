@@ -176,6 +176,8 @@ fn write(change: impl FnOnce(&mut Entry)) -> bool {
         entry.wiring = u32::from(sioul_core::wiring::declare::PHASE);
         // It has the store of cards not one person: the pairs travel once every device says so.
         entry.apart = sioul_sync::share::APART_SHARED;
+        // It has the store of tasks in the background: it travels once every device says so.
+        entry.background = sioul_sync::share::BACKGROUND_SHARED;
         // It has the store of turns that ended: they travel once every device says so.
         entry.turns = sioul_sync::share::TURNS_SHARED;
         // It reads the others' notes sealed: theirs go without their plain fields once every device says so.

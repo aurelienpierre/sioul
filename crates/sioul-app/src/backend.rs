@@ -1702,6 +1702,24 @@ pub mod qobject {
         #[qinvokable]
         fn focus_stop(self: Pin<&mut Sioul>, done: bool, note: &QString) -> QString;
 
+        /// Puts a task in the background (`uid`, "" for the task in hand),
+        /// back in `minutes` or at `at` ("10:45"), else when you want, with
+        /// where you stopped; returns what went wrong, else "".
+        #[qinvokable]
+        fn focus_background(self: Pin<&mut Sioul>, uid: &QString, minutes: i32, at: &QString, line: &QString) -> QString;
+
+        /// Takes a task back in hand from the background; returns what went wrong, else "".
+        #[qinvokable]
+        fn focus_back(self: Pin<&mut Sioul>, uid: &QString) -> QString;
+
+        /// More minutes for a task in the background before it calls you back.
+        #[qinvokable]
+        fn focus_more(self: Pin<&mut Sioul>, uid: &QString, minutes: i32);
+
+        /// What to do meanwhile, as JSON: up to three tasks that fit whole in `minutes`, light for the mind.
+        #[qinvokable]
+        fn focus_meanwhile(self: &Sioul, minutes: i32) -> QString;
+
         /// Shows the notes whose names hold the words of `query`, at once
         /// (`notesview::search`): a new question, its number in the answer.
         #[qinvokable]
@@ -3803,6 +3821,21 @@ pub mod qobject {
         #[qinvokable]
         fn invoice_shown(self: &Sioul, number: &QString) -> QString;
 
+        /// An external invoice's card (an extension's, issued at a service), by
+        /// its address: what the service says, where it stands, its ties and
+        /// conflicts, your note (`invoices::external_shown`); {"error"} when it is gone.
+        #[qinvokable]
+        fn external_invoice_shown(self: &Sioul, address: &QString) -> QString;
+
+        /// An external invoice's PDF copied where your invoices go: {"pdf"} or {"error"}.
+        #[qinvokable]
+        fn external_invoice_file(self: &Sioul, address: &QString) -> QString;
+
+        /// An act on an external invoice's card, your own fields alone (JSON
+        /// {act, value}: `invoices::external_act`), with Undo; returns what went wrong.
+        #[qinvokable]
+        fn external_invoice_act(self: Pin<&mut Sioul>, address: &QString, act: &QString) -> QString;
+
         /// "Paid…" (on a credit note, "Paid back…"): JSON {day, means,
         /// amount}, with Undo; returns what went wrong.
         #[qinvokable]
@@ -4639,6 +4672,11 @@ pub(crate) struct Shared {
     /// from the older plan beside the newer calendars (review of 3a2fbd4, later 4).
     pub(crate) replan_due: AtomicBool,
     pub(crate) health_job: Job,
+    /// What now is for, made off the window's thread and kept for it
+    /// (`nowkept`): the status line's JSON and the mode on this device; and
+    /// the job that makes it, one run for every ask meanwhile.
+    pub(crate) now_kept: crate::nowkept::Keeper,
+    pub(crate) now_job: Job,
     /// The Time page (`projects::show_time`), and what it asked last: period, day, project.
     pub(crate) time_job: Job,
     pub(crate) time_asked: Mutex<(String, String, String)>,
@@ -5211,6 +5249,15 @@ struct World {
     senders: porch::Senders,
 }
 
+/// One message judged as the Reader judges it, with the settings and who is
+/// who: what an agent's ask to leave its list is weighed with
+/// (`mail::agent_unsubscribe`); none when it is no message of an account here.
+pub(crate) fn judged_for_unsubscribe(file: &Path) -> Option<(Config, porch::Senders, Triaged)> {
+    let world = World::load();
+    let (_, triaged) = world.judge(&file.to_string_lossy())?;
+    Some((world.config, world.senders, triaged))
+}
+
 impl World {
     fn load() -> World {
         let config = load_config();
@@ -5385,10 +5432,17 @@ pub(crate) fn mode_now() -> sioul_core::quiet::Mode {
 
 /// Work time or quiet time, as the window shows it.
 pub(crate) fn mode_json() -> String {
-    let config = load_config();
     let now = sioul_core::zone::now();
+    mode_json_of(&now, &crate::hours::mode_at(&now))
+}
+
+/// `mode_json` at `now`, for `mode` as `hours::mode_at` made it then: it
+/// reads files, so never on the window's thread (`nowkept` makes it).
+pub(crate) fn mode_json_of(now: &jiff::Zoned, mode: &sioul_core::quiet::Mode) -> String {
+    let config = load_config();
+    let now = now.clone();
+    let mode = mode.clone();
     let overrides = sioul_core::quiet::Overrides::load(&sioul_core::quiet::Overrides::default_path());
-    let mode = crate::hours::mode_at(&now);
     let until = mode.until.as_ref().map(|z| sioul_core::quiet::until_text(tr(), z, &now)).unwrap_or_default();
     let mut args = sioul_core::i18n::args();
     args.set("until", until.clone());
@@ -5646,6 +5700,10 @@ fn migrate_at_start() {
     }
     // The call-back switches of Porch ⚙ ▸ Calls of before, carried once into their presets.
     if let Err(e) = config::migrate_presets(&config_path()) {
+        eprintln!("{e}");
+    }
+    // What AI agents reach on a profile from before 15 December 2026, kept as it was (rule 5).
+    if let Err(e) = config::migrate_agents_defaults(&config_path()) {
         eprintln!("{e}");
     }
 }
@@ -6910,7 +6968,8 @@ impl qobject::Sioul {
         let keyboard = crate::devicekind::keyboard_now(&self.qt_thread());
         self.as_mut().set_keyboard(keyboard);
         self.as_mut().set_tag_looks(QString::from(&tag_looks_json()));
-        self.as_mut().set_mode(QString::from(&mode_json()));
+        // What now is for, made off the window's thread and shown when made (`nowkept`).
+        crate::nowkept::ask(&self.qt_thread(), &self.shared());
         // A phone's site screen asks the window's vault for a login (sitefill.rs): a request
         // that waited for the window while Android had ended Sioul is told now.
         crate::sitefill::started(&self.qt_thread(), &self.shared());
@@ -7799,8 +7858,9 @@ impl qobject::Sioul {
     }
 
     fn tick_mail_areas(self: Pin<&mut Self>, areas: &QString) {
-        let now = sioul_core::zone::now();
-        mail::tick_mailbox_areas(&areas.to_string(), &crate::hours::mode_at(&now), now.timestamp().as_second());
+        // What now is for as kept (`nowkept`): never made on the window's thread.
+        let (areas, stamp) = (areas.to_string(), sioul_core::zone::now().timestamp().as_second());
+        crate::nowkept::with_mode(&self.shared(), move |mode| mail::tick_mailbox_areas(&areas, mode, stamp));
     }
 
     fn mail_areas_as_hours(self: Pin<&mut Self>) {
@@ -8299,9 +8359,14 @@ impl qobject::Sioul {
     }
 
     fn step_areas_as_hours(self: Pin<&mut Self>) -> QString {
-        // What now is for on this device, ticked as your word: it stays when the hours change.
-        let problem = crate::agenda::set_step_areas(Some(sioul_core::areafilter::hours_say(&crate::hours::mode_now())));
-        crate::agenda::show_agenda(&self.qt_thread(), &self.shared());
+        // What now is for on this device (as kept, `nowkept`), ticked as your word: it stays when the hours change.
+        let problem = Arc::new(Mutex::new(String::new()));
+        let (said, qt, shared) = (Arc::clone(&problem), self.qt_thread(), self.shared());
+        crate::nowkept::with_mode(&self.shared(), move |mode| {
+            *said.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = crate::agenda::set_step_areas(Some(sioul_core::areafilter::hours_say(mode)));
+            crate::agenda::show_agenda(&qt, &shared);
+        });
+        let problem = problem.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone();
         QString::from(&problem)
     }
 
@@ -8990,6 +9055,22 @@ impl qobject::Sioul {
         QString::from(&work::focus_stop(&self.qt_thread(), &self.shared(), done, &note.to_string()))
     }
 
+    fn focus_background(self: Pin<&mut Self>, uid: &QString, minutes: i32, at: &QString, line: &QString) -> QString {
+        QString::from(&work::focus_background(&self.qt_thread(), &self.shared(), &uid.to_string(), minutes, &at.to_string(), &line.to_string()))
+    }
+
+    fn focus_back(self: Pin<&mut Self>, uid: &QString) -> QString {
+        QString::from(&work::focus_back(&self.qt_thread(), &self.shared(), &uid.to_string()))
+    }
+
+    fn focus_more(self: Pin<&mut Self>, uid: &QString, minutes: i32) {
+        work::focus_more(&self.qt_thread(), &self.shared(), &uid.to_string(), minutes);
+    }
+
+    fn focus_meanwhile(&self, minutes: i32) -> QString {
+        QString::from(&work::focus_meanwhile(minutes))
+    }
+
     fn search_notes(self: Pin<&mut Self>, query: &QString) {
         crate::notesview::search(&self.qt_thread(), &self.shared(), &query.to_string());
     }
@@ -9504,9 +9585,13 @@ impl qobject::Sioul {
     }
 
     fn tick_budget_areas(self: Pin<&mut Self>, areas: &QString) {
-        let now = sioul_core::zone::now();
-        crate::payments::tick_areas(&areas.to_string(), &crate::hours::mode_at(&now), now.timestamp().as_second());
-        show(&self.qt_thread(), &self.shared());
+        // What now is for as kept (`nowkept`): never made on the window's thread.
+        let (areas, stamp) = (areas.to_string(), sioul_core::zone::now().timestamp().as_second());
+        let (qt, shared) = (self.qt_thread(), self.shared());
+        crate::nowkept::with_mode(&self.shared(), move |mode| {
+            crate::payments::tick_areas(&areas, mode, stamp);
+            show(&qt, &shared);
+        });
     }
 
     fn budget_areas_as_hours(self: Pin<&mut Self>) {
@@ -9891,7 +9976,7 @@ impl qobject::Sioul {
         QString::from(&crate::phonecard::view())
     }
 
-    fn device_say(mut self: Pin<&mut Self>, id: &QString, field: &QString, value: &QString) -> QString {
+    fn device_say(self: Pin<&mut Self>, id: &QString, field: &QString, value: &QString) -> QString {
         let (id, field) = (id.to_string(), field.to_string());
         // A phone's calls: their value before, for Undo.
         let before = field.starts_with("calls.").then(|| sioul_core::calls_line::raw(&config_path(), &id)).flatten();
@@ -9910,8 +9995,8 @@ impl qobject::Sioul {
         // shown again at once, as when the hours change (docs/areas.md, "What each device is for").
         // What a phone lets ring changes nothing shown: its calls' table is made again (`share::say_of_device_said`).
         if problem.is_empty() && field != "name" && !field.starts_with("calls.") {
-            self.as_mut().set_mode(QString::from(&mode_json()));
             let (qt, shared) = (self.qt_thread(), self.shared());
+            crate::nowkept::ask(&qt, &shared);
             show(&qt, &shared);
             work::show_work(&qt, &shared);
             mail::show_mail(&qt, &shared);
@@ -10148,6 +10233,10 @@ impl qobject::Sioul {
         if shared.agenda_job.deferred.swap(false, Ordering::SeqCst) {
             crate::agenda::show_agenda(&qt, &shared);
         }
+        // What now is for, asked while away (a change of the hours heard meanwhile).
+        if shared.now_job.deferred.swap(false, Ordering::SeqCst) {
+            crate::nowkept::ask(&qt, &shared);
+        }
         if shared.pim_job.deferred.swap(false, Ordering::SeqCst) {
             pim::show_pim(&qt, &shared);
         }
@@ -10318,6 +10407,7 @@ impl qobject::Sioul {
                     until: movement.until.clone(),
                     estimate: movement.estimate,
                     by_hand: movement.by_hand,
+                    ..budget::PresetEdit::default()
                 };
                 budget::record_preset(&path, &preset, &origin)?;
             } else {
@@ -10672,33 +10762,10 @@ impl qobject::Sioul {
         crate::letters::tick(&self.qt_thread(), &self.shared());
         // The weather follows the hours; fetched again when half an hour old.
         update_weather(&self.qt_thread(), &self.shared());
-        let line = mode_json();
-        // The budgets' filter follows the hours too: another time that leaves the quiet as it was
-        // (admin's to leisure) shows the budgets again (`payments::budget_filter`).
-        let other_time = {
-            let before = self.as_ref().mode().to_string();
-            before != line && before.contains("\"quiet\":true") == line.contains("\"quiet\":true")
-        };
-        if other_time {
-            show(&self.qt_thread(), &self.shared());
-        }
-        // Mail's filter: the areas you ticked forgotten once the hours changed (written here, on the window's thread).
-        let settled = mail::settle_mailbox_areas(&crate::hours::mode_at(&now), now.timestamp().as_second());
-        if self.as_ref().mode().to_string() != line {
-            let was_quiet = self.as_ref().mode().to_string().contains("\"quiet\":true");
-            self.as_mut().set_mode(QString::from(&line));
-            // Work came or went: what the pages show follows.
-            if was_quiet != line.contains("\"quiet\":true") {
-                let (qt, shared) = (self.qt_thread(), self.shared());
-                show(&qt, &shared);
-                work::show_work(&qt, &shared);
-            } else if self.shared().open_mailbox.lock().is_ok_and(|o| o.is_some()) {
-                // Another time (admin's to leisure): the mailbox's filter follows the hours.
-                mail::show_mail(&self.qt_thread(), &self.shared());
-            }
-        } else if settled && self.shared().open_mailbox.lock().is_ok_and(|o| o.is_some()) {
-            mail::show_mail(&self.qt_thread(), &self.shared());
-        }
+        // What now is for, made again off the window's thread and shown when made, with what
+        // follows a change of the time: Mail's ticks settled, the budgets', the mailbox's and
+        // the pages' filters (`nowkept::minute`).
+        crate::nowkept::minute(&self.qt_thread(), &self.shared());
     }
 
     fn work_a_while(self: Pin<&mut Self>, minutes: i32) {
@@ -10727,7 +10794,7 @@ impl qobject::Sioul {
         }
         let screen = json(&closed.closing);
         mail::rest(&qt, &shared, previous, next, serde_json::from_str::<serde_json::Value>(&screen).ok().and_then(|v| v["put_away"].as_str().map(str::to_string)).unwrap_or_default());
-        self.as_mut().set_mode(QString::from(&mode_json()));
+        crate::nowkept::ask(&qt, &shared);
         show(&qt, &shared);
         work::show_work(&qt, &shared);
         QString::from(&screen)
@@ -10863,8 +10930,7 @@ impl qobject::Sioul {
                 return;
             }
             crate::everywhere::apply();
-            let mode = mode_json();
-            let _ = qt.queue(move |mut sioul| sioul.as_mut().set_mode(QString::from(&mode)));
+            crate::nowkept::ask(&qt, &shared);
             crate::share::exchange(&qt, &shared);
         });
     }
@@ -10899,7 +10965,7 @@ impl qobject::Sioul {
         let (qt, shared) = (self.qt_thread(), self.shared());
         crate::spawn_named("backend", move || {
             crate::calls::refresh(true);
-            let _ = qt.queue(|mut sioul| sioul.as_mut().set_mode(QString::from(&mode_json())));
+            crate::nowkept::ask(&qt, &shared);
             crate::share::exchange(&qt, &shared);
         });
     }
@@ -11038,9 +11104,9 @@ impl qobject::Sioul {
     /// The matrix changed (Settings ▸ What reaches you): the phone's calls'
     /// table and its modes made again, the status line, the pages shown
     /// again, your other devices told.
-    fn attention_changed(mut self: Pin<&mut Self>) {
-        self.as_mut().set_mode(QString::from(&mode_json()));
+    fn attention_changed(self: Pin<&mut Self>) {
         let (qt, shared) = (self.qt_thread(), self.shared());
+        crate::nowkept::ask(&qt, &shared);
         show(&qt, &shared);
         work::show_work(&qt, &shared);
         crate::spawn_named("backend", move || {
@@ -11062,8 +11128,8 @@ impl qobject::Sioul {
         // What the status line said of the time before is old news now.
         let said = state_saved(&path, overrides.save(&path), String::new());
         self.as_mut().set_status(QString::from(&said));
-        self.as_mut().set_mode(QString::from(&mode_json()));
         let (qt, shared) = (self.qt_thread(), self.shared());
+        crate::nowkept::ask(&qt, &shared);
         show(&qt, &shared);
         work::show_work(&qt, &shared);
     }
@@ -11077,8 +11143,9 @@ impl qobject::Sioul {
     }
 
     fn tick_project_areas(self: Pin<&mut Self>, areas: &QString) {
-        let now = sioul_core::zone::now();
-        crate::projects::tick_areas(&areas.to_string(), &crate::hours::mode_at(&now), now.timestamp().as_second());
+        // What now is for as kept (`nowkept`): never made on the window's thread.
+        let (areas, stamp) = (areas.to_string(), sioul_core::zone::now().timestamp().as_second());
+        crate::nowkept::with_mode(&self.shared(), move |mode| crate::projects::tick_areas(&areas, mode, stamp));
     }
 
     fn project_areas_as_hours(self: Pin<&mut Self>) {
@@ -11261,6 +11328,18 @@ impl qobject::Sioul {
 
     fn invoice_shown(&self, number: &QString) -> QString {
         QString::from(&crate::invoices::show(&number.to_string()))
+    }
+
+    fn external_invoice_shown(&self, address: &QString) -> QString {
+        QString::from(&crate::invoices::external_shown(&self.shared(), &address.to_string()))
+    }
+
+    fn external_invoice_file(&self, address: &QString) -> QString {
+        QString::from(&crate::invoices::external_file(&self.shared(), &address.to_string()))
+    }
+
+    fn external_invoice_act(self: Pin<&mut Self>, address: &QString, act: &QString) -> QString {
+        QString::from(&crate::invoices::external_act(&self.qt_thread(), &self.shared(), &address.to_string(), &act.to_string()))
     }
 
     fn pay_invoice(self: Pin<&mut Self>, number: &QString, paying: &QString) -> QString {
@@ -11446,7 +11525,7 @@ impl qobject::Sioul {
         }
         // Hours or days off changed: what the time is for now, and what the Porch asks.
         if key.starts_with("window") || key == "time_off" || key == "for_you" {
-            self.as_mut().set_mode(QString::from(&mode_json()));
+            crate::nowkept::ask(&qt, &shared);
         }
         // A time for you changed (docs/areas.md, "Time for you"): the plan lays the day around it again.
         if key == "for_you" {

@@ -513,6 +513,17 @@ Item {
                         }
                     }
                 }
+                // Its invoices: kept in Budgets ▸ Invoices, read only, with how many and when (no place to choose).
+                Label {
+                    objectName: "extensionInvoicesLine:" + offer.modelData.id
+                    Layout.fillWidth: true
+                    Layout.topMargin: 4
+                    visible: text !== ""
+                    text: offer.modelData.invoicesLine || ""
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
+                    color: offer.modelData.invoicesWarn ? tab.theme.warm : tab.theme.muted
+                }
                 // Each set of tasks it brought: its name as the extension gave it (plain text, never
                 // Sioul's voice), where its tasks go and how it went, and the list chosen or "Not brought".
                 Repeater {

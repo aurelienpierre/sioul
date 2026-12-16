@@ -589,6 +589,20 @@ mod tests {
         assert_eq!(faces.domains("no-reply-noreply@mail-cloud.example"), ["mail-cloud.example"]);
     }
 
+    /// A mailbox provider only the brand data's list names (MISP's, merged
+    /// into `brands.shared`, 15 December 2026): a person writing from there
+    /// has no icon of the provider's, its own service mail has.
+    #[test]
+    fn a_provider_only_the_brand_data_names_is_shared_too() {
+        let words = crate::words::Words::builtin();
+        let (shared, automatic) = (&words.brands.shared, &words.senders.automatic);
+        assert!(icon_domains("ami@freenet.de", shared, automatic).is_empty(), "a person there: no icon");
+        assert_eq!(icon_domains("noreply@freenet.de", shared, automatic), ["freenet.de"]);
+        assert_eq!(icon_domain("Jane@Orange.FR", shared, automatic), None, "the packs' own still");
+        let faces = Faces { shared: shared.clone(), automatic: automatic.clone(), ..Faces::default() };
+        assert_eq!(faces.site_of("ami@freenet.de"), None);
+    }
+
     fn message(html: &str, text: &str) -> Vec<u8> {
         let mut raw = String::from("From: News <news@info.mutual-one.example>\r\nTo: you@example.org\r\nSubject: Hello\r\nMIME-Version: 1.0\r\n");
         if html.is_empty() {
