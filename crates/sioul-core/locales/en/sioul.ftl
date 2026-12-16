@@ -14402,9 +14402,11 @@ task-links-more = { $n ->
     }
 notes-saved = Notes saved: { $what }.
 notes-saved-over = Notes saved: { $what }. Another version was there; Undo brings it back.
+notes-kept-empty = Notes kept: an empty field never writes over them.
 task-categories-taken = Categories taken off: { $what }.
 card-notes-read = Back to reading
 card-notes-edit = Edit the notes
+date-format-hint = YYYY-MM-DD
 project-cannot-delete = A project is closed or archived from its menu (⋯), never deleted.
 budget-delete-where = A budget is removed from its form (Edit).
 ui-actions-cannot-delete = This cannot be deleted here.
