@@ -1053,6 +1053,9 @@ mod card_tests {
 
     #[test]
     fn the_command_line_and_the_window_say_one_verdict() {
+        // The installation's own id lives in the shared state folder, which the agents' tests
+        // make again: held apart from them, the id read here is the one the message was stamped with.
+        let _home = crate::mcp::tests::home_lock();
         let id = format!("card-{}", std::process::id());
         let root = std::env::temp_dir().join(format!("sioul-{id}"));
         let _ = std::fs::remove_dir_all(&root);

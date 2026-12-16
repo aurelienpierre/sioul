@@ -607,7 +607,7 @@ fn persons_lock() -> std::sync::MutexGuard<'static, ()> {
 /// letters, ties and projects, and two locks taken in either order could
 /// wait on each other. The guard keeps it from being opt-in:
 /// `every_test_that_writes_the_shared_home_holds_its_lock`.
-pub(super) fn home_lock() -> std::sync::MutexGuard<'static, ()> {
+pub(crate) fn home_lock() -> std::sync::MutexGuard<'static, ()> {
     static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
     LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
 }
