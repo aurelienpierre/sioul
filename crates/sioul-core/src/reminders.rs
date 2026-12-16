@@ -1028,6 +1028,49 @@ pub fn watcher_wanted() -> bool {
     watcher_entry().is_some_and(|entry| entry_on(&entry))
 }
 
+/// Where a window of this profile holds its lock while it runs: the
+/// watcher (`sioul remind --watch`) tells reminders with the window closed
+/// only, and stands down while it is held (`window_alive`).
+pub fn window_lock() -> PathBuf {
+    crate::config::state_dir().join("window.lock")
+}
+
+/// A window's hold on its lock (`window_lock`), for the window's life: taken
+/// and kept by a thread of its own (no file on the window's thread), let go
+/// when this is dropped, or by the system when the process ends. Owned by
+/// the window's `run`: nothing shared.
+#[derive(Debug)]
+pub struct WindowHeld {
+    _release: std::sync::mpsc::Sender<()>,
+}
+
+impl WindowHeld {
+    /// The lock at `path` taken now, on its own thread; a window of the same
+    /// profile holding it already (none should: a second window hands over to
+    /// the first) leaves it to that one.
+    pub fn take(path: PathBuf) -> WindowHeld {
+        let (release, released) = std::sync::mpsc::channel::<()>();
+        crate::thread_names::spawn_named("window-lock", move || {
+            if let Some(parent) = path.parent() {
+                let _ = crate::files::create_dir_all(parent);
+            }
+            let Ok(file) = crate::files::OpenOptions::new().create(true).truncate(false).write(true).open(&path) else { return };
+            if file.try_lock().is_err() {
+                return;
+            }
+            // Held until the window lets it go (its `WindowHeld` dropped).
+            let _ = released.recv();
+            drop(file);
+        });
+        WindowHeld { _release: release }
+    }
+}
+
+/// Whether a window of this profile runs now: it holds its lock (`WindowHeld`).
+pub fn window_alive(path: &Path) -> bool {
+    crate::files::OpenOptions::new().write(true).open(path).is_ok_and(|file| matches!(file.try_lock_shared(), Err(std::fs::TryLockError::WouldBlock)))
+}
+
 /// `watcher_wanted` for a watcher that asks every few seconds: the entry
 /// read again only when its stamp moved (its size, time and identity), one
 /// `stat` otherwise. Until 16 December 2026 the watcher opened and read it
@@ -1169,6 +1212,30 @@ pub fn to_tell(reminders: Vec<Reminder>, dir: &Path, now: i64, holds: &Holds) ->
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The watcher stands down while a window holds its lock, and takes over
+    /// once it is let go (perf, 16 December 2026: the watcher gathered every
+    /// reminder each minute beside the window, which does the same).
+    #[test]
+    fn a_window_s_lock_is_seen_while_it_runs_and_gone_when_it_is_let_go() {
+        let dir = std::env::temp_dir().join(format!("sioul-window-lock-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let lock = dir.join("window.lock");
+        assert!(!window_alive(&lock), "no window yet");
+        let wait = |alive: bool| {
+            let began = std::time::Instant::now();
+            while window_alive(&lock) != alive {
+                assert!(began.elapsed() < std::time::Duration::from_secs(30), "never {}", if alive { "held" } else { "let go" });
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
+        };
+        let held = WindowHeld::take(lock.clone());
+        wait(true);
+        drop(held);
+        wait(false);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     /// The watcher's entry is read again only when its stamp moved: a look
     /// at an unchanged entry gives what it said, a change (turned off by the

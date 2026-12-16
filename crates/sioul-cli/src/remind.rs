@@ -61,7 +61,17 @@ pub(crate) fn watch(s: &Session, for_session: bool) -> Result<(), String> {
     let mut relevant: Vec<(String, i64)> = Vec::new();
     // The entry read again only when it changed: one `stat` every five seconds otherwise.
     let mut entry = reminders::EntryLook::default();
+    let window_lock = reminders::window_lock();
     loop {
+        // A window of this profile runs: it tells the reminders itself (`remind::tick`, the same
+        // marks, told once whichever tells), and this watcher, there for the window closed, waits.
+        let window = reminders::window_alive(&window_lock);
+        if window {
+            if !wait_a_minute(&mut entry, &mut follow, for_session, || !reminders::window_alive(&window_lock)) {
+                return Ok(());
+            }
+            continue;
+        }
         // Read again each time: settings, tasks and events change while it runs.
         let config = Config::load(&s.config_path).unwrap_or_default();
         let now = sioul_core::zone::now();
@@ -104,17 +114,29 @@ pub(crate) fn watch(s: &Session, for_session: bool) -> Result<(), String> {
                 }
             }
         }
-        // A minute, its program and its entry looked at every five seconds.
-        for _ in 0..12 {
-            std::thread::sleep(std::time::Duration::from_secs(5));
-            if for_session && !entry.wanted() {
-                return Ok(());
-            }
-            if let Some(follow) = follow.as_mut() {
-                follow.step(None, |said| eprintln!("sioul remind: {said}."));
-            }
+        if !wait_a_minute(&mut entry, &mut follow, for_session, || reminders::window_alive(&window_lock)) {
+            return Ok(());
         }
     }
+}
+
+/// A minute, its program and its entry looked at every five seconds; cut
+/// short once `turn` says (a window started, or the one running gone: the
+/// watcher takes over at once). False when the watcher is no longer wanted.
+fn wait_a_minute(entry: &mut reminders::EntryLook, follow: &mut Option<crate::mcp::follow::Follow>, for_session: bool, turn: impl Fn() -> bool) -> bool {
+    for _ in 0..12 {
+        std::thread::sleep(std::time::Duration::from_secs(5));
+        if for_session && !entry.wanted() {
+            return false;
+        }
+        if let Some(follow) = follow.as_mut() {
+            follow.step(None, |said| eprintln!("sioul remind: {said}."));
+        }
+        if turn() {
+            break;
+        }
+    }
+    true
 }
 
 /// Whether someone is at this computer now, as its session says (input in the

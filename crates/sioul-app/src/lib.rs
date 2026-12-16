@@ -842,6 +842,10 @@ pub fn run() -> i32 {
     // A session begins: your other devices learn this one is working (docs/database.md,
     // "Devices"). Off the window's thread: the keyring may take a moment the first time.
     crate::spawn_named("sioul-app", devices::window_opened);
+    // While this window runs, the reminders' watcher (there for the window closed) waits:
+    // its lock held on a thread of its own, let go as `run` ends (`reminders::WindowHeld`).
+    #[cfg(not(target_os = "android"))]
+    let _window_held = sioul_core::reminders::WindowHeld::take(sioul_core::reminders::window_lock());
     let code = match app.as_mut() {
         Some(app) => app.exec(),
         None => 1,
