@@ -760,6 +760,13 @@ pub struct Engine<'a> {
     /// The mail folders the index is built from, when an action needs it
     /// (a code to join, a message sent to find): your accounts'.
     pub mail_roots: Vec<crate::mailindex::Root>,
+    /// The external invoices' folder and the world they are tied in, given
+    /// (tests); none: this device's own, read when a preset first needs it
+    /// (`wiring::external`).
+    pub external: Option<(PathBuf, crate::invoice::external::ties::World)>,
+    /// The clients' files, given (tests); none: those open in this program
+    /// (`clients::door::opened`), asked when a preset first needs them.
+    pub clients: Option<std::sync::Arc<dyn crate::clients::door::Door>>,
     /// How this device's own calendars and lists read for a pull (`moves::Pull::of_with`):
     /// the window and the phone give the sharing's last exchange that went through whole,
     /// while the sharing carries them (`share::local_pull`), so that a step done on another
@@ -836,6 +843,8 @@ impl<'a> Engine<'a> {
             now: now.clone(),
             mail_roots: crate::mailindex::MailIndex::roots_of(config),
             reread: Box::new(crate::wiring::items::read),
+            external: None,
+            clients: None,
             local_pull: crate::moves::Pull::default(),
             task_index: std::cell::RefCell::new(None),
             config: config.clone(),
@@ -1844,7 +1853,7 @@ pub(crate) fn task_in(lists: Vec<Collection>, uid: &str) -> Option<(Collection, 
 /// The acts whose change lives in a file that travels by itself (CalDAV,
 /// CardDAV, the notes' folder): put back on the device where Undo is
 /// pressed, never a second time by the device that wrote it (`undo`).
-pub const TRAVELS: &[&str] = &["done", "closed", "whole-done", "prepared", "ended", "unblocked", "followed", "dated", "tagged", "aside", "listed", "shifted", "categorised", "grouped", "note-tag", "note-tie", "paper-for", "letter-project", "letter-done", "planned", "same", "placed", "contract-made", "skipped", "freed"];
+pub const TRAVELS: &[&str] = &["done", "closed", "whole-done", "prepared", "ended", "unblocked", "followed", "dated", "tagged", "aside", "listed", "shifted", "categorised", "grouped", "note-tag", "note-tie", "paper-for", "letter-project", "letter-done", "planned", "same", "placed", "contract-made", "skipped", "freed", "billing-filled"];
 
 /// An act put back while it is as the rule left it (`put_back`), and the
 /// rule never does it again for that object either way. Put back (or gone

@@ -317,6 +317,11 @@ pub(super) const AGENT_EDITABLE: &[(&str, Takes, &str)] = &[
     // A turn of a task that comes back skipped (phase 13): the person's own tasks, with Undo.
     ("presets.turn-skipped-skips-waiters.on", Takes::Bool, "Whether what waited for a turn that was skipped skips its own turn too, by itself (one of Sioul's rules, on the Rules page)."),
     ("presets.turn-skipped-frees-first.on", Takes::Bool, "Whether what a skipped turn waited for becomes optional that day, still offered and never planned, when nothing else waits for it (one of Sioul's rules, on the Rules page)."),
+    // An invoice issued at another service, brought by an extension (phase 14): its ties and its client's billing details, with Undo.
+    ("presets.external-invoice-client.on", Takes::Bool, "Whether an invoice from another service is tied by itself to the client its customer's details prove (one of Sioul's rules, on the Rules page)."),
+    ("presets.external-invoice-project.on", Takes::Bool, "Whether an invoice from another service is tied by itself to its client's one open project (one of Sioul's rules, on the Rules page)."),
+    ("presets.external-invoice-event.on", Takes::Bool, "Whether an invoice from another service is tied by itself to its client's one appointment on the days it bills (one of Sioul's rules, on the Rules page)."),
+    ("presets.external-invoice-billing.on", Takes::Bool, "Whether a client's empty address and identifiers are filled by themselves from what another service says of that customer (one of Sioul's rules, on the Rules page)."),
     ("weather.air_quality", Takes::Bool, "Whether the weather shows the air quality; on, the air's forecast is asked of Open-Meteo, which already has the weather's place for the weather."),
 ];
 
