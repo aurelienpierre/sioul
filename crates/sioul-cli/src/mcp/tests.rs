@@ -3623,10 +3623,15 @@ fn texts_are_objects_agents_find_follow_and_tie() {
     // Switch off: no text found, followed or tied.
     let mut closed = self::server();
     assert!(!call(&mut closed, "find", json!({ "query": "market" }))["structuredContent"]["found"].as_array().unwrap().iter().any(|r| r["kind"] == "text"));
-    for (tool, arguments) in [("links", json!({ "uri": address })), ("link", json!({ "from": other, "to": address }))] {
-        let refused = call(&mut closed, tool, arguments);
-        assert!(refused["isError"] == true && text(&refused).contains("[mcp] texts = true"), "{tool}: {refused}");
-    }
+    let refused = call(&mut closed, "links", json!({ "uri": address }));
+    assert!(refused["isError"] == true && text(&refused).contains("[mcp] texts = true"), "links: {refused}");
+    // `link` writes at both ends: a text's end is refused before the tool runs while the texts' row
+    // is not read and written (`reach::refusal`, the conservative default), nothing tied.
+    let refused = ask(&mut closed, "tools/call", json!({ "name": "link", "arguments": { "from": other, "to": address } }));
+    let said = refused["error"]["message"].as_str().unwrap_or_default();
+    assert!(refused["result"].is_null() && said.contains("“Texts” is kept from agents"), "link: {refused}");
+    let after = call(&mut server, "links", json!({ "uri": other }));
+    assert_eq!(after["structuredContent"]["related"].as_array().unwrap().iter().filter(|r| r["uri"] == address.as_str()).count(), 1, "tied once, by the open server: {after}");
 }
 
 /// A text that reached the phone 3 h 45 after it was written: given in the
