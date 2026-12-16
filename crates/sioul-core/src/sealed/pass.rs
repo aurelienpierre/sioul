@@ -26,7 +26,14 @@
 //! asks the disk again; a change by another process is seen at the next
 //! pass (the pass reads one look of each folder, as a read of the folder's
 //! files under its lock would). What lies at a place of the profile's
-//! folders (a link, a plain file, nothing) is asked once per pass too.
+//! folders (a link, a plain file, a folder) is asked once per pass too.
+//! Nothing found at the very place asked is never kept: the job may write
+//! that place later in the same pass, and its next read must find what it
+//! wrote (16 December 2026). Nothing found at a folder on the way to it is
+//! kept: the door makes a sealed folder in the store alone, never on the
+//! disk, and writes a file there sealed, never at its place, so no write of
+//! the job puts anything there; and a walk of a sealed calendar of hundreds
+//! of files would ask the disk for that folder at each one.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -149,14 +156,25 @@ impl<'a> Via<'a> {
 }
 
 /// What lies at `place` (links followed or not): asked of the disk once per
-/// pass, at each call without one.
+/// pass, at each call without one; a place where nothing lies, at each call.
 #[cfg(test)]
 pub(crate) fn seen(pass: Option<&Pass>, place: &Path, follow: bool) -> Seen {
-    seen_counted(pass, place, follow).0
+    seen_counted(pass, place, follow, On::Place).0
 }
 
-/// `seen`, and whether the disk was asked for it.
-pub(crate) fn seen_counted(pass: Option<&Pass>, place: &Path, follow: bool) -> (Seen, bool) {
+/// What a place is to the path asked: the place itself, which the job may
+/// write later in its pass, or a folder on the way to it, which no write
+/// through the door makes on the disk (`files::create_dir_all` makes a sealed
+/// folder in the store alone).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum On {
+    Place,
+    Way,
+}
+
+/// `seen`, and whether the disk was asked for it: nothing at the place
+/// itself asked again at each call, nothing on the way kept for the pass.
+pub(crate) fn seen_counted(pass: Option<&Pass>, place: &Path, follow: bool, on: On) -> (Seen, bool) {
     let key = (place.to_path_buf(), follow);
     if let Some(pass) = pass.filter(|p| p.keeps)
         && let Some(seen) = pass.looks().places.get(&key).copied()
@@ -173,7 +191,8 @@ pub(crate) fn seen_counted(pass: Option<&Pass>, place: &Path, follow: bool) -> (
     if let Some(pass) = pass {
         let mut looks = pass.looks();
         looks.asked += 1;
-        if pass.keeps {
+        // Nothing at the place itself is asked again at the next call: the pass's own job may write it meanwhile.
+        if pass.keeps && (seen != Seen::Nothing || on == On::Way) {
             looks.places.insert(key, seen);
         }
     }
@@ -201,24 +220,54 @@ mod tests {
         assert!(!counting.current(&key, &ids), "a pass that keeps nothing keeps nothing");
     }
 
-    /// What lies at a place is asked of the disk once per pass.
+    /// What lies at a place is asked of the disk once per pass; a place
+    /// where nothing lies is asked at each call, so that what the pass's own
+    /// job writes there is found by its next read (regression, 16 December
+    /// 2026).
     #[test]
     fn a_place_is_asked_once_per_pass() {
         let place = std::env::temp_dir().join(format!("sioul-pass-seen-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&place);
+        std::fs::create_dir_all(&place).unwrap();
         let counting = Pass::keeping_nothing();
         for _ in 0..3 {
-            assert_eq!(seen(Some(&counting), &place, false), Seen::Nothing);
+            assert_eq!(seen(Some(&counting), &place, false), Seen::Folder);
         }
         assert_eq!(counting.asked(), 3, "kept nothing: each call asks");
         let pass = Pass::new();
         for _ in 0..10 {
-            assert_eq!(seen(Some(&pass), &place, false), Seen::Nothing);
+            assert_eq!(seen(Some(&pass), &place, false), Seen::Folder);
         }
         assert_eq!(pass.asked(), 1, "in a pass: once");
-        std::fs::create_dir_all(&place).unwrap();
-        assert_eq!(seen(None, &place, true), Seen::Folder, "without a pass: the disk now");
-        assert_eq!(seen(Some(&Pass::new()), &place, true), Seen::Folder, "a new pass: the disk now");
         let _ = std::fs::remove_dir_all(&place);
+        assert_eq!(seen(None, &place, true), Seen::Nothing, "without a pass: the disk now");
+        assert_eq!(seen(Some(&Pass::new()), &place, true), Seen::Nothing, "a new pass: the disk now");
+    }
+
+    /// A place found empty in a pass, then written by the pass's own job,
+    /// is found written by the next call of that same pass: "nothing there"
+    /// is never kept (regression, 16 December 2026).
+    #[test]
+    fn a_place_written_after_a_pass_found_it_empty_is_found_written() {
+        let place = std::env::temp_dir().join(format!("sioul-pass-written-{}", std::process::id()));
+        let _ = std::fs::remove_file(&place);
+        let pass = Pass::new();
+        for _ in 0..3 {
+            assert_eq!(seen(Some(&pass), &place, false), Seen::Nothing);
+        }
+        assert_eq!(pass.asked(), 3, "nothing there: asked at each call");
+        std::fs::write(&place, "written").unwrap();
+        assert_eq!(seen(Some(&pass), &place, false), Seen::File, "the same pass finds it written");
+        assert_eq!(seen(Some(&pass), &place, false), Seen::File);
+        assert_eq!(pass.asked(), 4, "found there: kept for the rest of the pass");
+        let _ = std::fs::remove_file(&place);
+        // A folder on the way that is not there: asked once in the pass.
+        let way = std::env::temp_dir().join(format!("sioul-pass-way-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&way);
+        let pass = Pass::new();
+        for _ in 0..5 {
+            assert_eq!(seen_counted(Some(&pass), &way, false, On::Way).0, Seen::Nothing);
+        }
+        assert_eq!(pass.asked(), 1, "a folder on the way: once");
     }
 }

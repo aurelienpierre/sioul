@@ -1782,17 +1782,41 @@ mod tests {
     use super::*;
 
     /// Each calendar's marks made in one pass with the configuration read
-    /// once are those made one by one (perf, 16 December 2026).
+    /// once are those made one by one (perf, 16 December 2026), and a sync
+    /// state written during the pass is read by it.
     #[test]
     fn marks_made_in_a_pass_are_those_made_alone() {
         crate::config::stand_ins_only();
-        vdir::prepare(vdir::Kind::Calendars, "marks-pass", "cal", "Cal", None).unwrap();
+        // Calendars of an account of this test's own, read against one
+        // configuration: the tests beside it write their calendars and the
+        // shared configuration meanwhile (CI, 16 December 2026: another test's
+        // agenda said a parent's between two readings of the configuration).
+        let account = "marks-pass";
+        vdir::prepare(Kind::Calendars, account, "cal", "Cal", None).unwrap();
+        vdir::prepare(Kind::Calendars, account, "other", "Other", None).unwrap();
         let config = read_config();
+        let alone = |c: &Collection| marks_of_in(c, &config, &crate::files::Pass::new());
         let pass = crate::files::Pass::new();
-        for collection in vdir::collections_in(vdir::Kind::Calendars, &pass) {
-            assert_eq!(marks_of_in(&collection, &config, &pass), marks_of(&collection), "{}", collection.id);
+        let every = vdir::collections_in(Kind::Calendars, &pass);
+        // Every calendar's marks made in the pass first, as the reminders' minute makes them.
+        for collection in &every {
+            marks_of_in(collection, &config, &pass);
         }
-        let _ = std::fs::remove_dir_all(vdir::Kind::Calendars.root().join("marks-pass"));
+        let ours: Vec<&Collection> = every.iter().filter(|c| c.account == account).collect();
+        assert_eq!(ours.len(), 2);
+        for &collection in &ours {
+            assert_eq!(marks_of_in(collection, &config, &pass), alone(collection), "{}", collection.id);
+        }
+        // A sync state the pass found missing, then written by the same job:
+        // read in that same pass (a pass never keeps "nothing there").
+        let first = ours[0];
+        assert!(marks_of_in(first, &config, &pass).authored, "no state: yours");
+        vdir::State { owned: Some(false), ..vdir::State::default() }.save(&first.state_path()).unwrap();
+        let after = marks_of_in(first, &config, &pass);
+        assert!(!after.authored, "its server says another owns it, read in the same pass");
+        assert_eq!(after, alone(first));
+        let _ = std::fs::remove_dir_all(Kind::Calendars.root().join(account));
+        let _ = std::fs::remove_dir_all(vdir::state_path(account, Kind::Calendars, "cal").parent().and_then(Path::parent).unwrap());
     }
 
     /// A list kept out of your plan by your word (review R7): `plan = "no"`

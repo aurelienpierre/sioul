@@ -297,7 +297,9 @@ fn on_disk(store: &Store, top: &Path, rest: &Path, via: Via<'_>) -> OnDisk {
         at.push(part.as_os_str());
         // Asked of the disk once per pass (`pass.rs`): a walk of a calendar
         // of hundreds of files asked it for each, and its folder is not there.
-        let (seen, asked) = super::pass::seen_counted(via.pass, &at, false);
+        // Nothing at the file's own place is asked again: the job may write it.
+        let on = if i + 1 == parts.len() { super::pass::On::Place } else { super::pass::On::Way };
+        let (seen, asked) = super::pass::seen_counted(via.pass, &at, false, on);
         if asked {
             store.count_asks(via.at, 1, false);
         }
@@ -927,7 +929,7 @@ fn dir_exists(store: &Store, folder: &LogicalPath) -> bool {
 fn dir_exists_in(store: &Store, folder: &LogicalPath, via: Via<'_>) -> bool {
     // A folder the disk holds (files not moved yet, a lock) exists, as the system says.
     if let Some(place) = real_place(store, folder) {
-        let (seen, asked) = super::pass::seen_counted(via.pass, &place, true);
+        let (seen, asked) = super::pass::seen_counted(via.pass, &place, true, super::pass::On::Place);
         if asked {
             store.count_asks(via.at, 1, false);
         }
