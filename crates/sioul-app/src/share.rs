@@ -3095,6 +3095,13 @@ fn exchange_now(qt: &QtThread, shared: &Arc<Shared>) {
                 // A draft changed here and replaced whole by another device's later version is said.
                 crate::invoices::after_exchange(&qt, outcome.written.contains("data/invoices/"));
                 (received, pending, waits) = (outcome.received, outcome.pending, waits_said(&outcome.waits));
+                // On a phone, the window's exchange says what still waits, as the background's
+                // does: notes and papers « not-read » here mean Android's access to all files is
+                // not given, the only exchange that writes them being the window's (16 December
+                // 2026: 474 waited at every background exchange, the window's never said).
+                if cfg!(target_os = "android") && outcome.pending > 0 {
+                    eprintln!("sioul: sharing: the window's exchange: {} sent, {} received, {} waiting{}", outcome.sent, outcome.received, outcome.pending, waits);
+                }
                 no_blob = outcome.waits.contains_key("no-blob");
                 // The notes and papers held after going many at once, for the Porch and Settings (`withheld`).
                 if let Some(held) = &outcome.withheld
@@ -4917,6 +4924,11 @@ mod tests {
         assert_eq!(waits_said(&std::collections::BTreeMap::new()), "");
         let waits: std::collections::BTreeMap<String, usize> = [("no-blob".to_string(), 2), ("backoff".to_string(), 1)].into();
         assert_eq!(waits_said(&waits), " (backoff 1, no-blob 2)");
+        // 16 December 2026: the window's exchange says its waits too on a phone, when some wait:
+        // the only exchange that writes notes and papers there, whether it reads them is told.
+        let source = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/share.rs")).unwrap();
+        let window = source.split("\nfn exchange_now(").nth(1).and_then(|rest| rest.split("\n}\n").next()).expect("exchange_now");
+        assert!(window.contains("the window's exchange: {} sent, {} received, {} waiting{}") && window.contains("outcome.pending > 0"));
     }
 
     /// 15 December 2026: a phone's log said sixteen « share-missing » joined
