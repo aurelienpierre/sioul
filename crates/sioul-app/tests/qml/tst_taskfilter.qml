@@ -226,7 +226,7 @@ Item {
             tryCompare(box, "displayText", "task-filter-assignee-others")
             box.currentIndex = 1
             box.activated(1)
-            tryCompare(box, "displayText", "Alex", "closed, the name alone")
+            tryCompare(box, "displayText", "Alex", 2000, "closed, the name alone")
         }
 
         // A view's filters show what they apply after a reload: the kept value read again

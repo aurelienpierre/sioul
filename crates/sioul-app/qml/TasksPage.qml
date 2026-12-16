@@ -449,22 +449,23 @@ Item {
 
                     readonly property var offered: page.shown && page.shown.assignees ? page.shown.assignees : []
                     readonly property var choices: [{ id: "", name: page.sioul.text("task-filter-assignee-me"), count: 0 }].concat(offered).concat(page.assigneeFilter !== "" && page.assigneeFilter !== "*" && page.assigneeFilter !== "others" && !offered.some(c => c.id === page.assigneeFilter) ? [{ id: page.assigneeFilter, name: page.assigneeFilter, count: 0 }] : []).concat([{ id: "others", name: page.sioul.text("task-filter-assignee-others"), count: 0 }, { id: "*", name: page.sioul.text("task-filter-assignee-any"), count: 0 }])
-                    readonly property int chosen: Math.max(0, choices.findIndex(c => c.id === page.assigneeFilter))
 
                     objectName: "taskAssigneeFilter"
                     visible: (offered.length > 0 || page.assigneeFilter !== "" || (page.shown && page.shown.not_yours > 0)) && !page.filtersFolded && !page.searching
                     width: page.narrow ? page.halfFlow : 190
                     // The menu: a person with how many open tasks name them; closed, the name alone.
                     model: choices.map(c => page.theme.plain(c.count > 0 ? c.name + " · " + c.count : c.name))
-                    displayText: page.theme.plain(choices[chosen].name)
-                    currentIndex: chosen
+                    // Bound to `choices` itself, never through a property of its own: a new model resets
+                    // the index, and only a binding on the choices sets it again (CI of 1fada6311).
+                    displayText: page.theme.plain(choices[Math.max(0, choices.findIndex(c => c.id === page.assigneeFilter))].name)
+                    currentIndex: Math.max(0, choices.findIndex(c => c.id === page.assigneeFilter))
                     Accessible.name: page.sioul.text("task-filter-assignee")
                     onActivated: index => {
                         page.sioul.filterTasksByAssignee(choices[index].id)
                         // A choice made in the list sets the index by hand: bound again, so that
                         // « Clear » or a kept choice dropped shows « Me » again (16 December 2026:
                         // the box said « Everyone » while yours alone showed).
-                        assigneeBox.currentIndex = Qt.binding(() => assigneeBox.chosen)
+                        assigneeBox.currentIndex = Qt.binding(() => Math.max(0, assigneeBox.choices.findIndex(c => c.id === page.assigneeFilter)))
                     }
                 }
                 // « Everyone » or « Everyone but me » chosen: said while the filters are folded,
