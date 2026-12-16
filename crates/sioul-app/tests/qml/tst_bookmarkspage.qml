@@ -127,14 +127,14 @@ Item {
         function test_a_folder_chosen_narrows_the_list_and_is_kept() {
             mouseClick(line("Recipes"))
             compare(page.folder, "Recipes")
-            compare(titles(), "Sourdough starter, Rye loaf, Lentil soup")
+            compare(titles(), "Lentil soup, Rye loaf, Sourdough starter", "by name, the head's usual order")
             mouseClick(line("Recipes/Bread"))
-            compare(titles(), "Sourdough starter, Rye loaf")
+            compare(titles(), "Rye loaf, Sourdough starter")
             compare(mock.texts["bookmarks-folder"], "Recipes/Bread")
             makeAgain()
             tryVerify(() => page.shown.store === "open")
             compare(page.folder, "Recipes/Bread", "kept between sessions")
-            compare(titles(), "Sourdough starter, Rye loaf")
+            compare(titles(), "Rye loaf, Sourdough starter")
         }
 
         // Kept, then removed on another device: back to every bookmark once the store answered;
