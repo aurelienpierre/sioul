@@ -120,6 +120,19 @@ Item {
             head.showAll()
             compare(page.rows.length, 2)
             verify(named(head, "viewMore").visible, "Exporter… in ⋮")
+            // A 1-point border between the folders and the list, which drags; a thin neutral scroll bar.
+            const edge = named(page, "treeEdge")
+            verify(edge !== null && edge.visible && edge.lined)
+            const border = named(edge, "columnBorder")
+            verify(border.visible)
+            compare(border.width, 1)
+            verify(Qt.colorEqual(border.color, look.line))
+            compare(edge.keyBase, "pane-width.bookmarks.tree")
+            const tree = named(page, "bookmarkFolders")
+            const bar = all(tree, i => i.objectName === "treeScrollBar")[0]
+            verify(bar !== undefined, "the tree's own scroll bar")
+            const handle = named(bar, "treeScrollHandle")
+            verify(handle.implicitWidth <= 6 && !Qt.colorEqual(handle.color, look.accent), "thin, never the accent")
         }
 
         function test_papers() {

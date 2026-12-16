@@ -251,7 +251,33 @@ Item {
         }
     }
 
+    // The border between the folders and the list (16 December 2026), which drags (CardEdge.qml):
+    // the folders between 160 and 400 points, kept on this device per size of the window.
+    CardEdge {
+        id: lettersTreeEdge
+
+        objectName: "treeEdge"
+        visible: sideSlot.visible
+        x: lettersColumns.x + sideSlot.x + sideSlot.width + lettersColumns.spacing / 2 - width / 2
+        y: lettersColumns.y
+        height: lettersColumns.height
+        sioul: page.sioul
+        theme: page.theme
+        side: "right"
+        lined: true
+        keyBase: "pane-width.letters.tree"
+        least: 160
+        most: 400
+        naturalWidth: 240
+        areaWidth: page.width
+        windowWidth: page.Window.window ? page.Window.window.width : page.width
+        name: page.sioul.text("column-width")
+        help: page.sioul.text("column-width-help")
+    }
+
     RowLayout {
+        id: lettersColumns
+
         anchors.fill: parent
         anchors.margins: page.theme.gap
         spacing: page.theme.gap
@@ -260,8 +286,8 @@ Item {
             id: sideSlot
 
             visible: !page.compact
-            Layout.preferredWidth: 220
-            Layout.maximumWidth: 220
+            Layout.preferredWidth: lettersTreeEdge.columnWidth
+            Layout.maximumWidth: lettersTreeEdge.columnWidth
             Layout.fillHeight: true
         }
 

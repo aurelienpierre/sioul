@@ -51,6 +51,9 @@ Item {
     property bool folded: false
     // The folded column's width (the rail's icons), where a drag out of it starts.
     property real foldedWidth: 56
+    // A 1-point border in the theme's line colour down its middle: the edge between a tree of
+    // folders and its list, which is also where it drags (16 December 2026).
+    property bool lined: false
     // The column folded by a drag, and unfolded again.
     signal fold
     signal unfold
@@ -146,6 +149,15 @@ Item {
         border.width: 2
         border.color: edge.theme.focus
         radius: 3
+    }
+    // The border, where `lined`: the column's edge seen at rest.
+    Rectangle {
+        objectName: "columnBorder"
+        visible: edge.lined
+        anchors.horizontalCenter: parent.horizontalCenter
+        width: 1
+        height: parent.height
+        color: edge.theme.line
     }
     // The grip: a short bar in the edge's middle, darker while pointed at, pressed or focused.
     Rectangle {

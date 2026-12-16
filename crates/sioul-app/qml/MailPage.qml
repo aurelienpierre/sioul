@@ -1014,6 +1014,30 @@ Item {
         onTriggered: page.sioul.searchMail(searchLoader.item.json(page.listThreads.search === true), false)
     }
 
+    // The border between the folders and the list (16 December 2026), which drags (CardEdge.qml):
+    // the folders between 160 and 400 points, kept on this device per size of the window.
+    CardEdge {
+        id: mailTreeEdge
+
+        objectName: "treeEdge"
+        visible: folderColumn.visible && !page.window.compact
+        x: columns.x + folderColumn.x + folderColumn.width + columns.spacing / 2 - width / 2
+        y: columns.y
+        height: columns.height
+        sioul: page.sioul
+        theme: page.theme
+        side: "right"
+        lined: true
+        keyBase: "pane-width.mail.tree"
+        least: 160
+        most: 400
+        naturalWidth: 240
+        areaWidth: page.width
+        windowWidth: page.Window.window ? page.Window.window.width : page.width
+        name: page.sioul.text("column-width")
+        help: page.sioul.text("column-width-help")
+    }
+
     RowLayout {
         id: columns
 
@@ -1029,8 +1053,11 @@ Item {
             Layout.fillHeight: true
             Layout.fillWidth: page.window.compact
             // As wide as the search, whose place it takes during a drag: the list does not move.
-            Layout.preferredWidth: page.searchOpen ? 290 : 230
+            Layout.preferredWidth: page.searchOpen ? 290 : mailTreeEdge.columnWidth
             contentWidth: availableWidth
+            ScrollBar.vertical: TreeScrollBar {
+                theme: page.theme
+            }
 
             ColumnLayout {
                 width: folderColumn.availableWidth

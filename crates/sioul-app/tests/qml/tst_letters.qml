@@ -248,6 +248,10 @@ Item {
             compare(head.moreActions.length, 2)
             compare(head.moreActions[0].text, "letters-link")
             compare(head.moreActions[1].text, "letters-open-folder", "the folder set: opened from ⋮")
+            // A 1-point border between the folders and the list, which drags (CardEdge.qml).
+            const edge = findChild(page, "treeEdge")
+            verify(edge !== null && edge.lined)
+            compare(edge.keyBase, "pane-width.letters.tree")
         }
     }
 }

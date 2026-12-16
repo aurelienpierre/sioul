@@ -169,7 +169,8 @@ ColumnLayout {
         interactive: !tree.folds && contentHeight > height
         boundsBehavior: Flickable.StopAtBounds
         clip: true
-        ScrollBar.vertical: ScrollBar {
+        ScrollBar.vertical: TreeScrollBar {
+            theme: tree.theme
             policy: flick.interactive ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff
         }
 

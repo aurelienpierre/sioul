@@ -152,8 +152,34 @@ Item {
         page.sioul.reloadViewDisplays()
     }
 
+    // The border between the folders and the list (16 December 2026), which drags (CardEdge.qml):
+    // the folders between 160 and 400 points, kept on this device per size of the window.
+    CardEdge {
+        id: bookmarksTreeEdge
+
+        objectName: "treeEdge"
+        visible: bookmarksColumns.visible && folderTree.visible && !page.window.compact
+        x: bookmarksColumns.x + folderTree.x + folderTree.width + bookmarksColumns.spacing / 2 - width / 2
+        y: bookmarksColumns.y
+        height: bookmarksColumns.height
+        sioul: page.sioul
+        theme: page.theme
+        side: "right"
+        lined: true
+        keyBase: "pane-width.bookmarks.tree"
+        least: 160
+        most: 400
+        naturalWidth: 240
+        areaWidth: page.width
+        windowWidth: page.Window.window ? page.Window.window.width : page.width
+        name: page.sioul.text("column-width")
+        help: page.sioul.text("column-width-help")
+    }
+
     // The list.
     RowLayout {
+        id: bookmarksColumns
+
         visible: page.viewing === null
         anchors.fill: parent
         anchors.margins: page.theme.gap
@@ -165,7 +191,7 @@ Item {
             id: folderTree
 
             objectName: "bookmarkFolders"
-            Layout.preferredWidth: 220
+            Layout.preferredWidth: bookmarksTreeEdge.columnWidth
             Layout.fillHeight: true
             sioul: page.sioul
             theme: page.theme

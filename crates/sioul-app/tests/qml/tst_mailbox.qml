@@ -498,6 +498,16 @@ Item {
             mock.topicGone = ""
         }
 
+        // A 1-point border between the addresses' folders and the list, which drags (CardEdge.qml),
+        // and a thin neutral scroll bar that never reads as an address's coloured mark.
+        function test_a_border_between_the_folders_and_the_list() {
+            const page = made()
+            const edge = find(page, "treeEdge")
+            verify(edge !== null && edge.lined)
+            compare(edge.keyBase, "pane-width.mail.tree")
+            compare(find(edge, "columnBorder").width, 1)
+        }
+
         function test_the_filter_s_boxes_and_switches() {
             const page = made()
             const areas = find(page, "mailboxAreas")
