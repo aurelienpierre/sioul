@@ -306,6 +306,13 @@ fn index_root() -> PathBuf {
     index_root_in(&crate::config::cache_dir())
 }
 
+/// Where the indexes are, named alone: nothing asked of the disk (a folder's
+/// index's place, asked for each folder at each look; `index_root` makes the
+/// folder and takes the older index away where an index is written).
+fn index_base() -> PathBuf {
+    crate::config::cache_dir().join("mail-index")
+}
+
 fn index_root_in(cache: &Path) -> PathBuf {
     let root = cache.join("mail-index");
     let older = cache.join("mail-index.tsv");
@@ -344,7 +351,7 @@ pub fn index_path(account: &str, local: &str) -> Option<PathBuf> {
     if !plain(account) {
         return None;
     }
-    let dir = index_root().join(account);
+    let dir = index_base().join(account);
     if local.is_empty() {
         return Some(dir.join("INBOX.tsv"));
     }
