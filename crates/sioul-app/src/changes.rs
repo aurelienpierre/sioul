@@ -781,13 +781,44 @@ impl Disk {
     /// watched cannot be renamed or moved while Sioul runs, and each look
     /// opens every file of a folder told; macOS tells of nothing. There,
     /// another program's files show when their view is next read, as before.
-    pub(crate) fn plan(notes: Option<std::path::PathBuf>, collections: Vec<(Kind, std::path::PathBuf)>, skip: BTreeSet<std::path::PathBuf>) -> Disk {
+    ///
+    /// `walked`: the local index's walk of the same notes folder, made a
+    /// moment ago (`Kept::notes_walked`): its folders and its notes' times
+    /// taken from it, the folder not walked a second time at start.
+    pub(crate) fn plan(notes: Option<std::path::PathBuf>, collections: Vec<(Kind, std::path::PathBuf)>, skip: BTreeSet<std::path::PathBuf>, walked: Option<&sioul_core::notes::Walk>) -> Disk {
         let mut disk = Disk { skip, ..Disk::default() };
         if !cfg!(any(target_os = "linux", target_os = "android")) {
             return disk;
         }
         let plain = |dir: &std::path::Path| !crate::files::is_sealed(dir);
-        if let Some(root) = notes.filter(|root| plain(root.as_path())) {
+        if let Some(root) = notes.as_ref().filter(|root| plain(root.as_path()))
+            && let Some(walk) = walked
+        {
+            let skipped = |dir: &std::path::Path| disk.skip.iter().any(|skip| dir.starts_with(skip));
+            let mut by_dir: BTreeMap<std::path::PathBuf, BTreeMap<String, (std::time::SystemTime, u64)>> = BTreeMap::new();
+            by_dir.insert(root.clone(), BTreeMap::new());
+            for folder in &walk.folders {
+                let dir = root.join(folder);
+                if !skipped(&dir) {
+                    by_dir.entry(dir).or_default();
+                }
+            }
+            for file in walk.files.iter().filter(|f| is_note(&f.name)) {
+                let Some(dir) = file.path.parent().filter(|dir| !skipped(dir)) else { continue };
+                if let Some(meta) = &file.metadata
+                    && let Ok(time) = meta.modified()
+                {
+                    by_dir.entry(dir.to_path_buf()).or_default().insert(file.name.clone(), (time, meta.len()));
+                }
+            }
+            if by_dir.len() > MOST_FOLDERS {
+                eprintln!("sioul: more than {MOST_FOLDERS} folders of notes: another program's changes to them show when their view is next read");
+            } else {
+                for (dir, files) in by_dir {
+                    disk.folders.insert(dir, Seen { kind: Kind::Notes, root: Some(root.clone()), files });
+                }
+            }
+        } else if let Some(root) = notes.filter(|root| plain(root.as_path())) {
             let mut todo = vec![root.clone()];
             while let Some(dir) = todo.pop() {
                 if disk.folders.len() >= MOST_FOLDERS {
@@ -953,7 +984,7 @@ pub(crate) fn others_only(files: Vec<Vec<String>>, here: &SaidHere, first: i64) 
 /// The folders the disk's watcher watches now: the notes' root (from the
 /// settings), but the papers' and letters' folders kept there, and this
 /// device's calendars and address books.
-fn disk_now() -> Disk {
+fn disk_now(shared: &Shared) -> Disk {
     let config = crate::backend::load_config();
     let collections = [(Kind::Calendars, sioul_core::vdir::Kind::Calendars), (Kind::Contacts, sioul_core::vdir::Kind::Contacts)]
         .into_iter()
@@ -964,8 +995,14 @@ fn disk_now() -> Disk {
     if let Some(root) = &notes {
         skip.extend([root.join(sioul_core::papers::FOLDER), root.join(sioul_core::letters::FOLDER)]);
     }
-    Disk::plan(notes, collections, skip)
+    // The local index's walk of the notes made a moment ago (the start's), taken rather than
+    // walking the folder again; none when its lock is held or the walk is older.
+    let walked = notes.as_deref().and_then(|root| shared.kept.try_lock().ok().and_then(|kept| kept.notes_walked(root, WALK_FRESH)));
+    Disk::plan(notes, collections, skip, walked.as_deref())
 }
+
+/// How recent the local index's walk of the notes must be for the watch's plan to take it (`disk_now`).
+const WALK_FRESH: std::time::Duration = std::time::Duration::from_secs(30);
 
 /// Whether what came from another program makes the disk's folders planned
 /// again: the agendas or the settings (a calendar made or taken out, the
@@ -1034,7 +1071,7 @@ pub(crate) fn watch(qt: &QtThread, shared: &Arc<Shared>) {
             }
             if told.is_some() && !planned {
                 // What was pending is kept, and what changed meanwhile found (`Disk::replanned`).
-                disk = std::mem::take(&mut disk).replanned(disk_now(), woke);
+                disk = std::mem::take(&mut disk).replanned(disk_now(&shared), woke);
                 planned = true;
             }
             // Watched before the look: a stamp written after it is told. A
@@ -1470,6 +1507,32 @@ mod tests {
     /// one removed let go and its notes gone; said once quiet (`take_due`),
     /// every folder looked at when the window is shown again. A note's text
     /// alone reaches its card alone (`Found::listed`).
+    /// The watch's plan made from the local index's walk of the notes (the
+    /// start's, `Kept::notes_walked`) is the plan made by listing the folder
+    /// itself: the same folders watched, the same notes and times, the
+    /// folders to skip left out (16 December 2026: one walk at start, not two).
+    #[cfg(any(target_os = "linux", target_os = "android"))]
+    #[test]
+    fn the_watch_s_plan_from_the_index_s_walk_is_the_plan_listed() {
+        let base = std::env::temp_dir().join(format!("sioul-disk-walked-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let notes = base.join("notes");
+        for dir in [notes.join("sub/deeper"), notes.join(".hidden"), notes.join("papers"), notes.join("empty")] {
+            std::fs::create_dir_all(dir).unwrap();
+        }
+        for (path, text) in [("a.md", "a"), ("sub/b.md", "b"), ("sub/deeper/c.md", "c"), (".hidden/d.md", "d"), ("papers/id.md", "id"), ("sub/picture.png", "png")] {
+            std::fs::write(notes.join(path), text).unwrap();
+        }
+        let skip: BTreeSet<std::path::PathBuf> = [notes.join("papers")].into_iter().collect();
+        let walk = sioul_core::notes::Vault::walk(&notes);
+        let listed = Disk::plan(Some(notes.clone()), Vec::new(), skip.clone(), None);
+        let walked = Disk::plan(Some(notes.clone()), Vec::new(), skip, Some(&walk));
+        let view = |disk: &Disk| disk.folders.iter().map(|(dir, seen)| (dir.clone(), seen.files.clone())).collect::<BTreeMap<_, _>>();
+        assert_eq!(view(&walked), view(&listed));
+        assert!(!walked.folders.contains_key(&notes.join("papers")) && walked.folders.contains_key(&notes.join("empty")));
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
     #[cfg(any(target_os = "linux", target_os = "android"))]
     #[test]
     fn a_file_changed_by_another_program_is_seen_by_its_folder() {
@@ -1486,7 +1549,7 @@ mod tests {
         let ics = |uid: &str, summary: &str| format!("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:{uid}\r\nSUMMARY:{summary}\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n");
         std::fs::write(cal.join("one.ics"), ics("one-uid", "One")).unwrap();
         let skip: BTreeSet<std::path::PathBuf> = [notes.join("papers")].into_iter().collect();
-        let mut disk = Disk::plan(Some(notes.clone()), vec![(Kind::Calendars, cal.clone())], skip);
+        let mut disk = Disk::plan(Some(notes.clone()), vec![(Kind::Calendars, cal.clone())], skip, None);
         assert_eq!(disk.places(), [notes.clone(), notes.join("sub"), cal.clone()].into_iter().collect::<BTreeSet<_>>(), "hidden folders and Sioul's papers left out");
         assert!(disk.pending.is_empty(), "what is there is not news");
         // A note's text written by another program: its card alone, no list changed.
@@ -1527,7 +1590,7 @@ mod tests {
         assert!(disk.pending[&Kind::Notes].files.contains(&vec!["a.md".to_string()]));
         // Planned again (a calendar made): what was pending stays, what changed meanwhile is found.
         std::fs::write(notes.join("new/d.md"), "d, written while planned again").unwrap();
-        let again = Disk::plan(Some(notes.clone()), vec![(Kind::Calendars, cal.clone())], BTreeSet::new());
+        let again = Disk::plan(Some(notes.clone()), vec![(Kind::Calendars, cal.clone())], BTreeSet::new(), None);
         let disk = disk.replanned(again, 6_000);
         let found = &disk.pending[&Kind::Notes];
         assert!(found.files.contains(&vec!["a.md".to_string()]) && found.files.contains(&vec!["new/d.md".to_string()]), "{found:?}");

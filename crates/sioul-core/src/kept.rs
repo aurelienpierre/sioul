@@ -473,6 +473,10 @@ pub struct Kept {
     restored: bool,
     /// A walk of the notes made away from the lock (`check_notes`), for the next update.
     handed: Option<(PathBuf, crate::notes::Walk)>,
+    /// The notes' last walk made here, its folder and when: handed to the
+    /// window's watch when it plans its folders (`notes_walked`), rather than
+    /// a second walk of the same folder at start.
+    walked: Option<(Instant, PathBuf, Arc<crate::notes::Walk>)>,
     /// The notes are looked at away from the lock (`check_notes`), never by an
     /// update: where stamping them takes seconds (a phone's shared storage).
     /// Elsewhere (a computer's disk: a millisecond or two) an update looks at them itself.
@@ -530,6 +534,13 @@ fn named_path(name: &str) -> Option<PathBuf> {
 
 impl Kept {
     /// Nothing kept yet: the first update reads everything, unless a copy is restored first.
+    /// The notes' walk of `root` made here within `fresh`, if any
+    /// (`walked`): what another reader of the same folder takes rather than
+    /// walking it again (the window's watch, at start).
+    pub fn notes_walked(&self, root: &Path, fresh: Duration) -> Option<Arc<crate::notes::Walk>> {
+        self.walked.as_ref().filter(|(at, of, _)| of.as_path() == root && at.elapsed() < fresh).map(|(_, _, walk)| Arc::clone(walk))
+    }
+
     pub fn new() -> Kept {
         Kept::default()
     }
@@ -652,6 +663,7 @@ impl Kept {
                 let walked = Vault::walk(root);
                 self.stamped += walked.files.len() + walked.folders.len();
                 self.stamping += began.elapsed();
+                self.walked = Some((Instant::now(), root.clone(), Arc::new(walked.clone())));
                 refreshed.files += self.apply_walk(walked, whole, &named);
             } else if let Some(walked) = handed {
                 // Walked away from the lock: only what moved is read.
