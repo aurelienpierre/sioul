@@ -1609,6 +1609,76 @@ Item {
             verify(!panel.editing)
         }
 
+        // Regression (16 December 2026: a double tap opened the notes in an empty field, and
+        // its save wiped a task's): the notes open in the field with their text, by « Edit the
+        // notes », a double tap or F2; saved unchanged, nothing is written; a field that never
+        // showed them saves nothing; emptied on purpose, the save says so; the list stays.
+        function test_the_notes_open_with_their_text() {
+            const host = makeHost()
+            host.show({ kind: "step", owner: "t3" })
+            wait(50)
+            const panel = host.taskPanel
+            const notes = "Bring:\n- [ ] Health card"
+            const block = root.find(panel, "taskNotes")
+            // Said in words, under them.
+            const edit = root.find(panel, "cardNotesEdit")
+            verify(edit !== null && edit.visible && edit.text.length > 0 && edit.icon.name !== "", "a worded action with its icon")
+            edit.clicked()
+            wait(20)
+            verify(panel.editing, "written in place")
+            let field = root.find(panel, "cardNotesField")
+            compare(field.text, notes, "the field opens with the notes")
+            // Saved unchanged: nothing written.
+            mock.calls = []
+            verify(panel.stepBack())
+            compare(mock.calls.filter(c => c.what === "saveTask").length, 0, JSON.stringify(mock.calls))
+            // A double tap on them read.
+            root.find(panel, "cardNotesRead").plainDoubleTap()
+            wait(20)
+            verify(panel.editing)
+            compare(root.find(panel, "cardNotesField").text, notes)
+            panel.stepBack()
+            // F2 on the notes focused, never a letter.
+            block.forceActiveFocus()
+            keyClick(Qt.Key_E)
+            verify(!panel.editing, "no letter opens them")
+            keyClick(Qt.Key_F2)
+            wait(20)
+            verify(panel.editing, "F2 opens them")
+            field = root.find(panel, "cardNotesField")
+            compare(field.text, notes)
+            // A field that never showed them: nothing it holds is saved.
+            block.loaded = false
+            field.text = ""
+            mock.calls = []
+            verify(!block.commit(), "refused")
+            compare(mock.calls.filter(c => c.what === "saveTask").length, 0)
+            panel.editing = false
+            wait(10)
+            // A word changed: the list kept, line for line.
+            panel.editing = true
+            wait(20)
+            field = root.find(panel, "cardNotesField")
+            compare(field.text, notes, "loaded again")
+            field.text = notes.replace("Bring:", "Bring along:")
+            mock.calls = []
+            panel.stepBack()
+            let saved = mock.calls.filter(c => c.what === "saveTask")
+            compare(saved.length, 1)
+            compare(saved[0].edit.notes, "Bring along:\n- [ ] Health card")
+            compare(saved[0].edit.notes_cleared, false)
+            // Emptied on purpose: the save says so.
+            panel.detail = Object.assign({}, panel.detail, { edit: Object.assign({}, panel.detail.edit, { notes: notes }) })
+            panel.editing = true
+            wait(20)
+            root.find(panel, "cardNotesField").text = ""
+            mock.calls = []
+            panel.stepBack()
+            saved = mock.calls.filter(c => c.what === "saveTask")
+            compare(saved.length, 1)
+            compare([saved[0].edit.notes, saved[0].edit.notes_cleared].join(" | "), " | true")
+        }
+
         // Busy while I work on it, a line of « + Detail » (the light cards): absent from a task
         // that is not busy, shown once chosen, saved at once with the task's fields.
         function test_busy_on_a_task() {

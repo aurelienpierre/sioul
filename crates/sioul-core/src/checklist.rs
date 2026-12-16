@@ -421,9 +421,12 @@ fn one_line(text: &str) -> String {
 /// line ("- [ ] …"), their detail indented. Items of no group come first:
 /// after a group they would read as its own. An entry without a mark keeps
 /// the one an item of the same words has in `before` (a tick is never
-/// lost), else is to do.
+/// lost), else is to do; of several items of the same words, the first entry
+/// takes the first one's, the second the second's, never all the first's.
 pub fn written(free: &str, groups: &[Group], before: &str) -> String {
     let old = items(before);
+    // Each old item gives its mark once: two items of the same words keep theirs, in order.
+    let mut taken = vec![false; old.len()];
     let mut out = free.trim().to_string();
     let named = |g: &&Group| !one_line(g.name.trim().trim_end_matches(':')).is_empty();
     let unnamed: Vec<Entry> = groups.iter().filter(|g| !named(g)).flat_map(|g| g.items.clone()).collect();
@@ -444,7 +447,11 @@ pub fn written(free: &str, groups: &[Group], before: &str) -> String {
             .iter()
             .map(|entry| {
                 let text = one_line(&entry.text);
-                let kept = old.iter().find(|i| crate::words::folded(&i.text) == crate::words::folded(&text)).map(|i| i.mark);
+                let folded = crate::words::folded(&text);
+                let kept = old.iter().zip(taken.iter_mut()).find(|(i, taken)| !**taken && crate::words::folded(&i.text) == folded).map(|(i, taken)| {
+                    *taken = true;
+                    i.mark
+                });
                 let mark = entry.mark.or(kept).unwrap_or(Mark::Open);
                 let mut line = format!("- [{}] {text}", mark.char());
                 for detail in entry.detail.iter().map(|d| one_line(d)).filter(|d| !d.is_empty()) {
@@ -676,6 +683,23 @@ mod tests {
         assert_eq!(free_text(&notes), "Free words.");
         assert_eq!(items(&notes).iter().map(|i| i.group.as_str()).collect::<Vec<_>>(), ["", "Bring", "Bring"], "read back in their groups");
         assert_eq!(written("", &[], ""), "");
+    }
+
+    /// Regression (16 December 2026: a list sent again by an agent, its items'
+    /// words alone, was said to have ticked an open item): the same items sent
+    /// again with no state keep every mark as it was, item by item, in their
+    /// groups; two items of the same words keep each their own.
+    #[test]
+    fn the_same_items_sent_again_keep_each_their_mark() {
+        let before = "Free words.\n\nThe row:\n- [-] 6. Plain row\n- [x] 7. Can wait\n- [ ] 8. One mark\n- [ ] 9. Column\n\nAgain:\n- [ ] Keys\n- [x] Keys\n- [ ] Keys";
+        let groups: Vec<Group> = ["The row", "Again"]
+            .iter()
+            .map(|name| Group { name: (*name).into(), items: items(before).into_iter().filter(|i| i.group == *name).map(|i| Entry { text: i.text, ..Entry::default() }).collect() })
+            .collect();
+        let again = written(&free_text(before), &groups, before);
+        assert_eq!(again, before);
+        let marks = |notes: &str| items(notes).into_iter().map(|i| (i.text, i.mark)).collect::<Vec<_>>();
+        assert_eq!(marks(&again), marks(before));
     }
 
     #[test]

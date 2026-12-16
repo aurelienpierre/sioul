@@ -14859,6 +14859,7 @@ task-links-more = { $n ->
     }
 notes-saved = Notes enregistrées : { $what }.
 notes-saved-over = Notes enregistrées : { $what }. Une autre version était là ; Annuler la ramène.
+notes-kept-empty = Notes gardées : un champ vide ne les remplace jamais.
 task-categories-taken = Catégories retirées : { $what }.
 card-notes-read = Revenir à la lecture
 card-notes-edit = Modifier les notes
