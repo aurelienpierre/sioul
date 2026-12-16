@@ -549,3 +549,33 @@ fn the_store_counts_the_disk_s_asks_by_their_caller() {
     drop(asked);
     let _ = std::fs::remove_dir_all(&base);
 }
+
+/// A folder's time comes from the identities its list was found current
+/// with, asked of the disk no more; a folder holding only folders is asked
+/// once per pass (the start's storm, 16 December 2026: each listing asked
+/// every folder below it for its time, two stats each).
+#[test]
+fn a_folder_s_time_is_taken_from_what_the_store_keeps() {
+    let base = scratch("changed-kept");
+    let (store, _mounted) = mounted(&base);
+    let folder = LogicalPath::new("data/mail/acc/INBOX/cur").unwrap();
+    store.write(&LogicalPath::new("data/mail/acc/INBOX/cur/1.eml").unwrap(), b"Subject: Rendez-vous\n\nBonjour", How::default()).unwrap();
+    let from_disk = store.folder_changed_ms(&folder);
+    assert!(from_disk > 0);
+    let pass = files::Pass::new();
+    let via = super::pass::Via::of(Some(&pass));
+    assert_eq!(store.folder_changed_ms_in(&folder, via), from_disk, "the same time");
+    let after_first = pass.asked();
+    for _ in 0..5 {
+        assert_eq!(store.folder_changed_ms_in(&folder, via), from_disk);
+    }
+    assert_eq!(pass.asked(), after_first, "asked no more in the pass");
+    // A folder with no list of its own (it holds folders alone): asked once per pass.
+    let parent = LogicalPath::new("data/mail/acc/INBOX").unwrap();
+    let before = pass.asked();
+    for _ in 0..5 {
+        store.folder_changed_ms_in(&parent, via);
+    }
+    assert!(pass.asked() - before <= 2, "once: {}", pass.asked() - before);
+    let _ = std::fs::remove_dir_all(&base);
+}
