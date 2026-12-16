@@ -5,8 +5,9 @@
 // invoicing design §9): every draft, then every invoice by its day, the
 // newest first, each with where it stands in words (a draft, not paid yet,
 // partly paid, paid, credited, to pay back: nothing "overdue", nothing red),
-// filtered by client, year and status; New; For the declaration, the
-// receipts book and the declarations beside them. A draft opens in its
+// searched, filtered by state, client and year, in the order chosen (the
+// views' one head, ViewHead.qml); ⋮ ▸ For the declaration, the receipts book
+// and the declarations beside them; « Nouveau » makes one. A draft opens in its
 // editor (InvoiceEditor.qml); an issued invoice in its pane, with Back:
 // what it holds, its payments, what changed outside Sioul, and its acts
 // (Print again, Paid…, Credit note…, Write the mail, a deposit's final
@@ -25,8 +26,8 @@ Item {
     required property var sioul
     required property var theme
     required property var window
-    // What the filters ask: {client, year, status}, "" for any.
-    property var asked: ({ client: "", year: "", status: "" })
+    // What the head asks: {client, year, status} ("" for any), the words searched, the order.
+    property var asked: ({ client: "", year: "", status: "", text: "", sort: "", reverse: false })
     // The list's answer: {rows, clients, years, statuses, said, declares}.
     property var shown: ({ rows: [], clients: [], years: [], statuses: [], said: [], declares: false })
     // An issued invoice in its pane (`invoiceShown`); null for none.
@@ -44,6 +45,15 @@ Item {
         tab.read()
         if (tab.invoice !== null)
             tab.openInvoice(tab.invoice.number)
+    }
+
+    // The order chosen, kept on this device (`viewdisplay`, "invoices"), and the list in it.
+    function keepOrder(sort, reverse) {
+        const kept = JSON.parse(tab.sioul.viewDisplay("invoices") || "{}")
+        kept.sort = sort === "date" ? "" : sort
+        kept.reverse = reverse
+        tab.sioul.setViewDisplay("invoices", JSON.stringify(kept))
+        tab.ask({ sort: kept.sort, reverse: reverse })
     }
 
     function read() {
@@ -200,7 +210,12 @@ Item {
         rowMenu.close()
     }
 
-    Component.onCompleted: tab.read()
+    // The order this device kept, then the list.
+    Component.onCompleted: {
+        const kept = typeof tab.sioul.viewDisplay === "function" ? JSON.parse(tab.sioul.viewDisplay("invoices") || "{}") : {}
+        tab.asked = Object.assign({}, tab.asked, { sort: kept.sort || "", reverse: kept.reverse === true })
+        tab.read()
+    }
     // Back in view: the list read again, and the draft open in the editor
     // when it changed elsewhere meanwhile (the second review of phase 3, R6).
     onVisibleChanged: {
@@ -243,44 +258,84 @@ Item {
         anchors.fill: parent
         spacing: 6
 
-        Flow {
-            Layout.fillWidth: true
-            spacing: 6
+        // The views' one head (ViewHead.qml), under the Budgets page's tabs: Chercher, État,
+        // Client, Année and the order (by day, by number, by due day; kept on this device),
+        // then ⋮ (« Pour la déclaration »). No « new » button: « Nouveau » makes an invoice.
+        ViewHead {
+            id: head
 
-            Button {
-                objectName: "invoicesDeclaration"
-                visible: tab.shown.declares
-                flat: true
-                text: tab.sioul.text("receipts-for-declaration")
-                icon.name: "taxes-finances"
-                icon.color: tab.theme.text
-                onClicked: tab.declarationAsked("")
+            objectName: "invoicesHead"
+            Layout.fillWidth: true
+            sioul: tab.sioul
+            theme: tab.theme
+            filtersSet: (tab.asked.client !== "" ? 1 : 0) + (tab.asked.year !== "" ? 1 : 0) + (tab.asked.status !== "" ? 1 : 0)
+            onSearched: words => typing.restart()
+            onNewAsked: tab.window.showNewMenu(head.toolsLine)
+            onShowAll: tab.ask({ client: "", year: "", status: "" })
+            moreActions: tab.shown.declares ? [declarationAct] : []
+            sort: SortDrop {
+                objectName: "invoicesSort"
+                sioul: tab.sioul
+                theme: tab.theme
+                options: [{ id: "date", text: tab.sioul.text("view-sort-date") }, { id: "number", text: tab.sioul.text("view-sort-number") }, { id: "due", text: tab.sioul.text("view-sort-due") }]
+                chosen: tab.asked.sort || "date"
+                reverse: tab.asked.reverse === true
+                onPicked: id => tab.keepOrder(id, tab.asked.reverse === true)
+                onReversed: on => tab.keepOrder(tab.asked.sort || "date", on)
             }
-            PlainComboBox {
-                objectName: "invoicesClientFilter"
-                implicitContentWidthPolicy: ComboBox.WidestText
-                visible: tab.shown.clients.length > 1
-                model: [tab.sioul.text("invoices-any-client")].concat(tab.shown.clients.map(c => tab.theme.plain(c)))
-                currentIndex: tab.asked.client === "" ? 0 : tab.shown.clients.indexOf(tab.asked.client) + 1
-                onActivated: index => tab.ask({ client: index === 0 ? "" : tab.shown.clients[index - 1] })
-            }
-            PlainComboBox {
-                objectName: "invoicesYearFilter"
-                implicitContentWidthPolicy: ComboBox.WidestText
-                visible: tab.shown.years.length > 1
-                model: [tab.sioul.text("invoices-any-year")].concat(tab.shown.years.map(y => tab.theme.plain(y)))
-                currentIndex: tab.asked.year === "" ? 0 : tab.shown.years.indexOf(tab.asked.year) + 1
-                onActivated: index => tab.ask({ year: index === 0 ? "" : tab.shown.years[index - 1] })
-            }
-            PlainComboBox {
+
+            FilterDrop {
                 objectName: "invoicesStatusFilter"
-                // "Tous les états" whole (F17).
-                implicitContentWidthPolicy: ComboBox.WidestText
                 visible: tab.shown.statuses.length > 1 || tab.asked.status !== ""
-                model: [tab.sioul.text("invoices-any-status")].concat(tab.shown.statuses.map(s => tab.theme.plain(s.label)))
-                currentIndex: tab.asked.status === "" ? 0 : tab.shown.statuses.findIndex(s => s.id === tab.asked.status) + 1
-                onActivated: index => tab.ask({ status: index === 0 ? "" : tab.shown.statuses[index - 1].id })
+                sioul: tab.sioul
+                theme: tab.theme
+                kind: "state"
+                name: tab.sioul.text("view-filter-state")
+                multi: false
+                options: [{ id: "", text: tab.sioul.text("invoices-any-status") }].concat(tab.shown.statuses.map(s => ({ id: s.id, text: s.label })))
+                chosen: [tab.asked.status]
+                usual: [""]
+                onPicked: ids => tab.ask({ status: ids[0] })
             }
+            FilterDrop {
+                objectName: "invoicesClientFilter"
+                visible: tab.shown.clients.length > 1
+                sioul: tab.sioul
+                theme: tab.theme
+                kind: "client"
+                name: tab.sioul.text("view-filter-client")
+                multi: false
+                options: [{ id: "", text: tab.sioul.text("invoices-any-client") }].concat(tab.shown.clients.map(c => ({ id: c, text: c })))
+                chosen: [tab.asked.client]
+                usual: [""]
+                onPicked: ids => tab.ask({ client: ids[0] })
+            }
+            FilterDrop {
+                objectName: "invoicesYearFilter"
+                visible: tab.shown.years.length > 1
+                sioul: tab.sioul
+                theme: tab.theme
+                kind: "year"
+                name: tab.sioul.text("view-filter-year")
+                multi: false
+                options: [{ id: "", text: tab.sioul.text("invoices-any-year") }].concat(tab.shown.years.map(y => ({ id: y, text: y })))
+                chosen: [tab.asked.year]
+                usual: [""]
+                onPicked: ids => tab.ask({ year: ids[0] })
+            }
+        }
+        Action {
+            id: declarationAct
+
+            objectName: "invoicesDeclaration"
+            text: tab.sioul.text("receipts-for-declaration")
+            onTriggered: tab.declarationAsked("")
+        }
+        Timer {
+            id: typing
+
+            interval: 250
+            onTriggered: tab.ask({ text: head.searchText })
         }
         Label {
             visible: tab.problem !== ""

@@ -14991,3 +14991,5 @@ projects-search-all = Chercher dans tous les états
 view-more-criteria = Plus de critères
 contacts-find-duplicates = Chercher les doublons
 view-export = Exporter…
+view-sort-number = Par numéro
+view-sort-due = Par échéance

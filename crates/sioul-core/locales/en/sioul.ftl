@@ -14527,3 +14527,5 @@ projects-search-all = Search every state
 view-more-criteria = More criteria
 contacts-find-duplicates = Find duplicates
 view-export = Export…
+view-sort-number = By number
+view-sort-due = By due date
