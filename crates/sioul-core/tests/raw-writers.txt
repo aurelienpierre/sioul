@@ -827,6 +827,10 @@ sioul-core/src/subscribed.rs	save	1	crate::filelock::replace(&path, toml::to_str
 sioul-core/src/subscribed.rs	settle	1	crate::files::remove_file(Fetched::path(&id))
 sioul-core/src/subscribed.rs	stop	1	crate::files::remove_file(Fetched::path(id))
 
+# sioul-core/src/vdir.rs: the version of an account's calendar item last synced, kept by its hash before a change here, for the sync's merge (state): no item.
+sioul-core/src/vdir.rs	keep_base	1	crate::files::write(&target, &bytes)
+sioul-core/src/vdir.rs	keep_base	1	crate::files::remove_file(entry.path())
+
 # sioul-core/src/vdir.rs:
 #   set_account_off: an account's mark of being off (no item).
 sioul-core/src/vdir.rs	set_account_off	1	crate::files::write(dir.join(OFF), "Switched off in Sioul's Accounts: these collections wait here.\n")
