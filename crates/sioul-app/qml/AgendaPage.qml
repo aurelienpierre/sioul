@@ -44,7 +44,8 @@ Item {
         const left = {}
         const groups = filter && filter.groups ? filter.groups : []
         for (const id in turns) {
-            const agenda = groups.flatMap(g => g.agendas).find(a => a.id === id)
+            // No flatMap: Qt's JavaScript engine has none (CI of be7dac7d6).
+            const agenda = groups.reduce((all, g) => all.concat(g.agendas || []), []).find(a => a.id === id)
             if (!agenda || agenda.on !== turns[id])
                 left[id] = turns[id]
         }
