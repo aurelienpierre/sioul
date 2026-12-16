@@ -1864,23 +1864,42 @@ pub fn store_item(path: &Path, text: &str) -> Result<(), String> {
 /// `sioul`, `sioul mcp`, the sync, another application), since Sioul writes
 /// each item next to its place and moves it in (`store_item`). A layout made
 /// before such a change is older than it (`timeline::Stamp`).
+///
+/// In one pass (`files::Pass`), each folder's time taken from its listing:
+/// asked by every view that checks the plan is current, many times a minute,
+/// it listed each folder and asked each entry's kind and each folder's time
+/// apart (perf, 16 December 2026: some 25 000 `stat`s in the first minute).
 pub fn calendars_stamp() -> u64 {
     use std::hash::{Hash, Hasher};
+    let pass = crate::files::Pass::new();
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
-    let time = |path: &Path| crate::files::metadata(path).and_then(|m| m.modified()).ok();
+    // Each folder below `dir`, with its time, from `dir`'s listing (a link alone followed).
     let sorted = |dir: &Path| {
-        let mut entries: Vec<PathBuf> = crate::files::read_dir(dir).into_iter().flatten().flatten().map(|e| e.path()).filter(|p| p.present_dir()).collect();
+        let mut entries: Vec<(PathBuf, Option<std::time::SystemTime>)> = pass
+            .read_dir(dir)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .filter_map(|e| {
+                let path = e.path();
+                let meta = match e.file_type() {
+                    Ok(kind) if kind.is_symlink() => pass.metadata(&path),
+                    _ => e.metadata(),
+                };
+                meta.ok().filter(|m| m.is_dir()).map(|m| (path, m.modified().ok()))
+            })
+            .collect();
         entries.sort();
         entries
     };
     let root = Kind::Calendars.root();
-    time(&root).hash(&mut hasher);
-    for account in sorted(&root) {
+    pass.metadata(&root).and_then(|m| m.modified()).ok().hash(&mut hasher);
+    for (account, time) in sorted(&root) {
         account.hash(&mut hasher);
-        time(&account).hash(&mut hasher);
-        for collection in sorted(&account) {
+        time.hash(&mut hasher);
+        for (collection, time) in sorted(&account) {
             collection.hash(&mut hasher);
-            time(&collection).hash(&mut hasher);
+            time.hash(&mut hasher);
         }
     }
     hasher.finish()
@@ -1903,6 +1922,27 @@ pub fn new_name() -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The calendars' stamp moves with an item made or taken out in any
+    /// collection, by any program, and stays while nothing changed; made in
+    /// one pass from the folders' listings (perf, 16 December 2026).
+    #[test]
+    fn the_calendars_stamp_moves_with_an_item_and_only_then() {
+        crate::config::stand_ins_only();
+        let dir = prepare(Kind::Calendars, "stamped", "cal", "Stamped", None).unwrap();
+        let before = calendars_stamp();
+        assert_eq!(calendars_stamp(), before, "nothing changed: the same");
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        let item = dir.join("stamped-1.ics");
+        std::fs::write(item.with_extension("tmp"), "BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n").unwrap();
+        std::fs::rename(item.with_extension("tmp"), &item).unwrap();
+        let made = calendars_stamp();
+        assert_ne!(made, before, "an item made by another program: moved");
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        std::fs::remove_file(&item).unwrap();
+        assert_ne!(calendars_stamp(), made, "taken out: moved");
+        let _ = std::fs::remove_dir_all(Kind::Calendars.root().join("stamped"));
+    }
 
     /// A collection prepared again as it is (each sync prepares every one)
     /// writes nothing: its folder's time, which says a calendar changed
