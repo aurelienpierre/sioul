@@ -576,6 +576,19 @@ pub struct Want {
     pub tries: u32,
     #[serde(default)]
     pub again: i64,
+    /// The server's ETag of the copy that came whole and did not open to
+    /// its content (`remote`): asked again only once the server's copy is
+    /// another (its ETag, a few hundred bytes), never downloaded whole again
+    /// while it stays the same. "" when none failed so. Until 16 December
+    /// 2026 such a copy came down again after each backoff, an hour apart
+    /// at most, for as long as it was waited for.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub seen: String,
+    /// The server's ETag of the copy a cut download began (`remote`): what
+    /// came of it is kept beside its place and the next try asks only the
+    /// rest (`Range`, `If-Range`). "" when none was cut, or its ETag unsaid.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub part_etag: String,
 }
 
 impl Wanted {
