@@ -13070,7 +13070,7 @@ rules-tell-body-item = { $event ->
         [event-is-made] Un événement a été créé : { $title }
         [event-moves] Un événement a changé d’heure : { $title }
         [event-starts-soon] Un événement commence bientôt : { $title }
-        [event-time-comes] Une date d’un événement est dans une semaine : { $title }
+        [event-time-comes] Une date d’un événement est dans une semaine : { $title }
         [event-is-cancelled] Un événement a été annulé : { $title }
         [event-changes] Un événement a changé : { $title }
         [event-is-deleted] Un événement a été supprimé : { $title }
