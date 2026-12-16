@@ -34,7 +34,7 @@ pub use scrub::{LINE_MOST, Scrubber};
 use std::io::{Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicI64, AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError, TryLockError};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError, TryLockError, mpsc};
 use std::time::{Duration, Instant, UNIX_EPOCH};
 
 /// The state folder's folder of logs, plain text by rule (`sealed::files::stays_plain`).
@@ -80,12 +80,22 @@ pub struct Recorder {
     raw: AtomicI64,
     /// The journal's length, where a crash handler appends.
     length: AtomicU64,
+    /// Wakes the journal's own writer (`write_behind`): the page in view and
+    /// Qt's messages are written by it, never on the thread that says them
+    /// (the window's: the rule of 15 December 2026, every I/O on a thread of
+    /// its own). None once its thread could not start: written at once.
+    wake: Option<mpsc::Sender<()>>,
 }
 
 struct Inner {
     journal: Journal,
     file: Option<crate::files::File>,
     saved: Option<Instant>,
+    /// Changed since it was last written.
+    dirty: bool,
+    /// The thread that last wrote it (tests).
+    #[cfg(test)]
+    saved_by: String,
 }
 
 impl Recorder {
@@ -100,9 +110,28 @@ impl Recorder {
         let raw = file.as_ref().map_or(NONE, raw_of);
         // Sioul's own version, as it is: never cleared (its commit could read as a number).
         let journal = Journal { sioul: sioul.replace(['\t', '\n', '\r'], " "), system: format!("{} {}", std::env::consts::OS, std::env::consts::ARCH), started: said(&jiff::Timestamp::now()), ..Journal::default() };
-        let recorder = Arc::new(Recorder { folder: folder.to_path_buf(), scrub, inner: Mutex::new(Inner { journal, file, saved: None }), raw: AtomicI64::new(raw), length: AtomicU64::new(0) });
+        let (wake, wakes) = mpsc::channel();
+        let inner = Inner {
+            journal,
+            file,
+            saved: None,
+            dirty: false,
+            #[cfg(test)]
+            saved_by: String::new(),
+        };
+        let recorder = Arc::new(Recorder { folder: folder.to_path_buf(), scrub, inner: Mutex::new(inner), raw: AtomicI64::new(raw), length: AtomicU64::new(0), wake: Some(wake) });
         recorder.save(&mut recorder.lock());
+        let writer = Arc::downgrade(&recorder);
+        crate::thread_names::spawn_named("crash-log", move || write_behind(&writer, &wakes));
         (recorder, last)
+    }
+
+    /// The journal changed: written by its own thread (`write_behind`), at once when there is none.
+    fn later(&self, inner: &mut Inner) {
+        inner.dirty = true;
+        if !self.wake.as_ref().is_some_and(|wake| wake.send(()).is_ok()) {
+            self.save(inner);
+        }
     }
 
     fn lock(&self) -> MutexGuard<'_, Inner> {
@@ -119,19 +148,29 @@ impl Recorder {
             }
         }
         inner.saved = Some(Instant::now());
+        inner.dirty = false;
+        #[cfg(test)]
+        {
+            inner.saved_by = std::thread::current().name().unwrap_or_default().to_string();
+        }
     }
 
-    /// The page in view, by its id (`ui-mail`), never what it shows.
+    /// The page in view, by its id (`ui-mail`), never what it shows: written
+    /// by the journal's own thread, never the window's, which says it at each
+    /// page shown. A stop within a few milliseconds of a page shown may name
+    /// the page before.
     pub fn page(&self, id: &str) {
         let id = self.scrub.line(id);
         let mut inner = self.lock();
         if inner.journal.page != id {
             inner.journal.page = id;
-            self.save(&mut inner);
+            self.later(&mut inner);
         }
     }
 
-    /// The step of the start or of the work, by its id (`window`, `running`).
+    /// The step of the start or of the work, by its id (`window`, `running`):
+    /// written at once, a stop just after it names it (the steps are said by
+    /// the program's start and close, before and after the window).
     pub fn step(&self, id: &str) {
         let id = self.scrub.line(id);
         let mut inner = self.lock();
@@ -151,7 +190,10 @@ impl Recorder {
             inner.journal.push_error(format!("Qt's fatal message: {words}"));
             self.save(&mut inner);
         } else if inner.saved.is_none_or(|at| at.elapsed() >= GAP) {
-            self.save(&mut inner);
+            // Said on any thread, the window's most often: written by the journal's own.
+            self.later(&mut inner);
+        } else {
+            inner.dirty = true;
         }
     }
 
@@ -214,6 +256,20 @@ impl Recorder {
     /// The journal as it holds now.
     pub fn journal(&self) -> Journal {
         self.lock().journal.clone()
+    }
+}
+
+/// The journal's own writer: woken by each change (`Recorder::later`),
+/// it writes the journal whole once for all the wakes waiting, and ends
+/// with its recorder.
+fn write_behind(recorder: &std::sync::Weak<Recorder>, wakes: &mpsc::Receiver<()>) {
+    while wakes.recv().is_ok() {
+        while wakes.try_recv().is_ok() {}
+        let Some(recorder) = recorder.upgrade() else { return };
+        let mut inner = recorder.lock();
+        if inner.dirty {
+            recorder.save(&mut inner);
+        }
     }
 }
 
