@@ -163,10 +163,11 @@ ColumnLayout {
 
                 objectName: "viewSearch"
                 visible: head.searchable
-                // 240 at ease; the first to give its room, down to 160.
-                Layout.preferredWidth: head.folded && head.theme.compact ? -1 : Math.max(160, Math.min(240, toolsLine.width - (head.naturalWidth - 240)))
-                Layout.fillWidth: head.folded && head.theme.compact
-                Layout.minimumWidth: 120
+                // 240 at ease; the first to give its room, down to 160. Folded, it takes what
+                // the line leaves, down to 80 (a list's narrow column beside an open object).
+                Layout.preferredWidth: head.folded ? -1 : Math.max(160, Math.min(240, toolsLine.width - (head.naturalWidth - 240)))
+                Layout.fillWidth: head.folded
+                Layout.minimumWidth: head.folded ? 80 : 120
                 placeholderText: head.sioul.text("ui-search")
                 leftPadding: 32
                 Accessible.name: head.sioul.text("ui-search")
@@ -226,6 +227,7 @@ ColumnLayout {
                 visible: head.folded && (filtersBox.children.length > 0 || sortBox.children.length > 0)
                 icon.name: "view-filter"
                 text: head.sioul.textCounted("ui-filters", head.filtersSet)
+                Accessible.name: head.sioul.textCounted("ui-filters", head.filtersSet) || head.sioul.text("ui-filters")
                 onClicked: sheet.opened ? sheet.close() : head.openSheet()
             }
             Item {
