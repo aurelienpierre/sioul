@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- A disc cut in three equal parts: Sioul's areas (work, paperwork, leisure), for the Domaine filter. Three plain wedges, the cuts two pixels wide and on the pixel grid, to be tinted as the menu tints its icons. Drawn for Sioul in Breeze's style (LGPL-3.0-or-later, as the Breeze icons beside it), 16 December 2026. -->
+  <path fill="#232629" d="M16.00 14.85L26.72 8.65A13 13 0 0 0 5.28 8.65ZM15.00 16.58L4.28 10.39A13 13 0 0 0 15.00 28.96ZM17.00 16.58L17.00 28.96A13 13 0 0 0 27.72 10.39Z"/>
+</svg>

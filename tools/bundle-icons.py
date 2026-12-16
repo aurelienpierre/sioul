@@ -50,7 +50,7 @@ SOURCES = (
 THEMES = {"sioul": Path("/usr/share/icons/breeze"), "sioul-dark": Path("/usr/share/icons/breeze-dark")}
 SIZES = ["16", "22", "32"]
 # Sioul's own icons, not Breeze's: kept as they are, in each theme and size they are in.
-OWN = {"sioul-web.svg", "sioul-texts.svg", "sioul-supplies.svg"}
+OWN = {"sioul-web.svg", "sioul-texts.svg", "sioul-supplies.svg", "sioul-areas.svg"}
 
 THEME_QML = APP / "qml" / "Theme.qml"
 # The list of colour icons in Theme.qml, which this script writes: not names in use.
