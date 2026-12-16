@@ -96,7 +96,7 @@ Nothing more to set. This is a day once the six steps are done.
 - **Your notes**: **Notes** asks once for a folder, with **Choose a folder…**. Your notes stay Markdown files there, an Obsidian vault or Nextcloud Notes' folder as it is, and their boxes tick as you read ([Notes](notes.md)).
 - **The sites you check**, your bank's secure mailbox, the tax office, a chat: **Sites ▸ Pin a site**, logged in once, their notifications held for your hours ([Sites](sites.md)).
 - **A second device**, a phone beside a computer: [A second device](second-device.md).
-- **A moment off**: at the end of the status line, **Free time** takes time off now (now is leisure, and work waits), and **Pause** stops everything for a while, for a moment that is too much ([Pauses](pauses.md)).
+- **A moment off**: in the card **Now**, behind the status line's door, **Free time** takes time off now (now is leisure, and work waits); at the end of the status line, **Too much** stops everything for a while, for a moment that is too much ([Free time and Too much](pauses.md)).
 - **What goes with what**: **Ties**, at the foot of any card, shows the links between related things, a message, its task, the appointment and the payment ([Ties](ties.md)).
 - **The window, its keys, and each provider's sign-in**: [The window and signing in](first-steps.md).
 - **Mail that can wait, labels, tasks that wait for each other**: [Going further](going-further.md).

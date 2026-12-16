@@ -461,7 +461,7 @@ pub(super) fn meal_named(asked: &str) -> String {
 
 /// A meal's usual name ("Lunch"), never the person's own for it: what a
 /// meal is called stays with Health (docs/mcp.md).
-fn meal_usual_name(s: &Session, kept: &sioul_core::needs::Kept) -> String {
+pub(super) fn meal_usual_name(s: &Session, kept: &sioul_core::needs::Kept) -> String {
     match kept.index {
         _ if sioul_core::needs::is_added(&kept.key) => s.tr.text("need-added-meal", None),
         index @ 0..=2 => s.tr.text(&format!("need-meal-{index}"), None),

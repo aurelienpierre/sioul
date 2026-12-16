@@ -89,6 +89,7 @@ pub const GATES: &[(&str, Gate)] = &[
     ("edit_config", Gate::Type(&["settings"])),
     ("hours", Gate::Type(&["settings"])),
     ("meal_now", Gate::Type(&["settings"])),
+    ("say_now", Gate::Type(&["settings"])),
     ("agenda_settings", Gate::Type(&["settings", "agenda"])),
     ("devices", Gate::Type(&["settings"])),
     ("edit_rule", Gate::Type(&["rules"])),

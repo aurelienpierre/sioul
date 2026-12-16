@@ -898,7 +898,7 @@ fn the_agents_texts_say_this_computer() {
     }
 }
 
-const WRITING: &[&str] = &["edit_config", "hours", "meal_now", "agenda_settings", "devices", "edit_rule", "preview_rule", "add_task", "draft_invoice", "add_steps", "complete_task", "add_event", "update_event", "delete_event", "update_task", "move_step", "check_item", "set_checklist", "convert_item", "delete_task", "task_to_event", "attach_to_event", "detach_from_event", "event_to_task", "add_note", "draft_reply", "draft_message", "update_message", "delete_message", "update_draft", "delete_draft", "link", "unlink", "add_paper", "update_paper", "add_letter", "update_letter", "draft_letter", "update_letter_draft", "render_letter", "add_contract", "update_contract", "add_supply", "update_supply", "supply_stock", "add_movement", "update_movement", "delete_movement", "same_movement", "update_money_record", "add_money_record", "update_invoice", "invoice_paid", "update_client", "add_client", "client_template", "set_project_state", "add_time", "update_time", "delete_time", "timer", "add_routine", "update_routine", "delete_routine", "update_reminder", "update_calendar", "add_calendar", "add_project", "update_project", "update_profile", "add_contact", "update_contact"];
+const WRITING: &[&str] = &["edit_config", "hours", "meal_now", "say_now", "agenda_settings", "devices", "edit_rule", "preview_rule", "add_task", "draft_invoice", "add_steps", "complete_task", "add_event", "update_event", "delete_event", "update_task", "move_step", "check_item", "set_checklist", "convert_item", "delete_task", "task_to_event", "attach_to_event", "detach_from_event", "event_to_task", "add_note", "draft_reply", "draft_message", "update_message", "delete_message", "update_draft", "delete_draft", "link", "unlink", "add_paper", "update_paper", "add_letter", "update_letter", "draft_letter", "update_letter_draft", "render_letter", "add_contract", "update_contract", "add_supply", "update_supply", "supply_stock", "add_movement", "update_movement", "delete_movement", "same_movement", "update_money_record", "add_money_record", "update_invoice", "invoice_paid", "update_client", "add_client", "client_template", "set_project_state", "add_time", "update_time", "delete_time", "timer", "add_routine", "update_routine", "delete_routine", "update_reminder", "update_calendar", "add_calendar", "add_project", "update_project", "update_profile", "add_contact", "update_contact"];
 /// The bookmarks', listed after the general ones; those that write them (step 8 of the plan of 12 December 2026).
 const BOOKMARKS: &[&str] = &["bookmarks", "read_bookmark", "search_bookmarks", "add_bookmark", "update_bookmark", "update_capture"];
 const BOOKMARKS_WRITING: &[&str] = &["add_bookmark", "update_bookmark", "update_capture"];
@@ -2667,6 +2667,8 @@ fn health_never_reaches_an_agent() {
         ("hours", json!({ "action": "list" }), Answers),
         // No meal goes on in this home (its meal is hours away): nothing to end, and never its name.
         ("meal_now", json!({ "action": "end" }), Refused),
+        // « C'est trop » asked without the person's word: refused, nothing written.
+        ("say_now", json!({ "action": "too_much" }), Refused),
         ("agenda_settings", json!({ "action": "list" }), Answers),
         ("devices", json!({ "action": "list" }), Answers),
         ("list_rules", json!({}), Answers),
@@ -6657,5 +6659,7 @@ mod fields_mail;
 
 // Settings ▸ AI agents through the agents' server: types, calls, protections, the handshake, and no tool that changes the page.
 mod agents_page;
+// The card « Maintenant » read in `now` and said through `say_now` (the redesign of « now »).
+mod now_said;
 // The scenarios of a life (tests/life/), played through MCP's tools (docs/building.md, "Scenarios of a life").
 mod life;

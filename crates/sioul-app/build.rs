@@ -331,8 +331,12 @@ fn main() {
         "qml/ChainOutline.qml",
         "qml/PauseCover.qml",
         "qml/PauseSetup.qml",
-        "qml/ReachButton.qml",
-        "qml/ReachCard.qml",
+        // The bar's one door and its card « Maintenant », what reaches you inside it.
+        "qml/NowDoor.qml",
+        "qml/NowCard.qml",
+        "qml/ReachPart.qml",
+        // A pop-up of the status line, kept inside the window (the weather's, the sounds').
+        "qml/LinePopup.qml",
         "qml/DndSetup.qml",
         "qml/AppNotesSetup.qml",
         "qml/CallsSection.qml",

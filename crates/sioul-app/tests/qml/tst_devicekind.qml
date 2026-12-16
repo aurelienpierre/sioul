@@ -28,6 +28,8 @@ Item {
         id: mock
 
         property bool busy: false
+        // The last routine fetch, said in the refresh button's tip (backend.rs's `synced`).
+        property string synced: ""
         // Whether this system has calls and texts (devicekind.rs).
         property bool telephony: false
         // What the device is: "phone", "tablet" or "computer".
@@ -75,9 +77,33 @@ Item {
         when: windowShown
 
         function cleanup() {
+            mock.synced = ""
             mock.telephony = false
             fakeWindow.compact = false
             testTheme.touch = false
+        }
+
+        function all(item, test, into) {
+            const found = into || []
+            if (!item)
+                return found
+            if (test(item))
+                found.push(item)
+            for (let i = 0; i < (item.children || []).length; ++i)
+                all(item.children[i], test, found)
+            return found
+        }
+
+        // "Mail fetched at 10:14." is a past event: the refresh button's tip says it, on a
+        // line of its own, never the status line (the redesign of « now », choice 9).
+        function test_the_last_fetch_is_said_by_the_refresh_button() {
+            const places = createTemporaryObject(placesComponent, root)
+            waitForRendering(places)
+            const refresh = all(places, i => i.iconName === "view-refresh")[0]
+            verify(refresh !== undefined, "the refresh button")
+            compare(refresh.tip, "ui-refresh-all")
+            mock.synced = "Mail fetched at 10:14."
+            compare(refresh.tip, "ui-refresh-all\nMail fetched at 10:14.")
         }
 
         function names(places) {

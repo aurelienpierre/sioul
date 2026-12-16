@@ -1249,7 +1249,7 @@ mod tests {
     #[test]
     fn every_caller_of_the_rule_is_sorted() {
         // (file, calls of the hours' rule, calls of the device's, times made, of which given the lines, why)
-        let sorted: [(&str, usize, usize, usize, usize, &str); 42] = [
+        let sorted: [(&str, usize, usize, usize, usize, &str); 43] = [
             ("sioul-core/src/areas.rs", 2, 9, 0, 0, "the rule itself: `Here::brings` falls back on the hours with nothing said of the device, or for a thing with no area; `keeps_back` asks both to say which is the reason; `cell`, `anywhere`, `is_for` read the cells"),
             ("sioul-core/src/plan.rs", 3, 0, 0, 0, "the plan gives a task room in the hours of its area: the person's week, the same on every device"),
             ("sioul-core/src/attention.rs", 4, 12, 0, 0, "hours: this row and this address never meet in your week (`meets_at`); what you set or asked for, and what Reachable lets through, held by the hour alone (`own`, `site`); the hour's answer beside the device's, to say which holds a message (`letter`). Device: `Now::brings`, `keeps_back`, step 8 for dates, mail, other apps' messages and sites; `meets_somewhere` and a task reminder's devices (`is_for`)"),
@@ -1272,7 +1272,8 @@ mod tests {
             ("sioul-cli/src/accounts.rs", 0, 0, 1, 0, "the codes' watch of the command line: no area"),
             ("sioul-cli/src/mcp/read.rs", 0, 0, 1, 0, "agents read the hours alone"),
             ("sioul-cli/src/mcp/records.rs", 0, 0, 2, 0, "agents read the hours alone; at a time for you, the hours at its end too, to say its end only when something else begins then (`quiet::for_you_line`)"),
-            ("sioul-app/src/pauses.rs", 0, 0, 1, 1, "`work_now`: the moment on this device once Free time ended, as `mode_at` makes it, for how long \"Work now\" lasts"),
+            ("sioul-app/src/pauses.rs", 0, 0, 2, 0, "the card « Maintenant » (`statements::offers`, `say_work`, `say_free`) and what comes after this time: what now is for by the hours alone, the person's week, as an agent's `say_now` reads it, so that the window and agents offer the same; this device's lines narrow no statement"),
+            ("sioul-cli/src/mcp/nowsaid.rs", 0, 0, 1, 0, "agents read the hours alone: the card « Maintenant »'s offers and statements (`say_now`), as the window's"),
             ("sioul-app/src/hours.rs", 0, 0, 2, 0, "`hours_mode_at`, by the hours alone: the doses, Health, calls and texts; `mode_at` gives it this device's lines; `time_without_breaks`, the person's week without meals and sleep, presets a new task's domain"),
             ("sioul-app/src/work.rs", 0, 0, 1, 1, "the task pages' situation on this device: what Now and What comes keep; the full views and today's layout read none"),
             ("sioul-app/src/homecard.rs", 0, 0, 3, 2, "the home card's next step and its frames on this device; at a time for you, the hours at its end, to say its end only when something else begins then (`quiet::for_you_line`): the person's week"),
