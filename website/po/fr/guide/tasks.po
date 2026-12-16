@@ -1524,6 +1524,11 @@ msgstr "Une tâche qui revient"
 msgid "Watering the plants, the bins, the laundry: a task that comes back is one task with many turns. Ticked done, it comes back at its next turn, open again."
 msgstr "Arroser les plantes, sortir les poubelles, faire la lessive : une tâche qui revient est une seule tâche, avec beaucoup de tours. Cochée faite, elle revient à son tour suivant, de nouveau ouverte."
 
+#. paragraph
+#: docs/guide/tasks.md:450
+msgid "**How often, and from when.** In the editor of its date, **Comes back** takes a number and a unit: every day, every 14 days, every 2 weeks, every month, every year; 0, it does not come back. Beside it, **Counted** says from when: **On fixed dates** (the bins on Tuesdays, the rent on the 5th) or **Since the last time** (the sheets, the sourdough: done two days late, the next turn comes 14 days after that). The pill of the date says it in words: \"Every 14 days, since the last time\"."
+msgstr "**À quel rythme, et depuis quand.** Dans l’éditeur de sa date, **Revient** prend un nombre et une unité : tous les jours, tous les 14 jours, toutes les 2 semaines, tous les mois, tous les ans ; 0, elle ne revient pas. À côté, **Compté** dit depuis quand : **À dates fixes** (les poubelles le mardi, le loyer le 5) ou **Depuis la dernière fois** (les draps, le levain : faite avec deux jours de retard, le tour suivant vient 14 jours après). L’étiquette de la date le dit en mots : « Tous les 14 jours, depuis la dernière fois »."
+
 #. item
 #: docs/guide/tasks.md:452
 msgid "**On its day of the month.** A task asked for the 31st comes on the 28th in February, and on the 31st again in March: each turn is counted from the day the series began, never from the turn before. A task on 29 February comes on the 28th, and on the 29th again in a leap year. Change its dates or how it comes back, and the series starts again from the day you give."
