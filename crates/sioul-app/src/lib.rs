@@ -842,6 +842,16 @@ pub fn run() -> i32 {
     // A session begins: your other devices learn this one is working (docs/database.md,
     // "Devices"). Off the window's thread: the keyring may take a moment the first time.
     crate::spawn_named("sioul-app", devices::window_opened);
+    // With SIOUL_STORE_COUNTS: what the disk was asked through the profile's store, by the code
+    // that asked and its thread, said each minute and at the close (`Store::asks_line`).
+    if sioul_core::sealed::counting() {
+        crate::spawn_named("store-asks", || {
+            loop {
+                std::thread::sleep(std::time::Duration::from_secs(60));
+                say_store_asks();
+            }
+        });
+    }
     // While this window runs, the reminders' watcher (there for the window closed) waits:
     // its lock held on a thread of its own, let go as `run` ends (`reminders::WindowHeld`).
     #[cfg(not(target_os = "android"))]
@@ -866,6 +876,9 @@ pub fn run() -> i32 {
     everywhere::closing();
     // What was marked goes out, and your other devices learn this one closed.
     share::closing();
+    if sioul_core::sealed::counting() {
+        say_store_asks();
+    }
     // Attachments opened a day ago or more leave the cache, overwritten.
     backend::forget_opened_attachments();
     // The next Sioul started opens by itself rather than knocking here.
@@ -873,6 +886,16 @@ pub fn run() -> i32 {
     // Closed as it should: nothing to name at the next start.
     crash::finish();
     code
+}
+
+/// The profile's store's asks of the disk by caller since the last line
+/// (`Store::asks_line`), on the error output; nothing when none.
+fn say_store_asks() {
+    if let Ok(Some(store)) = sioul_core::sealed::files::profile_store()
+        && let Some(line) = store.asks_line()
+    {
+        eprintln!("{line}");
+    }
 }
 
 /// For the test of the bundled icons (tests/icons.rs): Sioul's icons set up

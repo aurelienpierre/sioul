@@ -23,7 +23,7 @@
 
 use super::counts::{self, Part};
 use super::format::{self, Expected, Fault, Header, Inner, Role};
-use super::pass::Pass;
+use super::pass::Via;
 use super::{Error, LogicalPath, Notice, Root, Store, disk, lines};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -367,7 +367,8 @@ impl Store {
     /// lock's way keeps (`lock::take_folder`).
     /// In a pass (`pass.rs`), a list found current in it with the very
     /// identities the store keeps now is not asked of the disk again.
-    pub(crate) fn current_in(&self, folder: &LogicalPath, pass: Option<&Pass>) -> Option<Arc<Folder>> {
+    pub(crate) fn current_in(&self, folder: &LogicalPath, via: Via<'_>) -> Option<Arc<Folder>> {
+        let pass = via.pass;
         // Inside a change (a folder's lock held by this thread): the lock's way, which refuses another folder or its own.
         if super::lock::holds_folder() {
             return None;
@@ -380,6 +381,7 @@ impl Store {
         let began = counts::began();
         let current = disk::identity(&cached.places.0) == cached.manifest && disk::identity(&cached.places.1) == cached.journal;
         counts::part(Part::Look, began);
+        self.count_asks(via.at, 2, false);
         if let Some(pass) = pass {
             pass.asking(2);
             if current {
@@ -608,12 +610,14 @@ impl Store {
     /// path's `metadata`, `exists` or a listing asks it of the folders below).
     /// The copies' identities are taken before they are read: a copy written
     /// meanwhile is read again at the next call, never kept as current.
+    #[track_caller]
     pub(crate) fn root_folders_shared(&self, root_name: &str, root: Root) -> Result<Arc<(u64, BTreeSet<String>)>, Error> {
-        self.root_folders_in(root_name, root, None)
+        self.root_folders_in(root_name, root, Via::of(None))
     }
 
     /// `root_folders_shared`, in a pass (`pass.rs`).
-    pub(crate) fn root_folders_in(&self, root_name: &str, root: Root, pass: Option<&Pass>) -> Result<Arc<(u64, BTreeSet<String>)>, Error> {
+    pub(crate) fn root_folders_in(&self, root_name: &str, root: Root, via: Via<'_>) -> Result<Arc<(u64, BTreeSet<String>)>, Error> {
+        let pass = via.pass;
         let known = self.roots.lock().unwrap_or_else(std::sync::PoisonError::into_inner).get(root_name).cloned();
         let places = match &known {
             Some((places, _)) => places.clone(),
@@ -626,6 +630,7 @@ impl Store {
             return Ok(kept.listed.clone());
         }
         let identities = [disk::identity(&places[0]), disk::identity(&places[1])];
+        self.count_asks(via.at, 2, false);
         if let Some(pass) = pass {
             pass.asking(2);
         }

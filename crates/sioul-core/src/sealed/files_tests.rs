@@ -518,3 +518,34 @@ fn a_pass_asks_the_disk_once_per_folder_not_at_each_file() {
     assert!(files::read_to_string(&names[1]).unwrap().contains("Ailleurs"), "and by a call given no pass");
     let _ = std::fs::remove_dir_all(&base);
 }
+
+/// The store counts what the disk was asked by the code that called the
+/// door and its thread, and says the busiest callers in one line, emptied
+/// once said (`Store::asks_line`, read with SIOUL_STORE_COUNTS): how the
+/// start's storm of `stat`s is traced to its callers without a stack.
+#[test]
+fn the_store_counts_the_disk_s_asks_by_their_caller() {
+    let base = scratch("asks-counted");
+    let (store, _mounted) = mounted(&base);
+    let file = base.join("data/calendars/acc/perso/001.ics");
+    files::create_dir_all(file.parent().unwrap()).unwrap();
+    files::write(&file, "BEGIN:VCALENDAR\nEND:VCALENDAR\n").unwrap();
+    let _ = store.asks_line();
+    let (asked, line) = std::thread::Builder::new()
+        .name("asker".into())
+        .spawn(move || {
+            let line = line!(); files::metadata(&file).unwrap();
+            (file, line)
+        })
+        .unwrap()
+        .join()
+        .unwrap();
+    let said = store.asks_line().expect("something asked");
+    assert!(said.starts_with("sioul-perf: store asks: "), "{said}");
+    let place = format!("files_tests.rs:{line} ");
+    assert!(said.contains(&place), "the caller named ({place}): {said}");
+    assert!(said.contains("(asker "), "its thread named: {said}");
+    assert_eq!(store.asks_line(), None, "emptied once said");
+    drop(asked);
+    let _ = std::fs::remove_dir_all(&base);
+}

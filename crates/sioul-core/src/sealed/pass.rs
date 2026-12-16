@@ -116,14 +116,38 @@ impl Pass {
     }
 }
 
+/// Who asks the store: the pass a call runs in, if any, and the code that
+/// called the door (`#[track_caller]` from the door's entry points down), for
+/// the store's counts of what the disk was asked (`Store::asks_line`). A
+/// value handed down with the call: nothing kept anywhere.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Via<'a> {
+    pub(crate) pass: Option<&'a Pass>,
+    pub(crate) at: &'static std::panic::Location<'static>,
+}
+
+impl<'a> Via<'a> {
+    /// Asked here, in `pass` or none: the caller's place.
+    #[track_caller]
+    pub(crate) fn of(pass: Option<&'a Pass>) -> Via<'a> {
+        Via { pass, at: std::panic::Location::caller() }
+    }
+}
+
 /// What lies at `place` (links followed or not): asked of the disk once per
 /// pass, at each call without one.
+#[cfg(test)]
 pub(crate) fn seen(pass: Option<&Pass>, place: &Path, follow: bool) -> Seen {
+    seen_counted(pass, place, follow).0
+}
+
+/// `seen`, and whether the disk was asked for it.
+pub(crate) fn seen_counted(pass: Option<&Pass>, place: &Path, follow: bool) -> (Seen, bool) {
     let key = (place.to_path_buf(), follow);
     if let Some(pass) = pass.filter(|p| p.keeps)
         && let Some(seen) = pass.looks().places.get(&key).copied()
     {
-        return seen;
+        return (seen, false);
     }
     let meta = if follow { std::fs::metadata(place) } else { std::fs::symlink_metadata(place) };
     let seen = match meta {
@@ -139,7 +163,7 @@ pub(crate) fn seen(pass: Option<&Pass>, place: &Path, follow: bool) -> Seen {
             looks.places.insert(key, seen);
         }
     }
-    seen
+    (seen, true)
 }
 
 #[cfg(test)]

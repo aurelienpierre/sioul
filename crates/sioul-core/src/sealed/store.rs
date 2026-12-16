@@ -12,7 +12,7 @@ use super::contents::Contents;
 use super::counts::{self, Kind as Counted, Part};
 use super::window::{self, Cost};
 use super::manifest::{Cached, CachedRoot, Folder, Found, Loaded, Op, Rec, Shared, Ver};
-use super::pass::Pass;
+use super::pass::Via;
 use super::storefile::{self, StoreFile};
 use super::{Collected, Entry, Error, Expect, Folders, How, Kind, Lines, LogicalPath, Notice, Opened, Options, Purged, Root, Source, Version, Written, disk, lines};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -56,6 +56,12 @@ pub struct Store {
     notices: Mutex<(Vec<Notice>, BTreeSet<String>)>,
     /// The person's folders inside Sioul's that stay in clear (`kept_clear`), as last read here.
     clear: Mutex<Option<Vec<LogicalPath>>>,
+    /// What the disk was asked through this store, by the code that called
+    /// the door and its thread (`Via::at`): `stat`s of a list's files or of a
+    /// place, and reads under a folder's lock. Counted while
+    /// `SIOUL_STORE_COUNTS` is set (and in the tests), said and emptied by
+    /// `asks_line`; the store's own, nothing shared.
+    asks: Mutex<HashMap<(&'static std::panic::Location<'static>, String), (u64, u64)>>,
     /// The folders marked moved, as last read here, and when (`root_moved`): a folder once moved stays so.
     pub(crate) moved_seen: Mutex<(Option<std::time::Instant>, BTreeSet<String>)>,
     /// The files the move left in clear, as last read here, and when (`noted_left`).
@@ -201,6 +207,7 @@ impl Store {
             clear: Mutex::new(None),
             moved_seen: Mutex::new((None, BTreeSet::new())),
             left_seen: Mutex::new(None),
+            asks: Mutex::new(HashMap::new()),
         }
     }
 
@@ -318,16 +325,62 @@ impl Store {
     /// and journal are unchanged on the disk (`current`: no lock, no copy),
     /// else read under its lock as `read_folder` does. What a call that
     /// opens no blob needs (`stat`, `list`).
+    #[track_caller]
     fn folder_now(&self, folder: &LogicalPath) -> Result<Arc<Folder>, Error> {
-        self.folder_now_in(folder, None)
+        self.folder_now_in(folder, Via::of(None))
     }
 
-    /// `folder_now`, in a pass (`pass.rs`).
-    fn folder_now_in(&self, folder: &LogicalPath, pass: Option<&Pass>) -> Result<Arc<Folder>, Error> {
-        if let Some(state) = self.current_in(folder, pass) {
+    /// `folder_now`, in a pass (`pass.rs`), counted for its caller (`asks_line`).
+    fn folder_now_in(&self, folder: &LogicalPath, via: Via<'_>) -> Result<Arc<Folder>, Error> {
+        if let Some(state) = self.current_in(folder, via) {
             return Ok(state);
         }
+        self.count_asks(via.at, 0, true);
         self.read_folder(folder).map(|(_, state)| state)
+    }
+
+    /// The disk asked `looks` times, or a folder read under its lock, by the
+    /// code at `at` (`Via`), on this thread: counted while calls are counted.
+    pub(crate) fn count_asks(&self, at: &'static std::panic::Location<'static>, looks: u64, locked: bool) {
+        if !counts::on() && !cfg!(test) {
+            return;
+        }
+        let thread = std::thread::current().name().unwrap_or("unnamed").to_string();
+        let mut asks = self.asks.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let counted = asks.entry((at, thread)).or_default();
+        counted.0 += looks;
+        counted.1 += u64::from(locked);
+    }
+
+    /// What the disk was asked through this store since the last line, by
+    /// caller, the most first, fifteen at most, each with its three busiest
+    /// threads: `sioul-perf: store asks: <file:line> <stats> stats, <n>
+    /// locked reads (thread n, …); …`. None when nothing was asked. Emptied.
+    pub fn asks_line(&self) -> Option<String> {
+        let asks = std::mem::take(&mut *self.asks.lock().unwrap_or_else(std::sync::PoisonError::into_inner));
+        if asks.is_empty() {
+            return None;
+        }
+        let mut by_place: BTreeMap<String, (u64, u64, BTreeMap<String, u64>)> = BTreeMap::new();
+        for ((at, thread), (looks, locked)) in asks {
+            let place = by_place.entry(format!("{}:{}", at.file(), at.line())).or_default();
+            place.0 += looks;
+            place.1 += locked;
+            *place.2.entry(thread).or_default() += looks + locked;
+        }
+        let mut places: Vec<(String, (u64, u64, BTreeMap<String, u64>))> = by_place.into_iter().collect();
+        places.sort_by(|a, b| (b.1.0 + b.1.1).cmp(&(a.1.0 + a.1.1)).then_with(|| a.0.cmp(&b.0)));
+        let said: Vec<String> = places
+            .iter()
+            .take(15)
+            .map(|(place, (looks, locked, threads))| {
+                let mut threads: Vec<(&String, &u64)> = threads.iter().collect();
+                threads.sort_by(|a, b| b.1.cmp(a.1).then_with(|| a.0.cmp(b.0)));
+                let threads: Vec<String> = threads.iter().take(3).map(|(t, n)| format!("{t} {n}")).collect();
+                format!("{place} {looks} stats, {locked} locked reads ({})", threads.join(", "))
+            })
+            .collect();
+        Some(format!("sioul-perf: store asks: {}", said.join("; ")))
     }
 
     /// A folder's state with its lock held exclusive (and the profile's shared), mended if it must be.
@@ -430,15 +483,16 @@ impl Store {
     /// changed, a copy that does not open, a writer that just took it out)
     /// is read again under the folder's lock, which alone marks a copy
     /// damaged: a copy a writer replaces meanwhile is never taken for one.
+    #[track_caller]
     pub fn read(&self, path: &LogicalPath) -> Result<Option<Opened>, Error> {
-        self.read_in(path, None)
+        self.read_in(path, Via::of(None))
     }
 
     /// `read`, in a pass (`pass.rs`): its folder's list asked of the disk once in it.
-    pub fn read_in(&self, path: &LogicalPath, pass: Option<&Pass>) -> Result<Option<Opened>, Error> {
+    pub(crate) fn read_in(&self, path: &LogicalPath, via: Via<'_>) -> Result<Option<Opened>, Error> {
         Store::file_path(path)?;
         let began = counts::began();
-        if let Some(state) = self.current_in(&path.folder(), pass) {
+        if let Some(state) = self.current_in(&path.folder(), via) {
             match state.entries.get(path.file_name()) {
                 None => return Ok(None),
                 Some(rec) if rec.rm => return Ok(None),
@@ -463,6 +517,7 @@ impl Store {
             }
         }
         let mut failed = Vec::new();
+        self.count_asks(via.at, 0, true);
         let read = {
             let (_held, state) = self.read_folder(&path.folder())?;
             match state.entries.get(path.file_name()) {
@@ -488,6 +543,7 @@ impl Store {
     /// bound to its name, so to this path and generation), the rest never
     /// opened: a message of megabytes is no longer decrypted whole for its
     /// headers. Anything else is read whole as `read` reads it, then cut.
+    #[track_caller]
     pub fn read_head(&self, path: &LogicalPath, limit: usize) -> Result<Option<Vec<u8>>, Error> {
         Store::file_path(path)?;
         let began = counts::began();
@@ -539,6 +595,7 @@ impl Store {
     /// copy's pieces that hold them alone (`format::open_range`: each bound
     /// to its name, so to this path and generation; the pieces before passed
     /// over unread). Anything else is read whole as `read` reads it, then cut.
+    #[track_caller]
     pub fn read_range(&self, path: &LogicalPath, from: u64, len: u64) -> Result<Option<Vec<u8>>, Error> {
         Store::file_path(path)?;
         let began = counts::began();
@@ -659,15 +716,16 @@ impl Store {
         read
     }
 
+    #[track_caller]
     pub fn stat(&self, path: &LogicalPath) -> Result<Option<Entry>, Error> {
-        self.stat_in(path, None)
+        self.stat_in(path, Via::of(None))
     }
 
     /// `stat`, in a pass (`pass.rs`).
-    pub fn stat_in(&self, path: &LogicalPath, pass: Option<&Pass>) -> Result<Option<Entry>, Error> {
+    pub(crate) fn stat_in(&self, path: &LogicalPath, via: Via<'_>) -> Result<Option<Entry>, Error> {
         Store::file_path(path)?;
         let began = counts::began();
-        let state = self.folder_now_in(&path.folder(), pass)?;
+        let state = self.folder_now_in(&path.folder(), via)?;
         let entry = state.entries.get(path.file_name()).filter(|rec| !rec.rm).map(|rec| Store::entry(path, rec));
         counts::add(Counted::Stat, began, None);
         window::note(Cost::Looked, path.folder().as_str());
@@ -675,6 +733,7 @@ impl Store {
     }
 
     /// A folder's files, from its manifest alone; a folder never written: none.
+    #[track_caller]
     pub fn list(&self, folder: &LogicalPath) -> Result<Vec<Entry>, Error> {
         let began = counts::began();
         let state = self.folder_now(folder)?;
@@ -686,27 +745,29 @@ impl Store {
 
     /// Whether a folder holds a file now, from its list alone (a folder is
     /// implicit: it exists while a file lives below it), without listing them.
+    #[track_caller]
     pub fn holds_files(&self, folder: &LogicalPath) -> Result<bool, Error> {
-        self.holds_files_in(folder, None)
+        self.holds_files_in(folder, Via::of(None))
     }
 
     /// `holds_files`, in a pass (`pass.rs`).
-    pub fn holds_files_in(&self, folder: &LogicalPath, pass: Option<&Pass>) -> Result<bool, Error> {
+    pub(crate) fn holds_files_in(&self, folder: &LogicalPath, via: Via<'_>) -> Result<bool, Error> {
         window::note(Cost::Looked, folder.as_str());
-        Ok(self.folder_now_in(folder, pass)?.entries.values().any(|rec| !rec.rm))
+        Ok(self.folder_now_in(folder, via)?.entries.values().any(|rec| !rec.rm))
     }
 
     /// A folder's files as a listing of the system gives them: each one's
     /// name, size, time written and generation, without its attributes nor
     /// its path made (`files::read_dir`, asked of mail's folders of thousands).
+    #[track_caller]
     pub fn stamps(&self, folder: &LogicalPath) -> Result<Vec<(String, u64, i64, u64)>, Error> {
-        self.stamps_in(folder, None)
+        self.stamps_in(folder, Via::of(None))
     }
 
     /// `stamps`, in a pass (`pass.rs`).
-    pub fn stamps_in(&self, folder: &LogicalPath, pass: Option<&Pass>) -> Result<Vec<(String, u64, i64, u64)>, Error> {
+    pub(crate) fn stamps_in(&self, folder: &LogicalPath, via: Via<'_>) -> Result<Vec<(String, u64, i64, u64)>, Error> {
         let began = counts::began();
-        let state = self.folder_now_in(folder, pass)?;
+        let state = self.folder_now_in(folder, via)?;
         let stamps = state.entries.iter().filter(|(_, rec)| !rec.rm).map(|(name, rec)| (name.clone(), rec.s, rec.t, rec.g)).collect();
         counts::add(Counted::List, began, None);
         window::note(Cost::Looked, folder.as_str());
@@ -714,13 +775,14 @@ impl Store {
     }
 
     /// Every folder below `under` (itself included when it holds files), from its root's list.
+    #[track_caller]
     pub fn folders(&self, under: &LogicalPath) -> Result<Vec<LogicalPath>, Error> {
-        self.folders_in(under, None)
+        self.folders_in(under, Via::of(None))
     }
 
     /// `folders`, in a pass (`pass.rs`).
-    pub fn folders_in(&self, under: &LogicalPath, pass: Option<&Pass>) -> Result<Vec<LogicalPath>, Error> {
-        let listed = self.root_folders_in(under.root_name(), under.root(), pass)?;
+    pub(crate) fn folders_in(&self, under: &LogicalPath, via: Via<'_>) -> Result<Vec<LogicalPath>, Error> {
+        let listed = self.root_folders_in(under.root_name(), under.root(), via)?;
         let mut out = BTreeSet::new();
         // The folders within `under` sit together in the root's sorted list:
         // itself, then those beginning with "<under>/" (a name such as
