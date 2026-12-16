@@ -423,7 +423,13 @@ In a task's form, **Its appointment…** finds an event by a few words of its ti
 - When that time has passed and the task is not done, the task stays open and reads "Was before: …". Nothing marks it, nothing counts it, and it never moves by itself. One button, **Next one: Thu 12 Nov**, moves it. A time cancelled, or gone since the series was timed otherwise, is said the same way: the task keeps its date, **Next one** is offered, and nothing is deleted.
 - Tied to an event of one time, a task also takes that event's start as its date, its hour with it. A task tied before this keeps the date it has.
 - A list on Google Tasks keeps no tie, so its form offers none.
-- There is no "each time": a task tied to one time of a series stays with that time until you move it.
+- A task tied to one time of a series stays with that time until you move it.
+- **From when, by when.** A tied task can say from when it can be done and by when, each from the event: "from 19:00 the day before, by its start", or "from its end, by 10:00 that day". Its start and its date asked are written from it, and move with the event. An AI agent you connect reads and writes it as `appointment_from` and `appointment_by`.
+- **Each time.** For something to do before (or after) every time of a repeating event, such as the bins before each collection, make a rule on the Rules page: when an event of that agenda has a time within a week, call a template. Each time gets a task of its own, made from the template, tied to that time, with its window. With **one task per day**, the events of the same day share one task, each named in its list. Two devices make it once.
+
+#### Why it works this way {#why-each-time}
+
+A repeating task beside a repeating event would copy the event's rhythm and drift from it at the first holiday. A task of its own per time follows its own time, can get things of its own ("this time: …"), and is gone with that time, while the template keeps what is the same each time.
 
 ### Tasks given to others {#tasks-given-to-others}
 
