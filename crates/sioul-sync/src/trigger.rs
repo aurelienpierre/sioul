@@ -197,9 +197,10 @@ impl Stamps {
     /// What the exchange wrote (`share::Outcome::written`, by store name),
     /// taken in as it is now: never taken for a save.
     pub fn refresh(&mut self, stores: &[Store], written: &std::collections::BTreeSet<String>) {
+        let pass = crate::files::Pass::new();
         for store in stores.iter().filter(|s| watched(s) && written.contains(&s.name)) {
             self.0.retain(|path, _| !path.starts_with(&store.path));
-            self.add(&store.path);
+            self.add(&store.path, &pass);
         }
     }
 
