@@ -618,8 +618,8 @@ mod tests {
         let (look, busy) = (window.find("crate::crypto::seal_clear_drafts();").expect("the window's exchange looks"), window.find("BUSY.lock()").unwrap());
         assert!(look < busy, "the look before BUSY");
         let steps = source("src/steps.rs");
-        let step = body(&steps, "\nfn step(reason: &str)");
-        let (pull, look) = (step.find("exchange_here(fetch_first)").unwrap(), step.find("crate::crypto::seal_clear_drafts").expect("the background step looks"));
+        let step = body(&steps, "\nfn step(hours: &crate::hours::Hours, reason: &str)");
+        let (pull, look) = (step.find("exchange_here(hours, fetch_first)").unwrap(), step.find("crate::crypto::seal_clear_drafts").expect("the background step looks"));
         assert!(pull < look, "after the step's exchange");
         for file in ["src/health.rs", "src/wake.rs", "src/timenote.rs", "src/alarms.rs"] {
             assert!(!source(file).contains("seal_clear_drafts("), "{file}");

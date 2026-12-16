@@ -4509,8 +4509,8 @@ mod tests {
         let source = |file: &str| std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(file)).unwrap();
         let wake = source("src/wake.rs");
         let next = wake.split("\nfn next(").nth(1).and_then(|rest| rest.split("\n}\n").next()).expect("wake::next");
-        assert!(next.contains("exchange_here_within(fetch, Some(BUSY_MOST))"), "the waking's exchange is bounded");
-        assert!(!next.contains("exchange_here(fetch)"));
+        assert!(next.contains("exchange_here_within(hours, fetch, Some(BUSY_MOST))"), "the waking's exchange is bounded");
+        assert!(!next.contains("exchange_here(hours, fetch)"));
         let share = source("src/share.rs");
         let here = share.split("\npub(crate) fn exchange_here_within(").nth(1).and_then(|rest| rest.split("\n}\n").next()).expect("exchange_here_within");
         assert!(here.contains("crate::stagewatch::start();") && here.contains("busy_within(busy_most)"));
@@ -4957,7 +4957,7 @@ mod tests {
         assert!(gives_sorting_back(false), "a computer quitting");
         assert!(!gives_sorting_back(true), "a phone's window put away: its service keeps it");
         let source = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/share.rs")).unwrap();
-        let closing = source.split("pub(crate) fn closing()").nth(1).unwrap().split("\n}\n").next().unwrap();
+        let closing = source.split("pub(crate) fn closing(hours: &crate::hours::Hours)").nth(1).unwrap().split("\n}\n").next().unwrap();
         assert!(closing.contains("sioul_sync::sorting::close("), "Sioul closing gives the sorting back");
     }
 

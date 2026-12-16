@@ -1588,8 +1588,8 @@ mod tests {
         }
         // The step reads them again after its pull, for its next (read from the source).
         let source = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/steps.rs")).unwrap();
-        let body = source.split("\nfn step(reason: &str)").nth(1).and_then(|rest| rest.split("\n}\n").next()).unwrap();
-        let (pull, again, next) = (body.find("exchange_here(fetch_first)").unwrap(), body.find("let close = keeps_close(asleep);").unwrap(), body.find("next_step(close, asleep, quiet)").unwrap());
+        let body = source.split("\nfn step(hours: &crate::hours::Hours, reason: &str)").nth(1).and_then(|rest| rest.split("\n}\n").next()).unwrap();
+        let (pull, again, next) = (body.find("exchange_here(hours, fetch_first)").unwrap(), body.find("let close = keeps_close(asleep);").unwrap(), body.find("next_step(close, asleep, quiet)").unwrap());
         assert!(pull < again && again < next, "the next step from what this step's pull brought");
     }
 
@@ -1769,12 +1769,12 @@ mod tests {
         // The step's order, read from its source: the settled notice taken away at every step,
         // outside the mail round; the batch held until the exchange.
         let source = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/steps.rs")).unwrap();
-        let step = source.split("fn step(reason: &str)").nth(1).unwrap();
-        let exchange = step.find("crate::share::exchange_here(fetch_first)").unwrap();
+        let step = source.split("fn step(hours: &crate::hours::Hours, reason: &str)").nth(1).unwrap();
+        let exchange = step.find("crate::share::exchange_here(hours, fetch_first)").unwrap();
         assert!(step.find("crate::notices::withdraw_if_settled();").is_some_and(|at| at > exchange), "withdrawn after the exchange, each step");
         assert!(step.find("drop(exchanged_said);").is_some_and(|at| at > exchange), "the round told after the exchange");
         let round = source.split("fn mail_round(").nth(1).unwrap().split("\n}\n").next().unwrap();
-        let (held, fetched, waited, told) = (round.find("hold()").unwrap(), round.find("fetch_mail(").unwrap(), round.find("recv_timeout").unwrap(), round.find("close_now()").unwrap());
+        let (held, fetched, waited, told) = (round.find("hold()").unwrap(), round.find("fetch_mail(").unwrap(), round.find("recv_timeout").unwrap(), round.find("close_now(hours)").unwrap());
         // The drafts last, after the ledger's step, bounded well within the wake lock (re-review R2).
         let (ledger, drafts) = (round.find("background_step(").unwrap(), round.find("fetch::drafts(").unwrap());
         assert!(told < ledger && ledger < drafts && DRAFTS_AT_MOST <= std::time::Duration::from_secs(30));
@@ -1885,8 +1885,8 @@ mod tests {
     #[test]
     fn the_step_renews_the_sorting_before_its_exchange() {
         let source = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/steps.rs")).unwrap();
-        let body = source.split("\nfn step(reason: &str)").nth(1).and_then(|rest| rest.split("\n}\n").next()).unwrap();
-        let (off, closed, renewed, exchange) = (body.find("if !config.dnd.background {").unwrap(), body.find("crate::sorting::close();").unwrap(), body.find("crate::sorting::renew(&SORTING, 0);").unwrap(), body.find("exchange_here(fetch_first)").unwrap());
+        let body = source.split("\nfn step(hours: &crate::hours::Hours, reason: &str)").nth(1).and_then(|rest| rest.split("\n}\n").next()).unwrap();
+        let (off, closed, renewed, exchange) = (body.find("if !config.dnd.background {").unwrap(), body.find("crate::sorting::close();").unwrap(), body.find("crate::sorting::renew(&SORTING, 0);").unwrap(), body.find("exchange_here(hours, fetch_first)").unwrap());
         assert!(off < closed && closed < renewed && renewed < exchange, "given back when off; renewed before the exchange");
         let switch = source.split("pub(crate) fn set_background(").nth(1).unwrap().split("\n}\n").next().unwrap();
         assert!(switch.contains("if !on {") && switch.contains("crate::spawn_named(\"sorting\", crate::sorting::close)"), "given back off the window's thread");
