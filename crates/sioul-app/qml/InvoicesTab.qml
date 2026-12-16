@@ -31,6 +31,8 @@ Item {
     property var shown: ({ rows: [], clients: [], years: [], statuses: [], said: [], declares: false })
     // An issued invoice in its pane (`invoiceShown`); null for none.
     property var invoice: null
+    // An external invoice (an extension's, issued at a service) in its card (`externalInvoiceShown`); null for none.
+    property var external: null
     // A draft in the editor, by its id; "" for none.
     property string draftId: ""
     property string problem: ""
@@ -44,6 +46,8 @@ Item {
         tab.read()
         if (tab.invoice !== null)
             tab.openInvoice(tab.invoice.number)
+        if (tab.external !== null)
+            tab.openExternal(tab.external.address)
     }
 
     function read() {
@@ -58,16 +62,33 @@ Item {
     }
 
     function openRow(row) {
-        if (row.draft !== "")
+        if (row.external)
+            tab.openExternal(row.external)
+        else if (row.draft !== "")
             tab.openDraft(row.draft)
         else
             tab.openInvoice(row.number)
+    }
+
+    // An external invoice in its card, by its address.
+    function openExternal(address) {
+        const answer = JSON.parse(tab.sioul.externalInvoiceShown(address) || "{}")
+        if (answer.error) {
+            tab.problem = answer.error
+            tab.external = null
+            return
+        }
+        tab.draftId = ""
+        tab.invoice = null
+        tab.problem = ""
+        tab.external = answer
     }
 
     // A draft in the editor: read by it at once when it is made already,
     // else when it is made (the Loader's onLoaded), never twice.
     function openDraft(id) {
         tab.invoice = null
+        tab.external = null
         tab.problem = ""
         const made = tab.editor !== null
         tab.draftId = id
@@ -77,6 +98,11 @@ Item {
 
     // An issued invoice in its pane.
     function openInvoice(number) {
+        // An external invoice's address, from a link of another card: its own card.
+        if (String(number).indexOf("sioul:external-invoice/") === 0) {
+            tab.openExternal(number)
+            return
+        }
         const answer = JSON.parse(tab.sioul.invoiceShown(number) || "{}")
         if (answer.error) {
             tab.problem = answer.error
@@ -84,6 +110,7 @@ Item {
             return
         }
         tab.draftId = ""
+        tab.external = null
         tab.invoice = answer
     }
 
@@ -95,6 +122,7 @@ Item {
             return
         tab.draftId = ""
         tab.invoice = null
+        tab.external = null
         tab.read()
     }
 
@@ -239,7 +267,7 @@ Item {
     // The list, its filters, New and the declaration.
     ColumnLayout {
         objectName: "invoicesList"
-        visible: tab.draftId === "" && tab.invoice === null
+        visible: tab.draftId === "" && tab.invoice === null && tab.external === null
         anchors.fill: parent
         spacing: 6
 
@@ -352,12 +380,18 @@ Item {
                 leftPadding: 0
                 Accessible.name: [line.modelData.title, line.modelData.client, line.modelData.total, line.modelData.status_words].join(", ")
                 onClicked: tab.openRow(line.modelData)
-                onPressAndHold: tab.menuOf(line.modelData, line, line.pressX, line.pressY)
+                onPressAndHold: {
+                    if (!line.modelData.external)
+                        tab.menuOf(line.modelData, line, line.pressX, line.pressY)
+                }
 
                 TapHandler {
                     acceptedButtons: Qt.RightButton
                     acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-                    onTapped: tab.menuOf(line.modelData)
+                    onTapped: {
+                        if (!line.modelData.external)
+                            tab.menuOf(line.modelData)
+                    }
                 }
 
                 contentItem: ColumnLayout {
@@ -382,8 +416,9 @@ Item {
                             font.features: { "tnum": 1 }
                             color: tab.theme.text
                         }
-                        // Its menu, on a phone too (a long press opens it as well).
+                        // Its menu, on a phone too (a long press opens it as well); an external invoice has none.
                         ToolButton {
+                            visible: !line.modelData.external
                             icon.name: "overflow-menu"
                             icon.color: tab.theme.text
                             Accessible.name: tab.sioul.text("invoices-menu")
@@ -392,7 +427,7 @@ Item {
                     }
                     Label {
                         Layout.fillWidth: true
-                        text: [line.modelData.number !== "" ? line.modelData.number : line.modelData.title, line.modelData.date, line.modelData.status_words, line.modelData.left, line.modelData.sent, line.modelData.outside ? tab.sioul.text("invoices-changed-outside") : ""].filter(t => t !== "").join("  ·  ")
+                        text: [line.modelData.number !== "" ? line.modelData.number : line.modelData.title, line.modelData.date, line.modelData.status_words, line.modelData.left, line.modelData.sent, line.modelData.outside ? tab.sioul.text("invoices-changed-outside") : "", line.modelData.source || "", line.modelData.gone ? tab.sioul.text("invoices-external-gone-short") : ""].filter(t => t !== "").join("  ·  ")
                         textFormat: Text.PlainText
                         elide: Text.ElideRight
                         font.pixelSize: 12
@@ -401,6 +436,18 @@ Item {
                 }
             }
         }
+    }
+
+    // An external invoice: read only, its ties, its note, its PDF.
+    ExternalInvoicePane {
+        objectName: "externalInvoicePane"
+        visible: tab.external !== null
+        anchors.fill: parent
+        sioul: tab.sioul
+        theme: tab.theme
+        view: tab.external
+        onBack: tab.back()
+        onActed: tab.openExternal(tab.external.address)
     }
 
     // An issued invoice: what it holds, where it stands, its acts.

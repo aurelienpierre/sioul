@@ -1702,6 +1702,24 @@ pub mod qobject {
         #[qinvokable]
         fn focus_stop(self: Pin<&mut Sioul>, done: bool, note: &QString) -> QString;
 
+        /// Puts a task in the background (`uid`, "" for the task in hand),
+        /// back in `minutes` or at `at` ("10:45"), else when you want, with
+        /// where you stopped; returns what went wrong, else "".
+        #[qinvokable]
+        fn focus_background(self: Pin<&mut Sioul>, uid: &QString, minutes: i32, at: &QString, line: &QString) -> QString;
+
+        /// Takes a task back in hand from the background; returns what went wrong, else "".
+        #[qinvokable]
+        fn focus_back(self: Pin<&mut Sioul>, uid: &QString) -> QString;
+
+        /// More minutes for a task in the background before it calls you back.
+        #[qinvokable]
+        fn focus_more(self: Pin<&mut Sioul>, uid: &QString, minutes: i32);
+
+        /// What to do meanwhile, as JSON: up to three tasks that fit whole in `minutes`, light for the mind.
+        #[qinvokable]
+        fn focus_meanwhile(self: &Sioul, minutes: i32) -> QString;
+
         /// Shows the notes whose names hold the words of `query`, at once
         /// (`notesview::search`): a new question, its number in the answer.
         #[qinvokable]
@@ -3808,6 +3826,21 @@ pub mod qobject {
         #[qinvokable]
         fn invoice_shown(self: &Sioul, number: &QString) -> QString;
 
+        /// An external invoice's card (an extension's, issued at a service), by
+        /// its address: what the service says, where it stands, its ties and
+        /// conflicts, your note (`invoices::external_shown`); {"error"} when it is gone.
+        #[qinvokable]
+        fn external_invoice_shown(self: &Sioul, address: &QString) -> QString;
+
+        /// An external invoice's PDF copied where your invoices go: {"pdf"} or {"error"}.
+        #[qinvokable]
+        fn external_invoice_file(self: &Sioul, address: &QString) -> QString;
+
+        /// An act on an external invoice's card, your own fields alone (JSON
+        /// {act, value}: `invoices::external_act`), with Undo; returns what went wrong.
+        #[qinvokable]
+        fn external_invoice_act(self: Pin<&mut Sioul>, address: &QString, act: &QString) -> QString;
+
         /// "Paid…" (on a credit note, "Paid back…"): JSON {day, means,
         /// amount}, with Undo; returns what went wrong.
         #[qinvokable]
@@ -5221,6 +5254,15 @@ struct World {
     senders: porch::Senders,
 }
 
+/// One message judged as the Reader judges it, with the settings and who is
+/// who: what an agent's ask to leave its list is weighed with
+/// (`mail::agent_unsubscribe`); none when it is no message of an account here.
+pub(crate) fn judged_for_unsubscribe(file: &Path) -> Option<(Config, porch::Senders, Triaged)> {
+    let world = World::load();
+    let (_, triaged) = world.judge(&file.to_string_lossy())?;
+    Some((world.config, world.senders, triaged))
+}
+
 impl World {
     fn load() -> World {
         let config = load_config();
@@ -5645,6 +5687,10 @@ fn migrate_at_start() {
     }
     // The call-back switches of Porch ⚙ ▸ Calls of before, carried once into their presets.
     if let Err(e) = config::migrate_presets(&config_path()) {
+        eprintln!("{e}");
+    }
+    // What AI agents reach on a profile from before 15 December 2026, kept as it was (rule 5).
+    if let Err(e) = config::migrate_agents_defaults(&config_path()) {
         eprintln!("{e}");
     }
 }
@@ -8996,6 +9042,22 @@ impl qobject::Sioul {
         QString::from(&work::focus_stop(&self.qt_thread(), &self.shared(), done, &note.to_string()))
     }
 
+    fn focus_background(self: Pin<&mut Self>, uid: &QString, minutes: i32, at: &QString, line: &QString) -> QString {
+        QString::from(&work::focus_background(&self.qt_thread(), &self.shared(), &uid.to_string(), minutes, &at.to_string(), &line.to_string()))
+    }
+
+    fn focus_back(self: Pin<&mut Self>, uid: &QString) -> QString {
+        QString::from(&work::focus_back(&self.qt_thread(), &self.shared(), &uid.to_string()))
+    }
+
+    fn focus_more(self: Pin<&mut Self>, uid: &QString, minutes: i32) {
+        work::focus_more(&self.qt_thread(), &self.shared(), &uid.to_string(), minutes);
+    }
+
+    fn focus_meanwhile(&self, minutes: i32) -> QString {
+        QString::from(&work::focus_meanwhile(minutes))
+    }
+
     fn search_notes(self: Pin<&mut Self>, query: &QString) {
         crate::notesview::search(&self.qt_thread(), &self.shared(), &query.to_string());
     }
@@ -10345,6 +10407,7 @@ impl qobject::Sioul {
                     until: movement.until.clone(),
                     estimate: movement.estimate,
                     by_hand: movement.by_hand,
+                    ..budget::PresetEdit::default()
                 };
                 budget::record_preset(&path, &preset, &origin)?;
             } else {
@@ -11265,6 +11328,18 @@ impl qobject::Sioul {
 
     fn invoice_shown(&self, number: &QString) -> QString {
         QString::from(&crate::invoices::show(&number.to_string()))
+    }
+
+    fn external_invoice_shown(&self, address: &QString) -> QString {
+        QString::from(&crate::invoices::external_shown(&self.shared(), &address.to_string()))
+    }
+
+    fn external_invoice_file(&self, address: &QString) -> QString {
+        QString::from(&crate::invoices::external_file(&self.shared(), &address.to_string()))
+    }
+
+    fn external_invoice_act(self: Pin<&mut Self>, address: &QString, act: &QString) -> QString {
+        QString::from(&crate::invoices::external_act(&self.qt_thread(), &self.shared(), &address.to_string(), &act.to_string()))
     }
 
     fn pay_invoice(self: Pin<&mut Self>, number: &QString, paying: &QString) -> QString {

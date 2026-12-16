@@ -90,9 +90,9 @@ pub(super) fn edit_rule(s: &Session, args: &Args) -> Result<Answer, String> {
     let now = jiff::Timestamp::now().as_second();
     let path = store::path();
     let projects = s.config.places().and_then(|places| sioul_core::projects::ProjectStore::open(&places).ok());
-    let mut consent = Consent::new(&projects.as_ref().map(|p| p.projects.clone()).unwrap_or_default(), s.config.mcp.outside_projects);
+    let mut consent = Consent::new(&projects.as_ref().map(|p| p.projects.clone()).unwrap_or_default(), s.config.mcp.outside_projects());
     // The rules about texts follow the texts' switch, as the texts do (review of rules-3-4, B4).
-    consent.calls = s.config.mcp.texts;
+    consent.follow(&sioul_core::agents::Access::of(&s.config));
     // A rule naming a budget is kept as that budget is, its links to projects counted.
     access::tie_budgets(s, &mut consent);
     let existing = Rules::load(&path).map_err(|e| format!("The rules cannot be read: {e}"))?;
@@ -113,7 +113,22 @@ pub(super) fn edit_rule(s: &Session, args: &Args) -> Result<Answer, String> {
         }
         let rule = stored(&id)?;
         if on {
-            return Err("An agent does not turn a rule on: the person turns it on in Sioul's Rules page, after its preview.".into());
+            // A special permission of the person's (rule 4 of 15 December 2026): "Turn rules on", and
+            // "Turn automatic replies on" for a rule that replies to mail by itself.
+            if let Some(why) = turning_on_refusal(&sioul_core::agents::Access::of(&s.config), &rule.then) {
+                return Err(why);
+            }
+            if rule.on {
+                return Ok(Answer { text: format!("Rule {id} is already on."), data: json!({"id": id, "on": true, "changed": false}) });
+            }
+            let before = crate::files::read_to_string(&path).ok();
+            let turned = Rules::change(&path, |rules| rules.set_on(&id, true, now)).map_err(rule_refusal)?;
+            if !turned {
+                return Err(format!("Rule {id} cannot be turned on as it is: the Rules page says what it still needs."));
+            }
+            let line = s.say("agent-rule-on", &[("rule", sioul_core::wiring::words::sentence(&rule, &names, &s.tr))]);
+            super::items::say_in_window(line.clone(), vec![sioul_core::agentwrites::FileChange::of(&path, before)]);
+            return Ok(Answer { text: format!("{line} Sioul's window says so, with Undo."), data: json!({"id": id, "on": true, "changed": true}) });
         }
         if !rule.by_agent() {
             return Err(format!("Rule {id} is the person's own: an agent does not turn it off. Tell the person, who can in Sioul's Rules page."));
@@ -222,18 +237,44 @@ fn budget_mail_stays(s: &Session, args: &Args, consent: &Consent) -> Result<Answ
     Ok(Answer { text: format!("{line} Sioul's window says so, with Undo."), data: json!({"budget": budget_id, "stays": stays, "changed": changed.len(), "origins": changed}) })
 }
 
+/// What an agent is told while "Turn rules on" is closed.
+const RULES_ON_CLOSED: &str = "Turning a rule on is a special permission the person has not given (Settings ▸ AI agents, “Turn rules on”): the person turns it on in Sioul's Rules page, or opens that permission. Nothing was changed.";
+
+/// What an agent is told while "Turn automatic replies on" is closed.
+const AUTOREPLIES_CLOSED: &str = "This rule replies to mail by itself, to other people: turning it on is a special permission the person has not given (Settings ▸ AI agents, “Turn automatic replies on”). Nothing was changed.";
+
+/// Whether a rule's action answers mail by itself (the automatic reply).
+fn replies_by_itself(then: &sioul_core::wiring::store::Then) -> bool {
+    (then.kind.as_str(), then.action.as_str()) == ("message", "auto-reply")
+}
+
+/// Why an agent may not turn a rule on, by the person's special permissions
+/// (the owner's rule 4 of 15 December 2026): "Turn rules on" closed, or a
+/// rule that replies to mail by itself while "Turn automatic replies on" is
+/// closed; none when it may.
+pub(super) fn turning_on_refusal(access: &sioul_core::agents::Access, then: &sioul_core::wiring::store::Then) -> Option<String> {
+    use sioul_core::agents::Protection;
+    if !access.opens(Protection::RulesOn) {
+        return Some(RULES_ON_CLOSED.to_string());
+    }
+    if replies_by_itself(then) && !access.opens(Protection::Autoreplies) {
+        return Some(AUTOREPLIES_CLOSED.to_string());
+    }
+    None
+}
+
 /// Why an agent may not turn a preset of Sioul's own on (`on`) or off, in a
-/// sentence; none when it may (14 December 2026). Only a preset the rules'
-/// engine runs, whose switch is its own (`[presets.<id>]`); one its module
-/// keeps has that module's setting for a switch, the person's. Never on, a
-/// preset that sends mail (the automatic reply): nothing sends mail without
-/// the person's act.
-pub(super) fn preset_switch_refusal(preset: &sioul_core::wiring::declare::Preset, on: bool) -> Option<String> {
+/// sentence; none when it may. Only a preset the rules' engine runs, whose
+/// switch is its own (`[presets.<id>]`); one its module keeps has that
+/// module's setting for a switch, the person's. On, only with the person's
+/// special permissions (`turning_on_refusal`): an automatic reply needs
+/// "Turn automatic replies on" too.
+pub(super) fn preset_switch_refusal(preset: &sioul_core::wiring::declare::Preset, on: bool, access: &sioul_core::agents::Access) -> Option<String> {
     if preset.runs != "engine" {
         return Some(format!("preset:{} is kept by its own module: its switch is a setting of the person's, in Sioul's Rules page.", preset.id));
     }
-    if on && (preset.rule.then.kind.as_str(), preset.rule.then.action.as_str()) == ("message", "auto-reply") {
-        return Some(format!("preset:{} sends mail: an agent never turns it on. The person turns it on in Sioul's Rules page.", preset.id));
+    if on {
+        return turning_on_refusal(access, &preset.rule.then);
     }
     None
 }
@@ -252,23 +293,38 @@ fn preset_set_on(s: &Session, consent: &Consent, id: &str, on: bool) -> Result<A
     if !access::rule_open(&engine::preset_with_params(&s.config, &preset), consent) {
         return Err(missing());
     }
-    if let Some(why) = preset_switch_refusal(&preset, on) {
+    if let Some(why) = preset_switch_refusal(&preset, on, &sioul_core::agents::Access::of(&s.config)) {
         return Err(why);
     }
     if call::preset_on(&s.config, id) == on {
         return Ok(Answer { text: format!("{address} is already {}.", if on { "on" } else { "off" }), data: json!({"id": address, "on": on, "changed": false}) });
     }
-    let mut set = call::preset_settings(&s.config, id);
-    // Turned on again: from now on every device, as the settings travel (`engine::turned_on`).
-    if on {
-        set.since = Some(jiff::Timestamp::now().as_second());
-    }
-    set.on = Some(on);
-    if set.ways.as_ref().is_some_and(Vec::is_empty) {
-        set.ways = None;
-    }
     let before = crate::files::read_to_string(&s.config_path).ok();
-    sioul_core::config::set_preset(&s.config_path, id, &set)?;
+    match declare::old_switch(id) {
+        // A preset whose switch is a setting of its own (public services' hours, do-not-disturb's
+        // reasons): that setting, its one truth, as the Rules page writes it.
+        Some(key) => {
+            sioul_core::config::set_value(&s.config_path, key, &sioul_core::config::SettingValue::Bool(on))?;
+            // An "off" of the preset's own, which would keep it off whatever the switch says.
+            let mut set = call::preset_settings(&s.config, id);
+            if on && set.on == Some(false) {
+                set.on = None;
+                sioul_core::config::set_preset(&s.config_path, id, &set)?;
+            }
+        }
+        None => {
+            let mut set = call::preset_settings(&s.config, id);
+            // Turned on again: from now on every device, as the settings travel (`engine::turned_on`).
+            if on {
+                set.since = Some(jiff::Timestamp::now().as_second());
+            }
+            set.on = Some(on);
+            if set.ways.as_ref().is_some_and(Vec::is_empty) {
+                set.ways = None;
+            }
+            sioul_core::config::set_preset(&s.config_path, id, &set)?;
+        }
+    }
     sioul_core::changes::said(sioul_core::changes::Kind::Rules);
     let sentence = s.tr.own(&format!("rule-preset-{id}")).unwrap_or_else(|| address.clone());
     let line = s.say(if on { "agent-preset-on" } else { "agent-preset-off" }, &[("sentence", sentence)]);
@@ -287,282 +343,12 @@ fn rule_refusal(e: String) -> String {
     }
 }
 
-/// The settings an agent may read and change through `edit_config`, each
-/// with why it is safe (review of 8 December 2026, B1): how Sioul looks and
-/// how it counts a day, nothing that reaches a server, a secret, a path, a
-/// format, what reaches the person, a pause, health or consent. Every other
-/// key is refused, one added to Sioul tomorrow included, until it is written
-/// here with its reason. A key is a leaf, never a table (a table set whole
-/// would drop the keys it holds).
-pub(super) const AGENT_EDITABLE: &[(&str, Takes, &str)] = &[
-    ("language", Takes::OneOf(&["en", "fr"]), "The language Sioul speaks; nothing leaves this computer."),
-    ("theme", Takes::OneOf(&["light", "dark"]), "Sioul's light or dark look."),
-    ("reading.family", Takes::Text, "The font of long text."),
-    ("reading.size", Takes::Whole(8, 40), "The size of long text."),
-    ("reading.spacing", Takes::Number(1.0, 3.0), "The line height of long text."),
-    ("mail.threads", Takes::Bool, "Whether folders show mail by conversation."),
-    ("tasks.estimate", Takes::Whole(1, 600), "The minutes counted for a task without an estimate."),
-    ("planning.window_days", Takes::Whole(14, 90), "How many past days the planning learns from."),
-    ("planning.pace", Takes::OneOf(&["adaptive", "steady"]), "Whether the plan follows each change at once (adaptive) or keeps today's order as first planned (steady); it moves nothing in the agenda and reaches no one."),
-    ("agenda.day_start", Takes::Whole(0, 23), "The hour the day planning opens on."),
-    ("agenda.between", Takes::Whole(0, 240), "The minutes kept between two events."),
-    ("agenda.new_event", Takes::Whole(5, 1440), "The minutes a new event lasts."),
-    // The switches of Sioul's own rules that follow a task or an appointment (phase 12, docs/rules.md):
-    // each acts on the person's own tasks and appointments, never on a meeting with others, with Undo.
-    ("presets.bigger-task-closes.on", Takes::Bool, "Whether a bigger task without an estimate of its own is done by itself once its last step is done (one of Sioul's rules, on the Rules page)."),
-    ("presets.preparation-set-aside.on", Takes::Bool, "Whether the steps that prepared an appointment are set aside by themselves once it is over, its task closed (one of Sioul's rules, on the Rules page)."),
-    ("presets.paired-task-follows.on", Takes::Bool, "Whether the tasks paired with an appointment and its journeys follow it by themselves when it moves (one of Sioul's rules, on the Rules page)."),
-    ("presets.time-blocks-end-done.on", Takes::Bool, "Whether a task done frees its time blocks by itself: those to come taken out, the one under way ended (one of Sioul's rules, on the Rules page)."),
-    ("presets.time-blocks-end-aside.on", Takes::Bool, "Whether a task set aside frees its time blocks by itself: those to come taken out, the one under way ended (one of Sioul's rules, on the Rules page)."),
-    // A turn of a task that comes back skipped (phase 13): the person's own tasks, with Undo.
-    ("presets.turn-skipped-skips-waiters.on", Takes::Bool, "Whether what waited for a turn that was skipped skips its own turn too, by itself (one of Sioul's rules, on the Rules page)."),
-    ("presets.turn-skipped-frees-first.on", Takes::Bool, "Whether what a skipped turn waited for becomes optional that day, still offered and never planned, when nothing else waits for it (one of Sioul's rules, on the Rules page)."),
-    ("weather.air_quality", Takes::Bool, "Whether the weather shows the air quality; on, the air's forecast is asked of Open-Meteo, which already has the weather's place for the weather."),
-];
-
-/// The fields of each mail account an agent may read and change, as
-/// `account.<id>.<field>` (the person's standing rule of 12 December 2026:
-/// every field of what they opened ships with MCP; review of the second
-/// build, SF8), each with what it does. None makes anything on a server: a
-/// folder for forged mail is one the server has already (`forged::choose`).
-pub(super) const AGENT_EDITABLE_ACCOUNT: &[(&str, Takes, &str)] = &[
-    ("forged_folder", Takes::Text, "The folder of that address forged mail goes into when the person says a message is forged: one its server has, with no other purpose, by its server name or as it reads; \"\" for none. Never made here: the person makes one in Sioul. Choosing it moves nothing by itself."),
-    ("forged_move", Takes::Bool, "Whether forged mail of that address moves into its folder by itself as it arrives, on the devices that share the part Spam filter (off unless the person turns it on)."),
-    ("mark_phishing", Takes::Bool, "Whether a message the person says is forged is also marked $Phishing on the server, for other mail apps (off unless the person turns it on)."),
-];
-
-/// The account and the field of a key `account.<id>.<field>` of
-/// `AGENT_EDITABLE_ACCOUNT`, among the mail accounts of `config`; what it takes.
-fn account_key<'a>(config: &'a sioul_core::config::Config, key: &str) -> Option<(&'a Account, &'static str, Takes)> {
-    let (id, field) = key.strip_prefix("account.")?.rsplit_once('.')?;
-    let (field, takes, _) = AGENT_EDITABLE_ACCOUNT.iter().find(|(f, _, _)| *f == field)?;
-    Some((config.account(id).filter(|a| a.syncs())?, *field, *takes))
-}
-
-/// The keys `account.<id>.<field>` of each mail account of `config`, the
-/// fields Sioul's catalogue declares (`account[].<field>`), with what each
-/// takes and why.
-fn account_keys(config: &sioul_core::config::Config, declared: &[String]) -> Vec<(String, Takes, &'static str)> {
-    config
-        .accounts
-        .iter()
-        .filter(|a| a.syncs())
-        .flat_map(|a| AGENT_EDITABLE_ACCOUNT.iter().filter(|(field, _, _)| declared.iter().any(|d| *d == format!("account[].{field}"))).map(move |(field, takes, why)| (format!("account.{}.{field}", a.id), *takes, *why)))
-        .collect()
-}
-
-/// The values of the account fields agents read (`AGENT_EDITABLE_ACCOUNT`)
-/// in a configuration's text, by `account.<id>.<field>` (null: unset,
-/// Sioul's default), for the mail accounts of `config`: never anything
-/// else of an account (its address, its server, its folders on disk).
-fn account_values(text: &str, config: &sioul_core::config::Config) -> Result<serde_json::Map<String, serde_json::Value>, String> {
-    let table: toml::Table = text.parse().map_err(|e| format!("config.toml cannot be read as TOML: {e}"))?;
-    let tables: Vec<&toml::Table> = table.get("account").and_then(toml::Value::as_array).into_iter().flatten().filter_map(toml::Value::as_table).collect();
-    let mut values = serde_json::Map::new();
-    for account in config.accounts.iter().filter(|a| a.syncs()) {
-        let written = tables.iter().find(|t| t.get("id").and_then(toml::Value::as_str) == Some(account.id.as_str()));
-        for (field, _, _) in AGENT_EDITABLE_ACCOUNT {
-            let value = written.and_then(|t| t.get(*field)).and_then(|v| serde_json::to_value(v).ok()).unwrap_or(serde_json::Value::Null);
-            values.insert(format!("account.{}.{field}", account.id), value);
-        }
-    }
-    Ok(values)
-}
-
-/// One field of a mail account written (`config::set_value`, its table
-/// found by its id), said in the window with Undo as every setting an agent
-/// changes (`set_and_say`). A folder for forged mail chosen: the folders kept
-/// here take its role at once, as Sioul's own choice does.
-pub(super) fn set_account_and_say(path: &Path, account: &Account, field: &str, value: &sioul_core::config::SettingValue, line: String) -> Result<(), String> {
-    let key = format!("account.{}.{field}", account.id);
-    super::settings::change_and_say(path, || sioul_core::config::set_value(path, &key, value).map_err(|e| format!("The sealed configuration was not changed: {e}")), |_| line)?;
-    if field == "forged_folder" {
-        let mut marked = account.clone();
-        marked.forged_folder = match value {
-            sioul_core::config::SettingValue::Text(name) if !name.is_empty() => Some(name.clone()),
-            _ => None,
-        };
-        sioul_sync::mailbox::mark_forged(&marked).map_err(|e| format!("{key}: written; the folders kept here keep their roles until the next sync ({e:?})"))?;
-    }
-    Ok(())
-}
-
-/// What a field of an account takes, checked as the window checks it
-/// (`Takes::refusal` first): for the folder for forged mail, one its server
-/// has with no other purpose, by either name (`forged::choose`, nothing
-/// made), written by its server name; "" for none.
-fn account_value(account: &Account, field: &str, takes: Takes, key: &str, literal: &str, s: &Session) -> Result<sioul_core::config::SettingValue, String> {
-    if let Some(refusal) = takes.refusal(key, literal) {
-        return Err(refusal);
-    }
-    let value: toml::Value = format!("value = {literal}").parse::<toml::Table>().ok().and_then(|mut t| t.remove("value")).ok_or_else(|| format!("“{key}” takes {}; nothing was changed.", takes.said()))?;
-    match (field, value) {
-        ("forged_folder", toml::Value::String(typed)) if typed.trim().is_empty() => Ok(sioul_core::config::SettingValue::Text(String::new())),
-        ("forged_folder", toml::Value::String(typed)) => match sioul_core::forged::choose(&sioul_sync::mailbox::folders(&account.id), &typed, false) {
-            Ok(sioul_core::forged::Choice::Use(name) | sioul_core::forged::Choice::Make(name)) => Ok(sioul_core::config::SettingValue::Text(name)),
-            Err(why) => Err(format!("{} Nothing was changed.", s.say(why, &[("folder", one_line(&typed))]))),
-        },
-        (_, toml::Value::Boolean(on)) => Ok(sioul_core::config::SettingValue::Bool(on)),
-        _ => Err(format!("“{key}” takes {}; nothing was changed.", takes.said())),
-    }
-}
-
-/// What a setting an agent may change takes: checked before anything is
-/// written, since one value of the wrong kind would leave the whole
-/// configuration unreadable to the window and to agents.
-#[derive(Debug, Clone, Copy)]
-pub(super) enum Takes {
-    /// One of these words.
-    OneOf(&'static [&'static str]),
-    /// Any text of one line.
-    Text,
-    /// A whole number in this range.
-    Whole(i64, i64),
-    /// A number in this range.
-    Number(f64, f64),
-    /// true or false.
-    Bool,
-}
-
-impl Takes {
-    /// The literal checked: none when it fits, else a sentence saying what fits.
-    pub(super) fn refusal(&self, key: &str, literal: &str) -> Option<String> {
-        let value: Option<toml::Value> = format!("value = {literal}").parse::<toml::Table>().ok().and_then(|mut t| t.remove("value"));
-        let fits = match (self, &value) {
-            (Takes::OneOf(words), Some(toml::Value::String(w))) => words.contains(&w.as_str()),
-            (Takes::Text, Some(toml::Value::String(w))) => !w.contains(['\n', '\r']) && w.chars().count() <= 200,
-            (Takes::Whole(low, high), Some(toml::Value::Integer(n))) => (low..=high).contains(&n),
-            (Takes::Number(low, high), Some(toml::Value::Float(n))) => (*low..=*high).contains(n),
-            (Takes::Number(low, high), Some(toml::Value::Integer(n))) => (*low..=*high).contains(&(*n as f64)),
-            (Takes::Bool, Some(toml::Value::Boolean(_))) => true,
-            _ => false,
-        };
-        (!fits).then(|| format!("“{key}” takes {}; nothing was changed.", self.said()))
-    }
-
-    /// What it takes, in words.
-    pub(super) fn said(&self) -> String {
-        match self {
-            Takes::OneOf(words) => format!("one of {}", words.iter().map(|w| format!("\"{w}\"")).collect::<Vec<_>>().join(", ")),
-            Takes::Text => "a text in quotes, on one line".to_string(),
-            Takes::Whole(low, high) => format!("a whole number from {low} to {high}"),
-            Takes::Number(low, high) => format!("a number from {low} to {high}"),
-            Takes::Bool => "true or false".to_string(),
-        }
-    }
-}
-
-/// What an agent may write at `key`: one of `AGENT_EDITABLE`, exactly.
-pub(super) fn agent_may_set(key: &str) -> Option<Takes> {
-    AGENT_EDITABLE.iter().find(|(allowed, _, _)| *allowed == key).map(|(_, takes, _)| *takes)
-}
-
-/// The value at a dotted key of a parsed configuration; None when unset.
-fn value_at<'a>(table: &'a toml::Table, key: &str) -> Option<&'a toml::Value> {
-    let mut parts = key.split('.');
-    let mut value = table.get(parts.next()?)?;
-    for part in parts {
-        value = value.as_table()?.get(part)?;
-    }
-    Some(value)
-}
-
-/// The values of `AGENT_EDITABLE` in a configuration's text, as JSON (null:
-/// unset, Sioul's default): never the text itself, which holds accounts,
-/// sites, invoices' bank details and words of the person's own (B2).
-fn agent_values(text: &str) -> Result<serde_json::Map<String, serde_json::Value>, String> {
-    let table: toml::Table = text.parse().map_err(|e| format!("config.toml cannot be read as TOML: {e}"))?;
-    Ok(AGENT_EDITABLE
-        .iter()
-        .map(|(key, _, _)| ((*key).to_string(), value_at(&table, key).and_then(|v| serde_json::to_value(v).ok()).unwrap_or(serde_json::Value::Null)))
-        .collect())
-}
-
-/// Read or change one value in the default profile's main TOML configuration,
-/// among the keys an agent may change (`AGENT_EDITABLE`). All IO goes through
-/// `crate::files`, which routes profile files through the sealed-store door
-/// once the profile has been sealed. A change is said in the window with Undo.
+/// Read or change the settings of config.toml, every key typed by Sioul's
+/// catalogue, the person's switches for agents read only (`sections`, step 6
+/// of the plan of 12 December 2026: the allow-list of twelve keys before it
+/// is gone).
 pub(super) fn edit_config(s: &Session, args: &Args) -> Result<Answer, String> {
-    let action = args.needed("action")?;
-    if !matches!(action.as_str(), "list" | "read" | "set") {
-        return Err("action is list, read or set.".into());
-    }
-    if args.text("file")?.as_deref().is_some_and(|file| file != "config.toml") {
-        return Err("Only config.toml is supported; other profile files are not settings.".into());
-    }
-    if action == "list" {
-        let declared = declared_config_paths()?;
-        let mut keys = editable_config_keys()?;
-        let mut why: serde_json::Map<String, serde_json::Value> = AGENT_EDITABLE.iter().filter(|(k, _, _)| keys.iter().any(|key| key == k)).map(|(k, _, w)| ((*k).to_string(), json!(w))).collect();
-        let mut takes: serde_json::Map<String, serde_json::Value> = AGENT_EDITABLE.iter().filter(|(k, _, _)| keys.iter().any(|key| key == k)).map(|(k, t, _)| ((*k).to_string(), json!(t.said()))).collect();
-        // Each key on a line of its own, with what it takes and why it is safe: a client that
-        // passes on the text alone (Claude Desktop's bridge, issue #3) gives the agent the whole list.
-        let mut lines: Vec<String> = AGENT_EDITABLE.iter().filter(|(k, _, _)| keys.iter().any(|key| key == k)).map(|(k, t, w)| format!("- {k}: {}. {w}", t.said())).collect();
-        // Each mail account's fields for forged mail, by its id (SF8).
-        for (key, taken, said) in account_keys(&s.config, &declared) {
-            lines.push(format!("- {key}: {}. {said}", taken.said()));
-            why.insert(key.clone(), json!(said));
-            takes.insert(key.clone(), json!(taken.said()));
-            keys.push(key);
-        }
-        return Ok(Answer {
-            text: format!(
-                "An agent may read and change these settings of config.toml (the default profile), and no other:\n{}\nUse read for their values, then set one with a TOML literal. The hours, the agendas and the devices have tools of their own (hours, agenda_settings, devices). Everything else (the rest of the accounts, sites, servers, the sharing, pauses, health, consent) is changed by the person in Sioul's Settings. Each change is said in Sioul's window with Undo.",
-                lines.join("\n")
-            ),
-            data: json!({ "files": ["config.toml"], "actions": ["list", "read", "set"], "keys": keys, "why": why, "takes": takes }),
-        });
-    }
-    if action == "read" {
-        // The values of the keys an agent may change, parsed; never the file's text.
-        let source = match crate::files::read_to_string(&s.config_path) {
-            Ok(text) => text,
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
-            Err(e) => return Err(format!("The configuration cannot be read: {e}")),
-        };
-        let mut values = agent_values(&source)?;
-        values.extend(account_values(&source, &s.config)?);
-        let lines: Vec<String> = values.iter().map(|(key, value)| if value.is_null() { format!("{key}: unset (Sioul's default)") } else { format!("{key} = {value}") }).collect();
-        return Ok(Answer {
-            text: format!("The settings an agent may change, as config.toml says them now:\n{}\nOther settings are not given to agents.", lines.join("\n")),
-            data: json!({ "file": "config.toml", "values": values }),
-        });
-    }
-
-    let key = args.needed("key")?;
-    if key == "mcp" || key.starts_with("mcp.") {
-        return Err("MCP access and consent settings cannot be changed through edit_config; change them in Sioul's Settings.".into());
-    }
-    // A mail account's field for forged mail (SF8): checked as the window checks it, then written in its account's table.
-    if let Some((account, field, takes)) = account_key(&s.config, &key) {
-        let literal = args.body("body")?;
-        let value = account_value(account, field, takes, &key, &literal, s)?;
-        let path = super::settings::writable_config(s)?;
-        let line = s.say("agent-setting-changed", &[("key", key.clone()), ("value", one_line(&literal.chars().take(80).collect::<String>()))]);
-        set_account_and_say(&path, account, field, &value, line.clone())?;
-        return Ok(Answer {
-            text: format!("{line} Sioul's window says so, with Undo."),
-            data: json!({ "file": "config.toml", "key": key, "updated": true, "sealed": true }),
-        });
-    }
-    let Some(takes) = agent_may_set(&key) else {
-        return Err(format!("“{}” is not a setting an agent may change; list says which are. The person changes it in Sioul's Settings.", one_line(&key)));
-    };
-    let literal = args.body("body")?;
-    if let Some(refusal) = takes.refusal(&key, &literal) {
-        return Err(refusal);
-    }
-
-    // A custom --config file may be outside Sioul's four profile folders and
-    // therefore outside the sealed store. Refuse rather than write it in clear.
-    let path = super::settings::writable_config(s)?;
-
-    let line = s.say("agent-setting-changed", &[("key", key.clone()), ("value", one_line(&literal.chars().take(80).collect::<String>()))]);
-    set_and_say(&path, &key, &literal, line.clone())?;
-    Ok(Answer {
-        text: format!("{line} Sioul's window says so, with Undo."),
-        data: json!({ "file": "config.toml", "key": key, "updated": true, "sealed": true }),
-    })
+    super::sections::edit_config(s, args)
 }
 
 /// One setting written, and said in the window with Undo (B3): the file as
@@ -570,30 +356,6 @@ pub(super) fn edit_config(s: &Session, args: &Args) -> Result<Answer, String> {
 /// still as the agent left it (`agentwrites`). Nothing said when nothing changed.
 pub(super) fn set_and_say(path: &Path, key: &str, literal: &str, line: String) -> Result<(), String> {
     super::settings::change_and_say(path, || sioul_core::config::set_toml_literal(path, key, literal).map_err(|e| format!("The sealed configuration was not changed: {e}")), |_| line).map(|_| ())
-}
-
-/// The keys an agent may change (`AGENT_EDITABLE`) that Sioul's configuration
-/// catalogue declares: one renamed in the catalogue stops being offered.
-fn editable_config_keys() -> Result<Vec<String>, String> {
-    let declared = declared_config_paths()?;
-    Ok(AGENT_EDITABLE.iter().map(|(key, _, _)| *key).filter(|key| declared.iter().any(|d| path_declares(d, key))).map(str::to_owned).collect())
-}
-
-/// The paths Sioul's configuration catalogue declares (`account[].forged_move`
-/// for a field of each account).
-fn declared_config_paths() -> Result<Vec<String>, String> {
-    let catalogue: serde_json::Value = serde_json::from_str(sioul_core::config::KEY_CATALOG_JSON)
-        .map_err(|e| format!("Sioul's configuration key catalogue cannot be read: {e}"))?;
-    let fields = catalogue.get("fields").and_then(serde_json::Value::as_array)
-        .ok_or_else(|| "Sioul's configuration key catalogue has no fields list.".to_string())?;
-    Ok(fields.iter().filter_map(|field| field.get("path").and_then(serde_json::Value::as_str)).map(str::to_owned).collect())
-}
-
-/// Whether a catalogue's path declares `key`: the same, a map's own key
-/// (`<key>`, as `presets.<key>.on`) standing for any one part.
-pub(super) fn path_declares(path: &str, key: &str) -> bool {
-    let (path, key): (Vec<&str>, Vec<&str>) = (path.split('.').collect(), key.split('.').collect());
-    path.len() == key.len() && path.iter().zip(&key).all(|(p, k)| p == k || *p == "<key>")
 }
 
 /// The longest address taken: a link, not a document.
@@ -1072,7 +834,7 @@ pub fn add_event(s: &Session, args: &Args) -> Result<Answer, String> {
             asked
         }
         None => {
-            if !s.config.mcp.outside_projects {
+            if !s.config.mcp.outside_projects() {
                 return Err(access::OUTSIDE_CLOSED.into());
             }
             (serde_json::Map::new(), super::fields::EventAsked::default())
@@ -1393,7 +1155,7 @@ pub(super) fn recipient(entry: &str) -> Result<String, String> {
 fn draft_saved(s: &Session, draft: &Draft, excerpt: &str) -> Result<Answer, String> {
     draft.save()?;
     let uri = links::draft_uri(&draft.id);
-    let subject = super::mask::message(&sioul_core::words::Words::of(&s.config), &draft.subject, excerpt).0;
+    let subject = super::mask::message_as(&sioul_core::words::Words::of(&s.config), &draft.subject, excerpt, super::mask::of(s)).0;
     let text = format!(
         "{}\nTo: {}\nSubject: {}\n<{uri}>\n(Not sent: the person reads it in Sioul's window and sends it themselves.)",
         s.tr.text("compose-kept", None),

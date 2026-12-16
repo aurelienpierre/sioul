@@ -46,10 +46,11 @@ pub const LOWEST_SERIAL: u64 = 1;
 pub const SECRET_BYTES: usize = 2400;
 
 /// The kinds of data an extension may bring in this version: agendas, sets
-/// of contacts and sets of tasks (the last two added in version 1: an
-/// extension built before them never hands any back, and a Sioul before
-/// them shows an offer that brings them as one it cannot run).
-pub const BRINGS: [&str; 3] = ["agenda", "contacts", "tasks"];
+/// of contacts, sets of tasks and invoices issued at a service (the last
+/// three added in version 1: an extension built before them never hands any
+/// back, and a Sioul before them shows an offer that brings them as one it
+/// cannot run).
+pub const BRINGS: [&str; 4] = ["agenda", "contacts", "tasks", "invoices"];
 
 /// Whether `id` may name an extension: lower-case letters, digits and `-`,
 /// 32 at most, neither beginning nor ending with `-`. It names a keyring
@@ -165,6 +166,14 @@ pub fn item_mark(extension: &str, item: &str) -> String {
     format!("{extension}.{}.{}@{UID_DOMAIN}", tasks_key(extension), &digest(&["item", extension, item])[..32])
 }
 
+/// The key Sioul keeps an invoice an extension brought by
+/// (`invoice::external`): 32 hexadecimal characters, a hash of the
+/// extension's id and the item's own (the service's), the same on every
+/// device, never a task's, a person's nor an event's.
+pub fn invoice_key(extension: &str, item: &str) -> String {
+    digest(&["invoice", extension, item])[..32].to_string()
+}
+
 /// The category an extension's events carry, and the name the event card
 /// says they come from: its id with a capital ("skolengo" → "Skolengo"),
 /// the same in every language and on every device, readable without its manifest.
@@ -196,15 +205,16 @@ mod tests {
         }
     }
 
-    /// Version 1 takes agendas, contacts and tasks, nothing else.
+    /// Version 1 takes agendas, contacts, tasks and invoices, nothing else.
     #[test]
-    fn an_extension_may_bring_agendas_contacts_and_tasks() {
+    fn an_extension_may_bring_agendas_contacts_tasks_and_invoices() {
         let offer = |brings: &[&str]| manifest::Offer { brings: brings.iter().map(|b| b.to_string()).collect(), ..manifest::parse(manifest::SAMPLE).unwrap().offers.remove(0) };
         assert!(offer(&["agenda"]).usable());
         assert!(offer(&["contacts"]).usable());
         assert!(offer(&["agenda", "contacts"]).usable());
         assert!(offer(&["tasks"]).usable());
         assert!(offer(&["agenda", "contacts", "tasks"]).usable());
+        assert!(offer(&["contacts", "invoices"]).usable(), "a service's invoices, with its customers");
         assert!(!offer(&["contacts", "mail"]).usable(), "a kind this Sioul does not take");
         assert!(!offer(&[]).usable());
     }

@@ -8,6 +8,9 @@
 // other parent, whose. Then their phones, e-mail addresses and places (home,
 // work, school or a word of your own), each a line to fill, add or take
 // out; "Fill from the card" copies what a linked card says into the form.
+// Their signature, a picture drawn on the screen or taken from a scan, its
+// paper made transparent (docs/pdf-forms.md): kept with the rest when saved,
+// placed on the forms and letters they sign, never a legal electronic signature.
 // Your own form ("me") has no relation and nothing required. A new name
 // rewrites the papers' texts that named the old one.
 
@@ -15,6 +18,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Controls.Basic
+import QtQuick.Dialogs
 import QtQuick.Layouts
 
 SafeDialog {
@@ -39,6 +43,25 @@ SafeDialog {
     // A new person's tie: the address of what Add… made them from, tied once saved ("" for none).
     property string tie: ""
     property var chosenOf: []
+    // Their signature, a picture (a data URL), "" for none; given to Save only when changed here.
+    property string signature: ""
+    property bool signatureTouched: false
+    // PDF forms and signatures (main.qml's PdfForms; a test's stand-in): what makes a drawing or a scan a signature.
+    readonly property var forms: form.window && form.window.pdfForms ? form.window.pdfForms : null
+    // A scan made a signature off the window's thread (pdfforms.rs): its ticket until it answers (0: none).
+    property int scanTicket: 0
+
+    Connections {
+        target: form.forms
+        ignoreUnknownSignals: true
+
+        function onAnswered(ticket, answer) {
+            if (ticket !== form.scanTicket)
+                return
+            form.scanTicket = 0
+            form.signatureMade(answer)
+        }
+    }
 
     // Saved: the person's id.
     signal saved(string id)
@@ -77,6 +100,8 @@ SafeDialog {
         bornField.date = ""
         livesBox.checked = false
         form.chosenOf = of || []
+        form.signature = ""
+        form.signatureTouched = false
         form.fill(null)
         form.open()
         nameField.forceActiveFocus()
@@ -96,9 +121,28 @@ SafeDialog {
         bornField.date = person.born || ""
         livesBox.checked = person.lives_with === true
         form.chosenOf = (person.of || []).map(c => c.id)
+        form.signature = (person.details && person.details.signature) || ""
+        form.signatureTouched = false
         form.fill(person.details)
         form.open()
         nameField.forceActiveFocus()
+    }
+
+    // A signature made or taken out, kept in the form until Save.
+    function useSignature(picture) {
+        form.signature = picture
+        form.signatureTouched = true
+    }
+
+    // The backend's answer for a drawing or a scan: the signature, or what went wrong.
+    function signatureMade(answer) {
+        const got = JSON.parse(answer || "{}")
+        if (got.error) {
+            form.problem = got.error
+            return
+        }
+        form.problem = ""
+        form.useSignature(got.signature || "")
     }
 
     // Whether a list holds this value already, case aside.
@@ -501,6 +545,66 @@ SafeDialog {
                 text: form.sioul.text("person-add-place")
                 onClicked: placeModel.append({ key: "", label: placeModel.count === 0 ? "home" : "work", name: "", lines: "", postcode: "", city: "", state: "", country: "" })
             }
+            // The signature: drawn, or taken from a scan or a photo; never a legal electronic signature.
+            Label {
+                Layout.topMargin: 6
+                text: form.sioul.text("person-section-signature")
+                font.pixelSize: 15
+                font.weight: Font.DemiBold
+                color: form.theme.accent
+            }
+            Label {
+                Layout.fillWidth: true
+                text: form.sioul.text("signature-not-legal")
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                font.pixelSize: 12
+                color: form.theme.muted
+            }
+            Image {
+                objectName: "personSignature"
+                visible: form.signature !== ""
+                Layout.preferredWidth: 280
+                Layout.maximumWidth: 280
+                Layout.preferredHeight: 56
+                source: form.signature
+                fillMode: Image.PreserveAspectFit
+                horizontalAlignment: Image.AlignLeft
+                Accessible.name: form.sioul.text("person-section-signature")
+            }
+            Flow {
+                Layout.fillWidth: true
+                spacing: 6
+
+                Button {
+                    objectName: "personSignatureDraw"
+                    flat: true
+                    enabled: form.forms !== null
+                    icon.name: "document-sign"
+                    icon.color: form.theme.text
+                    text: form.sioul.text("signature-draw")
+                    onClicked: signaturePad.begin()
+                }
+                Button {
+                    objectName: "personSignatureScan"
+                    flat: true
+                    enabled: form.forms !== null
+                    icon.name: "document-open"
+                    icon.color: form.theme.text
+                    text: form.sioul.text("signature-from-scan")
+                    onClicked: scanPicker.open()
+                }
+                Button {
+                    objectName: "personSignatureTakeOut"
+                    visible: form.signature !== ""
+                    flat: true
+                    icon.name: "edit-delete"
+                    icon.color: form.theme.text
+                    text: form.sioul.text("signature-take-out")
+                    onClicked: form.useSignature("")
+                }
+            }
+
             Button {
                 objectName: "personFillFromCard"
                 visible: form.hasCards && form.personId !== ""
@@ -535,7 +639,7 @@ SafeDialog {
                     highlighted: true
                     text: form.sioul.text("ui-save")
                     onClicked: {
-                        const edit = { name: nameField.text, full_name: fullField.text, usual_name: usualField.text, relation: form.relation, born: bornField.date, lives_with: livesBox.checked, of: form.relation === "other-parent" ? form.chosenOf : [], card: form.card, tie: form.personId === "" ? form.tie : "", phones: form.rows(phoneModel, false), emails: form.rows(emailModel, false), places: form.rows(placeModel, true) }
+                        const edit = { name: nameField.text, full_name: fullField.text, usual_name: usualField.text, relation: form.relation, born: bornField.date, lives_with: livesBox.checked, of: form.relation === "other-parent" ? form.chosenOf : [], card: form.card, tie: form.personId === "" ? form.tie : "", phones: form.rows(phoneModel, false), emails: form.rows(emailModel, false), places: form.rows(placeModel, true), signature: form.signatureTouched ? form.signature : undefined }
                         const answer = JSON.parse(form.sioul.savePerson(form.personId, JSON.stringify(edit)) || "{}")
                         if (answer.error) {
                             form.problem = answer.error
@@ -547,5 +651,21 @@ SafeDialog {
                 }
             }
         }
+    }
+
+    SignaturePad {
+        id: signaturePad
+
+        sioul: form.sioul
+        theme: form.theme
+        onUsed: picture => form.signatureMade(form.forms.signatureFromDrawing(picture))
+    }
+
+    FileDialog {
+        id: scanPicker
+
+        fileMode: FileDialog.OpenFile
+        nameFilters: [form.sioul.text("signature-pictures") + " (*.png *.jpg *.jpeg *.webp *.bmp *.tif *.tiff *.gif)"]
+        onAccepted: form.scanTicket = form.forms.signatureFromFile(scanPicker.selectedFile.toString())
     }
 }

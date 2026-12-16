@@ -252,8 +252,15 @@ pub(crate) fn setup(config: &Config) -> serde_json::Value {
         "battery": battery,
         "line": tr().text(if config.dnd.background && running { "dnd-steps-on" } else { "dnd-steps-off" }, None),
         "battery_line": tr().text(if battery { "dnd-steps-battery-ok" } else { "dnd-steps-battery" }, None),
-        "code_fetch": config.dnd.code_fetch,
+        "code_fetch": code_fetch(config),
     })
+}
+
+/// This phone's faster fetch for codes after an unlock: as another device
+/// said it in this phone's line (an agent's word, `device_said::code_fetch_of`),
+/// else as its own `[dnd] code_fetch` says.
+fn code_fetch(config: &Config) -> bool {
+    sioul_core::device_said::code_fetch_of(config, &crate::notices::here_id())
 }
 
 // ---------------------------------------------------------------- a step
@@ -874,7 +881,7 @@ fn step(reason: &str) -> serde_json::Value {
     let (tells_mail, tells) = tellable(&config);
     // The phone unlocked lately, the faster fetch turned on here (`[dnd] code_fetch`, off unless you turn
     // it on): for ten minutes while it stays in use, a code may be on its way (`code_expected`).
-    let unlocked = if config.dnd.code_fetch { unlocked_at() } else { 0 };
+    let unlocked = if code_fetch(&config) { unlocked_at() } else { 0 };
     let expecting = code_expected(unlocked, started, unlocked > 0 && phone_in_use());
     let (exchanged_said, exchanged) = std::sync::mpsc::channel::<bool>();
     let every = mail_every(asleep, tells, sioul_sync::filters::owes());
@@ -1060,7 +1067,7 @@ fn step(reason: &str) -> serde_json::Value {
         "through": note["through"],
         "stop": false,
         // Java asks a step at the unlock only while the faster fetch is on (`StepService.unlockedStep`).
-        "code_fetch": config.dnd.code_fetch,
+        "code_fetch": code_fetch(&config),
     })
 }
 

@@ -760,6 +760,13 @@ pub struct Engine<'a> {
     /// The mail folders the index is built from, when an action needs it
     /// (a code to join, a message sent to find): your accounts'.
     pub mail_roots: Vec<crate::mailindex::Root>,
+    /// The external invoices' folder and the world they are tied in, given
+    /// (tests); none: this device's own, read when a preset first needs it
+    /// (`wiring::external`).
+    pub external: Option<(PathBuf, crate::invoice::external::ties::World)>,
+    /// The clients' files, given (tests); none: those open in this program
+    /// (`clients::door::opened`), asked when a preset first needs them.
+    pub clients: Option<std::sync::Arc<dyn crate::clients::door::Door>>,
     /// How this device's own calendars and lists read for a pull (`moves::Pull::of_with`):
     /// the window and the phone give the sharing's last exchange that went through whole,
     /// while the sharing carries them (`share::local_pull`), so that a step done on another
@@ -836,6 +843,8 @@ impl<'a> Engine<'a> {
             now: now.clone(),
             mail_roots: crate::mailindex::MailIndex::roots_of(config),
             reread: Box::new(crate::wiring::items::read),
+            external: None,
+            clients: None,
             local_pull: crate::moves::Pull::default(),
             task_index: std::cell::RefCell::new(None),
             config: config.clone(),
@@ -1214,6 +1223,19 @@ impl<'a> Engine<'a> {
                 let who = if seen.facts.unproven { crate::reach::Who::Stranger } else { seen.facts.who.unwrap_or(crate::reach::Who::Stranger) };
                 let sender = crate::attention::Source::Mail { who, circle: false, always: false, lane: crate::attention::Lane::Usual };
                 Notice::new(object.clone(), notice::Kind::Own(row), title.clone(), body).hint(hint.clone()).action(tr.text("notify-open-message", None), notice::Act::Open { address: object.clone(), hint }).of_rule(rule.id.clone(), Some(sender))
+            }
+            // A task in the background asks for you (TODO 15p): its title, and what asks (its return time
+            // come, or someone's words, plain); Go back to it, and Ten more minutes for a return time.
+            Subject::Item(item) if item.kind == "task" && c.event == "asks-for-you" => {
+                let (body, more) = background_asks(item, &shown, tr);
+                let uid = links::id_of(&item.address);
+                let heading = if Self::fixed(rule, "words").is_some() { title.clone() } else { shown.clone() };
+                let mut said = Notice::new(object.clone(), notice::Kind::Own(row), heading, body).action(tr.text("background-back", None), notice::Act::Verb(format!("{}{uid}", crate::background::VERB_BACK)));
+                if more {
+                    said = said.action(tr.text("background-more", None), notice::Act::Verb(format!("{}{uid}", crate::background::VERB_MORE)));
+                }
+                // Open last: a phone's notice keeps it alone (its verbs are the window's).
+                said.action(tr.text("notify-open-message", None), notice::Act::Open { address: item.address.clone(), hint: String::new() }).of_rule(rule.id.clone(), None)
             }
             Subject::Item(item) => {
                 let mut args = crate::i18n::args();
@@ -1831,7 +1853,7 @@ pub(crate) fn task_in(lists: Vec<Collection>, uid: &str) -> Option<(Collection, 
 /// The acts whose change lives in a file that travels by itself (CalDAV,
 /// CardDAV, the notes' folder): put back on the device where Undo is
 /// pressed, never a second time by the device that wrote it (`undo`).
-pub const TRAVELS: &[&str] = &["done", "closed", "whole-done", "prepared", "ended", "unblocked", "followed", "dated", "tagged", "aside", "listed", "shifted", "categorised", "grouped", "note-tag", "note-tie", "paper-for", "letter-project", "letter-done", "planned", "same", "placed", "contract-made", "skipped", "freed"];
+pub const TRAVELS: &[&str] = &["done", "closed", "whole-done", "prepared", "ended", "unblocked", "followed", "dated", "tagged", "aside", "listed", "shifted", "categorised", "grouped", "note-tag", "note-tie", "paper-for", "letter-project", "letter-done", "planned", "same", "placed", "contract-made", "skipped", "freed", "billing-filled", "hours-found", "office-card", "office-tied"];
 
 /// An act put back while it is as the rule left it (`put_back`), and the
 /// rule never does it again for that object either way. Put back (or gone
@@ -1861,4 +1883,19 @@ pub fn undo(act: &Act, place: &Place, places: Option<&Places>, find_list: &dyn F
 /// device; what it made stays where it is.
 pub fn not_for_this_one(rule: &str, object: &str, place: &Place, now_ms: i64) -> Result<(), String> {
     acts::append(&place.log(), &[Act { at: now_ms, rule: rule.to_string(), object: object.to_string(), undone: true, ..Act::default() }])
+}
+
+/// What a task in the background that asks for you says (`Engine::tell`,
+/// TODO 15p), from what its reader marked (`objects::in_background`):
+/// someone's words, plain, when they asked last, else "{title}: 15 min have
+/// passed."; and whether Ten more minutes is offered (for a return time).
+/// Their words are someone else's: one line, codes and links hidden.
+pub fn background_asks(item: &crate::wiring::objects::Item, title: &str, tr: &Translator) -> (String, bool) {
+    if let Some(words) = item.memo.get("asks").filter(|w| !w.trim().is_empty()) {
+        return (crate::masking::text(&crate::background::one_line(words)), false);
+    }
+    let mut args = crate::i18n::args();
+    args.set("title", title.to_string());
+    args.set("minutes", item.memo.get("away").and_then(|m| m.parse::<i64>().ok()).unwrap_or(0));
+    (tr.text("background-called-back", Some(&args)), true)
 }
