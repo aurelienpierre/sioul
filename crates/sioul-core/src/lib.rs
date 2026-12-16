@@ -205,6 +205,7 @@ pub mod accounts;
 pub mod adding;
 pub mod agenda;
 pub mod agendas;
+pub mod agendaview;
 pub mod agendamoves;
 pub mod anchors;
 #[cfg(test)]
@@ -421,6 +422,7 @@ pub mod timelog;
 pub mod timereport;
 pub mod today;
 pub mod trust;
+pub mod turns;
 pub mod unsubscribe;
 // Your days off, and why: one answer for every reader (docs/areas.md).
 pub mod vacations;

@@ -706,7 +706,7 @@ mod tests {
         let zone = crate::zone::current();
         let today = Timestamp::from_second(now).unwrap().to_zoned(zone.clone()).date();
         let waits = |mut t: Task, on: &str| {
-            t.relations.push(Relation { kind: "DEPENDS-ON".into(), uid: on.into(), gap: 0, months: 0 });
+            t.relations.push(Relation { kind: "DEPENDS-ON".into(), uid: on.into(), gap: 0, months: 0, ..Default::default() });
             t
         };
         let task = |uid: &str, title: &str, project: &str| Task { uid: uid.into(), title: title.into(), estimate: 20, projects: vec![project.into()], ..Task::default() };

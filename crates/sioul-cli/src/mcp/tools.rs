@@ -473,7 +473,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "list_tasks",
         title: "Tasks",
-        description: "The person's tasks as data (the default, `list`): every open task in the plan's order, a bigger task followed by its steps, grouped by project (or by task list), each with its UID (for get_task, complete_task, links and link), status, day to start and date asked (`start_date`, `due_date`, local dates, \"\" when none), estimate in minutes and task list, whom it is assigned to (`assigned_to`), whatever the hour (in a quiet hour its first line says what now is for: those tasks wait for their own hours); a task assigned to others alone (`for_others`: it names people and none is the person, or it is a step naming nobody of such a task) is listed too, though the plan never takes it. Two views, given only when asked by name: `now`, the one next step for this hour, why, and the one after it (filtered by what the hour is for: it may be empty in the evening); `today`, today's events at their times, the tasks planned at a time (`at`) at theirs, on a day off and outside their hours too, the steps the plan gives today, and those of today's plan that find no time left today (`planned`); a task done on a past day (`done_on`) is not among today's. Neither view gives a task assigned to others alone. Nothing is ever overdue: a date asked is said as time left.",
+        description: "The person's tasks as data (the default, `list`): every open task in the plan's order, a bigger task followed by its steps, grouped by project (or by task list), each with its UID (for get_task, complete_task, links and link), status, day to start and date asked (`start_date`, `due_date`, local dates, \"\" when none), estimate in minutes and task list, whom it is assigned to (`assigned_to`), whatever the hour (in a quiet hour its first line says what now is for: those tasks wait for their own hours); only the person's own by default (`assigned`: \"me\"), every task when `query` looks one up by its words; a task not the person's (`not_yours`: assigned to others alone, `for_others`, or to nobody in a list someone else shares with them) is listed when `assigned` is \"anyone\" or names whom it is assigned to, though the plan never takes it. Two views, given only when asked by name: `now`, the one next step for this hour, why, and the one after it (filtered by what the hour is for: it may be empty in the evening); `today`, today's events at their times, the tasks planned at a time (`at`) at theirs, on a day off and outside their hours too, the steps the plan gives today, and those of today's plan that find no time left today (`planned`); a task done on a past day (`done_on`) is not among today's. Neither view gives a task assigned to others alone. Nothing is ever overdue: a date asked is said as time left.",
         writes: false,
         idempotent: true,
         open_world: false,
@@ -483,7 +483,8 @@ pub const TOOLS: &[Tool] = &[
                     "view": { "type": "string", "enum": ["list", "now", "today"], "description": "list (default): the tasks as data; now or today: views, only when asked." },
                     "query": { "type": "string", "description": "For list: only tasks whose title, notes or tags hold these words." },
                     "done": { "type": "boolean", "description": "For list: also the tasks done in the last two weeks." },
-                    "by": { "type": "string", "enum": ["project", "list", "deadline"], "description": "For list: grouped by project (default) or by task list; deadline: only the tasks with a date asked, the nearest first." },
+                    "assigned": { "type": "string", "description": "For list: whose tasks. \"me\" (the default without a query; with a query, \"anyone\"): the person's own, assigned to them or to nobody in a list of theirs; \"anyone\": every task, whoever it is assigned to (`not_yours` says which are not the person's); \"others\": the tasks given to others alone, and their steps (the page's « Everyone but me »); else someone's mail address (or card address) to list theirs." },
+                    "by": { "type": "string", "enum": ["project", "list", "deadline"], "description": "For list: grouped by project (default) or by task list; deadline: only the tasks with a date asked, the oldest first, in two groups: date passed, then coming up." },
                 }),
                 &[],
             )
@@ -493,7 +494,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "get_task",
         title: "Read a task",
-        description: "One task, by its UID or address: its title, notes, place, status, day to start, date asked, the time it is planned at (`at`, its block's `block_minutes`), when it was done (`done_on`), estimate, priority, the time kept before and after it, kind, tags, projects, repeat, its list, and the bigger task it is a step of. `fields` gives every field of the task, as update_task and add_task take them in their own `fields`: each one Sioul keeps (area, billable, busy, energy, costs and gain, how it went, office hours, waits and their gaps, links, contacts, supplies, when it was made…), its notes whole with their checklist (masked as any text). docs topic “mcp” says each field.",
+        description: "One task, by its UID or address: its title, notes, place, status, day to start, date asked, the time it is planned at (`at`, its block's `block_minutes`), when it was done (`done_on`; a task that comes back, its last turn done), estimate, priority, the time kept before and after it, kind, tags, projects, repeat, its list, and the bigger task it is a step of. `fields` gives every field of the task, as update_task and add_task take them in their own `fields`: each one Sioul keeps (area, billable, busy, energy, costs and gain, how it went, office hours, waits and their gaps, links, contacts, supplies, when it was made…), its notes whole with their checklist (masked as any text). docs topic “mcp” says each field.",
         writes: false,
         idempotent: true,
         open_world: false,
@@ -1161,7 +1162,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "agenda_settings",
         title: "An agenda's settings",
-        description: "Lists the agendas with whose each is, its person, what it is for and whether it counts as busy time, and in `fields` every field of each, as update_calendar takes them (its name, colour, where it is kept, and all the person said of it); or sets one of those four for one agenda, named by its place (account/id), as Agenda ⚙ ▸ Your agendas does. A change changes config.toml and is said in Sioul's window with Undo; busy time reaches the agenda's server at its next sync, where the server keeps that mark. Only when the person asked for it; say the change first.",
+        description: "Lists the agendas with whose each is, its person, what it is for and whether it counts as busy time, and in `fields` every field of each, as update_calendar takes them (its name, colour, where it is kept, and all the person said of it), and `show`, what the agenda's Show menu draws on this computer; or sets one of those four for one agenda, named by its place (account/id), as Agenda ⚙ ▸ Your agendas does, or one of Show's choices (`show.steps`, `show.needs`, `show.doses`, `show.legs`, `show.dated_tasks`: yes or no, no agenda), as that menu does. A change changes config.toml and is said in Sioul's window with Undo; busy time reaches the agenda's server at its next sync, where the server keeps that mark. Only when the person asked for it; say the change first.",
         writes: true,
         idempotent: true,
         open_world: false,
@@ -1170,8 +1171,8 @@ pub const TOOLS: &[Tool] = &[
                 json!({
                     "action": { "type": "string", "enum": ["list", "set"], "description": "List the agendas, or set one field of one." },
                     "agenda": { "type": "string", "description": "For set: its place, account/id, as list gives it." },
-                    "field": { "type": "string", "enum": ["busy_time", "whose", "person", "area"], "description": "For set." },
-                    "value": { "type": "string", "description": "busy_time: yes or no. whose: yours, child, parent, partner, someone or shared. person: a person's address from `persons`. area: work, admin, leisure, joined by +. Empty: back to the default." }
+                    "field": { "type": "string", "enum": ["busy_time", "whose", "person", "area", "show.steps", "show.needs", "show.doses", "show.legs", "show.dated_tasks"], "description": "For set. show.*: the agenda's Show menu on this computer (the plan's steps in the Day and the Week; meals, naps and the night; the doses; each ride or walk as an event of its own; the person's own tasks with a date in What comes and the Month), no agenda named." },
+                    "value": { "type": "string", "description": "busy_time and show.*: yes or no. whose: yours, child, parent, partner, someone or shared. person: a person's address from `persons`. area: work, admin, leisure, joined by +. Empty: back to the default." }
                 }),
                 &["action"],
             )
@@ -1338,6 +1339,16 @@ pub const TOOLS: &[Tool] = &[
         open_world: false,
         schema: || object(json!({ "task": { "type": "string", "description": "Its UID (best), or words of its title that match it alone." }, "done_on": { "type": "string", "description": "When it was done: a day (2026-10-05; a past day counts at noon, today now) or a day and a time; now when unsaid." } }), &["task"]),
         run: write::complete_task,
+    },
+    Tool {
+        name: "put_off",
+        title: "Put a task off: later today, or tomorrow",
+        description: "As the task card's Put off… says it. `until` \"later\" (Not now, the default): the task comes back after the day's other steps, offered again later today; \"tomorrow\" (Not today): it and the tasks tied to it (what they wait for, the steps of the same task) wait until tomorrow, refused for a task that is not negotiable, as on the card; \"now\" takes it out of both, offered again now. A task with steps: its open steps with it. This changes only today's own choices (today.toml), never the task, its file or its dates; a new day starts clean. `list_tasks` with `view` \"now\" gives both lists back: `later` and `aside`.",
+        writes: true,
+        idempotent: true,
+        open_world: false,
+        schema: || object(json!({ "task": { "type": "string", "description": "Its UID (best), or words of its title that match it alone." }, "until": { "type": "string", "enum": ["later", "tomorrow", "now"], "description": "\"later\" (later today, the default), \"tomorrow\", or \"now\" (the way back: offered again now)." } }), &["task"]),
+        run: write::put_off,
     },
     Tool {
         name: "add_event",

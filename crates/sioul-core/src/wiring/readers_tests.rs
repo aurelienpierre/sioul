@@ -99,8 +99,8 @@ fn the_presets_say_what_sioul_does_by_itself() {
     // Phase 5: the supplies' two (B.1, B.2) and an invoice's due day (F.7); the money mail's, the bank's and the books' thresholds stay their modules'.
     // Phase 7: the automatic reply while you are on days off (A.20, off until said).
     // Phase 12: what followed a task or an appointment in the window's re-plan (B.4, B.6 twice, D.1, D.2), in the
-    // declarations' order: tasks (B) before appointments (D).
-    assert_eq!(offered, ["away-reply", "supplies-used", "letter-task-done", "resupply-task", "bigger-task-closes", "time-blocks-end-done", "time-blocks-end-aside", "preparation-set-aside", "paired-task-follows", "missed-call-task", "call-closes-task", "payment-refused-task", "send-closes-task", "sign-in-joins-code", "site-notice-folds", "bounce-said", "contract-notice-told", "invoice-due-told", "paper-renewal-told", "site-file-kept"]);
+    // declarations' order: tasks (B) before appointments (D). Phase 13: a turn skipped (B.11, B.12).
+    assert_eq!(offered, ["away-reply", "supplies-used", "letter-task-done", "resupply-task", "bigger-task-closes", "time-blocks-end-done", "time-blocks-end-aside", "turn-skipped-skips-waiters", "turn-skipped-frees-first", "preparation-set-aside", "paired-task-follows", "missed-call-task", "call-closes-task", "payment-refused-task", "send-closes-task", "sign-in-joins-code", "site-notice-folds", "bounce-said", "contract-notice-told", "invoice-due-told", "paper-renewal-told", "site-file-kept"]);
     assert!(declare::from_preset("letter-read").is_none(), "the OCR, its own module");
     let codes = presets.iter().find(|p| p.id == "codes-told").unwrap();
     assert!(codes.rule.problem().is_none() && codes.phase == 1, "it could run");

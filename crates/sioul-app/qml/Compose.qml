@@ -713,7 +713,7 @@ Item {
                         text: compose.sioul.text("papers-attach")
                         onClicked: {
                             const shown = JSON.parse(compose.sioul.papers())
-                            paperButton.papers = shown.families.flatMap(f => f.papers).filter(p => p.file_there)
+                            paperButton.papers = shown.families.reduce((all, f) => all.concat(f.papers || []), []).filter(p => p.file_there)
                             paperMenu.popup(paperButton, 0, paperButton.height)
                         }
 

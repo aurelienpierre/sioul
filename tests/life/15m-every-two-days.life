@@ -2,7 +2,6 @@
 # the last turn of washing on or before its own day: on the day without
 # washing it waits for nothing.
 scenario: Washing every two days, folding every day: on a day without washing, the folding is free
-bug: 15m
 start: 2026-03-02 08:00
 
 task wash: Run the washing machine

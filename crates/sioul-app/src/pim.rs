@@ -607,7 +607,8 @@ pub(crate) fn calendars() -> String {
     // The one made for time blocks last: a new event goes elsewhere first (docs/tasks.md, "Pinned to a time");
     // the one chosen in Agenda ⚙ first.
     let default = agenda::default_calendar().map(|c| format!("{}/{}", c.account, c.id));
-    writable.sort_by_key(|c| (default.as_deref() != Some(format!("{}/{}", c.account, c.id).as_str()), c.id == sioul_core::blocks::CALENDAR));
+    // Yours before those someone else shares with you (the person's word of 15 December 2026).
+    writable.sort_by_key(|c| (default.as_deref() != Some(format!("{}/{}", c.account, c.id).as_str()), c.shared_by().is_some(), c.id == sioul_core::blocks::CALENDAR));
     let choices: Vec<CalendarChoice> = writable
         .into_iter()
         .map(|c| {

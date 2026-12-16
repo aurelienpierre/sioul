@@ -133,6 +133,11 @@ pub(super) fn read<T: serde::de::DeserializeOwned>(key: &str, value: &Value) -> 
 }
 
 /// Unix seconds as the person's local time, "2026-10-05T09:00".
+/// `local`, for the other tools.
+pub(super) fn local_time(seconds: i64) -> String {
+    local(seconds)
+}
+
 fn local(seconds: i64) -> String {
     jiff::Timestamp::from_second(seconds).map(|t| t.to_zoned(sioul_core::zone::current()).strftime("%Y-%m-%dT%H:%M").to_string()).unwrap_or_default()
 }
@@ -199,6 +204,10 @@ pub(super) fn task_record(s: &Session, loaded: &Loaded, consent: &Consent, task:
     hidden.waits = kept;
     edit.wait_gaps = gaps.into_iter().filter(|(uid, _)| shown.contains(uid)).collect();
     edit.wait_months = months.into_iter().filter(|(uid, _)| shown.contains(uid)).collect();
+    // Each wait's longest time and its end (TODO 15at.1), as its gap.
+    let (most, ends) = tasks::wait_bounds_of(&loaded.tasks, &task.uid);
+    edit.wait_at_most = most.into_iter().filter(|(uid, _)| shown.contains(uid)).collect();
+    edit.wait_at_end = ends.into_iter().filter(|(uid, _)| shown.contains(uid)).collect();
     edit.waits_for = shown;
     edit.notes = super::items::masked_notes(s, &edit.notes);
     let mut record = match serde_json::to_value(&edit) {
@@ -208,6 +217,8 @@ pub(super) fn task_record(s: &Session, loaded: &Loaded, consent: &Consent, task:
     // Those serde leaves out when empty or unsaid: every field is in the record.
     record.insert("wait_gaps".into(), json!(edit.wait_gaps));
     record.insert("wait_months".into(), json!(edit.wait_months));
+    record.insert("wait_at_most".into(), json!(edit.wait_at_most));
+    record.insert("wait_at_end".into(), json!(edit.wait_at_end));
     record.insert("errand".into(), json!(edit.errand));
     record.insert("sort_order".into(), json!(task.sort_order));
     let (at, minutes) = super::items::planned_of(s, task);
@@ -249,6 +260,26 @@ pub(super) struct TaskAsked {
     /// What a task done used, said anew (`supplies_used`), as the window's
     /// "What it used" puts it right (`supplies::with_used`).
     pub used: Option<Vec<sioul_core::supplies::Use>>,
+    /// The day it is free for (`optional_on`, `tasks::set_optional_on`), as
+    /// the preset of a turn skipped writes it: Some(None) takes it off.
+    pub optional_on: Option<Option<jiff::civil::Date>>,
+    /// Self-care or chore said for one turn (`meaning_on`, `tasks::set_meaning_on`),
+    /// as the card's pill writes it: Some(None) takes it off (TODO 15g).
+    pub meaning_on: Option<Option<(jiff::civil::Date, tasks::Meaning)>>,
+    /// The version chosen for one turn (`long_on`, `tasks::set_long_on`): Some(None) takes it off.
+    pub long_on: Option<Option<(jiff::civil::Date, bool)>>,
+}
+
+/// A turn's choice as MCP gives it (`meaning_on`, `long_on`): `[day, value]`, or null.
+fn turn_choice<T: serde::de::DeserializeOwned>(key: &str, value: &Value) -> Result<Option<(jiff::civil::Date, T)>, String> {
+    if value.is_null() {
+        return Ok(None);
+    }
+    let said = || format!("“{key}” is [day, value] (a day, YYYY-MM-DD), or null; not {}.", one_line(&value.to_string()));
+    let pair = value.as_array().filter(|p| p.len() == 2).ok_or_else(said)?;
+    let day: jiff::civil::Date = pair[0].as_str().and_then(|d| d.trim().parse().ok()).ok_or_else(said)?;
+    let chosen: T = serde_json::from_value(pair[1].clone()).map_err(|_| said())?;
+    Ok(Some((day, chosen)))
 }
 
 /// The task fields written through an argument of their own, each by the argument's name.
@@ -380,7 +411,30 @@ pub(super) fn task_fields(s: &Session, loaded: &Loaded, consent: &Consent, recor
                     asked.used = Some(used);
                 }
             }
-            "waits_for" | "wait_gaps" | "wait_months" => {}
+            // A day, "2026-03-02"; null takes it off. A new task's null (a record read given back) says nothing.
+            // A turn's self-care or chore, and its version (TODO 15g), as the card's pills write them.
+            "meaning_on" => {
+                let said: Option<(jiff::civil::Date, String)> = turn_choice(key, value)?;
+                let meaning = match said {
+                    Some((day, word)) if word.trim().is_empty() => Some((day, tasks::Meaning::Unsaid)),
+                    Some((day, word)) => match tasks::Meaning::parse(&word) {
+                        tasks::Meaning::Unsaid => return Err(format!("“meaning_on” says \"care\", \"chore\" or \"\"; not “{}”.", one_line(&word))),
+                        m => Some((day, m)),
+                    },
+                    None => None,
+                };
+                asked.meaning_on = Some(meaning.filter(|(_, m)| *m != tasks::Meaning::Unsaid));
+            }
+            "long_on" => {
+                asked.long_on = Some(turn_choice::<bool>(key, value)?);
+            }
+            "optional_on" => {
+                let day: Option<jiff::civil::Date> = if value.is_null() { None } else { Some(value.as_str().and_then(|d| d.trim().parse().ok()).ok_or_else(|| format!("“optional_on” is a day, YYYY-MM-DD, or null; not {}.", one_line(&value.to_string())))?) };
+                if record.is_some() || day.is_some() {
+                    asked.optional_on = Some(day);
+                }
+            }
+            "waits_for" | "wait_gaps" | "wait_months" | "wait_at_most" | "wait_at_end" => {}
             _ => {
                 patch.insert(key.clone(), value.clone());
             }
@@ -392,10 +446,11 @@ pub(super) fn task_fields(s: &Session, loaded: &Loaded, consent: &Consent, recor
         let mut next: TaskEdit = read("fields", &table::merged(&base, &Value::Object(patch.clone())))?;
         // What the merge does not write: a new step's place, the waits (below).
         (next.sort_order, next.waits_for, next.wait_gaps, next.wait_months) = (edit.sort_order, edit.waits_for.clone(), edit.wait_gaps.clone(), edit.wait_months.clone());
+        (next.wait_at_most, next.wait_at_end) = (edit.wait_at_most.clone(), edit.wait_at_end.clone());
         check_task(s, loaded, consent, edit, &mut next, &patch, record.map(|(_, h)| h))?;
         *edit = next;
     }
-    if ["waits_for", "wait_gaps", "wait_months"].iter().any(|k| changed.contains_key(*k)) {
+    if ["waits_for", "wait_gaps", "wait_months", "wait_at_most", "wait_at_end"].iter().any(|k| changed.contains_key(*k)) {
         asked.others = waits_asked(loaded, consent, shown, record.map(|(_, h)| h), &own_waits, &changed, edit)?;
     }
     Ok((arguments, asked))
@@ -548,7 +603,7 @@ fn moment_reads(text: &str) -> bool {
     text.is_empty() || (text.len() == 10 && text.parse::<jiff::civil::Date>().is_ok()) || (text.contains('T') && text.parse::<jiff::civil::DateTime>().is_ok())
 }
 
-/// The waits asked (`waits_for`, `wait_gaps`, `wait_months` of `changed`,
+/// The waits asked (`waits_for`, `wait_gaps`, `wait_months`, `wait_at_most`, `wait_at_end` of `changed`,
 /// the others as the record has them), set in the form (`edit`) where the
 /// task that waits holds them (DEPENDS-ON), and returned for the tasks that
 /// come first where a gap is written, as the window writes a wait
@@ -564,6 +619,15 @@ fn waits_asked(loaded: &Loaded, consent: &Consent, record: &Map<String, Value>, 
     let before: Vec<String> = record.get("waits_for").map(|v| read("waits_for", v)).transpose()?.unwrap_or_default();
     let gaps_before: BTreeMap<String, i64> = record.get("wait_gaps").map(|v| read("wait_gaps", v)).transpose()?.unwrap_or_default();
     let months_before: BTreeMap<String, u32> = record.get("wait_months").map(|v| read("wait_months", v)).transpose()?.unwrap_or_default();
+    // Each wait's longest time and its end (TODO 15at.1): "tell", "ring", "quiet".
+    let most: BTreeMap<String, i64> = if field("wait_at_most").is_null() { BTreeMap::new() } else { read("wait_at_most", &field("wait_at_most"))? };
+    let ends: BTreeMap<String, String> = if field("wait_at_end").is_null() { BTreeMap::new() } else { read("wait_at_end", &field("wait_at_end"))? };
+    let most_before: BTreeMap<String, i64> = record.get("wait_at_most").map(|v| read("wait_at_most", v)).transpose()?.unwrap_or_default();
+    let ends_before: BTreeMap<String, tasks::GapEnd> = record.get("wait_at_end").map(|v| read("wait_at_end", v)).transpose()?.unwrap_or_default();
+    let ends: BTreeMap<String, tasks::GapEnd> = ends
+        .into_iter()
+        .map(|(uid, word)| tasks::GapEnd::of_word(&word).map(|end| (uid, end)).ok_or_else(|| format!("“wait_at_end” is \"tell\", \"ring\" or \"quiet\"; not “{}”.", one_line(&word))))
+        .collect::<Result<_, String>>()?;
     let mut waits: Vec<String> = Vec::new();
     for wanted in &asked {
         let uid = if wanted.trim().starts_with("sioul:task/") { links::id_of(wanted.trim()) } else { wanted.trim().to_string() };
@@ -574,27 +638,33 @@ fn waits_asked(loaded: &Loaded, consent: &Consent, record: &Map<String, Value>, 
             waits.push(uid);
         }
     }
-    if let Some(stray) = gaps.keys().chain(months.keys()).find(|uid| !waits.contains(uid)) {
-        return Err(format!("“wait_gaps” and “wait_months” give a gap to a task waited for (in “waits_for”); “{}” is not.", one_line(stray)));
+    if let Some(stray) = gaps.keys().chain(months.keys()).chain(most.keys()).chain(ends.keys()).find(|uid| !waits.contains(uid)) {
+        return Err(format!("“wait_gaps”, “wait_months”, “wait_at_most” and “wait_at_end” speak of a task waited for (in “waits_for”); “{}” is not.", one_line(stray)));
     }
     if gaps.values().any(|m| *m < 0) || months.values().any(|m| *m > tasks::MOST_GAP_MONTHS) {
         return Err(format!("A wait's gap is minutes from 0 on, or 1 to {} months.", tasks::MOST_GAP_MONTHS));
     }
-    let wait_of = |uid: &str, gaps: &BTreeMap<String, i64>, months: &BTreeMap<String, u32>| match months.get(uid).copied().filter(|m| *m > 0) {
-        Some(m) => Gap::months(m),
-        None => Gap::minutes(gaps.get(uid).copied().unwrap_or(0).max(0)),
+    if most.values().any(|m| *m < 0) {
+        return Err("A wait's longest time (“wait_at_most”) is minutes from 0 on; 0 leaves it unsaid.".into());
+    }
+    let wait_of = |uid: &str, gaps: &BTreeMap<String, i64>, months: &BTreeMap<String, u32>, most: &BTreeMap<String, i64>, ends: &BTreeMap<String, tasks::GapEnd>| {
+        let least = match months.get(uid).copied().filter(|m| *m > 0) {
+            Some(m) => Gap::months(m),
+            None => Gap::minutes(gaps.get(uid).copied().unwrap_or(0).max(0)),
+        };
+        least.bounded(most.get(uid).copied().unwrap_or(0), ends.get(uid).copied().unwrap_or_default())
     };
     let mut others = Vec::new();
     let mut here: Vec<String> = Vec::new();
     for uid in &waits {
-        let (now, was) = (wait_of(uid, &gaps, &months), wait_of(uid, &gaps_before, &months_before));
+        let (now, was) = (wait_of(uid, &gaps, &months, &most, &ends), wait_of(uid, &gaps_before, &months_before, &most_before, &ends_before));
         let theirs = before.contains(uid) && !own.contains(uid);
-        if now.minutes > 0 || now.months > 0 {
+        if now.says_more() {
             if !theirs || now != was {
                 others.push((uid.clone(), Some(now)));
             }
             here.push(uid.clone());
-        } else if theirs && was.minutes == 0 && was.months == 0 {
+        } else if theirs && !was.says_more() {
             // Written in the task that comes first already, with no gap: left there.
         } else {
             if theirs {
@@ -611,6 +681,8 @@ fn waits_asked(loaded: &Loaded, consent: &Consent, record: &Map<String, Value>, 
     edit.waits_for = here;
     edit.wait_gaps = gaps.into_iter().filter(|(_, m)| *m > 0).collect();
     edit.wait_months = months.into_iter().filter(|(_, m)| *m > 0).collect();
+    edit.wait_at_most = most.into_iter().filter(|(_, m)| *m > 0).collect();
+    edit.wait_at_end = ends.into_iter().filter(|(_, e)| *e != tasks::GapEnd::Tell).collect();
     Ok(others)
 }
 

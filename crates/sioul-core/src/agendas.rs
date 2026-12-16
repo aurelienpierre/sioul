@@ -339,7 +339,10 @@ impl Agenda {
     pub fn of(collection: &Collection, said: &Said, config: &Config, server_read_only: bool, details: &dyn Fn() -> bool) -> Agenda {
         // A calendar subscribed by its address (`subscribed`): yours unless said, read only, never written.
         let subscribed = collection.account == vdir::SUBSCRIBED;
-        let whose = said.whose_word().unwrap_or(if server_read_only && !subscribed { Whose::Shared } else { Whose::Yours });
+        // Someone else's, shared with you (its server's owner, else Nextcloud's name: `Collection::shared_by`),
+        // is shared with you unless you said whose it is (the person's word of 15 December 2026).
+        let shared_by = if subscribed { None } else { collection.shared_by() };
+        let whose = said.whose_word().unwrap_or(if (server_read_only && !subscribed) || shared_by.is_some() { Whose::Shared } else { Whose::Yours });
         let area = said.area.as_deref().and_then(Area::parse).unwrap_or_else(|| if work_account(config, &collection.account) { Area::WORK } else { Area::PERSONAL });
         let reaches = said.reaches.as_deref().and_then(Reaches::parse).unwrap_or_default();
         let access = match said.access.as_deref().and_then(Access::parse) {
@@ -355,7 +358,12 @@ impl Agenda {
             Some(chosen) => chosen,
             None => Access::Write,
         };
-        let person = if whose == Whose::Yours { String::new() } else { said.name.as_deref().map(str::trim).unwrap_or_default().to_string() };
+        // Whose name: what you said, else for one shared with you its owner as Sioul knows it.
+        let person = if whose == Whose::Yours {
+            String::new()
+        } else {
+            said.name.as_deref().map(str::trim).filter(|n| !n.is_empty()).map(str::to_string).or_else(|| shared_by.clone().filter(|_| whose == Whose::Shared)).unwrap_or_default()
+        };
         let child = whose == Whose::Child;
         let word = |field: &Option<String>| if child { field.as_deref().map(str::trim).unwrap_or_default().to_string() } else { String::new() };
         let standing = if child { said.holders.iter().filter_map(|(k, w)| Some((crate::holders::Kind::parse(k)?, crate::holders::Who::parse(w)?))).collect() } else { BTreeMap::new() };
@@ -500,6 +508,17 @@ fn work_account(config: &Config, account: &str) -> bool {
     config.every_account().filter(|a| a.id != account && a.address.as_deref().is_some_and(|other| other.trim().eq_ignore_ascii_case(address))).any(|a| only_work(a.area.as_deref()))
 }
 
+/// Whether an agenda is offered in a filter of agendas (the Agenda's and the
+/// Tasks page's): never a calendar of busy blocks Sioul keeps for an
+/// availability (`Agenda::mirror`, known by the availability's own setting,
+/// never by its name), whose events are your own events again and are never
+/// drawn (`availability::mirror_places`); the person's word of 15 December
+/// 2026: « Heures prises » offered in the filter. Agenda ⚙ ▸ Your agendas
+/// still lists it.
+pub fn in_filter(agenda: &Agenda) -> bool {
+    !agenda.mirror
+}
+
 /// Whether a calendar is one of busy blocks Sioul keeps for an availability
 /// (its mirrors, and the calendar of the single share of before).
 pub fn is_mirror(config: &Config, account: &str, id: &str) -> bool {
@@ -595,8 +614,11 @@ pub fn marks_of_in(collection: &Collection, config: &Config, pass: &crate::files
     let transparent = if !agenda.theirs() {
         !counts
     } else {
-        // A calendar subscribed by its address takes none of your time unless you said it is yours (F41).
-        !counts && (vdir::calendar_transparent_in(&collection.account, &collection.id, pass) || (collection.account == vdir::SUBSCRIBED && crate::subscribed::takes_no_time(config, &collection.id)))
+        // A calendar subscribed by its address takes none of your time unless you said it is yours (F41);
+        // nor does one someone else shares with you, write access or not (`Collection::shared_by`: since
+        // 15 December 2026 it is theirs by its owner, and its events, never yours, never remind you as yours).
+        let shared_with_you = collection.account != vdir::SUBSCRIBED && collection.shared_by().is_some();
+        !counts && (vdir::calendar_transparent_in(&collection.account, &collection.id, pass) || shared_with_you || (collection.account == vdir::SUBSCRIBED && crate::subscribed::takes_no_time(config, &collection.id)))
     };
     // Yours by ownership (review R1): by your word, else unless its server says someone else owns it.
     let authored = agenda.whose == Whose::Yours && (agenda.said.whose_word() == Some(Whose::Yours) || vdir::calendar_server_in(&collection.account, &collection.id, pass).owned != Some(false));
@@ -2370,8 +2392,26 @@ mod tests {
         let of = |id: &str| Agenda::of(&collection("cloud", id, &["VEVENT"]), &Said::default(), &config, false, &|| true);
         let (mirror, old, personal) = (of("busy-7f3c"), of("busy-old"), of("personal"));
         assert!(mirror.mirror && old.mirror && !personal.mirror);
+        assert!(!in_filter(&mirror) && !in_filter(&old) && in_filter(&personal), "never offered in a filter of agendas");
         let matrix = Matrix::of(&config, &[mirror.clone(), personal.clone()]);
         assert!(matrix.usual(&personal.id, &personal.id) && !matrix.usual(&mirror.id, &mirror.id) && !matrix.usual(&mirror.id, &personal.id));
+    }
+
+    /// A calendar someone else shares with you sits apart (the person's word
+    /// of 15 December 2026: a shared calendar among the person's own): by
+    /// Nextcloud's name for it, it is shared with you, its owner named, unless
+    /// you said whose it is; yours stays yours.
+    #[test]
+    fn a_calendar_shared_with_you_is_never_among_yours() {
+        let config = Config::default();
+        let shared = Agenda::of(&collection("cloud", "club_shared_by_sam", &["VEVENT", "VTODO"]), &Said::default(), &config, false, &|| true);
+        assert_eq!((shared.whose, shared.person.as_str()), (Whose::Shared, "Sam"));
+        assert!(shared.theirs());
+        let said = Said { whose: Some("partner".into()), name: Some("D.".into()), ..Said::default() };
+        let named = Agenda::of(&collection("cloud", "club_shared_by_sam", &["VEVENT"]), &said, &config, false, &|| true);
+        assert_eq!((named.whose, named.person.as_str()), (Whose::Partner, "D."), "your word first");
+        let mine = Agenda::of(&collection("cloud", "personal", &["VEVENT"]), &Said::default(), &config, false, &|| true);
+        assert_eq!((mine.whose, mine.person.as_str()), (Whose::Yours, ""));
     }
 
     /// "Counts as busy time" (26 November 2026), one value per agenda:

@@ -1,9 +1,9 @@
 # The washing given up for good (its whole series): what waited for it is
 # no longer offered; its card says it waits for a task given up, with two
 # buttons, « Give up too » and « No longer needs it » (decided on 15
-# December 2026). Today the laundry silently becomes free.
+# December 2026). Before chores-model (TODO 15m) the laundry silently became
+# free. The two buttons are the card's (taskview's given_up, tst_cards.qml).
 scenario: The washing given up for good: the laundry is no longer offered
-bug: 15m
 start: 2026-03-02 08:00
 
 task plants: Water the plants

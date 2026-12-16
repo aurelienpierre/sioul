@@ -1361,10 +1361,10 @@ fn a_notice_undone_elsewhere_is_taken_once_without_a_problem() {
 /// A wait with a delay (« two days after the shelf is painted », written in
 /// the task waited for by `tasks::set_gap`, RFC 9253 §4) is a wait too: a
 /// rule never closes a task that still waits so, as the plan and the
-/// reminders already read it. Today `open_steps_or_waits` reads only the
-/// task's own DEPENDS-ON (TODO 15s). Take `#[ignore]` away once it is fixed.
+/// reminders already read it (TODO 15s): `open_steps_or_waits` asks
+/// `composed::waits_open`, which reads both forms, per turn, and a delay still
+/// running after the shelf is done.
 #[test]
-#[ignore = "TODO 15s: the rules engine does not see a wait with a delay; remove this line once fixed"]
 fn a_wait_with_a_delay_keeps_a_rule_from_closing_the_task() {
     crate::config::stand_ins_only();
     let base = scratch("wait-delay");
@@ -1380,5 +1380,10 @@ fn a_wait_with_a_delay_keeps_a_rule_from_closing_the_task() {
     let engine = desk.engine(&[], Scanned::Clean);
     let waiting = crate::tasks::task_of_text(&books, &zone).unwrap();
     assert!(engine.open_steps_or_waits("t-books", &waiting), "the books wait for the shelf, two days after it is painted");
+    // Painted now: the two days still run.
+    let painted = crate::tasks::set_status(&paint, crate::tasks::Status::Completed, &zone, &now).unwrap();
+    std::fs::write(desk.list.dir.join("t-paint.ics"), &painted).unwrap();
+    let engine = desk.engine(&[], Scanned::Clean);
+    assert!(engine.open_steps_or_waits("t-books", &waiting), "painted today: two days to wait still");
     let _ = std::fs::remove_dir_all(&base);
 }
