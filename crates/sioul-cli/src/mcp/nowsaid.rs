@@ -1,0 +1,216 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright © 2026 Aurélien Pierre
+
+//! The card « Maintenant » for agents (docs/mcp.md, `now` and `say_now`;
+//! docs/pauses.md, "What you say, and what comes first"): what the card
+//! offers now, read in `now`'s `card`, and each of its statements said as
+//! the window says it, through the same functions (`sioul_core::statements`):
+//! « Je travaille » for a length, Free time and its end, Work done for today,
+//! back to the plan, and « C'est trop » and its end. The meal's are
+//! `meal_now`'s. What the window would not offer now is refused, nothing
+//! changed. « C'est trop » is said only when the person asked for it
+//! (`person_asked`): an agent never starts it on its own.
+//!
+//! Each change is written in `quiet.toml`, which the sharing carries to the
+//! person's other devices, and said in the window with Undo
+//! (`change_and_say`); the window applies it within a minute (its do-not-
+//! disturb, « C'est trop »'s screen).
+
+use super::settings::{change_and_say, told};
+use super::tools::{Answer, Args};
+use crate::{Session, one_line};
+use jiff::Zoned;
+use serde_json::{Value, json};
+use sioul_core::config::Config;
+use sioul_core::pause::{self, After, Day};
+use sioul_core::quiet::{self, Blocks, Mode, Overrides};
+use sioul_core::statements::{self, NotNow, WorkFor};
+use std::path::Path;
+
+/// Unix seconds as a moment in `now`'s time zone, for data.
+fn instant(seconds: i64, now: &Zoned) -> String {
+    jiff::Timestamp::from_second(seconds).map(|t| t.to_zoned(now.time_zone().clone()).strftime("%Y-%m-%dT%H:%M:%S%:z").to_string()).unwrap_or_default()
+}
+
+/// What now is for with these overrides, by the hours alone (as the window's card reads it).
+fn moment_with<'a>(config: &'a Config, blocks: &'a Blocks, now: &'a Zoned) -> impl Fn(&Overrides) -> Mode + 'a {
+    move |o: &Overrides| quiet::mode(&config.week_hours(), &sioul_core::vacations::DaysOff::of(config), o, blocks, now)
+}
+
+/// Whether what the person says holds on every device: sharing set up and its time part shared.
+fn everywhere(config: &Config) -> bool {
+    let here = sioul_sync::share::Here::load(&sioul_core::config::state_dir());
+    here.folder_path().is_some() && here.shares("time", config)
+}
+
+/// What an agent is told when a statement cannot be said now; nothing changed.
+fn refused(why: NotNow) -> String {
+    match why {
+        NotNow::TooMuch => "Everything is on hold (“Too much”): only coming back ends it. Nothing was changed.",
+        NotNow::Asleep => "The night or a nap comes before what the person says. Nothing was changed.",
+        NotNow::Eating => "The person is eating a meal they started: “I'm working” waits until they say they have finished (meal_now end). Nothing was changed.",
+        NotNow::Already => "It is so already. Nothing was changed.",
+        NotNow::NotOffered => "The card “Now” does not offer this now (`now` gives what it offers, in `card`). Nothing was changed.",
+    }
+    .to_string()
+}
+
+/// The card « Maintenant » as the window shows it now, for `now`: what now is
+/// for in the bar's few words (a meal by its usual name), whether the person
+/// said it, what the card offers (« Je travaille » with each length's end,
+/// Free time and whether it begins after the meal, Work done for today, the
+/// way back), whether « C'est trop » holds, and whether what is said holds on
+/// every device.
+pub(super) fn card(s: &Session, overrides: &Overrides, blocks: &Blocks, mode: &Mode, now: &Zoned) -> Value {
+    let offered = statements::offers(overrides, blocks, now, moment_with(&s.config, blocks, now));
+    let line = statements::line(&s.tr, mode, blocks, now, &|k: &sioul_core::needs::Kept| super::settings::meal_usual_name(s, k));
+    let work: Vec<Value> = offered.work.iter().map(|(length, end)| json!({ "length": length.id(), "until": instant(*end, now) })).collect();
+    json!({
+        "line": line.short,
+        "then": line.then,
+        "kind": line.kind,
+        "said_by_person": offered.by_you,
+        "work": work,
+        "work_minutes": offered.lengths,
+        "work_over_time_for_you": offered.over_for_you,
+        "free_time": offered.free,
+        "free_time_after_meal": offered.free_after.map(|end| instant(end, now)),
+        "free_time_on": overrides.free_from().is_some() && mode.free(),
+        "work_done": offered.done,
+        "back": offered.back.map(statements::Back::id),
+        "too_much": mode.paused(),
+        "everywhere": everywhere(&s.config),
+    })
+}
+
+/// The card's offers in a sentence or two, for `now`'s text.
+pub(super) fn card_lines(card: &Value) -> Vec<String> {
+    let mut offers = Vec::new();
+    let work: Vec<String> = card["work"].as_array().into_iter().flatten().map(|w| format!("{} (until {})", w["length"].as_str().unwrap_or_default(), w["until"].as_str().unwrap_or_default())).collect();
+    if !work.is_empty() {
+        offers.push(format!("work for: {}", work.join(", ")));
+    }
+    if card["free_time"] == true {
+        offers.push(if card["free_time_after_meal"].is_string() { "free_time (after the meal)".to_string() } else { "free_time".to_string() });
+    }
+    if card["work_done"] == true {
+        offers.push("done_for_today".into());
+    }
+    if let Some(back) = card["back"].as_str() {
+        offers.push(match back {
+            "free-time" => "back_from_free_time".into(),
+            other => format!("back_to_plan ({other})"),
+        });
+    }
+    let mut lines = vec![format!("The card “Now”: {}{}.", card["then"].as_str().unwrap_or_default(), if card["said_by_person"] == true { ", as the person said" } else { ", as planned" })];
+    if card["too_much"] == true {
+        lines.push("“Too much” holds: everything is on hold; only coming back ends it (say_now back_from_too_much, only if the person asks).".into());
+    } else if !offers.is_empty() {
+        lines.push(format!("say_now offers now: {}.", offers.join("; ")));
+    }
+    lines
+}
+
+/// One statement written in `quiet.toml` (`path`) at `now`, as the card says
+/// it (`statements`): `action` work (with `length`), free_time,
+/// back_from_free_time, done_for_today, back_to_plan, too_much,
+/// back_from_too_much; `blocks` and `events` are today's, for Free time's end
+/// of work. Said in the window with Undo. Answers the sentence said, none
+/// when nothing changed.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn now_written(s: &Session, config: &Config, path: &Path, action: &str, length: Option<WorkFor>, now: &Zoned, blocks: &Blocks, events: &[sioul_core::agenda::Occurrence]) -> Result<Option<String>, String> {
+    let stamp = now.timestamp().as_second();
+    let day = Day::of(config, blocks.clone(), events);
+    let moment = moment_with(config, blocks, now);
+    let morning = i8::try_from(config.agenda.day_start.unwrap_or(7)).unwrap_or(7);
+    let days_off = sioul_core::vacations::DaysOff::of(config);
+    change_and_say(
+        path,
+        || {
+            let mut overrides = Overrides::load(path);
+            let said = match action {
+                "work" => {
+                    statements::say_work(&mut overrides, length.unwrap_or(WorkFor::ThisTime), &day.evening(), config.free_time.moves, now, &moment).map_err(refused)?;
+                    let until = moment(&overrides).until.map(|u| quiet::until_text(&s.tr, &u, now)).unwrap_or_default();
+                    s.say("agent-now-work", &[("until", until)])
+                }
+                "free_time" => {
+                    statements::say_free(&mut overrides, blocks, now, &moment).map_err(refused)?;
+                    s.say("agent-now-free", &[])
+                }
+                "back_from_free_time" => {
+                    if overrides.free_from().is_none() {
+                        return Err(refused(NotNow::NotOffered));
+                    }
+                    pause::end_free(&mut overrides, &day.evening(), now, config.free_time.moves);
+                    s.say("agent-now-free-back", &[])
+                }
+                "done_for_today" => {
+                    let back = quiet::after_today(&config.working_hours(), &days_off, now, morning);
+                    statements::say_done(&mut overrides, blocks, back.timestamp().as_second(), now, &moment).map_err(refused)?;
+                    s.say("agent-now-done", &[])
+                }
+                "back_to_plan" => {
+                    if !matches!(statements::offers(&overrides, blocks, now, &moment).back, Some(statements::Back::UsualHours | statements::Back::TodaysPlan)) {
+                        return Err(refused(NotNow::NotOffered));
+                    }
+                    statements::back_to_plan(&mut overrides);
+                    s.say("agent-now-plan", &[])
+                }
+                "too_much" => {
+                    if overrides.paused_from().is_some() {
+                        return Err(refused(NotNow::Already));
+                    }
+                    // As the bar's press: Free time ends, today's end of work stays as usual (GP19–GP20).
+                    if overrides.free_from().is_some() {
+                        overrides.free_ended = Some(stamp);
+                    }
+                    pause::keep_usual_end(&mut overrides, now.date());
+                    pause::start_pause(&mut overrides, stamp, sioul_core::everywhere::read_switch("").latest_known(None));
+                    s.say("agent-now-too-much", &[])
+                }
+                "back_from_too_much" => {
+                    if overrides.paused_from().is_none() {
+                        return Err(refused(NotNow::NotOffered));
+                    }
+                    // As its screen's « Revenir »: the rest of today as set up, the Porch resting until the next admin hours.
+                    let after = config.pause.after();
+                    let back = quiet::after_today(&config.working_hours(), &days_off, now, morning);
+                    let rest = (after == After::Rest).then(|| back.timestamp().as_second());
+                    let admin: Vec<_> = config.week_hours().into_iter().filter(|w| w.kind() == "admin").collect();
+                    let hours = if admin.is_empty() { config.week_hours() } else { admin };
+                    let porch = quiet::next_work(&hours, &days_off, now).unwrap_or_else(|| quiet::after_today(&[], &sioul_core::vacations::DaysOff::default(), now, morning));
+                    pause::end_pause(&mut overrides, now, after, rest, Some(porch.timestamp().as_second()));
+                    s.say("agent-now-too-much-back", &[])
+                }
+                other => return Err(format!("action is work, free_time, back_from_free_time, done_for_today, back_to_plan, too_much or back_from_too_much; not “{}”.", one_line(other))),
+            };
+            overrides.save(path)?;
+            Ok(said)
+        },
+        |said: &String| said.clone(),
+    )
+}
+
+/// What an agent says of now, in the card « Maintenant »'s words (docs/mcp.md,
+/// `say_now`): only what the window offers now, only when the person said
+/// so; « C'est trop » and its end only with `person_asked`.
+pub(super) fn say_now(s: &Session, args: &Args) -> Result<Answer, String> {
+    let action = args.needed("action")?;
+    if matches!(action.as_str(), "too_much" | "back_from_too_much") && !(args.has("person_asked") && args.flag("person_asked")?) {
+        return Err("“Too much” is the person's own press: say it only when the person asked you to, with person_asked true. Nothing was changed.".into());
+    }
+    // A length as words or as a number of minutes ("this-time", "tonight", 60).
+    let word = match (action.as_str(), args.raw("length")) {
+        ("work", Some(Value::Number(minutes))) => Some(minutes.to_string()),
+        ("work", _) => args.text("length")?,
+        _ => None,
+    };
+    let length = word.map(|word| WorkFor::parse(&word).ok_or_else(|| format!("length is this-time, tonight, or a number of minutes from 1 to 720; not “{}”. Nothing was changed.", one_line(&word)))).transpose()?;
+    let now = sioul_core::zone::now();
+    let blocks = Blocks::read_now_with(&now, &s.config.for_you);
+    let midnight = now.date().to_zoned(now.time_zone().clone()).map_or_else(|_| now.timestamp().as_second(), |z| z.timestamp().as_second());
+    let events = sioul_core::agenda::occurrences(midnight, midnight + 26 * 3600);
+    let said = now_written(s, &s.config, &Overrides::default_path(), &action, length, &now, &blocks, &events)?;
+    Ok(Answer { text: told(said.clone()), data: json!({ "action": action, "changed": said.is_some() }) })
+}

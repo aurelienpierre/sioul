@@ -48,6 +48,9 @@ pub mod qobject {
         #[qproperty(QString, accounts)]
         #[qproperty(QString, blocked)]
         #[qproperty(QString, status)]
+        // The last routine fetch of mail ("Mail fetched at 10:14."): the refresh button's tip
+        // says it, never the status line, which keeps what now is for in sight.
+        #[qproperty(QString, synced)]
         #[qproperty(bool, busy)]
         #[qproperty(QString, found)]
         #[qproperty(QString, scouted)]
@@ -3429,6 +3432,12 @@ pub mod qobject {
         #[qinvokable]
         fn work_now(self: Pin<&mut Sioul>);
 
+        /// « Je travaille » for a length (the card « Maintenant »): "this-time", "60",
+        /// "120" or "tonight" (`statements::WorkFor`), said with Undo; what you said
+        /// before replaced. What went wrong, else "" (`pauses::say_work`).
+        #[qinvokable]
+        fn say_work(self: Pin<&mut Sioul>, length: &QString) -> QString;
+
         /// Free time on or off (docs/pauses.md, `pauses::set_free`): on, "true"
         /// when a focus session stopped; off, the line said once on the end of work, else "".
         #[qinvokable]
@@ -4396,6 +4405,7 @@ pub struct SioulRust {
     accounts: QString,
     blocked: QString,
     status: QString,
+    synced: QString,
     busy: bool,
     found: QString,
     scouted: QString,
@@ -5330,7 +5340,10 @@ pub(crate) fn mode_json() -> String {
     // A time for you going on, and the next one (docs/areas.md, "Time for you"); set apart: the macro below reaches its depth.
     let for_you = for_you_now(&config, &now);
     let for_you_next = crate::hours::blocks(&now).next_for_you(now.timestamp().as_second()).and_then(|at| jiff::Timestamp::from_second(at).ok()).map(|at| serde_json::json!({ "at": at.as_second(), "said": sioul_core::quiet::until_text(tr(), &at.to_zoned(now.time_zone().clone()), &now) }));
-    serde_json::json!({
+    let meal = crate::health::meal_moment(&now);
+    let now_card = crate::pauses::now_json(&config, &overrides, &mode, &meal, &now);
+    let dnd = crate::everywhere::moment();
+    let mut value = serde_json::json!({
         "quiet": mode.quiet,
         "sleep": mode.sleeps(),
         "time": mode.time.id(),
@@ -5352,17 +5365,22 @@ pub(crate) fn mode_json() -> String {
         // Free time's choices and today's end of work (docs/pauses.md).
         "pauses": crate::pauses::moment(&config, &overrides, &now),
         // "I'm eating now": the meal going on, the one a press starts, today's meals (docs/health.md).
-        "meal": crate::health::meal_moment(&now),
+        "meal": meal,
         // The time for you going on: the person's words, and what they open when one was given (a note, a project…).
         "for_you": for_you,
         // The next time for you (docs/areas.md, "Time for you"): where an extension of work stops, said in its menu.
         "for_you_next": for_you_next,
         // Do-not-disturb on every device (docs/do-not-disturb.md): its switch and where it holds.
-        "dnd": crate::everywhere::moment(),
+        "dnd": dnd,
         // Expecting a call, while a phone of yours screens calls (docs/android.md, "Calls").
         "calls": crate::calls::moment()
-    })
-    .to_string()
+    });
+    // Set apart, as the macro above reaches its depth: the bar's door and the card
+    // « Maintenant » (docs/design.md, "The status line"), and do-not-disturb in the
+    // bar's few words, "" while As usual.
+    value["dnd_short"] = serde_json::Value::String(crate::pauses::dnd_short(&value["dnd"]));
+    value["now"] = now_card;
+    value.to_string()
 }
 
 /// The time for you going on at `now` (docs/areas.md, "Time for you"): its
@@ -5426,9 +5444,8 @@ fn compute(shared: &Shared) -> Views {
     crate::notices::apply_mail(&mut porch, &notices, &read_here);
     // After a pause, the Porch rests until the next admin hours, unless opened (docs/pauses.md).
     crate::pauses::porch_rests(&mut porch, opened, &now);
-    if mode.quiet {
-        porch.status = serde_json::from_str::<serde_json::Value>(&mode_json()).ok().and_then(|v| v["line"].as_str().map(str::to_string)).unwrap_or_default();
-    }
+    // The Porch's head keeps its own words (when it opens, while closed): what now is for is
+    // the bar's door, never said again here (the redesign of « now », choice 21).
     // Closed, the Porch shows only codes: "Done for now" has nothing to close. It closes what this
     // device is for: an address that is another device's, shown here through a door ("Show all
     // mail now"), stays open on the device it is for (docs/areas.md, "Opened elsewhere"; review of
@@ -5902,9 +5919,14 @@ fn reported(qt: &QtThread, shared: &Arc<Shared>, account: &Account, result: Resu
     // Routine news waits while the line says what became of something you did.
     let recent = shared.said_at.lock().ok().and_then(|s| *s).is_some_and(|at| at.elapsed() < SAID_FOR);
     let quiet = recent && !problem;
+    // A routine fetch is a past event: the refresh button's tip says it, never the status line,
+    // which keeps what now is for in sight (the redesign of « now », choice 9).
+    let routine = matches!(&result, Ok(report) if !report.first && report.drafts_refused.is_empty());
     let _ = qt.queue(move |mut sioul| {
         sioul.as_mut().set_busy(false);
-        if !quiet {
+        if routine {
+            sioul.as_mut().set_synced(QString::from(&line));
+        } else if !quiet {
             sioul.as_mut().set_status(QString::from(&line));
         }
     });
@@ -10417,11 +10439,8 @@ impl qobject::Sioul {
     }
 
     fn work_a_while(self: Pin<&mut Self>, minutes: i32) {
-        let until = sioul_core::zone::now().timestamp().as_second() + i64::from(minutes.max(1)) * 60;
-        self.change_overrides(|o| {
-            o.rest_until = None;
-            o.work_until = Some(until);
-        });
+        // « Je travaille » for so many minutes (`statements::say_work`): Free time ends, with Undo.
+        let _ = crate::pauses::say_work(self, &minutes.max(1).to_string());
     }
 
     pub(crate) fn done_for_the_day(mut self: Pin<&mut Self>) -> QString {
@@ -10482,11 +10501,7 @@ impl qobject::Sioul {
     }
 
     fn usual_hours(self: Pin<&mut Self>) {
-        self.change_overrides(|o| {
-            o.work_until = None;
-            o.rest_until = None;
-            o.work_now = None;
-        });
+        crate::pauses::back_to_plan(self);
     }
 
     fn refresh_lists(&self) {
@@ -10497,12 +10512,12 @@ impl qobject::Sioul {
         crate::pauses::work_now(self);
     }
 
+    fn say_work(self: Pin<&mut Self>, length: &QString) -> QString {
+        crate::pauses::say_work(self, &length.to_string())
+    }
+
     fn work_until_tonight(self: Pin<&mut Self>) {
-        let Some(night) = crate::everywhere::tonight(&sioul_core::zone::now()) else { return };
-        self.change_overrides(|o| {
-            o.rest_until = None;
-            o.work_until = Some(night);
-        });
+        let _ = crate::pauses::say_work(self, "tonight");
     }
 
     fn set_free_time(self: Pin<&mut Self>, on: bool) -> QString {

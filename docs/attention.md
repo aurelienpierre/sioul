@@ -59,11 +59,15 @@ Thirty-nine rows in all (`Row::ALL`, `ROWS`), with ids such as `mail.people`, `m
 ### 1.4 When: seven times, two layers
 One **time** holds at any moment (`quiet::mode`, read by `Now::of`), the first that applies:
 
-1. **Pause** (« En pause »): pressed, until you come back.
+1. **Too much** (« C'est trop », the pause): pressed, until you come back.
 2. **Sleep**: from winding down to waking, and each nap.
-3. **Free time** (« Temps libre »): pressed, until you come back, the night or midnight.
-4. **Meals**: from getting one ready to its end.
-5. **The hours**: **Work**, **Admin** and **Leisure** as your week says; work and admin together when both are open, or when no hours are set at all.
+3. **A meal you started** (« Je mange »): it fits inside what you said, which comes back after it.
+4. **What you said** in the card « Maintenant »: **Work** (« Je travaille » until the end of this time, over a usual meal and a time for you) or **Free time** (« Temps libre »: until you come back, the night or midnight). What you say last replaces what you said before.
+5. **Meals**: from getting one ready to its end.
+6. **Time for you**, as the hours' own time ([areas.md](areas.md#time-for-you)).
+7. **The hours**: **Work**, **Admin** and **Leisure** as your week says, with what you said of them (« Je travaille » for a length, « Travail fini pour aujourd'hui »); work and admin together when both are open, or when no hours are set at all.
+
+The rule and its table, one test per row: [pauses.md](pauses.md#what-you-say-and-what-comes-first).
 
 Two **layers** hold on top of the time, never instead of it:
 
@@ -281,7 +285,7 @@ On a computer, from top to bottom; on a phone, the same page:
 
 **A person's sheet** (`PersonSheet.qml`), from a contact's card or a message's sender: "How Camille reaches you": their list and why (for one of your people "On Your people, because Léa is one of your people.", `sender-from-circle`; the list chooser's first choice then "As one of your people", `sender-circle`), the list chosen for them, Always through, a sentence per channel of what reaches you from them at each time (`reaches::person`), and **Their own times** (decision 16, reversing question 21: §1.3): a cell per column for their calls and texts, As their list until set, none for someone on Always through (`reaches::own_times`, `person_change` "times").
 
-**The status line's button and its card** (part 5; the proposal's 3.5 and 3.6; `ReachButton.qml`, `ReachCard.qml`, its data `reaches::now_card`): one button, on a phone at the bottom, in a computer's title bar, its bell saying the state (crossed out under Do not disturb, with waves while Reachable), the accent for any state but As usual, its name for screen readers the state and its end. A click opens the card What reaches you now: now in two sentences, the three states side by side with their lengths, what the phone holds (on the phone, by app, then its held conversations by title with Let it through now and Let them through then: `appnotes::held_talks`, never off the phone), Mail every minute (the Porch's Real time, gone from the Porch's first row), the call screening apart with Expecting a call; a right click or a long press, Reachable for an hour, Do not disturb for an hour, As usual; the tray's menu the same three. Checked at 412 points in English and French; the guide's pictures are `reach-card.png` and `reach-card-lengths.png`, taken with the demo runner's list `reach` and `phone`.
+**The status line's door and the card « Maintenant »** (part 5; the proposal's 3.5 and 3.6; since the redesign of « now » of 15 December 2026 `NowDoor.qml`, `NowCard.qml` and its part `ReachPart.qml`, its data `reaches::now_card`; [design.md](design.md#the-status-line)): the door says the reach state and its end only when it is not As usual (on a phone, its bell beside the time's words: crossed out under Do not disturb, with waves while Reachable), never which devices followed; its name for screen readers says the state and its end. A click opens the card, whose part What reaches you holds: now in two sentences, the three states side by side with their lengths, why do-not-disturb holds and each device's words folded, Let everything through (gone from the Porch's head), what the phone holds (on the phone, by app, then its held conversations by title with Let it through now and Let them through then: `appnotes::held_talks`, never off the phone), Mail every minute (the Porch's Real time, gone from the Porch's first row), the call screening apart with Expecting a call; a right click or a long press, Reachable for an hour, Do not disturb for an hour, As usual; the tray's menu the same three. Checked at 412 points in English and French; the guide's pictures are `reach-card.png` and `reach-card-lengths.png`, taken with the demo runner's list `reach` and `phone`.
 
 ## 9. The code
 **`sioul_core::persons`** for Your people (20 November 2026): `Person::in_circle` (everyone added but you, a child's other parent, an ended relation), `Persons::in_circle` (a card's UID, the one answer; a card of two people when one of them is), `Persons::circle` (the circle's people for the page), `Circle` (every card of the circle with its person's name, read once for a day: `Circle::of`, `Circle::now`, `holds`, `person`). **`sioul_core::porch`**: `Senders::circle`, loaded with the lists; `Senders::circled` after an own entry and before the groups; `Judged::circle`, `By::Circle`, `Judged::row`; `Senders::numbers` with each number's judgment.

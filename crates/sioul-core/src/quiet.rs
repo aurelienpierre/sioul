@@ -514,6 +514,19 @@ impl Blocks {
         self.kept.iter().find(|k| kinds.contains(&k.kind) && k.start <= stamp && stamp < k.end)
     }
 
+    /// The meal started by hand ("I'm eating now", `Kept::taken`) going on at
+    /// `stamp`: it fits inside whatever you said, which comes back after it
+    /// (docs/pauses.md, "What you say, and what comes first").
+    pub fn eating(&self, stamp: i64) -> Option<&crate::needs::Kept> {
+        self.kept.iter().find(|k| k.kind == "meal" && k.taken && k.start <= stamp && stamp < k.end)
+    }
+
+    /// The meal, nap or night that begins at `stamp` exactly: the need a time
+    /// ending then leads to ("Work until 12:30, then lunch").
+    pub fn need_from(&self, stamp: i64) -> Option<&crate::needs::Kept> {
+        self.kept.iter().find(|k| matches!(k.kind, "meal" | "nap" | "sleep") && k.start == stamp)
+    }
+
     /// When the next block begins after `stamp`.
     fn next_start(&self, stamp: i64) -> Option<i64> {
         self.kept.iter().map(|k| k.start).filter(|start| *start > stamp).min()
@@ -584,9 +597,13 @@ fn earliest(a: Option<Zoned>, b: Option<Zoned>) -> Option<Zoned> {
     }
 }
 
-/// What now is for, and until when (docs/areas.md): sleep first (the night
-/// from winding down to waking, a nap), then a meal started by hand ("I'm
-/// eating now"), then "Work now" and Free time, then meals, then a time for
+/// What now is for, and until when (docs/areas.md; the rule of precedence is
+/// docs/pauses.md, "What you say, and what comes first"): « C'est trop » (the
+/// pause) and sleep first (the night from winding down to waking, a nap),
+/// then a meal started by hand ("I'm eating now"), which fits inside what you
+/// said, then what you said ("Work now", Free time: each statement clears
+/// what it replaces, `statements`, so that this order only settles two said
+/// at once on two devices), then meals, then a time for
 /// you (`for_you`: leisure, work coming back after it), then the hours:
 /// "Done for today" is leisure, "A little longer" and "Work now" are work,
 /// time off is leisure, then working and admin hours; every other time is
@@ -618,7 +635,7 @@ pub fn mode(windows: &[AdminWindow], days_off: &DaysOff, overrides: &Overrides, 
     }
     // A meal started by hand ("I'm eating now"): the meal, over "Work now" and Free time,
     // pressed after them; sleep comes first.
-    if let Some(block) = blocks.kept.iter().find(|k| k.kind == "meal" && k.taken && k.start <= stamp && stamp < k.end) {
+    if let Some(block) = blocks.eating(stamp) {
         return Mode { quiet: true, time: Time::Meals, week, reason: Reason::Meal, until: at(block.end), back: back_after(block.end), label: String::new(), here: Here::default() };
     }
     // "Work now": work at once, over Free time, a meal, leisure or admin, until its end; sleep comes first.
