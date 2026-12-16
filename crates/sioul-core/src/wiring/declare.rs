@@ -911,7 +911,7 @@ const TASK: TypeDecl = TypeDecl {
             phase: EACH_TIME,
             run: Some(super::eachtime::run_call_template),
             back: Some(super::eachtime::back_called),
-            records: &["called", "listed"],
+            records: &["called", "boxed"],
         },
         // A task's first estimate (preset B.7): its own module, as today.
         ActionDecl { id: "estimate", group: "self", writes: Writes::Task, ..LATER },
@@ -2608,6 +2608,7 @@ mod tests {
                 ("event", "is-cancelled"),
                 ("event", "changes"),
                 ("event", "is-deleted"),
+                ("event", "time-comes"),
                 ("note", "is-made"),
                 ("note", "changes"),
                 ("note", "box-ticked"),

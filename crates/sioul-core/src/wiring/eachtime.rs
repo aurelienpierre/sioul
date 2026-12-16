@@ -184,13 +184,13 @@ pub fn run_call_template(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Vec<Doi
         let task = crate::tasks::task_of_text(&text, &zone).ok_or("rules-refused-no-task")?;
         let notes = with_boxes(&task.notes, &names);
         if notes == task.notes || found_list.read_only || !task.status.is_open() {
-            return Ok(vec![Doing { act: Act { act: "listed".into(), wrote: false, ..base }, ..Doing::default() }]);
+            return Ok(vec![Doing { act: Act { act: "boxed".into(), wrote: false, ..base }, ..Doing::default() }]);
         }
         let after_text = crate::tasks::apply(&text, &TaskEdit { notes, ..TaskEdit::of(&task) }, &zone, &stamp).map_err(|_| "rules-refused-write")?;
         if c.mode != Mode::Preview {
             crate::vdir::write_item(&path, &after_text).map_err(|_| "rules-refused-write")?;
         }
-        let act = Act { act: "listed".into(), wrote: true, digest: digest(after_text.as_bytes()), was: digest(text.as_bytes()), ..base };
+        let act = Act { act: "boxed".into(), wrote: true, digest: digest(after_text.as_bytes()), was: digest(text.as_bytes()), ..base };
         return Ok(vec![Doing { act, files: vec![FileChange { path, before: Some(text), after: Some(after_text) }], named: vec![(result, task.title)], ..Doing::default() }]);
     }
     if (e.known)(&uid) {

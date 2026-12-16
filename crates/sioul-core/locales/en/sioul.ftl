@@ -13555,7 +13555,7 @@ rule-act-called = { $wrote ->
         [no] { $Result } was there already.
        *[yes] { $Result } made for { $Subject }.
     }
-rule-act-listed = { $wrote ->
+rule-act-boxed = { $wrote ->
         [no] { $Result } names { $Subject } already.
        *[yes] { $Subject } added to { $Result }.
     }
