@@ -1140,6 +1140,7 @@ Step 8 of the plan of 12 December 2026 brings nine tables (`sioul_core::fields`,
 | `changed` | read only | Stamped when what it is for or a cell changes. |
 | `number` | read and written | A phone's own number, as its card takes it (a whole number, keyed as Sioul keys numbers); "" for the one Android gives again. |
 | `calls` | read only | What a phone lets ring: written key by key through the devices tool (set calls.…), the card's own door, which says what it rings more than the phone did. |
+| `code_fetch` | read only | A phone's faster fetch for codes after an unlock, said for that phone: written through the devices tool (set code_fetch: on, off or usual), as the phone's card writes it. |
 | `id` | read only | Its entry in the sharing's. |
 | `here` | read only | Its entry in the sharing's. |
 | `system` | read only | Its entry in the sharing's. |

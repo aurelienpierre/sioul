@@ -2046,8 +2046,9 @@ mod tests {
         assert!(!dir.join(FILE).exists());
         assert!(text.starts_with("# My cases") && !text.contains("[[project") && text.matches("[[case]]").count() == 2 && text.contains("[[case.route]]"), "{text}");
         let store = ProjectStore::load(&dir).unwrap();
-        // The lease, made now, opens to agents as every new project does (since 0.5.2).
-        assert_eq!(store.projects.iter().map(|p| (p.id.as_str(), p.ai, p.routes.len())).collect::<Vec<_>>(), [("taxes", true, 1), ("lease", true, 1)]);
+        // The lease, made now, stays closed to agents as every new project does (agents' access is
+        // conservative by default, the owner's rule 5 of 15 December 2026); taxes, opened, stays open.
+        assert_eq!(store.projects.iter().map(|p| (p.id.as_str(), p.ai, p.routes.len())).collect::<Vec<_>>(), [("taxes", true, 1), ("lease", false, 1)]);
         remove_project(&old, "lease").unwrap();
         assert!(ProjectStore::load(&dir).unwrap().get("lease").is_none());
         assert!(remove_project(&old, "lease").is_err());
