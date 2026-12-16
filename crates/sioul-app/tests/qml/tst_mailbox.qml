@@ -459,7 +459,7 @@ Item {
             verify(words.indexOf("mail-row-unread") >= 0, "not read, said: " + words)
             verify(page.boxRowWords(Object.assign({}, page.listItems[0], { unread: false, answered: true, attachments: true, flagged: true })).indexOf("mail-row-answered, mail-row-attachment, ui-flagged") >= 0, "its marks, said")
             const areas = find(page, "mailboxAreas")
-            verify(areas.visible && find(areas, "areaFilter").text.indexOf("Work") === 0, "the filter says what shows")
+            verify(areas.visible && areas.said.indexOf("area-filter-work") === 0, "the filter says what shows: " + areas.said)
             compare(all(page, i => i.objectName === "mailboxResting" || i.objectName === "mailboxShowResting").length, 0, "no resting line")
             verify(lastAsk().account === undefined && lastAsk().shown_resting === undefined, "the filter is Rust's: never asked")
             // Admin and leisure ticked too: home's mail in, the list asked anew.
@@ -467,7 +467,7 @@ Item {
             compare(mock.ticked, "work+admin+leisure")
             verify(lastAsk().fresh)
             compare(page.listItems.map(r => r.subject), ["On both lists", "Quote for the cooperative", "Sent to Iris", "Dinner on Friday"])
-            verify(find(areas, "areaFilter").text.indexOf("Work · Admin · Leisure") === 0)
+            verify(!areas.isSet, "every area: Domaine at rest, its name")
             // As the hours say again.
             page.areasAsHours()
             compare(mock.ticked, null)
@@ -503,12 +503,12 @@ Item {
             const areas = find(page, "mailboxAreas")
             areas.unfold()
             tryCompare(areas, "unfolded", true)
-            const leisure = all(page.Overlay.overlay, i => i.objectName === "area:leisure" && i.visible)[0]
+            const leisure = all(page.Overlay.overlay, i => i.objectName === "filter:areas:leisure" && i.visible)[0]
             verify(leisure && !leisure.checked)
             mouseClick(leisure)
             compare(mock.ticked, "work+leisure")
             tryVerify(() => page.listItems.some(r => r.subject === "Dinner on Friday"))
-            verify(all(page.Overlay.overlay, i => i.objectName === "areaFilterAsHours" && i.visible).length === 1, "your ticks: As the hours say offered")
+            verify(all(page.Overlay.overlay, i => i.objectName === "filter:areas:hours" && i.visible).length === 1, "« Selon vos heures », a line of Domaine")
             areas.fold()
             // Work switched off: what home holds stays (the list to both), its own mail too.
             wait(50)

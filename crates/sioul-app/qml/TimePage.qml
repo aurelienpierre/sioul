@@ -267,18 +267,18 @@ Item {
 
             // What shows: the time on work's, admin's, leisure's projects, as the hours say until
             // you tick others; nothing else explains it. Hidden while one project is chosen.
-            AreaFilter {
+            AreaDrop {
                 objectName: "timeAreas"
+                view: "projects"
                 visible: page.project === "" && page.shown !== null && !!page.shown.filter
                 sioul: page.sioul
                 theme: page.theme
                 shown: page.shown ? page.shown.filter || null : null
-                help: page.sioul.text("time-filter-help")
                 onTicked: picked => {
                     page.sioul.tickProjectAreas(picked)
                     page.reload()
                 }
-                onAsHours: {
+                onHoursKept: {
                     page.sioul.projectAreasAsHours()
                     page.reload()
                 }

@@ -19,11 +19,18 @@ FilterDrop {
     property var shown: null
     // « Selon vos heures » ticked for this view.
     property bool hours: false
+    // The view whose « Selon vos heures » this keeps by itself (`viewdisplay`: "mail",
+    // "projects", "budgets"); "" when the page keeps it.
+    property string view: ""
 
     // The three areas now ticked, as written ("work+leisure").
     signal ticked(string areas)
     // « Selon vos heures » ticked or not.
     signal hoursTicked(bool on)
+    // That choice written and read back (`view` set): the page reads its list again.
+    signal hoursKept
+    // A choice of « Selon vos heures » waiting for its write.
+    property bool waiting: false
 
     kind: "areas"
     name: drop.sioul.text("view-filter-areas")
@@ -38,5 +45,35 @@ FilterDrop {
     extras: [{ id: "hours", text: drop.sioul.text("area-filter-as-hours"), checked: drop.hours }]
     extraShown: drop.hours ? drop.sioul.text("area-filter-as-hours") : ""
     onPicked: ids => drop.ticked(ids.join("+"))
-    onExtraToggled: (id, on) => drop.hoursTicked(on)
+    onExtraToggled: (id, on) => {
+        if (drop.view !== "") {
+            const kept = JSON.parse(drop.sioul.viewDisplay(drop.view) || "{}")
+            kept.hours = on
+            drop.waiting = true
+            drop.sioul.setViewDisplay(drop.view, JSON.stringify(kept))
+            drop.hours = on
+        }
+        drop.hoursTicked(on)
+    }
+
+    // « Selon vos heures » as this device keeps it, read again when told (an agent may set it).
+    function readHours() {
+        if (drop.view !== "")
+            drop.hours = JSON.parse(drop.sioul.viewDisplay(drop.view) || "{}").hours === true
+    }
+
+    Component.onCompleted: drop.readHours()
+
+    Connections {
+        target: drop.view !== "" && typeof drop.sioul.reloadViewDisplays === "function" ? drop.sioul : null
+        ignoreUnknownSignals: true
+
+        function onViewDisplaysChanged() {
+            drop.readHours()
+            if (drop.waiting) {
+                drop.waiting = false
+                drop.hoursKept()
+            }
+        }
+    }
 }

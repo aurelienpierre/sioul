@@ -1077,14 +1077,14 @@ Item {
                         objectName: "mailboxFilterSheet"
                         spacing: 0
 
-                        AreaFilter {
+                        AreaDrop {
                             objectName: "sheetAreas"
+                            view: "mail"
                             sioul: page.sioul
                             theme: page.theme
                             shown: page.box ? page.box.filter : null
-                            help: page.sioul.text("mailbox-filter-help")
                             onTicked: areas => page.tickAreas(areas)
-                            onAsHours: page.areasAsHours()
+                            onHoursKept: page.areasAsHours()
                         }
                         TopicFilter {
                             id: sheetTopics
@@ -1538,14 +1538,14 @@ Item {
                     active: !page.window.compact && page.box !== null && page.box.filter !== null
                     visible: active
 
-                    sourceComponent: AreaFilter {
+                    sourceComponent: AreaDrop {
                         objectName: "mailboxAreas"
+                        view: "mail"
                         sioul: page.sioul
                         theme: page.theme
                         shown: page.box ? page.box.filter : null
-                        help: page.sioul.text("mailbox-filter-help")
                         onTicked: areas => page.tickAreas(areas)
-                        onAsHours: page.areasAsHours()
+                        onHoursKept: page.areasAsHours()
                     }
                 }
                 Repeater {

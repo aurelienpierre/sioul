@@ -363,7 +363,7 @@ Item {
             verify(words.indexOf("area-filter-admin") < 0, "no line for an area with nothing done")
             compare(all(page, i => i.text === "ui-show-anyway").length, 0, "no cover, no Show anyway")
             const reads = mock.asked.length
-            filter.tick("work", true)
+            filter.toggle("work", true)
             compare(mock.ticks, ["work+leisure"], "the projects' ticks")
             compare(mock.asked.length, reads + 1, "read again")
             compare(filter.shown.label, "work · leisure")
