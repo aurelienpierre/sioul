@@ -291,11 +291,12 @@ Item {
             const edge = rightOf(side)
             verify(side.visible && side.width > 100, "the column beside the note is shown, " + side.width + " wide")
             verify(edge <= rightOf(named(page, "notePanel")) + 0.5, "the column stays in the note's panel")
-            // The card's buttons, all three, each whole.
-            for (const name of ["thingAdd", "thingLink", "thingTies"]) {
-                const button = named(side, name)
+            // The card's toolbar, fixed at its bottom (the light cards), its four buttons each whole.
+            const panel = named(page, "notePanel")
+            for (const name of ["thingAdd", "thingLink", "thingTies", "thingDelete"]) {
+                const button = named(panel, name)
                 verify(button !== null && button.visible, name + " shown")
-                verify(rightOf(button) <= edge + 0.5, name + " ends at " + rightOf(button) + ", past the column's edge at " + edge + " (page " + width + ")")
+                verify(rightOf(button) <= rightOf(panel) + 0.5, name + " ends at " + rightOf(button) + ", past the card's edge (page " + width + ")")
                 verify(button.width >= button.implicitWidth - 0.5, name + " drawn whole")
             }
             // The ties: each row, its title cut at the column's edge, not past it.
@@ -305,7 +306,7 @@ Item {
                 verify(rightOf(tie) <= edge + 0.5, "a tie ends at " + rightOf(tie) + ", past " + edge)
             // The outline first, every heading in the column, the long one on two lines, cut.
             const outline = named(side, "outlineSide")
-            verify(outline.visible && outline.mapToItem(side, 0, 0).y < named(side, "thingTies").mapToItem(side, 0, 0).y, "the outline above what is tied to the note")
+            verify(outline.visible && outline.mapToItem(side, 0, 0).y < named(side, "relatedRow").mapToItem(side, 0, 0).y, "the outline above what is tied to the note")
             const lines = headings(outline)
             compare(lines.length, 7)
             for (const line of lines)

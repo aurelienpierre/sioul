@@ -298,55 +298,29 @@ pub(crate) fn show_anyway(qt: &QtThread, shared: &Arc<Shared>, on: bool) {
 /// in quiet time no longer vanishes at once; `taskview::Filter::fresh`).
 static FRESH: std::sync::Mutex<BTreeSet<String>> = std::sync::Mutex::new(BTreeSet::new());
 
-/// The Tasks page was left: the tasks made there follow the hours again,
-/// and the full views show your tasks again if theirs were asked (`show_others`).
+/// The Tasks page was left: the tasks made there follow the hours again.
 pub(crate) fn forget_fresh(qt: &QtThread, shared: &Arc<Shared>) {
     let had = FRESH.lock().map(|mut fresh| std::mem::take(&mut *fresh)).is_ok_and(|was| !was.is_empty());
-    let theirs = shared.work.lock().is_ok_and(|mut state| std::mem::take(&mut state.filter.others) != Others::Left);
-    if had || theirs {
+    if had {
         show_work(qt, shared);
     }
 }
 
-/// The full task views show the tasks assigned to others alone (`on`,
-/// `taskview::Others::Only`), or yours again: the page's own choice while it
-/// shows, never kept (docs/tasks.md, "Assigned to").
-pub(crate) fn show_others(qt: &QtThread, shared: &Arc<Shared>, on: bool) {
-    if let Ok(mut state) = shared.work.lock() {
-        state.filter.others = if on { Others::Only } else { Others::Left };
-    }
-    show_work(qt, shared);
-}
-
-/// The tasks assigned to others alone, as the Tasks page says them once
-/// above its full views (docs/tasks.md, "Assigned to").
-#[derive(Debug, Default, PartialEq, Eq, Serialize)]
-struct OthersShown {
-    /// Theirs alone are shown, as asked on the page.
-    shown: bool,
-    /// How many open ones your views leave out.
-    count: usize,
-    /// "20 tasks given to Alex are not in your plan."; while theirs are
-    /// shown, what the view is; "" when there is nothing to say.
-    line: String,
-}
-
-/// What the page says of the tasks assigned to others alone: each person
-/// named as your household names them (a person whose card or address it
-/// is), else as the task does.
-fn others_shown(tasks: &[Task], lists_off: &BTreeSet<String>, others: Others, household: &sioul_core::persons::Persons) -> OthersShown {
+/// The people the person filter offers (16 December 2026, the Tasks page's
+/// chooser, docs/tasks.md "Assigned to"): everyone open tasks name but you,
+/// each with how many, named as your household names them (a person whose
+/// card or address it is), else as the task does.
+fn assignee_choices(tasks: &[Task], lists_off: &BTreeSet<String>, household: &sioul_core::persons::Persons, own_addresses: &[String]) -> Vec<AssigneeChoice> {
+    let me = tasks::Me::of(&household.me, own_addresses);
     let name_of = |who: &tasks::Assignee| {
         household
             .persons
             .iter()
             .find(|p| (!who.contact.is_empty() && p.cards.iter().any(|c| contacts::same_card(&who.contact, &links::contact_uri(c)))) || (!who.address.is_empty() && p.emails.values().any(|e| e.value.trim().eq_ignore_ascii_case(&who.address))))
             .map(|p| p.name.trim().to_string())
-            .filter(|n| !n.is_empty())
-            .unwrap_or_else(|| who.name.clone())
+            .unwrap_or_default()
     };
-    let left = taskview::left_to_others(tasks, lists_off, &tr(), name_of);
-    let shown = others == Others::Only;
-    OthersShown { shown, count: left.count, line: if shown { tr().text("task-others-shown", None) } else { left.line } }
+    taskview::assignees_of(tasks, lists_off, &me, name_of).into_iter().map(|a| AssigneeChoice { id: a.id, name: a.name, count: a.count }).collect()
 }
 
 /// The tasks made on the page, each with the line its row says while the
@@ -425,7 +399,7 @@ impl Desk {
         let date = now.date();
         let today = Today::load(&Today::default_path(), date);
         let sessions = timelog::sessions();
-        let spent = timelog::spent(&sessions, 0, i64::MAX);
+        let spent = timelog::spent_now(&sessions, &loaded.tasks);
         let stopped = sessions.iter().filter(|s| !s.note.is_empty()).map(|s| (s.task.clone(), s.note.clone())).collect();
         let situation = situation(&loaded);
         // The plan's one read of the calendars (`read`), kept as read; the plan leaves out what waits for Undo.
@@ -438,6 +412,8 @@ impl Desk {
         // A steady plan keeps today's order as first planned (docs/tasks.md, "A steady plan").
         let planning = load_config().planning;
         settings.kept = today.kept_for(&planning);
+        // "Not now": after the day's other steps (docs/tasks.md, principle 3).
+        settings.later = today.later.clone();
         let plan = plan::plan(&loaded.tasks, date, &settings, &spent, &today.aside);
         // The first plan of the day keeps its order, for every device (today.toml travels).
         let mut today = today;
@@ -502,6 +478,9 @@ pub(crate) struct ListChoice {
     pub(crate) tasks: bool,
     /// Where it is kept: this device only, or a server (its icon, PlaceMark.qml).
     kept: sioul_core::vdir::Kept,
+    /// Someone else's, shared with you (`Collection::shared_by`): listed after
+    /// yours, its owner in its name, never the list a new task goes to by itself.
+    shared: bool,
 }
 
 #[derive(Serialize)]
@@ -515,6 +494,8 @@ struct AssigneeChoice {
     /// What the filter keeps (`taskview::assignee_id`).
     id: String,
     name: String,
+    /// How many open tasks name them: the menu's bare count (« Alex · 20 »).
+    count: usize,
 }
 
 #[derive(Serialize)]
@@ -604,8 +585,9 @@ struct TasksShown {
     categories: Vec<String>,
     /// The people open tasks are assigned to, the most assigned first (`taskview::assignees_of`).
     assignees: Vec<AssigneeChoice>,
-    /// The tasks assigned to others alone: the line said once above the full views, and its button.
-    others: OthersShown,
+    /// How many open tasks are not the person's (`Task::not_yours`): the person filter offers
+    /// « Everyone » while there is one.
+    not_yours: usize,
     weather: Weather,
     now: NowView,
     list: ListView,
@@ -956,10 +938,12 @@ pub(crate) fn remove_routine(id: &str) -> String {
 /// The lists a task can go into.
 pub(crate) fn writable_lists() -> Vec<ListChoice> {
     let config = load_config();
-    let choice = |c: Collection, tasks: bool| ListChoice { pending: vdir::State::load(&c.state_path()).pending, id: format!("{}/{}", c.account, c.id), name: c.label(&config, tr()), kept: c.kept(&config, tr()), color: c.color, tasks };
+    let choice = |c: Collection, tasks: bool| ListChoice { pending: vdir::State::load(&c.state_path()).pending, id: format!("{}/{}", c.account, c.id), name: c.label(&config, tr()), kept: c.kept(&config, tr()), shared: c.shared_by().is_some(), color: c.color, tasks };
     let mut lists: Vec<ListChoice> = tasks::lists().into_iter().filter(|c| !c.read_only && c.takes("VTODO")).map(|c| choice(c, true)).collect();
     // The calendars that keep no task (Google's, event-only ones): greyed, never hidden.
     lists.extend(vdir::collections(Kind::Calendars).into_iter().filter(|c| !c.read_only && !c.takes("VTODO")).map(|c| choice(c, false)));
+    // Yours first, those shared with you after them (the person's word of 15 December 2026).
+    lists.sort_by_key(|l| l.shared);
     lists
 }
 
@@ -1206,8 +1190,8 @@ fn replan_now(qt: &QtThread, shared: &Arc<Shared>) {
             view: state.clone(),
             kinds: kinds_offered(),
             categories,
-            assignees: taskview::assignees_of(&desk.loaded.tasks).into_iter().map(|(id, name)| AssigneeChoice { id, name }).collect(),
-            others: others_shown(&desk.loaded.tasks, &full_filter.lists_off, state.filter.others, &sioul_core::persons::Persons::load(&sioul_core::persons::Persons::default_path())),
+            assignees: assignee_choices(&desk.loaded.tasks, &full_filter.lists_off, &sioul_core::persons::Persons::load(&sioul_core::persons::Persons::default_path()), &sioul_core::agenda::own_addresses()),
+            not_yours: desk.loaded.tasks.iter().filter(|t| t.not_yours && t.status.is_open()).count(),
             weather: desk.today.weather,
             now: taskview::now(&cx, desk.today.weather, &desk.today.aside),
             list: taskview::list(&full, if state.by.is_empty() { "project" } else { &state.by }, state.done, &state.query, taskview::Fold::Opened(&state.opened)),
@@ -1441,7 +1425,7 @@ pub(crate) fn closing(shared: &Shared) -> Closed {
     let date = now.date();
     let today = Today::load(&Today::default_path(), date);
     let sessions = timelog::sessions();
-    let spent = timelog::spent(&sessions, 0, i64::MAX);
+    let spent = timelog::spent_now(&sessions, &loaded.tasks);
     let mut situation = situation(&loaded);
     // The calendars read once for both plans, what waits for Undo left out (`Desk::new`).
     let midnight = date.to_zoned(now.time_zone().clone()).map_or(0, |z| z.timestamp().as_second());
@@ -1449,9 +1433,9 @@ pub(crate) fn closing(shared: &Shared) -> Closed {
     let read = pim::without_waiting(sioul_core::agenda::occurrences(midnight, midnight + sioul_core::plan::HORIZON_DAYS * 86_400), &removed, &skipped);
     // As the day's plan is made: today's order kept, in a steady plan.
     let kept = today.kept_for(&load_config().planning);
-    let before = plan::plan(&loaded.tasks, date, &plan::Settings { kept: kept.clone(), ..settings(today.weather, &situation, &loaded, shared, &read) }, &spent, &today.aside);
+    let before = plan::plan(&loaded.tasks, date, &plan::Settings { kept: kept.clone(), later: today.later.clone(), ..settings(today.weather, &situation, &loaded, shared, &read) }, &spent, &today.aside);
     situation.closed.insert(date);
-    let after = plan::plan(&loaded.tasks, date, &plan::Settings { kept, ..settings(today.weather, &situation, &loaded, shared, &read) }, &spent, &today.aside);
+    let after = plan::plan(&loaded.tasks, date, &plan::Settings { kept, later: today.later.clone(), ..settings(today.weather, &situation, &loaded, shared, &read) }, &spent, &today.aside);
     let config = load_config();
     let back = sioul_core::quiet::after_today(&config.working_hours(), &sioul_core::vacations::DaysOff::of(&config), &now, i8::try_from(config.agenda.day_start.unwrap_or(7)).unwrap_or(7));
     let back_day = back.date();
@@ -2462,7 +2446,21 @@ fn carded(shared: &Arc<Shared>, mut edit: TaskEdit) -> TaskEdit {
 pub(crate) fn save_said(qt: &QtThread, shared: &Arc<Shared>, uid: &str, edit: &str) -> Result<String, String> {
     // The form as it read the task (`read`), when it says it: only what it changed since is written.
     let read: Option<TaskEdit> = serde_json::from_str::<serde_json::Value>(edit).ok().and_then(|v| v.get("read").cloned()).and_then(|r| serde_json::from_value(r).ok());
+    // Its notes written from its card (`notes_undo`, the card read and edited in place):
+    // said with Undo once written, which gives them back (`notes_back`).
+    let notes_undo = serde_json::from_str::<serde_json::Value>(edit).ok().and_then(|v| v.get("notes_undo").and_then(serde_json::Value::as_bool)).unwrap_or(false);
+    // The notes the card's writing began from (`notes_base`): the file's changed since, its
+    // ticks are kept on what was typed; changed otherwise, what was typed wins, said so with
+    // Undo (the review of the light cards, 6).
+    let notes_base: Option<String> = serde_json::from_str::<serde_json::Value>(edit).ok().and_then(|v| v.get("notes_base").and_then(serde_json::Value::as_str).map(str::to_string));
+    let mut notes_over = false;
+    // Its categories all taken away from its card (« No category », `categories_undo`): said
+    // with Undo, which gives them back (`categories_back`; the review of the light cards, 11).
+    let categories_undo = serde_json::from_str::<serde_json::Value>(edit).ok().and_then(|v| v.get("categories_undo").and_then(serde_json::Value::as_bool)).unwrap_or(false);
+    let mut categories_taken: Option<(Vec<String>, String)> = None;
     serde_json::from_str::<TaskEdit>(edit).map_err(|e| e.to_string()).map(|edit| carded(shared, edit)).and_then(|edit| {
+        // The notes as the file held them and as they were written, and its title, for that Undo.
+        let mut notes_changed: Option<(String, String, String)> = None;
         // Notes its list would cut: said, nothing written (the field keeps what was typed).
         if let Ok(task) = find(shared, uid)
             && task.notes != edit.notes
@@ -2488,14 +2486,60 @@ pub(crate) fn save_said(qt: &QtThread, shared: &Arc<Shared>, uid: &str, edit: &s
                 edit.office_hours = true;
             }
             written_busy = edit.busy;
+            if notes_undo
+                && let (Some(base), Some(was)) = (&notes_base, &was)
+                && was.notes != *base
+                && was.notes != edit.notes
+            {
+                match sioul_core::checklist::ticks_onto(base, &was.notes, &edit.notes) {
+                    Some(kept) => edit.notes = kept,
+                    None => notes_over = true,
+                }
+            }
             // Its dates changed, a date asked its start would make refused: said, nothing written.
             if was.as_ref().is_none_or(|w| w.start != edit.start || w.due != edit.due)
                 && let Some(word) = tasks::dates_refusal(&edit.start, &edit.due)
             {
                 return Err(tr().text(word, None));
             }
-            tasks::apply(text, &edit, &zone, &sioul_core::zone::now())
+            let applied = tasks::apply(text, &edit, &zone, &sioul_core::zone::now())?;
+            if categories_undo && let Some(was) = &was && !was.categories.is_empty() && edit.categories.is_empty() {
+                categories_taken = Some((was.categories.clone(), edit.title.clone()));
+            }
+            // The notes as the file now reads them, which Undo expects to find there.
+            if notes_undo && let Some(was) = &was && was.notes != edit.notes {
+                let written = tasks::task_of_text(&applied, &zone).map_or_else(|| edit.notes.clone(), |t| t.notes);
+                notes_changed = Some((was.notes.clone(), written, edit.title.clone()));
+            }
+            Ok(applied)
         })?;
+        if let Some((before, typed, title)) = notes_changed {
+            let back_uid = uid.to_string();
+            // Quietly: offering Undo makes nothing again (`offer_back` would make the Porch and the mailbox again).
+            mail::offer_back_quietly(qt, shared, say(if notes_over { "notes-saved-over" } else { "notes-saved" }, &[("what", title)]), move |qt, shared| {
+                let now = find(shared, &back_uid).ok().and_then(|known| from_its_file(&known));
+                match now.ok_or_else(|| tr().text("undo-too-late", None)).and_then(|now| notes_back(&now, &before, &typed)) {
+                    Ok(order) => {
+                        crate::taskwrites::save(qt, shared, &back_uid, &order);
+                        String::new()
+                    }
+                    Err(said) => said,
+                }
+            });
+        }
+        if let Some((before, title)) = categories_taken {
+            let back_uid = uid.to_string();
+            mail::offer_back_quietly(qt, shared, say("task-categories-taken", &[("what", title)]), move |qt, shared| {
+                let now = find(shared, &back_uid).ok().and_then(|known| from_its_file(&known));
+                match now.ok_or_else(|| tr().text("undo-too-late", None)).and_then(|now| categories_back(&now, &before)) {
+                    Ok(order) => {
+                        crate::taskwrites::save(qt, shared, &back_uid, &order);
+                        String::new()
+                    }
+                    Err(said) => said,
+                }
+            });
+        }
         write_gaps(qt, shared, uid, &edit);
         // Its blocks to come follow its title and, when it comes back, its turn (`blocks`).
         crate::blocks::follow(qt, shared, uid);
@@ -2503,6 +2547,39 @@ pub(crate) fn save_said(qt: &QtThread, shared: &Arc<Shared>, uid: &str, edit: &s
         busy_follows(shared, uid, written_busy);
         Ok(uid.to_string())
     })
+}
+
+/// The order that gives a task's categories back, the Undo of « No category »
+/// (`save_said`, `categories_undo`): its categories `before`, over the file as it
+/// is then; refused once it has some again (given since: another device, an
+/// agent), so that Undo never writes over them.
+pub(crate) fn categories_back(now: &Task, before: &[String]) -> Result<String, String> {
+    if !now.categories.is_empty() {
+        return Err(tr().text("undo-too-late", None));
+    }
+    let read = TaskEdit::of(now);
+    let back = TaskEdit { categories: before.to_vec(), ..read.clone() };
+    let mut order = serde_json::to_value(&back).map_err(|e| e.to_string())?;
+    order["read"] = serde_json::to_value(&read).map_err(|e| e.to_string())?;
+    Ok(order.to_string())
+}
+
+/// The order that gives a task's notes back: the Undo of notes written from
+/// its card (`save_said`, `notes_undo`). The task as its file says now, its
+/// notes `before`, saved over the file as it is then (`TaskEdit::changed_over`:
+/// its notes alone); refused when its notes no longer say `typed` (changed
+/// since: another device, a tick, an agent), so that Undo never writes over
+/// them. A form's save JSON, its `read` given, with no `notes_undo`: the Undo
+/// offers no Undo of its own.
+pub(crate) fn notes_back(now: &Task, before: &str, typed: &str) -> Result<String, String> {
+    if now.notes != typed {
+        return Err(tr().text("undo-too-late", None));
+    }
+    let read = TaskEdit::of(now);
+    let back = TaskEdit { notes: before.to_string(), ..read.clone() };
+    let mut order = serde_json::to_value(&back).map_err(|e| e.to_string())?;
+    order["read"] = serde_json::to_value(&read).map_err(|e| e.to_string())?;
+    Ok(order.to_string())
 }
 
 /// The running timer, when one runs on `uid` or a step of it, takes the Busy
@@ -2607,6 +2684,10 @@ pub(crate) fn set_status_said(qt: &QtThread, shared: &Arc<Shared>, uid: &str, st
     let step_was = before.loaded.tasks.iter().find(|t| t.uid == uid).map(|t| (PathBuf::from(&t.key), crate::files::read_to_string(&t.key).ok()));
     let result = change(qt, shared, uid, |text| tasks::set_status(text, status, &sioul_core::zone::current(), &sioul_core::zone::now()));
     result?;
+    // A turn of a task that comes back ended: kept in the record, its steps open again (TODO 15f, 15r).
+    if status == Status::Completed {
+        next_turn(qt, shared, &before.loaded.tasks, uid);
+    }
     // A step done: the rules' pass at once rather than at the next minute (its bigger task closed with it,
     // `bigger-task-closes`, phase 12), said with Undo as every rule's act (`arrivals::items_tick`).
     if status == Status::Completed && before.loaded.tasks.iter().any(|t| t.uid == uid && t.parent().is_some()) {
@@ -2639,9 +2720,53 @@ pub(crate) fn set_status_said(qt: &QtThread, shared: &Arc<Shared>, uid: &str, st
         let _ = qt.queue(move |mut sioul| sioul.as_mut().task_done(QString::from(&done)));
         return Ok(line);
     }
+    // Given up, a bigger task with its open steps (the review of the light cards, 5): each given
+    // up too, under the one Undo; the time blocks of each read first, for that Undo (4).
+    let giving_up: Vec<String> = if status == Status::Cancelled { sioul_core::today::with_open_steps(&before.loaded.tasks, uid) } else { vec![uid.to_string()] };
+    let blocks_before: Vec<(PathBuf, String)> = if status == Status::Cancelled { giving_up.iter().flat_map(|u| crate::blocks::kept_for_undo(u)).collect() } else { Vec::new() };
+    if status == Status::Cancelled {
+        for step in giving_up.iter().skip(1) {
+            let _ = change(qt, shared, step, |text| tasks::set_status(text, Status::Cancelled, &sioul_core::zone::current(), &sioul_core::zone::now()));
+        }
+    }
     // Done or dropped (a repeating one's turn done): its blocks not begun go, one under way ends now (`blocks`).
     if matches!(status, Status::Completed | Status::Cancelled) {
-        crate::blocks::closed(qt, shared, uid, Timestamp::now().as_second(), status == Status::Completed);
+        for done in &giving_up {
+            crate::blocks::closed(qt, shared, done, Timestamp::now().as_second(), status == Status::Completed);
+        }
+    }
+    // Given up (« Abandonner », TODO 15j): said, with Undo, which opens each again as it was
+    // while it is still given up, and puts its time blocks back; a task that comes back says
+    // it will not (its whole series ends); a bigger task says how many steps went with it.
+    if status == Status::Cancelled
+        && let Some(was) = before.loaded.tasks.iter().find(|t| t.uid == uid)
+    {
+        let steps = giving_up.len() - 1;
+        let line = if steps > 0 {
+            let mut args = tr().counted(steps);
+            args.set("title", was.title.clone());
+            tr().text("task-given-up-steps", Some(&args))
+        } else {
+            say(if was.repeat.is_empty() { "task-given-up" } else { "task-given-up-repeat" }, &[("title", was.title.clone())])
+        };
+        let back: Vec<(String, &'static str)> = giving_up
+            .iter()
+            .filter_map(|u| before.loaded.tasks.iter().find(|t| &t.uid == u).map(|t| (u.clone(), if t.status == Status::InProcess { "in-process" } else { "needs-action" })))
+            .collect();
+        mail::offer_back_quietly(qt, shared, line, move |qt, shared| {
+            let mut opened = false;
+            for (back_uid, back_to) in &back {
+                if find(shared, back_uid).is_ok_and(|now| now.status == Status::Cancelled) {
+                    crate::taskwrites::status(qt, shared, back_uid, back_to);
+                    opened = true;
+                }
+            }
+            if !opened {
+                return tr().text("undo-too-late", None);
+            }
+            crate::blocks::restore_kept(qt, shared, &blocks_before);
+            String::new()
+        });
     }
     if status != Status::Completed {
         return Ok(String::new());
@@ -2673,6 +2798,38 @@ pub(crate) fn set_felt(qt: &QtThread, shared: &Arc<Shared>, uid: &str, felt: &st
     change(qt, shared, uid, |text| tasks::set_felt(text, &felt, now.date(), &now)).err().unwrap_or_default()
 }
 
+/// Today's turn as the card's pills tell it (TODO 15g; tasks-model/model.md
+/// §2.4), written off the window's thread (`taskwrites::Order::Turn`):
+/// self-care or chore ("meaning": "care", "chore", "" unsaid), the task's
+/// own for a task done once, today's turn's for one that comes back
+/// (`tasks::set_meaning_on`); the short or the long version ("length":
+/// "long", "short", "" unsaid) for today (`tasks::set_long_on`).
+pub(crate) fn turn_said(qt: &QtThread, shared: &Arc<Shared>, uid: &str, what: &str, value: &str) -> Result<String, String> {
+    let now = sioul_core::zone::now();
+    let today = now.date();
+    match what {
+        "meaning" => {
+            let meaning = tasks::Meaning::parse(value);
+            let repeats = !find(shared, uid)?.repeat.is_empty();
+            if repeats {
+                change(qt, shared, uid, |text| tasks::set_meaning_on(text, today, meaning, &now))?;
+            } else {
+                change(qt, shared, uid, |text| changed_in_file(text, |edit| edit.meaning = meaning))?;
+            }
+        }
+        "length" => {
+            let long = match value {
+                "long" => Some(true),
+                "short" => Some(false),
+                _ => None,
+            };
+            change(qt, shared, uid, |text| tasks::set_long_on(text, today, long, &now))?;
+        }
+        _ => return Err(format!("no turn's choice “{what}”")),
+    }
+    Ok(String::new())
+}
+
 /// Waits for `other`, or no longer. Without a gap, DEPENDS-ON in the task
 /// that waits. With one (`gap`: "the answer comes within two weeks", "two
 /// months' silence is a refusal", in calendar months), FINISHTOSTART with its GAP in `other`, the one that comes first,
@@ -2685,7 +2842,7 @@ pub(crate) fn set_waits(qt: &QtThread, shared: &Arc<Shared>, uid: &str, other: &
     let theirs = |l: &str| lines::name(l) == "RELATED-TO" && matches!(tasks::relation_of(l).kind.as_str(), "FINISHTOSTART" | "NEXT") && tasks::relation_of(l).uid == uid;
     let result = if !wait {
         change(qt, shared, uid, |text| tasks::remove_lines(text, mine, &now)).and_then(|()| change(qt, shared, other, |text| tasks::remove_lines(text, theirs, &now)))
-    } else if gap.minutes > 0 {
+    } else if gap.says_more() {
         change(qt, shared, other, |text| tasks::set_gap(text, uid, gap, &now)).and_then(|()| change(qt, shared, uid, |text| tasks::remove_lines(text, mine, &now)))
     } else {
         change(qt, shared, uid, |text| tasks::add_lines(text, &[tasks::relation_line("DEPENDS-ON", other, 0)], &now))
@@ -2727,14 +2884,101 @@ pub(crate) fn laid(shared: &Shared, uid: &str) -> Option<u32> {
     }
 }
 
-/// Puts a task off until tomorrow.
+/// "Not now": a task back after the day's other steps, offered again later
+/// today (`Today::put_back`, docs/tasks.md, principle 3).
 pub(crate) fn not_now(qt: &QtThread, shared: &Arc<Shared>, uid: &str) {
-    let mut today = Today::load(&Today::default_path(), sioul_core::zone::now().date());
-    today.aside.insert(uid.to_string());
+    put_off(qt, shared, uid, false);
+}
+
+/// "Not today": a task and its stream put off until tomorrow (`Today::put_off`).
+pub(crate) fn not_today(qt: &QtThread, shared: &Arc<Shared>, uid: &str) {
+    put_off(qt, shared, uid, true);
+}
+
+fn put_off(qt: &QtThread, shared: &Arc<Shared>, uid: &str, until_tomorrow: bool) {
+    let all = loaded(shared);
+    let tasks = &all.tasks;
+    // Not negotiable: it stays on its date asked; "Not today" is refused, with why (review 9).
+    if until_tomorrow && tasks.iter().any(|t| t.uid == uid && t.non_negotiable) {
+        tell(qt, shared, tr().text("task-not-today-firm", None));
+        return;
+    }
+    // A turn of a task that comes back is skipped when its next turn comes by tomorrow anyway, or
+    // when it says it can be skipped on a tight day (`turns::not_today`, TODO 15m): its next turn
+    // comes, said with Undo; the rules hear « a turn is skipped ».
+    let now = sioul_core::zone::now();
+    if until_tomorrow && let Some(task) = tasks.iter().find(|t| t.uid == uid) && sioul_core::turns::not_today(task, now.date()) == sioul_core::turns::NotToday::SkipTurn {
+        let was = crate::files::read_to_string(&task.key).ok();
+        if let Err(e) = change(qt, shared, uid, |text| tasks::skip_turn(text, &sioul_core::zone::current(), &now)) {
+            tell(qt, shared, e);
+            return;
+        }
+        next_turn(qt, shared, tasks, uid);
+        let line = tr().text("task-turn-skipped", None);
+        // The instant the skip's trace says (`tasks::skip_turn`): what the two presets of a turn skipped did after it is named by it.
+        let at = now.timestamp().as_second();
+        match was {
+            Some(was) => {
+                let back_uid = uid.to_string();
+                mail::offer_back_quietly(qt, shared, line, move |qt, shared| match change(qt, shared, &back_uid, |_| Ok(was.clone())) {
+                    Ok(()) => {
+                        // Undo puts everything back in one go: the turn out of the record, and what
+                        // waited for it or what it waited for, as the presets left them (`kept::undo_after_a_skip`).
+                        let mut said = String::new();
+                        if let Err(e) = sioul_core::turns::forget(&back_uid, at) {
+                            said = e;
+                        }
+                        let place = sioul_core::wiring::engine::Place::here(&crate::projects::device());
+                        let find = |list: &str| tasks::lists().into_iter().find(|c| format!("{}/{}", c.account, c.id) == list);
+                        if let Err(e) = sioul_core::wiring::kept::undo_after_a_skip(&back_uid, at, &place, &find, Timestamp::now().as_millisecond()) {
+                            said = e;
+                        }
+                        show_work(qt, shared);
+                        said
+                    }
+                    Err(e) => e,
+                });
+            }
+            None => tell(qt, shared, line),
+        }
+        show_work(qt, shared);
+        return;
+    }
+    let mut today = Today::load(&Today::default_path(), now.date());
+    // A bigger task: its open steps with it, the ones the plan proposes (review 5).
+    for each in sioul_core::today::with_open_steps(tasks, uid) {
+        if until_tomorrow {
+            today.put_off(&each);
+        } else {
+            today.put_back(&each);
+        }
+    }
+    let said = tr().text(if until_tomorrow { "task-set-aside" } else { "task-set-later" }, None);
     // Not saved (its lock refused, the file there not read), its sentence says where it went.
-    let line = crate::backend::state_saved(&Today::default_path(), today.save(&Today::default_path()), tr().text("task-set-aside", None));
+    let line = crate::backend::state_saved(&Today::default_path(), today.save(&Today::default_path()), said);
     tell(qt, shared, line);
     show_work(qt, shared);
+}
+
+/// After a turn of `uid` ended (done or skipped): the turn kept in the record
+/// (`turns::keep`), and its steps opened again for the next turn
+/// (`turns::steps_reopened`, TODO 15r). `before` holds the tasks as they were.
+fn next_turn(qt: &QtThread, shared: &Arc<Shared>, before: &[Task], uid: &str) {
+    let Some(was) = before.iter().find(|t| t.uid == uid && !t.repeat.is_empty()) else { return };
+    let zone = sioul_core::zone::current();
+    let Ok(text) = crate::files::read_to_string(&was.key) else { return };
+    if let Err(e) = sioul_core::turns::keep(was, &text, &zone) {
+        tell(qt, shared, e);
+    }
+    let Some(now_task) = tasks::task_of_text(&text, &zone) else { return };
+    if !now_task.status.is_open() {
+        return;
+    }
+    for (path, reopened) in sioul_core::turns::steps_reopened(before, &Task { key: was.key.clone(), ..now_task }, &zone, &sioul_core::zone::now()) {
+        if let Err(e) = write(qt, shared, &path, &reopened) {
+            tell(qt, shared, e);
+        }
+    }
 }
 
 /// Plan again, in a steady plan: today's order forgotten, the plan made
@@ -2974,7 +3218,19 @@ pub(crate) fn focus_stop(qt: &QtThread, shared: &Arc<Shared>, done: bool, note: 
         }
         return kept;
     }
-    tell(qt, shared, kept.clone());
+    // Said with Undo (the light cards, 15 December 2026): the window's Stop, a task card's,
+    // the notification's go this one way; Undo runs it on as it was, while nothing else runs.
+    let (back_session, back_running) = (session.clone(), running.clone());
+    mail::offer_back_quietly(qt, shared, kept.clone(), move |qt, shared| match timelog::unstop_in(&timelog::folder(), &back_session, &back_running) {
+        Ok(true) => {
+            focus_said(qt, shared);
+            crate::calls::timer_changed();
+            show_work(qt, shared);
+            String::new()
+        }
+        Ok(false) => tr().text("undo-too-late", None),
+        Err(e) => e,
+    });
     show_work(qt, shared);
     kept
 }
@@ -4318,15 +4574,15 @@ mod tests {
         assert!(shared.kept.lock().unwrap().loaded().is_some_and(|kept| Arc::ptr_eq(&kept, &first)), "the reading given is the kept one");
     }
 
-    /// The line above the full task views (14 December 2026): someone named
-    /// as the household names them (their card, or their address), else as
-    /// the task does; while theirs are shown, what the view is; nothing to
-    /// say, nothing said.
+    /// The person filter's people (16 December 2026): each with a bare
+    /// count, named as the household names them (their card, or their
+    /// address), else as the task does; you never, « Me » says you.
     #[test]
-    fn the_tasks_given_to_others_are_said_as_your_household_names_them() {
+    fn the_chooser_names_each_other_person_with_a_count() {
         let by_card = tasks::Assignee { name: "A. Martin".into(), address: String::new(), contact: "urn:uuid:alex-card".into() };
         let by_address = tasks::Assignee { name: "S. Durand".into(), address: "sam@example.org".into(), contact: String::new() };
-        let theirs = |uid: &str, who: &tasks::Assignee| Task { uid: uid.into(), title: uid.into(), for_others: true, assigned_to: vec![who.clone()], ..Task::default() };
+        let you = tasks::Assignee { name: "Camille".into(), address: "camille@example.org".into(), contact: String::new() };
+        let given = |uid: &str, who: &[&tasks::Assignee]| Task { uid: uid.into(), title: uid.into(), assigned_to: who.iter().map(|w| (*w).clone()).collect(), ..Task::default() };
         let mut household = sioul_core::persons::Persons::default();
         household.put(sioul_core::persons::Person { id: "p-alex".into(), name: "Alex".into(), cards: vec!["alex-card".into()], ..Default::default() });
         household.put(sioul_core::persons::Person {
@@ -4336,20 +4592,14 @@ mod tests {
             ..Default::default()
         });
         let none = BTreeSet::new();
-        let alexs = vec![theirs("a", &by_card), theirs("b", &by_card)];
-        let said = others_shown(&alexs, &none, Others::Left, &household);
-        assert_eq!((said.shown, said.count), (false, 2));
-        assert!(said.line.contains("Alex") && !said.line.contains("Martin"), "{}", said.line);
-        let sams = vec![theirs("c", &by_address)];
-        let said = others_shown(&sams, &none, Others::Left, &household);
-        assert!(said.line.contains("Sam") && !said.line.contains("Durand"), "{}", said.line);
+        let tasks = vec![given("a", &[&by_card]), given("b", &[&by_card, &you]), given("c", &[&by_address]), given("d", &[&you])];
+        let mine = ["camille@example.org".to_string()];
+        let said: Vec<(String, usize)> = assignee_choices(&tasks, &none, &household, &mine).into_iter().map(|c| (c.name, c.count)).collect();
+        assert_eq!(said, [("Alex".to_string(), 2), ("Sam".to_string(), 1)]);
         // Nobody of the household: as the task names them.
-        let said = others_shown(&alexs, &none, Others::Left, &sioul_core::persons::Persons::default());
-        assert!(said.line.contains("A. Martin"), "{}", said.line);
-        // Shown: what the view is, whatever is left out.
-        let shown = others_shown(&alexs, &none, Others::Only, &household);
-        assert_eq!((shown.shown, shown.count, shown.line.clone()), (true, 2, tr().text("task-others-shown", None)));
-        assert_eq!(others_shown(&[], &none, Others::Left, &household), OthersShown::default());
+        let said: Vec<String> = assignee_choices(&tasks, &none, &sioul_core::persons::Persons::default(), &mine).into_iter().map(|c| c.name).collect();
+        assert_eq!(said, ["A. Martin", "S. Durand"]);
+        assert!(assignee_choices(&[], &none, &household, &mine).is_empty());
     }
 
     /// A task with a list to tick in its notes, in a list of its own: the
@@ -4406,6 +4656,44 @@ mod tests {
         assert_eq!(check_written(&shared, &uid, passport, "done", "Passport"), Ok(None));
         assert_eq!(check_written(&shared, &uid, passport, "open", "Visa"), Err(tr().text("checklist-stale", None)));
         assert_eq!(std::fs::read_to_string(&file).unwrap(), written);
+        let _ = std::fs::remove_dir_all(&calendar.dir);
+    }
+
+    /// A task's notes written from its card (read and edited in place, 14
+    /// December 2026) are said with Undo (`save_said`, `notes_undo`). Undo's
+    /// order gives back the notes the file held, its notes alone over the
+    /// file as it is then; when they changed since (another device, a tick),
+    /// it is too late and nothing is ordered. Its order asks no Undo of its own.
+    #[test]
+    fn notes_written_from_the_card_come_back_by_undo() {
+        sioul_core::config::stand_ins_only();
+        let (calendar, uid, before) = ticking_task("Notes undo", "notes-undo");
+        let file = calendar.dir.join(format!("{uid}.ics"));
+        let typed = "Before leaving:\n- [ ] Passport\n- [ ] Tickets\n- [ ] **Charger**";
+        let zone = TimeZone::system();
+        let text = std::fs::read_to_string(&file).unwrap();
+        let mut edit = TaskEdit::of(&tasks::task_of_text(&text, &zone).unwrap());
+        edit.notes = typed.into();
+        vdir::write_item(&file, &tasks::apply(&text, &edit, &zone, &Zoned::now()).unwrap()).unwrap();
+        let now = tasks::task_of_text(&std::fs::read_to_string(&file).unwrap(), &zone).unwrap();
+        assert_eq!(now.notes, typed);
+        let order: serde_json::Value = serde_json::from_str(&notes_back(&now, &before, typed).unwrap()).unwrap();
+        let back: TaskEdit = serde_json::from_value(order.clone()).unwrap();
+        let read: TaskEdit = serde_json::from_value(order["read"].clone()).unwrap();
+        assert_eq!((back.notes.as_str(), read.notes.as_str()), (before.as_str(), typed), "the notes it held, over the notes typed");
+        assert!(order.get("notes_undo").is_none(), "no Undo of its own: {order}");
+        // Over the file as it is then: its notes alone change.
+        let merged = TaskEdit::of(&now).changed_over(&read, &back);
+        assert_eq!(merged, TaskEdit { notes: before.clone(), ..TaskEdit::of(&now) });
+        // Changed since: too late, nothing ordered.
+        assert_eq!(notes_back(&now, &before, "Something else"), Err(tr().text("undo-too-late", None)));
+        // `save_said` offers it, quietly, only for notes its card wrote.
+        let source = std::fs::read_to_string(std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src").join("work.rs")).unwrap();
+        let at = source.find("pub(crate) fn save_said(").unwrap();
+        let body = source[at..].split("\n}\n").next().unwrap();
+        assert!(body.contains("\"notes_undo\"") && body.contains("mail::offer_back_quietly(") && body.contains("notes_back("), "{body}");
+        // Changed meanwhile elsewhere (review 6): its ticks kept, else said with Undo.
+        assert!(body.contains("\"notes_base\"") && body.contains("checklist::ticks_onto(") && body.contains("\"notes-saved-over\""), "{body}");
         let _ = std::fs::remove_dir_all(&calendar.dir);
     }
 
@@ -4522,6 +4810,17 @@ mod tests {
         assert!(older.texts.is_empty() && older.numbers.get("agenda-hour") == Some(&60.0));
     }
 
+    /// The list by date asked (TODO 15bd, 16 December 2026): the chooser's choice is this
+    /// device's, kept in its view file (`set_view` saves it), and read back at the next start.
+    #[test]
+    fn the_list_by_date_asked_is_kept_across_starts() {
+        // As `save` writes it and `load` reads it, without the file other tests write meanwhile.
+        let state = WorkState { by: "deadline".into(), done: true, ..WorkState::default() };
+        let again: WorkState = toml::from_str(&toml::to_string(&state).unwrap()).unwrap();
+        assert_eq!((again.by.as_str(), again.done), ("deadline", true));
+        assert!(WorkState::path().starts_with(sioul_core::config::state_dir()), "this device's own, never shared");
+    }
+
     /// A kept filter on a category removed from every task (12 December 2026): the view
     /// loads with every task, the filter dropped and saved, its name given to be said once;
     /// a category still on a task is kept, and read back from the file as kept.
@@ -4589,7 +4888,7 @@ mod tests {
         let task = |uid: &str, parent: &str, busy: bool| Task {
             uid: uid.into(),
             busy,
-            relations: if parent.is_empty() { Vec::new() } else { vec![sioul_core::tasks::Relation { kind: "PARENT".into(), uid: parent.into(), gap: 0, months: 0 }] },
+            relations: if parent.is_empty() { Vec::new() } else { vec![sioul_core::tasks::Relation { kind: "PARENT".into(), uid: parent.into(), gap: 0, months: 0, ..Default::default() }] },
             ..Task::default()
         };
         let tasks = vec![task("audit", "", false), task("gather", "audit", false), task("other", "", true)];
@@ -5165,6 +5464,61 @@ mod tests {
         let _ = std::fs::remove_dir_all(key.parent().and_then(Path::parent).unwrap());
     }
 
+    /// Regression (TODO 15j, 15 December 2026): giving a task up said
+    /// nothing and offered no Undo, and on a task that comes back it ended
+    /// the whole series in silence. Now the line says it, a task that comes
+    /// back says it will not, and Undo opens it again as it was, only while
+    /// it is still given up. "Not now" and "Not today" (item J) go to
+    /// `Today::put_back` and `Today::put_off`, each with its own line.
+    #[test]
+    fn giving_up_is_said_with_undo_and_not_now_is_later_today() {
+        let source = std::fs::read_to_string(std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src").join("work.rs")).unwrap();
+        let at = source.find("pub(crate) fn set_status_said(").unwrap();
+        let body = source[at..].split("\n}\n").next().unwrap();
+        assert!(body.contains("\"task-given-up\"") && body.contains("\"task-given-up-repeat\"") && body.contains("mail::offer_back_quietly(") && body.contains("now.status == Status::Cancelled"), "{body}");
+        let at = source.find("fn put_off(").unwrap();
+        let body = source[at..].split("\n}\n").next().unwrap();
+        assert!(body.contains("today.put_off(&each)") && body.contains("today.put_back(&each)") && body.contains("with_open_steps(") && body.contains("\"task-not-today-firm\"") && body.contains("\"task-set-later\""), "{body}");
+        // A bigger task given up gives up its open steps, under one Undo that puts the time blocks back (review 4 and 5).
+        let at = source.find("pub(crate) fn set_status_said(").unwrap();
+        let body = source[at..].split("\n}\n").next().unwrap();
+        assert!(body.contains("with_open_steps(") && body.contains("blocks::kept_for_undo(") && body.contains("blocks::restore_kept(") && body.contains("\"task-given-up-steps\""), "{body}");
+        for word in ["task-given-up", "task-given-up-repeat", "task-given-up-steps", "task-not-today-firm", "task-set-later", "task-set-aside"] {
+            assert_ne!(tr().text(word, None), word, "{word} has its words");
+        }
+    }
+
+    /// Regression (review of the light cards, 7): closing the window or quitting flushed the
+    /// writes without asking the open card to save what was being typed (a task's title, its
+    /// notes, a new task's line). The card is left first, then the writes are flushed.
+    #[test]
+    fn quitting_asks_the_open_card_to_save_first() {
+        let main = std::fs::read_to_string(std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("qml").join("main.qml")).unwrap();
+        let at = main.find("onClosing: close => {").unwrap();
+        let body = &main[at..at + main[at..].find("\n    }\n").unwrap()];
+        let (leave, flush) = (body.find("cardHost.leaveTask()"), body.find("sioul.flush()"));
+        assert!(leave.is_some() && flush.is_some() && leave < flush, "{body}");
+    }
+
+    /// « No category » on a task with several (review of the light cards, 11): all taken
+    /// away, said with Undo. Undo's order gives them back, its categories alone over the
+    /// file as it is then; once it has some again, it is too late and nothing is ordered.
+    #[test]
+    fn categories_taken_away_come_back_by_undo() {
+        let now = Task { uid: "shoes".into(), title: "Polish the shoes".into(), ..Task::default() };
+        let order: serde_json::Value = serde_json::from_str(&categories_back(&now, &["Home".to_string(), "Garden".to_string()]).unwrap()).unwrap();
+        let back: TaskEdit = serde_json::from_value(order.clone()).unwrap();
+        let read: TaskEdit = serde_json::from_value(order["read"].clone()).unwrap();
+        assert_eq!((back.categories.clone(), read.categories.clone()), (vec!["Home".to_string(), "Garden".to_string()], Vec::<String>::new()));
+        assert_eq!(TaskEdit::of(&now).changed_over(&read, &back), TaskEdit { categories: back.categories.clone(), ..TaskEdit::of(&now) }, "its categories alone");
+        let again = Task { categories: vec!["Yard".into()], ..now };
+        assert_eq!(categories_back(&again, &["Home".to_string()]), Err(tr().text("undo-too-late", None)));
+        let source = std::fs::read_to_string(std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src").join("work.rs")).unwrap();
+        let at = source.find("pub(crate) fn save_said(").unwrap();
+        let body = source[at..].split("\n}\n").next().unwrap();
+        assert!(body.contains("\"categories_undo\"") && body.contains("categories_back(") && body.contains("\"task-categories-taken\""), "{body}");
+    }
+
     /// The focus window's session, from the session and what is read already:
     /// its task's title, where you stopped (the line left at a pause of this
     /// very session first, else the last session's; a line about another task
@@ -5220,6 +5574,26 @@ mod tests {
         assert!(tick.contains("crate::work::focus_said(&qt_time, &shared_time)"), "the window's minute shows what changed elsewhere");
         let host = include_str!("../qml/CardHost.qml");
         assert!(host.contains("panel.focusSaid(host.sioul.focusStart(uid, minutes))"), "the card says why a start failed");
+    }
+
+    /// Stop said with Undo (the light cards, 15 December 2026): a task card's Start
+    /// stops its running timer, as the window's Stop and the notification's do,
+    /// through this one path (`timelog::stop_in`); Undo runs the session on as it
+    /// was (`timelog::unstop_in`), shown at once and on the notification.
+    #[test]
+    fn a_stop_is_said_with_undo_on_one_path() {
+        let source = include_str!("work.rs");
+        let from = source.find("pub(crate) fn focus_stop(").expect("focus_stop");
+        let body = &source[from..from + source[from..].find("\n}\n").expect("its end")];
+        assert!(body.contains("timelog::stop_in("), "one Stop path");
+        let undo = body.find("mail::offer_back_quietly(").expect("said with Undo");
+        let back = &body[undo..];
+        assert!(back.contains("timelog::unstop_in("), "Undo runs the session on");
+        assert!(back.contains("focus_said(qt, shared)") && back.contains("crate::calls::timer_changed()"), "the undone session shows at once, here and on the notification");
+        let note = include_str!("timenote.rs");
+        assert!(note.contains("timelog::Press::Stop => drop(crate::work::focus_stop(qt, shared, false, \"\"))"), "the notification's Stop goes the same way");
+        let card = include_str!("../qml/TaskPanel.qml");
+        assert!(card.contains("panel.sioul.focusStop(false, \"\")"), "the card's Start stops the same way");
     }
 
     /// Start shown with no plan made (review S2): the session as written and

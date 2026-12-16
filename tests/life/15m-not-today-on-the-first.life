@@ -1,10 +1,7 @@
 # « Not today » on the washing: the laundry, which waits for that turn,
-# loses its own turn today too; both come back at their next date.
-# Today the laundry goes aside with it, right on that day only by accident
-# (the streams of "Not now"); the next day the washing is still asked for
-# the day before, and the laundry waits for it.
+# loses its own turn today too (the preset « a turn skipped skips what
+# waited for it », rules phase 13); both come back at their next date.
 scenario: Not today on the washing: the laundry skips this turn too, and both come back at their next date
-bug: 15m
 start: 2026-03-02 08:00
 
 task plants: Water the plants

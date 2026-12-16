@@ -115,7 +115,7 @@ A step's menu also offers **Break this step down**, to give it steps of its own,
 
 ### Waits {#waits}
 
-A wait says that one task cannot start before another is done. In a task's form, **Waits for…** finds the other task by its title. **Then wait** adds a gap after it, in days or weeks: "the answer comes within two weeks".
+A wait says that one task cannot start before another is done. In a task's form, **Waits for…** finds the other task by its title. **Then wait** adds a gap after it, from minutes to months: "the answer comes within two weeks". Its popup also says the longest the wait may last ("at most 45 minutes" for the oven; left at 0, the wait can stretch) and what happens when it ends: **Tell me**, **Ring** or **Say nothing**.
 
 A task that waits is never the next step. When what it waited for is done, the status line says so: "Done. This frees: Send the registered letter." Tasks that wait for each other in a loop are said calmly, by name.
 
