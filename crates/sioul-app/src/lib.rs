@@ -250,6 +250,7 @@ mod sitefill;
 mod sites;
 // A site opened inside Sioul on Android, in a screen of its own around the system's web view (docs/android.md, "Sites").
 mod siteview;
+mod sorting;
 mod spam;
 mod stars;
 // stagewatch: a step that lasts said in the log (sioul_core::stages).

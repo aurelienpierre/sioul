@@ -4468,6 +4468,9 @@ pub(crate) struct Shared {
     /// The last "I'm eating now" pressed here, for "Dinner instead" to put
     /// back the meal it started (`health::eat_now`): in memory only.
     pub(crate) meal_pressed: Mutex<Option<crate::health::MealPressed>>,
+    /// How the watchers' fetches went, and what they fetched while another
+    /// device sorted it, for the sorting of new mail (`sorting`): in memory only.
+    pub(crate) sorting: Mutex<crate::sorting::Here>,
     /// A sealing being prepared on the store's page (storesettings.rs): in memory only, none on the disk.
     pub(crate) store_sealing: Mutex<Option<sioul_sync::storekey::Prepared>>,
     /// A new recovery code shown on the store's page, kept only once said kept (storesettings.rs).
@@ -5875,6 +5878,8 @@ fn reported(qt: &QtThread, shared: &Arc<Shared>, account: &Account, result: Resu
         statuses.insert(account.id.clone(), (line.clone(), problem));
     }
     want_password(shared, &account.id, result.as_ref().err());
+    // Whether this device fetches the account now, for its claim on the sorting (`sorting`).
+    crate::sorting::fetched(&shared.sorting, &account.id, result.is_ok());
     if let Ok(report) = &result {
         if !report.new.is_empty() {
             learn(qt, shared, &account.id);
@@ -5909,9 +5914,10 @@ fn reported(qt: &QtThread, shared: &Arc<Shared>, account: &Account, result: Resu
             // a mail filter would take waits for it (told after, if it could not act).
             let window = crate::mailnote::Window { active: shared.active.load(Ordering::Relaxed) };
             crate::mailnote::arrived_in_window(window, &account.id, &report.new, report.first);
-        } else if !report.first && crate::filters::due(account) {
+        } else if !report.first && (crate::filters::due(account) || crate::sorting::takes_over(&shared.sorting, account, shared.active.load(Ordering::Relaxed))) {
             // Nothing new, but a filter's failure to try again, another device's mark to look at again,
-            // or this device's word in the logbook of claims (an automatic reply rule on, sharing set up).
+            // this device's word in the logbook of claims (an automatic reply rule on, sharing set up),
+            // or what came while another device sorted this account, which stopped (`sorting`).
             sort_on_server(qt, shared, account, Vec::new());
         }
         read_shielded(qt, &account.id);
@@ -5997,32 +6003,37 @@ fn mail_unchanged(account: &str, root: &Path) -> bool {
 }
 
 /// After a fetch of `account` (`new`: its inbox's arrivals, maybe none), on a
-/// thread of its own (it reaches the server; this is the watcher's): what your
-/// own spam filter moves, as you chose, into the Junk folder; then your mail
-/// filters (docs/client.md, "Filters"), on the arrivals still unread and what
-/// waits for another look, never on what the spam filter reviews. What a filter
-/// could not act on is told as new mail, and why said in the status line; the
-/// Porch is read again when something moved.
+/// thread of its own (it reaches the server; this is the watcher's): its
+/// topics judged here; then, when this device sorts the account now (a
+/// phone sorts first: `sorting`), what your own spam filter moves, as you
+/// chose, into the Junk folder, and your mail filters (docs/client.md,
+/// "Filters"), on the arrivals still unread and what waits for another
+/// look, never on what the spam filter reviews. What a filter could not act
+/// on is told as new mail, and why said in the status line; the Porch is
+/// read again when something moved.
 fn sort_on_server(qt: &QtThread, shared: &Arc<Shared>, account: &Account, new: Vec<PathBuf>) {
     let (account, qt, shared) = (account.clone(), qt.clone(), Arc::clone(shared));
     let window = crate::mailnote::Window { active: shared.active.load(Ordering::Relaxed) };
     crate::spawn_named("backend", move || {
-        // Forged mail first, into its folder when the address says so (docs/porch.md, "Forged mail"):
-        // never judged as spam, each move said with Undo, which brings it back as your word that it is genuine;
-        // only once an exchange asked now read every device's latest words (review of the second build, SF3).
-        let forged = crate::spam::forged_after_fetch(&account, &new, false, || crate::share::words_read_now(&qt, &shared)).moved_or_said(&qt);
+        // Mail's topics: the new mail judged by the topics' table (docs/topics.md, "The model").
+        if crate::topics::after_fetch(&account, &new) > 0 {
+            crate::mail::show_mail(&qt, &shared);
+        }
+        // The sorting on the server, the one the phone's background step runs too (`sorting`): forged mail
+        // first, into its folder when the account says so (docs/porch.md, "Forged mail"), never judged as
+        // spam, each move said with Undo, which brings it back as your word that it is genuine; only once an
+        // exchange asked now read every device's latest words (review of the second build, SF3).
+        // Forged mail left where it arrived for want of the words is said in the status line (third review, 9).
+        let sorted = crate::sorting::after_fetch(&shared.sorting, &account, &new, false, window.active, || crate::share::words_read_now(&qt, &shared));
+        let forged = sorted.forged.moved_or_said(&qt);
         if !forged.is_empty() {
             let line = crate::mail::forged_moved_line(&account, &forged);
             let (account, forged) = (account.clone(), forged.clone());
             crate::mail::offer_back(&qt, &shared, line, move |_, _| crate::spam::forged_back(&account, &forged));
         }
-        // What this device moved there that you said since is genuine, elsewhere: back where it came from (third review, 6).
-        let moved = forged.len() + crate::spam::forged_bring_back(&account) + crate::spam::after_fetch(&account, &new, false);
-        // Mail's topics: the new mail judged by the topics' table (docs/topics.md, "The model").
-        if crate::topics::after_fetch(&account, &new) > 0 {
-            crate::mail::show_mail(&qt, &shared);
-        }
-        let filtered = crate::filters::after_fetch(&account, &new, false);
+        // What this device moved there that you said since is genuine, elsewhere: back where it came from,
+        // whoever sorts the account now, the move having been this device's (third review, 6).
+        let (moved, filtered) = (sorted.moved + crate::spam::forged_bring_back(&account), sorted.filtered);
         // Each act its own line and its own Undo (`filters::told`).
         for told in crate::filters::told(&filtered) {
             match told {

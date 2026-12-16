@@ -2049,10 +2049,43 @@ fn keeper_renewed(part: &str, rule: sioul_sync::lease::Rule, active: i64, take: 
     // Invoices: the claim carries each series' last number known here, so
     // that a device whose records have not come yet never gives one again.
     let series = (part == crate::projects::INVOICES).then(|| sioul_core::invoice::series::Journal::load(&sioul_core::invoice::folder()).lasts());
-    let renewal = sioul_sync::lease::Renewal { now: jiff::Timestamp::now().as_second(), active, take, rule, wrote, series };
+    let renewal = sioul_sync::lease::Renewal { now: jiff::Timestamp::now().as_second(), active, take, rule, wrote, series, ..sioul_sync::lease::Renewal::default() };
     match sioul_sync::lease::renew_with(&folder, &key, part, &here.id, renewal) {
         Ok(keeper) => (keeper, false),
         Err(_) => (alone, true),
+    }
+}
+
+/// This device's claim on the sorting of new mail renewed
+/// (`sioul_sync::sorting::renew`: written every ten minutes, or at once when
+/// it says something new), under the claims' lock, with every device's
+/// claims as they read then and this device's id. None with sharing off, its
+/// key not read, or the folder not written: this device sorts what it
+/// fetches, as before the lease (`sorting::sorts`).
+pub(crate) fn sorting_claims(renewing: &sioul_sync::sorting::Renewing) -> Option<(String, Vec<sioul_sync::lease::Claim>)> {
+    let _claiming = CLAIMING.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let here = share::Here::load(&state_dir());
+    let (folder, key) = sealed(attached(&here))?;
+    sioul_sync::sorting::renew(&folder, &key, &here.id, renewing).ok().map(|claims| (here.id, claims))
+}
+
+/// Every device's claim on the sorting as the folder holds it, without
+/// renewing this device's, with this device's id: Sioul's window on a phone,
+/// which never claims (`sorting::claims_here`). None as for `sorting_claims`.
+pub(crate) fn sorting_claims_read() -> Option<(String, Vec<sioul_sync::lease::Claim>)> {
+    let here = share::Here::load(&state_dir());
+    let (folder, key) = sealed(attached(&here))?;
+    Some((here.id.clone(), sioul_sync::lease::claims(&folder, &key, sioul_sync::sorting::PART)))
+}
+
+/// This device's claim on the sorting given back (`sioul_sync::sorting::close`):
+/// the others sort at once. Sharing off: nothing to give back.
+pub(crate) fn sorting_closed() {
+    let _claiming = CLAIMING.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let here = share::Here::load(&state_dir());
+    let Some((folder, key)) = sealed(attached(&here)) else { return };
+    if let Err(e) = sioul_sync::sorting::close(&folder, &key, &here.id, jiff::Timestamp::now().as_second()) {
+        eprintln!("sioul: the sorting's claim not given back: {e}");
     }
 }
 
@@ -2097,6 +2130,13 @@ pub(crate) fn news_fresh_for(part: &str) -> bool {
 /// Whether this device's claims are renewed now: always, but on a phone with Sioul put away.
 fn renews(phone: bool, away: bool) -> bool {
     !(phone && away)
+}
+
+/// Whether Sioul closing here gives the sorting of new mail back: on a
+/// computer, always; on a phone, never: its window never claims it, and its
+/// background service keeps it while its steps run (`sorting::claims_here`).
+fn gives_sorting_back(phone: bool) -> bool {
+    !phone
 }
 
 /// Who keeps a part, as the claims read now, without claiming it. Sharing off: this computer alone.
@@ -2276,6 +2316,11 @@ pub(crate) fn closing() {
                 // Invoices: the closed claim says each series' last number, an issue just before included.
                 let known = (part == crate::projects::INVOICES).then(|| sioul_core::invoice::series::Journal::load(&sioul_core::invoice::folder()).lasts());
                 let _ = sioul_sync::lease::close_with(&folder, &key, part, &here.id, jiff::Timestamp::now().as_second(), wrote, known);
+            }
+            // The sorting of new mail: given back by a computer quitting. A phone's window never
+            // claims it; its background service does, and gives it back when turned off (`sorting`).
+            if gives_sorting_back(cfg!(target_os = "android")) {
+                let _ = sioul_sync::sorting::close(&folder, &key, &here.id, jiff::Timestamp::now().as_second());
             }
         }
     }
@@ -4885,6 +4930,18 @@ mod tests {
     fn a_phone_put_away_renews_no_claim() {
         assert!(!renews(true, true));
         assert!(renews(true, false) && renews(false, true) && renews(false, false));
+    }
+
+    /// Sioul closing gives the sorting of new mail back on a computer; a
+    /// phone's window never claims it (its service does, and gives it back
+    /// when its steps are turned off).
+    #[test]
+    fn closing_gives_the_sorting_back_on_a_computer() {
+        assert!(gives_sorting_back(false), "a computer quitting");
+        assert!(!gives_sorting_back(true), "a phone's window put away: its service keeps it");
+        let source = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/share.rs")).unwrap();
+        let closing = source.split("pub(crate) fn closing()").nth(1).unwrap().split("\n}\n").next().unwrap();
+        assert!(closing.contains("sioul_sync::sorting::close("), "Sioul closing gives the sorting back");
     }
 
     #[test]

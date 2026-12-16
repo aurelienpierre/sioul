@@ -7381,7 +7381,7 @@ set-dnd-pauses-help = Le temps libre et la pause mettent aussi vos appareils en 
 set-dnd-sleep = Pendant mon sommeil
 set-dnd-sleep-help = « Ne pas déranger » tient du moment de se préparer au coucher jusqu’au réveil, et pendant les siestes, sur tous vos appareils. Les alarmes et les rappels de prises viennent toujours.
 set-dnd-background = Garder { device-this } à jour en arrière-plan
-set-dnd-background-help = Sioul fermé, une notification discrète reste dans le volet pendant que Sioul suit vos autres appareils : « Ne pas déranger » en quelques minutes, les courriels à leurs heures. Décoché, les changements arrivent quand vous ouvrez Sioul. { device-this-cap } seulement.
+set-dnd-background-help = Sioul fermé, une notification discrète reste dans le volet pendant que Sioul suit vos autres appareils : « Ne pas déranger » en quelques minutes, les courriels à leurs heures. Il trie aussi vos courriels sur le serveur tous les quarts d’heure, toutes les heures la nuit, quand vous n’êtes pas devant vos ordinateurs. Décoché, les changements arrivent quand vous ouvrez Sioul. { device-this-cap } seulement.
 set-dnd-code-fetch = Relever le courrier toutes les deux minutes après un déverrouillage, pour un code en route
 set-dnd-code-fetch-help = Pendant les dix minutes qui suivent le déverrouillage de { device-this }, tant que vous vous en servez, Sioul relève votre courrier toutes les deux minutes au lieu de quinze, pour qu’un code demandé par courriel vous arrive en deux minutes environ. Chaque relève se connecte à chacun de vos comptes de courriel : plus de batterie et de données, ce qui n’est pas encore mesuré. Désactivé tant que vous ne l’activez pas. { device-this-cap } seulement.
 dnd-setup-here = Sur cet appareil
@@ -14643,7 +14643,7 @@ forged-moved-by-itself = { $n ->
    *[other] { $n } usurpations rangées dans « { $folder } ».
 }
 forged-undo-not-here = Certains courriels déplacés ne sont pas encore sur cet appareil : synchronisez, puis réessayez.
-forged-words-unread = Les usurpations qui viennent d’arriver restent là où elles sont, marquées : ce que vous avez dit sur vos autres appareils n’a pas pu être lu. Elles ne se rangent plus que quand vous dites que c’en est une.
+forged-words-unread = Les usurpations qui viennent d’arriver restent là où elles sont, marquées : ce que vous avez dit sur vos autres appareils n’a pas pu être lu. Les relèves suivantes réessaient pendant deux jours ; elles se rangent aussi dès que vous dites que c’en est une.
 mailbox-forged = usurpé
 forged-genuine-done = De retour dans la boîte de réception. Les courriels de { $domain } passent désormais pour { $brand }, sur chaque appareil.
 forged-genuine-back = « { $subject } » est de retour dans la boîte de réception.

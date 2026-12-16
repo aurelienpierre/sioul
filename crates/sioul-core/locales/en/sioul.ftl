@@ -7330,7 +7330,7 @@ set-dnd-pauses-help = Free time and the pause silence your devices too, as their
 set-dnd-sleep = While I sleep
 set-dnd-sleep-help = Do-not-disturb holds from winding down to waking, and during naps, on every device. Alarms and dose reminders still come.
 set-dnd-background = Keep { device-this } in step in the background
-set-dnd-background-help = With Sioul closed, a quiet notification stays in the shade while Sioul follows your other devices: do-not-disturb within a few minutes, mail at its times. Unticked, changes come when you open Sioul. { device-this-cap } only.
+set-dnd-background-help = With Sioul closed, a quiet notification stays in the shade while Sioul follows your other devices: do-not-disturb within a few minutes, mail at its times. It also sorts your mail on the server every quarter of an hour, every hour at night, while you are away from your computers. Unticked, changes come when you open Sioul. { device-this-cap } only.
 set-dnd-code-fetch = Fetch mail every two minutes after an unlock, for a code on its way
 set-dnd-code-fetch-help = For ten minutes after you unlock { device-this }, while you use it, Sioul fetches your mail every two minutes instead of every fifteen, so that a code asked by mail reaches you within about two minutes. Each fetch connects to each of your mail accounts: more battery and data, which is not measured yet. Off unless you turn it on. { device-this-cap } only.
 dnd-setup-here = On this device
@@ -14184,7 +14184,7 @@ forged-moved-by-itself = { $n ->
    *[other] { $n } forged messages moved into “{ $folder }”.
 }
 forged-undo-not-here = Some moved messages are not on this device yet: sync, then try again.
-forged-words-unread = Forged mail that just came stays where it arrived, marked: what you said on your other devices could not be read now. It moves only when you say it is forged.
+forged-words-unread = Forged mail that just came stays where it arrived, marked: what you said on your other devices could not be read now. The next fetches try again for two days; it also moves when you say it is forged.
 mailbox-forged = forged
 forged-genuine-done = Back in the inbox. Mail from { $domain } now passes for { $brand }, on every device.
 forged-genuine-back = “{ $subject }” is back in the inbox.
