@@ -11522,6 +11522,12 @@ impl qobject::Sioul {
             "notices-view" => Arc::new(|| crate::notices::view().to_string()),
             "calls-view" => Arc::new(crate::calls::view),
             "phone-messages-view" => Arc::new(crate::phonemsgs::view),
+            // The Texts page's list and conversation: the phones' logs read and opened whole
+            // (megabytes each), which the window's thread read at every start (perf, 16 December 2026).
+            "texts-view" | "texts-conversation" => {
+                let (verb, asked) = (kind.trim_start_matches("texts-").to_string(), json.clone());
+                Arc::new(move || crate::texts::call(&verb, &asked).0)
+            }
             "holder-questions" => Arc::new(crate::children::questions),
             "rules-view" => {
                 let shared = self.shared();
@@ -12586,6 +12592,22 @@ mod tests {
         for kind in ["_ if kind.starts_with(\"settings-\")", "\"accounts\" =>", "\"devices\" =>", "\"share-status\" =>", "\"share-candidates\" =>", "\"reaches-view\" =>", "\"app-notes-setup\" =>", "\"agendas-setup\" =>"] {
             assert!(backend.contains(kind), "`ask` makes {kind}");
         }
+    }
+
+    /// The Texts page reads the phones' logs off the window's thread: they
+    /// are read and opened whole, megabytes each, and the page asked them at
+    /// every start, made with the window (perf, 16 December 2026: 19 MB read
+    /// on the window's thread in the first seconds).
+    #[test]
+    fn the_texts_page_is_made_off_the_window_s_thread() {
+        let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        let page = std::fs::read_to_string(dir.join("qml/TextsPage.qml")).unwrap();
+        for synchronous in ["texts(\"view\"", "texts(\"conversation\""] {
+            assert!(!page.contains(synchronous), "TextsPage.qml asks {synchronous} on the window's thread");
+        }
+        assert!(page.contains("ask(\"texts-view\"") && page.contains("ask(\"texts-conversation\""), "asked through `ask`");
+        let backend = std::fs::read_to_string(dir.join("src/backend.rs")).unwrap();
+        assert!(backend.contains("\"texts-view\" | \"texts-conversation\" =>"), "`ask` makes both");
     }
 
     /// Accounts lists your accounts from the configuration alone, before the

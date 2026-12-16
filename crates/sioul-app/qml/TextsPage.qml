@@ -119,22 +119,37 @@ Item {
     // row chosen, and the row at its top (`listPlace`); a thread read to its
     // end stays at its end as a new text comes, one read back keeps the message
     // at its top.
+    //
+    // Both are made off the window's thread (`ask`, docs/store.md, "Threads"):
+    // the phones' logs are read and opened whole, megabytes each, and were
+    // read on the window's thread at every start (perf, 16 December 2026).
+    // What was last made shows at once; the new answer comes by `answered`.
+    function listAsked() {
+        return JSON.stringify({ query: page.query, archived: page.archivedView })
+    }
+    function talkAsked() {
+        return JSON.stringify({ id: page.openId })
+    }
     function reload() {
         if (!page.sioul)
             return
-        const listed = page.sioul.texts("view", JSON.stringify({ query: page.query, archived: page.archivedView }))
-        if (listed !== page.listedText) {
+        page.takeListed(page.sioul.ask("texts-view", page.listAsked()))
+        if (page.openId === "") {
+            page.talkText = ""
+            return
+        }
+        page.takeTalk(page.sioul.ask("texts-conversation", page.talkAsked()))
+    }
+    function takeListed(listed) {
+        if (listed !== "" && listed !== page.listedText) {
             // The row chosen, chosen again once the list has its new rows (its `onModelChanged`).
             const shown = listPlace.rows
             page.chosenId = list.currentIndex >= 0 && list.currentIndex < shown.length ? shown[list.currentIndex].id : page.openId
             page.listedText = listed
         }
-        if (page.openId === "") {
-            page.talkText = ""
-            return
-        }
-        const talk = page.sioul.texts("conversation", JSON.stringify({ id: page.openId }))
-        if (talk === page.talkText)
+    }
+    function takeTalk(talk) {
+        if (talk === "" || page.openId === "" || talk === page.talkText)
             return
         page.atEnd = page.atEnd || page.talkText === "" || thread.atYEnd
         // Read back: the messages at the top of the view (the top one, found a
@@ -353,6 +368,14 @@ Item {
         function onSharedIn(stores) {
             if (page.visible && stores.indexOf("data/texts/") >= 0)
                 page.reload()
+        }
+        // The list and the conversation, made off the window's thread (`reload`):
+        // the answer to what is asked now only.
+        function onAnswered(key, answer) {
+            if (key === "texts-view " + page.listAsked())
+                page.takeListed(answer)
+            else if (page.openId !== "" && key === "texts-conversation " + page.talkAsked())
+                page.takeTalk(answer)
         }
         // What you attached, made fit (`attachFiles`): the round last asked only.
         function onTextsAttached(attached) {
