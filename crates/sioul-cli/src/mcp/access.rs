@@ -145,7 +145,7 @@ pub fn for_mail(s: &Session, index: MailIndex) -> (Consent, MailIndex) {
     let projects = s.config.records_root().and_then(|root| sioul_core::projects::ProjectStore::load(&root).ok()).map(|store| store.projects).unwrap_or_default();
     let loaded = Loaded { projects, mail: index.into(), local: LocalLinks::load(&LocalLinks::default_path()), ..Loaded::default() };
     let consent = of(s, &loaded);
-    (consent, loaded.mail)
+    (consent, std::sync::Arc::unwrap_or_clone(loaded.mail))
 }
 
 /// What the agent is told when things were left out: how many, never which.
