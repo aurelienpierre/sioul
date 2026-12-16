@@ -290,7 +290,7 @@ fn scan(search: &Search, generation: u64, hidden: &BTreeSet<PathBuf>) -> Option<
                 let world = world();
                 let wanted = maildir::flags_of(&path).contains(maildir::NOT_JUNK) || sioul_core::spam::labels::said_ham_in(&world.said, &card);
                 if let Some(reason) = world.usurped(&card, ids, wanted, folder.role == Role::Forged, sent) {
-                    hit.row.item.usurped(&reason, tr());
+                    hit.row.item.usurped(&reason, folder.role == Role::Forged, tr());
                 }
             }
             hit.ids = sioul_core::threads::ids_of(&card);
@@ -309,7 +309,7 @@ fn with_faces(shared: &Shared, mut rows: Vec<Row>) -> Vec<Row> {
     for row in &mut rows {
         let asks = crate::faces::asks(&row.item.spam, row.item.trust_level, false, row.role);
         let item = &mut row.item;
-        item.face = crate::faces::row_picture(shared, &faces, &item.address, asks, &item.key, item.trust_level);
+        item.face = crate::faces::row_picture(shared, &faces, &item.address, asks, &item.key, item.trust_level, item.borrowed);
         item.undelivered = undelivered.get(&item.uri).cloned().unwrap_or_default();
     }
     rows
@@ -348,6 +348,7 @@ fn empty_item(path: &Path) -> view::MailItem {
         spam: String::new(),
         topic: view::RowTopic::default(),
         hostile: false,
+        borrowed: false,
     }
 }
 

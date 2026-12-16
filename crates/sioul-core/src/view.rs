@@ -1948,17 +1948,26 @@ pub struct MailItem {
     /// subject said in Sioul's words, its text never asked for (review S5).
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub hostile: bool,
+    /// Usurped by a borrowed name, or lying in the folder for usurped mail
+    /// (`usurped`): no sender picture nor site icon (decided 16 December
+    /// 2026). A domain's DMARC failure alone keeps its picture: badly
+    /// configured servers and old keys are not usurpers.
+    #[serde(skip)]
+    pub borrowed: bool,
 }
 
 impl MailItem {
     /// Usurped (`porch::usurped`; decided 16 December 2026): its shield
     /// is never verified, whatever its servers' checks say, since a forger
     /// signs with its own domain. Its word is "forged", and a borrowed
-    /// name's claim leads its tip, before each check.
-    pub fn usurped(&mut self, reason: &Reason, tr: &Translator) {
+    /// name's claim leads its tip, before each check. A borrowed name, or
+    /// the folder for usurped mail (`placed`), also takes its picture away
+    /// (`borrowed`).
+    pub fn usurped(&mut self, reason: &Reason, placed: bool, tr: &Translator) {
         if self.trust_level == "own" {
             return;
         }
+        self.borrowed = placed || matches!(reason, Reason::Impersonation { .. });
         if let Reason::Impersonation { brand, domain } = reason {
             let mut args = i18n::args();
             args.set("brand", brand.clone());
@@ -2198,6 +2207,7 @@ pub fn mail_item(card: &Card, role: Role, own: bool, flags: &str, trusted_ids: &
         spam: String::new(),
         topic: RowTopic::default(),
         hostile: false,
+        borrowed: false,
     }
 }
 
@@ -2257,7 +2267,7 @@ pub fn folder(account: &Account, folder: &Folder, cards: Vec<Card>, trusted_ids:
                 item.topic = RowTopic::of(topics.tagged(card, &account.id, &folder.display));
             }
             if let Some(reason) = usurped(card) {
-                item.usurped(&reason, tr);
+                item.usurped(&reason, folder.role == Role::Forged, tr);
             }
         }
         item
@@ -2536,7 +2546,7 @@ mod tests {
         let row = |key: &str, unread: bool| MailItem {
             key: key.into(), who: String::new(), address: String::new(), subject: key.into(), date: String::new(),
             unread, flagged: false, answered: false, attachments: false, trust_level: "own", trust: String::new(),
-            checks: String::new(), thread: String::new(), size: 1, member: false, face: String::new(), uri: String::new(), undelivered: String::new(), spam: String::new(), topic: RowTopic::default(), hostile: false,
+            checks: String::new(), thread: String::new(), size: 1, member: false, face: String::new(), uri: String::new(), undelivered: String::new(), spam: String::new(), topic: RowTopic::default(), hostile: false, borrowed: false,
         };
         let ids = |own: &str, parent: &str| {
             let mut v = vec![own.to_string()];
@@ -2896,11 +2906,18 @@ host = "imap.example.com"
         let mut row = mail_item(&card, Role::Inbox, false, "", &trusted, &[], crate::words::Words::builtin_ref(), &tr);
         assert_eq!(row.trust_level, "verified", "its own domain signed it");
         let checked = row.checks.clone();
-        row.usurped(&claim, &tr);
+        row.usurped(&claim, false, &tr);
         assert_eq!((row.trust_level, row.trust.as_str()), ("forged", "forged"));
         assert_eq!(row.checks, format!("It uses the name PayPal but comes from web.example.\n{checked}"));
+        assert!(row.borrowed, "a borrowed name: no picture");
+        // Its own domain disowning it, no name borrowed: forged, its picture kept; in the folder for usurped mail, none.
+        let mut disowned = mail_item(&card, Role::Inbox, false, "", &trusted, &[], crate::words::Words::builtin_ref(), &tr);
+        disowned.usurped(&Reason::Forged, false, &tr);
+        assert_eq!((disowned.trust_level, disowned.borrowed), ("forged", false));
+        disowned.usurped(&Reason::Forged, true, &tr);
+        assert!(disowned.borrowed);
         let mut own = mail_item(&card, Role::Sent, false, "", &trusted, &[], crate::words::Words::builtin_ref(), &tr);
-        own.usurped(&claim, &tr);
+        own.usurped(&claim, false, &tr);
         assert_eq!(own.trust_level, "own");
         // A folder opened directly lists it, never verified; genuine mail keeps its shield.
         let account = Account::imap("home", "you@home.example.org", "imap.example.org", 993, crate::config::Security::Tls, None);

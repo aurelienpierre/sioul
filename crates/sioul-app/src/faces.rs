@@ -70,12 +70,15 @@ pub(crate) fn asks(spam: &str, trust_level: &str, hostile: bool, role: sioul_cor
 /// The picture beside `address`, as a URL, "" for its initials; when the row
 /// `asks`, what is missing noted for the next tick. `file`: the row's
 /// message, read for its links only when its sender is `verified`
-/// (`sioul_core::faces::linked_domain`), never another's. A usurped row
-/// (`trust_level` "forged": `MailItem::usurped`, the folder for forged mail)
-/// gets none, not even one kept already (decided 16 December 2026): a forgery
-/// of a domain you get genuine mail from would wear that domain's icon.
-pub(crate) fn row_picture(shared: &Shared, faces: &Faces, address: &str, asks: bool, file: &str, trust_level: &str) -> String {
-    if trust_level == "forged" {
+/// (`sioul_core::faces::linked_domain`), never another's. A row usurped by
+/// a borrowed name, or lying in the folder for usurped mail (`borrowed`:
+/// `MailItem::usurped`), gets none, not even one kept already (decided 16
+/// December 2026): a forgery of a domain you get genuine mail from would
+/// wear that domain's icon. A domain's DMARC failure alone keeps the picture
+/// kept (badly configured servers, old keys), though nothing is asked of the
+/// web for it (`asks`).
+pub(crate) fn row_picture(shared: &Shared, faces: &Faces, address: &str, asks: bool, file: &str, trust_level: &str, borrowed: bool) -> String {
+    if borrowed {
         String::new()
     } else if asks {
         picture(shared, faces, address, if trust_level == "verified" { file } else { "" })
@@ -292,8 +295,9 @@ fn said_none(folder: &std::path::Path, name: &str) {
 
 /// A message laid out for reading with its sender's picture as kept
 /// (`face`, a file URL, "" for their initials): what the list's row found;
-/// nothing is asked of the web for an open message. A usurped message (its
-/// state, `standing`, or its banner, `forged`) shows none, as its row.
+/// nothing is asked of the web for an open message. A message borrowing a
+/// name (its banner's claim, `forged`), or usurped by its folder or your
+/// word (`standing`), shows none, as its row.
 pub(crate) fn with_face(reading: &str, shared: &Shared) -> String {
     with_face_of(reading, |address| faces(shared).picture(address))
 }
@@ -302,7 +306,11 @@ pub(crate) fn with_face(reading: &str, shared: &Shared) -> String {
 fn with_face_of(reading: &str, kept: impl FnOnce(&str) -> String) -> String {
     let Ok(mut value) = serde_json::from_str::<serde_json::Value>(reading) else { return reading.to_string() };
     let address = value.get("from_address").and_then(|a| a.as_str()).unwrap_or_default().to_string();
-    let usurped = value.pointer("/standing/now").and_then(|n| n.as_str()) == Some("usurped") || value.get("forged").is_some_and(|f| !f.is_null());
+    // A borrowed identity (its banner's claim), or usurped by its place or your word; a
+    // domain's DMARC failure alone, Sioul's verdict, keeps the picture.
+    let claims = value.pointer("/forged/claims").and_then(|c| c.as_str()).is_some_and(|c| !c.is_empty());
+    let placed = value.pointer("/standing/now").and_then(|n| n.as_str()) == Some("usurped") && matches!(value.pointer("/standing/by").and_then(|b| b.as_str()), Some("folder" | "you"));
+    let usurped = claims || placed;
     match value.as_object_mut() {
         Some(fields) if !address.is_empty() => {
             fields.insert("face".into(), serde_json::Value::String(if usurped { String::new() } else { kept(&address) }));
@@ -378,11 +386,11 @@ mod tests {
         assert!(shared.faces_rested.lock().unwrap().contains_key("short@nine.example"));
         // Resting: not noted again for the web while its rest lasts.
         let faces = Faces { gravatar: true, ..Faces::default() };
-        row_picture(&shared, &faces, "Short@Nine.example", true, "", "verified");
+        row_picture(&shared, &faces, "Short@Nine.example", true, "", "verified", false);
         assert!(shared.faces_wanted.lock().unwrap().is_empty(), "it rests");
         if let Some(long_ago) = Instant::now().checked_sub(REST + Duration::from_secs(1)) {
             shared.faces_rested.lock().unwrap().insert("short@nine.example".into(), long_ago);
-            row_picture(&shared, &faces, "short@nine.example", true, "", "verified");
+            row_picture(&shared, &faces, "short@nine.example", true, "", "verified", false);
             assert!(shared.faces_wanted.lock().unwrap().contains_key("short@nine.example"), "its rest over");
         }
     }
@@ -407,24 +415,31 @@ mod tests {
         assert_eq!(shows(6), 2, "the first at once, the five others together");
     }
 
-    /// A usurped row gets no picture, not even one kept already (decided 16
-    /// December 2026): the mailbox's, a folder's and a search's rows alike
-    /// (`row_picture`), and the reader of a usurped message (`with_face`,
-    /// by its state or its banner). Genuine mail keeps it.
+    /// A row usurped by a borrowed name or by its folder gets no picture,
+    /// not even one kept already (decided 16 December 2026): the mailbox's,
+    /// a folder's and a search's rows alike (`row_picture`), and the reader
+    /// (`with_face`). A domain's DMARC failure alone keeps the picture kept,
+    /// nothing asked of the web; genuine mail keeps it.
     #[test]
     fn usurped_mail_wears_no_picture() {
         let shared = Shared::default();
         let kept = "file:///pictures/web.example.png";
         let faces = Faces { photos: [("service@web.example".to_string(), kept.to_string())].into(), ..Faces::default() };
         let address = "service@web.example";
-        assert_eq!(row_picture(&shared, &faces, address, false, "", "forged"), "");
-        assert_eq!(row_picture(&shared, &faces, address, true, "/mail/cur/1", "forged"), "");
+        assert_eq!(row_picture(&shared, &faces, address, false, "", "forged", true), "");
+        assert_eq!(row_picture(&shared, &faces, address, true, "/mail/cur/1", "forged", true), "");
         assert!(shared.faces_wanted.lock().unwrap().is_empty(), "nothing asked of the web either");
-        assert_eq!(row_picture(&shared, &faces, address, false, "", "verified"), kept);
+        assert_eq!(row_picture(&shared, &faces, address, false, "", "verified", false), kept);
+        // Its own domain disowning it (DMARC), no name borrowed: the picture kept stays,
+        // nothing asked of the web (a badly configured server, an old key).
+        assert_eq!(row_picture(&shared, &faces, address, asks("", "forged", false, Role::Inbox), "/mail/cur/2", "forged", false), kept);
+        assert!(shared.faces_wanted.lock().unwrap().is_empty());
         let face = |reading: serde_json::Value| serde_json::from_str::<serde_json::Value>(&with_face_of(&reading.to_string(), |_| kept.to_string())).unwrap()["face"].clone();
-        assert_eq!(face(serde_json::json!({ "from_address": address, "standing": { "now": "usurped" }, "forged": null })), "");
-        assert_eq!(face(serde_json::json!({ "from_address": address, "standing": { "now": "legitimate" }, "forged": { "brand": "PayPal" } })), "");
-        assert_eq!(face(serde_json::json!({ "from_address": address, "standing": { "now": "legitimate" }, "forged": null })), kept);
+        assert_eq!(face(serde_json::json!({ "from_address": address, "standing": { "now": "usurped", "by": "sioul" }, "forged": { "claims": "PayPal" } })), "", "a borrowed name");
+        assert_eq!(face(serde_json::json!({ "from_address": address, "standing": { "now": "usurped", "by": "folder" }, "forged": null })), "", "in the folder for usurped mail");
+        assert_eq!(face(serde_json::json!({ "from_address": address, "standing": { "now": "usurped", "by": "you" }, "forged": null })), "", "your word");
+        assert_eq!(face(serde_json::json!({ "from_address": address, "standing": { "now": "usurped", "by": "sioul" }, "forged": { "claims": "" } })), kept, "its domain's DMARC failure alone");
+        assert_eq!(face(serde_json::json!({ "from_address": address, "standing": { "now": "legitimate", "by": "nobody" }, "forged": null })), kept);
     }
 
     /// Nothing in Junk or Trash, spam, forged or hostile asks the web for its
@@ -445,13 +460,13 @@ mod tests {
             ("", "verified", true, Role::Inbox, "hostile"),
         ] {
             assert!(!asks(spam, trust, hostile, role), "{what}");
-            row_picture(&shared, &faces, ana, asks(spam, trust, hostile, role), "/mail/cur/1", trust);
+            row_picture(&shared, &faces, ana, asks(spam, trust, hostile, role), "/mail/cur/1", trust, false);
             assert!(shared.faces_wanted.lock().unwrap().is_empty(), "{what}: nothing noted for the web");
         }
         assert!(asks("", "verified", false, Role::Inbox));
-        row_picture(&shared, &faces, ana, true, "/mail/cur/2", "unverified");
+        row_picture(&shared, &faces, ana, true, "/mail/cur/2", "unverified", false);
         assert_eq!(shared.faces_wanted.lock().unwrap().get(ana).map(String::as_str), Some(""), "the inbox: asked at the next tick, its message's links not read unverified");
-        row_picture(&shared, &faces, ana, true, "/mail/cur/3", "verified");
+        row_picture(&shared, &faces, ana, true, "/mail/cur/3", "verified", false);
         assert_eq!(shared.faces_wanted.lock().unwrap().get(ana).map(String::as_str), Some("/mail/cur/3"), "a verified message of theirs: its links may stand in");
     }
 }

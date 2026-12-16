@@ -446,6 +446,9 @@ pub struct Row {
     pub face: String,
     /// Sent and not delivered: the delivery report's address (`World::undelivered`), which its mark opens; "" for most.
     pub undelivered: String,
+    /// Usurped by a borrowed name or by its folder (`view::MailItem::borrowed`): no picture.
+    #[serde(skip)]
+    pub borrowed: bool,
 }
 
 /// An address's mark: its first letter in its tint.
@@ -1105,7 +1108,7 @@ fn page_of_windows(addresses: &[Address], world: &World, ask: &Ask, hidden: &BTr
         let mut item = crate::view::mail_item(&card, if outgoing { Role::Sent } else { first.role }, false, &first.flags, &address.trusted, &world.own_domains, &world.words, tr);
         // Usurped: never a verified shield (`MailItem::usurped`).
         if let Some(reason) = &usurped {
-            item.usurped(reason, tr);
+            item.usurped(reason, copies.iter().any(|c| c.role == Role::Forged), tr);
         }
         let mut who = item.who.clone();
         if received_kind && sent_kind && from_own {
@@ -1175,6 +1178,7 @@ fn page_of_windows(addresses: &[Address], world: &World, ask: &Ask, hidden: &BTr
             member,
             face: String::new(),
             undelivered,
+            borrowed: item.borrowed,
         });
     }
     // A conversation's head carries the dot when any message of it waits to be read.
@@ -1596,7 +1600,7 @@ mod tests {
         }
         let spam = stand.page(&world, &Ask { chip: Chip::Spam, ..Ask::default() }, &BTreeSet::new());
         let row = row(&spam, "Votre compte");
-        assert_eq!((row.flag.as_str(), row.spam.as_str(), row.kinds.clone(), row.trust_level, row.unread), ("forged", "", vec!["received"], "forged", false));
+        assert_eq!((row.flag.as_str(), row.spam.as_str(), row.kinds.clone(), row.trust_level, row.unread, row.borrowed), ("forged", "", vec!["received"], "forged", false, true));
     }
 
     /// A stranger borrowing a brand's name, its own domain's DKIM and DMARC
@@ -1627,6 +1631,8 @@ mod tests {
         let usurped = row(&spam, "Votre compte");
         assert_eq!((usurped.trust_level, usurped.trust.as_str(), usurped.flag.as_str(), usurped.unread), ("forged", "forged", "forged", false));
         assert!(usurped.checks.starts_with("It uses the name PayPal but comes from web.example.\n"), "{}", usurped.checks);
+        assert!(usurped.borrowed, "a borrowed name: no picture");
+        assert!(!row(&stand.page(&world, &Ask::default(), &BTreeSet::new()), "Genuine").borrowed);
         let every = stand.page(&world, &Ask { chip: Chip::Every, ..Ask::default() }, &BTreeSet::new());
         assert_eq!(row(&every, "Votre compte").trust_level, "forged", "an agent's Every keeps it, marked");
         // The one verdict: the Porch's, for the same message and the same words.
@@ -1781,7 +1787,8 @@ mod tests {
         let spam = page(Chip::Spam);
         assert_eq!(subjects(&spam), ["I hacked your account", "Your account is suspended"], "its Junk copy keeps its spam word; the disowned one is usurped");
         assert!(!row(&spam, "I hacked your account").spam.is_empty());
-        assert_eq!(row(&spam, "Your account is suspended").trust_level, "forged");
+        let disowned = row(&spam, "Your account is suspended");
+        assert!(disowned.trust_level == "forged" && !disowned.borrowed, "no name borrowed: its picture stays (a badly configured server, an old key)");
         let all = page(Chip::All);
         assert_eq!(subjects(&all), ["Your mailbox is full", "Contact form: a question", "Backup failed"]);
         assert!(all.rows.iter().all(|r| r.kinds == ["received"]), "{:?}", all.rows.iter().map(|r| (&r.subject, &r.kinds)).collect::<Vec<_>>());

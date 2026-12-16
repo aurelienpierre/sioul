@@ -294,7 +294,7 @@ pub(crate) fn mailbox_pages(config: &Config, ask: &sioul_core::mailbox::Ask, hid
     let faces = crate::faces::faces(shared);
     for row in &mut page.rows {
         let asks = crate::faces::asks(&row.spam, row.trust_level, row.hostile, row.role);
-        row.face = crate::faces::row_picture(shared, &faces, &row.address, asks, &row.key, row.trust_level);
+        row.face = crate::faces::row_picture(shared, &faces, &row.address, asks, &row.key, row.trust_level, row.borrowed);
     }
     let hidden = hidden_parts(config, &ask);
     MailboxPages { texts: page_texts(&page, &ask, &shown, &hidden, &topic_dropped), indexing: page.indexing, made: started.elapsed(), topic_dropped }
@@ -913,7 +913,7 @@ pub(crate) fn views(shared: &Shared) -> MailViews {
         let faces = crate::faces::faces(shared);
         for item in &mut listed.items {
             let asks = crate::faces::asks(&item.spam, item.trust_level, item.hostile, listed.role);
-            item.face = crate::faces::row_picture(shared, &faces, &item.address, asks, &item.key, item.trust_level);
+            item.face = crate::faces::row_picture(shared, &faces, &item.address, asks, &item.key, item.trust_level, item.borrowed);
         }
         // Sent and not delivered: the report tied to it (`view::undelivered`).
         view::mark_undelivered(&mut listed.items, &view::undelivered(&sioul_core::links::LocalLinks::load(&sioul_core::links::LocalLinks::default_path())));
@@ -3238,6 +3238,7 @@ mod tests {
             member: false,
             face: String::new(),
             undelivered: String::new(),
+            borrowed: false,
         };
         let marks = vec![Mark { account: "work".into(), letter: "N".into(), tint: 0, title: "noa@work.example.org".into() }, Mark { account: "home".into(), letter: "H".into(), tint: 1, title: "noa@home.example.org".into() }];
         let (ask, shown) = (sioul_core::mailbox::Ask::default(), sioul_core::areafilter::Shown { work: true, admin: false, leisure: false, label: "Work".into(), own: false, device: String::new() });
