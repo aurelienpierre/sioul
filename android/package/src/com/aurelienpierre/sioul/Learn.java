@@ -9,6 +9,7 @@ import android.content.IntentFilter;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
+import android.net.TrafficStats;
 import android.os.BatteryManager;
 import android.os.PowerManager;
 import android.util.Log;
@@ -31,6 +32,10 @@ import org.json.JSONObject;
  * partial wake lock of its own, {@code sioul:learn}, released when it ends,
  * and by Android after {@link #LONGEST} at most, beyond the guard's 30
  * minutes and the download).</li>
+ * <li>{@code learn-net}: this app's bytes received and sent over every
+ * network since the phone started ({rx, tx}, Android's own count for the app,
+ * both its processes), for each background step's account of its network
+ * ({@code steps::net_line}); {} when Android does not count.</li>
  * </ul>
  */
 final class Learn
@@ -53,6 +58,8 @@ final class Learn
         case "learn-awake":
             awake(context, asked.optBoolean("on", false));
             return "true";
+        case "learn-net":
+            return netBytes().toString();
         default:
             return null;
         }
@@ -100,6 +107,20 @@ final class Learn
             Log.w(TAG, "Learn: network: " + e);
             return null;
         }
+    }
+
+    /** {rx, tx}: this app's bytes over every network since the phone started; {} when not counted. */
+    static JSONObject netBytes() throws JSONException
+    {
+        JSONObject out = new JSONObject();
+        int uid = android.os.Process.myUid();
+        long rx = TrafficStats.getUidRxBytes(uid);
+        long tx = TrafficStats.getUidTxBytes(uid);
+        if (rx != TrafficStats.UNSUPPORTED && tx != TrafficStats.UNSUPPORTED) {
+            out.put("rx", rx);
+            out.put("tx", tx);
+        }
+        return out;
     }
 
     /** The phone kept awake while a training runs, or let sleep. */

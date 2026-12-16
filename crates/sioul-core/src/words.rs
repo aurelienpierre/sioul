@@ -579,6 +579,16 @@ pub struct CaptureWords {
     pub unit_days: Vec<String>,
     pub unit_weeks: Vec<String>,
     pub ordinals: Vec<String>,
+    /// How it comes back (TODO 15y): "every" before a number and a unit
+    /// ("tous les 14 jours", "every 2 weeks": a delay since the last time) or
+    /// a day's name ("chaque mardi", "every tuesday": fixed dates).
+    pub every: Vec<String>,
+    /// Months and years, after "every" and a number.
+    pub unit_months: Vec<String>,
+    pub unit_years: Vec<String>,
+    /// A day of the month: what comes before its number ("le", "the") and after it ("du mois", "of the month").
+    pub day_of: Vec<String>,
+    pub of_the_month: Vec<String>,
 }
 
 /// The spam filter's tokenizer (`spam::tokenize`). A table keeps the words it

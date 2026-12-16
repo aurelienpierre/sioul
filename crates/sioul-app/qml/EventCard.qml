@@ -334,6 +334,14 @@ CardFrame {
     stateLine: card.there && (card.event.before > 0 || card.event.after > 0) ? card.sioul.textArgs("agenda-kept", JSON.stringify({ before: card.event.before, after: card.event.after })) : ""
     editable: card.there && !card.event.read_only
     why: card.there ? card.event.why || "" : ""
+    // The light cards (15 December 2026): its title fixed, its own actions at the top, the
+    // links toolbar at the bottom. Delete there; never a meeting someone else organizes, whose
+    // server would cancel or decline it for them.
+    light: true
+    toolSource: card.source
+    deletable: card.there && !card.event.read_only && (card.event.with_others !== true || card.event.organized === true)
+    deleteWhy: card.there ? (card.event.why || "") : ""
+    onDeleteAsked: card.askDelete()
     onEditAsked: card.edit()
 
     // Not on its server yet (docs/client.md, "What did not reach its server"): one calm
@@ -805,7 +813,8 @@ CardFrame {
     // waiting for an account, with the way to Accounts; not known to have left, with "Send it
     // again"; about to leave; guests its server gave no sign for, with "Send it by mail"; or
     // made before Sioul sent invitations itself, with "Send the invitation now".
-    ColumnLayout {
+    // Made only while it has something to say: an event's card keeps its objects few.
+    Loader {
         id: invitation
 
         property var shown: ({ line: "", act: "" })
@@ -814,42 +823,49 @@ CardFrame {
             invitation.shown = card.there && card.event.organized === true ? JSON.parse(card.sioul.invitationLine(card.event.key) || "{}") : ({ line: "", act: "" })
         }
 
-        visible: (invitation.shown.line || "") !== ""
+        active: (invitation.shown.line || "") !== ""
+        visible: active
         Layout.fillWidth: true
-        spacing: 4
 
-        CopyText {
-            objectName: "eventCardInviteLine"
-            sioul: card.sioul
-            theme: card.theme
-            activeFocusOnTab: false
-            copyButton: false
-            Layout.fillWidth: true
-            text: invitation.shown.line || ""
-            wrapMode: TextEdit.Wrap
-            color: card.theme.text
-            font.pixelSize: 13
-        }
-        Button {
-            objectName: "eventCardInviteAct"
-            // Each act's button: Open Accounts, Send the invitation now, Send it by mail, Send it again.
-            readonly property var words: ({ "accounts": "invite-waiting-open", "send-now": "invite-send-now", "send-by-mail": "invite-send-by-mail", "send-again": "invite-send-again" })
+        sourceComponent: Component {
+            ColumnLayout {
+                spacing: 4
 
-            visible: (invitation.shown.act || "") !== ""
-            text: card.sioul.text(words[invitation.shown.act] || "invite-send-now")
-            onClicked: {
-                if (invitation.shown.act === "accounts") {
-                    card.window.openAccounts()
-                    return
+                CopyText {
+                    objectName: "eventCardInviteLine"
+                    sioul: card.sioul
+                    theme: card.theme
+                    activeFocusOnTab: false
+                    copyButton: false
+                    Layout.fillWidth: true
+                    text: invitation.shown.line || ""
+                    wrapMode: TextEdit.Wrap
+                    color: card.theme.text
+                    font.pixelSize: 13
                 }
-                card.said(card.sioul.invitationAct(card.event.key, invitation.shown.act))
-                invitation.read()
+                Button {
+                    objectName: "eventCardInviteAct"
+                    // Each act's button: Open Accounts, Send the invitation now, Send it by mail, Send it again.
+                    readonly property var words: ({ "accounts": "invite-waiting-open", "send-now": "invite-send-now", "send-by-mail": "invite-send-by-mail", "send-again": "invite-send-again" })
+
+                    visible: (invitation.shown.act || "") !== ""
+                    text: card.sioul.text(words[invitation.shown.act] || "invite-send-now")
+                    onClicked: {
+                        if (invitation.shown.act === "accounts") {
+                            card.window.openAccounts()
+                            return
+                        }
+                        card.said(card.sioul.invitationAct(card.event.key, invitation.shown.act))
+                        invitation.read()
+                    }
+                }
             }
         }
     }
     // What prepares it: its task, with its steps and list (opened by a tap); else steps to
     // add, or a task made from it to use as its steps (docs/tasks.md, "An appointment and its steps").
-    ColumnLayout {
+    // Made only while it has something to say: an event's card keeps its objects few.
+    Loader {
         id: pairing
 
         // {task, adoptable, can}, read again when the event or the tasks change.
@@ -859,50 +875,56 @@ CardFrame {
             pairing.shown = card.there && !card.isTask ? JSON.parse(card.sioul.eventPairing(card.event.key) || "null") : null
         }
 
-        visible: pairing.shown !== null
+        active: pairing.shown !== null
+        visible: active
         Layout.fillWidth: true
-        spacing: 4
 
-        Label {
-            objectName: "agendaPairing"
-            visible: !!pairing.shown && !!pairing.shown.task
-            Layout.fillWidth: true
-            text: pairing.shown && pairing.shown.task ? card.sioul.textWith("pair-prepared-by", "title", pairing.shown.task.title) + (pairing.shown.task.next ? "  ·  " + pairing.shown.task.next : "") : ""
-            textFormat: Text.PlainText
-            wrapMode: Text.Wrap
-            color: card.theme.text
+        sourceComponent: Component {
+            ColumnLayout {
+                spacing: 4
 
-            TapHandler {
-                onTapped: card.host.follow({ kind: "task", owner: pairing.shown.task.uid, title: pairing.shown.task.title })
-            }
-        }
-        Button {
-            objectName: "agendaAddSteps"
-            visible: !!pairing.shown && pairing.shown.can
-            flat: true
-            text: "+  " + card.sioul.text("pair-add-steps")
-            onClicked: {
-                // A repeating event: for this time of it (`pairs::new_for`).
-                const answer = JSON.parse(card.sioul.stepsForEvent(card.event.key, part.shown ? part.shown.rid || "" : "") || "{}")
-                if (answer.error)
-                    card.sioul.status = answer.error
-                else
-                    card.host.follow({ kind: "task", owner: answer.uid })
-            }
-        }
-        Repeater {
-            model: pairing.shown ? pairing.shown.adoptable : []
+                Label {
+                    objectName: "agendaPairing"
+                    visible: !!pairing.shown && !!pairing.shown.task
+                    Layout.fillWidth: true
+                    text: pairing.shown && pairing.shown.task ? card.sioul.textWith("pair-prepared-by", "title", pairing.shown.task.title) + (pairing.shown.task.next ? "  ·  " + pairing.shown.task.next : "") : ""
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
+                    color: card.theme.text
 
-            delegate: Button {
-                id: adopt
+                    TapHandler {
+                        onTapped: card.host.follow({ kind: "task", owner: pairing.shown.task.uid, title: pairing.shown.task.title })
+                    }
+                }
+                Button {
+                    objectName: "agendaAddSteps"
+                    visible: !!pairing.shown && pairing.shown.can
+                    flat: true
+                    text: "+  " + card.sioul.text("pair-add-steps")
+                    onClicked: {
+                        // A repeating event: for this time of it (`pairs::new_for`).
+                        const answer = JSON.parse(card.sioul.stepsForEvent(card.event.key, part.shown ? part.shown.rid || "" : "") || "{}")
+                        if (answer.error)
+                            card.sioul.status = answer.error
+                        else
+                            card.host.follow({ kind: "task", owner: answer.uid })
+                    }
+                }
+                Repeater {
+                    model: pairing.shown ? pairing.shown.adoptable : []
 
-                required property var modelData
+                    delegate: Button {
+                        id: adopt
 
-                flat: true
-                text: card.theme.plain(card.sioul.textWith("pair-adopt", "title", adopt.modelData.title))
-                onClicked: {
-                    card.said(card.sioul.attachToEvent(adopt.modelData.uid, card.event.key, part.shown ? part.shown.rid || "" : ""))
-                    pairing.read()
+                        required property var modelData
+
+                        flat: true
+                        text: card.theme.plain(card.sioul.textWith("pair-adopt", "title", adopt.modelData.title))
+                        onClicked: {
+                            card.said(card.sioul.attachToEvent(adopt.modelData.uid, card.event.key, part.shown ? part.shown.rid || "" : ""))
+                            pairing.read()
+                        }
+                    }
                 }
             }
         }
@@ -1334,34 +1356,24 @@ CardFrame {
             onClicked: part.addLeg()
         }
     }
-    // What it is tied to, and what can be made from it.
+    // What it is tied to: its first three, then "and 2 others", which opens the chain of
+    // ties; Add, Link to… and Links are the toolbar at the card's bottom.
     RelatedList {
+        id: eventTies
+
         visible: card.source !== null
         Layout.fillWidth: true
         Layout.topMargin: 8
         sioul: card.sioul
         theme: card.theme
-        title: card.sioul.text("related-title")
         uri: card.source ? card.source.uri : ""
+        atMost: 3
+        moreOnlyWhenCut: true
+        moreWord: card.sioul.textCounted("task-links-more", Math.max(0, eventTies.items.length - 3))
         onOpenThing: item => card.window.openThing(item, true)
-    }
-    ThingActions {
-        visible: card.source !== null
-        sioul: card.sioul
-        theme: card.theme
-        window: card.window
-        source: card.source
     }
 
     actions: [
-        // Never a meeting someone else organizes: its server would cancel or decline it for them.
-        Button {
-            objectName: "eventCardDelete"
-            visible: card.there && !card.event.read_only && (card.event.with_others !== true || card.event.organized === true)
-            flat: true
-            text: card.sioul.text("ui-delete")
-            onClicked: card.askDelete()
-        },
         // Which it is, a task or an appointment, is yours to say.
         Button {
             objectName: "agenda-change-kind"

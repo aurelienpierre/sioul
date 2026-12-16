@@ -32,7 +32,7 @@ pub(crate) enum TasksCommand {
     Now,
     /// Every open task, a bigger task followed by its steps, in the plan's order.
     List {
-        /// "project" (default), "list", or "deadline" (only the tasks with a date asked, the nearest first); "case", the word before, reads as "project".
+        /// "project" (default), "list", or "deadline" (only the tasks with a date asked, the oldest first, the dates passed then those coming up); "case", the word before, reads as "project".
         #[arg(long, default_value = "project")]
         by: String,
         /// Also the tasks done in the last two weeks.
@@ -142,8 +142,12 @@ pub(crate) enum TasksCommand {
     Done { task: String },
     /// Marks a task started.
     Start { task: String },
-    /// Puts a task off until tomorrow.
+    /// Puts a task back until after the day's other steps: offered again later today.
     NotNow { task: String },
+    /// Puts a task, and the tasks tied to it, off until tomorrow (refused for a task that is not negotiable).
+    NotToday { task: String },
+    /// Offers a task put off or put back again now: the way back of not-now and not-today.
+    Again { task: String },
     /// How today is: clear, haze or fog.
     Weather { weather: String },
     /// The task lists.
@@ -257,7 +261,7 @@ impl Desk {
         let date = sioul_core::zone::now().date();
         let today = Today::load(&Today::default_path(), date);
         let sessions = timelog::sessions();
-        let spent = timelog::spent(&sessions, 0, i64::MAX);
+        let spent = timelog::spent_now(&sessions, &loaded.tasks);
         let stopped = sessions.iter().filter(|x| !x.note.is_empty()).map(|x| (x.task.clone(), x.note.clone())).collect();
         let overrides = sioul_core::quiet::Overrides::load(&sioul_core::quiet::Overrides::default_path());
         let now = sioul_core::zone::now();
@@ -273,6 +277,8 @@ impl Desk {
         settings.appointments = Some(sioul_core::pairs::appointments_here(&loaded.events, now.time_zone()));
         // As the window plans: today's order as first planned, in a steady plan (docs/tasks.md).
         settings.kept = today.kept_for(&s.config.planning);
+        // As the window plans: "Not now" after the day's other steps.
+        settings.later = today.later.clone();
         let plan = plan::plan(&loaded.tasks, date, &settings, &spent, &today.aside);
         let filter = Filter { quiet: situation.quiet_tasks(), ..Filter::default() };
         let outings = sioul_core::pairs::outings(&loaded.events);
@@ -333,7 +339,9 @@ pub(crate) fn run(s: &Session, command: TasksCommand) -> Result<(), String> {
         TasksCommand::Attach { task, event, on, no_sync } => attach(s, &task, &event, on.as_deref(), no_sync),
         TasksCommand::Done { task } => set_status(s, &task, Status::Completed),
         TasksCommand::Start { task } => set_status(s, &task, Status::InProcess),
-        TasksCommand::NotNow { task } => not_now(s, &task),
+        TasksCommand::NotNow { task } => put_off(s, &task, "later"),
+        TasksCommand::NotToday { task } => put_off(s, &task, "tomorrow"),
+        TasksCommand::Again { task } => put_off(s, &task, "now"),
         TasksCommand::Weather { weather } => set_weather(s, &weather),
         TasksCommand::Lists => lists(s),
         TasksCommand::NewList { account, name, color, events } => new_list(s, &account, &name, color.as_deref(), events),
@@ -695,6 +703,20 @@ pub(crate) fn supplies_after(s: &Session, before: &Task, text: &str, finished: b
     }
 }
 
+/// After a turn of `was` ended, `text` its file now: the turn kept, its steps open again (TODO 15f, 15r).
+pub(crate) fn next_turn(all: &[tasks::Task], was: &tasks::Task, text: &str) -> Result<(), String> {
+    let zone = sioul_core::zone::current();
+    if was.repeat.is_empty() {
+        return Ok(());
+    }
+    sioul_core::turns::keep(was, text, &zone)?;
+    let Some(now_task) = tasks::task_of_text(text, &zone).filter(|t| t.status.is_open()) else { return Ok(()) };
+    for (path, reopened) in sioul_core::turns::steps_reopened(all, &tasks::Task { key: was.key.clone(), ..now_task }, &zone, &sioul_core::zone::now()) {
+        vdir::write_item(&path, &reopened)?;
+    }
+    Ok(())
+}
+
 fn set_status(s: &Session, wanted: &str, status: Status) -> Result<(), String> {
     let desk = Desk::read(s);
     let task = desk.find(s, wanted)?;
@@ -704,6 +726,10 @@ fn set_status(s: &Session, wanted: &str, status: Status) -> Result<(), String> {
     let current = crate::files::read_to_string(&task.key).map_err(|e| format!("{}: {e}", task.key))?;
     let text = tasks::set_status(&current, status, &sioul_core::zone::current(), &sioul_core::zone::now())?;
     vdir::write_item(Path::new(&task.key), &text)?;
+    // A turn of a task that comes back ended: kept in the record, its steps open again (TODO 15f, 15r).
+    if status == Status::Completed {
+        next_turn(&desk.loaded.tasks, task, &text)?;
+    }
     // Its supplies follow at once (docs/supplies.md); what it used said with the done line.
     let used = supplies_after(s, task, &text, status == Status::Completed && task.status != Status::Completed);
     let used = if used.is_empty() { used } else { format!(" {}", one_line(&used)) };
@@ -735,11 +761,36 @@ fn set_status(s: &Session, wanted: &str, status: Status) -> Result<(), String> {
     write_task(s, task, &text)
 }
 
-fn not_now(s: &Session, wanted: &str) -> Result<(), String> {
+/// "Not now" (`until` "later"): back after the day's other steps; "Not today"
+/// ("tomorrow"): off until tomorrow, its stream with it, refused for a task that is
+/// not negotiable; "now": offered again now (docs/tasks.md, principle 3). A bigger
+/// task's open steps with it.
+fn put_off(s: &Session, wanted: &str, until: &str) -> Result<(), String> {
     let desk = Desk::read(s);
-    let uid = desk.find(s, wanted)?.uid.clone();
+    let task = desk.find(s, wanted)?;
+    if until == "tomorrow" && task.non_negotiable {
+        return Err(s.tr.text("task-not-today-firm", None));
+    }
+    let uid = task.uid.clone();
+    // A turn of a task that comes back is skipped when its next turn comes by tomorrow anyway
+    // (`turns::not_today`, TODO 15m), as the window does it.
+    if until == "tomorrow" && sioul_core::turns::not_today(task, sioul_core::zone::now().date()) == sioul_core::turns::NotToday::SkipTurn {
+        let current = crate::files::read_to_string(&task.key).map_err(|e| format!("{}: {e}", task.key))?;
+        let text = tasks::skip_turn(&current, &sioul_core::zone::current(), &sioul_core::zone::now())?;
+        vdir::write_item(Path::new(&task.key), &text)?;
+        next_turn(&desk.loaded.tasks, task, &text)?;
+        println!("{}", s.tr.text("task-turn-skipped", None));
+        return Ok(());
+    }
+    let all = sioul_core::today::with_open_steps(&desk.loaded.tasks, &uid);
     let mut today = desk.today;
-    today.aside.insert(uid);
+    for each in all {
+        match until {
+            "tomorrow" => today.put_off(&each),
+            "now" => today.bring_back(&each),
+            _ => today.put_back(&each),
+        }
+    }
     said_moved(s, today.save(&Today::default_path())?);
     Ok(())
 }
@@ -1418,7 +1469,7 @@ pub(crate) fn notes_command(s: &Session, query: &str, path: Option<&str>) -> Res
         if !note.tags.is_empty() {
             println!("  #{}", one_line(&note.tags.join(" #")));
         }
-        let loaded = Loaded { vault: Some(vault.clone()), ..Loaded::read(&s.config) };
+        let loaded = Loaded { vault: Some(vault.clone().into()), ..Loaded::read(&s.config) };
         for r in taskview::related_views(&s.tr, &loaded.world().related(&note.uri())) {
             println!("  {}: {}  <{}>", one_line(&r.how), one_line(&r.title), one_line(&r.uri));
         }
@@ -1457,11 +1508,11 @@ mod tests {
         use sioul_core::ties::{Open, Sources, TieIndex};
         let s = Session { config: sioul_core::config::Config::default(), config_path: PathBuf::new(), tr: sioul_core::i18n::Translator::new("en") };
         let rent = Task { uid: "rent".into(), title: "Pay the rent".into(), links: vec![Link { uri: "mid:rent@landlord.example".into(), label: String::new(), rel: "via".into() }], projects: vec!["flat".into()], ..Task::default() };
-        let iban = Task { uid: "iban".into(), title: "Find the IBAN".into(), relations: vec![tasks::Relation { kind: "PARENT".into(), uid: "rent".into(), gap: 0, months: 0 }], ..Task::default() };
+        let iban = Task { uid: "iban".into(), title: "Find the IBAN".into(), relations: vec![tasks::Relation { kind: "PARENT".into(), uid: "rent".into(), gap: 0, months: 0, ..Default::default() }], ..Task::default() };
         let mut mail = MailIndex::default();
         mail.insert("rent@landlord.example", MailRef { subject: "Rent for November".into(), address: "mina@landlord.example".into(), ..MailRef::default() });
         let flat = sioul_core::projects::Project { id: "flat".into(), title: "Flat".into(), ..Default::default() };
-        let loaded = Loaded { tasks: vec![rent, iban], mail, projects: vec![flat], ..Loaded::default() };
+        let loaded = Loaded { tasks: vec![rent, iban], mail: mail.into(), projects: vec![flat], ..Loaded::default() };
         let index = TieIndex::build(&loaded.world(), &Sources::default());
         let world = loaded.world_with(&index, &Open);
         let view = chain::walk(&world, &index, &Open, "mid:<rent@landlord.example>", &[], &Weights::computer(), &s.tr, 0);

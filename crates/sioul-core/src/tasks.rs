@@ -77,7 +77,7 @@ impl Status {
 }
 
 /// How a task is tied to another component (RELATED-TO, RFC 9253 §9.1).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 pub struct Relation {
     /// "PARENT" (when unsaid), "CHILD", "SIBLING", "DEPENDS-ON", "FINISHTOSTART", "NEXT"…
     pub kind: String,
@@ -88,12 +88,71 @@ pub struct Relation {
     /// "two months' silence is a refusal"); 0 otherwise. `gap` then holds
     /// what GAP says for a reader that knows no months (`MONTH_DAYS` a month).
     pub months: u32,
+    /// The wait's longest time, in minutes (`GAP_MAX`, TODO 15at.1); 0 when
+    /// unsaid: the wait can stretch, and nothing is lost.
+    #[serde(skip_serializing_if = "is_zero_minutes")]
+    pub most: i64,
+    /// What Sioul does when the wait ends (`GAP_END`).
+    #[serde(skip_serializing_if = "GapEnd::is_tell")]
+    pub end: GapEnd,
 }
 
 impl Relation {
     /// Its wait, as the plan and the reminders count it (`Gap`).
     pub fn wait(&self) -> Gap {
-        Gap { minutes: self.gap, months: self.months }
+        Gap { minutes: self.gap, months: self.months, most: self.most, end: self.end }
+    }
+}
+
+fn is_zero_minutes(n: &i64) -> bool {
+    *n == 0
+}
+
+/// Sioul's parameter beside GAP that gives a wait's longest time
+/// (`X-SIOUL-GAP-MAX=PT1H`, tasks-model/model.md §2.3): "at that time" for
+/// the oven, unsaid for laundry that can wait. A program that does not know
+/// it reads the least time alone; one that rewrites the line drops it.
+pub const GAP_MAX: &str = "X-SIOUL-GAP-MAX";
+
+/// Sioul's parameter beside GAP that says what happens when the wait ends
+/// (`X-SIOUL-GAP-END=RING`): `TELL` (unsaid: the same), `RING`, `QUIET`.
+pub const GAP_END: &str = "X-SIOUL-GAP-END";
+
+/// What Sioul does when a wait ends (« À la fin », TODO 15at.1): tell the
+/// person (« Me prévenir », the wait's reminder, as before), ring (« Sonner »,
+/// rung by the reminders' alarm path once 15at.7 brings it; told meanwhile),
+/// or say nothing (« Ne rien dire »: no reminder; the task is free all the same).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum GapEnd {
+    #[default]
+    Tell,
+    Ring,
+    Quiet,
+}
+
+impl GapEnd {
+    pub fn is_tell(&self) -> bool {
+        *self == GapEnd::Tell
+    }
+
+    /// As MCP and the form say it: "tell", "ring", "quiet".
+    pub fn word(self) -> &'static str {
+        match self {
+            GapEnd::Tell => "tell",
+            GapEnd::Ring => "ring",
+            GapEnd::Quiet => "quiet",
+        }
+    }
+
+    /// "tell", "ring", "quiet" (any case; the file's TELL, RING, QUIET); none for another word.
+    pub fn of_word(word: &str) -> Option<GapEnd> {
+        match word.trim().to_ascii_lowercase().as_str() {
+            "tell" | "" => Some(GapEnd::Tell),
+            "ring" => Some(GapEnd::Ring),
+            "quiet" => Some(GapEnd::Quiet),
+            _ => None,
+        }
     }
 }
 
@@ -121,6 +180,13 @@ pub struct Gap {
     /// Calendar months; 0 for a wait in minutes.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub months: u32,
+    /// Its longest time in minutes (`GAP_MAX`); 0 unsaid. Only longer than
+    /// the least (`minutes`) counts: a longest time shorter is no time.
+    #[serde(default, skip_serializing_if = "is_zero_minutes")]
+    pub most: i64,
+    /// What happens when it ends (`GAP_END`).
+    #[serde(default, skip_serializing_if = "GapEnd::is_tell")]
+    pub end: GapEnd,
 }
 
 fn is_zero(n: &u32) -> bool {
@@ -130,19 +196,46 @@ fn is_zero(n: &u32) -> bool {
 impl Gap {
     /// A wait of `minutes`.
     pub fn minutes(minutes: i64) -> Gap {
-        Gap { minutes, months: 0 }
+        Gap { minutes, ..Gap::default() }
     }
 
     /// A wait of `months` calendar months (`MOST_GAP_MONTHS` at most), GAP
     /// saying `MONTH_DAYS` days of each.
     pub fn months(months: u32) -> Gap {
         let months = months.min(MOST_GAP_MONTHS);
-        Gap { minutes: i64::from(months) * MONTH_DAYS * 1440, months }
+        Gap { minutes: i64::from(months) * MONTH_DAYS * 1440, months, ..Gap::default() }
     }
 
     /// No wait.
     pub fn is_none(self) -> bool {
         self.months == 0 && self.minutes == 0
+    }
+
+    /// The same wait with its longest time (minutes; 0 unsaid) and what
+    /// happens at its end (TODO 15at.1).
+    pub fn bounded(self, most: i64, end: GapEnd) -> Gap {
+        Gap { most: most.max(0), end, ..self }
+    }
+
+    /// Its longest time when one is said and longer than the least (in
+    /// minutes, months as GAP says them); none otherwise.
+    pub fn at_most(self) -> Option<i64> {
+        Some(self.most).filter(|m| *m > 0 && *m > self.minutes.max(0))
+    }
+
+    /// Whether the wait says anything beyond "after the other": a least
+    /// time, a longest, or an end other than telling. Such a wait is written
+    /// in the task waited for (`set_gap`), a bare one as DEPENDS-ON.
+    pub fn says_more(self) -> bool {
+        self.minutes > 0 || self.at_most().is_some() || self.end != GapEnd::Tell
+    }
+
+    /// Whether the wait is counted to the minute (TODO 15ad): minutes that
+    /// make no whole day ("1 h 30", "26 h"), so that what waits is free at
+    /// that hour. A wait of whole days or months is counted in days: free
+    /// from the first hour of its last day, as before (`after`).
+    pub fn to_the_minute(self) -> bool {
+        self.months == 0 && self.minutes > 0 && self.minutes % 1440 != 0
     }
 
     /// The day the wait after `done` ends: its months on the calendar, else
@@ -459,6 +552,186 @@ fn kind_of_concept(value: &str) -> Option<String> {
     is_kind_id(kind).then(|| kind.to_string())
 }
 
+/// How a task that comes back counts its next turn (`X-SIOUL-RHYTHM`, TODO
+/// 15y; tasks-model/model.md §2.1): on fixed dates, from the day the series
+/// was made for (unsaid: the form every other program reads), or a delay
+/// from the day the last turn ended, early or late.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Rhythm {
+    #[default]
+    Fixed,
+    SinceDone,
+}
+
+impl Rhythm {
+    /// Its word in MCP and in the file (lower case there is read too).
+    pub fn word(self) -> &'static str {
+        match self {
+            Rhythm::Fixed => "fixed",
+            Rhythm::SinceDone => "since-done",
+        }
+    }
+
+    /// From its word ("since-done", "SINCE-DONE"); anything else is fixed.
+    pub fn parse(word: &str) -> Rhythm {
+        if word.trim().eq_ignore_ascii_case("since-done") { Rhythm::SinceDone } else { Rhythm::Fixed }
+    }
+}
+
+/// The rhythm's line (`Rhythm`): `X-SIOUL-RHYTHM:SINCE-DONE`; absent for fixed dates.
+pub const RHYTHM: &str = "X-SIOUL-RHYTHM";
+
+/// The day a series on fixed dates was made for (`X-SIOUL-SERIES-DAY:20260131`,
+/// TODO 15q): each turn is counted from it, clamped to its month, so that the
+/// 31st comes back on the 31st after a short month, and 29 February in a leap
+/// year. Written when the first turn ends; taken away when the dates or the
+/// repeat are edited, so that the series starts again from the day then given.
+pub const SERIES_DAY: &str = "X-SIOUL-SERIES-DAY";
+
+/// The trace of a task's last turn (TODO 15f): how it ended, the day it was
+/// for, and when: `X-SIOUL-TURN-ENDED;X-SIOUL-HOW=DONE;X-SIOUL-DAY=20260302:20260302T080000Z`.
+/// One line, replaced at each turn; the turns before it are kept by `turns`.
+pub const TURN_ENDED: &str = "X-SIOUL-TURN-ENDED";
+
+/// How a turn ended.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum TurnEnd {
+    /// Done: its next turn came.
+    Done,
+    /// Skipped: its next turn came, nothing done, nothing counted.
+    Skipped,
+}
+
+impl TurnEnd {
+    /// Its word in the file.
+    pub fn word(self) -> &'static str {
+        match self {
+            TurnEnd::Done => "DONE",
+            TurnEnd::Skipped => "SKIPPED",
+        }
+    }
+}
+
+/// The last turn of a task that comes back, as its file says it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Turn {
+    pub how: TurnEnd,
+    /// When it ended, Unix seconds.
+    pub at: i64,
+    /// The day that turn was for (its date asked, else its start); None when it had none.
+    pub day: Option<Date>,
+}
+
+/// A turn's line, from its parts.
+pub fn turn_line(turn: &Turn) -> String {
+    let day = turn.day.map(|d| format!(";X-SIOUL-DAY={}", d.strftime("%Y%m%d"))).unwrap_or_default();
+    let at = jiff::Timestamp::from_second(turn.at).map(|t| t.strftime("%Y%m%dT%H%M%SZ").to_string()).unwrap_or_default();
+    format!("{TURN_ENDED};X-SIOUL-HOW={}{day}:{at}", turn.how.word())
+}
+
+/// A turn's line read back; None when it does not read.
+fn turn_of(line: &str) -> Option<Turn> {
+    let how = match lines::param(line, "X-SIOUL-HOW")?.trim().to_ascii_uppercase().as_str() {
+        "DONE" => TurnEnd::Done,
+        "SKIPPED" => TurnEnd::Skipped,
+        _ => return None,
+    };
+    let at = jiff::civil::DateTime::strptime("%Y%m%dT%H%M%SZ", lines::value(line).trim()).ok()?.to_zoned(TimeZone::UTC).ok()?.timestamp().as_second();
+    let day = lines::param(line, "X-SIOUL-DAY").and_then(|d| Date::strptime("%Y%m%d", d.trim()).ok());
+    Some(Turn { how, at, day })
+}
+
+/// "FREQ=DAILY;INTERVAL=3" → 3; 1 when unsaid or unreadable.
+fn interval_of(rule: &str) -> u32 {
+    rule.split(';').find_map(|p| p.trim().to_ascii_uppercase().strip_prefix("INTERVAL=").and_then(|n| n.parse::<u32>().ok())).unwrap_or(1).max(1)
+}
+
+/// What a tight day does to a turn of a task that comes back (`X-SIOUL-TIGHT`,
+/// TODO 15g; tasks-model/model.md §3.2): it waits for a day with room, or it
+/// is skipped. Unsaid, it waits, as every task did before.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Tight {
+    #[default]
+    Unsaid,
+    Waits,
+    Skips,
+}
+
+impl Tight {
+    pub fn word(self) -> &'static str {
+        match self {
+            Tight::Unsaid => "",
+            Tight::Waits => "waits",
+            Tight::Skips => "skips",
+        }
+    }
+
+    pub fn parse(word: &str) -> Tight {
+        match word.trim().to_ascii_lowercase().as_str() {
+            "waits" => Tight::Waits,
+            "skips" => Tight::Skips,
+            _ => Tight::Unsaid,
+        }
+    }
+}
+
+/// The tight day's line (`Tight`).
+pub const TIGHT: &str = "X-SIOUL-TIGHT";
+
+/// Self-care or chore (TODO 15g): said by the person, never assumed. For a task
+/// done once it is the task's (`X-SIOUL-MEANING:CARE`); for a task that
+/// comes back it is one turn's, dated (`X-SIOUL-MEANING;X-SIOUL-ON=20261215:CARE`),
+/// and the next turn starts with nothing said.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Meaning {
+    #[default]
+    Unsaid,
+    Care,
+    Chore,
+}
+
+impl Meaning {
+    pub fn word(self) -> &'static str {
+        match self {
+            Meaning::Unsaid => "",
+            Meaning::Care => "care",
+            Meaning::Chore => "chore",
+        }
+    }
+
+    pub fn parse(word: &str) -> Meaning {
+        match word.trim().to_ascii_lowercase().as_str() {
+            "care" | "self-care" => Meaning::Care,
+            "chore" => Meaning::Chore,
+            _ => Meaning::Unsaid,
+        }
+    }
+}
+
+/// The meaning's line (`Meaning`).
+pub const MEANING: &str = "X-SIOUL-MEANING";
+
+/// The long version's length, in minutes (`X-SIOUL-ESTIMATE-LONG:PT45M`, TODO 15g);
+/// the short one is `ESTIMATED-DURATION`.
+pub const ESTIMATE_LONG: &str = "X-SIOUL-ESTIMATE-LONG";
+
+/// The version chosen for one turn (`X-SIOUL-LENGTH;X-SIOUL-ON=20261215:LONG`, TODO 15g).
+pub const LENGTH: &str = "X-SIOUL-LENGTH";
+
+/// A day a task is free for (`X-SIOUL-OPTIONAL-ON:20260302`, TODO 15m): what
+/// waited for its turn skipped its own, so it is still offered and never
+/// laid that day; nothing else changes.
+pub const OPTIONAL_ON: &str = "X-SIOUL-OPTIONAL-ON";
+
+/// The day a dated line is for (`X-SIOUL-ON=20261215`).
+fn on_day(line: &str) -> Option<Date> {
+    lines::param(line, "X-SIOUL-ON").and_then(|d| Date::strptime("%Y%m%d", d.trim()).ok())
+}
+
 /// One task, as read from its file.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 pub struct Task {
@@ -532,6 +805,26 @@ pub struct Task {
     pub projects: Vec<String>,
     /// "daily", "weekly", "monthly", "yearly" when it comes back; "" otherwise.
     pub repeat: String,
+    /// Every so many of that unit (`INTERVAL`); 1 when unsaid, 0 for a task that does not come back.
+    pub every: u32,
+    /// How its next turn is counted (`RHYTHM`).
+    pub rhythm: Rhythm,
+    /// The day its series on fixed dates was made for (`SERIES_DAY`), once written.
+    pub series_day: Option<Date>,
+    /// Its last turn, once one ended (`TURN_ENDED`).
+    pub turn: Option<Turn>,
+    /// What a tight day does to its turn (`TIGHT`).
+    pub tight: Tight,
+    /// Self-care or chore, for a task done once (`MEANING`, undated).
+    pub meaning: Meaning,
+    /// Self-care or chore said for one turn: its day and its word (`MEANING` dated).
+    pub meaning_on: Option<(Date, Meaning)>,
+    /// The long version's length, minutes; 0 when unsaid (`ESTIMATE_LONG`).
+    pub estimate_long: u32,
+    /// The version chosen for one turn: its day, and true for the long one (`LENGTH`).
+    pub long_on: Option<(Date, bool)>,
+    /// The day it is free for (`OPTIONAL_ON`).
+    pub optional_on: Option<Date>,
     /// When it was made (CREATED, else DTSTAMP), in Unix seconds: the order among equals.
     pub created: i64,
     /// When it was last changed (LAST-MODIFIED, else DTSTAMP), in Unix seconds; 0 when unsaid.
@@ -582,6 +875,12 @@ pub struct Task {
     /// (`taskview::Others`); kept, synced, changed and done as any task.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub for_others: bool,
+    /// Not the person's (`mark_yours`): assigned to others alone
+    /// (`for_others`), or assigned to nobody in a list someone else shares
+    /// with the person. Out of the plan and of the task views unless the
+    /// person filter asks for everyone or names someone (`taskview::Filter`).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub not_yours: bool,
     /// The supplies it plans to use (`supplies::PLANNED`), each once.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub supplies: Vec<crate::supplies::Use>,
@@ -944,7 +1243,10 @@ pub fn relation_of(line: &str) -> Relation {
     let gap = lines::param(line, "GAP").and_then(|g| minutes_of(&g)).unwrap_or(0);
     // Months only beside a GAP that waits: a parameter alone, or a lead, is no wait in months.
     let months = lines::param(line, GAP_MONTHS).and_then(|m| m.trim().parse::<u32>().ok()).filter(|m| *m > 0 && gap > 0).map_or(0, |m| m.min(MOST_GAP_MONTHS));
-    Relation { kind, uid: lines::value(line).trim().to_string(), gap, months }
+    // Its longest time only beside a wait that is no lead, and longer than its least; what ends it, any word known.
+    let most = lines::param(line, GAP_MAX).and_then(|g| minutes_of(&g)).filter(|m| *m > 0 && *m > gap && gap >= 0).unwrap_or(0);
+    let end = lines::param(line, GAP_END).and_then(|e| GapEnd::of_word(&e)).unwrap_or_default();
+    Relation { kind, uid: lines::value(line).trim().to_string(), gap, months, most, end }
 }
 
 /// A LINK line, read.
@@ -1057,7 +1359,21 @@ pub fn task_of_text(text: &str, zone: &TimeZone) -> Option<Task> {
                     task.projects.push(project);
                 }
             }
-            "RRULE" => task.repeat = repeat_of(value),
+            "RRULE" => {
+                task.repeat = repeat_of(value);
+                task.every = if task.repeat.is_empty() { 0 } else { interval_of(value) };
+            }
+            RHYTHM => task.rhythm = Rhythm::parse(value),
+            SERIES_DAY => task.series_day = Date::strptime("%Y%m%d", value.trim()).ok(),
+            TURN_ENDED => task.turn = turn_of(line),
+            TIGHT => task.tight = Tight::parse(value),
+            MEANING => match on_day(line) {
+                Some(day) => task.meaning_on = Some((day, Meaning::parse(value))),
+                None => task.meaning = Meaning::parse(value),
+            },
+            ESTIMATE_LONG => task.estimate_long = minutes_of(value).map_or(0, |m| u32::try_from(m.max(0)).unwrap_or(u32::MAX)),
+            LENGTH => task.long_on = on_day(line).map(|day| (day, value.trim().eq_ignore_ascii_case("LONG"))),
+            OPTIONAL_ON => task.optional_on = Date::strptime("%Y%m%d", value.trim()).ok(),
             "CREATED" => task.created = zoned(line, zone).map_or(0, |z| z.timestamp().as_second()),
             "LAST-MODIFIED" => task.modified = zoned(line, zone).map_or(0, |z| z.timestamp().as_second()),
             crate::pairs::UNTIED => task.untied.push(value.trim().to_string()),
@@ -1208,6 +1524,21 @@ pub struct TaskEdit {
     /// "", "daily", "weekly", "monthly", "yearly".
     #[serde(default)]
     pub repeat: String,
+    /// Every so many of `repeat`'s unit; 0 or 1, every one (TODO 15y).
+    #[serde(default)]
+    pub every: u32,
+    /// How its next turn is counted (TODO 15y).
+    #[serde(default)]
+    pub rhythm: Rhythm,
+    /// What a tight day does to its turn (TODO 15g).
+    #[serde(default)]
+    pub tight: Tight,
+    /// Self-care or chore, for a task done once (TODO 15g); a turn's is said by `set_meaning_on`.
+    #[serde(default)]
+    pub meaning: Meaning,
+    /// The long version's length, minutes; 0 for none (TODO 15g).
+    #[serde(default)]
+    pub estimate_long: u32,
     /// The gaps the form gave its waits, in minutes, by the UID waited for
     /// ("the answer comes within two weeks"): such a wait goes in the task
     /// waited for, as FINISHTOSTART with its GAP (`set_gap`, written by the
@@ -1220,6 +1551,15 @@ pub struct TaskEdit {
     /// (`Gap::months`), never read back from a task either.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub wait_months: BTreeMap<String, u32>,
+    /// The longest time the form gave a wait, in minutes, by the UID waited
+    /// for (« Au plus », TODO 15at.1): written beside its gap
+    /// (`GAP_MAX`), never read back from a task either.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub wait_at_most: BTreeMap<String, i64>,
+    /// What happens when a wait ends, by the UID waited for (« À la fin »:
+    /// "tell", unsaid, "ring", "quiet"; `GAP_END`), never read back either.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub wait_at_end: BTreeMap<String, GapEnd>,
     /// A new step's place among its bigger task's steps (`next_in_sequence`),
     /// written by `new_task` alone; a task's place changes by `set_sequence`.
     /// Never read from a task, never given to the window.
@@ -1257,6 +1597,8 @@ impl TaskEdit {
         let mut merged: TaskEdit = serde_json::from_value(now).unwrap_or_else(|_| edit.clone());
         merged.wait_gaps = edit.wait_gaps.clone();
         merged.wait_months = edit.wait_months.clone();
+        merged.wait_at_most = edit.wait_at_most.clone();
+        merged.wait_at_end = edit.wait_at_end.clone();
         merged.sort_order = edit.sort_order;
         merged
     }
@@ -1267,18 +1609,27 @@ impl TaskEdit {
         self.wait_of(uid).minutes.max(0)
     }
 
-    /// The wait the form gave for `uid`: in months when it said months, else in minutes.
+    /// The wait the form gave for `uid`: in months when it said months, else
+    /// in minutes; with its longest time and its end when it gave them.
     pub fn wait_of(&self, uid: &str) -> Gap {
-        match self.wait_months.get(uid).copied().filter(|m| *m > 0) {
+        let least = match self.wait_months.get(uid).copied().filter(|m| *m > 0) {
             Some(months) => Gap::months(months),
             None => Gap::minutes(self.wait_gaps.get(uid).copied().unwrap_or(0).max(0)),
-        }
+        };
+        least.bounded(self.wait_at_most.get(uid).copied().unwrap_or(0), self.wait_at_end.get(uid).copied().unwrap_or_default())
+    }
+
+    /// Whether the wait for `uid` is written in the task waited for (it says
+    /// a gap, a longest time or an end, `Gap::says_more`), never as a
+    /// DEPENDS-ON here.
+    pub fn waits_in_other(&self, uid: &str) -> bool {
+        self.wait_of(uid).says_more()
     }
 
     /// The waits with a gap, (UID waited for, its wait): what the window
     /// writes in those tasks once this one is written.
     pub fn gapped_waits(&self) -> Vec<(String, Gap)> {
-        self.waits_for.iter().filter(|u| self.gap_of(u) > 0).map(|u| (u.clone(), self.wait_of(u))).collect()
+        self.waits_for.iter().filter(|u| self.waits_in_other(u)).map(|u| (u.clone(), self.wait_of(u))).collect()
     }
 
     /// A task as the form shows it.
@@ -1312,8 +1663,15 @@ impl TaskEdit {
             assigned_to: task.assigned_to.clone(),
             projects: task.projects.clone(),
             repeat: task.repeat.clone(),
+            every: task.every,
+            rhythm: task.rhythm,
+            tight: task.tight,
+            meaning: task.meaning,
+            estimate_long: task.estimate_long,
             wait_gaps: BTreeMap::new(),
             wait_months: BTreeMap::new(),
+            wait_at_most: BTreeMap::new(),
+            wait_at_end: BTreeMap::new(),
             sort_order: None,
             supplies: task.supplies.clone(),
             // No mark: none to keep (`None`), so that a task without one reads back as written.
@@ -1363,6 +1721,8 @@ impl TaskEdit {
             assigned_to: unique_assignees(&self.assigned_to),
             projects: unique(self.projects.iter().map(|c| c.trim().to_string()).filter(|c| !c.is_empty())),
             repeat: self.repeat.trim().to_lowercase(),
+            every: if self.repeat.trim().is_empty() { 0 } else { self.every.clamp(1, 999) },
+            rhythm: if self.repeat.trim().is_empty() { Rhythm::Fixed } else { self.rhythm },
             supplies: crate::supplies::merged(self.supplies.iter().filter(|u| crate::supplies::is_id(u.id.trim()) && u.quantity > crate::supplies::Qty::ZERO).map(|u| crate::supplies::Use { id: u.id.trim().to_string(), quantity: u.quantity }).collect()),
             // A word it does not know leaves the mark as it is.
             errand: self.errand.as_deref().and_then(crate::health::errand_edit_of),
@@ -1461,8 +1821,10 @@ pub fn relation_line(kind: &str, uid: &str, gap_minutes: i64) -> String {
 pub fn relation_line_waiting(kind: &str, uid: &str, wait: Gap) -> String {
     let gap = if wait.minutes == 0 { String::new() } else { format!(";GAP={}", duration_of(wait.minutes)) };
     let months = if wait.months > 0 && wait.minutes > 0 { format!(";{GAP_MONTHS}={}", wait.months) } else { String::new() };
+    let most = wait.at_most().map(|m| format!(";{GAP_MAX}={}", duration_of(m))).unwrap_or_default();
+    let end = if wait.end == GapEnd::Tell { String::new() } else { format!(";{GAP_END}={}", wait.end.word().to_ascii_uppercase()) };
     let name = if matches!(kind.to_ascii_uppercase().as_str(), "PARENT" | "CHILD" | "SIBLING") { "RELATED-TO" } else { RELATED_TO_OTHER };
-    format!("{name};RELTYPE={kind}{gap}{months}:{}", one_line(uid))
+    format!("{name};RELTYPE={kind}{gap}{months}{most}{end}:{}", one_line(uid))
 }
 
 /// A wait with its gap, written in the task that comes first (`text`), as
@@ -1507,6 +1869,24 @@ pub fn waits_of(all: &[Task], uid: &str) -> (Vec<String>, BTreeMap<String, i64>,
         }
     }
     (waits, gaps, months)
+}
+
+/// The longest times and the ends of the waits of the task `uid`, by the
+/// UID waited for, as `waits_of` reads their gaps (TODO 15at.1): only those
+/// said (a longest time longer than the least, an end other than telling).
+pub fn wait_bounds_of(all: &[Task], uid: &str) -> (BTreeMap<String, i64>, BTreeMap<String, GapEnd>) {
+    let (mut most, mut ends) = (BTreeMap::new(), BTreeMap::new());
+    for other in all.iter().filter(|t| t.uid != uid) {
+        for relation in other.relations.iter().filter(|r| matches!(r.kind.as_str(), "FINISHTOSTART" | "NEXT") && r.uid == uid) {
+            if let Some(m) = relation.wait().at_most() {
+                most.insert(other.uid.clone(), m);
+            }
+            if relation.end != GapEnd::Tell {
+                ends.insert(other.uid.clone(), relation.end);
+            }
+        }
+    }
+    (most, ends)
 }
 
 /// The task that comes first (`text`) without its FINISHTOSTART or NEXT to
@@ -1623,6 +2003,8 @@ struct Changed {
     margins: bool,
     demands: bool,
     repeat: bool,
+    meaning: bool,
+    estimate_long: bool,
     supplies: bool,
     errand: bool,
 }
@@ -1650,14 +2032,16 @@ impl Changed {
             energy: old.energy != new.energy,
             margins: old.margins != new.margins,
             demands: old.demands != new.demands,
-            repeat: old.repeat != new.repeat,
+            repeat: old.repeat != new.repeat || old.every.max(1) != new.every.max(1) || old.rhythm != new.rhythm || old.tight != new.tight,
+            meaning: old.meaning != new.meaning,
+            estimate_long: old.estimate_long != new.estimate_long,
             supplies: old.supplies != new.supplies,
             // Left out, the mark stays (`TaskEdit::errand`).
             errand: new.errand.is_some() && new.errand != old.errand,
         }
     }
 
-    const ALL: Changed = Changed { title: true, notes: true, location: true, status: true, start: true, due: true, at: true, estimate: true, priority: true, categories: true, kind: true, office: true, non_negotiable: true, office_times: true, area: true, billable: true, busy: true, energy: true, margins: true, demands: true, repeat: true, supplies: true, errand: true };
+    const ALL: Changed = Changed { title: true, notes: true, location: true, status: true, start: true, due: true, at: true, estimate: true, priority: true, categories: true, kind: true, office: true, non_negotiable: true, office_times: true, area: true, billable: true, busy: true, energy: true, margins: true, demands: true, repeat: true, meaning: true, estimate_long: true, supplies: true, errand: true };
 
     /// Whether a line of this name is written again.
     fn rewrites(&self, name: &str) -> bool {
@@ -1679,7 +2063,10 @@ impl Changed {
             "X-SIOUL-AREA" => self.area,
             crate::demands::BEFORE | crate::demands::AFTER => self.margins,
             crate::demands::COST | crate::demands::GAIN => self.demands,
-            "RRULE" => self.repeat,
+            "RRULE" | RHYTHM | TIGHT => self.repeat,
+            ESTIMATE_LONG => self.estimate_long,
+            // A new series starts from the dates then given (TODO 15q).
+            SERIES_DAY => self.repeat || self.start || self.due,
             crate::supplies::PLANNED => self.supplies,
             crate::health::ERRAND => self.errand,
             _ => false,
@@ -1758,7 +2145,20 @@ fn field_lines(edit: &TaskEdit, changed: Changed, zone: &TimeZone, now: &Zoned) 
         }
     }
     if changed.repeat && matches!(edit.repeat.as_str(), "daily" | "weekly" | "monthly" | "yearly") {
-        out.push(format!("RRULE:FREQ={}", edit.repeat.to_ascii_uppercase()));
+        let every = if edit.every > 1 { format!(";INTERVAL={}", edit.every) } else { String::new() };
+        out.push(format!("RRULE:FREQ={}{every}", edit.repeat.to_ascii_uppercase()));
+        if edit.rhythm == Rhythm::SinceDone {
+            out.push(format!("{RHYTHM}:SINCE-DONE"));
+        }
+        if edit.tight != Tight::Unsaid {
+            out.push(format!("{TIGHT}:{}", edit.tight.word().to_ascii_uppercase()));
+        }
+    }
+    if changed.meaning && edit.meaning != Meaning::Unsaid {
+        out.push(format!("{MEANING}:{}", edit.meaning.word().to_ascii_uppercase()));
+    }
+    if changed.estimate_long && edit.estimate_long > 0 {
+        out.push(format!("{ESTIMATE_LONG}:PT{}M", edit.estimate_long));
     }
     if changed.supplies {
         out.extend(edit.supplies.iter().map(|u| crate::supplies::use_line(crate::supplies::PLANNED, u)));
@@ -1785,7 +2185,7 @@ pub fn new_task(edit: &TaskEdit, uid: &str, zone: &TimeZone, now: &Zoned) -> Res
         out.push(format!("{SORT_ORDER}:{place}"));
     }
     // A wait with a gap goes in the task waited for (`TaskEdit::wait_gaps`).
-    out.extend(edit.waits_for.iter().filter(|u| edit.gap_of(u) == 0).map(|uid| relation_line("DEPENDS-ON", uid, 0)));
+    out.extend(edit.waits_for.iter().filter(|u| !edit.waits_in_other(u)).map(|uid| relation_line("DEPENDS-ON", uid, 0)));
     out.extend(edit.links.iter().map(link_line));
     out.extend(edit.contacts.iter().map(contact_line));
     out.extend(unique_assignees(&edit.assigned_to).iter().filter_map(assignee_line));
@@ -1873,7 +2273,7 @@ fn apply_with(text: &str, edit: &TaskEdit, zone: &TimeZone, now: &Zoned, used: O
     if edit.parent != old.parent && !edit.parent.is_empty() {
         added.push(relation_line("PARENT", &edit.parent, 0));
     }
-    added.extend(edit.waits_for.iter().filter(|u| !old.waits_for.contains(u) && edit.gap_of(u) == 0).map(|uid| relation_line("DEPENDS-ON", uid, 0)));
+    added.extend(edit.waits_for.iter().filter(|u| !old.waits_for.contains(u) && !edit.waits_in_other(u)).map(|uid| relation_line("DEPENDS-ON", uid, 0)));
     added.extend(edit.links.iter().filter(|l| !old.links.contains(l)).map(link_line));
     // One card named either way is one contact (`ContactRef::same`): its line kept, never written twice.
     added.extend(edit.contacts.iter().filter(|c| !old.contacts.iter().any(|o| o.same(c))).map(contact_line));
@@ -1891,7 +2291,7 @@ fn apply_with(text: &str, edit: &TaskEdit, zone: &TimeZone, now: &Zoned, used: O
                 let r = relation_of(line);
                 match r.kind.as_str() {
                     "PARENT" => r.uid == edit.parent,
-                    "DEPENDS-ON" => edit.waits_for.contains(&r.uid) && edit.gap_of(&r.uid) == 0,
+                    "DEPENDS-ON" => edit.waits_for.contains(&r.uid) && !edit.waits_in_other(&r.uid),
                     _ => true,
                 }
             }
@@ -1906,6 +2306,8 @@ fn apply_with(text: &str, edit: &TaskEdit, zone: &TimeZone, now: &Zoned, used: O
                 edit.assigned_to.iter().any(|a| a.same(&written))
             },
             "REFID" => edit.projects.contains(&lines::unescape(lines::value(line).trim())),
+            // The task's own meaning is written again; a turn's, dated, stays (`set_meaning_on`).
+            MEANING => !(changed.meaning && on_day(line).is_none()),
             // Only Sioul's own concepts, the kind, the office hours and the mark "not negotiable", are written again; others stay.
             "CONCEPT" => {
                 let value = lines::value(line);
@@ -1918,31 +2320,18 @@ fn apply_with(text: &str, edit: &TaskEdit, zone: &TimeZone, now: &Zoned, used: O
 }
 
 /// The task marked done, started, open again or dropped. A repeating task
-/// done comes back instead, its dates moved to their next turn after today.
+/// done comes back instead, its dates moved to its next turn, the turn's
+/// trace kept (`end_turn`).
 pub fn set_status(text: &str, status: Status, zone: &TimeZone, now: &Zoned) -> Result<String, String> {
     let task = task_of_text(text, zone).ok_or("no task")?;
+    if status == Status::Completed
+        && !task.repeat.is_empty()
+        && let Some(next) = end_turn(text, &task, TurnEnd::Done, zone, now)?
+    {
+        return Ok(next);
+    }
     let mut edit = TaskEdit::of(&task);
     edit.status = status;
-    if status == Status::Completed && !task.repeat.is_empty() {
-        let source = lines::unfold(text);
-        // The task's own rule: never a VTIMEZONE's (its STANDARD and DAYLIGHT
-        // repeat yearly, often with an UNTIL long past), written before it
-        // (review of 5f173ff, later 4).
-        let rule = master_range(&source)
-            .and_then(|range| own_lines(&source, &range).into_iter().find(|&i| lines::name(&source[i]) == "RRULE"))
-            .map(|i| lines::value(&source[i]).to_string())
-            .unwrap_or_default();
-        let (start, due) = next_turn(&task, &rule, now.date());
-        // A rule that ends (UNTIL, as another application may write it) before the next turn: done for good.
-        let until = rule.to_ascii_uppercase().split(';').find_map(|p| p.trim().strip_prefix("UNTIL=").and_then(|v| Date::strptime("%Y%m%d", v.get(..8)?).ok()));
-        if !until.is_some_and(|until| day_of(&start).or_else(|| day_of(&due)).is_some_and(|next| next > until)) {
-            edit.start = start;
-            edit.due = due;
-            // A time given for one day in the day view stays with that day.
-            edit.at = String::new();
-            edit.status = Status::NeedsAction;
-        }
-    }
     // What it used (docs/supplies.md): finished by Sioul, what it planned, said on the task;
     // open again or dropped, nothing (its use given back by `supplies::settle`). Only when its
     // state changed: a tick on a task done already keeps what was put right since.
@@ -1957,14 +2346,81 @@ pub fn set_status(text: &str, status: Status, zone: &TimeZone, now: &Zoned) -> R
     apply_with(text, &edit, zone, now, used)
 }
 
-/// A repeating task's dates at their next turn after `today`, the distance
-/// between them kept; one without dates waits one turn from today.
-fn next_turn(task: &Task, rule: &str, today: Date) -> (String, String) {
-    let upper = rule.to_ascii_uppercase();
-    let interval: i64 = upper.split(';').find_map(|p| p.trim().strip_prefix("INTERVAL=").and_then(|n| n.parse().ok())).unwrap_or(1).max(1);
-    // `k` turns later; none when the rule (the file's) goes past any date.
+/// A turn of a task that comes back skipped (« Pas aujourd'hui » on a turn
+/// that does not wait, TODO 15m): its next turn comes, nothing is done or
+/// counted, the trace says skipped. A last turn skipped (its rule ends
+/// before the next one) ends the series, given up. A task that does not come
+/// back is left as it is.
+pub fn skip_turn(text: &str, zone: &TimeZone, now: &Zoned) -> Result<String, String> {
+    let task = task_of_text(text, zone).ok_or("no task")?;
+    if task.repeat.is_empty() || !task.status.is_open() {
+        return Ok(text.to_string());
+    }
+    match end_turn(text, &task, TurnEnd::Skipped, zone, now)? {
+        Some(next) => Ok(next),
+        None => set_status(text, Status::Cancelled, zone, now),
+    }
+}
+
+/// The day a turn of `task` is for: its date asked, else its start.
+pub fn turn_day(task: &Task) -> Option<Date> {
+    task.due_date().or_else(|| task.start_date())
+}
+
+/// A task's turn ended (`how`): its dates moved to the next turn, its
+/// checklist open again (TODO 15r), its trace written (`TURN_ENDED`, TODO
+/// 15f), and for fixed dates the day the series was made for (`SERIES_DAY`,
+/// TODO 15q). None when its rule ends (UNTIL) before a next turn: the turn
+/// was its last.
+fn end_turn(text: &str, task: &Task, how: TurnEnd, zone: &TimeZone, now: &Zoned) -> Result<Option<String>, String> {
+    let source = lines::unfold(text);
+    // The task's own rule: never a VTIMEZONE's (its STANDARD and DAYLIGHT
+    // repeat yearly, often with an UNTIL long past), written before it
+    // (review of 5f173ff, later 4).
+    let rule = master_range(&source)
+        .and_then(|range| own_lines(&source, &range).into_iter().find(|&i| lines::name(&source[i]) == "RRULE"))
+        .map(|i| lines::value(&source[i]).to_string())
+        .unwrap_or_default();
+    let next = next_turn(task, &rule, now.date());
+    // A rule that ends (UNTIL, as another application may write it) before the next turn: its last.
+    let until = rule.to_ascii_uppercase().split(';').find_map(|p| p.trim().strip_prefix("UNTIL=").and_then(|v| Date::strptime("%Y%m%d", v.get(..8)?).ok()));
+    if until.is_some_and(|until| day_of(&next.start).or_else(|| day_of(&next.due)).is_some_and(|day| day > until)) {
+        return Ok(None);
+    }
+    let mut edit = TaskEdit::of(task);
+    edit.start = next.start;
+    edit.due = next.due;
+    // A time given for one day in the day view stays with that day.
+    edit.at = String::new();
+    edit.status = Status::NeedsAction;
+    edit.notes = crate::checklist::reopened(&task.notes);
+    let rolled = apply_with(text, &edit, zone, now, None)?;
+    let turn = Turn { how, at: now.timestamp().as_second(), day: turn_day(task) };
+    let mut added = vec![turn_line(&turn)];
+    if let Some(day) = next.series {
+        added.push(format!("{SERIES_DAY}:{}", day.strftime("%Y%m%d")));
+    }
+    replace_lines(&rolled, |l| matches!(lines::name(l).as_str(), TURN_ENDED | SERIES_DAY), added, now).map(Some)
+}
+
+/// A task's next turn: its dates, and the day its series was made for (fixed dates).
+struct NextTurn {
+    start: String,
+    due: String,
+    series: Option<Date>,
+}
+
+/// A repeating task's dates at its next turn after `today`, the distance
+/// between them kept. On fixed dates (TODO 15q) each turn is counted from
+/// the day the series was made for, `every` units at a time, clamped to the
+/// month: never from the turn before, which made the 31st drift to the 28th
+/// for good. By a delay (TODO 15y) the next turn is the day it ended plus the
+/// delay. One without dates waits one turn from today.
+fn next_turn(task: &Task, rule: &str, today: Date) -> NextTurn {
+    let every = i64::from(interval_of(rule).max(task.every).max(1));
+    // `k` turns, as a span; none when the rule (the file's) goes past any date.
     let step = |k: i64| -> Option<Span> {
-        let n = k.checked_mul(interval)?;
+        let n = k.checked_mul(every)?;
         match task.repeat.as_str() {
             "daily" => Span::new().try_days(n),
             "weekly" => Span::new().try_weeks(n),
@@ -1973,16 +2429,80 @@ fn next_turn(task: &Task, rule: &str, today: Date) -> (String, String) {
         }
         .ok()
     };
-    let moved = |text: &str, k: i64| -> String {
-        let Some(date) = day_of(text) else { return String::new() };
-        let Some(next) = step(k).and_then(|span| date.checked_add(span).ok()) else { return text.to_string() };
-        format!("{next}{}", text.get(10..).unwrap_or(""))
+    let Some(current) = turn_day(task) else {
+        return NextTurn { start: step(1).and_then(|span| today.checked_add(span).ok()).map(|d| d.to_string()).unwrap_or_default(), due: String::new(), series: None };
     };
-    let Some(anchor) = task.due_date().or_else(|| task.start_date()) else {
-        return (step(1).and_then(|span| today.checked_add(span).ok()).map(|d| d.to_string()).unwrap_or_default(), String::new());
+    let (next, series) = match task.rhythm {
+        Rhythm::SinceDone => (step(1).and_then(|span| today.checked_add(span).ok()).unwrap_or(current), None),
+        Rhythm::Fixed => {
+            let anchor = task.series_day.filter(|d| *d <= current).unwrap_or(current);
+            let after = current.max(today);
+            let next = (1..=100_000).find_map(|k| step(k).and_then(|span| anchor.checked_add(span).ok()).filter(|d| *d > after)).unwrap_or(current);
+            (next, Some(anchor))
+        }
     };
-    let k = (1..=10_000).find(|&k| step(k).and_then(|span| anchor.checked_add(span).ok()).is_some_and(|d| d > today)).unwrap_or(1);
-    (moved(&task.start, k), moved(&task.due, k))
+    // Both dates move by the same days, the time of day kept.
+    let shift = (next - current).get_days();
+    let moved = |text: &str| -> String {
+        let Some(date) = day_of(text) else { return text.to_string() };
+        let Some(day) = Span::new().try_days(i64::from(shift)).ok().and_then(|span| date.checked_add(span).ok()) else { return text.to_string() };
+        format!("{day}{}", text.get(10..).unwrap_or(""))
+    };
+    NextTurn { start: moved(&task.start), due: moved(&task.due), series }
+}
+
+/// A dated line of one turn (`name;X-SIOUL-ON=<day>:<value>`) set for `day`:
+/// the line of every other day dropped, since one turn is open at a time;
+/// `value` None takes it away.
+fn set_on(text: &str, name: &str, day: Date, value: Option<&str>, now: &Zoned) -> Result<String, String> {
+    let added = value.map(|v| vec![format!("{name};X-SIOUL-ON={}:{v}", day.strftime("%Y%m%d"))]).unwrap_or_default();
+    replace_lines(text, |l| lines::name(l) == name && on_day(l).is_some(), added, now)
+}
+
+/// Self-care or chore said for the turn of `day` (TODO 15g); Unsaid takes it away.
+pub fn set_meaning_on(text: &str, day: Date, meaning: Meaning, now: &Zoned) -> Result<String, String> {
+    let word = meaning.word().to_ascii_uppercase();
+    set_on(text, MEANING, day, (meaning != Meaning::Unsaid).then_some(word.as_str()), now)
+}
+
+/// The short or the long version chosen for the turn of `day` (TODO 15g); None takes the choice away.
+pub fn set_long_on(text: &str, day: Date, long: Option<bool>, now: &Zoned) -> Result<String, String> {
+    set_on(text, LENGTH, day, long.map(|l| if l { "LONG" } else { "SHORT" }), now)
+}
+
+/// The day a task is free for (TODO 15m), or none.
+pub fn set_optional_on(text: &str, day: Option<Date>, now: &Zoned) -> Result<String, String> {
+    let added = day.map(|d| vec![format!("{OPTIONAL_ON}:{}", d.strftime("%Y%m%d"))]).unwrap_or_default();
+    replace_lines(text, |l| lines::name(l) == OPTIONAL_ON, added, now)
+}
+
+impl Task {
+    /// Self-care or chore, as said for the turn of `day` (a task that comes
+    /// back), else for the task itself (a task done once).
+    pub fn meaning_for(&self, day: Date) -> Meaning {
+        if self.repeat.is_empty() {
+            return self.meaning;
+        }
+        self.meaning_on.filter(|(d, _)| *d == day).map_or(Meaning::Unsaid, |(_, m)| m)
+    }
+
+    /// Whether the long version holds for the turn of `day`: chosen so,
+    /// else following the meaning (self-care takes the long one), and only
+    /// when a long length is said (TODO 15g).
+    pub fn long_for(&self, day: Date) -> bool {
+        if self.estimate_long == 0 {
+            return false;
+        }
+        match self.long_on.filter(|(d, _)| *d == day) {
+            Some((_, long)) => long,
+            None => self.meaning_for(day) == Meaning::Care,
+        }
+    }
+
+    /// The minutes of the version that holds on `day`.
+    pub fn estimate_for(&self, day: Date) -> u32 {
+        if self.long_for(day) { self.estimate_long } else { self.estimate }
+    }
 }
 
 /// The felt ratings kept in a task's file: the newest five days.
@@ -2058,12 +2578,22 @@ pub fn replace_lines(text: &str, drop: impl Fn(&str) -> bool, added: Vec<String>
 
 /// The calendars that hold tasks.
 pub fn lists() -> Vec<Collection> {
-    vdir::collections(Kind::Calendars).into_iter().filter(|c| c.holds("VTODO")).collect()
+    lists_in(&crate::files::Pass::new())
+}
+
+/// `lists`, in a pass (`files::Pass`).
+pub fn lists_in(pass: &crate::files::Pass) -> Vec<Collection> {
+    vdir::collections_in(Kind::Calendars, pass).into_iter().filter(|c| c.holds("VTODO")).collect()
 }
 
 /// One task from its file; None when the file holds an event.
 pub fn read(path: &Path, list: &Collection, zone: &TimeZone) -> Option<Task> {
-    let text = crate::files::read_to_string(path).ok()?;
+    read_in(path, list, zone, &crate::files::Pass::new())
+}
+
+/// `read`, in a pass (`files::Pass`).
+pub fn read_in(path: &Path, list: &Collection, zone: &TimeZone, pass: &crate::files::Pass) -> Option<Task> {
+    let text = pass.read_to_string(path).ok()?;
     of_file(path, &text, list, zone)
 }
 
@@ -2083,16 +2613,73 @@ pub fn of_file(path: &Path, text: &str, list: &Collection, zone: &TimeZone) -> O
 
 /// Every task of every list.
 pub fn all(zone: &TimeZone) -> Vec<Task> {
-    let mut tasks: Vec<Task> = lists().iter().flat_map(|list| list.items().into_iter().filter_map(|path| read(&path, list, zone)).collect::<Vec<_>>()).collect();
+    all_in(zone, &crate::files::Pass::new())
+}
+
+/// `all`, in a pass (`files::Pass`): each list's folder asked of the disk
+/// once, not three times for each of its files (the reminders' minute read
+/// every task this way: about 3 000 `stat`s each minute at rest).
+pub fn all_in(zone: &TimeZone, pass: &crate::files::Pass) -> Vec<Task> {
+    let mut tasks: Vec<Task> = lists_in(pass).iter().flat_map(|list| list.items_in(pass).into_iter().filter_map(|path| read_in(&path, list, zone, pass)).collect::<Vec<_>>()).collect();
+    mark_all(&mut tasks);
+    tasks
+}
+
+/// Every task as read, marked as the whole list says: whose a child's task
+/// is, and whether a task is given to others. Each mark is made anew from
+/// the tasks as read (`elsewhere` back to false first), so that the kept
+/// index (`kept`) marks the same list the same way, however often.
+pub fn mark_all(tasks: &mut [Task]) {
+    for task in tasks.iter_mut() {
+        task.elsewhere = false;
+    }
     // A child's task is in your plan when you take it (several agendas, part 3).
     let config = crate::agendas::read_config();
     let children: std::collections::BTreeSet<String> = config.agenda.calendars.iter().filter(|(_, said)| said.whose_word() == Some(crate::agendas::Whose::Child)).map(|(place, _)| place.clone()).collect();
     if !children.is_empty() {
-        crate::holders::mark_tasks(&mut tasks, &children, &crate::agenda::own_addresses());
+        crate::holders::mark_tasks(tasks, &children, &crate::agenda::own_addresses());
     }
     // A task assigned to others alone is not yours to plan (docs/tasks.md, "Assigned to").
-    mark_given(&mut tasks, &Me::here(), &children);
-    tasks
+    mark_given(tasks, &Me::here(), &children);
+    // Nor one assigned to nobody in a list someone else shares with you.
+    let shared: std::collections::BTreeSet<String> = lists().iter().filter(|l| shared_with_you(l)).map(|l| format!("{}/{}", l.account, l.id)).collect();
+    mark_yours(tasks, &shared, &children);
+}
+
+/// Whether a list is someone else's, shared with you: its server says its
+/// owner is another (`vdir::State::owned`), or, unsaid, Nextcloud names it
+/// so (`…_shared_by_<owner>`).
+pub fn shared_with_you(list: &Collection) -> bool {
+    list.shared_by().is_some()
+}
+
+/// Each task that is not the person's marked (`Task::not_yours`): one
+/// assigned to others alone (`for_others`), or one that names nobody, up its
+/// bigger tasks, in a list someone else shares with the person (`shared`, by
+/// "account/id"). A task naming nobody in a list of the person's own is
+/// theirs, as before. A child's list keeps its holder's rule alone.
+pub fn mark_yours(tasks: &mut [Task], shared: &std::collections::BTreeSet<String>, child_lists: &std::collections::BTreeSet<String>) {
+    let index: std::collections::BTreeMap<String, usize> = tasks.iter().enumerate().map(|(i, t)| (t.uid.clone(), i)).collect();
+    let names_nobody: Vec<bool> = (0..tasks.len())
+        .map(|i| {
+            let mut seen = std::collections::BTreeSet::new();
+            let mut at = Some(i);
+            while let Some(j) = at {
+                if !seen.insert(j) {
+                    return true;
+                }
+                if !tasks[j].assigned_to.is_empty() {
+                    return false;
+                }
+                at = tasks[j].parent().and_then(|p| index.get(p).copied());
+            }
+            true
+        })
+        .collect();
+    for (task, nobody) in tasks.iter_mut().zip(names_nobody) {
+        let list = task.list_id.clone();
+        task.not_yours = !child_lists.contains(&list) && (task.for_others || (nobody && shared.contains(&list)));
+    }
 }
 
 /// Where a new task goes: the list chosen in Tasks ⚙ ("New tasks go into",
@@ -2102,12 +2689,22 @@ pub fn all(zone: &TimeZone) -> Vec<Task> {
 pub fn default_list() -> Option<Collection> {
     let writable: Vec<Collection> = lists().into_iter().filter(|c| !c.read_only && c.takes("VTODO")).collect();
     let chosen = crate::config::Config::load(&crate::config::default_path()).ok().and_then(|c| c.tasks.list).filter(|l| !l.trim().is_empty());
-    if let Some(found) = chosen.and_then(|place| writable.iter().find(|c| format!("{}/{}", c.account, c.id) == place).cloned()) {
-        return Some(found);
+    default_list_of(&writable, chosen.as_deref(), &shared_with_you)
+}
+
+/// `default_list` among `writable`: the list chosen in Tasks ⚙ (your word),
+/// else one of your own, never a list someone else shares with you (the
+/// person's word of 15 December 2026), one that keeps tasks alone first; a
+/// shared one only when no list of yours can take a task.
+pub fn default_list_of(writable: &[Collection], chosen: Option<&str>, shared: &dyn Fn(&Collection) -> bool) -> Option<Collection> {
+    if let Some(found) = chosen.and_then(|place| writable.iter().find(|c| format!("{}/{}", c.account, c.id) == place)) {
+        return Some(found.clone());
     }
+    let own: Vec<&Collection> = writable.iter().filter(|c| !shared(c)).collect();
+    let pool: Vec<&Collection> = if own.is_empty() { writable.iter().collect() } else { own };
     let only_tasks = |c: &&Collection| c.components.len() == 1 && c.holds("VTODO");
     let says_tasks = |c: &&Collection| c.components.iter().any(|x| x.eq_ignore_ascii_case("VTODO"));
-    writable.iter().find(only_tasks).or_else(|| writable.iter().find(says_tasks)).or(writable.first()).cloned()
+    pool.iter().copied().find(only_tasks).or_else(|| pool.iter().copied().find(says_tasks)).or(pool.first().copied()).cloned()
 }
 
 /// The file a new task gets in a list.
@@ -2283,7 +2880,7 @@ mod tests {
         assert_eq!(task.categories, vec!["admin", "taxes, 2025", "you"]);
         assert_eq!(task.parent(), Some("taxes-all"));
         assert_eq!(task.depends_on().map(|r| r.uid.as_str()).collect::<Vec<_>>(), vec!["gather-papers"]);
-        assert_eq!(task.relations[2], Relation { kind: "FINISHTOSTART".into(), uid: "wait-answer".into(), gap: 14 * 1440, months: 0 });
+        assert_eq!(task.relations[2], Relation { kind: "FINISHTOSTART".into(), uid: "wait-answer".into(), gap: 14 * 1440, months: 0, ..Default::default() });
         assert_eq!(task.links[0], Link { uri: "sioul:note/admin/letters.md".into(), label: "Outbox: 5".into(), rel: "describedby".into() });
         assert_eq!(task.links[1].uri, "uid:event-7");
         assert_eq!(task.contacts, vec![ContactRef { name: "Service des impôts, centre".into(), uri: "sioul:contact/tax-office".into() }]);
@@ -2316,6 +2913,43 @@ mod tests {
         assert_eq!((again.notes.as_str(), again.estimate, again.title.as_str()), ("With the form and the copy.", 90, "Send the registered letter"));
     }
 
+    /// A wait's longest time and its end (TODO 15at.1, tasks-model/model.md
+    /// §2.3): written beside GAP on the same line, read back; a longest time
+    /// not longer than the least is no time and not written; a line from an
+    /// older device, without them, reads as before (unsaid, told); a wait
+    /// that says only an end or a longest time is written in the task that
+    /// comes first, never as a DEPENDS-ON.
+    #[test]
+    fn a_wait_says_its_longest_time_and_its_end() {
+        let oven = Gap::minutes(30).bounded(45, GapEnd::Ring);
+        let text = set_gap(LETTER, "reply", oven, &now()).unwrap();
+        assert!(lines::unfold(&text).iter().any(|l| l == "X-SIOUL-RELATED-TO;RELTYPE=FINISHTOSTART;GAP=PT30M;X-SIOUL-GAP-MAX=PT45M;X-SIOUL-GAP-END=RING:reply"), "{text}");
+        let read = task_of_text(&text, &paris()).unwrap();
+        let wait = read.relations.iter().find(|r| r.uid == "reply").unwrap().wait();
+        assert_eq!((wait.minutes, wait.at_most(), wait.end), (30, Some(45), GapEnd::Ring));
+        // Shorter than the least: no longest time, neither written nor read.
+        let short = relation_line_waiting("FINISHTOSTART", "reply", Gap::minutes(60).bounded(30, GapEnd::Tell));
+        assert_eq!(short, "X-SIOUL-RELATED-TO;RELTYPE=FINISHTOSTART;GAP=PT1H:reply");
+        assert_eq!(relation_of("X-SIOUL-RELATED-TO;RELTYPE=FINISHTOSTART;GAP=PT1H;X-SIOUL-GAP-MAX=PT30M:reply").most, 0);
+        // Quiet, in days; an unknown word reads as told; an older line as before.
+        let quiet = relation_of("X-SIOUL-RELATED-TO;RELTYPE=FINISHTOSTART;GAP=P1D;X-SIOUL-GAP-MAX=P3D;X-SIOUL-GAP-END=quiet:reply");
+        assert_eq!((quiet.most, quiet.end), (3 * 1440, GapEnd::Quiet));
+        assert_eq!(relation_of("X-SIOUL-RELATED-TO;RELTYPE=FINISHTOSTART;GAP=P1D;X-SIOUL-GAP-END=SHOUT:reply").end, GapEnd::Tell);
+        let older = relation_of("RELATED-TO;RELTYPE=FINISHTOSTART;GAP=P1D:reply");
+        assert_eq!((older.most, older.end), (0, GapEnd::Tell));
+        // « Au plus » alone, right after it: in the task that comes first, with no GAP.
+        let edit = TaskEdit { waits_for: vec!["laundry".into()], wait_at_most: [("laundry".to_string(), 120)].into(), ..TaskEdit::default() };
+        assert!(edit.waits_in_other("laundry"));
+        assert_eq!(edit.gapped_waits(), [("laundry".to_string(), Gap::minutes(0).bounded(120, GapEnd::Tell))]);
+        assert_eq!(relation_line_waiting("FINISHTOSTART", "hang", edit.wait_of("laundry")), "X-SIOUL-RELATED-TO;RELTYPE=FINISHTOSTART;X-SIOUL-GAP-MAX=PT2H:hang");
+        let quiet_only = TaskEdit { waits_for: vec!["bread".into()], wait_at_end: [("bread".to_string(), GapEnd::Quiet)].into(), ..TaskEdit::default() };
+        assert!(quiet_only.waits_in_other("bread") && !TaskEdit { waits_for: vec!["bread".into()], ..TaskEdit::default() }.waits_in_other("bread"));
+        // As the form gives it and as MCP reads it back.
+        let tasks = vec![task_of_text(&text, &paris()).unwrap()];
+        let (most, ends) = wait_bounds_of(&tasks, "reply");
+        assert_eq!((most.get(&read.uid).copied(), ends.get(&read.uid).copied()), (Some(45), Some(GapEnd::Ring)));
+    }
+
     /// A gap written in the task that comes first, as the import and the
     /// window's form write it: another gap to the same task replaced, the
     /// same one written once, other tasks' links left as they are.
@@ -2323,7 +2957,7 @@ mod tests {
     fn a_wait_with_a_gap_goes_in_the_task_that_comes_first() {
         let text = set_gap(LETTER, "reply", Gap::minutes(21 * 1440), &now()).unwrap();
         let read = task_of_text(&text, &paris()).unwrap();
-        assert!(read.relations.contains(&Relation { kind: "FINISHTOSTART".into(), uid: "reply".into(), gap: 21 * 1440, months: 0 }));
+        assert!(read.relations.contains(&Relation { kind: "FINISHTOSTART".into(), uid: "reply".into(), gap: 21 * 1440, months: 0, ..Default::default() }));
         assert!(text.contains("RELATED-TO;RELTYPE=FINISHTOSTART;GAP=P21D:reply") && text.contains("RELATED-TO;RELTYPE=FINISHTOSTART;GAP=P14D:wait-answer"), "{text}");
         assert_eq!(set_gap(&text, "reply", Gap::minutes(21 * 1440), &now()).unwrap(), text, "said already: nothing written");
         // Another gap for the same pair: replaced; a NEXT another program wrote for it too.
@@ -2414,6 +3048,78 @@ mod tests {
         let task = task_of_text(&done, &paris()).unwrap();
         // The 22nd and 29th have passed on the 3rd of October: the 6th is next.
         assert_eq!((task.start.as_str(), task.due.as_str(), task.status), ("2026-10-05", "2026-10-06", Status::NeedsAction));
+    }
+
+    fn at(day: &str) -> Zoned {
+        format!("{day}T18:00:00+01:00[Europe/Paris]").parse().unwrap()
+    }
+
+    /// TODO 15q: a monthly turn on the 31st falls on the last day of a short
+    /// month, and on the 31st again after it; a yearly turn on 29 February
+    /// comes back on the 29th in the next leap year. The day the series was
+    /// made for is kept, and an edit of the dates starts a new series.
+    #[test]
+    fn a_turn_counts_from_the_day_its_series_was_made_for() {
+        let edit = TaskEdit { title: "Check the account".into(), start: "2026-01-31".into(), due: "2026-01-31".into(), repeat: "monthly".into(), ..TaskEdit::default() };
+        let text = new_task(&edit, "account", &paris(), &at("2026-01-31")).unwrap();
+        let feb = set_status(&text, Status::Completed, &paris(), &at("2026-01-31")).unwrap();
+        let read = task_of_text(&feb, &paris()).unwrap();
+        assert_eq!((read.start.as_str(), read.due.as_str(), read.series_day), ("2026-02-28", "2026-02-28", Some("2026-01-31".parse().unwrap())));
+        let march = set_status(&feb, Status::Completed, &paris(), &at("2026-02-28")).unwrap();
+        assert_eq!(task_of_text(&march, &paris()).unwrap().due, "2026-03-31");
+        // Its dates edited: a new series, from the day then given.
+        let moved = apply(&march, &TaskEdit { due: "2026-04-15".into(), start: "2026-04-15".into(), ..TaskEdit::of(&task_of_text(&march, &paris()).unwrap()) }, &paris(), &at("2026-03-01")).unwrap();
+        assert_eq!(task_of_text(&moved, &paris()).unwrap().series_day, None);
+        let yearly = new_task(&TaskEdit { title: "Boiler".into(), due: "2028-02-29".into(), repeat: "yearly".into(), ..TaskEdit::default() }, "boiler", &paris(), &at("2028-02-29")).unwrap();
+        let mut text = yearly;
+        for (day, next) in [("2028-02-29", "2029-02-28"), ("2029-02-28", "2030-02-28"), ("2030-02-28", "2031-02-28"), ("2031-02-28", "2032-02-29")] {
+            text = set_status(&text, Status::Completed, &paris(), &at(day)).unwrap();
+            assert_eq!(task_of_text(&text, &paris()).unwrap().due, next, "done on {day}");
+        }
+    }
+
+    /// TODO 15y: every 14 days « depuis la dernière fois »: the next turn is
+    /// the day it was done plus 14, early or late; every other day stays as
+    /// it was on fixed dates. Written as INTERVAL and X-SIOUL-RHYTHM.
+    #[test]
+    fn a_delay_counts_from_the_day_it_was_done() {
+        let edit = TaskEdit { title: "Wash the sheets".into(), due: "2026-12-01".into(), repeat: "daily".into(), every: 14, rhythm: Rhythm::SinceDone, ..TaskEdit::default() };
+        let text = new_task(&edit, "sheets", &paris(), &at("2026-11-20")).unwrap();
+        assert!(text.contains("RRULE:FREQ=DAILY;INTERVAL=14") && text.contains("X-SIOUL-RHYTHM:SINCE-DONE"), "{text}");
+        let read = task_of_text(&text, &paris()).unwrap();
+        assert_eq!((read.every, read.rhythm), (14, Rhythm::SinceDone));
+        let late = set_status(&text, Status::Completed, &paris(), &at("2026-12-10")).unwrap();
+        assert_eq!(task_of_text(&late, &paris()).unwrap().due, "2026-12-24", "ten days late: fourteen from the 10th");
+        let fixed = new_task(&TaskEdit { rhythm: Rhythm::Fixed, ..edit }, "sheets-fixed", &paris(), &at("2026-11-20")).unwrap();
+        assert!(!fixed.contains("X-SIOUL-RHYTHM"));
+        let on_dates = set_status(&fixed, Status::Completed, &paris(), &at("2026-12-10")).unwrap();
+        assert_eq!(task_of_text(&on_dates, &paris()).unwrap().due, "2026-12-15", "on fixed dates: the 1st, then the 15th");
+    }
+
+    /// TODO 15f and 15r: a turn done leaves its trace in the task (how, the
+    /// day it was for, when), and the next turn opens its checklist again; a
+    /// turn skipped says so, nothing done; a last turn skipped ends the series.
+    #[test]
+    fn a_turn_leaves_its_trace_and_reopens_its_checklist() {
+        let edit = TaskEdit { title: "Pack the bag".into(), notes: "- [x] Towel\n- [ ] Goggles".into(), due: "2026-03-02".into(), repeat: "weekly".into(), ..TaskEdit::default() };
+        let text = new_task(&edit, "bag", &paris(), &at("2026-03-02")).unwrap();
+        let done = set_status(&text, Status::Completed, &paris(), &at("2026-03-02")).unwrap();
+        let read = task_of_text(&done, &paris()).unwrap();
+        assert_eq!(read.notes, "- [ ] Towel\n- [ ] Goggles");
+        let turn = read.turn.unwrap();
+        assert_eq!((turn.how, turn.day, turn.at), (TurnEnd::Done, Some("2026-03-02".parse().unwrap()), at("2026-03-02").timestamp().as_second()));
+        assert_eq!((read.due.as_str(), read.status), ("2026-03-09", Status::NeedsAction));
+        let skipped = skip_turn(&done, &paris(), &at("2026-03-09")).unwrap();
+        let read = task_of_text(&skipped, &paris()).unwrap();
+        assert_eq!((read.turn.unwrap().how, read.turn.unwrap().day, read.due.as_str()), (TurnEnd::Skipped, Some("2026-03-09".parse().unwrap()), "2026-03-16"));
+        assert_eq!(lines::unfold(&skipped).iter().filter(|l| l.starts_with(TURN_ENDED)).count(), 1, "one trace, the last");
+        // A rule that ends: the last turn skipped ends the series.
+        let ending = replace_lines(&skipped, |l| l.starts_with("RRULE"), vec!["RRULE:FREQ=WEEKLY;UNTIL=20260320".into()], &at("2026-03-10")).unwrap();
+        let ended = skip_turn(&ending, &paris(), &at("2026-03-16")).unwrap();
+        assert_eq!(task_of_text(&ended, &paris()).unwrap().status, Status::Cancelled);
+        // A task that does not come back: skipping leaves it as it is.
+        let once = new_task(&TaskEdit { title: "Once".into(), ..TaskEdit::default() }, "once", &paris(), &now()).unwrap();
+        assert_eq!(skip_turn(&once, &paris(), &now()).unwrap(), once);
     }
 
     #[test]
@@ -2532,7 +3238,7 @@ mod tests {
         let alex = Assignee { name: "Alex".into(), address: "alex@example.org".into(), contact: "urn:uuid:alex-card".into() };
         let sam = Assignee { name: "Sam".into(), address: "sam@example.org".into(), contact: String::new() };
         let task = |uid: &str, people: &[&Assignee]| Task { uid: uid.into(), title: uid.into(), list_id: "dav/shared".into(), assigned_to: people.iter().map(|a| (*a).clone()).collect(), ..Task::default() };
-        let step = |uid: &str, of: &str, people: &[&Assignee]| Task { relations: vec![Relation { kind: "PARENT".into(), uid: of.into(), gap: 0, months: 0 }], ..task(uid, people) };
+        let step = |uid: &str, of: &str, people: &[&Assignee]| Task { relations: vec![Relation { kind: "PARENT".into(), uid: of.into(), gap: 0, months: 0, ..Default::default() }], ..task(uid, people) };
         let mut tasks = vec![
             task("alex-alone", &[&alex]),
             task("alex-and-sam", &[&alex, &sam]),
@@ -2549,7 +3255,7 @@ mod tests {
             Task { list_id: "family/tom".into(), ..task("child-list", &[&alex]) },
         ];
         // A bigger task that names its step by a CHILD line, as other clients write it.
-        tasks.push(Task { relations: vec![Relation { kind: "CHILD".into(), uid: "child-line-step".into(), gap: 0, months: 0 }], ..task("child-line", &[&sam]) });
+        tasks.push(Task { relations: vec![Relation { kind: "CHILD".into(), uid: "child-line-step".into(), gap: 0, months: 0, ..Default::default() }], ..task("child-line", &[&sam]) });
         tasks.push(task("child-line-step", &[]));
         let children: std::collections::BTreeSet<String> = ["family/tom".to_string()].into();
         mark_given(&mut tasks, &me, &children);
@@ -2563,6 +3269,47 @@ mod tests {
         let mut two = vec![task("by-card", &[&card_alone]), task("by-address", &[&sam])];
         mark_given(&mut two, &Me { cards: Vec::new(), addresses: vec!["camille@example.org".into()] }, &children);
         assert_eq!(two.iter().map(|t| t.for_others).collect::<Vec<_>>(), [false, true]);
+    }
+
+    /// Not yours (15 December 2026: the tasks of a list another person shares
+    /// still showed in the owner's lists): a task given to others alone, and
+    /// one naming nobody (up its bigger tasks) in a list someone else shares;
+    /// one naming nobody in a list of yours stays yours, and a child's list
+    /// keeps its holder's rule.
+    #[test]
+    fn a_task_of_nobody_in_a_list_shared_with_you_is_not_yours() {
+        let alex = Assignee { name: "Alex".into(), address: "alex@example.org".into(), contact: String::new() };
+        let me = Assignee { name: "Camille".into(), address: "camille@example.org".into(), contact: String::new() };
+        let task = |uid: &str, list: &str, people: &[&Assignee]| Task { uid: uid.into(), list_id: list.into(), assigned_to: people.iter().map(|a| (*a).clone()).collect(), ..Task::default() };
+        let mut tasks = vec![
+            task("theirs", "dav/mine", &[&alex]),
+            task("nobody-mine", "dav/mine", &[]),
+            task("nobody-shared", "dav/alex-list", &[]),
+            task("mine-shared", "dav/alex-list", &[&me]),
+            Task { relations: vec![Relation { kind: "PARENT".into(), uid: "mine-shared".into(), gap: 0, months: 0, ..Default::default() }], ..task("step-of-mine", "dav/alex-list", &[]) },
+            task("child", "family/tom", &[]),
+        ];
+        let children: std::collections::BTreeSet<String> = ["family/tom".to_string()].into();
+        mark_given(&mut tasks, &Me { cards: Vec::new(), addresses: vec!["camille@example.org".into()] }, &children);
+        let shared: std::collections::BTreeSet<String> = ["dav/alex-list".to_string(), "family/tom".to_string()].into();
+        mark_yours(&mut tasks, &shared, &children);
+        let not_yours: Vec<&str> = tasks.iter().filter(|t| t.not_yours).map(|t| t.uid.as_str()).collect();
+        assert_eq!(not_yours, ["theirs", "nobody-shared"]);
+        assert!(vdir::owner_named("garden_shared_by_someone").is_some() && vdir::owner_named("plan").is_none(), "Nextcloud's name, the server unsaid");
+    }
+
+    /// A list someone else shares with you is never where a new task goes by
+    /// itself (the person's word of 15 December 2026); your word in Tasks ⚙
+    /// holds; with no list of yours, the shared one rather than none.
+    #[test]
+    fn a_shared_list_is_never_chosen_by_default() {
+        let list = |id: &str| Collection { kind: vdir::Kind::Calendars, account: "cloud".into(), id: id.into(), dir: std::path::PathBuf::from(format!("/nowhere/{id}")), name: id.into(), color: None, read_only: false, components: vec!["VTODO".into()] };
+        let writable = vec![list("club_shared_by_sam"), list("home")];
+        let shared = |c: &Collection| vdir::owner_named(&c.id).is_some();
+        assert_eq!(default_list_of(&writable, None, &shared).map(|c| c.id), Some("home".to_string()));
+        assert_eq!(default_list_of(&writable, Some("cloud/club_shared_by_sam"), &shared).map(|c| c.id), Some("club_shared_by_sam".to_string()), "your word");
+        assert_eq!(default_list_of(&writable[..1], None, &shared).map(|c| c.id), Some("club_shared_by_sam".to_string()), "no list of yours");
+        assert_eq!(vdir::owner_named("club_shared_by_sam").as_deref(), Some("Sam"));
     }
 
     /// Another client's assignee (jtx Board, Thunderbird: a CN and an
@@ -2781,7 +3528,7 @@ mod tests {
 
     /// A step of a bigger task with its place, as other programs write it.
     fn step(uid: &str, order: Option<i64>, created: i64) -> Task {
-        Task { uid: uid.into(), title: uid.into(), relations: vec![Relation { kind: "PARENT".into(), uid: "doctor".into(), gap: 0, months: 0 }], sort_order: order, created, ..Task::default() }
+        Task { uid: uid.into(), title: uid.into(), relations: vec![Relation { kind: "PARENT".into(), uid: "doctor".into(), gap: 0, months: 0, ..Default::default() }], sort_order: order, created, ..Task::default() }
     }
 
     /// The sequence read as Nextcloud Tasks and Tasks.org write it, its

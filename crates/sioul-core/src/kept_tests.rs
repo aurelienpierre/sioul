@@ -1,0 +1,657 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright © 2026 Aurélien Pierre
+
+//! The kept reading against a full read, on stand-in folders: a change
+//! said by its writer, by the exchange, said by nobody (found by its
+//! stamp), a file removed, a store of the index changed, a program writing
+//! while the window reads; and the time of one task changed, before and
+//! after. The stand-in folders are shared with the other tests running
+//! meanwhile: what is compared is this test's own calendars, address book,
+//! notes and drafts; the tie index, which reads every store, is compared
+//! with a build from the same reading.
+
+use super::*;
+use crate::vdir;
+
+/// One test's own place: a calendar, an address book, a notes folder, and
+/// the configuration that names the notes.
+struct Place {
+    calendar: Collection,
+    book: Collection,
+    notes: PathBuf,
+    config: Config,
+    /// What this test's things are called by: their UIDs and drafts' ids start so.
+    mark: String,
+}
+
+impl Place {
+    fn new(name: &str) -> Place {
+        crate::config::stand_ins_only();
+        let mark = format!("kept-{name}-{}", std::process::id());
+        let calendar = vdir::create(vdir::Kind::Calendars, vdir::LOCAL, &format!("{mark} calendar"), None, &["VEVENT", "VTODO"]).unwrap();
+        let book = vdir::create(vdir::Kind::Contacts, vdir::LOCAL, &format!("{mark} book"), None, &[]).unwrap();
+        let notes = std::env::temp_dir().join(format!("sioul-{mark}-notes"));
+        let _ = std::fs::remove_dir_all(&notes);
+        std::fs::create_dir_all(notes.join("flat")).unwrap();
+        let config: Config = toml::from_str(&format!("case_store = \"{}\"\n", notes.display().to_string().replace('\\', "/"))).unwrap();
+        Place { calendar, book, notes, config, mark }
+    }
+
+    fn task(&self, uid: &str, title: &str, link: Option<&str>) -> PathBuf {
+        let path = self.calendar.dir.join(format!("{}-{uid}.ics", self.mark));
+        let link = link.map(|l| format!("LINK;VALUE=URI;LINKREL=related:{l}\r\n")).unwrap_or_default();
+        std::fs::write(&path, format!("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VTODO\r\nUID:{}-{uid}\r\nSUMMARY:{title}\r\n{link}END:VTODO\r\nEND:VCALENDAR\r\n", self.mark)).unwrap();
+        path
+    }
+
+    fn event(&self, uid: &str, title: &str) -> PathBuf {
+        let path = self.calendar.dir.join(format!("{}-{uid}.ics", self.mark));
+        std::fs::write(&path, format!("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:{}-{uid}\r\nSUMMARY:{title}\r\nDTSTART:20261201T100000Z\r\nDTEND:20261201T110000Z\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n", self.mark)).unwrap();
+        path
+    }
+
+    fn card(&self, uid: &str, name: &str, email: &str) -> PathBuf {
+        let path = self.book.dir.join(format!("{}-{uid}.vcf", self.mark));
+        std::fs::write(&path, format!("BEGIN:VCARD\r\nVERSION:4.0\r\nUID:{}-{uid}\r\nFN:{name}\r\nEMAIL:{email}\r\nEND:VCARD\r\n", self.mark)).unwrap();
+        path
+    }
+
+    fn note(&self, path: &str, text: &str) -> PathBuf {
+        let file = self.notes.join(path);
+        std::fs::write(&file, text).unwrap();
+        file
+    }
+
+    /// What this test's own things are, in a reading: its tasks, events,
+    /// cards, notes and drafts, the budget's lines and the projects.
+    fn own(&self, loaded: &Loaded) -> String {
+        let in_calendar = |key: &str| Path::new(key).parent() == Some(self.calendar.dir.as_path());
+        let tasks: Vec<&Task> = loaded.tasks.iter().filter(|t| in_calendar(&t.key)).collect();
+        let events: Vec<&EventRef> = loaded.events.iter().filter(|e| in_calendar(&e.key)).collect();
+        let contacts: Vec<&Contact> = loaded.contacts.iter().filter(|c| c.uid.starts_with(&self.mark)).collect();
+        let drafts: Vec<&Draft> = loaded.drafts.iter().filter(|d| d.id.starts_with(&self.mark)).collect();
+        let notes = loaded.vault.as_deref().map(|v| (v.root.clone(), v.notes.clone(), v.folders.clone()));
+        format!("{tasks:#?}\n{events:#?}\n{contacts:#?}\n{notes:#?}\n{drafts:#?}\n{:#?}\n{:#?}", loaded.budget, loaded.projects)
+    }
+
+    /// This test's things as kept equal to a full read's, the tasks' marks included.
+    fn same(&self, kept: &Loaded, said: &str) {
+        let fresh = Loaded::read(&self.config);
+        let (kept, fresh) = (self.own(kept), self.own(&fresh));
+        assert!(kept == fresh, "{said}: kept and read apart\nkept:\n{kept}\nread:\n{fresh}");
+    }
+
+    fn told_calendar(&self, paths: &[&Path]) -> Told {
+        let mut told = Told::default();
+        told.said(Kind::Calendars);
+        told.named(Kind::Calendars, &paths.iter().map(|p| p.display().to_string()).collect::<Vec<_>>());
+        told
+    }
+}
+
+impl Drop for Place {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.calendar.dir);
+        let _ = std::fs::remove_dir_all(&self.book.dir);
+        let _ = std::fs::remove_dir_all(&self.notes);
+    }
+}
+
+/// The tie index kept equal to one built from scratch from the same
+/// reading. The stores it reads are shared with the tests running
+/// meanwhile: tried three times, each time with both made again.
+fn ties_same(kept: &mut Kept, config: &Config, loaded: &Arc<Loaded>, said: &str) -> Arc<Built> {
+    let mut last = String::new();
+    for _ in 0..3 {
+        let (built, _) = kept.ties(config, loaded, Vec::new(), &Told::default());
+        let sources = Sources::read(config, loaded);
+        let fresh = crate::ties::TieIndex::build(&loaded.world(), &sources);
+        match built.index.differs(&fresh) {
+            None => return built,
+            Some(apart) => last = apart,
+        }
+        // Made again whole from the same reading: the next try compares two fresh ones too.
+        kept.ties = None;
+    }
+    panic!("{said}: the kept index differs from a build: {last}");
+}
+
+/// The notes looked at away from the lock, as the window does after an
+/// update that asks it (`check_notes`); whether something moved.
+fn notes_looked(kept: &mut Kept) -> bool {
+    let shared = std::sync::Mutex::new(std::mem::take(kept));
+    let moved = check_notes(&shared);
+    *kept = shared.into_inner().unwrap();
+    moved
+}
+
+/// Every kind said without names: a look at their files, as `Told::everything`
+/// asks, without its look at the settings' file, which other tests write meanwhile.
+fn looks() -> Told {
+    let mut told = Told::default();
+    for kind in [Kind::Calendars, Kind::Contacts, Kind::Notes, Kind::Drafts, Kind::Mail] {
+        told.said(kind);
+    }
+    told
+}
+
+/// Kept as on a phone: the notes looked at away from the lock (`check_notes`).
+fn away() -> Kept {
+    Kept { notes_away: true, ..Kept::new() }
+}
+
+/// A file's time set an hour back: its stamp can be trusted at once.
+fn settled(path: &Path) {
+    std::fs::File::options().write(true).open(path).unwrap().set_modified(SystemTime::now() - Duration::from_secs(3600)).unwrap();
+}
+
+/// A change said by its writer (`changes::said_of`, a task's file named):
+/// that file alone is read again, and the reading and the index equal a
+/// full read's; nothing else is read.
+#[test]
+fn a_change_said_by_its_writer_reads_that_file_alone() {
+    let place = Place::new("said");
+    let rent = place.task("rent", "Pay the rent", None);
+    place.task("iban", "Find the IBAN", None);
+    place.event("dentist", "Dentist");
+    place.card("mina", "Mina Okafor", "mina@landlord.example");
+    place.note("flat/lease.md", "# Lease\n");
+    let mut kept = away();
+    let (first, done) = kept.refresh(&place.config, &Told::everything(), &BTreeSet::new());
+    assert!(done.whole, "the first reading is whole");
+    place.same(&first, "first");
+    ties_same(&mut kept, &place.config, &first, "first");
+
+    std::fs::write(&rent, std::fs::read_to_string(&rent).unwrap().replace("Pay the rent", "Pay the rent today").replace("END:VTODO", "LINK;VALUE=URI;LINKREL=related:sioul:note/flat/lease.md\r\nEND:VTODO")).unwrap();
+    let (after, done) = kept.refresh(&place.config, &place.told_calendar(&[rent.as_path()]), &BTreeSet::new());
+    assert!(!done.whole);
+    assert_eq!(done.files, 1, "the file named, alone");
+    place.same(&after, "a task said changed");
+    let built = ties_same(&mut kept, &place.config, &after, "a task said changed");
+    let rent_uri = crate::links::task_uri(&format!("{}-rent", place.mark));
+    let node = built.index.node(&rent_uri).expect("the task is in the index");
+    assert!(built.index.ties_of(node).any(|s| built.index.address(s.other) == "sioul:note/flat/lease.md"), "its new tie");
+}
+
+/// The exchange's files (`share::Outcome::paths`): read again alone, the
+/// same as a writer's word.
+#[test]
+fn a_change_the_exchange_wrote_is_read_again() {
+    let place = Place::new("exchange");
+    let rent = place.task("rent", "Pay the rent", None);
+    let mut kept = away();
+    kept.refresh(&place.config, &Told::everything(), &BTreeSet::new());
+    std::fs::write(&rent, std::fs::read_to_string(&rent).unwrap().replace("Pay the rent", "Rent paid by the other device")).unwrap();
+    let told = Told { files: BTreeSet::from([rent.clone()]), ..Told::default() };
+    let (after, done) = kept.refresh(&place.config, &told, &BTreeSet::new());
+    assert_eq!(done.files, 1);
+    place.same(&after, "a task the exchange wrote");
+    assert!(after.tasks.iter().any(|t| t.title == "Rent paid by the other device"));
+}
+
+/// A change nobody said (another program, a sync app): found at the next
+/// look by its stamp, a file written again with the same size within the
+/// same second included; the files whose stamps stayed are not read.
+#[test]
+fn a_change_nobody_said_is_found_by_its_stamp() {
+    let place = Place::new("unsaid");
+    let rent = place.task("rent", "Pay the rent", None);
+    for i in 0..20 {
+        place.task(&format!("other-{i}"), "Another task", None);
+    }
+    let lease = place.note("flat/lease.md", "# Lease\n\nSigned.\n");
+    let mut kept = away();
+    kept.refresh(&place.config, &Told::everything(), &BTreeSet::new());
+    // Nothing said: nothing read, the same reading.
+    let (quiet, done) = kept.refresh(&place.config, &Told::default(), &BTreeSet::new());
+    assert_eq!((done.whole, done.files), (false, 0), "{done:?}");
+    place.same(&quiet, "nothing changed");
+    // The same size, at once: the stamp's identity or its doubt (written under two seconds ago) tells it.
+    std::fs::write(&rent, std::fs::read_to_string(&rent).unwrap().replace("Pay the rent", "Pay the tent")).unwrap();
+    std::fs::write(&lease, "# Lease\n\nBroken.\n").unwrap();
+    let (_, done) = kept.refresh(&place.config, &looks(), &BTreeSet::new());
+    assert!(done.files >= 1 && done.notes_look_due, "the task by its stamp; the notes asked a look: {done:?}");
+    assert!(notes_looked(&mut kept), "the note's stamp moved");
+    let (after, done) = kept.refresh(&place.config, &Told::default(), &BTreeSet::new());
+    assert_eq!(done.files, 1, "the note alone: {done:?}");
+    place.same(&after, "two files changed, said by nobody");
+    assert!(after.tasks.iter().any(|t| t.title == "Pay the tent"));
+}
+
+/// A file removed, said or not: its things leave the reading and the index.
+#[test]
+fn a_file_removed_leaves_the_reading_and_the_index() {
+    let place = Place::new("removed");
+    let rent = place.task("rent", "Pay the rent", Some("sioul:note/flat/lease.md"));
+    let dentist = place.event("dentist", "Dentist");
+    let card = place.card("mina", "Mina Okafor", "mina@landlord.example");
+    let lease = place.note("flat/lease.md", "# Lease\n");
+    let mut kept = away();
+    let (first, _) = kept.refresh(&place.config, &Told::everything(), &BTreeSet::new());
+    ties_same(&mut kept, &place.config, &first, "first");
+    std::fs::remove_file(&rent).unwrap();
+    let (after, _) = kept.refresh(&place.config, &place.told_calendar(&[rent.as_path()]), &BTreeSet::new());
+    place.same(&after, "a task removed, said");
+    let built = ties_same(&mut kept, &place.config, &after, "a task removed, said");
+    assert!(built.index.node(&crate::links::task_uri(&format!("{}-rent", place.mark))).is_none(), "gone from the index");
+    for file in [&dentist, &card, &lease] {
+        std::fs::remove_file(file).unwrap();
+    }
+    kept.refresh(&place.config, &looks(), &BTreeSet::new());
+    assert!(notes_looked(&mut kept), "a note gone");
+    let (after, _) = kept.refresh(&place.config, &Told::default(), &BTreeSet::new());
+    place.same(&after, "an event, a card and a note removed, said by nobody");
+    ties_same(&mut kept, &place.config, &after, "an event, a card and a note removed");
+}
+
+/// A store the index reads beside the reading (the persons, the papers:
+/// sealed on a sealed profile) written by nobody that says it: its stamp
+/// moved, it is read again, and the index names the person anew.
+#[test]
+fn a_store_of_the_index_changed_is_read_again() {
+    let place = Place::new("stores");
+    place.task("rent", "Pay the rent", None);
+    let mut kept = away();
+    let (first, _) = kept.refresh(&place.config, &Told::everything(), &BTreeSet::new());
+    ties_same(&mut kept, &place.config, &first, "first");
+    let path = crate::persons::Persons::default_path();
+    let mut persons = crate::persons::Persons::load(&path);
+    let id = format!("{}-leo", place.mark);
+    persons.persons.retain(|p| p.id != id);
+    persons.persons.push(crate::persons::Person { id: id.clone(), name: "Léo".into(), relation: "child".into(), ..Default::default() });
+    persons.save(&path).unwrap();
+    // Nothing said: the next reading is the same, and its index reads the persons again by their stamp.
+    let (after, _) = kept.refresh(&place.config, &Told::default(), &BTreeSet::new());
+    let (built, made) = kept.ties(&place.config, &after, Vec::new(), &Told::default());
+    assert!(!made.whole, "updated, not made again: {made:?}");
+    assert_eq!(built.index.named(&crate::links::person_uri(&id)).map(|n| n.title.clone()), Some("Léo".to_string()));
+    ties_same(&mut kept, &place.config, &after, "a person added");
+    let mut persons = crate::persons::Persons::load(&path);
+    persons.persons.retain(|p| p.id != id);
+    persons.save(&path).unwrap();
+}
+
+/// A store the index alone reads, said changed while the reading stays
+/// (the window keeps its reading when the persons change): the same
+/// reading's index is updated, not handed back as it was.
+#[test]
+fn a_store_said_changed_updates_the_same_reading_s_index() {
+    let place = Place::new("said-store");
+    place.task("rent", "Pay the rent", None);
+    let mut kept = away();
+    let (reading, _) = kept.refresh(&place.config, &Told::everything(), &BTreeSet::new());
+    let (first, _) = kept.ties(&place.config, &reading, Vec::new(), &Told::default());
+    let (again, made) = kept.ties(&place.config, &reading, Vec::new(), &Told::default());
+    assert!(Arc::ptr_eq(&first, &again) && !made.made, "nothing said: the index kept is handed back");
+    let path = crate::persons::Persons::default_path();
+    let id = format!("{}-noa", place.mark);
+    let mut persons = crate::persons::Persons::load(&path);
+    persons.persons.push(crate::persons::Person { id: id.clone(), name: "Noa".into(), relation: "partner".into(), ..Default::default() });
+    persons.save(&path).unwrap();
+    let mut told = Told::default();
+    told.said(Kind::Persons);
+    let (updated, made) = kept.ties(&place.config, &reading, Vec::new(), &told);
+    assert!(made.made && !made.whole, "{made:?}");
+    assert_eq!(updated.index.named(&crate::links::person_uri(&id)).map(|n| n.title.clone()), Some("Noa".to_string()));
+    let mut persons = crate::persons::Persons::load(&path);
+    persons.persons.retain(|p| p.id != id);
+    persons.save(&path).unwrap();
+}
+
+/// Another process writing (the phone's background step, `sioul mcp`)
+/// while the window reads: every update in between gives a reading made of
+/// whole files, never a half, and once the writer stops, a look gives the
+/// full read's reading. An update never waits for a file's lock either.
+#[test]
+fn another_process_writing_while_the_window_reads() {
+    let place = Place::new("background");
+    let paths: Vec<PathBuf> = (0..12).map(|i| place.task(&format!("bg-{i}"), "Written by the window", None)).collect();
+    let mut kept = away();
+    kept.refresh(&place.config, &Told::everything(), &BTreeSet::new());
+    let stop = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let writer = {
+        let (paths, stop) = (paths.clone(), Arc::clone(&stop));
+        crate::thread_names::spawn_named("kept-writer", move || {
+            let mut round = 0;
+            while !stop.load(std::sync::atomic::Ordering::SeqCst) || round < 3 {
+                for (i, path) in paths.iter().enumerate() {
+                    let text: Vec<String> = std::fs::read_to_string(path).unwrap_or_default().lines().map(|l| if l.starts_with("SUMMARY:") { format!("SUMMARY:Written by the background {round}-{i}") } else { l.to_string() }).collect();
+                    // Whole files only, as Sioul's writers place them (written beside, then renamed).
+                    let next = path.with_extension("new");
+                    let _ = std::fs::write(&next, text.join("\r\n") + "\r\n");
+                    let _ = std::fs::rename(&next, path);
+                }
+                round += 1;
+            }
+        })
+    };
+    for _ in 0..30 {
+        let (reading, _) = kept.refresh(&place.config, &Told::everything(), &BTreeSet::new());
+        let own = reading.tasks.iter().filter(|t| Path::new(&t.key).parent() == Some(place.calendar.dir.as_path())).count();
+        assert_eq!(own, paths.len(), "every task read whole at every update");
+    }
+    stop.store(true, std::sync::atomic::Ordering::SeqCst);
+    writer.join().unwrap();
+    let (last, _) = kept.refresh(&place.config, &Told::everything(), &BTreeSet::new());
+    place.same(&last, "after the other process stopped");
+    ties_same(&mut kept, &place.config, &last, "after the other process stopped");
+
+    // A file's lock held by another process's writer: the update does not wait for it.
+    let held = Arc::new(std::sync::atomic::AtomicBool::new(true));
+    let (go, ready) = std::sync::mpsc::channel();
+    let holder = {
+        let (path, held) = (paths[0].clone(), Arc::clone(&held));
+        crate::thread_names::spawn_named("kept-lock", move || {
+            let _ = crate::filelock::with_lock(&path, || {
+                let _ = go.send(());
+                std::thread::sleep(Duration::from_secs(3));
+                held.store(false, std::sync::atomic::Ordering::SeqCst);
+                Ok::<(), String>(())
+            });
+        })
+    };
+    ready.recv().unwrap();
+    kept.refresh(&place.config, &place.told_calendar(&[paths[0].as_path()]), &BTreeSet::new());
+    assert!(held.load(std::sync::atomic::Ordering::SeqCst), "the update ended while the lock was still held");
+    holder.join().unwrap();
+}
+
+/// Files waiting ten seconds to be deleted (`mail::hidden_pim` in the
+/// window) are left out as the window's full read leaves them, and come
+/// back when they no longer wait.
+#[test]
+fn files_waiting_to_be_deleted_are_left_out() {
+    let place = Place::new("hidden");
+    let rent = place.task("rent", "Pay the rent", None);
+    let mut kept = away();
+    let hidden = BTreeSet::from([rent.clone()]);
+    let (reading, _) = kept.refresh(&place.config, &Told::default(), &hidden);
+    assert!(!reading.tasks.iter().any(|t| t.key == rent.display().to_string()));
+    let (reading, _) = kept.refresh(&place.config, &Told::default(), &BTreeSet::new());
+    assert!(reading.tasks.iter().any(|t| t.key == rent.display().to_string()));
+}
+
+/// The kinds said in the window are heard twice when they name items
+/// (`changes::listen` and `listen_items`): only one said without names
+/// makes a look at every file.
+#[test]
+fn a_kind_said_with_names_is_not_a_look() {
+    let mut told = Told::default();
+    told.said(Kind::Calendars);
+    told.named(Kind::Calendars, &["/a/b.ics".into(), "uid-1".into()]);
+    assert!(!told.unnamed(Kind::Calendars) && told.any(Kind::Calendars));
+    told.said(Kind::Calendars);
+    assert!(told.unnamed(Kind::Calendars), "said once without names");
+    let mut all = Told::default();
+    all.add(&told);
+    assert_eq!(all, told);
+    assert!(Told::everything().any(Kind::Persons) && !Told::default().any(Kind::Persons));
+}
+
+/// The time of one task changed, before (everything read and the index
+/// built again, as until December 2026) and after (kept), on a profile of a
+/// few thousand things; said with `sioul-perf` lines. A bench: run on
+/// demand (`cargo test -p sioul-core --lib kept::tests::one_task_changed_bench -- --ignored --nocapture`).
+#[test]
+#[ignore]
+fn one_task_changed_bench() {
+    let place = Place::new("bench");
+    let mut rent = PathBuf::new();
+    for i in 0..1500 {
+        let path = place.task(&format!("t{i}"), &format!("Task {i}"), (i % 3 == 0).then_some("sioul:note/flat/lease.md"));
+        if i == 0 {
+            rent = path;
+        }
+    }
+    for i in 0..600 {
+        place.event(&format!("e{i}"), &format!("Event {i}"));
+    }
+    for i in 0..400 {
+        place.card(&format!("c{i}"), &format!("Person {i}"), &format!("p{i}@example.net"));
+    }
+    for i in 0..500 {
+        place.note(&format!("n{i}.md"), &format!("# Note {i}\n\n[[lease]] and [a task](sioul:task/{}-t{i}).\n", place.mark));
+    }
+    place.note("flat/lease.md", "# Lease\n");
+    let mut kept = away();
+    let (first, _) = kept.refresh(&place.config, &Told::everything(), &BTreeSet::new());
+    kept.ties(&place.config, &first, Vec::new(), &Told::default());
+
+    std::fs::write(&rent, std::fs::read_to_string(&rent).unwrap().replace("Task 0", "Task zero")).unwrap();
+    let before = Instant::now();
+    let read = Loaded::read(&place.config);
+    let built = Built::of(&place.config, &read);
+    let before = before.elapsed();
+    eprintln!("sioul-perf: bench: one task changed, everything read and the index built: {} ms ({} ties)", before.as_millis(), built.index.len());
+
+    std::fs::write(&rent, std::fs::read_to_string(&rent).unwrap().replace("Task zero", "Task 0")).unwrap();
+    let after = Instant::now();
+    let (reading, done) = kept.refresh(&place.config, &place.told_calendar(&[rent.as_path()]), &BTreeSet::new());
+    let (built, made) = kept.ties(&place.config, &reading, Vec::new(), &Told::default());
+    let after = after.elapsed();
+    eprintln!("{}", done.line(&reading));
+    eprintln!("{}", made.line(&built));
+    eprintln!("sioul-perf: bench: one task changed, kept: {} ms ({} ties)", after.as_millis(), built.index.len());
+    place.same(&reading, "the bench");
+}
+
+/// A restart from the copy kept at the last run: its first update gives
+/// the full read's reading at once, no file looked at, and the look after
+/// it finds nothing to read again.
+#[test]
+fn a_restart_from_the_kept_copy_gives_the_full_read_s_reading() {
+    let place = Place::new("restart");
+    place.task("rent", "Pay the rent", Some("sioul:note/flat/lease.md"));
+    place.event("dentist", "Dentist");
+    place.card("mina", "Mina Okafor", "mina@landlord.example");
+    place.note("flat/lease.md", "# Lease\n\n[[rent]] and [the task](sioul:task/x).\n");
+    let mut kept = away();
+    let (first, _) = kept.refresh(&place.config, &Told::everything(), &BTreeSet::new());
+    let bytes = kept.snapshot().expect("a copy");
+    let mut again = Kept::restore(&bytes).expect("the copy reads back");
+    again.notes_away = true;
+    assert!(again.restored());
+    let (restored, done) = again.refresh(&place.config, &Told::default(), &BTreeSet::new());
+    assert!(done.restored && !done.whole && done.files == 0, "{done:?}");
+    assert_eq!(place.own(&restored), place.own(&first), "the copy's reading is the last run's");
+    place.same(&restored, "restored from the copy");
+    let (looked, done) = again.refresh(&place.config, &Told::everything(), &BTreeSet::new());
+    assert!(!done.restored);
+    place.same(&looked, "the look after the restart");
+    ties_same(&mut again, &place.config, &looked, "the index after the restart");
+}
+
+/// A change made while Sioul was stopped (another device's sync, an
+/// editor): the first reading is the copy's, and the look right after it
+/// finds the change by its stamp.
+#[test]
+fn a_change_missed_while_stopped_is_found_after_a_restart() {
+    let place = Place::new("missed");
+    let rent = place.task("rent", "Pay the rent", None);
+    let lease = place.note("flat/lease.md", "# Lease\n");
+    let mut kept = away();
+    kept.refresh(&place.config, &Told::everything(), &BTreeSet::new());
+    let bytes = kept.snapshot().unwrap();
+    std::fs::write(&rent, std::fs::read_to_string(&rent).unwrap().replace("Pay the rent", "Rent paid while away")).unwrap();
+    std::fs::remove_file(&lease).unwrap();
+    place.note("flat/new.md", "# New\n");
+    let mut again = Kept::restore(&bytes).unwrap();
+    again.notes_away = true;
+    let (first, _) = again.refresh(&place.config, &Told::default(), &BTreeSet::new());
+    assert!(first.tasks.iter().any(|t| t.title == "Pay the rent"), "the copy's reading first");
+    let (_, done) = again.refresh(&place.config, &looks(), &BTreeSet::new());
+    assert!(done.files >= 1 && done.notes_look_due, "{done:?}");
+    assert!(notes_looked(&mut again), "a note gone, one made");
+    let (looked, _) = again.refresh(&place.config, &Told::default(), &BTreeSet::new());
+    place.same(&looked, "the changes missed, found by the look");
+    assert!(looked.tasks.iter().any(|t| t.title == "Rent paid while away"));
+}
+
+/// A copy of another format is never read; one of another build is read,
+/// its notes read again at the look that follows (once after an install).
+#[test]
+fn a_copy_of_another_build_is_read_its_notes_read_again() {
+    assert!(Kept::restore(b"{}").is_none());
+    assert!(Kept::restore(b"not a copy").is_none());
+    let place = Place::new("build");
+    let lease = place.note("flat/lease.md", "# Lease\n");
+    settled(&lease);
+    let mut kept = away();
+    kept.refresh(&place.config, &Told::everything(), &BTreeSet::new());
+    let text = String::from_utf8(kept.snapshot().unwrap()).unwrap();
+    let other = text.replace(&format!("\"version\":\"{}\"", env!("CARGO_PKG_VERSION")), "\"version\":\"0.0.1\"");
+    let format = text.replace("\"format\":1", "\"format\":999");
+    assert!(Kept::restore(format.as_bytes()).is_none(), "another format");
+    let mut again = Kept::restore(other.as_bytes()).expect("another build's copy reads");
+    again.notes_away = true;
+    let (first, done) = again.refresh(&place.config, &Told::default(), &BTreeSet::new());
+    assert!(done.restored);
+    place.same(&first, "another build's copy");
+    assert!(notes_looked(&mut again), "its notes to be read again");
+    let (_, done) = again.refresh(&place.config, &Told::default(), &BTreeSet::new());
+    assert_eq!(done.files, 1, "the one note, read again by this build");
+}
+
+/// A look at the notes when nothing changed reads no note and hands
+/// nothing in; one note changed is read again alone; a note named by its
+/// writer, made or gone, is read alone without a walk.
+#[test]
+fn a_look_with_nothing_changed_reads_no_note() {
+    let place = Place::new("notes-look");
+    let mut files = Vec::new();
+    for i in 0..30 {
+        files.push(place.note(&format!("n{i}.md"), &format!("# Note {i}\n\n[[n{}]]\n", (i + 1) % 30)));
+    }
+    files.push(place.note("flat/lease.md", "# Lease\n"));
+    for file in &files {
+        settled(file);
+    }
+    let mut kept = away();
+    kept.refresh(&place.config, &Told::everything(), &BTreeSet::new());
+    let (_, done) = kept.refresh(&place.config, &looks(), &BTreeSet::new());
+    assert!(done.notes_look_due, "a look asks the notes' look away from the lock");
+    assert!(!notes_looked(&mut kept), "nothing moved: nothing handed in");
+    let (quiet, done) = kept.refresh(&place.config, &Told::default(), &BTreeSet::new());
+    assert_eq!(done.files, 0, "{done:?}");
+    place.same(&quiet, "nothing changed");
+
+    // One note changed: read again alone.
+    std::fs::write(&files[3], "# Note 3, changed\n\n[[lease]]\n").unwrap();
+    assert!(notes_looked(&mut kept));
+    let (after, done) = kept.refresh(&place.config, &Told::default(), &BTreeSet::new());
+    assert_eq!(done.files, 1, "{done:?}");
+    place.same(&after, "one note changed");
+
+    // Named by its writer: made in a new folder, then gone, no walk.
+    let mut told = Told::default();
+    told.said(Kind::Notes);
+    told.named(Kind::Notes, &["work/plan.md".to_string()]);
+    std::fs::create_dir_all(place.notes.join("work")).unwrap();
+    place.note("work/plan.md", "# Plan\n");
+    let (after, done) = kept.refresh(&place.config, &told, &BTreeSet::new());
+    assert_eq!(done.files, 1, "{done:?}");
+    place.same(&after, "a note made, named");
+    std::fs::remove_file(place.notes.join("work/plan.md")).unwrap();
+    let (after, _) = kept.refresh(&place.config, &told, &BTreeSet::new());
+    assert!(after.vault.as_deref().is_some_and(|v| !v.notes.iter().any(|n| n.path == "work/plan.md")), "gone");
+}
+
+/// One message come into one folder: that folder alone is read again, and
+/// the index equals one made of every folder (`MailIndex::build_ranked`).
+#[test]
+// A folder's time is set through File::open, which Windows refuses for a folder.
+#[cfg_attr(windows, ignore = "a folder's time cannot be set through File::open on Windows")]
+fn a_mail_folder_changed_is_read_again_alone() {
+    crate::config::stand_ins_only();
+    let base = std::env::temp_dir().join(format!("sioul-kept-mail-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&base);
+    let an_hour_ago = SystemTime::now() - Duration::from_secs(3600);
+    let put = |folder: &str, name: &str, id: &str| {
+        let dir = base.join(folder).join("cur");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::create_dir_all(base.join(folder).join("new")).unwrap();
+        std::fs::write(dir.join(format!("{name}.U1-1.sioul{}2,S", crate::maildir::INFO)), format!("Message-ID: <{id}>\r\nFrom: A <a@example.org>\r\nSubject: Hello {name}\r\n\r\nBody\r\n")).unwrap();
+    };
+    let settle = |folder: &str| {
+        for part in ["cur", "new"] {
+            std::fs::File::open(base.join(folder).join(part)).unwrap().set_modified(an_hour_ago).unwrap();
+        }
+    };
+    put("", "1", "one@example.org");
+    put(".Archives", "2", "two@example.org");
+    settle("");
+    settle(".Archives");
+    let roots = [crate::mailindex::Root { account: format!("kept-{}", std::process::id()), path: base.clone(), folders: Vec::new() }];
+    let mut kept = away();
+    assert_eq!(kept.look_mail(&roots, true, &crate::files::Pass::new()), 2);
+    assert_eq!(format!("{:?}", kept.mail), format!("{:?}", MailIndex::build_ranked(&roots)));
+    assert_eq!(kept.look_mail(&roots, false, &crate::files::Pass::new()), 0, "nothing moved: nothing read");
+    put(".Archives", "3", "three@example.org");
+    assert_eq!(kept.look_mail(&roots, false, &crate::files::Pass::new()), 1, "the archive alone");
+    assert_eq!(format!("{:?}", kept.mail), format!("{:?}", MailIndex::build_ranked(&roots)));
+    assert!(kept.mail.get("three@example.org").is_some());
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+/// The update's line says where its time went, kind by kind, counts and times only.
+#[test]
+fn the_kept_line_says_the_time_of_each_kind() {
+    let line = Refreshed { restored: true, ..Refreshed::default() }.line(&Loaded::default());
+    for kind in ["calendars 0 ms", "cards 0 ms", "notes 0 ms", "drafts 0 ms", "mail 0 ms", "budget, projects and links 0 ms", "assembled 0 ms", "from the copy kept"] {
+        assert!(line.contains(kind), "{kind}: {line}");
+    }
+}
+
+/// A start from the copy dates and resolves no note (the copy holds them
+/// as the last reading had them), and gives a full read's reading; an
+/// update that changes no note shares the notes and the mail with the
+/// reading before it instead of copying them. A copy kept before the notes
+/// were in it reads too, its notes resolved once.
+#[test]
+fn a_restored_start_and_quiet_updates_make_nothing_again() {
+    let place = Place::new("assembled");
+    place.task("rent", "Pay the rent", None);
+    for i in 0..20 {
+        settled(&place.note(&format!("n{i}.md"), &format!("# Note {i}\n\n[[n{}]] [[lease]]\n", (i + 1) % 20)));
+    }
+    settled(&place.note("flat/lease.md", "# Lease\n"));
+    let mut kept = away();
+    kept.refresh(&place.config, &Told::everything(), &BTreeSet::new());
+    let bytes = kept.snapshot().unwrap();
+    let mut again = Kept::restore(&bytes).unwrap();
+    again.notes_away = true;
+    assert!(!again.resolution.is_empty() && again.made_vault.is_some(), "the notes as made, from the copy");
+    let (first, done) = again.refresh(&place.config, &Told::default(), &BTreeSet::new());
+    assert!(done.restored);
+    place.same(&first, "restored, nothing resolved again");
+    // A task said changed: the notes and the mail are the same as the reading before's.
+    let rent = place.calendar.dir.join(format!("{}-rent.ics", place.mark));
+    std::fs::write(&rent, std::fs::read_to_string(&rent).unwrap().replace("Pay the rent", "Pay the rent now")).unwrap();
+    let (second, _) = again.refresh(&place.config, &place.told_calendar(&[rent.as_path()]), &BTreeSet::new());
+    assert!(matches!((&first.vault, &second.vault), (Some(a), Some(b)) if Arc::ptr_eq(a, b)), "the notes shared");
+    assert!(Arc::ptr_eq(&first.mail, &second.mail), "the mail shared");
+    place.same(&second, "a task changed, the notes shared");
+    // A copy kept before the notes were in it: read, the notes made and resolved once.
+    // Taken after the task changed: a restored copy trusts what it kept until the
+    // window's look at every stamp, which this reading does not ask.
+    let bytes = again.snapshot().unwrap();
+    let mut value: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+    let object = value.as_object_mut().unwrap();
+    object.remove("vault");
+    object.remove("resolution");
+    let older = serde_json::to_vec(&value).unwrap();
+    let mut old = Kept::restore(&older).expect("an older copy reads");
+    old.notes_away = true;
+    let (from_old, _) = old.refresh(&place.config, &Told::default(), &BTreeSet::new());
+    place.same(&from_old, "from a copy without the notes made");
+}
+
+/// The safety floor is long where the system tells of other programs'
+/// changes, and a minute elsewhere (perf, 16 December 2026: the notes'
+/// folder stamped whole each minute at rest, with a watch on it).
+#[test]
+fn every_file_is_looked_at_often_only_where_no_watch_hears_changes() {
+    let watched = cfg!(any(target_os = "linux", target_os = "android"));
+    assert_eq!(LOOK_EVERY >= std::time::Duration::from_secs(600), watched);
+    assert!(LOOK_EVERY >= std::time::Duration::from_secs(60));
+}

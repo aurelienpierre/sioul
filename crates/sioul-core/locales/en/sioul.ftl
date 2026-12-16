@@ -329,6 +329,7 @@ sync-nothing = Nothing to fetch yet: your accounts are added in Accounts, at the
 watch-started = Watching { $accounts }. The codes and links you ask sites for come as notifications. Ctrl+C stops.
 watch-line = { $time } · { $line }
 done-closed = Done. What comes next waits for the next window.
+porch-kept-gone = That message left the Porch meanwhile: nothing was done.
 done-nothing = Nothing was shown, so nothing to close.
 notify-copy = Copy the code
 notify-open-message = Open the message
@@ -1462,6 +1463,31 @@ repeat-daily = Every day
 repeat-weekly = Every week
 repeat-monthly = Every month
 repeat-yearly = Every year
+repeat-every-daily = { $n ->
+    [one] Every day
+   *[other] Every { $count } days
+}
+repeat-every-weekly = { $n ->
+    [one] Every week
+   *[other] Every { $count } weeks
+}
+repeat-every-monthly = { $n ->
+    [one] Every month
+   *[other] Every { $count } months
+}
+repeat-every-yearly = { $n ->
+    [one] Every year
+   *[other] Every { $count } years
+}
+repeat-since-done = { $repeat }, since the last time
+task-repeat-unit-years = { $n ->
+    [one] year
+   *[other] years
+}
+task-repeat-every = Comes back every (0: never)
+task-rhythm = Counted
+task-rhythm-fixed = On fixed dates
+task-rhythm-since-done = Since the last time
 # A series that ends, and pauses (18 November 2026, docs/client.md).
 event-repeat-ends = Ends
 event-repeat-ends-never = Never
@@ -1889,7 +1915,9 @@ task-left-months = { $count } { $n ->
 task-due = By { $date }: { $left }
 task-date-asked = Date asked: { $date }
 task-waits-for = Waits for: { $titles }
+task-waits-for-given-up = { $title }, given up
 task-waits-until = Waits until { $date }
+task-waits-until-hour = Waits until { $time }
 task-steps-left = { $Count } of { $total } { $n ->
         [one] step left
        *[other] steps left
@@ -2158,6 +2186,34 @@ call-card-rang = It rang
 call-card-phone = On the phone
 call-card-screened = The screening
 call-card-hidden = A hidden number
+# texts: a text as an object (docs/texts.md, "A text is an object"): its card, its ties, Add… from it.
+text-card-title-in = A text from { $who }
+text-card-title-out = A text to { $who }
+text-card-gone-title = A text no longer here
+text-card-gone = This text is no longer among your texts here: its conversation was deleted in Sioul, or the part Texts is off on this device.
+text-card-why = A text is what its phone says it was: nothing to change here.
+text-card-section-text = The text
+text-card-section-ties = Tied to it
+text-card-no-ties = Nothing is tied to it yet. Add makes something from it; Link to… ties it to what exists.
+text-card-from = From
+text-card-to = To
+text-card-writer = Written by
+text-card-number = Number
+text-card-written = Written
+text-card-arrived = Arrived
+text-card-arrived-late = { $time }, { $late } later
+text-card-phone = On the phone
+text-card-open = Open the conversation
+texts-details = Details…
+texts-tied = Tied to:
+note-from-text = A text from { $who }, { $when }:
+note-to-text = A text to { $who }, { $when }:
+note-text-title-in = Text from { $who }, { $day }
+note-text-title-out = Text to { $who }, { $day }
+payment-origin-text = From a text of { $title }, added by Sioul on { $date }.
+texts-reply-in-app = Reply in your messages app
+texts-phone-writes-there = Texts are written in your phone's messages app: Sioul shows them here and makes things from them.
+texts-use-in-app = Use it in your messages app
 chain-count-web = { $n } { $n ->
         [one] web page
        *[other] web pages
@@ -2217,6 +2273,7 @@ focus-stopped = { $n ->
 note-not-found = No note at { $path }.
 task-no-list-yet = No task list yet. One can be made on the Tasks page.
 task-gone = This task is no longer there.
+task-turn-skipped = This turn is skipped: it comes back at its next date.
 task-set-aside = Set aside until tomorrow.
 undo-task-deleted = Task deleted.
 note-untitled = Untitled note
@@ -2480,6 +2537,9 @@ task-step-later = Move down
 task-waits-title = Waits for
 task-waits-add = Waits for… (a task's title)
 task-waits-remove = No longer waits for it
+task-waits-given-up = given up
+task-waits-give-up-too = Give up too
+task-waits-no-longer-needed = No longer needs it
 task-waits-gap = Then wait
 task-waits-gap-help = For the next wait you add: this task waits that long after the other is done (“the answer comes within two weeks”, “two months' silence is a refusal”). Months are counted on the calendar. 0: as soon as it is done.
 task-waits-gap-days = { $n ->
@@ -2494,6 +2554,24 @@ task-waits-gap-months = { $n ->
     [one] month
    *[other] months
 }
+task-waits-gap-minutes = { $n ->
+    [one] minute
+   *[other] minutes
+}
+task-waits-gap-hours = { $n ->
+    [one] hour
+   *[other] hours
+}
+task-waits-least = At least
+task-waits-most = At most
+task-waits-end = At the end
+task-waits-end-tell = Tell me
+task-waits-end-ring-choice = Ring
+task-waits-end-quiet-choice = Say nothing
+task-waits-after-time = { $time } after it
+task-waits-at-most = at most { $time }
+task-waits-end-ring = rings at the end
+task-waits-end-quiet = says nothing at the end
 task-waits-after-days = { $n ->
     [one] a day after it
    *[other] { $count } days after it
@@ -2563,7 +2641,8 @@ note-open-lines = Lines not ticked
 note-make-task = Make it a task
 task-group-joy = If you want
 task-group-someday = When you say so
-task-group-deadline = With a date asked, the nearest first
+task-group-date-passed = Date passed
+task-group-date-coming = Coming up
 task-joy = If you want
 
 ## Settings, each where it applies (one sentence each).
@@ -3062,6 +3141,8 @@ add-time-task = Time spent on this task
 add-time-project = Time spent on this project
 add-task-event = A task to prepare it
 add-mail-contact = A message to this contact
+add-contact-number = Their number, to your contacts
+add-movement-text = A payment, from what the text says
 link-title = Link “{ $title }” to…
 link-search = A few words of its title
 link-kind-all = All
@@ -4381,7 +4462,7 @@ settings-about-hours = Time zone, working hours, hours for your admin, meals and
 settings-about-attention = Who reaches you, and when: the usual rule and your exceptions; do not disturb on every device.
 settings-about-words = The words Sioul looks for in mail, papers, calls and tasks, in your languages.
 settings-about-reminders = Reminders of dates asked, with Sioul's window closed too.
-settings-about-pauses = Free time and the pause: when work ends, what helps you, the pause's screen.
+settings-about-pauses = Free time and Too much: when work ends, what helps you, the screen “Everything is on hold”.
 settings-about-files = Your devices in step, through a folder or a server, sealed; what each part carries.
 settings-about-devices = Your devices: what each is, what it is for, what comes forward on each; each phone's calls, and what Android must allow on this one.
 settings-about-calls = Calls: numbers not in your contacts, hidden numbers, who to block, the call screening of each phone.
@@ -4734,21 +4815,9 @@ task-assigned-to = Assigned to
 task-assigned-add = someone
 task-assigned-remove = Take { $name } off this task
 task-filter-assignee = Assigned to
-task-filter-assignee-any = Anyone
-# Said once above the full task views while tasks assigned to others alone are left out of them (docs/tasks.md, "Assigned to"): $people is 1 when one person is named ($name), 2 for several.
-task-others-left = { $people ->
-        [one] { $n ->
-            [one] One task given to { $name } is not in your plan.
-           *[other] { $Count } tasks given to { $name } are not in your plan.
-        }
-       *[other] { $n ->
-            [one] One task given to others is not in your plan.
-           *[other] { $Count } tasks given to others are not in your plan.
-        }
-    }
-task-others-show = Show them
-task-others-shown = Tasks given to others. They are not in your plan.
-task-others-back = Back to your tasks
+task-filter-assignee-me = Me
+task-filter-assignee-any = Everyone
+task-filter-assignee-others = Everyone but me
 note-folder-new = New folder
 note-folder-new-inside = New folder inside…
 note-new-here = New note here…
@@ -4895,7 +4964,7 @@ share-part-spam-carries = The table your computer's training makes, so that ever
 share-part-health = Health
 share-part-health-carries = Medicines, prescriptions and the doses taken.
 share-part-time = Time
-share-part-time-carries = Time noted, the session running, the day's choices, where you stopped, working late or done for the day.
+share-part-time-carries = Time noted, the session running, the turns of tasks that come back, the day's choices, where you stopped, working late or done for the day.
 share-part-drafts = Drafts and invoices
 share-part-drafts-carries = Mail being written, invoices made.
 share-part-projects = Projects and money
@@ -6026,10 +6095,11 @@ agenda-in-plan = Its tasks in your plan
 agenda-in-plan-help = Unticked, its tasks stay on the Tasks page, and take no time in your plan, Now, the Day or the Week, whatever your hours.
 agendas-set-now = now
 agendas-set-forget = Forget “{ $name }”
-agendas-set-save = Keep these as a set…
+agendas-set-save = Save this choice under a name…
+agendas-set-hint = To find these agendas again in one tap: “Work”, “Home”.
 agendas-set-name = A name for these agendas
-agendas-set-times = Comes by itself in
-agendas-set-keep = Keep
+agendas-set-times = Shown by itself during:
+agendas-set-keep = Save
 holder-question = { $child }: “{ $title }”, { $when }. Who takes it?
 holder-proposed = { $who } proposes that you take { $child } to “{ $title }”, { $when }.
 holder-reopened = { $who } can't take { $child } to “{ $title }”, { $when }: it is open again. Who takes it?
@@ -6794,6 +6864,7 @@ folder-new-button = New folder
 folder-new-title = New folder in { $account }
 folder-new-make = Make it
 collection-here = on this device only
+collection-shared-with-you = shared with you
 collection-kept-here = On this device only
 collection-kept-on = On { $server }
 health-move = Time to move
@@ -7065,13 +7136,13 @@ review-line-said = How the day went:
 # The status line: which pause is on, in its own words.
 mode-free-time = Free time: only your safe senders, doses and codes reach you. Work comes back when you do.
 mode-free-time-nothing = Free time: only doses and codes reach you. Work comes back when you do.
-mode-paused = Paused.
+mode-paused = Everything is on hold.
 # The bottom row: Free time, a switch; Pause, apart.
 free-time = Free time
 free-time-tip = Free time now: leisure whatever the hour; only your safe senders reach you.
 free-time-back = Come back from free time
-pause-button = Pause
-pause-tip = Pause: Sioul holds everything until you come back. It sends nothing.
+pause-button = Too much
+pause-tip = Too much: Sioul holds everything until you come back, on all your devices. It sends nothing.
 # "I'm eating now" (the status line, beside Free time and the pause; docs/health.md): a meal now, whatever the clock says.
 meal-now = I'm eating now
 meal-now-tip = { $name } starts now, for its usual length, whatever the time. Right click or long press: another meal.
@@ -7094,7 +7165,7 @@ free-title = Free time
 free-offers = If you want:
 free-offers-none = Nothing to do here.
 # The pause's screen: facts about Sioul, never about you (P11–P12).
-pause-title = Paused.
+pause-title = Everything is on hold.
 pause-text = Sioul is keeping everything on hold: mail, tasks, messages. Nothing new will show here until you come back. Sioul asks nothing of you until then.
 pause-doses-come = Dose reminders still come.
 pause-helps = What helps you
@@ -7130,8 +7201,8 @@ set-free-latest = Latest end of work
 set-free-latest-help = At most this long after your usual end.
 set-free-movement = Offer movement and exercise
 set-free-movement-help = Among the leisure free time offers. Off when an illness limits your energy: then no exercise is suggested.
-set-pause-group = Pause
-set-pause-about = Sioul is not an emergency service. It does not watch you. It acts only when you press Pause.
+set-pause-group = Too much
+set-pause-about = Sioul is not an emergency service. It does not watch you. It acts only when you press “Too much”.
 set-pause-helps = What helps you
 set-pause-helps-help = In your words, one thing a line. A line with a link or a file's path opens it from the pause: a playlist, photos, a film.
 set-pause-breathing = Breathing guide
@@ -7146,7 +7217,7 @@ set-pause-after-lighter = Lighter, as a hazy day
 set-pause-after-rest = No more work today
 set-pause-after-as-is = As planned
 set-pause-country = Numbers for
-set-pause-country-help = The emergency number and the crisis line shown during a pause.
+set-pause-country-help = The emergency number and the crisis line shown while everything is on hold.
 set-pause-country-usual = The phone numbers' country
 set-pause-country-fr = France
 set-pause-country-gb = United Kingdom
@@ -7154,7 +7225,7 @@ set-pause-country-us = United States
 set-pause-country-ca = Canada
 set-pause-country-eu = Elsewhere in the European Union
 pause-setup-dnd = Do not disturb
-pause-setup-try = Try the pause screen
+pause-setup-try = Try the screen “Everything is on hold”
 pause-setup-try-help = Shows the screen as it will be. Nothing is held.
 pause-setup-forget = Forget the last pause
 pause-setup-forget-help = Sioul keeps only when the last pause began and ended, for undo.
@@ -7164,7 +7235,7 @@ pause-setup-forgotten = Forgotten.
 ## silenced and what it could not, said as is on the pause's line and in its settings.
 dnd-name-pause = Pause
 dnd-name-free-time = Free time
-dnd-trigger-pause = When you press Pause in Sioul
+dnd-trigger-pause = When you press “Too much” in Sioul
 dnd-trigger-free-time = When you take free time in Sioul
 dnd-trigger-global = When do-not-disturb is on in Sioul, on any of your devices
 dnd-name-global = Do not disturb (Sioul)
@@ -7279,7 +7350,7 @@ dnd-why-manual = Turned on with the switch.
 dnd-why-manual-from = Turned on from { $device }.
 dnd-why-busy = While you are busy.
 dnd-why-sleep = While you sleep.
-dnd-why-paused = During the pause.
+dnd-why-paused = While everything is on hold.
 dnd-why-free-time = During your free time.
 dnd-switch = Do not disturb
 dnd-switch-tip-off = Do not disturb, on every device: calls, messages and mail wait, but your Always through people's. A right click, or a long press, to choose until when.
@@ -7300,7 +7371,7 @@ set-dnd-pauses-help = Free time and the pause silence your devices too, as their
 set-dnd-sleep = While I sleep
 set-dnd-sleep-help = Do-not-disturb holds from winding down to waking, and during naps, on every device. Alarms and dose reminders still come.
 set-dnd-background = Keep { device-this } in step in the background
-set-dnd-background-help = With Sioul closed, a quiet notification stays in the shade while Sioul follows your other devices: do-not-disturb within a few minutes, mail at its times. Unticked, changes come when you open Sioul. { device-this-cap } only.
+set-dnd-background-help = With Sioul closed, a quiet notification stays in the shade while Sioul follows your other devices: do-not-disturb within a few minutes, mail at its times. It also sorts your mail on the server every quarter of an hour, every hour at night, while you are away from your computers. Unticked, changes come when you open Sioul. { device-this-cap } only.
 set-dnd-code-fetch = Fetch mail every two minutes after an unlock, for a code on its way
 set-dnd-code-fetch-help = For ten minutes after you unlock { device-this }, while you use it, Sioul fetches your mail every two minutes instead of every fifteen, so that a code asked by mail reaches you within about two minutes. Each fetch connects to each of your mail accounts: more battery and data, which is not measured yet. Off unless you turn it on. { device-this-cap } only.
 dnd-setup-here = On this device
@@ -9307,7 +9378,7 @@ reach-not-in-pause = Reachable is not offered during a pause: end the pause firs
 reach-no-end = Reachable needs an end, and none is known for this choice: choose half an hour, an hour or two hours.
 reach-switch-tip-on = { $line } Everyone not blocked who writes, and the people you know who call, reach you at once, on each of your devices that has this version of Sioul; a conversation you set to never stays held. A click goes back to as usual.
 mode-work-until-tonight = Work until tonight, { $time }
-ui-show-all-mail = Show all mail now
+ui-show-all-mail = Show all mail here, now
 ui-show-all-mail-help = Every lane and every address, at any hour, on this device, until “Done for now”; it tells nothing.
 calls-context-reachable = while you were reachable
 calls-context-busy = while you were busy
@@ -9503,6 +9574,10 @@ agent-task-to-event = An AI agent made the task “{ $title }” an appointment,
 agent-event-to-task = An AI agent made the event “{ $title }” a task, in { $list }.
 agent-setting-changed = An AI agent set “{ $key }” to { $value }.
 agent-agenda-changed = An AI agent set “{ $field }” of the agenda “{ $agenda }” to { $value }.
+agent-agenda-show-changed = { $value ->
+        [on] An AI agent turned on “{ $choice }” in the agenda's Filters on this device.
+       *[off] An AI agent turned off “{ $choice }” in the agenda's Filters on this device.
+    }
 agent-device-changed = An AI agent set “{ $field }” of the device “{ $device }” to { $value }.
 agent-brand-set = An AI agent changed the brand “{ $name }” in your words.
 agent-brand-removed = An AI agent took the brand “{ $name }” out of your words.
@@ -9728,6 +9803,7 @@ legs-kept-back = { $n ->
    *[other] { $Count } legs kept from agents are not written here: Sioul sets them right at its next pass.
 }
 agenda-show-legs = Each ride or walk as an event of its own
+agenda-show-dated-tasks = Tasks with a date
 reminder-legs-unconfirmed = (timetable not checked)
 task-step-after = After the appointment
 step-after-said = “{ $title }” now comes after its appointment.
@@ -11574,6 +11650,8 @@ rules-action-task-move-to-list = move it to a list
 rules-action-task-add-step = add a step
 rules-action-event-end = end its time blocks
 rules-action-task-set-aside-preparation = set aside what prepared it
+rules-action-task-skip-waiting-turns = skip the turns that waited for it
+rules-action-task-free-waited-turn = make what it waited for optional today
 rules-action-task-set-aside = set it aside
 rules-action-task-estimate = give it a first estimate
 rules-action-task-call-back = make a task to call them back
@@ -11928,6 +12006,8 @@ rule-preset-name-wait-over-told = The end of a wait, told
 rule-preset-name-date-asked-reminded = A task's date asked, reminded
 rule-preset-name-event-reminded = An event, reminded
 rule-preset-name-preparation-set-aside = A preparation set aside after its appointment
+rule-preset-name-turn-skipped-skips-waiters = A turn skipped skips what waited for it
+rule-preset-name-turn-skipped-frees-first = A turn skipped frees what it waited for
 rule-preset-name-time-blocks-end-done = A task done frees its time blocks
 rule-preset-name-time-blocks-end-aside = A task set aside frees its time blocks
 rule-preset-name-paired-task-follows = A paired task follows its appointment
@@ -12347,6 +12427,8 @@ rule-do-event-end = { $same ->
        *[yes] end it
     }
 rule-do-task-set-aside-preparation = set aside the steps that prepared it, and close its task once none is left
+rule-do-task-skip-waiting-turns = skip the turn of what waited for it too, link by link
+rule-do-task-free-waited-turn = make what it waited for optional that day, when nothing else waits for it
 rule-do-task-set-aside = set its preparation aside
 rule-do-task-estimate = give it a first estimate
 rule-do-task-set-date-plain = { $same ->
@@ -12398,6 +12480,7 @@ rule-if-event-all-day = { $test ->
 rule-do-paper-keep = keep it in Papers
 rule-do-none-do-not-disturb = turn do-not-disturb on
 rule-a-paper = its attachment
+rule-a-task = a task
 rule-folder-junk = your junk folder
 rule-folder-inbox = your inbox
 rule-folder-trash = your trash
@@ -12465,6 +12548,8 @@ rule-preset-first-estimate = When a task is made, Sioul writes its first estimat
 rule-preset-date-asked-reminded = When the date asked of a task comes near, you are reminded as many days before as you chose.
 rule-preset-event-reminded = When an event comes near, you are reminded as long before as you chose.
 rule-preset-preparation-set-aside = When an appointment is over, the steps still open of the task that prepared it are set aside, and that task is closed once none is left.
+rule-preset-turn-skipped-skips-waiters = When a turn of a task that comes back is skipped, what waited for that turn skips its own turn too, and comes back at its next date.
+rule-preset-turn-skipped-frees-first = When a turn is skipped, what it waited for becomes optional that day: still offered, never planned, unless something else waits for it or it cannot wait.
 rule-preset-time-blocks-end-done = When a task is done, its time blocks to come are taken out and the one under way ends.
 rule-preset-time-blocks-end-aside = When a task is set aside, its time blocks to come are taken out and the one under way ends.
 rule-preset-paired-task-follows = When an appointment moves, the date of its paired task and its journeys follow.
@@ -12513,6 +12598,7 @@ rules-tell-body-item = { $event ->
         [task-changes] A task changed: { $title }
         [task-is-set-aside] A task was set aside: { $title }
         [task-last-step-done] A task has its last step done: { $title }
+        [task-turn-skipped] A task has a turn skipped: { $title }
         [task-is-deleted] A task was removed: { $title }
         [event-is-made] An event was made: { $title }
         [event-moves] An event moved: { $title }
@@ -13347,6 +13433,7 @@ rules-type-contact = A contact
 rules-event-task-changes = changes
 rules-event-task-is-set-aside = is set aside
 rules-event-task-last-step-done = has its last step done
+rules-event-task-turn-skipped = has a turn skipped
 rules-event-task-is-deleted = is removed
 rules-event-event-is-cancelled = is cancelled
 rules-event-event-changes = changes
@@ -13452,6 +13539,14 @@ rule-act-unblocked = { $Subject }: a time block to come taken out.
 rule-act-prepared = { $wrote ->
         [no] { $Subject } is over: nothing of what prepared it was left to set aside.
        *[yes] { $Subject } is over: what prepared it set aside.
+    }
+rule-act-skipped = { $wrote ->
+        [no] This turn of { $Subject } skipped: nothing waited for it.
+       *[yes] This turn of { $Subject } skipped: { $Result } skips its own too.
+    }
+rule-act-freed = { $wrote ->
+        [no] This turn of { $Subject } skipped: nothing to make optional.
+       *[yes] { $Result } is optional today: nothing waits for it any more.
     }
 rule-act-aside = { $wrote ->
         [no] { $Subject } was set aside already.
@@ -14162,7 +14257,7 @@ forged-moved-by-itself = { $n ->
    *[other] { $n } forged messages moved into “{ $folder }”.
 }
 forged-undo-not-here = Some moved messages are not on this device yet: sync, then try again.
-forged-words-unread = Forged mail that just came stays where it arrived, marked: what you said on your other devices could not be read now. It moves only when you say it is forged.
+forged-words-unread = Forged mail that just came stays where it arrived, marked: what you said on your other devices could not be read now. The next fetches try again for two days; it also moves when you say it is forged.
 mailbox-forged = forged
 forged-genuine-done = Back in the inbox. Mail from { $domain } now passes for { $brand }, on every device.
 forged-genuine-back = “{ $subject }” is back in the inbox.
@@ -14220,3 +14315,179 @@ for-you-opens-clear = Open nothing
 agent-for-you-busy = An AI agent said your times for you count as busy in a shared availability.
 agent-for-you-not-busy = An AI agent said your times for you no longer count as busy in a shared availability.
 task-step-by-step = Go through it step by step
+
+## The light task cards (docs/tasks.md, "A task's card"): the bars, the pills, "+ Detail", "Put off…".
+task-minutes-short = { $minutes } min
+task-hours-short = { $hours } h
+task-hours-minutes-short = { $hours } h { $minutes }
+task-spent-said = { $time } spent
+task-spent-today = { $time } today
+task-back = Tasks
+task-new-back = New task
+task-timer-running = Running · { $time }
+task-timer-paused = Paused · { $time }
+task-timer-running-short = { $time }
+task-timer-paused-short = ‖ { $time }
+task-timer-running-stop = Timer running, { $time }: press to stop it
+task-timer-paused-stop = Timer paused, { $time }: press to stop it
+task-put-off = Put off…
+task-not-now-said = later today
+task-not-today = Not today
+task-not-today-said = comes back tomorrow
+task-skip-turn-said = skips this turn
+task-do-at-said = choose the time
+task-give-up = Give up
+task-give-up-said-once = kept struck out, can be opened again
+task-give-up-said-repeat = will not come back, kept struck out
+task-given-up = Given up: { $title }.
+task-given-up-repeat = Given up: { $title }. It will not come back.
+task-given-up-steps = { $n ->
+        [one] Given up: { $title }, and its open step.
+       *[other] Given up: { $title }, and its { $count } open steps.
+    }
+task-give-up-said-steps = { $n ->
+        [one] kept struck out, with its open step
+       *[other] kept struck out, with its { $count } open steps
+    }
+task-not-today-firm = This task is not negotiable: it stays on its date asked. “Not now” puts it later today.
+task-offered-again = Offered again now.
+task-set-later = Put back for later today.
+task-new-line = A new task, in one line
+task-title-field = Title
+task-pill-category-empty = Category
+task-pill-when-empty = No date
+task-pill-area-empty = Domain
+task-pill-length-empty = Length
+task-line-keep = Keep “{ $words }” in the title
+task-pill-add = Add a detail
+task-pill-list = List: { $name }
+task-pill-area = Domain: { $names }
+task-pill-category = Category: { $name }
+task-pill-length = Length: { $length }
+task-pill-when = When: { $when }
+task-pill-due = By { $date }
+task-length-other = Another length…
+task-length-other-minutes = Minutes
+task-pill-meaning-empty = Chore or self-care
+task-pill-meaning = Chore or self-care: { $name }
+task-meaning-chore = Chore
+task-meaning-care = Self-care
+task-meaning-unsaid = Don't say
+task-length-short = Short, { $length }
+task-length-long = Long, { $length }
+task-length-other-long = Long version, minutes (0: none)
+task-tight-day = On a tight day
+task-tight-day-waits = It waits for a day with room
+task-tight-day-skips = This turn is skipped
+task-category-none = No category
+task-category-create = Create “{ $name }”
+task-category-type = Type or choose a category
+task-detail-more = Detail
+task-detail-steps = Steps
+task-detail-notes = Notes
+task-detail-repeat = Repeat
+task-detail-project = Project
+task-detail-assigned = With someone
+task-detail-waits = Waits for something else
+task-detail-margins = Getting there, getting ready
+task-detail-costs = What it costs and gives back
+task-detail-office = Open office, billing
+task-detail-start = Can start on a day
+task-detail-kind = Kind of task
+task-detail-appointment = Before an appointment
+task-detail-step-of = A step of another task
+task-detail-supplies = Supplies it uses
+task-links-more = { $n ->
+        [one] and one other
+       *[other] and { $count } others
+    }
+notes-saved = Notes saved: { $what }.
+notes-saved-over = Notes saved: { $what }. Another version was there; Undo brings it back.
+task-categories-taken = Categories taken off: { $what }.
+card-notes-read = Back to reading
+card-notes-edit = Edit the notes
+project-cannot-delete = A project is closed or archived from its menu (⋯), never deleted.
+budget-delete-where = A budget is removed from its form (Edit).
+ui-actions-cannot-delete = This cannot be deleted here.
+
+## What now is for, in the bar's few words (the redesign of « now », docs/pauses.md).
+now-short-work = Work until { $until }
+now-short-work-open = Work
+now-short-admin = Admin until { $until }
+now-short-admin-open = Admin
+now-short-leisure = Leisure until { $until }
+now-short-leisure-open = Leisure
+now-short-time-off = { $label ->
+    [none] Time off
+   *[other] { $label }
+} until { $until }
+now-short-time-off-open = { $label ->
+    [none] Time off
+   *[other] { $label }
+}
+now-short-meal = Meal until { $until }
+now-short-meal-open = Meal
+now-short-nap = Nap until { $until }
+now-short-nap-open = Nap
+now-short-night = Night until { $until }
+now-short-night-open = Night
+now-short-for-you = Time for you until { $until }
+now-short-for-you-open = Time for you
+now-short-free = Free time
+now-short-hold = Everything is on hold
+now-short-any = Now
+now-then = { $line }, then { $need }
+now-need-nap = your nap
+now-need-night = the night
+work-said = I'm working until { $time }.
+free-said = Free time.
+free-said-after-meal = Free time, after the meal, at { $time }.
+now-back-said = Back to the usual hours.
+now-plan-said = Back to today's plan.
+now-refused-too-much = Everything is on hold: only “Come back” ends it. Nothing was changed.
+now-refused-asleep = The night comes before what you say. Nothing was changed.
+now-refused-eating = You are eating a meal you started: “I'm working” waits for “I've finished”. Nothing was changed.
+now-refused-already = It is so already.
+now-refused-not-offered = This is not offered now. Nothing was changed.
+dnd-short = Do not disturb until { $until }
+dnd-short-open = Do not disturb
+reach-short = Reachable until { $until }
+reach-short-open = Reachable
+through-short = Everything through until { $until }
+through-short-open = Everything through
+now-card-title = Now
+now-door-help = What you can say now, and what reaches you
+now-by-you = as you asked
+now-as-planned = as planned
+now-head = { $line }, { $who }.
+now-next = Next: { $line }.
+now-say = You can say
+now-reach = What reaches you
+now-scope-all = What you say here holds on all your devices.
+now-scope-here = This device does not share the time: what you say here holds for it alone.
+now-order-name = What comes first
+now-order-help = What you say comes before the plan. What you say last replaces what you said before, except a meal, which fits inside it: what you were doing comes back after it. The night and “Too much” come before everything.
+now-devices = On each of your devices
+now-sounds = Sounds…
+meal-say = I'm eating
+meal-say-until = { $name }, until { $until }
+meal-say-other = Another meal
+work-say = I'm working
+work-say-for-you = I'm working, over this time for you
+work-len-until = until { $time }
+work-len-60 = an hour
+work-len-120 = two hours
+work-len-tonight = until tonight
+work-len-name = I'm working until { $time }
+free-until-back = until you come back
+free-after-meal = after the meal
+too-much = Too much
+too-much-name = Too much: hold everything, on all your devices
+now-title-until = { $title }, until { $until }
+agent-now-work = An AI agent said, as you asked: I'm working until { $until }.
+agent-now-free = An AI agent said, as you asked: Free time.
+agent-now-free-back = An AI agent said, as you asked: back from Free time.
+agent-now-done = An AI agent said, as you asked: work done for today.
+agent-now-plan = An AI agent said, as you asked: back to the plan.
+agent-now-too-much = An AI agent put everything on hold, as you asked: “Too much”.
+agent-now-too-much-back = An AI agent ended “Too much”, as you asked.

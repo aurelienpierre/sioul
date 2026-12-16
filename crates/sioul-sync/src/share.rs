@@ -383,6 +383,28 @@ fn own_time_shared(sharing: &Sharing, memory: &Memory, now_ms: i64) -> bool {
     let present = present(sharing.folder, sharing.key, sharing.computer, memory, now_ms);
     !present.is_empty() && present.iter().all(|(_, entry, _)| entry.as_ref().is_some_and(|e| e.own_time >= OWN_TIME_SHARED))
 }
+/// The turns that ended of tasks that come back (`sioul_core::turns`, TODO
+/// 15f): each turn by its task and the instant it ended, so that a turn
+/// recorded on two devices stays one, and one taken out by Undo leaves.
+static TURNS_RULES: Rules = Rules { keyed: &[keyed("turn", &["task", "at"])], whole: &[], local: &[], next: None };
+
+/// The store of the turns that ended, one file a year (`turns/<year>.toml`).
+pub const TURNS: &str = "data/turns/";
+
+/// What a device's entry says once its Sioul has the turns' store (`devices::Entry::turns`).
+pub const TURNS_SHARED: u32 = 1;
+
+/// Whether the turns that ended travel: at least one other device counts
+/// (`present`), and every one of them says in its sealed entry that its Sioul
+/// has the store (`devices::Entry::turns`), as the pairs of cards not one
+/// person wait (`apart_shared`): until then each device keeps its turns to
+/// itself, and an older Sioul (0.5.x), which has no such store, never holds a
+/// record it would keep waiting at every exchange.
+fn turns_shared(sharing: &Sharing, memory: &Memory, now_ms: i64) -> bool {
+    let present = present(sharing.folder, sharing.key, sharing.computer, memory, now_ms);
+    !present.is_empty() && present.iter().all(|(_, entry, _)| entry.as_ref().is_some_and(|e| e.turns >= TURNS_SHARED))
+}
+
 /// Sioul's own lines of meetings with others (`sioul_core::meeting_lines`:
 /// who takes a child's event, its kind, a block's task): each entry by its
 /// UID, each line by its time and its name, never a table whole. A kind set on
@@ -1366,6 +1388,10 @@ pub fn stores_of(config: &Config, roots: &Roots, shares: &dyn Fn(&str) -> bool) 
         // How each day went, with the plan it is the outcome of (today.toml, quiet.toml, the sessions):
         // every device that plans learns the same (docs/reviews.md).
         folder("time", "data/reviews/", d.join("reviews"), Shape::Toml(&REVIEWS_RULES), &[]),
+        // The turns that ended of tasks that come back, one file a year (TODO 15f): beside
+        // `data/time/`, never in it, so that an older Sioul reads every month of time as
+        // before; travels once every other device says it has the store (`turns_shared`).
+        folder("time", TURNS, d.join("turns"), Shape::Toml(&TURNS_RULES), &[]),
         folder("drafts", "data/drafts/", d.join("drafts"), Shape::Whole, &[]),
         folder("drafts", "data/invoices/", d.join("invoices"), Shape::Whole, &[]),
         folder("senders", "data/pgp/others/", d.join("pgp").join("others"), Shape::Whole, &[]),
@@ -1537,7 +1563,7 @@ pub fn shaped(stores: &[Store], format: u32) -> Vec<Store> {
 pub fn estimate(stores: &[Store]) -> (usize, u64, usize) {
     let (mut found, mut files, known, confirmed) = (Found::default(), Vec::new(), BTreeMap::new(), BTreeSet::new());
     for store in stores.iter().filter(|s| matches!(s.shape, Shape::Files) && s.path.present_dir()) {
-        Listing { store: &store.name, root: &store.path, skip: store.skip, never: &store.never, known: &known, confirmed: &confirmed, files: &mut files, found: &mut found, sweep: false, listed: None, carried: &mut Vec::new(), clock: 0 }.list(&store.path);
+        Listing { store: &store.name, root: &store.path, skip: store.skip, never: &store.never, known: &known, confirmed: &confirmed, files: &mut files, found: &mut found, sweep: false, listed: None, carried: &mut Vec::new(), clock: 0, raw: None }.list(&store.path);
     }
     files.iter().filter_map(|(_, path)| crate::files::metadata(path).ok()).fold((0, 0, 0), |(count, bytes, big), meta| if meta.len() > crate::blobs::LARGEST { (count, bytes, big + 1) } else { (count + 1, bytes + meta.len(), big) })
 }
@@ -1699,6 +1725,9 @@ struct Look<'a> {
     /// change since this process last listed them are taken as listed then
     /// (`Listed`), every one listed whole again each `RELIST_MS`.
     quiet: bool,
+    /// The notes folder's listing handed over (`exchange_with`): its folders
+    /// and files' metadata taken from it where it holds them.
+    notes: Option<&'a sioul_core::notes::RawListing>,
 }
 
 /// How the folders of notes and papers were last listed by this process, by
@@ -1737,6 +1766,21 @@ struct ListedDir {
     listed: i64,
     files: Vec<String>,
     dirs: Vec<String>,
+}
+
+/// Folders of notes or papers a watch was told of (the window's, inotify on
+/// Linux and Android: `changes::watch`): listed again at the next look of
+/// the exchange, whatever their own time says, so that a note written in
+/// place by another program goes then, not at the next whole listing
+/// (`RELIST_MS`). What a watch misses is caught at that listing, as before.
+pub fn told_folders(dirs: &[PathBuf]) {
+    if let Ok(mut all) = LISTED.lock() {
+        for listed in all.values_mut() {
+            for dir in dirs {
+                listed.dirs.remove(dir);
+            }
+        }
+    }
 }
 
 /// How often the folders of notes and papers are listed whole all the same
@@ -1819,6 +1863,10 @@ fn large_settling_ms() -> i64 {
 /// `known` is taken from there, not read. What could not be read is unknown,
 /// its last look kept: nothing of it is taken out elsewhere.
 fn gather(stores: &[Store], known: &BTreeMap<String, Stat>, look: &Look) -> Found {
+    // One pass over every store (`files::Pass`): each sealed folder's list asked of the disk
+    // once, where each file was asked three times for its listing and again for its time
+    // (perf, 16 December 2026: some 11 000 stats at each of the first exchanges).
+    let pass = crate::files::Pass::new();
     let mut found = Found::default();
     for store in stores {
         if !(look.reads)(store) {
@@ -1850,13 +1898,15 @@ fn gather(stores: &[Store], known: &BTreeMap<String, Stat>, look: &Look) -> Foun
                 if let Some(l) = listed.as_mut().filter(|_| whole) {
                     *l = Listed { whole_at: look.clock, dirs: BTreeMap::new() };
                 }
-                let mut listing = Listing { store: &store.name, root: &store.path, skip: store.skip, never: &store.never, known, confirmed: look.confirmed, files: &mut files, found: &mut found, sweep: true, listed: listed.as_mut(), carried: &mut carried, clock: look.clock };
+                // The notes' listing handed over (`exchange_with`), when it is this store's folder.
+                let raw = look.notes.filter(|raw| raw.root == store.path);
+                let mut listing = Listing { store: &store.name, root: &store.path, skip: store.skip, never: &store.never, known, confirmed: look.confirmed, files: &mut files, found: &mut found, sweep: true, listed: listed.as_mut(), carried: &mut carried, clock: look.clock, raw };
                 listing.list(&store.path);
                 if let (Some(listed), Ok(mut all)) = (listed, LISTED.lock()) {
                     all.insert(store.path.clone(), listed);
                 }
             } else {
-                list_files(&store.path, &store.path, store.skip, &mut files);
+                list_files_in(&store.path, &store.path, store.skip, &mut files, &pass);
             }
             // A store of a folder's top alone (`Store::flat`): never a file below it, and only
             // the list and the letters' texts there (review S33).
@@ -1864,14 +1914,17 @@ fn gather(stores: &[Store], known: &BTreeMap<String, Stat>, look: &Look) -> Foun
                 files.retain(|(relative, _)| flat_own(relative));
                 carried.retain(|(relative, _)| flat_own(relative));
             }
+            let raw = look.notes.filter(|raw| raw.root == store.path);
             for (relative, path) in files {
-                read_file(store, &format!("{}{relative}", store.name), &path, known, look, &mut found);
+                // A file's metadata as the notes' listing handed over gave it, else asked here.
+                let listed = raw.and_then(|raw| raw.file(&path));
+                read_file_as(store, &format!("{}{relative}", store.name), &path, known, look, &mut found, &pass, listed);
             }
             for (relative, path) in carried {
-                carry_file(store, &format!("{}{relative}", store.name), &path, known, look, &mut found);
+                carry_file(store, &format!("{}{relative}", store.name), &path, known, look, &mut found, &pass);
             }
         } else if store.path.present_file() {
-            read_file(store, &store.name, &store.path, known, look, &mut found);
+            read_file(store, &store.name, &store.path, known, look, &mut found, &pass);
         } else if !matches!(store.shape, Shape::Whole | Shape::Files) {
             // A settings file not there is not a file emptied; a file whole or
             // sealed apart not there is none yet (the spam filter's table before a training).
@@ -1883,22 +1936,29 @@ fn gather(stores: &[Store], known: &BTreeMap<String, Stat>, look: &Look) -> Foun
     found.files.extend(carried);
     // The logs of lines kept (`LINES`) that are no longer there, forgotten.
     if let Ok(mut all) = LINES.lock() {
-        all.retain(|path, _| path.present() || !stores.iter().any(|s| matches!(s.shape, Shape::Lines) && path.starts_with(&s.path)));
+        all.retain(|path, _| pass.exists(path) || !stores.iter().any(|s| matches!(s.shape, Shape::Lines) && path.starts_with(&s.path)));
     }
     found
 }
 
 /// Every file below a folder, by its path from it with `/`; temporary and hidden files left out.
 fn list_files(root: &Path, dir: &Path, skip: &[&str], out: &mut Vec<(String, PathBuf)>) {
-    let Ok(entries) = crate::files::read_dir(dir) else { return };
+    list_files_in(root, dir, skip, out, &crate::files::Pass::new());
+}
+
+/// `list_files`, in a pass (`files::Pass`): a folder listed says what each
+/// entry is, a link alone followed.
+fn list_files_in(root: &Path, dir: &Path, skip: &[&str], out: &mut Vec<(String, PathBuf)>, pass: &crate::files::Pass) {
+    let Ok(entries) = pass.read_dir(dir) else { return };
     for entry in entries.filter_map(Result::ok) {
         let name = entry.file_name().to_string_lossy().to_string();
         if name.starts_with('.') || name.ends_with(".new") || name.ends_with(".tmp") || name.ends_with('~') || skip.contains(&name.as_str()) {
             continue;
         }
         let path = entry.path();
-        if path.present_dir() {
-            list_files(root, &path, skip, out);
+        let folder = entry.file_type().is_ok_and(|t| if t.is_symlink() { pass.is_dir(&path) } else { t.present_dir() });
+        if folder {
+            list_files_in(root, &path, skip, out, pass);
         } else if let Ok(relative) = path.strip_prefix(root) {
             out.push((relative.components().map(|c| c.as_os_str().to_string_lossy()).collect::<Vec<_>>().join("/"), path));
         }
@@ -1929,6 +1989,9 @@ struct Listing<'a> {
     /// read, without asking the disk (`carry_file`).
     carried: &'a mut Vec<(String, PathBuf)>,
     clock: i64,
+    /// The notes folder's listing handed over (`exchange_with`): a folder it
+    /// holds is taken from it, its time, its entries, its seal, nothing asked.
+    raw: Option<&'a sioul_core::notes::RawListing>,
 }
 
 impl Listing<'_> {
@@ -1947,7 +2010,7 @@ impl Listing<'_> {
         // A folder shared through (it holds a seal) is none of the notes, whichever way it is reached:
         // a folder taken as listed checks it too (review of wt/sync, R5: a sync app making the folder
         // first and its seal after, the folder was read as notes until the whole listing).
-        if dir != self.root && dir.join("seal.toml").present_file() {
+        if dir != self.root && self.sealed_here(dir) {
             if let Some(listed) = self.listed.as_deref_mut() {
                 listed.dirs.remove(dir);
                 if let Some(parent) = dir.parent() {
@@ -1974,7 +2037,10 @@ impl Listing<'_> {
             return 0;
         }
         // Its time before it is read: a change while it is read shows next time.
-        let modified = crate::files::metadata(dir).map_or(0, |m| modified_ns(&m));
+        let modified = match self.raw.and_then(|raw| raw.dirs.get(dir)) {
+            Some(listed) => listed.metadata.as_ref().map_or(0, modified_ns),
+            None => crate::files::metadata(dir).map_or(0, |m| modified_ns(&m)),
+        };
         // Unchanged since this process listed it (`Listed`): as listed then.
         let unchanged = self.listed.as_deref().and_then(|l| l.dirs.get(dir)).filter(|seen| modified > 0 && seen.modified == modified && seen.listed - (modified / 1_000_000) as i64 > RACY_MS).cloned();
         if let Some(seen) = unchanged {
@@ -1998,25 +2064,21 @@ impl Listing<'_> {
         // What this folder holds, for the next look (`Listed`), while it has nothing to say.
         let mut clean = true;
         let (mut own_files, mut own_dirs): (Vec<String>, Vec<String>) = (Vec::new(), Vec::new());
-        match crate::files::read_dir(dir) {
-            Err(_) => whole = false,
+        // Its entries: from the notes' listing handed over when it holds this folder, else read now.
+        match self.entries_of(dir) {
+            Err(()) => whole = false,
             Ok(entries) => {
                 for entry in entries {
-                    let Ok(entry) = entry else {
+                    let Some((name, kind)) = entry else {
                         whole = false;
                         continue;
                     };
-                    let Ok(kind) = entry.file_type() else {
-                        whole = false;
-                        continue;
-                    };
-                    let name = entry.file_name();
+                    let path = dir.join(&name);
                     let Some(name) = name.to_str() else {
                         self.found.said.push(format!("share-not-text:{prefix}{}", name.to_string_lossy()));
                         clean = false;
                         continue;
                     };
-                    let path = entry.path();
                     if is_leftover(name) {
                         if self.sweep {
                             remove_if_old(&path);
@@ -2024,7 +2086,7 @@ impl Listing<'_> {
                         clean = false;
                         continue;
                     }
-                    if kind.is_symlink() {
+                    if kind == EntryKind::Link {
                         clean = false;
                         // A folder or a file put back as a link (moved out of
                         // the notes, and linked back): links are never
@@ -2046,12 +2108,12 @@ impl Listing<'_> {
                     if made_by_tools(name) || (dir == self.root && self.skip.iter().any(|skip| skip.eq_ignore_ascii_case(name))) {
                         continue;
                     }
-                    if kind.present_dir() {
-                        if !matches!(name, "node_modules" | "target") && !path.join("seal.toml").present_file() {
+                    if kind == EntryKind::Folder {
+                        if !matches!(name, "node_modules" | "target") && !self.sealed_here(&path) {
                             count += self.list(&path);
                             own_dirs.push(name.to_string());
                         }
-                    } else if kind.present_file() {
+                    } else if kind == EntryKind::File {
                         self.files.push((format!("{within}{name}"), path));
                         own_files.push(name.to_string());
                         count += 1;
@@ -2076,6 +2138,69 @@ impl Listing<'_> {
             }
         }
         count
+    }
+}
+
+/// What a listed entry is (a link never followed).
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum EntryKind {
+    Folder,
+    File,
+    Link,
+    Other,
+}
+
+impl Listing<'_> {
+    /// A folder's entries, each its name and kind, `None` for one that did
+    /// not read: from the notes' listing handed over when it holds the
+    /// folder (`raw`), else listed now; `Err` when the folder does not list.
+    fn entries_of(&self, dir: &Path) -> Result<Vec<Option<(std::ffi::OsString, EntryKind)>>, ()> {
+        use sioul_core::notes::RawKind;
+        if let Some(listed) = self.raw.and_then(|raw| raw.dirs.get(dir)) {
+            let mut out: Vec<Option<(std::ffi::OsString, EntryKind)>> = listed
+                .entries
+                .iter()
+                .map(|e| {
+                    let kind = match e.kind {
+                        RawKind::Folder => EntryKind::Folder,
+                        RawKind::File => EntryKind::File,
+                        RawKind::Link => EntryKind::Link,
+                        RawKind::Other => EntryKind::Other,
+                    };
+                    Some((e.name.clone(), kind))
+                })
+                .collect();
+            if !listed.whole {
+                out.push(None);
+            }
+            return Ok(out);
+        }
+        let entries = crate::files::read_dir(dir).map_err(|_| ())?;
+        Ok(entries
+            .map(|entry| {
+                let entry = entry.ok()?;
+                let kind = entry.file_type().ok()?;
+                let kind = if kind.is_symlink() {
+                    EntryKind::Link
+                } else if kind.present_dir() {
+                    EntryKind::Folder
+                } else if kind.present_file() {
+                    EntryKind::File
+                } else {
+                    EntryKind::Other
+                };
+                Some((entry.file_name(), kind))
+            })
+            .collect())
+    }
+
+    /// Whether a folder holds a seal (shared through): from the notes'
+    /// listing handed over when it holds the folder, else asked now.
+    fn sealed_here(&self, dir: &Path) -> bool {
+        match self.raw.and_then(|raw| raw.dirs.get(dir)) {
+            Some(listed) => listed.entries.iter().any(|e| e.kind == sioul_core::notes::RawKind::File && e.name.to_str() == Some("seal.toml")),
+            None => dir.join("seal.toml").present_file(),
+        }
     }
 }
 
@@ -2162,10 +2287,10 @@ fn value_hash(key: &str, value: &str) -> String {
 /// `read_file` takes one of the same size and time, without asking the
 /// disk; one read within its settling, or a large one changing, is read as
 /// any (`read_file`).
-fn carry_file(store: &Store, file: &str, path: &Path, known: &BTreeMap<String, Stat>, look: &Look, found: &mut Found) {
+fn carry_file(store: &Store, file: &str, path: &Path, known: &BTreeMap<String, Stat>, look: &Look, found: &mut Found, pass: &crate::files::Pass) {
     let settled = |s: &&Stat| s.seen == 0 || (s.modified / 1_000_000) as i64 + settling_ms() < s.seen;
     let Some(stat) = known.get(file).filter(settled).filter(|_| !look.changing.contains_key(file)) else {
-        return read_file(store, file, path, known, look, found);
+        return read_file(store, file, path, known, look, found, pass);
     };
     found.changed.insert(file.to_string(), (stat.modified / 1_000_000) as i64);
     for (entry, h) in &stat.entries {
@@ -2229,8 +2354,18 @@ fn note_stamp(path: &Path, stamp: FileStamp, clock: i64, seen: i64, fresh: bool)
     }
 }
 
-fn read_file(store: &Store, file: &str, path: &Path, known: &BTreeMap<String, Stat>, look: &Look, found: &mut Found) {
-    let Ok(meta) = crate::files::metadata(path) else {
+fn read_file(store: &Store, file: &str, path: &Path, known: &BTreeMap<String, Stat>, look: &Look, found: &mut Found, pass: &crate::files::Pass) {
+    read_file_as(store, file, path, known, look, found, pass, None);
+}
+
+/// `read_file`, its metadata given (`listed`: the notes' listing's) or asked here.
+#[allow(clippy::too_many_arguments)]
+fn read_file_as(store: &Store, file: &str, path: &Path, known: &BTreeMap<String, Stat>, look: &Look, found: &mut Found, pass: &crate::files::Pass, listed: Option<&crate::files::Metadata>) {
+    let meta = match listed {
+        Some(meta) => Ok(meta.clone()),
+        None => pass.metadata(path),
+    };
+    let Ok(meta) = meta else {
         found.unknown.insert(file.to_string());
         return;
     };
@@ -3776,6 +3911,12 @@ struct Memory {
     /// older Sioul reads a memory with it and writes it back without it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     meeting_lines_open: bool,
+    /// The turns that ended (`TURNS`) travelled from here once every device
+    /// said it has the store (`turns_shared`): from then on they stay in this
+    /// device's exchanges, as `apart_open` keeps the pairs. Missing: not yet.
+    /// An older Sioul reads a memory with it and writes it back without it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    turns_open: bool,
     /// How far each other computer's records were read: its round and the bytes read in it.
     #[serde(default)]
     read: BTreeMap<String, (u32, u64)>,
@@ -4881,8 +5022,16 @@ impl Memory {
             Some(memory) if memory.computer == computer => Memory { saved: text.unwrap_or_default(), ..memory },
             _ => Memory { computer: computer.to_string(), round: 1, ..Memory::default() },
         };
+        // Its stamp before it is read: what this device sealed, as read here, answers the send's
+        // ask (`own_sealed`) while the file is still this one, rather than a second read of it.
+        let sealed_stamp = stamp_at(&sealed_path(path));
         match crate::files::read_to_string(sealed_path(path)).ok().and_then(|t| serde_json::from_str::<Sealed>(&t).ok()).filter(|s| s.computer == computer) {
             Some(sealed) => {
+                if sealed_stamp.is_some()
+                    && let Ok(mut mine) = MINE.lock()
+                {
+                    mine.insert(path.to_path_buf(), (sealed_stamp, computer.to_string(), sealed.mine.iter().map(|(name, (_, size))| (name.clone(), *size)).collect()));
+                }
                 // An older Sioul's times, kept in this file then.
                 memory.checked = memory.checked.max(sealed.checked);
                 memory.tidied = memory.tidied.max(sealed.tidied);
@@ -6475,7 +6624,7 @@ fn flush(sharing: &Sharing, memory: &mut Memory, stores: &[Store], now_ms: i64) 
     let joining = |store: &Store| !memory.places.is_empty() && !known_place(&memory, store);
     let subset: Vec<Store> = stores.iter().filter(|s| matches!(s.shape, Shape::Toml(rules) if rules.next.is_some()) && !joining(s) && !memory.newer.contains_key(s.part)).cloned().collect();
     let confirmed = BTreeSet::new();
-    let found = gather(&subset, &memory.files, &Look { reads: &|_| true, hurry: &|| false, confirmed: &confirmed, clock: clock_ms(), changing: &BTreeMap::new(), quiet: false });
+    let found = gather(&subset, &memory.files, &Look { reads: &|_| true, hurry: &|| false, confirmed: &confirmed, clock: clock_ms(), changing: &BTreeMap::new(), quiet: false, notes: None });
     let mut out: Vec<(String, Option<String>, u64, String)> = Vec::new();
     for (key, h) in &found.hashes {
         if memory.entries.get(key).is_some_and(|k| k.h == *h) {
@@ -6787,6 +6936,9 @@ pub struct Sharing<'a> {
 pub struct Outcome {
     /// The stores written to, by name: what to read again.
     pub written: BTreeSet<String>,
+    /// The files written here, by their place on this device: the window's
+    /// kept reading reads them again alone (`sioul_core::kept::Told::files`).
+    pub paths: BTreeSet<PathBuf>,
     /// Why notes and papers received wait, by reason, counted (never named):
     /// "no-store" (not shared here), "not-read" (not this time: a quick
     /// exchange, or Android's leave to read them all not given), "hurried",
@@ -6952,6 +7104,16 @@ fn keep_late_items(stores: &[Store]) {
 /// time on this computer, whatever runs it (`exchange_lock`): another running,
 /// a quick one waits for it; a whole one does nothing, and says so (`share-busy`).
 pub fn exchange(sharing: &Sharing, stores: &[Store], now_ms: i64) -> Result<Outcome, String> {
+    exchange_with(sharing, stores, now_ms, None)
+}
+
+/// `exchange`, the notes folder's listing made a moment ago by another of its
+/// readers handed over (`notes`: the window's local index's,
+/// `sioul_core::notes::RawListing`): the notes' look takes each folder's
+/// time, entries and files' metadata from it rather than listing the folder
+/// again; a folder it does not hold (told of a change since, `Kept::notes_told`)
+/// is listed here.
+pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Option<&sioul_core::notes::RawListing>) -> Result<Outcome, String> {
     remember_notes_key(sharing.folder, sharing.key);
     // The folder as it was set up, its seal opening with this device's key;
     // else nothing is read, written or made, and it is said (`sealed_for`).
@@ -7070,6 +7232,10 @@ pub fn exchange(sharing: &Sharing, stores: &[Store], now_ms: i64) -> Result<Outc
     if apart && !memory.apart_open && apart_shared(sharing, &memory, now_ms) {
         memory.apart_open = true;
     }
+    let turns = stores.iter().any(|s| s.name == TURNS);
+    if turns && !memory.turns_open && turns_shared(sharing, &memory, now_ms) {
+        memory.turns_open = true;
+    }
     let meeting_lines = stores.iter().any(|s| s.name == MEETING_LINES);
     if meeting_lines && !memory.meeting_lines_open && meeting_lines_shared(sharing, &memory, now_ms) {
         // What opens is in its present form: an older form's file would travel as lists of a
@@ -7088,6 +7254,7 @@ pub fn exchange(sharing: &Sharing, stores: &[Store], now_ms: i64) -> Result<Outc
             || ((s.name == RULES || s.name == RULES_ACTS) && !memory.rules_open)
             || (s.name == CLIENT_FILES_STORE && (!memory.client_files_open || !client_files_here(s)))
             || (s.name == APART && !memory.apart_open)
+            || (s.name == TURNS && !memory.turns_open)
     };
     let stores: &[Store] = if stores.iter().any(left_out) {
         gated = stores.iter().filter(|s| !left_out(s)).cloned().collect();
@@ -7227,7 +7394,7 @@ pub fn exchange(sharing: &Sharing, stores: &[Store], now_ms: i64) -> Result<Outc
     let clock = clock_ms();
     let confirmed = memory.sealed.confirmed.clone();
     _stage = sioul_core::stages::enter("share: files looked at");
-    let mut found = gather(stores, &memory.files, &Look { reads: &reads, hurry: &hurried, confirmed: &confirmed, clock, changing: &memory.sealed.changing, quiet: true });
+    let mut found = gather(stores, &memory.files, &Look { reads: &reads, hurry: &hurried, confirmed: &confirmed, clock, changing: &memory.sealed.changing, quiet: true, notes });
     // Large notes and papers settling: those of the stores read now as this
     // look found them, the others' as they were (`Sealed::changing`).
     let mut changing = std::mem::take(&mut found.changing);
@@ -8226,6 +8393,7 @@ pub fn exchange(sharing: &Sharing, stores: &[Store], now_ms: i64) -> Result<Outc
                 Ok(Received::Written { stat, copy, kept: into_history }) => {
                     kept |= into_history;
                     outcome.written.insert(store.name.clone());
+                    outcome.paths.insert(path.clone());
                     outcome.received += 1;
                     written_keys.insert(key.clone());
                     written_hashes.insert(key.clone(), stat.as_ref().and_then(|s| s.entries.first()).map(|(_, h)| h.clone()).unwrap_or_default());
@@ -8379,6 +8547,7 @@ pub fn exchange(sharing: &Sharing, stores: &[Store], now_ms: i64) -> Result<Outc
         match wrote {
             Ok(hashes) => {
                 outcome.written.insert(store.name.clone());
+                outcome.paths.insert(path.clone());
                 for (key, _) in changes.iter().filter(|(key, _)| !held_there.contains(entry_of(key)) && !held_lists.contains(entry_of(key))) {
                     outcome.received += 1;
                     written_keys.insert(key.clone());
@@ -9005,9 +9174,12 @@ struct Standing {
 impl Standing {
     fn now(sharing: &Sharing, stores: &[Store], reads: &dyn Fn(&Store) -> bool) -> Standing {
         let mut standing = Standing { sharing: (sharing.folder.to_path_buf(), sharing.computer.to_string(), hash(&B64.encode(sharing.key))), ..Standing::default() };
+        // One pass over the stores (`files::Pass`): each sealed folder's list asked once, each
+        // file stamped from its folder's listing (perf, 16 December 2026: three stats a file).
+        let pass = crate::files::Pass::new();
         for store in stores.iter().filter(|s| reads(s)) {
             standing.stores.push((store.name.clone(), store.path.clone()));
-            stamp_below(&store.path, &mut standing.files);
+            stamp_below_in(&store.path, pass.metadata(&store.path), &mut standing.files, &pass);
         }
         let overlay = crate::remote::overlay(sharing.folder);
         for dir in std::iter::once(sharing.folder.to_path_buf()).chain(overlay.clone()) {
@@ -9039,18 +9211,25 @@ impl Standing {
     }
 }
 
-/// Every file below `path` (or `path` itself), hidden ones left out, by its stamp.
-fn stamp_below(path: &Path, out: &mut BTreeMap<PathBuf, FileStamp>) {
-    let Ok(meta) = crate::files::metadata(path) else { return };
+/// Every file below `path` (or `path` itself, `meta` what it is), hidden
+/// ones left out, by its stamp: each from its folder's listing, in a pass
+/// (`files::Pass`), a link alone asked of the disk.
+fn stamp_below_in(path: &Path, meta: std::io::Result<crate::files::Metadata>, out: &mut BTreeMap<PathBuf, FileStamp>, pass: &crate::files::Pass) {
+    let Ok(meta) = meta else { return };
     if meta.present_file() {
         out.insert(path.to_path_buf(), file_stamp(path, &meta));
         return;
     }
-    for entry in crate::files::read_dir(path).into_iter().flatten().filter_map(Result::ok) {
+    for entry in pass.read_dir(path).into_iter().flatten().filter_map(Result::ok) {
         if entry.file_name().to_string_lossy().starts_with('.') {
             continue;
         }
-        stamp_below(&entry.path(), out);
+        let below = entry.path();
+        let meta = match entry.file_type() {
+            Ok(kind) if kind.is_symlink() => pass.metadata(&below),
+            _ => entry.metadata(),
+        };
+        stamp_below_in(&below, meta, out, pass);
     }
 }
 
@@ -11924,6 +12103,80 @@ pub fn sealed(folder: &Path) -> bool {
 mod tests {
     use super::*;
 
+    /// A store's stamps taken from its folders' listings, in one pass, are
+    /// each file's own (`stamp_at`), hidden files left out (perf, 16 December
+    /// 2026: each file was asked of the disk three times at every exchange).
+    #[test]
+    fn a_store_s_stamps_come_from_its_listing_as_each_file_s_own() {
+        let base = std::env::temp_dir().join(format!("sioul-stamp-below-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(base.join("a/b")).unwrap();
+        for (path, text) in [("one.vcf", "1"), ("a/two.vcf", "22"), ("a/b/three.vcf", "333"), (".hidden", "h")] {
+            std::fs::write(base.join(path), text).unwrap();
+        }
+        let pass = crate::files::Pass::new();
+        let mut stamped = BTreeMap::new();
+        stamp_below_in(&base, pass.metadata(&base), &mut stamped, &pass);
+        let wanted: BTreeMap<PathBuf, FileStamp> = ["one.vcf", "a/two.vcf", "a/b/three.vcf"].iter().map(|p| (base.join(p), stamp_at(&base.join(p)).unwrap())).collect();
+        assert_eq!(stamped, wanted);
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    /// The exchange's listing of a store in one pass names the same files as
+    /// before: those below every folder, a folder reached through a link
+    /// followed, hidden and temporary files left out (perf, 16 December 2026:
+    /// each entry was asked of the disk for its kind before).
+    #[test]
+    fn a_store_s_files_are_listed_from_the_folders_entries() {
+        let base = std::env::temp_dir().join(format!("sioul-list-files-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let root = base.join("store");
+        std::fs::create_dir_all(root.join("a/b")).unwrap();
+        std::fs::create_dir_all(base.join("elsewhere")).unwrap();
+        for (path, text) in [("one.ics", "1"), ("a/two.ics", "2"), ("a/b/three.ics", "3"), (".hidden", "h"), ("a/four.tmp", "t")] {
+            std::fs::write(root.join(path), text).unwrap();
+        }
+        std::fs::write(base.join("elsewhere/five.ics"), "5").unwrap();
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(base.join("elsewhere"), root.join("linked")).unwrap();
+        let mut files = Vec::new();
+        list_files(&root, &root, &[], &mut files);
+        let mut names: Vec<String> = files.into_iter().map(|(relative, _)| relative).collect();
+        names.sort();
+        let mut wanted = vec!["a/b/three.ics", "a/two.ics", "one.ics"];
+        if cfg!(unix) {
+            wanted.push("linked/five.ics");
+        }
+        wanted.sort_unstable();
+        assert_eq!(names, wanted);
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    /// What this device sealed, read with the whole memory, answers the
+    /// send's ask while `files.json` is still that file: never a second read
+    /// of it (perf, 16 December 2026: 9.5 MB read again by the send after an
+    /// exchange that could not save, and so kept nothing).
+    #[test]
+    fn what_this_device_sealed_is_known_from_the_memory_read_whole() {
+        let base = std::env::temp_dir().join(format!("sioul-mine-read-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&base).unwrap();
+        let memory = base.join("memory.json");
+        std::fs::write(&memory, serde_json::to_string(&Memory { computer: "desk".into(), ..Memory::default() }).unwrap()).unwrap();
+        let sealed = Sealed { computer: "desk".into(), mine: [("0a".repeat(32), (1, 42))].into_iter().collect(), ..Sealed::default() };
+        std::fs::write(sealed_path(&memory), serde_json::to_string(&sealed).unwrap()).unwrap();
+        MINE.lock().unwrap().remove(&memory);
+        let _ = Memory::read_all(&memory, "desk");
+        let known = MINE.lock().unwrap().get(&memory).cloned().expect("kept as read");
+        assert_eq!(known.0, stamp_at(&sealed_path(&memory)), "with the file's stamp");
+        assert_eq!(own_sealed(&memory, "desk"), [("0a".repeat(32), 42)].into_iter().collect());
+        // Another device's memory: nothing of it said as this one's.
+        MINE.lock().unwrap().remove(&memory);
+        let _ = Memory::read_all(&memory, "phone");
+        assert!(!MINE.lock().unwrap().contains_key(&memory));
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
     /// This device's name is made once, whoever reads it first: threads
     /// reading it at the same moment on a fresh install take the same
     /// (review of phase 2, L7: two names, and a device's words under the one
@@ -14760,6 +15013,8 @@ mod tests {
         phone.exchange(&folder, &key, NOW);
         let came = desk.exchange(&folder, &key, NOW + MINUTE);
         assert!(came.written.contains(CALLS_LOG), "{came:?}");
+        // The file written, by its place on the desk: what the window's kept reading reads again alone.
+        assert!(!came.paths.is_empty() && came.paths.iter().all(|p| p.exists() && p.starts_with(&base)), "{came:?}");
         let on_desk = calls::read_logs(&calls_of(&desk), NOW + MINUTE);
         assert_eq!(on_desk.iter().map(|h| (h.device.as_str(), h.key.as_str(), h.rang, h.name.as_str())).collect::<Vec<_>>(), [(phone.id.as_str(), "+33199001234", false, "Cabinet du Dr Martin")]);
         // Seen on the desk, in its own log: the phone hears of it.
@@ -15773,7 +16028,7 @@ mod probe {
         let roots = super::Roots { config: base.join("config"), data: base.join("data"), state: base.join("state") };
         let config: sioul_core::config::Config = std::fs::read_to_string(roots.config.join("config.toml")).ok().and_then(|t| toml::from_str(&t).ok()).unwrap_or_default();
         let stores = super::stores(&config, &roots);
-        let look = super::Look { reads: &|_| true, hurry: &|| false, confirmed: &Default::default(), clock: super::clock_ms(), changing: &Default::default(), quiet: false };
+        let look = super::Look { reads: &|_| true, hurry: &|| false, confirmed: &Default::default(), clock: super::clock_ms(), changing: &Default::default(), quiet: false, notes: None };
         let found = super::gather(&stores, &Default::default(), &look);
         for store in &stores {
             let count = found.hashes.keys().filter(|k| super::file_of(k).starts_with(store.name.as_str()) && (store.folder || super::file_of(k) == store.name)).count();

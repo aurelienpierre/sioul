@@ -380,7 +380,9 @@ pub fn act_line(act: &Act, names: &Names, tr: &Translator) -> String {
     let wrote = if act.wrote { "yes" } else { "no" };
     // A paper by its title, so that two kept from one message read apart.
     let paper = names.papers.get(&crate::links::id_of(&act.result)).filter(|t| !t.trim().is_empty()).map_or_else(|| tr.text("rule-a-paper", None), |t| quoted(tr, t));
-    let pairs = [("Subject", subject), ("project", project), ("topic", topic), ("paper", paper), ("wrote", wrote.to_string()), ("act", act.act.clone())];
+    // What it acted on, by its title when the pass named it (a task a turn skipped reached), else "a task".
+    let result = names.subjects.get(&act.result).filter(|t| !t.trim().is_empty()).map_or_else(|| tr.text("rule-a-task", None), |t| quoted(tr, t));
+    let pairs = [("Subject", subject), ("Result", result), ("project", project), ("topic", topic), ("paper", paper), ("wrote", wrote.to_string()), ("act", act.act.clone())];
     said(tr, &format!("rule-act-{}", act.act), Some(&args(&pairs))).unwrap_or_else(|| tr.text("rule-act-other", Some(&args(&pairs))))
 }
 

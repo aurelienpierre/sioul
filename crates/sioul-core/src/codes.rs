@@ -23,7 +23,7 @@ use crate::text::{find_word, fold};
 use crate::words::Codes;
 
 /// What kind of short-lived secret a message carries.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum CodeKind {
     Code,
     Password,

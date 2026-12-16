@@ -132,6 +132,18 @@ Platform.SystemTrayIcon {
             }
         }
         Platform.MenuSeparator {}
+        // « C'est trop » (docs/pauses.md), as at the bar's end: everything held on every device,
+        // the window brought back on its screen « Tout est en attente ». Apart, before Quit.
+        Platform.MenuItem {
+            objectName: "trayTooMuch"
+            text: tray.sioul.text("too-much")
+            onTriggered: {
+                tray.sioul.pauseNow()
+                if (!tray.window.visible)
+                    tray.window.toggleShown()
+            }
+        }
+        Platform.MenuSeparator {}
         Platform.MenuItem {
             text: tray.sioul.text("tray-quit")
             onTriggered: tray.window.quitSioul()

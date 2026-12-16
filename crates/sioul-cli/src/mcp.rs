@@ -73,6 +73,8 @@ mod mailbox;
 mod messages;
 mod drafts;
 mod money;
+// nowsaid: the card « Maintenant », read in `now` and said through `say_now`, as the window says it.
+mod nowsaid;
 pub(crate) mod mask;
 mod phone;
 mod profile;

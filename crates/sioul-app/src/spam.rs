@@ -49,13 +49,24 @@ use std::sync::{Arc, Mutex};
 /// class you chose "Move to spam" for, goes into the account's Junk folder on
 /// the server, as the Junk button does but without a keyword nor a label,
 /// unless it is proven mail from someone you deal with (`spam::vouched`),
-/// only flagged then; of a class you chose "Flag only" for, it stays where it is. Each move and
-/// each flag goes into this device's logs of what the filter did: the Porch
-/// lists them among its catches ("Not spam" brings one back), and the
-/// training learns from them until you say otherwise. It reaches the server:
+/// only flagged then, or you read it already (on any device: the review of
+/// phone-sorts, S3; the filters leave read mail too); of a class you chose
+/// "Flag only" for, it stays where it is. Each move and each flag goes into
+/// this device's logs of what the filter did: the Porch lists them among
+/// its catches ("Not spam" brings one back), and the training learns from
+/// them until you say otherwise. A move that fails (the connection lost on
+/// mobile data) is tried again at the next fetches, three times within two
+/// days (`Retry`, the review's S1 a), on this device whether it still sorts
+/// or not: no other device sorts that message again. It reaches the server:
 /// never on the window's thread, nor inside a watcher's own. How many moved.
 pub(crate) fn after_fetch(account: &Account, new: &[PathBuf], first: bool) -> usize {
-    if first || new.is_empty() {
+    if first {
+        return 0;
+    }
+    let path = Retry::path();
+    let now = jiff::Timestamp::now().as_second();
+    let again = Retry::due(&Retry::load(&path), &account.id, now, |f| crate::files::metadata(f).is_ok());
+    if new.is_empty() && again.is_empty() {
         return 0;
     }
     let config = crate::backend::load_config();
@@ -64,35 +75,218 @@ pub(crate) fn after_fetch(account: &Account, new: &[PathBuf], first: bool) -> us
     if filter.actions.idle() || !filter.table.present() {
         return 0;
     }
+    let files: Vec<PathBuf> = again.iter().filter(|f| !new.contains(f)).cloned().chain(new.iter().cloned()).collect();
     let ties = sioul_core::links::LocalLinks::load(&sioul_core::links::LocalLinks::default_path());
     let store = config.places().and_then(|places| sioul_core::projects::ProjectStore::open(&places).ok()).map(|s| s.with_ties(&ties));
     let known = porch::KnownSenders::load(&config.known_senders_path());
     let senders = porch::Senders::load(&config);
-    let judged = porch::judge(new, &config.mail_sources(), store.as_ref(), &known, &senders, jiff::Timestamp::now().as_second());
+    let judged = porch::judge(&files, &config.mail_sources(), store.as_ref(), &known, &senders, now);
     // Never moved by a filter: proven mail from someone you deal with (`spam::vouched`,
     // part 2 of 4 November 2026). Your filter flags it where it is, at most.
     let proven = |file: &PathBuf| judged.iter().any(|t| t.card.path.as_ref() == Some(file) && sioul_core::spam::vouched::vouched_now(&t.card, t.trust));
     let (kept, to_move): (Vec<_>, Vec<_>) = chosen(&judged, &filter, Action::Move).into_iter().partition(|(file, _)| proven(file));
-    // Flagged where it is: written here only, nothing changes on the server.
-    for (file, class) in chosen(&judged, &filter, Action::Flag).into_iter().chain(kept) {
+    // Flagged where it is: written here only, nothing changes on the server; what came now only, never twice.
+    for (file, class) in chosen(&judged, &filter, Action::Flag).into_iter().chain(kept).filter(|(file, _)| new.contains(file)) {
         if let Err(e) = sioul_sync::mailbox::flagged(account, &file, class) {
             eprintln!("sioul: spam: {}: {e:?}", account.id);
         }
     }
-    if to_move.is_empty() {
-        return 0;
+    // Never mail you read already: you saw it where it is (S3).
+    let to_move: Vec<(PathBuf, sioul_core::spam::Class)> = to_move.into_iter().filter(|(file, _)| movable(file)).collect();
+    let mut failed: Vec<PathBuf> = Vec::new();
+    let moved = match sioul_sync::secret::password(account) {
+        // The round's moves through one connection (L2 of the second review of phone-sorts), each one's result its own.
+        Ok(password) => {
+            let acts: Vec<(PathBuf, sioul_sync::mailbox::Action)> = to_move.iter().map(|(file, class)| (file.clone(), sioul_sync::mailbox::Action::Filtered(*class))).collect();
+            let done = if acts.is_empty() { Vec::new() } else { sioul_sync::mailbox::act_each(account, &password, &acts) };
+            acts.iter()
+                .zip(done)
+                .filter(|((file, _), result)| match result {
+                    Ok(_) => true,
+                    Err(e) => {
+                        eprintln!("sioul: spam: {}: {e:?}", account.id);
+                        failed.push(file.clone());
+                        false
+                    }
+                })
+                .count()
+        }
+        Err(_) => {
+            failed.extend(to_move.iter().map(|(file, _)| file.clone()));
+            0
+        }
+    };
+    if !(again.is_empty() && failed.is_empty())
+        && let Err(e) = Retry::note(&path, &account.id, &again, &failed, now)
+    {
+        eprintln!("sioul: spam: {}: {e}", account.id);
     }
-    let Ok(password) = sioul_sync::secret::password(account) else { return 0 };
-    to_move
-        .into_iter()
-        .filter(|(file, class)| match sioul_sync::mailbox::act(account, &password, file, &sioul_sync::mailbox::Action::Filtered(*class)) {
-            Ok(_) => true,
-            Err(e) => {
-                eprintln!("sioul: spam: {}: {e:?}", account.id);
-                false
+    moved
+}
+
+/// Whether your spam filter may move a message into the Junk folder: not
+/// once it is read, here or in any mail program (its file's flags), as your
+/// filters leave read mail (S3 of the review of phone-sorts). Pure.
+fn movable(file: &std::path::Path) -> bool {
+    !sioul_core::maildir::flags_of(file).contains('S')
+}
+
+/// A move of your spam filter that failed, tried again (S1 a): the
+/// message's file, its account, how many tries, since when. This device's
+/// own, `$XDG_STATE_HOME/sioul/spam/retry.toml`, under its lock.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, serde::Deserialize)]
+struct Retry {
+    account: String,
+    file: PathBuf,
+    tries: u32,
+    since: i64,
+}
+
+/// The file of `Retry`.
+#[derive(Debug, Clone, Default, Serialize, serde::Deserialize)]
+struct Retries {
+    #[serde(default)]
+    retry: Vec<Retry>,
+}
+
+impl Retry {
+    /// Three tries in all, within two days.
+    const TRIES: u32 = 3;
+    const FOR: i64 = 2 * 86_400;
+
+    fn path() -> PathBuf {
+        sioul_core::config::state_dir().join("spam").join("retry.toml")
+    }
+
+    fn load(path: &std::path::Path) -> Vec<Retry> {
+        crate::files::read_to_string(path).ok().and_then(|t| toml::from_str::<Retries>(&t).ok()).map(|r| r.retry).unwrap_or_default()
+    }
+
+    /// The files of `account` to try again now: still kept here (`present`), within two days. Pure.
+    fn due(list: &[Retry], account: &str, now: i64, present: impl Fn(&PathBuf) -> bool) -> Vec<PathBuf> {
+        list.iter().filter(|r| r.account == account && now - r.since < Retry::FOR && present(&r.file)).map(|r| r.file.clone()).collect()
+    }
+
+    /// The list once `tried` (this account's retries) and the moves that
+    /// `failed` now are counted: a retry that failed again counted once
+    /// more, a new failure noted, what went or is no longer chosen dropped,
+    /// what is past its three tries or its two days dropped. Pure.
+    fn counted(list: Vec<Retry>, account: &str, tried: &[PathBuf], failed: &[PathBuf], now: i64) -> Vec<Retry> {
+        let mut out: Vec<Retry> = Vec::new();
+        for r in list {
+            let mine = r.account == account;
+            if mine && tried.contains(&r.file) {
+                if failed.contains(&r.file) {
+                    out.push(Retry { tries: r.tries + 1, ..r });
+                }
+            } else if !(mine && failed.contains(&r.file)) {
+                out.push(r);
             }
+        }
+        for file in failed {
+            if !out.iter().any(|r| r.account == account && r.file == *file) {
+                out.push(Retry { account: account.to_string(), file: file.clone(), tries: 1, since: now });
+            }
+        }
+        out.retain(|r| r.tries < Retry::TRIES && now - r.since < Retry::FOR);
+        out
+    }
+
+    /// `counted`, written under the file's lock.
+    fn note(path: &std::path::Path, account: &str, tried: &[PathBuf], failed: &[PathBuf], now: i64) -> Result<(), String> {
+        Retry::rewrite(path, |list| Retry::counted(list, account, tried, failed, now))
+    }
+
+    /// Where forged mail held for want of the other devices' words waits
+    /// (`forged_held_after_fetch`, M1 of the second review of phone-sorts):
+    /// a list of the same shape, apart.
+    fn held_path() -> PathBuf {
+        sioul_core::config::state_dir().join("spam").join("forged-held.toml")
+    }
+
+    /// The list once forged mail of `account` that would move is `held`
+    /// because the other devices' words could not be read: a new one noted
+    /// from now, one held already kept as it was (its two days counting from
+    /// when it was first held); not a try, the message having done nothing
+    /// wrong. Pure.
+    fn held(list: Vec<Retry>, account: &str, held: &[PathBuf], now: i64) -> Vec<Retry> {
+        let mut out = list;
+        for file in held {
+            if !out.iter().any(|r| r.account == account && r.file == *file) {
+                out.push(Retry { account: account.to_string(), file: file.clone(), tries: 0, since: now });
+            }
+        }
+        out.retain(|r| now - r.since < Retry::FOR);
+        out
+    }
+
+    /// The list read, changed by `change` and written, under the file's lock.
+    fn rewrite(path: &std::path::Path, change: impl FnOnce(Vec<Retry>) -> Vec<Retry>) -> Result<(), String> {
+        sioul_core::filelock::with_lock(path, || {
+            let list = change(Retry::load(path));
+            let text = toml::to_string(&Retries { retry: list }).map_err(|e| e.to_string())?;
+            if let Some(parent) = path.parent() {
+                crate::files::create_dir_all(parent).map_err(|e| e.to_string())?;
+            }
+            crate::files::write(path, text).map_err(|e| e.to_string())
         })
-        .count()
+    }
+}
+
+/// Forged mail after a round of the sorting (`sorting::after_fetch`): what
+/// it sorts now (`new`) and what was held here before, offered to
+/// `forged_after_fetch` together (M1 of the second review of phone-sorts).
+/// What would move but stays because the other devices' words could not be
+/// read (a failed or slow exchange on mobile data), or whose move failed, is
+/// held on this device and offered again at its next rounds within two days,
+/// three moves tried at most, whether it still sorts the account or not, as
+/// `Retry` does for your spam filter's moves: the round's mark passes over
+/// it, and no other device would look at it again. Nothing held, nothing
+/// new: nothing asked, the other devices' words not even read. Held for want
+/// of the words, the window says so in its status line
+/// (`ForgedFetched::moved_or_said`, third review, 9).
+pub(crate) fn forged_held_after_fetch(account: &Account, new: &[PathBuf], read_words: impl FnOnce() -> bool) -> ForgedFetched {
+    forged_held_with(account, new, read_words, |files, ask| forged_after_fetch(account, files, false, ask))
+}
+
+/// `forged_held_after_fetch`, the mail offered to `offer` (`forged_after_fetch`
+/// on what it is given, asking the words through what it is given).
+fn forged_held_with(account: &Account, new: &[PathBuf], read_words: impl FnOnce() -> bool, offer: impl FnOnce(&[PathBuf], &mut dyn FnMut() -> bool) -> ForgedFetched) -> ForgedFetched {
+    let path = Retry::held_path();
+    let now = jiff::Timestamp::now().as_second();
+    let before = Retry::due(&Retry::load(&path), &account.id, now, |f| crate::files::metadata(f).is_ok());
+    let files: Vec<PathBuf> = before.iter().filter(|f| !new.contains(f)).cloned().chain(new.iter().cloned()).collect();
+    if files.is_empty() {
+        return ForgedFetched::default();
+    }
+    // Whether the words were asked (something would move), and read.
+    let asked: std::cell::Cell<Option<bool>> = std::cell::Cell::new(None);
+    let mut read_words = Some(read_words);
+    let mut ask = || {
+        let read = read_words.take().is_some_and(|read_words| read_words());
+        asked.set(Some(read));
+        read
+    };
+    let fetched = offer(&files, &mut ask);
+    // What would still move now: held for want of the words, or its move failed (planned still, not noted as moved).
+    let still = || forged_planned(account, &sioul_sync::mailbox::folders(&account.id), &files).into_iter().map(|p| p.file).collect::<Vec<PathBuf>>();
+    let noted = match asked.get() {
+        Some(false) => {
+            let held = still();
+            Retry::rewrite(&path, |list| Retry::held(list, &account.id, &held, now))
+        }
+        Some(true) => {
+            let failed = still();
+            Retry::rewrite(&path, |list| Retry::counted(list, &account.id, &before, &failed, now))
+        }
+        // Nothing would move (moved since, said genuine, the switch off): what was held goes.
+        None if !before.is_empty() => Retry::rewrite(&path, |list| Retry::counted(list, &account.id, &before, &[], now)),
+        None => Ok(()),
+    };
+    if let Err(e) = noted {
+        eprintln!("sioul: forged mail: {}: {e}", account.id);
+    }
+    fetched
 }
 
 /// Forged mail just fetched into the inbox of `account` (`new`), moved into
@@ -122,8 +316,9 @@ pub(crate) fn forged_after_fetch(account: &Account, new: &[PathBuf], first: bool
 /// What a fetch did with forged mail (`forged_after_fetch`): what moved, for
 /// the window's line with Undo; and whether forged mail stayed where it
 /// arrived because the other devices' words could not be read, which the
-/// window says (third review, 9): such a message never moves by itself
-/// afterwards, only on your word.
+/// window says (third review, 9): such a message is held on the device that
+/// sorts and offered again at its next rounds (`forged_held_after_fetch`),
+/// and moves at once on your word.
 #[derive(Debug, Default)]
 pub(crate) struct ForgedFetched {
     pub(crate) moved: Vec<sioul_core::forged::Moved>,
@@ -1178,6 +1373,136 @@ mod tests {
     use sioul_core::card::Card;
     use sioul_core::porch::Triaged;
     use sioul_core::spam::{Actions, Filter};
+
+    /// Your spam filter never moves mail you read already, here or in any
+    /// mail program (the review of phone-sorts, S3): a message read on a
+    /// computer before the phone's round stays where you saw it.
+    #[test]
+    fn mail_you_read_is_never_moved_into_junk() {
+        assert!(movable(std::path::Path::new("/inbox/new/1800000000.U7-12.sioul")));
+        assert!(movable(std::path::Path::new("/inbox/cur/1800000000.U7-12.sioul:2,F")));
+        assert!(!movable(std::path::Path::new("/inbox/cur/1800000000.U7-12.sioul:2,S")));
+        assert!(!movable(std::path::Path::new("/inbox/cur/1800000000.U7-12.sioul:2,FS")));
+    }
+
+    /// A move into Junk that failed is tried again at the next fetches, three
+    /// tries in all within two days, then given up; one that went, or that
+    /// the filter no longer chooses, leaves the list; each account its own
+    /// (the review of phone-sorts, S1 a).
+    #[test]
+    fn a_failed_move_into_junk_is_tried_again() {
+        let now = 1_800_000_000;
+        let (a, b) = (PathBuf::from("/inbox/new/a"), PathBuf::from("/inbox/new/b"));
+        let list = Retry::counted(Vec::new(), "home", &[], std::slice::from_ref(&a), now);
+        assert_eq!(list, vec![Retry { account: "home".into(), file: a.clone(), tries: 1, since: now }]);
+        assert_eq!(Retry::due(&list, "home", now + 300, |_| true), vec![a.clone()]);
+        assert!(Retry::due(&list, "work", now + 300, |_| true).is_empty(), "each account its own");
+        assert!(Retry::due(&list, "home", now + 300, |_| false).is_empty(), "its file gone: nothing to move");
+        assert!(Retry::due(&list, "home", now + Retry::FOR, |_| true).is_empty(), "two days on: given up");
+        // Failed again: counted; a third time: given up.
+        let list = Retry::counted(list, "home", std::slice::from_ref(&a), std::slice::from_ref(&a), now + 300);
+        assert_eq!(list[0].tries, 2);
+        assert!(Retry::counted(list.clone(), "home", std::slice::from_ref(&a), std::slice::from_ref(&a), now + 600).is_empty(), "three tries in all");
+        // Went this time, another failing: the first dropped, the other noted.
+        let list = Retry::counted(list, "home", std::slice::from_ref(&a), std::slice::from_ref(&b), now + 600);
+        assert_eq!(list.iter().map(|r| r.file.clone()).collect::<Vec<_>>(), vec![b.clone()]);
+        // Another account's retries untouched.
+        let other = vec![Retry { account: "work".into(), file: a.clone(), tries: 1, since: now }];
+        assert_eq!(Retry::counted(other.clone(), "home", &[], &[], now + 60), other);
+    }
+
+    /// A round's spam moves go through one connection (L2 of the second
+    /// review of phone-sorts), never one `mailbox::act` each: read from the
+    /// source, `act_each`'s own test in sioul-sync saying it connects once.
+    #[test]
+    fn a_round_s_spam_moves_go_through_one_connection() {
+        let code: String = include_str!("spam.rs").lines().filter(|l| !l.trim_start().starts_with("//")).collect::<Vec<_>>().join("\n");
+        let body = code.split("pub(crate) fn after_fetch(").nth(1).unwrap().split("\n}\n").next().unwrap();
+        assert!(body.contains("mailbox::act_each(") && !body.contains("mailbox::act("), "{body}");
+    }
+
+    /// Forged mail held for want of the other devices' words (M1 of the
+    /// second review of phone-sorts): noted from when it was first held,
+    /// kept as it was while the words stay unread (no try counted), each
+    /// account its own, given up two days on.
+    #[test]
+    fn forged_mail_held_is_kept_two_days_without_counting_tries() {
+        let now = 1_800_000_000;
+        let (a, b) = (PathBuf::from("/inbox/new/a"), PathBuf::from("/inbox/new/b"));
+        let list = Retry::held(Vec::new(), "home", std::slice::from_ref(&a), now);
+        assert_eq!(list, vec![Retry { account: "home".into(), file: a.clone(), tries: 0, since: now }]);
+        let list = Retry::held(list, "home", &[a.clone(), b.clone()], now + 900);
+        assert_eq!(list.iter().map(|r| (r.file.clone(), r.tries, r.since)).collect::<Vec<_>>(), vec![(a.clone(), 0, now), (b.clone(), 0, now + 900)], "held again: as it was");
+        assert_eq!(Retry::due(&list, "home", now + 1800, |_| true), vec![a.clone(), b.clone()]);
+        assert!(Retry::due(&list, "work", now + 1800, |_| true).is_empty(), "each account its own");
+        assert_eq!(Retry::held(list, "home", &[], now + Retry::FOR).iter().map(|r| r.file.clone()).collect::<Vec<_>>(), vec![b], "two days on: given up");
+    }
+
+    /// Forged mail a round could not move for want of the other devices'
+    /// words (M1 of the second review of phone-sorts: the mark passed over it
+    /// and no round looked at it again) is held on this device, offered again
+    /// at the next round with nothing new, the words asked again; once they
+    /// are read its move is tried (no keyring in tests: it stops before the
+    /// server, a try), three tries in all. Nothing held, nothing new: the
+    /// words are not asked.
+    #[test]
+    fn forged_mail_held_for_want_of_words_is_offered_again() {
+        sioul_core::config::stand_ins_only();
+        let id = format!("forged-held-{}", std::process::id());
+        let root = sioul_core::config::data_dir().join(&id);
+        let _ = std::fs::remove_dir_all(&root);
+        let config_file = std::env::temp_dir().join(format!("sioul-{id}.toml"));
+        std::fs::write(
+            &config_file,
+            format!(
+                "[[account]]\nid = \"{id}\"\nkind = \"imap\"\naddress = \"me@home.example\"\nhost = \"imap.example.org\"\nmaildir = \"{}\"\nforged_folder = \"INBOX.Usurpations\"\nforged_move = true\n\n[words]\nlanguages = [\"fr\"]\ncountries = []\n\n[words.brands.brands]\nadd = {{ Exemple = [\"exemple.example\"] }}\n",
+                root.display().to_string().replace('\\', "\\\\")
+            ),
+        )
+        .unwrap();
+        crate::backend::TEST_CONFIG.with(|own| *own.borrow_mut() = Some(config_file.clone()));
+        std::fs::create_dir_all(sioul_core::folders::saved_path(&id).parent().unwrap()).unwrap();
+        std::fs::write(sioul_core::folders::saved_path(&id), "[[folder]]\nname = \"INBOX\"\ndisplay = \"INBOX\"\nrole = \"inbox\"\nlocal = \"\"\n\n[[folder]]\nname = \"INBOX.Usurpations\"\ndisplay = \"Usurpations\"\nrole = \"forged\"\nlocal = \".Usurpations\"\n").unwrap();
+        let new = root.join("new");
+        std::fs::create_dir_all(&new).unwrap();
+        let fake = new.join("1791360000.U1-1.sioul");
+        std::fs::write(&fake, "From: service client <client@web.example>\r\nMessage-ID: <held@web.example>\r\nSubject: [SAS-EXEMPLE] Votre domaine expire\r\n\r\nRenouvelez votre abonnement.\r\n").unwrap();
+        let account = crate::backend::load_config().account(&id).cloned().unwrap();
+        assert!(account.forged_move);
+        let asked = std::cell::Cell::new(0);
+        let words = |read: bool| {
+            let asked = &asked;
+            move || {
+                asked.set(asked.get() + 1);
+                read
+            }
+        };
+        // As the sorting offers it, the words travelling here.
+        fn offered(account: &Account) -> impl FnOnce(&[PathBuf], &mut dyn FnMut() -> bool) -> ForgedFetched + '_ {
+            move |files, ask| forged_after_fetch_with(account, files, true, ask)
+        }
+        let list = || Retry::load(&Retry::held_path()).into_iter().filter(|r| r.account == id).map(|r| (r.file, r.tries)).collect::<Vec<_>>();
+        // The round's exchange failed: nothing moves, the message held.
+        let held = forged_held_with(&account, std::slice::from_ref(&fake), words(false), offered(&account));
+        assert!(held.moved.is_empty() && held.unread, "said in the status line (third review, 9)");
+        assert_eq!((asked.get(), list()), (1, vec![(fake.clone(), 0)]), "held for want of the words");
+        // The next round brings nothing new: offered again, the words asked again, still held, no try counted.
+        assert!(forged_held_with(&account, &[], words(false), offered(&account)).moved.is_empty());
+        assert_eq!((asked.get(), list()), (2, vec![(fake.clone(), 0)]));
+        // Read now: its move tried, three times in all.
+        assert!(forged_held_with(&account, &[], words(true), offered(&account)).moved.is_empty());
+        assert_eq!((asked.get(), list()), (3, vec![(fake.clone(), 1)]), "no keyring: a try");
+        forged_held_with(&account, &[], words(true), offered(&account));
+        forged_held_with(&account, &[], words(true), offered(&account));
+        assert_eq!((asked.get(), list()), (5, vec![]), "three tries in all");
+        // Nothing held, nothing new: nothing asked.
+        assert!(forged_held_with(&account, &[], words(true), offered(&account)).moved.is_empty());
+        assert_eq!(asked.get(), 5);
+        crate::backend::TEST_CONFIG.with(|own| *own.borrow_mut() = None);
+        let _ = std::fs::remove_file(&config_file);
+        let _ = std::fs::remove_file(sioul_core::folders::saved_path(&id));
+        let _ = std::fs::remove_dir_all(&root);
+    }
 
     /// The phone's word on itself for the training by itself (`Learn.java`'s
     /// "learn-power"): on its charger, saving power, its screen off as idle,

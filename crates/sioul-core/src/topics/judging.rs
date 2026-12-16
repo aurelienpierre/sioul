@@ -243,24 +243,32 @@ struct MailStamp {
 }
 
 fn stamped(path: PathBuf) -> Stamped {
-    let meta = crate::files::metadata(&path).ok();
+    stamped_in(path, &crate::files::Pass::new())
+}
+
+/// `stamped`, in a pass (`files::Pass`).
+fn stamped_in(path: PathBuf, pass: &crate::files::Pass) -> Stamped {
+    let meta = pass.metadata(&path).ok();
     let (time, len) = (meta.as_ref().and_then(|m| m.modified().ok()), meta.map_or(0, |m| m.len()));
     (path, time, len)
 }
 
 fn mail_stamp(addresses: &[(String, PathBuf)], dir: &Path, table: u64) -> MailStamp {
+    // One pass for the whole stamp (`files::Pass`): each folder's list asked of the disk once,
+    // where each place was asked apart each minute (perf, 16 December 2026).
+    let pass = crate::files::Pass::new();
     let mut places = Vec::new();
     for (_, root) in addresses {
-        places.push(stamped(root.clone()));
-        for local in crate::mailcache::folders(root) {
+        places.push(stamped_in(root.clone(), &pass));
+        for local in crate::mailcache::folders_in(root, &pass) {
             let folder = root.join(&local);
-            places.extend([stamped(folder.join("new")), stamped(folder.join("cur"))]);
+            places.extend([stamped_in(folder.join("new"), &pass), stamped_in(folder.join("cur"), &pass)]);
             if !local.is_empty() {
-                places.push(stamped(folder));
+                places.push(stamped_in(folder, &pass));
             }
         }
     }
-    places.push(stamped(file_of(dir, table)));
+    places.push(stamped_in(file_of(dir, table), &pass));
     MailStamp { table, places }
 }
 

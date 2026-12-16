@@ -42,7 +42,18 @@ pub(crate) fn faces(shared: &Shared) -> Arc<Faces> {
     }
     let config = load_config();
     let words = sioul_core::words::Words::of(&config);
-    let faces = Arc::new(Faces::new(&sioul_core::contacts::all(), config.mail.gravatar(), words.brands.shared.clone(), sioul_core::reach::region(&config)).with_words(&words).with_sites(&sioul_core::sites::sites(&config)));
+    // The cards as the local index read them last (its reading kept, order included), rather
+    // than every card read again each two minutes (perf, 16 December 2026); read now before any.
+    let known = crate::work::loaded_known(shared);
+    let read;
+    let cards: &[sioul_core::contacts::Contact] = match &known {
+        Some(loaded) => &loaded.contacts,
+        None => {
+            read = sioul_core::contacts::all();
+            &read
+        }
+    };
+    let faces = Arc::new(Faces::new(cards, config.mail.gravatar(), words.brands.shared.clone(), sioul_core::reach::region(&config)).with_words(&words).with_sites(&sioul_core::sites::sites(&config)));
     *kept = Some((Instant::now(), faces.clone()));
     faces
 }
@@ -288,6 +299,18 @@ pub(crate) fn with_face(reading: &str, shared: &Shared) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The pictures' index takes the cards from the local index's reading
+    /// when one is known, never reading every card again (perf, 16 December
+    /// 2026: five jobs read every card at each minute).
+    #[test]
+    fn the_pictures_take_the_cards_the_local_index_read() {
+        let source = std::fs::read_to_string(std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src/faces.rs")).unwrap();
+        let start = source.find("pub(crate) fn faces(shared: &Shared)").unwrap();
+        let body = &source[start..start + source[start..].find("\n}\n").unwrap()];
+        let known = body.find("crate::work::loaded_known(shared)").expect("the local index's reading asked first");
+        assert!(body.find("contacts::all()").is_some_and(|read| read > known), "read only when none is known");
+    }
     use sioul_core::folders::Role;
 
     /// The waiting addresses are asked several at once, never two of one

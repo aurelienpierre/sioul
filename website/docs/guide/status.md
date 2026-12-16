@@ -76,7 +76,7 @@ On a phone, some parts of Sioul are missing or different: sites gather no notifi
 | [What reaches you](notifications.md), said in sentences, with a list of exceptions | yes | yes | unknown | — |
 | [Do not disturb](notifications.md#do-not-disturb-on-every-device) on every device | yes | yes | from a computer to an Android phone (7 and 8 October 2026) | — |
 | Do-not-disturb by its reasons, and series paused on holidays, kept as rules alike on every device | yes | yes | unknown | the tests |
-| [Free time and Pause](pauses.md) | yes | yes | unknown; the phone's Pause tile never tried | — |
+| [Free time and Too much](pauses.md) (until 15 December 2026, Pause) | yes | yes, as Pause, with its buttons in the status line | unknown; the phone's tile never tried | — |
 | [Calls](calls.md) screened on an Android phone | yes | yes | not yet on a phone | Java checks on a computer |
 | Other apps' notifications held on an Android phone | yes | yes | on a phone (8 October 2026) | — |
 | [Texts](texts.md) read on a computer | yes | yes | unknown | — |

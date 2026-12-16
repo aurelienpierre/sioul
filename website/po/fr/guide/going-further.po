@@ -519,8 +519,8 @@ msgstr "Les attentes"
 
 #. paragraph
 #: docs/guide/going-further.md:118
-msgid "A wait says that one task cannot start before another is done. In a task's form, **Waits for…** finds the other task by its title. **Then wait** adds a gap after it, in days or weeks: \"the answer comes within two weeks\"."
-msgstr "Une attente dit qu’une tâche ne peut pas commencer avant qu’une autre soit faite. Dans le formulaire d’une tâche, **Attend…** trouve l’autre tâche par son titre. **Puis attendre** ajoute un délai après elle, en jours ou en semaines : « la réponse arrive sous deux semaines »."
+msgid "A wait says that one task cannot start before another is done. In a task's form, **Waits for…** finds the other task by its title. **Then wait** adds a gap after it, from minutes to months: \"the answer comes within two weeks\". Its popup also says the longest the wait may last (\"at most 45 minutes\" for the oven; left at 0, the wait can stretch) and what happens when it ends: **Tell me**, **Ring** or **Say nothing**."
+msgstr "Une attente dit qu’une tâche ne peut pas commencer avant qu’une autre soit faite. Dans le formulaire d’une tâche, **Attend…** trouve l’autre tâche par son titre. **Puis attendre** ajoute un délai après elle, de quelques minutes à des mois : « la réponse arrive sous deux semaines ». Sa fenêtre dit aussi le plus long que l’attente peut durer (« au plus 45 minutes » pour le four ; laissé à 0, l’attente peut s’étirer) et ce qui se passe à sa fin : **Me prévenir**, **Sonner** ou **Ne rien dire**."
 
 #. paragraph
 #: docs/guide/going-further.md:120

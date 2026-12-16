@@ -411,8 +411,13 @@ def qml_tests_for(rel: str, plan: Plan) -> None:
     name = Path(rel).stem
     if rel.startswith("crates/sioul-app/tests/qml/"):
         if Path(rel).name.startswith("tst_") and rel.endswith(".qml"):
-            plan.qml.add(Path(rel).name)
-            plan.why.append(f"{rel}: itself")
+            # A test the change removed has nothing left to run (a branch that replaced
+            # tst_mealnow.qml by tst_nowcard.qml failed on "no tst_mealnow.qml", 15 December 2026).
+            if (ROOT / rel).exists():
+                plan.qml.add(Path(rel).name)
+                plan.why.append(f"{rel}: itself")
+            else:
+                plan.why.append(f"{rel}: removed, nothing to run")
         else:
             for test in QML_TESTS.glob("tst_*.qml"):
                 if Path(rel).stem in read(test) or Path(rel).name in read(test):
