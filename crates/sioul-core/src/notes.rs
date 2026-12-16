@@ -958,7 +958,7 @@ impl RawListing {
                         };
                         let metadata = (kind == RawKind::File).then(|| entry.metadata().ok()).flatten();
                         let text = name.to_string_lossy();
-                        if kind == RawKind::Folder && !text.starts_with('.') && !matches!(text.as_ref(), "node_modules" | "target") {
+                        if kind == RawKind::Folder && !text.starts_with('.') && !matches!(&*text, "node_modules" | "target") {
                             stack.push(entry.path());
                         }
                         raw.entries.push(RawEntry { name, kind, metadata });
@@ -973,7 +973,7 @@ impl RawListing {
     /// A file's metadata as its folder's listing gave it.
     pub fn file(&self, path: &Path) -> Option<&crate::files::Metadata> {
         let (dir, name) = (path.parent()?, path.file_name()?);
-        self.dirs.get(dir)?.entries.iter().find(|e| e.kind == RawKind::File && e.name == name)?.metadata.as_ref()
+        self.dirs.get(dir)?.entries.iter().find(|e| e.kind == RawKind::File && e.name.as_os_str() == name)?.metadata.as_ref()
     }
 
     /// The folder `dir` taken out, as a change there was told: its readers list it themselves again.

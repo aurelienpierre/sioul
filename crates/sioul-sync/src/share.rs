@@ -2172,7 +2172,7 @@ impl Listing<'_> {
     /// listing handed over when it holds the folder, else asked now.
     fn sealed_here(&self, dir: &Path) -> bool {
         match self.raw.and_then(|raw| raw.dirs.get(dir)) {
-            Some(listed) => listed.entries.iter().any(|e| e.kind == sioul_core::notes::RawKind::File && e.name == "seal.toml"),
+            Some(listed) => listed.entries.iter().any(|e| e.kind == sioul_core::notes::RawKind::File && e.name.to_str() == Some("seal.toml")),
             None => dir.join("seal.toml").present_file(),
         }
     }
