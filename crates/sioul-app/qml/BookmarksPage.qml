@@ -103,12 +103,17 @@ Item {
 
     // The add form, opened (the demo's pictures); from Add… (`fill`, `work::add_fill`),
     // its title and its tie, the address typed by you.
-    function startAdd(fill) {
+    // « Un signet vers le web » or « … vers un fichier… » (NewMenu.qml, `kind`: "web" or
+    // "file"): the form without a choice to make; for a file, its chooser first.
+    function startAdd(fill, kind) {
         addForm.begin(page.folder)
+        addForm.file = kind === "file"
         if (fill) {
             titleField.text = fill.title || ""
             addForm.tie = fill.tie || ""
         }
+        if (addForm.file)
+            fileChooser.open()
     }
 
     function closeView() {
@@ -434,22 +439,6 @@ Item {
                 text: page.sioul.text("bookmarks-help")
                 wrapMode: Text.Wrap
                 color: page.theme.muted
-            }
-            RowLayout {
-                spacing: 8
-
-                RadioButton {
-                    objectName: "bookmarkAddAddress"
-                    checked: !addForm.file
-                    text: page.sioul.text("bookmarks-add-address")
-                    onToggled: addForm.file = !checked
-                }
-                RadioButton {
-                    objectName: "bookmarkAddFile"
-                    checked: addForm.file
-                    text: page.sioul.text("bookmarks-add-file")
-                    onToggled: addForm.file = checked
-                }
             }
             TextField {
                 id: addressField

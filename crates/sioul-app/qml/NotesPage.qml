@@ -445,6 +445,24 @@ Item {
         newNote.now().open()
     }
 
+    // « Un mémo vocal » (NewMenu.qml), from any page: the recording starts at once.
+    function startMemo() {
+        if (!memo.item)
+            memo.active = true
+    }
+
+    // The memo recording, stopped: kept, and opened as a note (as its line's Stop does).
+    function stopMemo() {
+        if (memo.item && memo.item.started)
+            memo.item.stop()
+        else if (memo.item)
+            memo.active = false
+    }
+
+    // A memo records (the rail's Notes line carries a warm dot while it does, on every page).
+    readonly property bool recording: memo.item !== null
+    readonly property int recordingSeconds: memo.item ? memo.item.seconds : 0
+
     function openFirst() {
         const groups = page.shown.groups || []
         const first = page.shown.recent.length > 0 ? page.shown.recent[0] : groups.length > 0 ? groups[0].notes[0] : null
