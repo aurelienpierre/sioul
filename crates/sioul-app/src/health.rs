@@ -5000,8 +5000,7 @@ pub(crate) fn done_eating(qt: &QtThread, shared: &Arc<Shared>) -> String {
 /// After a meal started, ended or put back: the time now, the plan and the
 /// page as the day has it, and your other devices told at once.
 pub(crate) fn meal_said(qt: &QtThread, shared: &Arc<Shared>) {
-    let mode = crate::backend::mode_json();
-    let _ = qt.queue(move |mut sioul| sioul.as_mut().set_mode(QString::from(&mode)));
+    crate::nowkept::ask(qt, shared);
     crate::work::show_work(qt, shared);
     show_health(qt, shared);
     crate::share::exchange(qt, shared);

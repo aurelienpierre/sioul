@@ -190,6 +190,7 @@ mod foryou;
 mod homecard;
 mod invoices;
 mod hours;
+mod nowkept;
 // A device joining the others through your Nextcloud's sign-in (docs/database.md).
 mod join;
 mod kept;

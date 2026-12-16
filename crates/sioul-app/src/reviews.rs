@@ -8,8 +8,9 @@
 //! end of the day's last work or admin hours, and a day's words for the Health
 //! page. Words only: no count, no score, nothing about what was not done.
 
-use crate::backend::{Shared, load_config, mode_json, say, tr};
+use crate::backend::{Shared, load_config, say, tr};
 use crate::backend::qobject::Sioul;
+use cxx_qt::Threading;
 use cxx_qt_lib::QString;
 use jiff::Zoned;
 use jiff::civil::Date;
@@ -262,8 +263,8 @@ pub(crate) fn close(mut sioul: Pin<&mut Sioul>, kind: &str, date: &str, felt: &s
     if let Err(e) = kept {
         sioul.as_mut().set_status(QString::from(&e));
     }
-    // What the status line offers follows at once.
-    sioul.as_mut().set_mode(QString::from(&mode_json()));
+    // What the status line offers follows at once, made off the window's thread (`nowkept`).
+    crate::nowkept::ask(&sioul.qt_thread(), &sioul.shared());
     closing
 }
 

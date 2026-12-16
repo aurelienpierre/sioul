@@ -10,7 +10,7 @@
 //! from another device, what a crash left), when the window comes back.
 
 use crate::backend::qobject::Sioul;
-use crate::backend::{QtThread, Shared, load_config, mode_json, say, show, tr};
+use crate::backend::{QtThread, Shared, load_config, say, show, tr};
 use cxx_qt::Threading;
 use cxx_qt_lib::QString;
 use jiff::Zoned;
@@ -62,9 +62,9 @@ fn usual_end(config: &sioul_core::config::Config, now: &Zoned) -> Option<i64> {
 }
 
 /// Every page shown again for the time it is, the other devices told at once.
-fn shown_again(mut sioul: Pin<&mut Sioul>) {
-    sioul.as_mut().set_mode(QString::from(&mode_json()));
+fn shown_again(sioul: Pin<&mut Sioul>) {
     let (qt, shared) = (sioul.qt_thread(), sioul.shared());
+    crate::nowkept::ask(&qt, &shared);
     show(&qt, &shared);
     crate::work::show_work(&qt, &shared);
     crate::share::exchange(&qt, &shared);
