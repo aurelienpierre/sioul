@@ -581,18 +581,26 @@ pub fn out_of_plan(config: &Config) -> BTreeSet<String> {
 
 /// The marks of a collection's agenda (`Marks`).
 pub fn marks_of(collection: &Collection) -> Marks {
-    let config = read_config();
-    let agenda = agenda_of(collection, &config);
+    marks_of_in(collection, &read_config(), &crate::files::Pass::new())
+}
+
+/// `marks_of`, the configuration read once for every calendar, in a pass
+/// (`files::Pass`): each calendar's state and its account's addresses asked
+/// of the disk once for the whole look (perf, 16 December 2026: the
+/// reminders' minute read the configuration and every account's addresses
+/// again for each calendar).
+pub fn marks_of_in(collection: &Collection, config: &Config, pass: &crate::files::Pass) -> Marks {
+    let agenda = agenda_of(collection, config);
     let counts = agenda.busy_time.counts;
     let transparent = if !agenda.theirs() {
         !counts
     } else {
         // A calendar subscribed by its address takes none of your time unless you said it is yours (F41).
-        !counts && (vdir::calendar_transparent(&collection.account, &collection.id) || (collection.account == vdir::SUBSCRIBED && crate::subscribed::takes_no_time(&config, &collection.id)))
+        !counts && (vdir::calendar_transparent_in(&collection.account, &collection.id, pass) || (collection.account == vdir::SUBSCRIBED && crate::subscribed::takes_no_time(config, &collection.id)))
     };
     // Yours by ownership (review R1): by your word, else unless its server says someone else owns it.
-    let authored = agenda.whose == Whose::Yours && (agenda.said.whose_word() == Some(Whose::Yours) || vdir::calendar_server(&collection.account, &collection.id).owned != Some(false));
-    Marks { id: agenda.id.clone(), name: agenda.name.clone(), theirs: agenda.theirs(), busy: agenda.busy(), work: agenda.for_work(), transparent, counted: agenda.theirs() && counts, outside_work: agenda.reach() == Reach::OutsideWork, child: agenda.whose == Whose::Child, other_person: agenda.whose.another_person(), titles: agenda.titles, authored, addresses: crate::agenda::account_addresses(&config, &collection.account) }
+    let authored = agenda.whose == Whose::Yours && (agenda.said.whose_word() == Some(Whose::Yours) || vdir::calendar_server_in(&collection.account, &collection.id, pass).owned != Some(false));
+    Marks { id: agenda.id.clone(), name: agenda.name.clone(), theirs: agenda.theirs(), busy: agenda.busy(), work: agenda.for_work(), transparent, counted: agenda.theirs() && counts, outside_work: agenda.reach() == Reach::OutsideWork, child: agenda.whose == Whose::Child, other_person: agenda.whose.another_person(), titles: agenda.titles, authored, addresses: crate::agenda::account_addresses_in(config, &collection.account, pass) }
 }
 
 // ---------------------------------------------------------------- counts as busy time

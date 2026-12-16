@@ -1000,16 +1000,18 @@ pub fn occurrences(from: i64, to: i64) -> Vec<Occurrence> {
 /// `occurrences`, in a pass (`files::Pass`): each calendar's folder asked of the disk once.
 pub fn occurrences_in(from: i64, to: i64, pass: &crate::files::Pass) -> Vec<Occurrence> {
     let zone = crate::zone::current();
-    let own = own_addresses();
+    let own = own_addresses_in(pass);
     // The calendars that take events (a task list's tasks are the task views'; its tasks show here by their time blocks),
     // but the calendars of busy blocks Sioul keeps from them for your availabilities (`availability::mirror_places`).
     let mirrors = crate::availability::mirror_places();
     let own_time = crate::own_time::current();
+    // The configuration read once for every calendar's marks.
+    let config = crate::agendas::read_config();
     let calendars: Vec<(Collection, crate::agendas::Marks)> = vdir::collections_in(Kind::Calendars, pass)
         .into_iter()
         .filter(|c| c.holds("VEVENT") && !mirrors.iter().any(|(account, id)| c.account == *account && c.id == *id))
         .map(|calendar| {
-            let marks = crate::agendas::marks_of(&calendar);
+            let marks = crate::agendas::marks_of_in(&calendar, &config, pass);
             (calendar, marks)
         })
         .collect();
@@ -1143,6 +1145,11 @@ pub fn sending_addresses(config: &crate::config::Config) -> Vec<SendingAddress> 
 /// address, and those its calendar server lists for it (`scheduling_path`).
 /// Empty for an account with neither (a calendar of this device's own).
 pub fn account_addresses(config: &crate::config::Config, account: &str) -> Vec<String> {
+    account_addresses_in(config, account, &crate::files::Pass::new())
+}
+
+/// `account_addresses`, in a pass (`files::Pass`).
+pub fn account_addresses_in(config: &crate::config::Config, account: &str, pass: &crate::files::Pass) -> Vec<String> {
     #[derive(serde::Deserialize, Default)]
     struct Said {
         #[serde(default)]
@@ -1158,7 +1165,7 @@ pub fn account_addresses(config: &crate::config::Config, account: &str) -> Vec<S
     if let Some(address) = config.every_account().find(|a| a.id == account).and_then(|a| a.address.as_deref()) {
         add(address);
     }
-    let said: Said = crate::files::read_to_string(scheduling_path(account)).ok().and_then(|t| toml::from_str(&t).ok()).unwrap_or_default();
+    let said: Said = pass.read_to_string(scheduling_path(account)).ok().and_then(|t| toml::from_str(&t).ok()).unwrap_or_default();
     for address in &said.addresses {
         add(address);
     }
@@ -1410,11 +1417,16 @@ pub fn addresses_of(config: &crate::config::Config) -> Vec<String> {
 /// files changed (a look at the configuration's time a call; at your
 /// servers' words, which change once a day at most, every few seconds).
 fn own() -> (Vec<String>, String) {
+    own_in(&crate::files::Pass::new())
+}
+
+/// `own`, its files' times asked in a pass (`files::Pass`).
+fn own_in(pass: &crate::files::Pass) -> (Vec<String>, String) {
     type Times = Vec<(std::path::PathBuf, Option<std::time::SystemTime>)>;
     type Kept = Option<(Times, std::time::Instant, Vec<String>, String)>;
     static OWN: std::sync::Mutex<Kept> = std::sync::Mutex::new(None);
     const SERVERS_EVERY: std::time::Duration = std::time::Duration::from_secs(5);
-    let time = |path: &Path| crate::files::metadata(path).and_then(|m| m.modified()).ok();
+    let time = |path: &Path| pass.metadata(path).and_then(|m| m.modified()).ok();
     let path = crate::config::default_path();
     let mut kept = OWN.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     if let Some((times, looked, addresses, language)) = kept.as_mut()
@@ -1460,6 +1472,11 @@ pub fn translator() -> std::sync::Arc<crate::i18n::Translator> {
 
 /// Your addresses, in lower case (`own`): an organizer or a guest that is one of them is you.
 pub fn own_addresses() -> Vec<String> {
+    own_addresses_in(&crate::files::Pass::new())
+}
+
+/// `own_addresses`, in a pass (`files::Pass`).
+pub fn own_addresses_in(pass: &crate::files::Pass) -> Vec<String> {
     #[cfg(feature = "test-hooks")]
     if !test_hooks() {
         return Vec::new();
@@ -1468,7 +1485,7 @@ pub fn own_addresses() -> Vec<String> {
     if let Some(own) = OWN_HERE.with(|here| here.borrow().clone()) {
         return own;
     }
-    own().0
+    own_in(pass).0
 }
 
 #[cfg(any(test, feature = "test-hooks"))]

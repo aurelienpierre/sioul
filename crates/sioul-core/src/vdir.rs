@@ -1771,7 +1771,12 @@ pub fn server_read_only(account: &str, id: &str) -> bool {
 /// Whether a calendar's server says it takes none of your time as a whole
 /// (`State::transparent`).
 pub fn calendar_transparent(account: &str, id: &str) -> bool {
-    marks_of(&state_path(account, Kind::Calendars, id)).transparent
+    calendar_transparent_in(account, id, &crate::files::Pass::new())
+}
+
+/// `calendar_transparent`, in a pass (`files::Pass`).
+pub fn calendar_transparent_in(account: &str, id: &str, pass: &crate::files::Pass) -> bool {
+    marks_of_in(&state_path(account, Kind::Calendars, id), pass).transparent
 }
 
 /// What a calendar's server says of it as a whole, as its last sync read it,
@@ -1779,10 +1784,15 @@ pub fn calendar_transparent(account: &str, id: &str) -> bool {
 /// (`schedule-calendar-transp`), transparent or not, when its server keeps
 /// one; and whether it is yours (`State::owned`), when its server says.
 pub fn calendar_server(account: &str, id: &str) -> crate::agendas::Server {
+    calendar_server_in(account, id, &crate::files::Pass::new())
+}
+
+/// `calendar_server`, in a pass (`files::Pass`).
+pub fn calendar_server_in(account: &str, id: &str, pass: &crate::files::Pass) -> crate::agendas::Server {
     if account == SUBSCRIBED || account == LOCAL {
         return crate::agendas::Server::default();
     }
-    let marks = marks_of(&state_path(account, Kind::Calendars, id));
+    let marks = marks_of_in(&state_path(account, Kind::Calendars, id), pass);
     crate::agendas::Server { mark: marks.transp_known.then_some(marks.transparent), owned: marks.owned }
 }
 
@@ -1815,9 +1825,14 @@ struct Marks {
 /// changed (its time or its size), never at each write: the state holds a
 /// row per item its server has (review of 36002ea, can-wait 13).
 fn marks_of(state: &Path) -> Marks {
+    marks_of_in(state, &crate::files::Pass::new())
+}
+
+/// `marks_of`, in a pass (`files::Pass`).
+fn marks_of_in(state: &Path, pass: &crate::files::Pass) -> Marks {
     type Seen = std::collections::BTreeMap<PathBuf, (Option<std::time::SystemTime>, u64, Marks)>;
     static SEEN: std::sync::Mutex<Seen> = std::sync::Mutex::new(std::collections::BTreeMap::new());
-    let meta = crate::files::metadata(state).ok();
+    let meta = pass.metadata(state).ok();
     let (when, size) = (meta.as_ref().and_then(|m| m.modified().ok()), meta.as_ref().map_or(0, crate::files::Metadata::len));
     let mut seen = SEEN.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     if let Some((at, length, marks)) = seen.get(state)
@@ -1827,7 +1842,7 @@ fn marks_of(state: &Path) -> Marks {
     }
     // A state that does not read now is never kept for its stamp (the check
     // of ef8c0ca, low 21): the marks last read meanwhile, read again next time.
-    match crate::files::read_to_string(state).ok().and_then(|text| toml::from_str::<State>(&text).ok()) {
+    match pass.read_to_string(state).ok().and_then(|text| toml::from_str::<State>(&text).ok()) {
         Some(read) => {
             let marks = Marks { read_only: read.read_only, components: read.components, transparent: read.transparent, transp_known: read.transp_known, owned: read.owned };
             seen.insert(state.to_path_buf(), (when, size, marks.clone()));
