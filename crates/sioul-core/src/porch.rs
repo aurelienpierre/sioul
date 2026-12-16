@@ -2175,7 +2175,7 @@ const CARD_SETTLES: std::time::Duration = std::time::Duration::from_secs(2);
 
 /// The card of the message at `path` (`key`, its `file_key`): as kept
 /// (`CARDS`), else read now, and kept once its file has settled.
-fn kept_card(path: &Path, key: &FileKey, stamp_id: &Option<String>, making: u64) -> Option<Card> {
+fn kept_card(path: &Path, key: &FileKey, stamp_id: &Option<String>, making: u64, listed: (&crate::files::Metadata, &crate::files::Pass)) -> Option<Card> {
     let kept = CARDS.lock().ok().and_then(|mut kept| {
         let (card, read, _) = kept.as_mut().filter(|k| k.stamp_id == *stamp_id)?.cards.get_mut(key)?;
         *read = (*read).max(making);
@@ -2184,7 +2184,7 @@ fn kept_card(path: &Path, key: &FileKey, stamp_id: &Option<String>, making: u64)
     if kept.is_some() {
         return kept;
     }
-    let card = maildir::read_one(path)?;
+    let card = maildir::read_one_listed(path, listed.0, listed.1)?;
     // Both its times, the file's and its inode's change (`file_key`), old enough.
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos() as i128);
     let changed = (key.2 as i128).max(key.4);
@@ -2236,7 +2236,7 @@ fn triaged_in(dir: &Path, account: Option<&String>, keep: impl Fn(Option<crate::
             let key = file_key(&path, &meta);
             let reading = std::time::Instant::now();
             let kept_before = CARDS.lock().ok().is_some_and(|kept| kept.as_ref().is_some_and(|k| k.stamp_id == stamp_id && k.cards.contains_key(&key)));
-            let card = kept_card(&path, &key, &stamp_id, making);
+            let card = kept_card(&path, &key, &stamp_id, making, (&meta, &pass));
             let mut counted = times.get();
             counted.messages += 1;
             if !kept_before {
