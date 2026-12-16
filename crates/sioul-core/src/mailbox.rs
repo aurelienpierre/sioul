@@ -1576,11 +1576,11 @@ mod tests {
         assert!(spam.rows.iter().all(|r| !r.unread && r.kinds == ["spam"]));
     }
 
-    /// Mail in the folder for forged mail keeps its place among what you
-    /// received, with the quiet word "forged", never under Spam (review of
-    /// dde0aba0, B1).
+    /// Mail in the folder for forged mail is usurped by its place: never in
+    /// All nor Unread, under Spam with its quiet word "forged", no dot, its
+    /// shield forged (decided 16 December 2026, over review of dde0aba0, B1).
     #[test]
-    fn forged_mail_keeps_its_place_with_its_word() {
+    fn forged_mail_in_its_folder_shows_under_spam_with_its_word() {
         let mut stand = Stand::new("forged");
         let forged = crate::folders::with_forged(vec![folder("Usurpations", Some("/"), None)], Some("Usurpations")).remove(0);
         for sub in ["tmp", "new", "cur"] {
@@ -1588,13 +1588,56 @@ mod tests {
         }
         stand.addresses[0].folders.push(forged);
         let at = NOW - 3600;
-        stand.put(0, "Usurpations", 1, "fake@web.example", "PayPal <service@web.example>", "noa@work.example.org", "Votre compte", at, at, "S", "", "Renouvelez.");
-        let world = world_at(crate::areas::Time::Work, "", "ana@example.org");
-        let all = stand.page(&world, &Ask::default(), &BTreeSet::new());
-        let row = all.rows.iter().find(|r| r.subject == "Votre compte").expect("among your mail");
-        assert_eq!((row.flag.as_str(), row.spam.as_str(), row.kinds.clone()), ("forged", "", vec!["received"]));
+        stand.put(0, "Usurpations", 1, "fake@web.example", "PayPal <service@web.example>", "noa@work.example.org", "Votre compte", at, at, "", "", "Renouvelez.");
+        let world = World { words: crate::words::Words::builtin(), ..world_at(crate::areas::Time::Work, "", "ana@example.org") };
+        for chip in [Chip::All, Chip::Unread] {
+            let page = stand.page(&world, &Ask { chip, ..Ask::default() }, &BTreeSet::new());
+            assert!(!page.rows.iter().any(|r| r.subject == "Votre compte"), "{chip:?}: {:?}", subjects(&page));
+        }
         let spam = stand.page(&world, &Ask { chip: Chip::Spam, ..Ask::default() }, &BTreeSet::new());
-        assert!(!spam.rows.iter().any(|r| r.subject == "Votre compte"));
+        let row = row(&spam, "Votre compte");
+        assert_eq!((row.flag.as_str(), row.spam.as_str(), row.kinds.clone(), row.trust_level, row.unread), ("forged", "", vec!["received"], "forged", false));
+    }
+
+    /// A stranger borrowing a brand's name, its own domain's DKIM and DMARC
+    /// passing (a forger signs with its own domain), is usurped as the Porch
+    /// judges it (decided 16 December 2026): out of All and Unread, under
+    /// Spam, no dot, its shield forged with the claim first in its tip,
+    /// wherever it lies; an agent's Every keeps it, marked. Genuine signed
+    /// mail keeps its verified shield, and a borrowed name answering one of
+    /// your messages is no usurpation. The verdict is the Porch's own.
+    #[test]
+    fn usurped_mail_leaves_all_and_unread_and_is_never_verified() {
+        let stand = Stand::new("usurped");
+        let at = NOW - 3600;
+        let signed = |domain: &str| format!("Authentication-Results: mx.example.org; spf=pass smtp.mailfrom={domain}; dkim=pass header.d={domain}; dmarc=pass header.from={domain}\r\n");
+        let fake = stand.put(0, "INBOX", 1, "fake@web.example", "PayPal <service@web.example>", "noa@work.example.org", "Votre compte", at, at, "", &signed("web.example"), "Renouvelez.");
+        stand.put(0, "INBOX", 2, "real@example.org", "Ana <ana@example.org>", "noa@work.example.org", "Genuine", at - 60, at - 60, "", "", "Hello.");
+        stand.put(0, "Sent", 3, "ticket@work.example.org", "Noa <noa@work.example.org>", "help@desk.example", "My ticket", at - 7200, at - 7200, "S", "", "Help.");
+        stand.put(0, "INBOX", 4, "answer@desk.example", "PayPal <help@desk.example>", "noa@work.example.org", "Re: My ticket", at - 120, at - 120, "", &format!("In-Reply-To: <ticket@work.example.org>\r\n{}", signed("desk.example")), "Answered.");
+        let world = World { words: crate::words::Words::builtin(), ..world_at(crate::areas::Time::Work, "", "ana@example.org") };
+        for chip in [Chip::All, Chip::Unread] {
+            let page = stand.page(&world, &Ask { chip, ..Ask::default() }, &BTreeSet::new());
+            assert_eq!(subjects(&page), ["Genuine", "Re: My ticket"], "{chip:?}");
+            assert_eq!(row(&page, "Genuine").trust_level, "verified", "genuine signed mail keeps its shield");
+            assert!(row(&page, "Genuine").unread, "and its dot");
+        }
+        let spam = stand.page(&world, &Ask { chip: Chip::Spam, ..Ask::default() }, &BTreeSet::new());
+        assert_eq!(subjects(&spam), ["Votre compte"]);
+        let usurped = row(&spam, "Votre compte");
+        assert_eq!((usurped.trust_level, usurped.trust.as_str(), usurped.flag.as_str(), usurped.unread), ("forged", "forged", "forged", false));
+        assert!(usurped.checks.starts_with("It uses the name PayPal but comes from web.example.\n"), "{}", usurped.checks);
+        let every = stand.page(&world, &Ask { chip: Chip::Every, ..Ask::default() }, &BTreeSet::new());
+        assert_eq!(row(&every, "Votre compte").trust_level, "forged", "an agent's Every keeps it, marked");
+        // The one verdict: the Porch's, for the same message and the same words.
+        let mut card = maildir::read_one(&fake).unwrap();
+        card.account = Some(stand.addresses[0].account.id.clone());
+        let none = BTreeSet::new();
+        let verdict = world.usurped(&card, &stand.addresses[0].trusted, false, false, || &none);
+        assert_eq!(verdict, Some(crate::porch::Reason::Impersonation { brand: "PayPal".into(), domain: "web.example".into() }));
+        let ctx = crate::porch::Context { projects: None, known: &world.known, senders: &world.senders, trusted_ids: &stand.addresses[0].trusted, now: None, priority: crate::config::Priority::Average, own_domains: &world.own_domains, shielded: false, assessments: None, words: Some(&*world.words), own_addresses: &world.own_addresses, spam: None };
+        let porch = crate::porch::triage(card, &ctx);
+        assert_eq!((porch.lane, porch.reasons.last().cloned()), (crate::porch::Lane::Forged, verdict));
     }
 
     /// Proven mail from someone you deal with (part 2 of 4 November 2026):

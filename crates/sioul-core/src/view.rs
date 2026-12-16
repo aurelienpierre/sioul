@@ -2875,6 +2875,43 @@ host = "imap.example.com"
         assert_eq!((plain.spam, plain.review, plain.spam_word.as_str()), (false, false, ""));
     }
 
+    /// Usurped mail never shows a verified shield (decided 16 December 2026):
+    /// the Porch's row in its Forged lane, its servers' signature passing or
+    /// not; a mailbox's, a folder's or a search's row that `MailItem::usurped`
+    /// marks, the borrowed name's claim first in its tip; a folder lists it
+    /// all the same. Genuine signed mail keeps its shield; your own rows are
+    /// never touched.
+    #[test]
+    fn usurped_mail_never_shows_a_verified_shield() {
+        let tr = Translator::new("en");
+        let raw = b"From: PayPal <service@web.example>\r\nSubject: Votre compte\r\nMessage-ID: <fake-1@web.example>\r\nAuthentication-Results: mx.example.org; spf=pass smtp.mailfrom=web.example; dkim=pass header.d=web.example; dmarc=pass header.from=web.example\r\n\r\nRenouvelez.\r\n";
+        let card = Card::from_bytes(raw).unwrap();
+        let claim = Reason::Impersonation { brand: "PayPal".into(), domain: "web.example".into() };
+        let t = Triaged { card: card.clone(), lane: Lane::Forged, trust: Trust::Verified, code: None, reasons: vec![Reason::Trust(trust::Proof::NoResults), claim.clone()], priority: Priority::Average, checks: None, assessment: None };
+        let porch = item_view(&t, None, &tr, &Config::default(), crate::words::Words::builtin_ref(), "");
+        assert_eq!((porch.trust_level, porch.trust.as_str()), ("forged", "forged"), "the Porch's Forged lane");
+        let screened = item_view(&Triaged { lane: Lane::Screener, reasons: vec![Reason::FirstMessage], ..t.clone() }, None, &tr, &Config::default(), crate::words::Words::builtin_ref(), "");
+        assert_eq!(screened.trust_level, "verified", "out of that lane, its servers' word");
+        let trusted = ["mx.example.org".to_string()];
+        let mut row = mail_item(&card, Role::Inbox, false, "", &trusted, &[], crate::words::Words::builtin_ref(), &tr);
+        assert_eq!(row.trust_level, "verified", "its own domain signed it");
+        let checked = row.checks.clone();
+        row.usurped(&claim, &tr);
+        assert_eq!((row.trust_level, row.trust.as_str()), ("forged", "forged"));
+        assert_eq!(row.checks, format!("It uses the name PayPal but comes from web.example.\n{checked}"));
+        let mut own = mail_item(&card, Role::Sent, false, "", &trusted, &[], crate::words::Words::builtin_ref(), &tr);
+        own.usurped(&claim, &tr);
+        assert_eq!(own.trust_level, "own");
+        // A folder opened directly lists it, never verified; genuine mail keeps its shield.
+        let account = Account::imap("home", "you@home.example.org", "imap.example.org", 993, crate::config::Security::Tls, None);
+        let inbox = crate::folders::folder("INBOX", Some("."), None);
+        let genuine = Card::from_bytes(b"From: Ana <ana@example.org>\r\nSubject: Genuine\r\nMessage-ID: <real-1@example.org>\r\nAuthentication-Results: mx.example.org; spf=pass smtp.mailfrom=example.org; dkim=pass header.d=example.org; dmarc=pass header.from=example.org\r\n\r\nHello.\r\n").unwrap();
+        let judge = |c: &Card| (c.from_address.as_deref() == Some("service@web.example")).then(|| claim.clone());
+        let view = folder(&account, &inbox, vec![card, genuine], &trusted, &[], crate::words::Words::builtin_ref(), FOLDER_PAGE, "", &tr, None, &Default::default(), None, &judge);
+        let level = |subject: &str| view.items.iter().find(|i| i.subject == subject).map(|i| i.trust_level);
+        assert_eq!((level("Votre compte"), level("Genuine")), (Some("forged"), Some("verified")));
+    }
+
     /// A filter's tags before a subject show nowhere: the Porch's row and its
     /// notice, a folder's row (a search's too), the reader and its title; the
     /// card keeps them, and a subject that was the tags alone says it has none.
