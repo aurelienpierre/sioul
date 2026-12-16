@@ -2741,6 +2741,7 @@ mod tests {
                 ("external-invoice", "tie-to-client"),
                 ("external-invoice", "tie-to-project"),
                 ("external-invoice", "tie-to-event"),
+                ("external-invoice", "fill-client-billing"),
                 ("bookmark", "give-category"),
                 ("bookmark", "file-in-folder"),
                 ("none", "tell"),
