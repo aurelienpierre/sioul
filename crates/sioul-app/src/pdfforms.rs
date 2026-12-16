@@ -589,6 +589,9 @@ mod tests {
     /// record is persons.rs's test's, which changes it beside this one.
     #[test]
     fn a_drawn_signature_is_kept_and_placed() {
+        // It writes the persons' file (the signer's signature): one test at a time, and held
+        // until its own cleaning ends (declared first, dropped last).
+        let _people = crate::test_locks::people();
         let mut own = Own::new("sign");
         let signer = format!("p-pdfforms-sign-{}", std::process::id());
         own.made.push(signer.clone());
