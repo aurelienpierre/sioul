@@ -1572,6 +1572,11 @@ msgid "**The time spent is this turn's**: \"8 min today\", never the sum of ever
 msgstr "**Le temps passé est celui de ce tour** : « 8 min aujourd’hui », jamais la somme de tous les tours, et une tâche de chaque jour chronométrée une fois est prévue à sa pleine durée le lendemain."
 
 #. item
+#: docs/guide/tasks.md:460
+msgid "**On a tight day**, when the day cannot hold everything, what gives way first is a turn you said can be skipped: it is not planned that day, still offered if you want it, and skipped once the day is over if you did not do it. Then a turn you said waits goes to the next day with room. A task with a long version takes its short one before its turn moves."
+msgstr "**Un jour chargé**, quand la journée ne peut pas tout contenir, ce qui cède d’abord est un tour dont vous avez dit qu’il peut être sauté : il n’est pas prévu ce jour-là, reste proposé si vous le voulez, et est sauté une fois la journée finie si vous ne l’avez pas fait. Ensuite, un tour dont vous avez dit qu’il attend passe au jour suivant qui a de la place. Une tâche qui a une version longue prend sa version courte avant que son tour ne bouge."
+
+#. item
 #: docs/guide/tasks.md:456
 msgid "**Not today**, on a task that comes back every day, skips this turn: the status line says so, with **Undo**, and it comes back tomorrow, its next turn. On a task that comes back less often, **Not today** puts it off until tomorrow, the turn waiting."
 msgstr "**Pas aujourd’hui**, sur une tâche qui revient chaque jour, saute ce tour : la ligne d’état le dit, avec **Annuler**, et elle revient demain, son tour suivant. Sur une tâche qui revient moins souvent, **Pas aujourd’hui** la remet à demain, le tour attendant."
