@@ -184,7 +184,7 @@ ColumnLayout {
                 Icon {
                     x: 10
                     anchors.verticalCenter: parent.verticalCenter
-                    iconName: FilterIcons.of("search")
+                    iconName: "system-search"
                     size: 16
                     opacity: 0.7
                 }
@@ -224,7 +224,7 @@ ColumnLayout {
 
                 objectName: "viewFilters"
                 visible: head.folded && (filtersBox.children.length > 0 || sortBox.children.length > 0)
-                icon.name: FilterIcons.of("more")
+                icon.name: "view-filter"
                 text: head.sioul.textCounted("ui-filters", head.filtersSet)
                 onClicked: sheet.opened ? sheet.close() : head.openSheet()
             }
@@ -267,7 +267,7 @@ ColumnLayout {
 
                 ToolButton {
                     objectName: "viewLetGo"
-                    icon.name: "dialog-close"
+                    icon.name: "window-close"
                     display: AbstractButton.IconOnly
                     ToolTip.visible: hovered
                     ToolTip.text: head.sioul.text("view-let-go")

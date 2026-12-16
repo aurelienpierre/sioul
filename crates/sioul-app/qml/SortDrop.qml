@@ -59,7 +59,7 @@ Item {
         objectName: "sort"
         anchors.fill: parent
         theme: sort.theme
-        iconName: FilterIcons.of("sort")
+        iconName: "view-sort"
         text: sort.theme.plain(sort.said)
         Accessible.name: sort.said
         onClicked: {
