@@ -14993,3 +14993,6 @@ contacts-find-duplicates = Chercher les doublons
 view-export = Exporter…
 view-sort-number = Par numéro
 view-sort-due = Par échéance
+mailbox-no-topic = Sans catégorie
+mailbox-chip-forged = Usurpations
+view-sort-category = Par catégorie

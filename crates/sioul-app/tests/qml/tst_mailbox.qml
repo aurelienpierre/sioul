@@ -197,6 +197,22 @@ Item {
         function textWith(key, name, value) {
             return key + ":" + value
         }
+        function textCounted(key, n) {
+            return key + ":" + n
+        }
+        function textArgs(key, args) {
+            return key + ":" + args
+        }
+        // What this device keeps of a view's head (`viewdisplay`).
+        property var display: ({})
+        function viewDisplay(view) {
+            return JSON.stringify(mock.display[view] || {})
+        }
+        function setViewDisplay(view, json) {
+            const next = Object.assign({}, mock.display)
+            next[view] = JSON.parse(json)
+            mock.display = next
+        }
         // As Rust: the pages made for the ask, at once; "" asks nothing.
         function openMailbox(ask) {
             mock.mailboxAsked = mock.mailboxAsked.concat([ask])
@@ -427,11 +443,9 @@ Item {
             return all(page, i => i.objectName === "mailboxRow:" + subject && i.visible)[0] || null
         }
 
-        // An address's switch beside the chips, as the newest page made it (a page
-        // made again replaces its delegates; the old ones go a moment later).
-        function addressSwitch(page, account) {
-            const found = all(page, i => i.objectName === "address:" + account && i.visible)
-            return found[found.length - 1] || null
+        // The view chosen in the head's first drop-down (Tout, Non lus, Envoyés, Indésirables, Usurpations).
+        function pickView(page, id) {
+            find(page, "mailView").picked([id])
         }
 
         // "All addresses", chosen when Mail opens on a computer: received and sent
@@ -520,22 +534,21 @@ Item {
             tryVerify(() => page.listItems.some(r => r.subject === "Dinner on Friday"))
             verify(all(page.Overlay.overlay, i => i.objectName === "filter:areas:hours" && i.visible).length === 1, "« Selon vos heures », a line of Domaine")
             areas.fold()
-            // Work switched off: what home holds stays (the list to both), its own mail too.
-            wait(50)
-            const workMark = addressSwitch(page, "work")
-            verify(workMark.checkable && workMark.checked)
-            mouseClick(workMark)
+            // Work switched off in « Adresses »: what home holds stays (the list to both), its own mail too.
+            const addresses = find(page, "mailAddresses")
+            verify(addresses.visible && !addresses.isSet, "two addresses: the filter, at rest")
+            addresses.picked(["home"])
             compare(mock.off, ["work"])
             compare(page.listItems.map(r => r.subject), ["On both lists", "Dinner on Friday"])
-            wait(50)
-            verify(!addressSwitch(page, "work").checked && addressSwitch(page, "work").contentItem.children[0].hollow, "off: its outline alone")
+            tryVerify(() => addresses.isSet && addresses.said === root.marks.home.title, 2000, "its value: " + addresses.said)
             // Leisure unticked again: home shows nothing ticked for it, work is off: nothing at all.
             page.tickAreas("work")
             compare(page.listItems.length, 0)
-            wait(50)
-            mouseClick(addressSwitch(page, "work"))
+            // « Tout montrer »: every address on, every area ticked.
+            find(page, "mailHead").showAll()
             compare(mock.off, [])
-            compare(page.listItems.map(r => r.subject), ["On both lists", "Quote for the cooperative", "Sent to Iris"])
+            compare(mock.ticked, "work+admin+leisure")
+            compare(page.listItems.map(r => r.subject), ["On both lists", "Quote for the cooperative", "Sent to Iris", "Dinner on Friday"])
         }
 
         // Spam and Not spam (part 1 of 4 November 2026): on every row your
@@ -545,7 +558,7 @@ Item {
         // offer Junk as before. A folder's flagged row, the same.
         function test_spam_and_not_spam_on_rows_to_settle() {
             const page = made()
-            find(page, "chip:spam").clicked()
+            pickView(page, "spam")
             tryVerify(() => rowItem(page, "You have won") !== null)
             const row = rowItem(page, "You have won")
             const spam = all(row, i => i.objectName === "rowSpam" && i.visible)[0]
@@ -573,7 +586,7 @@ Item {
             mock.reading = before
             page.back()
             // A row not flagged: no word to settle, Junk in its menu.
-            find(page, "chip:all").clicked()
+            pickView(page, "all")
             tryVerify(() => rowItem(page, "Quote for the cooperative") !== null)
             verify(all(rowItem(page, "Quote for the cooperative"), i => i.objectName === "rowSpam" && i.visible).length === 0)
             openMenu(page, "Quote for the cooperative")
@@ -596,16 +609,23 @@ Item {
         // The chips, one at a time, nothing counted; what was chosen kept, read back next time.
         function test_the_chips_and_the_marks() {
             const page = made()
-            find(page, "chip:spam").clicked()
+            pickView(page, "spam")
             compare(lastAsk().chip, "spam")
             compare(page.listItems.map(r => r.subject), ["You have won"])
-            verify(find(page, "chip:spam").highlighted && !find(page, "chip:all").highlighted)
-            find(page, "chip:sent").clicked()
+            compare(find(page, "mailView").chosen, ["spam"])
+            verify(find(page, "mailView").isSet, "the selected look")
+            pickView(page, "sent")
             compare(page.listItems.map(r => r.subject), ["Sent to Iris", "Sent to Paul"])
-            find(page, "chip:all").clicked()
-            // No chip says a number.
-            for (const chip of ["all", "unread", "sent", "spam"])
-                verify(!/[0-9]/.test(find(page, "chip:" + chip).text), chip)
+            pickView(page, "all")
+            // Five views, one at a time, none saying a number; « Usurpations » the fifth.
+            const views = find(page, "mailView")
+            compare(views.options.map(o => o.id), ["all", "unread", "sent", "spam", "forged"])
+            verify(!views.multi)
+            for (const one of views.options)
+                verify(!/[0-9]/.test(one.text), one.id)
+            pickView(page, "forged")
+            compare(lastAsk().chip, "forged")
+            pickView(page, "all")
             // Kept on this device: the next page starts from it; an older Sioul's one address is no filter.
             mock.kept = JSON.stringify({ chip: "unread", account: "work" })
             const next = made()
@@ -614,22 +634,58 @@ Item {
             mock.kept = "{}"
         }
 
-        // What is not shown now, said at the list's head, with what brings it
-        // back: an address switched off here comes on again. No horizon: no
-        // older mail said, no line at the list's end (8 November 2026).
-        function test_what_is_hidden_is_said_with_what_brings_it_back() {
+        // The head's order and the selection's « État ▾ » (the views redesign): « Par catégorie »
+        // asks Rust for the rows by category and is kept on this device; « Par conversation »
+        // is the list's own switch. A selection takes the tools' line's place at the same
+        // height; « Usurpé » sends each row as its own menu does, « Indésirable » all at once.
+        function test_the_order_and_the_selection_s_state() {
             const page = made()
-            verify(!find(page, "mailboxHidden").visible, "nothing hidden: no head line")
+            const head = find(page, "mailHead")
+            const sort = find(head, "mailSort")
+            compare(sort.options.map(o => o.id), ["date", "threads", "topic"])
+            sort.picked("topic")
+            verify(lastAsk().by_topic === true && !lastAsk().threads, JSON.stringify(lastAsk()))
+            compare(mock.display.mail.sort, "topic")
+            compare(sort.chosen, "topic")
+            sort.picked("threads")
+            compare(mock.threadsSwitched[mock.threadsSwitched.length - 1], "mailbox:true")
+            verify(lastAsk().threads === true && lastAsk().by_topic === false)
+            sort.picked("date")
+            verify(!lastAsk().threads && !lastAsk().by_topic)
+            // A selection: the bar in the tools' place, the list not moved.
+            const tools = find(head, "viewHeadToolsLine")
+            const y = tools.mapToItem(page, 0, 0).y
+            const quote = page.listItems.find(r => r.subject === "Quote for the cooperative")
+            page.clickRow(0, page.listItems[0].key, Qt.ControlModifier)
+            page.clickRow(1, quote.key, Qt.ControlModifier)
+            verify(head.selecting && find(head, "viewSelectionBar").visible)
+            compare(tools.mapToItem(page, 0, 0).y, y)
+            verify(find(head, "selectionStanding").visible, "« État ▾ » among the acts")
+            const before = mock.acted.length
+            page.standSelection("usurped")
+            const forged = mock.acted.slice(before)
+            compare(forged.map(a => a.action), ["forged", "forged"], "each row as its menu's « Usurpé »")
+            verify(!head.selecting, "let go after")
+            page.clickRow(1, quote.key, Qt.ControlModifier)
+            page.standSelection("spam")
+            compare(mock.acted[mock.acted.length - 1], { keys: [quote.key], action: "spam" })
+            page.clickRow(1, quote.key, Qt.ControlModifier)
+            page.standSelection("legitimate")
+            compare(mock.acted[mock.acted.length - 1].action, "not-spam")
+        }
+
+        // What is not shown now is said by « Adresses » itself (its value, the selected look),
+        // no line at the list's head; no horizon: no older mail said, no line at the list's end.
+        function test_what_is_hidden_is_said_by_the_filter_itself() {
+            const page = made()
+            verify(find(page, "mailboxHidden") === null, "no head line")
             verify(find(page, "mailboxEnd") === null && find(page, "mailboxEarlier") === null, "no line at the list's end")
             verify(lastAsk().windows === undefined, "the window asks no weeks")
             page.switchAddress("home", false)
-            tryVerify(() => find(page, "mailboxHidden").visible)
-            const acts = () => all(find(page, "mailboxHidden"), c => c.objectName === "mailboxHiddenAct" && c.visible)
-            tryCompare(acts(), "length", 1)
-            compare(acts()[0].text, "mailbox-hidden-switch-on")
-            acts()[0].clicked()
+            tryVerify(() => find(page, "mailAddresses").isSet)
+            verify(find(page, "mailHead").filtersSet >= 1 && find(page, "mailHead").offersShowAll)
+            find(page, "mailHead").showAll()
             compare(mock.off.length, 0, "switched on again")
-            tryVerify(() => !find(page, "mailboxHidden").visible)
         }
 
         // A tap opens through the window's one opener, by its address, its file a
@@ -754,6 +810,8 @@ Item {
             find(page, "mailReader").act("flag")
             compare(mock.acted[mock.acted.length - 1], { keys: [both], action: "flag" })
             page.back()
+            // The list laid out again at its whole width before a row is pressed.
+            tryVerify(() => rowItem(page, "On both lists") !== null && rowItem(page, "On both lists").width > 500, 2000)
             // Deleted from its menu: both copies, and the row leaves.
             openMenu(page, "On both lists")
             tryVerify(() => menuItem(page, "ui-trash") !== null)
@@ -864,7 +922,7 @@ Item {
         function test_the_quick_search_asks_across_addresses() {
             const page = made()
             page.tickAreas("work+admin+leisure")
-            const field = all(page, i => i.objectName === "mailSearchField" && i.visible)[0]
+            const field = all(find(page, "mailHead"), i => i.objectName === "viewSearch" && i.visible)[0]
             verify(field, "the search field in sight")
             field.text = "dinner"
             field.textEdited()
@@ -874,20 +932,18 @@ Item {
             verify(page.boxShown, "still the mailbox")
         }
 
-        // A phone held sideways (891 by 412, a computer's layout, the page 835 wide beside its rail): the search on a
-        // line of its own, the title keeping its words (LB, item 4); wide, on the title's line.
-        function test_sideways_the_title_keeps_its_words() {
+        // A phone held sideways (891 by 412, a computer's layout, the page 835 wide beside its rail):
+        // the head folds to Chercher and « Filtres » where its line lacks room; wide, every
+        // filter in sight (LB, item 4: nothing of the head cut).
+        function test_sideways_the_head_folds() {
             const page = made()
-            // The window's 891 points less its rail of places.
             page.width = 835
             page.height = 412
-            const title = find(page, "mailTitle")
-            tryVerify(() => title.width > 0)
-            wait(50)
-            verify(!title.truncated, "the title whole: " + title.text + " in " + title.width)
-            verify(page.searchBelow, "the search under it")
-            page.width = 1400
-            tryVerify(() => !page.searchBelow)
+            const head = find(page, "mailHead")
+            tryVerify(() => head.folded, 2000, "folded: natural " + head.naturalWidth + " in " + head.toolsLine.width)
+            verify(find(head, "viewSearch").visible && find(head, "viewFilters").visible)
+            page.width = 2000
+            tryVerify(() => !head.folded, 2000, "natural " + head.naturalWidth + " in " + head.toolsLine.width)
         }
 
         // From the mailbox to a folder and back: neither list is ever handed
@@ -1113,7 +1169,11 @@ Item {
                 verify(count(one) <= 15, one.objectName + ": " + count(one))
             // The page: 430 since the topic's icon, 450 since the shield (11 December 2026), one
             // object on each of ~20 rows each time.
-            verify(count(page) <= 450, "the whole page: " + count(page))
+            // The page less its rows (fifteen objects each at most): 230 at most since the views'
+            // one head (16 December 2026), whose drop-downs stay made when folded; how many rows
+            // are made follows the list's height, which the shorter head gave back.
+            const beside = () => count(page) - 15 * all(page, i => i.objectName.indexOf("mailboxRow:") === 0).length
+            verify(beside() <= 230, "the page beside its rows: " + beside())
             console.info("sioul-objects: a phone's mailbox page " + count(page) + ", its rows " + rows.length + ", a row at most " + Math.max(...rows.map(count)))
             // A long press: the row's menu, then Select, then a tap chooses another.
             row.pressAndHold()
@@ -1135,8 +1195,7 @@ Item {
             tryVerify(() => list.visible)
             compare(list.contentY, y)
             // The reader goes with Back: the page within its objects again.
-            console.info("DBG after back " + count(page) + " rows " + all(page, i => i.objectName.indexOf("mailboxRow:") === 0).length + " reader " + all(page, i => i.objectName === "phoneTopicIcon").length)
-            tryVerify(() => count(page) <= 450, 5000, "after Back: " + count(page))
+            tryVerify(() => beside() <= 230, 5000, "after Back: " + beside())
             // Shown again: asked again within the minute, once more (Rust keeps the minute).
             page.visible = false
             page.visible = true
@@ -1170,7 +1229,7 @@ Item {
             const page = made()
             page.width = 412
             page.height = 891
-            verify(find(page, "mailboxAreas") === null && find(page, "address:work") === null, "nothing of it beside the chips, not even made")
+            verify(!find(page, "mailboxAreas").visible && !find(page, "mailAddresses").visible, "nothing of it in the head: the folders' sheet holds them")
             verify(find(page, "mailboxFilterSheet") === null, "the sheet's own made only while it shows")
             page.foldersShown = true
             tryVerify(() => find(page, "mailboxFilterSheet") !== null && find(page, "mailboxFilterSheet").visible)
@@ -1197,7 +1256,7 @@ Item {
             areas.fold()
             page.foldersShown = false
             // A long press on a row to settle: Spam and Not spam in its menu.
-            find(page, "chip:spam").clicked()
+            pickView(page, "spam")
             tryVerify(() => rowItem(page, "You have won") !== null)
             rowItem(page, "You have won").pressAndHold()
             tryVerify(() => menuItem(page, "ui-not-spam") !== null)
@@ -1315,7 +1374,7 @@ Item {
             const page = made()
             page.width = 412
             page.height = 891
-            find(page, "chip:spam").clicked()
+            pickView(page, "spam")
             tryVerify(() => rowItem(page, "You have won") !== null)
             const row = rowItem(page, "You have won")
             const word = find(row, "phoneRowWord")
@@ -1323,7 +1382,7 @@ Item {
             const subject = all(row, i => i.text === "You have won" && i.visible)[0]
             verify(word.y >= subject.y + subject.height - 1, "under the subject: " + word.y + " / " + subject.y)
             verify(subject.width > row.width * 0.6, "the subject keeps the row's width: " + subject.width)
-            find(page, "chip:all").clicked()
+            pickView(page, "all")
             fakeWindow.compact = false
         }
 
@@ -1331,7 +1390,7 @@ Item {
         // and on a phone, and a click on those words opens the delivery report.
         function test_a_message_not_delivered_says_so() {
             const page = made()
-            find(page, "chip:sent").clicked()
+            pickView(page, "sent")
             tryVerify(() => rowItem(page, "Sent to Paul") !== null)
             const row = rowItem(page, "Sent to Paul")
             const word = find(row, "rowWord")
@@ -1357,7 +1416,7 @@ Item {
             const phone = made()
             phone.width = 412
             phone.height = 891
-            find(phone, "chip:sent").clicked()
+            pickView(phone, "sent")
             tryVerify(() => rowItem(phone, "Sent to Paul") !== null)
             const phoneWord = find(rowItem(phone, "Sent to Paul"), "phoneRowWord")
             verify(phoneWord.visible)
@@ -1365,7 +1424,7 @@ Item {
             mouseClick(phoneWord, 2, phoneWord.height / 2)
             compare(fakeWindow.things.length, 3, "on a phone too")
             compare(fakeWindow.things[2].uri, "mid:dsn-6@mx.example.net")
-            find(phone, "chip:all").clicked()
+            pickView(phone, "all")
             fakeWindow.compact = false
         }
 
@@ -1374,44 +1433,32 @@ Item {
         // opens its inbox; on a phone, a back arrow to the list of views and
         // "All folders…" last; on a computer, no back arrow.
         function test_the_title_chooses_what_the_list_shows() {
+            const computer = made()
+            verify(!find(computer, "mailViewsBack").visible)
+            verify(!find(computer, "mailTitleButton").visible, "a computer: the tree beside chooses, no title")
+            compare(computer.viewLines.map(l => l.kind), ["all", "address", "address", "threads"])
+            // The ticks follow the view chosen (review of 10 December, F10): one address ticked
+            // at a time, "All addresses" ticked again once chosen.
+            const ticked = () => computer.viewLines.filter(l => l.kind !== "threads" && computer.viewChosen(l)).map(l => l.kind + ":" + (l.id || ""))
+            compare(ticked(), ["all:"])
+            mock.openedFolders = []
+            computer.chooseView(computer.viewLines.find(l => l.kind === "address" && l.id === "work"))
+            compare(mock.openedFolders, ["work/INBOX"])
+            verify(!computer.boxShown && computer.account === "work")
+            compare(ticked(), ["address:work"], "the address chosen alone")
+            computer.chooseView(computer.viewLines[0])
+            tryVerify(() => computer.boxShown)
+            compare(ticked(), ["all:"], "All addresses ticked again")
+            computer.chooseView(computer.viewLines[0])
+            compare(ticked(), ["all:"], "chosen twice: still ticked")
+            // Where the tree folds (a phone), the title chooses: the same lines, in a menu.
+            fakeWindow.compact = true
             const page = made()
-            verify(!find(page, "mailViewsBack").visible)
-            compare(page.viewLines.map(l => l.kind), ["all", "address", "address", "threads"])
+            page.width = 412
+            page.height = 891
             mouseClick(find(page, "mailTitleButton"))
             tryVerify(() => all(page.Overlay.overlay, i => i.objectName === "view:address:work" && i.visible).length === 1)
-            const work = all(page.Overlay.overlay, i => i.objectName === "view:address:work" && i.visible)[0]
             verify(all(page.Overlay.overlay, i => i.objectName === "view:all:" && i.visible)[0].checked, "All addresses chosen")
-            mock.openedFolders = []
-            work.triggered()
-            compare(mock.openedFolders, ["work/INBOX"])
-            verify(!page.boxShown && page.account === "work")
-            compare(find(page, "mailTitle").text, page.viewTitle)
-            // Clicked, the ticks follow the view chosen (review of 10 December, F10):
-            // one address ticked at a time, "All addresses" ticked again once chosen.
-            const lines = () => all(page.Overlay.overlay, i => i.objectName.startsWith("view:") && i.visible)
-            const ticked = () => lines().filter(i => i.checked).map(i => i.objectName).filter(n => n !== "view:threads:")
-            const line = name => lines().filter(i => i.objectName === name)[0]
-            const click = name => {
-                if (!line(name))
-                    mouseClick(find(page, "mailTitleButton"))
-                tryVerify(() => line(name) !== undefined)
-                mouseClick(line(name))
-            }
-            click("view:address:home")
-            tryVerify(() => page.account === "home")
-            mouseClick(find(page, "mailTitleButton"))
-            tryVerify(() => line("view:address:work") !== undefined)
-            compare(ticked(), ["view:address:home"], "the address chosen alone")
-            mouseClick(line("view:all:"))
-            tryVerify(() => page.boxShown)
-            mouseClick(find(page, "mailTitleButton"))
-            tryVerify(() => line("view:all:") !== undefined)
-            compare(ticked(), ["view:all:"], "All addresses ticked again")
-            click("view:all:")
-            tryVerify(() => page.boxShown)
-            mouseClick(find(page, "mailTitleButton"))
-            tryVerify(() => line("view:all:") !== undefined)
-            compare(ticked(), ["view:all:"], "clicked twice: still ticked")
             keyClick(Qt.Key_Escape)
             fakeWindow.compact = true
             const phone = made()

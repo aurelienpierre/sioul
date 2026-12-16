@@ -235,7 +235,7 @@ pub(super) fn spam_addresses(s: &Session) -> BTreeSet<String> {
     let (_, _, mode, _, _, _) = super::records::moment_read(s);
     let addresses = mailbox::addresses(&s.config, &mode, &now, &s.tr, sioul_sync::mailbox::folders);
     let world = mailbox::World::load(&s.config, sioul_core::attention::Now::of(&mode));
-    let ask = Ask { chip: Chip::Spam, account: String::new(), windows: u32::MAX, query: String::new(), shown_resting: addresses.iter().map(|a| a.account.id.clone()).collect(), rows: usize::MAX, fresh: false, filter: None, topic: String::new(), threads: false };
+    let ask = Ask { chip: Chip::Spam, account: String::new(), windows: u32::MAX, query: String::new(), shown_resting: addresses.iter().map(|a| a.account.id.clone()).collect(), rows: usize::MAX, fresh: false, filter: None, topic: String::new(), threads: false, by_topic: false };
     mailbox::page(&addresses, &world, &ask, &BTreeSet::new(), &s.tr, now.timestamp().as_second(), &sioul_core::zone::current(), mailbox::STEP_FILL).rows.into_iter().map(|r| r.uri).collect()
 }
 

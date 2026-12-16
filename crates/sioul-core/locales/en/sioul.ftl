@@ -14529,3 +14529,6 @@ contacts-find-duplicates = Find duplicates
 view-export = Export…
 view-sort-number = By number
 view-sort-due = By due date
+mailbox-no-topic = No category
+mailbox-chip-forged = Forged
+view-sort-category = By category

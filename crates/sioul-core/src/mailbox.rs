@@ -167,11 +167,17 @@ pub struct Ask {
     /// whatever folder or address holds them; `rows` counts conversations.
     #[serde(default)]
     pub threads: bool,
+    /// By category (the head's « Par catégorie », the views redesign): the
+    /// messages grouped by their topic, by its name, those without one last,
+    /// the newest first in each; each group's name is its rows' heading
+    /// (`Row::day`), their day said before their hour. Not with `threads`.
+    #[serde(default)]
+    pub by_topic: bool,
 }
 
 impl Default for Ask {
     fn default() -> Ask {
-        Ask { chip: Chip::All, account: String::new(), windows: 1, query: String::new(), shown_resting: Vec::new(), rows: PAGE, fresh: false, filter: None, topic: String::new(), threads: false }
+        Ask { chip: Chip::All, account: String::new(), windows: 1, query: String::new(), shown_resting: Vec::new(), rows: PAGE, fresh: false, filter: None, topic: String::new(), threads: false, by_topic: false }
     }
 }
 
@@ -1036,6 +1042,17 @@ fn page_of_windows(addresses: &[Address], world: &World, ask: &Ask, hidden: &BTr
     }
     // Newest first; a page of rows a window at most, "Earlier messages" showing more.
     listed.sort_by(|a, b| b.sent.cmp(&a.sent).then_with(|| a.copies[0].path.as_os_str().cmp(b.copies[0].path.as_os_str())));
+    // By category: grouped by their topic's name, those without one last, each group newest first.
+    let by_topic = ask.by_topic && !ask.threads;
+    if by_topic {
+        let name = |l: &Listed| l.topic.as_ref().map(|t| world.topics[t.topic].name.to_lowercase());
+        listed.sort_by(|a, b| match (name(a), name(b)) {
+            (Some(x), Some(y)) => x.cmp(&y),
+            (Some(_), None) => std::cmp::Ordering::Less,
+            (None, Some(_)) => std::cmp::Ordering::Greater,
+            (None, None) => std::cmp::Ordering::Equal,
+        });
+    }
     // By conversation: each one under its newest message the chip shows, the
     // rest oldest first; `rows` counts conversations. Else each message alone.
     let (listed, more) = if ask.threads {
@@ -1090,8 +1107,9 @@ fn page_of_windows(addresses: &[Address], world: &World, ask: &Ask, hidden: &BTr
             who,
             address: if hostile { String::new() } else { item.address.clone() },
             subject,
-            day: day_title(tr, &at, today),
-            time: at.strftime("%H:%M").to_string(),
+            // By category, the group's name heads the rows, and each says its day before its hour.
+            day: if by_topic { topic.as_ref().map(|t| world.topics[t.topic].name.clone()).unwrap_or_else(|| tr.text("mailbox-no-topic", None)) } else { day_title(tr, &at, today) },
+            time: if by_topic { format!("{} {}", day_title(tr, &at, today), at.strftime("%H:%M")) } else { at.strftime("%H:%M").to_string() },
             unread: dot,
             read,
             // As read: the copies it acts on.
@@ -1383,6 +1401,16 @@ mod tests {
         assert_eq!(topic("Nothing of it"), ("", "", "", ""));
         let choir = stand.page(&world, &Ask { topic: "choir".into(), ..Ask::default() }, &BTreeSet::new());
         assert_eq!(subjects(&choir), ["Concert", "Re: Rehearsal", "Rehearsal"]);
+        // By category (« Par catégorie »): grouped by the topic's name, those without one
+        // last, newest first in each; the group's name heads the rows, the day before the hour.
+        let grouped = stand.page(&world, &Ask { by_topic: true, ..Ask::default() }, &BTreeSet::new());
+        assert_eq!(subjects(&grouped), ["Concert", "Re: Rehearsal", "Rehearsal", "A paper kept", "Nothing of it"]);
+        let none = Translator::new("en").text("mailbox-no-topic", None);
+        assert_eq!(grouped.rows.iter().map(|r| r.day.as_str()).collect::<Vec<_>>(), ["Chorale", "Chorale", "Chorale", "Papiers", none.as_str()]);
+        let flat = stand.page(&world, &Ask::default(), &BTreeSet::new());
+        assert!(row(&grouped, "Concert").time.starts_with(&row(&flat, "Concert").day) && row(&grouped, "Concert").time.ends_with(&row(&flat, "Concert").time), "the day before the hour: {}", row(&grouped, "Concert").time);
+        let threads = stand.page(&world, &Ask { by_topic: true, threads: true, ..Ask::default() }, &BTreeSet::new());
+        assert_ne!(threads.rows[0].day, "Chorale", "by conversation wins: days head the rows");
         // The model's word last: a doubt about the plain message, a sure guess the folder overrules.
         use crate::topics::table::Band;
         world.topic_judged.topics.insert("plain@example.org".into(), ("papers".into(), Band::Maybe));

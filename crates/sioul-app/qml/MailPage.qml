@@ -98,6 +98,7 @@ Item {
         const kept = JSON.parse(page.sioul.mailboxView() || "{}")
         page.boxChip = kept.chip || "all"
         page.listThreads = kept.threads || {}
+        page.byTopic = typeof page.sioul.viewDisplay === "function" && JSON.parse(page.sioul.viewDisplay("mail") || "{}").sort === "topic"
         page.topicsCount = JSON.parse(page.sioul.topics() || "[]").length
         // The topic chosen last, on this device, while it is still a topic.
         page.boxTopic = kept.topic && JSON.parse(page.sioul.topics() || "[]").some(t => t.id === kept.topic) ? kept.topic : ""
@@ -161,12 +162,6 @@ Item {
     // On a phone the views are the list's parent (review of 10 December, F9): Back
     // from the list goes up to them, as the arrow does; from them, to the Porch.
     readonly property bool canGoBack: page.reading || page.searchOpen || (page.window.compact ? !page.foldersShown : page.foldersShown)
-    // The search on a line of its own, under the folder's name: on a phone, and
-    // beside an open message, where the list's column is narrow; on one line
-    // there, "Plus de critères…" and "Temps réel" pushed the row under the
-    // reader, the name and the dates cut.
-    // Too narrow beside the folders (a phone held sideways: LB, item 4), so that the title keeps its words.
-    readonly property bool searchBelow: page.window.compact || page.reading || listColumn.width < 640
     // Back (a phone's button, Android's, Escape on the reader): a message the
     // window's opener brought from another page returns there, one level
     // (main.qml, `mailBack`); else Mail's own way: the message, the folders,
@@ -215,6 +210,50 @@ Item {
     readonly property string threadList: page.searchOpen ? "search" : page.boxShown ? "mailbox" : "folder"
     readonly property bool threadsOn: page.listThreads[page.threadList] === true
     // The list's switch turned: kept, then the list asked again by conversation or not.
+    // The mailbox by category (« Par catégorie »), kept on this device (`viewdisplay`, "mail").
+    property bool byTopic: false
+    // The addresses switched off in the head's « Adresses ».
+    readonly property int addressesOff: page.box ? page.box.addresses.filter(a => a.on === false).length : 0
+
+    // The order chosen in the head: by date, by conversation, by category (the mailbox's).
+    function chooseOrder(id) {
+        const topic = id === "topic"
+        if (page.byTopic !== topic) {
+            const kept = JSON.parse(page.sioul.viewDisplay("mail") || "{}")
+            kept.sort = topic ? "topic" : ""
+            page.sioul.setViewDisplay("mail", JSON.stringify(kept))
+            page.byTopic = topic
+        }
+        if ((id === "threads") !== page.threadsOn)
+            page.switchThreads(id === "threads")
+        else if (page.boxShown)
+            page.askBoxAgain()
+    }
+
+    // « État ▾ » on a selection: each row as its own menu says it. « Usurpé » sends it to the
+    // address's folder for usurped mail (the status line asks for one first when none is
+    // chosen); « Indésirable » is Spam; « Légitime » is "It is genuine" on usurped mail,
+    // Not spam otherwise. Each with its Undo.
+    function standSelection(state) {
+        const rows = page.rowsOf(page.selectedKeys)
+        const items = page.selectedKeys.map(k => page.findItem(k)).filter(i => i !== null)
+        if (state === "spam") {
+            page.sioul.actMany(JSON.stringify(rows), "spam")
+        } else {
+            const usurped = i => i.trust_level === "forged" || (i.role || page.listRole) === "forged"
+            for (const item of items) {
+                if (state === "usurped" && !usurped(item))
+                    page.sioul.act(item.key, "forged", "")
+                else if (state === "legitimate" && usurped(item))
+                    page.sioul.act(item.key, "genuine", "")
+            }
+            const plain = items.filter(i => !usurped(i))
+            if (state === "legitimate" && plain.length > 0)
+                page.sioul.actMany(JSON.stringify(page.rowsOf(plain.map(i => i.key))), "not-spam")
+        }
+        page.clearSelection()
+    }
+
     function switchThreads(on) {
         const list = page.threadList
         page.listThreads = Object.assign({}, page.listThreads, { [list]: on })
@@ -372,7 +411,7 @@ Item {
     // The mailbox as chosen, asked of Rust (`open_mailbox`): `fresh` when the
     // list holds nothing, every page then new to it.
     function boxAsk(fresh) {
-        return JSON.stringify({ chip: page.boxChip, query: page.query, rows: page.boxWanted, fresh: fresh === true, topic: page.boxTopic, threads: page.listThreads.mailbox === true })
+        return JSON.stringify({ chip: page.boxChip, query: page.query, rows: page.boxWanted, fresh: fresh === true, topic: page.boxTopic, threads: page.listThreads.mailbox === true, by_topic: page.byTopic })
     }
 
     // Asked anew (another chip, search or filter): the list emptied, its first page asked for.
@@ -1402,7 +1441,10 @@ Item {
             Layout.preferredWidth: !page.reading ? 0 : Math.round((columns.width - columns.spacing) * 0.38)
             spacing: 8
 
+            // Where the tree of folders is folded (a phone, a message open beside the list):
+            // the way back and the view's name, a drop-down of the views (the tree's lines).
             RowLayout {
+                visible: page.window.compact || page.reading || page.draftsShown || page.searchOpen
                 Layout.fillWidth: true
                 spacing: 8
 
@@ -1431,8 +1473,8 @@ Item {
                             page.foldersShown = true
                     }
                 }
-                // What the list shows, its name a dropdown on every device: the same
-                // choices as the computer's column, in its order and with its words.
+                // What the list shows, its name a dropdown: the same choices as the
+                // computer's column, in its order and with its words.
                 BareButton {
                     id: viewTitle
 
@@ -1483,117 +1525,177 @@ Item {
                         }
                     }
                 }
-                SearchField {
-                    visible: !page.draftsShown && !page.searchBelow && !page.searchOpen
-                    Layout.fillWidth: true
-                    Layout.preferredWidth: 200
-                    Layout.maximumWidth: 200
-                    Layout.minimumWidth: 90
+            }
+
+            // The views' one head (ViewHead.qml): Chercher, the view (Tout, Non lus, Envoyés,
+            // Indésirables, Usurpations: one at a time), Domaine, Catégorie, Adresses,
+            // « Plus de critères… » (the search by conditions), the order (by date, by
+            // conversation, by category), then ⚙. A selection takes the tools' place with its
+            // acts, « État ▾ » among them. Beside an open message, or on a phone, the tools
+            // fold to Chercher and « Filtres ».
+            ViewHead {
+                id: mailHead
+
+                objectName: "mailHead"
+                visible: !page.draftsShown && !page.searchOpen
+                Layout.fillWidth: true
+                sioul: page.sioul
+                theme: page.theme
+                searchText: page.query
+                filtersSet: page.boxListed ? (page.boxChip !== "all" ? 1 : 0) + (page.boxTopic !== "" ? 1 : 0) + (mailAddresses.visible && page.addressesOff > 0 ? 1 : 0) + (mailAreas.visible && mailAreas.isSet ? 1 : 0) : 0
+                selectable: page.listItems.length > 0
+                selectionCount: page.selectedKeys.length
+                selectionTotal: page.listItems.filter(i => page.rowShown(i)).length
+                onSearched: words => {
+                    page.query = words
+                    searching.restart()
                 }
-                // The search by conditions, when needed: in words, out of the way.
-                MoreButton {
-                    visible: !page.draftsShown && !page.searchBelow && !page.searchOpen
+                onNewAsked: page.window.showNewMenu(mailHead.toolsLine)
+                onSelectAsked: page.choosing = true
+                onLetGo: page.clearSelection()
+                onSelectEverything: page.selectAll()
+                onShowAll: {
+                    page.boxChip = "all"
+                    page.boxTopic = ""
+                    for (const one of (page.box ? page.box.addresses : []))
+                        if (one.on === false)
+                            page.sioul.switchMailAddress(one.account, true)
+                    page.sioul.tickMailAreas("work+admin+leisure")
+                    page.filterAgain()
                 }
-                // Mail every minute is the status line's card's alone (What reaches you now):
-                // a state of now, for Mail and the Porch alike (24 November 2026).
-                SettingsButton {
+                settings: SettingsButton {
                     id: mailSettings
 
                     sioul: page.sioul
                     theme: page.theme
                     view: "mail"
                 }
-            }
-
-            // On a phone, and beside an open message, the search on a line of its own:
-            // the folder's name keeps the first (`searchBelow`).
-            RowLayout {
-                visible: !page.draftsShown && page.searchBelow && !page.searchOpen
-                Layout.fillWidth: true
-                spacing: 6
-
-                SearchField {
-                    Layout.fillWidth: true
+                sort: SortDrop {
+                    objectName: "mailSort"
+                    sioul: page.sioul
+                    theme: page.theme
+                    offersReverse: false
+                    options: [{ id: "date", text: page.sioul.text("view-sort-date") }, { id: "threads", text: page.sioul.text("set-mail-threads") }].concat(page.boxListed ? [{ id: "topic", text: page.sioul.text("view-sort-category") }] : [])
+                    chosen: page.threadsOn ? "threads" : page.byTopic && page.boxListed ? "topic" : "date"
+                    onPicked: id => page.chooseOrder(id)
                 }
-                MoreButton {}
-            }
-            // The mailbox's chips, one at a time; on a computer its filter at
-            // their end: the areas ticked, then each address's mark, switched
-            // on or off (on a phone, both in the folders' sheet). Nothing counted.
-            Flow {
-                id: boxChips
+                selectionActs: [
+                    Button {
+                        text: page.sioul.text("ui-mark-read")
+                        onClicked: page.actOnSelection("read")
+                    },
+                    Button {
+                        visible: page.listRole !== "archive"
+                        text: page.sioul.text("ui-archive")
+                        onClicked: page.actOnSelection("archive")
+                    },
+                    Button {
+                        text: page.listRole === "trash" ? page.sioul.text("ui-delete-for-good") : page.sioul.text("ui-trash")
+                        onClicked: page.actOnSelection("trash")
+                    },
+                    Button {
+                        text: page.sioul.text("ui-move-to")
+                        onClicked: page.askMove(page.selectedKeys)
+                    },
+                    Button {
+                        id: topicChosen
 
-                // Each address by its whole name beside its mark when everything fits on the
-                // chips' one line; else its mark alone, its address on hover and to screen readers.
-                readonly property bool addressesNamed: {
-                    let used = 0
-                    for (let i = 0; i < boxChips.children.length; i++) {
-                        const child = boxChips.children[i]
-                        if (!child.visible)
-                            continue
-                        // An address by the width it would take named, never by its own: that one
-                        // follows this very choice.
-                        const width = child.namedWidth !== undefined ? child.namedWidth : child.implicitWidth
-                        if (width > 0)
-                            used += width + boxChips.spacing
+                        objectName: "selectionTopic"
+                        text: page.sioul.text("view-filter-category")
+                        onClicked: page.askTopic(topicChosen, page.selectedKeys, null)
+                    },
+                    // Légitime, Usurpé, Indésirable: the rows' own three states, for every row chosen.
+                    Button {
+                        id: standingChosen
+
+                        objectName: "selectionStanding"
+                        text: page.sioul.text("view-filter-state") + " ▾"
+                        onClicked: standingMenu.popup(standingChosen, 0, standingChosen.height)
+
+                        SioulMenu {
+                            id: standingMenu
+
+                            Repeater {
+                                model: ["legitimate", "usurped", "spam"]
+
+                                delegate: MenuItem {
+                                    required property string modelData
+
+                                    objectName: "standing:" + modelData
+                                    text: page.sioul.text("standing-" + modelData)
+                                    onTriggered: page.standSelection(modelData)
+                                }
+                            }
+                        }
                     }
-                    return used - boxChips.spacing <= boxChips.width
+                ]
+
+                // One view at a time, in the mailbox (a folder is its own view).
+                FilterDrop {
+                    objectName: "mailView"
+                    visible: page.boxListed
+                    sioul: page.sioul
+                    theme: page.theme
+                    kind: "mail"
+                    name: page.sioul.text("mailbox-chip-all")
+                    multi: false
+                    alwaysValue: true
+                    options: ["all", "unread", "sent", "spam", "forged"].map(c => ({ id: c, text: page.sioul.text("mailbox-chip-" + c) }))
+                    chosen: [page.boxChip]
+                    usual: ["all"]
+                    onPicked: ids => page.chooseChip(ids[0])
                 }
+                // What shows: every area until you tick others, at any hour (docs/areas.md).
+                AreaDrop {
+                    id: mailAreas
 
-                objectName: "mailboxChips"
-                visible: page.boxListed
-                Layout.fillWidth: true
-                // As wide as the list, its chips on two lines if they must: never wider.
-                Layout.preferredWidth: 0
-                spacing: 6
+                    objectName: "mailboxAreas"
+                    // A phone's is in the folders' sheet, until the shared tree's sheet replaces it.
+                    visible: !page.window.compact && page.boxListed && page.box !== null && page.box.filter !== null
+                    view: "mail"
+                    sioul: page.sioul
+                    theme: page.theme
+                    shown: page.box ? page.box.filter : null
+                    onTicked: areas => page.tickAreas(areas)
+                    onHoursKept: page.areasAsHours()
+                }
+                // The categories' filter, once there are categories.
+                TopicFilter {
+                    objectName: "mailboxTopics"
+                    visible: page.boxListed && (page.boxTopic !== "" || page.topicsCount > 0)
+                    sioul: page.sioul
+                    theme: page.theme
+                    chosen: page.boxTopic
+                    onPicked: topic => page.chooseTopic(topic)
+                }
+                // The addresses shown, ticked together: one switched off leaves the list.
+                FilterDrop {
+                    id: mailAddresses
 
-                Repeater {
-                    model: ["all", "unread", "sent", "spam"]
-
-                    delegate: Button {
-                        required property string modelData
-
-                        objectName: "chip:" + modelData
-                        flat: page.boxChip !== modelData
-                        highlighted: page.boxChip === modelData
-                        text: page.sioul.text("mailbox-chip-" + modelData)
-                        onClicked: page.chooseChip(modelData)
+                    objectName: "mailAddresses"
+                    visible: !page.window.compact && page.boxListed && page.box !== null && page.box.addresses.length > 1
+                    sioul: page.sioul
+                    theme: page.theme
+                    kind: "addresses"
+                    name: page.sioul.text("view-filter-addresses")
+                    options: page.box ? page.box.addresses.map(a => ({ id: a.account, text: a.title })) : []
+                    usual: page.box ? page.box.addresses.map(a => a.account) : []
+                    chosen: page.box ? page.box.addresses.filter(a => a.on !== false).map(a => a.account) : []
+                    onPicked: ids => {
+                        for (const one of (page.box ? page.box.addresses : [])) {
+                            const on = ids.indexOf(one.account) >= 0
+                            if (on !== (one.on !== false))
+                                page.sioul.switchMailAddress(one.account, on)
+                        }
+                        page.filterAgain()
                     }
                 }
-                // Made on a computer only: a phone's is in the folders' sheet.
-                Loader {
-                    active: !page.window.compact && page.box !== null && page.box.filter !== null
-                    visible: active
-
-                    sourceComponent: AreaDrop {
-                        objectName: "mailboxAreas"
-                        view: "mail"
-                        sioul: page.sioul
-                        theme: page.theme
-                        shown: page.box ? page.box.filter : null
-                        onTicked: areas => page.tickAreas(areas)
-                        onHoursKept: page.areasAsHours()
-                    }
-                }
-                Repeater {
-                    model: page.box && page.boxListed && !page.window.compact ? page.box.addresses : []
-
-                    delegate: AddressSwitch {
-                        named: boxChips.addressesNamed
-                    }
-                }
-                // The topics' filter, once there are topics (a phone's in the folders' sheet).
-                Loader {
-                    active: !page.window.compact && page.boxListed && (page.boxTopic !== "" || page.topicsCount > 0)
-                    visible: active
-
-                    sourceComponent: TopicFilter {
-                        objectName: "mailboxTopics"
-                        sioul: page.sioul
-                        theme: page.theme
-                        chosen: page.boxTopic
-                        onPicked: topic => page.chooseTopic(topic)
-                    }
+                // The search by conditions: who sent it, to whom, when, what it says or carries.
+                MoreCriteria {
+                    objectName: "mailMore"
+                    sioul: page.sioul
+                    theme: page.theme
+                    onWanted: page.openSearch()
                 }
             }
             Label {
@@ -1604,50 +1706,6 @@ Item {
                 wrapMode: Text.Wrap
                 color: page.searchOpen ? page.theme.text : page.theme.muted
             }
-            // What the mailbox does not show now, with what brings it back
-            // (`mail::hidden_parts`): an address switched off in this list. On a phone too.
-            ColumnLayout {
-                objectName: "mailboxHidden"
-                visible: !page.draftsShown && !page.searchOpen && page.boxShown && page.box !== null && (page.box.hidden || []).length > 0
-                Layout.fillWidth: true
-                spacing: 0
-
-                Label {
-                    Layout.fillWidth: true
-                    text: page.sioul.text("mailbox-hidden-head")
-                    textFormat: Text.PlainText
-                    font.pixelSize: 13
-                    color: page.theme.muted
-                }
-                Repeater {
-                    model: page.box ? (page.box.hidden || []) : []
-
-                    delegate: RowLayout {
-                        id: hiddenPart
-
-                        required property var modelData
-
-                        Layout.fillWidth: true
-                        spacing: 6
-
-                        Label {
-                            Layout.fillWidth: true
-                            Layout.preferredWidth: 0
-                            text: page.theme.plain(hiddenPart.modelData.text)
-                            textFormat: Text.PlainText
-                            wrapMode: Text.Wrap
-                            font.pixelSize: 13
-                            color: page.theme.muted
-                        }
-                        Button {
-                            objectName: "mailboxHiddenAct"
-                            flat: true
-                            text: page.theme.plain(hiddenPart.modelData.button)
-                            onClicked: page.bringBack(hiddenPart.modelData.act)
-                        }
-                    }
-                }
-            }
             // What the search found, here and on the servers, in words.
             Label {
                 visible: page.searchOpen && page.found !== null && page.found.status !== ""
@@ -1656,54 +1714,6 @@ Item {
                 textFormat: Text.PlainText
                 wrapMode: Text.Wrap
                 color: page.theme.muted
-            }
-
-            // What is chosen, and what can be done to all of it at once; on a phone, over two lines.
-            Flow {
-                visible: !page.draftsShown && page.selectedKeys.length > 0
-                Layout.fillWidth: true
-                spacing: 6
-
-                Label {
-                    height: archiveChosen.height
-                    verticalAlignment: Text.AlignVCenter
-                    rightPadding: 6
-                    text: page.sioul.textWith("ui-selected", "n", String(page.selectedKeys.length))
-                    color: page.theme.text
-                }
-                Button {
-                    text: page.sioul.text("ui-mark-read")
-                    onClicked: page.actOnSelection("read")
-                }
-                Button {
-                    id: archiveChosen
-
-                    visible: page.listRole !== "archive"
-                    text: page.sioul.text("ui-archive")
-                    onClicked: page.actOnSelection("archive")
-                }
-                Button {
-                    text: page.listRole === "trash" ? page.sioul.text("ui-delete-for-good") : page.sioul.text("ui-trash")
-                    onClicked: page.actOnSelection("trash")
-                }
-                Button {
-                    text: page.sioul.text("ui-move-to")
-                    onClicked: page.askMove(page.selectedKeys)
-                }
-                Button {
-                    id: topicChosen
-
-                    objectName: "selectionTopic"
-                    text: page.sioul.text("topic-menu")
-                    onClicked: page.askTopic(topicChosen, page.selectedKeys, null)
-                }
-                ToolButton {
-                    text: "×"
-                    Accessible.name: page.sioul.text("ui-clear-selection")
-                    ToolTip.visible: hovered
-                    ToolTip.text: page.sioul.text("ui-clear-selection")
-                    onClicked: page.clearSelection()
-                }
             }
 
             // A message read, moved or deleted, here or elsewhere, a page more: the list keeps its
@@ -2354,19 +2364,6 @@ Item {
                     onTriggered: page.window.linkFrom(rowMenuForm.source)
                 }
             }
-        }
-    }
-
-    // The folder's search: in the title's row, or under it on a phone.
-    component SearchField: TextField {
-        id: searchField
-
-        objectName: "mailSearchField"
-        placeholderText: page.sioul.text("ui-search")
-        text: page.query
-        onTextEdited: {
-            page.query = searchField.text
-            searching.restart()
         }
     }
 
@@ -3101,56 +3098,6 @@ Item {
         }
     }
 
-    // An address's mark at the chips' end (a computer), switched on or off in
-    // the filter: its outline alone when off; its whole address beside it where
-    // the row has room (`named`), else in the tooltip; to screen readers always.
-    component AddressSwitch: ToolButton {
-        id: addressSwitch
-
-        required property var modelData
-        // Its address written beside its mark.
-        property bool named: false
-        // Its width so, whatever it shows now: what the chips' row weighs (`addressesNamed`).
-        readonly property real namedWidth: 16 + 6 + Math.ceil(addressWords.advanceWidth) + addressSwitch.leftPadding + addressSwitch.rightPadding
-
-        objectName: "address:" + addressSwitch.modelData.account
-        checkable: true
-        checked: addressSwitch.modelData.on !== false
-        Accessible.name: addressSwitch.modelData.title
-        ToolTip.visible: hovered && !addressSwitch.named
-        ToolTip.text: page.theme.plain(addressSwitch.modelData.title)
-        ToolTip.delay: 400
-        onToggled: {
-            page.switchAddress(addressSwitch.modelData.account, addressSwitch.checked)
-            addressSwitch.checked = Qt.binding(() => addressSwitch.modelData.on !== false)
-        }
-        contentItem: Row {
-            spacing: 6
-
-            AddressMark {
-                anchors.verticalCenter: parent.verticalCenter
-                mark: addressSwitch.modelData
-                hollow: !addressSwitch.checked
-            }
-            Label {
-                visible: addressSwitch.named
-                anchors.verticalCenter: parent.verticalCenter
-                text: addressSwitch.modelData.title
-                textFormat: Text.PlainText
-                font.pixelSize: 13
-                // Switched off: quieter, as its mark's outline.
-                color: addressSwitch.checked ? page.theme.text : page.theme.muted
-            }
-        }
-
-        TextMetrics {
-            id: addressWords
-
-            font.pixelSize: 13
-            text: addressSwitch.modelData.title
-        }
-    }
-
     // An address's accent on the left edge of a message's row, where several addresses mix.
     // A conversation's first row in the mailbox: how many messages it holds,
     // and the arrow that unfolds it (the folder's list has its own, the same).
@@ -3208,16 +3155,5 @@ Item {
             text: page.sioul.text("ui-not-spam")
             onClicked: page.actOnRow(settle.item, "not-spam")
         }
-    }
-
-    // The search by conditions: a word, not an icon, its tip saying what it offers.
-    component MoreButton: Button {
-        flat: true
-        text: page.sioul.text("ui-search-more")
-        ToolTip.visible: hovered
-        ToolTip.text: page.sioul.text("ui-search-more-tip")
-        ToolTip.delay: 600
-        Accessible.description: page.sioul.text("ui-search-more-tip")
-        onClicked: page.openSearch()
     }
 }
