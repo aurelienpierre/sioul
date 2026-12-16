@@ -913,7 +913,10 @@ impl Book {
     /// change (`held`, `addressbooks::groups_held_back`); never per message or per call.
     pub fn load(region: Option<&'static crate::phones::Region>, held: &std::collections::BTreeSet<String>) -> std::sync::Arc<Book> {
         static KEPT: std::sync::Mutex<Option<(u64, std::sync::Arc<Book>)>> = std::sync::Mutex::new(None);
-        let books = crate::vdir::collections(crate::vdir::Kind::Contacts);
+        // One pass (`files::Pass`), each card's size and time from its book's listing: each view
+        // of texts and calls asked them one by one (perf, 16 December 2026: some 5 000 stats).
+        let pass = crate::files::Pass::new();
+        let books = crate::vdir::collections_in(crate::vdir::Kind::Contacts, &pass);
         // Each book's place, and each card's name, size and time; the country.
         let mut seal: u64 = 0xcbf2_9ce4_8422_2325;
         let mut mix = |bytes: &[u8]| {
@@ -928,13 +931,11 @@ impl Book {
         }
         for book in &books {
             mix(book.dir.to_string_lossy().as_bytes());
-            for item in book.items() {
+            for (item, meta) in book.items_with_metadata_in(&pass) {
                 mix(item.to_string_lossy().as_bytes());
-                if let Ok(meta) = crate::files::metadata(&item) {
-                    mix(&meta.len().to_le_bytes());
-                    let time = meta.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |d| d.as_nanos());
-                    mix(&time.to_le_bytes());
-                }
+                mix(&meta.len().to_le_bytes());
+                let time = meta.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |d| d.as_nanos());
+                mix(&time.to_le_bytes());
             }
         }
         let mut kept = KEPT.lock().unwrap_or_else(|e| e.into_inner());
@@ -2214,13 +2215,21 @@ fn kept_card(path: &Path, key: &FileKey, stamp_id: &Option<String>, making: u64)
 /// this making's number (`cards_making`), said of each card and triage it meets.
 fn triaged_in(dir: &Path, account: Option<&String>, keep: impl Fn(Option<crate::card::ImapOrigin>) -> bool, take: impl Fn(&Card) -> bool, ctx: &Context, seal: u64, making: u64, times: &std::cell::Cell<GatherTimes>) -> Vec<Triaged> {
     let stamp_id = trust::own_stamp_id();
+    // One pass (`files::Pass`), each message's size and time from its folder's listing: a
+    // metadata each, at every making of the Porch, before (perf, 16 December 2026).
+    let pass = crate::files::Pass::new();
     let maildir = [dir.join("new"), dir.join("cur")];
-    let folders: Vec<PathBuf> = if maildir.iter().any(|d| d.present_dir()) { maildir.into_iter().filter(|d| d.present_dir()).collect() } else { vec![dir.to_path_buf()] };
+    let folders: Vec<PathBuf> = if maildir.iter().any(|d| pass.is_dir(d)) { maildir.into_iter().filter(|d| pass.is_dir(d)).collect() } else { vec![dir.to_path_buf()] };
     let mut out = Vec::new();
     for folder in folders {
-        for path in crate::files::read_dir(&folder).into_iter().flatten().filter_map(Result::ok).map(|e| e.path()) {
+        for entry in pass.read_dir(&folder).into_iter().flatten().filter_map(Result::ok) {
+            let path = entry.path();
             let hidden = path.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.starts_with('.'));
-            let Ok(meta) = crate::files::metadata(&path) else { continue };
+            let listed = match entry.file_type() {
+                Ok(kind) if kind.is_symlink() => pass.metadata(&path),
+                _ => entry.metadata(),
+            };
+            let Ok(meta) = listed else { continue };
             if !meta.present_file() || hidden || !keep(maildir::origin_of(&path)) {
                 continue;
             }
@@ -2824,6 +2833,22 @@ pub fn summarise(items: &[Triaged]) -> Summary {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The address books' index (`Book::load`), stamped from the books'
+    /// listings in one pass, is read again once a card is added or changed:
+    /// a card written now is known at the next look (perf, 16 December 2026).
+    #[test]
+    fn the_books_index_follows_a_card_written_from_the_listing() {
+        crate::config::stand_ins_only();
+        use crate::vdir::Kind;
+        let dir = crate::vdir::prepare(Kind::Contacts, "stamped-books", "people", "People", None).unwrap();
+        let address = "noa.linden.stamped@example.org";
+        let _ = Book::load(None, &std::collections::BTreeSet::new());
+        std::fs::write(dir.join("noa.vcf"), format!("BEGIN:VCARD\r\nVERSION:3.0\r\nUID:noa-stamped\r\nFN:Noa Linden\r\nEMAIL:{address}\r\nEND:VCARD\r\n")).unwrap();
+        let book = Book::load(None, &std::collections::BTreeSet::new());
+        assert!(!book.cards_of_address(address).is_empty(), "the card written is known");
+        let _ = std::fs::remove_dir_all(Kind::Contacts.root().join("stamped-books"));
+    }
 
     /// The triages kept for the next start read back as they were written:
     /// each reason, the spam verdict's source among them, its lane, trust and
