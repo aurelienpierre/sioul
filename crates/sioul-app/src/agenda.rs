@@ -1197,8 +1197,8 @@ fn made(shared: &Shared) -> (String, std::time::Duration) {
     let stamp = now.timestamp().as_second();
     // The plan last made, and whether nothing was written since it read the calendars: asked
     // once for this whole making and handed over (each ask looks at every calendar's folder).
-    let shown = work::plan_shown();
-    let current = shown.clone().filter(|p| p.current());
+    let plan_last = work::plan_shown();
+    let current = plan_last.clone().filter(|p| p.current());
     // A task's time block shows as the task it is, with its list (`agenda::mark_tasks`).
     let tasks = tasks_known_with(shared, current.as_deref());
     let started = std::time::Instant::now();
@@ -1246,7 +1246,7 @@ fn made(shared: &Shared) -> (String, std::time::Duration) {
     // Each appointment's line, part F's agenda half: "Leave at 13:05 · Next: …".
     appointment_lines(&mut items, &occurrences, &tasks, &zone);
     let mut doses_note = String::new();
-    let plan = shown.filter(|p| p.made_on == today);
+    let plan = plan_last.filter(|p| p.made_on == today);
     // Whether nothing was written since the plan read the calendars: asked once above.
     let plan_current = plan.is_some() && current.is_some();
     let mut health_read = None;
