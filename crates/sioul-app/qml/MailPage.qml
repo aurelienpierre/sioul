@@ -399,7 +399,8 @@ Item {
             trust: row.trust || "", spam: row.spam || "", flag: row.flag || "", marks: row.marks || "", server: false,
             topic: row.topic || "", topic_id: row.topic_id || "", topic_why: row.topic_why || "", topic_from: row.topic_from || "",
             thread: row.thread || "", size: row.size || 1, member: row.member === true, face: row.face || "",
-            undelivered: row.undelivered || "", checks: row.checks || "", place: ""
+            undelivered: row.undelivered || "", checks: row.checks || "", place: "",
+            standing: row.standing || "legitimate", origin: row.origin || "", unconfirmed: row.unconfirmed || "", waits: row.waits === true, asks: row.asks || ""
         }
     }
 

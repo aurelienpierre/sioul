@@ -21,7 +21,7 @@ Item {
     height: 200
 
     App.Theme {
-        id: theme
+        id: testTheme
     }
 
     QtObject {
@@ -36,7 +36,7 @@ Item {
 
         App.TrustShield {
             sioul: mock
-            theme: theme
+            theme: testTheme
         }
     }
 
@@ -44,7 +44,7 @@ Item {
         id: signComponent
 
         App.RowSign {
-            theme: theme
+            theme: testTheme
         }
     }
 
@@ -96,7 +96,7 @@ Item {
             const usurped = createTemporaryObject(signComponent, root, { kind: "usurped", size: 24 })
             const spam = createTemporaryObject(signComponent, root, { kind: "spam", size: 24 })
             verify(usurped.visible && spam.visible)
-            verify(Qt.colorEqual(usurped.color, theme.warm) && Qt.colorEqual(spam.color, theme.muted), "two inks")
+            verify(Qt.colorEqual(usurped.color, testTheme.warm) && Qt.colorEqual(spam.color, testTheme.muted), "two inks")
             verify(usurped.children[0].source.toString().indexOf("view-private") >= 0 && spam.children[0].source.toString().indexOf("mail-mark-junk") >= 0, "two shapes")
             compare(usurped.opacity, 1, "never a picture's opacity")
             const none = createTemporaryObject(signComponent, root, { kind: "" })

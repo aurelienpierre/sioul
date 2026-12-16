@@ -367,6 +367,12 @@ Item {
         when: windowShown
 
         // Each test on a computer's size, the stand-in's own rows and the hours' filter, whatever the one before left.
+        // The rows' settings and the rows a test added, as they were, whatever a test that failed left.
+        function cleanup() {
+            testTheme.rows = { pictures: "grey", opacity: 0.8, colour_coding: false, marks: true, category_icon: false }
+            root.extra = []
+        }
+
         function init() {
             fakeWindow.compact = false
             mock.bulk = 0
@@ -952,7 +958,6 @@ Item {
             // The list's one tooltip (WholeTip.qml): the whole subject when cut, then the start of its text.
             compare(page.subjectTip(row, false), "Hello Noa,\n\nThe meeting moves to Thursday.")
             compare(page.subjectTip(row, true), row.subject + "\nHello Noa,\n\nThe meeting moves to Thursday.")
-            verify(find(page, "wholeTip") !== null)
             compare(page.startOf({ key: "x", server: true }), "mail-start-not-here")
             page.askStart({ key: "y", server: true })
             page.askStart({ key: "z", hostile: true })

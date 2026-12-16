@@ -3296,8 +3296,9 @@ Item {
         // on 10 December 2026 with the categories' icons and the line of what did not
         // reach its server (made only when there is one): 182; with the second round of
         // looks and the cards' names and keyboard focus (the first accessibility pass):
-        // 184, and 227 with a meal's card too.
-        readonly property int event: 170
+        // 184, and 227 with a meal's card too. The cards' one frame (16 December 2026): the
+        // bar's type mark (its row, icon and word) and its spacer: 190 measured.
+        readonly property int event: 175
         readonly property int both: 210
         readonly property int phoneWithTask: 677
     }
