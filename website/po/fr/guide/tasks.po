@@ -926,8 +926,8 @@ msgstr "**Les autres programmes montrent la liste telle qu’elle est écrite**,
 
 #. item
 #: docs/guide/tasks.md:288
-msgid "**Ticked on two devices at once**, each tick is kept: two devices ticking different items never lose either."
-msgstr "**Cochée sur deux appareils à la fois**, chaque coche est gardée : deux appareils qui cochent des éléments différents n’en perdent aucun."
+msgid "**Ticked on two devices at once**, each change is kept: two devices ticking, unticking or rewording different items never lose either, and a box unticked on one stays unticked. When both changed the same item, the later change wins, and the other version goes among the earlier versions."
+msgstr "**Cochée sur deux appareils à la fois**, chaque changement est gardé : deux appareils qui cochent, décochent ou reformulent des éléments différents n’en perdent aucun, et une case décochée sur l’un reste décochée. Quand les deux ont changé le même élément, le changement le plus récent l’emporte, et l’autre version va parmi les versions précédentes."
 
 #. item
 #: docs/guide/tasks.md:289
