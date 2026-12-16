@@ -344,6 +344,9 @@ const RECORDS: &[(&str, &str, &str)] = &[
 const KEPT_RECORDS: &[(&str, &str, &str)] = &[
     ("time", "timelog::Session", "timelog::Session"),
     ("timer", "timelog::Running", "timelog::Running"),
+    // A task in the background and a stretch it spent there (TODO 15p).
+    ("background", "background::Held", "background::Held"),
+    ("background-stretch", "background::Stretch", "background::Stretch"),
     ("routine", "routines::Routine", "routines::Routine"),
     ("reminder", "reminders::Reminder", "reminders::Reminder"),
     ("project", "projects::ProjectEdit", "projects::Project"),

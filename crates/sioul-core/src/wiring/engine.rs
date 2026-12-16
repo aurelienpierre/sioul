@@ -1224,6 +1224,19 @@ impl<'a> Engine<'a> {
                 let sender = crate::attention::Source::Mail { who, circle: false, always: false, lane: crate::attention::Lane::Usual };
                 Notice::new(object.clone(), notice::Kind::Own(row), title.clone(), body).hint(hint.clone()).action(tr.text("notify-open-message", None), notice::Act::Open { address: object.clone(), hint }).of_rule(rule.id.clone(), Some(sender))
             }
+            // A task in the background asks for you (TODO 15p): its title, and what asks (its return time
+            // come, or someone's words, plain); Go back to it, and Ten more minutes for a return time.
+            Subject::Item(item) if item.kind == "task" && c.event == "asks-for-you" => {
+                let (body, more) = background_asks(item, &shown, tr);
+                let uid = links::id_of(&item.address);
+                let heading = if Self::fixed(rule, "words").is_some() { title.clone() } else { shown.clone() };
+                let mut said = Notice::new(object.clone(), notice::Kind::Own(row), heading, body).action(tr.text("background-back", None), notice::Act::Verb(format!("{}{uid}", crate::background::VERB_BACK)));
+                if more {
+                    said = said.action(tr.text("background-more", None), notice::Act::Verb(format!("{}{uid}", crate::background::VERB_MORE)));
+                }
+                // Open last: a phone's notice keeps it alone (its verbs are the window's).
+                said.action(tr.text("notify-open-message", None), notice::Act::Open { address: item.address.clone(), hint: String::new() }).of_rule(rule.id.clone(), None)
+            }
             Subject::Item(item) => {
                 let mut args = crate::i18n::args();
                 args.set("title", shown.clone());
@@ -1870,4 +1883,19 @@ pub fn undo(act: &Act, place: &Place, places: Option<&Places>, find_list: &dyn F
 /// device; what it made stays where it is.
 pub fn not_for_this_one(rule: &str, object: &str, place: &Place, now_ms: i64) -> Result<(), String> {
     acts::append(&place.log(), &[Act { at: now_ms, rule: rule.to_string(), object: object.to_string(), undone: true, ..Act::default() }])
+}
+
+/// What a task in the background that asks for you says (`Engine::tell`,
+/// TODO 15p), from what its reader marked (`objects::in_background`):
+/// someone's words, plain, when they asked last, else "{title}: 15 min have
+/// passed."; and whether Ten more minutes is offered (for a return time).
+/// Their words are someone else's: one line, codes and links hidden.
+pub fn background_asks(item: &crate::wiring::objects::Item, title: &str, tr: &Translator) -> (String, bool) {
+    if let Some(words) = item.memo.get("asks").filter(|w| !w.trim().is_empty()) {
+        return (crate::masking::text(&crate::background::one_line(words)), false);
+    }
+    let mut args = crate::i18n::args();
+    args.set("title", title.to_string());
+    args.set("minutes", item.memo.get("away").and_then(|m| m.parse::<i64>().ok()).unwrap_or(0));
+    (tr.text("background-called-back", Some(&args)), true)
 }

@@ -1702,6 +1702,24 @@ pub mod qobject {
         #[qinvokable]
         fn focus_stop(self: Pin<&mut Sioul>, done: bool, note: &QString) -> QString;
 
+        /// Puts a task in the background (`uid`, "" for the task in hand),
+        /// back in `minutes` or at `at` ("10:45"), else when you want, with
+        /// where you stopped; returns what went wrong, else "".
+        #[qinvokable]
+        fn focus_background(self: Pin<&mut Sioul>, uid: &QString, minutes: i32, at: &QString, line: &QString) -> QString;
+
+        /// Takes a task back in hand from the background; returns what went wrong, else "".
+        #[qinvokable]
+        fn focus_back(self: Pin<&mut Sioul>, uid: &QString) -> QString;
+
+        /// More minutes for a task in the background before it calls you back.
+        #[qinvokable]
+        fn focus_more(self: Pin<&mut Sioul>, uid: &QString, minutes: i32);
+
+        /// What to do meanwhile, as JSON: up to three tasks that fit whole in `minutes`, light for the mind.
+        #[qinvokable]
+        fn focus_meanwhile(self: &Sioul, minutes: i32) -> QString;
+
         /// Shows the notes whose names hold the words of `query`, at once
         /// (`notesview::search`): a new question, its number in the answer.
         #[qinvokable]
@@ -8990,6 +9008,22 @@ impl qobject::Sioul {
 
     fn focus_stop(self: Pin<&mut Self>, done: bool, note: &QString) -> QString {
         QString::from(&work::focus_stop(&self.qt_thread(), &self.shared(), done, &note.to_string()))
+    }
+
+    fn focus_background(self: Pin<&mut Self>, uid: &QString, minutes: i32, at: &QString, line: &QString) -> QString {
+        QString::from(&work::focus_background(&self.qt_thread(), &self.shared(), &uid.to_string(), minutes, &at.to_string(), &line.to_string()))
+    }
+
+    fn focus_back(self: Pin<&mut Self>, uid: &QString) -> QString {
+        QString::from(&work::focus_back(&self.qt_thread(), &self.shared(), &uid.to_string()))
+    }
+
+    fn focus_more(self: Pin<&mut Self>, uid: &QString, minutes: i32) {
+        work::focus_more(&self.qt_thread(), &self.shared(), &uid.to_string(), minutes);
+    }
+
+    fn focus_meanwhile(&self, minutes: i32) -> QString {
+        QString::from(&work::focus_meanwhile(minutes))
     }
 
     fn search_notes(self: Pin<&mut Self>, query: &QString) {

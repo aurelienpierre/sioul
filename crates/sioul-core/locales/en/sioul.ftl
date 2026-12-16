@@ -2266,6 +2266,12 @@ focus-already = A session is already running, on { $title }.
 focus-started = Focus on { $title } for { $minutes } minutes.
 focus-status = { $task }: { $elapsed } minutes so far, { $left } left.
 focus-none = No focus session is running.
+cli-background-put = { $title } is in the background.
+cli-background-back = { $title } is back in hand: the timer runs on it.
+cli-background-more = { $title } has { $minutes } more min in the background.
+cli-background-asked = { $title } asks for you: it is said once, when the moment allows it.
+cli-background-left = { $title } left the background.
+cli-background-not-there = { $title } is not in the background.
 focus-stopped = { $n ->
         [one] One minute, kept.
        *[other] { $n } minutes, kept.
@@ -2520,6 +2526,12 @@ agent-timer-paused = An AI agent paused the timer on “{ $what }”.
 agent-timer-resumed = An AI agent started the timer again on “{ $what }”.
 agent-timer-extended = An AI agent gave the timer on “{ $what }” { $minutes } more min.
 agent-timer-stopped = An AI agent stopped the timer on “{ $what }”: { $minutes } min noted.
+agent-background-put = An AI agent put “{ $what }” in the background.
+agent-background-back = An AI agent took “{ $what }” back in hand: the timer runs on it.
+agent-background-more = An AI agent gave “{ $what }” { $minutes } more min in the background.
+agent-background-asked = An AI agent says “{ $what }” needs you.
+agent-background-left = An AI agent took “{ $what }” out of the background.
+agent-background-changed = An AI agent changed the time “{ $what }” spent in the background.
 agent-routine-made = An AI agent added the routine “{ $title }”.
 agent-routine-changed = An AI agent changed the routine “{ $title }”.
 agent-routine-taken-out = An AI agent took out the routine “{ $title }”.
@@ -2622,6 +2634,28 @@ focus-not-started = The timer did not start: { $why }
 focus-breadcrumb = Next time, start by…
 focus-done = Done
 focus-keep = Keep
+# Tasks in the background (docs/tasks.md, "In the background"): the button beside Pause and Stop, its menu, and one line per task there.
+focus-background = In the background
+focus-background-ask = Put it in the background: it goes on without your hands, and stays on your mind.
+focus-background-15 = Back in 15 min
+focus-background-30 = Back in 30 min
+focus-background-at = Choose the time…
+focus-background-at-hint = The time to come back, as 10:45
+focus-background-whenever = When I want
+focus-background-line = Where you stopped (optional)
+focus-background-held = In the background: { $title }, back in { $minutes } min
+focus-background-held-open = In the background: { $title }
+focus-background-held-due = In the background: { $title }, its time has come
+focus-background-asks = { $title }: { $words }
+focus-background-touch = Touch a line to take its task back in hand.
+focus-background-not-put = It did not go in the background: { $why }
+focus-background-not-back = It did not come back in hand: { $why }
+focus-background-ended = { $title } stopped, { $minutes } min kept.
+focus-keep-in-background = Keep it in the background
+focus-background-meanwhile = What to do meanwhile?
+focus-background-meanwhile-none = Nothing short and light fits the time left.
+focus-background-meanwhile-item = { $title }, { $minutes } min
+time-background-apart = { $minutes } min, and { $background } min in the background
 # The time running, in the system's notifications: since when, with the time chosen or without an end; paused, the time so far.
 focus-notification-planned = Since { $time }, { $minutes } min chosen
 focus-notification-open = Since { $time }, without an end
@@ -12662,6 +12696,9 @@ rules-tell-body-item = { $event ->
         [task-last-step-done] A task has its last step done: { $title }
         [task-turn-skipped] A task has a turn skipped: { $title }
         [task-is-deleted] A task was removed: { $title }
+        [task-goes-in-background] A task went in the background: { $title }
+        [task-asks-for-you] A task in the background asks for you: { $title }
+        [task-back-in-hand] A task is back in hand: { $title }
         [event-is-made] An event was made: { $title }
         [event-moves] An event moved: { $title }
         [event-starts-soon] An event starts soon: { $title }
@@ -13497,6 +13534,23 @@ rules-event-task-is-set-aside = is set aside
 rules-event-task-last-step-done = has its last step done
 rules-event-task-turn-skipped = has a turn skipped
 rules-event-task-is-deleted = is removed
+rules-event-task-goes-in-background = goes in the background
+rules-event-task-asks-for-you = asks for you
+rules-event-task-back-in-hand = is back in hand
+rule-heading-task-goes-in-background = When a task goes in the background
+rule-heading-task-asks-for-you = When a task in the background asks for you
+rule-heading-task-back-in-hand = When a task is back in hand
+rules-field-task-in-background = it is in the background
+rule-if-task-in-background = { $test ->
+        [missing] not in the background
+       *[exists] in the background
+    }
+rule-preset-name-background-asks-told = A task in the background calls you back
+rule-preset-background-asks-told = When a task you put in the background asks for you (the time you chose to come back has come, or an agent or a program says it needs you), Sioul says so once, when do-not-disturb allows it, with Go back to it, and Ten more minutes for a time you chose.
+# A task in the background asks for you (the rules' preset): its title and the minutes it was given; the notice's two buttons.
+background-called-back = { $title }: { $minutes } min have passed.
+background-back = Go back to it
+background-more = 10 more minutes
 rules-event-event-is-cancelled = is cancelled
 rules-event-event-changes = changes
 rules-event-event-is-deleted = is removed

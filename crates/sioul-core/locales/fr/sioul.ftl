@@ -2288,6 +2288,12 @@ focus-already = Une séance tourne déjà, sur { $title }.
 focus-started = Concentration sur { $title } pendant { $minutes } minutes.
 focus-status = { $task } : { $elapsed } minutes jusqu’ici, encore { $left }.
 focus-none = Aucune séance en cours.
+cli-background-put = { $title } est en fond.
+cli-background-back = { $title } revient en main : le minuteur tourne dessus.
+cli-background-more = { $title } a { $minutes } min de plus en fond.
+cli-background-asked = { $title } vous demande : c’est dit une fois, quand le moment le permet.
+cli-background-left = { $title } n’est plus en fond.
+cli-background-not-there = { $title } n’est pas en fond.
 focus-stopped = { $n ->
         [one] Une minute, gardée.
        *[other] { $n } minutes, gardées.
@@ -2551,6 +2557,12 @@ agent-timer-paused = Un agent d’IA a mis en pause le minuteur sur « { $what
 agent-timer-resumed = Un agent d’IA a relancé le minuteur sur « { $what } ».
 agent-timer-extended = Un agent d’IA a donné { $minutes } min de plus au minuteur sur « { $what } ».
 agent-timer-stopped = Un agent d’IA a arrêté le minuteur sur « { $what } » : { $minutes } min notées.
+agent-background-put = Un agent d’IA a mis « { $what } » en fond.
+agent-background-back = Un agent d’IA a repris « { $what } » en main : le minuteur tourne dessus.
+agent-background-more = Un agent d’IA a donné à « { $what } » { $minutes } min de plus en fond.
+agent-background-asked = Un agent d’IA dit que « { $what } » a besoin de vous.
+agent-background-left = Un agent d’IA a sorti « { $what } » du fond.
+agent-background-changed = Un agent d’IA a changé le temps que « { $what } » a passé en fond.
 agent-routine-made = Un agent d’IA a ajouté la routine « { $title } ».
 agent-routine-changed = Un agent d’IA a changé la routine « { $title } ».
 agent-routine-taken-out = Un agent d’IA a retiré la routine « { $title } ».
@@ -2653,6 +2665,28 @@ focus-not-started = Le minuteur n’a pas démarré : { $why }
 focus-breadcrumb = La prochaine fois, commencer par…
 focus-done = Fait
 focus-keep = Garder
+# Les tâches en fond (docs/tasks.md, « In the background ») : le bouton à côté de Pause et Arrêter, son menu, et une ligne par tâche en fond.
+focus-background = En fond
+focus-background-ask = La mettre en fond : elle continue sans vos mains, et reste dans votre tête.
+focus-background-15 = Revenir dans 15 min
+focus-background-30 = Revenir dans 30 min
+focus-background-at = Choisir l’heure…
+focus-background-at-hint = L’heure du retour, comme 10:45
+focus-background-whenever = Quand je veux
+focus-background-line = Là où vous en êtes (facultatif)
+focus-background-held = En fond : { $title }, retour dans { $minutes } min
+focus-background-held-open = En fond : { $title }
+focus-background-held-due = En fond : { $title }, c’est l’heure
+focus-background-asks = { $title } : { $words }
+focus-background-touch = Touchez une ligne pour reprendre sa tâche en main.
+focus-background-not-put = Elle n’est pas passée en fond : { $why }
+focus-background-not-back = Elle n’est pas revenue en main : { $why }
+focus-background-ended = { $title } s’est arrêtée, { $minutes } min gardées.
+focus-keep-in-background = La garder en fond
+focus-background-meanwhile = Que faire en attendant ?
+focus-background-meanwhile-none = Rien de court et de léger ne tient dans le temps qui reste.
+focus-background-meanwhile-item = { $title }, { $minutes } min
+time-background-apart = { $minutes } min, et { $background } min en fond
 # Le temps qui court, dans les notifications du système : depuis quand, avec le temps choisi ou sans fin ; en pause, le temps jusqu’ici.
 focus-notification-planned = Depuis { $time }, { $minutes } min choisies
 focus-notification-open = Depuis { $time }, sans fin fixée
@@ -10508,6 +10542,11 @@ cli-focus = Une séance de concentration sur une tâche : commencer, état, ar
 cli-focus-start = Commence une séance de concentration sur une tâche
 cli-focus-status = La séance en cours
 cli-focus-stop = Termine la séance ; --done marque la tâche faite ; --note garde où vous vous êtes arrêté
+cli-focus-background = Met une tâche en arrière-plan (sans tâche dite, celle en main : sa séance se termine, gardée) : elle avance sans vos mains et reste dans votre tête. --minutes : quand y revenir (Sioul vous rappelle alors, une fois) ; sans, quand vous voulez. --note garde où vous en étiez.
+cli-focus-back = Reprend en main une tâche en arrière-plan : le minuteur tourne sur elle
+cli-focus-more = Dix minutes de plus (ou --minutes) pour une tâche en arrière-plan
+cli-focus-ask = Dit qu’une tâche en arrière-plan a besoin de vous, en MOTS (simples, une ligne), dits une fois quand le moment le permet : un programme qui tourne longtemps vous rappelle quand il y a quelque chose pour vous (--by : son nom)
+cli-focus-leave = Sort une tâche de l’arrière-plan sans la reprendre en main
 cli-links = Ce à quoi une chose est liée, dans les deux sens : { "`sioul:task/<UID>`" }, { "`mid:<Message-ID>`" }, { "`sioul:note/<path>`" }…
 cli-links--chain = La chaîne des liens à partir d’elle, en plan : ce à quoi elle est liée, ce à quoi ceux-là sont liés, jusqu’à quatre pas, les chaînes les plus fortes d’abord ; les collections l’arrêtent, comptées
 cli-links--depth = Avec --chain : les pas à partir d’elle, au plus (1 à 4 ; 4 sans rien dire)
@@ -13123,6 +13162,9 @@ rules-tell-body-item = { $event ->
         [task-last-step-done] Une tâche a sa dernière étape faite : { $title }
         [task-turn-skipped] Une tâche a un tour sauté : { $title }
         [task-is-deleted] Une tâche a été supprimée : { $title }
+        [task-goes-in-background] Une tâche est passée en fond : { $title }
+        [task-asks-for-you] Une tâche en fond vous demande : { $title }
+        [task-back-in-hand] Une tâche est revenue en main : { $title }
         [event-is-made] Un événement a été créé : { $title }
         [event-moves] Un événement a changé d’heure : { $title }
         [event-starts-soon] Un événement commence bientôt : { $title }
@@ -13954,6 +13996,23 @@ rules-event-task-is-set-aside = est mise de côté
 rules-event-task-last-step-done = a sa dernière étape faite
 rules-event-task-turn-skipped = a un tour sauté
 rules-event-task-is-deleted = est supprimée
+rules-event-task-goes-in-background = passe en fond
+rules-event-task-asks-for-you = vous demande
+rules-event-task-back-in-hand = revient en main
+rule-heading-task-goes-in-background = Quand une tâche passe en fond
+rule-heading-task-asks-for-you = Quand une tâche en fond vous demande
+rule-heading-task-back-in-hand = Quand une tâche revient en main
+rules-field-task-in-background = elle est en fond
+rule-if-task-in-background = { $test ->
+        [missing] pas en fond
+       *[exists] en fond
+    }
+rule-preset-name-background-asks-told = Une tâche en fond vous rappelle
+rule-preset-background-asks-told = Quand une tâche mise en fond vous demande (l’heure choisie pour y revenir est venue, ou un agent ou un programme dit qu’elle a besoin de vous), Sioul le dit une fois, quand le mode Ne pas déranger le permet, avec « Y retourner », et « Encore 10 min » pour une heure choisie.
+# Une tâche en fond vous demande (le préréglage des règles) : son titre et les minutes qu’on lui a données ; les deux boutons de la notification.
+background-called-back = { $title } : { $minutes } min sont passées.
+background-back = Y retourner
+background-more = Encore 10 min
 rules-event-event-is-cancelled = est annulé
 rules-event-event-changes = change
 rules-event-event-is-deleted = est supprimé

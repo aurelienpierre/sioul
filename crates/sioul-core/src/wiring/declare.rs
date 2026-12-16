@@ -40,14 +40,25 @@ use serde::Serialize;
 /// and never runs them. Phase 14 (`EXTERNAL_INVOICES`, 15 December 2026): an
 /// invoice issued at another service that an extension brought is a type of
 /// its own (`external-invoice`: its event `is-updated`, its three ties,
-/// presets F.9), which a Sioul of phase 13 keeps and never runs.
-pub const PHASE: u8 = EXTERNAL_INVOICES;
+/// presets F.9), which a Sioul of phase 13 keeps and never runs. Phase 15
+/// (15 December 2026, `BACKGROUND`): a task in the background, its three
+/// events and the preset that tells you when it asks for you.
+pub const PHASE: u8 = BACKGROUND;
 
 /// The phase of the invoices issued at another service (Pennylane's branch):
 /// the type `external-invoice`, its event, fields, actions and presets F.9
 /// and F.10. Taken after `TURNS` (13), so that this one number is the
 /// only line to change if the branches land in another order.
 pub const EXTERNAL_INVOICES: u8 = 14;
+
+/// The phase of the tasks in the background (TODO 15p): a task goes in the
+/// background, asks for you (its return time came, or an agent or a program
+/// said so), comes back in hand; the field "in the background"; the preset
+/// `background-asks-told`. A Sioul of an earlier phase keeps such a rule and
+/// never runs it. Phase 12 is `FOLLOWING`, 13 `TURNS` and 14
+/// `EXTERNAL_INVOICES`; taken after them, so that this one number is the only
+/// line to change if the order differs.
+pub const BACKGROUND: u8 = 15;
 
 /// The mark of what is not planned at all: what the audit of 10 December
 /// 2026 left to the modules (automations/audit-presets.md). It was 9 until
@@ -706,6 +717,10 @@ const TASK: TypeDecl = TypeDecl {
         event("is-set-aside", 3),
         event("last-step-done", 3),
         event("is-deleted", 3),
+        // In the background (TODO 15p): put there, asking for you, back in hand.
+        event("goes-in-background", BACKGROUND),
+        event("asks-for-you", BACKGROUND),
+        event("back-in-hand", BACKGROUND),
         // A turn of a task that comes back skipped (« Pas aujourd'hui » on a turn, TODO 15m): once per turn,
         // named by the moment its trace says (`objects::task_happened`).
         event("turn-skipped", TURNS),
@@ -730,6 +745,8 @@ const TASK: TypeDecl = TypeDecl {
         later("supplies", PRESENT, 3),
         // Made for a letter: a letter names it as its task (`letters::Letter::made_for`, `objects::tasks_here`).
         later("letter", PRESENT, 11),
+        // In the background now (`objects::in_background`).
+        later("in-background", PRESENT, BACKGROUND),
     ],
     actions: &[
         ActionDecl {
@@ -2272,6 +2289,10 @@ const PRESETS: &[PresetDecl] = &[
     // A bigger task without an estimate of its own, which does not come back, done with its last step (phase 12).
     PresetDecl { conditions: &[("estimate", "missing", &[]), ("repeats", "missing", &[])], ..preset("bigger-task-closes", "B.4", ("task", "last-step-done"), ("task", "mark-done"), ITSELF) },
     PresetDecl { with: &[("level", "now")], setting: Some("reminders.waits"), ..preset("wait-over-told", "B.5", ("task", "is-done"), ("none", "tell"), 2) },
+    // A task in the background asks for you: its return time came, or an agent or a program said
+    // so (TODO 15p). Said once, when the moment allows it (do-not-disturb, a pause), with Go back
+    // to it, and Ten more minutes for a return time. Only while it is still in the background.
+    PresetDecl { conditions: &[("in-background", "exists", &[])], with: &[("level", "now")], ..preset("background-asks-told", "C.13", ("task", "asks-for-you"), ("none", "tell"), BACKGROUND) },
     preset("time-blocks-follow", "B.6", ("task", "is-put-off"), ("event", "move"), NOT_PLANNED),
     // A task done or set aside: its time blocks to come go, one under way ends then (phase 12).
     preset("time-blocks-end-done", "B.6", ("task", "is-done"), ("event", "end"), FOLLOWING),
@@ -2419,6 +2440,7 @@ pub const BY_ENGINE: &[&str] = &[
     "external-invoice-project",
     "external-invoice-event",
     "external-invoice-billing",
+    "background-asks-told",
 ];
 
 /// Presets the engine runs that stay off until you turn them on (phase 4):
@@ -2687,6 +2709,9 @@ mod tests {
                 ("task", "is-set-aside"),
                 ("task", "last-step-done"),
                 ("task", "is-deleted"),
+                ("task", "goes-in-background"),
+                ("task", "asks-for-you"),
+                ("task", "back-in-hand"),
                 ("task", "turn-skipped"),
                 ("event", "is-made"),
                 ("event", "moves"),
