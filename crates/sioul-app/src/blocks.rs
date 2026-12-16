@@ -398,6 +398,35 @@ pub(crate) fn closed(qt: &QtThread, shared: &Arc<Shared>, uid: &str, at: i64, do
     }
 }
 
+/// The files `closed` may change for `uid`, as they are now (path, text): what
+/// Give up's Undo puts back, so that an hour chosen is never lost (the review of
+/// the light cards, 4).
+pub(crate) fn kept_for_undo(uid: &str) -> Vec<(PathBuf, String)> {
+    found_of(uid)
+        .into_iter()
+        .filter(|b| !b.read_only && !b.recurring)
+        .filter_map(|b| {
+            let path = PathBuf::from(&b.key);
+            crate::files::read_to_string(&path).ok().map(|text| (path, text))
+        })
+        .collect()
+}
+
+/// Blocks put back as `kept_for_undo` read them: each file that no longer
+/// says so written again, its account told; the agenda and the day redrawn.
+pub(crate) fn restore_kept(qt: &QtThread, shared: &Arc<Shared>, files: &[(PathBuf, String)]) {
+    let mut changed = false;
+    for (path, text) in files {
+        if crate::files::read_to_string(path).ok().as_deref() != Some(text.as_str()) {
+            changed |= write(shared, path, text).is_ok();
+        }
+    }
+    if changed {
+        work::show_work(qt, shared);
+        pim::show_pim(qt, shared);
+    }
+}
+
 /// The blocks to delete with a task deleted, (account, file): those not
 /// begun. One under way, or over, stays: an event of its own once the task is
 /// gone; so does a leg that is its time (`anchors`): it belongs to its appointment.

@@ -37,10 +37,17 @@ sioul-app/src/pdfforms.rs	fill_json	1	crate::files::write(path, &filled)
 # sioul-cli/src/mcp/forms.rs: a PDF form an agent filled, its copy beside the original, never over a file (docs/pdf-forms.md): no item.
 sioul-cli/src/mcp/forms.rs	fill_pdf_form	1	crate::files::write(&copy, &filled)
 
+# sioul-core/src/agendaview.rs: the agenda's Show choices on this device, set one by one for agents (state, the window's agenda-view.toml): no item.
+sioul-core/src/agendaview.rs	set_in	1	crate::filelock::replace(path, written.as_bytes())
+
 # sioul-core/src/faces.rs: the site a sender's message links to, kept for its domain, in the pictures' cache (cache): no item.
 sioul-core/src/faces.rs	note_site	1	crate::files::write(site_mark(folder, domain), site.unwrap_or_default().as_bytes())
 
 # sioul-app/src/phonemsgs.rs: the codes that came to a phone and that this computer already said, kept a day (state, its own): no item.
+# The last view this device showed (cache/last-view.json, sealed with the store, never shared): no calendar's item.
+sioul-app/src/lastview.rs	write_now	1	crate::files::write(&path, text)
+# The Porch's triages kept for the next start (cache/porch-triages.json, sealed with the store, never shared): no calendar's item.
+sioul-app/src/porchcopy.rs	write_now	1	crate::files::write(&path, bytes)
 sioul-app/src/phonemsgs.rs	tell_codes_in	1	sioul_core::filelock::replace(path, text.as_bytes())
 
 # sioul-app/src/attach.rs: pictures made smaller for a message, in a folder of their own: no item.
@@ -213,6 +220,8 @@ sioul-app/src/sites.rs	login	1	crate::files::write(chosen_path(), text)
 
 # sioul-app/src/spam.rs: the training's lock files (the window's, a phone's run by itself): no item.
 sioul-app/src/spam.rs	lock	1	crate::files::OpenOptions::new()
+# sioul-app/src/spam.rs: the filter's moves that failed, kept to be tried again (`spam/retry.toml`, state, this device's own): no item.
+sioul-app/src/spam.rs	rewrite	1	crate::files::write(path, text)
 
 # sioul-app/src/lib.rs: the window's log on Windows, the last one kept as sioul.old.log (state/log, in clear by rule): no item.
 sioul-app/src/lib.rs	windows_log	1	crate::files::rename(&path, folder.join("sioul.old.log"))
@@ -257,6 +266,7 @@ sioul-app/src/texts.rs	write_flushed	1	crate::files::rename(&beside, path)
 sioul-app/src/texts.rs	fetch_media	1	crate::files::remove_file(&incoming)
 sioul-app/src/texts.rs	fetch_media	1	write_whole(&media_path(&hash), &seal.seal_bytes(&bytes))
 sioul-app/src/texts.rs	open_media	1	write_whole(&target, &plain)
+sioul-app/src/texts.rs	open_media	1	crate::files::rename(&fresh, &target)
 sioul-app/src/texts.rs	measure_clock	1	write_whole(&Clock::path(), text.as_bytes())
 sioul-app/src/texts.rs	forget_hidden_media	1	crate::files::remove_file(media_path(hash))
 sioul-app/src/texts.rs	send_mms	2	write_whole(&source, bytes)
@@ -273,8 +283,8 @@ sioul-app/src/texts.rs	call	1	crate::files::remove_dir_all(opened_folder())
 # sioul-app/src/topics.rs: the topics started on day one, kept for the Porch's card that names them once (state): no item.
 sioul-app/src/topics.rs	day_one_by_itself	1	sioul_core::filelock::replace(&card_path(), text.as_bytes())
 
-# sioul-app/src/work.rs: the work page's own state: no item.
-sioul-app/src/work.rs	save	1	crate::files::write(&path, text)
+# sioul-app/src/work.rs: how the pages were left (state), written by the view's writer (viewstate.rs): no item.
+sioul-app/src/work.rs	save_to	1	crate::files::write(path, text)
 
 # sioul-cli/src/mcp/log.rs: the agents' log: no item.
 sioul-cli/src/mcp/log.rs	open	1	crate::files::OpenOptions::new()
@@ -322,6 +332,8 @@ sioul-core/src/clients.rs	remove	1	crate::files::write_whole(file, &temporary, d
 sioul-core/src/clients.rs	change	1	crate::files::write_whole(file, &temporary, doc.to_string())
 
 # sioul-core/src/wiring/preview_request.rs: the app's private-preview request queue (state): only the requested rule, no preview result or calendar item.
+# sioul-core/src/kept.rs: this device's sealed copy of what it last read (cache/kept.json, never shared): no item.
+sioul-core/src/kept.rs	save_snapshot	1	crate::filelock::replace(&path, bytes)
 sioul-core/src/wiring/preview_request.rs	write	1	crate::files::write_whole(path, &temporary, &bytes)
 
 # sioul-core/src/sealed/: the sealed store's door itself, its blobs, journals and locks (docs/store.md): no item written plain.
@@ -721,6 +733,10 @@ sioul-core/src/refused.rs	save	1	crate::filelock::replace(path, text.as_bytes())
 sioul-core/src/reminders.rs	claim	1	crate::files::OpenOptions::new()
 sioul-core/src/reminders.rs	forget_old	1	crate::files::remove_file(entry.path())
 sioul-core/src/reminders.rs	settle_waits	1	crate::files::write(&mark, "The waits ended before this Sioul first gathered reminders here: marked told, not told.\n")
+# sioul-core/src/reminders.rs: the watcher's own lock and the window's (`state/remind.lock`, `state/window.lock`: state, this device's own): no item.
+sioul-core/src/reminders.rs	take	1	crate::files::OpenOptions::new()
+sioul-core/src/reminders.rs	window_alive	1	crate::files::OpenOptions::new()
+sioul-core/src/reminders.rs	window_gone	1	crate::files::OpenOptions::new()
 
 # sioul-core/src/replies.rs: replies due, asked and read (the phone's): no item.
 sioul-core/src/replies.rs	write_due	2	crate::files::remove_file(&fresh)
@@ -792,6 +808,10 @@ sioul-core/src/timelog.rs	update_in	1	write_atomically(&path, &toml::to_string(&
 sioul-core/src/timelog.rs	remove_in	1	write_atomically(&path, &toml::to_string(&month).map_err(|e| e.to_string())?)
 sioul-core/src/timelog.rs	keep_running_in	1	write_atomically(&path, &toml::to_string(r).map_err(|e| e.to_string())?)
 sioul-core/src/timelog.rs	keep_running_in	1	crate::files::remove_file(&path)
+
+# sioul-core/src/turns.rs: the record of the turns of tasks that came back (turns/<year>.toml in Sioul's data, the sharing's part time), one line a turn: no calendar's item.
+sioul-core/src/turns.rs	record_in	1	crate::files::write_whole(&path, &path.with_extension("toml.new"), text)
+sioul-core/src/turns.rs	forget_in	1	crate::files::write_whole(&path, &path.with_extension("toml.new"), text)
 
 # sioul-core/src/topics/judging.rs: the topics' table (the computer that trains writes it), and what it judged of the mail kept here, a cache of this device's own: no item.
 sioul-core/src/topics/judging.rs	write_table	1	crate::filelock::replace(path, &table.to_bytes())
@@ -1024,9 +1044,12 @@ sioul-sync/src/mailbox.rs	delete_folder	1	crate::files::remove_dir_all(dir)
 sioul-sync/src/mailbox.rs	forget_folder	1	crate::files::remove_file(entry.path())
 sioul-sync/src/mailbox.rs	save	1	crate::files::write(&path, text)
 sioul-sync/src/mailbox.rs	reconcile	1	crate::files::remove_file(&path)
-sioul-sync/src/mailbox.rs	act	1	crate::files::remove_file(&file)
+sioul-sync/src/mailbox.rs	finish	1	crate::files::remove_file(&file)
 sioul-sync/src/mailbox.rs	follow_all_with	1	crate::files::remove_file(file)
 sioul-sync/src/mailbox.rs	act_many	1	crate::files::remove_file(&file)
+
+# sioul-sync/src/sorting.rs: the lock that says which device sorts an account's mail (state, this device's own): no item.
+sioul-sync/src/sorting.rs	hold	1	crate::files::OpenOptions::new()
 
 # sioul-sync/src/notify.rs: the notifications' relay, and what shows (notices-shown.json, state): no item.
 sioul-sync/src/notify.rs	slow_relay	1	std::fs::remove_file(&socket)
@@ -1050,6 +1073,8 @@ sioul-sync/src/remote.rs	forget	1	crate::files::remove_file(Lane::Urgent.memory(
 sioul-sync/src/remote.rs	download	1	crate::files::rename(&temporary, path)
 sioul-sync/src/remote.rs	download	1	crate::files::remove_file(&temporary)
 sioul-sync/src/remote.rs	download_aside	1	crate::files::remove_file(&temporary)
+sioul-sync/src/remote.rs	download_resuming	6	crate::files::remove_file(part)
+sioul-sync/src/remote.rs	download_resuming	1	crate::files::OpenOptions::new()
 sioul-sync/src/remote.rs	find_with	1	crate::files::remove_dir_all(cache_of(memory))
 sioul-sync/src/remote.rs	confirm	1	crate::files::remove_dir_all(&cache)
 sioul-sync/src/remote.rs	confirm	1	crate::share::write_atomically(&cache.join("seal.toml"), seal)
@@ -1070,7 +1095,7 @@ sioul-sync/src/remote.rs	place_fetched	1	crate::files::rename(temporary, folder.
 sioul-sync/src/remote.rs	save	1	crate::share::write_atomically(&lane.memory(memory), format!("# Sioul: this device's files sent to the sharing folder's server beside the sync app (docs/database.md). Never shared.\n{text}").as_bytes())
 sioul-sync/src/remote.rs	place_urgent	1	crate::files::remove_file(&target)
 sioul-sync/src/remote.rs	place_urgent	1	crate::share::write_atomically(&target, &bytes)
-sioul-sync/src/remote.rs	fetch_one	1	crate::files::remove_file(&temporary)
+sioul-sync/src/remote.rs	fetch_one	1	crate::files::remove_file(&part)
 
 # sioul-sync/src/hostclock.rs: the servers that asked this device to wait or refused its password (state, its own): no item.
 sioul-sync/src/hostclock.rs	save	1	crate::files::remove_file(&path)
@@ -1095,7 +1120,7 @@ sioul-sync/src/secret.rs	held	1	std::fs::OpenOptions::new()
 # sioul-sync/src/share.rs:
 #   remove_if_old: the sharing's leftovers.
 sioul-sync/src/share.rs	remove_if_old	1	crate::files::remove_file(path)
-sioul-sync/src/share.rs	exchange	1	sioul_core::filelock::replace(&path, b"")
+sioul-sync/src/share.rs	exchange_with	1	sioul_core::filelock::replace(&path, b"")
 #   write_entries: a file of entries put back entry by entry (settings, lists' records, the doses' record by its own rule): never an event's file.
 sioul-sync/src/share.rs	write_entries	1	sioul_core::health::write_witnessed(path, &bytes)
 sioul-sync/src/share.rs	write_entries	1	write_atomically(path, &bytes)
@@ -1124,8 +1149,8 @@ sioul-sync/src/share.rs	drop	1	crate::files::remove_file(temporary)
 #   give_ids: ids given to the lines of a file of entries (money, sessions).
 sioul-sync/src/share.rs	give_ids	1	write_atomically(path, written.as_bytes())
 #   exchange: the sharing's sweep of its sealed files, and its leftovers.
-sioul-sync/src/share.rs	exchange	1	crate::files::remove_file(sharing.folder.join("blobs").join(name))
-sioul-sync/src/share.rs	exchange	1	crate::files::remove_file(path)
+sioul-sync/src/share.rs	exchange_with	1	crate::files::remove_file(sharing.folder.join("blobs").join(name))
+sioul-sync/src/share.rs	exchange_with	1	crate::files::remove_file(path)
 #   receive: another device's version of a shared file, written as it came (a local calendar's event among them: that device's word, as a server's is for its sync, `dav::store`).
 sioul-sync/src/share.rs	receive	1	crate::files::rename(&temporary, path)
 sioul-sync/src/share.rs	receive	1	crate::files::remove_file(path)
@@ -1316,6 +1341,8 @@ sioul-app/src/work.rs	settle_memos_left	1	crate::files::remove_dir(&folder)
 sioul-core/src/sealed/files.rs	lock_file	1	std::fs::OpenOptions::new()
 # sioul-core/src/sealed/store.rs: the lock of a store's creation, empty: no item.
 sioul-core/src/sealed/store.rs	creation_lock	1	std::fs::OpenOptions::new()
+# sioul-sync/src/sorting.rs: how far each address's inbox is sorted, its UIDVALIDITY and highest UID (`sorting/marks.toml`, state, this device's own): no item.
+sioul-sync/src/sorting.rs	raise	1	crate::share::write_atomically(path, text.as_bytes())
 # sioul-sync/src/storekey.rs: the mark that the person put what Sioul keeps here back in clear and wants it left so (config, its own): no item.
 sioul-sync/src/storekey.rs	keep_in_clear	1	crate::files::write(&mark, format!("# What Sioul keeps on this device stays in clear, by your choice (docs/store.md, \"Back in clear\").\n# Remove this file, or seal it again in Settings, for Sioul to seal it.\nsince_ms = {}\n", now_ms()))
 sioul-sync/src/storekey.rs	keep_in_clear	1	crate::files::remove_file(&mark)

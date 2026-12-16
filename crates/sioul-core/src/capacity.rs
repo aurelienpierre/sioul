@@ -737,7 +737,7 @@ pub fn day_records(tasks: &[Task], sessions: &[Session], events: &[Occurrence], 
     }
     // Done with no time of yours on it: counted at its length, yours alone; a task assigned
     // to others alone, done so, is their work, never your day's (14 December 2026).
-    for task in tasks.iter().filter(|t| t.status == Status::Completed && !t.for_others && !worked.contains(t.uid.as_str())) {
+    for task in tasks.iter().filter(|t| t.status == Status::Completed && !t.not_yours && !worked.contains(t.uid.as_str())) {
         let Some(date) = task.completed.and_then(day_of) else { continue };
         let Some(day) = record(&mut days, date, from, to) else { continue };
         day.count(&rates_on(task, date), corrected(task));
@@ -1459,7 +1459,7 @@ mod tests {
             task.status = Status::NeedsAction;
             task.completed = None;
         }
-        task.relations.push(crate::tasks::Relation { kind: "PARENT".into(), uid: of.into(), gap: 0, months: 0 });
+        task.relations.push(crate::tasks::Relation { kind: "PARENT".into(), uid: of.into(), gap: 0, months: 0, ..Default::default() });
         task
     }
 
@@ -1559,7 +1559,7 @@ mod tests {
         assert_eq!(unknown[0].weight, TYPED_WEIGHT);
         // A step of a bigger task teaches nothing: parts are guessed otherwise than wholes (Forsyth & Burt 2008).
         let mut step = done("step", 5, Some(5), "2026-10-05", "admin");
-        step.relations.push(crate::tasks::Relation { kind: "PARENT".into(), uid: "whole".into(), gap: 0, months: 0 });
+        step.relations.push(crate::tasks::Relation { kind: "PARENT".into(), uid: "whole".into(), gap: 0, months: 0, ..Default::default() });
         assert!(finished(&[step], &[session("step", "2026-10-05", 20, Some(Kind::Measured))], &area, &TimeZone::UTC).is_empty());
     }
 
@@ -1827,14 +1827,14 @@ mod tests {
         let zone = TimeZone::UTC;
         let on = day("2026-10-05");
         let at = |h: i8| on.at(h, 0, 0, 0).to_zoned(zone.clone()).unwrap().timestamp().as_second();
-        let theirs = Task { uid: "theirs".into(), title: "Theirs".into(), estimate: 60, status: Status::Completed, completed: Some(at(15)), for_others: true, ..Task::default() };
+        let theirs = Task { uid: "theirs".into(), title: "Theirs".into(), estimate: 60, status: Status::Completed, completed: Some(at(15)), for_others: true, not_yours: true, ..Task::default() };
         let helped = Task { uid: "helped".into(), completed: Some(at(16)), ..theirs.clone() };
         let sessions = vec![Session { task: "helped".into(), start: at(10), minutes: 45, kind: Some(Kind::Measured), ..Session::default() }];
         let total = |tasks: &[Task]| day_records(tasks, &sessions, &[], &FeltIndex::of(tasks), &|t| t.estimate.max(30), &BTreeMap::new(), on, on, &zone).first().map_or(0.0, |r| r.load[TOTAL]);
         let worked = total(&[helped.clone()]);
         assert!(worked > 0.0, "your time on theirs counts");
         assert_eq!(total(&[helped.clone(), theirs.clone()]), worked, "their work done is none of your day's");
-        let mine = Task { uid: "mine".into(), for_others: false, ..theirs };
+        let mine = Task { uid: "mine".into(), for_others: false, not_yours: false, ..theirs };
         assert!(total(&[helped, mine]) > worked, "yours done counts as before");
     }
 

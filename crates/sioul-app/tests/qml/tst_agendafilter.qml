@@ -187,7 +187,7 @@ Item {
         }
 
         // Sets (part 4): each set a button, the one showing marked; a tap chooses it;
-        // "Keep these as a set…" names the agendas shown, with the times ticked; × forgets.
+        // "Save this choice under a name…" names the agendas shown, with the times ticked; × forgets.
         // Beside a child's agenda alone, "Who does what" opens its week.
         function test_sets_and_who_does_what() {
             const sets = [{ name: "Tom and Léa", agendas: ["a/lea"], times: ["leisure"], by_time: true, showing: true }, { name: "My week", agendas: ["a/work"], times: [], by_time: false, showing: false }]
@@ -211,6 +211,29 @@ Item {
             mouseClick(who[0])
             wait(80)
             compare(JSON.stringify(mock.week), JSON.stringify({ from: "", child: "a/lea", mine: false }))
+        }
+
+        // Saving a set says what it does before it is pressed (the person's word of 15 December
+        // 2026: « Garder ces agendas comme un ensemble » was not clear): its label names the
+        // result, and a hint says where to find it again, while no set is saved; the sets saved
+        // stand above it, at the top of the list.
+        function test_saving_a_set_says_what_it_does() {
+            const filter = make(root.shown, false)
+            const list = filter.open()
+            wait(50)
+            const keep = root.all(list.contentItem, c => c.objectName === "agendasKeepSet")[0]
+            compare(keep.text, "agendas-set-save")
+            const hint = root.all(list.contentItem, c => c.objectName === "agendasKeepSetHint")[0]
+            verify(hint.visible, "the hint while no set is saved")
+            compare(hint.text, "agendas-set-hint")
+            filter.close()
+            const saved = make(Object.assign({}, root.shown, { sets: [{ name: "Work", agendas: ["a/work"], times: [], by_time: false, showing: false }] }), false)
+            const again = saved.open()
+            wait(50)
+            verify(!root.all(again.contentItem, c => c.objectName === "agendasKeepSetHint")[0].visible, "a set saved: the button alone, the set above it")
+            const first = root.all(again.contentItem, c => c.objectName === "agendaSet" && c.visible)[0]
+            const button = root.all(again.contentItem, c => c.objectName === "agendasKeepSet")[0]
+            verify(first.mapToItem(again.contentItem, 0, 0).y < button.mapToItem(again.contentItem, 0, 0).y, "the sets at the top")
         }
 
         // No agenda at all: no button.

@@ -10,18 +10,18 @@ msgstr ""
 #. front:description
 #: docs/guide/pauses.md:2
 msgctxt "front:description"
-msgid "The two pauses in Sioul, and what they do to your day's plan - Free time, to take a good moment, makes now leisure, and the working time it takes moves the end of today's work later, within limits, for light steps only; Pause, for a moment that overwhelms, holds everything, asks nothing, sends nothing, moves no work into the evening, and makes the rest of the day lighter."
-msgstr "Les deux pauses de Sioul, et ce qu’elles font au plan de votre journée – le temps libre, pour saisir un bon moment : le moment présent devient des loisirs, et le temps de travail qu’il prend repousse d’autant la fin du travail du jour, dans des limites, pour des étapes légères seulement ; et la pause, pour un moment qui submerge : elle garde tout en attente, ne demande rien, n’envoie rien, ne met aucun travail sur la soirée, et le reste de la journée est allégé ensuite."
+msgid "What you say about now in Sioul, and what comes first - the card Now behind the status line's door (I'm eating, I'm working, Free time, Work done for today, what reaches you); Free time, to take a good moment, makes now leisure, and the working time it takes moves the end of today's work later, within limits, for light steps only; Too much, for a moment that overwhelms, holds everything, asks nothing, sends nothing, moves no work into the evening, and makes the rest of the day lighter."
+msgstr "Ce que vous dites de maintenant dans Sioul, et ce qui passe avant – la carte Maintenant derrière la porte de la ligne d’état (Je mange, Je travaille, Temps libre, Travail fini pour aujourd’hui, ce qui vous joint) ; le temps libre, pour saisir un bon moment : le moment présent devient des loisirs, et le temps de travail qu’il prend repousse d’autant la fin du travail du jour, dans des limites, pour des étapes légères seulement ; C’est trop, pour un moment qui submerge : tout est mis en attente, rien n’est demandé, rien n’est envoyé, aucun travail ne va sur la soirée, et le reste de la journée est allégé."
 
 #. heading
 #: docs/guide/pauses.md:5
-msgid "Pauses: Free time and Pause"
-msgstr "Les pauses : temps libre et pause"
+msgid "Free time and Too much"
+msgstr "Temps libre et C’est trop"
 
 #. paragraph
 #: docs/guide/pauses.md:7
-msgid "At the end of the status line (the window's title bar on a computer, the line at the bottom on a phone), two buttons put Sioul on hold, for two different moments. **Free time**, with a flower, is for a good moment you want to take: the weather is fine now, the energy is there now. **Pause**, apart from it at the very end, is for a moment that is too much. They look different and do different things, so that one is never taken for the other. On a narrow screen, each shows as its icon alone: the flower, and the pause sign."
-msgstr "Au bout de la ligne d’état (la barre de titre de la fenêtre sur un ordinateur, la ligne du bas sur un téléphone), deux boutons mettent Sioul en attente, pour deux moments différents. **Temps libre**, avec une fleur, est pour un bon moment que vous voulez saisir : il fait beau maintenant, l’énergie est là maintenant. **Pause**, à part, tout au bout, est pour un moment de trop. Ils n’ont ni le même aspect ni le même effet, pour qu’on ne prenne jamais l’un pour l’autre. Sur un écran étroit, chacun ne montre que son icône : la fleur, et le signe de pause."
+msgid "The status line (the window's title bar on a computer, the line at the bottom on a phone) starts with one door that says what now is for; behind it, the card **Now** holds everything you can say about now, **Free time** among it, for a good moment you want to take: the weather is fine now, the energy is there now. **Too much**, apart at the very end of the line, an open hand, is for a moment that is too much. They are in different places, have different names and looks, and do different things, so that one is never taken for the other. **Too much** keeps its words on a phone too: one press away, always."
+msgstr "La ligne d’état (la barre de titre de la fenêtre sur un ordinateur, la ligne du bas sur un téléphone) commence par une porte qui dit à quoi sert maintenant ; derrière elle, la carte **Maintenant** contient tout ce que vous pouvez dire de maintenant, **Temps libre** parmi le reste, pour un bon moment que vous voulez saisir : il fait beau maintenant, l’énergie est là maintenant. **C’est trop**, à part, tout au bout de la ligne, une main ouverte, est pour un moment de trop. Ils ne sont ni au même endroit, ni du même nom, ni du même aspect, et ne font pas la même chose, pour qu’on ne prenne jamais l’un pour l’autre. **C’est trop** garde ses mots sur un téléphone aussi : à un appui, toujours."
 
 #. paragraph
 #: docs/guide/pauses.md:9
@@ -35,389 +35,479 @@ msgstr "Sioul n’est pas un service d’urgence. Il ne vous surveille pas, et n
 
 #. heading
 #: docs/guide/pauses.md:13
+msgid "What you say about now"
+msgstr "Ce que vous dites de maintenant"
+
+#. paragraph
+#: docs/guide/pauses.md:15
+msgid "A click or a tap on the status line's door opens the card **Now**. In order:"
+msgstr "Un clic ou un appui sur la porte de la ligne d’état ouvre la carte **Maintenant**. Dans l’ordre :"
+
+#. item
+#: docs/guide/pauses.md:17
+msgid "**Now**: what the time is for, until when, and whether you said it or the plan did (\"Meal until 10:42, as you asked.\"), then what comes next. The way back from what you said is here, and only here: **I've finished** and the other meal instead, during a meal you started; **Back from free time**, **Keep my usual end** and **Nothing at all**, in Free time; **Back to the usual hours** after **I'm working**; **Back to today's plan** the day you closed it."
+msgstr "**Maintenant** : à quoi sert le moment, jusqu’à quand, et si c’est vous qui l’avez dit ou le plan (« Repas jusqu’à 10:42, à votre demande. »), puis ce qui vient ensuite. Le chemin du retour depuis ce que vous avez dit est là, et seulement là : **J’ai fini** et l’autre repas à la place, pendant un repas que vous avez commencé ; **Revenir du temps libre**, **Garder ma fin habituelle** et **Rien du tout**, pendant le temps libre ; **Revenir aux heures habituelles** après **Je travaille** ; **Reprendre le plan du jour** le jour où vous l’avez close."
+
+#. item
+#: docs/guide/pauses.md:18
+msgid "**You can say**, each with where it ends, said before you press it: **I'm eating** (which meal, until when; ⇕ for another), **I'm working** (until the end of the time you are in, an hour, two hours, until tonight: [I'm working](hours.md#work-now)), **Free time** (until you come back, or after the meal while you eat one you started), **Work done for today** in work's hours. A press says it at once, with **Undo** for ten seconds; nothing asks you to confirm."
+msgstr "**Vous pouvez dire**, chacun avec sa fin, dite avant que vous appuyiez : **Je mange** (quel repas, jusqu’à quand ; ⇕ pour un autre), **Je travaille** (jusqu’à la fin du moment où vous êtes, une heure, deux heures, jusqu’à ce soir : [Je travaille](hours.md#work-now)), **Temps libre** (jusqu’à votre retour, ou après le repas pendant un repas que vous avez commencé), **Travail fini pour aujourd’hui** pendant les heures de travail. Un appui le dit tout de suite, avec **Annuler** pendant dix secondes ; rien ne vous demande de confirmer."
+
+#. item
+#: docs/guide/pauses.md:19
+msgid "**What reaches you**: As usual, Do not disturb or Reachable, Let everything through, and the rest of [What reaches you](notifications.md#the-button-and-its-card)."
+msgstr "**Ce qui vous joint** : Comme d’habitude, Ne pas déranger ou Joignable, Tout laisser passer, et le reste de [Ce qui vous joint](notifications.md#the-button-and-its-card)."
+
+#. item
+#: docs/guide/pauses.md:20
+msgid "On a phone, **Sounds…**, which have no room in its line."
+msgstr "Sur un téléphone, **Sons…**, qui n’ont pas de place dans sa ligne."
+
+#. item
+#: docs/guide/pauses.md:21
+msgid "At its foot, once: \"What you say here holds on all your devices.\" (or, on a device that does not share the time, that it holds for it alone), and **?** for what comes first."
+msgstr "À son pied, une fois : « Ce que vous dites ici vaut sur tous vos appareils. » (ou, sur un appareil qui ne partage pas l’heure, que cela ne vaut que pour lui), et **?** pour ce qui passe avant."
+
+#. paragraph
+#: docs/guide/pauses.md:23
+msgid "The tab key reaches the door, then the line's other buttons, then **Too much**. Enter, Space or the down arrow opens the card; Escape closes it and gives the door the focus back. No letter key anywhere."
+msgstr "La touche Tab atteint la porte, puis les autres boutons de la ligne, puis **C’est trop**. Entrée, Espace ou la flèche vers le bas ouvre la carte ; Échap la ferme et rend la main à la porte. Aucune touche de lettre nulle part."
+
+#. heading
+#: docs/guide/pauses.md:25
+msgid "What comes first"
+msgstr "Ce qui passe avant"
+
+#. paragraph
+#: docs/guide/pauses.md:27
+msgid "One rule, which the card's **?** says: what you say comes before the plan. What you say last replaces what you said before, except a meal, which fits inside it: what you were doing comes back after it. The night and **Too much** come before everything."
+msgstr "Une seule règle, que dit le **?** de la carte : ce que vous dites passe avant le plan. Ce que vous dites en dernier remplace ce que vous aviez dit, sauf un repas, qui se glisse dedans : ce que vous faisiez reprend après lui. La nuit et **C’est trop** passent avant tout."
+
+#. item
+#: docs/guide/pauses.md:29
+msgid "**I'm working** said during Free time ends Free time and starts at once; Free time said after **I'm working** ends it for good, and coming back from Free time brings back your hours, not the work you said before."
+msgstr "**Je travaille** dit pendant le temps libre termine le temps libre et commence tout de suite ; le temps libre dit après **Je travaille** y met fin pour de bon, et revenir du temps libre ramène vos heures, pas le travail que vous aviez dit avant."
+
+#. item
+#: docs/guide/pauses.md:30
+msgid "A meal you start fits inside: during it, **I'm working** is not offered (it would change nothing until the meal ends), and **Free time** says it begins after the meal."
+msgstr "Un repas que vous commencez se glisse dedans : pendant ce repas, **Je travaille** n’est pas proposé (cela ne changerait rien avant la fin du repas), et **Temps libre** dit qu’il commence après le repas."
+
+#. item
+#: docs/guide/pauses.md:31
+msgid "**I'm working** until the end of this time goes over a usual meal and a time for you; for an hour, two or until tonight, it stops at them, and comes back after them."
+msgstr "**Je travaille** jusqu’à la fin de ce moment passe par-dessus un repas habituel et un temps pour vous ; pendant une heure, deux ou jusqu’à ce soir, il s’arrête devant eux, et reprend après eux."
+
+#. item
+#: docs/guide/pauses.md:32
+msgid "Free time said after **Work done for today** comes back to the day closed."
+msgstr "Le temps libre dit après **Travail fini pour aujourd’hui** revient à la journée close."
+
+#. paragraph
+#: docs/guide/pauses.md:34
+msgid "Each rule has its test in Sioul's code, and the developers' notes keep them in one table ([docs/pauses.md](../dev/pauses.md#what-you-say-and-what-comes-first))."
+msgstr "Chaque règle a son test dans le code de Sioul, et les notes des développeurs les gardent dans un seul tableau ([docs/pauses.md](../dev/pauses.md#what-you-say-and-what-comes-first))."
+
+#. heading
+#: docs/guide/pauses.md:36
 msgid "Free time"
 msgstr "Le temps libre"
 
 #. paragraph
-#: docs/guide/pauses.md:15
-msgid "Press **Free time** and now is leisure, whatever the hour, until you press it again."
-msgstr "Appuyez sur **Temps libre** : le moment présent devient des loisirs, quelle que soit l’heure, jusqu’à ce que vous appuyiez de nouveau."
+#: docs/guide/pauses.md:38
+msgid "Say **Free time** in the card **Now** and now is leisure, whatever the hour, until you come back from it."
+msgstr "Dites **Temps libre** dans la carte **Maintenant** : le moment présent devient des loisirs, quelle que soit l’heure, jusqu’à ce que vous en reveniez."
 
 #. item
-#: docs/guide/pauses.md:17
-msgid "**Who reaches you**: your safe senders' calls and messages, their mail shown without a notification, and your Always through people. **Nothing at all** keeps even your safe senders away: this time, from the status line's menu (a right click or a long press on **Free time**, while it is on); every time, in Settings ▸ What reaches you ▸ **Do not disturb comes on by itself**. Doses and the codes you asked for still come. What waits, and what still comes: [What reaches you, by time](notifications.md#by-time)."
-msgstr "**Qui vous joint** : les appels et les messages de vos expéditeurs sûrs, leurs courriels affichés sans notification, et les personnes qui passent toujours. **Rien du tout** tient même vos expéditeurs sûrs à l’écart : cette fois-ci, depuis le menu de la ligne d’état (un clic droit ou un appui long sur **Temps libre**, tant qu’il est en cours) ; à chaque fois, dans Paramètres ▸ Ce qui vous joint ▸ **« Ne pas déranger » se met tout seul**. Les rappels de prises et les codes demandés viennent toujours. Ce qui attend, et ce qui vient quand même : [Ce qui vous joint, par moment](notifications.md#by-time)."
+#: docs/guide/pauses.md:40
+msgid "**Who reaches you**: your safe senders' calls and messages, their mail shown without a notification, and your Always through people. **Nothing at all** keeps even your safe senders away: this time, in the card's first row while Free time is on; every time, in Settings ▸ What reaches you ▸ **Do not disturb comes on by itself**. Doses and the codes you asked for still come. What waits, and what still comes: [What reaches you, by time](notifications.md#by-time)."
+msgstr "**Qui vous joint** : les appels et les messages de vos expéditeurs sûrs, leurs courriels affichés sans notification, et les personnes qui passent toujours. **Rien du tout** tient même vos expéditeurs sûrs à l’écart : cette fois-ci, dans la première ligne de la carte tant que le temps libre dure ; à chaque fois, dans Paramètres ▸ Ce qui vous joint ▸ **« Ne pas déranger » se met tout seul**. Les rappels de prises et les codes demandés viennent toujours. Ce qui attend, et ce qui vient quand même : [Ce qui vous joint, par moment](notifications.md#by-time)."
 
 #. item
-#: docs/guide/pauses.md:18
+#: docs/guide/pauses.md:41
 msgid "**What is offered**: the Tasks page shows \"Free time\" and, under \"If you want:\", your own leisure items, in the order you made them, eight at most. Nothing to finish, no next step, no timer. Movement and exercise are among them unless you turn **Offer movement and exercise** off in [Settings ▸ Pauses](settings.md#pauses); with **Even days** on (for an illness that limits your energy), they are off unless you turn them on."
 msgstr "**Ce qui est proposé** : la page Tâches affiche « Temps libre » et, sous « Si vous voulez : », vos propres loisirs, dans l’ordre où vous les avez créés, huit au plus. Rien à finir, pas d’étape suivante, pas de minuteur. Le mouvement et l’exercice en font partie, sauf si vous désactivez **Proposer le mouvement et l’exercice** dans [Paramètres ▸ Pauses](settings.md#pauses) ; avec **Des journées égales** (pour une maladie qui limite votre énergie), ils n’en font pas partie, sauf si vous les activez."
 
 #. item
-#: docs/guide/pauses.md:19
+#: docs/guide/pauses.md:42
 msgid "**A focus session** running stops when you press it, and counts; Sioul offers a line on where you stopped."
 msgstr "**Une séance de concentration** en cours s’arrête quand vous appuyez, et compte ; Sioul propose une ligne sur où vous en êtes."
 
 #. item
-#: docs/guide/pauses.md:20
+#: docs/guide/pauses.md:43
 msgid "**The night comes first**: Free time ends by itself when your night begins (or at midnight without one), and a nap in it is a nap."
 msgstr "**La nuit d’abord** : le temps libre finit tout seul quand votre nuit commence (ou à minuit, sans nuit réglée), et une sieste pendant ce temps reste une sieste."
 
 #. item
-#: docs/guide/pauses.md:21
+#: docs/guide/pauses.md:44
 msgid "**While it lasts**, the plan already lays today as if you came back now, the end of work moved."
 msgstr "**Tant qu’il dure**, le plan dispose déjà la journée comme si vous reveniez maintenant, la fin du travail décalée."
 
 #. paragraph
-#: docs/guide/pauses.md:23
-msgid "Beside **Free time**, **I'm eating now** starts a meal now, whatever the clock says, over Free time while it lasts: [I'm eating now](health.md#im-eating-now)."
-msgstr "À côté de **Temps libre**, **Je mange maintenant** commence un repas maintenant, quelle que soit l’heure, par-dessus le Temps libre tant qu’il dure : [Je mange maintenant](health.md#im-eating-now)."
+#: docs/guide/pauses.md:46
+msgid "In the same card, **I'm eating** starts a meal now, whatever the clock says, over Free time while it lasts: [I'm eating now](health.md#im-eating-now)."
+msgstr "Dans la même carte, **Je mange** commence un repas maintenant, quelle que soit l’heure, par-dessus le temps libre tant qu’il dure : [Je mange maintenant](health.md#im-eating-now)."
 
 #. heading
-#: docs/guide/pauses.md:25
+#: docs/guide/pauses.md:48
 msgid "The end of the work day"
 msgstr "La fin de la journée de travail"
 
 #. paragraph
-#: docs/guide/pauses.md:27
+#: docs/guide/pauses.md:50
 msgid "When Free time takes some of your working hours, the end of today's work moves later by as much, and Sioul says it once as you come back: \"Today, work runs until 19:00.\" Then:"
 msgstr "Quand le temps libre prend une part de vos heures de travail, la fin du travail du jour se décale d’autant, et Sioul le dit une fois, à votre retour : « Aujourd’hui, le travail va jusqu’à 19:00. » Ensuite :"
 
 #. item
-#: docs/guide/pauses.md:29
+#: docs/guide/pauses.md:52
 msgid "**As much as it took**: the working time Free time took, as the plan counts room, without the meals, naps and events in it. Free time outside your working hours moves nothing; two in a day add up."
 msgstr "**D’autant qu’il a pris** : le temps de travail que le temps libre a pris, compté comme le plan compte la place, sans les repas, les siestes et les événements qui s’y trouvent. Le temps libre pris hors de vos heures de travail ne décale rien ; deux dans une journée s’additionnent."
 
 #. item
-#: docs/guide/pauses.md:30
+#: docs/guide/pauses.md:53
 msgid "**It never goes past** an hour before you wind down for the night, your latest end of work (two hours after your usual end, unless you set **Latest end of work** in [Settings ▸ Pauses](settings.md#pauses)), the room the evening's time for you needs before the night, or midnight. It goes around the evening's events, meals and admin hours."
 msgstr "**Jamais au-delà** d’une heure avant de vous préparer à dormir, de votre fin du travail au plus tard (deux heures après votre fin habituelle, sauf si vous réglez **Fin du travail au plus tard** dans [Paramètres ▸ Pauses](settings.md#pauses)), de la place qu’il faut au temps pour vous du soir avant la nuit, ou de minuit. Elle contourne les événements, les repas et les heures de démarches du soir."
 
 #. item
-#: docs/guide/pauses.md:31
+#: docs/guide/pauses.md:54
 msgid "**Only light steps** go after your usual end; the day holds no more than before: what no longer fits goes to the next days, as the plan always lays it."
 msgstr "**Seulement des étapes légères** après votre fin habituelle ; la journée ne tient pas plus qu’avant : ce qui n’y tient plus va aux jours suivants, comme le plan le place toujours."
 
 #. item
-#: docs/guide/pauses.md:32
-msgid "**Keep my usual end**, beside that sentence or in the status line's menu, leaves the end where it was, no reason asked: \"Work ends at 17:00, as usual.\" Turn **The end of work moves** off in the settings to make it always so."
-msgstr "**Garder ma fin habituelle**, à côté de cette phrase ou dans le menu de la ligne d’état, laisse la fin où elle était, sans raison demandée : « Le travail finit à 17:00, comme d’habitude. » Désactivez **La fin du travail se décale** dans les paramètres pour qu’il en soit toujours ainsi."
+#: docs/guide/pauses.md:55
+msgid "**Keep my usual end**, beside that sentence or in the card's first row, leaves the end where it was, no reason asked: \"Work ends at 17:00, as usual.\" Turn **The end of work moves** off in the settings to make it always so."
+msgstr "**Garder ma fin habituelle**, à côté de cette phrase ou dans la première ligne de la carte, laisse la fin où elle était, sans raison demandée : « Le travail finit à 17:00, comme d’habitude. » Désactivez **La fin du travail se décale** dans les paramètres pour qu’il en soit toujours ainsi."
 
 #. item
-#: docs/guide/pauses.md:33
+#: docs/guide/pauses.md:56
 msgid "**Sioul ends it**: at the moved end, work rests, as after any work day. **Work done for today** ends it earlier, as any day."
 msgstr "**Sioul y met fin** : à la fin décalée, le travail se repose, comme après toute journée de travail. **Travail fini pour aujourd’hui** y met fin plus tôt, comme n’importe quel jour."
 
 #. item
-#: docs/guide/pauses.md:34
+#: docs/guide/pauses.md:57
 msgid "Nothing is counted: no hours owed, no countdown, no record of your pauses."
 msgstr "Rien n’est compté : pas d’heures dues, pas de compte à rebours, aucun relevé de vos pauses."
 
 #. heading
-#: docs/guide/pauses.md:36
-msgid "Pause"
-msgstr "La pause"
+#: docs/guide/pauses.md:59
+msgid "Too much"
+msgstr "C’est trop"
 
 #. heading
-#: docs/guide/pauses.md:38
+#: docs/guide/pauses.md:61
 msgid "Set it up on a calm day"
 msgstr "La préparer un jour calme"
 
 #. paragraph
-#: docs/guide/pauses.md:40
+#: docs/guide/pauses.md:63
 msgid "In [Settings ▸ Pauses](settings.md#pauses), take your time:"
 msgstr "Dans [Paramètres ▸ Pauses](settings.md#pauses), prenez votre temps :"
 
 #. item
-#: docs/guide/pauses.md:42
+#: docs/guide/pauses.md:65
 msgid "**What helps you**: in your own words, one thing a line. A line with a link or a file's path opens it from the pause: a playlist, a folder of photos, an app's page."
 msgstr "**Ce qui vous aide** : avec vos mots, une chose par ligne. Une ligne avec un lien ou le chemin d’un fichier l’ouvre depuis la pause : une playlist, un dossier de photos, la page d’une application."
 
 #. item
-#: docs/guide/pauses.md:43
+#: docs/guide/pauses.md:66
 msgid "**A line for the pause**: one line of yours, shown on the screen."
 msgstr "**Une ligne pour la pause** : une ligne à vous, montrée à l’écran."
 
 #. item
-#: docs/guide/pauses.md:44
+#: docs/guide/pauses.md:67
 msgid "**Breathing guide**: off unless you turn it on; then a slow shape to breathe with, shown only when you tap it, the breath out longer than the breath in, at the pace you set in **Breaths a minute** (six, unless you change it; from three to ten)."
 msgstr "**Guide de respiration** : désactivé, sauf si vous l’activez ; c’est alors une forme lente pour respirer avec elle, montrée seulement quand vous la touchez, l’expiration plus longue que l’inspiration, au rythme que vous réglez dans **Respirations par minute** (six, tant que vous ne le changez pas ; de trois à dix)."
 
 #. item
-#: docs/guide/pauses.md:45
+#: docs/guide/pauses.md:68
 msgid "**Coming back**: the rest of the day lighter (as a hazy day), no more work that day, or as planned."
 msgstr "**Au retour** : le reste de la journée allégé (comme un jour de brume), plus de travail ce jour-là, ou comme prévu."
 
 #. item
-#: docs/guide/pauses.md:46
-msgid "**Numbers for**: the country whose emergency number and crisis line show during a pause; unless you choose, the country of your phone numbers."
-msgstr "**Numéros pour** : le pays dont le numéro d’urgence et la ligne d’écoute s’affichent pendant une pause ; sauf choix de votre part, le pays de vos numéros de téléphone."
+#: docs/guide/pauses.md:69
+msgid "**Numbers for**: the country whose emergency number and crisis line show while everything is on hold; unless you choose, the country of your phone numbers."
+msgstr "**Numéros pour** : le pays dont le numéro d’urgence et la ligne d’écoute s’affichent quand tout est en attente ; sauf choix de votre part, le pays de vos numéros de téléphone."
 
 #. item
-#: docs/guide/pauses.md:47
-msgid "**Try the pause screen** shows it as it will be. Nothing is held."
-msgstr "**Essayer l’écran de pause** le montre tel qu’il sera. Rien n’est mis en attente."
+#: docs/guide/pauses.md:70
+msgid "**Try the screen \"Everything is on hold\"** shows it as it will be. Nothing is held."
+msgstr "**Essayer l’écran « Tout est en attente »** le montre tel qu’il sera. Rien n’est mis en attente."
 
 #. paragraph
-#: docs/guide/pauses.md:49
+#: docs/guide/pauses.md:72
 msgid "**What comes during a pause** is set in What reaches you: doses, your events' alarms and, on a phone, Sioul's reminders before them, the codes you asked for, and your Always through people's calls and messages; the rest waits until you come back. On a computer, only what is to do comes then ([What reaches you](notifications.md#to-know-or-to-do)): the agenda shows the rest. The table **What comes when**, in Settings ▸ [What reaches you](notifications.md#by-time), says it in its **Pause** column; there, **Later** in the **Doses** row makes dose reminders wait until you come back, reminded once then."
-msgstr "**Ce qui vient pendant une pause** se règle dans Ce qui vous joint : les prises, les alarmes de vos événements et, sur un téléphone, les rappels de Sioul avant eux, les codes demandés, et les appels et les messages des personnes qui passent toujours ; le reste attend votre retour. Sur un ordinateur, seul ce qui est à faire vient alors ([Ce qui vous joint](notifications.md#to-know-or-to-do)) : l’agenda montre le reste. Le tableau **Ce qui vient quand**, dans Paramètres ▸ [Ce qui vous joint](notifications.md#by-time), le dit dans sa colonne **En pause** ; là, **Plus tard** sur la ligne **Prises** fait attendre les rappels de prises jusqu’à votre retour, rappelés une fois à ce moment-là."
+msgstr "**Ce qui vient pendant une pause** se règle dans Ce qui vous joint : les médicaments, les alarmes de vos événements et, sur un téléphone, les rappels de Sioul avant eux, les codes demandés, et les appels et les messages des personnes qui passent toujours ; le reste attend votre retour. Sur un ordinateur, seul ce qui est à faire vient alors ([Ce qui vous joint](notifications.md#to-know-or-to-do)) : l’agenda montre le reste. Le tableau **Ce qui vient quand**, dans Paramètres ▸ [Ce qui vous joint](notifications.md#by-time), le dit dans sa colonne **En pause** ; là, **Plus tard** sur la ligne **Médicaments** fait attendre les rappels de médicaments jusqu’à votre retour, rappelés une fois à ce moment-là."
 
 #. heading
-#: docs/guide/pauses.md:51
+#: docs/guide/pauses.md:74
 msgid "Press it"
 msgstr "Appuyer"
 
 #. paragraph
-#: docs/guide/pauses.md:53
-msgid "**Pause** asks nothing. Everything Sioul shows is held, on all your devices: nothing new on screen, no notification but dose reminders (unless you chose otherwise), your events' alarms (and on a phone their reminders), the codes you asked for, and your Always through people's calls and messages ([What reaches you, by time](notifications.md#by-time)). Free time, if it was on, ends there. A focus session running stops and counts. Today's end of work stays your usual one, even if Free time had moved it: the work of the paused hours goes to later days, never into your evening. The phone itself stays free: calls, other apps, emergency calls."
-msgstr "**Pause** ne demande rien. Tout ce que Sioul affiche est mis en attente, sur tous vos appareils : rien de nouveau à l’écran, aucune notification, sauf les rappels de prises (si vous ne l’avez pas réglé autrement), les alarmes de vos événements (et sur un téléphone leurs rappels), les codes demandés, et les appels et les messages des personnes qui passent toujours ([Ce qui vous joint, par moment](notifications.md#by-time)). Le temps libre, s’il était en cours, prend fin. Une séance de concentration en cours s’arrête, et compte. La fin du travail du jour reste la fin habituelle, même si le temps libre l’avait décalée : le travail des heures en pause va aux jours suivants, jamais sur votre soirée. Le téléphone lui-même reste libre : appels, autres applications, appels d’urgence."
+#: docs/guide/pauses.md:76
+msgid "**Too much** asks nothing. It is the open hand at the very end of the status line, apart from everything else, a thin line on each side so that it never sits against the window's buttons; on a keyboard that has one, the Pause key does the same; on a computer, the tray's menu has it too. Everything Sioul shows is held, on all your devices: nothing new on screen, no notification but dose reminders (unless you chose otherwise), your events' alarms (and on a phone their reminders), the codes you asked for, and your Always through people's calls and messages ([What reaches you, by time](notifications.md#by-time)). Free time, if it was on, ends there. A focus session running stops and counts. Today's end of work stays your usual one, even if Free time had moved it: the work of the paused hours goes to later days, never into your evening. The phone itself stays free: calls, other apps, emergency calls."
+msgstr "**C’est trop** ne demande rien. C’est la main ouverte tout au bout de la ligne d’état, à part de tout le reste, un trait fin de chaque côté pour qu’elle ne soit jamais collée aux boutons de la fenêtre ; sur un clavier qui en a une, la touche Pause fait de même ; sur un ordinateur, le menu de la zone de notification l’a aussi. Tout ce que Sioul affiche est mis en attente, sur tous vos appareils : rien de nouveau à l’écran, aucune notification, sauf les rappels de prises (si vous ne l’avez pas réglé autrement), les alarmes de vos événements (et sur un téléphone leurs rappels), les codes demandés, et les appels et les messages des personnes qui passent toujours ([Ce qui vous joint, par moment](notifications.md#by-time)). Le temps libre, s’il était en cours, prend fin. Une séance de concentration en cours s’arrête, et compte. La fin du travail du jour reste la fin habituelle, même si le temps libre l’avait décalée : le travail des heures en attente va aux jours suivants, jamais sur votre soirée. Le téléphone lui-même reste libre : appels, autres applications, appels d’urgence."
 
 #. paragraph
-#: docs/guide/pauses.md:55
-msgid "On Android, **Pause** is also among the quick settings, and at a long press on Sioul's icon: both open Sioul on the pause, and never end it. On a locked phone, the quick setting asks to unlock first."
-msgstr "Sur Android, **Pause** est aussi parmi les réglages rapides, et dans un appui long sur l’icône de Sioul : tous deux ouvrent Sioul sur la pause, et n’y mettent jamais fin. Sur un appareil verrouillé, le réglage rapide demande d’abord de le déverrouiller."
+#: docs/guide/pauses.md:78
+msgid "On Android, **Too much** is also among the quick settings, and at a long press on Sioul's icon: both open Sioul on its screen, and never end it. On a locked phone, the quick setting asks to unlock first."
+msgstr "Sur Android, **C’est trop** est aussi parmi les réglages rapides, et dans un appui long sur l’icône de Sioul : tous deux ouvrent Sioul sur son écran, et n’y mettent jamais fin. Sur un appareil verrouillé, le réglage rapide demande d’abord de le déverrouiller."
 
 #. heading
-#: docs/guide/pauses.md:57
+#: docs/guide/pauses.md:80
 msgid "The screen"
 msgstr "L’écran"
 
 #. paragraph
-#: docs/guide/pauses.md:59
-msgid "Sioul's window is covered with a few lines: \"Paused. Sioul is keeping everything on hold: mail, tasks, messages. Nothing new will show here until you come back. Sioul asks nothing of you until then.\" While dose reminders come, a line says so: \"Dose reminders still come.\" Under them: your line, **What helps you** (your list, folded until you open it), the breathing guide if you turned it on, and one quiet line with the emergency number and the crisis line of your country, one tap to call each; **Other numbers** unfolds the rest. One button, **Come back**: no code, no question."
-msgstr "La fenêtre de Sioul est couverte de quelques lignes : « En pause. Sioul garde tout en attente : courriels, tâches, messages. Rien de nouveau ne s’affichera ici avant votre retour. D’ici là, Sioul ne vous demande rien. » Tant que les rappels de prises viennent, une ligne le dit : « Les rappels de prises viennent toujours. » En dessous : votre ligne, **Ce qui vous aide** (votre liste, repliée tant que vous ne l’ouvrez pas), le guide de respiration si vous l’avez activé, et une ligne discrète avec le numéro d’urgence et la ligne d’écoute de votre pays, un appui pour appeler chacun ; **Autres numéros** déplie le reste. Un seul bouton, **Revenir** : pas de code, pas de question."
+#: docs/guide/pauses.md:82
+msgid "Sioul's window is covered with a few lines: \"Everything is on hold. Sioul is keeping everything on hold: mail, tasks, messages. Nothing new will show here until you come back. Sioul asks nothing of you until then.\" While dose reminders come, a line says so: \"Dose reminders still come.\" Under them: your line, **What helps you** (your list, folded until you open it), the breathing guide if you turned it on, and one quiet line with the emergency number and the crisis line of your country, one tap to call each; **Other numbers** unfolds the rest. One button, **Come back**: no code, no question."
+msgstr "La fenêtre de Sioul est couverte de quelques lignes : « Tout est en attente. Sioul garde tout en attente : courriels, tâches, messages. Rien de nouveau ne s’affichera ici avant votre retour. D’ici là, Sioul ne vous demande rien. » Tant que les rappels de prises viennent, une ligne le dit : « Les rappels de prises viennent toujours. » En dessous : votre ligne, **Ce qui vous aide** (votre liste, repliée tant que vous ne l’ouvrez pas), le guide de respiration si vous l’avez activé, et une ligne discrète avec le numéro d’urgence et la ligne d’écoute de votre pays, un appui pour appeler chacun ; **Autres numéros** déplie le reste. Un seul bouton, **Revenir** : pas de code, pas de question."
 
 #. heading
-#: docs/guide/pauses.md:61
+#: docs/guide/pauses.md:84
 msgid "Coming back"
 msgstr "Le retour"
 
 #. paragraph
-#: docs/guide/pauses.md:63
+#: docs/guide/pauses.md:86
 msgid "\"You are back. Nothing was lost.\" The rest of the day is as you chose in the settings:"
 msgstr "« Vous êtes de retour. Rien n’a été perdu. » Le reste de la journée est comme vous l’avez choisi dans les réglages :"
 
 #. item
-#: docs/guide/pauses.md:65
+#: docs/guide/pauses.md:88
 msgid "**Lighter, as a hazy day**, unless you chose otherwise: today holds no more than a hazy day ([How is today?](tasks.md#how-is-today)), less room and one heavy step at most. \"The rest of today is lighter.\", while today's work is not over."
 msgstr "**Allégé, comme un jour de brume**, sauf autre choix : aujourd’hui ne tient pas plus qu’un jour de brume ([Comment est aujourd’hui ?](tasks.md#how-is-today)), moins de place et une étape lourde au plus. « Le reste de la journée est allégé. », tant que le travail du jour n’est pas fini."
 
 #. item
-#: docs/guide/pauses.md:66
+#: docs/guide/pauses.md:89
 msgid "**No more work today**: the work day closes, as with **Work done for today**. \"Work waits until tomorrow at 09:00.\""
 msgstr "**Plus de travail aujourd’hui** : la journée de travail se clôt, comme avec **Travail fini pour aujourd’hui**. « Le travail attend jusqu’à demain à 09:00. »"
 
 #. item
-#: docs/guide/pauses.md:67
+#: docs/guide/pauses.md:90
 msgid "**As planned**: nothing changes."
 msgstr "**Comme prévu** : rien ne change."
 
 #. paragraph
-#: docs/guide/pauses.md:69
+#: docs/guide/pauses.md:92
 msgid "When tomorrow is a working day, \"Tomorrow can be lighter too.\", with **Lighten tomorrow**, which makes tomorrow lighter, as a hazy day; doing nothing changes nothing. **Continue** shows Sioul again. What was held comes back slowly: the Porch opens at your next admin hours (else your next working hours, else tomorrow morning), or when you open it. Nothing asks what happened, nothing rates it, and closing the day in the evening does not mention it."
 msgstr "Quand demain est un jour travaillé, « Demain peut aussi être plus léger. », avec **Alléger demain**, qui rend demain plus léger, comme un jour de brume ; ne rien faire ne change rien. **Continuer** montre Sioul de nouveau. Ce qui attendait revient doucement : le Porche ouvre à vos prochaines heures de démarches (sinon vos prochaines heures de travail, sinon demain matin), ou quand vous l’ouvrez. Rien ne demande ce qui s’est passé, rien ne le note, et **Journée finie, avant de dormir** n’en parle pas."
 
 #. paragraph
-#: docs/guide/pauses.md:71
-msgid "For ten seconds the status line offers **Undo**: as if the pause had not been pressed."
-msgstr "Pendant dix secondes, la ligne d’état propose **Annuler** : comme si la pause n’avait pas été lancée."
+#: docs/guide/pauses.md:94
+msgid "For ten seconds the status line offers **Undo**: as if **Too much** had not been pressed."
+msgstr "Pendant dix secondes, la ligne d’état propose **Annuler** : comme si **C’est trop** n’avait pas été pressé."
 
 #. paragraph
-#: docs/guide/pauses.md:73
+#: docs/guide/pauses.md:96
 msgid "Sioul keeps only when the last pause began and ended; **Forget the last pause**, in the settings, takes even that away."
 msgstr "Sioul ne garde que le début et la fin de la dernière pause ; **Oublier la dernière pause**, dans les paramètres, retire même cela."
 
 #. heading
-#: docs/guide/pauses.md:75
+#: docs/guide/pauses.md:98
 msgid "Telling them apart"
 msgstr "Les distinguer"
 
 #. cell
-#: docs/guide/pauses.md:77
+#: docs/guide/pauses.md:100
 msgctxt "table: "
 msgid "Free time"
 msgstr "Temps libre"
 
 #. cell
-#: docs/guide/pauses.md:77
+#: docs/guide/pauses.md:100
 msgctxt "table: "
-msgid "Pause"
-msgstr "Pause"
+msgid "Too much"
+msgstr "C’est trop"
 
 #. cell
-#: docs/guide/pauses.md:79
+#: docs/guide/pauses.md:102
 msgid "For"
 msgstr "Pour"
 
 #. cell
-#: docs/guide/pauses.md:79
+#: docs/guide/pauses.md:102
 msgctxt "column: Free time"
 msgid "a good moment you choose"
 msgstr "un bon moment que vous choisissez"
 
 #. cell
-#: docs/guide/pauses.md:79
-msgctxt "column: Pause"
+#: docs/guide/pauses.md:102
+msgctxt "column: Too much"
 msgid "a moment that is too much"
 msgstr "un moment de trop"
 
 #. cell
-#: docs/guide/pauses.md:80
+#: docs/guide/pauses.md:103
 msgid "Who reaches you"
 msgstr "Qui vous joint"
 
 #. cell
-#: docs/guide/pauses.md:80
+#: docs/guide/pauses.md:103
 msgctxt "column: Free time"
 msgid "your safe senders and your Always through people, or your Always through people only"
 msgstr "vos expéditeurs sûrs et les personnes qui passent toujours, ou ces dernières seulement"
 
 #. cell
-#: docs/guide/pauses.md:80
-msgctxt "column: Pause"
+#: docs/guide/pauses.md:103
+msgctxt "column: Too much"
 msgid "your Always through people's calls and messages; dose reminders, your events' alarms and the codes you asked for"
-msgstr "les appels et les messages des personnes qui passent toujours ; les rappels de prises, les alarmes de vos événements et les codes demandés"
+msgstr "les appels et les messages des personnes qui passent toujours ; les rappels de médicaments, les alarmes de vos événements et les codes demandés"
 
 #. cell
-#: docs/guide/pauses.md:81
+#: docs/guide/pauses.md:104
 msgid "The window"
 msgstr "La fenêtre"
 
 #. cell
-#: docs/guide/pauses.md:81
+#: docs/guide/pauses.md:104
 msgctxt "column: Free time"
 msgid "as usual, leisure in view"
 msgstr "comme d’habitude, les loisirs en vue"
 
 #. cell
-#: docs/guide/pauses.md:81
-msgctxt "column: Pause"
+#: docs/guide/pauses.md:104
+msgctxt "column: Too much"
 msgid "covered, a few lines"
 msgstr "couverte, quelques lignes"
 
 #. cell
-#: docs/guide/pauses.md:82
+#: docs/guide/pauses.md:105
 msgid "Work"
 msgstr "Le travail"
 
 #. cell
-#: docs/guide/pauses.md:82
+#: docs/guide/pauses.md:105
 msgctxt "column: Free time"
 msgid "the end of the day moves later, within limits"
 msgstr "la fin de la journée se décale, dans des limites"
 
 #. cell
-#: docs/guide/pauses.md:82
-msgctxt "column: Pause"
+#: docs/guide/pauses.md:105
+msgctxt "column: Too much"
 msgid "goes to later days, never into the evening"
 msgstr "va aux jours suivants, jamais sur la soirée"
 
 #. cell
-#: docs/guide/pauses.md:83
+#: docs/guide/pauses.md:106
 msgid "After"
 msgstr "Ensuite"
 
 #. cell
-#: docs/guide/pauses.md:83
+#: docs/guide/pauses.md:106
 msgctxt "column: Free time"
 msgid "work until the moved end, light steps only past the usual one"
 msgstr "du travail jusqu’à la fin décalée, des étapes légères seulement après la fin habituelle"
 
 #. cell
-#: docs/guide/pauses.md:83
-msgctxt "column: Pause"
+#: docs/guide/pauses.md:106
+msgctxt "column: Too much"
 msgid "the rest of today lighter, closed or as planned; tomorrow lighter if you ask"
 msgstr "le reste de la journée allégé, clos ou comme prévu ; demain allégé si vous le demandez"
 
 #. cell
-#: docs/guide/pauses.md:84
+#: docs/guide/pauses.md:107
 msgid "It asks"
 msgstr "Ce qui est demandé"
 
 #. cell
-#: docs/guide/pauses.md:84
+#: docs/guide/pauses.md:107
 msgctxt "column: Free time"
 msgid "nothing; one key keeps your usual end"
 msgstr "rien ; une touche garde votre fin habituelle"
 
 #. cell
-#: docs/guide/pauses.md:84
-msgctxt "column: Pause"
+#: docs/guide/pauses.md:107
+msgctxt "column: Too much"
 msgid "nothing"
 msgstr "rien"
 
 #. paragraph
-#: docs/guide/pauses.md:86
+#: docs/guide/pauses.md:109
 msgid "From Free time, **Keep my usual end** turns it into a pause that moves nothing: pressed at a bad moment, it never costs you an evening."
 msgstr "Depuis le temps libre, **Garder ma fin habituelle** en fait une pause qui ne décale rien : lancée à un mauvais moment, elle ne vous coûte jamais une soirée."
 
 #. heading
-#: docs/guide/pauses.md:88
+#: docs/guide/pauses.md:111
 msgid "Notifications and do-not-disturb"
 msgstr "Les notifications et « Ne pas déranger »"
 
 #. paragraph
-#: docs/guide/pauses.md:90
+#: docs/guide/pauses.md:113
 msgid "During a pause and in Free time, Sioul's own notifications wait on all your devices, and each device silences itself as far as its system lets it. What waits and what still comes: the **Pause** and **Free time** columns of What comes when, worked out, in [What reaches you](notifications.md#by-time); what each phone and computer does: [Do not disturb on every device](notifications.md#what-each-system-does)."
 msgstr "Pendant une pause et le temps libre, les notifications de Sioul attendent sur tous vos appareils, et chaque appareil se met en silence autant que son système le permet. Ce qui attend et ce qui vient quand même : les colonnes **En pause** et **Temps libre** de Ce qui vient quand, en détail, dans [Ce qui vous joint](notifications.md#by-time) ; ce que fait chaque téléphone et chaque ordinateur : [Ne pas déranger sur tous vos appareils](notifications.md#what-each-system-does)."
 
 #. heading
-#: docs/guide/pauses.md:92
+#: docs/guide/pauses.md:115
 msgid "What Sioul does not do"
 msgstr "Ce que Sioul ne fait pas"
 
 #. item
-#: docs/guide/pauses.md:94
+#: docs/guide/pauses.md:117
 msgid "It sends nothing: no message, no call, no location, to anyone."
 msgstr "Il n’envoie rien : ni message, ni appel, ni position, à personne."
 
 #. item
-#: docs/guide/pauses.md:95
+#: docs/guide/pauses.md:118
 msgid "It does not watch you and cannot tell how you are: nothing starts a pause but your press."
 msgstr "Il ne vous surveille pas et ne peut pas savoir comment vous allez : rien ne lance une pause, sinon votre appui."
 
 #. item
-#: docs/guide/pauses.md:96
+#: docs/guide/pauses.md:119
 msgid "It is not a medical tool and not an emergency service. In danger, call the emergency number of your country; the pause's screen shows it."
 msgstr "Ce n’est ni un outil médical ni un service d’urgence. En danger, appelez le numéro d’urgence de votre pays ; l’écran de la pause l’affiche."
 
 #. heading
-#: docs/guide/pauses.md:98
+#: docs/guide/pauses.md:121
 msgid "Why it works this way"
 msgstr "Pourquoi cela fonctionne ainsi"
 
 #. item
-#: docs/guide/pauses.md:100
+#: docs/guide/pauses.md:123
 msgid "Acute stress narrows working memory and flexibility (Shields, Sazma & Yonelinas 2016), and much of what is said is forgotten at once (Kessels 2003). So the pause is set up beforehand and takes one press: it asks nothing, shows nothing new, and says a few literal sentences."
 msgstr "Le stress aigu rétrécit la mémoire de travail et la souplesse (Shields, Sazma & Yonelinas 2016), et une bonne part de ce qui est dit s’oublie aussitôt (Kessels 2003). Alors la pause se prépare à l’avance et tient en un appui : elle ne demande rien, ne montre rien de nouveau, et dit quelques phrases littérales."
 
 #. item
-#: docs/guide/pauses.md:101
+#: docs/guide/pauses.md:124
 msgid "Trying to relax under load raises arousal (Wegner, Broome & Blumberg 1997), so nothing tells you to calm down. Single-session debriefing helped nobody (Rose et al. 2002), so nothing asks what happened. No study has tested a pause button."
 msgstr "Essayer de se détendre sous la charge augmente l’activation (Wegner, Broome & Blumberg 1997) : rien ne vous dit donc de vous calmer. Le débriefing en une séance n’a aidé personne (Rose et al. 2002) : rien ne demande donc ce qui s’est passé. Aucune étude n’a testé un bouton de pause."
 
 #. item
-#: docs/guide/pauses.md:102
+#: docs/guide/pauses.md:125
+msgid "**Too much** is your own words for the moment, as **I'm eating** is: no claim of Sioul's about you, nothing medical, nothing about help coming. Words such as \"emergency\" or \"SOS\" suggest an emergency service, which Sioul is not ([the research](../dev/research/emergency-pause.md), P28), and putting a feeling into words is itself a known way to lower it (affect labelling: Lieberman et al. 2007; Torre & Lieberman 2018). Until 15 December 2026 it was called \"Pause\", which read as a coffee break."
+msgstr "**C’est trop**, ce sont vos propres mots pour le moment, comme **Je mange** : aucune affirmation de Sioul sur vous, rien de médical, rien sur une aide qui viendrait. Des mots comme « urgence » ou « SOS » font penser à un service d’urgence, ce que Sioul n’est pas ([la recherche](../dev/research/emergency-pause.md), P28), et mettre un sentiment en mots est en soi une façon connue de l’apaiser (l’étiquetage des émotions : Lieberman et al. 2007 ; Torre & Lieberman 2018). Jusqu’au 15 décembre 2026, il s’appelait « Pause », qui se lisait comme une pause café."
+
+#. item
+#: docs/guide/pauses.md:126
+msgid "**Different names, places and looks** keep the two apart (Norman 1981, on mode errors): Free time inside the card, Too much always in sight, at the same place."
+msgstr "**Des noms, des places et des aspects différents** les distinguent (Norman 1981, sur les erreurs de mode) : le temps libre dans la carte, C’est trop toujours en vue, à la même place."
+
+#. item
+#: docs/guide/pauses.md:127
+msgid "**One door, the state on its face.** A bar that holds what now is for, with what reaches you only when it is not as usual, keeps the state in view (Nielsen's first and eighth heuristics); everything you can say about now is behind it, where its way back is too. The price is a second press: hidden choices are used less and found more slowly on websites (Pernice & Budiu 2016); you press these daily, and **Too much** stays out of any card. The last choice replacing the earlier one, and ends chosen beforehand (\"For 1 hour\", \"Until this evening\"), are how Apple's Focus works."
+msgstr "**Une seule porte, l’état sur sa face.** Une barre qui dit à quoi sert maintenant, et ce qui vous joint seulement quand ce n’est pas comme d’habitude, garde l’état en vue (la première et la huitième heuristique de Nielsen) ; tout ce que vous pouvez dire de maintenant est derrière elle, et son chemin du retour aussi. Le prix est un second appui : des choix cachés servent moins et se trouvent plus lentement sur les sites web (Pernice & Budiu 2016) ; vous les utilisez chaque jour, et **C’est trop** reste hors de toute carte. Le dernier choix qui remplace le précédent, et des fins choisies d’avance (« Pendant 1 heure », « Jusqu’à ce soir »), c’est ainsi que fonctionnent les modes Concentration d’Apple."
+
+#. item
+#: docs/guide/pauses.md:128
 msgid "Control over one's own working time improves the balance between work and the rest of life (Nijp et al. 2012), and pleasant weather lifted mood only in people who spent more than half an hour outside (Keller et al. 2005). So Free time is one press, and the work day may end later by as much, never into the wind-down."
 msgstr "Avoir la main sur son temps de travail améliore l’équilibre entre le travail et le reste de la vie (Nijp et al. 2012), et le beau temps n’a amélioré l’humeur que chez ceux qui ont passé plus d’une demi-heure dehors (Keller et al. 2005). Alors le temps libre tient en un appui, et la journée de travail peut finir plus tard d’autant, jamais jusque dans la préparation au sommeil."
 
 #. paragraph
-#: docs/guide/pauses.md:104
+#: docs/guide/pauses.md:130
 msgid "More in [what the research says](../dev/research.md), findings 32 and 33, and in the notes on [the pause](../dev/research/emergency-pause.md) and [Free time](../dev/research/global-pause.md)."
 msgstr "Plus de détails dans [ce que dit la recherche (en anglais)](../dev/research.md), constats 32 et 33, et dans les notes sur [la pause](../dev/research/emergency-pause.md) et [le temps libre](../dev/research/global-pause.md) (en anglais)."
 
 #. heading
-#: docs/guide/pauses.md:106
+#: docs/guide/pauses.md:132
 msgid "Compared with other apps"
 msgstr "Comparé à d’autres applications"
 
 #. paragraph
-#: docs/guide/pauses.md:108
+#: docs/guide/pauses.md:134
 msgid "iOS's Focus and Android's Focus mode filter people and apps, on a schedule or for a while, and know nothing of your work plan. Motion's Flexible Hours and Structured's Replan lay the day's tasks again in the hours left. Tiimo shows the day as a timeline, for neurodivergent people, with a focus timer. None was found that pauses work and moves the end of the work day by the pause's length. None of these features has a published study of its effect that was found, and neither has Sioul's."
 msgstr "Le mode Concentration d’iOS et le mode Sans distractions d’Android filtrent des personnes et des applications, selon un horaire ou pour un moment, et ne savent rien de votre plan de travail. Les Flexible Hours de Motion et le Replan de Structured replacent les tâches du jour dans les heures qui restent. Tiimo montre la journée en ligne du temps, pour les personnes neurodivergentes, avec un minuteur. Aucun n’a été trouvé qui mette le travail en pause et repousse la fin de la journée de travail de la durée de la pause. Aucune étude publiée sur l’effet de ces fonctions n’a été trouvée, pas plus que sur celle de Sioul."
 
 #. paragraph
-#: docs/guide/pauses.md:110
+#: docs/guide/pauses.md:136
 msgid "As of October 2026, from each product's own pages, some read through other guides or reviews ([the research](../dev/research/global-pause.md), §6.1)."
 msgstr "En octobre 2026, d’après les pages de chaque produit, certaines lues à travers d’autres guides ou avis ([la recherche, en anglais](../dev/research/global-pause.md), §6.1)."

@@ -1593,13 +1593,6 @@ Item {
                                         page.window.openDraft(id)
                                 }
                             }
-                            ThingActions {
-                                visible: page.source !== null
-                                sioul: page.sioul
-                                theme: page.theme
-                                window: page.window
-                                source: page.source
-                            }
                             RelatedList {
                                 id: relatedList
 
@@ -1652,8 +1645,37 @@ Item {
                         }
                     }
                 }
+                // The links toolbar, fixed at the card's bottom (the light cards, 15 December
+                // 2026): Add, Link to…, Links, and Delete, which moves the note to the vault's
+                // trash, "Undo" offered.
+                ThingActions {
+                    visible: page.source !== null
+                    Layout.fillWidth: true
+                    sioul: page.sioul
+                    theme: page.theme
+                    window: page.window
+                    source: page.source
+                    deletable: page.note !== null
+                    onDeleteAsked: page.trashShown()
+                }
             }
         }
+    }
+
+    // The note shown, to the vault's trash ("Undo" offered on the status line).
+    function trashShown() {
+        const path = page.path
+        const problem = page.sioul.trashNote(path)
+        if (problem !== "") {
+            page.sioul.status = problem
+            return
+        }
+        page.path = ""
+        page.note = null
+        page.blocks = []
+        page.shownStamp = ""
+        page.dirty = false
+        page.editing = false
     }
 
     Later {

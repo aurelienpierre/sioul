@@ -225,6 +225,14 @@ pub struct Entry {
     /// unknown to it passed over.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub apart: u32,
+    /// Whether its Sioul has the store of turns that ended (`share::TURNS`,
+    /// `sioul_core::turns`): 1 from a build that has it (16 December 2026), 0
+    /// from an older one, which keeps none. The store travels only once every
+    /// other device that counts says 1 (`share::turns_shared`), as the pairs
+    /// of cards do. An older Sioul reads the entry as before, the field
+    /// unknown to it passed over.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub turns: u32,
     /// Whether its Sioul reads the others' notes sealed (`share::NOTES_SEALED`:
     /// how far each read, sealed with the records' key, `share::Seen::sealed`):
     /// 1 from a build that does (27 November 2026), 0 from an older one, which

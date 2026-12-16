@@ -151,7 +151,7 @@ Item {
             return JSON.stringify({
                 on: true, why: "", stays: "",
                 rows: [row("desk", true, "Portable du bureau", "noa-laptop", "work"), row("tower", false, "tour-du-salon", "tour-du-salon", "")],
-                grid: { times: ["Travail", "Démarches", "Loisirs", "Repas", "Sommeil"], now: "Maintenant, travail jusqu’à 17:00 : le travail arrive ici.", unheld: "", twice: "", never: "Quoi qu’un appareil fasse, ceci arrive toujours : les prises et tout ce qui est de Santé." }
+                grid: { times: ["Travail", "Démarches", "Loisirs", "Repas", "Sommeil"], now: "Maintenant, travail jusqu’à 17:00 : le travail arrive ici.", unheld: "", twice: "", never: "Quoi qu’un appareil fasse, ceci arrive toujours : les médicaments et tout ce qui est de Santé." }
             })
         }
         function deviceSay(id, field, value) {

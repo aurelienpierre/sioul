@@ -676,7 +676,7 @@ pub fn all(config: &Config, tr: &Translator, now: &Zoned, events: &[Occurrence],
         }
     }
     // Yours alone: a task assigned to others alone asks nothing of you (docs/tasks.md, "Assigned to").
-    let open = |t: &&Task| matches!(t.status, Status::NeedsAction | Status::InProcess) && !t.for_others;
+    let open = |t: &&Task| matches!(t.status, Status::NeedsAction | Status::InProcess) && !t.not_yours;
     for task in tasks.iter().filter(open) {
         // A date asked, a few working days before.
         if settings.asked_days > 0
@@ -717,14 +717,20 @@ pub fn all(config: &Config, tr: &Translator, now: &Zoned, events: &[Occurrence],
         // waits for, was made after: told at once, it would be news of the past
         // (docs/reminders.md; the check's low 11).
         let waits = waits_for.get(task.uid.as_str()).map(Vec::as_slice).unwrap_or_default();
-        if settings.waits
-            && waits.iter().any(|(_, gap)| gap.minutes > 0)
-            && waits.iter().all(|(first, _)| first.status == Status::Completed && first.completed.is_some())
-        {
+        // A task that comes back is waited for one turn at a time (`turns`, TODO 15m): its last
+        // turn done, after this task's previous turn, ends the wait as a task done does.
+        let ended = |first: &Task, gap: crate::tasks::Gap| -> Option<i64> {
+            if first.status == Status::Completed {
+                return gap.end_after(first.completed?, &zone);
+            }
+            crate::turns::end_after_turn(task, first, gap, &zone).filter(|_| !crate::turns::waits_for_turn(task, first, now.date()))
+        };
+        if settings.waits && waits.iter().any(|(_, gap)| gap.minutes > 0) && waits.iter().all(|(first, gap)| ended(*first, *gap).is_some()) {
             // The gap is the task file's: one too long to be a time waits for nothing; one in
             // calendar months ends that many months on, at the same hour (`Gap::end_after`).
-            let ends: Option<Vec<(i64, &Task)>> = waits.iter().map(|(first, gap)| Some((gap.end_after(first.completed?, &zone)?, *first))).collect();
-            if let Some((end, last)) = ends.and_then(|ends| ends.into_iter().max_by_key(|(end, _)| *end))
+            let ends: Option<Vec<(i64, &Task, crate::tasks::GapEnd)>> = waits.iter().map(|(first, gap)| Some((ended(*first, *gap)?, *first, gap.end))).collect();
+            // « Ne rien dire » on the wait that ends last (TODO 15at.1): the task is free, and nothing is said.
+            if let Some((end, last, _)) = ends.and_then(|ends| ends.into_iter().max_by_key(|(end, _, _)| *end)).filter(|(_, _, said)| *said != crate::tasks::GapEnd::Quiet)
                 && task.created <= end
                 && waits.iter().all(|(first, _)| first.created <= end)
                 && let Some(over) = at(end)
@@ -936,9 +942,12 @@ fn by_hand(ledger: &Ledger, movements: Option<&[crate::movements::Movement]>, to
 /// Everything to remind, read from the files now: the events of the coming
 /// days, the tasks, the payments planned in the notes folder; and what holds now.
 pub fn gather(config: &Config, tr: &Translator, now: &Zoned) -> (Vec<Reminder>, Holds) {
+    // One pass over the calendars and the tasks a minute's reminders read: each folder's list
+    // asked of the disk once, not at each file (perf, 16 December 2026: about 3 000 `stat`s each minute at rest).
+    let pass = crate::files::Pass::new();
     let stamp = now.timestamp().as_second();
-    let events = crate::agenda::occurrences(stamp - 86_400, stamp + 9 * 86_400);
-    let tasks = crate::tasks::all(now.time_zone());
+    let events = crate::agenda::occurrences_in(stamp - 86_400, stamp + 9 * 86_400, &pass);
+    let tasks = crate::tasks::all_in(now.time_zone(), &pass);
     let store = config.records_root();
     let looked = crate::words::Words::of(config);
     // The money once (`movements::books`, made again only when a file changed): the budget file counted, its movements, each account's stretch.
@@ -967,14 +976,15 @@ pub fn gather(config: &Config, tr: &Translator, now: &Zoned) -> (Vec<Reminder>, 
 /// phone's alarm asks at its time (docs/android.md, "Events"), lighter than
 /// `gather`.
 pub fn gather_events(config: &Config, tr: &Translator, now: &Zoned) -> (Vec<Reminder>, Holds) {
+    let pass = crate::files::Pass::new();
     let stamp = now.timestamp().as_second();
-    let events = crate::agenda::occurrences(stamp - 86_400, stamp + 9 * 86_400);
+    let events = crate::agenda::occurrences_in(stamp - 86_400, stamp + 9 * 86_400, &pass);
     let overrides = crate::quiet::Overrides::load(&crate::quiet::Overrides::default_path());
     let blocks = crate::quiet::Blocks::read(now, &events);
     let mode = crate::quiet::mode(&config.week_hours(), &crate::vacations::DaysOff::of(&config), &overrides, &blocks, now);
     // The tasks for what an outing's preparation says to bring (`leaving`), never their own
     // reminders: those preparations and their steps alone made tasks, the others left as text.
-    let files: Vec<(PathBuf, crate::vdir::Collection, String)> = crate::tasks::lists().into_iter().flat_map(|list| list.items().into_iter().filter_map(|path| crate::files::read_to_string(&path).ok().map(|text| (path, list.clone(), text))).collect::<Vec<_>>()).collect();
+    let files: Vec<(PathBuf, crate::vdir::Collection, String)> = crate::tasks::lists_in(&pass).into_iter().flat_map(|list| list.items_in(&pass).into_iter().filter_map(|path| pass.read_to_string(&path).ok().map(|text| (path, list.clone(), text))).collect::<Vec<_>>()).collect();
     let zone = now.time_zone();
     let tasks = outing_tasks(&files, &events, &|path, list, text| crate::tasks::of_file(path, text, list, zone));
     let reminders = event_reminders(config, tr, now, &events, &tasks);
@@ -1022,6 +1032,98 @@ pub fn watcher_entry() -> Option<PathBuf> {
 /// (review of wt/mail, F2).
 pub fn watcher_wanted() -> bool {
     watcher_entry().is_some_and(|entry| entry_on(&entry))
+}
+
+/// Where a window of this profile holds its lock while it runs: the
+/// watcher (`sioul remind --watch`) tells reminders with the window closed
+/// only, and stands down while it is held (`window_alive`).
+pub fn window_lock() -> PathBuf {
+    crate::config::state_dir().join("window.lock")
+}
+
+/// A window's hold on its lock (`window_lock`), for the window's life: taken
+/// and kept by a thread of its own (no file on the window's thread), let go
+/// when this is dropped, or by the system when the process ends. Owned by
+/// the window's `run`: nothing shared.
+#[derive(Debug)]
+pub struct WindowHeld {
+    _release: std::sync::mpsc::Sender<()>,
+}
+
+impl WindowHeld {
+    /// The lock at `path` taken now, on its own thread; a window of the same
+    /// profile holding it already (none should: a second window hands over to
+    /// the first) leaves it to that one.
+    pub fn take(path: PathBuf) -> WindowHeld {
+        let (release, released) = std::sync::mpsc::channel::<()>();
+        crate::thread_names::spawn_named("window-lock", move || {
+            if let Some(parent) = path.parent() {
+                let _ = crate::files::create_dir_all(parent);
+            }
+            let Ok(file) = crate::files::OpenOptions::new().create(true).truncate(false).write(true).open(&path) else { return };
+            if file.try_lock().is_err() {
+                return;
+            }
+            // Held until the window lets it go (its `WindowHeld` dropped).
+            let _ = released.recv();
+            drop(file);
+        });
+        WindowHeld { _release: release }
+    }
+}
+
+/// Whether a window of this profile runs now: it holds its lock (`WindowHeld`).
+pub fn window_alive(path: &Path) -> bool {
+    crate::files::OpenOptions::new().write(true).open(path).is_ok_and(|file| matches!(file.try_lock_shared(), Err(crate::files::TryLockError::WouldBlock)))
+}
+
+/// Said once the window holding `path` lets it go (or it cannot be
+/// waited for): a thread of its own blocks on the lock, shared, so that
+/// nothing is asked of the disk while it waits.
+pub fn window_gone(path: PathBuf) -> std::sync::mpsc::Receiver<()> {
+    let (said, gone) = std::sync::mpsc::channel();
+    crate::thread_names::spawn_named("window-wait", move || {
+        let waited = crate::files::OpenOptions::new().write(true).open(&path).and_then(|file| file.lock_shared());
+        // Not waited for (the system refused the lock): a look a few seconds later, never a spin.
+        if waited.is_err() {
+            std::thread::sleep(std::time::Duration::from_secs(5));
+        }
+        let _ = said.send(());
+    });
+    gone
+}
+
+/// `watcher_wanted` for a watcher that asks every few seconds: the entry
+/// read again only when its stamp moved (its size, time and identity), one
+/// `stat` otherwise. Until 16 December 2026 the watcher opened and read it
+/// every five seconds (58 openings and 116 reads in five idle minutes).
+/// Owned by the loop that asks: nothing is shared.
+#[derive(Debug, Default)]
+pub struct EntryLook {
+    /// The entry's stamp when last read, and what it said then; none before the first look.
+    seen: Option<(Option<(u64, Option<std::time::SystemTime>, (u64, i128))>, bool)>,
+}
+
+impl EntryLook {
+    /// Whether reminders still come with the window closed (`watcher_wanted`).
+    pub fn wanted(&mut self) -> bool {
+        let Some(entry) = watcher_entry() else { return false };
+        self.wanted_at(&entry)
+    }
+
+    /// `wanted`, for the entry at `entry` (tests).
+    pub fn wanted_at(&mut self, entry: &Path) -> bool {
+        let stamp = crate::files::metadata(entry).ok().map(|m| (m.len(), m.modified().ok(), crate::filelock::identity(entry, &m)));
+        if let Some((seen, wanted)) = self.seen
+            && seen == stamp
+            && stamp.is_some_and(|(_, modified, _)| modified.is_some_and(|m| m.elapsed().is_ok_and(|age| age >= std::time::Duration::from_secs(2))))
+        {
+            return wanted;
+        }
+        let wanted = stamp.is_some() && entry_on(entry);
+        self.seen = Some((stamp, wanted));
+        wanted
+    }
 }
 
 /// Whether the entry at `path` starts the watcher with the session (`watcher_wanted`).
@@ -1133,6 +1235,60 @@ pub fn to_tell(reminders: Vec<Reminder>, dir: &Path, now: i64, holds: &Holds) ->
 mod tests {
     use super::*;
 
+    /// The watcher stands down while a window holds its lock, and takes over
+    /// once it is let go (perf, 16 December 2026: the watcher gathered every
+    /// reminder each minute beside the window, which does the same).
+    #[test]
+    fn a_window_s_lock_is_seen_while_it_runs_and_gone_when_it_is_let_go() {
+        let dir = std::env::temp_dir().join(format!("sioul-window-lock-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let lock = dir.join("window.lock");
+        assert!(!window_alive(&lock), "no window yet");
+        let wait = |alive: bool| {
+            let began = std::time::Instant::now();
+            while window_alive(&lock) != alive {
+                assert!(began.elapsed() < std::time::Duration::from_secs(30), "never {}", if alive { "held" } else { "let go" });
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
+        };
+        let held = WindowHeld::take(lock.clone());
+        wait(true);
+        let gone = window_gone(lock.clone());
+        assert!(gone.recv_timeout(std::time::Duration::from_millis(200)).is_err(), "waited for while held");
+        drop(held);
+        gone.recv_timeout(std::time::Duration::from_secs(30)).expect("said once let go");
+        wait(false);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The watcher's entry is read again only when its stamp moved: a look
+    /// at an unchanged entry gives what it said, a change (turned off by the
+    /// desktop, removed) is seen at the next look.
+    #[test]
+    fn the_watcher_s_entry_is_read_again_only_when_it_changed() {
+        let dir = std::env::temp_dir().join(format!("sioul-entry-look-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let entry = dir.join("sioul-reminders.desktop");
+        let settled = |text: &str| {
+            std::fs::write(&entry, text).unwrap();
+            let old = std::time::SystemTime::now() - std::time::Duration::from_secs(60);
+            std::fs::File::options().write(true).open(&entry).unwrap().set_modified(old).unwrap();
+        };
+        settled("[Desktop Entry]\nExec=sioul remind --watch --session\n");
+        let mut look = EntryLook::default();
+        assert!(look.wanted_at(&entry));
+        let kept = look.seen;
+        assert!(look.wanted_at(&entry), "unchanged: what it said");
+        assert_eq!(look.seen, kept, "nothing read again");
+        settled("[Desktop Entry]\nExec=sioul remind --watch --session\nHidden=true\n");
+        assert!(!look.wanted_at(&entry), "turned off: seen at the next look");
+        std::fs::remove_file(&entry).unwrap();
+        assert!(!look.wanted_at(&entry), "removed: not wanted");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     fn zone() -> TimeZone {
         TimeZone::get("Europe/Paris").unwrap()
     }
@@ -1200,6 +1356,27 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// « À la fin : Ne rien dire » (TODO 15at.1): the wait that ends says
+    /// nothing; « Sonner » is told as before until it rings (15at.7).
+    #[test]
+    fn a_quiet_wait_says_nothing_when_it_ends() {
+        let tr = Translator::new("en");
+        let config = config();
+        let now = at("2026-10-05T08:00");
+        let done = |end: crate::tasks::GapEnd| {
+            let mut t = task("dough", "");
+            t.status = Status::Completed;
+            t.completed = Some(at("2026-10-02T11:00").timestamp().as_second());
+            t.relations = vec![crate::tasks::Relation { kind: "FINISHTOSTART".into(), uid: "bake".into(), gap: 1440, end, ..Default::default() }];
+            t
+        };
+        let gather = |tasks: &[Task]| all(&config, &tr, &now, &[], tasks, None, &[], &[], None, |_| false).into_iter().filter(|r| r.kind == Kind::Wait).count();
+        let bake = task("bake", "");
+        assert_eq!(gather(&[done(crate::tasks::GapEnd::Tell), bake.clone()]), 1);
+        assert_eq!(gather(&[done(crate::tasks::GapEnd::Ring), bake.clone()]), 1);
+        assert_eq!(gather(&[done(crate::tasks::GapEnd::Quiet), bake]), 0);
+    }
+
     /// The check of ef8c0ca, lows 11, 12 and 15: a task waiting for two is
     /// reminded once, when both are done, after the longer wait; never while
     /// one is still to do, nor one only dated done; never one made after its
@@ -1213,7 +1390,7 @@ mod tests {
             let mut t = task(uid, "");
             t.status = Status::Completed;
             t.completed = Some(at(when).timestamp().as_second());
-            t.relations = vec![crate::tasks::Relation { kind: "FINISHTOSTART".into(), uid: follow.into(), gap: gap_days * 1440, months: 0 }];
+            t.relations = vec![crate::tasks::Relation { kind: "FINISHTOSTART".into(), uid: follow.into(), gap: gap_days * 1440, months: 0, ..Default::default() }];
             t
         };
         let gather = |tasks: &[Task]| all(&config, &tr, &now, &[], tasks, None, &[], &[], None, |_| false).into_iter().filter(|r| r.kind == Kind::Wait).collect::<Vec<_>>();
@@ -1257,7 +1434,7 @@ mod tests {
         let tr = Translator::new("en");
         let config = config();
         let now = at("2026-10-05T08:00");
-        let theirs = crate::tasks::Task { for_others: true, ..task("theirs", "2026-10-08") };
+        let theirs = crate::tasks::Task { for_others: true, not_yours: true, ..task("theirs", "2026-10-08") };
         let tasks = vec![theirs, task("mine", "2026-10-08")];
         let all = all(&config, &tr, &now, &[], &tasks, None, &[], &[], None, |_| false);
         let asked: Vec<&str> = all.iter().filter(|r| r.kind == Kind::Asked).map(|r| r.key.as_str()).collect();
@@ -1278,7 +1455,7 @@ mod tests {
         letter.status = Status::Completed;
         letter.completed = Some(at("2026-10-02T11:00").timestamp().as_second());
         // Written in the letter, the task that comes first (RFC 9253 §4, `tasks::set_gap`): the follow-up waits.
-        letter.relations = vec![crate::tasks::Relation { kind: "FINISHTOSTART".into(), uid: "follow-up".into(), gap: 2 * 1440, months: 0 }];
+        letter.relations = vec![crate::tasks::Relation { kind: "FINISHTOSTART".into(), uid: "follow-up".into(), gap: 2 * 1440, months: 0, ..Default::default() }];
         let follow = task("follow-up", "");
         tasks.extend([letter, follow]);
         let ledger: Ledger = toml::from_str("[[line]]\nbudget = \"home\"\ndate = 2026-10-15\namount = -120.50\nlabel = \"Water bill\"\nplanned = true\n").unwrap();
@@ -1379,7 +1556,7 @@ mod tests {
         sent.status = Status::Completed;
         sent.completed = Some(now.timestamp().as_second());
         let mut answer = task("answer", "");
-        answer.relations = vec![crate::tasks::Relation { kind: "FINISHTOSTART".into(), uid: "sent".into(), gap: i64::MAX / 7, months: 0 }];
+        answer.relations = vec![crate::tasks::Relation { kind: "FINISHTOSTART".into(), uid: "sent".into(), gap: i64::MAX / 7, months: 0, ..Default::default() }];
         let odd = event("odd", "2026-10-12T09:00", vec![i64::MAX - 10]);
         assert!(super::all(&config, &tr, &now, &[odd], &[sent, answer], None, &[], &[], None, |_| true).iter().all(|r| r.kind != Kind::Wait && r.kind != Kind::Alarm));
     }

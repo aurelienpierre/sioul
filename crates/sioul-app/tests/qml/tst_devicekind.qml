@@ -2,9 +2,9 @@
 // Copyright © 2026 Aurélien Pierre
 
 // Android is not necessarily a phone (docs/android.md, "Tablets"), on a
-// stand-in for Sioul: the places (Places.qml) list Texts wherever the device
-// has no telephony of its own (a computer, a tablet without a SIM), and leave
-// it to the device's SMS app where it has (`sioul.telephony`); their rows are a
+// stand-in for Sioul: the places (Places.qml) list Texts on every device, a
+// phone with telephony of its own too (`sioul.telephony`: since 14 December
+// 2026 it shows its texts as objects, docs/texts.md); their rows are a
 // finger's on a touch screen or in a narrow window, a pointer's elsewhere,
 // whatever the system; the places in the menu's order (PlaceOrder.qml), their
 // keys by their place in it. Run by tools/qml-test.sh.
@@ -28,6 +28,8 @@ Item {
         id: mock
 
         property bool busy: false
+        // The last routine fetch, said in the refresh button's tip (backend.rs's `synced`).
+        property string synced: ""
         // Whether this system has calls and texts (devicekind.rs).
         property bool telephony: false
         // What the device is: "phone", "tablet" or "computer".
@@ -75,9 +77,33 @@ Item {
         when: windowShown
 
         function cleanup() {
+            mock.synced = ""
             mock.telephony = false
             fakeWindow.compact = false
             testTheme.touch = false
+        }
+
+        function all(item, test, into) {
+            const found = into || []
+            if (!item)
+                return found
+            if (test(item))
+                found.push(item)
+            for (let i = 0; i < (item.children || []).length; ++i)
+                all(item.children[i], test, found)
+            return found
+        }
+
+        // "Mail fetched at 10:14." is a past event: the refresh button's tip says it, on a
+        // line of its own, never the status line (the redesign of « now », choice 9).
+        function test_the_last_fetch_is_said_by_the_refresh_button() {
+            const places = createTemporaryObject(placesComponent, root)
+            waitForRendering(places)
+            const refresh = all(places, i => i.iconName === "view-refresh")[0]
+            verify(refresh !== undefined, "the refresh button")
+            compare(refresh.tip, "ui-refresh-all")
+            mock.synced = "Mail fetched at 10:14."
+            compare(refresh.tip, "ui-refresh-all\nMail fetched at 10:14.")
         }
 
         function names(places) {
@@ -87,16 +113,18 @@ Item {
             return out
         }
 
-        // Texts is a place where the device has no telephony: a computer, a
-        // tablet without a SIM, which shows the phone's texts; a device with
-        // telephony leaves them to its SMS app.
-        function test_texts_is_a_place_where_there_is_no_telephony() {
+        // Texts is a place on every device (14 December 2026, the owner's words: "shown on
+        // Android too"): a computer, a tablet without a SIM, which shows the phone's texts, and
+        // a phone, which shows its own as objects to make things from (its messages app still
+        // writes them); the places after it keep their places and keys.
+        function test_texts_is_a_place_on_every_device() {
             const places = createTemporaryObject(placesComponent, root)
             verify(names(places).indexOf("texts-page-title") >= 0, "a tablet without a SIM: " + names(places))
             mock.telephony = true
-            tryVerify(() => names(places).indexOf("texts-page-title") < 0, 2000, "with telephony, the SMS app's")
-            compare(names(places)[4], "ui-agenda", "the places after it move up")
-            compare(places.repeater.itemAt(4).keys, "Ctrl+5", "and their keys with them")
+            wait(50)
+            compare(names(places).indexOf("texts-page-title"), 4, "with telephony, a place too")
+            compare(names(places)[5], "ui-agenda", "the places after it where they were")
+            compare(places.repeater.itemAt(5).keys, "Ctrl+6", "and their keys")
         }
 
         // The menu's order (the owner's word of 4 December 2026): Projects third, the

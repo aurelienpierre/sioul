@@ -348,18 +348,19 @@ fn part_words(part: &str) -> (String, String) {
 fn synced_roots() -> Vec<PathBuf> {
     let home = expand_home("~");
     let mut roots: Vec<PathBuf> = ["Nextcloud", "Dropbox", "ownCloud", "Sync", "Syncthing", "OneDrive", "pCloudDrive", "Seafile"].iter().map(|n| home.join(n)).filter(|p| p.present_dir()).collect();
-    let data = |name: &str, file: &str| std::env::var_os(name).map(|a| PathBuf::from(a).join(file)).unwrap_or_default();
+    // The sync apps' own lists, at their places on this system alone (`sync_lists`).
+    let lists = sioul_core::sealed::sync_lists(&home);
     let read = |paths: &[PathBuf]| paths.iter().filter_map(|c| crate::files::read_to_string(c).ok()).collect::<Vec<_>>();
     let mut found: Vec<PathBuf> = Vec::new();
-    for text in read(&[home.join(".config/Nextcloud/nextcloud.cfg"), home.join("Library/Preferences/Nextcloud/nextcloud.cfg"), data("APPDATA", "Nextcloud/nextcloud.cfg")]) {
+    for text in read(&lists.nextcloud) {
         found.extend(text.lines().filter_map(|line| line.split_once("localPath=")).map(|(_, path)| PathBuf::from(path.trim().trim_end_matches('/'))));
     }
     // Syncthing's folders, wherever they are (its config.xml).
-    for text in read(&[home.join(".config/syncthing/config.xml"), home.join(".local/state/syncthing/config.xml"), home.join("Library/Application Support/Syncthing/config.xml"), data("LOCALAPPDATA", "Syncthing/config.xml")]) {
+    for text in read(&lists.syncthing) {
         found.extend(syncthing_folders(&text).iter().map(|path| expand_home(path)));
     }
     // Dropbox, wherever it was put (its info.json: the personal and business folders).
-    for text in read(&[home.join(".dropbox/info.json"), data("APPDATA", "Dropbox/info.json"), data("LOCALAPPDATA", "Dropbox/info.json")]) {
+    for text in read(&lists.dropbox) {
         found.extend(dropbox_folders(&text).into_iter().map(PathBuf::from));
     }
     for path in found {
@@ -2049,10 +2050,43 @@ fn keeper_renewed(part: &str, rule: sioul_sync::lease::Rule, active: i64, take: 
     // Invoices: the claim carries each series' last number known here, so
     // that a device whose records have not come yet never gives one again.
     let series = (part == crate::projects::INVOICES).then(|| sioul_core::invoice::series::Journal::load(&sioul_core::invoice::folder()).lasts());
-    let renewal = sioul_sync::lease::Renewal { now: jiff::Timestamp::now().as_second(), active, take, rule, wrote, series };
+    let renewal = sioul_sync::lease::Renewal { now: jiff::Timestamp::now().as_second(), active, take, rule, wrote, series, ..sioul_sync::lease::Renewal::default() };
     match sioul_sync::lease::renew_with(&folder, &key, part, &here.id, renewal) {
         Ok(keeper) => (keeper, false),
         Err(_) => (alone, true),
+    }
+}
+
+/// This device's claim on the sorting of new mail renewed
+/// (`sioul_sync::sorting::renew`: written every ten minutes, or at once when
+/// it says something new), under the claims' lock, with every device's
+/// claims as they read then and this device's id. None with sharing off, its
+/// key not read, or the folder not written: this device sorts what it
+/// fetches, as before the lease (`sorting::sorts`).
+pub(crate) fn sorting_claims(renewing: &sioul_sync::sorting::Renewing) -> Option<(String, Vec<sioul_sync::lease::Claim>)> {
+    let _claiming = CLAIMING.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let here = share::Here::load(&state_dir());
+    let (folder, key) = sealed(attached(&here))?;
+    sioul_sync::sorting::renew(&folder, &key, &here.id, renewing).ok().map(|claims| (here.id, claims))
+}
+
+/// Every device's claim on the sorting as the folder holds it, without
+/// renewing this device's, with this device's id: Sioul's window on a phone,
+/// which never claims (`sorting::claims_here`). None as for `sorting_claims`.
+pub(crate) fn sorting_claims_read() -> Option<(String, Vec<sioul_sync::lease::Claim>)> {
+    let here = share::Here::load(&state_dir());
+    let (folder, key) = sealed(attached(&here))?;
+    Some((here.id.clone(), sioul_sync::lease::claims(&folder, &key, sioul_sync::sorting::PART)))
+}
+
+/// This device's claim on the sorting given back (`sioul_sync::sorting::close`):
+/// the others sort at once. Sharing off: nothing to give back.
+pub(crate) fn sorting_closed() {
+    let _claiming = CLAIMING.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let here = share::Here::load(&state_dir());
+    let Some((folder, key)) = sealed(attached(&here)) else { return };
+    if let Err(e) = sioul_sync::sorting::close(&folder, &key, &here.id, jiff::Timestamp::now().as_second()) {
+        eprintln!("sioul: the sorting's claim not given back: {e}");
     }
 }
 
@@ -2090,13 +2124,22 @@ pub(crate) fn news_fresh_for(part: &str) -> bool {
     if state.news_fresh(jiff::Timestamp::now().as_second()) {
         return true;
     }
-    crate::spawn_named("share", move || mirror_step(&here, true, true));
+    crate::spawn_named("share", move || {
+        mirror_step(&here, true, true);
+    });
     false
 }
 
 /// Whether this device's claims are renewed now: always, but on a phone with Sioul put away.
 fn renews(phone: bool, away: bool) -> bool {
     !(phone && away)
+}
+
+/// Whether Sioul closing here gives the sorting of new mail back: on a
+/// computer, always; on a phone, never: its window never claims it, and its
+/// background service keeps it while its steps run (`sorting::claims_here`).
+fn gives_sorting_back(phone: bool) -> bool {
+    !phone
 }
 
 /// Who keeps a part, as the claims read now, without claiming it. Sharing off: this computer alone.
@@ -2277,6 +2320,11 @@ pub(crate) fn closing() {
                 let known = (part == crate::projects::INVOICES).then(|| sioul_core::invoice::series::Journal::load(&sioul_core::invoice::folder()).lasts());
                 let _ = sioul_sync::lease::close_with(&folder, &key, part, &here.id, jiff::Timestamp::now().as_second(), wrote, known);
             }
+            // The sorting of new mail: given back by a computer quitting. A phone's window never
+            // claims it; its background service does, and gives it back when turned off (`sorting`).
+            if gives_sorting_back(cfg!(target_os = "android")) {
+                let _ = sioul_sync::sorting::close(&folder, &key, &here.id, jiff::Timestamp::now().as_second());
+            }
         }
     }
     // The last step of the session, after its final export: down (docs/database.md, "Devices").
@@ -2285,7 +2333,9 @@ pub(crate) fn closing() {
     // thread; a computer quitting waits a few seconds for it, a phone none
     // (its background step sends it).
     let going = if mirrored().is_some() {
-        Some(crate::spawn_named("share", move || mirror_step(&here, false, false)))
+        Some(crate::spawn_named("share", move || {
+            mirror_step(&here, false, false);
+        }))
     } else if sending_on(&here) {
         // Beside a sync app: the same, sent to the server too.
         Some(crate::spawn_named("share", move || {
@@ -2517,7 +2567,9 @@ fn ask_carriers() {
 fn ask_carriers_with(always: bool) {
     // Sioul keeping the folder itself: what changed here goes up now, off the caller's thread.
     if mirrored().is_some() {
-        crate::spawn_named("share", || mirror_step(&here(), false, false));
+        crate::spawn_named("share", || {
+            mirror_step(&here(), false, false);
+        });
         return;
     }
     // Beside a sync app: this device's files sent first, then the sync app
@@ -2723,6 +2775,15 @@ pub(crate) fn exchange_here(fetch_first: bool) -> Option<Result<share::Outcome, 
     exchange_here_within(fetch_first, None)
 }
 
+/// `exchange_here`, and the bytes its looks through the server read and
+/// sent where Sioul keeps the folder itself (`Bytes`), for a phone's step's
+/// account of its network (`steps`, « step net »).
+pub(crate) fn exchange_here_counted(fetch_first: bool) -> (Option<Result<share::Outcome, String>>, Bytes) {
+    let mut bytes = Bytes::default();
+    let outcome = exchange_counting(fetch_first, None, &mut bytes);
+    (outcome, bytes)
+}
+
 /// `exchange_here`, the exchange running in this process waited for
 /// `busy_most` at most when given: then none is made ("share-busy"), and
 /// the caller goes on with what is on the disk. A waking's alarm gives a
@@ -2731,6 +2792,15 @@ pub(crate) fn exchange_here(fetch_first: bool) -> Option<Result<share::Outcome, 
 /// its answer could matter, with a core at full use. Each step is said in
 /// the log once it lasts (`sioul_core::stages`, `stagewatch`).
 pub(crate) fn exchange_here_within(fetch_first: bool, busy_most: Option<std::time::Duration>) -> Option<Result<share::Outcome, String>> {
+    exchange_counting(fetch_first, busy_most, &mut Bytes::default())
+}
+
+/// `exchange_here_within`, the bytes of its looks through the server added to `bytes`.
+fn exchange_counting(fetch_first: bool, busy_most: Option<std::time::Duration>, bytes: &mut Bytes) -> Option<Result<share::Outcome, String>> {
+    let mut count = |more: Bytes| {
+        bytes.0 += more.0;
+        bytes.1 += more.1;
+    };
     crate::stagewatch::start();
     let _exchange = sioul_core::stages::enter("exchange");
     let here = here();
@@ -2754,7 +2824,7 @@ pub(crate) fn exchange_here_within(fetch_first: bool, busy_most: Option<std::tim
     let mirror = mirrored().is_some();
     // Sioul keeping the folder itself: the server looked through now, no sync app to wait for.
     if mirror && fetch_first {
-        mirror_step(&here, true, true);
+        count(mirror_step(&here, true, true));
     }
     // Its own pull working (`pulls_alone`): the others' news come from the
     // server alone, for the background step and a dose's or a waking's alarm
@@ -2779,7 +2849,11 @@ pub(crate) fn exchange_here_within(fetch_first: bool, busy_most: Option<std::tim
     // at another device, a file the sync app just wrote) still reads the
     // server at its pace: whether another device is in use is known from there.
     if !fetch_first && crate::steps::in_service() {
-        if mirror { mirror_step(&here, true, false) } else { fetch_from_server(&here, false) }
+        if mirror {
+            count(mirror_step(&here, true, false));
+        } else {
+            fetch_from_server(&here, false);
+        }
     }
     // The sync app asked to bring the others' news, and given twenty seconds;
     // asked a moment ago already (two doses due at once), only what is left of them.
@@ -2860,10 +2934,12 @@ pub(crate) fn exchange_here_within(fetch_first: bool, busy_most: Option<std::tim
         // seconds for its answer), the background step waiting for it.
         if mirror {
             if fetch_first || crate::steps::in_service() {
-                mirror_step(&here, false, false);
+                count(mirror_step(&here, false, false));
             } else {
                 let here = here.clone();
-                crate::spawn_named("share", move || mirror_step(&here, false, false));
+                crate::spawn_named("share", move || {
+                    mirror_step(&here, false, false);
+                });
             }
         }
         remember(&outcome.problems, jiff::Timestamp::now().as_second());
@@ -2934,6 +3010,10 @@ pub(crate) fn exchange(qt: &QtThread, shared: &Arc<Shared>) {
     want(|soon, now| soon.ask(now));
 }
 
+/// How recent the local index's listing of the notes must be for the window's exchange to take it
+/// (`exchange_now`): the first exchange comes about a minute after the start's reading.
+const NOTES_LISTING_FRESH: std::time::Duration = std::time::Duration::from_secs(120);
+
 /// The minute's scheduled exchange: left out when one started less than 50
 /// seconds ago (a save's), which did its work (`trigger::Soon::tick`).
 pub(crate) fn exchange_tick(qt: &QtThread, shared: &Arc<Shared>) {
@@ -3002,7 +3082,11 @@ fn exchange_now(qt: &QtThread, shared: &Arc<Shared>) {
         let readable = files_readable();
         let sharing = share::Sharing { folder: &folder, computer: &here.id, key: &key, memory: &memory, files: readable, hurry: Some(&HURRY) };
         let (mut received, mut pending, mut waits, mut no_blob) = (0, 0, String::new(), false);
-        let answer = share::exchange(&sharing, &stores, now.as_millisecond());
+        // The notes folder's listing the local index made a moment ago (`Kept::notes_listing`),
+        // its folders told of a change since taken out: the exchange's first look takes it rather
+        // than listing the folder again; none when the index is busy or its listing older.
+        let notes = load_config().notes_root_path().and_then(|root| shared.kept.try_lock().ok().and_then(|kept| kept.notes_listing(&root, NOTES_LISTING_FRESH)));
+        let answer = share::exchange_with(&sharing, &stores, now.as_millisecond(), notes.as_deref());
         // Whether it read every other device's words, for what acts on them by itself (forged mail).
         if let Ok(mut read) = LAST_READ.lock() {
             *read = Some((now.as_second(), words_read(Some(&answer))));
@@ -3020,6 +3104,13 @@ fn exchange_now(qt: &QtThread, shared: &Arc<Shared>) {
                 // A draft changed here and replaced whole by another device's later version is said.
                 crate::invoices::after_exchange(&qt, outcome.written.contains("data/invoices/"));
                 (received, pending, waits) = (outcome.received, outcome.pending, waits_said(&outcome.waits));
+                // On a phone, the window's exchange says what still waits, as the background's
+                // does: notes and papers « not-read » here mean Android's access to all files is
+                // not given, the only exchange that writes them being the window's (16 December
+                // 2026: 474 waited at every background exchange, the window's never said).
+                if cfg!(target_os = "android") && outcome.pending > 0 {
+                    eprintln!("sioul: sharing: the window's exchange: {} sent, {} received, {} waiting{}", outcome.sent, outcome.received, outcome.pending, waits);
+                }
                 no_blob = outcome.waits.contains_key("no-blob");
                 // The notes and papers held after going many at once, for the Porch and Settings (`withheld`).
                 if let Some(held) = &outcome.withheld
@@ -3028,6 +3119,9 @@ fn exchange_now(qt: &QtThread, shared: &Arc<Shared>) {
                     *kept = Some(held.clone());
                 }
                 if !outcome.written.is_empty() {
+                    // The files it wrote, read again alone by the kept reading, and
+                    // every other file looked at by its stamp (`sioul_core::kept`).
+                    crate::work::exchange_wrote(&shared, &outcome.paths);
                     // What the pages were read from (`work::loaded`: the notes, the
                     // recently changed, projects and tasks) came before these:
                     // read again, or a note come from another device stays unseen.
@@ -3069,7 +3163,7 @@ fn exchange_now(qt: &QtThread, shared: &Arc<Shared>) {
             // that came (`mirror_sealed`).
             let (folder, id) = (folder.clone(), here.id.clone());
             crate::spawn_named("share", move || {
-                if mirror_sealed(&folder, &id, &key) > 0 {
+                if mirror_sealed(&folder, &id, &key).0 > 0 {
                     want(|soon, now| soon.ask(now));
                 }
             });
@@ -3613,22 +3707,26 @@ fn server_login(state: &sioul_sync::remote::State, config: &Config) -> Result<Op
 /// A step of Sioul keeping the folder itself (`sioul_sync::remote::step`):
 /// `whole`, the server looked through first and what is new there brought
 /// (at most every twenty seconds, unless `urgent`); then what changed here
-/// sent. Never on the window's thread.
-fn mirror_step(here: &share::Here, whole: bool, urgent: bool) {
-    if let Some(folder) = here.folder_path() {
-        mirror_step_for(&folder, &here.id, whole, urgent);
-    }
+/// sent. Never on the window's thread. The bytes it read and sent, for a
+/// phone's step's account of its network (`steps`, « step net »).
+fn mirror_step(here: &share::Here, whole: bool, urgent: bool) -> Bytes {
+    here.folder_path().map(|folder| mirror_step_for(&folder, &here.id, whole, urgent)).unwrap_or_default()
 }
 
-fn mirror_step_for(folder: &Path, own: &str, whole: bool, urgent: bool) {
-    let Some(state) = mirrored().filter(|s| s.confirmed_for(folder)) else { return };
+/// Bytes a part of a step read and sent over the network, as that part
+/// counted them: (received, sent).
+pub(crate) type Bytes = (u64, u64);
+
+fn mirror_step_for(folder: &Path, own: &str, whole: bool, urgent: bool) -> Bytes {
+    let Some(state) = mirrored().filter(|s| s.confirmed_for(folder)) else { return Bytes::default() };
     let now = jiff::Timestamp::now().as_second();
     // A computer looks through the server at its pace (`remote::due`: each
     // minute while things change, slower at rest); a phone at its steps'.
     let paced = cfg!(target_os = "android") || sioul_sync::remote::due(&state, now, computer_pace(false));
     let whole = whole && (urgent || (now - state.tried >= 20 && paced));
-    let Ok(Some(login)) = server_login(&state, &load_config()) else { return };
+    let Ok(Some(login)) = server_login(&state, &load_config()) else { return Bytes::default() };
     let stepped = sioul_sync::remote::step(&memory_path(), folder, own, &login, now, whole);
+    let bytes = (stepped.bytes.saturating_sub(stepped.sent_bytes) + stepped.listed_bytes, stepped.sent_bytes);
     // On a phone, its log (adb logcat): counts and a code, never a name nor
     // an address; what the listings read, in bytes, so that a night's mobile
     // data says where it went (review of 17 October 2026, M4).
@@ -3641,35 +3739,37 @@ fn mirror_step_for(folder: &Path, own: &str, whole: bool, urgent: bool) {
         let listed = if stepped.unchanged { format!("listed: unchanged ({} bytes read)", stepped.listed_bytes) } else { format!("listed {} ({} bytes read)", stepped.listed, stepped.listed_bytes) };
         eprintln!("sioul: sharing: {} fetched ({} bytes), {} sent by Sioul itself; {listed}{code}", stepped.fetched, stepped.bytes, stepped.sent);
     }
+    bytes
 }
 
 /// Sioul keeping the folder itself: the others' sealed notes, papers and
 /// tables (`sioul_sync::remote::sealed_step`), after a step and never in
 /// one, so that a dose's alarm never waits for them; one at a time in this
 /// process (another process's waits for it). Said in a phone's log, counts
-/// and a code only. How many came.
-fn mirror_sealed(folder: &Path, own: &str, key: &[u8; 32]) -> usize {
+/// and a code only. How many came, and the bytes read (`Bytes`).
+fn mirror_sealed(folder: &Path, own: &str, key: &[u8; 32]) -> (usize, Bytes) {
     static SEALING: Mutex<()> = Mutex::new(());
     let _one = match SEALING.try_lock() {
         Ok(held) => held,
         Err(std::sync::TryLockError::Poisoned(held)) => held.into_inner(),
-        Err(std::sync::TryLockError::WouldBlock) => return 0,
+        Err(std::sync::TryLockError::WouldBlock) => return (0, Bytes::default()),
     };
-    let Some(state) = mirrored().filter(|s| s.confirmed_for(folder)) else { return 0 };
+    let Some(state) = mirrored().filter(|s| s.confirmed_for(folder)) else { return (0, Bytes::default()) };
     let (memory, now) = (memory_path(), jiff::Timestamp::now().as_second());
     if !sioul_sync::remote::sealed_due(&memory, folder, own, now) {
-        return 0;
+        return (0, Bytes::default());
     }
-    let Ok(Some(login)) = server_login(&state, &load_config()) else { return 0 };
+    let Ok(Some(login)) = server_login(&state, &load_config()) else { return (0, Bytes::default()) };
     // A metered or slow connection: a large one at most every ten minutes, as the sending does.
     let pulled = sioul_sync::remote::sealed_step(&memory, folder, own, &login, key, now, frugal_now());
-    if cfg!(target_os = "android") && (pulled.fetched + pulled.held + pulled.paced + pulled.let_go > 0 || pulled.listed_bytes > 0 || pulled.problem.is_some()) {
+    if cfg!(target_os = "android") && (pulled.fetched + pulled.held + pulled.paced + pulled.let_go + pulled.same_broken > 0 || pulled.listed_bytes + pulled.discarded > 0 || pulled.problem.is_some()) {
         let code = pulled.problem.as_deref().map(|p| format!("; {}", p.split(':').next().unwrap_or_default())).unwrap_or_default();
         let failed = if pulled.listing_failed { "; blobs listing failed" } else { "" };
         // How many still wait: a backlog coming down tells itself from the same files fetched again.
-        eprintln!("sioul: sharing: sealed files: {} fetched ({} bytes), {} still waited for, {} did not open whole, {} left for later on this connection; listed {} ({} bytes read); let go of {} ({} bytes){failed}{code}", pulled.fetched, pulled.bytes, pulled.still, pulled.held, pulled.paced, pulled.listed, pulled.listed_bytes, pulled.let_go, pulled.freed);
+        // What came and was not kept, and those whose broken copy there is unchanged (not downloaded again).
+        eprintln!("sioul: sharing: sealed files: {} fetched ({} bytes), {} still waited for, {} did not open whole ({} bytes not kept), {} unchanged there since, {} left for later on this connection; listed {} ({} bytes read); let go of {} ({} bytes){failed}{code}", pulled.fetched, pulled.bytes, pulled.still, pulled.held, pulled.discarded, pulled.same_broken, pulled.paced, pulled.listed, pulled.listed_bytes, pulled.let_go, pulled.freed);
     }
-    pulled.fetched
+    (pulled.fetched, (pulled.bytes + pulled.discarded + pulled.listed_bytes, 0))
 }
 
 /// An account Sioul can keep the folder with, for the panel: its id, and how to say it.
@@ -4033,24 +4133,27 @@ fn fetch_from_server(here: &share::Here, urgent: bool) {
 /// files of notes and papers waited for, fetched (`fetch_wanted`; Sioul
 /// keeping the folder itself, `mirror_sealed`); the window's exchange writes
 /// them, offline too. Nothing asked, not even the key, while nothing waits.
-pub(crate) fn fetch_wanted_here() {
+/// The bytes it read where Sioul keeps the folder itself (`Bytes`), for the
+/// step's account of its network; beside a sync app, none counted.
+pub(crate) fn fetch_wanted_here() -> Bytes {
     let here = here();
-    let Some(folder) = attached(&here) else { return };
+    let Some(folder) = attached(&here) else { return Bytes::default() };
     // Sioul keeping the folder itself: its own way (`mirror_sealed`).
     if mirrored().is_some() {
         if sioul_sync::remote::sealed_due(&memory_path(), &folder, &here.id, jiff::Timestamp::now().as_second())
             && let Some((folder, key)) = sealed(Some(folder))
         {
-            mirror_sealed(&folder, &here.id, &key);
+            return mirror_sealed(&folder, &here.id, &key).1;
         }
-        return;
+        return Bytes::default();
     }
     if !sioul_sync::remote::wanted_due(&memory_path(), &folder, jiff::Timestamp::now().as_second()) {
-        return;
+        return Bytes::default();
     }
     if let Some((folder, key)) = sealed(Some(folder)) {
         fetch_wanted(&folder, &key);
     }
+    Bytes::default()
 }
 
 /// The others' sealed notes and papers an exchange found not here yet,
@@ -4450,7 +4553,7 @@ mod tests {
         assert!(next.contains("exchange_here_within(fetch, Some(BUSY_MOST))"), "the waking's exchange is bounded");
         assert!(!next.contains("exchange_here(fetch)"));
         let share = source("src/share.rs");
-        let here = share.split("\npub(crate) fn exchange_here_within(").nth(1).and_then(|rest| rest.split("\n}\n").next()).expect("exchange_here_within");
+        let here = share.split("\nfn exchange_counting(").nth(1).and_then(|rest| rest.split("\n}\n").next()).expect("exchange_here_within");
         assert!(here.contains("crate::stagewatch::start();") && here.contains("busy_within(busy_most)"));
         assert!(!here.contains("BUSY.lock()"), "the wait goes through busy_within");
     }
@@ -4833,6 +4936,11 @@ mod tests {
         assert_eq!(waits_said(&std::collections::BTreeMap::new()), "");
         let waits: std::collections::BTreeMap<String, usize> = [("no-blob".to_string(), 2), ("backoff".to_string(), 1)].into();
         assert_eq!(waits_said(&waits), " (backoff 1, no-blob 2)");
+        // 16 December 2026: the window's exchange says its waits too on a phone, when some wait:
+        // the only exchange that writes notes and papers there, whether it reads them is told.
+        let source = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/share.rs")).unwrap();
+        let window = source.split("\nfn exchange_now(").nth(1).and_then(|rest| rest.split("\n}\n").next()).expect("exchange_now");
+        assert!(window.contains("the window's exchange: {} sent, {} received, {} waiting{}") && window.contains("outcome.pending > 0"));
     }
 
     /// 15 December 2026: a phone's log said sixteen « share-missing » joined
@@ -4885,6 +4993,18 @@ mod tests {
     fn a_phone_put_away_renews_no_claim() {
         assert!(!renews(true, true));
         assert!(renews(true, false) && renews(false, true) && renews(false, false));
+    }
+
+    /// Sioul closing gives the sorting of new mail back on a computer; a
+    /// phone's window never claims it (its service does, and gives it back
+    /// when its steps are turned off).
+    #[test]
+    fn closing_gives_the_sorting_back_on_a_computer() {
+        assert!(gives_sorting_back(false), "a computer quitting");
+        assert!(!gives_sorting_back(true), "a phone's window put away: its service keeps it");
+        let source = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/share.rs")).unwrap();
+        let closing = source.split("pub(crate) fn closing()").nth(1).unwrap().split("\n}\n").next().unwrap();
+        assert!(closing.contains("sioul_sync::sorting::close("), "Sioul closing gives the sorting back");
     }
 
     #[test]

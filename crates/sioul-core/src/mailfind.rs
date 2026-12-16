@@ -1008,7 +1008,7 @@ mod tests {
         let capitals = format!("sioul:mail/{}/{}", stand.roots[0].account, mailcache::digest(&raw).to_ascii_uppercase());
         assert_eq!(index.get(&capitals).map(|m| m.path.clone()), Some(file.clone()), "the digest in capitals");
         assert_eq!(crate::links::kind_of(&address), crate::links::Kind::Mail);
-        let loaded = crate::links::Loaded { mail: index, ..crate::links::Loaded::default() };
+        let loaded = crate::links::Loaded { mail: index.into(), ..crate::links::Loaded::default() };
         let world = loaded.world();
         let described = world.describe(&address);
         assert!(described.found && described.key == file.display().to_string() && described.title == "Lunch", "{described:?}");

@@ -187,15 +187,29 @@ impl Draft {
 
     /// Every saved draft, the newest first.
     pub fn all() -> Vec<Draft> {
+        let found = Draft::listed().into_iter().filter_map(|(path, metadata)| Some((metadata.modified().ok()?, path.clone(), Draft::load(&path)?))).collect();
+        Draft::in_order(found)
+    }
+
+    /// The drafts' files, each with what a look at it says (when it was
+    /// written, its size): what `all` reads, and what the kept index
+    /// compares to read only those that changed.
+    pub fn listed() -> Vec<(PathBuf, crate::files::Metadata)> {
         let Ok(entries) = crate::files::read_dir(Draft::folder()) else { return Vec::new() };
-        let mut found: Vec<(std::time::SystemTime, Draft)> = entries
+        entries
             .filter_map(Result::ok)
             .map(|e| e.path())
             .filter(|p| p.extension().is_some_and(|x| x == "toml"))
-            .filter_map(|p| Some((crate::files::metadata(&p).and_then(|m| m.modified()).ok()?, Draft::load(&p)?)))
-            .collect();
-        found.sort_by(|a, b| b.0.cmp(&a.0));
-        found.into_iter().map(|(_, d)| d).collect()
+            .filter_map(|p| Some((p.clone(), crate::files::metadata(&p).ok()?)))
+            .collect()
+    }
+
+    /// Drafts read, with when each file was written and its path: the newest
+    /// first, two written the same moment by their files' paths (one order
+    /// whatever the folder lists first).
+    pub fn in_order(mut found: Vec<(std::time::SystemTime, PathBuf, Draft)>) -> Vec<Draft> {
+        found.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
+        found.into_iter().map(|(_, _, d)| d).collect()
     }
 
     /// Removes the draft once sent, or when you discard it, with its copy of

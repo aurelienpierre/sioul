@@ -77,8 +77,14 @@ Button {
         sheet.close()
     }
 
-    // Agendas turned on or off by hand: your word, kept until work's hours change.
+    // A turn pressed, for the page to show at once from what it holds (`turnedNow`).
+    signal turnedNow(var ids, bool on)
+
+    // Agendas turned on or off by hand: your word, kept until work's hours change. The page
+    // shows it at once (`turnedNow`); Sioul writes it on a thread of its own, then every view
+    // follows (15 December 2026: a turn took seconds on a phone).
     function turn(ids, on) {
+        filter.turnedNow(ids, on)
         const problem = filter.byHand ? filter.sioul.turnAgendasByHand(JSON.stringify(ids), on) : filter.sioul.turnAgendas(JSON.stringify(ids), on)
         if (problem !== "")
             filter.sioul.status = problem
@@ -245,12 +251,22 @@ Button {
                                 }
                             }
                         }
+                        // Saves what shows now under a name; the sets saved come back above, one press each.
                         Button {
                             objectName: "agendasKeepSet"
                             visible: !filter.naming
                             flat: true
                             text: filter.sioul.text("agendas-set-save")
                             onClicked: filter.naming = true
+                        }
+                        // What it is for, said before it is pressed, while no set is saved yet.
+                        Label {
+                            objectName: "agendasKeepSetHint"
+                            visible: !filter.naming && (filter.shown.sets || []).length === 0
+                            Layout.fillWidth: true
+                            text: filter.sioul.text("agendas-set-hint")
+                            wrapMode: Text.Wrap
+                            color: filter.theme.muted
                         }
                         ColumnLayout {
                             visible: filter.naming

@@ -12,7 +12,12 @@
 //!   "vendredi", "semaine prochaine", "dans 3 jours", "30 octobre");
 //! - **how long**: "~15m", "~1h", "~1h30";
 //! - **the date asked**, in braces: "{30/10}", "{vendredi}";
-//! - **a project or a tag**: "#housing".
+//! - **a project or a tag**: "#housing";
+//! - **how it comes back** (TODO 15y): "every 14 days", "every 2 weeks",
+//!   "every month" ("tous les 14 jours", "toutes les 2 semaines", "tous les
+//!   mois"), a delay since the last time done; "every tuesday", "the 5th of
+//!   the month" ("chaque mardi", "le 5 du mois"), fixed dates, its first turn
+//!   on the next such day.
 //!
 //! Anywhere in the line, "@tomorrow" or "@30/10" gives the day to start, and
 //! "@call", "@write", "@online", "@out", "@read", "@think", "@make" (or in
@@ -23,7 +28,7 @@
 //! form online. A kind you took away is never given. Words are compared
 //! folded: capitals and accents aside ("fevrier", "Écrire").
 
-use crate::tasks::TaskEdit;
+use crate::tasks::{Rhythm, TaskEdit};
 use crate::words::{CaptureWords, TaskKinds, folded};
 use jiff::Span;
 use jiff::civil::{Date, Weekday};
@@ -133,8 +138,12 @@ pub fn parse_day_with(w: &CaptureWords, text: &str, today: Date) -> Option<Date>
                 return Some(date);
             }
             let parts: Vec<&str> = word.split(['/', '.']).collect();
+            // A day and a month with dots needs a third part, its year or a closing dot
+            // ("12.01.", "12.01.2027"): "2.3" is a chapter or a version, never a date (review 2).
+            let dotted = word.contains('.') && !word.contains('/');
             if let [d, m, rest @ ..] = parts.as_slice()
                 && rest.len() <= 1
+                && (!dotted || rest.len() == 1)
             {
                 let year = rest.first().and_then(|y| y.parse::<i16>().ok());
                 return next_date(today, m.parse().ok()?, d.parse().ok()?, year);
@@ -161,6 +170,80 @@ pub fn parse_day_with(w: &CaptureWords, text: &str, today: Date) -> Option<Date>
             }
         }
         _ => {}
+    }
+    None
+}
+
+/// How a line says a task comes back (TODO 15y): its unit ("daily",
+/// "weekly", "monthly", "yearly"), every how many, its rhythm, and the day
+/// of its first turn for fixed dates.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Comes {
+    pub repeat: &'static str,
+    pub every: u32,
+    pub rhythm: Rhythm,
+    pub first: Option<Date>,
+}
+
+impl Comes {
+    /// As its chip's value: "weekly 2 since-done", "monthly 1 fixed 2026-11-05".
+    fn value(&self) -> String {
+        let first = self.first.map(|d| format!(" {d}")).unwrap_or_default();
+        format!("{} {} {}{first}", self.repeat, self.every, self.rhythm.word())
+    }
+}
+
+/// How it comes back, as typed (`Comes`): "every" and a number and a unit
+/// ("every" alone, one), "every" and a day's name, or a day of the month;
+/// none for anything else.
+pub fn parse_repeat_with(w: &CaptureWords, text: &str, today: Date) -> Option<Comes> {
+    let phrase = folded(text).split_whitespace().collect::<Vec<_>>().join(" ");
+    // "le 5 du mois", "the 5th of each month": monthly, on fixed dates.
+    for before in w.day_of.iter().map(|b| folded(b)).filter(|b| !b.is_empty()) {
+        for after in w.of_the_month.iter().map(|a| folded(a)).filter(|a| !a.is_empty()) {
+            let Some(middle) = phrase.strip_prefix(&format!("{before} ")).and_then(|m| m.strip_suffix(&format!(" {after}"))) else { continue };
+            let mut number = middle.trim();
+            for suffix in w.ordinals.iter().map(|o| folded(o)).filter(|o| !o.is_empty()) {
+                number = number.trim_end_matches(suffix.as_str());
+            }
+            let day: i8 = number.parse().ok().filter(|d| (1..=31).contains(d))?;
+            // The next such day: this month's when it is still to come, else the next month that has it.
+            let first = (0..13).filter_map(|k| today.first_of_month().checked_add(Span::new().months(k)).ok()).filter_map(|m| Date::new(m.year(), m.month(), day).ok()).find(|d| *d >= today)?;
+            return Some(Comes { repeat: "monthly", every: 1, rhythm: Rhythm::Fixed, first: Some(first) });
+        }
+    }
+    for every in w.every.iter().map(|e| folded(e)).filter(|e| !e.is_empty()) {
+        let Some(rest) = phrase.strip_prefix(&format!("{every} ")) else { continue };
+        let words: Vec<&str> = rest.split_whitespace().collect();
+        let unit = |word: &str| -> Option<&'static str> {
+            if said(&w.unit_days, word) {
+                Some("daily")
+            } else if said(&w.unit_weeks, word) {
+                Some("weekly")
+            } else if said(&w.unit_months, word) {
+                Some("monthly")
+            } else if said(&w.unit_years, word) {
+                Some("yearly")
+            } else {
+                None
+            }
+        };
+        match words.as_slice() {
+            // "chaque mardi", "tous les mardis", "every tuesday": fixed dates, from the next one.
+            [word] if weekday(w, word).or_else(|| weekday(w, word.trim_end_matches('s'))).is_some() => {
+                let day = weekday(w, word).or_else(|| weekday(w, word.trim_end_matches('s')))?;
+                let ahead = (i64::from(day.to_monday_zero_offset()) - i64::from(today.weekday().to_monday_zero_offset()) + 7) % 7;
+                return Some(Comes { repeat: "weekly", every: 1, rhythm: Rhythm::Fixed, first: add_days(today, ahead) });
+            }
+            // "tous les jours", "every week": one, since the last time.
+            [word] => return unit(word).map(|repeat| Comes { repeat, every: 1, rhythm: Rhythm::SinceDone, first: None }),
+            // "tous les 14 jours", "every 2 weeks": a delay since the last time.
+            [n, word] => {
+                let every: u32 = n.parse().ok().filter(|n| (1..=999).contains(n))?;
+                return unit(word).map(|repeat| Comes { repeat, every, rhythm: Rhythm::SinceDone, first: None });
+            }
+            _ => {}
+        }
     }
     None
 }
@@ -225,7 +308,8 @@ pub fn capture_with(w: &CaptureWords, line: &str, today: Date, projects: &[Strin
             words.pop();
             continue;
         }
-        if let Some(tag) = last.strip_prefix('#').filter(|t| !t.is_empty()) {
+        // "#12345" (digits alone) is a number in the title, an order's or a ticket's, never a category.
+        if let Some(tag) = last.strip_prefix('#').filter(|t| !t.is_empty() && !t.chars().all(|c| c.is_ascii_digit())) {
             let is_project = projects.iter().any(|c| c.eq_ignore_ascii_case(tag));
             if is_project {
                 edit.projects.push(tag.to_string());
@@ -246,6 +330,24 @@ pub fn capture_with(w: &CaptureWords, line: &str, today: Date, projects: &[Strin
                     words.truncate(open);
                     continue;
                 }
+            }
+        }
+        // How it comes back, its words at the end: "tous les 14 jours", "le 5 du mois" (TODO 15y).
+        if edit.repeat.is_empty() {
+            let found = (2..=6usize).rev().filter(|&n| n <= words.len()).find_map(|n| {
+                let typed = words[words.len() - n..].join(" ");
+                parse_repeat_with(w, &typed, today).map(|comes| (n, typed, comes))
+            });
+            if let Some((n, typed, comes)) = found {
+                edit.repeat = comes.repeat.to_string();
+                edit.every = comes.every;
+                edit.rhythm = comes.rhythm;
+                if let Some(first) = comes.first.filter(|_| edit.start.is_empty()) {
+                    edit.start = first.to_string();
+                }
+                chips.push(chip("repeat", &typed, comes.value()));
+                words.truncate(words.len() - n);
+                continue;
             }
         }
         if edit.start.is_empty() {
@@ -377,6 +479,49 @@ mod tests {
         assert_eq!((tagged.edit.title.as_str(), tagged.edit.start.as_str()), ("Prepare the tomorrow meeting notes", "2026-10-05"));
         assert_eq!(tagged.edit.categories, vec!["health"]);
         assert_eq!(capture("Book room 12", today(), &projects, &[]).edit.title, "Book room 12");
+    }
+
+    /// Regression (review of light-cards, 2): "Read chapter 2.3" read 2 March as its start
+    /// and lost "2.3"; "Your order #12345" became the category "12345". A dotted day needs
+    /// its year or a closing dot; digits alone after "#" stay in the title.
+    #[test]
+    fn a_number_stays_in_the_title() {
+        let projects: Vec<String> = Vec::new();
+        let chapter = capture("Read chapter 2.3", today(), &projects, &[]);
+        assert_eq!((chapter.edit.title.as_str(), chapter.edit.start.as_str()), ("Read chapter 2.3", ""));
+        let order = capture("Your order #12345", today(), &projects, &[]);
+        assert_eq!((order.edit.title.as_str(), order.edit.categories.len()), ("Your order #12345", 0));
+        assert_eq!((day("2.3"), day("12.01.").as_deref(), day("12.01.2027").as_deref()), (None, Some("2027-01-12"), Some("2027-01-12")));
+        assert_eq!(day("30/10").as_deref(), Some("2026-10-30"), "slashes as before");
+    }
+
+    /// How it comes back, at the end of the line (TODO 15y): "every" and a
+    /// number and a unit is a delay since the last time; "every" and a
+    /// day's name, or a day of the month, fixed dates from the next such day;
+    /// in French and English; the title keeps the rest.
+    #[test]
+    fn a_line_says_how_it_comes_back() {
+        let read = |line: &str| {
+            let c = capture(line, today(), &[], &[]);
+            let value = c.chips.iter().find(|c| c.kind == "repeat").map(|c| c.value.clone()).unwrap_or_default();
+            (c.edit.title.clone(), c.edit.repeat.clone(), c.edit.every, c.edit.rhythm, c.edit.start.clone(), value)
+        };
+        let since = Rhythm::SinceDone;
+        assert_eq!(read("Arroser les plantes tous les 3 jours"), ("Arroser les plantes".into(), "daily".into(), 3, since, String::new(), "daily 3 since-done".into()));
+        assert_eq!(read("Changer les draps toutes les 2 semaines"), ("Changer les draps".into(), "weekly".into(), 2, since, String::new(), "weekly 2 since-done".into()));
+        assert_eq!(read("Water the plants every 2 weeks").1, "weekly");
+        assert_eq!(read("Nourrir le levain tous les jours").2, 1);
+        assert_eq!(read("Vider la boîte tous les mois").1, "monthly");
+        assert_eq!(read("Renew the card every 2 years").1, "yearly");
+        // Fixed dates: Saturday 3 October 2026, so Tuesday the 6th; the 5th of this month.
+        assert_eq!(read("Sortir les poubelles chaque mardi"), ("Sortir les poubelles".into(), "weekly".into(), 1, Rhythm::Fixed, "2026-10-06".into(), "weekly 1 fixed 2026-10-06".into()));
+        assert_eq!(read("Put the bins out every tuesday").4, "2026-10-06");
+        assert_eq!(read("Payer le loyer le 5 du mois"), ("Payer le loyer".into(), "monthly".into(), 1, Rhythm::Fixed, "2026-10-05".into(), "monthly 1 fixed 2026-10-05".into()));
+        assert_eq!(read("Pay the rent on the 1st of each month").4, "2026-11-01", "the 1st is past: next month's");
+        assert_eq!(parse_repeat_with(&crate::words::current().capture, "le 31 du mois", "2026-11-03".parse().unwrap()).and_then(|c| c.first).map(|d| d.to_string()).as_deref(), Some("2026-12-31"), "November has no 31st");
+        // Nothing said: as before.
+        assert_eq!(read("Call Room 12").1, "");
+        assert_eq!(read("Lire le chapitre 3").1, "");
     }
 
     /// Words added in your configuration: German days, a German "in", a German verb.

@@ -66,6 +66,11 @@ pub(crate) enum Order {
         #[serde(default)]
         back: bool,
     },
+    /// Today's turn told by the card's pills (TODO 15g, `work::turn_said`):
+    /// `what` "meaning" ("care", "chore", "" unsaid) or "length" ("long",
+    /// "short", "" unsaid), its `value`; for a task done once, the meaning
+    /// is the task's own.
+    Turn { what: String, value: String },
 }
 
 impl Order {
@@ -77,6 +82,7 @@ impl Order {
             Order::Save { .. } => "save",
             Order::Make { .. } => "make",
             Order::Check { .. } => "check",
+            Order::Turn { .. } => "save",
         }
     }
 
@@ -324,6 +330,7 @@ fn real(qt: &QtThread, shared: &Arc<Shared>) -> (Run, Tell) {
         Order::Save { edit } => crate::work::save_said(&qt_run, &shared, uid, edit),
         Order::Make { edit, list } => crate::work::make_as(&qt_run, &shared, uid, edit, list),
         Order::Check { line, mark, words, back } => crate::work::check_said(&qt_run, &shared, uid, *line, mark, words, *back),
+        Order::Turn { what, value } => crate::work::turn_said(&qt_run, &shared, uid, what, value),
     });
     let qt_tell = qt.clone();
     let tell: Tell = Arc::new(move |saves: String| {
@@ -352,6 +359,12 @@ pub(crate) fn save(qt: &QtThread, shared: &Arc<Shared>, uid: &str, edit: &str) {
 pub(crate) fn check(qt: &QtThread, shared: &Arc<Shared>, uid: &str, line: usize, mark: &str, words: &str, back: bool) {
     let (run, tell) = real(qt, shared);
     ask(uid, Order::Check { line, mark: mark.to_string(), words: words.to_string(), back }, run, tell);
+}
+
+/// Today's turn told by a pill (`Order::Turn`): written after what the task's line holds.
+pub(crate) fn turn(qt: &QtThread, shared: &Arc<Shared>, uid: &str, what: &str, value: &str) {
+    let (run, tell) = real(qt, shared);
+    ask(uid, Order::Turn { what: what.to_string(), value: value.to_string() }, run, tell);
 }
 
 /// A new task, its UID given now, written on its line.

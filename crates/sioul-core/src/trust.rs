@@ -19,7 +19,7 @@ use crate::headers::RawHeaders;
 use std::net::IpAddr;
 
 /// The result of one authentication method (RFC 8601 §2.7).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Outcome {
     Pass,
     Fail,
@@ -47,7 +47,7 @@ impl Outcome {
 }
 
 /// What one Authentication-Results header says.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct AuthResults {
     pub authserv_id: String,
     pub spf: Option<Outcome>,
@@ -70,7 +70,7 @@ pub struct AuthResults {
 }
 
 /// How far the sender can be believed.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Trust {
     /// The sender's domain vouches for the message (DMARC, or a valid DKIM signature).
     Verified,
@@ -81,7 +81,7 @@ pub enum Trust {
 }
 
 /// Why the sender is believed or not; the sentence is the translator's (`i18n`).
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Proof {
     DmarcPass,
     DmarcFail,

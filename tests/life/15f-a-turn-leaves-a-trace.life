@@ -1,9 +1,8 @@
 # A chore that comes back, ticked done: its turn leaves a trace. It is
 # shown among the things done this week, and the rules hear « is done »,
 # never « is put off » (its date moved on because it was done).
-# Today the turn is reset to « to do » and leaves nothing.
+# Before chores-model (TODO 15f) the turn was reset to « to do » and left nothing.
 scenario: A turn done leaves a trace: shown as done this week, and heard by the rules as done
-bug: 15f
 start: 2026-03-02 08:00
 
 task plants: Water the plants

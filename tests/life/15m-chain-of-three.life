@@ -1,7 +1,6 @@
 # A chain of three chores, every day: wash, hang, fold. Each is free once
 # this day's turn of the one before it is done, link by link.
 scenario: A chain of three chores every day: each is free once this day's turn before it is done
-bug: 15m
 start: 2026-03-02 08:00
 
 task wash: Run the washing machine

@@ -430,6 +430,14 @@ unit_days = ["day", "days"]
 unit_weeks = ["week", "weeks"]
 # Ordinal suffixes of a day.
 ordinals = ["st", "nd", "rd", "th"]
+# How it comes back: "every" before a number and a unit (a delay since the last time), or a day's name (fixed dates).
+every = ["every", "each"]
+# Months and years, after "every" and a number.
+unit_months = ["month", "months"]
+unit_years = ["year", "years"]
+# A day of the month: "the 5th of the month", "on the 5th of each month".
+day_of = ["the", "on the"]
+of_the_month = ["of the month", "of each month", "of every month"]
 
 # Day names.
 [capture.weekdays]
