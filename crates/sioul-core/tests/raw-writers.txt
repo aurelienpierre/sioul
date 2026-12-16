@@ -179,6 +179,9 @@ sioul-app/src/persons.rs	keeps	1	crate::files::copy(&file, papers_dir.join(&name
 sioul-app/src/persons.rs	remove	1	crate::files::write(&path, serde_json::to_string(&undo).unwrap_or_default())
 sioul-app/src/persons.rs	undo_remove	1	crate::files::remove_file(&path)
 
+# sioul-app/src/invoices.rs: an external invoice's PDF copied where the person's invoices go (Settings ▸ Invoices' folder): no item.
+sioul-app/src/invoices.rs	external_file	1	sioul_core::filelock::replace(&destination, &bytes)
+
 # sioul-app/src/projects.rs: a time sheet exported where you choose: no item.
 sioul-app/src/projects.rs	export_time_csv	1	crate::files::write(path, &csv)
 # sioul-app/src/projects.rs: what the Projects and Time pages show on this device (state): no item.
@@ -578,6 +581,14 @@ sioul-core/src/invoice/kept.rs	remove	1	crate::files::remove_file(pending(dir, &
 sioul-core/src/invoice/kept.rs	remove	1	crate::files::remove_file(path(dir, invoice))
 sioul-core/src/invoice/kept.rs	set_aside	1	crate::files::rename(file, &target)
 sioul-core/src/invoice/kept.rs	tidy	1	crate::files::rename(&file, dir.join(&kept_name))
+
+# sioul-core/src/invoice/external.rs: the invoices an extension brought from a service, each a record and its PDF in the invoices' folder (written whole when its bytes changed; a draft that left, an invoice taken out with its PDF, or every one of an extension taken out with it): no item.
+sioul-core/src/invoice/external.rs	write_record	1	crate::filelock::replace(&path, &bytes)
+sioul-core/src/invoice/external.rs	remove	1	crate::files::remove_file(&path)
+sioul-core/src/invoice/external.rs	remove	1	crate::files::remove_file(pdf_path(dir, &record.extension, &record.key))
+sioul-core/src/invoice/external.rs	take_in	1	crate::filelock::replace(&path, bytes)
+sioul-core/src/invoice/external.rs	take_in	1	crate::files::remove_file(pdf_path(dir, extension, &record.key))
+sioul-core/src/invoice/external.rs	forget	1	crate::files::remove_dir(folder(dir, extension))
 
 # sioul-core/src/invoice/series.rs: this device's own series journal, beside the invoices: no item.
 sioul-core/src/invoice/series.rs	save	1	super::write_whole(&path, &text)

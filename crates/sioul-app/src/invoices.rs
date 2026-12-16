@@ -97,8 +97,8 @@ fn status_of(i: &Invoice, all: &[Invoice]) -> &'static str {
     }
 }
 
-/// The statuses the list filters by, in their order.
-const STATUSES: [&str; 7] = ["draft", "unpaid", "partly-paid", "paid", "credited", "credit-note", "to-pay-back"];
+/// The statuses the list filters by, in their order (`cancelled` and `other`: an external invoice's alone).
+const STATUSES: [&str; 9] = ["draft", "unpaid", "partly-paid", "paid", "credited", "credit-note", "to-pay-back", "cancelled", "other"];
 
 /// "Invoice No. 2026-014", "Draft credit note".
 fn title_of(i: &Invoice) -> String {
@@ -166,6 +166,15 @@ pub(crate) fn list(asked: &str) -> String {
     let mut issued: Vec<&Invoice> = all.iter().filter(|i| !i.unreadable && !i.number.is_empty()).collect();
     issued.sort_by(|a, b| b.date.cmp(&a.date).then_with(|| invoice::natural(&b.number, &a.number)));
     rows.extend(issued.iter().map(|i| row(i, &all, invoice::outside(&folder, i, &journal).any())));
+    // The external invoices (an extension's: issued at a service), among them by their day.
+    let external = invoice::external::all_in(&folder);
+    if !external.is_empty() {
+        let drafts = rows.iter().take_while(|r| r["draft"] != "").count();
+        let mut dated: Vec<Value> = rows.split_off(drafts);
+        dated.extend(external.iter().map(external_row));
+        dated.sort_by(|a, b| b["day"].as_str().unwrap_or("").cmp(a["day"].as_str().unwrap_or("")));
+        rows.extend(dated);
+    }
     let mut clients: Vec<String> = rows.iter().filter_map(|r| r["client"].as_str()).filter(|c| !c.trim().is_empty()).map(str::to_string).collect();
     clients.sort_by_key(|c| c.to_lowercase());
     clients.dedup();
@@ -178,6 +187,245 @@ pub(crate) fn list(asked: &str) -> String {
     said.extend(invoice::twice_in(&folder).into_iter().map(|t| say("invoice-cli-twice", &[("number", t.number), ("first", t.clients.0), ("second", t.clients.1), ("file", t.copy.display().to_string())])));
     said.extend(invoice::lives::Lives::load(&folder).newer.iter().chain(invoice::series::Journal::newer(&folder).iter()).chain(invoice::newer_in(&folder).iter()).map(|p| say("invoice-cli-newer", &[("file", p.display().to_string())])));
     json!({ "rows": shown, "clients": clients, "years": years, "statuses": statuses, "said": said, "declares": !all.is_empty() }).to_string()
+}
+
+/// The words of an external invoice's kind: "Invoice No. F-2026-0042", "Draft invoice".
+fn external_title(r: &invoice::external::Record) -> String {
+    let kind = if r.credit_note() { "credit-note" } else { "invoice" };
+    if r.number.is_empty() { tr().text(&format!("invoice-draft-title-{kind}"), None) } else { say(&format!("invoice-title-{kind}"), &[("number", r.number.clone())]) }
+}
+
+/// An amount of an external invoice in its currency (the books' when it says none); "" when it does not read.
+fn external_money(text: &str, currency: &str) -> String {
+    invoice::external::cents(text).map(|c| money_in(c, if currency.is_empty() { "EUR" } else { currency })).unwrap_or_default()
+}
+
+/// One row of the list for an external invoice: where it comes from
+/// ("Pennylane") and where it stands in Sioul's calm words, its key its address.
+fn external_row(r: &invoice::external::Record) -> Value {
+    let status = invoice::external::status(r);
+    let source = sioul_core::extensions::category(&r.extension);
+    let left = if status == "partly-paid" { external_money(&r.left, &r.currency) } else { String::new() };
+    json!({
+        "key": r.address(),
+        "external": r.address(),
+        "source": source,
+        "draft": "",
+        "number": r.number,
+        "kind": if r.credit_note() { "credit-note" } else { "invoice" },
+        "title": external_title(r),
+        "client": r.customer_name,
+        "project": "",
+        "day": r.date,
+        "date": short(&r.date),
+        "year": r.date.get(..4).unwrap_or(""),
+        "total": external_money(&r.total, &r.currency),
+        "status": status,
+        "status_words": tr().text(&format!("invoices-status-{status}"), None),
+        "left": if left.is_empty() { String::new() } else { say("invoices-left-to-pay", &[("amount", left)]) },
+        "sent": "",
+        "outside": false,
+        "gone": r.gone,
+        "from": say("invoices-external-from", &[("source", source.clone())]),
+        "copy_of": "",
+        "read_only": true,
+    })
+}
+
+/// What an end of an external invoice is tied to, for its card: how it is
+/// known (`hand`, `found`, `offered`, `none`) and each thing with its name.
+fn tie_view(tie: &invoice::external::ties::Tie, name: &dyn Fn(&str) -> String) -> Value {
+    use invoice::external::ties::Tie;
+    let items: Vec<String> = match tie {
+        Tie::None => Vec::new(),
+        Tie::Hand(one) | Tie::Found(one) => vec![one.clone()],
+        Tie::Offered(all) => all.clone(),
+    };
+    json!({ "tie": tie.word(), "items": items.iter().map(|a| json!({ "address": a, "name": name(a) })).collect::<Vec<_>>() })
+}
+
+/// A conflict in words, for the card.
+fn conflict_words(conflict: &invoice::external::ties::Conflict, source: &str, client_name: &dyn Fn(&str) -> String) -> String {
+    use invoice::external::ties::Conflict;
+    let word = conflict.word();
+    let key = format!("invoices-external-conflict-{word}");
+    match conflict {
+        Conflict::OtherClient { billed, tied } => say(&key, &[("source", source.to_string()), ("billed", client_name(billed)), ("tied", client_name(tied))]),
+        Conflict::SameNumber { number } => say(&key, &[("number", number.clone())]),
+        _ => say(&key, &[("source", source.to_string())]),
+    }
+}
+
+/// An external invoice's card, by its address: what the service says of it
+/// (read only), where it stands in Sioul's words, what it is tied to (a
+/// client, a project, an appointment: by proof, offered, or by your hand)
+/// and what is at odds, your note, and whether its PDF is kept here.
+pub(crate) fn external_shown(shared: &Shared, address: &str) -> String {
+    let folder = invoice::folder();
+    let Some(r) = invoice::external::find_address(&folder, address) else { return refused(tr().text("invoice-gone", None)) };
+    let loaded = world(shared);
+    let config = load_config();
+    let records = invoice::external::of_extension(&folder, &r.extension);
+    let pattern = life::pattern_of(&settings_of(&config), Kind::Invoice).ok();
+    let found = invoice::external::ties::world(&loaded, &folder, &records, pattern.as_ref());
+    let pdf = invoice::external::kept_file_matches(&folder, &r).then(|| crate::files::read(invoice::external::pdf_path(&folder, &r.extension, &r.key)).ok()).flatten();
+    let others: Vec<invoice::external::Record> = records.iter().filter(|o| o.key != r.key).cloned().collect();
+    let ties = invoice::external::ties::ties(&r, &found, &others, pdf.as_deref());
+    let source = sioul_core::extensions::category(&r.extension);
+    let client_name = |id: &str| found.clients.iter().find(|c| c.id == id || c.id == id.trim_start_matches(sioul_core::clients::address::PREFIX)).map(|c| c.name.clone()).unwrap_or_else(|| tr().text("invoices-external-a-client", None));
+    let thing_name = |a: &str| loaded.world().describe(a).title;
+    let status = invoice::external::status(&r);
+    let left = invoice::external::cents(&r.left).unwrap_or(0);
+    let note = invoice::lives::Lives::load(&folder).notes.get(address).cloned().unwrap_or_default();
+    let lines: Vec<Value> = r
+        .lines
+        .iter()
+        .map(|l| {
+            let vat = invoice::external::vat_category(&l.vat).map(|(category, rate)| if category == "S" { tr().percent_bp(i64::from(rate)) } else { tr().text(&format!("invoices-external-vat-{}", category.to_ascii_lowercase()), None) }).unwrap_or_else(|| l.vat.clone());
+            json!({ "label": l.label, "description": l.description, "quantity": l.quantity, "unit_price": external_money(&l.unit_price, &r.currency), "amount": external_money(&l.amount, &r.currency), "vat": vat })
+        })
+        .collect();
+    json!({
+        "address": address,
+        "source": source,
+        "title": external_title(&r),
+        "from": say("invoices-external-from", &[("source", source.clone())]),
+        "keeps": say("invoices-external-keeps", &[("source", source.clone())]),
+        "number": r.number,
+        "label": r.label,
+        "customer": r.customer_name,
+        "date": long(&r.date),
+        "due": if status == "unpaid" || status == "partly-paid" { long(&r.due) } else { String::new() },
+        "total": external_money(&r.total, &r.currency),
+        "before_tax": external_money(&r.before_tax, &r.currency),
+        "tax": external_money(&r.tax, &r.currency),
+        "status": status,
+        "status_words": tr().text(&format!("invoices-status-{status}"), None),
+        "left_words": if status == "partly-paid" && left > 0 { say("invoices-left-to-pay", &[("amount", external_money(&r.left, &r.currency))]) } else { String::new() },
+        "gone": r.gone,
+        "has_file": pdf.is_some(),
+        "lines": lines,
+        "client": tie_view(&ties.client, &|a| client_name(a)),
+        "contact": ties.contact,
+        "project": tie_view(&ties.project, &thing_name),
+        "event": tie_view(&ties.event, &thing_name),
+        "others": ties.others.iter().map(|a| json!({ "address": a, "name": thing_name(a) })).collect::<Vec<_>>(),
+        "conflicts": ties.conflicts.iter().map(|c| conflict_words(c, &source, &client_name)).collect::<Vec<_>>(),
+        "note": note,
+    })
+    .to_string()
+}
+
+/// An external invoice's PDF, copied where your invoices go (Settings ▸
+/// Invoices' folder), named by its number and its customer, by its number
+/// alone when its client's file holds a health mark: {"pdf"} or {"error"}.
+pub(crate) fn external_file(shared: &Shared, address: &str) -> String {
+    let folder = invoice::folder();
+    let Some(r) = invoice::external::find_address(&folder, address) else { return refused(tr().text("invoice-gone", None)) };
+    let Ok(bytes) = crate::files::read(invoice::external::pdf_path(&folder, &r.extension, &r.key)) else { return refused(tr().text("invoices-external-no-pdf", None)) };
+    if invoice::kept::sha256(&bytes) != r.file_sha256 {
+        return refused(tr().text("invoices-external-no-pdf", None));
+    }
+    // Named by its number alone for a client whose file holds a health mark, as Sioul's own invoices are.
+    let loaded = world(shared);
+    let found = invoice::external::ties::world(&loaded, &folder, std::slice::from_ref(&r), None);
+    let client = invoice::external::ties::ties(&r, &found, &[], None).client.one().map(sioul_core::clients::address::client_uri);
+    let health = client.is_some_and(|uri| sioul_core::clients::protect::health_at_issue(&sioul_core::clients::door::opening(), &uri, "", None));
+    let mut named = Invoice { number: if r.number.is_empty() { tr().text("invoice-draft-title-invoice", None) } else { r.number.clone() }, health, ..Invoice::default() };
+    named.client.name = r.customer_name.clone();
+    let destination = crate::projects::pdf_path(&named);
+    if let Some(parent) = destination.parent()
+        && let Err(e) = crate::files::create_dir_all(parent)
+    {
+        return refused(say("invoice-not-written", &[("path", format!("{}: {e}", parent.display()))]));
+    }
+    if !crate::files::read(&destination).is_ok_and(|there| there == bytes)
+        && let Err(e) = sioul_core::filelock::replace(&destination, &bytes)
+    {
+        return refused(say("invoice-not-written", &[("path", format!("{}: {e}", destination.display()))]));
+    }
+    json!({ "pdf": destination.display().to_string() }).to_string()
+}
+
+/// What you ask of an external invoice's card.
+#[derive(Deserialize, Default)]
+#[serde(default)]
+struct ExternalAct {
+    /// "client" (tie this client, by its id), "untie-client", "tie" (a
+    /// project's or an appointment's address), "not" ("not this one": an
+    /// address), "again" (that refusal taken back), "note" (its text).
+    act: String,
+    value: String,
+}
+
+/// An act on an external invoice's card, your own field alone (the
+/// service's are the service's): its client tied or untied, a project or an
+/// appointment tied, "not this one" or taken back, your note; said with
+/// Undo. Returns what went wrong, else "".
+pub(crate) fn external_act(qt: &QtThread, shared: &Arc<Shared>, address: &str, asked: &str) -> String {
+    let folder = invoice::folder();
+    let Some(r) = invoice::external::find_address(&folder, address) else { return tr().text("invoice-gone", None) };
+    let act: ExternalAct = serde_json::from_str(asked).unwrap_or_default();
+    let device = crate::notices::here_id();
+    let at = jiff::Timestamp::now().as_millisecond();
+    let address = address.to_string();
+    let said = |key: &str| tr().text(key, None);
+    match act.act.as_str() {
+        "note" => {
+            let before = invoice::lives::Lives::load(&folder).notes.get(&address).cloned().unwrap_or_default();
+            if let Err(e) = invoice::external::set_note(&folder, &device, &address, &act.value, at) {
+                return e;
+            }
+            crate::mail::offer_back(qt, shared, said("invoices-external-note-kept"), move |_, _| {
+                invoice::external::set_note(&invoice::folder(), &crate::notices::here_id(), &address, &before, jiff::Timestamp::now().as_millisecond()).err().unwrap_or_default()
+            });
+            String::new()
+        }
+        "not" | "again" => {
+            let on = act.act == "not";
+            if let Err(e) = invoice::external::set_refused(&folder, &device, &address, &act.value, on, at) {
+                return e;
+            }
+            // "Not this one" on a tie a rule found takes it apart too; the rule never ties it again.
+            if on && let Err(e) = invoice::external::untie_found(&address, &act.value) {
+                return e;
+            }
+            let other = act.value.clone();
+            crate::mail::offer_back(qt, shared, said(if on { "invoices-external-not-this-said" } else { "invoices-external-again-said" }), move |_, _| {
+                invoice::external::set_refused(&invoice::folder(), &crate::notices::here_id(), &address, &other, !on, jiff::Timestamp::now().as_millisecond()).err().unwrap_or_default()
+            });
+            String::new()
+        }
+        "client" | "untie-client" => {
+            let Ok(door) = sioul_core::clients::door::opened() else { return said("invoices-external-no-store") };
+            let tied: Vec<String> = invoice::external::ties::world(&world(shared), &folder, std::slice::from_ref(&r), None).hand_client.get(&address).cloned().into_iter().collect();
+            let done = if act.act == "client" { invoice::external::tie_client(door.as_ref(), &r, &act.value, &tied).map(|()| true) } else { invoice::external::untie_client(door.as_ref(), &r, &act.value) };
+            match done {
+                Ok(true) => {
+                    let (record, client, made, before) = (r.clone(), act.value.clone(), act.act == "client", tied.first().cloned());
+                    crate::mail::offer_back(qt, shared, said(if made { "invoices-external-client-tied" } else { "invoices-external-client-untied" }), move |_, _| {
+                        let Ok(door) = sioul_core::clients::door::opened() else { return tr().text("invoices-external-no-store", None) };
+                        let back = if made {
+                            invoice::external::untie_client(door.as_ref(), &record, &client).map(|_| ()).and_then(|()| before.as_ref().map_or(Ok(()), |b| invoice::external::tie_client(door.as_ref(), &record, b, &[])))
+                        } else {
+                            invoice::external::tie_client(door.as_ref(), &record, &client, &[])
+                        };
+                        back.err().unwrap_or_default()
+                    });
+                    String::new()
+                }
+                Ok(false) => String::new(),
+                Err(e) => e,
+            }
+        }
+        // A project or an appointment tied by hand, as the window's Link does (its own Undo is Unlink).
+        "tie" => {
+            let said = crate::work::link(qt, shared, &address, &act.value);
+            crate::backend::set_status(qt, said);
+            String::new()
+        }
+        _ => String::new(),
+    }
 }
 
 /// The numbers with no record here, said in few lines: a run of numbers
@@ -1324,7 +1572,10 @@ pub(crate) fn settings_view() -> String {
     asks.dedup();
     let pattern = life::pattern_of(s, Kind::Invoice);
     let folder = invoice::folder();
-    let next = pattern.as_ref().ok().map(|p| invoice::series::next(p, today, &invoice::series::Journal::load(&folder), &invoice::records_in(&folder), &crate::share::claimed_series(projects::INVOICES)).0).unwrap_or_default();
+    // The numbers external invoices hold are never given (`invoice::numbers_taken`).
+    let next = pattern.as_ref().ok().map(|p| invoice::series::next(p, today, &invoice::series::Journal::load(&folder), &invoice::numbers_taken(&folder), &crate::share::claimed_series(projects::INVOICES)).0).unwrap_or_default();
+    // Said once: a service's numbers of the same shape as Sioul's (two series under one shape).
+    let overlap = pattern.as_ref().ok().and_then(|p| invoice::external::overlaps(p, &invoice::external::all_in(&folder))).map(|number| say("invoices-external-overlap", &[("number", number)])).unwrap_or_default();
     let penalty = preset.penalty_on(today).map(|bp| {
         let note = preset.penalty.as_ref().map(|p| p.default_note.get(&language).to_string()).unwrap_or_default();
         if note.is_empty() { tr.percent_bp(bp) } else { format!("{} ({note})", tr.percent_bp(bp)) }
@@ -1410,6 +1661,7 @@ pub(crate) fn settings_view() -> String {
         "contributions": s.contributions.iter().map(|c| json!({ "kind": c.kind, "activity": c.activity, "rate": c.rate, "from": c.from, "until": c.until })).collect::<Vec<_>>(),
         "platform": s.platform,
         "unread": unread,
+        "external_overlap": overlap,
     });
     for part in [more, rest] {
         if let (Some(into), Value::Object(from)) = (view.as_object_mut(), part) {

@@ -37,8 +37,17 @@ use serde::Serialize;
 /// skipped is an event (`turn-skipped`), and two presets follow it: what
 /// waited for that turn skips its own (`skip-waiting-turns`), what it waited
 /// for is free that day (`free-waited-turn`); a Sioul of phase 12 keeps them
-/// and never runs them.
-pub const PHASE: u8 = TURNS;
+/// and never runs them. Phase 14 (`EXTERNAL_INVOICES`, 15 December 2026): an
+/// invoice issued at another service that an extension brought is a type of
+/// its own (`external-invoice`: its event `is-updated`, its three ties,
+/// presets F.9), which a Sioul of phase 13 keeps and never runs.
+pub const PHASE: u8 = EXTERNAL_INVOICES;
+
+/// The phase of the invoices issued at another service (Pennylane's branch):
+/// the type `external-invoice`, its event, fields, actions and presets F.9
+/// and F.10. Taken after `TURNS` (13), so that this one number is the
+/// only line to change if the branches land in another order.
+pub const EXTERNAL_INVOICES: u8 = 14;
 
 /// The mark of what is not planned at all: what the audit of 10 December
 /// 2026 left to the modules (automations/audit-presets.md). It was 9 until
@@ -156,6 +165,9 @@ pub enum Writes {
     Card,
     /// A contract you noted: made from a recurring payment, never ended nor its notice sent.
     Contract,
+    /// A client's billing details, only where empty and never filled before:
+    /// never over what you set, never what you cleared.
+    Client,
     /// A bookmark of your store: a category, a folder; never removed, never captured.
     Bookmark,
     /// A message sent, but an automatic reply (`Reply`): no rule may.
@@ -176,7 +188,7 @@ pub fn forbidden(writes: Writes) -> Option<&'static str> {
         Writes::Pay => Some("rules-refused-pays"),
         Writes::Setting => Some("rules-refused-setting"),
         Writes::Health => Some("rules-refused-health"),
-        Writes::Tie | Writes::Task | Writes::Topic | Writes::Notice | Writes::MailMark | Writes::MailFolder | Writes::Trash | Writes::Reply | Writes::Event | Writes::Movement | Writes::Paper | Writes::Supply | Writes::Call | Writes::Letter | Writes::Mode | Writes::Note | Writes::Card | Writes::Contract | Writes::Bookmark => None,
+        Writes::Tie | Writes::Task | Writes::Topic | Writes::Notice | Writes::MailMark | Writes::MailFolder | Writes::Trash | Writes::Reply | Writes::Event | Writes::Movement | Writes::Paper | Writes::Supply | Writes::Call | Writes::Letter | Writes::Mode | Writes::Note | Writes::Card | Writes::Contract | Writes::Client | Writes::Bookmark => None,
     }
 }
 
@@ -1235,6 +1247,81 @@ const INVOICE: TypeDecl = TypeDecl {
     actions: &[],
 };
 
+/// An invoice issued at a service an extension brought (`invoice::external`,
+/// `wiring::external`): it arrives or changes at its service. Its three
+/// actions tie it, by proof alone, to its client, its client's one open
+/// project and its client's appointment on the days it bills, each a tie in
+/// Sioul's links (`how = "found"`), with Undo: the presets that carry every
+/// automatic tie of an external invoice (the standing rule of 14 December
+/// 2026). What the service says of it is the service's: no rule changes it.
+const EXTERNAL_INVOICE: TypeDecl = TypeDecl {
+    id: "external-invoice",
+    feature: None,
+    group: "money",
+    phase: EXTERNAL_INVOICES,
+    read: Some(super::external::externals_here),
+    happened: Some(super::external::external_happened),
+    yours: true,
+    events: &[event("is-updated", EXTERNAL_INVOICES)],
+    fields: &[later("source", SAME_TEXT, EXTERNAL_INVOICES), FieldDecl { id: "document", tests: CHOICE_TESTS, choices: DOCUMENTS, open: false, proof: false, phase: EXTERNAL_INVOICES }],
+    actions: &[
+        ActionDecl {
+            id: "tie-to-client",
+            group: "tie",
+            params: &[],
+            writes: Writes::Tie,
+            undo: true,
+            once: "rules-once-tie",
+            refuses: &["rules-refused-external-gone"],
+            phase: EXTERNAL_INVOICES,
+            run: Some(super::external::run_tie_client),
+            back: Some(super::external::back_tie),
+            records: &["external-client"],
+        },
+        ActionDecl {
+            id: "tie-to-project",
+            group: "tie",
+            params: &[],
+            writes: Writes::Tie,
+            undo: true,
+            once: "rules-once-tie",
+            refuses: &["rules-refused-external-gone"],
+            phase: EXTERNAL_INVOICES,
+            run: Some(super::external::run_tie_project),
+            back: Some(super::external::back_tie),
+            records: &["external-project"],
+        },
+        ActionDecl {
+            id: "tie-to-event",
+            group: "tie",
+            params: &[],
+            writes: Writes::Tie,
+            undo: true,
+            once: "rules-once-tie",
+            refuses: &["rules-refused-external-gone"],
+            phase: EXTERNAL_INVOICES,
+            run: Some(super::external::run_tie_event),
+            back: Some(super::external::back_tie),
+            records: &["external-event"],
+        },
+        // Its client's billing details filled from what the service says of its customer,
+        // where empty and never filled before (`clients::extension::fill_from_service`).
+        ActionDecl {
+            id: "fill-client-billing",
+            group: "make",
+            params: &[],
+            writes: Writes::Client,
+            undo: true,
+            once: "rules-once-record",
+            refuses: &["rules-refused-external-gone", "rules-refused-no-clients", "rules-refused-write"],
+            phase: EXTERNAL_INVOICES,
+            run: Some(super::external::run_fill_billing),
+            back: Some(super::external::back_billing),
+            records: &["billing-filled"],
+        },
+    ],
+};
+
 /// The families of papers (`papers::Kind::family`).
 pub const PAPER_FAMILIES: &[Choice] = &[
     Choice { id: "identity", phase: 4 },
@@ -1684,6 +1771,8 @@ pub fn after(then_kind: &str, action: &str) -> &'static [&'static str] {
         ("task", "skip-waiting-turns" | "free-waited-turn") => &["task/turn-skipped"],
         // A bookmark's category and folder, after the bookmark.
         ("bookmark", _) => &["bookmark"],
+        // An external invoice tied by proof, after it arrives or changes at its service.
+        ("external-invoice", _) => &["external-invoice"],
         ("task" | "event", _) | ("none", "tie") => NOT_THE_CLOCK,
         // A planned movement: never each working day, nor labelled with a text's sender (review of rules-3-4, B5).
         ("movement", "plan") => &["message", "task", "event", "note", "contact", "movement", "supply", "call", "paper", "letter", "contract", "invoice", "bookmark", "project", "site"],
@@ -1882,7 +1971,7 @@ pub fn recording(act: &str) -> Option<&'static ActionDecl> {
 }
 
 /// Every type, in the order the editor offers them.
-pub const TYPES: &[TypeDecl] = &[MESSAGE, TASK, EVENT, NOTE, CONTACT, MOVEMENT, SUPPLY, CALL, TEXT, PAPER, LETTER, CONTRACT, INVOICE, BOOKMARK, PROJECT, SITE, CLOCK, SIOUL];
+pub const TYPES: &[TypeDecl] = &[MESSAGE, TASK, EVENT, NOTE, CONTACT, MOVEMENT, SUPPLY, CALL, TEXT, PAPER, LETTER, CONTRACT, INVOICE, EXTERNAL_INVOICE, BOOKMARK, PROJECT, SITE, CLOCK, SIOUL];
 
 /// The type a parameter taken from the trigger names when it is no field
 /// of a condition: an appointment's day (`start`, phase 12), else a message's.
@@ -2234,6 +2323,11 @@ const PRESETS: &[PresetDecl] = &[
     PresetDecl { with: &[("level", "now")], ..preset("paper-renewal-told", "G.2", ("paper", "renewal-nears"), ("none", "tell"), 4) },
     // A file a secure mailbox offers (a bank's statement, the tax office's notice) kept as a paper, without its card: off until you turn it on.
     PresetDecl { conditions: &[("type", "is", &["mailbox"])], ..preset("site-file-kept", "G.3", ("site", "offers-file"), ("paper", "keep"), 4) },
+    // An invoice issued at a service, tied by proof alone (the standing rule of 14 December 2026: every automatic tie a rule).
+    preset("external-invoice-client", "F.9", ("external-invoice", "is-updated"), ("external-invoice", "tie-to-client"), EXTERNAL_INVOICES),
+    preset("external-invoice-project", "F.9", ("external-invoice", "is-updated"), ("external-invoice", "tie-to-project"), EXTERNAL_INVOICES),
+    preset("external-invoice-event", "F.9", ("external-invoice", "is-updated"), ("external-invoice", "tie-to-event"), EXTERNAL_INVOICES),
+    preset("external-invoice-billing", "F.10", ("external-invoice", "is-updated"), ("external-invoice", "fill-client-billing"), EXTERNAL_INVOICES),
 ];
 
 /// Presets the engine could run but whose own module runs them already:
@@ -2298,7 +2392,34 @@ pub fn old_switch(preset: &str) -> Option<&'static str> {
 /// Presets the rules' engine runs (`wiring::call` for calls, `engine` for
 /// the others): no module of their own; their switch and choices are theirs
 /// (`[presets.<id>]`), each on until you turn it off.
-pub const BY_ENGINE: &[&str] = &["missed-call-task", "call-closes-task", "payment-refused-task", "send-closes-task", "sign-in-joins-code", "site-notice-folds", "bounce-said", "paper-renewal-told", "contract-notice-told", "site-file-kept", "invoice-due-told", "supplies-used", "resupply-task", "away-reply", "letter-task-done", "bigger-task-closes", "preparation-set-aside", "paired-task-follows", "time-blocks-end-done", "time-blocks-end-aside", "turn-skipped-skips-waiters", "turn-skipped-frees-first"];
+pub const BY_ENGINE: &[&str] = &[
+    "missed-call-task",
+    "call-closes-task",
+    "payment-refused-task",
+    "send-closes-task",
+    "sign-in-joins-code",
+    "site-notice-folds",
+    "bounce-said",
+    "paper-renewal-told",
+    "contract-notice-told",
+    "site-file-kept",
+    "invoice-due-told",
+    "supplies-used",
+    "resupply-task",
+    "away-reply",
+    "letter-task-done",
+    "bigger-task-closes",
+    "preparation-set-aside",
+    "paired-task-follows",
+    "time-blocks-end-done",
+    "time-blocks-end-aside",
+    "turn-skipped-skips-waiters",
+    "turn-skipped-frees-first",
+    "external-invoice-client",
+    "external-invoice-project",
+    "external-invoice-event",
+    "external-invoice-billing",
+];
 
 /// Presets the engine runs that stay off until you turn them on (phase 4):
 /// a site's file kept as a paper skips the card that asks where it goes.
@@ -2542,7 +2663,7 @@ mod tests {
         let by: Vec<(&str, Vec<&str>)> = GROUPS.iter().map(|g| (*g, TYPES.iter().filter(|t| t.group == *g).map(|t| t.id).collect())).collect();
         assert_eq!(
             by,
-            [("sent", vec!["message", "call", "text", "letter"]), ("kept", vec!["task", "event", "note", "contact", "paper", "bookmark", "project"]), ("money", vec!["movement", "supply", "contract", "invoice"]), ("moments", vec!["site", "clock"])]
+            [("sent", vec!["message", "call", "text", "letter"]), ("kept", vec!["task", "event", "note", "contact", "paper", "bookmark", "project"]), ("money", vec!["movement", "supply", "contract", "invoice", "external-invoice"]), ("moments", vec!["site", "clock"])]
         );
         let tr = crate::i18n::Translator::new("en");
         let catalogue = catalogue(&tr);
@@ -2613,6 +2734,7 @@ mod tests {
                 ("invoice", "is-partly-paid"),
                 ("invoice", "is-paid"),
                 ("invoice", "is-due"),
+                ("external-invoice", "is-updated"),
                 ("bookmark", "is-made"),
                 ("bookmark", "changes"),
                 ("bookmark", "is-deleted"),
@@ -2671,6 +2793,10 @@ mod tests {
                 ("letter", "tie-to-project"),
                 ("letter", "mark-done"),
                 ("contract", "make-from-payment"),
+                ("external-invoice", "tie-to-client"),
+                ("external-invoice", "tie-to-project"),
+                ("external-invoice", "tie-to-event"),
+                ("external-invoice", "fill-client-billing"),
                 ("bookmark", "give-category"),
                 ("bookmark", "file-in-folder"),
                 ("none", "tell"),

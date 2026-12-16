@@ -3808,6 +3808,21 @@ pub mod qobject {
         #[qinvokable]
         fn invoice_shown(self: &Sioul, number: &QString) -> QString;
 
+        /// An external invoice's card (an extension's, issued at a service), by
+        /// its address: what the service says, where it stands, its ties and
+        /// conflicts, your note (`invoices::external_shown`); {"error"} when it is gone.
+        #[qinvokable]
+        fn external_invoice_shown(self: &Sioul, address: &QString) -> QString;
+
+        /// An external invoice's PDF copied where your invoices go: {"pdf"} or {"error"}.
+        #[qinvokable]
+        fn external_invoice_file(self: &Sioul, address: &QString) -> QString;
+
+        /// An act on an external invoice's card, your own fields alone (JSON
+        /// {act, value}: `invoices::external_act`), with Undo; returns what went wrong.
+        #[qinvokable]
+        fn external_invoice_act(self: Pin<&mut Sioul>, address: &QString, act: &QString) -> QString;
+
         /// "Paid…" (on a credit note, "Paid back…"): JSON {day, means,
         /// amount}, with Undo; returns what went wrong.
         #[qinvokable]
@@ -11261,6 +11276,18 @@ impl qobject::Sioul {
 
     fn invoice_shown(&self, number: &QString) -> QString {
         QString::from(&crate::invoices::show(&number.to_string()))
+    }
+
+    fn external_invoice_shown(&self, address: &QString) -> QString {
+        QString::from(&crate::invoices::external_shown(&self.shared(), &address.to_string()))
+    }
+
+    fn external_invoice_file(&self, address: &QString) -> QString {
+        QString::from(&crate::invoices::external_file(&self.shared(), &address.to_string()))
+    }
+
+    fn external_invoice_act(self: Pin<&mut Self>, address: &QString, act: &QString) -> QString {
+        QString::from(&crate::invoices::external_act(&self.qt_thread(), &self.shared(), &address.to_string(), &act.to_string()))
     }
 
     fn pay_invoice(self: Pin<&mut Self>, number: &QString, paying: &QString) -> QString {

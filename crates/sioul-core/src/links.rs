@@ -110,7 +110,8 @@ pub fn kind_of(uri: &str) -> Kind {
             "paper" => Kind::Paper,
             "contract" => Kind::Contract,
             "letter" => Kind::Letter,
-            "invoice" => Kind::Invoice,
+            // An invoice issued at a service, an extension brought (`invoice::external`): an invoice too.
+            "invoice" | "external-invoice" => Kind::Invoice,
             "site" => Kind::Site,
             "movement" => Kind::Movement,
             "call" => Kind::Call,
@@ -1065,6 +1066,17 @@ impl World<'_> {
                 if let Some(person) = persons.get(&id) {
                     out.title = person.name.clone();
                     out.detail = person.relation.clone();
+                    out.found = true;
+                }
+            }
+            // An external invoice (an extension's, `invoice::external`): by where it comes from and
+            // its number, its key its address (the window opens it in Budgets ▸ Invoices).
+            Kind::Invoice if uri.starts_with(crate::invoice::external::ADDRESS) => {
+                out.key = uri.clone();
+                if let Some(record) = crate::invoice::external::find_address(&crate::invoice::folder(), &uri) {
+                    let source = crate::extensions::category(&record.extension);
+                    out.title = if record.number.is_empty() { source } else { format!("{source} {}", record.number) };
+                    out.detail = record.customer_name.clone();
                     out.found = true;
                 }
             }
