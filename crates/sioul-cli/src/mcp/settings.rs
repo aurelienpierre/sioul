@@ -683,7 +683,7 @@ pub(super) fn agenda_settings(s: &Session, args: &Args) -> Result<Answer, String
         }
         // The agenda's Show choices on this device (`agendaview`): every field through MCP (12 December 2026).
         let show = sioul_core::agendaview::read_in(&sioul_core::agendaview::path());
-        lines.push(format!("Show, on this device: {}.", show.iter().map(|(k, on)| format!("{k} {}", if *on { "on" } else { "off" })).collect::<Vec<_>>().join(", ")));
+        lines.push(format!("Show, on this computer: {}.", show.iter().map(|(k, on)| format!("{k} {}", if *on { "on" } else { "off" })).collect::<Vec<_>>().join(", ")));
         return Ok(Answer { text: lines.join("\n"), data: json!({ "agendas": out, "kept_from_agents": kept.len(), "show": show }) });
     }
     let field = args.needed("field")?;
