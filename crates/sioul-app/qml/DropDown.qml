@@ -46,8 +46,8 @@ T.Button {
     implicitHeight: Math.max(implicitBackgroundHeight + topInset + bottomInset,
                              implicitContentHeight + topPadding + bottomPadding)
 
-    padding: 6
-    leftPadding: 12
+    padding: 4
+    leftPadding: 10
     rightPadding: padding + arrows.width + spacing
     spacing: 6
     Accessible.role: Accessible.ComboBox
@@ -110,7 +110,8 @@ T.Button {
 
     background: Rectangle {
         implicitWidth: 140
-        implicitHeight: 40
+        // A field's height (StyleTextField.qml): the head's search and its drop-downs alike.
+        implicitHeight: 32
         color: control.down ? control.palette.mid : control.chosen ? control.theme.chosenTint : control.theme.field
         border.color: control.activeFocus ? control.theme.focusEdge : control.chosen ? control.theme.accent : control.enabled ? control.theme.edge : Color.blend(control.theme.edge, control.theme.background, 0.6)
         border.width: control.activeFocus || control.chosen ? 2 : 1
