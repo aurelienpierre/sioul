@@ -294,7 +294,7 @@ pub(crate) fn mailbox_pages(config: &Config, ask: &sioul_core::mailbox::Ask, hid
     let faces = crate::faces::faces(shared);
     for row in &mut page.rows {
         let asks = crate::faces::asks(&row.spam, row.trust_level, row.hostile, row.role);
-        row.face = crate::faces::row_picture(shared, &faces, &row.address, asks, &row.key, row.trust_level);
+        row.face = crate::faces::row_picture(shared, &faces, &row.address, asks, &row.key, row.trust_level, row.borrowed);
     }
     let hidden = hidden_parts(config, &ask);
     MailboxPages { texts: page_texts(&page, &ask, &shown, &hidden, &topic_dropped), indexing: page.indexing, made: started.elapsed(), topic_dropped }
@@ -882,12 +882,27 @@ pub(crate) fn views(shared: &Shared) -> MailViews {
         let trusted = config.mail_sources().into_iter().find(|s| s.account.as_deref() == Some(account.id.as_str())).map(|s| s.trusted_ids).unwrap_or_default();
         // Each row's topic, as the mailbox's rows say it: read once a look, when there are topics.
         let topics = (!config.topics.is_empty()).then(|| sioul_core::topics::rules::Lookup::load(&config));
-        let mut listed = view::folder(account, folder, cards, &trusted, &config.own_domains(), &sioul_core::words::Words::of(&config), open.rows, &open.query, tr(), sent, &flags, topics.as_ref());
+        // What the mailbox's rows read beside a message (usurped mail, a shielded address's hostile mail): once a look.
+        let now = sioul_core::zone::now();
+        let world = sioul_core::mailbox::World::load(&config, crate::hours::attention_at(&crate::hours::mode_at(&now), &now));
+        // Usurped mail shows in its folder opened directly, never with a verified shield
+        // (`World::usurped`, as the Porch and the mailbox judge it; your Sent folders read once, when asked).
+        let sent_ids: std::cell::OnceCell<BTreeSet<String>> = std::cell::OnceCell::new();
+        let usurped = |card: &Card| {
+            let card = Card { account: Some(account.id.clone()), ..card.clone() };
+            let wanted = card.path.as_deref().is_some_and(|p| maildir::flags_of(p).contains(maildir::NOT_JUNK)) || sioul_core::spam::labels::said_ham_in(&world.said, &card);
+            let sent = || {
+                sent_ids.get_or_init(|| {
+                    let root = account.maildir_path();
+                    folders.iter().filter(|f| f.role == Role::Sent).flat_map(|f| sioul_core::mailcache::folder(&account.id, &root, &f.local)).filter_map(|(_, line)| line.message_id.as_deref().map(sioul_core::mailindex::bare_id).filter(|id| !id.is_empty())).collect()
+                })
+            };
+            world.usurped(&card, &trusted, wanted, folder.role == Role::Forged, sent)
+        };
+        let mut listed = view::folder(account, folder, cards, &trusted, &config.own_domains(), &sioul_core::words::Words::of(&config), open.rows, &open.query, tr(), sent, &flags, topics.as_ref(), &usurped);
         // A shielded address's hostile mail, as the mailbox's rows say it: its words kept
         // to itself, its text never asked for (review S5).
         if account.shield && matches!(listed.role, Role::Inbox | Role::Other | Role::Archive | Role::All) {
-            let now = sioul_core::zone::now();
-            let world = sioul_core::mailbox::World::load(&config, crate::hours::attention_at(&crate::hours::mode_at(&now), &now));
             for item in listed.items.iter_mut().filter(|i| i.trust_level != "own") {
                 if let Some((who, subject)) = sioul_core::mailbox::hostile_row(&world, &account.id, Path::new(&item.key), tr()) {
                     (item.who, item.subject, item.address, item.hostile) = (who, subject, String::new(), true);
@@ -898,7 +913,7 @@ pub(crate) fn views(shared: &Shared) -> MailViews {
         let faces = crate::faces::faces(shared);
         for item in &mut listed.items {
             let asks = crate::faces::asks(&item.spam, item.trust_level, item.hostile, listed.role);
-            item.face = crate::faces::row_picture(shared, &faces, &item.address, asks, &item.key, item.trust_level);
+            item.face = crate::faces::row_picture(shared, &faces, &item.address, asks, &item.key, item.trust_level, item.borrowed);
         }
         // Sent and not delivered: the report tied to it (`view::undelivered`).
         view::mark_undelivered(&mut listed.items, &view::undelivered(&sioul_core::links::LocalLinks::load(&sioul_core::links::LocalLinks::default_path())));
@@ -1589,6 +1604,34 @@ fn brought_back(config: &Config, dealings: Arc<sioul_core::spam::vouched::Dealin
     files.iter().filter(|file| bringing.takes(account, file, &dealings)).cloned().collect()
 }
 
+/// Every folder of every address that syncs, by its key (`account/folder`),
+/// with its directory: what the passes made once on this device walk.
+fn synced_folders(config: &Config) -> Vec<(String, PathBuf)> {
+    let mut folders = Vec::new();
+    for account in config.accounts.iter().filter(|a| a.syncs()) {
+        let root = account.maildir_path();
+        for local in sioul_core::mailcache::folders(&root) {
+            folders.push((format!("{}/{local}", account.id), root.join(&local)));
+        }
+    }
+    folders
+}
+
+/// The index lines of files written again in place (`written`, each with its
+/// folder's key), forgotten: they are read again at the next look.
+fn forget_lines(written: &[(String, PathBuf)]) {
+    let mut by_folder: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    for (key, path) in written {
+        let unique = path.file_name().map(|n| maildir::unique_part(&n.to_string_lossy()).to_string()).unwrap_or_default();
+        by_folder.entry(key.clone()).or_default().push(unique);
+    }
+    for (key, uniques) in &by_folder {
+        if let Some((account, local)) = key.split_once('/') {
+            sioul_core::mailcache::forget(account, local, uniques);
+        }
+    }
+}
+
 /// Mail stored before Sioul knew your provider's subject tags (part 2 of 4
 /// November 2026), checked again once on this device, in the background
 /// (`verify::recheck_tagged_once`): every folder of every address that
@@ -1598,29 +1641,25 @@ fn brought_back(config: &Config, dealings: Arc<sioul_core::spam::vouched::Dealin
 /// back as on arrival (`bring_back`). How many were written again.
 pub(crate) fn recheck_tagged(qt: &QtThread, shared: &Arc<Shared>, config: &Config) -> usize {
     let accounts: Vec<&Account> = config.accounts.iter().filter(|a| a.syncs()).collect();
-    let mut folders = Vec::new();
-    for account in &accounts {
-        let root = account.maildir_path();
-        for local in sioul_core::mailcache::folders(&root) {
-            folders.push((format!("{}/{local}", account.id), root.join(&local)));
-        }
-    }
-    let written = sioul_sync::verify::recheck_tagged_once(&folders);
+    let written = sioul_sync::verify::recheck_tagged_once(&synced_folders(config));
     // Each folder's index forgets them: their lines are read again, Subjects restored.
-    let mut by_folder: BTreeMap<String, Vec<String>> = BTreeMap::new();
-    for (key, path) in &written {
-        let unique = path.file_name().map(|n| maildir::unique_part(&n.to_string_lossy()).to_string()).unwrap_or_default();
-        by_folder.entry(key.clone()).or_default().push(unique);
-    }
-    for (key, uniques) in &by_folder {
-        if let Some((account, local)) = key.split_once('/') {
-            sioul_core::mailcache::forget(account, local, uniques);
-        }
-    }
+    forget_lines(&written);
     for account in accounts {
         let files: Vec<PathBuf> = written.iter().filter(|(key, _)| key.split_once('/').is_some_and(|(id, _)| id == account.id)).map(|(_, path)| path.clone()).collect();
         bring_back(qt, shared, account, &files);
     }
+    written.len()
+}
+
+/// Stamps an earlier Sioul wrote long after the message arrived, softened
+/// once on this device (`verify::soften_late_once`, the owner's rule of 16
+/// December 2026): their failures said something of today's keys and
+/// servers, not of the message, and turned old mail into forgeries. Every
+/// folder of every address that syncs; the index lines of the files written
+/// again forgotten. No DNS asked. How many were written again.
+pub(crate) fn soften_late(config: &Config) -> usize {
+    let written = sioul_sync::verify::soften_late_once(&synced_folders(config));
+    forget_lines(&written);
     written.len()
 }
 
@@ -3223,6 +3262,7 @@ mod tests {
             member: false,
             face: String::new(),
             undelivered: String::new(),
+            borrowed: false,
         };
         let marks = vec![Mark { account: "work".into(), letter: "N".into(), tint: 0, title: "noa@work.example.org".into() }, Mark { account: "home".into(), letter: "H".into(), tint: 1, title: "noa@home.example.org".into() }];
         let (ask, shown) = (sioul_core::mailbox::Ask::default(), sioul_core::areafilter::Shown { work: true, admin: false, leisure: false, label: "Work".into(), own: false, device: String::new() });
@@ -3732,7 +3772,7 @@ mod tests {
         let words = sioul_core::words::current();
         let trusted = vec!["mx.example.org".to_string()];
         let hidden: BTreeSet<PathBuf> = [root.join("cur").join(format!("1777000004.U7-4.sioul{}2,FS", maildir::INFO))].into();
-        let list = |folder: &Folder, (cards, sent): (Vec<Card>, Option<Vec<Card>>)| json(&view::folder(&account, folder, cards, &trusted, &[], &words, usize::MAX, "", tr(), sent, &Default::default(), None));
+        let list = |folder: &Folder, (cards, sent): (Vec<Card>, Option<Vec<Card>>)| json(&view::folder(&account, folder, cards, &trusted, &[], &words, usize::MAX, "", tr(), sent, &Default::default(), None, &|_| None));
         for _ in 0..2 {
             // Made, then read from the index.
             for (folder, threads) in [(&folders[0], false), (&folders[0], true), (&folders[1], false), (&folders[1], true), (&folders[2], false), (&folders[2], true)] {
@@ -3966,7 +4006,7 @@ mod tests {
         let account = &config.accounts[0];
         let at = std::time::Instant::now();
         let (cards, sent) = folder_cards(account, &folders, &folders[0], &none, false);
-        let shown = view::folder(account, &folders[0], cards, &[], &[], &sioul_core::words::Words::of(&config), view::FOLDER_PAGE, "", tr(), sent, &Default::default(), None);
+        let shown = view::folder(account, &folders[0], cards, &[], &[], &sioul_core::words::Words::of(&config), view::FOLDER_PAGE, "", tr(), sent, &Default::default(), None, &|_| None);
         let text = json(&shown);
         println!("measure: Mail's first inbox, as a folder shows it: {:.0} ms, {} rows, {} KB of JSON", at.elapsed().as_secs_f64() * 1000.0, shown.items.len(), text.len() / 1000);
         if std::env::var_os("SIOUL_MEASURE_MAILBOX").is_none() {
