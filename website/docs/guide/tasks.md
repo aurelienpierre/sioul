@@ -451,6 +451,7 @@ Some things must be done before a time, however the day goes: before leaving hom
 
 Watering the plants, the bins, the laundry: a task that comes back is one task with many turns. Ticked done, it comes back at its next turn, open again.
 
+- **When you want: a template.** Piano, ironing, the laundry: a task you do now and then, never on a schedule. In the editor of its date, choose **when I want** as its unit. It rests out of your plan and your lists; in the new-task line, type the beginning of its title and Enter calls it for today (with nothing typed, the line offers the five you do most). Done, it rests again. Its card says how long it usually takes and the last time: "35 min usually, last time Saturday".
 - **How often, and from when.** In the editor of its date, **Comes back** takes a number and a unit: every day, every 14 days, every 2 weeks, every month, every year; 0, it does not come back. Beside it, **Counted** says from when: **On fixed dates** (the bins on Tuesdays, the rent on the 5th) or **Since the last time** (the sheets, the sourdough: done two days late, the next turn comes 14 days after that). The pill of the date says it in words: "Every 14 days, since the last time".
 
 - **On its day of the month.** A task asked for the 31st comes on the 28th in February, and on the 31st again in March: each turn is counted from the day the series began, never from the turn before. A task on 29 February comes on the 28th, and on the 29th again in a leap year. Change its dates or how it comes back, and the series starts again from the day you give.

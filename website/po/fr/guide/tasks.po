@@ -1546,6 +1546,11 @@ msgstr "Une tâche qui revient"
 msgid "Watering the plants, the bins, the laundry: a task that comes back is one task with many turns. Ticked done, it comes back at its next turn, open again."
 msgstr "Arroser les plantes, sortir les poubelles, faire la lessive : une tâche qui revient est une seule tâche, avec beaucoup de tours. Cochée faite, elle revient à son tour suivant, de nouveau ouverte."
 
+#. item
+#: docs/guide/tasks.md:454
+msgid "**When you want: a template.** Piano, ironing, the laundry: a task you do now and then, never on a schedule. In the editor of its date, choose **when I want** as its unit. It rests out of your plan and your lists; in the new-task line, type the beginning of its title and Enter calls it for today (with nothing typed, the line offers the five you do most). Done, it rests again. Its card says how long it usually takes and the last time: \"35 min usually, last time Saturday\"."
+msgstr "**Quand vous voulez : un modèle.** Le piano, le repassage, la lessive : une tâche que vous faites de temps en temps, jamais à date fixe. Dans l’éditeur de sa date, choisissez **quand je veux** comme unité. Elle reste hors de votre plan et de vos listes ; dans la ligne de nouvelle tâche, tapez le début de son titre et Entrée l’appelle pour aujourd’hui (sans rien taper, la ligne propose les cinq que vous faites le plus). Faite, elle se repose de nouveau. Sa fiche dit combien de temps elle prend d’habitude et la dernière fois : « 35 min d’habitude, la dernière fois samedi »."
+
 #. paragraph
 #: docs/guide/tasks.md:450
 msgid "**How often, and from when.** In the editor of its date, **Comes back** takes a number and a unit: every day, every 14 days, every 2 weeks, every month, every year; 0, it does not come back. Beside it, **Counted** says from when: **On fixed dates** (the bins on Tuesdays, the rent on the 5th) or **Since the last time** (the sheets, the sourdough: done two days late, the next turn comes 14 days after that). The pill of the date says it in words: \"Every 14 days, since the last time\"."

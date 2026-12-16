@@ -1590,6 +1590,11 @@ pub mod qobject {
         #[qinvokable]
         fn set_task_turn(self: Pin<&mut Sioul>, uid: &QString, what: &QString, value: &QString);
 
+        /// The templates the new-task line offers for what is typed, or the five used
+        /// most when nothing is (TODO 15z): [{uid, title}], as JSON; no file read.
+        #[qinvokable]
+        fn templates(self: &Sioul, typed: &QString) -> QString;
+
         /// Saves the task form (JSON); an empty UID makes a new task in `list`.
         /// Returns {"uid": …} or {"error": …}.
         #[qinvokable]
@@ -4474,6 +4479,9 @@ pub struct SioulRust {
 /// What the background threads and the window share.
 #[derive(Default)]
 pub(crate) struct Shared {
+    /// How many turns each template had, by UID (`work::template_uses`), kept by the
+    /// plan's job for the new-task line's offers (TODO 15z).
+    pub(crate) template_uses: Mutex<BTreeMap<String, usize>>,
     /// Settings ▸ Extensions' choices of a calendar, an address book or a
     /// task list, made off the window's thread one after the other
     /// (`extensions::Choices`).
@@ -8877,6 +8885,10 @@ impl qobject::Sioul {
             return QString::from(&line);
         }
         QString::default()
+    }
+
+    fn templates(&self, typed: &QString) -> QString {
+        QString::from(&work::templates_offered(&self.shared(), &typed.to_string()))
     }
 
     fn set_task_turn(self: Pin<&mut Self>, uid: &QString, what: &QString, value: &QString) {

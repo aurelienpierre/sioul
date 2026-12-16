@@ -14780,6 +14780,15 @@ task-spent-said = { $n ->
        *[other] { $time } passées
     }
 task-spent-today = { $time } aujourd’hui
+task-template-usual-last = { $time } d’habitude, la dernière fois { $day }
+task-template-usual = { $time } d’habitude
+task-template-last = la dernière fois { $day }
+task-template-today = aujourd’hui
+task-template-yesterday = hier
+repeat-when-wanted = Quand je veux
+task-repeat-unit-when-wanted = quand je veux
+task-line-template = Modèle : { $title }
+task-template-called = { $title } : appelée pour aujourd’hui.
 task-back = Tâches
 task-new-back = Nouvelle tâche
 task-timer-running = En cours · { $time }

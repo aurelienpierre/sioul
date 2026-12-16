@@ -1574,6 +1574,9 @@ fn short_minutes(cx: &Context, minutes: u32) -> String {
 /// alone (TODO 15k: the sum of every turn says nothing of this one); ""
 /// when nothing was spent. Longer than planned reads the same: no remark.
 pub fn spent_said(cx: &Context, task: &Task, steps: &[&Task], sessions: &[crate::timelog::Session]) -> String {
+    if task.template() {
+        return template_said(cx, task, steps, sessions);
+    }
     let (zone, _) = moment(cx);
     let comes_back = !task.repeat.is_empty();
     let on_today = |start: i64| Timestamp::from_second(start).is_ok_and(|t| t.to_zoned(zone.clone()).date() == cx.today);
@@ -1585,6 +1588,43 @@ pub fn spent_said(cx: &Context, task: &Task, steps: &[&Task], sessions: &[crate:
     let mut args = cx.tr.counted(minutes as usize);
     args.set("time", short_minutes(cx, minutes));
     cx.tr.text(if comes_back { "task-spent-today" } else { "task-spent-said" }, Some(&args))
+}
+
+/// A template's line after its title (TODO 15z, task-templates design part 2):
+/// its usual length, from its own turns (the median of the minutes of each day
+/// it was done, the last ten), and the last time it was done: « 35 min
+/// d'habitude, la dernière fois samedi ». No streak, no count, no goal; ""
+/// when it was never done.
+fn template_said(cx: &Context, task: &Task, steps: &[&Task], sessions: &[crate::timelog::Session]) -> String {
+    let (zone, _) = moment(cx);
+    let ours = |uid: &str| uid == task.uid || steps.iter().any(|s| s.uid == uid);
+    let mut by_day: BTreeMap<Date, u32> = BTreeMap::new();
+    for session in sessions.iter().filter(|s| ours(&s.task)) {
+        if let Ok(at) = Timestamp::from_second(session.start) {
+            *by_day.entry(at.to_zoned(zone.clone()).date()).or_insert(0) += session.minutes;
+        }
+    }
+    let mut last: Vec<u32> = by_day.values().rev().take(10).copied().collect();
+    last.sort_unstable();
+    let usual = last.get(last.len() / 2).copied().filter(|m| *m > 0);
+    let last_day = task.turn.and_then(|t| t.day.or_else(|| Timestamp::from_second(t.at).ok().map(|at| at.to_zoned(zone.clone()).date()))).or_else(|| by_day.keys().next_back().copied());
+    let day = last_day.map(|d| relative_day(cx, d));
+    match (usual, day) {
+        (Some(minutes), Some(day)) => cx.say("task-template-usual-last", &[("time", short_minutes(cx, minutes)), ("day", day)]),
+        (Some(minutes), None) => cx.say("task-template-usual", &[("time", short_minutes(cx, minutes))]),
+        (None, Some(day)) => cx.say("task-template-last", &[("day", day)]),
+        (None, None) => String::new(),
+    }
+}
+
+/// "today", "yesterday", "Saturday" within a week, else "Saturday 5 December".
+fn relative_day(cx: &Context, day: Date) -> String {
+    match days_between(day, cx.today) {
+        0 => cx.tr.text("task-template-today", None),
+        1 => cx.tr.text("task-template-yesterday", None),
+        2..=6 => cx.tr.text(&format!("weekday-{}", day.weekday().to_monday_one_offset()), None),
+        _ => cx.tr.day(day),
+    }
 }
 
 pub fn detail(cx: &Context, task: &Task, sessions: &[crate::timelog::Session], related: &[Related]) -> DetailView {
@@ -2149,6 +2189,26 @@ mod tests {
         let uids = |query: &str| list(&cx, "list", false, query, Fold::Open).groups.iter().flat_map(|g| g.rows.iter().map(|r| r.uid.clone())).collect::<Vec<_>>();
         assert_eq!(uids(""), ["mail"]);
         assert_eq!(uids("piano"), ["piano"]);
+    }
+
+    /// A template's line after its title (TODO 15z): its usual length from its
+    /// turns and the last time; nothing when never done.
+    #[test]
+    fn a_template_says_its_usual_length_and_its_last_time() {
+        use crate::timelog::Session;
+        let today: Date = "2026-12-16".parse().unwrap();
+        let at = |day: &str| jiff::civil::date(day[..4].parse().unwrap(), day[5..7].parse().unwrap(), day[8..10].parse().unwrap()).at(18, 0, 0, 0).to_zoned(crate::zone::current()).unwrap().timestamp().as_second();
+        let session = |day: &str, minutes: u32| Session { task: "piano".into(), start: at(day), minutes, ..Session::default() };
+        let turn = crate::tasks::Turn { how: crate::tasks::TurnEnd::Done, at: at("2026-12-12"), day: Some("2026-12-12".parse().unwrap()) };
+        let piano = Task { rhythm: crate::tasks::Rhythm::WhenWanted, turn: Some(turn), ..task("piano", "Piano") };
+        let tasks = vec![piano.clone()];
+        let plan = plan(&tasks, today, &Settings::default(), &BTreeMap::new(), &BTreeSet::new());
+        let tr = Translator::new("en");
+        let cx = Context { filter: &Filter::default(), offices: Offices::always(), tasks: &tasks, plan: &plan, today, tr: &tr, projects: &[], spent: &BTreeMap::new(), stopped: &BTreeMap::new(), outings: &BTreeMap::new() };
+        let sessions = vec![session("2026-12-01", 30), session("2026-12-05", 40), session("2026-12-05", 5), session("2026-12-12", 35)];
+        assert_eq!(spent_said(&cx, &piano, &[], &sessions), "35 min usually, last time Saturday");
+        let never = Task { turn: None, ..piano.clone() };
+        assert_eq!(spent_said(&cx, &never, &[], &[]), "");
     }
 
     /// The card's two pills read today (TODO 15g): a task that comes back
