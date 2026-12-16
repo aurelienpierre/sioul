@@ -1752,6 +1752,45 @@ Item {
             verify(!tight.visible)
         }
 
+        // How it comes back (TODO 15y): a number and a unit in the date's editor, in place of
+        // its list of four; how the next turn is counted beside it, for a task that comes back;
+        // 0, it does not come back. The date's pill says it in words.
+        function test_the_repeat_is_a_number_a_unit_and_a_rhythm() {
+            const host = makeHost()
+            host.show({ kind: "step", owner: "t1" })
+            wait(50)
+            const panel = host.taskPanel
+            const editor = panel.menu("when")
+            editor.ask(root.find(panel, "taskWhen"))
+            wait(20)
+            const every = root.find(editor.contentItem, "taskRepeatEvery")
+            const unit = root.find(editor.contentItem, "taskRepeatUnit")
+            const rhythm = root.find(editor.contentItem, "taskRhythm")
+            verify(every !== null && unit !== null && rhythm !== null)
+            compare(every.value, 0, "does not come back")
+            verify(!rhythm.visible, "no rhythm for a task done once")
+            mock.calls = []
+            every.value = 14
+            every.valueModified()
+            const saved = () => mock.calls.filter(c => c.what === "saveTask").map(c => c.edit)
+            compare(saved().map(e => e.repeat + " " + e.every).pop(), "daily 14", JSON.stringify(mock.calls))
+            tryVerify(() => rhythm.visible, 2000, "comes back: its rhythm offered")
+            mock.calls = []
+            rhythm.currentIndex = 1
+            rhythm.activated(1)
+            compare(saved().pop().rhythm, "since-done")
+            compare(root.find(panel, "taskWhen").word, "repeat-since-done", "said in words on its pill")
+            mock.calls = []
+            unit.currentIndex = 1
+            unit.activated(1)
+            compare(saved().pop().repeat, "weekly")
+            mock.calls = []
+            every.value = 0
+            every.valueModified()
+            compare(saved().pop().repeat, "", "0: it no longer comes back")
+            editor.close()
+        }
+
         // Not negotiable (docs/tasks.md, "Not negotiable"): said in the editor of its date (the
         // light cards), never a switch on every card; off unless said; toggled, saved; its line
         // says what it holds, or, set on a task without a date asked, that it needs one; a list

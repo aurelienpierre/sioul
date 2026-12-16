@@ -690,6 +690,29 @@ Panel {
         panel.detail = Object.assign({}, panel.detail, { long_now: word === "long" })
     }
 
+    // The repeat's units, as its editor lists them (TODO 15y).
+    readonly property var repeatUnits: ["daily", "weekly", "monthly", "yearly"]
+
+    // Comes back every `every` of the unit at `unit` (`repeatUnits`); 0, it does not come back.
+    function setRepeat(every, unit) {
+        if (every <= 0) {
+            panel.change("repeat", "")
+            return
+        }
+        const repeat = panel.repeatUnits[Math.max(0, unit)]
+        if (!panel.edit || panel.edit.repeat !== repeat)
+            panel.change("repeat", repeat)
+        if (!panel.edit || panel.edit.every !== every)
+            panel.change("every", every)
+    }
+
+    // How it comes back, in words: « Tous les 14 jours », « Toutes les semaines, depuis la dernière fois ».
+    function repeatWords(edit) {
+        const every = Math.max(1, edit.every || 1)
+        const words = panel.sioul.textCounted("repeat-every-" + edit.repeat, every)
+        return edit.rhythm === "since-done" ? panel.sioul.textArgs("repeat-since-done", JSON.stringify({ repeat: words })) : words
+    }
+
     // Whether it has two versions: a short length and a longer one.
     function twoLengths() {
         return panel.edit !== null && panel.edit.estimate > 0 && panel.edit.estimate_long > panel.edit.estimate
@@ -1607,7 +1630,7 @@ Panel {
                             objectName: "taskWhen"
                             readonly property var e: panel.edit
                             enabled: panel.canEdit
-                            word: !whenPill.e ? "" : (whenPill.e.repeat || "") !== "" ? panel.sioul.text("repeat-" + whenPill.e.repeat) : (whenPill.e.due || "") !== "" ? panel.sioul.textWith("task-pill-due", "date", panel.dayWords(whenPill.e.due)) : (whenPill.e.start || "") !== "" ? panel.dayWords(whenPill.e.start) : panel.sioul.text("task-pill-when-empty")
+                            word: !whenPill.e ? "" : (whenPill.e.repeat || "") !== "" ? panel.repeatWords(whenPill.e) : (whenPill.e.due || "") !== "" ? panel.sioul.textWith("task-pill-due", "date", panel.dayWords(whenPill.e.due)) : (whenPill.e.start || "") !== "" ? panel.dayWords(whenPill.e.start) : panel.sioul.text("task-pill-when-empty")
                             faint: !whenPill.e || ((whenPill.e.repeat || "") === "" && (whenPill.e.due || "") === "" && (whenPill.e.start || "") === "")
                             Accessible.name: panel.sioul.textWith("task-pill-when", "when", whenPill.word)
                             chosen: whenEditor.item !== null && whenEditor.item.visible
@@ -3648,17 +3671,63 @@ Panel {
                         wrapMode: Text.Wrap
                         opacity: panel.keeps("repeat") ? 1 : 0.45
                     }
-                    PlainComboBox {
-                        readonly property var choices: ["", "daily", "weekly", "monthly", "yearly"]
-
-                        objectName: "taskRepeat"
+                    // A number and a unit (TODO 15y, task-templates/design.md part 1): every 14 days,
+                    // every 2 weeks; 0, it does not come back.
+                    RowLayout {
                         Layout.fillWidth: true
+                        spacing: 6
                         enabled: panel.canEdit && panel.keeps("repeat")
                         opacity: panel.keeps("repeat") ? 1 : 0.45
-                        model: choices.map(c => panel.sioul.text("repeat-" + (c === "" ? "none" : c)))
-                        currentIndex: panel.edit ? Math.max(0, choices.indexOf(panel.edit.repeat || "")) : 0
-                        Accessible.name: panel.sioul.text("task-field-repeat")
-                        onActivated: index => panel.change("repeat", choices[index])
+
+                        SpinBox {
+                            id: repeatEvery
+
+                            objectName: "taskRepeatEvery"
+                            from: 0
+                            to: 999
+                            editable: true
+                            value: panel.repeats ? Math.max(1, panel.edit.every || 1) : 0
+                            Accessible.name: panel.sioul.text("task-repeat-every")
+                            onValueModified: {
+                                panel.setRepeat(repeatEvery.value, repeatUnit.currentIndex)
+                                repeatEvery.value = Qt.binding(() => panel.repeats ? Math.max(1, panel.edit.every || 1) : 0)
+                            }
+                        }
+                        PlainComboBox {
+                            id: repeatUnit
+
+                            objectName: "taskRepeatUnit"
+                            Layout.fillWidth: true
+                            model: [panel.sioul.textCounted("task-waits-gap-days", repeatEvery.value), panel.sioul.textCounted("task-waits-gap-weeks", repeatEvery.value), panel.sioul.textCounted("task-waits-gap-months", repeatEvery.value), panel.sioul.textCounted("task-repeat-unit-years", repeatEvery.value)]
+                            currentIndex: panel.edit ? Math.max(0, panel.repeatUnits.indexOf(panel.edit.repeat || "")) : 0
+                            Accessible.name: panel.sioul.text("task-field-repeat")
+                            onActivated: index => {
+                                panel.setRepeat(Math.max(1, repeatEvery.value), index)
+                                repeatUnit.currentIndex = Qt.binding(() => panel.edit ? Math.max(0, panel.repeatUnits.indexOf(panel.edit.repeat || "")) : 0)
+                            }
+                        }
+                    }
+                    // How its next turn is counted: on fixed dates, or from the day the last turn was done.
+                    Label {
+                        visible: panel.repeats
+                        text: panel.sioul.text("task-rhythm")
+                        color: panel.theme.muted
+                        Layout.maximumWidth: 120
+                        wrapMode: Text.Wrap
+                        opacity: panel.keeps("rhythm") ? 1 : 0.45
+                    }
+                    PlainComboBox {
+                        readonly property var choices: ["fixed", "since-done"]
+
+                        objectName: "taskRhythm"
+                        visible: panel.repeats
+                        Layout.fillWidth: true
+                        enabled: panel.canEdit && panel.keeps("rhythm")
+                        opacity: panel.keeps("rhythm") ? 1 : 0.45
+                        model: [panel.sioul.text("task-rhythm-fixed"), panel.sioul.text("task-rhythm-since-done")]
+                        currentIndex: panel.edit && panel.edit.rhythm === "since-done" ? 1 : 0
+                        Accessible.name: panel.sioul.text("task-rhythm")
+                        onActivated: index => panel.change("rhythm", choices[index])
                     }
                     // On a tight day (TODO 15g, `X-SIOUL-TIGHT`), for a task that comes back: its turn
                     // waits for a day with room (unsaid, as before), or it is skipped.

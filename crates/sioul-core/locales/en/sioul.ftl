@@ -1462,6 +1462,31 @@ repeat-daily = Every day
 repeat-weekly = Every week
 repeat-monthly = Every month
 repeat-yearly = Every year
+repeat-every-daily = { $n ->
+    [one] Every day
+   *[other] Every { $count } days
+}
+repeat-every-weekly = { $n ->
+    [one] Every week
+   *[other] Every { $count } weeks
+}
+repeat-every-monthly = { $n ->
+    [one] Every month
+   *[other] Every { $count } months
+}
+repeat-every-yearly = { $n ->
+    [one] Every year
+   *[other] Every { $count } years
+}
+repeat-since-done = { $repeat }, since the last time
+task-repeat-unit-years = { $n ->
+    [one] year
+   *[other] years
+}
+task-repeat-every = Comes back every (0: never)
+task-rhythm = Counted
+task-rhythm-fixed = On fixed dates
+task-rhythm-since-done = Since the last time
 # A series that ends, and pauses (18 November 2026, docs/client.md).
 event-repeat-ends = Ends
 event-repeat-ends-never = Never
