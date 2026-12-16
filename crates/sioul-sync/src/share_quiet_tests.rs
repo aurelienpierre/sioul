@@ -2119,6 +2119,53 @@ fn the_notes_folder_is_listed_only_where_it_changed() {
     let _ = std::fs::remove_dir_all(&base);
 }
 
+/// A note written in place while the window's watch runs goes at the next
+/// exchange, without waiting for the whole listing: the watch tells the
+/// folder (`told_folders`), which is listed again; a folder no watch told
+/// stays as listed (16 December 2026).
+#[cfg(unix)]
+#[test]
+fn a_note_written_in_place_goes_once_its_folder_is_told() {
+    let base = scratch("told-notes");
+    let folder = base.join("Sioul");
+    let key = quick_key(&folder, "four words make a passphrase").unwrap();
+    let (desk, phone) = (Computer::new(&base, "desk"), Computer::new(&base, "phone"));
+    let (notes, phone_notes) = (base.join("desk-notes"), base.join("phone-notes"));
+    let admin = notes.join("admin");
+    std::fs::create_dir_all(&admin).unwrap();
+    std::fs::create_dir_all(&phone_notes).unwrap();
+    for (path, text) in [(notes.join("plan.md"), "the plan\n"), (admin.join("lease.md"), "the lease\n")] {
+        std::fs::write(&path, text).unwrap();
+        a_minute_back(&[&path]);
+    }
+    a_minute_back(&[&notes, &admin]);
+    RELIST.with(|r| r.set(10 * MINUTE));
+    let mut now = NOW;
+    let mut turn = |c: &Computer, notes: &Path| {
+        now += MINUTE;
+        std::thread::sleep(std::time::Duration::from_millis(2));
+        let config = Config { notes_root: Some(notes.display().to_string()), ..Config::default() };
+        let stores = stores_of(&config, &c.roots, &|part| part == "notes" || shared_by_default(part, &config));
+        exchange(&Sharing { folder: &folder, computer: &c.id, key: &key, memory: &c.memory, files: true, hurry: None }, &stores, now).unwrap()
+    };
+    turn(&desk, &notes);
+    turn(&phone, &phone_notes);
+    turn(&desk, &notes);
+    asked();
+    // Written in place: no folder's time changes. Untold, it waits.
+    std::fs::write(admin.join("lease.md"), "the lease, signed\n").unwrap();
+    turn(&desk, &notes);
+    assert_eq!(asked(), 0, "taken as last read");
+    // The watch tells admin/: listed again, it goes now; the notes' root stays as listed.
+    told_folders(std::slice::from_ref(&admin));
+    turn(&desk, &notes);
+    assert_eq!(asked(), 1, "admin/'s one note, nothing of the others");
+    turn(&phone, &phone_notes);
+    assert_eq!(std::fs::read_to_string(phone_notes.join("admin/lease.md")).unwrap(), "the lease, signed\n");
+    RELIST.with(|r| r.set(0));
+    let _ = std::fs::remove_dir_all(&base);
+}
+
 /// A note whose size and time say it is as last read is read through again
 /// all the same when its inode's change time moved (rewritten in place, its
 /// time set back) or it is another file (put in its place by a rename, at the

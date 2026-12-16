@@ -1739,6 +1739,21 @@ struct ListedDir {
     dirs: Vec<String>,
 }
 
+/// Folders of notes or papers a watch was told of (the window's, inotify on
+/// Linux and Android: `changes::watch`): listed again at the next look of
+/// the exchange, whatever their own time says, so that a note written in
+/// place by another program goes then, not at the next whole listing
+/// (`RELIST_MS`). What a watch misses is caught at that listing, as before.
+pub fn told_folders(dirs: &[PathBuf]) {
+    if let Ok(mut all) = LISTED.lock() {
+        for listed in all.values_mut() {
+            for dir in dirs {
+                listed.dirs.remove(dir);
+            }
+        }
+    }
+}
+
 /// How often the folders of notes and papers are listed whole all the same
 /// (`Listed`), milliseconds.
 fn relist_ms() -> i64 {

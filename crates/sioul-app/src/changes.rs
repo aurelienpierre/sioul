@@ -1049,6 +1049,13 @@ pub(crate) fn watch(qt: &QtThread, shared: &Arc<Shared>) {
                 let mut heard = told.take_told();
                 // Folders made below, watched now: listed again, what was written before their watch found.
                 heard.folders.extend(std::mem::take(&mut disk.fresh));
+                // The notes' folders told of a change: the exchange lists them again at its next
+                // look, a note written in place by another program included, without waiting for
+                // its whole listing (`share::told_folders`).
+                let notes_told: Vec<std::path::PathBuf> = disk.folders.iter().filter(|(dir, seen)| seen.kind == Kind::Notes && (heard.all || heard.folders.contains(*dir))).map(|(dir, _)| dir.clone()).collect();
+                if !notes_told.is_empty() {
+                    sioul_sync::share::told_folders(&notes_told);
+                }
                 // Shown again: what changed while away, every folder looked at.
                 disk.told(&heard.folders, heard.all || std::mem::take(&mut away), woke);
             }
