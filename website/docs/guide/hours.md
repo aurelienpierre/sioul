@@ -68,7 +68,7 @@ Leisure set as hours by an earlier Sioul (its "free time") is left in your setti
 | Sleep | nothing notifies but doses, the codes you asked for and your Always through people; leisure, if you open Sioul | everything else |
 | No working or admin hours set at all | everything, as before any were set (meals and sleep keep their time) | nothing |
 
-The status line (the window's title bar on a computer, the line at the bottom on a phone) says what now is, and until when: "Admin time until 19:00: offices, bills, letters.", "Meal until 13:00.", "Leisure until 22:00: what you enjoy.", "Winding down: nothing disturbs until 07:00."
+The status line (the window's title bar on a computer, the line at the bottom on a phone) says what now is for and until when, in a few words, with the meal, nap or night that follows where this time ends: "Admin until 19:00", "Work until 12:30, then lunch", "Leisure until 22:00, then the night", "Night until 07:00". It is the door to the card **Now** ([What you say about now](pauses.md#what-you-say-about-now)).
 
 ## What follows the time
 
@@ -156,11 +156,11 @@ Quiet time is whenever it is not work's time: leisure (the evening, days without
 - Projects and Time show the projects for what the hours bring, everything one tick away ([Projects](projects.md#in-quiet-time));
 - Tasks ▸ Now shows only what fits now, and the Agenda's What comes only the plan's steps for now; their other tabs show everything.
 
-One sentence in the status line says until when: "Work comes back tomorrow at 09:00."
+The status line says until when: "Leisure until tomorrow at 09:00".
 
 **Closing is offered, never pressed.** Once your last hours of the day are over, the status line offers **Work done for today** ([Tasks](tasks.md#the-end-of-the-day)); in the evening, **Day done, before sleep** ([Health](health.md#before-sleep)). On a small screen, the offer takes the place of the sentence while it stands. Nothing during sleep.
 
-**The way back is never suggested.** It is there if you need it: the sentence in the status line opens a menu, with **Work half an hour more**, an hour, two hours, four hours; **Back to the usual hours**; or, the day you closed it, **Back to today's plan**. During a meal or sleep, the sentence opens no menu: they come first. **Work now**, beside it, is the one press that works at any time but sleep ([below](#work-now)).
+**The way back is never suggested.** It is there if you need it, in the first row of the card **Now**, behind the status line's door: **Back to the usual hours** after **I'm working**, or, the day you closed it, **Back to today's plan**. **I'm working**, in the same card, works at any time but sleep, **Too much** and a meal you started ([below](#work-now)).
 
 ## Sleep
 
@@ -175,9 +175,9 @@ From winding down to waking, and during a nap, nothing disturbs:
 
 Without a night set in Settings ▸ Hours, nights are leisure and nothing keeps notifications away: the Porch asks for it in a card, **Set my night** or **Leave as is**.
 
-## Work now, Reachable, and work until tonight {#work-now}
+## I'm working, Reachable, and work until tonight {#work-now}
 
-**Work now** is one press, always at hand, on a computer and on a phone: in the status line, during a meal, Free time, leisure or your admin's hours, and on Tasks ▸ Now. Work's tasks show at once, as in your working hours, over the meal or Free time. It ends by itself when the time you pressed it in ends (the meal's end, Free time's, the evening's when the night or the next meal begins), at midnight at the latest, or sooner with **Back to the usual hours** in the status line's menu. Pressed in Free time, it ends Free time first, as coming back does; pressing Free time, a pause or **Work done for today** ends it. Your hours are never changed. Sleep comes first: it is not offered while you sleep, nor during a pause. It travels to your other devices like the rest of the moment; an older Sioul reads it as work too, after meals and Free time.
+**I'm working** is one row of the card **Now**, behind the status line's door, on a computer and on a phone, whenever work rests: a usual meal, Free time, leisure, your admin's hours, a day you closed. Its lengths are choices, each with its end said before you press it: **until 22:00** (the end of the time you are in), **an hour**, **two hours**, **until tonight**. Work's tasks show at once, as in your working hours. Until the end of this time, it goes over a usual meal and a time for you; an hour, two or until tonight stop at them, which show, and come back after them. Midnight is the latest end; **Back to the usual hours**, in the card's first row, ends it sooner. What you say last replaces what you said before: it ends Free time, as coming back does, and opens a day you closed; Free time, **Too much** or **Work done for today** ends it. While you eat a meal you started, it is not offered: **I've finished** first. Your hours are never changed. Sleep comes first. It travels to your other devices like the rest of the moment; an older Sioul reads it as work too, after meals and Free time.
 
 Reaching you is apart from it:
 
@@ -186,8 +186,8 @@ Reaching you is apart from it:
   <figcaption>Reachable for a while: the button says until when.</figcaption>
 </figure>
 
-- **To see and hear everything for a while**, choose **Reachable** in the card What reaches you now, behind the status line's button ([What reaches you](notifications.md#reachable)), or in that button's menu (a right click, or a long press): for half an hour, an hour or two hours, until the hours you are in end, until tonight, or until you turn it off; whichever you choose, at the latest at the night's start (pressed at night, until you wake), and the menu says so when a length meets it. While it lasts, on each of your devices that has this version of Sioul, everyone not blocked who writes and the people you know who call reach you at once (a conversation you set to never stays held); the Porch opens with every lane and address, tells new mail and looks for mail every minute; what your phone holds comes back at the press. Neither a busy time, nor the night, nor Free time turns do-not-disturb on meanwhile. Numbers nobody knows stay with the call screening ([Calls](calls.md#the-call-screening)). **As usual**, in the card or the menu, ends it, and so does a pause; it is not offered during one.
-- **To show work outside your hours**, the status line's menu keeps **Work half an hour more** to **Work four hours more**, and adds **Work until tonight**.
+- **To see and hear everything for a while**, choose **Reachable** in the card **Now**, under What reaches you ([What reaches you](notifications.md#reachable)), or in the door's menu (a right click, or a long press): for half an hour, an hour or two hours, until the hours you are in end, until tonight, or until you turn it off; whichever you choose, at the latest at the night's start (pressed at night, until you wake), and the menu says so when a length meets it. While it lasts, on each of your devices that has this version of Sioul, everyone not blocked who writes and the people you know who call reach you at once (a conversation you set to never stays held); the Porch opens with every lane and address, tells new mail and looks for mail every minute; what your phone holds comes back at the press. Neither a busy time, nor the night, nor Free time turns do-not-disturb on meanwhile. Numbers nobody knows stay with the call screening ([Calls](calls.md#the-call-screening)). **As usual**, in the card or the menu, ends it, and so does a pause; it is not offered during one.
+- **To show work outside your hours**, **I'm working** in the card, for an hour, two hours or until tonight.
 
 Nothing ends when Sioul starts or closes any more: each has its own end.
 

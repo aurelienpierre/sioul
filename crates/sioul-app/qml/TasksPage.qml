@@ -590,19 +590,21 @@ Item {
                                     Layout.fillWidth: true
                                     spacing: 2
 
+                                    // Its title says the time and its end (« Le repas, jusqu'à 10:42 »); what now is
+                                    // for is the bar's door, never said a second time here, and « Je travaille » is
+                                    // in its card (the redesign of « now », choice 22). Free time has no end to watch (GP4).
                                     Label {
-                                        text: page.sioul.text(page.window.moment.reason === "free-time" ? "free-title" : page.window.moment.reason === "time-off" ? "quiet-time-off-title" : page.window.moment.reason === "meal" ? "quiet-meal-title" : page.window.moment.reason === "for-you" ? "capacity-gain-slot" : "quiet-title")
-                                        textFormat: Text.PlainText
-                                        font.pixelSize: 20
-                                        color: page.theme.text
-                                    }
-                                    Label {
-                                        visible: page.window.moment.line !== ""
+                                        id: nowTitle
+
+                                        readonly property string title: page.sioul.text(page.window.moment.reason === "free-time" ? "free-title" : page.window.moment.reason === "time-off" ? "quiet-time-off-title" : page.window.moment.reason === "meal" ? "quiet-meal-title" : page.window.moment.reason === "for-you" ? "capacity-gain-slot" : "quiet-title")
+
+                                        objectName: "tasksNowTitle"
                                         Layout.fillWidth: true
-                                        text: page.window.moment.line
+                                        text: (page.window.moment.until || "") !== "" && page.window.moment.reason !== "free-time" ? page.sioul.textArgs("now-title-until", JSON.stringify({ title: nowTitle.title, until: page.window.moment.until })) : nowTitle.title
                                         textFormat: Text.PlainText
                                         wrapMode: Text.Wrap
-                                        color: page.theme.muted
+                                        font.pixelSize: 20
+                                        color: page.theme.text
                                     }
                                     // A time for you's words open what the person gave them (docs/areas.md,
                                     // "Time for you"): a link, never a start; nothing starts by itself.
@@ -617,20 +619,6 @@ Item {
                                         text: forYou === null ? "" : page.theme.plain(forYou.words || page.sioul.text("capacity-gain-slot"))
                                         Accessible.name: forYou === null ? "" : page.sioul.textWith("for-you-open", "words", forYou.words || page.sioul.text("capacity-gain-slot"))
                                         onClicked: page.window.openThing({ uri: forYou.open, kind: forYou.kind || "" })
-                                    }
-                                    // Work at once, until this time ends (the status line has it too, everywhere).
-                                    Button {
-                                        objectName: "tasksWorkNow"
-                                        visible: (page.window.moment.work_now_until || "") !== ""
-                                        Layout.topMargin: 6
-                                        text: page.sioul.text(page.window.moment.reason === "for-you" ? "mode-work-now-for-you" : "mode-work-now")
-                                        icon.name: "chronometer-start"
-                                        icon.color: page.theme.text
-                                        ToolTip.visible: hovered
-                                        ToolTip.delay: 500
-                                        ToolTip.text: page.theme.plain(page.sioul.textWith("mode-work-now-tip", "until", page.window.moment.work_now_until || ""))
-                                        Accessible.description: ToolTip.text
-                                        onClicked: page.sioul.workNow()
                                     }
                                 }
                                 // The day starts with the step the plan had when the day before closed.

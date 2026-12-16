@@ -5633,8 +5633,8 @@ SioulWindow {
                 () => grabber.save("pauses-free"),
                 () => window.freeMenu(),
                 () => {},
-                () => grabber.savePopup(window.statusLine.modeMenu.item, "pauses-free-menu"),
-                () => window.statusLine.modeMenu.item.dismiss(),
+                () => grabber.savePopup(window.statusLine.nowDoor.cardLoader.item, "pauses-free-menu"),
+                () => window.statusLine.nowDoor.cardLoader.item.close(),
                 () => window.setFreeTime(false),
                 () => {},
                 () => grabber.save("pauses-free-back"),
@@ -8728,12 +8728,13 @@ SioulWindow {
                 }
                 }
 
-                // On a phone, the status line at the bottom (StatusLine.qml); a
-                // computer's is its title bar, at the top.
+                // On a phone, the status line at the bottom (StatusLine.qml), 44 points high so that
+                // « C'est trop » is a 44-point target (the redesign of « now »); a computer's is its
+                // title bar, at the top.
                 Rectangle {
                     visible: !window.ownTitleBar
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 36
+                    Layout.preferredHeight: 44
                     color: theme.surface
 
                     Rectangle {

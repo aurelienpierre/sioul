@@ -1083,7 +1083,7 @@ pub(crate) fn undo(kept: &exceptions::Kept) -> String {
 /// The moment now, in sentences: the time and until when, the layers on top
 /// of it, then what comes at once, what is shown without a word, what waits
 /// (`Attention::person` and `level`: what the matrix decides now).
-/// The card "What reaches you now" (the status line's button, ReachCard.qml;
+/// The card "What reaches you now" (the status line's button, ReachPart.qml;
 /// the proposal's 3.5 and 3.6): what now is and what comes at once, in two
 /// sentences; on a phone, what it holds, by app, never by conversation; the
 /// call screening in a sentence while a phone of yours screens calls, and

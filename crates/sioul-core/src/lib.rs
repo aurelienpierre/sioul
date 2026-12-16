@@ -391,6 +391,7 @@ pub mod settings;
 pub mod series;
 pub mod shield;
 pub mod sounds;
+pub mod statements;
 pub mod spam;
 pub mod standing;
 pub mod subject;

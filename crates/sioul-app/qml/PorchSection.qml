@@ -2,11 +2,14 @@
 // Copyright © 2026 Aurélien Pierre
 
 // One section of the Porch (docs/porch.md, "Sections"), every one alike: a
-// one-line header, its title, a "?" that says the section's help once (on
-// a computer as a tooltip, pressed or on a phone in a popup with what
-// changes it), a chevron that folds it; its folding remembered on this
-// device. Its rows under it (NoticeRow.qml). A section with nothing to show
-// is not there at all: no "nothing here".
+// one-line heading in the rulebook's look (Section.qml's: 17 px, DemiBold,
+// the accent, a heading to screen readers), space above it, the fold's arrow
+// before its words and a "?" right after them that says the section's help
+// once (on a computer as a tooltip, pressed or on a phone in a popup with
+// what changes it); the whole line folds it, its folding remembered on this
+// device. Its rows under it (NoticeRow.qml), on one surface with its thin
+// border, read as one group (the redesign of « now », choice 23). A section
+// with nothing to show is not there at all: no "nothing here".
 
 pragma ComponentBehavior: Bound
 
@@ -58,21 +61,26 @@ ColumnLayout {
     spacing: 0
 
     RowLayout {
+        objectName: "sectionHeading"
         Layout.fillWidth: true
+        // Space does the most: above a heading, far more than under it.
+        Layout.topMargin: 24
+        Layout.bottomMargin: 6
         spacing: 2
 
-        // The title folds and unfolds it (a click, Space); the chevron says which.
+        // The arrow and the title fold and unfold it (a click, Space); the arrow says which.
         // A row of Sioul's (StyleItemDelegate.qml): Up and Down reach it from
         // the rows around, as the window's own rows.
         StyleItemDelegate {
             id: header
 
             objectName: "sectionHeader"
-            Layout.fillWidth: true
-            leftPadding: 8
+            // As wide as its words, the "?" right after them; never wider than the line.
+            Layout.maximumWidth: section.width - (help.visible ? help.width + 2 : 0)
+            leftPadding: 4
             rightPadding: 8
-            topPadding: 6
-            bottomPadding: 6
+            topPadding: 4
+            bottomPadding: 4
             onClicked: section.toggle()
             Accessible.name: section.title
             Accessible.description: section.folded ? section.sioul.text("ui-section-folded") : section.sioul.text("ui-section-unfolded")
@@ -84,26 +92,31 @@ ColumnLayout {
                 border.width: 2
             }
             contentItem: RowLayout {
-                spacing: 8
+                spacing: 6
 
-                Label {
-                    Layout.fillWidth: true
-                    // A long title elided, never wider than its header.
-                    Layout.preferredWidth: 0
-                    text: section.title
-                    textFormat: Text.PlainText
-                    font.pixelSize: 15
-                    font.weight: Font.DemiBold
-                    elide: Text.ElideRight
-                    color: section.theme.text
-                }
                 Caret {
                     text: section.folded ? "▸" : "▾"
-                    color: section.theme.muted
+                    color: section.theme.accent
+                    font.pixelSize: 17
+                }
+                Label {
+                    objectName: "sectionTitle"
+                    Layout.fillWidth: true
+                    text: section.title
+                    textFormat: Text.PlainText
+                    font.pixelSize: 17
+                    font.weight: Font.DemiBold
+                    elide: Text.ElideRight
+                    color: section.theme.accent
+                    // A heading: a screen reader goes from section to section (WCAG 1.3.1, 2.4.6).
+                    Accessible.role: Accessible.Heading
+                    Accessible.name: section.title
                 }
             }
         }
         ToolButton {
+            id: help
+
             objectName: "sectionHelp"
             visible: section.help !== ""
             text: "?"
@@ -114,12 +127,34 @@ ColumnLayout {
             ToolTip.delay: 300
             onClicked: section.helpAsked()
         }
-    }
-    ColumnLayout {
-        id: body
+        // The rest of the line folds it too.
+        Item {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
 
+            TapHandler {
+                onTapped: section.toggle()
+            }
+        }
+    }
+    // Its rows on one surface, a thin border around them.
+    Rectangle {
+        objectName: "sectionSurface"
         visible: !section.folded
         Layout.fillWidth: true
-        spacing: 0
+        implicitHeight: body.implicitHeight + 2
+        color: section.theme.surface
+        radius: section.theme.radius
+        border.color: section.theme.line
+        border.width: 1
+
+        ColumnLayout {
+            id: body
+
+            x: 1
+            y: 1
+            width: parent.width - 2
+            spacing: 0
+        }
     }
 }
