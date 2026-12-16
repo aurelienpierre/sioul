@@ -468,6 +468,10 @@ Item {
             return JSON.stringify(uid === "" ? { uid: "t9" } : {})
         }
         // Written apart (`taskwrites`): recorded as the saves were.
+        // Today's turn told by the card's pills (TODO 15g): recorded.
+        function setTaskTurn(uid, what, value) {
+            mock.calls.push({ what: "setTaskTurn", uid: uid, turn: what, value: value })
+        }
         function saveTaskApart(uid, edit) {
             mock.calls.push({ what: "saveTask", uid: uid, edit: JSON.parse(edit) })
         }
@@ -1690,6 +1694,62 @@ Item {
             compare([panel.nextGap, panel.nextMost, panel.nextEnd].join(" "), "0 0 tell", "given: forgotten")
             // Whole days by default, as before.
             compare(panel.gapUnit, 2)
+        }
+
+        // Self-care or chore, short or long, the tight day (TODO 15g, tasks-model/model.md §9.1):
+        // the care pill sits in row 1, faint while unsaid; a task done once says it as its own
+        // field, one that comes back for today's turn; with two lengths the length pill says
+        // which holds today and its menu chooses; the date's editor says what a tight day does
+        // to a turn, for a task that comes back only. No row is added.
+        function test_chore_or_self_care_and_two_lengths() {
+            const host = makeHost()
+            host.show({ kind: "step", owner: "t1" })
+            wait(50)
+            const panel = host.taskPanel
+            const pill = root.find(panel, "taskMeaning")
+            verify(pill !== null && pill.visible && pill.faint, "faint while unsaid")
+            compare(pill.word, "task-pill-meaning-empty")
+            // Done once: its own field, saved.
+            mock.calls = []
+            panel.setMeaning("chore")
+            const saved = mock.calls.filter(c => c.what === "saveTask")
+            compare(saved.length, 1, JSON.stringify(mock.calls))
+            compare(saved[0].edit.meaning, "chore")
+            compare(pill.word, "task-meaning-chore")
+            // Comes back, with two lengths: today's turn.
+            panel.detail = Object.assign({}, panel.detail, { meaning_now: "", long_now: false, edit: Object.assign({}, panel.detail.edit, { repeat: "weekly", estimate: 20, estimate_long: 45 }) })
+            wait(10)
+            mock.calls = []
+            panel.setMeaning("care")
+            compare(JSON.stringify(mock.calls.filter(c => c.what === "setTaskTurn")), JSON.stringify([{ what: "setTaskTurn", uid: "t1", turn: "meaning", value: "care" }]))
+            compare(pill.word, "task-meaning-care")
+            const length = root.find(panel, "taskLength")
+            compare(length.word, "task-length-short")
+            const menu = panel.menu("length")
+            const long = root.find(menu.contentItem, "taskLengthLong") || Array.from(menu.contentData).find(o => o.objectName === "taskLengthLong")
+            verify(long !== null && long.visible, "short or long for today, in its menu")
+            mock.calls = []
+            panel.setLength("long")
+            compare(JSON.stringify(mock.calls.map(c => [c.turn, c.value])), JSON.stringify([["length", "long"]]))
+            compare(length.word, "task-length-long")
+            // The tight day, in the date's editor, for a task that comes back.
+            const editor = panel.menu("when")
+            editor.ask(root.find(panel, "taskWhen"))
+            wait(20)
+            const tight = root.find(editor.contentItem, "taskTight")
+            verify(tight !== null && tight.visible, "with the repeat")
+            compare(tight.currentIndex, 0, "unsaid: it waits")
+            mock.calls = []
+            tight.currentIndex = 1
+            tight.activated(1)
+            const said = mock.calls.filter(c => c.what === "saveTask")
+            compare(said.length, 1, JSON.stringify(mock.calls))
+            compare(said[0].edit.tight, "skips")
+            editor.close()
+            // Done once: no tight day.
+            panel.detail = Object.assign({}, panel.detail, { edit: Object.assign({}, panel.detail.edit, { repeat: "" }) })
+            wait(10)
+            verify(!tight.visible)
         }
 
         // Not negotiable (docs/tasks.md, "Not negotiable"): said in the editor of its date (the

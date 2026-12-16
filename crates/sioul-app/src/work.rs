@@ -2644,6 +2644,38 @@ pub(crate) fn set_felt(qt: &QtThread, shared: &Arc<Shared>, uid: &str, felt: &st
     change(qt, shared, uid, |text| tasks::set_felt(text, &felt, now.date(), &now)).err().unwrap_or_default()
 }
 
+/// Today's turn as the card's pills tell it (TODO 15g; tasks-model/model.md
+/// §2.4), written off the window's thread (`taskwrites::Order::Turn`):
+/// self-care or chore ("meaning": "care", "chore", "" unsaid), the task's
+/// own for a task done once, today's turn's for one that comes back
+/// (`tasks::set_meaning_on`); the short or the long version ("length":
+/// "long", "short", "" unsaid) for today (`tasks::set_long_on`).
+pub(crate) fn turn_said(qt: &QtThread, shared: &Arc<Shared>, uid: &str, what: &str, value: &str) -> Result<String, String> {
+    let now = sioul_core::zone::now();
+    let today = now.date();
+    match what {
+        "meaning" => {
+            let meaning = tasks::Meaning::parse(value);
+            let repeats = !find(shared, uid)?.repeat.is_empty();
+            if repeats {
+                change(qt, shared, uid, |text| tasks::set_meaning_on(text, today, meaning, &now))?;
+            } else {
+                change(qt, shared, uid, |text| changed_in_file(text, |edit| edit.meaning = meaning))?;
+            }
+        }
+        "length" => {
+            let long = match value {
+                "long" => Some(true),
+                "short" => Some(false),
+                _ => None,
+            };
+            change(qt, shared, uid, |text| tasks::set_long_on(text, today, long, &now))?;
+        }
+        _ => return Err(format!("no turn's choice “{what}”")),
+    }
+    Ok(String::new())
+}
+
 /// Waits for `other`, or no longer. Without a gap, DEPENDS-ON in the task
 /// that waits. With one (`gap`: "the answer comes within two weeks", "two
 /// months' silence is a refusal", in calendar months), FINISHTOSTART with its GAP in `other`, the one that comes first,

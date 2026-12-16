@@ -1103,10 +1103,12 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
         }
         // A step is light; and the estimates of parts sum to more than the
         // whole's (Forsyth & Burt 2008): your past ratios, learned on whole
-        // tasks, never correct it.
+        // tasks, never correct it. The version that holds today: the long one
+        // when chosen for today's turn, or said self-care (TODO 15g, `Task::estimate_for`).
         let step = graph.parent[i].is_some();
-        let own = if tasks[i].estimate > 0 {
-            tasks[i].estimate
+        let today_s = tasks[i].estimate_for(today);
+        let own = if today_s > 0 {
+            today_s
         } else if step {
             STEP_MINUTES
         } else {
@@ -1945,6 +1947,24 @@ mod tests {
 
     fn task(uid: &str, minutes: u32) -> Task {
         Task { uid: uid.into(), title: uid.into(), estimate: minutes, ..Task::default() }
+    }
+
+    /// Short or long (TODO 15g): the plan lays the version that holds
+    /// today: the short one unless the long one is chosen for today's turn,
+    /// or the task is said self-care; a task without a long length, its one.
+    #[test]
+    fn the_plan_lays_the_version_that_holds_today() {
+        use crate::tasks::Meaning;
+        let today: Date = "2026-12-15".parse().unwrap();
+        let both = |uid: &str| Task { estimate_long: 45, ..task(uid, 20) };
+        let care = Task { meaning: Meaning::Care, ..both("care") };
+        let chore = Task { meaning: Meaning::Chore, ..both("chore") };
+        let chosen = Task { long_on: Some((today, true)), ..both("chosen") };
+        let yesterday = Task { long_on: Some(("2026-12-14".parse().unwrap(), true)), ..both("yesterday") };
+        let one = Task { meaning: Meaning::Care, ..task("one", 20) };
+        let made = plan(&[care, chore, chosen, yesterday, one], today, &Settings::default(), &BTreeMap::new(), &BTreeSet::new());
+        let laid = |uid: &str| made.items[uid].laid;
+        assert_eq!([laid("care"), laid("chore"), laid("chosen"), laid("yesterday"), laid("one")], [45, 20, 45, 20, 20]);
     }
 
     fn waits(mut t: Task, on: &str) -> Task {

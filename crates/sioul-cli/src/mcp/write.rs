@@ -775,6 +775,17 @@ pub fn add_task(s: &Session, args: &Args) -> Result<Answer, String> {
     if let Some(day) = asked.optional_on {
         text = tasks::set_optional_on(&text, day, &now)?;
     }
+    // A turn's self-care or chore and its version (`fields.meaning_on`, `fields.long_on`), as the card's pills write them.
+    if let Some(said) = asked.meaning_on {
+        let (day, meaning) = said.unwrap_or((now.date(), tasks::Meaning::Unsaid));
+        text = tasks::set_meaning_on(&text, day, meaning, &now)?;
+    }
+    if let Some(said) = asked.long_on {
+        text = match said {
+            Some((day, long)) => tasks::set_long_on(&text, day, Some(long), &now)?,
+            None => tasks::set_long_on(&text, now.date(), None, &now)?,
+        };
+    }
     if let Some(at) = done_on(args, &now)? {
         if !tasks::task_of_text(&text, &zone).is_some_and(|t| t.status == Status::Completed) {
             return Err("“done_on” is when a task done was done: give it with its status completed.".into());

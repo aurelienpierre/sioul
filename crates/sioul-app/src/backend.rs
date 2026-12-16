@@ -1581,6 +1581,12 @@ pub mod qobject {
         #[qinvokable]
         fn new_task_form(self: &Sioul, from: &QString, key: &QString, start: f64, list: &QString) -> QString;
 
+        /// Today's turn told by the card's pills (TODO 15g): `what` "meaning"
+        /// ("care", "chore", "") or "length" ("long", "short", ""), written
+        /// off the window's thread (`taskwrites::turn`).
+        #[qinvokable]
+        fn set_task_turn(self: Pin<&mut Sioul>, uid: &QString, what: &QString, value: &QString);
+
         /// Saves the task form (JSON); an empty UID makes a new task in `list`.
         /// Returns {"uid": …} or {"error": …}.
         #[qinvokable]
@@ -8601,6 +8607,10 @@ impl qobject::Sioul {
             return QString::from(&line);
         }
         QString::default()
+    }
+
+    fn set_task_turn(self: Pin<&mut Self>, uid: &QString, what: &QString, value: &QString) {
+        crate::taskwrites::turn(&self.qt_thread(), &self.shared(), &uid.to_string(), &what.to_string(), &value.to_string());
     }
 
     fn save_task_apart(self: Pin<&mut Self>, uid: &QString, edit: &QString) {

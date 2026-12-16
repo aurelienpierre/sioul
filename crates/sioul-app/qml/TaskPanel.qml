@@ -586,7 +586,7 @@ Panel {
     // For the window's tests: the menus and editors of the card, made, by name
     // ("putOff", "when", "length", "category", "area", "list", "more").
     function menu(name) {
-        const later = { putOff: putOffMenu, when: whenEditor, length: lengthMenu, category: categoryEditor, area: areaMenu, list: listMenu, more: moreMenu, start: startMenu }[name]
+        const later = { putOff: putOffMenu, when: whenEditor, length: lengthMenu, category: categoryEditor, area: areaMenu, list: listMenu, more: moreMenu, start: startMenu, meaning: meaningMenu }[name]
         return later ? later.now() : null
     }
 
@@ -660,6 +660,50 @@ Panel {
         const next = now.slice()
         next.splice(at, at < now.length ? 1 : 0, clean)
         panel.change("categories", next.filter((c, i) => next.indexOf(c) === i))
+    }
+
+    // Self-care or chore as it holds now: a new task's form, else the task's
+    // own or today's turn's (`DetailView::meaning_now`); "" unsaid.
+    function meaningNow() {
+        const said = panel.form ? (panel.edit ? (panel.edit.meaning || "") : "") : (panel.detail ? (panel.detail.meaning_now || "") : "")
+        return said === "unsaid" ? "" : said
+    }
+
+    // Said from its pill: a new task's form, or a task done once, holds it as its own
+    // field; a task that comes back says it for today's turn, written off the window's
+    // thread (`setTaskTurn`); shown at once.
+    function setMeaning(word) {
+        // A task done once: its own field, saved as the form's others are.
+        if (panel.form || !panel.repeats) {
+            panel.change("meaning", word === "" ? "unsaid" : word)
+            if (!panel.form)
+                panel.detail = Object.assign({}, panel.detail, { meaning_now: word })
+            return
+        }
+        panel.sioul.setTaskTurn(panel.uid, "meaning", word)
+        panel.detail = Object.assign({}, panel.detail, { meaning_now: word })
+    }
+
+    // Short or long for today (`DetailView::long_now`), written off the window's thread.
+    function setLength(word) {
+        panel.sioul.setTaskTurn(panel.uid, "length", word)
+        panel.detail = Object.assign({}, panel.detail, { long_now: word === "long" })
+    }
+
+    // Whether it has two versions: a short length and a longer one.
+    function twoLengths() {
+        return panel.edit !== null && panel.edit.estimate > 0 && panel.edit.estimate_long > panel.edit.estimate
+    }
+
+    // The length pill's words: « Courte, 20 min » or « Longue, 45 min » with two versions
+    // (the one that holds today), else its length, else « Durée ».
+    function lengthWords() {
+        if (!panel.edit || !(panel.edit.estimate > 0))
+            return panel.sioul.text("task-pill-length-empty")
+        if (!panel.twoLengths())
+            return panel.minutesText(panel.edit.estimate)
+        const long = !panel.form && panel.detail !== null && panel.detail.long_now === true
+        return panel.sioul.textArgs(long ? "task-length-long" : "task-length-short", JSON.stringify({ length: panel.minutesText(long ? panel.edit.estimate_long : panel.edit.estimate) }))
     }
 
     // What it waits for, in a task not read yet; with a gap in minutes, or in
@@ -1503,12 +1547,19 @@ Panel {
                             chosen: areaMenu.item !== null && areaMenu.item.visible
                             onClicked: areaMenu.now().popup(areaPill, 0, areaPill.height)
                         }
-                        // The place of « Chore or self-care », the next branch's pill (chores-model): nothing yet.
-                        Item {
-                            objectName: "taskCarePlace"
-                            visible: false
-                            width: 0
-                            height: 0
+                        // Self-care or chore (TODO 15g, tasks-model/model.md §9.1): « Corvée », « Soin de
+                        // soi », « Ne pas le dire »; faint « Corvée ou soin de soi » while unsaid. A task
+                        // done once says it for itself; one that comes back, for today's turn.
+                        Pill {
+                            id: meaningPill
+
+                            objectName: "taskMeaning"
+                            enabled: panel.canEdit && panel.keeps("meaning")
+                            word: panel.meaningNow() === "" ? panel.sioul.text("task-pill-meaning-empty") : panel.sioul.text("task-meaning-" + panel.meaningNow())
+                            faint: panel.meaningNow() === ""
+                            Accessible.name: panel.sioul.textWith("task-pill-meaning", "name", meaningPill.word)
+                            chosen: meaningMenu.item !== null && meaningMenu.item.visible
+                            onClicked: meaningMenu.now().popup(meaningPill, 0, meaningPill.height)
                         }
                         // Its categories (TODO 15e), each a pill, typed or chosen as for contacts and mail;
                         // a pill tapped changes that one; faint « Category » while it has none.
@@ -1542,7 +1593,7 @@ Panel {
 
                             objectName: "taskLength"
                             enabled: panel.canEdit && panel.keeps("estimate")
-                            word: panel.edit && panel.edit.estimate > 0 ? panel.minutesText(panel.edit.estimate) : panel.sioul.text("task-pill-length-empty")
+                            word: panel.lengthWords()
                             faint: !(panel.edit && panel.edit.estimate > 0)
                             Accessible.name: panel.sioul.textWith("task-pill-length", "length", lengthPill.word)
                             chosen: lengthMenu.item !== null && lengthMenu.item.visible
@@ -3237,13 +3288,59 @@ Panel {
         }
     }
 
-    // Its length: the lengths, and « Another length… » (no other word here: the time
-    // spent is the title's label).
+    // Self-care or chore (`meaningPill`).
+    Later {
+        id: meaningMenu
+
+        sourceComponent: Component {
+            SioulMenu {
+                Repeater {
+                    model: ["chore", "care", ""]
+
+                    delegate: MenuItem {
+                        required property string modelData
+
+                        objectName: "taskMeaning:" + (modelData === "" ? "unsaid" : modelData)
+                        text: panel.sioul.text(modelData === "" ? "task-meaning-unsaid" : "task-meaning-" + modelData)
+                        checkable: true
+                        checked: panel.meaningNow() === modelData
+                        onTriggered: panel.setMeaning(modelData)
+                    }
+                }
+            }
+        }
+    }
+
+    // Its length: with two versions, short or long for today first; the lengths (the short
+    // one's), and « Another length… », which holds the long one too (no other word here:
+    // the time spent is the title's label).
     Later {
         id: lengthMenu
 
         sourceComponent: Component {
             SioulMenu {
+                MenuItem {
+                    objectName: "taskLengthShort"
+                    visible: panel.twoLengths() && !panel.form
+                    height: visible ? implicitHeight : 0
+                    text: panel.twoLengths() ? panel.theme.plain(panel.sioul.textArgs("task-length-short", JSON.stringify({ length: panel.minutesText(panel.edit.estimate) }))) : ""
+                    checkable: true
+                    checked: panel.detail !== null && panel.detail.long_now !== true
+                    onTriggered: panel.setLength("short")
+                }
+                MenuItem {
+                    objectName: "taskLengthLong"
+                    visible: panel.twoLengths() && !panel.form
+                    height: visible ? implicitHeight : 0
+                    text: panel.twoLengths() ? panel.theme.plain(panel.sioul.textArgs("task-length-long", JSON.stringify({ length: panel.minutesText(panel.edit.estimate_long) }))) : ""
+                    checkable: true
+                    checked: panel.detail !== null && panel.detail.long_now === true
+                    onTriggered: panel.setLength("long")
+                }
+                MenuSeparator {
+                    visible: panel.twoLengths() && !panel.form
+                    height: visible ? implicitHeight : 0
+                }
                 Repeater {
                     model: panel.lengths
 
@@ -3276,6 +3373,7 @@ Panel {
 
                 function ask() {
                     minutes.value = panel.edit && panel.edit.estimate > 0 ? panel.edit.estimate : 30
+                    longMinutes.value = panel.edit && panel.edit.estimate_long > 0 ? panel.edit.estimate_long : 0
                     otherForm.open()
                     minutes.forceActiveFocus()
                 }
@@ -3285,8 +3383,10 @@ Panel {
                 padding: 10
                 modal: false
 
-                RowLayout {
-                    spacing: 8
+                GridLayout {
+                    columns: 2
+                    columnSpacing: 8
+                    rowSpacing: 6
 
                     Label {
                         text: panel.sioul.text("task-length-other-minutes")
@@ -3302,11 +3402,32 @@ Panel {
                         editable: true
                         Accessible.name: panel.sioul.text("task-length-other-minutes")
                     }
+                    // The long version (TODO 15g): longer than the short one, else none.
+                    Label {
+                        text: panel.sioul.text("task-length-other-long")
+                        color: panel.theme.muted
+                    }
+                    SpinBox {
+                        id: longMinutes
+
+                        objectName: "taskLengthLongMinutes"
+                        from: 0
+                        to: 24 * 60
+                        stepSize: 5
+                        editable: true
+                        enabled: panel.keeps("estimate_long")
+                        Accessible.name: panel.sioul.text("task-length-other-long")
+                    }
                     Button {
+                        Layout.columnSpan: 2
+                        Layout.alignment: Qt.AlignRight
                         text: panel.sioul.text("ui-ok")
                         highlighted: true
                         onClicked: {
                             panel.change("estimate", minutes.value)
+                            const long = longMinutes.value > minutes.value ? longMinutes.value : 0
+                            if (panel.edit !== null && (panel.edit.estimate_long || 0) !== long)
+                                panel.change("estimate_long", long)
                             otherForm.close()
                         }
                     }
@@ -3538,6 +3659,29 @@ Panel {
                         currentIndex: panel.edit ? Math.max(0, choices.indexOf(panel.edit.repeat || "")) : 0
                         Accessible.name: panel.sioul.text("task-field-repeat")
                         onActivated: index => panel.change("repeat", choices[index])
+                    }
+                    // On a tight day (TODO 15g, `X-SIOUL-TIGHT`), for a task that comes back: its turn
+                    // waits for a day with room (unsaid, as before), or it is skipped.
+                    Label {
+                        visible: panel.repeats
+                        text: panel.sioul.text("task-tight-day")
+                        color: panel.theme.muted
+                        Layout.maximumWidth: 120
+                        wrapMode: Text.Wrap
+                        opacity: panel.keeps("tight") ? 1 : 0.45
+                    }
+                    PlainComboBox {
+                        readonly property var choices: ["waits", "skips"]
+
+                        objectName: "taskTight"
+                        visible: panel.repeats
+                        Layout.fillWidth: true
+                        enabled: panel.canEdit && panel.keeps("tight")
+                        opacity: panel.keeps("tight") ? 1 : 0.45
+                        model: [panel.sioul.text("task-tight-day-waits"), panel.sioul.text("task-tight-day-skips")]
+                        currentIndex: panel.edit && panel.edit.tight === "skips" ? 1 : 0
+                        Accessible.name: panel.sioul.text("task-tight-day")
+                        onActivated: index => panel.change("tight", choices[index])
                     }
                     // Not negotiable (« Non négociable », docs/tasks.md): kept, with its steps in their
                     // order, on its date asked and before its hour, whatever the day holds. A list that

@@ -263,6 +263,23 @@ pub(super) struct TaskAsked {
     /// The day it is free for (`optional_on`, `tasks::set_optional_on`), as
     /// the preset of a turn skipped writes it: Some(None) takes it off.
     pub optional_on: Option<Option<jiff::civil::Date>>,
+    /// Self-care or chore said for one turn (`meaning_on`, `tasks::set_meaning_on`),
+    /// as the card's pill writes it: Some(None) takes it off (TODO 15g).
+    pub meaning_on: Option<Option<(jiff::civil::Date, tasks::Meaning)>>,
+    /// The version chosen for one turn (`long_on`, `tasks::set_long_on`): Some(None) takes it off.
+    pub long_on: Option<Option<(jiff::civil::Date, bool)>>,
+}
+
+/// A turn's choice as MCP gives it (`meaning_on`, `long_on`): `[day, value]`, or null.
+fn turn_choice<T: serde::de::DeserializeOwned>(key: &str, value: &Value) -> Result<Option<(jiff::civil::Date, T)>, String> {
+    if value.is_null() {
+        return Ok(None);
+    }
+    let said = || format!("“{key}” is [day, value] (a day, YYYY-MM-DD), or null; not {}.", one_line(&value.to_string()));
+    let pair = value.as_array().filter(|p| p.len() == 2).ok_or_else(said)?;
+    let day: jiff::civil::Date = pair[0].as_str().and_then(|d| d.trim().parse().ok()).ok_or_else(said)?;
+    let chosen: T = serde_json::from_value(pair[1].clone()).map_err(|_| said())?;
+    Ok(Some((day, chosen)))
 }
 
 /// The task fields written through an argument of their own, each by the argument's name.
@@ -395,6 +412,22 @@ pub(super) fn task_fields(s: &Session, loaded: &Loaded, consent: &Consent, recor
                 }
             }
             // A day, "2026-03-02"; null takes it off. A new task's null (a record read given back) says nothing.
+            // A turn's self-care or chore, and its version (TODO 15g), as the card's pills write them.
+            "meaning_on" => {
+                let said: Option<(jiff::civil::Date, String)> = turn_choice(key, value)?;
+                let meaning = match said {
+                    Some((day, word)) if word.trim().is_empty() => Some((day, tasks::Meaning::Unsaid)),
+                    Some((day, word)) => match tasks::Meaning::parse(&word) {
+                        tasks::Meaning::Unsaid => return Err(format!("“meaning_on” says \"care\", \"chore\" or \"\"; not “{}”.", one_line(&word))),
+                        m => Some((day, m)),
+                    },
+                    None => None,
+                };
+                asked.meaning_on = Some(meaning.filter(|(_, m)| *m != tasks::Meaning::Unsaid));
+            }
+            "long_on" => {
+                asked.long_on = Some(turn_choice::<bool>(key, value)?);
+            }
             "optional_on" => {
                 let day: Option<jiff::civil::Date> = if value.is_null() { None } else { Some(value.as_str().and_then(|d| d.trim().parse().ok()).ok_or_else(|| format!("“optional_on” is a day, YYYY-MM-DD, or null; not {}.", one_line(&value.to_string())))?) };
                 if record.is_some() || day.is_some() {

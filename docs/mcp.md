@@ -138,8 +138,8 @@ The standing rule of 12 December 2026: an agent reads and writes every field of 
 | `brought` | read only | The extension's service's own. |
 | `series_day` | read only | Written when a turn ends: the day a series on fixed dates was made for; editing the dates or the repeat starts a new series. |
 | `turn` | read only | Its last turn (how it ended, the day it was for, when), written when a turn ends: complete_task, put_off until tomorrow on a turn that skips. |
-| `meaning_on` | read only | Self-care or chore said for one turn; written by the card's pill (the build of its pills is next). |
-| `long_on` | read only | The version chosen for one turn; written by the card's length pill (next). |
+| `meaning_on` | read and written | Self-care or chore said for one turn, `[day, "care" or "chore"]`, as the card's pill writes it (`X-SIOUL-MEANING;X-SIOUL-ON=<day>`); null takes it off (since 16 December 2026). |
+| `long_on` | read and written | The version chosen for one turn, `[day, true]` for the long one, `[day, false]` for the short; null takes it off. |
 | `optional_on` | read and written | The day it is free for (offered, never laid), `YYYY-MM-DD`, null taking it off (`tasks::set_optional_on`); the preset `turn-skipped-frees-first` writes it when what waited for its turn skips its own ([rules.md](rules.md#phase-13-a-turn-skipped-and-what-it-reaches-15-december-2026)). |
 
 #### An event's fields

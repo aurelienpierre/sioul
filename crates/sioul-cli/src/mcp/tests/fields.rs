@@ -205,6 +205,9 @@ fn every_field_of_a_task_is_read_and_written_through_mcp() {
         "meaning": "care",
         "estimate_long": 45,
         "optional_on": tomorrow.to_string(),
+        // Its turn's self-care or chore and its version, as the card's pills write them (TODO 15g).
+        "meaning_on": [tomorrow.to_string(), "care"],
+        "long_on": [tomorrow.to_string(), true],
         "supplies": [{ "id": "stamps", "quantity": 1 }],
         "list": other_list_id,
     });
@@ -417,6 +420,8 @@ fn fields_refuse_what_they_cannot_write_and_add_what_they_can() {
         (json!({ "task": uid, "fields": { "energy": "huge" } }), "“energy” is light, heavy, rest"),
         (json!({ "task": uid, "fields": { "wait_gaps": { "nobody": 60 } } }), "speak of a task waited for"),
         (json!({ "task": uid, "fields": { "wait_at_most": { "nobody": 60 } } }), "speak of a task waited for"),
+        (json!({ "task": uid, "fields": { "meaning_on": ["2030-01-01", "fun"] } }), "“meaning_on” says"),
+        (json!({ "task": uid, "fields": { "long_on": "long" } }), "“long_on” is [day, value]"),
         (json!({ "task": uid, "fields": "area=work" }), "“fields” is an object"),
     ] {
         let refused = call(&mut server, "update_task", arguments.clone());

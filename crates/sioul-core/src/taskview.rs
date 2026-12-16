@@ -1383,6 +1383,12 @@ pub struct DetailView {
     /// The UIDs among `waits_for` given up for good (`turns::given_up`): its
     /// card offers « Give up too » and « No longer needs it » beside each.
     pub given_up: Vec<String>,
+    /// Self-care or chore as it holds today (TODO 15g): a task done once's
+    /// own, a turn's for a task that comes back ("care", "chore", "" unsaid;
+    /// `Task::meaning_for`), what the card's pill says.
+    pub meaning_now: String,
+    /// The long version holds today (`Task::long_for`): what the length pill says.
+    pub long_now: bool,
     /// "Thursday 1 October: 25 minutes", newest first.
     pub sessions: Vec<String>,
     /// The time spent, as its card says it after its title, in grey (the
@@ -1594,6 +1600,8 @@ pub fn detail(cx: &Context, task: &Task, sessions: &[crate::timelog::Session], r
         steps: steps.iter().map(|t| card(cx, t)).collect(),
         steps_total: if total > 0 && steps.len() > 1 { cx.say("task-steps-total", &[("estimate", estimate_text(cx.tr, total).to_lowercase())]) } else { String::new() },
         given_up: waits_for.iter().map(|w| w.0.clone()).filter(|u| cx.given_up(u)).collect(),
+        meaning_now: task.meaning_for(cx.today).word().to_string(),
+        long_now: task.long_for(cx.today),
         waits_for,
         frees,
         sessions,
@@ -2115,6 +2123,29 @@ mod tests {
         let fr = Translator::new("fr");
         let cx = Context { tr: &fr, offices: Offices::always(), ..cx };
         assert_eq!(gap_words(&cx, crate::tasks::Gap::minutes(30).bounded(45, GapEnd::Ring)), "30 min après elle, au plus 45 min, sonne à la fin");
+    }
+
+    /// The card's two pills read today (TODO 15g): a task that comes back
+    /// says today's turn's meaning and version, nothing from another day's;
+    /// a task done once, its own meaning.
+    #[test]
+    fn the_pills_read_today_s_turn() {
+        use crate::tasks::Meaning;
+        let today: Date = "2026-12-15".parse().unwrap();
+        let comes_back = Task { repeat: "weekly".into(), estimate: 20, estimate_long: 45, meaning: Meaning::Chore, meaning_on: Some((today, Meaning::Care)), ..task("shower", "Shower") };
+        let yesterday = Task { meaning_on: Some(("2026-12-14".parse().unwrap(), Meaning::Care)), long_on: Some(("2026-12-14".parse().unwrap(), true)), ..comes_back.clone() };
+        let once = Task { meaning: Meaning::Chore, ..task("once", "Clean the oven") };
+        let tasks = vec![comes_back, yesterday.clone(), once];
+        let plan = plan(&tasks, today, &Settings::default(), &BTreeMap::new(), &BTreeSet::new());
+        let tr = Translator::new("en");
+        let cx = Context { filter: &Filter::default(), offices: Offices::always(), tasks: &tasks, plan: &plan, today, tr: &tr, projects: &[], spent: &BTreeMap::new(), stopped: &BTreeMap::new(), outings: &BTreeMap::new() };
+        let said = |t: &Task| {
+            let view = detail(&cx, t, &[], &[]);
+            (view.meaning_now, view.long_now)
+        };
+        assert_eq!(said(&tasks[0]), ("care".to_string(), true), "self-care today: the long version");
+        assert_eq!(said(&yesterday), (String::new(), false), "yesterday's turn says nothing of today's");
+        assert_eq!(said(&tasks[2]), ("chore".to_string(), false));
     }
 
     /// A wait counted to the minute (TODO 15ad) says its hour on the card
