@@ -1071,6 +1071,22 @@ pub fn window_alive(path: &Path) -> bool {
     crate::files::OpenOptions::new().write(true).open(path).is_ok_and(|file| matches!(file.try_lock_shared(), Err(std::fs::TryLockError::WouldBlock)))
 }
 
+/// Said once the window holding `path` lets it go (or it cannot be
+/// waited for): a thread of its own blocks on the lock, shared, so that
+/// nothing is asked of the disk while it waits.
+pub fn window_gone(path: PathBuf) -> std::sync::mpsc::Receiver<()> {
+    let (said, gone) = std::sync::mpsc::channel();
+    crate::thread_names::spawn_named("window-wait", move || {
+        let waited = crate::files::OpenOptions::new().write(true).open(&path).and_then(|file| file.lock_shared());
+        // Not waited for (the system refused the lock): a look a few seconds later, never a spin.
+        if waited.is_err() {
+            std::thread::sleep(std::time::Duration::from_secs(5));
+        }
+        let _ = said.send(());
+    });
+    gone
+}
+
 /// `watcher_wanted` for a watcher that asks every few seconds: the entry
 /// read again only when its stamp moved (its size, time and identity), one
 /// `stat` otherwise. Until 16 December 2026 the watcher opened and read it
@@ -1232,7 +1248,10 @@ mod tests {
         };
         let held = WindowHeld::take(lock.clone());
         wait(true);
+        let gone = window_gone(lock.clone());
+        assert!(gone.recv_timeout(std::time::Duration::from_millis(200)).is_err(), "waited for while held");
         drop(held);
+        gone.recv_timeout(std::time::Duration::from_secs(30)).expect("said once let go");
         wait(false);
         let _ = std::fs::remove_dir_all(&dir);
     }

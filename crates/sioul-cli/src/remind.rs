@@ -65,9 +65,11 @@ pub(crate) fn watch(s: &Session, for_session: bool) -> Result<(), String> {
     loop {
         // A window of this profile runs: it tells the reminders itself (`remind::tick`, the same
         // marks, told once whichever tells), and this watcher, there for the window closed, waits.
-        let window = reminders::window_alive(&window_lock);
-        if window {
-            if !wait_a_minute(&mut entry, &mut follow, for_session, || !reminders::window_alive(&window_lock)) {
+        if reminders::window_alive(&window_lock) {
+            // Waited for on a thread of its own, blocked on the window's lock: nothing asked of
+            // the disk meanwhile, and the watcher takes over the moment the window lets it go.
+            let gone = reminders::window_gone(window_lock.clone());
+            if !wait_for(&mut entry, &mut follow, for_session, &gone, None) {
                 return Ok(());
             }
             continue;
@@ -115,29 +117,34 @@ pub(crate) fn watch(s: &Session, for_session: bool) -> Result<(), String> {
             }
         }
         // A window started meanwhile is seen at the next minute (the marks keep each reminder told once).
-        if !wait_a_minute(&mut entry, &mut follow, for_session, || false) {
+        let (_never, idle) = std::sync::mpsc::channel::<()>();
+        if !wait_for(&mut entry, &mut follow, for_session, &idle, Some(12)) {
             return Ok(());
         }
     }
 }
 
-/// A minute, its program and its entry looked at every five seconds; cut
-/// short once `turn` says (a window started, or the one running gone: the
-/// watcher takes over at once). False when the watcher is no longer wanted.
-fn wait_a_minute(entry: &mut reminders::EntryLook, follow: &mut Option<crate::mcp::follow::Follow>, for_session: bool, turn: impl Fn() -> bool) -> bool {
-    for _ in 0..12 {
-        std::thread::sleep(std::time::Duration::from_secs(5));
+/// Its program and its entry looked at every five seconds, until `ended`
+/// says (the window gone: the watcher takes over at once), or after `turns`
+/// of them (a minute: twelve). False when the watcher is no longer wanted.
+fn wait_for(entry: &mut reminders::EntryLook, follow: &mut Option<crate::mcp::follow::Follow>, for_session: bool, ended: &std::sync::mpsc::Receiver<()>, turns: Option<usize>) -> bool {
+    let mut turn = 0;
+    loop {
+        match ended.recv_timeout(std::time::Duration::from_secs(5)) {
+            Ok(()) | Err(std::sync::mpsc::RecvTimeoutError::Disconnected) if turns.is_none() => return true,
+            _ => {}
+        }
         if for_session && !entry.wanted() {
             return false;
         }
         if let Some(follow) = follow.as_mut() {
             follow.step(None, |said| eprintln!("sioul remind: {said}."));
         }
-        if turn() {
-            break;
+        turn += 1;
+        if turns.is_some_and(|turns| turn >= turns) {
+            return true;
         }
     }
-    true
 }
 
 /// Whether someone is at this computer now, as its session says (input in the
