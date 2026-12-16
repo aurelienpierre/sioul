@@ -2090,8 +2090,9 @@ pub(crate) mod tests {
         (calendar, base)
     }
 
-    /// The agenda's JSON for `days` days from `from`, as the page asks for them.
-    fn ongoing_shown(from: jiff::civil::Date, days: i64) -> serde_json::Value {
+    /// The agenda's JSON for `days` days from `from`, as the page asks for them,
+    /// `calendar` alone shown (`OwnAgenda`).
+    fn ongoing_shown(own: &OwnAgenda, calendar: &sioul_core::vdir::Collection, from: jiff::civil::Date, days: i64) -> serde_json::Value {
         let shared = Arc::new(Shared::default());
         if let Ok(mut state) = shared.pim.lock() {
             state.from = from;
@@ -2099,7 +2100,7 @@ pub(crate) mod tests {
             state.upcoming = false;
             state.comes = days == 15;
         }
-        serde_json::from_str(&made(&shared).0).unwrap()
+        own.look(&shared, &[calendar])
     }
 
     /// A placed row's uid ("residency" for "ongoing-residency"), "" for another's.
@@ -2123,12 +2124,11 @@ pub(crate) mod tests {
     /// three lanes and "+2"; a list starting after it began says "Ongoing since".
     #[test]
     fn what_comes_writes_an_event_over_several_days_once() {
-        // Another test's set chosen leaves no calendar of this one out (`view_held`).
-        let _view = view_read();
-        sioul_core::config::stand_ins_only();
+        // Its own calendar alone, whatever other tests leave in the stand-in home (`OwnAgenda`).
+        let own = OwnAgenda::new("Ongoing comes");
         let _one = ONGOING.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         let (calendar, base) = ongoing_calendar("Ongoing comes", 2099);
-        let shown = ongoing_shown(base, 15);
+        let shown = ongoing_shown(&own, &calendar, base, 15);
         let comes = ongoing_rows(&shown, &|d| d["comes"]["rows"].as_array().cloned().unwrap_or_default());
         // The repeated copies gone: only the dentist among What comes' own rows.
         assert_eq!(comes.iter().flatten().collect::<Vec<_>>(), ["dentist"], "{comes:?}");
@@ -2160,7 +2160,7 @@ pub(crate) mod tests {
         spans.sort();
         assert_eq!(spans, ["concert", "course", "exhibition", "guests", "holiday", "residency", "trip"]);
         // From Wednesday 11 November: "Ongoing since" on its first day.
-        let later = ongoing_shown(base.checked_add(jiff::Span::new().days(9)).unwrap(), 15);
+        let later = ongoing_shown(&own, &calendar, base.checked_add(jiff::Span::new().days(9)).unwrap(), 15);
         let since: Vec<(String, String, String)> = later["days"][0]["through"]["rows"].as_array().unwrap().iter().map(|r| (span_uid(&later, &r["id"]), r["mark"].as_str().unwrap().to_string(), r["line"].as_str().unwrap().to_string())).collect();
         let ongoing_since = |first: jiff::civil::Date, last: jiff::civil::Date| {
             let tr = tr();
@@ -2180,9 +2180,9 @@ pub(crate) mod tests {
     /// is said only when nothing comes later either.
     #[test]
     fn what_comes_names_the_next_day_past_its_days() {
-        // Another test's set chosen leaves no calendar of this one out (`view_held`).
-        let _view = view_read();
-        sioul_core::config::stand_ins_only();
+        // Its own calendar alone: a series that repeats for ever, in any other calendar, was its
+        // next day (`OwnAgenda`).
+        let own = OwnAgenda::new("Comes later");
         let calendar = vdir::create(Kind::Calendars, vdir::LOCAL, "Comes later", None, &["VEVENT"]).unwrap();
         let base = jiff::civil::date(2091, 3, 5);
         let zone = sioul_core::zone::current();
@@ -2198,7 +2198,7 @@ pub(crate) mod tests {
                 state.upcoming = false;
                 state.comes = true;
             }
-            serde_json::from_str::<serde_json::Value>(&made(&shared).0).unwrap()
+            own.look(&shared, &[&calendar])
         };
         // A month: nothing in it, the appointment named as what comes next, nothing said empty.
         let month = shown(31);
@@ -2230,16 +2230,15 @@ pub(crate) mod tests {
     /// week's row, out of its cells' lines.
     #[test]
     fn the_grids_draw_one_bar_per_long_event() {
-        // Another test's set chosen leaves no calendar of this one out (`view_held`).
-        let _view = view_read();
-        sioul_core::config::stand_ins_only();
+        // Its own calendar alone, whatever other tests leave in the stand-in home (`OwnAgenda`).
+        let own = OwnAgenda::new("Ongoing grids");
         let _one = ONGOING.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         let (calendar, base) = ongoing_calendar("Ongoing grids", 2093);
         let bars = |shown: &serde_json::Value| -> Vec<(String, u64, u64, u64, u64)> {
             shown["bars"].as_array().cloned().unwrap_or_default().iter().filter_map(|b| Some((b["uid"].as_str()?.strip_prefix("ongoing-")?.to_string(), b["row"].as_u64()?, b["from_column"].as_u64()?, b["to_column"].as_u64()?, b["lane"].as_u64()?))).collect()
         };
         let bar = |uid: &str, row, from, to, lane| (uid.to_string(), row, from, to, lane);
-        let week = ongoing_shown(base, 7);
+        let week = ongoing_shown(&own, &calendar, base, 7);
         assert_eq!(bars(&week), [bar("residency", 0, 0, 6, 0), bar("trip", 0, 2, 4, 1), bar("exhibition", 0, 3, 6, 2), bar("holiday", 0, 5, 6, 1)], "the course and the guests in lanes 4 and 5");
         assert_eq!(week["bars_more"], serde_json::json!([0, 0, 0, 1, 2, 2, 2]));
         // Out of the days' hours and heads: the evening's two blocks and the dentist alone there.
@@ -2250,11 +2249,11 @@ pub(crate) mod tests {
         // The list's model there too, for a phone's Week list.
         assert!(week["days"].as_array().unwrap().iter().all(|d| d["through"]["lines"].as_array().is_some_and(|l| l.iter().any(|l| l["uid"] == "ongoing-residency"))));
         // The Day, Tuesday 10 November: its two bars, their head lines.
-        let day = ongoing_shown(base.checked_add(jiff::Span::new().days(8)).unwrap(), 1);
+        let day = ongoing_shown(&own, &calendar, base.checked_add(jiff::Span::new().days(8)).unwrap(), 1);
         assert_eq!(bars(&day), [bar("residency", 0, 0, 0, 0), bar("exhibition", 0, 0, 0, 1)]);
         assert!(day["bars"].as_array().unwrap().iter().all(|b| b["cut_before"] == true && b["cut_after"] == true && b["line"].as_str().is_some_and(|l| l.contains(b["title"].as_str().unwrap_or("?")))), "{}", day["bars"]);
         // The Month, six weeks from Monday 26 October: the month-long event once per week's row.
-        let month = ongoing_shown(base.checked_sub(jiff::Span::new().days(7)).unwrap(), 42);
+        let month = ongoing_shown(&own, &calendar, base.checked_sub(jiff::Span::new().days(7)).unwrap(), 42);
         let residency: Vec<_> = bars(&month).into_iter().filter(|b| b.0 == "residency").map(|b| (b.1, b.2, b.3)).collect();
         assert_eq!(residency, [(1, 0, 6), (2, 0, 6), (3, 0, 6), (4, 0, 6), (5, 0, 0)]);
         let lines = ongoing_rows(&month, &|d| d["lines"].as_array().cloned().unwrap_or_default());
@@ -2411,6 +2410,62 @@ pub(crate) mod tests {
 
     fn view_read() -> std::sync::RwLockReadGuard<'static, ()> {
         VIEW.read().unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    /// A test of What comes or of the days that counts what they show sees
+    /// its own calendars alone (TODO 15az). They read every calendar of the
+    /// stand-in home and its health file, where other tests write series that
+    /// repeat for ever, events of this week and daily medicines: the Agenda's
+    /// tests failed so in every full local run of 15 December 2026, and pass
+    /// alone. It holds the health tests' files, the health file taken away
+    /// (one a test needs is written after), and Show's file (`view_held`); it
+    /// gives its thread a configuration of its own (`backend::TEST_CONFIG`)
+    /// that keeps a set of the test's calendars alone, chosen again before
+    /// each look (`choose`), so that a calendar another test makes meanwhile
+    /// is left out too. Your word on the filter taken back when it ends.
+    struct OwnAgenda {
+        root: std::path::PathBuf,
+        name: String,
+        _view: std::sync::RwLockWriteGuard<'static, ()>,
+        _health: std::sync::MutexGuard<'static, ()>,
+    }
+
+    impl OwnAgenda {
+        fn new(name: &str) -> OwnAgenda {
+            sioul_core::config::stand_ins_only();
+            // The order every agenda test takes them in: the health tests' files, then Show's.
+            let health = crate::health::health_files_held();
+            let view = view_held();
+            let _ = std::fs::remove_file(sioul_core::health::Health::default_path());
+            let root = sioul_core::config::data_dir().join(format!("own-agenda-{}-{}", sioul_core::config::slug(name), std::process::id()));
+            let _ = std::fs::remove_dir_all(&root);
+            std::fs::create_dir_all(&root).unwrap();
+            let config = root.join("config.toml");
+            std::fs::write(&config, "").unwrap();
+            crate::backend::TEST_CONFIG.with(|own| *own.borrow_mut() = Some(config));
+            OwnAgenda { root, name: name.to_string(), _view: view, _health: health }
+        }
+
+        /// `calendars` alone shown from now: a set of them kept and chosen, as its button does.
+        fn choose(&self, calendars: &[&sioul_core::vdir::Collection]) {
+            let places = calendars.iter().map(|c| sioul_core::agendas::place(c)).collect();
+            assert_eq!(keep_set(&self.name, Some(places), Vec::new()), "");
+            assert_eq!(use_set(&self.name), "");
+        }
+
+        /// The agenda's JSON as the page asks for it in `shared`, `calendars` alone shown.
+        fn look(&self, shared: &Shared, calendars: &[&sioul_core::vdir::Collection]) -> serde_json::Value {
+            self.choose(calendars);
+            serde_json::from_str(&made(shared).0).unwrap()
+        }
+    }
+
+    impl Drop for OwnAgenda {
+        fn drop(&mut self) {
+            let _ = as_the_hours_say();
+            crate::backend::TEST_CONFIG.with(|own| *own.borrow_mut() = None);
+            let _ = std::fs::remove_dir_all(&self.root);
+        }
     }
 
     /// A test's calendar taken out when the test ends, whatever happened:
@@ -2701,9 +2756,9 @@ pub(crate) mod tests {
         // Writes Sioul's files where it reads them: never the person's own (review of 36002ea).
         sioul_core::config::stand_ins_only();
         // Meals, the night and four dose times a day (the unified agenda, §4.9), the health
-        // tests' files held meanwhile: a measure of its own, never another test's.
-        let _health_tests = crate::health::health_files_held();
-        let _view = view_read();
+        // tests' files held meanwhile, and its own calendar alone (`OwnAgenda`): a measure of its
+        // own, never of what other tests leave in the stand-in home this week.
+        let own = OwnAgenda::new("Heavy week");
         let health = sioul_core::health::Health::default_path();
         std::fs::create_dir_all(health.parent().unwrap()).unwrap();
         std::fs::write(&health, "[needs]\nmeals_on = true\nsleep_on = true\n\n[[medicine]]\nid = \"heavy\"\nname = \"Heavy\"\n[medicine.schedule]\nevery = \"day\"\ntimes = [\"08:00\", \"12:00\", \"16:00\", \"20:00\"]\n").unwrap();
@@ -2727,6 +2782,7 @@ pub(crate) mod tests {
             state.upcoming = false;
             state.comes = false;
         }
+        own.choose(&[&calendar]);
         let began = std::time::Instant::now();
         let (shown, read) = made(&shared);
         let first = began.elapsed();
@@ -2747,6 +2803,7 @@ pub(crate) mod tests {
                 state.days = days;
                 state.comes = comes;
             }
+            own.choose(&[&calendar]);
             let began = std::time::Instant::now();
             let made = made(&shared).0;
             eprintln!("sioul-perf: a heavy {name}'s agenda JSON ({days} days, the heavy week in it): {} bytes, made in {} ms", made.len(), began.elapsed().as_millis());
