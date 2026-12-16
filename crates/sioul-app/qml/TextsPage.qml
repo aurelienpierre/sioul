@@ -106,8 +106,10 @@ Item {
     property real attachMax: 0
     // The thread held at its end while its rows take their heights, until you scroll back.
     property bool atEnd: true
-    // What each text of the conversation open is tied to (`textTies`): {address: [{uri, kind, title, …}]}.
+    // What each text of the conversation open is tied to (`ask("text-ties")`): {address: [{uri, kind, title, …}]}.
     property var ties: ({})
+    // The addresses last asked for, the key their answer comes back with.
+    property string tiesAsked: ""
     // The text whose menu is open (a message of the thread), for Add ▸, Link to… and Details….
     property var menuText: null
     // On a phone: the page reads, its messages app writes (texts.rs `conversation`'s `on_phone`).
@@ -139,23 +141,40 @@ Item {
     // row chosen, and the row at its top (`listPlace`); a thread read to its
     // end stays at its end as a new text comes, one read back keeps the message
     // at its top.
+    //
+    // Both are made off the window's thread (`ask`, docs/store.md, "Threads"):
+    // the phones' logs are read and opened whole, megabytes each, and were
+    // read on the window's thread at every start (perf, 16 December 2026).
+    // What was last made shows at once; the new answer comes by `answered`.
+    function listAsked() {
+        return JSON.stringify({ query: page.query, archived: page.archivedView })
+    }
+    function talkAsked() {
+        return JSON.stringify({ id: page.openId })
+    }
     function reload() {
         if (!page.sioul)
             return
-        const listed = page.sioul.texts("view", JSON.stringify({ query: page.query, archived: page.archivedView }))
-        if (listed !== page.listedText) {
+        page.takeListed(page.sioul.ask("texts-view", page.listAsked()))
+        if (page.openId === "") {
+            page.talkText = ""
+            return
+        }
+        page.takeTalk(page.sioul.ask("texts-conversation", page.talkAsked()))
+    }
+    function takeListed(listed) {
+        if (listed !== "" && listed !== page.listedText) {
             // The row chosen, chosen again once the list has its new rows (its `onModelChanged`).
             const shown = listPlace.rows
             page.chosenId = list.currentIndex >= 0 && list.currentIndex < shown.length ? shown[list.currentIndex].id : page.openId
             page.listedText = listed
         }
-        if (page.openId === "") {
-            page.talkText = ""
+    }
+    function takeTalk(talk) {
+        if (talk === "" || page.openId === "")
             return
-        }
-        const talk = page.sioul.texts("conversation", JSON.stringify({ id: page.openId }))
         // Its ties, whether or not its texts changed: a task made from one of them since.
-        page.readTies(JSON.parse(talk || "null"))
+        page.readTies(JSON.parse(talk))
         if (talk === page.talkText)
             return
         page.atEnd = page.atEnd || page.talkText === "" || thread.atYEnd
@@ -213,9 +232,13 @@ Item {
     // What the texts of a conversation (texts.rs `conversation`'s answer) are tied to.
     function readTies(talk) {
         const addresses = talk && talk.messages ? talk.messages.map(m => m.address).filter(a => !!a) : []
-        const read = addresses.length > 0 && typeof page.sioul.textTies === "function" ? page.sioul.textTies(JSON.stringify(addresses)) : "{}"
-        if (JSON.stringify(page.ties) !== read)
-            page.ties = JSON.parse(read || "{}")
+        // Made off the window's thread: every tie the things hold is walked (`ask`).
+        page.tiesAsked = addresses.length > 0 ? JSON.stringify(addresses) : ""
+        page.takeTies(page.tiesAsked === "" ? "{}" : page.sioul.ask("text-ties", page.tiesAsked))
+    }
+    function takeTies(read) {
+        if (read !== "" && JSON.stringify(page.ties) !== read)
+            page.ties = JSON.parse(read)
     }
 
     // A text as AddMenu and Link to… tie things to it.
@@ -426,6 +449,16 @@ Item {
         function onSharedIn(stores) {
             if (page.visible && stores.indexOf("data/texts/") >= 0)
                 page.reload()
+        }
+        // The list and the conversation, made off the window's thread (`reload`):
+        // the answer to what is asked now only.
+        function onAnswered(key, answer) {
+            if (key === "texts-view " + page.listAsked())
+                page.takeListed(answer)
+            else if (page.openId !== "" && key === "texts-conversation " + page.talkAsked())
+                page.takeTalk(answer)
+            else if (page.tiesAsked !== "" && key === "text-ties " + page.tiesAsked)
+                page.takeTies(answer)
         }
         // What you attached, made fit (`attachFiles`): the round last asked only.
         function onTextsAttached(attached) {

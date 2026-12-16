@@ -1,7 +1,6 @@
 # « Not today » on the laundry while the washing is itself not negotiable:
 # the washing stays required, laid and offered.
 scenario: Not today on the laundry, the washing not negotiable: the washing stays required
-bug: 15m
 start: 2026-03-02 08:00
 
 task plants: Water the plants

@@ -436,18 +436,21 @@ Item {
             }
         }
 
-        // A person's page closes by its ✕ at its top right (CardClose.qml). Your own
-        // page has Edit in its foot too since your details are changed there (my-profile,
-        // 12 December 2026): its body stops above that foot, as a child's page does.
+        // A person's page closes by its ✕ at its top right (CardClose.qml). Edit at its top,
+        // on your own page too since your details are changed there (my-profile, 12 December
+        // 2026); the links toolbar fixed at its bottom (the light cards): its body stops above it.
         function test_a_person_s_page_closes_by_its_cross() {
             person.personId = ""
             person.personId = "p-lea"
             waitForRendering(person)
             compare(CardCheck.problems(person), [])
-            verify(find(person, "personFoot").visible, "Edit under a child's page")
+            verify(find(person, "personFoot").visible, "the links toolbar under a child's page")
+            verify(find(person, "personEdit").visible, "Edit at its top")
             person.personId = "me"
             waitForRendering(person)
-            verify(find(person, "personFoot").visible, "your own page has Edit too: your details")
+            verify(find(person, "personFoot").visible, "your own page has its toolbar too")
+            verify(find(person, "personEdit").visible, "and Edit: your details")
+            verify(!find(person, "personFoot").deletable, "you are never removed: Delete greyed")
             compare(CardCheck.problems(person), [])
             const body = find(person, "personBody"), foot = find(person, "personFoot")
             const gap = foot.mapToItem(person, 0, 0).y - body.mapToItem(person, 0, body.height).y

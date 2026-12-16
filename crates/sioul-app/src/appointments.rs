@@ -314,6 +314,26 @@ mod tests {
         // Writes Sioul's files where it reads them: never the person's own (review of 36002ea).
         sioul_core::config::stand_ins_only();
         let account = "kinds-stand-in";
+        // Its own configuration (`backend::TEST_CONFIG`): new events go to its own account's
+        // calendar, as when it runs alone. Among the calendars other tests leave in the stand-in
+        // home, the first that takes events was another account's, and the block of the task made
+        // back had nowhere to go (`blocks::place_for`; every full local run of 15 December 2026).
+        // Its account taken away before and after, whatever happened.
+        struct Own(PathBuf, PathBuf);
+        impl Drop for Own {
+            fn drop(&mut self) {
+                crate::backend::TEST_CONFIG.with(|own| *own.borrow_mut() = None);
+                let _ = std::fs::remove_dir_all(&self.0);
+                let _ = std::fs::remove_dir_all(&self.1);
+            }
+        }
+        let root = sioul_core::config::data_dir().join(format!("kinds-config-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(Kind::Calendars.root().join(account));
+        std::fs::create_dir_all(&root).unwrap();
+        let config = root.join("config.toml");
+        std::fs::write(&config, format!("[agenda]\ncalendar = \"{account}/personal\"\n")).unwrap();
+        crate::backend::TEST_CONFIG.with(|own| *own.borrow_mut() = Some(config));
+        let _own = Own(root, Kind::Calendars.root().join(account));
         let list = vdir::create(Kind::Calendars, account, "Errands", None, &["VTODO"]).unwrap();
         vdir::prepare(Kind::Calendars, account, "personal", "Personal", None).unwrap();
         let personal = vdir::collections(Kind::Calendars).into_iter().find(|c| c.account == account && c.id == "personal").unwrap();
@@ -332,7 +352,7 @@ mod tests {
         // (docs/tasks.md, "An appointment and its steps"): its steps keep the task they belong to.
         let original = std::fs::read_to_string(&task_path).unwrap();
         let block_text = std::fs::read_to_string(&block_path).unwrap();
-        let step = Task { uid: "s".into(), relations: vec![tasks::Relation { kind: "PARENT".into(), uid: "t-kinds".into(), gap: 0, months: 0 }], ..Task::default() };
+        let step = Task { uid: "s".into(), relations: vec![tasks::Relation { kind: "PARENT".into(), uid: "t-kinds".into(), gap: 0, months: 0, ..Default::default() }], ..Task::default() };
         let (gone, made, _) = make_event(&task, &[task.clone(), step], block_path.to_str().unwrap(), &edit, &calendar).unwrap();
         assert!(gone.is_empty() && task_path.exists(), "the task stays");
         // F14: the block whose time the form took is the appointment's time now: it goes.

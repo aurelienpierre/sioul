@@ -29,7 +29,8 @@ Item {
         property string status: ""
 
         readonly property var row: ({ uid: "figures", title: "Quarterly figures", status: "needs-action", due: "", estimate: "", steps: "", waits: "", stopped: "", list: "Work", color: null, kind: "", folded: false, fold_line: "", comes_back: "", has_steps: false, read_only: false, pinned: false, pinned_time: "", due_soon: false, done_on: "", set_aside: false, depth: 0 })
-        readonly property string tasks: JSON.stringify({
+        property string tasks: mock.fresh
+        readonly property string fresh: JSON.stringify({
             view: { by: "project", done: false, project: "", filter: { kind: "", category: "" } },
             kinds: [],
             categories: [],
@@ -50,6 +51,14 @@ Item {
             agendas_full: { chosen: false, groups: [] }
         })
 
+        // How the page was left on this device (`viewText`): its tab, kept between starts.
+        property var texts: ({})
+        function viewText(name) { return mock.texts[name] || "" }
+        function setViewText(name, value) {
+            const next = Object.assign({}, mock.texts)
+            next[name] = value
+            mock.texts = next
+        }
         function text(key) { return key }
         function textWith(key, name, value) { return key + ": " + value }
         function textArgs(key, args) { return key }
@@ -59,7 +68,14 @@ Item {
         function showTasksAnyway(on) {}
         function showTasks(by, done, query, project) {}
         function foldTask(uid, open) {}
-        function setTaskStatus(uid, status) { return "" }
+        // What Now's card asks (the light cards' Put off…): recorded.
+        property var asked: []
+        function setTaskStatus(uid, status) {
+            mock.asked = mock.asked.concat(["status " + uid + " " + status])
+            return ""
+        }
+        function notNow(uid) { mock.asked = mock.asked.concat(["notNow " + uid]) }
+        function notToday(uid) { mock.asked = mock.asked.concat(["notToday " + uid]) }
         property var started: []
         function focusStart(uid, minutes) { mock.started = mock.started.concat([uid + " " + minutes]) }
         // "Work now", the lists asked again on showing, and the agendas' form (review m6).
@@ -104,6 +120,11 @@ Item {
         name: "TasksAsleep"
         when: windowShown
 
+        // Each test opens the page as on a first start: no tab kept from the one before.
+        function init() {
+            mock.texts = {}
+        }
+
         function all(item, test, into) {
             const found = into || []
             if (!item)
@@ -123,6 +144,35 @@ Item {
         // No line types a task (30 November 2026: a task is made in its form, its domain and
         // list first): asleep, the page holds no field above the cover, nor on it; "New task"
         // is in the page's head.
+        // The last view this device kept (lastview.rs: the lists as last shown, marked `kept`)
+        // shows at once and acts at once (each act names its task by its UID); the fresh lists replace it.
+        function test_the_last_view_kept_acts_at_once() {
+            const kept = JSON.parse(mock.fresh)
+            kept.kept = true
+            mock.tasks = JSON.stringify(kept)
+            const page = createTemporaryObject(pageComponent, root)
+            waitForRendering(page)
+            verify(page.kept, "the last view kept")
+            compare(all(page, i => i.objectName === "taskNew")[0].enabled, true, "it acts")
+            mock.tasks = mock.fresh
+            waitForRendering(page)
+            verify(!page.kept, "the fresh lists")
+            compare(all(page, i => i.objectName === "taskNew")[0].enabled, true, "and acts")
+        }
+
+        // The tab this device showed last given back at the start, each tab chosen kept, Search never.
+        function test_the_tab_left_is_given_back() {
+            mock.texts = { "tasks-mode": "list" }
+            const page = createTemporaryObject(pageComponent, root)
+            waitForRendering(page)
+            compare(page.mode, "list", "given back")
+            page.mode = "board"
+            compare(mock.texts["tasks-mode"], "board", "kept")
+            page.mode = "search"
+            compare(mock.texts["tasks-mode"], "board", "Search is not kept")
+            mock.texts = {}
+        }
+
         function test_no_line_types_a_task() {
             const page = createTemporaryObject(pageComponent, root)
             waitForRendering(page)
@@ -249,6 +299,43 @@ Item {
             compare(JSON.stringify(shell.opened), JSON.stringify([{ uri: "sioul:note/music.md", kind: "note" }]))
             shell.moment = Object.assign({}, shell.moment, { for_you: { words: "Music", open: "", kind: null } })
             verify(all(page, i => i.objectName === "tasksForYouOpen" && i.visible).length === 0, "nothing given: no link")
+            shell.moment = was
+        }
+
+        // Now's card puts its step off with the same menu as a task's card (PutOffMenu.qml, the
+        // light cards): Not now later today, Not today tomorrow (absent when the step is not
+        // negotiable), Give up; one button in Not now's place, so the card keeps its height.
+        function test_now_puts_its_step_off_as_a_card_does() {
+            const was = shell.moment
+            shell.moment = { quiet: false, sleep: false, reason: "work", line: "" }
+            mock.asked = []
+            const page = createTemporaryObject(pageComponent, root)
+            waitForRendering(page)
+            const step = Object.assign({}, mock.row, { non_negotiable: false, repeats: false })
+            const shown = JSON.parse(mock.tasks)
+            shown.now = Object.assign({}, shown.now, { now: step })
+            page.tasksText = JSON.stringify(shown)
+            tryVerify(() => all(page, i => i.objectName === "nowPutOff" && i.visible).length === 1, 2000, "Put off… on Now's card")
+            const button = all(page, i => i.objectName === "nowPutOff" && i.visible)[0]
+            compare(button.text, "task-put-off")
+            verify(all(page, i => i.visible && i.text === "task-not-now").length === 0, "no separate Not now: the same place, the same height")
+            mouseClick(button)
+            const later = all(button, i => typeof i.now === "function" && i.item !== undefined)[0]
+            const menu = later.item
+            tryVerify(() => menu.visible, 2000, "its menu under it")
+            const item = name => all(menu.contentItem, i => i.objectName === name)[0]
+            compare(item("taskNotNow").means, "task-not-now-said")
+            verify(item("taskNotToday").visible, "Not today for a step that can wait")
+            item("taskNotNow").triggered()
+            item("taskNotToday").triggered()
+            item("taskGiveUp").triggered()
+            compare(mock.asked, ["notNow figures", "notToday figures", "status figures cancelled"])
+            menu.close()
+            // Not negotiable: no Not today.
+            shown.now = Object.assign({}, shown.now, { now: Object.assign({}, step, { non_negotiable: true }) })
+            page.tasksText = JSON.stringify(shown)
+            tryVerify(() => !item("taskNotToday").visible, 2000, "absent for a step that is not negotiable")
+            page.tasksText = mock.tasks
             shell.moment = was
         }
 

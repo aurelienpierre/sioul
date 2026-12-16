@@ -1457,12 +1457,15 @@ pub(crate) fn file_safe(device: &str) -> String {
 
 /// Every device's file of a shared folder (`*.jsonl`), each with its device's name, by name.
 pub(crate) fn device_files(folder: &Path) -> Vec<(String, PathBuf)> {
+    // A file by its listing's entry (a link alone asked of the disk): each view of calls and
+    // texts asked every entry apart (perf, 16 December 2026).
     let mut files: Vec<(String, PathBuf)> = crate::files::read_dir(folder)
         .into_iter()
         .flatten()
         .filter_map(Result::ok)
+        .filter(|e| e.file_type().is_ok_and(|t| if t.is_symlink() { e.path().present_file() } else { t.present_file() }))
         .map(|e| e.path())
-        .filter(|p| p.present_file() && p.extension().is_some_and(|e| e == "jsonl") && !p.file_name().is_some_and(|n| n.to_string_lossy().starts_with('.')))
+        .filter(|p| p.extension().is_some_and(|e| e == "jsonl") && !p.file_name().is_some_and(|n| n.to_string_lossy().starts_with('.')))
         .filter_map(|p| Some((p.file_stem()?.to_string_lossy().to_string(), p)))
         .collect();
     files.sort();
@@ -2779,6 +2782,21 @@ pub fn through_line(tr: &Translator, through: Option<&Through>, emergency_at: i6
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A shared folder's device files, from its listing's entries: the
+    /// `.jsonl` files alone, never a hidden one nor a folder so named.
+    #[test]
+    fn device_files_are_the_listing_s_jsonl_files() {
+        let dir = std::env::temp_dir().join(format!("sioul-device-files-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("folder.jsonl")).unwrap();
+        for name in ["phone-a.jsonl", "notes.txt", ".hidden.jsonl"] {
+            std::fs::write(dir.join(name), "").unwrap();
+        }
+        let names: Vec<String> = device_files(&dir).into_iter().map(|(device, _)| device).collect();
+        assert_eq!(names, ["phone-a"]);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
     use crate::everywhere::Person;
 
     fn fr() -> Option<&'static Region> {

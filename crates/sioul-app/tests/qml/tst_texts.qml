@@ -51,6 +51,7 @@ Item {
         signal porchChanged()
         signal sharedIn(string stores)
         signal textsAttached(string attached)
+        signal answered(string key, string answer)
 
         function textsAttach(json) {
             mock.attachAsked = mock.attachAsked.concat([JSON.parse(json)])
@@ -61,6 +62,15 @@ Item {
         }
         function textWith(key, name, value) {
             return key + ":" + value
+        }
+        // The list and the conversation come through `ask` (off the window's
+        // thread in Sioul): here made at once, as an answer made before is given.
+        function ask(kind, json) {
+            if (kind === "texts-view")
+                return mock.texts("view", json)
+            if (kind === "texts-conversation")
+                return mock.texts("conversation", json)
+            return ""
         }
         function texts(verb, json) {
             const args = JSON.parse(json)

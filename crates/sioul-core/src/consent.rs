@@ -376,7 +376,7 @@ impl Consent {
         // address, or links its scan), made before the letter had its project or before
         // "Into the agenda" gave it one, as a time block is in its task's (review of
         // e5bd27b, later 3).
-        if let Some(letters) = crate::letters::Letters::of(loaded.places.as_ref(), loaded.vault.as_ref().map(|vault| vault.root.as_path())) {
+        if let Some(letters) = crate::letters::Letters::of(loaded.places.as_ref(), loaded.vault.as_deref().map(|vault| vault.root.as_path())) {
             for letter in letters.list.iter().filter(|l| !l.project.trim().is_empty()) {
                 let address = links::letter_uri(&letter.id);
                 consent.tie(&address, letter.project.trim());
@@ -684,7 +684,7 @@ mod tests {
         let mut mail = MailIndex::default();
         mail.insert("w@contoso.example", MailRef { subject: "Plan".into(), path: "/data/mail/work/cur/1:2,S".into(), ..Default::default() });
         mail.insert("h@example.org", MailRef { subject: "Hello".into(), path: "/data/mail/home/cur/2:2,S".into(), ..Default::default() });
-        let loaded = Loaded { mail, projects: vec![open], ..Loaded::default() };
+        let loaded = Loaded { mail: mail.into(), projects: vec![open], ..Loaded::default() };
         let mut consent = Consent::of(&loaded, true, None);
         assert!(consent.allows("mid:w@contoso.example") && consent.allows("mid:h@example.org"), "nothing kept yet");
         consent.keep_accounts([("work".to_string(), std::path::PathBuf::from("/data/mail/work"))], &loaded.mail);
@@ -746,7 +746,7 @@ mod tests {
                 edge(links::paper_uri("p-work"), links::mail_uri("w@contoso.example"), crate::routetasks::MADE),
             ],
         };
-        let loaded = Loaded { mail, tasks, local, projects: vec![project("lumen", true), project("closed", false)], ..Loaded::default() };
+        let loaded = Loaded { mail: mail.into(), tasks, local, projects: vec![project("lumen", true), project("closed", false)], ..Loaded::default() };
         let mut consent = Consent::of(&loaded, true, None);
         assert!(!consent.allows(&links::task_uri("t-closed")), "made of the closed project's message, though it says an open one");
         assert!(consent.allows(&links::task_uri("t-open")) && consent.allows(&links::paper_uri("p-work")));
@@ -821,8 +821,8 @@ mod tests {
     fn errands_are_health_whatever_their_projects() {
         let tasks = vec![
             Task { uid: "e1".into(), title: "Fetch the box".into(), errand: "refill".into(), projects: vec!["lumen".into()], ..Task::default() },
-            Task { uid: "e2".into(), title: "Find the card".into(), relations: vec![Relation { kind: "PARENT".into(), uid: "e1".into(), gap: 0, months: 0 }], ..Task::default() },
-            Task { uid: "e3".into(), title: "Its pocket".into(), relations: vec![Relation { kind: "PARENT".into(), uid: "e2".into(), gap: 0, months: 0 }], ..Task::default() },
+            Task { uid: "e2".into(), title: "Find the card".into(), relations: vec![Relation { kind: "PARENT".into(), uid: "e1".into(), gap: 0, months: 0, ..Default::default() }], ..Task::default() },
+            Task { uid: "e3".into(), title: "Its pocket".into(), relations: vec![Relation { kind: "PARENT".into(), uid: "e2".into(), gap: 0, months: 0, ..Default::default() }], ..Task::default() },
             Task { uid: "e4".into(), title: "A box of my own".into(), ..Task::default() },
             Task { uid: "t1".into(), title: "Mock-ups".into(), projects: vec!["lumen".into()], ..Task::default() },
         ];
@@ -853,7 +853,7 @@ mod tests {
             Task { uid: "prep".into(), title: format!("Prepare: {pharmacy}"), ..Task::default() },
             Task { uid: "mine".into(), title: "Pack the bag".into(), links: vec![link("uid:b1")], ..Task::default() },
             Task { uid: "saturday".into(), title: "Saturday errands".into(), ..Task::default() },
-            Task { uid: "e5".into(), title: "Its card".into(), errand: "renew".into(), relations: vec![Relation { kind: "PARENT".into(), uid: "saturday".into(), gap: 0, months: 0 }], ..Task::default() },
+            Task { uid: "e5".into(), title: "Its card".into(), errand: "renew".into(), relations: vec![Relation { kind: "PARENT".into(), uid: "saturday".into(), gap: 0, months: 0, ..Default::default() }], ..Task::default() },
             Task { uid: "insurer".into(), title: "Send the letter to the health insurer".into(), categories: vec!["health".into()], ..Task::default() },
         ]);
         let appointment = crate::agenda::EventRef { key: "/data/calendars/local/agenda/a1.ics".into(), uid: "a1".into(), summary: "Dr Martin".into(), links: vec![link("uid:gone-errand")], ..Default::default() };
@@ -886,7 +886,7 @@ mod tests {
         let tasks = vec![
             Task { uid: "t1".into(), title: "Declare".into(), projects: vec!["taxes".into()], ..Task::default() },
             // A step of a closed project's task, without a project of its own.
-            Task { uid: "t2".into(), title: "Find the form".into(), relations: vec![Relation { kind: "PARENT".into(), uid: "t1".into(), gap: 0, months: 0 }], ..Task::default() },
+            Task { uid: "t2".into(), title: "Find the form".into(), relations: vec![Relation { kind: "PARENT".into(), uid: "t1".into(), gap: 0, months: 0, ..Default::default() }], ..Task::default() },
             Task { uid: "t3".into(), title: "Mock-ups".into(), projects: vec!["lumen".into()], ..Task::default() },
             // In both: closed, as one of them is.
             Task { uid: "t4".into(), title: "Both".into(), projects: vec!["lumen".into(), "taxes".into()], ..Task::default() },
@@ -901,7 +901,7 @@ mod tests {
         mail.insert("q@lumen.example.net", MailRef { subject: "Quote".into(), address: "jane@lumen.example.net".into(), ..Default::default() });
         mail.insert("o@example.org", MailRef { subject: "Hello".into(), address: "friend@example.org".into(), ..Default::default() });
         let contacts = vec![crate::contacts::Contact { uid: "c1".into(), name: "Jane".into(), org: "Studio Lumen".into(), ..Default::default() }];
-        let loaded = Loaded { tasks, mail, contacts, projects: vec![lumen, taxes], ..Loaded::default() };
+        let loaded = Loaded { tasks, mail: mail.into(), contacts, projects: vec![lumen, taxes], ..Loaded::default() };
         let consent = Consent::of(&loaded, true, None);
         let allows = |uri: &str| consent.allows(uri);
         assert!(allows("sioul:project/lumen") && !allows("sioul:project/taxes"));
@@ -1001,7 +1001,7 @@ mod tests {
             message("unproven@lumen.example.net", "Jane <jane@lumen.example.net>", failed, "Invoice", &[], "Pay here."),
         ];
         let (root, mail, gate) = mailbox("forged", &messages, std::slice::from_ref(&lumen));
-        let loaded = Loaded { mail, projects: vec![lumen.clone()], ..Loaded::default() };
+        let loaded = Loaded { mail: mail.into(), projects: vec![lumen.clone()], ..Loaded::default() };
         // Things outside projects closed: only the open project's mail reaches an agent.
         let consent = Consent::of(&loaded, false, Some(Arc::new(gate)));
         assert!(consent.allows("mid:quote@lumen.example.net"), "the client's real mail");
@@ -1043,7 +1043,7 @@ mod tests {
             messages.push(message(&format!("m{n}@x.example"), &from, &results, "Point", &cites, &body));
         }
         let (root, mail, gate) = mailbox("timing", &messages, &projects);
-        let loaded = Loaded { mail, projects: projects.clone(), ..Loaded::default() };
+        let loaded = Loaded { mail: mail.into(), projects: projects.clone(), ..Loaded::default() };
         let gate = Arc::new(gate);
         let time = |what: &str, run: &mut dyn FnMut() -> usize| {
             let start = std::time::Instant::now();

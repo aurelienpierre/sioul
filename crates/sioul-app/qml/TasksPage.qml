@@ -27,6 +27,11 @@ Item {
     // again when it comes back; results landing meanwhile cost nothing.
     property string tasksText: ""
     readonly property var shown: page.tasksText ? JSON.parse(page.tasksText) : null
+    // The last view this device kept, shown at the start until the fresh lists replace it in
+    // place (lastview.rs; docs/android.md, "Starting"). It acts at once: every act names its
+    // task by its UID and its writer reads the task's file as it is now, saying so when the
+    // task is gone; a card opens from the store.
+    readonly property bool kept: page.shown !== null && page.shown.kept === true
 
     function takeShown() {
         if (page.visible)
@@ -42,6 +47,17 @@ Item {
 
         view: nowView.item as Item
     }
+    // Where Now and the List were scrolled, given back at the next start (KeptScroll.qml).
+    KeptScroll {
+        sioul: page.sioul
+        key: "tasks-now"
+        view: nowView.item as Item
+    }
+    KeptScroll {
+        sioul: page.sioul
+        key: "tasks-list"
+        view: listView.item ? listView.item.rowsView : null
+    }
 
     Connections {
         target: page.sioul
@@ -51,6 +67,10 @@ Item {
         }
     }
     Component.onCompleted: {
+        // The tab this device showed last.
+        const kept = typeof page.sioul.viewText === "function" ? page.sioul.viewText("tasks-mode") : ""
+        if (kept !== "" && kept !== page.mode && page.keptModes.indexOf(kept) >= 0)
+            page.mode = kept
         page.takeShown()
         if (!page.rest)
             page.nowMade = true
@@ -86,7 +106,12 @@ Item {
         const made = Object.assign({}, page.made)
         made[page.mode] = true
         page.made = made
+        // Kept on this device for the next start (`keptModes`); Search is never given back.
+        if (page.keptModes.indexOf(page.mode) >= 0 && typeof page.sioul.setViewText === "function")
+            page.sioul.setViewText("tasks-mode", page.mode)
     }
+    // The tabs given back at the start as this device left them (docs/android.md, "Starting").
+    readonly property var keptModes: ["now", "day", "list", "board", "timeline"]
     // The task whose card is open: outlined in the views.
     readonly property string opened: page.panelOpen ? page.window.cardRef.owner : ""
     // The card host takes Back (main.qml).
@@ -283,7 +308,7 @@ Item {
         doneDialog.now().accept()
     }
 
-    // A task's form with its folded fields shown (for captures): a task opens on its details.
+    // A task's card with every detail of « + Detail » shown (for captures): a task opens read.
     function openDetails(uid) {
         page.open(uid)
         page.panel.editing = true
@@ -437,20 +462,44 @@ Item {
                     currentIndex: Math.max(0, choices.findIndex(c => c.toLowerCase() === page.categoryFilter.toLowerCase()))
                     onActivated: index => page.sioul.filterTasks(page.kindFilter, choices[index])
                 }
-                // Whom they are assigned to (docs/tasks.md, "Assigned to"): one person, or anyone.
-                // The kept person shows even when no open task offers them, never "anyone"
-                // while they still filter (as the kind and category boxes do).
+                // Whom they are assigned to (docs/tasks.md, "Assigned to"), in one or two words
+                // when closed: « Me » (the default: yours, and those naming nobody in a list of
+                // yours), each other person with a bare count in the menu (« Alex · 20 »),
+                // « Everyone but me » (the tasks given to others alone), « Everyone » (every task,
+                // chosen, never by itself). The kept person shows even when no open task offers
+                // them (as the kind and category boxes do). It carries what the views leave out:
+                // no line of its own (16 December 2026, "mind GUI real estate").
                 PlainComboBox {
+                    id: assigneeBox
+
                     readonly property var offered: page.shown && page.shown.assignees ? page.shown.assignees : []
-                    readonly property var choices: [{ id: "", name: page.sioul.text("task-filter-assignee-any") }].concat(offered).concat(page.assigneeFilter !== "" && !offered.some(c => c.id === page.assigneeFilter) ? [{ id: page.assigneeFilter, name: page.assigneeFilter }] : [])
+                    readonly property var choices: [{ id: "", name: page.sioul.text("task-filter-assignee-me"), count: 0 }].concat(offered).concat(page.assigneeFilter !== "" && page.assigneeFilter !== "*" && page.assigneeFilter !== "others" && !offered.some(c => c.id === page.assigneeFilter) ? [{ id: page.assigneeFilter, name: page.assigneeFilter, count: 0 }] : []).concat([{ id: "others", name: page.sioul.text("task-filter-assignee-others"), count: 0 }, { id: "*", name: page.sioul.text("task-filter-assignee-any"), count: 0 }])
 
                     objectName: "taskAssigneeFilter"
-                    visible: choices.length > 1 && !page.filtersFolded && !page.searching
+                    visible: (offered.length > 0 || page.assigneeFilter !== "" || (page.shown && page.shown.not_yours > 0)) && !page.filtersFolded && !page.searching
                     width: page.narrow ? page.halfFlow : 190
-                    model: choices.map(c => page.theme.plain(c.name))
+                    // The menu: a person with how many open tasks name them; closed, the name alone.
+                    model: choices.map(c => page.theme.plain(c.count > 0 ? c.name + " · " + c.count : c.name))
+                    // Bound to `choices` itself, never through a property of its own: a new model resets
+                    // the index, and only a binding on the choices sets it again (CI of 1fada6311).
+                    displayText: page.theme.plain(choices[Math.max(0, choices.findIndex(c => c.id === page.assigneeFilter))].name)
                     currentIndex: Math.max(0, choices.findIndex(c => c.id === page.assigneeFilter))
                     Accessible.name: page.sioul.text("task-filter-assignee")
-                    onActivated: index => page.sioul.filterTasksByAssignee(choices[index].id)
+                    onActivated: index => {
+                        page.sioul.filterTasksByAssignee(choices[index].id)
+                        // A choice made in the list sets the index by hand: bound again, so that
+                        // « Clear » or a kept choice dropped shows « Me » again (16 December 2026:
+                        // the box said « Everyone » while yours alone showed).
+                        assigneeBox.currentIndex = Qt.binding(() => Math.max(0, assigneeBox.choices.findIndex(c => c.id === page.assigneeFilter)))
+                    }
+                }
+                // « Everyone » or « Everyone but me » chosen: said while the filters are folded,
+                // so that others' tasks shown are never a surprise.
+                Label {
+                    objectName: "taskEveryoneShown"
+                    visible: (page.assigneeFilter === "*" || page.assigneeFilter === "others") && page.filtersFolded && !page.searching
+                    text: page.sioul.text(page.assigneeFilter === "others" ? "task-filter-assignee-others" : "task-filter-assignee-any")
+                    color: page.theme.muted
                 }
                 // A kind, a category or a person filters: said, and cleared in one press, on a
                 // phone too, where the boxes fold behind Filters (a kept category hid every task
@@ -489,37 +538,6 @@ Item {
                 sioul: page.sioul
                 theme: page.theme
                 window: page.window
-            }
-
-            // Tasks assigned to others alone (docs/tasks.md, "Assigned to"): never in your plan,
-            // out of the full views. Said once, quietly, with one button that shows them alone, or
-            // yours again; Now and the day are yours alone, and leaving the page shows yours again.
-            RowLayout {
-                id: othersLine
-
-                readonly property var others: page.shown && page.shown.others ? page.shown.others : ({ shown: false, count: 0, line: "" })
-
-                objectName: "taskOthersLine"
-                visible: othersLine.others.line !== "" && ["list", "board", "timeline"].indexOf(page.mode) >= 0
-                Layout.fillWidth: true
-                Layout.maximumWidth: page.theme.readable
-                spacing: 8
-
-                Label {
-                    objectName: "taskOthersText"
-                    Layout.fillWidth: true
-                    text: othersLine.others.line
-                    textFormat: Text.PlainText
-                    wrapMode: Text.Wrap
-                    color: page.theme.muted
-                }
-                Button {
-                    objectName: "taskOthersShow"
-                    flat: true
-                    text: page.sioul.text(othersLine.others.shown ? "task-others-back" : "task-others-show")
-                    Accessible.name: text
-                    onClicked: page.sioul.showTasksOfOthers(!othersLine.others.shown)
-                }
             }
 
             // No list takes tasks yet: one is made here, where you choose (the form of
@@ -921,10 +939,47 @@ Item {
                                                 icon.color: page.theme.text
                                                 onClicked: page.sioul.setTaskStatus(page.shown.now.now.uid, "completed")
                                             }
+                                            // Put off… (the light cards): the same menu as a task's card (PutOffMenu.qml):
+                                            // Not now, later today; Not today, tomorrow, absent when it is not
+                                            // negotiable; Do at…, its card's time chosen; Give up, with Undo.
                                             Button {
+                                                id: nowPutOff
+
+                                                objectName: "nowPutOff"
                                                 flat: true
-                                                text: page.sioul.text("task-not-now")
-                                                onClicked: page.sioul.notNow(page.shown.now.now.uid)
+                                                text: page.sioul.text("task-put-off")
+                                                onClicked: nowPutOffMenu.now().popup(nowPutOff, 0, nowPutOff.height)
+
+                                                Later {
+                                                    id: nowPutOffMenu
+
+                                                    sourceComponent: Component {
+                                                        PutOffMenu {
+                                                            id: nowMenu
+
+                                                            readonly property var task: page.shown && page.shown.now ? page.shown.now.now : null
+
+                                                            sioul: page.sioul
+                                                            theme: page.theme
+                                                            firm: nowMenu.task !== null && nowMenu.task.non_negotiable === true
+                                                            repeats: nowMenu.task !== null && nowMenu.task.repeats === true
+                                                            canGiveUp: nowMenu.task !== null && !nowMenu.task.read_only
+                                                            openSteps: nowMenu.task !== null ? nowMenu.task.open_steps || 0 : 0
+                                                            onNotNow: page.sioul.notNow(nowMenu.task.uid)
+                                                            onNotToday: page.sioul.notToday(nowMenu.task.uid)
+                                                            // Its card's own "Do at…": the task opened, its time asked there.
+                                                            onDoAt: {
+                                                                const uid = nowMenu.task.uid
+                                                                page.open(uid)
+                                                                Qt.callLater(() => {
+                                                                    if (page.panel && page.panel.uid === uid)
+                                                                        page.panel.askDoAt()
+                                                                })
+                                                            }
+                                                            onGiveUp: page.sioul.setTaskStatus(nowMenu.task.uid, "cancelled")
+                                                        }
+                                                    }
+                                                }
                                             }
                                             // Its details, before saying yes: nothing starts.
                                             Button {
@@ -1160,9 +1215,14 @@ Item {
                 // The list: every open task, a bigger one followed by its steps.
                 // Made the first time it is shown.
                 Loader {
+                    id: listView
+
                     active: page.made["list"] === true
                     sourceComponent: Component {
                         ColumnLayout {
+                            // Its rows' view, for its kept scroll (KeptScroll.qml).
+                            readonly property Item rowsView: groups
+
                             spacing: 8
 
                             // On a phone the search and Select have a line of their own, the order and

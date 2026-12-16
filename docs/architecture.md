@@ -15,17 +15,28 @@ New to Rust, Qt Quick, CXX-Qt, Fluent or Android? [Start here](start-here.md) ma
 The guide says it for everyone: [How Sioul is built](https://sioul.aurelienpierre.com/guide/how-it-is-built.html). Where the code does it:
 - **No central database, no server of Sioul's**: each device keeps its own copy (below); what only Sioul keeps travels sealed through a folder a sync app carries, one file per device, the later change winning entry by entry by a hybrid logical clock (`sioul_sync::share`, [database.md](database.md)); Sioul reads and writes that folder itself only on a Nextcloud-style WebDAV server (`sioul_sync::remote`).
 - **One configuration**: `config.toml` travels setting by setting, but for each device's own keys (`CONFIG_LOCAL` in `sioul_sync::share`: folders, time zone, `dnd.background`, `spam.train_here`, `device_kind`…) and each account's `maildir` and `history_weeks`; passwords stay in each device's keyring. What is said of one device from any device lives under `[device."<id>"]` (`sioul_core::device_said`: its name, what it is for, its cells by time, a phone's number and its calls).
-- **The phone's background step** (`crates/sioul-app/src/steps.rs`, [android.md](android.md#in-the-background)): runs while `dnd.background` is on and sharing is set up (`steps::follow`); mail every fifteen minutes only while some new mail could be told then (`steps::mail_due`, `tellable_in`), each fetch followed by the rules, the spam filter's moves and the mail filters on the server (`steps::fetch_mail`); no round while the person sleeps or pauses with the phone put away, nor while every address rests.
-- **Mail filters on the server, for every client**: run on the inbox's unread arrivals by whichever device fetches first, marked `$SioulFiltered` with CONDSTORE so that two devices never act on one message ([client.md](client.md#filters), `sioul_sync::filters`).
+- **The phone's background step** (`crates/sioul-app/src/steps.rs`, [android.md](android.md#in-the-background)): runs while `dnd.background` is on and sharing is set up (`steps::follow`); mail every fifteen minutes all day and every hour at night, whatever reaches the person (`steps::mail_every`, `mail_due`), each fetch followed by the rules, then the sorting on the server, the spam filter's moves and the mail filters, while this phone keeps it (`sorting::after_fetch`, the lease part `sorting`: a phone first, the computers leaving it to the phone); what a round fetches is told only as the matrix of what reaches the person lets it through.
+- **Mail filters on the server, for every client**: run on the inbox's unread arrivals by the device that keeps the address's sorting, the computer in use, else a phone (the lease part `sorting`, `sioul_sync::sorting`), each message marked `$SioulFiltered` with CONDSTORE so that two devices never act on one message, a hand-over included ([client.md](client.md#filters), `sioul_sync::filters`).
 
 ## Storage: plain files wherever possible
 - **Mail**: Maildir, readable by notmuch and mutt.
 - **Calendars and contacts**: vdir, one `.ics` or `.vcf` per item, as pimsync and khal use.
 - **Tasks**: VTODO files in the calendars' vdir; their links inside them (RFC 9253). **Links between things that cannot hold them**: `links.toml`. **Time spent**: one TOML file per month. **Today's choices** (weather, "not now"): `today.toml` in the state folder. SQLite and tantivy wait until plain files are too slow.
+- **What links reach and the tie index**: kept in memory on each device and updated from what changed, file by file, never a second copy of the truth ([database.md](database.md#the-local-index)).
 - **History**: a file another device changes is kept as it was, on this device, to be put back ([database.md](database.md#earlier-versions)).
 - **Between your devices**: what only Sioul keeps (settings, senders, time, health…) travels as sealed records, one file per device, through a folder your sync app carries ([database.md](database.md)).
 - **Projects**: your own Markdown files, and one file that names them, among Sioul's own lists ([notes-folder.md](notes-folder.md#what-lives-where)).
 - **Every kind of data, one by one**: where it lives on the device and on servers, its format, what is Sioul's own, and the way out without Sioul's window: [formats.md](formats.md).
+
+## The start
+
+What a start shows first, on every system (details in [android.md](android.md#starting), where it costs most):
+1. The application and the window's own objects are made; only the page shown is made, the others when first shown.
+2. The window's `start` (main.qml's objects made, before the first frame) sets the last view this device kept (`lastview.rs`: the Porch, its overlaps and the tasks' lists as last shown, sealed in the cache, never shared), read off the window's thread, where the window has none yet. The pages show it and act on it at once, by stable ids, an act on what left meanwhile said and not done.
+3. The jobs run on their threads (`backend::coalesced`): the Porch's (every mail folder's triage, kept between makings: `porch::TRIAGED`), the tasks' (the first reading of everything, then each update from what changed: [database.md](database.md#the-local-index); the plan; the views), the agenda's. Each fresh view replaces the last one in place, and the page acts again.
+4. One change makes one run of each job: asks merge while a run goes on, and an ask that a run already under way will make anyway is left to it ([cxx-qt.md](cxx-qt.md#which-thread-does-what)).
+
+The timing lines say each step on the device itself ([building.md](building.md#timing-lines-sioul-perf)).
 
 ## Protocols
 - **Mail**: IMAP (RFC 9051, IDLE, CONDSTORE/QRESYNC), JMAP (RFC 8620/8621), SMTP submission.

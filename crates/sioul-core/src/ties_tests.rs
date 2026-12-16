@@ -57,8 +57,8 @@ impl Fixture {
         let link = |uri: &str, rel: &str| Link { uri: uri.into(), label: String::new(), rel: rel.into() };
         let tasks = vec![
             Task { links: vec![link("mid:<rent-11@landlord.example>", "via")], projects: vec!["flat".into()], contacts: vec![ContactRef { name: "Mina Okafor".into(), uri: "sioul:contact/mina".into() }], ..task("pay-rent", "Pay the rent") },
-            Task { relations: vec![Relation { kind: "PARENT".into(), uid: "pay-rent".into(), gap: 0, months: 0 }], ..task("find-iban", "Find the IBAN") },
-            Task { relations: vec![Relation { kind: "DEPENDS-ON".into(), uid: "find-iban".into(), gap: 0, months: 0 }], ..task("send-proof", "Send the proof") },
+            Task { relations: vec![Relation { kind: "PARENT".into(), uid: "pay-rent".into(), gap: 0, months: 0, ..Default::default() }], ..task("find-iban", "Find the IBAN") },
+            Task { relations: vec![Relation { kind: "DEPENDS-ON".into(), uid: "find-iban".into(), gap: 0, months: 0, ..Default::default() }], ..task("send-proof", "Send the proof") },
             Task { links: vec![link("uid:dentist", crate::pairs::APPOINTMENT), link("sioul:note/dentist.md", "describedby")], ..task("prepare-dentist", "Prepare the dentist") },
             task("renew-card", "Renew the identity card"),
             task("answer-caf", "Answer the CAF letter"),
@@ -66,7 +66,7 @@ impl Fixture {
         let events = vec![
             EventRef { uid: "dentist".into(), summary: "Dentist".into(), start: NOV_2 + 86_400, key: "/stand-in/cal/dentist.ics".into(), people: vec!["desk@dentist.example".into()], ..EventRef::default() },
             EventRef { uid: "school-trip".into(), summary: "School trip".into(), start: NOV_2 + 3 * 86_400, key: "/stand-in/child/school-trip.ics".into(), ..EventRef::default() },
-            EventRef { uid: "trip-stand-in".into(), summary: "School trip".into(), start: NOV_2 + 3 * 86_400, key: "/stand-in/cal/trip-stand-in.ics".into(), related: vec![Relation { kind: "PARENT".into(), uid: "school-trip".into(), gap: 0, months: 0 }], ..EventRef::default() },
+            EventRef { uid: "trip-stand-in".into(), summary: "School trip".into(), start: NOV_2 + 3 * 86_400, key: "/stand-in/cal/trip-stand-in.ics".into(), related: vec![Relation { kind: "PARENT".into(), uid: "school-trip".into(), gap: 0, months: 0, ..Default::default() }], ..EventRef::default() },
             EventRef { uid: "caf-visit".into(), summary: "At the CAF".into(), start: NOV_2 + 5 * 86_400, key: "/stand-in/cal/caf-visit.ics".into(), links: vec![link("file:///stand-in/notes/letters/caf.pdf", "related")], ..EventRef::default() },
         ];
         let card = |uid: &str, name: &str, email: &str| Contact { uid: uid.into(), name: name.into(), emails: vec![Labeled { label: String::new(), value: email.into() }], ..Contact::default() };
@@ -524,4 +524,246 @@ fn a_task_s_contact_ties_in_either_form() {
         assert_eq!(again.text, std::fs::read_to_string(&again.path).unwrap(), "{uid}: nothing written");
     }
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Numbers that look drawn at random, the same at every run (xorshift): a
+/// failure names its step, and the same step fails again.
+pub(crate) struct Dice(pub u64);
+
+impl Dice {
+    pub(crate) fn next(&mut self) -> u64 {
+        self.0 ^= self.0 << 13;
+        self.0 ^= self.0 >> 7;
+        self.0 ^= self.0 << 17;
+        self.0
+    }
+
+    pub(crate) fn below(&mut self, n: usize) -> usize {
+        if n == 0 { 0 } else { (self.next() % n as u64) as usize }
+    }
+}
+
+/// The fixture as a reading (`Loaded`), as the window keeps one.
+fn loaded_of(f: &Fixture) -> Loaded {
+    Loaded {
+        tasks: f.tasks.clone(),
+        events: f.events.clone(),
+        contacts: f.contacts.clone(),
+        vault: Some(f.vault.clone().into()),
+        drafts: f.drafts.clone(),
+        mail: f.mail.clone().into(),
+        projects: f.projects.clone(),
+        budget: f.budget.clone(),
+        local: f.local.clone(),
+        ..Loaded::default()
+    }
+}
+
+/// What one random step did: its words, and what `Changed::between` cannot see (the mail, the money).
+struct Step {
+    said: String,
+    mail: bool,
+    money: bool,
+}
+
+/// One step on the fixture, drawn: a thing added, changed, removed, tied
+/// or untied, of any kind the index reads.
+fn act(f: &mut Fixture, dice: &mut Dice, step: usize) -> Step {
+    use crate::tasks::Link;
+    let link = |uri: String, rel: &str| Link { uri, label: String::new(), rel: rel.into() };
+    // An address of something here, any kind, or of nothing here.
+    fn somewhere(f: &Fixture, dice: &mut Dice) -> String {
+        match dice.below(9) {
+            0 if !f.tasks.is_empty() => format!("uid:{}", f.tasks[dice.below(f.tasks.len())].uid),
+            1 if !f.events.is_empty() => format!("uid:{}", f.events[dice.below(f.events.len())].uid),
+            2 if !f.vault.notes.is_empty() => f.vault.notes[dice.below(f.vault.notes.len())].uri(),
+            3 if !f.contacts.is_empty() => links::contact_uri(&f.contacts[dice.below(f.contacts.len())].uid),
+            4 => "mid:<rent-11@landlord.example>".into(),
+            5 => "sioul:project/flat".into(),
+            6 => "sioul:paper/id-card".into(),
+            7 => "sioul:movement/bank:acct/1".into(),
+            _ => format!("sioul:task/gone-{}", dice.below(5)),
+        }
+    }
+    let mut out = Step { said: String::new(), mail: false, money: false };
+    match dice.below(22) {
+        0 => {
+            let uid = format!("t{step}");
+            let to = somewhere(f, dice);
+            f.tasks.push(Task { uid: uid.clone(), title: format!("Task {step}"), key: format!("/stand-in/cal/{uid}.ics"), links: vec![link(to, "related")], ..Task::default() });
+            out.said = "a task added".into();
+        }
+        1 if !f.tasks.is_empty() => {
+            let at = dice.below(f.tasks.len());
+            f.tasks[at].title = format!("Renamed {step}");
+            out.said = "a task renamed".into();
+        }
+        2 if !f.tasks.is_empty() => {
+            let at = dice.below(f.tasks.len());
+            let to = somewhere(f, dice);
+            let rel = ["related", "describedby", "via", crate::pairs::APPOINTMENT][dice.below(4)];
+            f.tasks[at].links.push(link(to, rel));
+            out.said = "a task tied".into();
+        }
+        3 if f.tasks.iter().any(|t| !t.links.is_empty()) => {
+            let at = f.tasks.iter().position(|t| !t.links.is_empty()).unwrap_or(0);
+            f.tasks[at].links.pop();
+            out.said = "a task untied".into();
+        }
+        4 if !f.tasks.is_empty() => {
+            f.tasks.remove(dice.below(f.tasks.len()));
+            out.said = "a task removed".into();
+        }
+        5 if f.tasks.len() > 1 => {
+            let (a, b) = (dice.below(f.tasks.len()), dice.below(f.tasks.len()));
+            let uid = f.tasks[b].uid.clone();
+            let kind = ["PARENT", "DEPENDS-ON", "SIBLING"][dice.below(3)];
+            f.tasks[a].relations.push(Relation { kind: kind.into(), uid, gap: 0, months: 0, ..Default::default() });
+            out.said = "a task made a step or a wait".into();
+        }
+        6 => {
+            let uid = format!("e{step}");
+            let mut event = EventRef { uid: uid.clone(), summary: format!("Event {step}"), start: NOV_2 + step as i64 * 600, key: format!("/stand-in/cal/{uid}.ics"), ..EventRef::default() };
+            match dice.below(3) {
+                // A stand-in for another event, as a child's agenda has.
+                0 if !f.events.is_empty() => event.related.push(Relation { kind: "PARENT".into(), uid: f.events[dice.below(f.events.len())].uid.clone(), gap: 0, months: 0, ..Default::default() }),
+                // An appointment a task prepares.
+                1 if !f.tasks.is_empty() => event.links.push(link(format!("uid:{}", f.tasks[dice.below(f.tasks.len())].uid), crate::pairs::PREPARATION)),
+                _ => event.people.push("sam@example.org".into()),
+            }
+            f.events.push(event);
+            out.said = "an event added".into();
+        }
+        7 if !f.events.is_empty() => {
+            let at = dice.below(f.events.len());
+            let to = somewhere(f, dice);
+            f.events[at].links.push(link(to, "related"));
+            out.said = "an event tied".into();
+        }
+        8 if !f.events.is_empty() => {
+            let at = dice.below(f.events.len());
+            f.events[at].links.clear();
+            f.events[at].related.clear();
+            out.said = "an event untied".into();
+        }
+        9 if !f.events.is_empty() => {
+            f.events.remove(dice.below(f.events.len()));
+            out.said = "an event removed".into();
+        }
+        10 => {
+            let to = somewhere(f, dice);
+            let path = format!("n{step}.md");
+            f.vault.notes.push(notes::read(&path, &format!("# Note {step}\n\nSee [this]({to}) and [[lease]].\n")));
+            out.said = "a note added".into();
+        }
+        11 if !f.vault.notes.is_empty() => {
+            let at = dice.below(f.vault.notes.len());
+            let to = somewhere(f, dice);
+            let path = f.vault.notes[at].path.clone();
+            f.vault.notes[at] = notes::read(&path, &format!("# Changed {step}\n\n[Then]({to}).\n"));
+            out.said = "a note written again".into();
+        }
+        12 if !f.vault.notes.is_empty() => {
+            f.vault.notes.remove(dice.below(f.vault.notes.len()));
+            out.said = "a note removed".into();
+        }
+        13 => {
+            let to = somewhere(f, dice);
+            f.drafts.push(Draft { id: format!("d{step}"), subject: format!("Draft {step}"), links: vec![to], in_reply_to: (dice.below(2) == 0).then(|| "rent-11@landlord.example".to_string()), ..Draft::default() });
+            out.said = "a draft added".into();
+        }
+        14 if !f.drafts.is_empty() => {
+            f.drafts.remove(dice.below(f.drafts.len()));
+            out.said = "a draft removed".into();
+        }
+        15 if !f.contacts.is_empty() => {
+            let at = dice.below(f.contacts.len());
+            f.contacts[at].emails = vec![Labeled { label: String::new(), value: ["mina@landlord.example", "sam@example.org", "new@example.net"][dice.below(3)].into() }];
+            out.said = "a card's address changed".into();
+        }
+        16 => {
+            let id = format!("m{step}@example.net");
+            let cited = ["rent-11@landlord.example", "studio@north.example", "nowhere@example.net"][dice.below(3)];
+            f.mail.insert(&id, mail_ref(&format!("Rent question {step}"), "mina@landlord.example", NOV_2 + step as i64, &[cited]));
+            out.mail = true;
+            out.said = "a message came".into();
+        }
+        17 => {
+            let words = ["rent", "studio", "invoice"][dice.below(3)];
+            f.projects[0].routes = vec![Route { subject_contains: vec![words.into()], ..Route::default() }];
+            out.said = "a project's route changed".into();
+        }
+        18 if !f.sources.movements.is_empty() => {
+            let at = dice.below(f.sources.movements.len());
+            f.sources.movements[at].label = format!("Paid {step}");
+            out.money = true;
+            out.said = "a movement renamed".into();
+        }
+        19 => {
+            f.sources.persons.persons[0].name = format!("Léo {step}");
+            out.said = "a person renamed (a sealed store)".into();
+        }
+        20 if !f.events.is_empty() => {
+            // A task given an event's UID: `uid:` reads that UID otherwise for every thing.
+            let uid = f.events[dice.below(f.events.len())].uid.clone();
+            f.tasks.push(Task { uid: uid.clone(), title: "Same UID".into(), key: format!("/stand-in/cal/task-{uid}-{step}.ics"), ..Task::default() });
+            out.said = "a task sharing an event's UID".into();
+        }
+        _ => {
+            let to = somewhere(f, dice);
+            f.local.add(&to, "sioul:project/studio", "link");
+            out.said = "a tie written in links.toml".into();
+        }
+    }
+    out
+}
+
+/// The kept index's rule (docs/database.md, "The local index"): after any
+/// sequence of things added, changed, removed, tied and untied, of every
+/// kind, the parts updated from what changed (`Parts::update`) are the
+/// parts made from scratch, and make the same index as a build, order included.
+#[test]
+fn parts_updated_from_what_changed_equal_a_build_from_scratch() {
+    for seed in [0x5eed_0001_u64, 0x0dd_ba11, 0xc0ff_ee00_1234] {
+        let mut f = Fixture::new();
+        let mut before = loaded_of(&f);
+        let mut parts = Parts::of(&before.world(), &f.sources);
+        let mut dice = Dice(seed);
+        let mut kept_items = 0;
+        for step in 0..300 {
+            let done = act(&mut f, &mut dice, step);
+            let after = loaded_of(&f);
+            let mut changed = Changed::between(&before, &after);
+            changed.mail = done.mail;
+            changed.money = done.money;
+            let remade = parts.update(&after.world(), &f.sources, &changed);
+            kept_items += remade.of - remade.items;
+            let fresh = TieIndex::build(&after.world(), &f.sources);
+            if let Some(apart) = parts.assemble().differs(&fresh) {
+                panic!("seed {seed:x}, step {step} ({}): {apart}", done.said);
+            }
+            assert!(parts == Parts::of(&after.world(), &f.sources), "seed {seed:x}, step {step} ({}): the parts differ", done.said);
+            before = after;
+        }
+        // Most steps keep most items' parts: the update is not a build in disguise.
+        assert!(kept_items > 0, "seed {seed:x}: no item's part was ever kept");
+    }
+}
+
+/// What changed between two readings, item by item: a task renamed, an
+/// event gone, a note added; the cards and the projects as wholes.
+#[test]
+fn what_changed_is_found_item_by_item() {
+    let f = Fixture::new();
+    let before = loaded_of(&f);
+    let mut g = Fixture::new();
+    g.tasks[0].title = "Pay the rent, again".into();
+    g.events.remove(1);
+    g.vault.notes.push(notes::read("new.md", "# New\n"));
+    let after = loaded_of(&g);
+    let changed = Changed::between(&before, &after);
+    assert_eq!(changed.tasks, BTreeSet::from([f.tasks[0].key.clone()]));
+    assert_eq!(changed.events, BTreeSet::from([f.events[1].key.clone()]));
+    assert_eq!(changed.notes, BTreeSet::from(["new.md".to_string()]));
+    assert!(changed.drafts.is_empty() && !changed.contacts && !changed.projects);
 }

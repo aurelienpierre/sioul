@@ -94,6 +94,10 @@ fn main() {
         "qml/CardHost.qml",
         "qml/CardFrame.qml",
         "qml/CardClose.qml",
+        // A card's notes read or written in the same place (the light cards).
+        "qml/CardNotes.qml",
+        // Put off…: the same menu on a task's card and on Now's (the light cards).
+        "qml/PutOffMenu.qml",
         "qml/CardEdge.qml",
         "qml/DialogHead.qml",
         "qml/TagChip.qml",
@@ -359,6 +363,8 @@ fn main() {
         "qml/Tabs.qml",
         "qml/PageColumn.qml",
         "qml/ListPlace.qml",
+        // A page's scroll kept between starts.
+        "qml/KeptScroll.qml",
         "qml/Section.qml",
         "qml/BareButton.qml",
         // Sioul's overrides of the Basic style, which cpp/style.cpp gives in place of Basic's own.

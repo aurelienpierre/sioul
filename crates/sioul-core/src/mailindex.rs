@@ -23,7 +23,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 /// One message, as a link shows it.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct MailRef {
     pub path: PathBuf,
     pub subject: String,
@@ -35,6 +35,46 @@ pub struct MailRef {
     pub date: i64,
     /// The messages it answers or cites (In-Reply-To, References), bare ids.
     pub refs: Vec<String>,
+}
+
+/// One message of a folder as the index takes it (`MailIndex::of_entries`):
+/// its reference, the rank of its folder's purpose, its bare Message-ID or
+/// else its `<account>/<digest>`, and the UID of the invitation it carries.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct Entry {
+    pub mail: MailRef,
+    pub rank: u8,
+    pub id: Option<String>,
+    pub digest: Option<String>,
+    pub invitation: Option<String>,
+}
+
+impl Entry {
+    /// The messages of one folder of a root (`mailcache::folder`), in its
+    /// order: Sioul's own copies of drafts left out, as the index leaves them.
+    pub fn of_folder(root: &Root, local: &str) -> Vec<Entry> {
+        let mut out = Vec::new();
+        for (path, line) in crate::mailcache::folder(&root.account, &root.path, local) {
+            let role = role_of(root, &path);
+            // Sioul's own copy of a draft in a Drafts folder (`draftserver::copy_of`: both its
+            // marks), which a fetch never stores, left out besides: never mail to any reader.
+            if role == crate::folders::Role::Drafts && line.message_id.as_deref().is_some_and(crate::draftserver::is_copy) && own_copy(&path) {
+                continue;
+            }
+            let id = line.message_id.as_deref().map(bare_id).filter(|id| !id.is_empty());
+            let digest = if id.is_none() { line.digest.as_ref().map(|digest| format!("{}/{digest}", root.account)) } else { None };
+            let mail = MailRef {
+                path,
+                subject: line.subject.clone(),
+                from: line.from_name.clone().or_else(|| line.from_address.clone()).unwrap_or_default(),
+                address: line.from_address.clone().unwrap_or_default(),
+                date: line.date.unwrap_or(0),
+                refs: line.refs(),
+            };
+            out.push(Entry { mail, rank: role.rank(), id, digest, invitation: line.invitation.clone() });
+        }
+        out
+    }
 }
 
 /// Messages by Message-ID (without angle brackets).
@@ -142,41 +182,33 @@ impl MailIndex {
     /// The messages of these Maildirs by their folders' indexes
     /// (`mailcache::folder`), each copy ranked by its folder's purpose.
     pub fn build_ranked(roots: &[Root]) -> MailIndex {
+        let mut entries = Vec::new();
+        for root in roots {
+            for local in crate::mailcache::folders(&root.path) {
+                entries.extend(Entry::of_folder(root, &local));
+            }
+        }
+        MailIndex::of_entries(entries.iter())
+    }
+
+    /// The index of folders' entries (`Entry::of_folder`), in the order
+    /// found: what `build_ranked` makes of every folder, and what the kept
+    /// index makes of the folders it keeps, each read again alone when its
+    /// times move (`kept`).
+    pub fn of_entries<'a>(entries: impl Iterator<Item = &'a Entry>) -> MailIndex {
         let mut index = MailIndex::default();
         // Every copy of each Message-ID, and of each digest, with its rank, in the order found.
         let mut copies: BTreeMap<String, Vec<(u8, MailRef)>> = BTreeMap::new();
         let mut digests: BTreeMap<String, Vec<(u8, MailRef)>> = BTreeMap::new();
         let mut invitations: BTreeMap<String, Vec<(u8, MailRef)>> = BTreeMap::new();
-        for root in roots {
-            for local in crate::mailcache::folders(&root.path) {
-                for (path, line) in crate::mailcache::folder(&root.account, &root.path, &local) {
-                    let role = role_of(root, &path);
-                    // Sioul's own copy of a draft in a Drafts folder (`draftserver::copy_of`: both its
-                    // marks), which a fetch never stores, left out besides: never mail to any reader.
-                    if role == crate::folders::Role::Drafts && line.message_id.as_deref().is_some_and(crate::draftserver::is_copy) && own_copy(&path) {
-                        continue;
-                    }
-                    let rank = role.rank();
-                    let mail = MailRef {
-                        path,
-                        subject: line.subject.clone(),
-                        from: line.from_name.clone().or_else(|| line.from_address.clone()).unwrap_or_default(),
-                        address: line.from_address.clone().unwrap_or_default(),
-                        date: line.date.unwrap_or(0),
-                        refs: line.refs(),
-                    };
-                    if let Some(uid) = &line.invitation {
-                        invitations.entry(uid.clone()).or_default().push((rank, mail.clone()));
-                    }
-                    match line.message_id.as_deref().map(bare_id).filter(|id| !id.is_empty()) {
-                        Some(id) => copies.entry(id).or_default().push((rank, mail)),
-                        None => {
-                            if let Some(digest) = &line.digest {
-                                digests.entry(format!("{}/{digest}", root.account)).or_default().push((rank, mail));
-                            }
-                        }
-                    }
-                }
+        for entry in entries {
+            if let Some(uid) = &entry.invitation {
+                invitations.entry(uid.clone()).or_default().push((entry.rank, entry.mail.clone()));
+            }
+            match (&entry.id, &entry.digest) {
+                (Some(id), _) => copies.entry(id.clone()).or_default().push((entry.rank, entry.mail.clone())),
+                (None, Some(digest)) => digests.entry(digest.clone()).or_default().push((entry.rank, entry.mail.clone())),
+                (None, None) => {}
             }
         }
         // The copy that ranks first in front; copies of one rank as found.

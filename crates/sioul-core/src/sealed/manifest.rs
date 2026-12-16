@@ -23,6 +23,7 @@
 
 use super::counts::{self, Part};
 use super::format::{self, Expected, Fault, Header, Inner, Role};
+use super::pass::Via;
 use super::{Error, LogicalPath, Notice, Root, Store, disk, lines};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -364,16 +365,44 @@ impl Store {
     /// journal: so the state given is the folder's at the moment of the
     /// `stat`s, never an older one. None inside a change, whose rules the
     /// lock's way keeps (`lock::take_folder`).
-    pub(crate) fn current(&self, folder: &LogicalPath) -> Option<Arc<Folder>> {
+    /// In a pass (`pass.rs`), a list found current in it with the very
+    /// identities the store keeps now is not asked of the disk again.
+    pub(crate) fn current_in(&self, folder: &LogicalPath, via: Via<'_>) -> Option<Arc<Folder>> {
+        self.current_cached(folder, via).map(|cached| cached.folder)
+    }
+
+    /// When a folder last changed (milliseconds), from the identities its
+    /// list was found current with (`current_cached`: the times of its
+    /// manifest and journal, which every change rewrites), no `stat` more;
+    /// none when its list is not kept here or not current.
+    pub(crate) fn changed_ms_kept(&self, folder: &LogicalPath, via: Via<'_>) -> Option<i64> {
+        let cached = self.current_cached(folder, via)?;
+        [cached.manifest, cached.journal].iter().flatten().map(|id| (id.1 / 1_000_000) as i64).max()
+    }
+
+    /// `current_in`, the whole entry kept.
+    fn current_cached(&self, folder: &LogicalPath, via: Via<'_>) -> Option<Cached> {
+        let pass = via.pass;
         // Inside a change (a folder's lock held by this thread): the lock's way, which refuses another folder or its own.
         if super::lock::holds_folder() {
             return None;
         }
         let cached = self.cache.lock().unwrap_or_else(std::sync::PoisonError::into_inner).get(folder.as_str()).cloned()?;
+        let kept = [cached.manifest, cached.journal];
+        if pass.is_some_and(|pass| pass.current(&cached.places.0, &kept)) {
+            return Some(cached);
+        }
         let began = counts::began();
         let current = disk::identity(&cached.places.0) == cached.manifest && disk::identity(&cached.places.1) == cached.journal;
         counts::part(Part::Look, began);
-        current.then_some(cached.folder)
+        self.count_asks(via.at, 2, false);
+        if let Some(pass) = pass {
+            pass.asking(2);
+            if current {
+                pass.found_current(&cached.places.0, kept);
+            }
+        }
+        current.then_some(cached)
     }
 
     /// A folder's manifest's first copy's place and its journal's: named once, then kept.
@@ -595,16 +624,36 @@ impl Store {
     /// path's `metadata`, `exists` or a listing asks it of the folders below).
     /// The copies' identities are taken before they are read: a copy written
     /// meanwhile is read again at the next call, never kept as current.
+    #[track_caller]
     pub(crate) fn root_folders_shared(&self, root_name: &str, root: Root) -> Result<Arc<(u64, BTreeSet<String>)>, Error> {
+        self.root_folders_in(root_name, root, Via::of(None))
+    }
+
+    /// `root_folders_shared`, in a pass (`pass.rs`).
+    pub(crate) fn root_folders_in(&self, root_name: &str, root: Root, via: Via<'_>) -> Result<Arc<(u64, BTreeSet<String>)>, Error> {
+        let pass = via.pass;
         let known = self.roots.lock().unwrap_or_else(std::sync::PoisonError::into_inner).get(root_name).cloned();
         let places = match &known {
             Some((places, _)) => places.clone(),
             None => Arc::new([0u8, 1].map(|copy| format::place(&self.folders.sealed(root), &self.name(Role::Root, root_name, 0, copy)))),
         };
+        // Found current already in this pass, with the very list kept now (`pass.rs`).
+        if let Some((_, Some(kept))) = &known
+            && pass.is_some_and(|pass| pass.current(&places[0], &kept.copies))
+        {
+            return Ok(kept.listed.clone());
+        }
         let identities = [disk::identity(&places[0]), disk::identity(&places[1])];
+        self.count_asks(via.at, 2, false);
+        if let Some(pass) = pass {
+            pass.asking(2);
+        }
         if let Some((_, Some(kept))) = &known
             && kept.copies == identities
         {
+            if let Some(pass) = pass {
+                pass.found_current(&places[0], identities);
+            }
             return Ok(kept.listed.clone());
         }
         let listed = Arc::new(self.root_folders_read(root_name, root)?);

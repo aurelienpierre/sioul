@@ -61,7 +61,7 @@ msgstr "Tests unitaires et d’intégration"
 #. paragraph
 #: docs/guide/testing.md:21
 msgid "Sioul has some four thousand tests, written beside the code they check, in Rust. Most check one rule: a dose's doubt, an invoice's total, how a project's area is read. Others take a whole path: a message fetched, sorted onto the Porch and answered; a task made on one device and found on another; a sharing folder opened by a second device."
-msgstr "Sioul a quelque quatre mille tests, écrits à côté du code qu’ils vérifient, en Rust. La plupart vérifient une règle : le doute sur une prise, le total d’une facture, la façon dont le domaine d’un projet se lit. D’autres suivent un chemin entier : un courriel récupéré, rangé sur le Porche et auquel on répond ; une tâche créée sur un appareil et retrouvée sur un autre ; un dossier de partage ouvert par un second appareil."
+msgstr "Sioul a quelque quatre mille tests, écrits à côté du code qu’ils vérifient, en Rust. La plupart vérifient une règle : le doute sur un médicament, le total d’une facture, la façon dont le domaine d’un projet se lit. D’autres suivent un chemin entier : un courriel récupéré, rangé sur le Porche et auquel on répond ; une tâche créée sur un appareil et retrouvée sur un autre ; un dossier de partage ouvert par un second appareil."
 
 #. item
 #: docs/guide/testing.md:23
@@ -81,7 +81,7 @@ msgstr "**Dans les deux langues** : les tests de la fenêtre tournent en fran�
 #. item
 #: docs/guide/testing.md:26
 msgid "**The window's pages**: 127 QML test files run each page and dialog on a stand-in for Sioul that records every call: a drag in the day view, a dose marked, a dialog's Back, nothing past a phone's edge. A test can run on the phone's own set of pages instead."
-msgstr "**Les pages de la fenêtre** : 127 fichiers de tests QML font tourner chaque page et chaque boîte de dialogue sur une doublure de Sioul qui note chaque appel : un glissement dans la vue du jour, une prise marquée, le Retour d’une boîte de dialogue, rien au-delà du bord d’un téléphone. Un test peut tourner sur le jeu de pages du téléphone à la place."
+msgstr "**Les pages de la fenêtre** : 127 fichiers de tests QML font tourner chaque page et chaque boîte de dialogue sur une doublure de Sioul qui note chaque appel : un glissement dans la vue du jour, un médicament marqué, le Retour d’une boîte de dialogue, rien au-delà du bord d’un téléphone. Un test peut tourner sur le jeu de pages du téléphone à la place."
 
 #. item
 #: docs/guide/testing.md:27

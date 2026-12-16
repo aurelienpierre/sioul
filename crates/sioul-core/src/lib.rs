@@ -205,11 +205,16 @@ pub mod accounts;
 pub mod adding;
 pub mod agenda;
 pub mod agendas;
+pub mod agendaview;
 pub mod agendamoves;
 pub mod anchors;
 #[cfg(test)]
 mod test_marks_tests;
 pub mod agents;
+// Locks for this crate's tests alone, one per file of the stand-in home they share (TODO 15az).
+#[cfg(test)]
+#[path = "test_locks_tests.rs"]
+pub(crate) mod test_locks;
 pub mod agentmail;
 pub mod agentwrites;
 // The air at the weather's place, for cycling (docs/weather.md).
@@ -303,6 +308,8 @@ pub mod looks;
 pub mod lines;
 pub mod letter;
 pub mod letters;
+// What links reach and the tie index, kept and updated from what changed (docs/database.md, "The local index").
+pub mod kept;
 pub mod links;
 pub mod lookalike;
 pub mod mailcache;
@@ -416,6 +423,7 @@ pub mod timelog;
 pub mod timereport;
 pub mod today;
 pub mod trust;
+pub mod turns;
 pub mod unsubscribe;
 // Your days off, and why: one answer for every reader (docs/areas.md).
 pub mod vacations;

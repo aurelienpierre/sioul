@@ -522,6 +522,21 @@ pub fn add_task(s: &Session, args: &Args) -> Result<Answer, String> {
     if let Some(holder) = &asked.holder {
         text = super::fields::holder_written(s, &format!("{}/{}", list.account, list.id), &text, holder.as_ref())?;
     }
+    // The day it is free for (`fields.optional_on`), as the preset of a turn skipped writes it.
+    if let Some(day) = asked.optional_on {
+        text = tasks::set_optional_on(&text, day, &now)?;
+    }
+    // A turn's self-care or chore and its version (`fields.meaning_on`, `fields.long_on`), as the card's pills write them.
+    if let Some(said) = asked.meaning_on {
+        let (day, meaning) = said.unwrap_or((now.date(), tasks::Meaning::Unsaid));
+        text = tasks::set_meaning_on(&text, day, meaning, &now)?;
+    }
+    if let Some(said) = asked.long_on {
+        text = match said {
+            Some((day, long)) => tasks::set_long_on(&text, day, Some(long), &now)?,
+            None => tasks::set_long_on(&text, now.date(), None, &now)?,
+        };
+    }
     if let Some(at) = done_on(args, &now)? {
         if !tasks::task_of_text(&text, &zone).is_some_and(|t| t.status == Status::Completed) {
             return Err("“done_on” is when a task done was done: give it with its status completed.".into());
@@ -704,6 +719,8 @@ pub fn complete_task(s: &Session, args: &Args) -> Result<Answer, String> {
     };
     vdir::write_item(Path::new(&task.key), &text)?;
     closing.write()?;
+    // A turn of a task that comes back ended: kept, its steps open again (TODO 15f, 15r).
+    crate::tasks::next_turn(&desk.loaded.tasks, task, &text)?;
     // Its supplies follow at once (docs/supplies.md), as when the window finishes it.
     let used = crate::tasks::supplies_after(s, task, &text, true);
     // What finishing it changed, said once.
@@ -716,6 +733,57 @@ pub fn complete_task(s: &Session, args: &Args) -> Result<Answer, String> {
     let comes_back = !task.repeat.is_empty();
     let text = [said, format!("{}  [{}]", one_line(&task.title), task.uid), one_line(&effect), one_line(&used)].into_iter().filter(|l| !l.is_empty()).collect::<Vec<_>>().join("\n");
     Ok(Answer { text, data: json!({ "uid": task.uid, "changed": true, "comes_back": comes_back, "effect": effect, "used": used }) })
+}
+
+/// "Not now" or "Not today", as the task card's Put off… says them (docs/tasks.md,
+/// principle 3; the light cards, item J): `until` "later" puts the task back after the
+/// day's other steps, offered again later today (`Today::put_back`); "tomorrow" puts it and
+/// its stream off until tomorrow (`Today::put_off`). Only today's own choices change
+/// (`today.toml`), never the task: a new day starts clean.
+pub fn put_off(s: &Session, args: &Args) -> Result<Answer, String> {
+    let wanted = args.needed("task")?;
+    let until = args.text("until")?.unwrap_or_else(|| "later".to_string());
+    if !matches!(until.as_str(), "later" | "tomorrow" | "now") {
+        return Err("“until” is “later” (later today), “tomorrow”, or “now” (offered again now).".into());
+    }
+    let desk = Desk::read(s);
+    // Only the tasks an agent may see are found: one kept from agents is never put off by one.
+    let open = desk.open_tasks();
+    let task = read::find_named(s, &open, &desk.loaded.tasks, &|uid| desk.allows(uid), &wanted, "This task")?;
+    // Not negotiable: it stays on its date asked, as the card says (review of the light cards, 9).
+    if until == "tomorrow" && task.non_negotiable {
+        return Err(s.tr.text("task-not-today-firm", None));
+    }
+    // A turn of a task that comes back is skipped when its next turn comes by tomorrow anyway
+    // (`turns::not_today`, TODO 15m), as the card does it.
+    if until == "tomorrow" && sioul_core::turns::not_today(task, sioul_core::zone::now().date()) == sioul_core::turns::NotToday::SkipTurn {
+        let current = crate::files::read_to_string(&task.key).map_err(|e| format!("{}: {e}", task.key))?;
+        let text = sioul_core::tasks::skip_turn(&current, &sioul_core::zone::current(), &sioul_core::zone::now())?;
+        vdir::write_item(Path::new(&task.key), &text)?;
+        crate::tasks::next_turn(&desk.loaded.tasks, task, &text)?;
+        let after = sioul_core::tasks::task_of_text(&text, &sioul_core::zone::current()).unwrap_or_default();
+        return Ok(Answer { text: format!("{} {}  [{}]", s.tr.text("task-turn-skipped", None), one_line(&task.title), task.uid), data: json!({ "uid": task.uid, "until": until, "skipped": true, "due": after.due, "start": after.start }) });
+    }
+    let path = sioul_core::today::Today::default_path();
+    let mut today = sioul_core::today::Today::load(&path, sioul_core::zone::now().date());
+    // A bigger task: its open steps with it, the ones the plan proposes (5).
+    for each in sioul_core::today::with_open_steps(&desk.loaded.tasks, &task.uid) {
+        match until.as_str() {
+            "tomorrow" => today.put_off(&each),
+            "now" => today.bring_back(&each),
+            _ => today.put_back(&each),
+        }
+    }
+    today.save(&path)?;
+    let said = s.tr.text(
+        match until.as_str() {
+            "tomorrow" => "task-set-aside",
+            "now" => "task-offered-again",
+            _ => "task-set-later",
+        },
+        None,
+    );
+    Ok(Answer { text: format!("{said} {}  [{}]", one_line(&task.title), task.uid), data: json!({ "uid": task.uid, "until": until, "later": today.later.contains(&task.uid), "aside": today.aside.contains(&task.uid) }) })
 }
 
 pub fn add_event(s: &Session, args: &Args) -> Result<Answer, String> {

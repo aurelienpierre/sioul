@@ -56,11 +56,12 @@ impl Default for PimState {
 
 /// Computes the contacts on a thread and shows them; the agenda follows in
 /// its own job (`agenda::show_agenda`), from the same change.
+#[track_caller]
 pub(crate) fn show_pim(qt: &QtThread, shared: &Arc<Shared>) {
     shared.asked.pim_now();
     crate::agenda::show_agenda(qt, shared);
     let qt = qt.clone();
-    crate::backend::coalesced(shared, |s| &s.pim_job, move |shared| {
+    crate::backend::coalesced(shared, "contacts", |s| &s.pim_job, move |shared| {
         let generation = shared.pim_generation.fetch_add(1, Ordering::Relaxed) + 1;
         let state = shared.pim.lock().map(|s| s.clone()).unwrap_or_default();
         let (removed, skipped) = mail::hidden_pim(shared);
@@ -606,7 +607,8 @@ pub(crate) fn calendars() -> String {
     // The one made for time blocks last: a new event goes elsewhere first (docs/tasks.md, "Pinned to a time");
     // the one chosen in Agenda ⚙ first.
     let default = agenda::default_calendar().map(|c| format!("{}/{}", c.account, c.id));
-    writable.sort_by_key(|c| (default.as_deref() != Some(format!("{}/{}", c.account, c.id).as_str()), c.id == sioul_core::blocks::CALENDAR));
+    // Yours before those someone else shares with you (the person's word of 15 December 2026).
+    writable.sort_by_key(|c| (default.as_deref() != Some(format!("{}/{}", c.account, c.id).as_str()), c.shared_by().is_some(), c.id == sioul_core::blocks::CALENDAR));
     let choices: Vec<CalendarChoice> = writable
         .into_iter()
         .map(|c| {
@@ -3097,6 +3099,8 @@ mod tests {
     #[test]
     fn a_meeting_you_organize_keeps_yours_in_your_own_files() {
         sioul_core::config::stand_ins_only();
+        // The ties of this device (links.toml) are one file for every test: one writer at a time.
+        let _people = crate::test_locks::people();
         let dir = sioul_core::config::data_dir().join(format!("organized-own-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let config = dir.join("config.toml");
@@ -3380,7 +3384,7 @@ mod tests {
         std::fs::write(root.join("cur").join(format!("1777000004.U7-4.sioul{}2,S", maildir::INFO)), &copy).unwrap();
         let roots = [sioul_core::mailindex::Root { account: format!("invitation-uid-{}", std::process::id()), path: root.clone(), folders: Vec::new() }];
         let shared = Shared::default();
-        *shared.loaded.lock().unwrap() = Some(Arc::new(sioul_core::links::Loaded { mail: sioul_core::mailindex::MailIndex::build_ranked(&roots), ..Default::default() }));
+        *shared.loaded.lock().unwrap() = Some(Arc::new(sioul_core::links::Loaded { mail: sioul_core::mailindex::MailIndex::build_ranked(&roots).into(), ..Default::default() }));
         maildir::parses_reset();
         assert_eq!(invitation_of(&shared, &file.display().to_string()), newest.display().to_string());
         assert_eq!(maildir::parses(), 0, "no message read");
@@ -3433,7 +3437,7 @@ mod tests {
         let account = format!("invitation-since-{}", std::process::id());
         let roots = || [sioul_core::mailindex::Root { account: account.clone(), path: root.clone(), folders: Vec::new() }];
         let shared = Shared::default();
-        let index = |shared: &Shared| *shared.loaded.lock().unwrap() = Some(Arc::new(sioul_core::links::Loaded { mail: sioul_core::mailindex::MailIndex::build_ranked(&roots()), ..Default::default() }));
+        let index = |shared: &Shared| *shared.loaded.lock().unwrap() = Some(Arc::new(sioul_core::links::Loaded { mail: sioul_core::mailindex::MailIndex::build_ranked(&roots()).into(), ..Default::default() }));
         let view = |path: &Path| serde_json::from_str::<serde_json::Value>(&invitation(&shared, &path.display().to_string())).unwrap();
         let when = |at: i64| tr().date(&jiff::Timestamp::from_second(at).unwrap().to_zoned(sioul_core::zone::current()), false);
         index(&shared);

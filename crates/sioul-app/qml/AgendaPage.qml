@@ -31,6 +31,50 @@ Item {
     // Read while shown: a page out of sight keeps what it showed, and reads
     // again when it comes back; results landing meanwhile cost nothing.
     property string agendaText: ""
+    // The filter's turns pressed and not yet in the agenda's JSON, by place: true shown, false
+    // left out (15 December 2026: a turn shows at once, from what the page holds; Sioul writes
+    // it on a thread of its own and the days follow). A turn the JSON says already is dropped.
+    property var turnedNow: ({})
+    // Settled once the JSON is read (`shown`), never on its raw text: read there, `shown` could
+    // still be the JSON before it, and a turn it now says stayed kept (CI of 1fada6311).
+    onShownChanged: page.turnedNow = page.settledTurns(page.turnedNow, page.shown ? page.shown.filter : null)
+
+    // `turns` less those `filter` (the JSON's `agenda::FilterShown`) already says.
+    function settledTurns(turns, filter) {
+        const left = {}
+        const groups = filter && filter.groups ? filter.groups : []
+        for (const id in turns) {
+            // No flatMap: Qt's JavaScript engine has none (CI of be7dac7d6).
+            const agenda = groups.reduce((all, g) => all.concat(g.agendas || []), []).find(a => a.id === id)
+            if (!agenda || agenda.on !== turns[id])
+                left[id] = turns[id]
+        }
+        return left
+    }
+
+    function turnNow(ids, on) {
+        const turns = Object.assign({}, page.turnedNow)
+        for (const id of ids)
+            turns[id] = on
+        page.turnedNow = turns
+    }
+
+    // The places left out now: the JSON's, with the turns pressed since.
+    function hiddenNow(hidden, turns) {
+        const out = (hidden || []).filter(id => turns[id] !== true)
+        for (const id in turns) {
+            if (turns[id] === false && out.indexOf(id) < 0)
+                out.push(id)
+        }
+        return out
+    }
+
+    // The filter's list with the turns pressed since.
+    function filterNow(filter, turns) {
+        if (Object.keys(turns).length === 0)
+            return filter
+        return Object.assign({}, filter, { groups: (filter.groups || []).map(g => Object.assign({}, g, { agendas: g.agendas.map(a => turns[a.id] === undefined ? a : Object.assign({}, a, { on: turns[a.id] })) })) })
+    }
     // The window's agenda is one (`showDays`), asked by whichever page shows it now: this
     // one, or Tasks ▸ The day. Days asked for another way or stretch are never drawn here
     // (31 days of What comes laid as a Day's columns): nothing until its own come.
@@ -350,18 +394,18 @@ Item {
     // The step whose menu is open (a row of the timeline).
     property var stepTarget: null
     // What every view shows on this device ("Show", agenda-view.toml):
-    // {steps, needs, doses, legs}; all shown until you say.
+    // {steps, needs, doses, legs, dated_tasks}; all shown until you say, but legs and dated_tasks.
     property var view: JSON.parse(page.sioul.agendaView() || "{}")
     // What the views leave out: Show's parts, and the agendas the filter leaves out now, by
     // place ("account/id", the agenda's `hidden`: what the hours admit, or your word until
     // work's hours change; AgendaFilter.qml).
-    readonly property var hide: ({ steps: page.view.steps === false, needs: page.view.needs === false, doses: page.view.doses === false, calendars: page.shown.hidden || [] })
+    readonly property var hide: ({ steps: page.view.steps === false, needs: page.view.needs === false, doses: page.view.doses === false, calendars: page.hiddenNow(page.shown.hidden, page.turnedNow) })
     // The agenda filter by hand in the full views, the Day, the Week, the Month and Search,
     // which hide nothing by the hour; by the hours in What comes, the calm tab (the agenda's `filter`).
     readonly property bool filterByHand: page.searching || page.shown.comes !== true
     // The filter as its button lists it: in Search, as the search read it (the full views'),
     // whatever tab the days were last read for.
-    readonly property var filterShown: page.searching ? (searchLoader.item ? searchLoader.item.agendas : ({ chosen: false, groups: [] })) : (page.shown.filter || ({ chosen: false, groups: [] }))
+    readonly property var filterShown: page.searching ? (searchLoader.item ? searchLoader.item.agendas : ({ chosen: false, groups: [] })) : page.filterNow(page.shown.filter || ({ chosen: false, groups: [] }), page.turnedNow)
     // The Day and the Week: the steps drawn by their task's area (AreaFilter.qml), every area
     // unless you say; hidden while Show leaves the steps out.
     readonly property bool stepsFiltered: (page.mode === "day" || page.mode === "week") && !page.hide.steps && !!page.shown.steps_areas
@@ -780,6 +824,9 @@ Item {
     }
 
     onModeChanged: {
+        // Kept on this device for the next start (`keptModes`), the page's own alone (not Tasks ▸ The day's).
+        if (!page.embedded && page.keptModes.indexOf(page.mode) >= 0 && typeof page.sioul.setViewText === "function")
+            page.sioul.setViewText("agenda-mode", page.mode)
         page.comesDays = page.comesPage
         // Asked of the mode itself: `searching` follows the mode by a binding, which this
         // handler may run ahead of; it then read "not searching", and the tab stayed empty.
@@ -788,7 +835,13 @@ Item {
         if (page.whole)
             page.load()
     }
+    // The ways given back at the start as this device left them (docs/android.md, "Starting").
+    readonly property var keptModes: ["agenda", "day", "week", "month"]
     Component.onCompleted: {
+        // The way this device showed last, before the page reads its days.
+        const kept = !page.embedded && typeof page.sioul.viewText === "function" ? page.sioul.viewText("agenda-mode") : ""
+        if (kept !== "" && kept !== page.mode && page.keptModes.indexOf(kept) >= 0 && page.modes.indexOf(kept) >= 0)
+            page.mode = kept
         page.whole = true
         page.takeShown()
         page.readQuestions()
@@ -872,6 +925,7 @@ Item {
                     theme: page.theme
                     shown: page.filterShown
                     byHand: page.filterByHand
+                    onTurnedNow: (ids, on) => page.turnNow(ids, on)
                     window: page.window
                     iconOnly: page.width < 1000
                     Layout.preferredWidth: page.width < 1000 ? 40 : -1
@@ -952,6 +1006,7 @@ Item {
                     theme: page.theme
                     shown: page.filterShown
                     byHand: page.filterByHand
+                    onTurnedNow: (ids, on) => page.turnNow(ids, on)
                     window: page.window
                     narrow: true
                 }
@@ -1694,6 +1749,18 @@ Item {
                     checked: page.view.legs === true
                     onTriggered: {
                         page.showPart("legs", checked)
+                        page.readAgain()
+                    }
+                }
+                // The person's own tasks with a date asked, in What comes and the Month (off unless
+                // said: those views are for events). Made in Rust, so the days are read again.
+                MenuItem {
+                    objectName: "agendaShowDatedTasks"
+                    text: page.sioul.text("agenda-show-dated-tasks")
+                    checkable: true
+                    checked: page.view.dated_tasks === true
+                    onTriggered: {
+                        page.showPart("dated_tasks", checked)
                         page.readAgain()
                     }
                 }

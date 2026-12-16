@@ -35,6 +35,20 @@ pub(crate) fn log_json(filter: &str) -> String {
     json(&entries.into_iter().map(|e| view(e, &config, now)).collect::<Vec<_>>())
 }
 
+/// How many lines each account holds, by its id (`{"<account>": n}`): what
+/// Accounts asks to show its quiet line on a card, off the window's thread
+/// (`ask`, "refused-counts"). Until 16 December 2026 each card asked the
+/// whole log on the window's thread (`log_json`), each line made whole, its
+/// targets read from every calendar: some 10 000 `stat`s as the page showed.
+pub(crate) fn counts_json() -> String {
+    let log = refused::Log::load(&unsent::log_path());
+    let mut counts: std::collections::BTreeMap<&str, usize> = std::collections::BTreeMap::new();
+    for entry in &log.entries {
+        *counts.entry(entry.account.as_str()).or_default() += 1;
+    }
+    json(&counts)
+}
+
 /// One line, by its key; "{}" once it left the log.
 pub(crate) fn entry_json(key: &str) -> String {
     let log = refused::Log::load(&unsent::log_path());

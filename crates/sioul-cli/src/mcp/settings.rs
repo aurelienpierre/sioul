@@ -681,12 +681,30 @@ pub(super) fn agenda_settings(s: &Session, args: &Args) -> Result<Answer, String
         if !kept.is_empty() {
             lines.push(format!("({} kept for the sake of someone of the household the person has not opened to agents: left out on purpose. Do not guess which; ask the person if it matters.)", if kept.len() == 1 { "1 agenda".to_string() } else { format!("{} agendas", kept.len()) }));
         }
-        return Ok(Answer { text: lines.join("\n"), data: json!({ "agendas": out, "kept_from_agents": kept.len() }) });
+        // The agenda's Show choices on this device (`agendaview`): every field through MCP (12 December 2026).
+        let show = sioul_core::agendaview::read_in(&sioul_core::agendaview::path());
+        lines.push(format!("Show, on this computer: {}.", show.iter().map(|(k, on)| format!("{k} {}", if *on { "on" } else { "off" })).collect::<Vec<_>>().join(", ")));
+        return Ok(Answer { text: lines.join("\n"), data: json!({ "agendas": out, "kept_from_agents": kept.len(), "show": show }) });
+    }
+    let field = args.needed("field")?;
+    // One of Show's choices on this device: `show.<choice>`, yes or no, no agenda named.
+    if let Some(choice) = field.strip_prefix("show.") {
+        if !sioul_core::agendaview::SHOW.contains(&choice) {
+            return Err(format!("field show.<choice> takes one of {}.", sioul_core::agendaview::SHOW.join(", ")));
+        }
+        let on = match args.line("value")?.unwrap_or_default().trim() {
+            "yes" | "true" | "on" => true,
+            "no" | "false" | "off" => false,
+            other => return Err(format!("“{field}” is yes or no; not “{}”.", one_line(other))),
+        };
+        let path = sioul_core::agendaview::path();
+        let line = s.say("agent-agenda-show-changed", &[("choice", choice.to_string()), ("value", if on { "on" } else { "off" }.to_string())]);
+        let said = change_and_say(&path, || sioul_core::agendaview::set_in(&path, choice, on), |_| line)?;
+        return Ok(Answer { text: told(said.clone()), data: json!({ "field": field, "value": on, "changed": said.is_some() }) });
     }
     let place = args.needed("agenda")?;
-    let field = args.needed("field")?;
     let Some(field) = AGENDA_FIELDS.iter().copied().find(|f| *f == field) else {
-        return Err(format!("field is one of {}; the person changes the rest in Agenda ⚙ ▸ Your agendas.", AGENDA_FIELDS.join(", ")));
+        return Err(format!("field is one of {}, or show.<choice> ({}); the person changes the rest in Agenda ⚙ ▸ Your agendas.", AGENDA_FIELDS.join(", "), sioul_core::agendaview::SHOW.join(", ")));
     };
     let value = args.line("value")?.unwrap_or_default();
     let Some(agenda) = open.iter().find(|a| a.id == place) else {
