@@ -27,6 +27,11 @@ Item {
     // again when it comes back; results landing meanwhile cost nothing.
     property string tasksText: ""
     readonly property var shown: page.tasksText ? JSON.parse(page.tasksText) : null
+    // The last view this device kept, shown at the start until the fresh lists replace it in
+    // place (lastview.rs; docs/android.md, "Starting"). It acts at once: every act names its
+    // task by its UID and its writer reads the task's file as it is now, saying so when the
+    // task is gone; a card opens from the store.
+    readonly property bool kept: page.shown !== null && page.shown.kept === true
 
     function takeShown() {
         if (page.visible)
@@ -42,6 +47,17 @@ Item {
 
         view: nowView.item as Item
     }
+    // Where Now and the List were scrolled, given back at the next start (KeptScroll.qml).
+    KeptScroll {
+        sioul: page.sioul
+        key: "tasks-now"
+        view: nowView.item as Item
+    }
+    KeptScroll {
+        sioul: page.sioul
+        key: "tasks-list"
+        view: listView.item ? listView.item.rowsView : null
+    }
 
     Connections {
         target: page.sioul
@@ -51,6 +67,10 @@ Item {
         }
     }
     Component.onCompleted: {
+        // The tab this device showed last.
+        const kept = typeof page.sioul.viewText === "function" ? page.sioul.viewText("tasks-mode") : ""
+        if (kept !== "" && kept !== page.mode && page.keptModes.indexOf(kept) >= 0)
+            page.mode = kept
         page.takeShown()
         if (!page.rest)
             page.nowMade = true
@@ -86,7 +106,12 @@ Item {
         const made = Object.assign({}, page.made)
         made[page.mode] = true
         page.made = made
+        // Kept on this device for the next start (`keptModes`); Search is never given back.
+        if (page.keptModes.indexOf(page.mode) >= 0 && typeof page.sioul.setViewText === "function")
+            page.sioul.setViewText("tasks-mode", page.mode)
     }
+    // The tabs given back at the start as this device left them (docs/android.md, "Starting").
+    readonly property var keptModes: ["now", "day", "list", "board", "timeline"]
     // The task whose card is open: outlined in the views.
     readonly property string opened: page.panelOpen ? page.window.cardRef.owner : ""
     // The card host takes Back (main.qml).
@@ -583,19 +608,21 @@ Item {
                                     Layout.fillWidth: true
                                     spacing: 2
 
+                                    // Its title says the time and its end (« Le repas, jusqu'à 10:42 »); what now is
+                                    // for is the bar's door, never said a second time here, and « Je travaille » is
+                                    // in its card (the redesign of « now », choice 22). Free time has no end to watch (GP4).
                                     Label {
-                                        text: page.sioul.text(page.window.moment.reason === "free-time" ? "free-title" : page.window.moment.reason === "time-off" ? "quiet-time-off-title" : page.window.moment.reason === "meal" ? "quiet-meal-title" : page.window.moment.reason === "for-you" ? "capacity-gain-slot" : "quiet-title")
-                                        textFormat: Text.PlainText
-                                        font.pixelSize: 20
-                                        color: page.theme.text
-                                    }
-                                    Label {
-                                        visible: page.window.moment.line !== ""
+                                        id: nowTitle
+
+                                        readonly property string title: page.sioul.text(page.window.moment.reason === "free-time" ? "free-title" : page.window.moment.reason === "time-off" ? "quiet-time-off-title" : page.window.moment.reason === "meal" ? "quiet-meal-title" : page.window.moment.reason === "for-you" ? "capacity-gain-slot" : "quiet-title")
+
+                                        objectName: "tasksNowTitle"
                                         Layout.fillWidth: true
-                                        text: page.window.moment.line
+                                        text: (page.window.moment.until || "") !== "" && page.window.moment.reason !== "free-time" ? page.sioul.textArgs("now-title-until", JSON.stringify({ title: nowTitle.title, until: page.window.moment.until })) : nowTitle.title
                                         textFormat: Text.PlainText
                                         wrapMode: Text.Wrap
-                                        color: page.theme.muted
+                                        font.pixelSize: 20
+                                        color: page.theme.text
                                     }
                                     // A time for you's words open what the person gave them (docs/areas.md,
                                     // "Time for you"): a link, never a start; nothing starts by itself.
@@ -610,20 +637,6 @@ Item {
                                         text: forYou === null ? "" : page.theme.plain(forYou.words || page.sioul.text("capacity-gain-slot"))
                                         Accessible.name: forYou === null ? "" : page.sioul.textWith("for-you-open", "words", forYou.words || page.sioul.text("capacity-gain-slot"))
                                         onClicked: page.window.openThing({ uri: forYou.open, kind: forYou.kind || "" })
-                                    }
-                                    // Work at once, until this time ends (the status line has it too, everywhere).
-                                    Button {
-                                        objectName: "tasksWorkNow"
-                                        visible: (page.window.moment.work_now_until || "") !== ""
-                                        Layout.topMargin: 6
-                                        text: page.sioul.text(page.window.moment.reason === "for-you" ? "mode-work-now-for-you" : "mode-work-now")
-                                        icon.name: "chronometer-start"
-                                        icon.color: page.theme.text
-                                        ToolTip.visible: hovered
-                                        ToolTip.delay: 500
-                                        ToolTip.text: page.theme.plain(page.sioul.textWith("mode-work-now-tip", "until", page.window.moment.work_now_until || ""))
-                                        Accessible.description: ToolTip.text
-                                        onClicked: page.sioul.workNow()
                                     }
                                 }
                                 // The day starts with the step the plan had when the day before closed.
@@ -1202,9 +1215,14 @@ Item {
                 // The list: every open task, a bigger one followed by its steps.
                 // Made the first time it is shown.
                 Loader {
+                    id: listView
+
                     active: page.made["list"] === true
                     sourceComponent: Component {
                         ColumnLayout {
+                            // Its rows' view, for its kept scroll (KeptScroll.qml).
+                            readonly property Item rowsView: groups
+
                             spacing: 8
 
                             // On a phone the search and Select have a line of their own, the order and

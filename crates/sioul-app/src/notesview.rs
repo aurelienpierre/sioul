@@ -249,7 +249,7 @@ fn answer_names(qt: &QtThread, shared: &Arc<Shared>, question: u64) -> Asked {
     let asked = asked(shared);
     let ticket = GATE.ticket();
     let loaded = crate::work::loaded(shared);
-    let shown = listing(loaded.vault.as_ref(), &asked, None, &sioul_core::zone::now());
+    let shown = listing(loaded.vault.as_deref(), &asked, None, &sioul_core::zone::now());
     publish(qt, question, ticket, shown, asked.reads_texts());
     asked
 }
@@ -268,9 +268,9 @@ fn answer_texts(qt: &QtThread, shared: &Arc<Shared>, question: u64) {
     crate::spawn_named("notesview", move || {
         let ticket = GATE.ticket();
         let loaded = crate::work::loaded(&shared);
-        let root: PathBuf = loaded.vault.as_ref().map(|v| v.root.clone()).unwrap_or_default();
+        let root: PathBuf = loaded.vault.as_deref().map(|v| v.root.clone()).unwrap_or_default();
         let read = |n: &Note| (GATE.current() == question).then(|| notes::search_text(&root.join(&n.path))).flatten();
-        let shown = listing(loaded.vault.as_ref(), &asked, Some(&read), &sioul_core::zone::now());
+        let shown = listing(loaded.vault.as_deref(), &asked, Some(&read), &sioul_core::zone::now());
         if GATE.current() == question {
             publish(&qt, question, ticket, shown, false);
         }
@@ -293,11 +293,13 @@ pub(crate) fn search_texts(qt: &QtThread, shared: &Arc<Shared>) {
 /// Show and Type chosen: kept on this device, never shared, and the list
 /// made again; with words typed, the texts looked in at once.
 pub(crate) fn set_view(qt: &QtThread, shared: &Arc<Shared>, show: &str, kinds: &str) {
-    if let Ok(mut state) = shared.work.lock() {
+    // Written by the view's writer, never here (`viewstate`).
+    let kept = shared.work.lock().ok().map(|mut state| {
         state.notes_show = Show::named(show).name().to_string();
         state.notes_type = Kinds::named(kinds).name().to_string();
-        state.save();
-    }
+        shared.view_writer.copy(&state)
+    });
+    shared.view_writer.keep(kept);
     let question = GATE.ask();
     answer_names(qt, shared, question);
     answer_texts(qt, shared, question);
@@ -314,7 +316,7 @@ pub(crate) fn relist(qt: &QtThread, shared: &Arc<Shared>, loaded: &Loaded) {
         return;
     }
     let ticket = GATE.ticket();
-    publish(qt, question, ticket, listing(loaded.vault.as_ref(), &asked, None, &sioul_core::zone::now()), false);
+    publish(qt, question, ticket, listing(loaded.vault.as_deref(), &asked, None, &sioul_core::zone::now()), false);
 }
 
 /// A heading of the outline as the window shows it.
@@ -393,7 +395,7 @@ pub(crate) fn blocks_json(blocks: Vec<Block>) -> serde_json::Value {
 /// The outline of the text being written in the note at `path`, as JSON.
 pub(crate) fn outline_json(shared: &Shared, path: &str, text: &str) -> String {
     let loaded = crate::work::loaded(shared);
-    let Some(vault) = loaded.vault.as_ref() else { return "[]".into() };
+    let Some(vault) = loaded.vault.as_deref() else { return "[]".into() };
     let folder = path.rsplit_once('/').map_or("", |(folder, _)| folder);
     crate::backend::json(&outline_of(vault, folder, text, 0))
 }

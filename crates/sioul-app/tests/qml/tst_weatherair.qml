@@ -18,7 +18,8 @@ Item {
     id: root
 
     width: 1000
-    height: 700
+    // Tall enough for the whole pop-up: shorter, it scrolls inside (LinePopup.qml, tst_linepopups.qml).
+    height: 1000
 
     Theme {
         id: testTheme

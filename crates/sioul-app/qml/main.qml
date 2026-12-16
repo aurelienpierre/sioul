@@ -33,7 +33,26 @@ import com.aurelienpierre.sioul
 SioulWindow {
     id: window
 
-    property int page: 0
+    // Sioul's Rust side, declared first: QML makes it before the window's other objects, and its
+    // making starts the read of the last view this device showed (lastview.rs), which then runs
+    // while the engine makes the rest of the window.
+    Sioul {
+        id: sioul
+    }
+
+    // The page shown: the one this device showed last (`startPage`), else the Porch.
+    property int page: window.startPage
+    // The page this device showed last, kept with how each page was left (`viewNumber("open-page")`,
+    // its place plus one: tasks-view.toml, read before any page is made, kept when Android ends Sioul)
+    // and given back at the start; the Porch on a first start, when it was the last, and for the
+    // pictures. Never the chain of ties (it shows one thing, opened from another page) nor a page
+    // this device has no file for.
+    readonly property int startPage: {
+        if (sioul.grabFolder() !== "" || typeof sioul.viewNumber !== "function")
+            return 0
+        const kept = Math.round(sioul.viewNumber("open-page")) - 1
+        return kept > 0 && kept < window.pageFiles.length && kept !== 16 && window.pageFiles[kept] !== "" ? kept : 0
+    }
 
     // The documentation's pictures (SIOUL_GRAB_STEPS=demo) are a landscape screen;
     // with SIOUL_GRAB_PHONE (or SIOUL_GRAB_STEPS=phone), a phone's: 412 by 891, its layout.
@@ -209,8 +228,25 @@ SioulWindow {
     // Each page is made when it is first shown, then kept: the window opens
     // with the Porch alone, and a page asked for (a link, "New") is made
     // before it is used, as the page is set first.
-    property var made: sioul.grabFolder() !== "" && !["memory", "rest", "rest-shared", "idle", "speed", "window-reads"].includes(sioul.grabSteps()) ? ({ 0: true, 1: true, 2: true, 3: true, 4: true, 5: true, 6: true, 7: true, 8: true, 9: true, 10: true, 11: true, 12: true, 13: true, 14: true, 15: true, 16: true, 17: true, 18: true, 19: true }) : ({ 0: true })
+    property var made: sioul.grabFolder() !== "" && !["memory", "rest", "rest-shared", "idle", "speed", "window-reads"].includes(sioul.grabSteps()) ? ({ 0: true, 1: true, 2: true, 3: true, 4: true, 5: true, 6: true, 7: true, 8: true, 9: true, 10: true, 11: true, 12: true, 13: true, 14: true, 15: true, 16: true, 17: true, 18: true, 19: true }) : ({ [window.startPage]: true })
+    // The page shown kept for the next start (`startPage`): on a phone when Sioul goes to the
+    // background, where Android may end it (a write at each page change would hold the window's
+    // thread); on a computer at each change, as quitting gives no such moment.
+    function keepPage() {
+        if (sioul.grabFolder() === "" && window.page !== 16 && typeof sioul.setViewNumber === "function")
+            sioul.setViewNumber("open-page", window.page + 1)
+    }
+    Connections {
+        target: Qt.application
+
+        function onStateChanged() {
+            if (Qt.application.state !== Qt.ApplicationActive)
+                window.keepPage()
+        }
+    }
     onPageChanged: {
+        if (Qt.platform.os !== "android")
+            window.keepPage()
         window.placesOpen = false
         // The crash log's page, by its id alone (docs/crash-log.md).
         if (typeof sioul.crashPlace === "function")
@@ -345,6 +381,43 @@ SioulWindow {
             sioul.firstFrame()
             sitesWarm.start()
             window.loadTray()
+        }
+        // The first page's views drawn, at the frame after they were filled: what you waited
+        // for, said once from the last view this device kept and once fresh (perf.rs).
+        if (window.toDraw.length > 0) {
+            for (const what of window.toDraw)
+                sioul.shown(what)
+            window.toDraw = []
+        }
+    }
+    // The views filled since the last frame, for their line at the next (`onFrameSwapped`), in
+    // the first minute only, and only those the page in view shows.
+    property var toDraw: []
+    property bool startTimed: true
+    function filledNow(what, page) {
+        if (window.startTimed && window.page === page && window.toDraw.indexOf(what) < 0)
+            window.toDraw = window.toDraw.concat([what])
+    }
+    Timer {
+        interval: 60000
+        running: window.startTimed
+        onTriggered: window.startTimed = false
+    }
+    Connections {
+        target: sioul
+        enabled: window.startTimed
+
+        function onPorchChanged() {
+            window.filledNow("porch", 0)
+        }
+        function onOverlapsChanged() {
+            window.filledNow("overlaps", 0)
+        }
+        function onTasksChanged() {
+            window.filledNow("tasks", 1)
+        }
+        function onAgendaChanged() {
+            window.filledNow("agenda", 4)
         }
     }
     // Sites kept open (their notifications) live in the Sites page: made a
@@ -1102,6 +1175,9 @@ SioulWindow {
         // A call of a phone: its card (CallCard.qml).
         else if (item.kind === "call" || (item.uri || "").startsWith("sioul:call/"))
             window.openCard({ kind: "call", srcKey: item.uri || item.key, title: item.title || "" }, fromCard)
+        // A text of a phone: its card (TextCard.qml), its conversation one press away.
+        else if (item.kind === "text" || (item.uri || "").startsWith("sioul:text/"))
+            window.openCard({ kind: "text", srcKey: item.uri || item.key, title: item.title || "" }, fromCard)
         // A money movement: the Budgets page's Movements tab, opened on it.
         else if ((item.uri || "").startsWith("sioul:movement/")) {
             window.page = 9
@@ -1357,10 +1433,6 @@ SioulWindow {
         onChosenChanged: sioul.followIcons(dark, chosen !== "")
     }
 
-    Sioul {
-        id: sioul
-    }
-
     // The phone's on-screen keyboard (KeyboardRoom.java, devicekind.rs): its
     // room left at the bottom of the window while it is up, as the system
     // bars' is (Qt's safe area, which every page, dialog and popup leaves), so
@@ -1419,17 +1491,19 @@ SioulWindow {
     }
 
     // texts: the Texts page (TextsPage.qml), at a conversation by its id when
-    // one is given; a device with telephony (a phone, a tablet with a SIM) has
-    // its own SMS app, where the conversation opens.
-    function openTexts(id) {
-        if (sioul.telephony) {
+    // one is given (and at one of its texts, by its address, `text`). On a
+    // device with telephony (a phone, a tablet with a SIM) the page reads the
+    // same archive while the part Texts is on there (docs/texts.md, "A text
+    // is an object"); else its own SMS app opens the conversation.
+    function openTexts(id, text) {
+        if (sioul.telephony && JSON.parse(sioul.texts("readable", "{}") || "{}").readable !== true) {
             if (id !== "")
                 Qt.openUrlExternally("sms:" + id)
             return
         }
         window.page = 14
         if (id !== "" && window.textsPage)
-            window.textsPage.select(id)
+            window.textsPage.select(id, text || "")
     }
 
     // A setting, by its key, where it lives (SettingDoor.qml): Settings at its
@@ -1475,7 +1549,7 @@ SioulWindow {
     Component.onCompleted: {
         sioul.mark("the window's own objects made")
         window.makePages()
-        sioul.mark("the Porch made")
+        sioul.mark("the first page made")
         // The crash log's first page (later ones follow `page`).
         if (typeof sioul.crashPlace === "function")
             sioul.crashPlace(window.pageNames[window.page] || "")
@@ -2648,34 +2722,79 @@ SioulWindow {
                         sioul.setTaskStatus(grabber.speedUid, "needs-action")
                 }),
                 () => {},
+                // How a page was left, kept (a tab, a zoom, a fold): in memory at once, written by
+                // the view's writer later, never on the window's thread (docs/store.md, "Threads").
+                () => grabber.timeAct("a view's word kept", () => {
+                    sioul.setViewText("speed-check", "one")
+                    sioul.setViewText("speed-check", "")
+                }),
+                () => grabber.timeAct("a view's number kept", () => {
+                    for (let i = 1; i <= 10; i++)
+                        sioul.setViewNumber("speed-check", i)
+                    sioul.setViewNumber("speed-check", 0)
+                }),
+                () => grabber.timeAct("a view's flag kept", () => {
+                    sioul.setViewFlag("speed-check", true)
+                    sioul.setViewFlag("speed-check", false)
+                }),
+                () => {},
                 () => grabber.speedEnd()
             ]
             // What the window's thread asked of what Sioul keeps during each act and
             // until the next (docs/store.md, "Threads"): a content decrypted there is a
             // freeze, said in the log; "window-reads" (on a sealed profile:
             // SEALED=1 tools/demo/run.sh OUT en window-reads) fails on one.
-            property var readsAt: ({ "opened": 0, "kept": 0, "looked": 0 })
+            // A write, a question to the disk (a plain file's metadata, a plain folder's listing) or
+            // a keyring call made on the window's thread fails the check too, unless the act is
+            // allowed it below. The allow-list holds what still does so until the branch that
+            // moves it off the window's thread lands (the rule of 15 December 2026: every I/O on a
+            // thread of its own), and only shrinks: each run says
+            // the entries no act needed, to be taken out. How a page was left (a word, a number, a
+            // flag kept) is allowed nothing: the view's writer writes it on a thread of its own.
+            readonly property var windowAllowed: ({
+                "written": ["Tasks, made", "Mailbox, made", "Agenda, made", "Notes, made", "Budgets, made", "Porch, again", "Tasks, again", "Mailbox, again", "Agenda, again", "Notes, again", "Budgets, again", "Porch, a third time", "Porch, a message opened", "Mailbox, a third time", "Mailbox, a message opened", "Tasks, a third time", "a task ticked", "the task unticked"],
+                "stat": ["Tasks, made", "Mailbox, made", "Agenda, made", "Notes, made", "Budgets, made", "Porch, again", "Tasks, again", "Mailbox, again", "Agenda, again", "Notes, again", "Budgets, again", "Porch, a third time", "Porch, a message opened", "Mailbox, a third time", "Mailbox, a message opened", "Tasks, a third time", "a task ticked", "the task unticked"],
+                "keyring": ["Tasks, made", "Mailbox, made", "Agenda, made", "Notes, made", "Budgets, made", "Porch, again", "Tasks, again", "Mailbox, again", "Agenda, again", "Notes, again", "Budgets, again", "Porch, a third time", "Porch, a message opened", "Mailbox, a third time", "Mailbox, a message opened", "Tasks, a third time", "a task ticked", "the task unticked"]
+            })
+            property var readsAt: ({ "opened": 0, "kept": 0, "looked": 0, "written": 0, "stat": 0, "keyring": 0 })
             property string readsLabel: "the start, to the first act"
             property var readsFailed: []
+            // The allowed entries an act used in this run ("written: Tasks, made").
+            property var allowedUsed: ({})
             function readsSince() {
                 if (grabber.readsAt === null)
                     return
                 const now = JSON.parse(sioul.storeWindowReads())
                 const opened = now.opened - grabber.readsAt.opened
-                console.info("sioul-perf: speed: " + grabber.readsLabel + ": on the window's thread, " + opened + " contents decrypted, " + (now.kept - grabber.readsAt.kept) + " given from memory, " + (now.looked - grabber.readsAt.looked) + " lists asked")
-                if (opened > 0 && grabber.readsLabel !== "the start, to the first act")
-                    grabber.readsFailed.push(grabber.readsLabel + " (" + opened + ")")
+                const io = { "written": now.written - grabber.readsAt.written, "stat": now.stat - grabber.readsAt.stat, "keyring": now.keyring - grabber.readsAt.keyring }
+                console.info("sioul-perf: speed: " + grabber.readsLabel + ": on the window's thread, " + opened + " contents decrypted, " + (now.kept - grabber.readsAt.kept) + " given from memory, " + (now.looked - grabber.readsAt.looked) + " lists asked, " + io.written + " written, " + io.stat + " asked of the disk, " + io.keyring + " keyring calls")
+                const start = grabber.readsLabel === "the start, to the first act"
+                if (opened > 0 && !start)
+                    grabber.readsFailed.push(grabber.readsLabel + " (" + opened + " decrypted)")
+                for (const kind of ["written", "stat", "keyring"]) {
+                    if (io[kind] <= 0 || start)
+                        continue
+                    if (grabber.windowAllowed[kind].indexOf(grabber.readsLabel) >= 0)
+                        grabber.allowedUsed[kind + ": " + grabber.readsLabel] = true
+                    else
+                        grabber.readsFailed.push(grabber.readsLabel + " (" + io[kind] + " " + kind + ")")
+                }
                 grabber.readsAt = null
             }
             function speedEnd() {
                 grabber.readsSince()
                 if (sioul.grabSteps() === "window-reads") {
+                    let unused = []
+                    for (const kind of ["written", "stat", "keyring"])
+                        unused = unused.concat(grabber.windowAllowed[kind].filter(act => !grabber.allowedUsed[kind + ": " + act]).map(act => kind + ": " + act))
+                    if (unused.length > 0)
+                        console.info("sioul-store: window reads: allowed but not needed in this run (to take out of `windowAllowed` once seen so twice): " + unused.join("; "))
                     if (!JSON.parse(sioul.storeWindowReads()).sealed)
                         console.warn("sioul-store: window reads: FAILED: the profile is not sealed (a build with the test key, and SEALED=1)")
                     else if (grabber.readsFailed.length > 0)
-                        console.warn("sioul-store: window reads: FAILED: the window's thread decrypted during: " + grabber.readsFailed.join(", "))
+                        console.warn("sioul-store: window reads: FAILED: the window's thread decrypted, wrote, asked the disk or called the keyring outside the allow-list during: " + grabber.readsFailed.join(", "))
                     else
-                        console.info("sioul-store: window reads: none decrypted on the window's thread during a page switch, a message opened or a tick")
+                        console.info("sioul-store: window reads: none decrypted on the window's thread during a page switch, a message opened or a tick, and nothing written, asked of the disk or of the keyring there outside the allow-list")
                 }
                 window.close()
             }
@@ -3072,8 +3191,8 @@ SioulWindow {
                 () => {},
                 () => grabber.saveWindow("rail-tip"),
                 () => window.sayRailTip(places.shown.repeater.itemAt(2), false, 0),
-                // The agenda's place (Texts comes before it where there is no telephony).
-                () => places.shown.repeater.itemAt(sioul.telephony ? 4 : 5).forceActiveFocus(Qt.TabFocusReason),
+                // The agenda's place (Texts comes before it, on every device).
+                () => places.shown.repeater.itemAt(5).forceActiveFocus(Qt.TabFocusReason),
                 () => {},
                 () => grabber.saveWindow("rail-focus"),
                 () => {
@@ -5586,8 +5705,8 @@ SioulWindow {
                 () => grabber.save("pauses-free"),
                 () => window.freeMenu(),
                 () => {},
-                () => grabber.savePopup(window.statusLine.modeMenu.item, "pauses-free-menu"),
-                () => window.statusLine.modeMenu.item.dismiss(),
+                () => grabber.savePopup(window.statusLine.nowDoor.cardLoader.item, "pauses-free-menu"),
+                () => window.statusLine.nowDoor.cardLoader.item.close(),
                 () => window.setFreeTime(false),
                 () => {},
                 () => grabber.save("pauses-free-back"),
@@ -8681,12 +8800,13 @@ SioulWindow {
                 }
                 }
 
-                // On a phone, the status line at the bottom (StatusLine.qml); a
-                // computer's is its title bar, at the top.
+                // On a phone, the status line at the bottom (StatusLine.qml), 44 points high so that
+                // « C'est trop » is a 44-point target (the redesign of « now »); a computer's is its
+                // title bar, at the top.
                 Rectangle {
                     visible: !window.ownTitleBar
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 36
+                    Layout.preferredHeight: 44
                     color: theme.surface
 
                     Rectangle {

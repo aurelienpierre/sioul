@@ -655,6 +655,30 @@ fn a_payment_made_from_a_mail() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
+/// A payment from a text (Add ▸ A payment, from what the text says): the
+/// amount its words state, paid unless they say received, the day it was
+/// written, the text's address as its source, always to check first (a
+/// text's sender is never authenticated); recorded as a mail's is.
+#[test]
+fn a_payment_made_from_a_text() {
+    let root = folder("payment-text");
+    std::fs::write(root.join(crate::budget::LEDGER), BUDGETS).unwrap();
+    let words = crate::words::Words::builtin();
+    let address = crate::links::text_uri("0123456789abcdef0123456789abcdef");
+    let mut payment = acts::Payment::from_text(&words, "Vous avez payé 42,50 € à Exemple Retail.", "Noa Linden", day("2026-11-02"), &address);
+    assert_eq!((payment.amount, payment.day.as_str(), payment.label.as_str(), payment.source.as_str(), payment.doubtful), (-42.5, "2026-11-02", "Exemple Retail", address.as_str(), true));
+    payment.budget = "leisure".into();
+    let (id, written) = payment.record(&root, day("2026-11-04"), "From a text of Noa Linden").unwrap();
+    assert!(written);
+    let ledger = Ledger::load(&root).unwrap();
+    let line = ledger.lines.iter().find(|l| l.id == id).unwrap();
+    assert_eq!((line.amount, line.links.clone()), (Money(-4250), vec![address.clone()]));
+    // Words that state no amount: nothing to record until one is typed.
+    let none = acts::Payment::from_text(&words, "À demain !", "Noa Linden", day("2026-11-02"), &address);
+    assert_eq!((none.amount, none.label.as_str()), (0.0, "Noa Linden"));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 /// One message, one line (the owner's report of 24 November 2026: a receipt
 /// with one Message-ID was two lines, one matched to the bank, the other
 /// still announced and counted again ahead). Recorded twice, from two views

@@ -389,7 +389,7 @@ fn claim_numbers(sharing: Option<(std::path::PathBuf, [u8; 32])>, device: &str) 
         let _ = lease::close_with(&folder, &key, "invoices", device, now, own.wrote, Some(series));
         return;
     }
-    let renewal = lease::Renewal { now, active: own.active, take: false, rule: lease::Rule::StaysPut, wrote: own.wrote, series: Some(series) };
+    let renewal = lease::Renewal { now, active: own.active, take: false, rule: lease::Rule::StaysPut, wrote: own.wrote, series: Some(series), ..lease::Renewal::default() };
     let _ = lease::renew_with(&folder, &key, "invoices", device, renewal);
 }
 

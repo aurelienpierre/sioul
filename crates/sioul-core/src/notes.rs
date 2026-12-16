@@ -27,7 +27,7 @@ use std::path::{Path, PathBuf};
 const SKIPPED: &[&str] = &["node_modules", "target", ".git", ".obsidian", ".trash"];
 
 /// A link found in a note.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, serde::Deserialize)]
 pub struct NoteLink {
     /// Another note: `sioul:note/<path>`; else the address as written (`mid:…`, `sioul:task/…`, `https://…`).
     pub target: String,
@@ -40,7 +40,7 @@ pub struct NoteLink {
 }
 
 /// A checkbox line: `- [ ] call the CAF`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, serde::Deserialize)]
 pub struct Checkbox {
     pub line: usize,
     pub done: bool,
@@ -53,7 +53,7 @@ pub struct Checkbox {
 /// a book: one a site offered and you filed in Notes, docs/sites.md,
 /// "Downloads"), named and tied like any note, opened in another program.
 /// Any other file is not a note.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, serde::Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum NoteKind {
     #[default]
@@ -106,7 +106,7 @@ pub fn text_stem(name: &str) -> &str {
 }
 
 /// One note, as the index knows it.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, serde::Deserialize)]
 pub struct Note {
     /// Its place in the vault, with "/": "admin/letters.md".
     pub path: String,
@@ -789,12 +789,229 @@ fn tags_in(line: &str) -> Vec<String> {
 }
 
 /// Every note of a vault, with what links where.
+/// A file of the notes as a walk found it (`Vault::walk`), not read yet.
+#[derive(Debug, Clone)]
+pub struct Listed {
+    pub path: PathBuf,
+    /// Its path in the notes, `/` between folders.
+    pub relative: String,
+    /// Its file's name.
+    pub name: String,
+    pub kind: NoteKind,
+    /// What the walk's listing said of it: when it changed and was made, its size.
+    pub metadata: Option<crate::files::Metadata>,
+}
+
+/// The notes folder as one walk found it.
 #[derive(Debug, Clone, Default)]
+pub struct Walk {
+    pub files: Vec<Listed>,
+    /// Every folder, empty ones too, as `Vault::folders`.
+    pub folders: Vec<String>,
+}
+
+/// A path under `root` as the notes name it: `/` between folders.
+fn relative_in(root: &Path, path: &Path) -> String {
+    path.strip_prefix(root).unwrap_or(path).components().map(|c| c.as_os_str().to_string_lossy().to_string()).collect::<Vec<_>>().join("/")
+}
+
+impl Listed {
+    /// The file at `relative` under `root` as a walk would list it (`Vault::walk`'s
+    /// rules: a file, of a kind the notes hold, in no hidden or tools' folder);
+    /// none otherwise. One look at one file: a note named by its writer.
+    pub fn at(root: &Path, relative: &str) -> Option<Listed> {
+        let parts: Vec<&str> = relative.split('/').collect();
+        if parts.iter().any(|part| part.is_empty() || part.starts_with('.') || SKIPPED.contains(part)) {
+            return None;
+        }
+        let name = parts.last()?.to_string();
+        let kind = kind_of_file(&name)?;
+        let path = parts.iter().fold(root.to_path_buf(), |path, part| path.join(part));
+        let metadata = crate::files::symlink_metadata(&path).ok().filter(|m| m.file_type().present_file())?;
+        Some(Listed { path, relative: relative.to_string(), name, kind, metadata: Some(metadata) })
+    }
+
+    /// Its note as its text says (`read`), not dated yet; a picture, a PDF
+    /// or a sound by its name. None when a text's file does not read.
+    pub fn parsed(&self) -> Option<Note> {
+        if self.kind == NoteKind::Text {
+            let text = crate::files::read_to_string(&self.path).ok()?;
+            Some(read(&self.relative, &text))
+        } else {
+            let title = self.name.rsplit_once('.').map_or(self.name.as_str(), |(stem, _)| stem).to_string();
+            Some(Note { path: self.relative.clone(), kind: self.kind, title, ..Note::default() })
+        }
+    }
+
+    /// When its file was last changed, Unix seconds (0 unknown), as the walk's look says.
+    pub fn modified_secs(&self) -> i64 {
+        self.metadata.as_ref().and_then(|m| m.modified().ok()).and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |d| d.as_secs() as i64)
+    }
+
+    /// When its file was made, as the walk's look says (`born`).
+    pub fn born_secs(&self) -> Option<i64> {
+        self.metadata.as_ref().and_then(born)
+    }
+
+    /// `note` with when it was last changed and made, from the walk's look
+    /// at its file and the days kept (`Births`): its own front matter's day first.
+    pub fn dated(&self, note: Note, root: &Path, births: &Births) -> Note {
+        dated_at(note, self.modified_secs(), self.born_secs(), root, births)
+    }
+}
+
+/// `note` dated: changed at `modified`, its file made at `born` (Unix
+/// seconds), or an earlier day kept when Sioul wrote it again (`births`);
+/// its own front matter's day first. The kept index dates a note it keeps
+/// so, from the numbers its last look took (`kept`).
+pub fn dated_at(mut note: Note, modified: i64, born: Option<i64>, root: &Path, births: &Births) -> Note {
+    note.modified = modified;
+    if note.created.is_none() {
+        // Its file's day, or an earlier one kept when Sioul wrote it again.
+        let kept = births.of(&root.join(&note.path));
+        note.created = match (born, kept) {
+            (Some(file), Some(kept)) => Some(file.min(kept)),
+            (file, kept) => file.or(kept),
+        };
+    }
+    note
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, serde::Deserialize)]
 pub struct Vault {
     pub root: PathBuf,
     pub notes: Vec<Note>,
     /// Every folder, empty ones too: "admin", "admin/letters".
     pub folders: Vec<String>,
+}
+
+/// One listing of the notes folder (16 December 2026): every entry of every
+/// folder, its kind, a file's metadata, and each folder's own, made once by
+/// whichever of its readers walks first, then handed to the others as a
+/// value: the local index (`walk_of_notes`, the notes as `Vault::walk` finds
+/// them), the window's watch (from that walk), and the sharing's first look
+/// at the notes (each folder's time, entries and files). Hidden folders and
+/// tools' own (`node_modules`, `target`) are not gone into, as none of its
+/// readers goes into them; links are never followed.
+#[derive(Debug, Clone, Default)]
+pub struct RawListing {
+    pub root: PathBuf,
+    pub dirs: BTreeMap<PathBuf, RawDir>,
+}
+
+/// One folder of a `RawListing`.
+#[derive(Debug, Clone, Default)]
+pub struct RawDir {
+    /// What the folder itself said when listed (its time read before its entries).
+    pub metadata: Option<crate::files::Metadata>,
+    /// Whether it read whole: its listing and every entry's kind.
+    pub whole: bool,
+    pub entries: Vec<RawEntry>,
+}
+
+/// One entry of a folder: its name as the system gave it, its kind, and a file's metadata from the listing.
+#[derive(Debug, Clone)]
+pub struct RawEntry {
+    pub name: std::ffi::OsString,
+    pub kind: RawKind,
+    pub metadata: Option<crate::files::Metadata>,
+}
+
+/// What an entry is, as its folder's listing says (a link never followed).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RawKind {
+    Folder,
+    File,
+    Link,
+    Other,
+}
+
+impl RawListing {
+    /// The folder at `root` listed now, once.
+    pub fn walk(root: &Path) -> RawListing {
+        let mut listing = RawListing { root: root.to_path_buf(), dirs: BTreeMap::new() };
+        let mut stack = vec![root.to_path_buf()];
+        while let Some(dir) = stack.pop() {
+            let metadata = crate::files::metadata(&dir).ok();
+            let mut raw = RawDir { metadata, whole: true, entries: Vec::new() };
+            match crate::files::read_dir(&dir) {
+                Err(_) => raw.whole = false,
+                Ok(entries) => {
+                    for entry in entries {
+                        let Ok(entry) = entry else {
+                            raw.whole = false;
+                            continue;
+                        };
+                        let Ok(kind) = entry.file_type() else {
+                            raw.whole = false;
+                            continue;
+                        };
+                        let name = entry.file_name();
+                        let kind = if kind.is_symlink() {
+                            RawKind::Link
+                        } else if kind.present_dir() {
+                            RawKind::Folder
+                        } else if kind.present_file() {
+                            RawKind::File
+                        } else {
+                            RawKind::Other
+                        };
+                        let metadata = (kind == RawKind::File).then(|| entry.metadata().ok()).flatten();
+                        let text = name.to_string_lossy();
+                        if kind == RawKind::Folder && !text.starts_with('.') && !matches!(&*text, "node_modules" | "target") {
+                            stack.push(entry.path());
+                        }
+                        raw.entries.push(RawEntry { name, kind, metadata });
+                    }
+                }
+            }
+            listing.dirs.insert(dir, raw);
+        }
+        listing
+    }
+
+    /// A file's metadata as its folder's listing gave it.
+    pub fn file(&self, path: &Path) -> Option<&crate::files::Metadata> {
+        let (dir, name) = (path.parent()?, path.file_name()?);
+        self.dirs.get(dir)?.entries.iter().find(|e| e.kind == RawKind::File && e.name.as_os_str() == name)?.metadata.as_ref()
+    }
+
+    /// The folder `dir` taken out, as a change there was told: its readers list it themselves again.
+    pub fn forget(&mut self, dir: &Path) {
+        self.dirs.remove(dir);
+    }
+
+    /// The notes as `Vault::walk` finds them, from this listing, nothing asked
+    /// of the disk; none when a folder it would go into is not in it (taken
+    /// out, `forget`): then the folder is walked itself.
+    pub fn walk_of_notes(&self) -> Option<Walk> {
+        let root = &self.root;
+        let mut walk = Walk::default();
+        let mut stack = vec![root.clone()];
+        while let Some(dir) = stack.pop() {
+            let listed = self.dirs.get(&dir)?;
+            for entry in &listed.entries {
+                let name = entry.name.to_string_lossy().to_string();
+                if name.starts_with('.') || SKIPPED.contains(&name.as_str()) {
+                    continue;
+                }
+                let path = dir.join(&entry.name);
+                match entry.kind {
+                    RawKind::Folder => {
+                        walk.folders.push(relative_in(root, &path));
+                        stack.push(path);
+                    }
+                    RawKind::File => {
+                        if let Some(file_kind) = kind_of_file(&name) {
+                            walk.files.push(Listed { relative: relative_in(root, &path), metadata: entry.metadata.clone(), path, name, kind: file_kind });
+                        }
+                    }
+                    RawKind::Link | RawKind::Other => {}
+                }
+            }
+        }
+        Some(walk)
+    }
 }
 
 impl Vault {
@@ -805,8 +1022,15 @@ impl Vault {
     /// Linux gives both).
     pub fn open(root: &Path) -> Vault {
         let births = Births::read();
-        let mut notes = Vec::new();
-        let mut folders = Vec::new();
+        let walk = Vault::walk(root);
+        let notes = walk.files.iter().filter_map(|file| Some(file.dated(file.parsed()?, root, &births))).collect();
+        Vault::of_notes(root, notes, walk.folders)
+    }
+
+    /// The files and folders under `root` as `open` finds them, no file read:
+    /// the kept index's look at the notes (docs/database.md, "The local index").
+    pub fn walk(root: &Path) -> Walk {
+        let mut walk = Walk::default();
         let mut stack = vec![root.to_path_buf()];
         while let Some(dir) = stack.pop() {
             let Ok(entries) = crate::files::read_dir(&dir) else { continue };
@@ -818,49 +1042,58 @@ impl Vault {
                 }
                 let Ok(kind) = entry.file_type() else { continue };
                 if kind.present_dir() {
-                    folders.push(path.strip_prefix(root).unwrap_or(&path).components().map(|c| c.as_os_str().to_string_lossy().to_string()).collect::<Vec<_>>().join("/"));
+                    walk.folders.push(relative_in(root, &path));
                     stack.push(path);
-                } else if kind.present_file() && let Some(file_kind) = kind_of_file(&name) {
-                    let relative = path.strip_prefix(root).unwrap_or(&path).components().map(|c| c.as_os_str().to_string_lossy().to_string()).collect::<Vec<_>>().join("/");
-                    let mut note = if file_kind == NoteKind::Text {
-                        let Ok(text) = crate::files::read_to_string(&path) else { continue };
-                        read(&relative, &text)
-                    } else {
-                        let title = name.rsplit_once('.').map_or(name.as_str(), |(stem, _)| stem).to_string();
-                        Note { path: relative, kind: file_kind, title, ..Note::default() }
-                    };
-                    let metadata = entry.metadata().ok();
-                    note.modified = metadata.as_ref().and_then(|m| m.modified().ok()).and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |d| d.as_secs() as i64);
-                    if note.created.is_none() {
-                        // Its file's day, or an earlier one kept when Sioul wrote it again.
-                        let file = metadata.as_ref().and_then(born);
-                        let kept = births.of(&root.join(&note.path));
-                        note.created = match (file, kept) {
-                            (Some(file), Some(kept)) => Some(file.min(kept)),
-                            (file, kept) => file.or(kept),
-                        };
-                    }
-                    notes.push(note);
+                } else if kind.present_file()
+                    && let Some(file_kind) = kind_of_file(&name)
+                {
+                    walk.files.push(Listed { relative: relative_in(root, &path), metadata: entry.metadata().ok(), path, name, kind: file_kind });
                 }
             }
         }
-        notes.sort_by(|a, b| a.path.to_lowercase().cmp(&b.path.to_lowercase()));
-        folders.sort_by_key(|f| f.to_lowercase());
-        let mut vault = Vault { root: root.to_path_buf(), notes, folders };
+        walk
+    }
+
+    /// The notes of `root` in their one order, their links made into vault
+    /// paths (`resolve_all`).
+    pub fn of_notes(root: &Path, notes: Vec<Note>, folders: Vec<String>) -> Vault {
+        let mut vault = Vault::unresolved(root, notes, folders);
         vault.resolve_all();
         vault
     }
 
+    /// `of_notes` before its links are made into vault paths: sorted by
+    /// path, case aside, then as written (two notes whose names differ by
+    /// case alone keep one order whatever the disk lists first).
+    pub fn unresolved(root: &Path, mut notes: Vec<Note>, mut folders: Vec<String>) -> Vault {
+        // Each key made once, not at each comparison.
+        notes.sort_by_cached_key(|n| (n.path.to_lowercase(), n.path.clone()));
+        folders.sort_by_cached_key(|f| (f.to_lowercase(), f.clone()));
+        Vault { root: root.to_path_buf(), notes, folders }
+    }
+
     /// Links to notes, made into vault paths: "wiki:letters" and "../admin/letters.md" → "sioul:note/admin/letters.md".
     fn resolve_all(&mut self) {
-        let resolved: Vec<Vec<Option<String>>> = self.notes.iter().map(|note| note.links.iter().map(|l| self.resolve(note.folder(), &l.target)).collect()).collect();
-        for (note, targets) in self.notes.iter_mut().zip(resolved) {
-            for (link, target) in note.links.iter_mut().zip(targets) {
-                if let Some(path) = target {
+        let resolved: Vec<Vec<NoteLink>> = self.notes.iter().map(|note| self.resolved_links(note)).collect();
+        for (note, links) in self.notes.iter_mut().zip(resolved) {
+            note.links = links;
+        }
+    }
+
+    /// A note's links, those to notes made into vault paths (`resolve_all`,
+    /// one note): what they become reads only the notes' paths and aliases
+    /// (`resolve`), so a note whose text alone changed is resolved alone.
+    pub fn resolved_links(&self, note: &Note) -> Vec<NoteLink> {
+        note.links
+            .iter()
+            .map(|link| {
+                let mut link = link.clone();
+                if let Some(path) = self.resolve(note.folder(), &link.target) {
                     link.target = uri_of(&path);
                 }
-            }
-        }
+                link
+            })
+            .collect()
     }
 
     /// The vault path a link from a note in `folder` points at, when it is a note.
@@ -1660,6 +1893,40 @@ mod find_tests;
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The notes as one listing of the folder gives them (`RawListing`, the
+    /// one made at start and handed to the folder's other readers) are those
+    /// `Vault::walk` finds: every note and folder, hidden ones and tools'
+    /// own left out, a link never followed; a folder taken out of the listing
+    /// (told of a change) makes it walk again.
+    #[test]
+    fn the_notes_from_one_listing_are_those_walked() {
+        let root = std::env::temp_dir().join(format!("sioul-raw-listing-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        for dir in ["admin/old", ".obsidian", "node_modules/x", "empty"] {
+            std::fs::create_dir_all(root.join(dir)).unwrap();
+        }
+        for (path, text) in [("plan.md", "plan"), ("admin/lease.md", "lease"), ("admin/old/2020.txt", "old"), ("admin/scan.png", "png"), (".obsidian/app.json", "{}"), ("node_modules/x/a.md", "a"), ("notes~", "backup"), ("admin/seal.toml", "seal")] {
+            std::fs::write(root.join(path), text).unwrap();
+        }
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(root.join("admin"), root.join("linked")).unwrap();
+        let view = |walk: &Walk| {
+            let mut files: Vec<(String, Option<u64>)> = walk.files.iter().map(|f| (f.relative.clone(), f.metadata.as_ref().map(crate::files::Metadata::len))).collect();
+            let mut folders = walk.folders.clone();
+            files.sort();
+            folders.sort();
+            (files, folders)
+        };
+        let listing = RawListing::walk(&root);
+        assert_eq!(view(&listing.walk_of_notes().unwrap()), view(&Vault::walk(&root)));
+        assert!(listing.file(&root.join("admin/lease.md")).is_some_and(|m| m.len() == 5), "a file's metadata from its folder's listing");
+        assert!(listing.dirs.get(&root.join("admin")).is_some_and(|d| d.metadata.is_some() && d.whole), "each folder's own");
+        let mut told = listing.clone();
+        told.forget(&root.join("admin"));
+        assert!(told.walk_of_notes().is_none(), "a folder told of a change: walked again");
+        let _ = std::fs::remove_dir_all(&root);
+    }
 
     /// A tick and an untick change one byte and keep every other byte of the
     /// file (CRLF, a byte-order mark, no last line break, its permissions); a

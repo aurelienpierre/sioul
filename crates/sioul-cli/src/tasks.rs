@@ -1469,7 +1469,7 @@ pub(crate) fn notes_command(s: &Session, query: &str, path: Option<&str>) -> Res
         if !note.tags.is_empty() {
             println!("  #{}", one_line(&note.tags.join(" #")));
         }
-        let loaded = Loaded { vault: Some(vault.clone()), ..Loaded::read(&s.config) };
+        let loaded = Loaded { vault: Some(vault.clone().into()), ..Loaded::read(&s.config) };
         for r in taskview::related_views(&s.tr, &loaded.world().related(&note.uri())) {
             println!("  {}: {}  <{}>", one_line(&r.how), one_line(&r.title), one_line(&r.uri));
         }
@@ -1512,7 +1512,7 @@ mod tests {
         let mut mail = MailIndex::default();
         mail.insert("rent@landlord.example", MailRef { subject: "Rent for November".into(), address: "mina@landlord.example".into(), ..MailRef::default() });
         let flat = sioul_core::projects::Project { id: "flat".into(), title: "Flat".into(), ..Default::default() };
-        let loaded = Loaded { tasks: vec![rent, iban], mail, projects: vec![flat], ..Loaded::default() };
+        let loaded = Loaded { tasks: vec![rent, iban], mail: mail.into(), projects: vec![flat], ..Loaded::default() };
         let index = TieIndex::build(&loaded.world(), &Sources::default());
         let world = loaded.world_with(&index, &Open);
         let view = chain::walk(&world, &index, &Open, "mid:<rent@landlord.example>", &[], &Weights::computer(), &s.tr, 0);

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-<!-- "Pause" at a long press on Sioul's icon, and as an icon of its own on the
+<!-- « C'est trop » ("Too much", once "Pause") at a long press on Sioul's icon, and as an icon of its own on the
      home screen: Sioul opens on the pause (PauseOpener.java), which starts it,
      or shows it when it is on already. Below it, the share sheet's target for
      your addresses: each address that can send is a shortcut of this category

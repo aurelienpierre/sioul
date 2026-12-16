@@ -732,6 +732,17 @@ impl Payment {
         }
     }
 
+    /// From a text of a phone, by its address (docs/texts.md, "A text is an
+    /// object"): what its words say of a payment (`payments::of_words`), the
+    /// day it was written, whom it is with when they name nobody; always to
+    /// check first, since nothing authenticates a text's sender.
+    pub fn from_text(words: &crate::words::Words, body: &str, who: &str, day: Date, address: &str) -> Payment {
+        let payment = crate::payments::of_words(words, body, who);
+        let amount = payment.amount.as_ref().map_or(0.0, |a| a.money.abs().cents() as f64 / 100.0);
+        let signed = if payment.kind.is_credit() { amount } else { -amount };
+        Payment { amount: signed, day: day.to_string(), label: payment.party, source: address.to_string(), budget: String::new(), doubtful: true }
+    }
+
     /// From a paper letter: its amount to pay, its date asked (else the day it came), who sent it.
     pub fn from_letter(letter: &Letter) -> Payment {
         let day = letter.reading.deadline.or(letter.received).map(|d| d.to_string()).unwrap_or_default();

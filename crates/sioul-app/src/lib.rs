@@ -194,6 +194,8 @@ mod hours;
 mod join;
 mod kept;
 mod languages;
+// The last view this device showed, shown with the next start's first frame until the fresh views replace it.
+mod lastview;
 mod mail;
 mod mailsearch;
 mod mailnote;
@@ -218,6 +220,8 @@ mod outside;
 mod papers;
 mod persons;
 mod payments;
+// What the person waits for at the start, measured: the first page's views and the jobs' runs (`sioul-perf` lines).
+mod perf;
 mod pauses;
 mod phonecard;
 mod phonemsgs;
@@ -228,6 +232,8 @@ mod texts;
 mod thingsearch;
 mod wiring;
 mod pim;
+// The Porch's triages kept for the next start: its first making triages only what changed.
+mod porchcopy;
 // Notes, papers and letters as plain files on your server (docs/database.md, "Plain files on your server").
 mod plainsync;
 mod projects;
@@ -250,6 +256,7 @@ mod sitefill;
 mod sites;
 // A site opened inside Sioul on Android, in a screen of its own around the system's web view (docs/android.md, "Sites").
 mod siteview;
+mod sorting;
 mod spam;
 mod stars;
 // stagewatch: a step that lasts said in the log (sioul_core::stages).
@@ -266,6 +273,8 @@ mod topics;
 mod wake;
 mod work;
 mod taskwrites;
+// viewstate: how pages are left, written off the window's thread (docs/store.md, "Threads").
+mod viewstate;
 
 use cxx_qt_lib::{QGuiApplication, QQmlApplicationEngine, QString, QUrl};
 
@@ -335,6 +344,11 @@ unsafe extern "C" {
 
 /// When Sioul started, for `timing`.
 static STARTED: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+
+/// How long since Sioul started (`STARTED`); nothing before it is set.
+pub(crate) fn since_start() -> std::time::Duration {
+    STARTED.get().map_or(std::time::Duration::ZERO, std::time::Instant::elapsed)
+}
 
 /// How long the start has taken so far, written to stderr (logcat on Android)
 /// on Android and when SIOUL_TIMING is set: what to make faster, measured.
@@ -640,6 +654,13 @@ pub fn run() -> i32 {
     }
     steady_heap();
     STARTED.get_or_init(std::time::Instant::now);
+    // The time zone's keeper, given to the window's thread and to every thread
+    // started from it (`sioul_core::zone`, docs/architecture.md, "Threads and
+    // I/O"): they read the zone it shows and no file. It follows once what
+    // Sioul keeps is open (below); until its first look, each thread reads the
+    // zone itself.
+    let zone = sioul_core::zone::Zone::new();
+    sioul_core::zone::install(Some(zone.clone()));
     if let Some(age) = process_age().filter(|_| timed()) {
         eprintln!("Sioul: the process started {} ms before Sioul did", age.as_millis());
     }
@@ -735,6 +756,8 @@ pub fn run() -> i32 {
         }
     }
     outside::release();
+    // What Sioul keeps is open: the configuration's setting can be read, on the keeper's own thread.
+    zone.follow();
     if !addresses.is_empty() {
         outside::hand(&addresses);
     }
@@ -795,11 +818,13 @@ pub fn run() -> i32 {
         sioul_quit_on_signals()
     };
     desktop::icons();
+    timing("the icons set");
     // This thread is the window's from here: each read of what Sioul keeps
     // that it still makes is counted (docs/store.md, "Threads"), and said
     // with SIOUL_STORE_WINDOW=1, so that none is left on it.
     sioul_core::sealed::mark_window_thread();
     after_store();
+    timing("the store's upkeep at start done");
     crate::spawn_named("sioul-app", read_ahead);
     crash::step("window");
     let mut engine = QQmlApplicationEngine::new();
@@ -818,6 +843,20 @@ pub fn run() -> i32 {
     // A session begins: your other devices learn this one is working (docs/database.md,
     // "Devices"). Off the window's thread: the keyring may take a moment the first time.
     crate::spawn_named("sioul-app", devices::window_opened);
+    // With SIOUL_STORE_COUNTS: what the disk was asked through the profile's store, by the code
+    // that asked and its thread, said each minute and at the close (`Store::asks_line`).
+    if sioul_core::sealed::counting() {
+        crate::spawn_named("store-asks", || {
+            loop {
+                std::thread::sleep(std::time::Duration::from_secs(60));
+                say_store_asks();
+            }
+        });
+    }
+    // While this window runs, the reminders' watcher (there for the window closed) waits:
+    // its lock held on a thread of its own, let go as `run` ends (`reminders::WindowHeld`).
+    #[cfg(not(target_os = "android"))]
+    let _window_held = sioul_core::reminders::WindowHeld::take(sioul_core::reminders::window_lock());
     let code = match app.as_mut() {
         Some(app) => app.exec(),
         None => 1,
@@ -838,6 +877,9 @@ pub fn run() -> i32 {
     everywhere::closing();
     // What was marked goes out, and your other devices learn this one closed.
     share::closing();
+    if sioul_core::sealed::counting() {
+        say_store_asks();
+    }
     // Attachments opened a day ago or more leave the cache, overwritten.
     backend::forget_opened_attachments();
     // The next Sioul started opens by itself rather than knocking here.
@@ -845,6 +887,16 @@ pub fn run() -> i32 {
     // Closed as it should: nothing to name at the next start.
     crash::finish();
     code
+}
+
+/// The profile's store's asks of the disk by caller since the last line
+/// (`Store::asks_line`), on the error output; nothing when none.
+fn say_store_asks() {
+    if let Ok(Some(store)) = sioul_core::sealed::files::profile_store()
+        && let Some(line) = store.asks_line()
+    {
+        eprintln!("{line}");
+    }
 }
 
 /// For the test of the bundled icons (tests/icons.rs): Sioul's icons set up
@@ -1116,6 +1168,11 @@ mod windows_log_tests {
 /// (sioul-core's feature `stand-in-guard`, `config::stand_in_guard`; review
 /// of rules-crud, A): run in folders not made for tests, a test that asks for
 /// Sioul's folders stops before it is given one, and nothing is written.
+// Locks for this crate's tests alone, one per file of the stand-in home they share (TODO 15az).
+#[cfg(test)]
+#[path = "test_locks_tests.rs"]
+mod test_locks;
+
 #[cfg(test)]
 mod guard_tests {
     /// Run alone by the test below, in folders not made for tests: never on its own.

@@ -824,6 +824,9 @@ Item {
     }
 
     onModeChanged: {
+        // Kept on this device for the next start (`keptModes`), the page's own alone (not Tasks ▸ The day's).
+        if (!page.embedded && page.keptModes.indexOf(page.mode) >= 0 && typeof page.sioul.setViewText === "function")
+            page.sioul.setViewText("agenda-mode", page.mode)
         page.comesDays = page.comesPage
         // Asked of the mode itself: `searching` follows the mode by a binding, which this
         // handler may run ahead of; it then read "not searching", and the tab stayed empty.
@@ -832,7 +835,13 @@ Item {
         if (page.whole)
             page.load()
     }
+    // The ways given back at the start as this device left them (docs/android.md, "Starting").
+    readonly property var keptModes: ["agenda", "day", "week", "month"]
     Component.onCompleted: {
+        // The way this device showed last, before the page reads its days.
+        const kept = !page.embedded && typeof page.sioul.viewText === "function" ? page.sioul.viewText("agenda-mode") : ""
+        if (kept !== "" && kept !== page.mode && page.keptModes.indexOf(kept) >= 0 && page.modes.indexOf(kept) >= 0)
+            page.mode = kept
         page.whole = true
         page.takeShown()
         page.readQuestions()

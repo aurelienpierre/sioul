@@ -873,7 +873,11 @@ pub fn worth_a_pass(path: &Path, now: i64) -> bool {
     if next.is_some_and(|at| at <= now) {
         return true;
     }
-    let newest = crate::vdir::collections(crate::vdir::Kind::Calendars).iter().flat_map(|c| c.items()).map(|file| time(&file)).max().unwrap_or(0);
+    // One pass, each file's time from its calendar's listing (perf, 16 December 2026: a
+    // metadata for every calendar file, some 1 300 stats at each ask).
+    let pass = crate::files::Pass::new();
+    let seconds = |m: &crate::files::Metadata| m.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |d| i64::try_from(d.as_secs()).unwrap_or(0));
+    let newest = crate::vdir::collections_in(crate::vdir::Kind::Calendars, &pass).iter().flat_map(|c| c.items_with_metadata_in(&pass)).map(|(_, meta)| seconds(&meta)).max().unwrap_or(0);
     newest >= last
 }
 

@@ -30,6 +30,16 @@ Item {
         id: mock
 
         property string agenda: ""
+        // How the page was left on this device (`viewText`): its way, kept between starts.
+        property var texts: ({})
+        function viewText(name) {
+            return mock.texts[name] || ""
+        }
+        function setViewText(name, value) {
+            const next = Object.assign({}, mock.texts)
+            next[name] = value
+            mock.texts = next
+        }
         property string doseMarks: ""
         property real doseReadAt: 0
         property string overlaps: "[]"
@@ -194,6 +204,8 @@ Item {
         when: windowShown
 
         function init() {
+            // Each test opens the page as on a first start: no way kept from the one before.
+            mock.texts = {}
             mock.asked = []
             shell.opened = []
             mock.doseMarks = ""
@@ -249,6 +261,23 @@ Item {
 
         // New event: none on the page beside the places' New; where they fold into ☰
         // (a phone, a narrow window), the page keeps its own (5 November 2026).
+        // The way this device showed last (the Week) given back at the start, and each way
+        // chosen kept; Tasks ▸ The day neither reads nor writes it; Search is never kept.
+        function test_the_way_left_is_given_back() {
+            mock.texts = { "agenda-mode": "week" }
+            const page = makePage()
+            compare(page.mode, "week", "given back")
+            page.mode = "month"
+            compare(mock.texts["agenda-mode"], "month", "kept")
+            page.mode = "search"
+            compare(mock.texts["agenda-mode"], "month", "Search is not kept")
+            const day = test.createTemporaryObject(pageComponent, root, { width: 1000, height: 860, modes: ["day"], mode: "day", embedded: true })
+            test.waitForRendering(day)
+            compare(day.mode, "day", "Tasks ▸ The day keeps its own")
+            compare(mock.texts["agenda-mode"], "month", "and writes nothing")
+            mock.texts = {}
+        }
+
         function test_new_event_only_where_new_is_out_of_sight() {
             const wide = makePage()
             mock.agenda = JSON.stringify({ version: 3, from: "2099-01-05", sentence: "", can_add: true, days: [day(0)] })

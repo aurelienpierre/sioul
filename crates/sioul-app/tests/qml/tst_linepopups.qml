@@ -1,0 +1,199 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright © 2026 Aurélien Pierre
+
+// Every pop-up opened from the status line lies inside the window
+// (LinePopup.qml, NowCard.qml; a phone's report of 15 December 2026: the
+// weather's pop-up, opened from the bottom line at 412 points, was drawn
+// shifted left, half off the screen, and ran down to the line). On a
+// stand-in for Sioul and for the window: a phone's window, 412×891, its line
+// at the bottom, where each pop-up is a sheet across the window above the
+// line; a narrow computer window, 700×600, its line at the top as the title
+// bar, each pop-up under it, moved in from the edges. The weather's (with the
+// air), the sounds' and the card « Maintenant ». Taller than the room, a
+// pop-up scrolls inside. Run by tools/qml-test.sh.
+
+import QtQuick
+import QtQuick.Controls.Basic
+import QtTest
+import "../../qml"
+
+Item {
+    id: root
+
+    width: 412
+    height: 891
+
+    Theme {
+        id: testTheme
+    }
+
+    QtObject {
+        id: mock
+
+        property string status: ""
+        property string undoLine: ""
+        property bool realtime: false
+        property bool keyboard: false
+        property string forecast: ""
+        property string placesFound: ""
+        function text(key) { return key }
+        function textWith(key, name, value) { return key + ": " + value }
+        function textArgs(key, args) { return key }
+        function textCounted(key, n) { return key }
+        function reachCard() { return JSON.stringify({ now: ["Work until 12:30."], held: "", talks: [], realtime: false, screening: "", calls: { shown: false, through: false, line: "" } }) }
+        function calmSounds() { return "[]" }
+        function setWeatherAir(on) {}
+        function findPlaces(name) {}
+        function setWeatherPlace(name, latitude, longitude) {}
+        function pauseNow() {}
+    }
+
+    // The air over the hours to come asking for an easy ride: the widest pop-up, its words beside each hour.
+    readonly property var air: ({ band: "moderate", index: 45, advice: "easy", short: "Moderate air", line: "Moderate air until 12:00: ride easy, on short trips.", matters: true, mostly: "Mostly fine particles (PM2.5).", main: "pm2_5", credit: "Air quality by Open-Meteo.com, generated using Copernicus Atmosphere Monitoring Service information 2026" })
+
+    function slot(label) {
+        return { label: label, icon: "weather-clouds-symbolic", temperature: "6°", rain: "20 %", words: "Overcast", air: "moderate" }
+    }
+
+    readonly property string forecast: JSON.stringify({
+        place: "Saint-Jean-de-Maurienne, Auvergne-Rhône-Alpes, France",
+        credit: "Weather data by Open-Meteo.com",
+        air_on: true,
+        view: {
+            now: root.slot("Now"),
+            hours: [root.slot("11:00"), root.slot("12:00"), root.slot("13:00"), root.slot("14:00")],
+            parts: [root.slot("This evening"), root.slot("Tonight"), root.slot("Tomorrow morning"), root.slot("Tomorrow afternoon")],
+            air: root.air
+        }
+    })
+
+    QtObject {
+        id: shell
+
+        property bool compact: true
+        property var moment: ({ quiet: false, time: "work", reason: "working", line: "", meal: { offered: false, choices: [] }, dnd: { on: false, state: "usual", reachable: null, paused: false, details: [] }, dnd_short: "", now: { short: "Work until 12:30", then: "Work until 12:30, then lunch", kind: "work", by_you: false, next: "Meal until 13:15", work: [], lengths: false, free: true, free_after: "", done: true, back: "", eat_until: "", everywhere: true } })
+        readonly property var offer: ({ kind: "", line: "", button: "" })
+        readonly property var pauses: ({ nothing: false, usual_end: "", moved_end: "", can_keep: false })
+        property var undoMore: null
+        property var everyDay: null
+        property var undoShow: null
+        property string lastDone: ""
+        property string lastDoneSaid: ""
+        property var lastDoneSupplies: null
+        property string freeSaid: ""
+        property var menuAt: null
+        function setFreeTime(on) {}
+        function reviewDay(kind) {}
+    }
+
+    Component {
+        id: lineComponent
+
+        StatusLine {
+            window: shell
+            sioul: mock
+            theme: testTheme
+        }
+    }
+
+    TestCase {
+        name: "LinePopups"
+        when: windowShown
+
+        function init() {
+            mock.forecast = root.forecast
+        }
+
+        function cleanup() {
+            root.width = 412
+            root.height = 891
+        }
+
+        // A phone's window, its line at the bottom; or a narrow computer's, its line on top.
+        function made(phone) {
+            root.width = phone ? 412 : 700
+            root.height = phone ? 891 : 600
+            shell.compact = phone
+            const line = createTemporaryObject(lineComponent, root, { width: root.width, atTop: !phone })
+            line.height = line.implicitHeight
+            line.y = phone ? root.height - line.height : 0
+            waitForRendering(line)
+            return line
+        }
+
+        // The pop-up's rectangle inside the window, and on the line's side of it, never over it.
+        function inside(popup, line, phone, what) {
+            tryVerify(() => popup.opened, 2000, what + ": opened")
+            waitForRendering(popup.contentItem)
+            wait(50)
+            const box = popup.contentItem.parent.mapToItem(root, 0, 0)
+            const left = popup.x
+            const top = popup.y
+            verify(left >= 0 && left + popup.width <= root.width + 0.5, what + ": across " + left + " to " + (left + popup.width) + " in " + root.width)
+            verify(top >= 0 && top + popup.height <= root.height + 0.5, what + ": down " + top + " to " + (top + popup.height) + " in " + root.height)
+            if (phone) {
+                verify(top + popup.height <= line.y + 0.5, what + ": above the line, " + (top + popup.height) + " over " + line.y)
+                verify(popup.width >= root.width - 2 * testTheme.gap - 0.5, what + ": a sheet across the window, " + popup.width)
+            } else {
+                verify(top >= line.y + line.height - 0.5, what + ": under the title bar")
+            }
+            verify(popup.height > 100, what + ": its height " + popup.height)
+        }
+
+        function test_the_weather_s_pop_up_lies_inside_the_window() {
+            for (const phone of [true, false]) {
+                const line = made(phone)
+                line.weatherApplet.openForecast()
+                const popup = line.weatherApplet.popup
+                inside(popup, line, phone, (phone ? "phone" : "computer") + ", the weather")
+                // Taller than the room: it scrolls inside, never past the window.
+                if (popup.contentItem.contentHeight > popup.contentItem.height + 0.5)
+                    verify(popup.contentItem.interactive !== false, "it scrolls")
+                popup.close()
+                line.destroy()
+            }
+        }
+
+        function test_the_sounds_pop_up_lies_inside_the_window() {
+            for (const phone of [true, false]) {
+                const line = made(phone)
+                line.openSounds()
+                tryVerify(() => line.soundsApplet.menuOpen, 2000, "opened")
+                const popup = line.soundsApplet.children.filter(c => c.item !== undefined && c.item !== null && c.item.opened !== undefined).map(c => c.item)[0]
+                verify(popup !== undefined, "its pop-up")
+                inside(popup, line, phone, (phone ? "phone" : "computer") + ", the sounds")
+                popup.close()
+                line.destroy()
+            }
+        }
+
+        function test_the_card_now_lies_inside_the_window() {
+            for (const phone of [true, false]) {
+                const line = made(phone)
+                line.nowDoor.openCard()
+                const card = line.nowDoor.cardLoader.item
+                inside(card, line, phone, (phone ? "phone" : "computer") + ", the card")
+                card.close()
+                line.destroy()
+            }
+        }
+
+        // A wide window: the weather's pop-up under its button, moved in from the right edge.
+        function test_on_a_wide_window_it_stays_by_its_button_inside_the_edges() {
+            root.width = 1400
+            root.height = 900
+            shell.compact = false
+            const line = createTemporaryObject(lineComponent, root, { width: 1400, atTop: true })
+            line.height = line.implicitHeight
+            waitForRendering(line)
+            line.weatherApplet.openForecast()
+            const popup = line.weatherApplet.popup
+            tryVerify(() => popup.opened)
+            wait(50)
+            verify(popup.width < 600, "a pop-up, not a sheet: " + popup.width)
+            verify(popup.x + popup.width <= root.width - testTheme.gap + 0.5, "inside the right edge")
+            verify(Math.abs(popup.x + popup.width - (root.width - testTheme.gap)) < 1 || popup.x >= line.weatherApplet.mapToItem(root, 0, 0).x - 0.5, "by its button")
+            popup.close()
+        }
+    }
+}

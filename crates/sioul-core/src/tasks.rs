@@ -2578,12 +2578,22 @@ pub fn replace_lines(text: &str, drop: impl Fn(&str) -> bool, added: Vec<String>
 
 /// The calendars that hold tasks.
 pub fn lists() -> Vec<Collection> {
-    vdir::collections(Kind::Calendars).into_iter().filter(|c| c.holds("VTODO")).collect()
+    lists_in(&crate::files::Pass::new())
+}
+
+/// `lists`, in a pass (`files::Pass`).
+pub fn lists_in(pass: &crate::files::Pass) -> Vec<Collection> {
+    vdir::collections_in(Kind::Calendars, pass).into_iter().filter(|c| c.holds("VTODO")).collect()
 }
 
 /// One task from its file; None when the file holds an event.
 pub fn read(path: &Path, list: &Collection, zone: &TimeZone) -> Option<Task> {
-    let text = crate::files::read_to_string(path).ok()?;
+    read_in(path, list, zone, &crate::files::Pass::new())
+}
+
+/// `read`, in a pass (`files::Pass`).
+pub fn read_in(path: &Path, list: &Collection, zone: &TimeZone, pass: &crate::files::Pass) -> Option<Task> {
+    let text = pass.read_to_string(path).ok()?;
     of_file(path, &text, list, zone)
 }
 
@@ -2603,19 +2613,37 @@ pub fn of_file(path: &Path, text: &str, list: &Collection, zone: &TimeZone) -> O
 
 /// Every task of every list.
 pub fn all(zone: &TimeZone) -> Vec<Task> {
-    let mut tasks: Vec<Task> = lists().iter().flat_map(|list| list.items().into_iter().filter_map(|path| read(&path, list, zone)).collect::<Vec<_>>()).collect();
+    all_in(zone, &crate::files::Pass::new())
+}
+
+/// `all`, in a pass (`files::Pass`): each list's folder asked of the disk
+/// once, not three times for each of its files (the reminders' minute read
+/// every task this way: about 3 000 `stat`s each minute at rest).
+pub fn all_in(zone: &TimeZone, pass: &crate::files::Pass) -> Vec<Task> {
+    let mut tasks: Vec<Task> = lists_in(pass).iter().flat_map(|list| list.items_in(pass).into_iter().filter_map(|path| read_in(&path, list, zone, pass)).collect::<Vec<_>>()).collect();
+    mark_all(&mut tasks);
+    tasks
+}
+
+/// Every task as read, marked as the whole list says: whose a child's task
+/// is, and whether a task is given to others. Each mark is made anew from
+/// the tasks as read (`elsewhere` back to false first), so that the kept
+/// index (`kept`) marks the same list the same way, however often.
+pub fn mark_all(tasks: &mut [Task]) {
+    for task in tasks.iter_mut() {
+        task.elsewhere = false;
+    }
     // A child's task is in your plan when you take it (several agendas, part 3).
     let config = crate::agendas::read_config();
     let children: std::collections::BTreeSet<String> = config.agenda.calendars.iter().filter(|(_, said)| said.whose_word() == Some(crate::agendas::Whose::Child)).map(|(place, _)| place.clone()).collect();
     if !children.is_empty() {
-        crate::holders::mark_tasks(&mut tasks, &children, &crate::agenda::own_addresses());
+        crate::holders::mark_tasks(tasks, &children, &crate::agenda::own_addresses());
     }
     // A task assigned to others alone is not yours to plan (docs/tasks.md, "Assigned to").
-    mark_given(&mut tasks, &Me::here(), &children);
+    mark_given(tasks, &Me::here(), &children);
     // Nor one assigned to nobody in a list someone else shares with you.
     let shared: std::collections::BTreeSet<String> = lists().iter().filter(|l| shared_with_you(l)).map(|l| format!("{}/{}", l.account, l.id)).collect();
-    mark_yours(&mut tasks, &shared, &children);
-    tasks
+    mark_yours(tasks, &shared, &children);
 }
 
 /// Whether a list is someone else's, shared with you: its server says its
