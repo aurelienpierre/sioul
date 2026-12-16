@@ -702,7 +702,11 @@ pub fn extension_agendas(config: &Config, place: &str) -> Vec<String> {
 /// availability only (`[agenda.calendars."<place>"] access`). What its server
 /// says is the sync state's (`vdir::server_read_only`).
 pub fn chosen_read_only(account: &str, id: &str) -> bool {
-    let config = read_config();
+    chosen_read_only_in(&read_config(), account, id)
+}
+
+/// `chosen_read_only`, the configuration read already (one read for every collection).
+pub fn chosen_read_only_in(config: &Config, account: &str, id: &str) -> bool {
     config.agenda.calendars.get(&format!("{account}/{id}")).and_then(|s| s.access.as_deref()).and_then(Access::parse).is_some_and(|a| a != Access::Write)
 }
 

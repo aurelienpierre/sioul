@@ -1125,7 +1125,7 @@ pub fn as_vcard3(card: &str) -> String {
 /// each read every card at each minute, some 500 `stat`s each).
 pub fn all() -> Vec<Contact> {
     let pass = crate::files::Pass::new();
-    let mut contacts: Vec<Contact> = vdir::collections(Kind::Contacts)
+    let mut contacts: Vec<Contact> = vdir::collections_in(Kind::Contacts, &pass)
         .iter()
         .flat_map(|book| book.items_in(&pass).into_iter().filter_map(|path| read_in(&path, book, &pass)).collect::<Vec<_>>())
         .collect();

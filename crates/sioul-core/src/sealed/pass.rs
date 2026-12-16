@@ -51,6 +51,8 @@ struct Looks {
     lists: HashMap<PathBuf, [Id; 2]>,
     /// What lies at a place, by the place and whether links were followed.
     places: HashMap<(PathBuf, bool), Seen>,
+    /// When a folder with no list of its own changed (its places asked once), by its logical name.
+    changed: HashMap<String, i64>,
     /// How many times the disk was asked in this pass (`stat`s of a list's
     /// files or of a place): what a test counts.
     asked: u64,
@@ -106,6 +108,18 @@ impl Pass {
     /// current already in this pass: the disk need not be asked again.
     pub(crate) fn current(&self, key: &Path, ids: &[Id; 2]) -> bool {
         self.keeps && self.looks().lists.get(key) == Some(ids)
+    }
+
+    /// When the folder `name` changed, as asked of the disk once in this pass.
+    pub(crate) fn changed(&self, name: &str) -> Option<i64> {
+        if self.keeps { self.looks().changed.get(name).copied() } else { None }
+    }
+
+    /// When the folder `name` changed, asked of the disk: kept for the rest of the pass.
+    pub(crate) fn found_changed(&self, name: &str, ms: i64) {
+        if self.keeps {
+            self.looks().changed.insert(name.to_string(), ms);
+        }
     }
 
     /// The list kept under `key` found current with these identities: so for the rest of the pass.

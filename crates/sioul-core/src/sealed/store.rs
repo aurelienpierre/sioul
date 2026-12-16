@@ -1094,6 +1094,27 @@ impl Store {
     /// When a folder last changed (its list's last line or fold, a file
     /// added, replaced or removed there), in milliseconds: a sealed folder's
     /// time, as change checks read a folder's (review-finish F5).
+    /// `folder_changed_ms`, from the folder's list found current when it is
+    /// kept here (no `stat` more: `changed_ms_kept`), else asked of the disk.
+    pub(crate) fn folder_changed_ms_in(&self, folder: &LogicalPath, via: Via<'_>) -> i64 {
+        if let Some(ms) = self.changed_ms_kept(folder, via) {
+            return ms;
+        }
+        // A folder with no list of its own (one only holding folders): asked once per pass.
+        if let Some(ms) = via.pass.and_then(|pass| pass.changed(folder.as_str())) {
+            return ms;
+        }
+        self.count_asks(via.at, 2, false);
+        if let Some(pass) = via.pass {
+            pass.asking(2);
+        }
+        let ms = self.folder_changed_ms(folder);
+        if let Some(pass) = via.pass {
+            pass.found_changed(folder.as_str(), ms);
+        }
+        ms
+    }
+
     pub fn folder_changed_ms(&self, folder: &LogicalPath) -> i64 {
         [self.journal_place(folder), self.manifest_place(folder, 0)]
             .iter()

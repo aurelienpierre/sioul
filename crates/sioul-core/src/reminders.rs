@@ -978,7 +978,7 @@ pub fn gather_events(config: &Config, tr: &Translator, now: &Zoned) -> (Vec<Remi
     let mode = crate::quiet::mode(&config.week_hours(), &crate::vacations::DaysOff::of(&config), &overrides, &blocks, now);
     // The tasks for what an outing's preparation says to bring (`leaving`), never their own
     // reminders: those preparations and their steps alone made tasks, the others left as text.
-    let files: Vec<(PathBuf, crate::vdir::Collection, String)> = crate::tasks::lists().into_iter().flat_map(|list| list.items_in(&pass).into_iter().filter_map(|path| pass.read_to_string(&path).ok().map(|text| (path, list.clone(), text))).collect::<Vec<_>>()).collect();
+    let files: Vec<(PathBuf, crate::vdir::Collection, String)> = crate::tasks::lists_in(&pass).into_iter().flat_map(|list| list.items_in(&pass).into_iter().filter_map(|path| pass.read_to_string(&path).ok().map(|text| (path, list.clone(), text))).collect::<Vec<_>>()).collect();
     let zone = now.time_zone();
     let tasks = outing_tasks(&files, &events, &|path, list, text| crate::tasks::of_file(path, text, list, zone));
     let reminders = event_reminders(config, tr, now, &events, &tasks);

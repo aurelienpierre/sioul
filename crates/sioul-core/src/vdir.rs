@@ -238,8 +238,16 @@ pub fn state_path(account: &str, kind: Kind, id: &str) -> PathBuf {
 
 /// Every collection of a kind, from every account, by account then name.
 pub fn collections(kind: Kind) -> Vec<Collection> {
-    every_collection(kind).into_iter().filter(|c| {
-        let state = State::load(&c.state_path());
+    collections_in(kind, &crate::files::Pass::new())
+}
+
+/// `collections`, in a pass (`files::Pass`): each folder's list asked of the
+/// disk once, where a look at every collection asked each account's and
+/// collection's folder several times, then its state, its name, its colour
+/// and every file it holds, at each of the many calls a start makes.
+pub fn collections_in(kind: Kind, pass: &crate::files::Pass) -> Vec<Collection> {
+    every_collection_in(kind, pass).into_iter().filter(|c| {
+        let state = State::load_in(&c.state_path(), pass);
         !state.deleted && !state.removed
     }).collect()
 }
@@ -611,16 +619,25 @@ pub fn switched_off_dirs(kind: Kind) -> Vec<PathBuf> {
 
 /// Every collection kept here, those deleted and not yet gone from the server included.
 pub fn every_collection(kind: Kind) -> Vec<Collection> {
+    every_collection_in(kind, &crate::files::Pass::new())
+}
+
+/// `every_collection`, in a pass (`files::Pass`).
+pub fn every_collection_in(kind: Kind, pass: &crate::files::Pass) -> Vec<Collection> {
     let mut found = Vec::new();
-    let Ok(accounts) = crate::files::read_dir(kind.root()) else { return found };
+    let Ok(accounts) = pass.read_dir(kind.root()) else { return found };
+    // Your word on each agenda's access, read once for them all (`agendas::chosen_read_only`).
+    let chosen_config = (kind == Kind::Calendars).then(crate::agendas::read_config);
     // An account switched off keeps its folders, out of the pages (`set_account_off`).
-    for account in accounts.filter_map(Result::ok).filter(|e| e.path().present_dir() && !e.path().join(OFF).present()) {
+    // A folder listed says it is one (its entry's type), never asked again.
+    let is_dir = |e: &crate::files::DirEntry| e.file_type().is_ok_and(|t| if t.is_symlink() { pass.is_dir(e.path()) } else { t.is_dir() });
+    for account in accounts.filter_map(Result::ok).filter(|e| is_dir(e) && !pass.exists(e.path().join(OFF))) {
         let account_id = account.file_name().to_string_lossy().to_string();
-        let Ok(dirs) = crate::files::read_dir(account.path()) else { continue };
-        for dir in dirs.filter_map(Result::ok).map(|e| e.path()).filter(|p| p.present_dir()) {
+        let Ok(dirs) = pass.read_dir(account.path()) else { continue };
+        for dir in dirs.filter_map(Result::ok).filter(|e| is_dir(e)).map(|e| e.path()) {
             let id = dir.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
-            let read = |name: &str| crate::files::read_to_string(dir.join(name)).ok().map(|t| t.trim().to_string()).filter(|t| !t.is_empty());
-            let mut state = State::load(&state_path(&account_id, kind, &id));
+            let read = |name: &str| pass.read_to_string(dir.join(name)).ok().map(|t| t.trim().to_string()).filter(|t| !t.is_empty());
+            let mut state = State::load_in(&state_path(&account_id, kind, &id), pass);
             if kind == Kind::Calendars && account_id == LOCAL && state.components.is_empty() {
                 settle_kinds(&dir, &mut state, &state_path(&account_id, kind, &id));
             }
@@ -628,7 +645,7 @@ pub fn every_collection(kind: Kind) -> Vec<Collection> {
             // calendar said to take events alone (another device's, an older
             // Sioul's, an import) is never hidden (the review of 22 October 2026, F3).
             if kind == Kind::Calendars && !state.components.is_empty() {
-                for held in kinds_held(&dir) {
+                for held in kinds_held(&dir, pass) {
                     if !state.components.iter().any(|c| c.eq_ignore_ascii_case(held)) {
                         state.components.push(held.to_string());
                     }
@@ -636,7 +653,7 @@ pub fn every_collection(kind: Kind) -> Vec<Collection> {
             }
             // Read only by its server's rights, or by your word on its agenda (`agendas`):
             // every view and every writer then leaves it as it is.
-            let chosen = kind == Kind::Calendars && crate::agendas::chosen_read_only(&account_id, &id);
+            let chosen = chosen_config.as_ref().is_some_and(|config| crate::agendas::chosen_read_only_in(config, &account_id, &id));
             found.push(Collection {
                 kind,
                 account: account_id.clone(),
@@ -655,10 +672,10 @@ pub fn every_collection(kind: Kind) -> Vec<Collection> {
 
 /// The kinds a calendar's folder holds ("VEVENT", "VTODO"), read again only
 /// when its list of files changed (its time and count), else as last read.
-fn kinds_held(dir: &Path) -> Vec<&'static str> {
+fn kinds_held(dir: &Path, pass: &crate::files::Pass) -> Vec<&'static str> {
     static SEEN: std::sync::Mutex<Option<std::collections::HashMap<PathBuf, (Option<std::time::SystemTime>, usize, Vec<&'static str>)>>> = std::sync::Mutex::new(None);
-    let items: Vec<PathBuf> = crate::files::read_dir(dir).into_iter().flatten().filter_map(Result::ok).map(|e| e.path()).filter(|p| p.extension().is_some_and(|e| e == "ics")).collect();
-    let time = crate::files::metadata(dir).and_then(|m| m.modified()).ok();
+    let items: Vec<PathBuf> = pass.read_dir(dir).into_iter().flatten().filter_map(Result::ok).map(|e| e.path()).filter(|p| p.extension().is_some_and(|e| e == "ics")).collect();
+    let time = pass.metadata(dir).and_then(|m| m.modified()).ok();
     let mut seen = SEEN.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let known = seen.get_or_insert_with(Default::default);
     if let Some((t, n, held)) = known.get(dir)
@@ -669,7 +686,7 @@ fn kinds_held(dir: &Path) -> Vec<&'static str> {
     }
     let (mut events, mut tasks) = (false, false);
     for item in &items {
-        let text = crate::files::read_to_string(item).unwrap_or_default().to_ascii_uppercase();
+        let text = pass.read_to_string(item).unwrap_or_default().to_ascii_uppercase();
         events |= text.contains("BEGIN:VEVENT");
         tasks |= text.contains("BEGIN:VTODO");
     }
@@ -1524,7 +1541,12 @@ pub struct ItemState {
 
 impl State {
     pub fn load(path: &Path) -> State {
-        crate::files::read_to_string(path).ok().and_then(|t| toml::from_str(&t).ok()).unwrap_or_default()
+        State::load_in(path, &crate::files::Pass::new())
+    }
+
+    /// `load`, in a pass (`files::Pass`).
+    pub fn load_in(path: &Path, pass: &crate::files::Pass) -> State {
+        pass.read_to_string(path).ok().and_then(|t| toml::from_str(&t).ok()).unwrap_or_default()
     }
 
     /// Written next to its place, then moved: an interruption never leaves half a state.

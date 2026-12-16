@@ -686,7 +686,7 @@ impl Kept {
         if whole || told.any(Kind::Mail) || roots_said != self.mail_roots {
             let forced = whole || roots_said != self.mail_roots;
             self.mail_roots = roots_said;
-            refreshed.files += self.look_mail(&roots, forced);
+            refreshed.files += self.look_mail(&roots, forced, &pass);
         }
         refreshed.mail = step.elapsed();
         step = Instant::now();
@@ -737,7 +737,7 @@ impl Kept {
     fn look_calendars(&mut self, forced: bool, named: &BTreeSet<PathBuf>, zone: &jiff::tz::TimeZone, pass: &crate::files::Pass) -> usize {
         let began = Instant::now();
         let mut reading = Duration::ZERO;
-        let calendars = crate::vdir::collections(crate::vdir::Kind::Calendars);
+        let calendars = crate::vdir::collections_in(crate::vdir::Kind::Calendars, pass);
         let all = forced || calendars != self.calendars;
         let now = SystemTime::now();
         let mut next = BTreeMap::new();
@@ -795,7 +795,7 @@ impl Kept {
     fn look_cards(&mut self, forced: bool, named: &BTreeSet<PathBuf>, pass: &crate::files::Pass) -> usize {
         let began = Instant::now();
         let mut reading = Duration::ZERO;
-        let books = crate::vdir::collections(crate::vdir::Kind::Contacts);
+        let books = crate::vdir::collections_in(crate::vdir::Kind::Contacts, pass);
         let all = forced || books != self.books;
         let now = SystemTime::now();
         let mut next = BTreeMap::new();
@@ -941,7 +941,7 @@ impl Kept {
     /// `new`; those that moved, could not be trusted, or all when `forced`,
     /// read again (`mailindex::Entry::of_folder`), and the index made again
     /// of every folder's messages when one changed. How many folders were read.
-    fn look_mail(&mut self, roots: &[crate::mailindex::Root], forced: bool) -> usize {
+    fn look_mail(&mut self, roots: &[crate::mailindex::Root], forced: bool, pass: &crate::files::Pass) -> usize {
         let began = Instant::now();
         let mut reading = Duration::ZERO;
         let now = SystemTime::now();
@@ -949,10 +949,10 @@ impl Kept {
         let mut order = Vec::new();
         let mut read = 0;
         for root in roots {
-            for local in crate::mailcache::folders(&root.path) {
+            for local in crate::mailcache::folders_in(&root.path, pass) {
                 let dir = if local.is_empty() { root.path.clone() } else { root.path.join(&local) };
                 let stamps: Stamps = [dir.join("cur"), dir.join("new")].into_iter().map(|d| {
-                    let stamp = Stamp::read(&d);
+                    let stamp = pass.metadata(&d).ok().map(|m| Stamp::of(&d, &m));
                     (d, stamp)
                 }).collect();
                 let key = (root.path.clone(), local.clone());

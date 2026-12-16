@@ -1005,7 +1005,7 @@ pub fn occurrences_in(from: i64, to: i64, pass: &crate::files::Pass) -> Vec<Occu
     // but the calendars of busy blocks Sioul keeps from them for your availabilities (`availability::mirror_places`).
     let mirrors = crate::availability::mirror_places();
     let own_time = crate::own_time::current();
-    let calendars: Vec<(Collection, crate::agendas::Marks)> = vdir::collections(Kind::Calendars)
+    let calendars: Vec<(Collection, crate::agendas::Marks)> = vdir::collections_in(Kind::Calendars, pass)
         .into_iter()
         .filter(|c| c.holds("VEVENT") && !mirrors.iter().any(|(account, id)| c.account == *account && c.id == *id))
         .map(|calendar| {

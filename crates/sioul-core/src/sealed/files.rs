@@ -1388,7 +1388,7 @@ fn metadata_in(path: &Path, via: Via<'_>) -> io::Result<Metadata> {
         }
         Route::Sealed(store, logical) => match settle_then(&store, &logical).stat_in(&logical, via).map_err(io_error)? {
             Some(entry) => Ok(Metadata(Meta::Sealed { len: entry.size, written_ms: entry.written_ms, dir: false, generation: entry.generation })),
-            None if dir_exists_in(&store, &logical, via) => Ok(Metadata(Meta::Sealed { len: 0, written_ms: store.folder_changed_ms(&logical), dir: true, generation: 0 })),
+            None if dir_exists_in(&store, &logical, via) => Ok(Metadata(Meta::Sealed { len: 0, written_ms: store.folder_changed_ms_in(&logical, via), dir: true, generation: 0 })),
             None => Err(not_found(path)),
         },
         Route::Top(_, top) => {
@@ -1636,7 +1636,7 @@ fn read_dir_in(path: &Path, via: Via<'_>) -> io::Result<ReadDir> {
         }
         for child in children {
             if names.insert(OsString::from(&child)) {
-                let changed = LogicalPath::new(&format!("{}/{child}", folder.as_str())).map_or(0, |f| store.folder_changed_ms(&f));
+                let changed = LogicalPath::new(&format!("{}/{child}", folder.as_str())).map_or(0, |f| store.folder_changed_ms_in(&f, via));
                 out.push(Ok(DirEntry(Entry::Listed { path: path.join(&child), meta: Some(Metadata(Meta::Sealed { len: 0, written_ms: changed, dir: true, generation: 0 })) })));
             }
         }

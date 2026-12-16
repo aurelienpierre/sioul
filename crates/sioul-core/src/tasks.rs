@@ -2058,7 +2058,12 @@ pub fn replace_lines(text: &str, drop: impl Fn(&str) -> bool, added: Vec<String>
 
 /// The calendars that hold tasks.
 pub fn lists() -> Vec<Collection> {
-    vdir::collections(Kind::Calendars).into_iter().filter(|c| c.holds("VTODO")).collect()
+    lists_in(&crate::files::Pass::new())
+}
+
+/// `lists`, in a pass (`files::Pass`).
+pub fn lists_in(pass: &crate::files::Pass) -> Vec<Collection> {
+    vdir::collections_in(Kind::Calendars, pass).into_iter().filter(|c| c.holds("VTODO")).collect()
 }
 
 /// One task from its file; None when the file holds an event.
@@ -2095,7 +2100,7 @@ pub fn all(zone: &TimeZone) -> Vec<Task> {
 /// once, not three times for each of its files (the reminders' minute read
 /// every task this way: about 3 000 `stat`s each minute at rest).
 pub fn all_in(zone: &TimeZone, pass: &crate::files::Pass) -> Vec<Task> {
-    let mut tasks: Vec<Task> = lists().iter().flat_map(|list| list.items_in(pass).into_iter().filter_map(|path| read_in(&path, list, zone, pass)).collect::<Vec<_>>()).collect();
+    let mut tasks: Vec<Task> = lists_in(pass).iter().flat_map(|list| list.items_in(pass).into_iter().filter_map(|path| read_in(&path, list, zone, pass)).collect::<Vec<_>>()).collect();
     mark_all(&mut tasks);
     tasks
 }

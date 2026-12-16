@@ -677,7 +677,14 @@ fn read_line(file: &File, words: &crate::words::Words) -> Option<Line> {
 /// within others, as other programs lay them out ("Archive/2024"), eight
 /// levels at most. A folder that is a link is not followed.
 pub fn folders(root: &Path) -> Vec<String> {
-    let has_mail = |dir: &Path| dir.join("cur").present_dir() || dir.join("new").present_dir();
+    folders_in(root, &crate::files::Pass::new())
+}
+
+/// `folders`, in a pass (`files::Pass`): each folder's list asked of the disk
+/// once, where a walk of an account's folders asked each one at every level
+/// (its listing, then `cur` and `new` of each folder found).
+pub fn folders_in(root: &Path, pass: &crate::files::Pass) -> Vec<String> {
+    let has_mail = |dir: &Path| pass.is_dir(dir.join("cur")) || pass.is_dir(dir.join("new"));
     let mut out = Vec::new();
     if has_mail(root) {
         out.push(String::new());
@@ -688,7 +695,7 @@ pub fn folders(root: &Path) -> Vec<String> {
         if depth == 8 {
             continue;
         }
-        for entry in crate::files::read_dir(&dir).into_iter().flatten().filter_map(Result::ok) {
+        for entry in pass.read_dir(&dir).into_iter().flatten().filter_map(Result::ok) {
             // The entry itself: a link to a folder is not a folder here.
             if !entry.file_type().is_ok_and(|t| t.present_dir()) {
                 continue;
