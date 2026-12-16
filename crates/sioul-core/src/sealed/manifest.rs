@@ -370,9 +370,17 @@ impl Store {
             return None;
         }
         let cached = self.cache.lock().unwrap_or_else(std::sync::PoisonError::into_inner).get(folder.as_str()).cloned()?;
+        // Found current already in the pass under way, with the very list kept now (`pass.rs`).
+        let kept = [cached.manifest, cached.journal];
+        if super::pass::current(&cached.places.0, &kept) {
+            return Some(cached.folder);
+        }
         let began = counts::began();
         let current = disk::identity(&cached.places.0) == cached.manifest && disk::identity(&cached.places.1) == cached.journal;
         counts::part(Part::Look, began);
+        if current {
+            super::pass::found_current(&cached.places.0, kept);
+        }
         current.then_some(cached.folder)
     }
 
@@ -601,10 +609,17 @@ impl Store {
             Some((places, _)) => places.clone(),
             None => Arc::new([0u8, 1].map(|copy| format::place(&self.folders.sealed(root), &self.name(Role::Root, root_name, 0, copy)))),
         };
+        // Found current already in the pass under way, with the very list kept now (`pass.rs`).
+        if let Some((_, Some(kept))) = &known
+            && super::pass::current(&places[0], &kept.copies)
+        {
+            return Ok(kept.listed.clone());
+        }
         let identities = [disk::identity(&places[0]), disk::identity(&places[1])];
         if let Some((_, Some(kept))) = &known
             && kept.copies == identities
         {
+            super::pass::found_current(&places[0], identities);
             return Ok(kept.listed.clone());
         }
         let listed = Arc::new(self.root_folders_read(root_name, root)?);

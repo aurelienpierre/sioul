@@ -46,6 +46,8 @@
 //! at `flush`, `sync_all`, `sync_data` and when it is dropped.
 
 use super::{Error, Expect, Folders, How, LogicalPath, Root, Store};
+/// Many calls in a row on one thread for one result, each folder's list asked of the disk once (`pass.rs`).
+pub use super::pass::{Pass, in_pass, pass};
 use std::collections::BTreeSet;
 use std::ffi::OsString;
 use std::io::{self, Cursor, Read, Seek, SeekFrom, Write};
@@ -281,15 +283,18 @@ enum OnDisk {
 }
 
 fn on_disk(top: &Path, rest: &Path) -> OnDisk {
+    use super::pass::Seen;
     let mut at = top.to_path_buf();
     let parts: Vec<_> = rest.components().collect();
     for (i, part) in parts.iter().enumerate() {
         at.push(part.as_os_str());
-        match std::fs::symlink_metadata(&at) {
-            Ok(meta) if meta.file_type().is_symlink() => return OnDisk::Link,
-            Ok(meta) if i + 1 == parts.len() => return if meta.is_dir() { OnDisk::Nothing } else { OnDisk::File },
-            Ok(_) => {}
-            Err(_) => return OnDisk::Nothing,
+        // Asked of the disk once per pass (`pass.rs`): a walk of a calendar
+        // of hundreds of files asked it for each, and its folder is not there.
+        match super::pass::seen(&at, false) {
+            Seen::Link => return OnDisk::Link,
+            Seen::Nothing => return OnDisk::Nothing,
+            seen if i + 1 == parts.len() => return if seen == Seen::Folder { OnDisk::Nothing } else { OnDisk::File },
+            _ => {}
         }
     }
     OnDisk::Nothing
@@ -857,7 +862,7 @@ pub fn hard_link<P: AsRef<Path>, Q: AsRef<Path>>(from: P, to: Q) -> io::Result<(
 /// Whether a logical folder exists: a file lives below it, or this process made it.
 fn dir_exists(store: &Store, folder: &LogicalPath) -> bool {
     // A folder the disk holds (files not moved yet, a lock) exists, as the system says.
-    if real_place(store, folder).is_some_and(|place| place.is_dir()) {
+    if real_place(store, folder).is_some_and(|place| super::pass::seen(&place, true) == super::pass::Seen::Folder) {
         return true;
     }
     if !made_within(store, folder).is_empty() {
@@ -1533,7 +1538,9 @@ pub fn read_dir<P: AsRef<Path>>(path: P) -> io::Result<ReadDir> {
         let mut children: BTreeSet<String> = BTreeSet::new();
         for below in store.folders(folder).map_err(io_error)? {
             let parts: Vec<&str> = below.as_str().split('/').collect();
-            if parts.len() > depth && store.holds_files(&below).unwrap_or(false) {
+            // A child found already is not asked again for each folder below it
+            // (each ask is its folder's list said current: two `stat`s).
+            if parts.len() > depth && !children.contains(parts[depth]) && store.holds_files(&below).unwrap_or(false) {
                 children.insert(parts[depth].to_string());
             }
         }

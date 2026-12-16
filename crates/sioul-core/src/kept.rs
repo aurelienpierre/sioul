@@ -107,6 +107,7 @@ pub type Stamps = Vec<(PathBuf, Option<Stamp>)>;
 /// The stamps of `paths`: a file's own, a folder's files' below it (four
 /// levels at most), in one order.
 pub fn stamps(paths: &[PathBuf]) -> Stamps {
+    let _pass = crate::files::pass();
     fn into(path: &Path, depth: usize, out: &mut Stamps) {
         match crate::files::metadata(path) {
             Ok(meta) if meta.is_dir() => {
@@ -528,6 +529,8 @@ impl Kept {
     /// copy kept, no file looked at: the caller looks at everything next
     /// (`Refreshed::restored`).
     pub fn refresh(&mut self, config: &Config, told: &Told, hidden: &BTreeSet<PathBuf>) -> (Arc<Loaded>, Refreshed) {
+        // One pass: each folder's list asked of the disk once, not at each file (`files::pass`).
+        let _pass = crate::files::pass();
         let began = Instant::now();
         // A look at every file at least each `LOOK_EVERY`, said or not.
         let mut told = told.clone();
@@ -1201,6 +1204,7 @@ impl Kept {
     /// reading was made (a store the index alone reads, the persons, said
     /// without the reading being made again). The index and how it was made.
     pub fn ties(&mut self, config: &Config, loaded: &Arc<Loaded>, texts: Vec<TextSource>, told: &Told) -> (Arc<Built>, TiesMade) {
+        let _pass = crate::files::pass();
         let began = Instant::now();
         let current = self.loaded.as_ref().is_some_and(|l| Arc::ptr_eq(l, loaded));
         if let Some(ties) = self.ties.as_ref().filter(|t| Arc::ptr_eq(&t.of, loaded) && told.is_empty()) {

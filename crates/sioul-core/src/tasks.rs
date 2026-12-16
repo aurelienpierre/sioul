@@ -2083,6 +2083,7 @@ pub fn of_file(path: &Path, text: &str, list: &Collection, zone: &TimeZone) -> O
 
 /// Every task of every list.
 pub fn all(zone: &TimeZone) -> Vec<Task> {
+    let _pass = crate::files::pass();
     let mut tasks: Vec<Task> = lists().iter().flat_map(|list| list.items().into_iter().filter_map(|path| read(&path, list, zone)).collect::<Vec<_>>()).collect();
     mark_all(&mut tasks);
     tasks

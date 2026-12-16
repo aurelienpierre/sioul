@@ -994,6 +994,8 @@ pub fn turn_named(text: &str, rid: &str, zone: &TimeZone) -> Option<Turn> {
 /// Everything between `from` and `to`, from every calendar, by start; those
 /// you declined marked (`declined`), by your accounts' addresses.
 pub fn occurrences(from: i64, to: i64) -> Vec<Occurrence> {
+    // One pass over every calendar: each folder's list asked of the disk once, not at each file (`files::pass`).
+    let _pass = crate::files::pass();
     let zone = crate::zone::current();
     let own = own_addresses();
     // The calendars that take events (a task list's tasks are the task views'; its tasks show here by their time blocks),
