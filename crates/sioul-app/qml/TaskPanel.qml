@@ -175,6 +175,15 @@ Panel {
                 e.projects = (e.projects || []).concat([c.value])
             else if (c.kind === "tag")
                 e.categories = (e.categories || []).concat([c.value])
+            else if (c.kind === "repeat") {
+                // "weekly 2 since-done", "monthly 1 fixed 2026-11-05" (`capture::Comes`, TODO 15y).
+                const parts = c.value.split(" ")
+                e.repeat = parts[0]
+                e.every = Number(parts[1])
+                e.rhythm = parts[2]
+                if (parts[3] && !e.start)
+                    e.start = parts[3]
+            }
         }
         return e
     }
@@ -252,6 +261,11 @@ Panel {
         }
         if (line.estimate > 0 && panel.byHand.estimate !== true)
             out.estimate = line.estimate
+        // How it comes back goes with its number and its rhythm.
+        if ((line.repeat || "") !== "" && panel.byHand.repeat !== true) {
+            out.every = line.every
+            out.rhythm = line.rhythm
+        }
         // Added to what the task has (a project it was made from stays), never replacing it.
         for (const field of ["projects", "categories"]) {
             if ((line[field] || []).length > 0 && panel.byHand[field] !== true)
@@ -294,6 +308,11 @@ Panel {
             return panel.sioul.textWith("task-pill-due", "date", panel.dayWords(chip.value))
         case "estimate":
             return panel.minutesText(Number(chip.value))
+        case "repeat": {
+            const parts = chip.value.split(" ")
+            const words = panel.repeatWords({ repeat: parts[0], every: Number(parts[1]), rhythm: parts[2] })
+            return parts[3] ? words + " · " + panel.dayWords(parts[3]) : words
+        }
         case "project": {
             const project = panel.projects.find(p => p.id === chip.value)
             return project ? project.title : chip.value

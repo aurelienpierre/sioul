@@ -74,6 +74,8 @@ At the end of the line, in English or French:
 | `~15m` | how long it takes |
 | `#taxes` | a project or a tag |
 | `{30/10}` | the date asked, from outside: a deadline |
+| every 14 days, every 2 weeks, every month (or *tous les 14 jours*, *toutes les 2 semaines*…) | it comes back that long after the last time it was done |
+| every tuesday, the 5th of the month (or *chaque mardi*, *le 5 du mois*) | it comes back on those dates, from the next one |
 | `@call`, `@write`, `@online`, `@out`, `@read`, `@think`, `@make` | its kind |
 
 What Sioul understood shows as small labels before you press Enter. A first word that says it plainly also gives the kind: "Call…" is a call. "Ask…" says nothing, since it could be a call or a message.

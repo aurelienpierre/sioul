@@ -265,6 +265,30 @@ msgstr "la date demandée, de l’extérieur : une échéance"
 #. cell
 #: docs/guide/tasks.md:77
 msgctxt "column: Write"
+msgid "every 14 days, every 2 weeks, every month (or *tous les 14 jours*, *toutes les 2 semaines*…)"
+msgstr "tous les 14 jours, toutes les 2 semaines, tous les mois (ou en anglais : *every 14 days*, *every 2 weeks*…)"
+
+#. cell
+#: docs/guide/tasks.md:77
+msgctxt "column: For"
+msgid "it comes back that long after the last time it was done"
+msgstr "elle revient ce temps-là après la dernière fois qu’elle a été faite"
+
+#. cell
+#: docs/guide/tasks.md:78
+msgctxt "column: Write"
+msgid "every tuesday, the 5th of the month (or *chaque mardi*, *le 5 du mois*)"
+msgstr "chaque mardi, le 5 du mois (ou en anglais : *every tuesday*, *the 5th of the month*)"
+
+#. cell
+#: docs/guide/tasks.md:78
+msgctxt "column: For"
+msgid "it comes back on those dates, from the next one"
+msgstr "elle revient à ces dates, à partir de la prochaine"
+
+#. cell
+#: docs/guide/tasks.md:77
+msgctxt "column: Write"
 msgid "`@call`, `@write`, `@online`, `@out`, `@read`, `@think`, `@make`"
 msgstr "`@appel`, `@écrire`, `@enligne`, `@dehors`, `@lire`, `@réfléchir`, `@faire`"
 

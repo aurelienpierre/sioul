@@ -1789,6 +1789,9 @@ Item {
             every.valueModified()
             compare(saved().pop().repeat, "", "0: it no longer comes back")
             editor.close()
+            // The one-line entry's chip says it the same way (`capture::Comes`).
+            compare(panel.chipWords({ kind: "repeat", text: "tous les 3 jours", value: "daily 3 since-done" }), "repeat-since-done")
+            verify(panel.chipWords({ kind: "repeat", text: "chaque mardi", value: "weekly 1 fixed 2026-10-06" }).indexOf("repeat-every-weekly · ") === 0)
         }
 
         // Not negotiable (docs/tasks.md, "Not negotiable"): said in the editor of its date (the
