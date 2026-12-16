@@ -2103,6 +2103,35 @@ mod tests {
         assert_eq!(stranger[0].problem, "unknown key");
     }
 
+    /// A good signature proves its signer; it confirms the sender only when
+    /// its key speaks for the address in From (`Keys::speaks_for`): a key
+    /// kept for that address, or, for one of your own addresses, yours.
+    #[test]
+    fn a_signature_confirms_the_sender_only_by_the_sender_s_key() {
+        let _ = temporary();
+        let alice = key("alice@example.org");
+        let bob = key("bob@example.org");
+        let keys = Keys { own: vec![bob.clone()], others: vec![alice.clone().strip_secret_key_material()], addresses: vec!["bob@example.org".into()], ..Keys::default() };
+        let mut signer = here_signer(&alice, "secret words").unwrap();
+        let part = "Content-Type: text/plain; charset=utf-8\r\n\r\nHello.";
+        let (signature, micalg) = sign_detached(part.as_bytes(), &mut signer).unwrap();
+        let message = |from: &str| format!("From: {from}\r\nTo: bob@example.org\r\nSubject: Hi\r\nMIME-Version: 1.0\r\nContent-Type: multipart/signed; micalg={micalg}; protocol=\"application/pgp-signature\"; boundary=\"b1\"\r\n\r\n--b1\r\n{part}\r\n--b1\r\nContent-Type: application/pgp-signature\r\n\r\n{signature}\r\n--b1--\r\n");
+        let passphrase = |_: &Fingerprint| Some("secret words".to_string());
+        let sessions = SessionKeys::new();
+        let signed_by = |from: &str| open(message(from).as_bytes(), &keys, &Unlock::new(&passphrase, &sessions)).unwrap().1.signatures;
+        let own = signed_by("Alice <alice@example.org>");
+        assert!(own.len() == 1 && own[0].good && own[0].author, "{own:?}");
+        let other = signed_by("Carol <carol@example.org>");
+        assert!(other[0].good && !other[0].author, "a good signature by Alice's key says nothing of Carol: {other:?}");
+        let yours = signed_by("Bob <bob@example.org>");
+        assert!(yours[0].good && !yours[0].author, "your own address: your own key alone speaks for it");
+        assert!(!signed_by("alice@example.org, carol@example.org")[0].author, "two senders: no author to confirm");
+        assert!(keys.speaks_for(&alice.fingerprint().to_hex(), "ALICE@example.org") && !keys.speaks_for(&alice.fingerprint().to_hex(), "bob@example.org"));
+        assert!(keys.speaks_for(&bob.fingerprint().to_hex(), "bob@example.org"));
+        let unknown = open(message("Alice <alice@example.org>").as_bytes(), &Keys::default(), &Unlock::new(&passphrase, &sessions)).unwrap().1.signatures;
+        assert!(!unknown[0].good && !unknown[0].author);
+    }
+
     #[test]
     fn key_files_are_yours_alone() {
         let path = temporary().join("key.asc");

@@ -3023,6 +3023,35 @@ kind = "admin"
         assert!(view.open && view.status.is_empty(), "leisure hours alone: open, and not said opened anyway");
     }
 
+    /// A good signature by a key that does not speak for the sender says so,
+    /// and names its signer: it proves who signed, never who sent it.
+    #[test]
+    fn a_signature_by_another_key_confirms_no_sender() {
+        let tr = Translator::new("en");
+        let line = |author: bool| {
+            let checked = crate::pgp::Checked { good: true, signer: "Alice <alice@example.org>".into(), fingerprint: String::new(), problem: String::new(), author };
+            protection_line(&crate::pgp::PgpView { signatures: vec![checked], ..Default::default() }, &tr).line
+        };
+        let mut args = i18n::args();
+        args.set("signer", "Alice <alice@example.org>");
+        assert_eq!(line(true), tr.text("pgp-signed-by", Some(&args)));
+        assert_eq!(line(false), tr.text("pgp-signed-other", Some(&args)));
+        assert_ne!(line(false), line(true));
+    }
+
+    /// Who checked, in the shield's words: Sioul late, and your provider for what it left unsaid.
+    #[test]
+    fn the_checks_say_a_late_stamp_and_what_the_provider_filled() {
+        let tr = Translator::new("en");
+        let r = AuthResults { authserv_id: "sioul-0123456789ab.invalid".into(), late: true, filled_by: Some("mx.example.net".into()), dmarc: Some(Outcome::Pass), ..AuthResults::default() };
+        let said = checks(Some(&r), &tr);
+        let mut args = i18n::args();
+        args.set("id", "mx.example.net");
+        assert!(said.starts_with(&tr.text("checks-by-sioul-late", None)) && said.ends_with(&tr.text("checks-filled-by-provider", Some(&args))), "{said}");
+        let arrival = checks(Some(&AuthResults { late: false, filled_by: None, ..r }), &tr);
+        assert!(arrival.starts_with(&tr.text("checks-by-sioul", None)) && !arrival.contains(&tr.text("checks-filled-by-provider", Some(&args))), "{arrival}");
+    }
+
     /// TODO §4 (10 November 2026): a signature by a key revoked, or not
     /// valid when it signed, is said so; only a signature that does not
     /// check reads "does not match the text".
