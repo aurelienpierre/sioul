@@ -1838,8 +1838,10 @@ pub struct Pulled {
     pub locked: Vec<String>,
     /// The last failure, in detail (`send`).
     pub failure: Option<Failure>,
-    /// Bytes that came down.
+    /// Bytes that came down (Sioul keeping the folder itself: and those its own files sent, `sent_bytes`).
     pub bytes: u64,
+    /// Of `bytes`, those of this device's own files sent (`Puller::send`).
+    pub sent_bytes: u64,
     /// The other devices' records found past what a pull brings, left to the sync app (`State::left`).
     pub left: usize,
     /// Bytes the listings read (`Server::listed_bytes`), for the log.
@@ -2781,6 +2783,7 @@ impl Puller<'_> {
                     self.state.sent.insert(relative.to_string(), Sent { size, modified, etag: etag.unwrap_or_default() });
                     self.pulled.sent += 1;
                     self.pulled.bytes += bytes.len() as u64;
+                    self.pulled.sent_bytes += bytes.len() as u64;
                     return Ok(());
                 }
                 412 if blob => {
