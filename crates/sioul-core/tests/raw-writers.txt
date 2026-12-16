@@ -31,6 +31,8 @@ sioul-app/src/appnotes.rs	release_talk	1	sioul_core::filelock::replace(&path, te
 sioul-app/src/faces.rs	said_none	1	crate::files::write(sioul_core::faces::none_mark(folder, name), b"")
 # sioul-core/src/agendaview.rs: the agenda's Show choices on this device, set one by one for agents (state, the window's agenda-view.toml): no item.
 sioul-core/src/agendaview.rs	set_in	1	crate::filelock::replace(path, written.as_bytes())
+# sioul-core/src/viewdisplay.rs: what each full view's head shows on this device, set one view at a time by the window and by agents (state, view-display.toml): no item.
+sioul-core/src/viewdisplay.rs	set_in	1	crate::filelock::replace(path, written.as_bytes())
 
 # sioul-core/src/faces.rs: the site a sender's message links to, kept for its domain, in the pictures' cache (cache): no item.
 sioul-core/src/faces.rs	note_site	1	crate::files::write(site_mark(folder, domain), site.unwrap_or_default().as_bytes())
