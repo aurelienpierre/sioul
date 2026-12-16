@@ -703,6 +703,9 @@ sioul-core/src/projects.rs	rename_file	1	crate::files::write(new.with_extension(
 sioul-core/src/projects.rs	rename_file	1	crate::files::rename(new.with_extension("toml.new"), &new)
 sioul-core/src/projects.rs	rename_file	1	crate::files::rename(&old, &kept)
 
+# sioul-core/src/publicservices.rs: the directory's answers about public services' hours, kept on this device (`state/hours/public.json`): no item.
+sioul-core/src/publicservices.rs	save	1	crate::files::write_whole(path, &temporary, text)
+
 # sioul-core/src/quiet.rs: the hours' overrides (quiet.toml): no item.
 sioul-core/src/quiet.rs	save	1	crate::filelock::save_state_merged(path, &self.read, self)
 
