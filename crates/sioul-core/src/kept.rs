@@ -107,17 +107,35 @@ pub type Stamps = Vec<(PathBuf, Option<Stamp>)>;
 /// The stamps of `paths`: a file's own, a folder's files' below it (four
 /// levels at most), in one order.
 pub fn stamps(paths: &[PathBuf]) -> Stamps {
-    let _pass = crate::files::pass();
-    fn into(path: &Path, depth: usize, out: &mut Stamps) {
-        match crate::files::metadata(path) {
+    stamps_in(paths, &crate::files::Pass::new())
+}
+
+/// `stamps`, in a pass (`files::Pass`): each folder's list asked of the
+/// disk once, and a folder's files stamped from its listing, never one
+/// `metadata` each.
+pub fn stamps_in(paths: &[PathBuf], pass: &crate::files::Pass) -> Stamps {
+    fn into(path: &Path, meta: std::io::Result<crate::files::Metadata>, depth: usize, out: &mut Stamps, pass: &crate::files::Pass) {
+        match meta {
             Ok(meta) if meta.is_dir() => {
                 if depth >= 4 {
                     return;
                 }
-                let mut below: Vec<PathBuf> = crate::files::read_dir(path).map(|entries| entries.filter_map(Result::ok).map(|e| e.path()).collect()).unwrap_or_default();
-                below.sort();
-                for path in below {
-                    into(&path, depth + 1, out);
+                let listed = pass.read_dir(path).map(|entries| entries.filter_map(Result::ok).collect::<Vec<_>>()).unwrap_or_default();
+                let mut below: Vec<(PathBuf, std::io::Result<crate::files::Metadata>)> = listed
+                    .into_iter()
+                    .map(|e| {
+                        // A link listed is followed, as `metadata` follows it.
+                        let path = e.path();
+                        let meta = match e.file_type() {
+                            Ok(kind) if kind.is_symlink() => pass.metadata(&path),
+                            _ => e.metadata(),
+                        };
+                        (path, meta)
+                    })
+                    .collect();
+                below.sort_by(|a, b| a.0.cmp(&b.0));
+                for (path, meta) in below {
+                    into(&path, meta, depth + 1, out, pass);
                 }
             }
             Ok(meta) => out.push((path.to_path_buf(), Some(Stamp::of(path, &meta)))),
@@ -126,7 +144,7 @@ pub fn stamps(paths: &[PathBuf]) -> Stamps {
     }
     let mut out = Vec::new();
     for path in paths {
-        into(path, 0, &mut out);
+        into(path, pass.metadata(path), 0, &mut out, pass);
     }
     out
 }
@@ -529,8 +547,8 @@ impl Kept {
     /// copy kept, no file looked at: the caller looks at everything next
     /// (`Refreshed::restored`).
     pub fn refresh(&mut self, config: &Config, told: &Told, hidden: &BTreeSet<PathBuf>) -> (Arc<Loaded>, Refreshed) {
-        // One pass: each folder's list asked of the disk once, not at each file (`files::pass`).
-        let _pass = crate::files::pass();
+        // One pass: each folder's list asked of the disk once, not at each file (`files::Pass`).
+        let pass = crate::files::Pass::new();
         let began = Instant::now();
         // A look at every file at least each `LOOK_EVERY`, said or not.
         let mut told = told.clone();
@@ -578,11 +596,11 @@ impl Kept {
         }
         let files_before = refreshed.files;
         if cal_look {
-            refreshed.files += self.look_calendars(whole, &cal_named, &zone);
+            refreshed.files += self.look_calendars(whole, &cal_named, &zone, &pass);
         } else if !cal_named.is_empty() {
             match self.reread_calendars(&cal_named, &zone) {
                 Some(read) => refreshed.files += read,
-                None => refreshed.files += self.look_calendars(false, &cal_named, &zone),
+                None => refreshed.files += self.look_calendars(false, &cal_named, &zone, &pass),
             }
         }
         self.dirty_cal |= refreshed.files > files_before;
@@ -595,11 +613,11 @@ impl Kept {
         let card_uids = card_named.is_empty() && told.names(Kind::Contacts).any(|n| named_path(n).is_none());
         let files_before = refreshed.files;
         if look(Kind::Contacts) || card_uids {
-            refreshed.files += self.look_cards(whole, &card_named);
+            refreshed.files += self.look_cards(whole, &card_named, &pass);
         } else if !card_named.is_empty() {
             match self.reread_cards(&card_named) {
                 Some(read) => refreshed.files += read,
-                None => refreshed.files += self.look_cards(false, &card_named),
+                None => refreshed.files += self.look_cards(false, &card_named, &pass),
             }
         }
         self.dirty_cards |= refreshed.files > files_before;
@@ -710,7 +728,7 @@ impl Kept {
     /// Every calendar's files looked at by their stamps; those that moved,
     /// could not be trusted, are `named`, or all when `forced` or the
     /// calendars themselves changed, read again. How many were read.
-    fn look_calendars(&mut self, forced: bool, named: &BTreeSet<PathBuf>, zone: &jiff::tz::TimeZone) -> usize {
+    fn look_calendars(&mut self, forced: bool, named: &BTreeSet<PathBuf>, zone: &jiff::tz::TimeZone, pass: &crate::files::Pass) -> usize {
         let began = Instant::now();
         let mut reading = Duration::ZERO;
         let calendars = crate::vdir::collections(crate::vdir::Kind::Calendars);
@@ -719,7 +737,7 @@ impl Kept {
         let mut next = BTreeMap::new();
         let mut read = 0;
         for calendar in &calendars {
-            for (path, meta) in calendar.items_with_metadata() {
+            for (path, meta) in calendar.items_with_metadata_in(pass) {
                 self.stamped += 1;
                 let stamp = Stamp::of(&path, &meta);
                 let file = match self.cal.remove(&path) {
@@ -768,7 +786,7 @@ impl Kept {
     }
 
     /// Every address book's files looked at by their stamps (`look_calendars`).
-    fn look_cards(&mut self, forced: bool, named: &BTreeSet<PathBuf>) -> usize {
+    fn look_cards(&mut self, forced: bool, named: &BTreeSet<PathBuf>, pass: &crate::files::Pass) -> usize {
         let began = Instant::now();
         let mut reading = Duration::ZERO;
         let books = crate::vdir::collections(crate::vdir::Kind::Contacts);
@@ -777,7 +795,7 @@ impl Kept {
         let mut next = BTreeMap::new();
         let mut read = 0;
         for book in &books {
-            for (path, meta) in book.items_with_metadata() {
+            for (path, meta) in book.items_with_metadata_in(pass) {
                 self.stamped += 1;
                 let stamp = Stamp::of(&path, &meta);
                 let file = match self.cards.remove(&path) {
@@ -1204,7 +1222,7 @@ impl Kept {
     /// reading was made (a store the index alone reads, the persons, said
     /// without the reading being made again). The index and how it was made.
     pub fn ties(&mut self, config: &Config, loaded: &Arc<Loaded>, texts: Vec<TextSource>, told: &Told) -> (Arc<Built>, TiesMade) {
-        let _pass = crate::files::pass();
+        let pass = crate::files::Pass::new();
         let began = Instant::now();
         let current = self.loaded.as_ref().is_some_and(|l| Arc::ptr_eq(l, loaded));
         if let Some(ties) = self.ties.as_ref().filter(|t| Arc::ptr_eq(&t.of, loaded) && told.is_empty()) {
@@ -1220,7 +1238,7 @@ impl Kept {
             let now = SystemTime::now();
             for part in SourcePart::ALL {
                 // Stamped before it is read: a file written meanwhile is read again next time.
-                let taken = stamps(&source_paths(part, config));
+                let taken = stamps_in(&source_paths(part, config), &pass);
                 sources.read_part(part, config, loaded);
                 let sure = all_sure(&taken, now);
                 stamped.insert(part, (taken, sure));
@@ -1248,7 +1266,7 @@ impl Kept {
         let mut read_again: BTreeSet<SourcePart> = BTreeSet::new();
         let now = SystemTime::now();
         for part in SourcePart::ALL {
-            let taken = stamps(&source_paths(part, config));
+            let taken = stamps_in(&source_paths(part, config), &pass);
             let (was, sure) = ties.stamps.get(&part).cloned().unwrap_or_default();
             // Said by its writers (a look at everything is made by the stamps here, not by reading every store).
             let said = |kinds: &[Kind]| kinds.iter().any(|k| told.heard(*k));

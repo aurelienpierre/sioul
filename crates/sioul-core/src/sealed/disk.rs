@@ -314,7 +314,6 @@ pub(crate) fn freed(bytes: u64) {
 /// A file's identity, to see that another process changed it: its size, its time, and where the system says, its index.
 /// On Windows, one opening of the file for its attributes (`filelock::windows_whole`), not two.
 pub(crate) fn identity(path: &Path) -> Option<(u64, i128, u64, i128)> {
-    super::pass::asked();
     #[cfg(windows)]
     {
         crate::filelock::windows_whole(path)

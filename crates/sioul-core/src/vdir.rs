@@ -183,7 +183,12 @@ impl Kept {
 impl Collection {
     /// Its contacts or events, by file.
     pub fn items(&self) -> Vec<PathBuf> {
-        let Ok(entries) = crate::files::read_dir(&self.dir) else { return Vec::new() };
+        self.items_in(&crate::files::Pass::new())
+    }
+
+    /// `items`, in a pass (`files::Pass`).
+    pub fn items_in(&self, pass: &crate::files::Pass) -> Vec<PathBuf> {
+        let Ok(entries) = pass.read_dir(&self.dir) else { return Vec::new() };
         let mut items: Vec<PathBuf> = entries
             .filter_map(Result::ok)
             .map(|e| e.path())
@@ -198,14 +203,19 @@ impl Collection {
     /// files, never once a file (the agenda asked each calendar file's
     /// metadata in turn). A link listed is followed, as `metadata` follows it.
     pub fn items_with_metadata(&self) -> Vec<(PathBuf, crate::files::Metadata)> {
-        let Ok(entries) = crate::files::read_dir(&self.dir) else { return Vec::new() };
+        self.items_with_metadata_in(&crate::files::Pass::new())
+    }
+
+    /// `items_with_metadata`, in a pass (`files::Pass`): each folder's list asked of the disk once in it.
+    pub fn items_with_metadata_in(&self, pass: &crate::files::Pass) -> Vec<(PathBuf, crate::files::Metadata)> {
+        let Ok(entries) = pass.read_dir(&self.dir) else { return Vec::new() };
         let mut items: Vec<(PathBuf, crate::files::Metadata)> = entries
             .filter_map(Result::ok)
             .filter(|e| e.path().extension().is_some_and(|x| x == self.kind.extension()))
             .filter_map(|e| {
                 let path = e.path();
                 let meta = match e.file_type() {
-                    Ok(kind) if kind.is_symlink() => crate::files::metadata(&path),
+                    Ok(kind) if kind.is_symlink() => pass.metadata(&path),
                     _ => e.metadata(),
                 };
                 Some((path, meta.ok()?))

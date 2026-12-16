@@ -936,12 +936,12 @@ fn by_hand(ledger: &Ledger, movements: Option<&[crate::movements::Movement]>, to
 /// Everything to remind, read from the files now: the events of the coming
 /// days, the tasks, the payments planned in the notes folder; and what holds now.
 pub fn gather(config: &Config, tr: &Translator, now: &Zoned) -> (Vec<Reminder>, Holds) {
-    // One pass over everything a minute's reminders read: each folder's list asked of the disk
-    // once, not at each file (perf, 16 December 2026: about 3 000 `stat`s each minute at rest).
-    let _pass = crate::files::pass();
+    // One pass over the calendars and the tasks a minute's reminders read: each folder's list
+    // asked of the disk once, not at each file (perf, 16 December 2026: about 3 000 `stat`s each minute at rest).
+    let pass = crate::files::Pass::new();
     let stamp = now.timestamp().as_second();
-    let events = crate::agenda::occurrences(stamp - 86_400, stamp + 9 * 86_400);
-    let tasks = crate::tasks::all(now.time_zone());
+    let events = crate::agenda::occurrences_in(stamp - 86_400, stamp + 9 * 86_400, &pass);
+    let tasks = crate::tasks::all_in(now.time_zone(), &pass);
     let store = config.records_root();
     let looked = crate::words::Words::of(config);
     // The money once (`movements::books`, made again only when a file changed): the budget file counted, its movements, each account's stretch.
@@ -970,15 +970,15 @@ pub fn gather(config: &Config, tr: &Translator, now: &Zoned) -> (Vec<Reminder>, 
 /// phone's alarm asks at its time (docs/android.md, "Events"), lighter than
 /// `gather`.
 pub fn gather_events(config: &Config, tr: &Translator, now: &Zoned) -> (Vec<Reminder>, Holds) {
-    let _pass = crate::files::pass();
+    let pass = crate::files::Pass::new();
     let stamp = now.timestamp().as_second();
-    let events = crate::agenda::occurrences(stamp - 86_400, stamp + 9 * 86_400);
+    let events = crate::agenda::occurrences_in(stamp - 86_400, stamp + 9 * 86_400, &pass);
     let overrides = crate::quiet::Overrides::load(&crate::quiet::Overrides::default_path());
     let blocks = crate::quiet::Blocks::read(now, &events);
     let mode = crate::quiet::mode(&config.week_hours(), &crate::vacations::DaysOff::of(&config), &overrides, &blocks, now);
     // The tasks for what an outing's preparation says to bring (`leaving`), never their own
     // reminders: those preparations and their steps alone made tasks, the others left as text.
-    let files: Vec<(PathBuf, crate::vdir::Collection, String)> = crate::tasks::lists().into_iter().flat_map(|list| list.items().into_iter().filter_map(|path| crate::files::read_to_string(&path).ok().map(|text| (path, list.clone(), text))).collect::<Vec<_>>()).collect();
+    let files: Vec<(PathBuf, crate::vdir::Collection, String)> = crate::tasks::lists().into_iter().flat_map(|list| list.items_in(&pass).into_iter().filter_map(|path| pass.read_to_string(&path).ok().map(|text| (path, list.clone(), text))).collect::<Vec<_>>()).collect();
     let zone = now.time_zone();
     let tasks = outing_tasks(&files, &events, &|path, list, text| crate::tasks::of_file(path, text, list, zone));
     let reminders = event_reminders(config, tr, now, &events, &tasks);

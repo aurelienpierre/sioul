@@ -12,6 +12,7 @@ use super::contents::Contents;
 use super::counts::{self, Kind as Counted, Part};
 use super::window::{self, Cost};
 use super::manifest::{Cached, CachedRoot, Folder, Found, Loaded, Op, Rec, Shared, Ver};
+use super::pass::Pass;
 use super::storefile::{self, StoreFile};
 use super::{Collected, Entry, Error, Expect, Folders, How, Kind, Lines, LogicalPath, Notice, Opened, Options, Purged, Root, Source, Version, Written, disk, lines};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -318,7 +319,12 @@ impl Store {
     /// else read under its lock as `read_folder` does. What a call that
     /// opens no blob needs (`stat`, `list`).
     fn folder_now(&self, folder: &LogicalPath) -> Result<Arc<Folder>, Error> {
-        if let Some(state) = self.current(folder) {
+        self.folder_now_in(folder, None)
+    }
+
+    /// `folder_now`, in a pass (`pass.rs`).
+    fn folder_now_in(&self, folder: &LogicalPath, pass: Option<&Pass>) -> Result<Arc<Folder>, Error> {
+        if let Some(state) = self.current_in(folder, pass) {
             return Ok(state);
         }
         self.read_folder(folder).map(|(_, state)| state)
@@ -425,9 +431,14 @@ impl Store {
     /// is read again under the folder's lock, which alone marks a copy
     /// damaged: a copy a writer replaces meanwhile is never taken for one.
     pub fn read(&self, path: &LogicalPath) -> Result<Option<Opened>, Error> {
+        self.read_in(path, None)
+    }
+
+    /// `read`, in a pass (`pass.rs`): its folder's list asked of the disk once in it.
+    pub fn read_in(&self, path: &LogicalPath, pass: Option<&Pass>) -> Result<Option<Opened>, Error> {
         Store::file_path(path)?;
         let began = counts::began();
-        if let Some(state) = self.current(&path.folder()) {
+        if let Some(state) = self.current_in(&path.folder(), pass) {
             match state.entries.get(path.file_name()) {
                 None => return Ok(None),
                 Some(rec) if rec.rm => return Ok(None),
@@ -649,9 +660,14 @@ impl Store {
     }
 
     pub fn stat(&self, path: &LogicalPath) -> Result<Option<Entry>, Error> {
+        self.stat_in(path, None)
+    }
+
+    /// `stat`, in a pass (`pass.rs`).
+    pub fn stat_in(&self, path: &LogicalPath, pass: Option<&Pass>) -> Result<Option<Entry>, Error> {
         Store::file_path(path)?;
         let began = counts::began();
-        let state = self.folder_now(&path.folder())?;
+        let state = self.folder_now_in(&path.folder(), pass)?;
         let entry = state.entries.get(path.file_name()).filter(|rec| !rec.rm).map(|rec| Store::entry(path, rec));
         counts::add(Counted::Stat, began, None);
         window::note(Cost::Looked, path.folder().as_str());
@@ -671,16 +687,26 @@ impl Store {
     /// Whether a folder holds a file now, from its list alone (a folder is
     /// implicit: it exists while a file lives below it), without listing them.
     pub fn holds_files(&self, folder: &LogicalPath) -> Result<bool, Error> {
+        self.holds_files_in(folder, None)
+    }
+
+    /// `holds_files`, in a pass (`pass.rs`).
+    pub fn holds_files_in(&self, folder: &LogicalPath, pass: Option<&Pass>) -> Result<bool, Error> {
         window::note(Cost::Looked, folder.as_str());
-        Ok(self.folder_now(folder)?.entries.values().any(|rec| !rec.rm))
+        Ok(self.folder_now_in(folder, pass)?.entries.values().any(|rec| !rec.rm))
     }
 
     /// A folder's files as a listing of the system gives them: each one's
     /// name, size, time written and generation, without its attributes nor
     /// its path made (`files::read_dir`, asked of mail's folders of thousands).
     pub fn stamps(&self, folder: &LogicalPath) -> Result<Vec<(String, u64, i64, u64)>, Error> {
+        self.stamps_in(folder, None)
+    }
+
+    /// `stamps`, in a pass (`pass.rs`).
+    pub fn stamps_in(&self, folder: &LogicalPath, pass: Option<&Pass>) -> Result<Vec<(String, u64, i64, u64)>, Error> {
         let began = counts::began();
-        let state = self.folder_now(folder)?;
+        let state = self.folder_now_in(folder, pass)?;
         let stamps = state.entries.iter().filter(|(_, rec)| !rec.rm).map(|(name, rec)| (name.clone(), rec.s, rec.t, rec.g)).collect();
         counts::add(Counted::List, began, None);
         window::note(Cost::Looked, folder.as_str());
@@ -689,7 +715,12 @@ impl Store {
 
     /// Every folder below `under` (itself included when it holds files), from its root's list.
     pub fn folders(&self, under: &LogicalPath) -> Result<Vec<LogicalPath>, Error> {
-        let listed = self.root_folders_shared(under.root_name(), under.root())?;
+        self.folders_in(under, None)
+    }
+
+    /// `folders`, in a pass (`pass.rs`).
+    pub fn folders_in(&self, under: &LogicalPath, pass: Option<&Pass>) -> Result<Vec<LogicalPath>, Error> {
+        let listed = self.root_folders_in(under.root_name(), under.root(), pass)?;
         let mut out = BTreeSet::new();
         // The folders within `under` sit together in the root's sorted list:
         // itself, then those beginning with "<under>/" (a name such as

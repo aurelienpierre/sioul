@@ -994,8 +994,11 @@ pub fn turn_named(text: &str, rid: &str, zone: &TimeZone) -> Option<Turn> {
 /// Everything between `from` and `to`, from every calendar, by start; those
 /// you declined marked (`declined`), by your accounts' addresses.
 pub fn occurrences(from: i64, to: i64) -> Vec<Occurrence> {
-    // One pass over every calendar: each folder's list asked of the disk once, not at each file (`files::pass`).
-    let _pass = crate::files::pass();
+    occurrences_in(from, to, &crate::files::Pass::new())
+}
+
+/// `occurrences`, in a pass (`files::Pass`): each calendar's folder asked of the disk once.
+pub fn occurrences_in(from: i64, to: i64, pass: &crate::files::Pass) -> Vec<Occurrence> {
     let zone = crate::zone::current();
     let own = own_addresses();
     // The calendars that take events (a task list's tasks are the task views'; its tasks show here by their time blocks),
@@ -1012,7 +1015,7 @@ pub fn occurrences(from: i64, to: i64) -> Vec<Occurrence> {
         .collect();
     // Each calendar listed once, then its files read on the process's pool
     // (`pool`): the first read of a process opens every calendar file.
-    let files: Vec<(usize, PathBuf, crate::files::Metadata)> = calendars.iter().enumerate().flat_map(|(i, (calendar, _))| calendar.items_with_metadata().into_iter().map(move |(path, meta)| (i, path, meta))).collect();
+    let files: Vec<(usize, PathBuf, crate::files::Metadata)> = calendars.iter().enumerate().flat_map(|(i, (calendar, _))| calendar.items_with_metadata_in(pass).into_iter().map(move |(path, meta)| (i, path, meta))).collect();
     let mut all: Vec<Occurrence> = crate::pool::map(&files, |(i, path, meta)| {
         let (calendar, marks) = &calendars[*i];
         file_occurrences_listed(path, meta, calendar, marks, from, to, &zone, &own, &own_time)

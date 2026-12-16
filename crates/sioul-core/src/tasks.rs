@@ -2063,7 +2063,12 @@ pub fn lists() -> Vec<Collection> {
 
 /// One task from its file; None when the file holds an event.
 pub fn read(path: &Path, list: &Collection, zone: &TimeZone) -> Option<Task> {
-    let text = crate::files::read_to_string(path).ok()?;
+    read_in(path, list, zone, &crate::files::Pass::new())
+}
+
+/// `read`, in a pass (`files::Pass`).
+pub fn read_in(path: &Path, list: &Collection, zone: &TimeZone, pass: &crate::files::Pass) -> Option<Task> {
+    let text = pass.read_to_string(path).ok()?;
     of_file(path, &text, list, zone)
 }
 
@@ -2083,8 +2088,14 @@ pub fn of_file(path: &Path, text: &str, list: &Collection, zone: &TimeZone) -> O
 
 /// Every task of every list.
 pub fn all(zone: &TimeZone) -> Vec<Task> {
-    let _pass = crate::files::pass();
-    let mut tasks: Vec<Task> = lists().iter().flat_map(|list| list.items().into_iter().filter_map(|path| read(&path, list, zone)).collect::<Vec<_>>()).collect();
+    all_in(zone, &crate::files::Pass::new())
+}
+
+/// `all`, in a pass (`files::Pass`): each list's folder asked of the disk
+/// once, not three times for each of its files (the reminders' minute read
+/// every task this way: about 3 000 `stat`s each minute at rest).
+pub fn all_in(zone: &TimeZone, pass: &crate::files::Pass) -> Vec<Task> {
+    let mut tasks: Vec<Task> = lists().iter().flat_map(|list| list.items_in(pass).into_iter().filter_map(|path| read_in(&path, list, zone, pass)).collect::<Vec<_>>()).collect();
     mark_all(&mut tasks);
     tasks
 }

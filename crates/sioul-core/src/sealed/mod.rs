@@ -60,7 +60,7 @@ pub use check::{FolderReport, MendedFrom, Report};
 pub use keys::RootKey;
 pub use lock::ProfileLock;
 pub use moving::Moved;
-pub use pass::{Pass, in_pass, pass};
+pub use pass::Pass;
 pub use store::Store;
 pub use storefile::{StoreFile, Way, Wrapped, new_id};
 pub use synced::synced_roots;

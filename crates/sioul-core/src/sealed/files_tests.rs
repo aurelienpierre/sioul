@@ -466,11 +466,11 @@ fn a_sealed_folder_s_changes_show_in_its_change_places() {
 }
 
 /// A pass asks the disk once per folder, not three times per file
-/// (perf, 16 December 2026: the reminders' minute read a calendar of 340
-/// files through paths, each read asking its folder's list twice and its
-/// place once, about a thousand `stat`s each minute at rest). Each file read
-/// in a pass gives the same content as outside one, a change this process
-/// makes in the pass is read at once, and a change of another process (its
+/// (perf, 16 December 2026: the reminders' minute read every task through
+/// paths, each read asking its folder's list twice and its place once,
+/// about three thousand `stat`s each minute at rest). Each file read in a
+/// pass gives the same content as without one, a change this process makes
+/// during the pass is read at once, and a change of another process (its
 /// own store over the same folders) at the next pass.
 #[test]
 fn a_pass_asks_the_disk_once_per_folder_not_at_each_file() {
@@ -482,48 +482,39 @@ fn a_pass_asks_the_disk_once_per_folder_not_at_each_file() {
     for (n, path) in names.iter().enumerate() {
         files::write(path, format!("BEGIN:VCALENDAR\nSUMMARY:Rendez-vous {n}\nEND:VCALENDAR\n")).unwrap();
     }
-    let read_all = || -> Vec<String> {
+    let read_all = |pass: &files::Pass| -> Vec<String> {
         let mut seen = Vec::new();
-        for entry in files::read_dir(&folder).unwrap() {
+        for entry in pass.read_dir(&folder).unwrap() {
             let path = entry.unwrap().path();
-            files::metadata(&path).unwrap();
-            seen.push(files::read_to_string(&path).unwrap());
+            pass.metadata(&path).unwrap();
+            seen.push(pass.read_to_string(&path).unwrap());
         }
         seen.sort();
         seen
     };
-    // Outside a pass: the disk asked at each call, as before.
-    let before = super::pass::asked_so_far();
-    let plain = read_all();
-    let outside = super::pass::asked_so_far() - before;
-    assert!(outside >= 3 * names.len() as u64, "each file asked of the disk: {outside}");
+    // What the same calls cost without a pass: counted by one that keeps nothing.
+    let without = files::Pass::keeping_nothing();
+    let plain = read_all(&without);
+    assert!(without.asked() >= 3 * names.len() as u64, "each file asked of the disk: {}", without.asked());
     // In a pass: a few looks for the folder and its parents, whatever the files.
-    let before = super::pass::asked_so_far();
-    let passed = {
-        let _pass = files::pass();
-        read_all()
-    };
-    let inside = super::pass::asked_so_far() - before;
-    assert_eq!(passed, plain, "the same content");
-    assert!(inside <= 12, "a pass asks the disk per folder, not per file: {inside} (outside: {outside})");
-    // A change by this process in the pass: read at once.
-    {
-        let _pass = files::pass();
-        assert_eq!(files::read_to_string(&names[0]).unwrap(), plain[0]);
-        files::write(&names[0], "BEGIN:VCALENDAR\nSUMMARY:Changé\nEND:VCALENDAR\n").unwrap();
-        assert!(files::read_to_string(&names[0]).unwrap().contains("Changé"), "its own change, in the same pass");
-    }
+    let pass = files::Pass::new();
+    assert_eq!(read_all(&pass), plain, "the same content");
+    assert!(pass.asked() <= 12, "a pass asks the disk per folder, not per file: {} (without: {})", pass.asked(), without.asked());
+    // The calls given no pass read as before.
+    let mut before: Vec<String> = names.iter().map(|path| files::read_to_string(path).unwrap()).collect();
+    before.sort();
+    assert_eq!(before, plain);
+    // A change by this process during the pass: read at once.
+    let pass = files::Pass::new();
+    assert_eq!(pass.read_to_string(&names[0]).unwrap(), plain[0]);
+    files::write(&names[0], "BEGIN:VCALENDAR\nSUMMARY:Changé\nEND:VCALENDAR\n").unwrap();
+    assert!(pass.read_to_string(&names[0]).unwrap().contains("Changé"), "its own change, in the same pass");
     // A change by another process (another store over the same folders): seen at the next pass.
     let other = Store::open(&Folders::under(&base), &RootKey::test(), Options::default()).unwrap();
     let logical = LogicalPath::new("data/calendars/acc/perso/001.ics").unwrap();
-    {
-        let _pass = files::pass();
-        assert!(files::read_to_string(&names[1]).unwrap().contains("Rendez-vous 1"));
-        other.write(&logical, b"BEGIN:VCALENDAR\nSUMMARY:Ailleurs\nEND:VCALENDAR\n", How::default()).unwrap();
-    }
-    {
-        let _pass = files::pass();
-        assert!(files::read_to_string(&names[1]).unwrap().contains("Ailleurs"), "another process's change: seen at the next pass");
-    }
+    assert!(pass.read_to_string(&names[1]).unwrap().contains("Rendez-vous 1"));
+    other.write(&logical, b"BEGIN:VCALENDAR\nSUMMARY:Ailleurs\nEND:VCALENDAR\n", How::default()).unwrap();
+    assert!(files::Pass::new().read_to_string(&names[1]).unwrap().contains("Ailleurs"), "another process's change: seen at the next pass");
+    assert!(files::read_to_string(&names[1]).unwrap().contains("Ailleurs"), "and by a call given no pass");
     let _ = std::fs::remove_dir_all(&base);
 }

@@ -46,8 +46,8 @@
 //! at `flush`, `sync_all`, `sync_data` and when it is dropped.
 
 use super::{Error, Expect, Folders, How, LogicalPath, Root, Store};
-/// Many calls in a row on one thread for one result, each folder's list asked of the disk once (`pass.rs`).
-pub use super::pass::{Pass, in_pass, pass};
+/// Many reads for one result, each folder's list asked of the disk once (`pass.rs`).
+pub use super::pass::Pass;
 use std::collections::BTreeSet;
 use std::ffi::OsString;
 use std::io::{self, Cursor, Read, Seek, SeekFrom, Write};
@@ -205,16 +205,21 @@ fn mounted() -> Vec<Arc<Store>> {
 }
 
 fn route(path: &Path) -> Route {
+    route_in(path, None)
+}
+
+/// `route`, in a pass (`pass.rs`): what lies at its place asked once in it.
+fn route_in(path: &Path, pass: Option<&Pass>) -> Route {
     let began = super::counts::began();
-    let routed = route_now(path);
+    let routed = route_now(path, pass);
     super::counts::add(super::counts::Kind::Route, began, None);
     routed
 }
 
-fn route_now(path: &Path) -> Route {
+fn route_now(path: &Path, pass: Option<&Pass>) -> Route {
     let path = normal(path);
     for store in mounted() {
-        if let Some(route) = within(&store, &path) {
+        if let Some(route) = within(&store, &path, pass) {
             return route;
         }
     }
@@ -226,13 +231,13 @@ fn route_now(path: &Path) -> Route {
         return Route::Plain(path);
     }
     match open_profile(&profile) {
-        Some(store) => within(&store, &path).unwrap_or(Route::Plain(path)),
+        Some(store) => within(&store, &path, pass).unwrap_or(Route::Plain(path)),
         None => Route::Closed,
     }
 }
 
 /// The route of a path under `store`'s folders, if it is.
-fn within(store: &Arc<Store>, path: &Path) -> Option<Route> {
+fn within(store: &Arc<Store>, path: &Path, pass: Option<&Pass>) -> Option<Route> {
     for root in Root::ALL {
         let top = normal(store.profile().of(root));
         let Ok(rest) = path.strip_prefix(&top) else { continue };
@@ -248,7 +253,7 @@ fn within(store: &Arc<Store>, path: &Path) -> Option<Route> {
         return Some(match logical(root, rest) {
             // A folder of the person's found inside Sioul's by the move, which never seals it where it is.
             Some(Ok(Some(logical))) if store.kept_clear(&logical) => Route::Plain(path.to_path_buf()),
-            Some(Ok(Some(logical))) => match on_disk(&top, rest) {
+            Some(Ok(Some(logical))) => match on_disk(&top, rest, pass) {
                 // A link and whatever lies behind it stays the system's, as before
                 // (a configuration in a dotfiles folder, a calendar on another
                 // disk): never moved, never read as gone (review-finish F1).
@@ -282,7 +287,7 @@ enum OnDisk {
     Link,
 }
 
-fn on_disk(top: &Path, rest: &Path) -> OnDisk {
+fn on_disk(top: &Path, rest: &Path, pass: Option<&Pass>) -> OnDisk {
     use super::pass::Seen;
     let mut at = top.to_path_buf();
     let parts: Vec<_> = rest.components().collect();
@@ -290,7 +295,7 @@ fn on_disk(top: &Path, rest: &Path) -> OnDisk {
         at.push(part.as_os_str());
         // Asked of the disk once per pass (`pass.rs`): a walk of a calendar
         // of hundreds of files asked it for each, and its folder is not there.
-        match super::pass::seen(&at, false) {
+        match super::pass::seen(pass, &at, false) {
             Seen::Link => return OnDisk::Link,
             Seen::Nothing => return OnDisk::Nothing,
             seen if i + 1 == parts.len() => return if seen == Seen::Folder { OnDisk::Nothing } else { OnDisk::File },
@@ -597,10 +602,15 @@ fn heard<T>(target: Option<&Path>, done: io::Result<T>) -> io::Result<T> {
 /// file meanwhile: a plain write `Rerouted`, or a plain file found gone that
 /// the store holds now (renamed away by the move between the route and the
 /// call). A file being moved never reads as gone (review-finish G3).
-fn again<T>(path: &Path, mut call: impl FnMut(Route) -> io::Result<T>) -> io::Result<T> {
+fn again<T>(path: &Path, call: impl FnMut(Route) -> io::Result<T>) -> io::Result<T> {
+    again_in(path, None, call)
+}
+
+/// `again`, in a pass (`pass.rs`).
+fn again_in<T>(path: &Path, pass: Option<&Pass>, mut call: impl FnMut(Route) -> io::Result<T>) -> io::Result<T> {
     let mut tries = 0;
     loop {
-        let routed = route(path);
+        let routed = route_in(path, pass);
         let plain = matches!(routed, Route::Plain(_));
         match call(routed) {
             Err(e) if tries < 4 && (is_rerouted(&e) || (plain && e.kind() == io::ErrorKind::NotFound && !matches!(route(path), Route::Plain(_)))) => tries += 1,
@@ -651,10 +661,14 @@ fn settle(store: &Store) {
 
 /// The whole file, as `std::fs::read`.
 pub fn read<P: AsRef<Path>>(path: P) -> io::Result<Vec<u8>> {
-    let path = path.as_ref();
-    again(path, |routed| match routed {
+    read_in(path.as_ref(), None)
+}
+
+/// `read`, in a pass (`pass.rs`).
+fn read_in(path: &Path, pass: Option<&Pass>) -> io::Result<Vec<u8>> {
+    again_in(path, pass, |routed| match routed {
         Route::Plain(p) => std::fs::read(p),
-        Route::Sealed(store, logical) => match settle_then(&store, &logical).read(&logical).map_err(io_error)? {
+        Route::Sealed(store, logical) => match settle_then(&store, &logical).read_in(&logical, pass).map_err(io_error)? {
             Some(opened) => Ok(opened.bytes),
             None => Err(not_found(path)),
         },
@@ -724,6 +738,35 @@ pub fn read_range<P: AsRef<Path>>(path: P, from: u64, len: u64) -> io::Result<Ve
 /// The whole file as text, as `std::fs::read_to_string`.
 pub fn read_to_string<P: AsRef<Path>>(path: P) -> io::Result<String> {
     String::from_utf8(read(path)?).map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "stream did not contain valid UTF-8"))
+}
+
+/// The door's reading calls made in a pass (`pass.rs`): each as the call of
+/// the same name, its folder's list and what lies at its place asked of the
+/// disk once in the pass.
+impl Pass {
+    pub fn read<P: AsRef<Path>>(&self, path: P) -> io::Result<Vec<u8>> {
+        read_in(path.as_ref(), Some(self))
+    }
+
+    pub fn read_to_string<P: AsRef<Path>>(&self, path: P) -> io::Result<String> {
+        String::from_utf8(self.read(path)?).map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "stream did not contain valid UTF-8"))
+    }
+
+    pub fn metadata<P: AsRef<Path>>(&self, path: P) -> io::Result<Metadata> {
+        metadata_in(path.as_ref(), Some(self))
+    }
+
+    pub fn read_dir<P: AsRef<Path>>(&self, path: P) -> io::Result<ReadDir> {
+        read_dir_in(path.as_ref(), Some(self))
+    }
+
+    pub fn exists<P: AsRef<Path>>(&self, path: P) -> bool {
+        self.metadata(path).is_ok()
+    }
+
+    pub fn is_dir<P: AsRef<Path>>(&self, path: P) -> bool {
+        self.metadata(path).is_ok_and(|m| m.is_dir())
+    }
 }
 
 /// The file written whole, as `std::fs::write`: in a store, whole or not at all.
@@ -861,14 +904,19 @@ pub fn hard_link<P: AsRef<Path>, Q: AsRef<Path>>(from: P, to: Q) -> io::Result<(
 
 /// Whether a logical folder exists: a file lives below it, or this process made it.
 fn dir_exists(store: &Store, folder: &LogicalPath) -> bool {
+    dir_exists_in(store, folder, None)
+}
+
+/// `dir_exists`, in a pass (`pass.rs`).
+fn dir_exists_in(store: &Store, folder: &LogicalPath, pass: Option<&Pass>) -> bool {
     // A folder the disk holds (files not moved yet, a lock) exists, as the system says.
-    if real_place(store, folder).is_some_and(|place| super::pass::seen(&place, true) == super::pass::Seen::Folder) {
+    if real_place(store, folder).is_some_and(|place| super::pass::seen(pass, &place, true) == super::pass::Seen::Folder) {
         return true;
     }
     if !made_within(store, folder).is_empty() {
         return true;
     }
-    store.folders(folder).is_ok_and(|below| below.iter().any(|f| store.holds_files(f).unwrap_or(false)))
+    store.folders_in(folder, pass).is_ok_and(|below| below.iter().any(|f| store.holds_files_in(f, pass).unwrap_or(false)))
 }
 
 /// The folder that holds `path` made, with its parents (`create_dir_all`),
@@ -1305,15 +1353,19 @@ fn sealed_permissions() -> std::fs::Permissions {
 
 /// What a file or a folder is, as `std::fs::metadata`.
 pub fn metadata<P: AsRef<Path>>(path: P) -> io::Result<Metadata> {
-    let path = path.as_ref();
-    again(path, |routed| match routed {
+    metadata_in(path.as_ref(), None)
+}
+
+/// `metadata`, in a pass (`pass.rs`).
+fn metadata_in(path: &Path, pass: Option<&Pass>) -> io::Result<Metadata> {
+    again_in(path, pass, |routed| match routed {
         Route::Plain(p) => {
             super::window::note(super::window::Cost::Stat, &super::window::plain_folder(&p));
             std::fs::metadata(p).map(|m| Metadata(Meta::Plain(m)))
         }
-        Route::Sealed(store, logical) => match settle_then(&store, &logical).stat(&logical).map_err(io_error)? {
+        Route::Sealed(store, logical) => match settle_then(&store, &logical).stat_in(&logical, pass).map_err(io_error)? {
             Some(entry) => Ok(Metadata(Meta::Sealed { len: entry.size, written_ms: entry.written_ms, dir: false, generation: entry.generation })),
-            None if dir_exists(&store, &logical) => Ok(Metadata(Meta::Sealed { len: 0, written_ms: store.folder_changed_ms(&logical), dir: true, generation: 0 })),
+            None if dir_exists_in(&store, &logical, pass) => Ok(Metadata(Meta::Sealed { len: 0, written_ms: store.folder_changed_ms(&logical), dir: true, generation: 0 })),
             None => Err(not_found(path)),
         },
         Route::Top(_, top) => {
@@ -1498,16 +1550,20 @@ impl DirEntry {
 /// below it, and what stays in clear there (a lock), by name; each entry's
 /// path spelled from `path` as the caller wrote it (`ReadDir`).
 pub fn read_dir<P: AsRef<Path>>(path: P) -> io::Result<ReadDir> {
-    let path = path.as_ref();
+    read_dir_in(path.as_ref(), None)
+}
+
+/// `read_dir`, in a pass (`pass.rs`).
+fn read_dir_in(path: &Path, pass: Option<&Pass>) -> io::Result<ReadDir> {
     let written: Arc<Path> = Arc::from(path);
-    let (store, logical, real) = match route(path) {
+    let (store, logical, real) = match route_in(path, pass) {
         Route::Plain(p) => {
             super::window::note(super::window::Cost::Stat, &p.display().to_string());
             return std::fs::read_dir(p).map(|r| ReadDir(ReadDirInner::Plain(r, written)));
         }
         Route::Closed => return Err(closed()),
         Route::Sealed(store, logical) => {
-            if !dir_exists(&store, &logical) {
+            if !dir_exists_in(&store, &logical, pass) {
                 return Err(not_found(path));
             }
             let real = real_place(&store, &logical);
@@ -1528,7 +1584,7 @@ pub fn read_dir<P: AsRef<Path>>(path: P) -> io::Result<ReadDir> {
         None => Root::ALL.iter().filter(|root| normal(store.profile().of(**root)) == base).filter_map(|root| LogicalPath::new(root.name()).ok()).collect(),
     };
     for folder in &roots {
-        for (name, len, written_ms, generation) in store.stamps(folder).map_err(io_error)? {
+        for (name, len, written_ms, generation) in store.stamps_in(folder, pass).map_err(io_error)? {
             if names.insert(OsString::from(&name)) {
                 let meta = Metadata(Meta::Sealed { len, written_ms, dir: false, generation });
                 out.push(Ok(DirEntry(Entry::Listed { path: path.join(&name), meta: Some(meta) })));
@@ -1536,11 +1592,11 @@ pub fn read_dir<P: AsRef<Path>>(path: P) -> io::Result<ReadDir> {
         }
         let depth = folder.as_str().split('/').count();
         let mut children: BTreeSet<String> = BTreeSet::new();
-        for below in store.folders(folder).map_err(io_error)? {
+        for below in store.folders_in(folder, pass).map_err(io_error)? {
             let parts: Vec<&str> = below.as_str().split('/').collect();
             // A child found already is not asked again for each folder below it
             // (each ask is its folder's list said current: two `stat`s).
-            if parts.len() > depth && !children.contains(parts[depth]) && store.holds_files(&below).unwrap_or(false) {
+            if parts.len() > depth && !children.contains(parts[depth]) && store.holds_files_in(&below, pass).unwrap_or(false) {
                 children.insert(parts[depth].to_string());
             }
         }
