@@ -847,6 +847,10 @@ pub fn for_view(view: &str, config: &Config, tr: &Translator, lists: &[(String, 
             // Mail's and the Notes page's "Aa" copies gone, its keys as they were).
             b.group = tr.text("ui-reading", None);
             reading(&mut b, config);
+            // The air beside the weather of the status line, on every page: its one place
+            // (docs/weather.md); the place itself is chosen at the weather.
+            b.group = tr.text("set-weather-group", None);
+            b.push("weather.air_quality", "weather-air", Kind::Bool, SettingValue::Bool(config.weather.air()));
             // The sites' colours are the Sites page's own, behind its ⚙ (only it reads them).
             // What this device is for what follows you (`device_kind`, docs/android.md,
             // "Tablets"), this device's own: its one place is this device's card in Settings ▸
@@ -2031,6 +2035,21 @@ mod tests {
         }
         for view in ["notes", "mail", "account:a", "tasks", "porch", "parameters", "sites", "bitwarden", "money", "contacts", "agenda", "letters", "papers", "supplies", "bookmarks"] {
             assert!(for_view(view, &config, &tr, &[], None).iter().all(|s| !s.label.starts_with("set-") && !s.help.starts_with("set-")), "{view}: a sentence is missing");
+        }
+    }
+
+    /// The air beside the weather has its one place in Settings ▸ Look,
+    /// under Weather: on unless set off, as the file says.
+    #[test]
+    fn the_air_quality_switch_is_in_settings_look() {
+        let tr = Translator::new("en");
+        for (file, on) in [("", true), ("[weather]\nair_quality = false\n", false), ("[weather]\nair_quality = true\n", true)] {
+            let config: Config = toml::from_str(file).unwrap();
+            let rows = for_view("parameters", &config, &tr, &[], None);
+            let row = rows.iter().find(|s| s.key == "weather.air_quality").expect("in Settings");
+            assert_eq!((row.kind, row.section.as_str(), row.group.as_str(), &row.value), (Kind::Bool, "look", "Weather", &SettingValue::Bool(on)), "{file}");
+            assert_eq!(row.label, "Show the air quality, pollen and desert dust");
+            assert_eq!(page_of("weather.air_quality", &config, &tr), None, "Settings, no page's ⚙");
         }
     }
 

@@ -314,7 +314,7 @@ pub(super) const AGENT_EDITABLE: &[(&str, Takes, &str)] = &[
     ("presets.paired-task-follows.on", Takes::Bool, "Whether the tasks paired with an appointment and its journeys follow it by themselves when it moves (one of Sioul's rules, on the Rules page)."),
     ("presets.time-blocks-end-done.on", Takes::Bool, "Whether a task done frees its time blocks by itself: those to come taken out, the one under way ended (one of Sioul's rules, on the Rules page)."),
     ("presets.time-blocks-end-aside.on", Takes::Bool, "Whether a task set aside frees its time blocks by itself: those to come taken out, the one under way ended (one of Sioul's rules, on the Rules page)."),
-    ("weather.air_quality", Takes::Bool, "Whether the weather shows the air quality; on, the air's forecast is asked of Open-Meteo, which already has the weather's place for the weather."),
+    ("weather.air_quality", Takes::Bool, "Whether the weather shows the air quality, the pollens and desert dust; on, they are asked of Open-Meteo, which already has the weather's place for the weather."),
 ];
 
 /// The fields of each mail account an agent may read and change, as

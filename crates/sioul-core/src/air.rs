@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright © 2026 Aurélien Pierre
 
-//! The air at the weather's place, hour by hour, for someone who rides a
-//! bicycle: the European Air Quality Index (the European Environment
-//! Agency's, its bands revised on 10 December 2024 after the WHO's 2021
-//! guidelines), from Open-Meteo's Air Quality API (Copernicus Atmosphere
-//! Monitoring Service forecasts; no key; credited where shown). Its six bands
-//! in words (in French, the ATMO index's own: « bon » to « extrêmement
-//! mauvais »), and one calm line for the hours to come, whose advice is the
-//! health agencies' own: as usual while the air is good or fair; from
-//! moderate on, shorter and easier rides (Atmo France), as the EEA's messages
-//! ask from that band (docs/weather.md; docs/research.md, finding 98).
+//! The air at the weather's place, hour by hour: the European Air Quality
+//! Index (the European Environment Agency's, its bands revised on 10
+//! December 2024 after the WHO's 2021 guidelines), the pollens and the
+//! desert dust, from Open-Meteo's Air Quality API (Copernicus Atmosphere
+//! Monitoring Service forecasts; no key; credited where shown), in one
+//! request. Each band as a level beside each hour, and one line for effort
+//! outdoors, said only when something is high: the air from moderate on, a
+//! pollen from its "high" class on, desert dust from 45 µg/m³ on, each with
+//! when it starts. It names what is high, never what to do: people map it to
+//! themselves (docs/weather.md; docs/research.md, finding 98).
 
 use crate::i18n::Translator;
 use jiff::Timestamp;
@@ -19,11 +19,13 @@ use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
 /// The hourly values asked: the index, each pollutant's own index, and
-/// their concentrations (µg/m³).
-const HOURLY: &str = "european_aqi,european_aqi_pm2_5,european_aqi_pm10,european_aqi_nitrogen_dioxide,european_aqi_ozone,european_aqi_sulphur_dioxide,pm2_5,pm10,nitrogen_dioxide,ozone,sulphur_dioxide";
+/// their concentrations (µg/m³); the desert dust near the ground (µg/m³)
+/// and the six pollens (grains/m³; CAMS's European model alone, in season:
+/// none elsewhere).
+const HOURLY: &str = "european_aqi,european_aqi_pm2_5,european_aqi_pm10,european_aqi_nitrogen_dioxide,european_aqi_ozone,european_aqi_sulphur_dioxide,pm2_5,pm10,nitrogen_dioxide,ozone,sulphur_dioxide,dust,alder_pollen,birch_pollen,grass_pollen,mugwort_pollen,olive_pollen,ragweed_pollen";
 
 /// One hour of the air forecast.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct AirHour {
     /// Its start, Unix seconds.
     pub at: i64,
@@ -51,6 +53,22 @@ pub struct AirHour {
     pub index_ozone: Option<f32>,
     #[serde(default)]
     pub index_sulphur_dioxide: Option<f32>,
+    /// Saharan dust near the ground, µg/m³ (none in a forecast kept before it was asked for).
+    #[serde(default)]
+    pub dust: Option<f32>,
+    /// Each pollen, grains/m³: none outside CAMS's European model.
+    #[serde(default)]
+    pub alder_pollen: Option<f32>,
+    #[serde(default)]
+    pub birch_pollen: Option<f32>,
+    #[serde(default)]
+    pub grass_pollen: Option<f32>,
+    #[serde(default)]
+    pub mugwort_pollen: Option<f32>,
+    #[serde(default)]
+    pub olive_pollen: Option<f32>,
+    #[serde(default)]
+    pub ragweed_pollen: Option<f32>,
 }
 
 /// The air forecast kept: its hours from the one it was fetched in, and when.
@@ -70,23 +88,6 @@ pub enum Band {
     Poor,
     VeryPoor,
     ExtremelyPoor,
-}
-
-/// What the line says to do, from the health agencies' advice.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum Advice {
-    /// Good or fair: the EEA says "Enjoy your usual outdoor activities", Atmo
-    /// France to ride (« Faire une activité physique (marche, vélo…) en extérieur »).
-    AsUsual,
-    /// Moderate, poor, very poor: Atmo France, « privilégier des trajets courts
-    /// et moins intenses pour les déplacements en vélo » and « limiter les
-    /// activités physiques intenses »; the EEA, to consider reducing intense
-    /// activities outdoors (sensitive people from moderate, everyone from poor).
-    Easy,
-    /// Extremely poor: the EEA, "Reduce physical activities outdoors"; Atmo
-    /// France, that being active outdoors stays possible, shorter and easier.
-    Less,
 }
 
 impl Band {
@@ -119,30 +120,60 @@ impl Band {
         }
     }
 
-    /// From moderate on, the agencies' advice for exercise changes: the air is
-    /// said in the status line and on the phone's card then, never before.
+    /// From moderate on, the agencies' advice for exercise changes (the EEA:
+    /// sensitive people consider reducing intense activities outdoors): the
+    /// air is said in the status line and in the line for effort then, never before.
     pub fn matters(self) -> bool {
         self >= Band::Moderate
     }
-
-    pub fn advice(self) -> Advice {
-        match self {
-            Band::Good | Band::Fair => Advice::AsUsual,
-            Band::Moderate | Band::Poor | Band::VeryPoor => Advice::Easy,
-            Band::ExtremelyPoor => Advice::Less,
-        }
-    }
 }
 
-impl Advice {
+/// The six pollens Open-Meteo gives, from CAMS's European model, in season.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Pollen {
+    Alder,
+    Birch,
+    Grass,
+    Mugwort,
+    Olive,
+    Ragweed,
+}
+
+impl Pollen {
+    pub const ALL: [Pollen; 6] = [Pollen::Alder, Pollen::Birch, Pollen::Grass, Pollen::Mugwort, Pollen::Olive, Pollen::Ragweed];
+
+    /// "grass", as data and in the words' keys (`effort-pollen-grass`).
     pub fn id(self) -> &'static str {
         match self {
-            Advice::AsUsual => "as-usual",
-            Advice::Easy => "easy",
-            Advice::Less => "less",
+            Pollen::Alder => "alder",
+            Pollen::Birch => "birch",
+            Pollen::Grass => "grass",
+            Pollen::Mugwort => "mugwort",
+            Pollen::Olive => "olive",
+            Pollen::Ragweed => "ragweed",
+        }
+    }
+
+    /// Grains per m³ from which the load is high: MeteoSwiss's class "high"
+    /// (mean daily concentration; "Threshold values for pollen load classes
+    /// of allergenic pollen types"): alder and birch 70, grass 50, mugwort
+    /// 15, ragweed 11. Olive, which MeteoSwiss does not class: the Spanish
+    /// Aerobiology Network's "high", beyond 200 (Galán et al., 2007).
+    pub fn high(self) -> f32 {
+        match self {
+            Pollen::Alder | Pollen::Birch => 70.0,
+            Pollen::Grass => 50.0,
+            Pollen::Mugwort => 15.0,
+            Pollen::Ragweed => 11.0,
+            Pollen::Olive => 201.0,
         }
     }
 }
+
+/// Desert dust from which the line says it, µg/m³: the WHO's 24-hour level
+/// for PM10 (2021), where PM10 alone makes the index moderate.
+pub const DUST_HIGH: f32 = 45.0;
 
 /// The pollutants, as the index names them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -202,6 +233,18 @@ impl AirHour {
         })
         .map(|(p, _)| p)
     }
+
+    /// A pollen's grains per m³ this hour; none where the model does not say.
+    pub fn pollen(&self, p: Pollen) -> Option<f32> {
+        match p {
+            Pollen::Alder => self.alder_pollen,
+            Pollen::Birch => self.birch_pollen,
+            Pollen::Grass => self.grass_pollen,
+            Pollen::Mugwort => self.mugwort_pollen,
+            Pollen::Olive => self.olive_pollen,
+            Pollen::Ragweed => self.ragweed_pollen,
+        }
+    }
 }
 
 impl AirForecast {
@@ -260,6 +303,20 @@ struct Hourly {
     ozone: Vec<Option<f32>>,
     #[serde(default)]
     sulphur_dioxide: Vec<Option<f32>>,
+    #[serde(default)]
+    dust: Vec<Option<f32>>,
+    #[serde(default)]
+    alder_pollen: Vec<Option<f32>>,
+    #[serde(default)]
+    birch_pollen: Vec<Option<f32>>,
+    #[serde(default)]
+    grass_pollen: Vec<Option<f32>>,
+    #[serde(default)]
+    mugwort_pollen: Vec<Option<f32>>,
+    #[serde(default)]
+    olive_pollen: Vec<Option<f32>>,
+    #[serde(default)]
+    ragweed_pollen: Vec<Option<f32>>,
 }
 
 /// Reads Open-Meteo's answer: the hours that have an index, a number.
@@ -285,18 +342,25 @@ pub fn parse(json: &str, now: i64) -> Result<AirForecast, String> {
                 index_nitrogen_dioxide: at(&h.european_aqi_nitrogen_dioxide, i),
                 index_ozone: at(&h.european_aqi_ozone, i),
                 index_sulphur_dioxide: at(&h.european_aqi_sulphur_dioxide, i),
+                dust: at(&h.dust, i),
+                alder_pollen: at(&h.alder_pollen, i),
+                birch_pollen: at(&h.birch_pollen, i),
+                grass_pollen: at(&h.grass_pollen, i),
+                mugwort_pollen: at(&h.mugwort_pollen, i),
+                olive_pollen: at(&h.olive_pollen, i),
+                ragweed_pollen: at(&h.ragweed_pollen, i),
             })
         })
         .collect();
     Ok(AirForecast { fetched: now, hours })
 }
 
-/// A band in a word, beside an hour: "moderate", « dégradé ».
+/// A band in a word: "moderate", « dégradé ».
 pub fn word(band: Band, tr: &Translator) -> String {
     tr.text(&format!("air-word-{}", band.id()), None)
 }
 
-/// A band as the line names it: "Moderate air", « Air dégradé ».
+/// A band as a row's level icon and the status line name it: "Moderate air", « Air dégradé ».
 pub fn phrase(band: Band, tr: &Translator) -> String {
     tr.text(&format!("air-{}", band.id()), None)
 }
@@ -306,20 +370,125 @@ pub fn pollutant(p: Pollutant, tr: &Translator) -> String {
     tr.text(p.key(), None)
 }
 
+/// When a stretch of the forecast lies, as the line for effort says it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum When {
+    /// The hour under way: "now".
+    Now,
+    /// An hour, by its start (Unix seconds): "from 15:00".
+    From(i64),
+    /// A part of a day, by its id: "this-afternoon", "tomorrow-morning"
+    /// (`effort-when-<id>`: "this afternoon", « demain matin »).
+    Part(&'static str),
+}
+
+/// A stretch of the forecast the line looks at: a row of the weather (the
+/// hour under way, an hour, a part of a day) and the hours it holds.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Period {
+    pub when: When,
+    pub ats: Vec<i64>,
+}
+
+/// What the line for effort can say is high.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum High {
+    /// The air, from moderate on: its worst band.
+    Air(Band),
+    Dust,
+    Pollen(Pollen),
+}
+
+/// What is high over a period: the air from moderate on (its worst hour),
+/// desert dust from `DUST_HIGH` (its worst hour), each pollen whose mean over
+/// the period reaches its "high" class (the classes are daily means: an
+/// hour's mean is the hour). In that order.
+fn highs(air: &AirForecast, ats: &[i64]) -> Vec<High> {
+    let hours: Vec<&AirHour> = ats.iter().filter_map(|at| air.near(*at)).collect();
+    let mut out = Vec::new();
+    if let Some(worst) = air.worst(ats).map(AirHour::band).filter(|b| b.matters()) {
+        out.push(High::Air(worst));
+    }
+    if hours.iter().filter_map(|h| h.dust).any(|d| d >= DUST_HIGH) {
+        out.push(High::Dust);
+    }
+    for p in Pollen::ALL {
+        let known: Vec<f32> = hours.iter().filter_map(|h| h.pollen(p)).collect();
+        if !known.is_empty() && known.iter().sum::<f32>() / known.len() as f32 >= p.high() {
+            out.push(High::Pollen(p));
+        }
+    }
+    out
+}
+
+/// The line for effort outdoors over these periods, in their order: each
+/// thing high, said once, with the first period it is high in; "" when
+/// nothing is ("Outdoor effort: high grass pollen this afternoon."). Dust
+/// high from the same period as the air stands for it: it is what makes the
+/// air bad then.
+pub fn effort(air: &AirForecast, periods: &[Period], zone: &TimeZone, tr: &Translator) -> String {
+    let mut found: Vec<(High, When)> = Vec::new();
+    for period in periods {
+        for high in highs(air, &period.ats) {
+            let same = |h: &High| matches!((h, high), (High::Air(_), High::Air(_))) || *h == high;
+            if !found.iter().any(|(h, _)| same(h)) {
+                found.push((high, period.when));
+            }
+        }
+    }
+    let dust_at = found.iter().find(|(h, _)| *h == High::Dust).map(|(_, w)| *w);
+    found.retain(|(h, w)| !(matches!(h, High::Air(_)) && Some(*w) == dust_at));
+    if found.is_empty() {
+        return String::new();
+    }
+    let when = |w: When| match w {
+        When::Now => tr.text("effort-when-now", None),
+        When::From(at) => {
+            let mut args = crate::i18n::args();
+            args.set("time", Timestamp::from_second(at).map(|t| t.to_zoned(zone.clone()).strftime("%H:%M").to_string()).unwrap_or_default());
+            tr.text("effort-when-from", Some(&args))
+        }
+        When::Part(id) => tr.text(&format!("effort-when-{id}"), None),
+    };
+    let items: Vec<String> = found
+        .iter()
+        .map(|(high, w)| {
+            let mut args = crate::i18n::args();
+            args.set("when", when(*w));
+            match high {
+                High::Air(band) => {
+                    args.set("band", word(*band, tr));
+                    tr.text("effort-air", Some(&args))
+                }
+                High::Dust => tr.text("effort-dust", Some(&args)),
+                High::Pollen(p) => {
+                    args.set("pollen", tr.text(&format!("effort-pollen-{}", p.id()), None));
+                    tr.text("effort-pollen", Some(&args))
+                }
+            }
+        })
+        .collect();
+    let mut args = crate::i18n::args();
+    // A comma between them, in both languages.
+    args.set("items", items.join(", "));
+    tr.text("effort-line", Some(&args))
+}
+
 /// The air over the hours to come, as the window and the phone's card say it.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct AirLine {
-    /// The worst band of the hours looked at.
+    /// The worst band of the hours looked at (the hour under way and the next four).
     pub band: Band,
     /// Its index, rounded.
     pub index: u16,
-    pub advice: Advice,
     /// "Moderate air", for the status line.
     pub short: String,
-    /// "Moderate air until 13:00: ride easy, on short trips."
-    pub line: String,
-    /// From moderate on: said in the status line and on the phone's card.
+    /// From moderate on: said in the status line.
     pub matters: bool,
+    /// The line for effort outdoors over the rows shown: "Outdoor effort:
+    /// moderate air from 15:00, high grass pollen this afternoon."; "" when
+    /// nothing is high.
+    pub effort: String,
     /// "Mostly fine particles (PM2.5)."; "" when the answer did not say.
     pub mostly: String,
     /// The pollutant that sets the index at the worst hour, Open-Meteo's name.
@@ -329,32 +498,12 @@ pub struct AirLine {
 }
 
 /// The air over the hours `ats` (the hour under way first, then the next
-/// ones): the worst of them, and when it holds when it is not all along.
-/// While the air is good or fair, the line says it with no hour: riding as
-/// usual holds for all of them. From moderate on, it says until when, or
-/// from when, the hours that ask for an easy ride last. None when the
-/// forecast holds none of these hours.
-pub fn line(air: &AirForecast, ats: &[i64], zone: &TimeZone, tr: &Translator) -> Option<AirLine> {
-    let hours: Vec<Option<&AirHour>> = ats.iter().map(|at| air.near(*at)).collect();
+/// ones): the worst of them for the status line, and the line for effort
+/// over `periods` (the rows shown). None when the forecast holds none of
+/// these hours.
+pub fn line(air: &AirForecast, ats: &[i64], periods: &[Period], zone: &TimeZone, tr: &Translator) -> Option<AirLine> {
     let worst = air.worst(ats)?;
     let band = worst.band();
-    let advice = band.advice();
-    let local = |at: i64| Timestamp::from_second(at).map(|t| t.to_zoned(zone.clone()).strftime("%H:%M").to_string()).unwrap_or_default();
-    let mut args = crate::i18n::args();
-    args.set("band", phrase(band, tr));
-    args.set("advice", tr.text(&format!("air-advice-{}", advice.id()), None));
-    let marked: Vec<usize> = hours.iter().enumerate().filter(|(_, h)| h.is_some_and(|h| h.band().matters())).map(|(i, _)| i).collect();
-    let key = match (band.matters(), marked.first(), marked.last()) {
-        (true, Some(&first), Some(&last)) if first == 0 && last + 1 < ats.len() => {
-            args.set("time", local(ats[last + 1]));
-            "air-line-until"
-        }
-        (true, Some(&first), _) if first > 0 => {
-            args.set("time", local(ats[first]));
-            "air-line-from"
-        }
-        _ => "air-line",
-    };
     let main = worst.main();
     let mostly = main
         .map(|p| {
@@ -366,10 +515,9 @@ pub fn line(air: &AirForecast, ats: &[i64], zone: &TimeZone, tr: &Translator) ->
     Some(AirLine {
         band,
         index: worst.index.round().clamp(0.0, f32::from(u16::MAX)) as u16,
-        advice,
         short: phrase(band, tr),
-        line: tr.text(key, Some(&args)),
         matters: band.matters(),
+        effort: effort(air, periods, zone, tr),
         mostly,
         main: main.map(Pollutant::id),
         credit: credit(air, zone, tr),
@@ -399,7 +547,7 @@ mod tests {
     }
 
     fn hour(at: i64, index: f32) -> AirHour {
-        AirHour { at, index, pm2_5: None, pm10: None, nitrogen_dioxide: None, ozone: None, sulphur_dioxide: None, index_pm2_5: None, index_pm10: None, index_nitrogen_dioxide: None, index_ozone: None, index_sulphur_dioxide: None }
+        AirHour { at, index, ..AirHour::default() }
     }
 
     #[test]
@@ -442,7 +590,6 @@ mod tests {
         use Band::*;
         assert_eq!(bands, [Good, Good, Fair, Fair, Moderate, Moderate, Poor, Poor, VeryPoor, VeryPoor, ExtremelyPoor, ExtremelyPoor]);
         assert_eq!(Band::ALL.iter().filter(|b| b.matters()).count(), 4, "from moderate on");
-        assert_eq!(Band::ALL.map(Band::advice), [Advice::AsUsual, Advice::AsUsual, Advice::Easy, Advice::Easy, Advice::Easy, Advice::Less]);
         assert_eq!(serde_json::to_value(Band::VeryPoor).unwrap(), "very-poor");
     }
 
@@ -457,42 +604,115 @@ mod tests {
         assert!(air.worst(&[20 * 3600]).is_none());
     }
 
-    /// The words of each band and of each advice, in both languages, with
-    /// the hour from or until which the air asks for an easy ride.
+    /// The pollens and the dust, read where the answer has them; none where
+    /// it says null (outside CAMS's European model), none in an air
+    /// forecast kept before they were asked for.
     #[test]
-    fn the_line_in_words() {
+    fn pollens_and_dust_are_read() {
+        let json = r#"{"hourly":{"time":[0,3600],"european_aqi":[12,30],"dust":[0.0,52.5],"alder_pollen":[null,1.0],"birch_pollen":[null,80.0],"grass_pollen":[null,12.5],"mugwort_pollen":[null,0.0],"olive_pollen":[null,0.0],"ragweed_pollen":[null,3.0]}}"#;
+        let air = parse(json, 5).unwrap();
+        let (first, second) = (&air.hours[0], &air.hours[1]);
+        assert_eq!((first.dust, Pollen::ALL.map(|p| first.pollen(p))), (Some(0.0), [None; 6]));
+        assert_eq!((second.dust, Pollen::ALL.map(|p| second.pollen(p))), (Some(52.5), [Some(1.0), Some(80.0), Some(12.5), Some(0.0), Some(0.0), Some(3.0)]));
+        // An answer without them: none, and a forecast kept before them reads.
+        let older: AirForecast = serde_json::from_str(r#"{"fetched":5,"hours":[{"at":0,"index":12.0}]}"#).unwrap();
+        assert_eq!((older.hours[0].dust, older.hours[0].grass_pollen), (None, None));
+        // Asked in the same request as the index.
+        let asked = query(46.2, 6.15);
+        assert!(asked.contains(",dust,alder_pollen,birch_pollen,grass_pollen,mugwort_pollen,olive_pollen,ragweed_pollen&"), "{asked}");
+        assert_eq!(asked.matches("https://").count(), 1);
+        assert_eq!(Pollen::ALL.map(Pollen::high), [70.0, 70.0, 50.0, 15.0, 201.0, 11.0]);
+    }
+
+    /// The line for effort: nothing when nothing is high; what is high and
+    /// when, in both languages; the air from moderate on, each pollen from
+    /// its high class (a part of a day by its mean), dust standing for the air
+    /// it makes bad.
+    #[test]
+    fn the_line_for_effort() {
+        let zone = TimeZone::get("Europe/Paris").unwrap();
+        let start = at("2026-12-14T10:00[Europe/Paris]");
+        let en = Translator::new("en");
+        let fr = Translator::new("fr");
+        // Now, 11:00, 12:00, then this afternoon (13:00–17:00).
+        let periods = vec![
+            Period { when: When::Now, ats: vec![start] },
+            Period { when: When::From(start + 3600), ats: vec![start + 3600] },
+            Period { when: When::From(start + 7200), ats: vec![start + 7200] },
+            Period { when: When::Part("this-afternoon"), ats: (3..8).map(|i| start + i * 3600).collect() },
+        ];
+        let air = |each: &dyn Fn(usize, &mut AirHour)| AirForecast {
+            fetched: start,
+            hours: (0..8)
+                .map(|i| {
+                    let mut h = hour(start + i as i64 * 3600, 30.0);
+                    each(i, &mut h);
+                    h
+                })
+                .collect(),
+        };
+        // Fair air, a little pollen, a little dust: nothing said.
+        let calm = air(&|_, h| {
+            h.grass_pollen = Some(20.0);
+            h.dust = Some(10.0);
+        });
+        assert_eq!(effort(&calm, &periods, &zone, &en), "");
+        assert_eq!(effort(&calm, &periods, &zone, &fr), "");
+        // Grass pollen high in the afternoon's mean (one hour at 90, four at 40: mean 50).
+        let grass = air(&|i, h| h.grass_pollen = Some(if i == 4 { 90.0 } else if i >= 3 { 40.0 } else { 5.0 }));
+        assert_eq!(effort(&grass, &periods, &zone, &en), "Outdoor effort: high grass pollen this afternoon.");
+        assert_eq!(effort(&grass, &periods, &zone, &fr), "Effort dehors\u{202f}: pollens de graminées élevés cet après-midi.");
+        // Birch high now, moderate air from 11:00: each with when it starts, in the order they start.
+        let both = air(&|i, h| {
+            h.index = if i >= 1 { 45.0 } else { 30.0 };
+            h.birch_pollen = Some(75.0);
+        });
+        assert_eq!(effort(&both, &periods, &zone, &en), "Outdoor effort: high birch pollen now, moderate air from 11:00.");
+        assert_eq!(effort(&both, &periods, &zone, &fr), "Effort dehors\u{202f}: pollens de bouleau élevés maintenant, air dégradé dès 11:00.");
+        // The worst band of the first period that matters.
+        let poor = air(&|i, h| h.index = if i == 0 { 65.0 } else { 45.0 });
+        assert_eq!(effort(&poor, &periods, &zone, &en), "Outdoor effort: poor air now.");
+        // Desert dust from 12:00 makes the air moderate then: said as dust alone.
+        let dust = air(&|i, h| {
+            h.dust = Some(if i >= 2 { 60.0 } else { 0.0 });
+            h.index = if i >= 2 { 45.0 } else { 30.0 };
+        });
+        assert_eq!(effort(&dust, &periods, &zone, &en), "Outdoor effort: high desert dust from 12:00.");
+        assert_eq!(effort(&dust, &periods, &zone, &fr), "Effort dehors\u{202f}: poussières du désert élevées dès 12:00.");
+        // Every pollen's words, and every part of a day's.
+        for p in Pollen::ALL {
+            let high = air(&|_, h| *h = AirHour { at: h.at, index: 30.0, alder_pollen: Some(300.0), birch_pollen: Some(300.0), grass_pollen: Some(300.0), mugwort_pollen: Some(300.0), olive_pollen: Some(300.0), ragweed_pollen: Some(300.0), ..AirHour::default() });
+            for tr in [&en, &fr] {
+                let said = effort(&high, &periods[..1], &zone, tr);
+                assert!(said.contains(&tr.text(&format!("effort-pollen-{}", p.id()), None)), "{said}");
+            }
+        }
+        for id in ["this-morning", "this-afternoon", "this-evening", "tonight", "tomorrow-morning", "tomorrow-afternoon", "tomorrow-evening", "tomorrow-night"] {
+            let part = [Period { when: When::Part(id), ats: vec![start] }];
+            let said = effort(&poor, &part, &zone, &fr);
+            assert!(said.starts_with("Effort dehors") && !said.contains("effort-when"), "{said}");
+        }
+    }
+
+    /// The status line's band over the next hours, and the line for effort over the rows.
+    #[test]
+    fn the_band_and_the_line_together() {
         let zone = TimeZone::get("Europe/Paris").unwrap();
         let start = at("2026-12-14T10:00[Europe/Paris]");
         let ats: Vec<i64> = (0..5).map(|i| start + i * 3600).collect();
         let air = |indices: [f32; 5]| AirForecast { fetched: start, hours: ats.iter().zip(indices).map(|(at, i)| hour(*at, i)).collect() };
+        let periods: Vec<Period> = ats.iter().map(|at| Period { when: When::From(*at), ats: vec![*at] }).collect();
         let en = Translator::new("en");
-        let fr = Translator::new("fr");
-        let said = |indices: [f32; 5], tr: &Translator| line(&air(indices), &ats, &zone, tr).unwrap();
-        // Good, then fair: as usual, with no hour; not said in the status line.
-        let calm = said([10.0, 12.0, 25.0, 30.0, 18.0], &en);
-        assert_eq!((calm.band, calm.matters, calm.line.as_str(), calm.short.as_str()), (Band::Fair, false, "Fair air: ride as usual.", "Fair air"));
-        assert_eq!(said([10.0, 12.0, 25.0, 30.0, 18.0], &fr).line, "Air moyen\u{202f}: roulez comme d’habitude.");
-        assert_eq!(said([5.0; 5], &fr).line, "Air bon\u{202f}: roulez comme d’habitude.");
-        // Moderate all along.
-        let all = said([45.0, 50.0, 41.0, 55.0, 60.0], &en);
-        assert_eq!((all.band, all.matters, all.index, all.line.as_str()), (Band::Moderate, true, 60, "Moderate air: ride easy, on short trips."));
-        assert_eq!(said([45.0, 50.0, 41.0, 55.0, 60.0], &fr).line, "Air dégradé\u{202f}: roulez tranquille, sur des trajets courts.");
-        // Moderate now, fair from 12:00.
-        assert_eq!(said([45.0, 42.0, 30.0, 25.0, 20.0], &en).line, "Moderate air until 12:00: ride easy, on short trips.");
-        assert_eq!(said([45.0, 42.0, 30.0, 25.0, 20.0], &fr).line, "Air dégradé jusqu’à 12:00\u{202f}: roulez tranquille, sur des trajets courts.");
-        // Fair now, poor from 13:00.
-        assert_eq!(said([30.0, 35.0, 38.0, 65.0, 70.0], &en).line, "Poor air from 13:00: ride easy, on short trips.");
-        assert_eq!(said([30.0, 35.0, 38.0, 65.0, 70.0], &fr).line, "Air mauvais à partir de 13:00\u{202f}: roulez tranquille, sur des trajets courts.");
-        // Very poor, extremely poor: the words of each.
-        assert_eq!(said([90.0; 5], &fr).short, "Air très mauvais");
-        let worst = said([120.0; 5], &en);
-        assert_eq!((worst.advice, worst.line.as_str()), (Advice::Less, "Extremely poor air: ride less, short and easy."));
-        assert_eq!(said([120.0; 5], &fr).line, "Air extrêmement mauvais\u{202f}: roulez moins, court et tranquille.");
-        // Each band's word beside an hour, in both languages.
+        let calm = line(&air([10.0, 12.0, 25.0, 30.0, 18.0]), &ats, &periods, &zone, &en).unwrap();
+        assert_eq!((calm.band, calm.matters, calm.short.as_str(), calm.effort.as_str()), (Band::Fair, false, "Fair air", ""));
+        let bad = line(&air([45.0, 50.0, 41.0, 55.0, 60.0]), &ats, &periods, &zone, &en).unwrap();
+        assert_eq!((bad.band, bad.matters, bad.index, bad.effort.as_str()), (Band::Moderate, true, 60, "Outdoor effort: moderate air from 10:00."));
+        assert_eq!(line(&air([90.0; 5]), &ats, &periods, &zone, &Translator::new("fr")).unwrap().short, "Air très mauvais");
+        // Each band's word and phrase, in both languages.
         assert_eq!(Band::ALL.map(|b| word(b, &en)), ["good", "fair", "moderate", "poor", "very poor", "extremely poor"]);
-        assert_eq!(Band::ALL.map(|b| word(b, &fr)), ["bon", "moyen", "dégradé", "mauvais", "très mauvais", "extrêmement mauvais"]);
+        assert_eq!(Band::ALL.map(|b| phrase(b, &Translator::new("fr"))), ["Air bon", "Air moyen", "Air dégradé", "Air mauvais", "Air très mauvais", "Air extrêmement mauvais"]);
         // No hour of the forecast among those looked at: nothing said.
-        assert!(line(&air([10.0; 5]), &[start + 30 * 3600], &zone, &en).is_none());
+        assert!(line(&air([10.0; 5]), &[start + 30 * 3600], &[], &zone, &en).is_none());
     }
 
     #[test]
@@ -501,14 +721,14 @@ mod tests {
         let air = parse(SAVED, at("2026-12-14T10:24[Europe/Paris]")).unwrap();
         let hours = |day: u8, from: u8| -> Vec<i64> { (from..from + 5).map(|h| at(&format!("2026-12-{day}T{h:02}:00[Europe/Paris]"))).collect() };
         // Monday from 10:00: nitrogen dioxide makes it moderate (41) at 10:00 alone.
-        let morning = line(&air, &hours(14, 10), &zone, &Translator::new("en")).unwrap();
+        let morning = line(&air, &hours(14, 10), &[Period { when: When::Now, ats: hours(14, 10) }], &zone, &Translator::new("en")).unwrap();
         assert_eq!((morning.band, morning.index, morning.main), (Band::Moderate, 41, Some("nitrogen_dioxide")));
-        assert_eq!(morning.line, "Moderate air until 11:00: ride easy, on short trips.");
+        assert_eq!(morning.effort, "Outdoor effort: moderate air now.");
         assert_eq!(morning.mostly, "Mostly nitrogen dioxide (NO₂).");
         // Wednesday from midnight: fine particles set the index (47).
-        let said = line(&air, &hours(16, 0), &zone, &Translator::new("en")).unwrap();
+        let said = line(&air, &hours(16, 0), &[], &zone, &Translator::new("en")).unwrap();
         assert_eq!((said.index, said.main, said.mostly.as_str()), (47, Some("pm2_5"), "Mostly fine particles (PM2.5)."));
-        assert_eq!(line(&air, &hours(16, 0), &zone, &Translator::new("fr")).unwrap().mostly, "Surtout les particules fines (PM2,5).");
+        assert_eq!(line(&air, &hours(16, 0), &[], &zone, &Translator::new("fr")).unwrap().mostly, "Surtout les particules fines (PM2,5).");
         assert_eq!(said.credit, "Air quality by Open-Meteo.com, generated using Copernicus Atmosphere Monitoring Service information 2026");
         assert!(credit(&air, &zone, &Translator::new("fr")).contains("Copernicus") && credit(&air, &zone, &Translator::new("fr")).ends_with("2026"));
         assert_eq!(cache_in(Path::new("/state")), Path::new("/state/air.json"));
