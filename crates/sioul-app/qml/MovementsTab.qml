@@ -3,15 +3,15 @@
 
 // The Budgets page's Movements tab (docs/accounting.md, "Movements tab";
 // the money ledger's design §4): every movement, newest first, the days as
-// the list's sections, in pages of 60 (one ListView, as Mail's). The search
-// on top; the filters folded away under "Filters…", those in use said as
-// words under the search, each with its ×; the hour's areas as the page's
-// filter says, a typed search reaching every area. No running total, no
-// count, no red: a sum only when the filters ask a question that has one.
+// the list's sections, in pages of 60 (one ListView, as Mail's). The views'
+// one head (ViewHead.qml): Chercher, Domaine, Comptes and « Plus de critères… »
+// (the page's own sheet), each filter saying its own value; a typed search
+// reaches every area. No running total, no count, no red: a sum only when
+// the filters ask a question that has one.
 // A row opens on a tap, in a pane of its own with Back: every field, where
 // each fee was read, what told of it (each opens), what it is tied to. Its
 // menu (⋮, a long press, a right click) runs the acts, each with Undo.
-// New movement sits at the top; For the declaration shows the books of a
+// « Nouveau » makes a movement; ⋮ ▸ For the declaration shows the books of a
 // declaration's period (sioul_core::books): what to declare and by when, the
 // VAT summary, the thresholds, and the receipts book, saved as CSV and PDF;
 // each declaration and each DES whose period is over has its "Declared"
@@ -41,6 +41,9 @@ Item {
     property var declaration: null
     property string problem: ""
     readonly property bool compact: tab.window.compact === true
+
+    // The rare criteria set (« Plus de critères (n) »): budget, way, days, amount, what told of it.
+    readonly property int moreSet: (tab.shown.chips || []).filter(c => c.id !== "account").length
 
     // The declaration view closed by its Back: the page gives back the tab it came from.
     signal declarationClosed
@@ -204,7 +207,7 @@ Item {
         id: typing
 
         interval: 300
-        onTriggered: tab.ask({ text: search.text })
+        onTriggered: tab.ask({ text: head.searchText })
     }
 
     // The list, its search and its filters.
@@ -213,78 +216,75 @@ Item {
         anchors.fill: parent
         spacing: 6
 
-        RowLayout {
+        // The views' one head (ViewHead.qml), under the Budgets page's tabs: Chercher, Domaine,
+        // Comptes, « Plus de critères… » (budget, way, days, amount, what told of it: the
+        // page's own sheet), then ⋮ (« Pour la déclaration »). No « new » button (« Nouveau »
+        // makes a movement); the filters' chips are gone: each filter says its own value.
+        ViewHead {
+            id: head
+
+            objectName: "movementsHead"
             Layout.fillWidth: true
-            spacing: 8
-
-            TextField {
-                id: search
-
-                objectName: "movementsSearch"
-                Layout.fillWidth: true
-                Layout.preferredWidth: 120
-                placeholderText: tab.sioul.text("movements-search")
-                onTextEdited: typing.restart()
-                onAccepted: {
-                    typing.stop()
-                    tab.ask({ text: search.text })
-                }
+            sioul: tab.sioul
+            theme: tab.theme
+            filtersSet: (tab.asked.account !== "" ? 1 : 0) + tab.moreSet + (areaDrop.visible && areaDrop.isSet ? 1 : 0)
+            onSearched: typing.restart()
+            onNewAsked: tab.window.showNewMenu(head.toolsLine)
+            onShowAll: {
+                head.searchText = ""
+                tab.asked = { text: "", from: "", to: "", account: "", budget: "", way: "", at_least: null, at_most: null, told_by: [] }
+                tab.sioul.tickBudgetAreas("work+admin+leisure")
+                tab.read(0)
             }
-            Button {
-                objectName: "movementsFilters"
-                // As wide as what it shows: the style's buttons are 100 pixels at least.
-                implicitWidth: implicitContentWidth + leftPadding + rightPadding
-                // In words on a phone too: an icon alone was named on hover only.
-                text: tab.sioul.text("movements-filters")
-                icon.name: "view-filter"
-                icon.color: tab.theme.text
-                Accessible.name: tab.sioul.text("movements-filters")
-                onClicked: filters.now().edit()
-            }
-        }
-        // The filters in use, as words, each with its ×; the hour's areas; the declaration.
-        Flow {
-            Layout.fillWidth: true
-            spacing: 6
+            moreActions: tab.shown.declares.length > 0 ? [declarationAct] : []
 
-            AreaFilter {
+            // What shows: every area until you tick others, at any hour (docs/areas.md); a
+            // typed search reaches every area, so the filter steps aside while words are typed.
+            AreaDrop {
+                id: areaDrop
+
                 objectName: "movementsAreas"
-                visible: tab.shown.filter !== null && search.text.trim() === ""
+                view: "budgets"
+                visible: tab.shown.filter !== null && head.searchText.trim() === ""
                 sioul: tab.sioul
                 theme: tab.theme
                 shown: tab.shown.filter
-                help: tab.sioul.text("movements-areas-help")
                 onTicked: areas => {
                     tab.sioul.tickBudgetAreas(areas)
                     tab.read(0)
                 }
-                onAsHours: {
+                onHoursKept: {
                     tab.sioul.budgetAreasAsHours()
                     tab.read(0)
                 }
             }
-            Repeater {
-                model: tab.shown.chips
-
-                delegate: Button {
-                    required property var modelData
-
-                    objectName: "movementsChip"
-                    flat: true
-                    text: tab.theme.plain(modelData.words) + "  ×"
-                    Accessible.name: tab.sioul.textWith("movements-chip-forget", "filter", modelData.words)
-                    onClicked: tab.forget(modelData.id)
-                }
+            FilterDrop {
+                objectName: "movementsAccounts"
+                visible: tab.shown.accounts.length > 1
+                sioul: tab.sioul
+                theme: tab.theme
+                kind: "accounts"
+                name: tab.sioul.text("view-filter-accounts")
+                multi: false
+                options: [{ id: "", text: tab.sioul.text("view-filter-all") }].concat(tab.shown.accounts.map(a => ({ id: a.id, text: a.title })))
+                chosen: [tab.asked.account || ""]
+                usual: [""]
+                onPicked: ids => tab.ask({ account: ids[0] })
             }
-            Button {
-                objectName: "movementsDeclaration"
-                visible: tab.shown.declares.length > 0
-                flat: true
-                text: tab.sioul.text("receipts-for-declaration")
-                icon.name: "taxes-finances"
-                icon.color: tab.theme.text
-                onClicked: tab.showDeclaration(tab.shown.declares[0].id, "")
+            MoreCriteria {
+                objectName: "movementsFilters"
+                sioul: tab.sioul
+                theme: tab.theme
+                setCount: tab.moreSet
+                onWanted: filters.now().edit()
             }
+        }
+        Action {
+            id: declarationAct
+
+            objectName: "movementsDeclaration"
+            text: tab.sioul.text("receipts-for-declaration")
+            onTriggered: tab.showDeclaration(tab.shown.declares[0].id, "")
         }
         // A sum, only when the filters ask a question that has one.
         Label {

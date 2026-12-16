@@ -6,6 +6,8 @@
 // before the sort, the filters' icon before its words, its count once some
 // are set, in the selected look. It opens a small list holding the page's
 // own fields (its default children), which stays open while they change.
+// Without fields of its own, a press asks the page (`wanted`): the page's own
+// sheet of criteria opens (Budgets ▸ Mouvements).
 //
 //     MoreCriteria {
 //         sioul: page.sioul
@@ -32,6 +34,9 @@ Item {
     property int setCount: 0
     // The page's fields, one under the other.
     default property alias content: lines.data
+
+    // A press, when it holds no fields: the page opens its own sheet.
+    signal wanted
 
     readonly property bool isSet: more.setCount > 0
     readonly property alias unfolded: list.opened
@@ -65,7 +70,9 @@ Item {
         text: more.said
         Accessible.name: more.said
         onClicked: {
-            if (list.opened)
+            if (lines.children.length === 0)
+                more.wanted()
+            else if (list.opened)
                 list.close()
             else if (Date.now() - list.closedAt > 300)
                 more.unfold()
