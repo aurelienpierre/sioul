@@ -1779,8 +1779,9 @@ fn protection_line(p: &crate::pgp::PgpView, tr: &Translator) -> ProtectionView {
     for signature in &p.signatures {
         let mut args = i18n::args();
         if signature.good {
+            // By a key that does not speak for the sender: it proves its signer, not who sent it.
             args.set("signer", signature.signer.clone());
-            parts.push(tr.text("pgp-signed-by", Some(&args)));
+            parts.push(tr.text(if signature.author { "pgp-signed-by" } else { "pgp-signed-other" }, Some(&args)));
         } else if signature.problem == "unknown key" {
             parts.push(tr.text("pgp-signed-unknown", None));
         } else if signature.problem == "revoked key" {
@@ -3029,7 +3030,7 @@ kind = "admin"
     fn a_signature_says_what_was_wrong() {
         let tr = Translator::new("en");
         let line = |problem: &str| {
-            let checked = crate::pgp::Checked { good: false, signer: String::new(), fingerprint: String::new(), problem: problem.into() };
+            let checked = crate::pgp::Checked { good: false, signer: String::new(), fingerprint: String::new(), problem: problem.into(), author: false };
             protection_line(&crate::pgp::PgpView { signatures: vec![checked], ..Default::default() }, &tr)
         };
         for (problem, said) in [("revoked key", "pgp-signed-revoked"), ("key not valid then", "pgp-signed-not-valid"), ("bad signature", "pgp-signature-bad")] {

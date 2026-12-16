@@ -502,6 +502,20 @@ impl Keys {
         names(cert, address) && self.usable(cert)
     }
 
+    /// Whether the certificate `fingerprint` (as [`Checked`] names it) speaks
+    /// for `address`, the sender a message shows: for one of your addresses,
+    /// a security key of yours serving it, or a key of yours naming it
+    /// ([`Keys::serves`]); for anyone else's, a key kept for that address
+    /// (bound to it and usable). Never a certificate's user IDs alone: a key
+    /// may name any address.
+    pub fn speaks_for(&self, fingerprint: &str, address: &str) -> bool {
+        let same = |c: &Cert| c.fingerprint().to_hex().eq_ignore_ascii_case(fingerprint);
+        if self.is_own_address(address) {
+            return self.all_cards().any(|card| card.serves(address) && card.cert.eq_ignore_ascii_case(fingerprint)) || self.own.iter().any(|c| same(c) && self.serves(c, address));
+        }
+        self.others.iter().any(|c| same(c) && self.serves(c, address))
+    }
+
     /// Whether `fingerprint` is one of your certificates: kept with yours,
     /// or your security keys' (`cards.toml`).
     pub fn is_yours(&self, fingerprint: &Fingerprint) -> bool {
@@ -1317,6 +1331,11 @@ pub struct Checked {
     pub fingerprint: String,
     /// Why it is not good: "unknown key", "bad signature", "revoked key"…
     pub problem: String,
+    /// Good, by a key that speaks for the address in From ([`Keys::speaks_for`]):
+    /// the author signed it. A good signature by any other key proves its
+    /// signer only, never the sender: anyone can sign what claims to be from
+    /// someone else (set by [`open`]; false where no From is at hand).
+    pub author: bool,
 }
 
 /// What opening a message found.
@@ -1424,12 +1443,13 @@ impl VerificationHelper for Helper<'_> {
                     // says this one "could be". Any other revocation it judged
                     // already, at the signature's time (a key superseded since
                     // still made good signatures before).
-                    Ok(good) if matches!(good.ka.cert().revocation_status(&policy(), None), openpgp::types::RevocationStatus::CouldBe(_)) && !self.keys.usable(good.ka.cert()) => Checked { good: false, signer: String::new(), fingerprint: good.ka.cert().fingerprint().to_hex(), problem: "revoked key".into() },
+                    Ok(good) if matches!(good.ka.cert().revocation_status(&policy(), None), openpgp::types::RevocationStatus::CouldBe(_)) && !self.keys.usable(good.ka.cert()) => Checked { good: false, signer: String::new(), fingerprint: good.ka.cert().fingerprint().to_hex(), problem: "revoked key".into(), author: false },
                     Ok(good) => Checked {
                         good: true,
                         signer: good.ka.cert().userids().next().map(|u| String::from_utf8_lossy(u.userid().value()).to_string()).unwrap_or_default(),
                         fingerprint: good.ka.cert().fingerprint().to_hex(),
                         problem: String::new(),
+                        author: false,
                     },
                     Err(error) => {
                         use openpgp::parse::stream::VerificationError as E;
@@ -1458,7 +1478,7 @@ impl VerificationHelper for Helper<'_> {
                             E::UnboundKey { .. } => (String::new(), "unbound key"),
                             _ => (String::new(), "unknown"),
                         };
-                        Checked { good: false, signer: String::new(), fingerprint, problem: problem.to_string() }
+                        Checked { good: false, signer: String::new(), fingerprint, problem: problem.to_string(), author: false }
                     }
                 });
             }
@@ -1717,7 +1737,25 @@ fn outer_headers(raw: &[u8], body_offset: usize) -> Vec<u8> {
 /// None when nothing is protected. A message encrypted to your security key
 /// opens only when `unlock` carries it, or from a session key kept; otherwise
 /// its view names the key it waits for.
+///
+/// Each good signature says whether its key speaks for the address in From
+/// ([`Checked::author`], [`Keys::speaks_for`]): a message whose From carries
+/// several addresses has no author to confirm.
 pub fn open(raw: &[u8], keys: &Keys, unlock: &Unlock) -> Option<(Option<Vec<u8>>, PgpView)> {
+    let (opened, mut view) = open_layers(raw, keys, unlock)?;
+    let from = mail_parser::MessageParser::default().parse_headers(raw).and_then(|headers| {
+        let mut addresses = headers.from()?.iter();
+        let first = addresses.next()?.address()?.trim().to_string();
+        addresses.next().is_none().then_some(first)
+    });
+    for signature in &mut view.signatures {
+        signature.author = signature.good && from.as_deref().is_some_and(|from| keys.speaks_for(&signature.fingerprint, from));
+    }
+    Some((opened, view))
+}
+
+/// `open`, each signature's author left unsaid.
+fn open_layers(raw: &[u8], keys: &Keys, unlock: &Unlock) -> Option<(Option<Vec<u8>>, PgpView)> {
     let message = mail_parser::MessageParser::default().parse(raw)?;
     let root = message.parts.first()?;
     let (kind, protocol) = kind_of(root);
@@ -1731,7 +1769,7 @@ pub fn open(raw: &[u8], keys: &Keys, unlock: &Unlock) -> Option<(Option<Vec<u8>>
                 virtual_message.extend(canonical(&opened.data));
                 let mut signatures = opened.signatures;
                 // Signed, then encrypted as a multipart/signed (RFC 3156 §6.1): checked too.
-                if let Some((_, inner)) = open(&virtual_message, keys, unlock) {
+                if let Some((_, inner)) = open_layers(&virtual_message, keys, unlock) {
                     signatures.extend(inner.signatures);
                 }
                 (Some(virtual_message), PgpView { encrypted: true, opened: true, signatures, security_key: None, key_elsewhere: false })

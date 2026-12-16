@@ -1660,6 +1660,7 @@ contacts-no-book = No address book yet: add your contacts and calendars in Accou
 pgp-encrypted = Encrypted
 pgp-not-opened = Encrypted, and no key of yours opens it
 pgp-signed-by = Signed by { $signer }
+pgp-signed-other = Signed with another key than the sender's ({ $signer })
 pgp-signed-unknown = Signed with a key Sioul does not know
 pgp-signed-revoked = Signed with a key that was revoked
 pgp-signed-not-valid = Signed with a key that was not valid on that date

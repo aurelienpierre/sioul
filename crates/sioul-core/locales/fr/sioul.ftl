@@ -1685,6 +1685,7 @@ contacts-no-book = Pas encore de carnet d’adresses : ajoutez vos contacts et
 pgp-encrypted = Chiffré
 pgp-not-opened = Chiffré, et aucune de vos clés ne l’ouvre
 pgp-signed-by = Signé par { $signer }
+pgp-signed-other = Signé avec une autre clé que celle de l’expéditeur ({ $signer })
 pgp-signed-unknown = Signé avec une clé que Sioul ne connaît pas
 pgp-signed-revoked = Signé avec une clé révoquée
 pgp-signed-not-valid = Signé avec une clé qui n’était pas valide à cette date

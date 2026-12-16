@@ -672,8 +672,8 @@ msgstr "**Répondre à un courriel chiffré** le garde chiffré : Sioul coche 
 
 #. paragraph
 #: docs/guide/mail.md:215
-msgid "An encrypted message is decrypted when you open it; a signature is checked and said under the sender: \"Encrypted · Signed by …\"; \"Signed with a key that was revoked\" or \"Signed with a key that was not valid on that date\" when the key no longer held or had expired; \"The signature does not match the text\" when the text was changed. All in warm colours, never red."
-msgstr "Un courriel chiffré est déchiffré quand vous l’ouvrez ; une signature est vérifiée et dite sous l’expéditeur : « Chiffré · Signé par … » ; « Signé avec une clé révoquée » ou « Signé avec une clé qui n’était pas valide à cette date » quand la clé ne tenait plus ou avait expiré ; « La signature ne correspond pas au texte » quand le texte a été changé. Le tout en couleurs chaudes, jamais en rouge."
+msgid "An encrypted message is decrypted when you open it; a signature is checked and said under the sender: \"Encrypted · Signed by …\" when the key is the sender's; \"Signed with another key than the sender's\" when it belongs to someone else, which proves who signed, not who sent it; \"Signed with a key that was revoked\" or \"Signed with a key that was not valid on that date\" when the key no longer held or had expired; \"The signature does not match the text\" when the text was changed. All in warm colours, never red."
+msgstr "Un courriel chiffré est déchiffré quand vous l’ouvrez ; une signature est vérifiée et dite sous l’expéditeur : « Chiffré · Signé par … » quand la clé est celle de l’expéditeur ; « Signé avec une autre clé que celle de l’expéditeur » quand elle appartient à quelqu’un d’autre, ce qui prouve qui a signé, pas qui l’a envoyé ; « Signé avec une clé révoquée » ou « Signé avec une clé qui n’était pas valide à cette date » quand la clé ne tenait plus ou avait expiré ; « La signature ne correspond pas au texte » quand le texte a été changé. Le tout en couleurs chaudes, jamais en rouge."
 
 #. paragraph
 #: docs/guide/mail.md:217
