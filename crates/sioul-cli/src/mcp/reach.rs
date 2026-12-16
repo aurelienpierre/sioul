@@ -48,6 +48,8 @@ pub const GATES: &[(&str, Gate)] = &[
     ("get_event", Gate::Type(&["agenda"])),
     ("search_contacts", Gate::Type(&["contacts"])),
     ("get_contact", Gate::Type(&["contacts"])),
+    // A public service's hours, read from the device's book of the State's directory, written nowhere.
+    ("look_up_hours", Gate::Type(&["contacts"])),
     ("budgets", Gate::Type(&["money"])),
     ("movements", Gate::Type(&["money"])),
     ("get_movement", Gate::Type(&["money"])),
@@ -76,6 +78,7 @@ pub const GATES: &[(&str, Gate)] = &[
     ("get_supply", Gate::Type(&["supplies"])),
     ("time", Gate::Type(&["time"])),
     ("invoices", Gate::Type(&["invoices"])),
+    ("external_invoices", Gate::Type(&["invoices"])),
     ("books", Gate::Type(&["invoices"])),
     ("get_invoice", Gate::Type(&["invoices"])),
     ("money_records", Gate::Type(&["money"])),
@@ -86,6 +89,8 @@ pub const GATES: &[(&str, Gate)] = &[
     ("weather", Gate::Type(&["settings"])),
     ("docs", Gate::Any),
     ("check_address", Gate::Any),
+    // A PDF form in the notes folder, papers or letters: each file asked of the consent, as `link` asks each end.
+    ("pdf_form", Gate::Any),
     ("edit_config", Gate::Type(&["settings"])),
     ("hours", Gate::Type(&["settings"])),
     ("meal_now", Gate::Type(&["settings"])),
@@ -145,6 +150,7 @@ pub const GATES: &[(&str, Gate)] = &[
     ("update_client", Gate::Type(&["clients"])),
     ("add_client", Gate::Type(&["clients"])),
     ("client_template", Gate::Type(&["clients"])),
+    ("update_external_invoice", Gate::Type(&["invoices"])),
     ("set_project_state", Gate::Type(&["projects"])),
     ("add_time", Gate::Type(&["time"])),
     ("update_time", Gate::Type(&["time"])),
@@ -161,6 +167,9 @@ pub const GATES: &[(&str, Gate)] = &[
     ("update_profile", Gate::Type(&["people"])),
     ("add_contact", Gate::Type(&["contacts"])),
     ("update_contact", Gate::Type(&["contacts"])),
+    ("fill_pdf_form", Gate::Any),
+    // The brands a forged message may borrow (Settings ▸ Words).
+    ("brands", Gate::Type(&["settings"])),
     ("bookmarks", Gate::Type(&["bookmarks"])),
     ("read_bookmark", Gate::Type(&["bookmarks"])),
     ("search_bookmarks", Gate::Type(&["bookmarks"])),
@@ -191,7 +200,7 @@ pub fn gate(tool: &str) -> Option<Gate> {
 }
 
 /// The tools that write and also read, by their `action`: the actions that only read.
-const READING: &[(&str, &[&str])] = &[("edit_config", &["list", "read"]), ("hours", &["list"]), ("agenda_settings", &["list"]), ("devices", &["list"]), ("client_template", &["list"])];
+const READING: &[(&str, &[&str])] = &[("edit_config", &["list", "read"]), ("brands", &["list"]), ("hours", &["list"]), ("agenda_settings", &["list"]), ("devices", &["list"]), ("client_template", &["list"])];
 
 /// A tool marked as writing that changes nothing the person keeps: a rule's
 /// preview, which only reads what the rule would do.
