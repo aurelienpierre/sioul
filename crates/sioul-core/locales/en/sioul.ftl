@@ -6418,8 +6418,6 @@ bank-attention = { $count ->
 letters = Paper letters
 letters-no-ocr = Scans wait in the letters folder, unread: no program here reads them. To read them: { $hint }
 # The place of paper letters on a computer's Porch, before any scan (LettersSection.qml, docs/porch.md, "Paper letters").
-letters-place = Scans of your paper post, as PDF or pictures, go in { $folder }: Sioul reads each one and shows it here.
-letters-place-unset = Scans of your paper post go in a folder you choose: Sioul reads each one and shows it here.
 letters-reader-missing = No program on this computer reads scans yet. To read them: { $hint }
 letters-open-folder = Open the folder
 letters-choose-folder = Choose the folder…
@@ -14017,13 +14015,9 @@ refused-not-here = This way out does not apply to this item.
 refused-late = It reached its server meanwhile, so it stays as it is now.
 
 ## Written letters (letter/): one remark per line, none blocking.
-letters-add-letter = Add a letter…
-letters-add-which = Add a letter
 letters-add-received = A letter I received
-letters-add-received-about = Add its scan or its photo; Sioul reads it.
 letters-add-received-phone = A phone does not read scans: add it on a computer.
 letters-add-write = A letter to write
-letters-add-write-about = A new letter, laid out for its envelope.
 letters-reply = Reply by letter
 letters-edit = Open the letter
 letter-editor-title = Letter to { $to }

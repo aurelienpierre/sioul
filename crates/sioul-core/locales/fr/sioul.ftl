@@ -6449,8 +6449,6 @@ bank-attention = { $count ->
 letters = Courrier papier
 letters-no-ocr = Des scans attendent dans le dossier du courrier, non lus : aucun programme ici ne les lit. Pour les lire : { $hint }
 # La place du courrier papier sur le Porche d’un ordinateur, avant tout scan (LettersSection.qml, docs/porch.md, « Paper letters »).
-letters-place = Les scans de votre courrier papier, en PDF ou en images, vont dans { $folder } : Sioul lit chacun d’eux et le montre ici.
-letters-place-unset = Les scans de votre courrier papier vont dans un dossier de votre choix : Sioul lit chacun d’eux et le montre ici.
 letters-reader-missing = Aucun programme de cet ordinateur ne lit encore les scans. Pour les lire : { $hint }
 letters-open-folder = Ouvrir le dossier
 letters-choose-folder = Choisir le dossier…
@@ -14474,13 +14472,9 @@ refused-not-here = Cette issue ne s’applique pas à cet élément.
 refused-late = Il a atteint son serveur entre-temps : il reste tel qu’il est maintenant.
 
 ## Written letters (letter/): one remark per line, none blocking.
-letters-add-letter = Ajouter une lettre…
-letters-add-which = Ajouter une lettre
 letters-add-received = Une lettre reçue
-letters-add-received-about = Ajoutez son scan ou sa photo ; Sioul la lit.
 letters-add-received-phone = Un téléphone ne lit pas les scans : ajoutez-la sur un ordinateur.
 letters-add-write = Une lettre à écrire
-letters-add-write-about = Une nouvelle lettre, mise en page pour son enveloppe.
 letters-reply = Répondre par lettre
 letters-edit = Ouvrir la lettre
 letter-editor-title = Lettre à { $to }

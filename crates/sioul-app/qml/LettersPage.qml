@@ -76,7 +76,6 @@ Item {
     // letter received is added there. A test stands in for a phone by setting it.
     property bool place: Qt.platform.os !== "android"
     // The chooser "Add a letter", for a test to answer.
-    readonly property alias addForm: addDialog
     // The letter to bring into view once read (`openLetter`), by its id.
     property string wanted: ""
     property alias section: section
@@ -100,12 +99,6 @@ Item {
     // A scan chosen here, copied into the folder: "A letter I received" in the chooser.
     function addScan() {
         section.addScan()
-    }
-
-    // "Add a letter…" (the page's button, the New menu's "A paper letter…"):
-    // which one is asked first, a letter received or a letter to write.
-    function addLetter() {
-        addDialog.open()
     }
 
     // Scans kept elsewhere, linked where they are.
@@ -288,70 +281,46 @@ Item {
                 room: scroll.availableWidth
                 spacing: 8
 
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 8
+                // The one head (ViewHead.qml): ⋮ (scans linked, the folder opened or chosen) and ⚙
+                // at the right. No title (the rail names the page), no line on where scans go (the
+                // folder field of ⚙ says it), no « Ajouter une lettre… »: « Nouveau ▸ Une lettre
+                // papier » has its two ways, « Une lettre à écrire » and « Une lettre reçue… ».
+                ViewHead {
+                    id: head
 
-                    Label {
-                        Layout.fillWidth: true
-                        text: page.sioul.text("ui-letters")
-                        font.pixelSize: 22
-                        color: page.theme.text
-                    }
-                    SettingsButton {
+                    objectName: "lettersHead"
+                    Layout.fillWidth: true
+                    sioul: page.sioul
+                    theme: page.theme
+                    // The search, the filters and the sort of the letters wait for their list's filter (build report).
+                    tools: page.theme.compact
+                    searchable: false
+                    onNewAsked: page.window.showNewMenu(head.toolsLine)
+                    moreActions: [
+                        Action {
+                            text: page.sioul.text("letters-link")
+                            enabled: page.place
+                            onTriggered: page.linkScans()
+                        },
+                        Action {
+                            text: page.shown.inbox !== "" ? page.sioul.text("letters-open-folder") : page.sioul.text("letters-choose-folder")
+                            enabled: page.place
+                            onTriggered: {
+                                const folder = page.shown.inbox !== "" ? page.sioul.lettersFolder() : ""
+                                if (folder !== "")
+                                    Qt.openUrlExternally(page.theme.fileUrl(folder))
+                                else
+                                    page.openSettings()
+                            }
+                        }
+                    ]
+                    settings: SettingsButton {
                         id: settingsButton
 
                         visible: page.place
                         sioul: page.sioul
                         theme: page.theme
                         view: "letters"
-                    }
-                }
-                // Where scans go: one quiet line; no count, nothing that nags.
-                Label {
-                    visible: page.place
-                    Layout.fillWidth: true
-                    text: page.shown.inbox !== "" ? page.sioul.textWith("letters-place", "folder", page.shown.inbox) : page.sioul.text("letters-place-unset")
-                    textFormat: Text.PlainText
-                    wrapMode: Text.Wrap
-                    font.pixelSize: 13
-                    color: page.theme.muted
-                }
-                // A letter added, on every device: received or to write, asked first (14 December 2026).
-                Button {
-                    objectName: "lettersAdd"
-                    text: page.sioul.text("letters-add-letter")
-                    icon.name: "list-add"
-                    onClicked: page.addLetter()
-                }
-                // The bar: scans linked, the folder opened; without a folder, where to choose one.
-                Flow {
-                    visible: page.place
-                    Layout.fillWidth: true
-                    spacing: 6
-
-                    Button {
-                        objectName: "lettersLink"
-                        text: page.sioul.text("letters-link")
-                        icon.name: "insert-link"
-                        onClicked: page.linkScans()
-                    }
-                    Button {
-                        visible: page.shown.inbox !== ""
-                        flat: true
-                        text: page.sioul.text("letters-open-folder")
-                        icon.name: "document-open"
-                        onClicked: {
-                            const folder = page.sioul.lettersFolder()
-                            if (folder !== "")
-                                Qt.openUrlExternally(page.theme.fileUrl(folder))
-                        }
-                    }
-                    Button {
-                        visible: page.shown.inbox === ""
-                        flat: true
-                        text: page.sioul.text("letters-choose-folder")
-                        onClicked: page.openSettings()
                     }
                 }
                 // Scans waiting, unread: what installs the reader, its command to copy.
@@ -528,96 +497,6 @@ Item {
                         }
                     }
                 }
-            }
-        }
-    }
-
-    // One of the chooser's two answers: its line, then what it does, as one button.
-    // Enter, Return and Space choose it; a screen reader says the line, then what it does.
-    // Given the theme: an inline component does not see this file's ids.
-    component Choice: Button {
-        id: choice
-
-        required property var theme
-        required property string line
-        required property string about
-
-        Layout.fillWidth: true
-        focusPolicy: Qt.StrongFocus
-        Accessible.name: choice.line
-        Accessible.description: choice.about
-        Keys.onReturnPressed: choice.clicked()
-        Keys.onEnterPressed: choice.clicked()
-
-        contentItem: ColumnLayout {
-            spacing: 2
-
-            Label {
-                Layout.fillWidth: true
-                text: choice.line
-                textFormat: Text.PlainText
-                font.bold: true
-                wrapMode: Text.Wrap
-                color: choice.enabled ? choice.theme.text : choice.theme.muted
-            }
-            Label {
-                Layout.fillWidth: true
-                text: choice.about
-                textFormat: Text.PlainText
-                wrapMode: Text.Wrap
-                color: choice.theme.muted
-            }
-        }
-    }
-
-    // "Add a letter": a letter received (its scan) or a letter to write, asked
-    // first, calmly. The first answer offered holds the focus; Tab moves,
-    // Escape closes. A phone reads no scan: its first answer says why.
-    SafeDialog {
-        id: addDialog
-
-        objectName: "lettersAddDialog"
-        parent: Overlay.overlay
-        anchors.centerIn: parent
-        modal: true
-        width: Math.min(440, (parent ? addDialog.roomWidth : 440) - 2 * page.theme.gap)
-        title: page.sioul.text("letters-add-which")
-        onOpened: (receivedChoice.enabled ? receivedChoice : writeChoice).forceActiveFocus(Qt.TabFocusReason)
-
-        contentItem: ColumnLayout {
-            spacing: page.theme.rowGap
-
-            Choice {
-                id: receivedChoice
-
-                objectName: "lettersAddReceived"
-                theme: page.theme
-                enabled: page.place
-                line: page.sioul.text("letters-add-received")
-                about: page.place ? page.sioul.text("letters-add-received-about") : page.sioul.text("letters-add-received-phone")
-                onClicked: {
-                    addDialog.close()
-                    page.addScan()
-                }
-            }
-            Choice {
-                id: writeChoice
-
-                objectName: "lettersAddWrite"
-                theme: page.theme
-                line: page.sioul.text("letters-add-write")
-                about: page.sioul.text("letters-add-write-about")
-                onClicked: {
-                    addDialog.close()
-                    page.writeLetter("")
-                }
-            }
-            Button {
-                objectName: "lettersAddCancel"
-                Layout.alignment: Qt.AlignRight
-                flat: true
-                text: page.sioul.text("ui-cancel")
-                onClicked: addDialog.close()
             }
         }
     }
