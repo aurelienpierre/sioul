@@ -249,6 +249,29 @@ pub fn spent(sessions: &[Session], from: i64, to: i64) -> BTreeMap<String, u32> 
     out
 }
 
+/// Minutes spent on each task in its current turn (TODO 15k): for a task
+/// that comes back, the sessions since its last turn ended (a step, since
+/// its bigger task's); for any other, all of them. The window, the command
+/// line, MCP and the plan all count so, so that a daily task timed once is
+/// never laid shorter on the days after.
+pub fn spent_now(sessions: &[Session], tasks: &[crate::tasks::Task]) -> BTreeMap<String, u32> {
+    let turn_of = |uid: &str| tasks.iter().find(|t| t.uid == uid).filter(|t| !t.repeat.is_empty()).and_then(|t| t.turn).map(|turn| turn.at);
+    let since: BTreeMap<&str, i64> = tasks
+        .iter()
+        .filter_map(|t| {
+            let own = turn_of(&t.uid);
+            let parent = t.parent().and_then(turn_of);
+            own.or(parent).map(|at| (t.uid.as_str(), at))
+        })
+        .collect();
+    let mut out: BTreeMap<String, u32> = BTreeMap::new();
+    for s in sessions.iter().filter(|s| since.get(s.task.as_str()).is_none_or(|from| s.start >= *from)) {
+        let minutes = out.entry(s.task.clone()).or_default();
+        *minutes = minutes.saturating_add(s.minutes);
+    }
+    out
+}
+
 /// The focus session running now.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Running {
@@ -414,6 +437,27 @@ pub fn stop_in(dir: &Path, stopped: &Path, now: i64, done: bool, note: &str) -> 
     let Some(running) = running_in(dir) else { return Ok(None) };
     let left = if note.trim().is_empty() { crate::stopped::Stopped::load(stopped).filter(|s| s.task == running.task && s.at >= running.start).map(|s| s.text).unwrap_or_default() } else { note.trim().to_string() };
     finish_noted_in(dir, now, done, &left)
+}
+
+/// The Undo of a Stop (the window's, a notification's, a task card's: one
+/// path): the session `stopped` taken back out of the record and `running`
+/// running again as it was, its pauses with it. Only while nothing else runs:
+/// a Start since keeps its own, and nothing is undone. Whether it was.
+pub fn unstop_in(dir: &Path, stopped: &Session, running: &Running) -> Result<bool, String> {
+    if running_in(dir).is_some() {
+        return Ok(false);
+    }
+    if remove_in(dir, &[stopped.key()])? == 0 {
+        return Ok(false);
+    }
+    // Running again, or the record put back: its time is never lost, nor counted twice.
+    if let Err(e) = keep_running_in(dir, Some(running)) {
+        return Err(match record_in(dir, stopped) {
+            Ok(()) => e,
+            Err(again) => format!("{e}; {again}"),
+        });
+    }
+    Ok(true)
 }
 
 /// A press on the time running, from a button that may come a moment
@@ -639,6 +683,29 @@ mod tests {
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
+    /// A Stop undone (the light cards, 15 December 2026: Stop on a task's card and on the
+    /// notification, said with Undo): the session taken back out of the record, running
+    /// again as it was, its pause with it; once something else runs, nothing is undone.
+    #[test]
+    fn a_stop_undone_runs_on_as_it_was() {
+        let dir = std::env::temp_dir().join(format!("sioul-time-unstop-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let stopped = dir.join("stopped.toml");
+        let start = 1_797_285_869;
+        let running = Running { task: "t1".into(), start, planned: 25, paused_at: Some(start + 600), paused: 60, ..Running::default() };
+        keep_running_in(&dir, Some(&running)).unwrap();
+        let session = stop_in(&dir, &stopped, start + 900, false, "").unwrap().unwrap();
+        assert_eq!((sessions_in(&dir).len(), running_in(&dir)), (1, None));
+        assert!(unstop_in(&dir, &session, &running).unwrap());
+        assert_eq!((sessions_in(&dir).len(), running_in(&dir)), (0, Some(running.clone())), "running again, recorded nowhere");
+        // Stopped again, then something else started: too late, nothing undone.
+        let again = stop_in(&dir, &stopped, start + 1200, false, "").unwrap().unwrap();
+        keep_running_in(&dir, Some(&Running { task: "t2".into(), start: start + 1300, planned: 0, ..Running::default() })).unwrap();
+        assert!(!unstop_in(&dir, &again, &running).unwrap());
+        assert_eq!((sessions_in(&dir).len(), running_in(&dir).map(|r| r.task)), (1, Some("t2".to_string())));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
     #[test]
     fn sessions_by_month_and_by_task() {
         let dir = std::env::temp_dir().join(format!("sioul-time-{}", std::process::id()));
@@ -669,4 +736,17 @@ mod tests {
         assert_eq!(finish_in(&dir, start + 10 * 3600, false).unwrap().unwrap().minutes, 25);
         std::fs::remove_dir_all(&dir).unwrap();
     }
+
+    /// TODO 15k: a task that comes back counts its minutes since its last turn ended; a task done once, all of them.
+    #[test]
+    fn minutes_count_for_the_turn_under_way() {
+        use crate::tasks::{Task, Turn, TurnEnd};
+        let session = |task: &str, start: i64, minutes: u32| Session { task: task.into(), start, minutes, ..Session::default() };
+        let sessions = vec![session("litter", 100, 20), session("litter", 5_000, 5), session("once", 100, 30)];
+        let litter = Task { uid: "litter".into(), repeat: "daily".into(), turn: Some(Turn { how: TurnEnd::Done, at: 1_000, day: None }), ..Task::default() };
+        let once = Task { uid: "once".into(), turn: Some(Turn { how: TurnEnd::Done, at: 1_000, day: None }), ..Task::default() };
+        let spent = spent_now(&sessions, &[litter, once]);
+        assert_eq!((spent.get("litter").copied(), spent.get("once").copied()), (Some(5), Some(30)));
+    }
+
 }

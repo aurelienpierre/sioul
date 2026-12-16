@@ -85,6 +85,11 @@ CardFrame {
     when: card.there ? card.shown.when : ""
     editable: card.there && card.shown.edit !== "none"
     why: card.there ? card.shown.why || "" : ""
+    // The light cards (15 December 2026): its title fixed, its own actions at the top, the
+    // links toolbar at the bottom for a date that is a thing of its own (a paper, a contract,
+    // a letter, an invoice, a budget's line). Not deleted from here: greyed, with why.
+    light: true
+    toolSource: card.there && card.thing !== "" ? { uri: card.thing, kind: card.kind, key: card.key, title: card.shown.title } : null
     onEditAsked: card.edit()
 
     // Its mark and its words: filled within seven days, outlined beyond.
@@ -242,14 +247,6 @@ CardFrame {
             flat: true
             text: card.sioul.text("dated-open-page")
             onClicked: card.window.openPage(card.kind === "notice" ? "contract" : "budget", card.key)
-        },
-        // Its ties as a chain (ChainPage.qml): a paper, a contract, a letter, an invoice, a budget's line.
-        Button {
-            objectName: "datedTies"
-            visible: card.there && card.thing !== ""
-            flat: true
-            text: card.sioul.text("ui-ties")
-            onClicked: card.window.openChain(card.thing)
         }
     ]
 

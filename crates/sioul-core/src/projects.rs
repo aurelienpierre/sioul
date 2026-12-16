@@ -892,7 +892,7 @@ pub struct Route {
 }
 
 /// Which field of a message matched a route.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum RouteField {
     SenderDomain,
     Sender,
@@ -911,7 +911,7 @@ fn name_contains(name: &str, word: &str) -> bool {
 }
 
 /// One condition of a route that a message met: the field and the value it matched.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct RouteMatch {
     pub field: RouteField,
     pub value: String,

@@ -52,6 +52,16 @@ ColumnLayout {
     }
 
     spacing: 6
+    // A new reading in place (`ties_read`, the first one too): the tags in use read again.
+    readonly property Connections reread: Connections {
+        target: block.sioul
+        ignoreUnknownSignals: true
+
+        function onTiesRead() {
+            if (block.visible)
+                block.read()
+        }
+    }
     Component.onCompleted: block.read()
     onVisibleChanged: if (visible) block.read()
 

@@ -28,25 +28,29 @@ use serde::Serialize;
 /// (`migrate::fold_mail_rules`). Phase 11 (14 December 2026): a letter is
 /// dealt with once the task made for it is done (a task's field `letter`,
 /// the action `letter/mark-done`, preset G.4 `letter-task-done`), which a
-/// Sioul of phase 10 does not know and never runs. Phase 12 (`FOLLOWING`,
-/// 15 December 2026): what followed a task or an appointment by itself in the
-/// window's re-plan moves into the engine as presets
-/// (`SINCE_PHASE_FOLLOWING`): a bigger task closes with its last step
-/// (`ITSELF`), each module leaving to the engine what it claims
-/// (`engine::Claims`) and doing nothing while its preset is off. Phase 13 is
-/// the Pennylane branch's. Phase 14 (15 December 2026, `BACKGROUND`): a task
-/// in the background, its three events and the preset that tells you when it
-/// asks for you.
+/// Sioul of phase 10 does not know and never runs. Phase 12 (`FOLLOWING`, 15 December 2026): what
+/// followed a task or an appointment by itself in the window's re-plan moves
+/// into the engine as presets (`SINCE_PHASE_FOLLOWING`): a bigger task closes
+/// with its last step (`ITSELF`), each module leaving to the engine what it
+/// claims (`engine::Claims`) and doing nothing while its preset is off.
+/// Phase 13 (`TURNS`, 15 December 2026): a turn of a task that comes back
+/// skipped is an event (`turn-skipped`), and two presets follow it: what
+/// waited for that turn skips its own (`skip-waiting-turns`), what it waited
+/// for is free that day (`free-waited-turn`); a Sioul of phase 12 keeps them
+/// and never runs them. Phase 14 is the Pennylane branch's (the external
+/// invoices). Phase 15 (15 December 2026, `BACKGROUND`): a task in the
+/// background, its three events and the preset that tells you when it asks
+/// for you.
 pub const PHASE: u8 = BACKGROUND;
 
 /// The phase of the tasks in the background (TODO 15p): a task goes in the
 /// background, asks for you (its return time came, or an agent or a program
 /// said so), comes back in hand; the field "in the background"; the preset
 /// `background-asks-told`. A Sioul of an earlier phase keeps such a rule and
-/// never runs it. Phase 12 is `FOLLOWING` (bindings-1, landed) and 13 the
+/// never runs it. Phase 12 is `FOLLOWING`, 13 `TURNS` (both landed) and 14 the
 /// Pennylane branch's; taken after them, so that this one number is the only
 /// line to change if the order differs.
-pub const BACKGROUND: u8 = 14;
+pub const BACKGROUND: u8 = 15;
 
 /// The mark of what is not planned at all: what the audit of 10 December
 /// 2026 left to the modules (automations/audit-presets.md). It was 9 until
@@ -706,6 +710,9 @@ const TASK: TypeDecl = TypeDecl {
         event("goes-in-background", BACKGROUND),
         event("asks-for-you", BACKGROUND),
         event("back-in-hand", BACKGROUND),
+        // A turn of a task that comes back skipped (« Pas aujourd'hui » on a turn, TODO 15m): once per turn,
+        // named by the moment its trace says (`objects::task_happened`).
+        event("turn-skipped", TURNS),
     ],
     fields: &[
         later("title", WORDS, 2),
@@ -865,6 +872,37 @@ const TASK: TypeDecl = TypeDecl {
             run: Some(super::kept::run_set_aside_preparation),
             back: Some(super::kept::back_prepared),
             records: &["prepared"],
+        },
+        // After a turn skipped (phase 13, TODO 15m): what waited for that turn skips its own, link by link
+        // (`turns::skipped_from`), its steps open again and its turn kept in the record; never a task you
+        // may only read, nor a health errand.
+        ActionDecl {
+            id: "skip-waiting-turns",
+            group: "self",
+            params: &[],
+            writes: Writes::Task,
+            undo: true,
+            once: "rules-once-record",
+            refuses: &["rules-refused-read-only", "rules-refused-no-task"],
+            phase: TURNS,
+            run: Some(super::kept::run_skip_waiting_turns),
+            back: Some(super::kept::back_turn),
+            records: &["skipped"],
+        },
+        // After a turn skipped (phase 13): what that turn waited for, when nothing else waits for it and it
+        // is not negotiable, is free that day: offered, never laid (`turns::freed_by`, `X-SIOUL-OPTIONAL-ON`).
+        ActionDecl {
+            id: "free-waited-turn",
+            group: "self",
+            params: &[],
+            writes: Writes::Task,
+            undo: true,
+            once: "rules-once-record",
+            refuses: &["rules-refused-read-only", "rules-refused-no-task"],
+            phase: TURNS,
+            run: Some(super::kept::run_free_waited_turn),
+            back: Some(super::kept::back_turn),
+            records: &["freed"],
         },
         // A task's first estimate (preset B.7): its own module, as today.
         ActionDecl { id: "estimate", group: "self", writes: Writes::Task, ..LATER },
@@ -1660,6 +1698,8 @@ pub fn after(then_kind: &str, action: &str) -> &'static [&'static str] {
         ("task", "set-aside-preparation") => &["event/is-over"],
         // A task's time blocks ended once it is done or set aside (phase 12).
         ("event", "end") => &["task/is-done", "task/is-set-aside"],
+        // What waited for a turn skipped, and what it waited for (phase 13).
+        ("task", "skip-waiting-turns" | "free-waited-turn") => &["task/turn-skipped"],
         // A bookmark's category and folder, after the bookmark.
         ("bookmark", _) => &["bookmark"],
         ("task" | "event", _) | ("none", "tie") => NOT_THE_CLOCK,
@@ -1774,9 +1814,17 @@ pub fn each_time(when_kind: &str, event: &str, then_kind: &str, action: &str, wi
 /// The phase of the acts that follow a task or an appointment, which moved
 /// into the engine from the window's re-plan (`SINCE_PHASE_FOLLOWING`): the
 /// one number to change if the branches land in another order (13 is
-/// Pennylane's, 11 the letter's preset). `PHASE`, `ITSELF`, `MOVED_PHASES`
+/// the turns' (`TURNS`), 11 the letter's preset). `ITSELF`, `MOVED_PHASES`
 /// and `moved_in` follow it; the state file is `rules/presets-since-<it>`.
 pub const FOLLOWING: u8 = 12;
+
+/// The phase of a turn skipped and its two presets (TODO 15m): the event
+/// `task/turn-skipped`, the actions `skip-waiting-turns` and
+/// `free-waited-turn`, the presets `turn-skipped-skips-waiters` and
+/// `turn-skipped-frees-first`. The one number to change if the branches land
+/// in another order (13 was Pennylane's, which had not landed when this one
+/// was made: whichever lands second takes the next).
+pub const TURNS: u8 = 13;
 
 /// The phase a rule that plans a movement by proposing it needs (`proposes`):
 /// a Sioul of phase 9 would plan its line without asking.
@@ -2162,6 +2210,9 @@ const PRESETS: &[PresetDecl] = &[
     preset("time-blocks-end-done", "B.6", ("task", "is-done"), ("event", "end"), FOLLOWING),
     preset("time-blocks-end-aside", "B.6", ("task", "is-set-aside"), ("event", "end"), FOLLOWING),
     preset("first-estimate", "B.7", ("task", "is-made"), ("task", "estimate"), NOT_PLANNED),
+    // A turn skipped (phase 13, TODO 15m): what waited for it skips its turn too; what it waited for is free that day.
+    preset("turn-skipped-skips-waiters", "B.11", ("task", "turn-skipped"), ("task", "skip-waiting-turns"), TURNS),
+    preset("turn-skipped-frees-first", "B.12", ("task", "turn-skipped"), ("task", "free-waited-turn"), TURNS),
     PresetDecl { with: &[("level", "now")], params: &[("days", "reminders.asked_days")], ..preset("date-asked-reminded", "C.3", ("task", "comes-due"), ("none", "tell"), 2) },
     PresetDecl { with: &[("level", "now")], params: &[("minutes", "reminders.before_event")], ..preset("event-reminded", "C.3", ("event", "starts-soon"), ("none", "tell"), 2) },
     // What prepared an appointment over set aside, its task closed (phase 12); never a meeting with others nor a whole day.
@@ -2269,7 +2320,7 @@ pub fn old_switch(preset: &str) -> Option<&'static str> {
 /// Presets the rules' engine runs (`wiring::call` for calls, `engine` for
 /// the others): no module of their own; their switch and choices are theirs
 /// (`[presets.<id>]`), each on until you turn it off.
-pub const BY_ENGINE: &[&str] = &["missed-call-task", "call-closes-task", "payment-refused-task", "send-closes-task", "sign-in-joins-code", "site-notice-folds", "bounce-said", "paper-renewal-told", "contract-notice-told", "site-file-kept", "invoice-due-told", "supplies-used", "resupply-task", "away-reply", "letter-task-done", "bigger-task-closes", "preparation-set-aside", "paired-task-follows", "time-blocks-end-done", "time-blocks-end-aside", "background-asks-told"];
+pub const BY_ENGINE: &[&str] = &["missed-call-task", "call-closes-task", "payment-refused-task", "send-closes-task", "sign-in-joins-code", "site-notice-folds", "bounce-said", "paper-renewal-told", "contract-notice-told", "site-file-kept", "invoice-due-told", "supplies-used", "resupply-task", "away-reply", "letter-task-done", "bigger-task-closes", "preparation-set-aside", "paired-task-follows", "time-blocks-end-done", "time-blocks-end-aside", "turn-skipped-skips-waiters", "turn-skipped-frees-first", "background-asks-told"];
 
 /// Presets the engine runs that stay off until you turn them on (phase 4):
 /// a site's file kept as a paper skips the card that asks where it goes.
@@ -2540,6 +2591,7 @@ mod tests {
                 ("task", "goes-in-background"),
                 ("task", "asks-for-you"),
                 ("task", "back-in-hand"),
+                ("task", "turn-skipped"),
                 ("event", "is-made"),
                 ("event", "moves"),
                 ("event", "is-over"),
@@ -2625,6 +2677,8 @@ mod tests {
                 ("task", "add-step"),
                 ("task", "set-aside"),
                 ("task", "set-aside-preparation"),
+                ("task", "skip-waiting-turns"),
+                ("task", "free-waited-turn"),
                 ("event", "make"),
                 ("event", "move"),
                 ("event", "give-category"),

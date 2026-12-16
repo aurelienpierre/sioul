@@ -470,10 +470,28 @@ pub fn step_to_item(tasks: &[Task], uid: &str, blocks: &[PathBuf], confirm: bool
 }
 
 /// Whether a task waits for one still open: its own DEPENDS-ON, or another's
-/// FINISHTOSTART or NEXT that points at it.
-fn waits_open(tasks: &[Task], task: &Task) -> bool {
-    let open = |uid: &str| tasks.iter().any(|t| t.uid == uid && t.status.is_open());
-    task.depends_on().any(|r| open(&r.uid)) || tasks.iter().any(|t| t.status.is_open() && t.relations.iter().any(|r| matches!(r.kind.as_str(), "FINISHTOSTART" | "NEXT") && r.uid == task.uid))
+/// FINISHTOSTART or NEXT that points at it. A task that comes back is waited
+/// for one turn at a time (`turns::waits_for_turn`, TODO 15m). The rules ask
+/// here too (TODO 15s), so that a rule never closes a task that still waits.
+pub fn waits_open(tasks: &[Task], task: &Task) -> bool {
+    waits_open_on(tasks, task, crate::zone::now().date())
+}
+
+/// `waits_open` on `today`.
+pub fn waits_open_on(tasks: &[Task], task: &Task, today: jiff::civil::Date) -> bool {
+    let holds = |first: &Task| if first.repeat.is_empty() { first.status.is_open() } else { crate::turns::waits_for_turn(task, first, today) };
+    let open = |uid: &str| tasks.iter().any(|t| t.uid == uid && holds(t));
+    // Done, its delay still running (« two days after »): it waits until the day the delay ends.
+    let zone = crate::zone::current();
+    let delay_runs = |first: &Task, gap: crate::tasks::Gap| -> bool {
+        if gap.is_none() {
+            return false;
+        }
+        let done = if first.status == Status::Completed { first.completed.and_then(|c| jiff::Timestamp::from_second(c).ok()).map(|c| gap.after(c.to_zoned(zone.clone()).date())) } else { crate::turns::free_after_turn(task, first, gap, &zone) };
+        done.is_some_and(|free| free > today)
+    };
+    task.depends_on().any(|r| open(&r.uid))
+        || tasks.iter().any(|t| t.relations.iter().any(|r| matches!(r.kind.as_str(), "FINISHTOSTART" | "NEXT") && r.uid == task.uid && (holds(t) || delay_runs(t, r.wait()))))
 }
 
 /// The bigger tasks that close with `done`, once it is done (docs/tasks.md,
@@ -775,7 +793,7 @@ mod tests {
         assert_eq!(uids(closing_with(&tasks, "bus")), ["doctor"]);
         // Further up: a step of a step.
         let mut nested = tasks.clone();
-        nested.iter_mut().find(|t| t.uid == "doctor").unwrap().relations.push(Relation { kind: "PARENT".into(), uid: "trip".into(), gap: 0, months: 0 });
+        nested.iter_mut().find(|t| t.uid == "doctor").unwrap().relations.push(Relation { kind: "PARENT".into(), uid: "trip".into(), gap: 0, months: 0, ..Default::default() });
         nested.iter_mut().find(|t| t.uid == "trip-doctor").unwrap().status = Status::Completed;
         assert_eq!(uids(closing_with(&nested, "bus")), ["doctor", "trip"]);
         // Its own estimate, an open wait, steps all dropped: it stays.
@@ -783,7 +801,7 @@ mod tests {
         estimated.iter_mut().find(|t| t.uid == "doctor").unwrap().estimate = 15;
         assert!(closing_with(&estimated, "bus").is_empty());
         let mut waiting = tasks.clone();
-        waiting.iter_mut().find(|t| t.uid == "doctor").unwrap().relations.push(Relation { kind: "DEPENDS-ON".into(), uid: "trip".into(), gap: 0, months: 0 });
+        waiting.iter_mut().find(|t| t.uid == "doctor").unwrap().relations.push(Relation { kind: "DEPENDS-ON".into(), uid: "trip".into(), gap: 0, months: 0, ..Default::default() });
         assert!(closing_with(&waiting, "bus").is_empty());
         let mut dropped = desk.tasks();
         dropped.iter_mut().find(|t| t.uid == "brush").unwrap().status = Status::Cancelled;

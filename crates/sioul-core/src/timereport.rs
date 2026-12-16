@@ -487,11 +487,11 @@ mod tests {
         // A whole done through its steps: their time, beside its own estimate, as the plan's ratio reads it.
         let whole = task("move", &[], &[], 60);
         let mut step = task("boxes", &[], &[], 20);
-        step.relations.push(crate::tasks::Relation { kind: "PARENT".into(), uid: "move".into(), gap: 0, months: 0 });
+        step.relations.push(crate::tasks::Relation { kind: "PARENT".into(), uid: "move".into(), gap: 0, months: 0, ..Default::default() });
         let mut open_whole = task("paint", &[], &[], 30);
         open_whole.status = crate::tasks::Status::NeedsAction;
         let mut open_step = task("walls", &[], &[], 20);
-        open_step.relations.push(crate::tasks::Relation { kind: "PARENT".into(), uid: "paint".into(), gap: 0, months: 0 });
+        open_step.relations.push(crate::tasks::Relation { kind: "PARENT".into(), uid: "paint".into(), gap: 0, months: 0, ..Default::default() });
         let tasks = vec![whole, step, open_whole, open_step];
         let sessions = vec![Session { task: "boxes".into(), start: at("2026-10-06", 10), minutes: 75, ..Session::default() }, Session { task: "walls".into(), start: at("2026-10-06", 14), minutes: 40, ..Session::default() }];
         let all = entries(&sessions, &tasks, &[], &zone);

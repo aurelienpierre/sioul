@@ -678,6 +678,9 @@ pub fn now(s: &Session, _args: &Args) -> Result<Answer, String> {
     if let Some(meal) = eating {
         lines.push(format!("A meal goes on until {}{}.", instant(meal.end), if meal.taken { ", started now by the person (“I'm eating now”)" } else { "" }));
     }
+    // The card « Maintenant »: what it offers now, as `say_now` may say it (docs/pauses.md).
+    let card = super::nowsaid::card(s, &overrides, &blocks, &mode, &now);
+    lines.extend(super::nowsaid::card_lines(&card));
     lines.push("What reaches the person now:".into());
     for group in ["Mail", "Calls", "Messages from other apps", "Sioul's own"] {
         if let Some(rows) = by_group.get(group) {
@@ -693,7 +696,7 @@ pub fn now(s: &Session, _args: &Args) -> Result<Answer, String> {
     if for_you.is_some() {
         lines.push("This time is the person's own: do not remind them of what it is for, and do not ask whether it was used.".into());
     }
-    let data = json!({
+    let mut data = json!({
         "time": mode.time.id(), "kind": kind, "reason": serde_json::to_value(&mode.reason).unwrap_or(Value::Null), "quiet": mode.quiet,
         "until": mode.until.as_ref().map(|z| instant(z.timestamp().as_second())), "until_said": until, "line": line,
         "back": mode.back.as_ref().map(|z| instant(z.timestamp().as_second())),
@@ -704,6 +707,8 @@ pub fn now(s: &Session, _args: &Args) -> Result<Answer, String> {
         "for_you": for_you,
         "reaches": reach,
     });
+    // Every state the card can set, read here (the standing rule of 12 December 2026).
+    data["card"] = card;
     Ok(Answer { text: rows(&lines), data })
 }
 

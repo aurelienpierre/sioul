@@ -3,7 +3,8 @@
 
 // The card's ✕ and its foot (docs/qt-quick.md, rule 16), checked the same way
 // on every object's card by the tests that open one: one ✕ shown
-// (CardClose.qml), at the card's top right; no Close with words left
+// (CardClose.qml), at the card's top right, or, on a card with a top bar (a
+// task's), its one « ‹ » at the top left instead; no Close with words left
 // anywhere on it; and, given the card's body, that body reaching the card's
 // bottom, where a row of Close took a whole line before (a phone's message
 // lost it to its text, 9 December 2026).
@@ -59,8 +60,18 @@ function problems(card, options) {
     const slack = opts.slack !== undefined ? opts.slack : 40
     const out = []
     const crosses = all(card, k => k.visible === true && cross(k, word))
-    if (crosses.length !== 1)
+    // A card with a top bar (a task's, the light cards of 15 December 2026) goes back by
+    // its « ‹ » at the top left, in the ✕'s stead: one, at the card's top.
+    const backs = all(card, k => k.visible === true && k.objectName === "barBack" && button(k))
+    if (crosses.length === 0 && backs.length === 1) {
+        const at = backs[0].mapToItem(card, 0, 0)
+        if (at.x > slack)
+            out.push("the ‹ is " + Math.round(at.x) + " px from the card's left edge")
+        if (at.y > Math.min(120, card.height / 4))
+            out.push("the ‹ is " + Math.round(at.y) + " px under the card's top")
+    } else if (crosses.length !== 1) {
         out.push(crosses.length + " ✕ shown, not one")
+    }
     for (const x of crosses) {
         const at = x.mapToItem(card, 0, 0)
         const right = card.width - (at.x + x.width)

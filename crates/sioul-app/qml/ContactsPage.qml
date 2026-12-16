@@ -1059,6 +1059,21 @@ Item {
                                             }
                                         }
                                     }
+                                    // Its own action at its top (the light cards, 15 December 2026); none on a
+                                    // card of a book you only read.
+                                    Button {
+                                        objectName: "contactCardEdit"
+                                        visible: page.person !== null && !page.person.read_only
+                                        Layout.alignment: Qt.AlignTop
+                                        flat: true
+                                        text: page.sioul.text("ui-edit")
+                                        icon.name: "document-edit"
+                                        icon.color: page.theme.text
+                                        onClicked: {
+                                            page.formNow().load(page.person)
+                                            page.editing = true
+                                        }
+                                    }
                                     CardClose {
                                         Layout.alignment: Qt.AlignTop
                                         sioul: page.sioul
@@ -1485,13 +1500,6 @@ Item {
                                     }
                                 }
                                 // What they are part of: tasks, notes, events.
-                                ThingActions {
-                                    visible: page.source !== null
-                                    sioul: page.sioul
-                                    theme: page.theme
-                                    window: page.window
-                                    source: page.source
-                                }
                                 RelatedList {
                                     Layout.fillWidth: true
                                     sioul: page.sioul
@@ -1502,33 +1510,22 @@ Item {
                                 }
                             }
                         }
-                        RowLayout {
-                            objectName: "contactCardFoot"
-                            visible: page.person !== null && !page.person.read_only
+                        // The links toolbar, fixed at the card's bottom (the light cards): Add, Link to…,
+                        // Links, and Delete, as the row menu's (ten seconds with Undo in the status
+                        // line, the card closed); greyed on a card of a book you only read.
+                        ThingActions {
+                            visible: page.source !== null
                             Layout.fillWidth: true
-                            spacing: page.theme.gap
-
-                            Button {
-                                text: page.sioul.text("ui-edit")
-                                onClicked: {
-                                    page.formNow().load(page.person)
-                                    page.editing = true
-                                }
-                            }
-                            // As the row menu's Delete: ten seconds with Undo in the status line, the card
-                            // closed; none on a card of a book you only read.
-                            Button {
-                                objectName: "contactCardDelete"
-                                text: page.sioul.text("ui-delete")
-                                onClicked: {
-                                    // Its file read before the card closes (`open("")` empties it).
-                                    const key = page.openKey
-                                    page.open("")
-                                    page.sioul.deleteContact(key)
-                                }
-                            }
-                            Item {
-                                Layout.fillWidth: true
+                            sioul: page.sioul
+                            theme: page.theme
+                            window: page.window
+                            source: page.source
+                            deletable: page.person !== null && !page.person.read_only
+                            onDeleteAsked: {
+                                // Its file read before the card closes (`open("")` empties it).
+                                const key = page.openKey
+                                page.open("")
+                                page.sioul.deleteContact(key)
                             }
                         }
                     }

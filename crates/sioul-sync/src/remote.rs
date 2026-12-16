@@ -1049,6 +1049,122 @@ impl Server {
         }
         written.map(|size| Some((size, temporary)))
     }
+
+    /// A sealed file fetched into `part` (a hidden name of its own beside its
+    /// place, `part_of`), going on from what a cut download left there: only
+    /// the rest asked (`Range`), and only while the server's copy is the one
+    /// it began (`If-Range`, its ETag `began`; unsaid, the check of its
+    /// content decides once it is whole). A server that answers the whole
+    /// file, or a copy here longer than the server's, starts it again. A
+    /// sealed file's name is its content's (a file of that name never changes
+    /// there but by a sealing again), so going on is safe, and the content is
+    /// checked whole before it is kept (`blobs::check`). At most `limit`
+    /// bytes in all, as long as it moves (`Limits::blob`).
+    pub(crate) fn download_resuming(&self, url: &str, part: &Path, limit: u64, began: &str) -> Result<Resumed, SyncError> {
+        let have = crate::files::metadata(part).map_or(0, |m| m.len());
+        let range = format!("bytes={have}-");
+        let mut headers: Vec<(&str, &str)> = vec![("Accept-Encoding", "identity")];
+        if have > 0 {
+            headers.push(("Range", range.as_str()));
+            if !began.is_empty() {
+                headers.push(("If-Range", began));
+            }
+        }
+        let mut response = self.request_with(self.limits.blob, "GET", url, &headers, Vec::new())?;
+        let status = response.status().as_u16();
+        let etag = header(&response, "ETag").unwrap_or_default();
+        let from = match status {
+            200 => 0,
+            206 => {
+                // "bytes <first>-<last>/<size>": it must go on where the copy here ends.
+                let first = header(&response, "Content-Range").and_then(|r| r.strip_prefix("bytes ").and_then(|r| r.split('-').next()).and_then(|f| f.trim().parse::<u64>().ok()));
+                if first != Some(have) {
+                    let _ = crate::files::remove_file(part);
+                    return Err(SyncError::Server("GET: from elsewhere".into()));
+                }
+                have
+            }
+            // Asked past its end: the copy here is longer than the server's, start again.
+            416 => {
+                let _ = crate::files::remove_file(part);
+                return Err(SyncError::Server("GET: 416".into()));
+            }
+            404 | 410 => {
+                let _ = crate::files::remove_file(part);
+                return Ok(Resumed::Absent);
+            }
+            status => return Err(SyncError::Server(format!("GET: {status}"))),
+        };
+        let length = response.body().content_length();
+        let chunked = header(&response, "Transfer-Encoding").is_some_and(|t| t.to_ascii_lowercase().contains("chunked"));
+        if length.is_some_and(|l| from + l > limit) {
+            let _ = crate::files::remove_file(part);
+            return Ok(Resumed::Absent);
+        }
+        if length.is_none() && !chunked {
+            return Err(SyncError::Network("GET: its end cannot be told".into()));
+        }
+        let disk = |e: std::io::Error| SyncError::Disk(format!("{}: {e}", part.display()));
+        if let Some(parent) = part.parent() {
+            crate::share::private_dirs(parent).map_err(disk)?;
+        }
+        // Going on: what is there kept, the rest written after it; else written anew. A copy
+        // here that cannot be opened to go on is begun again (nothing but bytes is lost).
+        let mut out = if from > 0 {
+            match crate::files::OpenOptions::new().append(true).open(part) {
+                Ok(file) => file,
+                Err(_) => {
+                    let _ = crate::files::remove_file(part);
+                    return Err(SyncError::Server("GET: from elsewhere".into()));
+                }
+            }
+        } else {
+            let _ = crate::files::remove_file(part);
+            crate::share::new_private(part).map_err(disk)?
+        };
+        let mut reader = response.body_mut().with_config().limit(limit.saturating_sub(from)).reader();
+        let copied = std::io::copy(&mut reader, &mut out);
+        // What came is kept whatever happened, for the next try to go on from.
+        let synced = out.sync_all();
+        let came = match copied {
+            Ok(n) => n,
+            Err(e) => {
+                let kept = crate::files::metadata(part).map_or(0, |m| m.len());
+                return Ok(Resumed::Cut { came: kept.saturating_sub(from), etag, error: SyncError::Network(e.to_string()) });
+            }
+        };
+        synced.map_err(disk)?;
+        if length.is_some_and(|l| l != came) {
+            return Ok(Resumed::Cut { came, etag, error: SyncError::Network("GET: cut".into()) });
+        }
+        Ok(Resumed::Whole { size: from + came, came, etag })
+    }
+}
+
+/// What came of a sealed file asked for, going on from a cut copy (`Server::download_resuming`).
+#[derive(Debug)]
+pub(crate) enum Resumed {
+    /// All of it here: its size, the bytes this request brought, the server's ETag ("" unsaid).
+    Whole { size: u64, came: u64, etag: String },
+    /// Cut on its way: what this request brought stays for the next try.
+    Cut { came: u64, etag: String, error: SyncError },
+    /// Not there, or larger than asked.
+    Absent,
+}
+
+/// The hidden name a sealed file comes under beside its place, the same at
+/// each try so that a cut download goes on from where it stopped (begun with
+/// ".~" and ending as Sioul's files being written end: a leftover is cleaned
+/// after an hour, `share::clean_leftovers`, and then begun again).
+pub(crate) fn part_of(place: &Path) -> PathBuf {
+    let name = place.file_name().map_or_else(|| "file".into(), |n| n.to_string_lossy().to_string());
+    place.with_file_name(format!(".~{name}.part{}", crate::share::TEMPORARY))
+}
+
+/// An ETag as said, its quotes and weakness left out, for comparing a
+/// listing's with a download's.
+fn bare_etag(etag: &str) -> &str {
+    etag.trim().trim_start_matches("W/").trim_matches('"')
 }
 
 /// A path in a folder of the server as an address's: each name percent-encoded ("Mes documents/Sioul" → "Mes%20documents/Sioul").
@@ -1722,8 +1838,10 @@ pub struct Pulled {
     pub locked: Vec<String>,
     /// The last failure, in detail (`send`).
     pub failure: Option<Failure>,
-    /// Bytes that came down.
+    /// Bytes that came down (Sioul keeping the folder itself: and those its own files sent, `sent_bytes`).
     pub bytes: u64,
+    /// Of `bytes`, those of this device's own files sent (`Puller::send`).
+    pub sent_bytes: u64,
     /// The other devices' records found past what a pull brings, left to the sync app (`State::left`).
     pub left: usize,
     /// Bytes the listings read (`Server::listed_bytes`), for the log.
@@ -1749,6 +1867,15 @@ pub struct Pulled {
     /// a backlog coming down tells itself from the same files fetched again
     /// (15 December 2026).
     pub still: usize,
+    /// Bytes that came down and were not kept: a sealed file that did not
+    /// open whole, the part of a cut download not kept to go on from
+    /// (`fetch_wanted_into_copy`). For the log: until 16 December 2026 such
+    /// bytes were counted nowhere, and a night's mobile data said nothing
+    /// of where it went.
+    pub discarded: u64,
+    /// Sealed files waited for whose server copy is the one that did not
+    /// open before (`blobs::Want::seen`): its ETag asked, nothing downloaded.
+    pub same_broken: usize,
     /// What went wrong, as `State::said` says it; none when it went through.
     pub problem: Option<String>,
 }
@@ -2656,6 +2783,7 @@ impl Puller<'_> {
                     self.state.sent.insert(relative.to_string(), Sent { size, modified, etag: etag.unwrap_or_default() });
                     self.pulled.sent += 1;
                     self.pulled.bytes += bytes.len() as u64;
+                    self.pulled.sent_bytes += bytes.len() as u64;
                     return Ok(());
                 }
                 412 if blob => {
@@ -3289,7 +3417,24 @@ fn fetch_wanted_into_copy(server: &Server, memory: &Path, folder: &Path, (own, a
         let address = url(&format!("blobs/{name}"));
         planned.push((name, want, address));
     }
-    let (mut tried, mut stopped, mut ready) = (BTreeMap::new(), None, Vec::new());
+    let (mut tried, mut stopped, mut ready) = (BTreeMap::<String, Tried>::new(), None, Vec::new());
+    let failed = |want: &crate::blobs::Want, soon: bool| {
+        let tries = want.tries + 1;
+        let soon = soon && now - want.since < 3600;
+        Tried { tries, again: now + if soon { backoff(tries).min(WANTED_AGAIN) } else { backoff(tries) }, seen: None, part_etag: None }
+    };
+    // Each try noted before it is made, as if it failed: a process killed or frozen mid-way
+    // (a phone's step, its wake lock gone) keeps the backoff, and the next step does not ask
+    // again at once for what it was bringing. Until 16 December 2026 nothing was noted until
+    // every fetch ended, and a step that never ended asked for the same files at the next.
+    let _ = crate::blobs::Wanted::change(memory, |wanted| {
+        for (name, want, _) in &planned {
+            let noted = failed(want, true);
+            for kept in [wanted.blobs.get_mut(name), wanted.media.get_mut(name)].into_iter().flatten() {
+                (kept.tries, kept.again) = (noted.tries, noted.again);
+            }
+        }
+    });
     let place = |ready: &mut Vec<(String, PathBuf, u64)>, pulled: &mut Pulled| {
         for ((_, temporary, size), placed) in ready.iter().zip(place_fetched(memory, folder, account, ready)) {
             if placed {
@@ -3312,7 +3457,7 @@ fn fetch_wanted_into_copy(server: &Server, memory: &Path, folder: &Path, (own, a
                     let at = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                     let Some((name, want, address)) = planned.get(at) else { break };
                     let came = fetch_one(server, folder, key, name, want, address);
-                    if matches!(came, Came::Failed(_)) {
+                    if matches!(came, Came::Failed(_) | Came::Cut { .. }) {
                         stop.store(true, std::sync::atomic::Ordering::Relaxed);
                     }
                     if sender.send((at, came)).is_err() {
@@ -3324,43 +3469,63 @@ fn fetch_wanted_into_copy(server: &Server, memory: &Path, folder: &Path, (own, a
         drop(sender);
         for (at, came) in results.iter() {
             let (name, want, _) = &planned[at];
-            let failed = |soon: bool| {
-                let tries = want.tries + 1;
-                let soon = soon && now - want.since < 3600;
-                (tries, now + if soon { backoff(tries).min(WANTED_AGAIN) } else { backoff(tries) })
-            };
             match came {
                 Came::Whole(size, temporary) => {
-                    tried.insert(name.clone(), (0, 0));
+                    tried.insert(name.clone(), Tried { tries: 0, again: 0, seen: Some(String::new()), part_etag: Some(String::new()) });
                     ready.push((format!("blobs/{name}"), temporary, size));
                     if ready.len() >= PLACED_AT_ONCE {
                         place(&mut ready, pulled);
                     }
                 }
-                // Not whole, or another content: never kept, asked again after a while.
-                Came::Held(broken) => {
+                // Not whole, or another content: never kept, asked again after a while, and
+                // then downloaded only once the server's copy is another (`Want::seen`).
+                Came::Held { broken, came, etag } => {
                     pulled.held += 1;
-                    tried.insert(name.clone(), failed(!broken));
+                    pulled.discarded += came;
+                    tried.insert(name.clone(), Tried { seen: Some(etag), part_etag: Some(String::new()), ..failed(want, !broken) });
+                }
+                // The server's copy is still the one that did not open: nothing downloaded.
+                Came::Same => {
+                    pulled.same_broken += 1;
+                    tried.insert(name.clone(), failed(want, false));
                 }
                 // Not there yet (its writer has not sent it), or too large.
                 Came::Absent => {
-                    tried.insert(name.clone(), failed(true));
+                    tried.insert(name.clone(), Tried { part_etag: Some(String::new()), ..failed(want, true) });
                 }
-                // The step's time is out: the rest at the next one.
-                Came::Failed(SyncError::Network(why)) if why == "out of time" => {}
+                // Cut on its way: what came stays, the next try asks for the rest.
+                Came::Cut { came, etag, error } => {
+                    pulled.bytes += came;
+                    tried.insert(name.clone(), Tried { part_etag: Some(etag), ..failed(want, true) });
+                    stopped.get_or_insert(error);
+                }
+                // The step's time is out before it was asked: as it was, the rest at the next one.
+                Came::Failed(SyncError::Network(why)) if why == "out of time" => {
+                    tried.insert(name.clone(), Tried { tries: want.tries, again: want.again, seen: None, part_etag: None });
+                }
                 Came::Failed(e) => {
-                    tried.insert(name.clone(), failed(true));
+                    tried.insert(name.clone(), failed(want, true));
                     stopped.get_or_insert(e);
                 }
             }
         }
     });
+    // Those no thread reached (a failure stopped them): as they were before this step.
+    for (name, want, _) in &planned {
+        tried.entry(name.clone()).or_insert(Tried { tries: want.tries, again: want.again, seen: None, part_etag: None });
+    }
     place(&mut ready, pulled);
     pulled.still = due_count.saturating_sub(pulled.fetched);
     let _ = crate::blobs::Wanted::change(memory, |wanted| {
-        for (name, (tries, again)) in tried {
+        for (name, tried) in tried {
             for want in [wanted.blobs.get_mut(&name), wanted.media.get_mut(&name)].into_iter().flatten() {
-                (want.tries, want.again) = (tries, again);
+                (want.tries, want.again) = (tried.tries, tried.again);
+                if let Some(seen) = &tried.seen {
+                    want.seen.clone_from(seen);
+                }
+                if let Some(part_etag) = &tried.part_etag {
+                    want.part_etag.clone_from(part_etag);
+                }
             }
         }
         wanted.large_at = wanted.large_at.max(large_at);
@@ -3377,7 +3542,7 @@ fn fetch_wanted_into_copy(server: &Server, memory: &Path, folder: &Path, (own, a
 ///
 /// Safe where the copy is sealed (a phone whose person sealed Sioul's files,
 /// docs/store.md): each thread writes only its own hidden file
-/// (`share::temporary`, a name of its own), through the store's door, which
+/// (`part_of`, a name of its own for each sealed file), through the store's door, which
 /// takes the folder's own lock for each write it seals (exclusive, an
 /// advisory lock on its own open file, so that threads of one process take
 /// it in turn and wait for it: docs/store.md, "Locks"); a file under a
@@ -3393,25 +3558,59 @@ const FETCHED_AT_ONCE: usize = 4;
 enum Came {
     /// Whole and opening to its content: its size, and the hidden name it waits under beside its place.
     Whole(u64, PathBuf),
-    /// Come, but not whole or another content: removed; whether damaged (`blobs::Fault::Broken`).
-    Held(bool),
+    /// Come, but not whole or another content: removed; whether damaged
+    /// (`blobs::Fault::Broken`), the bytes that came for it, its ETag there.
+    Held { broken: bool, came: u64, etag: String },
+    /// The server's copy is still the one that came and did not open
+    /// (`blobs::Want::seen`): not downloaded again.
+    Same,
     /// Not there, or too large.
     Absent,
+    /// Cut on its way: what came (bytes) kept beside its place for the next
+    /// try to go on from (`Server::download_resuming`), the copy's ETag there.
+    Cut { came: u64, etag: String, error: SyncError },
     /// The request failed: the step's time out, the network, the server.
     Failed(SyncError),
 }
 
-/// One sealed file asked for by its address, checked against its content's hash.
+/// What a step's fetch of one sealed file leaves in its want
+/// (`blobs::Want`): its tries and when to ask again; its ETag that did not
+/// open, and the ETag of the copy a cut download began, when said (`Some("")`
+/// clears it, `None` leaves it as it was).
+struct Tried {
+    tries: u32,
+    again: i64,
+    seen: Option<String>,
+    part_etag: Option<String>,
+}
+
+/// One sealed file asked for by its address, checked against its content's
+/// hash. One whose copy there came before and did not open is asked its
+/// ETag first (`Want::seen`), and downloaded only once that copy is another.
+/// A cut download goes on from what came (`Server::download_resuming`).
 fn fetch_one(server: &Server, folder: &Path, key: &[u8; 32], name: &str, want: &crate::blobs::Want, address: &str) -> Came {
-    match server.download_aside(address, &folder.join("blobs").join(name), BLOB_LIMIT) {
-        Ok(Some((size, temporary))) => match crate::blobs::check(&temporary, key, &want.hash) {
-            Ok(()) => Came::Whole(size, temporary),
+    if !want.seen.is_empty() {
+        match server.etag(address) {
+            Ok(Some(etag)) if bare_etag(&etag) == bare_etag(&want.seen) => return Came::Same,
+            Ok(Some(_)) => {}
+            Ok(None) => return Came::Absent,
+            Err(e) => return Came::Failed(e),
+        }
+    }
+    let part = part_of(&folder.join("blobs").join(name));
+    match server.download_resuming(address, &part, BLOB_LIMIT, &want.part_etag) {
+        Ok(Resumed::Whole { size, came, etag }) => match crate::blobs::check(&part, key, &want.hash) {
+            Ok(()) => Came::Whole(size, part),
             Err(fault) => {
-                let _ = crate::files::remove_file(&temporary);
-                Came::Held(matches!(fault, crate::blobs::Fault::Broken))
+                let _ = crate::files::remove_file(&part);
+                // A copy pieced together from two tries that does not open says nothing of the
+                // server's: only one that came whole in one request is remembered as broken.
+                let etag = if came == size { etag } else { String::new() };
+                Came::Held { broken: matches!(fault, crate::blobs::Fault::Broken), came, etag }
             }
         },
-        Ok(None) => Came::Absent,
+        Ok(Resumed::Cut { came, etag, error }) => Came::Cut { came, etag, error },
+        Ok(Resumed::Absent) => Came::Absent,
         Err(e) => Came::Failed(e),
     }
 }
@@ -10359,6 +10558,114 @@ mod tests {
         }
         assert!(p.fake.seen().iter().all(|l| !(l.starts_with("GET ") && l.contains("/blobs/"))), "never fetched again: {:?}", p.fake.seen());
         assert_eq!(crate::blobs::Wanted::load(&p.phone.memory).blobs.len(), 13);
+    }
+
+    /// 16 December 2026 (a phone received 300 MB over mobile data in one
+    /// night with nothing new on the server): a sealed file that came whole
+    /// and did not open is never downloaded again while the server's copy is
+    /// the same one: at its next try only its ETag is asked; once another
+    /// copy is there, it comes. Its bytes are said (`Pulled::discarded`).
+    #[test]
+    fn a_sealed_file_that_does_not_open_is_not_downloaded_again_while_the_same_there() {
+        let p = Pair::new("mirror-broken-once");
+        let server = p.fake.files.join("Documents").join("Sioul");
+        let elsewhere = p.base.join("elsewhere");
+        let seal = |text: &str| {
+            let source = p.base.join("source.md");
+            std::fs::write(&source, text).unwrap();
+            let (hash, size) = crate::blobs::hash_file(&source).unwrap();
+            crate::blobs::put(&elsewhere, &KEY, &source, &hash).unwrap();
+            let name = crate::blobs::name(&KEY, &hash);
+            (hash, size, std::fs::read(elsewhere.join("blobs").join(&name)).unwrap(), name)
+        };
+        let (hash, size, right, name) = seal(&"the note waited for\n".repeat(200));
+        let (_, _, wrong, _) = seal(&"another content altogether\n".repeat(200));
+        // Under the name waited for, another content: it opens, but not to what the record says.
+        put_bytes(&server, &format!("blobs/{name}"), &wrong);
+        crate::blobs::Wanted::change(&p.phone.memory, |w| {
+            w.blobs.insert(name.clone(), crate::blobs::Want { hash, size, since: DUE, ..Default::default() });
+        })
+        .unwrap();
+        let gets = |p: &Pair| p.fake.seen().iter().filter(|l| l.starts_with("GET ") && l.contains(&name)).count();
+        p.fake.forget_seen();
+        let first = p.sealed(false, DUE + 10);
+        assert!(first.held == 1 && first.fetched == 0 && first.discarded == wrong.len() as u64, "{first:?}");
+        assert_eq!(gets(&p), 1);
+        let want = crate::blobs::Wanted::load(&p.phone.memory).blobs[&name].clone();
+        assert!(!want.seen.is_empty() && want.tries == 1, "{want:?}");
+        // Its tries come again and again: its ETag asked, never the file.
+        let mut now = DUE + 10;
+        for _ in 0..4 {
+            now = crate::blobs::Wanted::load(&p.phone.memory).blobs[&name].again.max(now) + 1;
+            let again = p.sealed(false, now);
+            assert!(again.same_broken == 1 && again.fetched == 0 && again.discarded == 0, "{again:?}");
+        }
+        assert_eq!(gets(&p), 1, "downloaded once: {:?}", p.fake.seen());
+        assert!(!p.phone_folder.join("blobs").join(&name).exists());
+        // Another copy there, the right one: it comes at its next try.
+        put_bytes(&server, &format!("blobs/{name}"), &right);
+        now = crate::blobs::Wanted::load(&p.phone.memory).blobs[&name].again.max(now) + 1;
+        let fixed = p.sealed(false, now);
+        assert!(fixed.fetched == 1 && fixed.same_broken == 0, "{fixed:?}");
+        assert_eq!(gets(&p), 2);
+        assert_eq!(std::fs::read(p.phone_folder.join("blobs").join(&name)).unwrap(), right);
+        let want = crate::blobs::Wanted::load(&p.phone.memory).blobs[&name].clone();
+        assert!(want.seen.is_empty() && want.part_etag.is_empty() && want.tries == 0, "{want:?}");
+    }
+
+    /// 16 December 2026: a sealed file cut on its way (a phone's step ends,
+    /// its line drops) is not asked whole again: what came stays beside its
+    /// place, and the next try asks for the rest alone (`Range`), then the
+    /// file opens whole and is kept. Its try is noted before it is made, so
+    /// that a step that never ends keeps the backoff.
+    #[test]
+    fn a_cut_sealed_file_goes_on_from_where_it_stopped() {
+        let p = Pair::new("mirror-cut-resume");
+        let server = p.fake.files.join("Documents").join("Sioul");
+        let elsewhere = p.base.join("elsewhere");
+        let source = p.base.join("scan.pdf");
+        // Hard to compress: the sealed file stays about its size.
+        let mut data = Vec::new();
+        let mut x = 11u32;
+        while data.len() < 300_000 {
+            x = x.wrapping_mul(1_103_515_245).wrapping_add(12_345);
+            data.extend_from_slice(&x.to_le_bytes());
+        }
+        std::fs::write(&source, &data).unwrap();
+        let (hash, size) = crate::blobs::hash_file(&source).unwrap();
+        crate::blobs::put(&elsewhere, &KEY, &source, &hash).unwrap();
+        let name = crate::blobs::name(&KEY, &hash);
+        let sealed = std::fs::read(elsewhere.join("blobs").join(&name)).unwrap();
+        put_bytes(&server, &format!("blobs/{name}"), &sealed);
+        crate::blobs::Wanted::change(&p.phone.memory, |w| {
+            w.blobs.insert(name.clone(), crate::blobs::Want { hash, size, since: DUE, ..Default::default() });
+        })
+        .unwrap();
+        let ranges: Arc<Mutex<Vec<String>>> = Arc::default();
+        let noted = Arc::clone(&ranges);
+        let blob = name.clone();
+        p.fake.fault(move |r| {
+            if r.method == "GET" && r.path.contains(&blob) {
+                noted.lock().unwrap().push(r.header("Range").unwrap_or("whole").to_string());
+            }
+            None
+        });
+        let cut_at = 100_000;
+        let blob = name.clone();
+        p.fake.fault(once(move |r| r.method == "GET" && r.path.contains(&blob), Fault::Cut(cut_at)));
+        let first = p.sealed(false, DUE + 10);
+        assert!(first.fetched == 0 && first.problem.is_some(), "cut: {first:?}");
+        let want = crate::blobs::Wanted::load(&p.phone.memory).blobs[&name].clone();
+        assert!(want.tries == 1 && want.again > DUE + 10, "its try noted: {want:?}");
+        let part = part_of(&p.phone_folder.join("blobs").join(&name));
+        assert_eq!(std::fs::metadata(&part).map(|m| m.len()).ok(), Some(cut_at as u64), "what came stays beside its place");
+        let second = p.sealed(false, want.again + 1);
+        assert!(second.fetched == 1 && second.problem.is_none(), "{second:?}");
+        assert_eq!(std::fs::read(p.phone_folder.join("blobs").join(&name)).unwrap(), sealed, "whole, and its own content");
+        assert!(!part.exists(), "nothing left beside");
+        assert_eq!(*ranges.lock().unwrap(), vec!["whole".to_string(), format!("bytes={cut_at}-")], "the rest alone asked");
+        let want = crate::blobs::Wanted::load(&p.phone.memory).blobs[&name].clone();
+        assert!(want.tries == 0 && want.part_etag.is_empty(), "{want:?}");
     }
 
     /// 15 December 2026 (a phone's log: 130 KB listed at every step, whether

@@ -1,0 +1,29 @@
+# Bread's folds (TODO 15ad): the second fold waits half an hour after the
+# first is done, counted to the minute. Until then it waits, laid today and
+# never offered, and the plants are free meanwhile; at its hour, it is free.
+scenario: A wait of half an hour after a step done ends at its hour, the day free meanwhile
+start: 2026-03-02 08:00
+
+task plants: Water the plants
+    length: 10 min
+
+task fold1: First fold
+    length: 3 min
+
+task fold2: Second fold
+    length: 3 min
+    waits for: fold1, 30 min after
+
+2026-03-02 09:00 done fold1
+    fold1: done
+    fold2: waiting until 2026-03-02
+    fold2: laid today
+    fold2: not offered
+    plants: offered
+09:20
+    fold2: waiting until 2026-03-02
+    fold2: not offered
+09:31
+    fold2: free
+    fold2: offered
+    fold2: laid today

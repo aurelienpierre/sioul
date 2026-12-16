@@ -19,6 +19,8 @@ LineButton {
     required property var sioul
     // Its pop-up under it, the line at the window's top (a computer's title bar); else above it.
     property bool below: false
+    // The status line it sits in: its pop-up never covers it (LinePopup.qml).
+    property Item bar: null
     property string playing: ""
     property string playingTitle: ""
     property var calm: []
@@ -105,128 +107,117 @@ LineButton {
         id: popupLoader
 
         active: false
-        sourceComponent: Popup {
+        sourceComponent: LinePopup {
             id: popup
 
-            y: applet.below ? applet.height + 6 : -height - 6
-            x: Math.min(0, applet.parent ? applet.parent.width - applet.x - width : 0)
-            width: 300
-            padding: 12
-            // Escape, and a phone's Back, close it first (SafePopup.qml: Qt's popups take
-            // Back only while they hold the focus).
-            focus: true
-            closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+            theme: applet.theme
+            anchor: applet
+            edgeItem: applet.bar
+            below: applet.below
+            // Inside the window always, a sheet on a phone (LinePopup.qml).
+            wanted: 300
+            gap: 4
 
-            background: Rectangle {
-                color: applet.theme.surface
-                radius: applet.theme.radius
-                border.color: applet.theme.line
+            Label {
+                text: applet.sioul.text("sounds-focus")
+                font.weight: Font.DemiBold
+                color: applet.theme.text
             }
+            Repeater {
+                model: ["white", "pink", "brown"]
 
-            contentItem: ColumnLayout {
-                spacing: 4
+                delegate: ItemDelegate {
+                    id: noise
 
-                Label {
-                    text: applet.sioul.text("sounds-focus")
-                    font.weight: Font.DemiBold
-                    color: applet.theme.text
-                }
-                Repeater {
-                    model: ["white", "pink", "brown"]
+                    required property string modelData
+                    readonly property string title: applet.sioul.text("sounds-" + noise.modelData)
 
-                    delegate: ItemDelegate {
-                        id: noise
-
-                        required property string modelData
-                        readonly property string title: applet.sioul.text("sounds-" + noise.modelData)
-
-                        Layout.fillWidth: true
-                        text: applet.theme.plain(noise.title)
-                        highlighted: applet.playingTitle === noise.title
-                        onClicked: applet.play("live:" + noise.modelData, noise.title)
-                    }
-                }
-                Label {
-                    Layout.topMargin: 6
-                    text: applet.sioul.text("sounds-nature")
-                    font.weight: Font.DemiBold
-                    color: applet.theme.text
-                }
-                Repeater {
-                    model: ["waves", "rain", "wind", "crickets", "storm", "birds"]
-
-                    delegate: ItemDelegate {
-                        id: nature
-
-                        required property string modelData
-                        readonly property string title: applet.sioul.text("sounds-" + nature.modelData)
-
-                        Layout.fillWidth: true
-                        text: applet.theme.plain(nature.title)
-                        highlighted: applet.playingTitle === nature.title
-                        onClicked: applet.play("live:" + nature.modelData, nature.title)
-                    }
-                }
-                Label {
-                    Layout.topMargin: 6
-                    text: applet.sioul.text("sounds-calm")
-                    font.weight: Font.DemiBold
-                    color: applet.theme.text
-                }
-                Repeater {
-                    model: applet.calm
-
-                    delegate: ItemDelegate {
-                        id: recording
-
-                        required property var modelData
-
-                        Layout.fillWidth: true
-                        text: applet.theme.plain(recording.modelData.title).replace(/&/g, "&&")
-                        highlighted: applet.playing === recording.modelData.url
-                        onClicked: applet.play(recording.modelData.url, recording.modelData.title)
-                    }
-                }
-                Label {
-                    visible: applet.calm.length === 0
                     Layout.fillWidth: true
-                    text: applet.sioul.text("sounds-calm-none")
-                    wrapMode: Text.Wrap
-                    font.pixelSize: 12
+                    text: applet.theme.plain(noise.title)
+                    highlighted: applet.playingTitle === noise.title
+                    onClicked: applet.play("live:" + noise.modelData, noise.title)
+                }
+            }
+            Label {
+                Layout.topMargin: 6
+                text: applet.sioul.text("sounds-nature")
+                font.weight: Font.DemiBold
+                color: applet.theme.text
+            }
+            Repeater {
+                model: ["waves", "rain", "wind", "crickets", "storm", "birds"]
+
+                delegate: ItemDelegate {
+                    id: nature
+
+                    required property string modelData
+                    readonly property string title: applet.sioul.text("sounds-" + nature.modelData)
+
+                    Layout.fillWidth: true
+                    text: applet.theme.plain(nature.title)
+                    highlighted: applet.playingTitle === nature.title
+                    onClicked: applet.play("live:" + nature.modelData, nature.title)
+                }
+            }
+            Label {
+                Layout.topMargin: 6
+                text: applet.sioul.text("sounds-calm")
+                font.weight: Font.DemiBold
+                color: applet.theme.text
+            }
+            Repeater {
+                model: applet.calm
+
+                delegate: ItemDelegate {
+                    id: recording
+
+                    required property var modelData
+
+                    Layout.fillWidth: true
+                    text: applet.theme.plain(recording.modelData.title).replace(/&/g, "&&")
+                    highlighted: applet.playing === recording.modelData.url
+                    onClicked: applet.play(recording.modelData.url, recording.modelData.title)
+                }
+            }
+            Label {
+                visible: applet.calm.length === 0
+                Layout.fillWidth: true
+                text: applet.sioul.text("sounds-calm-none")
+                wrapMode: Text.Wrap
+                font.pixelSize: 12
+                color: applet.theme.muted
+            }
+            RowLayout {
+                Layout.topMargin: 6
+                Layout.fillWidth: true
+                spacing: 6
+
+                Icon {
+                    iconName: "audio-volume-low"
                     color: applet.theme.muted
+                    size: 16
                 }
-                RowLayout {
-                    Layout.topMargin: 6
+                Slider {
                     Layout.fillWidth: true
-                    spacing: 6
-
-                    Icon {
-                        iconName: "audio-volume-low"
-                        color: applet.theme.muted
-                        size: 16
-                    }
-                    Slider {
-                        Layout.fillWidth: true
-                        from: 0
-                        to: 1
-                        value: applet.loudness
-                        Accessible.name: applet.sioul.text("sounds-volume")
-                        // At once: the fade is for a sound's start and stop only.
-                        onMoved: {
-                            applet.loudness = value
-                            if (applet.playing !== "" && applet.noise)
-                                applet.noise.setVolume(value)
-                        }
+                    from: 0
+                    to: 1
+                    value: applet.loudness
+                    Accessible.name: applet.sioul.text("sounds-volume")
+                    // At once: the fade is for a sound's start and stop only.
+                    onMoved: {
+                        applet.loudness = value
+                        if (applet.playing !== "" && applet.noise)
+                            applet.noise.setVolume(value)
                     }
                 }
-                Button {
-                    visible: applet.playing !== ""
-                    Layout.fillWidth: true
-                    text: applet.sioul.text("sounds-stop")
-                    icon.name: "media-playback-stop"
-                    icon.color: applet.theme.text
-                    onClicked: applet.stop()
-                }
+            }
+            Button {
+                visible: applet.playing !== ""
+                Layout.fillWidth: true
+                text: applet.sioul.text("sounds-stop")
+                icon.name: "media-playback-stop"
+                icon.color: applet.theme.text
+                onClicked: applet.stop()
             }
         }
     }

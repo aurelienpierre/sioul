@@ -51,12 +51,12 @@ msgstr "Vous décidez de ce qui passe"
 #. paragraph
 #: docs/guide/why.md:19
 msgid "The world does not get direct access to your attention. Mail, calls, messages from other apps, the websites you keep, reminders and doses all pass through the same rules, and you set them. Each kind of time in your day has rules of its own: work, your admin, leisure, meals, sleep, and the free time or the pause you take at the press of a button."
-msgstr "Le monde n’accède pas directement à votre attention. Les courriels, les appels, les messages des autres applications, les sites que vous gardez, les rappels et les prises passent tous par les mêmes règles, et c’est vous qui les fixez. Chaque moment de votre journée a les siennes : le travail, vos démarches, les loisirs, les repas, le sommeil, et le temps libre ou la pause que vous prenez d’un appui sur un bouton."
+msgstr "Le monde n’accède pas directement à votre attention. Les courriels, les appels, les messages des autres applications, les sites que vous gardez, les rappels et les médicaments passent tous par les mêmes règles, et c’est vous qui les fixez. Chaque moment de votre journée a les siennes : le travail, vos démarches, les loisirs, les repas, le sommeil, et le temps libre ou la pause que vous prenez d’un appui sur un bouton."
 
 #. paragraph
 #: docs/guide/why.md:21
 msgid "Some things come at once: the code you just asked a website for, a dose, a call from someone you chose. Some wait for their time: a client's mail waits for your working hours, the tax office's for your admin hours, and nobody's work reaches your evening. Mail keeps every address in one list, each address in view in the hours it is for. Some are shown where you look, on the Porch or on your phone's home screen, without a notification. Some never reach you, such as the senders you blocked."
-msgstr "Certaines choses arrivent tout de suite : le code que vous venez de demander à un site, une prise, l’appel de quelqu’un que vous avez choisi. D’autres attendent leur moment : les courriels d’un client attendent vos heures de travail, ceux des impôts vos heures de démarches, et le travail de personne n’atteint votre soirée. La page Courriels réunit toutes vos adresses en une seule liste, chacune montrée aux heures auxquelles elle sert. D’autres s’affichent là où vous regardez, sous le Porche ou sur l’écran d’accueil de votre téléphone, sans notification. D’autres ne vous joignent jamais, comme les expéditeurs que vous avez bloqués."
+msgstr "Certaines choses arrivent tout de suite : le code que vous venez de demander à un site, un médicament, l’appel de quelqu’un que vous avez choisi. D’autres attendent leur moment : les courriels d’un client attendent vos heures de travail, ceux des impôts vos heures de démarches, et le travail de personne n’atteint votre soirée. La page Courriels réunit toutes vos adresses en une seule liste, chacune montrée aux heures auxquelles elle sert. D’autres s’affichent là où vous regardez, sous le Porche ou sur l’écran d’accueil de votre téléphone, sans notification. D’autres ne vous joignent jamais, comme les expéditeurs que vous avez bloqués."
 
 #. paragraph
 #: docs/guide/why.md:23
@@ -359,7 +359,7 @@ msgstr ":lucide-sunrise:{ .lg .middle } __Des heures fixées d’avance__"
 #. paragraph
 #: docs/guide/why.md:145
 msgid "Work, your own admin, leisure, meals and sleep, Free time and Pause. Each address, site, budget and task belongs to one or several; the rest waits, out of sight. While you sleep, only what you let through disturbs, such as your doses."
-msgstr "Le travail, vos démarches, les loisirs, les repas et le sommeil, le temps libre et la pause. Chaque adresse, chaque site, chaque budget et chaque tâche appartient à un ou plusieurs de ces moments ; le reste attend, hors de vue. Pendant le sommeil, seul ce que vous laissez passer dérange, comme vos prises."
+msgstr "Le travail, vos démarches, les loisirs, les repas et le sommeil, le temps libre et la pause. Chaque adresse, chaque site, chaque budget et chaque tâche appartient à un ou plusieurs de ces moments ; le reste attend, hors de vue. Pendant le sommeil, seul ce que vous laissez passer dérange, comme vos médicaments."
 
 #. paragraph
 #: docs/guide/why.md:147
@@ -374,7 +374,7 @@ msgstr ":lucide-heart-pulse:{ .lg .middle } __Repas, repos, médicaments__"
 #. paragraph
 #: docs/guide/why.md:153
 msgid "Meals, naps and the night kept free in your plan, and moved for one day in a tap. Each dose reminded once; when Sioul cannot know whether it was taken, it says so. Nothing about food: no portions, no numbers, no \"missed\"."
-msgstr "Les repas, les siestes et la nuit gardés libres dans votre plan, et déplacés pour un jour d’un geste. Chaque prise rappelée une fois ; quand Sioul ne peut pas savoir si elle a été prise, il le dit. Rien sur la nourriture : ni portions, ni chiffres, ni « manqué »."
+msgstr "Les repas, les siestes et la nuit gardés libres dans votre plan, et déplacés pour un jour d’un geste. Chaque médicament rappelé une fois ; quand Sioul ne peut pas savoir s’il a été pris, il le dit. Rien sur la nourriture : ni portions, ni chiffres, ni « manqué »."
 
 #. paragraph
 #: docs/guide/why.md:155

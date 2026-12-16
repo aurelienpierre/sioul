@@ -66,6 +66,13 @@ pub enum Uses {
     Project,
     /// A note: a message that carries it.
     Note,
+    /// What a text says, its words copied only now that you ask (docs/texts.md,
+    /// "A text is an object"): a task's or an event's title its first line,
+    /// whom it is with as a task's contact; a note's quote; a payment's
+    /// amount and day, read from its words.
+    Text,
+    /// A text's other person: their number, in a new card.
+    Number,
 }
 
 /// When a row holds: what the thing open must have.
@@ -80,6 +87,8 @@ pub enum When {
     Attachment,
     /// A contact with a mail address.
     Address,
+    /// A text from (or to) one whole number nobody in your contacts has.
+    NumberUnknown,
 }
 
 /// One row of the table: from the kind `from` (None: any, the kind's
@@ -119,6 +128,15 @@ pub const TABLE: &[Row] = &[
     row(Kind::Mail, "contract", Uses::Message, When::Always, "add-contract"),
     row(Kind::Mail, "movement", Uses::Message, When::Always, "add-movement-message"),
     row(Kind::Mail, "invoice", Uses::Sender, When::Sender, "add-invoice-sender"),
+    // From a text of one of your phones, or its conversation (its newest
+    // text): never a message, a client or an invoice, which need a mail
+    // address a text does not give.
+    row(Kind::Text, "task", Uses::Text, When::Always, "add-task"),
+    row(Kind::Text, "event", Uses::Text, When::Always, "add-event"),
+    never(Kind::Text, "mail"),
+    row(Kind::Text, "note", Uses::Text, When::Always, "add-note"),
+    row(Kind::Text, "contact", Uses::Number, When::NumberUnknown, "add-contact-number"),
+    row(Kind::Text, "movement", Uses::Text, When::Always, "add-movement-text"),
     // From a contact.
     row(Kind::Contact, "task", Uses::Contact, When::Always, "add-task"),
     row(Kind::Contact, "mail", Uses::Contact, When::Address, "add-mail-contact"),
@@ -182,6 +200,10 @@ pub struct Facts {
     pub attachment: bool,
     /// A contact with a mail address.
     pub address: bool,
+    /// A text from (or to) one whole number.
+    pub number: bool,
+    /// That number is on one of your contacts' cards.
+    pub number_known: bool,
 }
 
 impl When {
@@ -192,6 +214,7 @@ impl When {
             When::SenderUnknown => facts.sender && !facts.sender_known,
             When::Attachment => facts.attachment,
             When::Address => facts.address,
+            When::NumberUnknown => facts.number && !facts.number_known,
         }
     }
 }
@@ -246,7 +269,7 @@ mod tests {
     /// sender as a contact only when unknown, its attachment as a paper when it has one.
     #[test]
     fn a_message_offers_every_kind_but_a_reply() {
-        let facts = Facts { sender: true, sender_known: false, attachment: true, address: false };
+        let facts = Facts { sender: true, sender_known: false, attachment: true, ..Facts::default() };
         let offered = offers(Kind::Mail, &facts);
         assert_eq!(ids(&offered), vec!["task", "event", "note", "contact", "person", "client", "project", "paper", "contract", "movement", "budget", "invoice", "supply", "bookmark", "site"]);
         let of = |kind: &str| offered.iter().find(|o| o.kind == kind).cloned().unwrap();
@@ -332,6 +355,32 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// From a text (14 December 2026: "so we can turn an SMS into a
+    /// task (or anything else) like we do for emails"): what it says for a
+    /// task, an event, a note and a payment; its number to your contacts while
+    /// no card has it; never a message, a client or an invoice, which need a
+    /// mail address; never another text, which comes from a phone.
+    #[test]
+    fn a_text_makes_what_a_message_makes_but_mail() {
+        let unknown = Facts { number: true, ..Facts::default() };
+        let offered = offers(Kind::Text, &unknown);
+        assert_eq!(ids(&offered), vec!["task", "event", "note", "contact", "person", "project", "paper", "contract", "movement", "budget", "supply", "bookmark", "site"]);
+        let of = |offered: &[Offer], kind: &str| offered.iter().find(|o| o.kind == kind).cloned().unwrap();
+        for kind in ["task", "event", "note", "movement"] {
+            assert_eq!(of(&offered, kind).uses, Uses::Text, "{kind}");
+        }
+        assert_eq!((of(&offered, "contact").uses, of(&offered, "contact").words.as_str()), (Uses::Number, "add-contact-number"));
+        assert_eq!(of(&offered, "movement").words, "add-movement-text");
+        assert_eq!(of(&offered, "paper").uses, Uses::Title);
+        // A number on a card already, or no whole number (a short one, a name): a blank card, tied.
+        for facts in [Facts { number: true, number_known: true, ..Facts::default() }, Facts::default()] {
+            assert_eq!((of(&offers(Kind::Text, &facts), "contact").uses, of(&offers(Kind::Text, &facts), "contact").words.as_str()), (Uses::Tie, "add-contact"));
+        }
+        for never in ["mail", "client", "invoice", "time", "text"] {
+            assert!(recipe(Kind::Text, never, &unknown).is_none(), "{never}");
+        }
+    }
+
     /// Add… never makes a rule, from anything (13 December 2026): a message's
     /// ⋮ offered "Make a rule from this…" while Add… offered "A rule for mail
     /// like this one", the same editor twice in one card. A rule acts on mail
@@ -340,7 +389,7 @@ mod tests {
     fn add_never_makes_a_rule() {
         assert!(!TARGETS.contains(&"rule"));
         assert!(TABLE.iter().all(|r| r.to != "rule"));
-        let all = Facts { sender: true, sender_known: false, attachment: true, address: true };
+        let all = Facts { sender: true, sender_known: false, attachment: true, address: true, number: true, number_known: false };
         for from in crate::links::object_kinds() {
             assert!(recipe(from, "rule", &all).is_none(), "{from:?}");
         }
@@ -349,7 +398,7 @@ mod tests {
     /// Every entry's words are in every language Sioul speaks.
     #[test]
     fn every_entry_has_its_words() {
-        let all = Facts { sender: true, sender_known: false, attachment: true, address: true };
+        let all = Facts { sender: true, sender_known: false, attachment: true, address: true, number: true, number_known: false };
         for (language, _) in crate::i18n::LANGUAGES {
             let say = Translator::new(language);
             for from in crate::links::object_kinds() {

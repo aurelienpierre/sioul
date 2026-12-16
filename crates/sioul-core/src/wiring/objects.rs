@@ -210,6 +210,10 @@ pub fn of_task(task: &Task) -> Item {
     let mut memo = BTreeMap::new();
     memo.insert("due", task.due.get(..10).unwrap_or_default().to_string());
     memo.insert("status", format!("{:?}", task.status));
+    // The last turn of a task that comes back (TODO 15f): how it ended, and when.
+    if let Some(turn) = task.turn {
+        memo.insert("turn", format!("{}:{}", turn.how.word(), turn.at));
+    }
     Item {
         kind: "task",
         address: crate::links::task_uri(&task.uid),
@@ -622,10 +626,19 @@ pub fn task_happened(item: &Item, before: Option<&Mark>, moment: &Moment) -> Vec
         let at = due.to_zoned(moment.zone.clone()).map_or(moment.now, |z| z.timestamp().as_second());
         out.push(Happening::of("comes-due", at, item.address.clone()));
     }
+    // A turn of a task that comes back ended (TODO 15f): done is "is done", once for that
+    // turn; skipped is "a turn is skipped". Its dates moved because of it: never "is put off".
+    let turn = item.memo.get("turn").and_then(|t| t.split_once(':')).and_then(|(how, at)| Some((how, at.parse::<i64>().ok()?)));
+    let turn_moved = item.memo.get("turn").map(String::as_str) != memo_of(before, "turn");
+    if let Some((how, at)) = turn {
+        let event = if how == "DONE" { "is-done" } else { "turn-skipped" };
+        out.push(Happening::of(event, at, moment_object(&item.address, event, &at.to_string())));
+    }
     let was_due = memo_of(before, "due").and_then(|d| d.parse::<Date>().ok());
     if let (Some(was), Some(now)) = (was_due, item.due)
         && item.open
         && now > was
+        && !(turn.is_some() && turn_moved)
     {
         out.push(Happening::of("is-put-off", moment.now, moment_object(&item.address, "is-put-off", &now.to_string())));
     }
@@ -917,7 +930,11 @@ pub fn worth_a_pass(path: &Path, now: i64) -> bool {
     if next.is_some_and(|at| at <= now) {
         return true;
     }
-    let newest = crate::vdir::collections(crate::vdir::Kind::Calendars).iter().flat_map(|c| c.items()).map(|file| time(&file)).max().unwrap_or(0);
+    // One pass, each file's time from its calendar's listing (perf, 16 December 2026: a
+    // metadata for every calendar file, some 1 300 stats at each ask).
+    let pass = crate::files::Pass::new();
+    let seconds = |m: &crate::files::Metadata| m.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |d| i64::try_from(d.as_secs()).unwrap_or(0));
+    let newest = crate::vdir::collections_in(crate::vdir::Kind::Calendars, &pass).iter().flat_map(|c| c.items_with_metadata_in(&pass)).map(|(_, meta)| seconds(&meta)).max().unwrap_or(0);
     newest >= last
 }
 

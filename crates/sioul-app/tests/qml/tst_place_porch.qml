@@ -280,6 +280,57 @@ Item {
             compare(rows()[0].y, top.y, "in its place")
         }
 
+        // The last view this device kept (lastview.rs: the Porch as last shown, marked `kept`)
+        // shows at once and acts at once: a row dismissed leaves at once, and its word is said
+        // when the fresh Porch comes, on the row as it has it, by its notice's id. The fresh Porch
+        // replaces the last view in place: the row at the top stays at its pixel.
+        function test_the_last_view_kept_acts_at_once_and_is_replaced_in_place() {
+            const kept = JSON.parse(mock.porch)
+            kept.kept = true
+            mock.porch = JSON.stringify(kept)
+            wait(0)
+            frame()
+            verify(porch.kept, "shown as the last view kept")
+            const top = toMiddle()
+            const dismissed = rows()[3].who
+            mouseClick(all(rows()[3].row, i => i.visible && i.objectName === "dismissButton")[0])
+            wait(0)
+            frame()
+            verify(rows().every(r => r.who !== dismissed), "gone from the last view at once")
+            compare(mock.asked.length, 0, "said once the fresh Porch is here")
+            this.porch([])
+            wait(0)
+            frame()
+            verify(!porch.kept, "the fresh Porch")
+            tryVerify(() => mock.asked.length === 1, 1000, "the word held is said")
+            compare(mock.asked[0][0], "dismiss")
+            compare(rows()[0].who, top.who, "the same row at the top")
+            compare(rows()[0].y, top.y, "at the same pixel")
+            verify(rows().every(r => r.who !== dismissed), "still gone")
+        }
+
+        // A row of the last view gone from the fresh Porch (read on another device): its word is
+        // not said; one line says so.
+        function test_a_row_gone_meanwhile_is_said_and_nothing_done() {
+            const kept = JSON.parse(mock.porch)
+            kept.kept = true
+            mock.porch = JSON.stringify(kept)
+            wait(0)
+            frame()
+            const first = rows()[0]
+            // Its number, from its row's notice, read before the row leaves.
+            const gone = parseInt(first.row.notice.id.slice(-3), 10)
+            mouseClick(all(first.row, i => i.visible && i.objectName === "dismissButton")[0])
+            wait(0)
+            // The fresh Porch, without that message.
+            this.porch([gone])
+            wait(0)
+            frame()
+            tryVerify(() => mock.status === "porch-kept-gone", 1000, "said in one line")
+            compare(mock.asked.length, 0, "nothing done")
+            mock.status = ""
+        }
+
         function test_read_elsewhere_and_come_above_keep_the_place() {
             const top = toMiddle()
             this.porch([103])

@@ -64,6 +64,11 @@ CardFrame {
     when: card.there ? card.shown.when : ""
     editable: false
     why: card.there ? card.sioul.text("call-card-why") : ""
+    // The light cards (15 December 2026): its title fixed, the links toolbar at the bottom;
+    // a call of the phone's log is never deleted here (greyed, with why).
+    light: true
+    toolSource: card.there ? { uri: card.shown.address, kind: "call", key: card.shown.address, title: card.shown.title } : null
+    deleteWhy: card.there ? card.sioul.text("call-card-why") : ""
 
     // Gone: its phone keeps its calls a month.
     CopyText {

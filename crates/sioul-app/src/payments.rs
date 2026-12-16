@@ -19,7 +19,9 @@ fn budgets(ledger: &sioul_core::budget::Ledger) -> Vec<serde_json::Value> {
 
 /// What "A payment…" starts from: a message by its file (`kind` "mail", `key`
 /// its file, `trust` its sender's level as the list says it: "verified" and
-/// "own" need no check), or a paper letter by its id (`kind` "letter").
+/// "own" need no check), a paper letter by its id (`kind` "letter"), or a
+/// text of a phone by its address (`kind` "text": always to check, since
+/// nothing authenticates a text's sender; docs/texts.md, "A text is an object").
 /// Returns {payment, title, budgets}, or {problem}.
 pub(crate) fn from(kind: &str, key: &str, trust: &str) -> String {
     let config = load_config();
@@ -28,6 +30,10 @@ pub(crate) fn from(kind: &str, key: &str, trust: &str) -> String {
     let ledger = sioul_core::budget::Ledger::load(&root).unwrap_or_default();
     let made = match kind {
         "letter" => sioul_core::letters::Letters::load(&root).ok().and_then(|letters| letters.get(key).cloned()).map(|letter| (acts::Payment::from_letter(&letter), letter.reading.sender.clone())),
+        "text" => crate::texts::object(key).map(|o| {
+            let day = sioul_core::calls::local(o.text.time(), &sioul_core::zone::now()).date();
+            (acts::Payment::from_text(&words, &o.text.body, &o.who, day, &o.text.address()), o.who.clone())
+        }),
         _ => sioul_core::maildir::locate(std::path::Path::new(key)).and_then(|path| {
             let mut card = sioul_core::card::Card::from_bytes(&crate::files::read(&path).ok()?)?;
             card.path = Some(path);
@@ -59,7 +65,13 @@ pub(crate) fn add(edit: &str) -> String {
         Err(e) => return json!({ "problem": e.to_string() }).to_string(),
     };
     let today = sioul_core::zone::now().date();
-    let origin = if edit.payment.source.starts_with("sioul:letter/") { "payment-origin-letter" } else { "payment-origin-mail" };
+    let origin = if edit.payment.source.starts_with("sioul:letter/") {
+        "payment-origin-letter"
+    } else if edit.payment.source.starts_with("sioul:text/") {
+        "payment-origin-text"
+    } else {
+        "payment-origin-mail"
+    };
     let origin = say(origin, &[("title", edit.title.clone()), ("date", today.to_string())]);
     match edit.payment.record(&root, today, &origin) {
         Ok((_, written)) => {

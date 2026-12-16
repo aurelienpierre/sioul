@@ -144,6 +144,36 @@ fn a_stop_on_an_error_is_named_once_at_the_next_start() {
     let _ = std::fs::remove_dir_all(&folder);
 }
 
+/// The page in view and Qt's messages are written by the journal's own
+/// thread, never by the thread that says them (the window's: perf, 16
+/// December 2026, the journal written seven times on the window's thread in
+/// five idle minutes); the step at once, on the caller's.
+#[test]
+fn the_page_and_qt_s_messages_are_written_off_the_caller_s_thread() {
+    let folder = scratch("behind");
+    let (recorder, _) = Recorder::begin(&folder, Scrubber::default(), "0.5.1");
+    recorder.page("ui-texts");
+    let began = Instant::now();
+    while !std::fs::read_to_string(folder.join(LIVE)).unwrap_or_default().contains("ui-texts") {
+        assert!(began.elapsed() < Duration::from_secs(30), "the page never written");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    assert_eq!(recorder.lock().saved_by, "crash-log", "written by the journal's own thread");
+    std::thread::sleep(GAP);
+    recorder.qt(1, "default", "a warning");
+    let began = Instant::now();
+    while !std::fs::read_to_string(folder.join(LIVE)).unwrap_or_default().contains("a warning") {
+        assert!(began.elapsed() < Duration::from_secs(30), "Qt's message never written");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    assert_eq!(recorder.lock().saved_by, "crash-log");
+    recorder.step("running");
+    assert!(std::fs::read_to_string(folder.join(LIVE)).unwrap().contains("running"), "the step at once");
+    assert_ne!(recorder.lock().saved_by, "crash-log", "on the caller's thread");
+    recorder.finish();
+    let _ = std::fs::remove_dir_all(&folder);
+}
+
 #[test]
 fn a_stop_without_an_error_and_a_clean_close_name_nothing() {
     let folder = scratch("silent");

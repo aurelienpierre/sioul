@@ -10,7 +10,7 @@ import android.service.quicksettings.Tile;
 import android.service.quicksettings.TileService;
 
 /**
- * "Pause" among the quick settings: a tap opens Sioul, which starts the pause,
+ * « C'est trop » ("Too much", once "Pause") among the quick settings: a tap opens Sioul, which starts the pause,
  * or shows it when it is on already; never an end (ending is the pause
  * screen's one button: no exit by accident). Shown active while the pause is
  * on. On a locked phone the tap asks to unlock first: no pause from a pocket.

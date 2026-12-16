@@ -1,7 +1,7 @@
 # A project of home chores: once this day's washing is done, the laundry is
-# free, so the project does not wait. Today it says it waits for ever.
+# free, so the project does not wait. Before chores-model (TODO 15m) it said
+# it waited for ever.
 scenario: A project's laundry is free once this day's washing is done: the project does not wait
-bug: 15m
 start: 2026-03-02 08:00
 
 task wash: Run the washing machine

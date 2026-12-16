@@ -14,7 +14,7 @@ Your phone's texts can be read on your computer, and a text written there can be
 
 ## What you see {#what-you-see}
 
-**Texts** is a page of its own, under Mail in the places on the left, laid out as Mail is. A phone has no such page: its own messages app shows its texts.
+**Texts** is a page of its own, under Mail in the places on the left, laid out as Mail is. Your phone has the same page, once the part Texts is on there: it reads the same archive, the texts of your other phones too, so that you can make things from a text there as on a computer ([below](#making-something-from-a-text)). Your phone's messages app still writes your texts: on the phone, **Reply in your messages app** opens it at the conversation.
 
 - **On the left, the conversations**, newest first, with people by your address books' names, their last words, and when; "A draft by an AI agent waits here." where one does. The search over them looks through every text's words, and through names and numbers.
 - **On the right, the conversation you open**, as a thread: the whole history in the order it was written, each day said once, your texts on the right and theirs on the left. A text that comes shows at once, without leaving the page; what you were typing, and where you were reading, stay.
@@ -32,6 +32,27 @@ Your phone's texts can be read on your computer, and a text written there can be
 - **In a narrow window**, as in Mail: the list, then the conversation, and Back.
 - **What became of a text you sent**, in words: waiting for your phone (and when it last shared), sending, sent at, delivered at (only when your carrier says so), not sent and why, expired, or "Your phone may not have sent it", when Sioul cannot know. **Send again** makes a new text; nothing is ever sent again by itself.
 - **Not shown**: drafts and texts that failed or wait to leave. Android shows them to your messages app alone. A multimedia message your phone has not downloaded says so.
+
+## Making something from a text {#making-something-from-a-text}
+
+A text is a thing of its own in Sioul, as a message is: you can make a task from it, tie it to what it is about, and find it again from there.
+
+- **A text's menu**, by a right click on it (a long press on a phone): **Copy**; **Add**, which makes something new from it; **Link to…**, which ties it to something that exists (a project, a task, a contact…); and **Details…**, which opens its card.
+- **Add** offers what fits a text:
+    - **A task**: its title is the text's first words, the text is what it was made from, and whom it is with is in it when they are in your contacts. The task opens as a form: you change it, or close it without a title and nothing is made.
+    - **An event**, titled the same way.
+    - **A note**: one line saying whose text it is and when, then its words quoted.
+    - **Their number, to your contacts**: a new contact with the number, when none of your contacts has it.
+    - **A payment, from what the text says**: the amount and the day read from its words, in a short form. It always asks you to check, since anyone can send a text under any name.
+    - Any other kind Sioul keeps: a person, a project, a paper, a contract, a budget, a supply, a bookmark, a site.
+
+    A text gives no mail address, so Add offers no message, client or invoice from it.
+- **Add**, over a conversation, makes the same from its newest text received.
+- **What is tied to a text** shows under it in the thread, each a link to its card: a task made from it, a note quoting it, a payment it told of. The task's card says it was **Made from** that text.
+- **A text's card** says who it is from or to, their number, when it was written and when it arrived, on which phone, its words and its pictures, and what is tied to it, with **Add** and **Link to…**. **Open the conversation** goes back to the text in its thread.
+- **Nothing is copied by itself.** A text's words go into a task, a note or a payment only when you choose it in Add. A task keeps only the text's address, never a number nor words, so its calendar's server learns nothing of the text.
+- **On the Porch**, a new text's row offers **Add** and **Link to…** in its menu too, made from its newest text.
+- **AI agents**, while you allow texts for them (Settings ▸ AI agents), find texts by their words, follow what is tied to them and tie them to other things, as for mail ([AI agents](ai-agent.md)).
 
 ## Each text once {#each-text-once}
 
@@ -59,8 +80,9 @@ Your computers keep every text and everything a later restore onto a new phone w
 ## Where to find it {#where-to-find-it}
 
 - **In the places on the left**, under Mail.
-- **On the Porch**, a new text's notice opens its conversation here (**Open**). A text that shows there as your phone's own notification has **Reply**, which sends one of these texts, and **Open on the Texts page**, in its menu, which opens its conversation here (**Text back**, where no Reply is offered).
+- **On the Porch**, a new text's notice opens its conversation here (**Open**); its menu makes something from it (**Add**, **Link to…**). A text that shows there as your phone's own notification has **Reply**, which sends one of these texts, and **Open on the Texts page**, in its menu, which opens its conversation here (**Text back**, where no Reply is offered).
 - **On a person's sheet**, **Texts with them…**.
+- **From what is tied to a text**: a task's **Made from**, opening the text's card.
 
 A chat app's message that your phone passes on (Signal, WhatsApp, Telegram…) has **Reply** on the Porch too: your phone sends it through that notification's own Reply ([What reaches you](notifications.md#messages-on-your-computers)).
 
