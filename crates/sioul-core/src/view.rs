@@ -543,8 +543,10 @@ fn item_view(t: &Triaged, store: Option<&ProjectStore>, tr: &Translator, config:
         account: t.card.account.clone(),
         sender: t.card.sender().to_string(),
         address: t.card.from_address.clone().unwrap_or_default(),
-        trust: tr.trust(t.trust),
+        // Usurped (the Forged lane, `porch::usurped`): never shown verified, whatever its servers said.
+        trust: if t.lane == Lane::Forged && t.trust != Trust::Forged { tr.text("mailbox-forged", None) } else { tr.trust(t.trust) },
         trust_level: match t.trust {
+            _ if t.lane == Lane::Forged => "forged",
             Trust::Verified => "verified",
             Trust::Unverified => "unverified",
             Trust::Forged => "forged",
@@ -1948,6 +1950,29 @@ pub struct MailItem {
     pub hostile: bool,
 }
 
+impl MailItem {
+    /// Usurped (`porch::usurped`; decided 16 December 2026): its shield
+    /// is never verified, whatever its servers' checks say, since a forger
+    /// signs with its own domain. Its word is "forged", and a borrowed
+    /// name's claim leads its tip, before each check.
+    pub fn usurped(&mut self, reason: &Reason, tr: &Translator) {
+        if self.trust_level == "own" {
+            return;
+        }
+        if let Reason::Impersonation { brand, domain } = reason {
+            let mut args = i18n::args();
+            args.set("brand", brand.clone());
+            args.set("domain", domain.clone());
+            let claim = tr.text("mail-borrowed-name", Some(&args));
+            self.checks = if self.checks.is_empty() { claim } else { format!("{claim}\n{}", self.checks) };
+        }
+        if self.trust_level != "forged" {
+            self.trust = tr.text("mailbox-forged", None);
+        }
+        self.trust_level = "forged";
+    }
+}
+
 /// A row's topic: its name and id, why it has it (`mailbox::why_word`) and,
 /// for a folder or a category, its name; all empty for none.
 #[derive(Debug, Clone, Default, Serialize)]
@@ -2112,20 +2137,25 @@ pub fn read_here(path: &std::path::Path) -> bool {
     READ_HERE.read().is_ok_and(|held| !held.is_empty() && held.contains(maildir::unique_part(&name)))
 }
 
+/// Its sender's check, as the Porch judges it (`porch::triage`), and the
+/// results it read: a signature counts for the sender's own domain only, and
+/// a list someone answers for excuses a DMARC failure, never for a code.
+pub fn sender_trust(card: &Card, trusted_ids: &[String], own_domains: &[String], words: &crate::words::Words) -> (Trust, Option<AuthResults>) {
+    let results = trust::read_auth_results(&card.headers, trusted_ids);
+    let failed = results.as_ref().is_some_and(|r| r.dmarc == Some(trust::Outcome::Fail));
+    // A folder's line says it already (`Card::code`); a whole card is read.
+    let code = card.is_list && failed && card.code.unwrap_or_else(|| crate::codes::detect_message(&words.codes, card).is_some());
+    // Your own domains' seals count as on the Porch (`Config::own_domains`; review of 01ca9df, 2).
+    let excused = (card.is_list && !code).then(|| trust::list_excused(results.as_ref(), &card.headers, &trust::sealers(trusted_ids, own_domains))).flatten();
+    (trust::judge_sender(results.as_ref(), excused.as_ref(), card.sender_domain()).0, results)
+}
+
 pub fn mail_item(card: &Card, role: Role, own: bool, flags: &str, trusted_ids: &[String], own_domains: &[String], words: &crate::words::Words, tr: &Translator) -> MailItem {
     let outgoing = matches!(role, Role::Sent | Role::Drafts);
     let (trust_level, trust, checks) = if outgoing || own {
         ("own", String::new(), String::new())
     } else {
-        let results = trust::read_auth_results(&card.headers, trusted_ids);
-        // As the Porch judges it: a signature counts for the sender's own domain only,
-        // and a list someone answers for excuses a DMARC failure, never for a code (`porch::triage`).
-        let failed = results.as_ref().is_some_and(|r| r.dmarc == Some(trust::Outcome::Fail));
-        // A folder's line says it already (`Card::code`); a whole card is read.
-        let code = card.is_list && failed && card.code.unwrap_or_else(|| crate::codes::detect_message(&words.codes, card).is_some());
-        // Your own domains' seals count as on the Porch (`Config::own_domains`; review of 01ca9df, 2).
-        let excused = (card.is_list && !code).then(|| trust::list_excused(results.as_ref(), &card.headers, &trust::sealers(trusted_ids, own_domains))).flatten();
-        let judged = trust::judge_sender(results.as_ref(), excused.as_ref(), card.sender_domain()).0;
+        let (judged, results) = sender_trust(card, trusted_ids, own_domains, words);
         let level = match judged {
             Trust::Verified => "verified",
             Trust::Unverified => "unverified",
@@ -2200,8 +2230,10 @@ pub fn mark_undelivered(items: &mut [MailItem], undelivered: &BTreeMap<String, S
 /// among them. A message your filter flagged where it lies says so (`flags`).
 /// With `topics`, each received message's topic, as the mailbox's rows say it
 /// (none in a Junk, Trash, Drafts or Sent folder; never a doubt of Sioul's).
+/// A message `usurped` says is not from who it claims to be (`mailbox::World::usurped`)
+/// shows in its folder, never with a verified shield (`MailItem::usurped`).
 #[allow(clippy::too_many_arguments)]
-pub fn folder(account: &Account, folder: &Folder, cards: Vec<Card>, trusted_ids: &[String], own_domains: &[String], words: &crate::words::Words, rows: usize, query: &str, tr: &Translator, sent: Option<Vec<Card>>, flags: &crate::spam::labels::Flags, topics: Option<&crate::topics::rules::Lookup>) -> FolderView {
+pub fn folder(account: &Account, folder: &Folder, cards: Vec<Card>, trusted_ids: &[String], own_domains: &[String], words: &crate::words::Words, rows: usize, query: &str, tr: &Translator, sent: Option<Vec<Card>>, flags: &crate::spam::labels::Flags, topics: Option<&crate::topics::rules::Lookup>, usurped: &dyn Fn(&Card) -> Option<Reason>) -> FolderView {
     let query = query.trim().to_lowercase();
     let found = |c: &Card| {
         query.is_empty()
@@ -2223,6 +2255,9 @@ pub fn folder(account: &Account, folder: &Folder, cards: Vec<Card>, trusted_ids:
             }
             if let Some(topics) = topics.filter(|_| matches!(folder.role, Role::Inbox | Role::Other | Role::Archive | Role::All)) {
                 item.topic = RowTopic::of(topics.tagged(card, &account.id, &folder.display));
+            }
+            if let Some(reason) = usurped(card) {
+                item.usurped(&reason, tr);
             }
         }
         item
@@ -2694,17 +2729,17 @@ host = "imap.example.com"
         let account = Account::imap("me", "me@example.net", "imap.example.net", 993, crate::config::Security::Tls, None);
         let inbox = crate::folders::folder("INBOX", Some("."), None);
         let tr = Translator::new("en");
-        let view = folder(&account, &inbox, cards.clone(), &[], &[], crate::words::Words::builtin_ref(), FOLDER_PAGE, "", &tr, None, &Default::default(), None);
+        let view = folder(&account, &inbox, cards.clone(), &[], &[], crate::words::Words::builtin_ref(), FOLDER_PAGE, "", &tr, None, &Default::default(), None, &|_| None);
         assert_eq!(view.items.iter().map(|i| i.subject.as_str()).collect::<Vec<_>>(), ["Lease", "Read", "Old"]);
         assert!(!view.more && view.items[0].unread && view.items[1].flagged && !view.items[1].unread);
         assert_eq!(view.sentence, "Two messages you have not read.");
-        let first = folder(&account, &inbox, cards.clone(), &[], &[], crate::words::Words::builtin_ref(), 2, "", &tr, None, &Default::default(), None);
+        let first = folder(&account, &inbox, cards.clone(), &[], &[], crate::words::Words::builtin_ref(), 2, "", &tr, None, &Default::default(), None, &|_| None);
         assert_eq!((first.items.len(), first.more), (2, true));
         assert_eq!(first.sentence, "Two messages you have not read.", "over the whole folder");
-        let searched = folder(&account, &inbox, cards.clone(), &[], &[], crate::words::Words::builtin_ref(), FOLDER_PAGE, "old", &tr, None, &Default::default(), None);
+        let searched = folder(&account, &inbox, cards.clone(), &[], &[], crate::words::Words::builtin_ref(), FOLDER_PAGE, "old", &tr, None, &Default::default(), None, &|_| None);
         assert_eq!(searched.items.len(), 1);
         let sent = crate::folders::folder("Sent", Some("."), Some(Role::Sent));
-        let view = folder(&account, &sent, cards, &[], &[], crate::words::Words::builtin_ref(), FOLDER_PAGE, "", &tr, None, &Default::default(), None);
+        let view = folder(&account, &sent, cards, &[], &[], crate::words::Words::builtin_ref(), FOLDER_PAGE, "", &tr, None, &Default::default(), None, &|_| None);
         assert_eq!(view.items[0].who, "To Me");
         assert!(view.items.iter().all(|i| !i.unread && i.trust_level == "own"));
     }
@@ -2743,7 +2778,7 @@ host = "imap.example.com"
         flags.flagged = vec![flag(1, crate::spam::Class::Unsure), flag(2, crate::spam::Class::Ham), flag(3, crate::spam::Class::Spam), Moved { folder: "Archive".into(), ..flag(4, crate::spam::Class::Spam) }];
         flags.said = vec![Entry { at: now - 30, account: "me".into(), folder: "INBOX".into(), uidvalidity: 7, uid: 3, message_id: Some("said@example.org".into()), label: Label::Ham, source: Source::NotSpam }];
         let tr = Translator::new("en");
-        let view = folder(&account, &inbox, cards, &[], &[], crate::words::Words::builtin_ref(), FOLDER_PAGE, "", &tr, None, &flags, None);
+        let view = folder(&account, &inbox, cards, &[], &[], crate::words::Words::builtin_ref(), FOLDER_PAGE, "", &tr, None, &flags, None, &|_| None);
         let words: Vec<(&str, &str)> = view.items.iter().map(|i| (i.subject.as_str(), i.spam.as_str())).collect();
         assert_eq!(words, [("Doubt", "maybe spam"), ("Ham", "probably not spam"), ("Said", ""), ("Plain", "")], "the same message flagged in another folder is another place");
     }
@@ -2780,7 +2815,7 @@ host = "imap.example.com"
         let account = Account::imap("me", "me@example.net", "imap.example.net", 993, crate::config::Security::Tls, None);
         let inbox = crate::folders::folder("INBOX", Some("."), None);
         let tr = Translator::new("en");
-        let view = folder(&account, &inbox, vec![question, thanks, other], &[], &[], crate::words::Words::builtin_ref(), FOLDER_PAGE, "", &tr, Some(vec![answer, unrelated]), &Default::default(), None);
+        let view = folder(&account, &inbox, vec![question, thanks, other], &[], &[], crate::words::Words::builtin_ref(), FOLDER_PAGE, "", &tr, Some(vec![answer, unrelated]), &Default::default(), None, &|_| None);
         let rows: Vec<(&str, usize, bool)> = view.items.iter().map(|i| (i.subject.as_str(), i.size, i.member)).collect();
         // The lease first (its last message is the newest), with its question and your answer under it, oldest first.
         assert_eq!(rows, [("Re: Lease", 3, false), ("Lease", 1, true), ("Re: Lease", 1, true), ("Lunch", 1, false)]);

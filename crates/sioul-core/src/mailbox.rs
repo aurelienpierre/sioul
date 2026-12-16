@@ -316,6 +316,9 @@ pub struct World {
     pub words: std::sync::Arc<crate::words::Words>,
     /// Your own domains, as the Porch has them (`Config::own_domains`): their ARC seals vouch here too.
     pub own_domains: Vec<String>,
+    /// Your own addresses, as the Porch has them (`porch::own_addresses`):
+    /// a stranger whose name is one of them borrows it (`usurped`).
+    pub own_addresses: Vec<String>,
     /// What you said of a message while it waits for its Undo (the window's
     /// Spam, Not spam, Junk, Not junk), by its file: said already for its
     /// row, which changes kind at once; its file is where it was meanwhile.
@@ -354,6 +357,7 @@ impl World {
             assessments: crate::shield::AiCache::load_all(),
             words: crate::words::current(),
             own_domains: config.own_domains(),
+            own_addresses: config.accounts.iter().filter(|a| a.kind != crate::config::AccountKind::Portal).filter_map(|a| a.address.as_deref()).map(|a| a.trim().to_lowercase()).filter(|a| a.contains('@')).collect(),
             waiting: BTreeMap::new(),
             dealings: crate::spam::vouched::current(),
             proven: config.spam.proven(),
@@ -515,6 +519,8 @@ struct Listed<'a> {
     /// The chip shows it: it may head a conversation. Not so: one of your own
     /// messages, listed by conversation to sit among the others (`Ask::threads`).
     head: bool,
+    /// Usurped (`World::usurped`): its reason.
+    usurped: Option<crate::porch::Reason>,
 }
 
 /// One copy of a message, as a folder's index gives it.
@@ -661,6 +667,41 @@ fn sender_trust(card: &Card, address: &Address, world: &World) -> Trust {
     let results = trust::read_auth_results(&card.headers, &address.trusted);
     let excused = card.is_list.then(|| trust::list_excused(results.as_ref(), &card.headers, &trust::sealers(&address.trusted, &world.own_domains))).flatten();
     trust::judge_sender(results.as_ref(), excused.as_ref(), card.sender_domain()).0
+}
+
+/// The ids kept in the Sent folders of `addresses`, bare (`mailindex::bare_id`),
+/// from the folders' indexes, as the Porch reads them (`porch::sent_ids`).
+fn sent_ids(addresses: &[Address]) -> BTreeSet<String> {
+    let mut out = BTreeSet::new();
+    for address in addresses {
+        let root = address.account.maildir_path();
+        for folder in address.folders.iter().filter(|f| f.role == Role::Sent) {
+            out.extend(mailcache::folder(&address.account.id, &root, &folder.local).into_iter().filter_map(|(_, line)| line.message_id.as_deref().map(crate::mailindex::bare_id).filter(|id| !id.is_empty())));
+        }
+    }
+    out
+}
+
+impl World {
+    /// Whether a kept message is usurped, as the Porch judges it
+    /// (`porch::usurped`, the one verdict; decided 16 December 2026:
+    /// such mail is never in All, never gets the verified shield): its
+    /// sender's check read with `trusted` (its address's trusted ids), its
+    /// sender someone you know only when its message is authenticated
+    /// (`trust::authenticated`, as `porch::Context::sender`), `wanted` when
+    /// you said it is genuine or not spam. A borrowed name in a reply to one
+    /// of your messages is none (`porch::reply_clears`; `sent`, the ids of
+    /// your Sent folders, asked only then). A message lying in the folder for
+    /// usurped mail (`in_forged_folder`) is so by its place (`standing::of`)
+    /// until you say it is genuine. Its reason; none for mail that is not.
+    pub fn usurped<'s>(&self, card: &Card, trusted: &[String], wanted: bool, in_forged_folder: bool, sent: impl FnOnce() -> &'s BTreeSet<String>) -> Option<crate::porch::Reason> {
+        let (trust, results) = crate::view::sender_trust(card, trusted, &self.own_domains, &self.words);
+        let authenticated = trust::authenticated(results.as_ref(), &card.headers, &trust::sealers(trusted, &self.own_domains));
+        match crate::porch::usurped(card, trust, authenticated && knows(self, card), wanted, &self.words, &self.own_domains, &self.own_addresses) {
+            Some(reason) if !crate::porch::reply_clears(&reason, card, sent()) => Some(reason),
+            _ => (in_forged_folder && !wanted).then_some(crate::porch::Reason::Forged),
+        }
+    }
 }
 
 /// Whether a message in your name was written by a program for someone else
@@ -856,6 +897,8 @@ fn page_of_windows(addresses: &[Address], world: &World, ask: &Ask, hidden: &BTr
     // What each message is, cheaply, for all; then what it shows, for the rows kept.
     let mut listed: Vec<Listed> = Vec::new();
     let (mut closed, mut blocked) = (0, 0);
+    // The ids kept in your Sent folders, read once a borrowed name asks (`porch::reply_clears`).
+    let sent_once: std::cell::OnceCell<BTreeSet<String>> = std::cell::OnceCell::new();
     for (uri, mut copies) in by_address {
         // What waits for its Undo leaves; where labels make one message (Gmail), a
         // copy waiting, in the trash or in the junk is where the message is: that
@@ -900,6 +943,11 @@ fn page_of_windows(addresses: &[Address], world: &World, ask: &Ask, hidden: &BTr
             None => copies.iter().any(|c| c.flags.contains(maildir::NOT_JUNK)) || labels::said_ham_in(&world.said, &card),
         };
         let stranger = !knows(world, &card);
+        // Not from who it claims to be, as the Porch judges it (`World::usurped`; decided 16
+        // December 2026): never in All nor Unread, no dot, never a verified shield; under Spam
+        // until a view of its own, and in its own folder opened directly. In the folder for
+        // usurped mail it is so by its place (`standing::of`), until you say it is genuine.
+        let usurped = (!from_own).then(|| world.usurped(&card, &address.trusted, said_ham, copies.iter().any(|c| c.role == Role::Forged), || sent_once.get_or_init(|| sent_ids(addresses)))).flatten();
         // Proven mail from someone you deal with (`spam::vouched`): judged once, when it matters.
         let vouched_once = std::cell::OnceCell::new();
         let vouched = || *vouched_once.get_or_init(|| !world.dealings.is_empty() && crate::spam::vouched::vouched(&card, crate::spam::vouched::judged(&card, &address.trusted, &world.own_domains), &world.dealings));
@@ -909,7 +957,8 @@ fn page_of_windows(addresses: &[Address], world: &World, ask: &Ask, hidden: &BTr
         let said_anything = waiting.is_some() || copies.iter().any(|c| c.flags.contains(maildir::JUNK)) || labels::said_in(&world.said, &card).is_some();
         let handled = || card.message_id.as_deref().map(crate::mailindex::bare_id).is_some_and(|id| labels::handled(&world.backs, &address.account.id, &id));
         let kept_proven = |c: &Copy| c.role == Role::Junk && world.proven != crate::spam::vouched::Proven::Nothing && !said_ham && !said_anything && !handled() && vouched();
-        // Forged mail moved into its folder keeps its place among what you received, with its word (review of dde0aba0, B1).
+        // Forged mail moved into its folder is still mail you received, with its word (review of dde0aba0,
+        // B1); being usurped, it shows under Spam, never in All (decided 16 December 2026; `usurped`).
         let received_copy = |c: &Copy| (matches!(c.role, Role::Inbox | Role::Other | Role::Archive | Role::All | Role::Forged) || (c.role == Role::Junk && (said_ham || kept_proven(c)))) && !sent_copy(c);
         let spam_word = |c: &Copy| -> Option<String> {
             if said_ham {
@@ -968,8 +1017,8 @@ fn page_of_windows(addresses: &[Address], world: &World, ask: &Ask, hidden: &BTr
             })
             .flatten();
         let flag_word = provider_mark.or(flag_word);
-        // In the folder for forged mail: its quiet word, whatever else is said of it.
-        let flag_word = if copies.iter().any(|c| c.role == Role::Forged) { Some(tr.text("mailbox-forged", None)) } else { flag_word };
+        // Usurped, or in the folder for forged mail: its quiet word, whatever else is said of it.
+        let flag_word = if usurped.is_some() || copies.iter().any(|c| c.role == Role::Forged) { Some(tr.text("mailbox-forged", None)) } else { flag_word };
         let sent_kind = copies.iter().any(sent_copy);
         let received_kind = copies.iter().zip(&spam_words).any(|(c, s)| received_copy(c) && s.is_none());
         let spam = (!sent_kind && !received_kind).then(|| spam_words.iter().flatten().next().cloned()).flatten();
@@ -1011,12 +1060,13 @@ fn page_of_windows(addresses: &[Address], world: &World, ask: &Ask, hidden: &BTr
             first.flags.contains('S')
         };
         let unread_here = received_kind && !read;
+        // Usurped mail leaves All and Unread for Spam's view (« Indésirables »); an agent's Every keeps it, marked.
         let shown = match ask.chip {
-            Chip::All => spam.is_none() && received_kind,
+            Chip::All => spam.is_none() && received_kind && usurped.is_none(),
             Chip::Every => spam.is_none(),
-            Chip::Unread => spam.is_none() && unread_here,
+            Chip::Unread => spam.is_none() && unread_here && usurped.is_none(),
             Chip::Sent => sent_kind,
-            Chip::Spam => spam.is_some(),
+            Chip::Spam => spam.is_some() || (received_kind && usurped.is_some()),
         };
         // By conversation, your own mail sits among the rest, whatever the chip (but spam's).
         let own_member = ask.threads && !shown && sent_kind && spam.is_none() && ask.chip != Chip::Spam;
@@ -1032,7 +1082,7 @@ fn page_of_windows(addresses: &[Address], world: &World, ask: &Ask, hidden: &BTr
         }
         let head = shown && topic_kept;
         let sent = copies.iter().map(|c| c.sent).min().unwrap_or(first.sent);
-        listed.push(Listed { uri, card, held, kinds, spam, flag: flag_word, sent_kind, received_kind, unread_here, read, acting, from_own, stranger, sent, topic, copies, head });
+        listed.push(Listed { uri, card, held, kinds, spam, flag: flag_word, sent_kind, received_kind, unread_here, read, acting, from_own, stranger, sent, topic, copies, head, usurped });
     }
     // Newest first; a page of rows a window at most, "Earlier messages" showing more.
     listed.sort_by(|a, b| b.sent.cmp(&a.sent).then_with(|| a.copies[0].path.as_os_str().cmp(b.copies[0].path.as_os_str())));
@@ -1048,18 +1098,22 @@ fn page_of_windows(addresses: &[Address], world: &World, ask: &Ask, hidden: &BTr
     let mut rows = Vec::with_capacity(listed.len());
     // Each row's moment, for its conversation's day.
     let mut moments: Vec<i64> = Vec::with_capacity(listed.len());
-    for (Listed { uri, card, held, kinds, spam, flag, sent_kind, received_kind, unread_here, read, acting, from_own, stranger, sent, topic, copies, head: _ }, thread, size, member) in listed {
+    for (Listed { uri, card, held, kinds, spam, flag, sent_kind, received_kind, unread_here, read, acting, from_own, stranger, sent, topic, copies, head: _, usurped }, thread, size, member) in listed {
         let first = &copies[0];
         let address = &addresses[first.address];
         let outgoing = !received_kind && sent_kind;
-        let item = crate::view::mail_item(&card, if outgoing { Role::Sent } else { first.role }, false, &first.flags, &address.trusted, &world.own_domains, &world.words, tr);
+        let mut item = crate::view::mail_item(&card, if outgoing { Role::Sent } else { first.role }, false, &first.flags, &address.trusted, &world.own_domains, &world.words, tr);
+        // Usurped: never a verified shield (`MailItem::usurped`).
+        if let Some(reason) = &usurped {
+            item.usurped(reason, tr);
+        }
         let mut who = item.who.clone();
         if received_kind && sent_kind && from_own {
             let mut args = i18n::args();
             args.set("names", if card.to.is_empty() { tr.text("mail-nobody", None) } else { card.to.join(", ") });
             who = tr.text("mail-you-to", Some(&args));
         }
-        let forged = item.trust_level == "forged";
+        let forged = item.trust_level == "forged" || usurped.is_some();
         let shielded = copies.iter().any(|c| addresses[c.address].account.shield);
         let hostile = shielded && received_kind && stranger && !from_own && copies.iter().find(|c| addresses[c.address].account.shield).is_some_and(|c| hostile(&addresses[c.address].account.id, &c.path, world));
         // The dot: received, not read, and the matrix shows it now (decision 12).
@@ -1282,6 +1336,7 @@ mod tests {
             assessments: BTreeMap::new(),
             words: crate::words::current(),
             own_domains: Vec::new(),
+            own_addresses: Vec::new(),
             waiting: BTreeMap::new(),
             dealings: std::sync::Arc::new(crate::spam::vouched::Dealings::default()),
             proven: crate::spam::vouched::Proven::default(),

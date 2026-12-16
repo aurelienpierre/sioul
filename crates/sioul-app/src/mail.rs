@@ -882,12 +882,27 @@ pub(crate) fn views(shared: &Shared) -> MailViews {
         let trusted = config.mail_sources().into_iter().find(|s| s.account.as_deref() == Some(account.id.as_str())).map(|s| s.trusted_ids).unwrap_or_default();
         // Each row's topic, as the mailbox's rows say it: read once a look, when there are topics.
         let topics = (!config.topics.is_empty()).then(|| sioul_core::topics::rules::Lookup::load(&config));
-        let mut listed = view::folder(account, folder, cards, &trusted, &config.own_domains(), &sioul_core::words::Words::of(&config), open.rows, &open.query, tr(), sent, &flags, topics.as_ref());
+        // What the mailbox's rows read beside a message (usurped mail, a shielded address's hostile mail): once a look.
+        let now = sioul_core::zone::now();
+        let world = sioul_core::mailbox::World::load(&config, crate::hours::attention_at(&crate::hours::mode_at(&now), &now));
+        // Usurped mail shows in its folder opened directly, never with a verified shield
+        // (`World::usurped`, as the Porch and the mailbox judge it; your Sent folders read once, when asked).
+        let sent_ids: std::cell::OnceCell<BTreeSet<String>> = std::cell::OnceCell::new();
+        let usurped = |card: &Card| {
+            let card = Card { account: Some(account.id.clone()), ..card.clone() };
+            let wanted = card.path.as_deref().is_some_and(|p| maildir::flags_of(p).contains(maildir::NOT_JUNK)) || sioul_core::spam::labels::said_ham_in(&world.said, &card);
+            let sent = || {
+                sent_ids.get_or_init(|| {
+                    let root = account.maildir_path();
+                    folders.iter().filter(|f| f.role == Role::Sent).flat_map(|f| sioul_core::mailcache::folder(&account.id, &root, &f.local)).filter_map(|(_, line)| line.message_id.as_deref().map(sioul_core::mailindex::bare_id).filter(|id| !id.is_empty())).collect()
+                })
+            };
+            world.usurped(&card, &trusted, wanted, folder.role == Role::Forged, sent)
+        };
+        let mut listed = view::folder(account, folder, cards, &trusted, &config.own_domains(), &sioul_core::words::Words::of(&config), open.rows, &open.query, tr(), sent, &flags, topics.as_ref(), &usurped);
         // A shielded address's hostile mail, as the mailbox's rows say it: its words kept
         // to itself, its text never asked for (review S5).
         if account.shield && matches!(listed.role, Role::Inbox | Role::Other | Role::Archive | Role::All) {
-            let now = sioul_core::zone::now();
-            let world = sioul_core::mailbox::World::load(&config, crate::hours::attention_at(&crate::hours::mode_at(&now), &now));
             for item in listed.items.iter_mut().filter(|i| i.trust_level != "own") {
                 if let Some((who, subject)) = sioul_core::mailbox::hostile_row(&world, &account.id, Path::new(&item.key), tr()) {
                     (item.who, item.subject, item.address, item.hostile) = (who, subject, String::new(), true);
@@ -3732,7 +3747,7 @@ mod tests {
         let words = sioul_core::words::current();
         let trusted = vec!["mx.example.org".to_string()];
         let hidden: BTreeSet<PathBuf> = [root.join("cur").join(format!("1777000004.U7-4.sioul{}2,FS", maildir::INFO))].into();
-        let list = |folder: &Folder, (cards, sent): (Vec<Card>, Option<Vec<Card>>)| json(&view::folder(&account, folder, cards, &trusted, &[], &words, usize::MAX, "", tr(), sent, &Default::default(), None));
+        let list = |folder: &Folder, (cards, sent): (Vec<Card>, Option<Vec<Card>>)| json(&view::folder(&account, folder, cards, &trusted, &[], &words, usize::MAX, "", tr(), sent, &Default::default(), None, &|_| None));
         for _ in 0..2 {
             // Made, then read from the index.
             for (folder, threads) in [(&folders[0], false), (&folders[0], true), (&folders[1], false), (&folders[1], true), (&folders[2], false), (&folders[2], true)] {
@@ -3966,7 +3981,7 @@ mod tests {
         let account = &config.accounts[0];
         let at = std::time::Instant::now();
         let (cards, sent) = folder_cards(account, &folders, &folders[0], &none, false);
-        let shown = view::folder(account, &folders[0], cards, &[], &[], &sioul_core::words::Words::of(&config), view::FOLDER_PAGE, "", tr(), sent, &Default::default(), None);
+        let shown = view::folder(account, &folders[0], cards, &[], &[], &sioul_core::words::Words::of(&config), view::FOLDER_PAGE, "", tr(), sent, &Default::default(), None, &|_| None);
         let text = json(&shown);
         println!("measure: Mail's first inbox, as a folder shows it: {:.0} ms, {} rows, {} KB of JSON", at.elapsed().as_secs_f64() * 1000.0, shown.items.len(), text.len() / 1000);
         if std::env::var_os("SIOUL_MEASURE_MAILBOX").is_none() {
