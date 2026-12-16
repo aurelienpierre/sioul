@@ -273,8 +273,10 @@ impl Rule for Open {
 /// The window's rule: the Porch's checks for mail, the agendas shared for
 /// their availability alone, and health, as agents' consent computes it.
 pub struct Gates {
-    /// The Porch's checks; none, every message as it stands.
-    pub gate: Option<Gate>,
+    /// The Porch's checks; none, every message as it stands. Shared, so that
+    /// the kept index (`kept`) keeps it across readings while the Porch's
+    /// own inputs stay.
+    pub gate: Option<Arc<Gate>>,
     /// The events of agendas shared for their availability alone, by address.
     pub busy: BTreeSet<String>,
     /// Health (`Consent::keep_errands`, `Consent::keep_agendas`): its `is_health`.
@@ -311,7 +313,11 @@ impl Gates {
     /// agendas shared for availability alone, its errands and children's
     /// health events (as `sioul mcp` keeps them from agents).
     pub fn read(config: &Config, loaded: &Loaded, sources: &Sources) -> Gates {
-        let gate = Gate::load(config, crate::zone::now().timestamp().as_second());
+        Gates::with_gate(config, loaded, sources, Arc::new(Gate::load(config, crate::zone::now().timestamp().as_second())))
+    }
+
+    /// `read`, with the Porch's checks given (`kept` keeps them while the Porch's inputs stay).
+    pub fn with_gate(config: &Config, loaded: &Loaded, sources: &Sources, gate: Arc<Gate>) -> Gates {
         let collections = crate::vdir::collections(crate::vdir::Kind::Calendars);
         let busy_dirs: BTreeSet<std::path::PathBuf> = crate::agendas::all(config).iter().filter(|a| a.busy()).filter_map(|a| collections.iter().find(|c| crate::agendas::place(c) == a.id).map(|c| c.dir.clone())).collect();
         let busy = loaded.events.iter().filter(|e| Path::new(&e.key).parent().is_some_and(|d| busy_dirs.contains(d))).map(|e| links::event_uri(&e.uid)).collect();
@@ -507,45 +513,88 @@ fn call_sources(config: &Config, loaded: &Loaded) -> (Vec<CallSource>, Vec<CallT
     (calls, tasks)
 }
 
+/// A part of what the index reads beyond `Loaded` (`Sources`), read alone
+/// by the kept index (`kept`) when its files changed. Declared in the order
+/// they are read: a part reads only parts before it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum SourcePart {
+    /// The movements and the budgets (`movements::books`).
+    Money,
+    Papers,
+    /// The persons, as the papers and the agendas say them (`Persons::as_read`).
+    Persons,
+    /// Whose agenda each event is in, who takes a child's event, the children's agendas.
+    Agendas,
+    /// The phones' calls of the month and the call-back tasks.
+    Calls,
+    Invoices,
+    /// The clients and what their files tie them to (after the invoices).
+    Clients,
+    Bookmarks,
+    Supplies,
+    Letters,
+    Contracts,
+    /// The time noted (`timelog`).
+    Sessions,
+}
+
+impl SourcePart {
+    pub const ALL: [SourcePart; 12] = [
+        SourcePart::Money,
+        SourcePart::Papers,
+        SourcePart::Persons,
+        SourcePart::Agendas,
+        SourcePart::Calls,
+        SourcePart::Invoices,
+        SourcePart::Clients,
+        SourcePart::Bookmarks,
+        SourcePart::Supplies,
+        SourcePart::Letters,
+        SourcePart::Contracts,
+        SourcePart::Sessions,
+    ];
+}
+
 impl Sources {
     /// Read as the configuration says: the notes folder's budget file, bank,
     /// contracts, letters, papers and money store; the persons; this device's
-    /// invoices and time; the agendas and whose they are.
+    /// invoices and time; the agendas and whose they are. Each part as
+    /// `read_part` reads it, in `SourcePart::ALL`'s order.
     pub fn read(config: &Config, loaded: &Loaded) -> Sources {
-        let places = config.places();
-        let root = places.as_ref().map(|p| p.records.clone());
-        let words = crate::words::Words::of(config);
-        let today = crate::zone::now().date();
-        // A budget file that does not read counts as none, as `Loaded::read` takes it.
-        let books = root.as_deref().filter(|r| crate::budget::Ledger::load(r).is_ok()).map(|r| crate::movements::books(r, &words, today));
-        let papers = root.as_deref().and_then(|r| crate::papers::Wallet::load(r).ok()).map(|w| w.papers).unwrap_or_default();
-        let own = crate::persons::own_names(config, &Persons::load(&Persons::default_path()));
-        let persons = Persons::as_read(&Persons::default_path(), &config.agenda.calendars, &papers, &own);
-        let (agendas, taken, children) = agenda_ties(config, &loaded.events, &persons);
-        let (calls, call_tasks) = call_sources(config, loaded);
-        let invoices = crate::invoice::all_in(&crate::invoice::folder());
-        let clients = crate::clients::ties::for_tie_index(loaded, &invoices);
-        // Bookmarks live in the sealed store: none while it is not open, or on a profile without one.
-        let bookmarks = crate::bookmarks::opened().ok().and_then(|door| crate::bookmarks::list(door.as_ref()).ok()).map(|listed| listed.bookmarks).unwrap_or_default();
-        let supplies = config.records_root().and_then(|r| crate::supplies::List::load(&r).ok()).map(|list| list.supplies).unwrap_or_default();
-        Sources {
-            movements: books.as_ref().map(|b| b.movements.clone()).unwrap_or_default(),
-            budgets: books.as_ref().map(|b| b.ledger.budgets.iter().map(|budget| (budget.id.clone(), budget.title.clone())).collect()).unwrap_or_default(),
-            persons,
-            papers,
-            letters: places.as_ref().and_then(|p| Letters::load_at(p).ok()),
-            contracts: root.as_deref().and_then(|r| crate::contracts::Contracts::load(r).ok()).map(|c| c.list).unwrap_or_default(),
-            invoices,
-            sessions: crate::timelog::sessions(),
-            agendas,
-            taken,
-            children,
-            calls,
-            call_tasks,
-            clients,
-            bookmarks,
-            supplies,
-            texts: Vec::new(),
+        let mut sources = Sources::default();
+        for part in SourcePart::ALL {
+            sources.read_part(part, config, loaded);
+        }
+        sources
+    }
+
+    /// One part read again, the others as they are (those before it are read already).
+    pub fn read_part(&mut self, part: SourcePart, config: &Config, loaded: &Loaded) {
+        let root = config.places().map(|p| p.records);
+        match part {
+            SourcePart::Money => {
+                let words = crate::words::Words::of(config);
+                let today = crate::zone::now().date();
+                // A budget file that does not read counts as none, as `Loaded::read` takes it.
+                let books = root.as_deref().filter(|r| crate::budget::Ledger::load(r).is_ok()).map(|r| crate::movements::books(r, &words, today));
+                self.movements = books.as_ref().map(|b| b.movements.clone()).unwrap_or_default();
+                self.budgets = books.as_ref().map(|b| b.ledger.budgets.iter().map(|budget| (budget.id.clone(), budget.title.clone())).collect()).unwrap_or_default();
+            }
+            SourcePart::Papers => self.papers = root.as_deref().and_then(|r| crate::papers::Wallet::load(r).ok()).map(|w| w.papers).unwrap_or_default(),
+            SourcePart::Persons => {
+                let own = crate::persons::own_names(config, &Persons::load(&Persons::default_path()));
+                self.persons = Persons::as_read(&Persons::default_path(), &config.agenda.calendars, &self.papers, &own);
+            }
+            SourcePart::Agendas => (self.agendas, self.taken, self.children) = agenda_ties(config, &loaded.events, &self.persons),
+            SourcePart::Calls => (self.calls, self.call_tasks) = call_sources(config, loaded),
+            SourcePart::Invoices => self.invoices = crate::invoice::all_in(&crate::invoice::folder()),
+            SourcePart::Clients => self.clients = crate::clients::ties::for_tie_index(loaded, &self.invoices),
+            // Bookmarks live in the sealed store: none while it is not open, or on a profile without one.
+            SourcePart::Bookmarks => self.bookmarks = crate::bookmarks::opened().ok().and_then(|door| crate::bookmarks::list(door.as_ref()).ok()).map(|listed| listed.bookmarks).unwrap_or_default(),
+            SourcePart::Supplies => self.supplies = config.records_root().and_then(|r| crate::supplies::List::load(&r).ok()).map(|list| list.supplies).unwrap_or_default(),
+            SourcePart::Letters => self.letters = config.places().as_ref().and_then(|p| Letters::load_at(p).ok()),
+            SourcePart::Contracts => self.contracts = root.as_deref().and_then(|r| crate::contracts::Contracts::load(r).ok()).map(|c| c.list).unwrap_or_default(),
+            SourcePart::Sessions => self.sessions = crate::timelog::sessions(),
         }
     }
 }
@@ -702,14 +751,79 @@ fn name_key(name: &str) -> String {
     crate::persons::key(name)
 }
 
-impl TieIndex {
-    /// The index of everything `world` and `sources` hold, built in one pass
-    /// (linear in the number of ties, plus a project's routes for each message).
-    pub fn build(world: &World, sources: &Sources) -> TieIndex {
-        let began = std::time::Instant::now();
-        let zone = crate::zone::current();
-        let mut b = Builder::default();
-        // Cards by address and by name, once: a message's sender, a project's client.
+/// One call of the build on the index, kept so that a part of the build is
+/// played again without being made again (`Parts`). Played in their order,
+/// the parts make the index `TieIndex::build` makes, by construction: the
+/// build itself is the parts made, then played.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Op {
+    /// A movement: its address made a thing, then every other address it
+    /// goes by named it, unless a movement before it took that address.
+    Movement { me: String, keys: Vec<String> },
+    Tie { from: String, to: String, how: How, need: Need },
+    Name { address: String, named: Named },
+    /// A time session noted on a task.
+    Session { task: String },
+}
+
+/// The calls of one part of the build, in order.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Ops(Vec<Op>);
+
+impl Ops {
+    fn tie(&mut self, from: &str, to: &str, how: How, need: Need) {
+        if !from.is_empty() && !to.is_empty() {
+            self.0.push(Op::Tie { from: from.to_string(), to: to.to_string(), how, need });
+        }
+    }
+
+    fn name(&mut self, address: &str, named: Named) {
+        self.0.push(Op::Name { address: address.to_string(), named });
+    }
+
+    /// How many calls.
+    pub fn len(&self) -> usize {
+        self.0.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+}
+
+impl Builder {
+    /// The calls of a part made on the index, in order.
+    fn play(&mut self, ops: &Ops) {
+        for op in &ops.0 {
+            match op {
+                Op::Movement { me, keys } => {
+                    let id = self.node(me);
+                    for key in keys {
+                        self.index.movements.entry(key.clone()).or_insert(id);
+                    }
+                }
+                Op::Tie { from, to, how, need } => self.tie(from, to, *how, *need),
+                Op::Name { address, named } => self.name(address, named.clone()),
+                Op::Session { task } => {
+                    let task = self.node(task);
+                    *self.index.sessions.entry(task).or_default() += 1;
+                }
+            }
+        }
+    }
+}
+
+/// What the parts read across things, made once per build: the cards by
+/// address and by name (a message's sender, a project's client), and the
+/// events that stand for a child's (`holders`).
+struct Lookups {
+    by_address: HashMap<String, String>,
+    by_name: HashMap<String, Vec<String>>,
+    stand_ins: HashSet<(String, String)>,
+}
+
+impl Lookups {
+    fn of(world: &World) -> Lookups {
         let mut by_address: HashMap<String, String> = HashMap::new();
         let mut by_name: HashMap<String, Vec<String>> = HashMap::new();
         for contact in world.contacts {
@@ -723,297 +837,579 @@ impl TieIndex {
                 }
             }
         }
-        // The one card a name gives, when it gives one.
-        let one_named = |name: &str| by_name.get(&name_key(name)).filter(|cards| cards.len() == 1).map(|cards| links::contact_uri(&cards[0]));
+        let stand_ins = stand_ins(world).into_iter().collect();
+        Lookups { by_address, by_name, stand_ins }
+    }
 
-        // Movements first: every key they go by names them from here on.
-        for m in &sources.movements {
-            let me = m.address();
-            let id = b.node(&me);
-            for key in std::iter::once(&m.id).chain(m.sources.iter().filter(|s| s.kind != crate::movements::Kind::Contract).map(|s| &s.key)) {
-                b.index.movements.entry(links::movement_uri(key)).or_insert(id);
-                // A key that is no address of its own (a line's, an occurrence's, a bank line's): the movement's.
-                if !matches!(crate::movements::Kind::of_key(key), Some(crate::movements::Kind::Mail | crate::movements::Kind::Letter | crate::movements::Kind::Invoice | crate::movements::Kind::Contract)) {
-                    b.index.movements.entry(key.clone()).or_insert(id);
-                }
-            }
-        }
-        for m in &sources.movements {
-            let me = m.address();
-            b.name(&me, Named { title: m.label.clone(), detail: String::new(), when: day_seconds(m.day, &zone), amount: Some(m.sum.amount()) });
-            for source in &m.sources {
-                use crate::movements::Kind as Source;
-                let told = if source.probable { How::ToldProbably } else { How::Told };
-                match source.kind {
-                    Source::Line if !source.address.is_empty() => b.tie(&me, &source.address, told, Need::Nothing),
-                    // A message told of it: never through one the Porch set aside.
-                    Source::Mail => b.tie(&me, &world.canonical(&source.key), told, Need::NotSetAside),
-                    Source::Letter | Source::Invoice => b.tie(&me, &world.canonical(&source.key), told, Need::Nothing),
-                    Source::Contract => b.tie(&me, &source.key, How::Contract, Need::Nothing),
-                    _ => {}
-                }
-            }
-            for link in &m.links {
-                let other = world.canonical(link);
-                let how = match links::kind_of(&other) {
-                    Kind::Project => How::Project,
-                    Kind::Contact => How::Contact,
-                    Kind::Movement => How::Together,
-                    _ => How::Link,
-                };
-                b.tie(&me, &other, how, Need::Nothing);
-            }
-            for other in &m.together {
-                let other = if other.starts_with("sioul:movement/") { other.clone() } else { links::movement_uri(other) };
-                b.tie(&me, &other, How::Together, Need::Nothing);
-            }
-            for budget in m.place.budgets() {
-                b.tie(&me, &links::budget_whole_uri(budget), How::Budget, Need::Nothing);
-            }
-        }
-        for (id, title) in &sources.budgets {
-            b.name(&links::budget_whole_uri(id), Named { title: title.clone(), ..Named::default() });
-        }
+    /// The one card a name gives, when it gives one.
+    fn one_named(&self, name: &str) -> Option<String> {
+        self.by_name.get(&name_key(name)).filter(|cards| cards.len() == 1).map(|cards| links::contact_uri(&cards[0]))
+    }
+}
 
-        // What `World::edges` gathers: tasks, events, notes, drafts, budget lines, `links.toml`.
-        let stand_ins: HashSet<(String, String)> = world.events.iter().flat_map(|e| e.related.iter().filter(|r| r.kind.eq_ignore_ascii_case("PARENT")).map(move |r| (links::event_uri(&e.uid), world.canonical(&format!("uid:{}", r.uid))))).collect();
-        for edge in world.edges() {
-            let mail_end = links::kind_of(&edge.from) == Kind::Mail || links::kind_of(&edge.to) == Kind::Mail;
-            let (how, need) = match edge.how.as_str() {
-                "note" => (How::Note, Need::Nothing),
-                // What a budget line's links name (all "source" in `edges`): a project it is in, a card it
-                // involves, else what tells of it.
-                "source" => match links::kind_of(&edge.to) {
-                    Kind::Project => (How::Project, Need::Nothing),
-                    Kind::Contact => (How::Contact, Need::Nothing),
-                    _ => (How::Source, Need::Nothing),
-                },
-                // A task a project's route made of a message (`routetasks::MADE`): made from it, the
-                // message weighed as the route's tie of it is.
-                crate::routetasks::MADE => (How::Source, if mail_end { Need::NotSetAside } else { Need::Nothing }),
-                "waits" => (How::Waits, Need::Nothing),
-                "step" => (How::Step, Need::Nothing),
-                "contact" => (How::Contact, Need::Nothing),
-                // Sioul's own ties of a message to a project, made as it arrives, are weighed as its routes are.
-                "project" | "case" => (How::Project, if mail_end { Need::NotSetAside } else { Need::Nothing }),
-                "mention" => (How::Mention, Need::Nothing),
-                "answers" => (How::Answers, Need::Nothing),
-                "appointment" => (How::Appointment, Need::Nothing),
-                crate::persons::HOLDER | crate::persons::ADDRESSED => (How::For, Need::Nothing),
-                crate::persons::FOR => (How::SiteFor, Need::Nothing),
-                _ if stand_ins.contains(&(edge.from.clone(), edge.to.clone())) => (How::StandIn, Need::Nothing),
-                _ => (How::Link, Need::Nothing),
+/// Each event that stands for a child's, and the child's event (`holders`):
+/// its RELATED-TO PARENT, as `canonical` reads it.
+fn stand_ins(world: &World) -> BTreeSet<(String, String)> {
+    world.events.iter().flat_map(|e| e.related.iter().filter(|r| r.kind.eq_ignore_ascii_case("PARENT")).map(move |r| (links::event_uri(&e.uid), world.canonical(&format!("uid:{}", r.uid))))).collect()
+}
+
+/// What an item's ties read beyond the item itself and the cards: which
+/// UID is a task's or an event's (`World::kind_of_uid`, how `uid:` reads),
+/// the events standing for a child's, and whether each event's line naming
+/// the task that prepares it ties them (`World::preparation_ties`, which
+/// reads the task). While it stays, an item that did not change keeps its
+/// part (`Parts::update`).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Context {
+    uids: Vec<(String, Kind)>,
+    stand_ins: BTreeSet<(String, String)>,
+    pairs: Vec<bool>,
+}
+
+impl Context {
+    pub fn of(world: &World) -> Context {
+        let mut kinds: HashMap<&str, Kind> = HashMap::with_capacity(world.tasks.len() + world.events.len());
+        for event in world.events {
+            kinds.insert(&event.uid, Kind::Event);
+        }
+        for task in world.tasks {
+            kinds.insert(&task.uid, Kind::Task);
+        }
+        let mut uids: Vec<(String, Kind)> = kinds.into_iter().map(|(uid, kind)| (uid.to_string(), kind)).collect();
+        uids.sort();
+        let pairs = world.events.iter().flat_map(|e| e.links.iter().filter(|l| l.rel == crate::pairs::PREPARATION).map(move |l| world.preparation_ties(e, &l.uri))).collect();
+        Context { uids, stand_ins: stand_ins(world), pairs }
+    }
+}
+
+/// The ties of a list of edges (`World::edges`' words made `How` and `Need`).
+fn edge_ops(edges: &[links::Edge], stand_ins: &HashSet<(String, String)>) -> Ops {
+    let mut ops = Ops::default();
+    for edge in edges {
+        let mail_end = links::kind_of(&edge.from) == Kind::Mail || links::kind_of(&edge.to) == Kind::Mail;
+        let (how, need) = match edge.how.as_str() {
+            "note" => (How::Note, Need::Nothing),
+            // What a budget line's links name (all "source" in `edges`): a project it is in, a card it
+            // involves, else what tells of it.
+            "source" => match links::kind_of(&edge.to) {
+                Kind::Project => (How::Project, Need::Nothing),
+                Kind::Contact => (How::Contact, Need::Nothing),
+                _ => (How::Source, Need::Nothing),
+            },
+            // A task a project's route made of a message (`routetasks::MADE`): made from it, the
+            // message weighed as the route's tie of it is.
+            crate::routetasks::MADE => (How::Source, if mail_end { Need::NotSetAside } else { Need::Nothing }),
+            "waits" => (How::Waits, Need::Nothing),
+            "step" => (How::Step, Need::Nothing),
+            "contact" => (How::Contact, Need::Nothing),
+            // Sioul's own ties of a message to a project, made as it arrives, are weighed as its routes are.
+            "project" | "case" => (How::Project, if mail_end { Need::NotSetAside } else { Need::Nothing }),
+            "mention" => (How::Mention, Need::Nothing),
+            "answers" => (How::Answers, Need::Nothing),
+            "appointment" => (How::Appointment, Need::Nothing),
+            crate::persons::HOLDER | crate::persons::ADDRESSED => (How::For, Need::Nothing),
+            crate::persons::FOR => (How::SiteFor, Need::Nothing),
+            _ if stand_ins.contains(&(edge.from.clone(), edge.to.clone())) => (How::StandIn, Need::Nothing),
+            _ => (How::Link, Need::Nothing),
+        };
+        ops.tie(&edge.from, &edge.to, how, need);
+    }
+    ops
+}
+
+/// One item's ties as a part: the edges `edges` gives, made ties.
+fn item_ops(edges: impl FnOnce(&mut Vec<links::Edge>), look: &Lookups) -> Ops {
+    let mut out = Vec::new();
+    edges(&mut out);
+    edge_ops(&out, &look.stand_ins)
+}
+
+/// The movements: first every key each goes by (so that every key names
+/// them from here on), then their names and ties; then the budgets' names.
+fn movement_ops(world: &World, sources: &Sources, zone: &jiff::tz::TimeZone) -> Ops {
+    let mut ops = Ops::default();
+    for m in &sources.movements {
+        let mut keys = Vec::new();
+        for key in std::iter::once(&m.id).chain(m.sources.iter().filter(|s| s.kind != crate::movements::Kind::Contract).map(|s| &s.key)) {
+            keys.push(links::movement_uri(key));
+            // A key that is no address of its own (a line's, an occurrence's, a bank line's): the movement's.
+            if !matches!(crate::movements::Kind::of_key(key), Some(crate::movements::Kind::Mail | crate::movements::Kind::Letter | crate::movements::Kind::Invoice | crate::movements::Kind::Contract)) {
+                keys.push(key.clone());
+            }
+        }
+        ops.0.push(Op::Movement { me: m.address(), keys });
+    }
+    for m in &sources.movements {
+        let me = m.address();
+        ops.name(&me, Named { title: m.label.clone(), detail: String::new(), when: day_seconds(m.day, zone), amount: Some(m.sum.amount()) });
+        for source in &m.sources {
+            use crate::movements::Kind as Source;
+            let told = if source.probable { How::ToldProbably } else { How::Told };
+            match source.kind {
+                Source::Line if !source.address.is_empty() => ops.tie(&me, &source.address, told, Need::Nothing),
+                // A message told of it: never through one the Porch set aside.
+                Source::Mail => ops.tie(&me, &world.canonical(&source.key), told, Need::NotSetAside),
+                Source::Letter | Source::Invoice => ops.tie(&me, &world.canonical(&source.key), told, Need::Nothing),
+                Source::Contract => ops.tie(&me, &source.key, How::Contract, Need::Nothing),
+                _ => {}
+            }
+        }
+        for link in &m.links {
+            let other = world.canonical(link);
+            let how = match links::kind_of(&other) {
+                Kind::Project => How::Project,
+                Kind::Contact => How::Contact,
+                Kind::Movement => How::Together,
+                _ => How::Link,
             };
-            b.tie(&edge.from, &edge.to, how, need);
+            ops.tie(&me, &other, how, Need::Nothing);
         }
+        for other in &m.together {
+            let other = if other.starts_with("sioul:movement/") { other.clone() } else { links::movement_uri(other) };
+            ops.tie(&me, &other, How::Together, Need::Nothing);
+        }
+        for budget in m.place.budgets() {
+            ops.tie(&me, &links::budget_whole_uri(budget), How::Budget, Need::Nothing);
+        }
+    }
+    for (id, title) in &sources.budgets {
+        ops.name(&links::budget_whole_uri(id), Named { title: title.clone(), ..Named::default() });
+    }
+    ops
+}
 
-        // Mail: its sender's card, the message it answers, the others of its conversation.
-        let messages = world.mail.iter().map(|(id, mail)| (links::mail_uri(id), mail)).chain(world.mail.without_id());
-        for (me, mail) in messages {
-            if let Some(card) = by_address.get(&mail.address.trim().to_ascii_lowercase()) {
-                b.tie(&me, &links::contact_uri(card), How::Sender, Need::Proven);
+/// Mail: its sender's card, the message it answers, the others of its
+/// conversation, the projects whose routes take it.
+fn mail_ops(world: &World, look: &Lookups) -> Ops {
+    let mut ops = Ops::default();
+    let messages = world.mail.iter().map(|(id, mail)| (links::mail_uri(id), mail)).chain(world.mail.without_id());
+    for (me, mail) in messages {
+        if let Some(card) = look.by_address.get(&mail.address.trim().to_ascii_lowercase()) {
+            ops.tie(&me, &links::contact_uri(card), How::Sender, Need::Proven);
+        }
+        // In-Reply-To first (`MailRef::refs`): the message it answers, here or not; then
+        // the others it cites, when they are here.
+        for (i, cited) in mail.refs.iter().enumerate() {
+            if i == 0 {
+                ops.tie(&me, &links::mail_uri(cited), How::Answers, Need::NotSetAside);
+            } else if world.mail.get(cited).is_some() {
+                ops.tie(&me, &links::mail_uri(cited), How::Conversation, Need::NotSetAside);
             }
-            // In-Reply-To first (`MailRef::refs`): the message it answers, here or not; then
-            // the others it cites, when they are here.
-            for (i, cited) in mail.refs.iter().enumerate() {
-                if i == 0 {
-                    b.tie(&me, &links::mail_uri(cited), How::Answers, Need::NotSetAside);
-                } else if world.mail.get(cited).is_some() {
-                    b.tie(&me, &links::mail_uri(cited), How::Conversation, Need::NotSetAside);
+        }
+        // A project's routes on the sender and the subject (`Route::takes_header`): on the
+        // subject alone, any message the Porch does not set aside; on its sender, a proven one.
+        for project in world.projects.iter().filter(|p| !p.routes.is_empty()) {
+            let by_subject = project.routes.iter().any(|r| r.takes_header("", &mail.subject));
+            let by_sender = by_subject || project.routes.iter().any(|r| r.takes_header(&mail.address, &mail.subject));
+            if by_sender {
+                ops.tie(&me, &links::project_uri(&project.id), How::Routes, if by_subject { Need::NotSetAside } else { Need::Proven });
+            }
+        }
+    }
+    ops
+}
+
+/// Everything else, small and read whole at each update: projects, persons,
+/// clients, whose agenda, papers, letters, contracts, invoices, calls,
+/// bookmarks, supplies, texts, and the time noted.
+fn rest_ops(world: &World, sources: &Sources, look: &Lookups, zone: &jiff::tz::TimeZone) -> Ops {
+    let mut b = Ops::default();
+    // Projects: the notes their files name, their client, their budget.
+    for project in world.projects {
+        let me = links::project_uri(&project.id);
+        let files: Vec<&str> = project.files.iter().map(|f| f.trim().trim_start_matches("./").trim_matches('/')).filter(|f| !f.is_empty()).collect();
+        if !files.is_empty()
+            && let Some(vault) = world.vault
+        {
+            for note in &vault.notes {
+                let path = note.path.trim_start_matches('/');
+                if files.iter().any(|f| path == *f || path.strip_prefix(f).is_some_and(|rest| rest.starts_with('/'))) {
+                    b.tie(&note.uri(), &me, How::Project, Need::Nothing);
                 }
             }
-            // A project's routes on the sender and the subject (`Route::takes_header`): on the
-            // subject alone, any message the Porch does not set aside; on its sender, a proven one.
-            for project in world.projects.iter().filter(|p| !p.routes.is_empty()) {
-                let by_subject = project.routes.iter().any(|r| r.takes_header("", &mail.subject));
-                let by_sender = by_subject || project.routes.iter().any(|r| r.takes_header(&mail.address, &mail.subject));
-                if by_sender {
-                    b.tie(&me, &links::project_uri(&project.id), How::Routes, if by_subject { Need::NotSetAside } else { Need::Proven });
+        }
+        if let Some(client) = project.client.as_deref().map(str::trim).filter(|c| !c.is_empty()) {
+            let card = world.canonical(client);
+            if links::kind_of(&card) == Kind::Contact {
+                b.tie(&me, &card, How::Contact, Need::Nothing);
+            } else {
+                // By its name or organisation, every card so named (as agents' consent reads it).
+                for uid in look.by_name.get(&name_key(client)).into_iter().flatten() {
+                    b.tie(&me, &links::contact_uri(uid), How::Client, Need::Nothing);
                 }
             }
         }
+        if let Some(budget) = project.budget.as_deref().map(str::trim).filter(|b| !b.is_empty()) {
+            b.tie(&me, &links::budget_whole_uri(budget), How::ProjectBudget, Need::Nothing);
+        }
+    }
 
-        // Projects: the notes their files name, their client, their budget.
-        for project in world.projects {
-            let me = links::project_uri(&project.id);
-            let files: Vec<&str> = project.files.iter().map(|f| f.trim().trim_start_matches("./").trim_matches('/')).filter(|f| !f.is_empty()).collect();
-            if !files.is_empty()
-                && let Some(vault) = world.vault
-            {
-                for note in &vault.notes {
-                    let path = note.path.trim_start_matches('/');
-                    if files.iter().any(|f| path == *f || path.strip_prefix(f).is_some_and(|rest| rest.starts_with('/'))) {
-                        b.tie(&note.uri(), &me, How::Project, Need::Nothing);
+    // Persons: their cards, a child's other parent.
+    for person in &sources.persons.persons {
+        let me = links::person_uri(&person.id);
+        b.name(&me, Named { title: person.name.clone(), detail: person.relation.clone(), ..Named::default() });
+        for card in &person.cards {
+            b.tie(&me, &links::contact_uri(card), How::Card, Need::Nothing);
+        }
+        for child in &person.of {
+            b.tie(&me, &links::person_uri(child), How::Parent, Need::Nothing);
+        }
+    }
+    // Clients: named by their name alone, tied to their cards and to what their files tie them to.
+    for client in &sources.clients {
+        b.name(&client.uri, Named { title: client.name.clone(), ..Named::default() });
+        for card in &client.cards {
+            b.tie(&links::contact_uri(card), &client.uri, How::Client, Need::Nothing);
+        }
+        for other in &client.ties {
+            b.tie(other, &client.uri, How::Client, Need::Nothing);
+        }
+    }
+    // Who takes a child's event: a person by one of their cards' addresses, else a card.
+    let person_by_address: HashMap<String, String> = sources
+        .persons
+        .persons
+        .iter()
+        .flat_map(|p| p.cards.iter().filter_map(|uid| world.contacts.iter().find(|c| c.uid == *uid)).flat_map(|c| c.emails.iter().map(|e| e.value.trim().to_ascii_lowercase())).map(move |a| (a, p.id.clone())))
+        .collect();
+    for (uid, address) in &sources.taken {
+        let address = address.trim().to_ascii_lowercase();
+        let who = person_by_address.get(&address).map(|id| links::person_uri(id)).or_else(|| look.by_address.get(&address).map(|uid| links::contact_uri(uid)));
+        if let Some(who) = who {
+            b.tie(&links::event_uri(uid), &who, How::TakenBy, Need::Nothing);
+        }
+    }
+    for (uid, person) in &sources.agendas {
+        b.tie(&links::event_uri(uid), &links::person_uri(person), How::Agenda, Need::Nothing);
+    }
+
+    // Papers: the task made to renew each.
+    for paper in &sources.papers {
+        let me = links::paper_uri(&paper.id);
+        let when = paper.until.or(paper.issued).and_then(|d| day_seconds(d, zone));
+        b.name(&me, Named { title: if paper.title.trim().is_empty() { paper.id.clone() } else { paper.title.clone() }, detail: paper.holder.clone(), when, amount: None });
+        if !paper.renewal.trim().is_empty() {
+            b.tie(&world.canonical(&format!("uid:{}", paper.renewal.trim())), &me, How::Source, Need::Nothing);
+        }
+    }
+
+    // Letters: their project, the task made for their date, an event standing for one by its scan.
+    if let Some(letters) = &sources.letters {
+        for letter in &letters.list {
+            let me = links::letter_uri(&letter.id);
+            let sender = letter.reading.sender.trim();
+            b.name(&me, Named { title: if sender.is_empty() { letter.id.clone() } else { sender.to_string() }, detail: String::new(), when: letter.received.and_then(|d| day_seconds(d, zone)), amount: None });
+            if !letter.project.trim().is_empty() {
+                b.tie(&me, &links::project_uri(letter.project.trim()), How::Project, Need::Nothing);
+            }
+            if !letter.task.trim().is_empty() {
+                b.tie(&world.canonical(&format!("uid:{}", letter.task.trim())), &me, How::Source, Need::Nothing);
+            }
+            if !letter.file.is_empty() {
+                for event in world.events {
+                    if event.links.iter().any(|l| crate::dated::links_scan(l.uri.trim(), &letter.file, &letters.docs.base)) {
+                        b.tie(&links::event_uri(&event.uid), &me, How::Link, Need::Nothing);
                     }
                 }
             }
-            if let Some(client) = project.client.as_deref().map(str::trim).filter(|c| !c.is_empty()) {
-                let card = world.canonical(client);
-                if links::kind_of(&card) == Kind::Contact {
-                    b.tie(&me, &card, How::Contact, Need::Nothing);
-                } else {
-                    // By its name or organisation, every card so named (as agents' consent reads it).
-                    for uid in by_name.get(&name_key(client)).into_iter().flatten() {
-                        b.tie(&me, &links::contact_uri(uid), How::Client, Need::Nothing);
-                    }
-                }
-            }
-            if let Some(budget) = project.budget.as_deref().map(str::trim).filter(|b| !b.is_empty()) {
-                b.tie(&me, &links::budget_whole_uri(budget), How::ProjectBudget, Need::Nothing);
-            }
         }
+    }
 
-        // Persons: their cards, a child's other parent.
-        for person in &sources.persons.persons {
-            let me = links::person_uri(&person.id);
-            b.name(&me, Named { title: person.name.clone(), detail: person.relation.clone(), ..Named::default() });
-            for card in &person.cards {
-                b.tie(&me, &links::contact_uri(card), How::Card, Need::Nothing);
-            }
-            for child in &person.of {
-                b.tie(&me, &links::person_uri(child), How::Parent, Need::Nothing);
-            }
+    // Contracts: the paper each is held in, whom it is with.
+    for contract in &sources.contracts {
+        let me = links::contract_uri(&contract.id);
+        let title = if contract.title.trim().is_empty() { contract.party.clone() } else { contract.title.clone() };
+        b.name(&me, Named { title, detail: contract.party.clone(), when: contract.started.and_then(|d| day_seconds(d, zone)), amount: None });
+        if !contract.paper.trim().is_empty() {
+            b.tie(&me, &links::paper_uri(contract.paper.trim()), How::ContractPaper, Need::Nothing);
         }
-        // Clients: named by their name alone, tied to their cards and to what their files tie them to.
-        for client in &sources.clients {
-            b.name(&client.uri, Named { title: client.name.clone(), ..Named::default() });
-            for card in &client.cards {
-                b.tie(&links::contact_uri(card), &client.uri, How::Client, Need::Nothing);
-            }
-            for other in &client.ties {
-                b.tie(other, &client.uri, How::Client, Need::Nothing);
-            }
+        if let Some(card) = look.one_named(&contract.party) {
+            b.tie(&me, &card, How::Party, Need::Nothing);
         }
-        // Who takes a child's event: a person by one of their cards' addresses, else a card.
-        let person_by_address: HashMap<String, String> = sources
-            .persons
-            .persons
-            .iter()
-            .flat_map(|p| p.cards.iter().filter_map(|uid| world.contacts.iter().find(|c| c.uid == *uid)).flat_map(|c| c.emails.iter().map(|e| e.value.trim().to_ascii_lowercase())).map(move |a| (a, p.id.clone())))
-            .collect();
-        for (uid, address) in &sources.taken {
-            let address = address.trim().to_ascii_lowercase();
-            let who = person_by_address.get(&address).map(|id| links::person_uri(id)).or_else(|| by_address.get(&address).map(|uid| links::contact_uri(uid)));
-            if let Some(who) = who {
-                b.tie(&links::event_uri(uid), &who, How::TakenBy, Need::Nothing);
-            }
-        }
-        for (uid, person) in &sources.agendas {
-            b.tie(&links::event_uri(uid), &links::person_uri(person), How::Agenda, Need::Nothing);
-        }
+    }
 
-        // Papers: the task made to renew each.
-        for paper in &sources.papers {
-            let me = links::paper_uri(&paper.id);
-            let when = paper.until.or(paper.issued).and_then(|d| day_seconds(d, &zone));
-            b.name(&me, Named { title: if paper.title.trim().is_empty() { paper.id.clone() } else { paper.title.clone() }, detail: paper.holder.clone(), when, amount: None });
-            if !paper.renewal.trim().is_empty() {
-                b.tie(&world.canonical(&format!("uid:{}", paper.renewal.trim())), &me, How::Source, Need::Nothing);
-            }
+    // Invoices: their project, their client.
+    for invoice in sources.invoices.iter().filter(|i| !i.number.is_empty()) {
+        let me = links::invoice_uri(&invoice.number);
+        let when = invoice.date.trim().parse::<jiff::civil::Date>().ok().and_then(|d| day_seconds(d, zone));
+        b.name(&me, Named { title: invoice.who(), detail: invoice.number.clone(), when, amount: Some(invoice.total()) });
+        if !invoice.project.trim().is_empty() {
+            b.tie(&me, &links::project_uri(invoice.project.trim()), How::Project, Need::Nothing);
         }
+        // Its client's card by address, in either form (`contacts::card_address`), else by the name it bills.
+        if let Some(card) = crate::contacts::card_address(world.contacts, &invoice.client_ref).or_else(|| look.one_named(&invoice.client.name)) {
+            b.tie(&me, &card, How::Client, Need::Nothing);
+        }
+    }
 
-        // Letters: their project, the task made for their date, an event standing for one by its scan.
-        if let Some(letters) = &sources.letters {
-            for letter in &letters.list {
-                let me = links::letter_uri(&letter.id);
-                let sender = letter.reading.sender.trim();
-                b.name(&me, Named { title: if sender.is_empty() { letter.id.clone() } else { sender.to_string() }, detail: String::new(), when: letter.received.and_then(|d| day_seconds(d, &zone)), amount: None });
-                if !letter.project.trim().is_empty() {
-                    b.tie(&me, &links::project_uri(letter.project.trim()), How::Project, Need::Nothing);
-                }
-                if !letter.task.trim().is_empty() {
-                    b.tie(&world.canonical(&format!("uid:{}", letter.task.trim())), &me, How::Source, Need::Nothing);
-                }
-                if !letter.file.is_empty() {
-                    for event in world.events {
-                        if event.links.iter().any(|l| crate::dated::links_scan(l.uri.trim(), &letter.file, &letters.docs.base)) {
-                            b.tie(&links::event_uri(&event.uid), &me, How::Link, Need::Nothing);
+    // Calls: whom each was with; the task the call-back rules made of it, and the call that closed it.
+    for call in &sources.calls {
+        b.name(&call.address, Named { title: call.title.clone(), detail: call.detail.clone(), when: Some(call.when), amount: None });
+        for card in &call.cards {
+            b.tie(&call.address, card, How::Contact, Need::Nothing);
+        }
+    }
+    for task in &sources.call_tasks {
+        let me = links::task_uri(&task.uid);
+        // Whom it is for, read in either form (`contacts::same_card`): Sioul's own address, or a card's `urn:uuid:`.
+        let theirs = |c: &CallSource| c.cards.iter().any(|card| *card == task.person || crate::contacts::same_card(card, &task.person));
+        let of = |mark: &crate::callback::Mark| -> Vec<String> { sources.calls.iter().filter(|c| c.mark == *mark && theirs(c)).map(|c| c.address.clone()).collect() };
+        for call in task.calls.iter().flat_map(of) {
+            b.tie(&me, &call, How::Source, Need::Nothing);
+        }
+        for call in task.called.iter().flat_map(of) {
+            b.tie(&me, &call, How::Link, Need::Nothing);
+        }
+    }
+
+    // Bookmarks: named by their title, their host or file's name beside; tied to what their own
+    // links name (a project, a card, a note), as "Link to…" on a bookmark's card wrote them.
+    for mark in &sources.bookmarks {
+        let me = mark.uri();
+        b.name(&me, Named { title: mark.title.clone(), detail: mark.place(), ..Named::default() });
+        for link in mark.links.iter().map(|l| l.trim()).filter(|l| !l.is_empty()) {
+            let other = world.canonical(link);
+            let how = match links::kind_of(&other) {
+                Kind::Project => How::Project,
+                Kind::Contact => How::Contact,
+                _ => How::Link,
+            };
+            b.tie(&me, &other, how, Need::Nothing);
+        }
+    }
+    // Supplies: named by their name, their category beside.
+    for supply in &sources.supplies {
+        b.name(&links::supply_uri(&supply.id), Named { title: supply.name_shown().to_string(), detail: supply.category.trim().to_string(), ..Named::default() });
+    }
+    // Texts of the phones: named by whom each is with, their first words beside; never tied here.
+    for text in sources.texts.iter().filter(|t| !t.address.is_empty()) {
+        b.name(&text.address, Named { title: text.title.clone(), detail: text.detail.clone(), when: Some(text.when), amount: None });
+    }
+
+    // Time noted: a count on its task, never a thing of its own.
+    for session in sources.sessions.iter().filter(|s| !s.task.trim().is_empty()) {
+        b.0.push(Op::Session { task: links::task_uri(session.task.trim()) });
+    }
+    b
+}
+
+/// What changed in a reading since the parts were made (`Parts::update`):
+/// the items by their key (a task's or an event's file, a note's path, a
+/// draft's id) whose value differs, came or went; and whether the cards,
+/// the mail, the projects or the money changed. Whatever else the index
+/// reads (the budget's lines, `links.toml`, the stores of `Sources`) is
+/// made again at each update.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Changed {
+    pub tasks: BTreeSet<String>,
+    pub events: BTreeSet<String>,
+    pub notes: BTreeSet<String>,
+    pub drafts: BTreeSet<String>,
+    pub contacts: bool,
+    pub mail: bool,
+    pub projects: bool,
+    /// The movements or the budgets (`SourcePart::Money`), or the day or the time zone they are dated in.
+    pub money: bool,
+}
+
+impl Changed {
+    /// What differs between two readings, item by item (`Loaded` before and after).
+    pub fn between(before: &Loaded, after: &Loaded) -> Changed {
+        fn keyed<'a, T: PartialEq>(before: impl Iterator<Item = (String, &'a T)>, after: impl Iterator<Item = (String, &'a T)>) -> BTreeSet<String>
+        where
+            T: 'a,
+        {
+            let before: HashMap<String, &T> = before.collect();
+            let after: HashMap<String, &T> = after.collect();
+            before.iter().filter(|(key, value)| after.get(*key) != Some(*value)).map(|(key, _)| key.clone()).chain(after.keys().filter(|key| !before.contains_key(*key)).cloned()).collect()
+        }
+        let notes = |l: &Loaded| l.vault.as_deref().map(|v| v.notes.clone()).unwrap_or_default();
+        // The same notes shared by both readings (`kept`): none changed, none compared.
+        let shared = matches!((&before.vault, &after.vault), (Some(a), Some(b)) if Arc::ptr_eq(a, b));
+        let (notes_before, notes_after) = if shared { (Vec::new(), Vec::new()) } else { (notes(before), notes(after)) };
+        Changed {
+            tasks: keyed(before.tasks.iter().map(|t| (t.key.clone(), t)), after.tasks.iter().map(|t| (t.key.clone(), t))),
+            events: keyed(before.events.iter().map(|e| (e.key.clone(), e)), after.events.iter().map(|e| (e.key.clone(), e))),
+            notes: keyed(notes_before.iter().map(|n| (n.path.clone(), n)), notes_after.iter().map(|n| (n.path.clone(), n))),
+            drafts: keyed(before.drafts.iter().map(|d| (d.id.clone(), d)), after.drafts.iter().map(|d| (d.id.clone(), d))),
+            contacts: before.contacts != after.contacts,
+            mail: false,
+            projects: before.projects != after.projects,
+            money: false,
+        }
+    }
+}
+
+/// The index's build in parts, each kept until what it reads changes: the
+/// movements; each task's, event's, note's and draft's own ties, by its key;
+/// the budget's lines and `links.toml`; the mail; the rest. Played in this
+/// order they make the index (`assemble`), the same as `TieIndex::build`.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Parts {
+    context: Context,
+    movements: Ops,
+    tasks: Vec<(String, Ops)>,
+    events: Vec<(String, Ops)>,
+    notes: Vec<(String, Ops)>,
+    drafts: Vec<(String, Ops)>,
+    lines: Ops,
+    mail: Ops,
+    rest: Ops,
+}
+
+/// How much an update made again (`Parts::update`), for the `sioul-perf` line.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Remade {
+    /// Items whose part was made again, of all.
+    pub items: usize,
+    pub of: usize,
+    /// Every item made again: what they read across things changed (`Context`, the cards).
+    pub all_items: bool,
+    pub movements: bool,
+    pub mail: bool,
+}
+
+/// An item's key, to find its part again: its file, its path, its id.
+fn keys_unique<'a>(keys: impl Iterator<Item = &'a str>) -> bool {
+    let mut seen = HashSet::new();
+    keys.into_iter().all(|key| seen.insert(key))
+}
+
+impl Parts {
+    /// Every part made from `world` and `sources`.
+    pub fn of(world: &World, sources: &Sources) -> Parts {
+        let zone = crate::zone::current();
+        let look = Lookups::of(world);
+        let cards = crate::contacts::ByUid::of(world.contacts);
+        let no_notes: &[crate::notes::Note] = &[];
+        let notes = world.vault.map_or(no_notes, |v| v.notes.as_slice());
+        Parts {
+            context: Context::of(world),
+            movements: movement_ops(world, sources, &zone),
+            tasks: world.tasks.iter().map(|t| (t.key.clone(), item_ops(|out| world.task_edges(t, &cards, out), &look))).collect(),
+            events: world.events.iter().map(|e| (e.key.clone(), item_ops(|out| world.event_edges(e, &cards, out), &look))).collect(),
+            notes: notes.iter().map(|n| (n.path.clone(), item_ops(|out| world.note_edges(n, out), &look))).collect(),
+            drafts: world.drafts.iter().map(|d| (d.id.clone(), item_ops(|out| world.draft_edges(d, out), &look))).collect(),
+            lines: item_ops(|out| world.line_edges(out), &look),
+            mail: mail_ops(world, &look),
+            rest: rest_ops(world, sources, &look, &zone),
+        }
+    }
+
+    /// The parts made again from `world` and `sources` where `changed` says
+    /// they may differ, the others kept: an item's part when the item
+    /// changed, every item's when what they read across things did
+    /// (`Context`, the cards) or two items share a key; the movements when
+    /// the money did or `uid:` reads otherwise; the mail when the mail, the
+    /// cards or the projects did; the budget's lines, `links.toml` and the
+    /// rest always. Equal to `Parts::of` on the same world and sources: the
+    /// rule the kept index is tested by (`kept::tests`).
+    pub fn update(&mut self, world: &World, sources: &Sources, changed: &Changed) -> Remade {
+        let zone = crate::zone::current();
+        let look = Lookups::of(world);
+        let cards = crate::contacts::ByUid::of(world.contacts);
+        let context = Context::of(world);
+        let no_notes: &[crate::notes::Note] = &[];
+        let notes = world.vault.map_or(no_notes, |v| v.notes.as_slice());
+        let unique = keys_unique(world.tasks.iter().map(|t| t.key.as_str()))
+            && keys_unique(world.events.iter().map(|e| e.key.as_str()))
+            && keys_unique(notes.iter().map(|n| n.path.as_str()))
+            && keys_unique(world.drafts.iter().map(|d| d.id.as_str()))
+            && keys_unique(self.tasks.iter().map(|(k, _)| k.as_str()))
+            && keys_unique(self.events.iter().map(|(k, _)| k.as_str()))
+            && keys_unique(self.notes.iter().map(|(k, _)| k.as_str()))
+            && keys_unique(self.drafts.iter().map(|(k, _)| k.as_str()));
+        let all_items = !unique || changed.contacts || context != self.context;
+        let mut remade = Remade { all_items, of: world.tasks.len() + world.events.len() + notes.len() + world.drafts.len(), ..Remade::default() };
+        // Each kind's parts in the world's order: kept by key unless changed, made otherwise.
+        fn kept_or_made<T>(old: &mut Vec<(String, Ops)>, items: &[T], key: impl Fn(&T) -> &str, changed: &BTreeSet<String>, all: bool, made: &mut usize, make: impl Fn(&T) -> Ops) -> Vec<(String, Ops)> {
+            let mut by_key: HashMap<String, Ops> = std::mem::take(old).into_iter().collect();
+            items
+                .iter()
+                .map(|item| {
+                    let k = key(item);
+                    let ops = match by_key.remove(k) {
+                        Some(ops) if !all && !changed.contains(k) => ops,
+                        _ => {
+                            *made += 1;
+                            make(item)
                         }
-                    }
-                }
-            }
+                    };
+                    (k.to_string(), ops)
+                })
+                .collect()
         }
+        let mut made = 0;
+        self.tasks = kept_or_made(&mut self.tasks, world.tasks, |t| t.key.as_str(), &changed.tasks, all_items, &mut made, |t| item_ops(|out| world.task_edges(t, &cards, out), &look));
+        self.events = kept_or_made(&mut self.events, world.events, |e| e.key.as_str(), &changed.events, all_items, &mut made, |e| item_ops(|out| world.event_edges(e, &cards, out), &look));
+        self.notes = kept_or_made(&mut self.notes, notes, |n| n.path.as_str(), &changed.notes, all_items, &mut made, |n| item_ops(|out| world.note_edges(n, out), &look));
+        self.drafts = kept_or_made(&mut self.drafts, world.drafts, |d| d.id.as_str(), &changed.drafts, all_items, &mut made, |d| item_ops(|out| world.draft_edges(d, out), &look));
+        remade.items = made;
+        if changed.money || context.uids != self.context.uids {
+            self.movements = movement_ops(world, sources, &zone);
+            remade.movements = true;
+        }
+        if changed.mail || changed.contacts || changed.projects {
+            self.mail = mail_ops(world, &look);
+            remade.mail = true;
+        }
+        self.lines = item_ops(|out| world.line_edges(out), &look);
+        self.rest = rest_ops(world, sources, &look, &zone);
+        self.context = context;
+        remade
+    }
 
-        // Contracts: the paper each is held in, whom it is with.
-        for contract in &sources.contracts {
-            let me = links::contract_uri(&contract.id);
-            let title = if contract.title.trim().is_empty() { contract.party.clone() } else { contract.title.clone() };
-            b.name(&me, Named { title, detail: contract.party.clone(), when: contract.started.and_then(|d| day_seconds(d, &zone)), amount: None });
-            if !contract.paper.trim().is_empty() {
-                b.tie(&me, &links::paper_uri(contract.paper.trim()), How::ContractPaper, Need::Nothing);
-            }
-            if let Some(card) = one_named(&contract.party) {
-                b.tie(&me, &card, How::Party, Need::Nothing);
-            }
+    /// The index the parts make, played in their order.
+    pub fn assemble(&self) -> TieIndex {
+        let mut b = Builder::default();
+        b.play(&self.movements);
+        for (_, ops) in self.tasks.iter().chain(&self.events).chain(&self.notes).chain(&self.drafts) {
+            b.play(ops);
         }
+        b.play(&self.lines);
+        b.play(&self.mail);
+        b.play(&self.rest);
+        b.finish()
+    }
+}
 
-        // Invoices: their project, their client.
-        for invoice in sources.invoices.iter().filter(|i| !i.number.is_empty()) {
-            let me = links::invoice_uri(&invoice.number);
-            let when = invoice.date.trim().parse::<jiff::civil::Date>().ok().and_then(|d| day_seconds(d, &zone));
-            b.name(&me, Named { title: invoice.who(), detail: invoice.number.clone(), when, amount: Some(invoice.total()) });
-            if !invoice.project.trim().is_empty() {
-                b.tie(&me, &links::project_uri(invoice.project.trim()), How::Project, Need::Nothing);
-            }
-            // Its client's card by address, in either form (`contacts::card_address`), else by the name it bills.
-            if let Some(card) = crate::contacts::card_address(world.contacts, &invoice.client_ref).or_else(|| one_named(&invoice.client.name)) {
-                b.tie(&me, &card, How::Client, Need::Nothing);
-            }
-        }
-
-        // Calls: whom each was with; the task the call-back rules made of it, and the call that closed it.
-        for call in &sources.calls {
-            b.name(&call.address, Named { title: call.title.clone(), detail: call.detail.clone(), when: Some(call.when), amount: None });
-            for card in &call.cards {
-                b.tie(&call.address, card, How::Contact, Need::Nothing);
-            }
-        }
-        for task in &sources.call_tasks {
-            let me = links::task_uri(&task.uid);
-            // Whom it is for, read in either form (`contacts::same_card`): Sioul's own address, or a card's `urn:uuid:`.
-            let theirs = |c: &CallSource| c.cards.iter().any(|card| *card == task.person || crate::contacts::same_card(card, &task.person));
-            let of = |mark: &crate::callback::Mark| -> Vec<String> { sources.calls.iter().filter(|c| c.mark == *mark && theirs(c)).map(|c| c.address.clone()).collect() };
-            for call in task.calls.iter().flat_map(of) {
-                b.tie(&me, &call, How::Source, Need::Nothing);
-            }
-            for call in task.called.iter().flat_map(of) {
-                b.tie(&me, &call, How::Link, Need::Nothing);
-            }
-        }
-
-        // Bookmarks: named by their title, their host or file's name beside; tied to what their own
-        // links name (a project, a card, a note), as "Link to…" on a bookmark's card wrote them.
-        for mark in &sources.bookmarks {
-            let me = mark.uri();
-            b.name(&me, Named { title: mark.title.clone(), detail: mark.place(), ..Named::default() });
-            for link in mark.links.iter().map(|l| l.trim()).filter(|l| !l.is_empty()) {
-                let other = world.canonical(link);
-                let how = match links::kind_of(&other) {
-                    Kind::Project => How::Project,
-                    Kind::Contact => How::Contact,
-                    _ => How::Link,
-                };
-                b.tie(&me, &other, how, Need::Nothing);
-            }
-        }
-        // Supplies: named by their name, their category beside.
-        for supply in &sources.supplies {
-            b.name(&links::supply_uri(&supply.id), Named { title: supply.name_shown().to_string(), detail: supply.category.trim().to_string(), ..Named::default() });
-        }
-        // Texts of the phones: named by whom each is with, their first words beside; never tied here.
-        for text in sources.texts.iter().filter(|t| !t.address.is_empty()) {
-            b.name(&text.address, Named { title: text.title.clone(), detail: text.detail.clone(), when: Some(text.when), amount: None });
-        }
-
-        // Time noted: a count on its task, never a thing of its own.
-        for session in sources.sessions.iter().filter(|s| !s.task.trim().is_empty()) {
-            let task = b.node(&links::task_uri(session.task.trim()));
-            *b.index.sessions.entry(task).or_default() += 1;
-        }
-
-        let mut index = b.finish();
+impl TieIndex {
+    /// The index of everything `world` and `sources` hold, built in one pass
+    /// (linear in the number of ties, plus a project's routes for each
+    /// message): its parts made (`Parts::of`), then played.
+    pub fn build(world: &World, sources: &Sources) -> TieIndex {
+        let began = std::time::Instant::now();
+        let mut index = Parts::of(world, sources).assemble();
         index.built_in = began.elapsed();
         index
+    }
+
+    /// Where this index and `other` differ, as their addresses say it (none
+    /// when they hold the same things, ties, names, movements' keys and
+    /// sessions, in the same order): the kept index's rule (`kept`).
+    pub fn differs(&self, other: &TieIndex) -> Option<String> {
+        if self.names != other.names {
+            let first = self.names.iter().zip(&other.names).position(|(a, b)| a != b).unwrap_or(self.names.len().min(other.names.len()));
+            return Some(format!("things: {} against {}, first apart at {first}: {:?} against {:?}", self.names.len(), other.names.len(), self.names.get(first), other.names.get(first)));
+        }
+        if self.ties != other.ties {
+            let first = self.ties.iter().zip(&other.ties).position(|(a, b)| a != b).unwrap_or(self.ties.len().min(other.ties.len()));
+            let said = |index: &TieIndex, at: usize| index.ties.get(at).map(|t| format!("{} -> {} {:?} {:?}", index.address(t.from), index.address(t.to), t.how, t.need));
+            return Some(format!("ties: {} against {}, first apart at {first}: {:?} against {:?}", self.ties.len(), other.ties.len(), said(self, first), said(other, first)));
+        }
+        if self.start != other.start || self.at != other.at {
+            return Some("the ties' places by thing".into());
+        }
+        if self.movements != other.movements {
+            return Some(format!("movements' keys: {} against {}", self.movements.len(), other.movements.len()));
+        }
+        if self.named != other.named {
+            return Some(format!("names: {} against {}", self.named.len(), other.named.len()));
+        }
+        if self.sessions != other.sessions {
+            return Some("sessions".into());
+        }
+        (self.ids != other.ids).then(|| "the addresses' table".into())
     }
 
     /// How many ties.

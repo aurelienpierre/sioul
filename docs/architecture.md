@@ -22,10 +22,21 @@ The guide says it for everyone: [How Sioul is built](https://sioul.aurelienpierr
 - **Mail**: Maildir, readable by notmuch and mutt.
 - **Calendars and contacts**: vdir, one `.ics` or `.vcf` per item, as pimsync and khal use.
 - **Tasks**: VTODO files in the calendars' vdir; their links inside them (RFC 9253). **Links between things that cannot hold them**: `links.toml`. **Time spent**: one TOML file per month. **Today's choices** (weather, "not now"): `today.toml` in the state folder. SQLite and tantivy wait until plain files are too slow.
+- **What links reach and the tie index**: kept in memory on each device and updated from what changed, file by file, never a second copy of the truth ([database.md](database.md#the-local-index)).
 - **History**: a file another device changes is kept as it was, on this device, to be put back ([database.md](database.md#earlier-versions)).
 - **Between your devices**: what only Sioul keeps (settings, senders, time, health…) travels as sealed records, one file per device, through a folder your sync app carries ([database.md](database.md)).
 - **Projects**: your own Markdown files, and one file that names them, among Sioul's own lists ([notes-folder.md](notes-folder.md#what-lives-where)).
 - **Every kind of data, one by one**: where it lives on the device and on servers, its format, what is Sioul's own, and the way out without Sioul's window: [formats.md](formats.md).
+
+## The start
+
+What a start shows first, on every system (details in [android.md](android.md#starting), where it costs most):
+1. The application and the window's own objects are made; only the page shown is made, the others when first shown.
+2. The window's `start` (main.qml's objects made, before the first frame) sets the last view this device kept (`lastview.rs`: the Porch, its overlaps and the tasks' lists as last shown, sealed in the cache, never shared), read off the window's thread, where the window has none yet. The pages show it and act on it at once, by stable ids, an act on what left meanwhile said and not done.
+3. The jobs run on their threads (`backend::coalesced`): the Porch's (every mail folder's triage, kept between makings: `porch::TRIAGED`), the tasks' (the first reading of everything, then each update from what changed: [database.md](database.md#the-local-index); the plan; the views), the agenda's. Each fresh view replaces the last one in place, and the page acts again.
+4. One change makes one run of each job: asks merge while a run goes on, and an ask that a run already under way will make anyway is left to it ([cxx-qt.md](cxx-qt.md#which-thread-does-what)).
+
+The timing lines say each step on the device itself ([building.md](building.md#timing-lines-sioul-perf)).
 
 ## Protocols
 - **Mail**: IMAP (RFC 9051, IDLE, CONDSTORE/QRESYNC), JMAP (RFC 8620/8621), SMTP submission.

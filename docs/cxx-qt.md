@@ -113,7 +113,7 @@ So anything slow (reading many files, the network, the keyring) runs on another 
 pub(crate) fn show(qt: &QtThread, shared: &Arc<Shared>) {
     mail::show_mail(qt, shared);
     let qt = qt.clone();
-    coalesced(shared, |s| &s.views_job, move |shared| {
+    coalesced(shared, "views", |s| &s.views_job, move |shared| {
         let generation = shared.generation.fetch_add(1, Ordering::Relaxed) + 1;
         let views = compute(shared);
         let _ = qt.queue(move |mut sioul| {
@@ -132,7 +132,8 @@ pub(crate) fn show(qt: &QtThread, shared: &Arc<Shared>) {
 }
 ```
 
-- **`coalesced`** runs `work` on a thread for one *job* (here `views_job`), one computation at a time: asked again while one runs, it runs once more after it, with everything changed meanwhile, rather than piling up threads on a slow disk. A page's computation that panics on bad data leaves the next ones free to run. Each set of pages has its job: the Porch and budgets (`views_job`), mail (`mail_job`), the agenda and contacts (`pim_job`), tasks and notes (`work_job`), health (`health_job`).
+- **`coalesced`** runs `work` on a thread for one *job* (here `views_job`), one computation at a time: asked again while one runs, it runs once more after it, with everything changed meanwhile, rather than piling up threads on a slow disk. A page's computation that panics on bad data leaves the next ones free to run. Each set of pages has its job: the Porch and budgets (`views_job`), mail (`mail_job`), contacts (`pim_job`), the agenda (`agenda_job`), tasks and notes (`work_job`), health (`health_job`), the Projects and Time pages, and the tie index (`ties_job`, `work::make_ties`: every list of ties on screen asks as a reading changes, and one run makes the index of the newest reading for all of them, telling them once). Its name and the place of each ask (`#[track_caller]` on `coalesced` and on the `show_…` functions that call it) give each run's timing line in the first minute ([building.md](building.md#timing-lines-sioul-perf)).
+- **One change, one run.** A write, an exchange or a sync often asks several jobs, and one job from several places: they merge while a run goes on. Where one job's run always asks another's at its end, the other's ask meanwhile is left to it: an ask of the agenda while a re-plan is asked and not begun (`agenda::left_to_the_replan`), since the re-plan asks the agenda as it ends, published or not. Never before the agenda was shown once, so that the Porch's overlaps never wait for the start's first plan.
 - **The generation** numbers each computation; only the newest result is shown, even when results come back out of order.
 - **`sioul.rust()`** reaches `SioulRust` (CXX-Qt's `CxxQtType` trait); **`sioul.as_mut()`** reborrows the pinned object for each setter.
 - **`let _ =`**: `queue` fails only when the object is gone (the window closed); there is nothing left to show then.

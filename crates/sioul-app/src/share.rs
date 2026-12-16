@@ -348,18 +348,19 @@ fn part_words(part: &str) -> (String, String) {
 fn synced_roots() -> Vec<PathBuf> {
     let home = expand_home("~");
     let mut roots: Vec<PathBuf> = ["Nextcloud", "Dropbox", "ownCloud", "Sync", "Syncthing", "OneDrive", "pCloudDrive", "Seafile"].iter().map(|n| home.join(n)).filter(|p| p.present_dir()).collect();
-    let data = |name: &str, file: &str| std::env::var_os(name).map(|a| PathBuf::from(a).join(file)).unwrap_or_default();
+    // The sync apps' own lists, at their places on this system alone (`sync_lists`).
+    let lists = sioul_core::sealed::sync_lists(&home);
     let read = |paths: &[PathBuf]| paths.iter().filter_map(|c| crate::files::read_to_string(c).ok()).collect::<Vec<_>>();
     let mut found: Vec<PathBuf> = Vec::new();
-    for text in read(&[home.join(".config/Nextcloud/nextcloud.cfg"), home.join("Library/Preferences/Nextcloud/nextcloud.cfg"), data("APPDATA", "Nextcloud/nextcloud.cfg")]) {
+    for text in read(&lists.nextcloud) {
         found.extend(text.lines().filter_map(|line| line.split_once("localPath=")).map(|(_, path)| PathBuf::from(path.trim().trim_end_matches('/'))));
     }
     // Syncthing's folders, wherever they are (its config.xml).
-    for text in read(&[home.join(".config/syncthing/config.xml"), home.join(".local/state/syncthing/config.xml"), home.join("Library/Application Support/Syncthing/config.xml"), data("LOCALAPPDATA", "Syncthing/config.xml")]) {
+    for text in read(&lists.syncthing) {
         found.extend(syncthing_folders(&text).iter().map(|path| expand_home(path)));
     }
     // Dropbox, wherever it was put (its info.json: the personal and business folders).
-    for text in read(&[home.join(".dropbox/info.json"), data("APPDATA", "Dropbox/info.json"), data("LOCALAPPDATA", "Dropbox/info.json")]) {
+    for text in read(&lists.dropbox) {
         found.extend(dropbox_folders(&text).into_iter().map(PathBuf::from));
     }
     for path in found {
@@ -2979,6 +2980,10 @@ pub(crate) fn exchange(qt: &QtThread, shared: &Arc<Shared>) {
     want(|soon, now| soon.ask(now));
 }
 
+/// How recent the local index's listing of the notes must be for the window's exchange to take it
+/// (`exchange_now`): the first exchange comes about a minute after the start's reading.
+const NOTES_LISTING_FRESH: std::time::Duration = std::time::Duration::from_secs(120);
+
 /// The minute's scheduled exchange: left out when one started less than 50
 /// seconds ago (a save's), which did its work (`trigger::Soon::tick`).
 pub(crate) fn exchange_tick(qt: &QtThread, shared: &Arc<Shared>) {
@@ -3047,7 +3052,11 @@ fn exchange_now(qt: &QtThread, shared: &Arc<Shared>) {
         let readable = files_readable();
         let sharing = share::Sharing { folder: &folder, computer: &here.id, key: &key, memory: &memory, files: readable, hurry: Some(&HURRY) };
         let (mut received, mut pending, mut waits, mut no_blob) = (0, 0, String::new(), false);
-        let answer = share::exchange(&sharing, &stores, now.as_millisecond());
+        // The notes folder's listing the local index made a moment ago (`Kept::notes_listing`),
+        // its folders told of a change since taken out: the exchange's first look takes it rather
+        // than listing the folder again; none when the index is busy or its listing older.
+        let notes = load_config().notes_root_path().and_then(|root| shared.kept.try_lock().ok().and_then(|kept| kept.notes_listing(&root, NOTES_LISTING_FRESH)));
+        let answer = share::exchange_with(&sharing, &stores, now.as_millisecond(), notes.as_deref());
         // Whether it read every other device's words, for what acts on them by itself (forged mail).
         if let Ok(mut read) = LAST_READ.lock() {
             *read = Some((now.as_second(), words_read(Some(&answer))));
@@ -3073,6 +3082,9 @@ fn exchange_now(qt: &QtThread, shared: &Arc<Shared>) {
                     *kept = Some(held.clone());
                 }
                 if !outcome.written.is_empty() {
+                    // The files it wrote, read again alone by the kept reading, and
+                    // every other file looked at by its stamp (`sioul_core::kept`).
+                    crate::work::exchange_wrote(&shared, &outcome.paths);
                     // What the pages were read from (`work::loaded`: the notes, the
                     // recently changed, projects and tasks) came before these:
                     // read again, or a note come from another device stays unseen.

@@ -29,7 +29,8 @@ Item {
         property string status: ""
 
         readonly property var row: ({ uid: "figures", title: "Quarterly figures", status: "needs-action", due: "", estimate: "", steps: "", waits: "", stopped: "", list: "Work", color: null, kind: "", folded: false, fold_line: "", comes_back: "", has_steps: false, read_only: false, pinned: false, pinned_time: "", due_soon: false, done_on: "", set_aside: false, depth: 0 })
-        readonly property string tasks: JSON.stringify({
+        property string tasks: mock.fresh
+        readonly property string fresh: JSON.stringify({
             view: { by: "project", done: false, project: "", filter: { kind: "", category: "" } },
             kinds: [],
             categories: [],
@@ -50,6 +51,14 @@ Item {
             agendas_full: { chosen: false, groups: [] }
         })
 
+        // How the page was left on this device (`viewText`): its tab, kept between starts.
+        property var texts: ({})
+        function viewText(name) { return mock.texts[name] || "" }
+        function setViewText(name, value) {
+            const next = Object.assign({}, mock.texts)
+            next[name] = value
+            mock.texts = next
+        }
         function text(key) { return key }
         function textWith(key, name, value) { return key + ": " + value }
         function textArgs(key, args) { return key }
@@ -104,6 +113,11 @@ Item {
         name: "TasksAsleep"
         when: windowShown
 
+        // Each test opens the page as on a first start: no tab kept from the one before.
+        function init() {
+            mock.texts = {}
+        }
+
         function all(item, test, into) {
             const found = into || []
             if (!item)
@@ -123,6 +137,35 @@ Item {
         // No line types a task (30 November 2026: a task is made in its form, its domain and
         // list first): asleep, the page holds no field above the cover, nor on it; "New task"
         // is in the page's head.
+        // The last view this device kept (lastview.rs: the lists as last shown, marked `kept`)
+        // shows at once and acts at once (each act names its task by its UID); the fresh lists replace it.
+        function test_the_last_view_kept_acts_at_once() {
+            const kept = JSON.parse(mock.fresh)
+            kept.kept = true
+            mock.tasks = JSON.stringify(kept)
+            const page = createTemporaryObject(pageComponent, root)
+            waitForRendering(page)
+            verify(page.kept, "the last view kept")
+            compare(all(page, i => i.objectName === "taskNew")[0].enabled, true, "it acts")
+            mock.tasks = mock.fresh
+            waitForRendering(page)
+            verify(!page.kept, "the fresh lists")
+            compare(all(page, i => i.objectName === "taskNew")[0].enabled, true, "and acts")
+        }
+
+        // The tab this device showed last given back at the start, each tab chosen kept, Search never.
+        function test_the_tab_left_is_given_back() {
+            mock.texts = { "tasks-mode": "list" }
+            const page = createTemporaryObject(pageComponent, root)
+            waitForRendering(page)
+            compare(page.mode, "list", "given back")
+            page.mode = "board"
+            compare(mock.texts["tasks-mode"], "board", "kept")
+            page.mode = "search"
+            compare(mock.texts["tasks-mode"], "board", "Search is not kept")
+            mock.texts = {}
+        }
+
         function test_no_line_types_a_task() {
             const page = createTemporaryObject(pageComponent, root)
             waitForRendering(page)

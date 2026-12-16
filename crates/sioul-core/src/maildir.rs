@@ -106,13 +106,29 @@ fn read_folder(folder: &Path, keep: &impl Fn(Option<ImapOrigin>) -> bool) -> Vec
 /// flags, its size and its time say it is the same (a message's content never
 /// changes; its flags move it between `new/` and `cur/`).
 pub fn read_one(path: &Path) -> Option<Card> {
-    let key = kept_key(path);
+    read_one_as(path, None, None)
+}
+
+/// `read_one`, what its folder's listing said of the file given (`meta`:
+/// its key made from it, the disk not asked again), read in `pass`
+/// (`files::Pass`): the Porch's making, which lists each folder (perf, 16
+/// December 2026: a metadata and three stats more for each message).
+pub fn read_one_listed(path: &Path, meta: &crate::files::Metadata, pass: &crate::files::Pass) -> Option<Card> {
+    read_one_as(path, Some(meta), Some(pass))
+}
+
+fn read_one_as(path: &Path, meta: Option<&crate::files::Metadata>, pass: Option<&crate::files::Pass>) -> Option<Card> {
+    let key = kept_key(path, meta);
     if let Some(mut card) = key.as_ref().and_then(|key| KEPT.with(|kept| kept.borrow().as_ref().and_then(|kept| kept.get(key).cloned()))) {
         card.path = Some(path.to_path_buf());
         card.origin = origin_of(path);
         return Some(card);
     }
-    let raw = crate::files::read(path).ok()?;
+    let raw = match pass {
+        Some(pass) => pass.read(path),
+        None => crate::files::read(path),
+    }
+    .ok()?;
     parsed_once();
     let mut card = Card::from_bytes(&raw)?;
     card.path = Some(path.to_path_buf());
@@ -159,11 +175,18 @@ pub fn parses_reset() {
 /// its time (nanoseconds) and its inode (on Windows its file index:
 /// `filelock::identity`). Not its inode's change time, which a change of its
 /// flags moves (a rename): a message read, its flags moved, is the same.
-fn kept_key(path: &Path) -> Option<(String, u64, u64, u64)> {
+fn kept_key(path: &Path, listed: Option<&crate::files::Metadata>) -> Option<(String, u64, u64, u64)> {
     if KEPT.with(|kept| kept.borrow().is_none()) {
         return None;
     }
-    let meta = crate::files::metadata(path).ok()?;
+    let asked;
+    let meta = match listed {
+        Some(meta) => meta,
+        None => {
+            asked = crate::files::metadata(path).ok()?;
+            &asked
+        }
+    };
     let modified = meta.modified().ok()?.duration_since(UNIX_EPOCH).ok()?.as_nanos() as u64;
     // Its inode too: a message rewritten through `tmp/` and put in its place,
     // at the same size, its time set back (`sioul verify --again`), is another file.
@@ -584,6 +607,26 @@ mod tests {
         // As Windows names them.
         assert_eq!(origin_of(Path::new("cur/1759400000.U17-4521.sioul!2,S")), Some(ImapOrigin { validity: 17, uid: 4521 }));
         assert_eq!(flags_of(Path::new("cur/1759400000.U17-4521.sioul!2,FS")), "FS");
+    }
+
+    /// A message read with what its folder's listing said of it (the
+    /// Porch's making) is the card `read_one` gives, kept under the same key:
+    /// read again by path in the same look, it is not parsed again.
+    #[test]
+    fn a_message_read_with_its_listing_is_the_card_read_by_path() {
+        let dir = std::env::temp_dir().join(format!("sioul-cards-listed-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("cur")).unwrap();
+        let path = dir.join("cur").join(format!("1759400000.U1700000000-2.sioul{INFO}2,S"));
+        std::fs::write(&path, "From: a@example.org\r\nSubject: Rent receipt\r\nMessage-ID: <2@example.org>\r\n\r\nBody\r\n").unwrap();
+        let _kept = CardsKept::begin();
+        let pass = crate::files::Pass::new();
+        let listed = crate::files::read_dir(dir.join("cur")).unwrap().filter_map(Result::ok).find(|e| e.path() == path).unwrap().metadata().unwrap();
+        assert_eq!(read_one_listed(&path, &listed, &pass).unwrap().subject, "Rent receipt");
+        let count = PARSED.with(std::cell::Cell::get);
+        assert_eq!(read_one(&path).unwrap().subject, "Rent receipt");
+        assert_eq!(PARSED.with(std::cell::Cell::get), count, "the same key: not parsed again");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// A message rewritten in its place within a look (written in `tmp/` and

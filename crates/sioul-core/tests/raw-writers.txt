@@ -33,6 +33,10 @@ sioul-app/src/faces.rs	said_none	1	crate::files::write(sioul_core::faces::none_m
 sioul-core/src/faces.rs	note_site	1	crate::files::write(site_mark(folder, domain), site.unwrap_or_default().as_bytes())
 
 # sioul-app/src/phonemsgs.rs: the codes that came to a phone and that this computer already said, kept a day (state, its own): no item.
+# The last view this device showed (cache/last-view.json, sealed with the store, never shared): no calendar's item.
+sioul-app/src/lastview.rs	write_now	1	crate::files::write(&path, text)
+# The Porch's triages kept for the next start (cache/porch-triages.json, sealed with the store, never shared): no calendar's item.
+sioul-app/src/porchcopy.rs	write_now	1	crate::files::write(&path, bytes)
 sioul-app/src/phonemsgs.rs	tell_codes_in	1	sioul_core::filelock::replace(path, text.as_bytes())
 
 # sioul-app/src/attach.rs: pictures made smaller for a message, in a folder of their own: no item.
@@ -317,6 +321,8 @@ sioul-core/src/clients.rs	remove	1	crate::files::write_whole(file, &temporary, d
 sioul-core/src/clients.rs	change	1	crate::files::write_whole(file, &temporary, doc.to_string())
 
 # sioul-core/src/wiring/preview_request.rs: the app's private-preview request queue (state): only the requested rule, no preview result or calendar item.
+# sioul-core/src/kept.rs: this device's sealed copy of what it last read (cache/kept.json, never shared): no item.
+sioul-core/src/kept.rs	save_snapshot	1	crate::filelock::replace(&path, bytes)
 sioul-core/src/wiring/preview_request.rs	write	1	crate::files::write_whole(path, &temporary, &bytes)
 
 # sioul-core/src/sealed/: the sealed store's door itself, its blobs, journals and locks (docs/store.md): no item written plain.
@@ -716,6 +722,10 @@ sioul-core/src/refused.rs	save	1	crate::filelock::replace(path, text.as_bytes())
 sioul-core/src/reminders.rs	claim	1	crate::files::OpenOptions::new()
 sioul-core/src/reminders.rs	forget_old	1	crate::files::remove_file(entry.path())
 sioul-core/src/reminders.rs	settle_waits	1	crate::files::write(&mark, "The waits ended before this Sioul first gathered reminders here: marked told, not told.\n")
+# sioul-core/src/reminders.rs: the watcher's own lock and the window's (`state/remind.lock`, `state/window.lock`: state, this device's own): no item.
+sioul-core/src/reminders.rs	take	1	crate::files::OpenOptions::new()
+sioul-core/src/reminders.rs	window_alive	1	crate::files::OpenOptions::new()
+sioul-core/src/reminders.rs	window_gone	1	crate::files::OpenOptions::new()
 
 # sioul-core/src/replies.rs: replies due, asked and read (the phone's): no item.
 sioul-core/src/replies.rs	write_due	2	crate::files::remove_file(&fresh)
@@ -1093,7 +1103,7 @@ sioul-sync/src/secret.rs	held	1	std::fs::OpenOptions::new()
 # sioul-sync/src/share.rs:
 #   remove_if_old: the sharing's leftovers.
 sioul-sync/src/share.rs	remove_if_old	1	crate::files::remove_file(path)
-sioul-sync/src/share.rs	exchange	1	sioul_core::filelock::replace(&path, b"")
+sioul-sync/src/share.rs	exchange_with	1	sioul_core::filelock::replace(&path, b"")
 #   write_entries: a file of entries put back entry by entry (settings, lists' records, the doses' record by its own rule): never an event's file.
 sioul-sync/src/share.rs	write_entries	1	sioul_core::health::write_witnessed(path, &bytes)
 sioul-sync/src/share.rs	write_entries	1	write_atomically(path, &bytes)
@@ -1122,8 +1132,8 @@ sioul-sync/src/share.rs	drop	1	crate::files::remove_file(temporary)
 #   give_ids: ids given to the lines of a file of entries (money, sessions).
 sioul-sync/src/share.rs	give_ids	1	write_atomically(path, written.as_bytes())
 #   exchange: the sharing's sweep of its sealed files, and its leftovers.
-sioul-sync/src/share.rs	exchange	1	crate::files::remove_file(sharing.folder.join("blobs").join(name))
-sioul-sync/src/share.rs	exchange	1	crate::files::remove_file(path)
+sioul-sync/src/share.rs	exchange_with	1	crate::files::remove_file(sharing.folder.join("blobs").join(name))
+sioul-sync/src/share.rs	exchange_with	1	crate::files::remove_file(path)
 #   receive: another device's version of a shared file, written as it came (a local calendar's event among them: that device's word, as a server's is for its sync, `dav::store`).
 sioul-sync/src/share.rs	receive	1	crate::files::rename(&temporary, path)
 sioul-sync/src/share.rs	receive	1	crate::files::remove_file(path)

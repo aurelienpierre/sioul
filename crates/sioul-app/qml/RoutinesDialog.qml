@@ -22,6 +22,17 @@ SafeDialog {
 
     signal play(var routine)
 
+    // A new reading in place (`ties_read`, the first one too): read again while open.
+    readonly property Connections reread: Connections {
+        target: routines.sioul
+        ignoreUnknownSignals: true
+
+        function onTiesRead() {
+            if (routines.opened && routines.editing === null)
+                routines.list = JSON.parse(routines.sioul.routines())
+        }
+    }
+
     function show() {
         routines.list = JSON.parse(routines.sioul.routines())
         routines.editing = null

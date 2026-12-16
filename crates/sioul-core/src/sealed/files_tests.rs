@@ -464,3 +464,141 @@ fn a_sealed_folder_s_changes_show_in_its_change_places() {
     assert_eq!(files::change_places(&outside), vec![outside.clone()]);
     let _ = std::fs::remove_dir_all(&base);
 }
+
+/// A pass asks the disk once per folder, not three times per file
+/// (perf, 16 December 2026: the reminders' minute read every task through
+/// paths, each read asking its folder's list twice and its place once,
+/// about three thousand `stat`s each minute at rest). Each file read in a
+/// pass gives the same content as without one, a change this process makes
+/// during the pass is read at once, and a change of another process (its
+/// own store over the same folders) at the next pass.
+#[test]
+fn a_pass_asks_the_disk_once_per_folder_not_at_each_file() {
+    let base = scratch("pass-counted");
+    let (_store, _mounted) = mounted(&base);
+    let folder = base.join("data/calendars/acc/perso");
+    files::create_dir_all(&folder).unwrap();
+    let names: Vec<PathBuf> = (0..40).map(|n| folder.join(format!("{n:03}.ics"))).collect();
+    for (n, path) in names.iter().enumerate() {
+        files::write(path, format!("BEGIN:VCALENDAR\nSUMMARY:Rendez-vous {n}\nEND:VCALENDAR\n")).unwrap();
+    }
+    let read_all = |pass: &files::Pass| -> Vec<String> {
+        let mut seen = Vec::new();
+        for entry in pass.read_dir(&folder).unwrap() {
+            let path = entry.unwrap().path();
+            pass.metadata(&path).unwrap();
+            seen.push(pass.read_to_string(&path).unwrap());
+        }
+        seen.sort();
+        seen
+    };
+    // What the same calls cost without a pass: counted by one that keeps nothing.
+    let without = files::Pass::keeping_nothing();
+    let plain = read_all(&without);
+    assert!(without.asked() >= 3 * names.len() as u64, "each file asked of the disk: {}", without.asked());
+    // In a pass: a few looks for the folder and its parents, whatever the files.
+    let pass = files::Pass::new();
+    assert_eq!(read_all(&pass), plain, "the same content");
+    assert!(pass.asked() <= 12, "a pass asks the disk per folder, not per file: {} (without: {})", pass.asked(), without.asked());
+    // The calls given no pass read as before.
+    let mut before: Vec<String> = names.iter().map(|path| files::read_to_string(path).unwrap()).collect();
+    before.sort();
+    assert_eq!(before, plain);
+    // A change by this process during the pass: read at once.
+    let pass = files::Pass::new();
+    assert_eq!(pass.read_to_string(&names[0]).unwrap(), plain[0]);
+    files::write(&names[0], "BEGIN:VCALENDAR\nSUMMARY:Changé\nEND:VCALENDAR\n").unwrap();
+    assert!(pass.read_to_string(&names[0]).unwrap().contains("Changé"), "its own change, in the same pass");
+    // A change by another process (another store over the same folders): seen at the next pass.
+    let other = Store::open(&Folders::under(&base), &RootKey::test(), Options::default()).unwrap();
+    let logical = LogicalPath::new("data/calendars/acc/perso/001.ics").unwrap();
+    assert!(pass.read_to_string(&names[1]).unwrap().contains("Rendez-vous 1"));
+    other.write(&logical, b"BEGIN:VCALENDAR\nSUMMARY:Ailleurs\nEND:VCALENDAR\n", How::default()).unwrap();
+    assert!(files::Pass::new().read_to_string(&names[1]).unwrap().contains("Ailleurs"), "another process's change: seen at the next pass");
+    assert!(files::read_to_string(&names[1]).unwrap().contains("Ailleurs"), "and by a call given no pass");
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+/// The store counts what the disk was asked by the code that called the
+/// door and its thread, and says the busiest callers in one line, emptied
+/// once said (`Store::asks_line`, read with SIOUL_STORE_COUNTS): how the
+/// start's storm of `stat`s is traced to its callers without a stack.
+#[test]
+fn the_store_counts_the_disk_s_asks_by_their_caller() {
+    let base = scratch("asks-counted");
+    let (store, _mounted) = mounted(&base);
+    let file = base.join("data/calendars/acc/perso/001.ics");
+    files::create_dir_all(file.parent().unwrap()).unwrap();
+    files::write(&file, "BEGIN:VCALENDAR\nEND:VCALENDAR\n").unwrap();
+    let _ = store.asks_line();
+    let (asked, line) = std::thread::Builder::new()
+        .name("asker".into())
+        .spawn(move || {
+            let line = line!(); files::metadata(&file).unwrap();
+            (file, line)
+        })
+        .unwrap()
+        .join()
+        .unwrap();
+    let said = store.asks_line().expect("something asked");
+    assert!(said.starts_with("sioul-perf: store asks: "), "{said}");
+    let place = format!("files_tests.rs:{line} ");
+    assert!(said.contains(&place), "the caller named ({place}): {said}");
+    assert!(said.contains("(asker "), "its thread named: {said}");
+    assert_eq!(store.asks_line(), None, "emptied once said");
+    drop(asked);
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+/// A folder's time comes from the identities its list was found current
+/// with, asked of the disk no more; a folder holding only folders is asked
+/// once per pass (the start's storm, 16 December 2026: each listing asked
+/// every folder below it for its time, two stats each).
+#[test]
+fn a_folder_s_time_is_taken_from_what_the_store_keeps() {
+    let base = scratch("changed-kept");
+    let (store, _mounted) = mounted(&base);
+    let folder = LogicalPath::new("data/mail/acc/INBOX/cur").unwrap();
+    store.write(&LogicalPath::new("data/mail/acc/INBOX/cur/1.eml").unwrap(), b"Subject: Rendez-vous\n\nBonjour", How::default()).unwrap();
+    let from_disk = store.folder_changed_ms(&folder);
+    assert!(from_disk > 0);
+    let pass = files::Pass::new();
+    let via = super::pass::Via::of(Some(&pass));
+    assert_eq!(store.folder_changed_ms_in(&folder, via), from_disk, "the same time");
+    let after_first = pass.asked();
+    for _ in 0..5 {
+        assert_eq!(store.folder_changed_ms_in(&folder, via), from_disk);
+    }
+    assert_eq!(pass.asked(), after_first, "asked no more in the pass");
+    // A folder with no list of its own (it holds folders alone): asked once per pass.
+    let parent = LogicalPath::new("data/mail/acc/INBOX").unwrap();
+    let before = pass.asked();
+    for _ in 0..5 {
+        store.folder_changed_ms_in(&parent, via);
+    }
+    assert!(pass.asked() - before <= 2, "once: {}", pass.asked() - before);
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+/// A folder's time read from its parent's listing is the folder's own, once
+/// a file was added inside it and once one was taken out: Windows keeps it
+/// in the parent's index and updates it there lazily (CI, 16 December 2026:
+/// the calendars' stamp did not move when an item was taken out).
+#[test]
+fn a_folder_s_time_from_its_parent_s_listing_is_the_folder_s_own() {
+    let base = scratch("folder-time");
+    let inner = base.join("calendar");
+    std::fs::create_dir_all(&inner).unwrap();
+    let listed = || -> std::time::SystemTime {
+        let entry = files::read_dir(&base).unwrap().map(Result::unwrap).find(|e| e.file_name() == "calendar").unwrap();
+        entry.metadata().unwrap().modified().unwrap()
+    };
+    let own = || std::fs::metadata(&inner).unwrap().modified().unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(50));
+    std::fs::write(inner.join("item.ics"), "BEGIN:VCALENDAR\nEND:VCALENDAR\n").unwrap();
+    assert_eq!(listed(), own(), "a file added inside");
+    std::thread::sleep(std::time::Duration::from_millis(50));
+    std::fs::remove_file(inner.join("item.ics")).unwrap();
+    assert_eq!(listed(), own(), "a file taken out");
+    let _ = std::fs::remove_dir_all(&base);
+}

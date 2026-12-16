@@ -345,7 +345,7 @@ pub fn view(loaded: &Loaded, project: &Project, entries: &[Entry], invoices: &[I
         push(mail.date, "mail", if subject.trim().is_empty() { tr.text("mail-no-subject", None) } else { subject.to_string() }, detail, links::mail_uri(&id), mail.path.display().to_string());
     }
     // Notes: those of the project's record, or tied to it.
-    if let Some(vault) = loaded.vault.as_ref() {
+    if let Some(vault) = loaded.vault.as_deref() {
         for note in vault.notes.iter().filter(|n| project.files.iter().chain(project.record.iter()).any(|f| f == &n.path) || in_project(&n.uri())) {
             push(note.modified, "note", note.title.clone(), tr.text("project-note-changed", None), note.uri(), vault.root.join(&note.path).display().to_string());
         }
@@ -534,7 +534,7 @@ pub fn standing(loaded: &Loaded, project: &Project, tied: &[links::Related], pla
     }
     let next_date = dates.into_iter().min_by_key(|d| d.when);
     // Its record, then its other files and the notes tied to it.
-    let vault = loaded.vault.as_ref();
+    let vault = loaded.vault.as_deref();
     let record = project.record.as_deref().map(|path| file_named(vault, path, tr));
     let mut others: Vec<Named> = project.files.iter().map(|path| file_named(vault, path, tr)).collect();
     if let Some(vault) = vault {
@@ -666,7 +666,7 @@ mod tests {
             message("a@you.example.org", "you@you.example.org", "", "Re: Quote", now - 2 * 86_400 - 3600, &["q@lumen.example.net"]),
         ];
         let (root, mail, gate) = mailbox("line", &messages, std::slice::from_ref(&lumen), Senders::default(), now);
-        let loaded = Loaded { tasks: vec![done, coming, other], mail, ..Loaded::default() };
+        let loaded = Loaded { tasks: vec![done, coming, other], mail: mail.into(), ..Loaded::default() };
         let entries = vec![Entry {
             key: "k".into(),
             start: now - 2 * 86_400,
@@ -721,7 +721,7 @@ mod tests {
         let root = std::env::temp_dir().join(format!("sioul-standing-{}", std::process::id()));
         let lease_note = crate::notes::Note { path: "Housing/lease.md".into(), title: "The lease".into(), ..crate::notes::Note::default() };
         let vault = crate::notes::Vault { root: root.clone(), notes: vec![lease_note], ..crate::notes::Vault::default() };
-        let loaded = Loaded { tasks: tasks.clone(), events: vec![event], vault: Some(vault), ..Loaded::default() };
+        let loaded = Loaded { tasks: tasks.clone(), events: vec![event], vault: Some(vault.into()), ..Loaded::default() };
         let tr = Translator::new("en");
         let lease = Project {
             id: "lease".into(),
@@ -799,7 +799,7 @@ mod tests {
         let (root, mail, gate) = mailbox("checks", &messages, std::slice::from_ref(&lumen), senders, now);
         let tie = |id: &str, how: &str| Edge { from: links::mail_uri(id), to: links::project_uri("lumen"), how: how.into() };
         let local = LocalLinks { links: vec![tie("tied@lumen.example.net", "project"), tie("hand@lumen.example.net", "link")] };
-        let loaded = Loaded { mail, local, ..Loaded::default() };
+        let loaded = Loaded { mail: mail.into(), local, ..Loaded::default() };
         let page = view(&loaded, &lumen, &[], &[], 40.0, now, &Translator::new("en"), &gate, None);
         let shown: Vec<(&str, &str)> = page.moments.iter().map(|m| (m.title.as_str(), m.detail.as_str())).collect();
         assert_eq!(

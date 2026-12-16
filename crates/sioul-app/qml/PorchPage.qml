@@ -27,6 +27,58 @@ Item {
     // again when it comes back; results landing meanwhile cost nothing.
     property string porchText: ""
     readonly property var view: page.porchText ? JSON.parse(page.porchText) : ({ open: false, closed: null, right_now: [], summary: "", status: "", lanes: [] })
+    // The last view this device kept, shown at the start until the fresh Porch replaces it in
+    // place (lastview.rs; docs/android.md, "Starting"); its codes are never kept. Its rows act at
+    // once: a message opens by its address, from where it is now (`openRow`); Mark read and
+    // Dismiss take the row away at once and are said when the fresh Porch comes, on the row as it
+    // has it, by the notice's id, the same on every device, or, the message gone meanwhile, said
+    // so in one line, with nothing done (`held`, `replayHeld`).
+    readonly property bool kept: page.view.kept === true
+    property var held: []
+    // The fresh Porch in place: the acts held on the last view said on it.
+    onKeptChanged: {
+        if (!page.kept)
+            Qt.callLater(page.replayHeld)
+    }
+
+    // A message row opened: in the Reader, by its file; from the last view kept, by its address
+    // through the window's one opener, which finds the message wherever it is now.
+    function openRow(item) {
+        if (page.kept) {
+            page.window.openMail({ address: item.uri || "", file: item.key })
+            return
+        }
+        page.openKey = item.key
+    }
+
+    // The message row of the Porch shown whose notice is `id`, if any.
+    function itemByNotice(id) {
+        for (const lane of page.view.lanes)
+            for (const item of lane.items)
+                if (item.notice && item.notice.id === id)
+                    return item
+        return null
+    }
+
+    // The acts held on the last view kept, said now on the fresh Porch's rows; a row gone meanwhile is said so.
+    function replayHeld() {
+        if (page.kept || page.held.length === 0)
+            return
+        const held = page.held
+        page.held = []
+        for (const act of held) {
+            const item = page.itemByNotice(act.ids[0])
+            if (item === null) {
+                const next = Object.assign({}, page.gone)
+                for (const id of act.ids)
+                    delete next[id]
+                page.gone = next
+                page.sioul.status = page.sioul.text("porch-kept-gone")
+                continue
+            }
+            page.say(act.verb, page.mailRow(item))
+        }
+    }
 
     function takeShown() {
         if (page.visible)
@@ -41,6 +93,12 @@ Item {
     ListPlace {
         id: porchPlace
 
+        view: list
+    }
+    // Where the Porch was scrolled, given back at the next start (KeptScroll.qml).
+    KeptScroll {
+        sioul: page.sioul
+        key: "porch"
         view: list
     }
 
@@ -98,6 +156,17 @@ Item {
     // "done"; gone from the Porch at once, ten seconds to undo.
     function say(verb, row) {
         const asked = { kind: row.kind || (row.notice ? row.notice.kind : ""), ids: row.ids || [row.notice.id], targets: row.targets || [] }
+        // A message of the last view kept: gone from it at once, said on the fresh Porch's row (`replayHeld`).
+        if (page.kept && asked.kind === "mail") {
+            const gone = Object.assign({}, page.gone)
+            for (const id of asked.ids)
+                gone[id] = true
+            porchPlace.keep(() => {
+                page.gone = gone
+            })
+            page.held = page.held.concat([{ verb: verb, ids: asked.ids }])
+            return
+        }
         const answer = JSON.parse(page.sioul.notices(verb, JSON.stringify(asked)) || "{}")
         if (!answer.at) {
             if (answer.said)
@@ -1754,8 +1823,8 @@ Item {
                     // (`wiring::engine::held`), whatever the lane: a stranger's, a public address's,
                     // set aside, hostile, a filter's catch, unproven, in a junk or trash folder. A
                     // row that does not say it is offered nothing.
-                    more: message.modelData.held !== false ? [] : [{ id: "rule", text: page.sioul.text("mail-rule-like-this"), icon: "" }]
-                    onOpened: page.openKey = message.modelData.key
+                    more: message.modelData.held !== false || page.kept ? [] : [{ id: "rule", text: page.sioul.text("mail-rule-like-this"), icon: "" }]
+                    onOpened: page.openRow(message.modelData)
                     onReadPressed: page.say("read", page.mailRow(message.modelData))
                     onDismissPressed: page.say("dismiss", page.mailRow(message.modelData))
                     onChosen: id => {
@@ -1766,6 +1835,8 @@ Item {
                     // In the review queue: your word, Spam or Not spam, ten seconds to undo.
                     Flow {
                         visible: !!message.modelData.review
+                        // By the message's file, which the last view may hold under an older name: once fresh.
+                        enabled: !page.kept
                         Layout.fillWidth: true
                         spacing: 4
 
