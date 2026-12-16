@@ -136,6 +136,8 @@ pub fn mailbox(s: &Session, args: &Args) -> Result<Answer, String> {
         topic: String::new(),
         // One row a message, as the tool has always listed them.
         threads: false,
+        // In time order: grouping by category is the window's view.
+        by_topic: false,
     };
     let mut page = mailbox::page_with(&addresses, &world, &ask, &BTreeSet::new(), &s.tr, stamp, &sioul_core::zone::current(), mailbox::STEP_FILL, &|uri| !consent.allows(uri));
     let mut rows = std::mem::take(&mut page.rows);
