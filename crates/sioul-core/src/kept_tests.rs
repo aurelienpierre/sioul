@@ -559,6 +559,8 @@ fn a_look_with_nothing_changed_reads_no_note() {
 /// One message come into one folder: that folder alone is read again, and
 /// the index equals one made of every folder (`MailIndex::build_ranked`).
 #[test]
+// A folder's time is set through File::open, which Windows refuses for a folder.
+#[cfg_attr(windows, ignore = "a folder's time cannot be set through File::open on Windows")]
 fn a_mail_folder_changed_is_read_again_alone() {
     crate::config::stand_ins_only();
     let base = std::env::temp_dir().join(format!("sioul-kept-mail-{}", std::process::id()));
