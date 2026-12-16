@@ -4866,6 +4866,8 @@ mod tests {
     #[test]
     fn every_kind_add_makes_from_a_mail_shows_the_mail_in_its_card() {
         sioul_core::config::stand_ins_only();
+        // The ties of this device (links.toml) are one file for every test: one writer at a time.
+        let _people = crate::test_locks::people();
         let shared = Arc::new(Shared::default());
         let pid = std::process::id();
         let id = format!("every-kind-{pid}@example.org");

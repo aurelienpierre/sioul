@@ -2325,6 +2325,8 @@ mod tests {
     #[test]
     fn the_once_only_pass_takes_sioul_s_lines_out_of_your_meetings() {
         let _one = TIDY.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        // The ties of this device (links.toml) are one file for every test: one writer at a time.
+        let _people = crate::test_locks::people();
         let here = Here::new("tidied", "camille.tidy@example.org");
         let mark = sioul_core::config::state_dir().join("organized-tidied");
         let _ = std::fs::remove_file(&mark);
