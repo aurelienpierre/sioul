@@ -54,6 +54,12 @@ ColumnLayout {
 
     // A line of tools at all (a door has none).
     property bool tools: true
+    // The tabs and the tools join on one line when both fit, the actions' group at its end
+    // (rule 14, point 6: Temps, the Agenda's Jour, Semaine and Mois); never on a phone.
+    property bool joinable: false
+    // Joined now: one line.
+    readonly property bool joined: head.joinable && !head.theme.compact && head.tabsCaught !== null && head.tools
+        && head.tabsCaught.implicitWidth + head.naturalWidth + actionsGroup.implicitWidth + 2 * head.theme.labelGap <= toolsLine.width
     // The search field shown, and its words.
     property bool searchable: true
     property alias searchText: searchField.text
@@ -77,7 +83,11 @@ ColumnLayout {
     readonly property bool folded: head.theme.compact || head.naturalWidth > toolsLine.width + 0.5
     // The tools' width at their ease on one line, measured (`measure()`).
     property real naturalWidth: 0
-    readonly property bool hasTabs: tabsSlot.children.length > 0
+    // The tabs given (Tabs.qml), wherever they are laid now.
+    property Item tabsCaught: null
+    readonly property bool hasTabs: head.tabsCaught !== null
+    // The actions' group on the tabs' line (else at the end of the tools' line).
+    readonly property bool actionsOnTabs: head.hasTabs && !head.joined
     // The line the list starts under: its y in the head, the same whatever it shows.
     readonly property alias toolsLine: toolsLine
     readonly property alias searchField: searchField
@@ -98,7 +108,7 @@ ColumnLayout {
         id: tabsLine
 
         objectName: "viewHeadTabsLine"
-        visible: head.hasTabs
+        visible: head.hasTabs && !head.joined
         Layout.fillWidth: true
         spacing: head.theme.labelGap
 
@@ -107,15 +117,17 @@ ColumnLayout {
         Item {
             id: tabsSlot
 
-            readonly property var tabsItem: tabsSlot.children.length > 0 ? tabsSlot.children[0] : null
-
             Layout.fillWidth: true
             Layout.minimumWidth: 0
-            Layout.maximumWidth: tabsSlot.tabsItem ? tabsSlot.tabsItem.implicitWidth : 0
-            implicitHeight: tabsSlot.tabsItem ? tabsSlot.tabsItem.implicitHeight : 0
-            onTabsItemChanged: {
-                if (tabsSlot.tabsItem)
-                    tabsSlot.tabsItem.width = Qt.binding(() => tabsSlot.width)
+            Layout.maximumWidth: head.tabsCaught ? head.tabsCaught.implicitWidth : 0
+            implicitHeight: head.tabsCaught ? head.tabsCaught.implicitHeight : 0
+            onChildrenChanged: {
+                if (head.tabsCaught === null && tabsSlot.children.length > 0) {
+                    const tabs = tabsSlot.children[0]
+                    head.tabsCaught = tabs
+                    tabs.width = Qt.binding(() => head.joined ? tabs.implicitWidth : tabsSlot.width)
+                    tabs.parent = Qt.binding(() => head.joined ? joinedTabs : tabsSlot)
+                }
             }
         }
         Item {
@@ -124,7 +136,7 @@ ColumnLayout {
         Item {
             id: tabsActionsHolder
 
-            Layout.preferredWidth: head.hasTabs ? actionsGroup.implicitWidth : 0
+            Layout.preferredWidth: head.actionsOnTabs ? actionsGroup.implicitWidth : 0
             Layout.preferredHeight: actionsGroup.implicitHeight
         }
     }
@@ -149,6 +161,15 @@ ColumnLayout {
             visible: !head.selecting && !head.recording
             spacing: head.theme.labelGap
 
+            // The tabs, here while the two lines join.
+            Item {
+                id: joinedTabs
+
+                objectName: "viewJoinedTabs"
+                visible: head.joined
+                Layout.preferredWidth: head.joined && head.tabsCaught ? head.tabsCaught.implicitWidth : 0
+                Layout.preferredHeight: head.tabsCaught ? head.tabsCaught.implicitHeight : 0
+            }
             Row {
                 id: navigationSlot
 
@@ -162,10 +183,12 @@ ColumnLayout {
 
                 objectName: "viewSearch"
                 visible: head.searchable
-                // 240 at ease; the first to give its room, down to 160. Folded, it takes what
-                // the line leaves, down to 80 (a list's narrow column beside an open object).
+                // 240 at ease; the first to give its room, down to 160. On a phone it takes what
+                // the line leaves; folded in a narrow column (a list beside an open object), at
+                // most 160, giving its room down to 80.
                 Layout.preferredWidth: head.folded ? -1 : Math.max(160, Math.min(240, toolsLine.width - (head.naturalWidth - 240)))
                 Layout.fillWidth: head.folded
+                Layout.maximumWidth: head.folded && !head.theme.compact ? 160 : Number.POSITIVE_INFINITY
                 Layout.minimumWidth: head.folded ? 80 : 120
                 placeholderText: head.sioul.text("ui-search")
                 leftPadding: 32
@@ -245,7 +268,7 @@ ColumnLayout {
             Item {
                 id: toolsActionsHolder
 
-                Layout.preferredWidth: head.hasTabs ? 0 : actionsGroup.implicitWidth
+                Layout.preferredWidth: head.actionsOnTabs ? 0 : actionsGroup.implicitWidth
                 Layout.preferredHeight: actionsGroup.implicitHeight
             }
         }
@@ -361,7 +384,7 @@ ColumnLayout {
         id: actionsGroup
 
         objectName: "viewActions"
-        parent: head.hasTabs ? tabsActionsHolder : toolsActionsHolder
+        parent: head.actionsOnTabs ? tabsActionsHolder : toolsActionsHolder
         anchors.verticalCenter: parent ? parent.verticalCenter : undefined
         spacing: head.theme.labelGap
 

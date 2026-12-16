@@ -317,6 +317,30 @@ Item {
             menu.close()
         }
 
+        // Joinable (Temps, the Agenda's grids): the tabs and the tools on one line when both
+        // fit, the actions' group at its end, the tabs first; two lines when they do not;
+        // never joined on a phone.
+        function test_the_lines_join_when_both_fit() {
+            const head = make()
+            verify(!head.joined, "not joinable: two lines")
+            head.joinable = true
+            tryVerify(() => head.joined, 2000)
+            verify(!find(head, "viewHeadTabsLine").visible, "one line")
+            const tabs = head.tabsCaught
+            const search = find(head, "viewSearch")
+            const settings = find(head, "pageSettings")
+            tryVerify(() => tabs.visible && tabs.width > 100 && tabs.mapToItem(head, 0, 0).x + tabs.width <= search.mapToItem(head, 0, 0).x, 2000, "the tabs first, whole")
+            compare(tabs.mapToItem(head, 0, 0).y, find(head, "viewHeadToolsLine").y, "on the tools' line")
+            verify(settings.mapToItem(head, 0, 0).x > head.width - 80, "⚙ at its right end")
+            root.width = 800
+            tryVerify(() => !head.joined, 2000, "no room: two lines again")
+            verify(find(head, "viewHeadTabsLine").visible && tabs.parent !== find(head, "viewJoinedTabs"))
+            root.width = 1400
+            tryVerify(() => head.joined, 2000)
+            look.compact = true
+            tryVerify(() => !head.joined, 2000, "never on a phone")
+        }
+
         function test_a_narrow_head_folds_as_a_phone_does() {
             root.width = 600
             const head = make()

@@ -14526,3 +14526,4 @@ view-sort-title = By title
 projects-search-all = Search every state
 view-more-criteria = More criteria
 contacts-find-duplicates = Find duplicates
+view-export = Export…

@@ -378,6 +378,30 @@ Item {
             compare(mock.ticks[mock.ticks.length - 1], "work+admin+leisure")
         }
 
+        // Temps has the views' one head, on one line on a wide computer: the tabs, the
+        // period's arrows and name, Projet, Domaine, then « Exporter… » in words; no « new »
+        // button nor icon alone; a project chosen is « Tout montrer »'s to undo.
+        function test_the_time_head_is_one_line() {
+            const wide = root.width
+            root.width = 1500
+            testTheme.compact = false
+            const page = createTemporaryObject(timeComponent, root)
+            waitForRendering(page)
+            const head = named(page, "timeHead")
+            tryVerify(() => head.joined, 2000, "one line: natural " + head.naturalWidth + " in " + head.toolsLine.width)
+            const x = name => named(head, name).mapToItem(head, 0, 0).x
+            verify(x("timePeriods") < x("timeTitle") && x("timeTitle") < x("timeProject") && x("timeProject") < x("timeAreas") && x("timeAreas") < x("timeExport"), "tabs, period, Projet, Domaine, then the action")
+            compare(named(head, "timeExport").text, "view-export", "in words")
+            compare(all(page, i => i.visible && i.text === "time-add").length, 0, "no « new » button")
+            named(head, "timeProject").picked(["lumen"])
+            compare(mock.asked[mock.asked.length - 1], "lumen")
+            compare(head.filtersSet, 1)
+            head.showAll()
+            compare(page.project, "")
+            root.width = wide
+            testTheme.compact = true
+        }
+
         function test_the_form_says_what_a_project_is_for() {
             const page = createTemporaryObject(pageComponent, root)
             waitForRendering(page)
