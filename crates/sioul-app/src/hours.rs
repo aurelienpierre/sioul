@@ -323,3 +323,116 @@ pub(crate) fn woken(hours: &Hours) -> Option<(i64, i64)> {
 pub(crate) fn night_set(hours: &Hours) -> bool {
     blocks(hours, &sioul_core::zone::now()).night
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// `blocks` as it was made before the handle, on a miss: every file read
+    /// whole, nothing kept anywhere (no handle, no static), off the window's
+    /// thread: the "before" of the dose functions' equality.
+    fn blocks_read_whole(now: &Zoned) -> Blocks {
+        let needs = crate::health::needs();
+        let stamp = now.timestamp().as_second();
+        let midnight = now.date().to_zoned(now.time_zone().clone()).map_or(stamp, |z| z.timestamp().as_second());
+        let events = sioul_core::agenda::occurrences(midnight - 86_400, midnight + 2 * 86_400);
+        let (spans, marked) = (sioul_core::plan::event_spans(&events, 0), sioul_core::for_you::of_events(&events));
+        let changes = Overrides::load(&Overrides::default_path()).for_you;
+        Blocks::of(&needs, &sioul_core::needs::Days::load(&sioul_core::needs::Days::default_path()), &spans, now).with_for_you(&load_config().for_you, &changes, &marked, now)
+    }
+
+    /// What the dose paths read of the hours, at one instant: `doses_silent`,
+    /// `waking`, `woken`, `woke_from`, `night_set`, and the blocks
+    /// `needs_alarms` and the nights' alarms read.
+    fn dose_reads(hours: &Hours, now: &Zoned) -> (bool, Option<i64>, Option<(i64, i64)>, Option<i64>, bool, Blocks) {
+        (doses_silent(hours), waking(hours), woken(hours), woke_from(hours), night_set(hours), blocks(hours, now))
+    }
+
+    /// Runs `read` until it starts and ends within one minute (the dose
+    /// functions read the clock themselves; a minute turning between two
+    /// reads would make them differ for the clock's sake, not the handle's).
+    fn within_a_minute<T>(read: impl Fn() -> T) -> T {
+        loop {
+            let before = sioul_core::zone::now().timestamp().as_second() / 60;
+            let read = read();
+            if sioul_core::zone::now().timestamp().as_second() / 60 == before {
+                return read;
+            }
+        }
+    }
+
+    /// The rule of 16 December 2026 ("make it thread-safe, avoid global
+    /// states"): the dose paths read exactly what they read before the
+    /// caches moved into a handle. For the same files, a fresh handle, the
+    /// same handle warm (every cache hit) and another handle give the same
+    /// answers, and the blocks equal those read whole with nothing kept.
+    #[test]
+    fn the_dose_functions_read_the_same_with_any_handle_as_with_none() {
+        sioul_core::config::stand_ins_only();
+        let _health = crate::health::health_files_held();
+        let _files = crate::everywhere::FILES.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        // Meals set, so that the blocks hold something to compare.
+        let health = sioul_core::health::Health::default_path();
+        std::fs::create_dir_all(health.parent().unwrap()).unwrap();
+        std::fs::write(&health, "[needs]\nmeals_on = true\n").unwrap();
+        let (fresh, warm, other) = (Hours::default(), Hours::default(), Hours::default());
+        let (first, again, elsewhere, whole) = within_a_minute(|| {
+            let now = sioul_core::zone::now();
+            let _ = dose_reads(&warm, &now);
+            (dose_reads(&fresh, &now), dose_reads(&warm, &now), dose_reads(&other, &now), blocks_read_whole(&now))
+        });
+        assert_eq!(first, again, "a warm handle answers as a fresh one");
+        assert_eq!(first, elsewhere, "another handle answers the same");
+        assert_eq!(first.5, whole, "the blocks are those read whole, nothing kept");
+        let _ = std::fs::remove_file(&health);
+    }
+
+    /// Each handle keeps its own: a clone is the same caches, another handle
+    /// is not, and a value kept by one is never what another is given.
+    #[test]
+    fn each_handle_keeps_its_own_and_a_clone_shares_it() {
+        sioul_core::config::stand_ins_only();
+        let _health = crate::health::health_files_held();
+        let (one, two) = (Hours::default(), Hours::default());
+        assert!(one.same(&one.clone()) && !one.same(&two));
+        let now = sioul_core::zone::now();
+        let made = blocks(&one, &now);
+        // Something only `one` could have kept, put by hand under the key `two` would ask with.
+        let key = one.0.blocks.lock().unwrap().as_ref().map(|(key, _)| key.clone()).unwrap();
+        let mut marked = made.clone();
+        marked.night = !made.night;
+        *one.0.blocks.lock().unwrap() = Some((key, marked.clone()));
+        assert_eq!(blocks(&one, &now).night, marked.night, "`one` gives what it keeps");
+        assert_eq!(blocks(&two, &now).night, made.night, "`two` reads for itself");
+    }
+
+    /// One handle read from many threads at once gives each the same blocks
+    /// (the caches are compared under their locks, made outside them).
+    #[test]
+    fn one_handle_read_from_many_threads_gives_each_the_same() {
+        sioul_core::config::stand_ins_only();
+        let _health = crate::health::health_files_held();
+        let hours = Hours::default();
+        let read = within_a_minute(|| {
+            let now = sioul_core::zone::now();
+            let threads: Vec<_> = (0..8)
+                .map(|_| {
+                    let (hours, now) = (hours.clone(), now.clone());
+                    std::thread::spawn(move || (blocks(&hours, &now), slots(&hours).slots.len()))
+                })
+                .collect();
+            threads.into_iter().map(|t| t.join().unwrap()).collect::<Vec<_>>()
+        });
+        assert!(read.windows(2).all(|w| w[0] == w[1]), "every thread reads the same");
+    }
+
+    /// No static and no thread-local keeps what the hours read (the rules of
+    /// 6 and 16 December 2026): read from the source.
+    #[test]
+    fn the_hours_keep_nothing_in_a_static() {
+        let source = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/hours.rs")).unwrap();
+        let code = source.split("#[cfg(test)]\nmod tests").next().unwrap();
+        assert!(!code.contains("static KEPT") && !code.contains("thread_local!"), "a cache in a static or a thread-local");
+        assert!(!code.lines().any(|l| l.trim_start().starts_with("static ")), "a static in hours.rs");
+    }
+}
