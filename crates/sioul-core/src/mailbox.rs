@@ -1184,7 +1184,15 @@ fn page_of_windows(addresses: &[Address], world: &World, ask: &Ask, hidden: &BTr
             // Forged mail is a stranger's, never one of your people's.
             let judged = if unproven { crate::porch::Judged::stranger() } else { card.from_address.as_deref().map_or_else(crate::porch::Judged::stranger, |a| world.senders.judge(a)) };
             let always = !unproven && card.from_address.as_deref().is_some_and(|a| world.always.admits_address(a));
-            world.attention.mail_from(judged.who, judged.circle, always, from_own, Some(area_of(&address.account)), &world.now).shown
+            // A proven sender's security alert or purchase: its own row, as new mail's notification reads it (question 42).
+            let lane = if from_own {
+                crate::attention::Lane::Own
+            } else if unproven {
+                crate::attention::Lane::Usual
+            } else {
+                crate::attention::mail_lane(&crate::wiring::message::kinds_in(&card, None, false, &world.words))
+            };
+            world.attention.mail_from(judged.who, judged.circle, always, lane, Some(area_of(&address.account)), &world.now).shown
         };
         let at = jiff::Timestamp::from_second(first.sent).map(|t| t.to_zoned(zone.clone())).unwrap_or_else(|_| jiff::Timestamp::UNIX_EPOCH.to_zoned(zone.clone()));
         let mut subject = item.subject.clone();

@@ -199,7 +199,7 @@ fn a_forged_code_is_said_never_shown() {
     let unconfirmed = porch::triage(forged.card.clone(), &Context { own_addresses: &[], ..ctx });
     assert!(unconfirmed.lane != Lane::Forged && unconfirmed.lane != Lane::RightNow, "{:?}", unconfirmed.lane);
     assert!(sioul_core::view::set_aside_codes(std::slice::from_ref(&unconfirmed), &tr).is_empty() && sioul_core::view::codes(std::slice::from_ref(&unconfirmed), &tr).is_empty());
-    assert!(sioul_core::mailnote::never(&unconfirmed, false), "never told");
+    assert!(sioul_core::mailnote::never(&unconfirmed, false, sioul_core::words::Words::builtin_ref()), "never told");
     // Passing: told whole, among the codes.
     let proven = message("pass", "Votre code de vérification : 551204. Il expire dans 10 minutes.");
     assert_eq!(proven.lane, Lane::RightNow);

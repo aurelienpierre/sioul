@@ -5516,7 +5516,8 @@ fn compute(shared: &Shared, porch_made: &dyn Fn(&str, &BTreeMap<String, ImapOrig
         // "Show all mail now": every lane and address, at any hour, on this device, as
         // Reachable shows them, the blocked's apart (decision 12); it tells nothing (`mailnote`).
         moment.reachable |= shared.opened_anyway.load(Ordering::Relaxed);
-        items.retain(|t| attention.mail(t, &world.senders, &always, area_of(t), &moment).shown);
+        let words = sioul_core::words::Words::of(&world.config);
+        items.retain(|t| attention.mail(t, &world.senders, &always, area_of(t), &words, &moment).shown);
     }
     // Asleep no project shows: what your senders wrote about one comes among the people you know.
     if mode.sleeps() {

@@ -379,7 +379,10 @@ fn could_tell(config: &Config, attention: &sioul_core::attention::Attention, lis
     let people = !sioul_core::persons::Circle::now().is_empty();
     let whos: Vec<(Who, bool)> = [(Who::Safe, true)].into_iter().filter(|_| people).chain([Who::Safe, Who::Neutral, Who::Restricted, Who::Stranger].map(|who| (who, false))).collect();
     config.accounts.iter().filter(|a| a.syncs()).map(sioul_core::mailbox::said_area).any(|area| {
-        whos.iter().any(|(who, circle)| attention.mail_from(*who, *circle, false, false, area, now).told || (listed && attention.mail_from(*who, *circle, true, false, area, now).told))
+        use sioul_core::attention::Lane;
+        // A security alert or a purchase is told as its own row says, whoever sends it (question 42).
+        [Lane::SecurityAlert, Lane::Purchase].into_iter().any(|lane| attention.mail_from(Who::Stranger, false, false, lane, area, now).told)
+            || whos.iter().any(|(who, circle)| attention.mail_from(*who, *circle, false, Lane::Usual, area, now).told || (listed && attention.mail_from(*who, *circle, true, Lane::Usual, area, now).told))
     })
 }
 

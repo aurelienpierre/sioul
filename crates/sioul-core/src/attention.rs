@@ -161,6 +161,13 @@ pub fn screened(row: Row) -> bool {
 pub enum Kind {
     /// The codes and links you just asked a site for.
     Codes,
+    /// A proven sender's security alert by mail: a sign-in notice, a refused
+    /// payment (`wiring::message::kinds_of`; question 42 of the mail rows,
+    /// 16 December 2026). Never taken for a newsletter.
+    SecurityAlerts,
+    /// A proven sender's purchase or payment by mail: an order, a bill, a
+    /// payment made or received, a refund (question 42).
+    Purchases,
     /// A dose's reminder, and the question on doses due while Sioul was closed.
     Doses,
     /// The alarm at waking, on a phone.
@@ -196,8 +203,10 @@ pub enum Kind {
 }
 
 impl Kind {
-    pub const ALL: [Kind; 16] = [
+    pub const ALL: [Kind; 18] = [
         Kind::Codes,
+        Kind::SecurityAlerts,
+        Kind::Purchases,
         Kind::Doses,
         Kind::Wake,
         Kind::Alarms,
@@ -218,6 +227,8 @@ impl Kind {
     pub fn id(self) -> &'static str {
         match self {
             Kind::Codes => "codes",
+            Kind::SecurityAlerts => "security-alerts",
+            Kind::Purchases => "purchases",
             Kind::Doses => "doses",
             Kind::Wake => "wake",
             Kind::Alarms => "alarms",
@@ -256,7 +267,7 @@ impl Kind {
     /// the end of work and the time running: those keep the hours' answer
     /// on every device.
     pub fn follows_devices(self) -> bool {
-        matches!(self, Kind::Dates | Kind::Told | Kind::Sites | Kind::SitesLive | Kind::AppAutomatons | Kind::AppAtOnce)
+        matches!(self, Kind::Dates | Kind::Told | Kind::Purchases | Kind::Sites | Kind::SitesLive | Kind::AppAutomatons | Kind::AppAtOnce)
     }
 
     /// Its class of notice (docs/notifications.md, "Two classes"): what you
@@ -268,7 +279,7 @@ impl Kind {
         use crate::notice::Class;
         match self {
             Kind::Codes | Kind::Doses | Kind::Wake | Kind::Alarms | Kind::SiteCalls => Some(Class::Actionable),
-            Kind::Before | Kind::Dates | Kind::Told | Kind::Needs | Kind::Move | Kind::WorkOver | Kind::Sites | Kind::SitesLive => Some(Class::Informative),
+            Kind::Before | Kind::Dates | Kind::Told | Kind::SecurityAlerts | Kind::Purchases | Kind::Needs | Kind::Move | Kind::WorkOver | Kind::Sites | Kind::SitesLive => Some(Class::Informative),
             Kind::Time | Kind::AppAutomatons | Kind::AppAtOnce => None,
         }
     }
@@ -277,7 +288,8 @@ impl Kind {
     /// day, sites (a computer), other apps (a phone).
     pub fn group(self) -> &'static str {
         match self {
-            Kind::Codes | Kind::Doses | Kind::Wake | Kind::Alarms => "asked",
+            // A security alert and a purchase come by mail beside the codes: what a site sent you.
+            Kind::Codes | Kind::SecurityAlerts | Kind::Purchases | Kind::Doses | Kind::Wake | Kind::Alarms => "asked",
             Kind::Before | Kind::Dates | Kind::Told => "reminders",
             Kind::Needs | Kind::Move | Kind::WorkOver | Kind::Time => "day",
             Kind::Sites | Kind::SitesLive | Kind::SiteCalls => "sites",
@@ -289,8 +301,10 @@ impl Kind {
 /// How many rows the matrix has (`Row::ALL`): 38 since 28 November 2026,
 /// when "Events, the working day before" (`day-before`, which nothing told
 /// since 13 November) was taken out (`config::migrate_attention`); 39 since
-/// 11 December 2026, with What your rules tell you (`told`).
-pub const ROWS: usize = 39;
+/// 11 December 2026, with What your rules tell you (`told`); 41 since 17
+/// December 2026, with a security alert and a purchase by mail
+/// (`security-alerts`, `purchases`: question 42 of the mail rows).
+pub const ROWS: usize = 41;
 
 /// A row of the matrix: a who on a channel, or a kind.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -326,6 +340,8 @@ impl Row {
         Row::People(Channel::Messages, Person::Groups),
         Row::People(Channel::Messages, Person::Blocked),
         Row::Own(Kind::Codes),
+        Row::Own(Kind::SecurityAlerts),
+        Row::Own(Kind::Purchases),
         Row::Own(Kind::Doses),
         Row::Own(Kind::Wake),
         Row::Own(Kind::Alarms),
@@ -576,7 +592,7 @@ pub fn usual(row: Row, column: Column) -> Level {
             Kind::Codes => Now,
             Kind::Doses | Kind::Wake | Kind::Time => Now,
             Kind::Alarms | Kind::Before => if matches!(column, Sleep | Free) { Event } else { Now },
-            Kind::Dates | Kind::Told => if rests { Later } else { Now },
+            Kind::Dates | Kind::Told | Kind::SecurityAlerts | Kind::Purchases => if rests { Later } else { Now },
             Kind::Needs => if rests { Never } else { Now },
             Kind::Move => if hours { Now } else { Never },
             Kind::WorkOver => if column == Work || rests { Never } else { Now },
@@ -612,7 +628,7 @@ pub fn choices(row: Row, column: Column) -> &'static [Level] {
             Kind::Wake => &[Now],
             Kind::Alarms | Kind::Before if column.ends() => &[Now, Event, Later],
             Kind::Alarms | Kind::Before => &[Now, Later],
-            Kind::Dates | Kind::Told | Kind::SitesLive | Kind::SiteCalls | Kind::AppAtOnce => &[Now, Later],
+            Kind::Dates | Kind::Told | Kind::SecurityAlerts | Kind::Purchases | Kind::SitesLive | Kind::SiteCalls | Kind::AppAtOnce => &[Now, Later],
             Kind::Needs | Kind::Move | Kind::WorkOver | Kind::Time => &[Now, Never],
             // At once too, from Settings ▸ What reaches you's "Sites and apps" (`behaviours::Group::Sites`).
             Kind::Sites => &[Now, Gathered, Later],
@@ -1435,9 +1451,42 @@ pub enum Lane {
     Code,
     /// What you sent yourself: among People at any hour, never told.
     Own,
+    /// A proven sender's security alert (`Kind::SecurityAlerts`): told and
+    /// shown as its own row says, whoever sent it but the blocked.
+    SecurityAlert,
+    /// A proven sender's purchase or payment (`Kind::Purchases`): the same.
+    Purchase,
     /// Never told, shown as its row says: set aside, the review queue,
     /// hostile, less important accounts, newsletters unless asked, read already.
     Untold,
+}
+
+impl Lane {
+    /// The kind whose row decides a message of this lane: a security alert's, a purchase's.
+    pub fn kind(self) -> Option<Kind> {
+        match self {
+            Lane::SecurityAlert => Some(Kind::SecurityAlerts),
+            Lane::Purchase => Some(Kind::Purchases),
+            _ => None,
+        }
+    }
+}
+
+/// The lane a proven sender's message takes by what Sioul recognises in it
+/// (`wiring::message::kinds_of` or `kinds_in`; question 42 of the mail
+/// rows, 16 December 2026): a sign-in notice or a refused payment, a
+/// security alert; an order, a bill, a payment made or received, a refund,
+/// a purchase; else its sender's row. A security alert comes first: a
+/// refused payment is both. The caller says the sender is proven: an
+/// unproven message is never one.
+pub fn mail_lane(kinds: &[&str]) -> Lane {
+    if kinds.iter().any(|k| matches!(*k, "sign-in-notice" | "payment-refused")) {
+        Lane::SecurityAlert
+    } else if kinds.iter().any(|k| matches!(*k, "order" | "bill" | "payment-made" | "payment-received" | "refund")) {
+        Lane::Purchase
+    } else {
+        Lane::Usual
+    }
 }
 
 /// Which step answered (docs/attention.md, §2).
@@ -1539,7 +1588,9 @@ impl Attention {
     /// (`area`: as it says; none, unsaid: `Event::for_address`). Shown says
     /// whether the Porch shows it now, told whether new mail's notification
     /// may name it (its lane aside: `mailnote::never`).
-    pub fn mail(&self, t: &crate::porch::Triaged, senders: &crate::porch::Senders, always: &crate::everywhere::People, area: Option<Area>, now: &Now) -> Output {
+    /// A proven sender's security alert or purchase takes its own row
+    /// (`mail_lane`, question 42), even under a list's headers.
+    pub fn mail(&self, t: &crate::porch::Triaged, senders: &crate::porch::Senders, always: &crate::everywhere::People, area: Option<Area>, words: &crate::words::Words, now: &Now) -> Output {
         use crate::porch::{Judged, Lane as PorchLane, Reason};
         let unproven = matches!(t.lane, PorchLane::SetAside | PorchLane::Forged) || t.trust == crate::trust::Trust::Forged || t.reasons.contains(&Reason::NotAuthenticated);
         // Forged mail is a stranger's, whoever it claims to be: never one of your people's.
@@ -1550,8 +1601,10 @@ impl Attention {
             Lane::Code
         } else if t.reasons.contains(&Reason::FromYourself) {
             Lane::Own
-        } else {
+        } else if unproven {
             Lane::Usual
+        } else {
+            mail_lane(&crate::wiring::message::kinds_of(t, words))
         };
         self.decide(&Event::of(Source::Mail { who, circle, always, lane }).for_address(area), now)
     }
@@ -1561,8 +1614,9 @@ impl Attention {
     /// stranger when its sender is not proven; `circle`, one of your
     /// people's), Always through, and `own` for what you sent yourself
     /// (shown, never told).
-    pub fn mail_from(&self, who: Who, circle: bool, always: bool, own: bool, area: Option<Area>, now: &Now) -> Output {
-        let lane = if own { Lane::Own } else { Lane::Usual };
+    /// `lane` is `Lane::Own` for what you sent yourself, `mail_lane` of its
+    /// kinds for a proven sender's, else `Lane::Usual`.
+    pub fn mail_from(&self, who: Who, circle: bool, always: bool, lane: Lane, area: Option<Area>, now: &Now) -> Output {
         self.decide(&Event::of(Source::Mail { who, circle, always, lane }).for_address(area), now)
     }
 
@@ -1646,6 +1700,15 @@ impl Attention {
         }
         if person == Person::Blocked {
             return Output { level: Level::Never, shown: false, told: false, pierce: false, step: Step::Blocked };
+        }
+        // A security alert or a purchase: its own row decides, as a kind's (question 42 of the
+        // mail rows), with what its address is for when said (an address nobody classified holds
+        // nothing back) and what this device is for; never piercing.
+        if let Some(kind) = lane.kind() {
+            let area = if event.unsaid { None } else { event.area };
+            let out = self.own(kind, &Event { area, ..event.clone() }, now);
+            // Shown as mail is (`Output::at`): held, it waits off the Porch and has no dot.
+            return Output { shown: out.level != Level::Later, ..out };
         }
         let mut level = self.person(Channel::Mail, person, always, now);
         let mut step = Step::Matrix;
@@ -2027,6 +2090,7 @@ impl Preset {
                 (Row::People(Channel::Messages, Person::Groups), &[Dnd], Later),
                 (Row::Own(Kind::Dates), &[Leisure, Meals], Later),
                 (Row::Own(Kind::Told), &[Leisure, Meals], Later),
+                (Row::Own(Kind::Purchases), &[Leisure, Meals], Later),
                 (Row::Own(Kind::SitesLive), &[Leisure, Meals], Later),
             ],
             Preset::Reachable => &[
@@ -2320,8 +2384,8 @@ fn older_notify(row: &str, column: Column) -> &'static str {
         "codes" => if matches!(column, Sleep | Pause) { "never" } else { "now" },
         "doses" | "wake" | "time" => "now",
         "alarms" | "before" => if matches!(column, Sleep | Free) { "event" } else { "now" },
-        // What your rules tell you came after `[notify]`: seeded as the dates are.
-        "dates" | "told" => if held { "later" } else { "now" },
+        // What your rules tell you, a security alert and a purchase came after `[notify]`: seeded as the dates are.
+        "dates" | "told" | "security-alerts" | "purchases" => if held { "later" } else { "now" },
         "needs" => if held { "never" } else { "now" },
         "move" => if hours { "now" } else { "never" },
         "work-over" => if column == Work || held { "never" } else { "now" },
@@ -3052,6 +3116,9 @@ mod tests {
             ("messages.groups", "●●●●○○○●◑"),
             ("messages.blocked", "–––––––––"),
             ("codes", "●●●●●●●●●"),
+            // Question 42 of the mail rows (17 December 2026): as the dates.
+            ("security-alerts", "●●●●○○○●●"),
+            ("purchases", "●●●●○○○●●"),
             ("doses", "●●●●●●●●●"),
             ("wake", "●●●●●●●●●"),
             ("alarms", "●●●●◐●◐●●"),
@@ -3455,7 +3522,7 @@ mod tests {
         let set = Week { work_hours: true, admin_hours: true, meals: true, sleep: true };
         let nobody = crate::everywhere::People::default();
         let at = |time: Time, week: Week| Now::of(&Mode { quiet: false, time, week, reason: if time == Time::Sleep { Reason::Sleep } else { Reason::Working }, until: None, back: None, label: String::new(), here: crate::areas::Here::default() });
-        let comes_in = |t: &crate::porch::Triaged, matrix: &Attention, account: Area, time: Time, week: Week| matrix.mail(t, &senders, &nobody, Some(account), &at(time, week)).shown;
+        let comes_in = |t: &crate::porch::Triaged, matrix: &Attention, account: Area, time: Time, week: Week| matrix.mail(t, &senders, &nobody, Some(account), crate::words::Words::builtin_ref(), &at(time, week)).shown;
         let comes = |t: &crate::porch::Triaged, matrix: &Attention, account: Area, time: Time| comes_in(t, matrix, account, time, set);
         let at_times = |t: &crate::porch::Triaged, matrix: &Attention, account: Area| Time::STATES.into_iter().filter(|time| comes(t, matrix, account, *time)).map(Time::id).collect::<Vec<_>>();
         // Safe: to any address, at every time (in sleep shown, not told); held in sleep, it waits.
@@ -3506,9 +3573,91 @@ mod tests {
         let mut list = crate::everywhere::People::default();
         list.add(crate::everywhere::Person { name: "Someone".into(), emails: vec!["someone@elsewhere.example".into(), "jane@example.org".into()], ..Default::default() }, None);
         let leisure = at(Time::Leisure, set);
-        let listed = usual.mail(&stranger, &senders, &list, Some(Area::WORK), &leisure);
+        let listed = usual.mail(&stranger, &senders, &list, Some(Area::WORK), crate::words::Words::builtin_ref(), &leisure);
         assert!(listed.shown && listed.told && listed.pierce);
-        assert!(!usual.mail(&forged, &senders, &list, Some(Area::PERSONAL), &leisure).shown);
+        assert!(!usual.mail(&forged, &senders, &list, Some(Area::PERSONAL), crate::words::Words::builtin_ref(), &leisure).shown);
+    }
+
+    /// A security alert and a purchase by mail (question 42 of the mail rows,
+    /// 16 December 2026): a proven sender's, under a list's headers too,
+    /// takes its own row, whoever sent it, as the dates do; never the same
+    /// mail from a sender nothing proves, nor a blocked sender's; and new
+    /// mail's notification no longer leaves it out as a newsletter.
+    #[test]
+    fn a_security_alert_and_a_purchase_take_their_own_rows() {
+        use crate::porch::{SenderList, Senders};
+        assert_eq!(mail_lane(&["newsletter", "sign-in-notice"]), Lane::SecurityAlert);
+        assert_eq!(mail_lane(&["payment-refused", "bill"]), Lane::SecurityAlert, "a refused payment is a security alert first");
+        for kind in ["order", "bill", "payment-made", "payment-received", "refund"] {
+            assert_eq!(mail_lane(&["newsletter", kind]), Lane::Purchase, "{kind}");
+        }
+        assert_eq!((mail_lane(&["newsletter", "parcel"]), mail_lane(&[])), (Lane::Usual, Lane::Usual));
+        let senders = Senders::default();
+        let nobody = crate::everywhere::People::default();
+        let words = crate::words::Words::builtin_ref();
+        let list = "Precedence: bulk\r\nList-Unsubscribe: <mailto:leave@shop.example>\r\n";
+        let proven = format!("Authentication-Results: mx.example.net; spf=pass smtp.mailfrom=shop.example; dkim=pass header.d=shop.example; dmarc=pass header.from=shop.example\r\n{list}");
+        let alert = message("Shop <news@shop.example>", &proven, "New sign-in to your account", &senders);
+        let receipt = message("Shop <news@shop.example>", &proven, "Your receipt for your payment", &senders);
+        let news = message("Shop <news@shop.example>", &proven, "Our autumn letter", &senders);
+        assert_eq!((alert.lane.clone(), alert.trust), (crate::porch::Lane::Filed, crate::trust::Trust::Verified), "{:?}", alert.reasons);
+        let usual = Attention::usual();
+        let (leisure, sleep) = (Now::time(Column::Leisure), Now::time(Column::Sleep));
+        // A stranger's list mail in leisure: its sender's row holds it; the alert and the receipt: their own rows, told.
+        assert!(!usual.mail(&news, &senders, &nobody, None, words, &leisure).told);
+        for t in [&alert, &receipt] {
+            let out = usual.mail(t, &senders, &nobody, None, words, &leisure);
+            assert!(out.shown && out.told && !out.pierce, "{}: {out:?}", t.card.subject);
+            assert!(!usual.mail(t, &senders, &nobody, None, words, &sleep).told, "{}: held asleep, as the dates", t.card.subject);
+            assert!(!crate::mailnote::never(t, false, words), "{}: never left out as a newsletter", t.card.subject);
+        }
+        assert!(crate::mailnote::never(&news, false, words), "a newsletter stays untold");
+        // Their rows held: they wait.
+        let mut held = Attention::usual();
+        held.set(row("security-alerts"), Column::Leisure, Level::Later).unwrap();
+        held.set(row("purchases"), Column::Leisure, Level::Later).unwrap();
+        assert!(!held.mail(&alert, &senders, &nobody, None, words, &leisure).shown && !held.mail(&receipt, &senders, &nobody, None, words, &leisure).shown);
+        // The same alert from a sender nothing proves: a stranger's row, never told as a newsletter's.
+        let bait = message("Shop <news@shop.example>", &format!("Authentication-Results: mx.example.net; spf=fail smtp.mailfrom=shop.example; dkim=fail header.d=shop.example\r\n{list}"), "New sign-in to your account", &senders);
+        assert!(!usual.mail(&bait, &senders, &nobody, None, words, &leisure).told);
+        assert!(crate::mailnote::never(&bait, false, words));
+        // A blocked sender: never, whatever it says.
+        let blocked = Senders { blocked: SenderList::parse("*@shop.example"), ..Senders::default() };
+        let from_blocked = message("Shop <news@shop.example>", &proven, "New sign-in to your account", &blocked);
+        assert!(!usual.mail(&from_blocked, &blocked, &nobody, None, words, &leisure).shown);
+        // The mailbox's dot reads the same row (`mail_from` with the lane).
+        assert!(usual.mail_from(Who::Stranger, false, false, Lane::SecurityAlert, None, &leisure).shown);
+        assert!(!usual.mail_from(Who::Stranger, false, false, Lane::Usual, None, &leisure).shown);
+    }
+
+    /// An older Sioul beside one with the two rows of mail's kinds (17
+    /// December 2026): 0.0.12 reads `[attention]` key by key and knows
+    /// neither `security-alerts` nor `purchases`, so it reads none of their
+    /// words and none of its rows takes them; writing a row of its own
+    /// (`config::set_table`), it keeps them.
+    #[test]
+    fn an_older_sioul_ignores_and_keeps_the_rows_of_mail_s_kinds() {
+        let dir = std::env::temp_dir().join(format!("sioul-attention-kinds-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("config.toml");
+        std::fs::write(&path, "language = \"en\"\n").unwrap();
+        let words = |w: &[&str]| SettingValue::Texts(w.iter().map(|s| s.to_string()).collect());
+        apply(&path, &Config::load(&path).unwrap(), "attention.security-alerts", &words(&["sleep"])).unwrap();
+        apply(&path, &Config::load(&path).unwrap(), "attention.purchases", &words(&["work:later"])).unwrap();
+        let config = Config::load(&path).unwrap();
+        let settings = config.attention.clone().unwrap();
+        assert!(settings.words("security-alerts").is_some() && settings.words("purchases").is_some());
+        for id in v0_0_12::ROWS {
+            assert!(v0_0_12::words(&settings, id).is_none(), "{id}: no row of 0.0.12's takes their words");
+        }
+        let here = Attention::of(&config);
+        assert_eq!((here.cell(row("security-alerts"), Column::Sleep), here.cell(row("purchases"), Column::Work)), (Level::Now, Level::Later));
+        // Written by 0.0.12, a row of its own: ours stay.
+        crate::config::set_table(&path, "attention", &[("mail.safe".to_string(), Some(vec!["work".to_string()]))], &[]).unwrap();
+        let after = Attention::of(&Config::load(&path).unwrap());
+        assert_eq!((after.cell(row("security-alerts"), Column::Sleep), after.cell(row("purchases"), Column::Work)), (Level::Now, Level::Later));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// Q23: a declined call is listed by its Calls row (before: its Calls or its Mail row).
@@ -4509,25 +4658,25 @@ mod tests {
         let night = Now::of(&mode(Time::Sleep, Reason::Sleep));
         let work = Now::of(&mode(Time::Work, Reason::Working));
         let lea = message("Léa <lea@example.org>", "Authentication-Results: mx.example.net; dmarc=pass header.from=example.org\r\n", "Coucou", &senders);
-        assert!(!quiet.mail(&lea, &senders, &nobody, None, &night).shown, "their row: held at night");
-        assert!(Attention::usual().mail(&lea, &senders, &nobody, None, &night).shown, "as Safe until changed");
+        assert!(!quiet.mail(&lea, &senders, &nobody, None, crate::words::Words::builtin_ref(), &night).shown, "their row: held at night");
+        assert!(Attention::usual().mail(&lea, &senders, &nobody, None, crate::words::Words::builtin_ref(), &night).shown, "as Safe until changed");
         let forged = message("Léa <lea@example.org>", "Authentication-Results: mx.example.net; dmarc=fail (p=reject) header.from=example.org\r\n", "Coucou", &senders);
         assert!(forged.lane != crate::porch::Lane::Forged && forged.reasons.contains(&crate::porch::Reason::NotAuthenticated), "{:?}", forged.reasons);
         let mut strangers_held = quiet.clone();
         strangers_held.set(row("mail.stranger"), Column::Work, Level::Later).unwrap();
         let mut people_open = strangers_held.clone();
         people_open.set(row("mail.people"), Column::Work, Level::Now).unwrap();
-        assert!(!people_open.mail(&forged, &senders, &nobody, None, &work).shown, "forged: the strangers' row, never theirs");
-        assert!(people_open.mail(&lea, &senders, &nobody, None, &work).shown);
+        assert!(!people_open.mail(&forged, &senders, &nobody, None, crate::words::Words::builtin_ref(), &work).shown, "forged: the strangers' row, never theirs");
+        assert!(people_open.mail(&lea, &senders, &nobody, None, crate::words::Words::builtin_ref(), &work).shown);
         // The mailbox's reading, from a judgment: the same.
         let judged = senders.judge("lea@example.org");
-        assert_eq!(people_open.mail_from(judged.who, judged.circle, false, false, None, &work).shown, people_open.mail(&lea, &senders, &nobody, None, &work).shown);
+        assert_eq!(people_open.mail_from(judged.who, judged.circle, false, Lane::Usual, None, &work).shown, people_open.mail(&lea, &senders, &nobody, None, crate::words::Words::builtin_ref(), &work).shown);
         // Review M1: Léa's address and number put on Safe by hand long ago give way to the circle, by mail and
         // by message; on Restricted, the restriction wins.
         let card = crate::contacts::Contact { uid: "lea-1".into(), name: "Léa".into(), emails: vec![crate::contacts::Labeled { label: String::new(), value: "lea@example.org".into() }], phones: vec![crate::contacts::Labeled { label: String::new(), value: "+33 1 99 00 00 08".into() }], ..crate::contacts::Contact::default() };
         let by_hand = Senders { safe: crate::porch::SenderList::parse("lea@example.org\ntel:+33199000008"), contacts: std::sync::Arc::new(Book::of(&[card], crate::phones::region_named("FR"))), ..senders.clone() };
         let lea = message("Léa <lea@example.org>", "Authentication-Results: mx.example.net; dmarc=pass header.from=example.org\r\n", "Coucou", &by_hand);
-        assert!(!quiet.mail(&lea, &by_hand, &nobody, None, &night).shown, "Safe by hand: Your people's row, held at night as set");
+        assert!(!quiet.mail(&lea, &by_hand, &nobody, None, crate::words::Words::builtin_ref(), &night).shown, "Safe by hand: Your people's row, held at night as set");
         let text = |a: &Attention, judged: crate::porch::Judged, now: &Now| a.decide(&Event::of(Source::Message { via: Channel::Messages, who: judged.who, circle: judged.circle, group: false, always: false }), now).level;
         let mut texts = Attention::usual();
         texts.set(row("messages.people"), Column::Sleep, Level::Now).unwrap();
@@ -4673,7 +4822,9 @@ mod tests {
         }
         // What your rules tell you came on 11 December 2026 (`told`): 0.0.12 reads none of it either.
         assert_eq!(v0_0_12::read("told"), None);
-        assert_eq!(Row::ALL.len(), v0_0_12::ROWS.len() + new_rows.len() - 1 + 1, "three rows more and What your rules tell you, the working day before's taken away");
+        // A security alert and a purchase by mail came on 17 December 2026: 0.0.12 reads neither.
+        assert_eq!((v0_0_12::read("security-alerts"), v0_0_12::read("purchases")), (None, None));
+        assert_eq!(Row::ALL.len(), v0_0_12::ROWS.len() + new_rows.len() - 1 + 1 + 2, "three rows more, What your rules tell you and the two of mail's kinds, the working day before's taken away");
         let dir = std::env::temp_dir().join(format!("sioul-attention-older-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();

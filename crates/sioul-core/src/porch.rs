@@ -2985,7 +2985,7 @@ mod tests {
         let judged = judge(&[arrived.clone(), spoof.clone()], &sources, None, &known, &senders, now);
         let of = |all: &[Triaged], path: &Path| all.iter().find(|t| t.card.path.as_deref() == Some(path)).cloned().unwrap();
         let (mine, other) = (of(&judged, &arrived), of(&judged, &spoof));
-        assert!(mine.reasons.contains(&Reason::OwnAddress) && crate::mailnote::never(&mine, true), "{:?}", mine.reasons);
+        assert!(mine.reasons.contains(&Reason::OwnAddress) && crate::mailnote::never(&mine, true, crate::words::Words::builtin_ref()), "{:?}", mine.reasons);
         assert!(!other.reasons.iter().any(|r| matches!(r, Reason::OwnAddress | Reason::FromYourself)), "{:?}", other.reasons);
         let porch = gather(&sources, None, &known, &senders, &PorchState::default(), now);
         assert!(of(&porch, &arrived).reasons.contains(&Reason::OwnAddress), "the Porch the same");
@@ -2993,7 +2993,7 @@ mod tests {
         // Without its Sent copy, the same message is a stranger's.
         std::fs::remove_file(sources[0].folder.join(".Sent").join("cur").join(format!("{}.U1-1.sioul{}2,", now - 60, maildir::INFO))).unwrap();
         let alone = judge(std::slice::from_ref(&arrived), &sources, None, &known, &senders, now);
-        assert!(!alone[0].reasons.contains(&Reason::OwnAddress) && !crate::mailnote::never(&alone[0], true), "{:?}", alone[0].reasons);
+        assert!(!alone[0].reasons.contains(&Reason::OwnAddress) && !crate::mailnote::never(&alone[0], true, crate::words::Words::builtin_ref()), "{:?}", alone[0].reasons);
         for src in &sources {
             let _ = std::fs::remove_file(crate::folders::saved_path(src.account.as_deref().unwrap()));
         }
@@ -3878,7 +3878,7 @@ mod tests {
         // Until you choose: spam and doubts flagged, in the review queue, never notified; the rest in its lane.
         let t = triage(spam.clone(), &ctx(Some(&usual)));
         assert!(t.lane == Lane::Review && matches!(t.reasons.last(), Some(Reason::LearnedSpam { p }) if *p >= 0.95), "{:?} {:?}", t.lane, t.reasons);
-        assert!(crate::mailnote::never(&t, true), "never notified");
+        assert!(crate::mailnote::never(&t, true, crate::words::Words::builtin_ref()), "never notified");
         let t = triage(doubt.clone(), &ctx(Some(&usual)));
         assert!(t.lane == Lane::Review && matches!(t.reasons.last(), Some(Reason::Unsure { .. })), "{:?}", t.reasons);
         let t = triage(calm.clone(), &ctx(Some(&usual)));
@@ -3888,7 +3888,7 @@ mod tests {
         let t = triage(spam.clone(), &ctx(Some(&mine)));
         assert_eq!((t.lane.clone(), mine.action(crate::spam::Verdict { p: 0.99 })), (Lane::Review, Action::Move));
         let t = triage(doubt.clone(), &ctx(Some(&mine)));
-        assert!(t.lane == Lane::Screener && t.reasons.iter().all(|r| r.learned().is_none()) && !crate::mailnote::never(&t, true), "{:?}", t.reasons);
+        assert!(t.lane == Lane::Screener && t.reasons.iter().all(|r| r.learned().is_none()) && !crate::mailnote::never(&t, true, crate::words::Words::builtin_ref()), "{:?}", t.reasons);
         let t = triage(calm.clone(), &ctx(Some(&mine)));
         assert!(t.lane == Lane::Review && matches!(t.reasons.last(), Some(Reason::LearnedHam { .. })), "{:?}", t.reasons);
         // Nothing done with any: not even judged; no table yet: as before.
@@ -3938,7 +3938,7 @@ mod tests {
         let mut found = forged_folder_items(&src, &ctx, std::slice::from_ref(&forged), at);
         found.sort_by_key(|t| t.card.message_id.clone());
         assert_eq!(found.iter().map(|t| t.card.message_id.clone().unwrap_or_default()).collect::<Vec<_>>(), ["fake@web.example", "yours@example.org"]);
-        assert!(found.iter().all(|t| t.lane == Lane::Forged && crate::mailnote::never(t, true)), "in its lane, never told");
+        assert!(found.iter().all(|t| t.lane == Lane::Forged && crate::mailnote::never(t, true, crate::words::Words::builtin_ref())), "in its lane, never told");
         assert!(found[0].reasons.iter().any(|r| matches!(r, Reason::Impersonation { .. })), "its reason kept");
         assert_eq!(summarise(&found).total, 0, "never counted");
         assert!(forged_folder_items(&src, &ctx, &[crate::folders::folder("Club", Some("."), None)], at).is_empty(), "no folder for forged mail, nothing");
@@ -4013,7 +4013,7 @@ mod tests {
         // Only the one moved and still unmarked; not another's junk, not one stored before the move.
         assert_eq!(found.iter().map(|t| t.card.message_id.clone().unwrap_or_default()).collect::<Vec<_>>(), ["moved@lottery.test"]);
         assert_eq!((found[0].lane.clone(), found[0].reasons.last()), (Lane::Review, Some(&Reason::MovedToJunk)));
-        assert!(found[0].reasons.contains(&Reason::LearnedSpam { p: 1.0 }) && crate::mailnote::never(&found[0], true));
+        assert!(found[0].reasons.contains(&Reason::LearnedSpam { p: 1.0 }) && crate::mailnote::never(&found[0], true, crate::words::Words::builtin_ref()));
         // Said, on any device, after the move: no longer waiting.
         let said = vec![Entry { at: at + 100, account: "home".into(), folder: "Junk".into(), uidvalidity: 3, uid: 1, message_id: Some("moved@lottery.test".into()), label: Label::Spam, source: Said::Junk }];
         assert!(moved_items(&src, &ctx, &[junk], &log, &said).is_empty());

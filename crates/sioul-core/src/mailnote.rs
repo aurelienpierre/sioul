@@ -373,16 +373,25 @@ fn read_already(t: &Triaged) -> bool {
 /// copy in one of your Sent folders: `porch::yours_by_sent_copy`; a
 /// project's too: what you sent is never news to you), a draft, in the less
 /// important accounts' lane, a newsletter in the Filed lane unless
-/// `newsletters` (an automatic sender there, a bill from no-reply, is told),
-/// or read already.
-pub fn never(t: &Triaged, newsletters: bool) -> bool {
+/// `newsletters` (an automatic sender there, a bill from no-reply, is told;
+/// and a proven sender's security alert or purchase under a list's headers,
+/// which its own row of the matrix decides: `attention::mail_lane`,
+/// question 42 of the mail rows), or read already.
+pub fn never(t: &Triaged, newsletters: bool, words: &crate::words::Words) -> bool {
     match &t.lane {
         Lane::SetAside | Lane::Forged | Lane::Review | Lane::Hostile | Lane::RightNow | Lane::Low => return true,
-        Lane::Filed if !newsletters && t.reasons.contains(&Reason::Newsletter) => return true,
+        Lane::Filed if !newsletters && t.reasons.contains(&Reason::Newsletter) && !own_row(t, words) => return true,
         _ => {}
     }
     // A check failed on arrival (« Non confirmé », left in its lane): never told (16 December 2026).
     t.trust == crate::trust::Trust::Forged || t.reasons.iter().any(|r| matches!(r, Reason::FromYourself | Reason::OwnAddress | Reason::Blocked)) || read_already(t) || draft(t)
+}
+
+/// Whether a message in the Filed lane has a row of its own in the matrix:
+/// a proven sender's security alert or purchase (`attention::mail_lane`).
+fn own_row(t: &Triaged, words: &crate::words::Words) -> bool {
+    let unproven = t.trust != crate::trust::Trust::Verified || t.reasons.contains(&Reason::NotAuthenticated);
+    !unproven && crate::attention::mail_lane(&crate::wiring::message::kinds_of(t, words)).kind().is_some()
 }
 
 /// A draft (Maildir's `D`): one a mail client left in an inbox is yours, not news.
@@ -556,7 +565,7 @@ pub struct Sorted {
 /// the lanes never told). A message the ledger knows is left out: told once.
 /// A message told already at another of your addresses, or come to two of
 /// them in this fetch, is told once: its other copies never.
-pub fn sort(arrivals: &[Triaged], ledger: &Ledger, newsletters: bool, fate: impl Fn(&Triaged) -> Fate) -> Sorted {
+pub fn sort(arrivals: &[Triaged], ledger: &Ledger, newsletters: bool, words: &crate::words::Words, fate: impl Fn(&Triaged) -> Fate) -> Sorted {
     let mut out = Sorted::default();
     let mut seen = BTreeSet::new();
     let mut messages = BTreeSet::new();
@@ -566,7 +575,7 @@ pub fn sort(arrivals: &[Triaged], ledger: &Ledger, newsletters: bool, fate: impl
             continue;
         }
         let message = message_key(t);
-        if never(t, newsletters) || ledger.messages.contains_key(&message) {
+        if never(t, newsletters, words) || ledger.messages.contains_key(&message) {
             out.never.push(key);
             continue;
         }
@@ -591,11 +600,11 @@ pub fn sort(arrivals: &[Triaged], ledger: &Ledger, newsletters: bool, fate: impl
 /// Porch's messages (`items`), those waiting in the ledger, still unread and
 /// not set aside since (a sender blocked meanwhile), each message once
 /// (two addresses' copies one letter), none told at another address since.
-pub fn waited(items: &[Triaged], ledger: &Ledger, newsletters: bool, now: impl Fn(&Triaged) -> bool) -> Vec<Letter> {
+pub fn waited(items: &[Triaged], ledger: &Ledger, newsletters: bool, words: &crate::words::Words, now: impl Fn(&Triaged) -> bool) -> Vec<Letter> {
     let (mut seen, mut messages) = (BTreeSet::new(), BTreeSet::new());
     items
         .iter()
-        .filter(|t| ledger.waiting.contains_key(&key(t)) && !never(t, newsletters) && !ledger.messages.contains_key(&message_key(t)) && now(t))
+        .filter(|t| ledger.waiting.contains_key(&key(t)) && !never(t, newsletters, words) && !ledger.messages.contains_key(&message_key(t)) && now(t))
         .map(Letter::of)
         .filter(|l| seen.insert(l.key.clone()) && messages.insert(l.message.clone()))
         .collect()
@@ -604,8 +613,8 @@ pub fn waited(items: &[Triaged], ledger: &Ledger, newsletters: bool, now: impl F
 /// Among the Porch's messages, those waiting that will never be told now:
 /// read meanwhile, blocked, set aside, or told at another of your addresses.
 /// Their marks become told.
-pub fn gone_by(items: &[Triaged], ledger: &Ledger, newsletters: bool) -> Vec<String> {
-    items.iter().filter(|t| never(t, newsletters) || ledger.messages.contains_key(&message_key(t))).map(key).filter(|k| ledger.waiting.contains_key(k)).collect()
+pub fn gone_by(items: &[Triaged], ledger: &Ledger, newsletters: bool, words: &crate::words::Words) -> Vec<String> {
+    items.iter().filter(|t| never(t, newsletters, words) || ledger.messages.contains_key(&message_key(t))).map(key).filter(|k| ledger.waiting.contains_key(k)).collect()
 }
 
 /// The notification of new mail: "Two e-mails", and the first senders with
@@ -697,25 +706,25 @@ mod tests {
         for winding in [Why::Sleep, Why::WindingDown, Why::Nap] {
             // The moment made once, outside the closure: `quiet::Reason` is not Copy.
             let at = mode(Time::Sleep, winding);
-            let sorted = sort(&night_mail, &Ledger::default(), false, |t| fate_of(decided(&attention, t, false, &at)));
+            let sorted = sort(&night_mail, &Ledger::default(), false, crate::words::Words::builtin_ref(), |t| fate_of(decided(&attention, t, false, &at)));
             assert!(sorted.now.is_empty(), "{:?}: nothing told at night", at.reason);
             assert_eq!(sorted.later.len(), 3, "{:?}: each waits for its time", at.reason);
         }
         // The night's rounds: each message waits once; the next round finds it known, and tells nothing either.
         let mut ledger = Ledger::default();
-        for key in sort(&night_mail, &ledger, false, |t| fate_of(decided(&attention, t, false, &night))).later {
+        for key in sort(&night_mail, &ledger, false, crate::words::Words::builtin_ref(), |t| fate_of(decided(&attention, t, false, &night))).later {
             ledger.wait(&key, 100);
         }
-        let again = sort(&night_mail, &ledger, false, |t| fate_of(decided(&attention, t, false, &night)));
+        let again = sort(&night_mail, &ledger, false, crate::words::Words::builtin_ref(), |t| fate_of(decided(&attention, t, false, &night)));
         assert!(again.now.is_empty() && again.later.is_empty(), "known: never told twice");
-        assert!(waited(&night_mail, &ledger, false, |t| decided(&attention, t, false, &night).told).is_empty(), "still night: nothing");
-        let morning = waited(&night_mail, &ledger, false, |t| decided(&attention, t, false, &waking).told);
+        assert!(waited(&night_mail, &ledger, false, crate::words::Words::builtin_ref(), |t| decided(&attention, t, false, &night).told).is_empty(), "still night: nothing");
+        let morning = waited(&night_mail, &ledger, false, crate::words::Words::builtin_ref(), |t| decided(&attention, t, false, &waking).told);
         assert!(morning.iter().any(|l| l.key == key(&night_mail[0])), "{morning:?}");
         assert!(opens(&Translator::new("en"), &morning).0.starts_with("The Porch opens: "));
         // Someone on Always through, let through at night (its column): told at once, as before.
         let config: crate::config::Config = toml::from_str("[attention]\n\"mail.always\" = [\"sleep\"]\n").unwrap();
         let through = Attention::of(&config);
-        let ana = sort(&night_mail[..1], &Ledger::default(), false, |t| fate_of(decided(&through, t, true, &night)));
+        let ana = sort(&night_mail[..1], &Ledger::default(), false, crate::words::Words::builtin_ref(), |t| fate_of(decided(&through, t, true, &night)));
         assert_eq!(ana.now.len(), 1, "Always through at night: told");
     }
 
@@ -761,17 +770,17 @@ mod tests {
         crate::porch::yours_by_sent_copy(&mut kept, &own, || ["11@example.net".to_string(), "12@example.net".to_string()].into());
         let [unsigned_kept, tagged_kept] = kept;
         for t in [&unsigned_kept, &tagged_kept, &draft] {
-            assert!(never(t, true), "{:?} {:?}", t.card.subject, t.reasons);
+            assert!(never(t, true, crate::words::Words::builtin_ref()), "{:?} {:?}", t.card.subject, t.reasons);
         }
-        let sorted = sort(&[unsigned_kept, tagged_kept, draft], &Ledger::default(), true, |_| Fate::Now);
+        let sorted = sort(&[unsigned_kept, tagged_kept, draft], &Ledger::default(), true, crate::words::Words::builtin_ref(), |_| Fate::Now);
         assert!(sorted.now.is_empty() && sorted.never.len() == 3, "{sorted:?}");
         // No Sent copy: a stranger's, told.
         let mut alone = [unsigned(), tagged()];
         crate::porch::yours_by_sent_copy(&mut alone, &own, BTreeSet::new);
         for t in &alone {
-            assert!(!t.reasons.iter().any(|r| matches!(r, Reason::OwnAddress | Reason::FromYourself)) && !never(t, true), "{:?} {:?}", t.card.subject, t.reasons);
+            assert!(!t.reasons.iter().any(|r| matches!(r, Reason::OwnAddress | Reason::FromYourself)) && !never(t, true, crate::words::Words::builtin_ref()), "{:?} {:?}", t.card.subject, t.reasons);
         }
-        let sorted = sort(&alone, &Ledger::default(), true, |_| Fate::Now);
+        let sorted = sort(&alone, &Ledger::default(), true, crate::words::Words::builtin_ref(), |_| Fate::Now);
         assert_eq!(sorted.now.len(), 2, "{sorted:?}");
     }
 
@@ -792,17 +801,17 @@ mod tests {
         assert_eq!(bill.lane, Lane::Filed, "an automatic sender is filed");
         assert_eq!((news.lane.clone(), code.lane.clone(), low.lane.clone()), (Lane::Filed, Lane::RightNow, Lane::Low));
         // A person's domain that disowns it: « Non confirmé », in its lane, never told (16 December 2026).
-        assert!(forged.lane != Lane::Forged && forged.trust == crate::trust::Trust::Forged && never(&forged, false), "{:?}", forged.lane);
+        assert!(forged.lane != Lane::Forged && forged.trust == crate::trust::Trust::Forged && never(&forged, false, crate::words::Words::builtin_ref()), "{:?}", forged.lane);
         let arrivals = vec![bill.clone(), alice.clone(), bob.clone(), news.clone(), code, forged, own, low, read];
 
         // In view: the safe sender always; the others as the matrix says (here: the bill and Bob too).
         let ledger = Ledger::default();
-        let sorted = sort(&arrivals, &ledger, false, |t| fate(t.card.from_address.as_deref() != Some("bob@example.org")));
+        let sorted = sort(&arrivals, &ledger, false, crate::words::Words::builtin_ref(), |t| fate(t.card.from_address.as_deref() != Some("bob@example.org")));
         assert_eq!(sorted.now.iter().map(|l| l.sender.as_str()).collect::<Vec<_>>(), ["Murena", "Alice"], "{sorted:?}");
         assert_eq!(sorted.later, [key(&bob)], "Bob waits for his list's times");
         assert_eq!(sorted.never.len(), 6, "the newsletter, the code, the forged one, your own, the less important account, the one read already");
         // Newsletters when asked.
-        assert!(sort(&[news.clone()], &ledger, true, |_| Fate::Now).now.len() == 1);
+        assert!(sort(&[news.clone()], &ledger, true, crate::words::Words::builtin_ref(), |_| Fate::Now).now.len() == 1);
 
         // The words: the count in words, the first senders with their subjects.
         let en = Translator::new("en");
@@ -828,11 +837,11 @@ mod tests {
         for k in &sorted.later {
             ledger.wait(k, 100);
         }
-        assert!(sort(&arrivals, &ledger, false, |_| Fate::Now).now.is_empty(), "never twice");
+        assert!(sort(&arrivals, &ledger, false, crate::words::Words::builtin_ref(), |_| Fate::Now).now.is_empty(), "never twice");
         let elsewhere = message("work", "Alice <alice@example.org>", "", "Dinner on Friday", "1@example.org", &senders, usual);
-        assert_eq!(sort(&[elsewhere.clone()], &ledger, false, |_| Fate::Now).now.len(), 1);
+        assert_eq!(sort(&[elsewhere.clone()], &ledger, false, crate::words::Words::builtin_ref(), |_| Fate::Now).now.len(), 1);
         ledger.told_message(&message_key(&alice), 100);
-        assert!(sort(&[elsewhere], &ledger, false, |_| Fate::Now).now.is_empty(), "the message told: its copy in another account never");
+        assert!(sort(&[elsewhere], &ledger, false, crate::words::Words::builtin_ref(), |_| Fate::Now).now.is_empty(), "the message told: its copy in another account never");
         // A message without a Message-ID: its file's unique name, whatever its flags.
         let mut nameless = alice.clone();
         nameless.card.message_id = None;
@@ -841,34 +850,34 @@ mod tests {
         assert_eq!(key(&nameless), key(&flagged));
 
         // Asleep (or in a pause): nothing now, everything in view waits.
-        let asleep = sort(&[bob.clone()], &Ledger::default(), false, |_| Fate::Later);
+        let asleep = sort(&[bob.clone()], &Ledger::default(), false, crate::words::Words::builtin_ref(), |_| Fate::Later);
         // Its row saying "not at all" now: never told, on the Porch only.
-        assert_eq!(sort(&[bob.clone()], &Ledger::default(), false, |_| Fate::Never).never.len(), 1);
+        assert_eq!(sort(&[bob.clone()], &Ledger::default(), false, crate::words::Words::builtin_ref(), |_| Fate::Never).never.len(), 1);
         assert!(asleep.now.is_empty() && asleep.later.len() == 1);
         // A do-not-disturb you switched on: the people it lets through are told, the others wait.
         let gate = |t: &Triaged| t.card.from_address.as_deref() == Some("alice@example.org");
-        let held = sort(&[alice.clone(), bob.clone()], &Ledger::default(), false, |t| fate(gate(t)));
+        let held = sort(&[alice.clone(), bob.clone()], &Ledger::default(), false, crate::words::Words::builtin_ref(), |t| fate(gate(t)));
         assert_eq!((held.now.len(), held.now[0].sender.as_str(), held.later.len()), (1, "Alice", 1));
         // Someone Always through: told through the system's do-not-disturb.
-        let through = sort(&[alice.clone()], &Ledger::default(), false, |_| Fate::Through);
+        let through = sort(&[alice.clone()], &Ledger::default(), false, crate::words::Words::builtin_ref(), |_| Fate::Through);
         assert!(through.now[0].through && !held.now[0].through);
 
         // A time begins: what waited and may come now, told once.
-        let waiting = waited(&arrivals, &ledger, false, |_| true);
+        let waiting = waited(&arrivals, &ledger, false, crate::words::Words::builtin_ref(), |_| true);
         assert_eq!(waiting.iter().map(|l| l.sender.as_str()).collect::<Vec<_>>(), ["Bob"]);
         assert_eq!(opens(&en, &waiting).0, "The Porch opens: one e-mail waits for you.");
         assert_eq!(opens(&fr, &[waiting[0].clone(), waiting[0].clone(), waiting[0].clone()]).0, "Le Porche ouvre\u{202f}: trois courriels vous attendent.");
-        assert!(waited(&arrivals, &ledger, false, |_| false).is_empty(), "not while its list may not come");
+        assert!(waited(&arrivals, &ledger, false, crate::words::Words::builtin_ref(), |_| false).is_empty(), "not while its list may not come");
         for letter in &waiting {
             ledger.tell(&letter.key, 200);
         }
-        assert!(waited(&arrivals, &ledger, false, |_| true).is_empty(), "once per window");
+        assert!(waited(&arrivals, &ledger, false, crate::words::Words::builtin_ref(), |_| true).is_empty(), "once per window");
         // Read meanwhile: no longer waiting.
         let mut ledger = Ledger::default();
         ledger.wait(&key(&bob), 100);
         let mut seen = bob.clone();
         seen.card.path = Some(PathBuf::from("/mail/home/cur/1759400000.U1-3.sioul:2,S"));
-        assert!(waited(&[seen.clone()], &ledger, false, |_| true).is_empty());
+        assert!(waited(&[seen.clone()], &ledger, false, crate::words::Words::builtin_ref(), |_| true).is_empty());
         assert_eq!(gone_by(&[seen], &ledger, false), [key(&bob)]);
     }
 
@@ -946,26 +955,26 @@ mod tests {
         assert_ne!(key(&home), key(&work));
         assert_eq!(message_key(&home), message_key(&work));
         // Both open now: told once.
-        let both = sort(&[home.clone(), work.clone()], &Ledger::default(), false, |_| Fate::Now);
+        let both = sort(&[home.clone(), work.clone()], &Ledger::default(), false, crate::words::Words::builtin_ref(), |_| Fate::Now);
         assert_eq!((both.now.len(), both.never.clone()), (1, vec![key(&work)]));
         // The work address closed: the home copy now, the work copy waits.
-        let split = sort(&[home.clone(), work.clone()], &Ledger::default(), false, |t| if t.card.account.as_deref() == Some("home") { Fate::Now } else { Fate::Later });
+        let split = sort(&[home.clone(), work.clone()], &Ledger::default(), false, crate::words::Words::builtin_ref(), |t| if t.card.account.as_deref() == Some("home") { Fate::Now } else { Fate::Later });
         assert_eq!((split.now.len(), split.later.clone()), (1, vec![key(&work)]));
         // The home copy told: at the work address's hours, nothing waited, and its mark goes.
         let mut ledger = Ledger::default();
         ledger.tell(&key(&home), 100);
         ledger.told_message(&message_key(&home), 100);
         ledger.wait(&key(&work), 100);
-        assert!(waited(&[home.clone(), work.clone()], &ledger, false, |_| true).is_empty());
+        assert!(waited(&[home.clone(), work.clone()], &ledger, false, crate::words::Words::builtin_ref(), |_| true).is_empty());
         assert_eq!(gone_by(&[work.clone()], &ledger, false), [key(&work)]);
         // Fetched again later at a third address: never told.
         let third = message("other", "Ana <ana@example.org>", "", "Dinner", "dinner-1@example.org", &senders, usual);
-        assert!(sort(&[third], &ledger, false, |_| Fate::Now).now.is_empty());
+        assert!(sort(&[third], &ledger, false, crate::words::Words::builtin_ref(), |_| Fate::Now).now.is_empty());
         // Both waiting, both open at once: one letter.
         let mut ledger = Ledger::default();
         ledger.wait(&key(&home), 100);
         ledger.wait(&key(&work), 100);
-        assert_eq!(waited(&[home.clone(), work.clone()], &ledger, false, |_| true).len(), 1);
+        assert_eq!(waited(&[home.clone(), work.clone()], &ledger, false, crate::words::Words::builtin_ref(), |_| true).len(), 1);
         // Kept and read back in format 3 (its last gathering; 2 added the messages); a format 1 ledger reads with no messages, a format 2 one with no gathering.
         let path = std::env::temp_dir().join(format!("sioul-mail-ledger-{}.toml", std::process::id()));
         let mut kept = Ledger::default();
@@ -1073,20 +1082,20 @@ mod tests {
                 _ => Fate::Later,
             }
         };
-        let on_phone = sort(&[ana.clone()], &Ledger::default(), false, fate(evening(Lines::of(phone, &[computer]))));
+        let on_phone = sort(&[ana.clone()], &Ledger::default(), false, crate::words::Words::builtin_ref(), fate(evening(Lines::of(phone, &[computer]))));
         assert_eq!(on_phone.now.iter().map(|l| l.sender.as_str()).collect::<Vec<_>>(), ["Ana"]);
-        let on_computer = sort(&[ana.clone()], &Ledger::default(), false, fate(evening(Lines::of(computer, &[phone]))));
+        let on_computer = sort(&[ana.clone()], &Ledger::default(), false, crate::words::Words::builtin_ref(), fate(evening(Lines::of(computer, &[phone]))));
         assert_eq!((on_computer.now.len(), on_computer.later.clone(), on_computer.never.len()), (0, vec![key(&ana)], 0), "it waits there, shown on the Porch");
         // The computer read as the phone, which keeps the notices: told there now, so claimed here.
         let week = Week { work_hours: true, admin_hours: false, meals: true, sleep: true };
         let as_phone = Lines { mine: Cells::of(phone, week), key: None, others: vec![Other { cells: Cells::Line(computer), acts_on: None }] };
-        assert_eq!(sort(&[ana.clone()], &Ledger::default(), false, fate(evening(as_phone))).now.len(), 1);
+        assert_eq!(sort(&[ana.clone()], &Ledger::default(), false, crate::words::Words::builtin_ref(), fate(evening(as_phone))).now.len(), 1);
         // It never comes on the computer while it is for work alone: no time of its week tells it.
         let mut ledger = Ledger::default();
         ledger.wait(&key(&ana), 100);
         for (time, why) in [(Time::Work, Why::Working), (Time::Leisure, Why::Evening), (Time::Meals, Why::Meal)] {
             let there = mode(time, why).on(&Lines::of(computer, &[phone]));
-            assert!(waited(&[ana.clone()], &ledger, false, |t| decided(t, &there).told).is_empty(), "{time:?}");
+            assert!(waited(&[ana.clone()], &ledger, false, crate::words::Words::builtin_ref(), |t| decided(t, &there).told).is_empty(), "{time:?}");
         }
         // The moment: as it was with nothing said; with the cell read and what no device holds on a device that narrows.
         let plain = mode(Time::Leisure, Why::Evening);
@@ -1114,8 +1123,8 @@ mod tests {
             }
         };
         // A stranger writing to a work address: told in work time, waiting in the evening.
-        assert_eq!(sort(&[stranger.clone()], &Ledger::default(), false, fate_at(mode(Time::Work, Why::Working))).now.len(), 1);
-        assert_eq!(sort(&[stranger.clone()], &Ledger::default(), false, fate_at(mode(Time::Leisure, Why::Evening))).later.len(), 1);
+        assert_eq!(sort(&[stranger.clone()], &Ledger::default(), false, crate::words::Words::builtin_ref(), fate_at(mode(Time::Work, Why::Working))).now.len(), 1);
+        assert_eq!(sort(&[stranger.clone()], &Ledger::default(), false, crate::words::Words::builtin_ref(), fate_at(mode(Time::Leisure, Why::Evening))).later.len(), 1);
         // A safe sender writing to a work address in the evening (decision 2 of 13 November 2026):
         // it waits, shown on the Porch, and comes with "The Porch opens" once work begins.
         let safe_senders = Senders { safe: crate::porch::SenderList::parse("ana@example.org"), ..Senders::default() };
@@ -1124,12 +1133,12 @@ mod tests {
         let evening = to_work(&ana, &mode(Time::Leisure, Why::Evening));
         assert!(evening.shown && !evening.told, "{evening:?}");
         let fate_of = |out: crate::attention::Output| if out.told { Fate::Now } else if out.level == Level::Never { Fate::Never } else { Fate::Later };
-        let sorted = sort(&[ana.clone()], &Ledger::default(), false, |t| fate_of(to_work(t, &mode(Time::Leisure, Why::Evening))));
+        let sorted = sort(&[ana.clone()], &Ledger::default(), false, crate::words::Words::builtin_ref(), |t| fate_of(to_work(t, &mode(Time::Leisure, Why::Evening))));
         assert_eq!((sorted.now.len(), sorted.later.clone()), (0, vec![key(&ana)]));
         let mut ledger = Ledger::default();
         ledger.wait(&key(&ana), 100);
-        assert!(waited(&[ana.clone()], &ledger, false, |t| to_work(t, &mode(Time::Leisure, Why::Evening)).told).is_empty(), "not in the evening");
-        let morning = waited(&[ana.clone()], &ledger, false, |t| to_work(t, &mode(Time::Work, Why::Working)).told);
+        assert!(waited(&[ana.clone()], &ledger, false, crate::words::Words::builtin_ref(), |t| to_work(t, &mode(Time::Leisure, Why::Evening)).told).is_empty(), "not in the evening");
+        let morning = waited(&[ana.clone()], &ledger, false, crate::words::Words::builtin_ref(), |t| to_work(t, &mode(Time::Work, Why::Working)).told);
         assert_eq!(opens(&Translator::new("en"), &morning).0, "The Porch opens: one e-mail waits for you.");
         // As usual, sleep, the pause and Free time hold the telling of a safe sender's mail; work, the evening and meals do not.
         let safe_told = |m: &Mode| attention.decide(&Event::of(Source::Mail { who: crate::reach::Who::Safe, circle: false, always: false, lane: MailLane::Usual }), &Now::of(m)).told;

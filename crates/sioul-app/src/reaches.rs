@@ -97,7 +97,7 @@ fn channels(reach: Reach) -> Vec<Channel> {
 /// apps and the alarm at waking on a phone; the time running, always there, left unsaid.
 fn kinds(phone: bool) -> Vec<Kind> {
     use Kind::*;
-    let mut out = vec![Codes, Doses];
+    let mut out = vec![Codes, SecurityAlerts, Purchases, Doses];
     if phone {
         out.push(Wake);
     }
