@@ -103,12 +103,21 @@ ColumnLayout {
         Layout.fillWidth: true
         spacing: head.theme.labelGap
 
-        // The tabs at their own width (a page gives its Tabs no fillWidth).
-        ColumnLayout {
+        // The tabs at their own width, never wider than the line less the actions: narrower,
+        // they scroll (Tabs.qml), and the head never asks a phone's page to be wider than it is.
+        Item {
             id: tabsSlot
 
-            Layout.maximumWidth: tabsLine.width - (head.hasTabs ? actionsGroup.implicitWidth + head.theme.labelGap : 0)
-            spacing: 0
+            readonly property var tabsItem: tabsSlot.children.length > 0 ? tabsSlot.children[0] : null
+
+            Layout.fillWidth: true
+            Layout.minimumWidth: 0
+            Layout.maximumWidth: tabsSlot.tabsItem ? tabsSlot.tabsItem.implicitWidth : 0
+            implicitHeight: tabsSlot.tabsItem ? tabsSlot.tabsItem.implicitHeight : 0
+            onTabsItemChanged: {
+                if (tabsSlot.tabsItem)
+                    tabsSlot.tabsItem.width = Qt.binding(() => tabsSlot.width)
+            }
         }
         Item {
             Layout.fillWidth: true
@@ -130,6 +139,8 @@ ColumnLayout {
         Layout.fillWidth: true
         Layout.preferredHeight: 40
         onWidthChanged: head.measureLater()
+        // Shown again (a door's tab left for a list's): its parts are measured at once.
+        onVisibleChanged: head.measure()
 
         RowLayout {
             id: toolsRow
@@ -178,19 +189,24 @@ ColumnLayout {
                     opacity: 0.7
                 }
             }
-            // The filters, where the line has room; in the sheet once it folds.
+            // The filters, where the line has room. Folded, they stay here unseen (no room, no
+            // focus) until the sheet opens, so that the line is measured the same whether it
+            // is folded or not (`measure`).
             Item {
                 id: filtersHolder
 
-                visible: !head.folded
+                opacity: head.folded ? 0 : 1
+                clip: true
                 Layout.preferredWidth: head.folded ? 0 : filtersBox.implicitWidth
                 Layout.preferredHeight: 40
             }
             Item {
                 id: sortHolder
 
-                visible: !head.folded && sortBox.children.length > 0
-                Layout.leftMargin: 12
+                visible: sortBox.children.length > 0
+                opacity: head.folded ? 0 : 1
+                clip: true
+                Layout.leftMargin: head.folded ? 0 : 12
                 Layout.preferredWidth: head.folded ? 0 : sortBox.implicitWidth
                 Layout.preferredHeight: 40
             }
@@ -322,8 +338,9 @@ ColumnLayout {
         id: filtersBox
 
         objectName: "viewHeadFilters"
-        parent: head.folded ? sheetFilters : filtersHolder
-        columns: head.folded ? 1 : 64
+        parent: head.folded && sheet.opened ? sheetFilters : filtersHolder
+        columns: head.folded && sheet.opened ? 1 : 64
+        enabled: !head.folded || sheet.opened
         spacing: head.theme.labelGap
         onImplicitWidthChanged: head.measureLater()
         onChildrenChanged: head.measureLater()
@@ -332,7 +349,8 @@ ColumnLayout {
         id: sortBox
 
         objectName: "viewHeadSort"
-        parent: head.folded ? sheetSort : sortHolder
+        parent: head.folded && sheet.opened ? sheetSort : sortHolder
+        enabled: !head.folded || sheet.opened
         onImplicitWidthChanged: head.measureLater()
     }
 
