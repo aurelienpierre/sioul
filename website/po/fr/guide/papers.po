@@ -584,690 +584,730 @@ msgstr "Sont prévus : un fichier joint choisi parmi vos papiers depuis l’é
 
 #. heading
 #: docs/guide/papers.md:170
+msgid "PDF forms"
+msgstr "Formulaires PDF"
+
+#. paragraph
+#: docs/guide/papers.md:172
+msgid "Many forms come as PDFs that can be filled on a screen: a CERFA, a request from a health insurer, a school's registration. **Fill the form…** opens one: on a PDF of your notes, on a paper whose file is a form, or from **New ▸ A PDF form to fill…** for any file (a form a mail brought: save it first)."
+msgstr "Beaucoup de formulaires arrivent en PDF à remplir à l’écran : un CERFA, une demande à une caisse d’assurance maladie, l’inscription dans une école. **Remplir le formulaire…** en ouvre un : sur un PDF de vos notes, sur un papier dont le fichier est un formulaire, ou depuis **Nouveau ▸ Un formulaire PDF à remplir…** pour n’importe quel fichier (un formulaire venu par courriel : enregistrez-le d’abord)."
+
+#. item
+#: docs/guide/papers.md:174
+msgid "**Its fields** come in the order of the pages, each by the words the form gives it: a text to type (on several lines, or in boxes of one letter each), a date to pick, a box to tick, a choice among buttons, a list. A field the form keeps read-only is shown, not changed; a required one is marked with \"*\". On a computer the pages show beside the fields."
+msgstr "**Ses champs** viennent dans l’ordre des pages, chacun par les mots que lui donne le formulaire : un texte à taper (sur plusieurs lignes, ou dans des cases d’une lettre chacune), une date à choisir, une case à cocher, un choix parmi des boutons, une liste. Un champ que le formulaire garde en lecture seule est montré, pas changé ; un champ obligatoire est marqué d’un « * ». Sur un ordinateur, les pages s’affichent à côté des champs."
+
+#. item
+#: docs/guide/papers.md:175
+msgid "**Your signature**: tick **Sign this form**, then choose where: in the form's own place to sign when it has one, or **At a place of a page**, where you drag it on a sketch of the page that outlines its fields. Your signature is the one kept in your details ([Contacts](contacts.md#household)); someone else's, when theirs is kept."
+msgstr "**Votre signature** : cochez **Signer ce formulaire**, puis choisissez où : à l’endroit prévu pour signer quand le formulaire en a un, ou **À un endroit d’une page**, où vous la faites glisser sur une esquisse de la page qui dessine le contour de ses champs. Votre signature est celle gardée dans vos coordonnées ([Contacts](contacts.md#household)) ; celle de quelqu’un d’autre, quand la sienne est gardée."
+
+#. item
+#: docs/guide/papers.md:176
+msgid "**The copy**: **Save a filled copy** writes it beside the original, as “Form – filled.pdf”; the original stays as it is, and a copy already there is never written over. **Save as…** puts it where you choose. **Flatten the copy** draws the fields into the pages, so that nothing is left to fill. Saved, its name is said, with **Open**. Sioul sends nothing: you send it, print it or keep it."
+msgstr "**La copie** : **Enregistrer une copie remplie** l’écrit à côté de l’original, sous le nom « Formulaire – rempli.pdf » ; l’original reste tel quel, et une copie déjà là n’est jamais écrasée. **Enregistrer sous…** la met où vous choisissez. **Aplatir la copie** dessine les champs dans les pages, pour qu’il ne reste rien à remplir. Une fois enregistrée, son nom est dit, avec **Ouvrir**. Sioul n’envoie rien : vous l’envoyez, l’imprimez ou la gardez."
+
+#. item
+#: docs/guide/papers.md:177
+msgid "**An XFA form**, a kind only Adobe Acrobat Reader draws, is said as such: Sioul cannot fill it. Open it in Acrobat Reader, or print it and fill it by hand."
+msgstr "**Un formulaire XFA**, un type que seul Adobe Acrobat Reader dessine, est dit tel quel : Sioul ne peut pas le remplir. Ouvrez-le dans Acrobat Reader, ou imprimez-le et remplissez-le à la main."
+
+#. item
+#: docs/guide/papers.md:178
+msgid "**An AI agent** can read a form's fields and fill it for you, your signature included when you ask, with the same copy beside the original and **Undo** ([Using an AI agent](ai-agent.md#what-an-agent-can-prepare))."
+msgstr "**Un agent d’IA** peut lire les champs d’un formulaire et le remplir pour vous, votre signature comprise quand vous le demandez, avec la même copie à côté de l’original et **Annuler** ([Utiliser un agent d’IA](ai-agent.md#what-an-agent-can-prepare))."
+
+#. heading
+#: docs/guide/papers.md:180
 msgid "Going further"
 msgstr "Pour aller plus loin"
 
 #. heading
-#: docs/guide/papers.md:172
+#: docs/guide/papers.md:182
 msgid "How a letter is understood"
 msgstr "Comment une lettre est comprise"
 
 #. paragraph
-#: docs/guide/papers.md:174
+#: docs/guide/papers.md:184
 msgid "The rules read French and English, by rules rather than guesses: each of the two when it is ticked under **Languages read** in Settings ▸ Words ([Words Sioul looks for](settings.md#words)). With France ticked among the countries there, they know the French bodies that write to everyone (the tax office, health insurance, family allowances, Urssaf, France Travail, the MDPH, a prefecture, a court, a commissaire de justice, a hospital, a town hall, the pension insurance); the line **Paper letters** of that tab lets you add your own. They know the kinds of letters, the gravest first: a formal notice, a tax notice, a decision with its ways of appeal, a reminder, an appointment, a bill. Other senders are named by the first line of their letterhead. A delay is counted from the day the scan came, as from a notification, or from the letter's own date when it says so."
 msgstr "Les règles lisent le français et l’anglais, par des règles plutôt que des suppositions : chacune des deux langues quand elle est cochée sous **Langues lues** dans Paramètres ▸ Mots ([Mots que Sioul repère](settings.md#words)). Quand la France y est cochée parmi les pays, elles connaissent les organismes français qui écrivent à tout le monde (les Finances publiques, l’Assurance Maladie, la CAF, l’Urssaf, France Travail, la MDPH, une préfecture, un tribunal, un commissaire de justice, un hôpital, une mairie, l’Assurance retraite) ; la ligne **Courriers papier** de cet onglet vous laisse ajouter les vôtres. Elles connaissent les types de lettres, les plus graves d’abord : une mise en demeure, un avis d’impôt, une décision avec ses voies de recours, une relance, un rendez-vous, une facture. Les autres expéditeurs sont nommés d’après la première ligne de leur en-tête. Un délai se compte à partir du jour où le scan est arrivé, comme à partir d’une notification, ou à partir de la date de la lettre elle-même quand elle le dit."
 
 #. heading
-#: docs/guide/papers.md:176
+#: docs/guide/papers.md:186
 msgid "Filed, with its text"
 msgstr "Classée, avec son texte"
 
 #. paragraph
-#: docs/guide/papers.md:178
+#: docs/guide/papers.md:188
 msgid "**Done, filed** moves the scan to `<state>/<year>/` in the letters' folder, inside your folder when it has one, named by its day, its sender and its kind. Scans filed by an older version under `<year>/` alone move under `received/` at the next change of a letter, on whichever device makes it. What Sioul read of it is kept too, as a text file beside the letters' list, among Sioul's own lists (`records/letters/`; in the notes folder's `letters` folder until Sioul's lists move)."
 msgstr "**Fini, classé** déplace le scan dans `<état>/<année>/` du dossier des courriers, dans votre dossier quand elle en a un, nommé d’après son jour, son expéditeur et son type. Les scans classés par une version plus ancienne sous `<année>/` seul vont sous `received/` au prochain changement d’une lettre, sur l’appareil qui le fait. Ce que Sioul en a lu est gardé aussi, dans un fichier texte à côté de la liste des courriers, parmi les propres listes de Sioul (`records/letters/` ; dans le dossier `letters` du dossier de notes tant que les listes de Sioul n’ont pas été déplacées)."
 
 #. heading
-#: docs/guide/papers.md:180
+#: docs/guide/papers.md:190
 msgid "Where the tasks go"
 msgstr "Où vont les tâches"
 
 #. paragraph
-#: docs/guide/papers.md:182
+#: docs/guide/papers.md:192
 msgid "A task made from a letter or a renewal goes to your usual task list, so that your phone has it. If that list is on your calendar server, its title is there too (\"Pay Eau Exemple €86.40\", \"Renew: Passport\"): choose a list kept on this device if you would rather not."
 msgstr "Une tâche faite à partir d’une lettre ou d’un renouvellement va dans votre liste de tâches habituelle, pour que votre téléphone l’ait. Si cette liste est sur votre serveur d’agenda, son titre y est aussi (« Payer Eau Exemple 86,40 € », « Renouveler : Passeport ») : choisissez une liste gardée sur cet appareil si vous préférez que non."
 
 #. heading
-#: docs/guide/papers.md:184
+#: docs/guide/papers.md:194
 msgid "Contracts"
 msgstr "Les contrats"
 
 #. paragraph
-#: docs/guide/papers.md:186
+#: docs/guide/papers.md:196
 msgid "What you are bound to (your rent, energy, insurances, subscriptions), with its renewal and the last day to send a notice, is on the Budgets page: [Contracts and subscriptions](budgets.md#contracts-and-subscriptions)."
 msgstr "Ce qui vous engage (votre loyer, l’énergie, les assurances, les abonnements), avec son renouvellement et le dernier jour pour envoyer un préavis, est sur la page Budgets : [Contrats et abonnements](budgets.md#contracts-and-subscriptions)."
 
 #. heading
-#: docs/guide/papers.md:188
+#: docs/guide/papers.md:198
 msgid "With an AI agent"
 msgstr "Avec un agent d’IA"
 
 #. paragraph
-#: docs/guide/papers.md:190
+#: docs/guide/papers.md:200
 msgid "If you connect an AI agent ([Using an AI agent](ai-agent.md)), it is told what Sioul read of each letter: who sent it, what it is, when it came, the amount, the date asked with the words that set it, an appointment, its project and its task. Of each paper: what it is, whom it is for, its dates and when renewing starts. When you ask, it adds a paper to your wallet or files a letter, received, sent or a draft, from a file you name on this computer, and is told what Sioul read of that file. It takes such a file only from your Downloads, Desktop, Documents, notes folder or letters' inbox, never from a hidden folder or from Sioul's own files, and never a file that is already a paper's or a letter's; it moves one only from Downloads or the inbox. It also moves a letter to another state or folder, writes a draft letter, changes a draft, draws its page again and checks an address's form. Each change is said in the window with **Undo**; it never sends, prints or signs a letter ([What an agent can prepare](ai-agent.md#what-an-agent-can-prepare)). A letter's whole text is kept among Sioul's own lists, which an agent does not read. While that text and the papers' files are still in your notes folder (before Sioul's lists move, or until you take the old files out), it can read the text as it reads your notes, with one-time codes, account and card numbers masked, and it sees the files by their names only."
 msgstr "Si vous connectez un agent d’IA ([Avec un agent d’IA](ai-agent.md)), il apprend ce que Sioul a lu de chaque lettre : qui l’a envoyée, ce que c’est, quand elle est arrivée, le montant, la date demandée avec les mots qui la fixent, un rendez-vous, son projet et sa tâche. De chaque papier : ce que c’est, pour qui il est, ses dates et quand son renouvellement commence. Quand vous le demandez, il ajoute un papier à vos papiers ou classe une lettre, reçue, envoyée ou en brouillon, à partir d’un fichier que vous nommez sur cet ordinateur, et il apprend ce que Sioul a lu de ce fichier. Il ne prend un tel fichier que dans vos Téléchargements, votre Bureau, vos Documents, votre dossier de notes ou la boîte d’arrivée des courriers, jamais dans un dossier caché ni parmi les fichiers propres à Sioul, et jamais un fichier qui est déjà celui d’un papier ou d’une lettre ; il n’en déplace un que depuis les Téléchargements ou la boîte d’arrivée. Il déplace aussi une lettre vers un autre état ou dossier, écrit un brouillon de lettre, change un brouillon, redessine sa page et vérifie la forme d’une adresse. Chaque changement est dit dans la fenêtre avec **Annuler** ; il n’envoie, n’imprime ni ne signe jamais une lettre ([Ce qu’un agent peut préparer](ai-agent.md#what-an-agent-can-prepare)). Le texte entier d’une lettre est gardé parmi les propres listes de Sioul, qu’un agent ne lit pas. Tant que ce texte et les fichiers des papiers sont encore dans votre dossier de notes (avant le déplacement des listes de Sioul, ou jusqu’à ce que vous en retiriez les anciens fichiers), il peut lire ce texte comme il lit vos notes, les codes à usage unique et les numéros de compte et de carte masqués, et il ne voit ces fichiers que par leurs noms."
 
 #. heading
-#: docs/guide/papers.md:192
+#: docs/guide/papers.md:202
 msgid "Why it works this way"
 msgstr "Pourquoi cela fonctionne ainsi"
 
 #. paragraph
-#: docs/guide/papers.md:194
+#: docs/guide/papers.md:204
 msgid "Admin is done for others too. One adult in four delayed or gave up care because of its paperwork (Kyle & Frakt 2021), people who coordinate a parent's care and medicines give up their own activities five times as often (Wolff et al. 2016), and in France 9.3 million people help a relative, their money and their everyday steps among what they do (DREES 2023). So a paper can be for one of your people, and gets the care yours get: where it stands, one reminder, a renewal planned."
 msgstr "Les démarches se font aussi pour d’autres. Un adulte sur quatre a retardé ou renoncé à des soins à cause de leurs formalités (Kyle et Frakt 2021), les personnes qui coordonnent les soins et les médicaments d’un parent renoncent cinq fois plus souvent à leurs propres activités (Wolff et al. 2016), et en France 9,3 millions de personnes aident un proche, son argent et ses démarches du quotidien parmi ce qu’elles font (DREES 2023). Un papier peut donc être pour une personne de vos proches, et reçoit le soin que reçoivent les vôtres : où il en est, un rappel, un renouvellement prévu."
 
 #. paragraph
-#: docs/guide/papers.md:196
+#: docs/guide/papers.md:206
 msgid "Each relation gives you a different part. A child's papers are kept for the child, whose authority over their own life grows with age and is whole at eighteen (Code civil, art. 371-1 and 414): that is when they are theirs, and Sioul says so once on the child's page, at sixteen for the carte Vitale and at eighteen. An adult you help decides for themself: support must follow their \"will and preferences\", never replace them (the UN Convention on the Rights of Persons with Disabilities, art. 12). So Sioul never marks anyone as unable to decide; a procuration or a judge's measure is a paper, with its dates and its renewal, like any other. A partner is an equal: the papers you share, the lease, the joint tax notice, are for both of you."
 msgstr "Chaque lien vous donne une part différente. Les papiers d’un enfant sont gardés pour lui, dont l’autorité sur sa propre vie grandit avec l’âge et devient entière à dix-huit ans (Code civil, art. 371-1 et 414) : ils sont alors les siens, et Sioul le dit une fois sur la page de l’enfant, à seize ans pour la carte Vitale et à dix-huit ans. Un adulte que vous aidez décide pour lui-même : le soutien doit suivre « sa volonté et ses préférences », jamais s’y substituer (Convention des Nations unies relative aux droits des personnes handicapées, art. 12). Sioul ne marque donc jamais personne comme incapable de décider ; une procuration ou une mesure du juge est un papier, avec ses dates et son renouvellement, comme les autres. Avec un ou une partenaire, vous êtes à égalité : les papiers que vous partagez, le bail, l’avis d’impôt commun, sont pour vous deux."
 
 #. paragraph
-#: docs/guide/papers.md:198
+#: docs/guide/papers.md:208
 msgid "A letter you write lands in the window of an envelope you may not own yet, sent by a post that reads its last line by machine. So the address is placed by measure, inside the part of the window that always shows however the folded sheet slides, at least 2 mm from its edges, as La Poste asks; its size shrinks down to 9 points, and when it still does not fit, Sioul says which line and by how much rather than printing it where it may be cut. Nothing else is printed where the window may show. The French address keeps to La Poste's six lines of 38 characters, its last line in capitals without accents or punctuation (finding 94)."
 msgstr "Une lettre que vous écrivez arrive dans la fenêtre d’une enveloppe que vous n’avez peut-être pas encore, envoyée par une poste qui lit sa dernière ligne à la machine. L’adresse est donc placée par la mesure, dans la partie de la fenêtre qui se voit toujours, quelle que soit la façon dont la feuille pliée glisse, à au moins 2 mm de ses bords, comme le demande La Poste ; sa taille descend jusqu’à 9 points, et quand elle ne tient toujours pas, Sioul dit quelle ligne et de combien, plutôt que de l’imprimer là où elle risque d’être coupée. Rien d’autre ne s’imprime là où la fenêtre peut laisser voir. L’adresse française s’en tient aux six lignes de 38 caractères de La Poste, sa dernière ligne en capitales sans accents ni ponctuation (constat 94)."
 
 #. paragraph
-#: docs/guide/papers.md:200
+#: docs/guide/papers.md:210
 msgid "A letter with papers is still one letter. Its attachments are copies kept beside it, so that what left can be seen again as it left, on every device. A page of another size than your paper is said, and what becomes of it is yours to choose: resized whole, the whole letter's paper changed, or kept as it is. Scans keep their true size when they state it, so that a card prints at a card's size, and share pages when you ask, because paper and ink cost. A picture is turned upright once, when it is added, and the turn shows where you can undo it. A form's filled fields live beside its pages, not in them, so a copy of its pages alone would print the form empty: Sioul says so rather than print it blank (finding 100)."
 msgstr "Une lettre avec des papiers reste une seule lettre. Ses fichiers joints sont des copies gardées à côté d’elle, pour que ce qui est parti se revoie tel qu’il est parti, sur chaque appareil. Une page d’une autre taille que votre papier est signalée, et ce qu’elle devient, c’est à vous de le choisir : mise au format entière, le papier de toute la lettre changé, ou gardée telle quelle. Les scans gardent leur taille réelle quand ils l’indiquent, pour qu’une carte s’imprime à la taille d’une carte, et partagent des pages quand vous le demandez, parce que le papier et l’encre coûtent. Une image est redressée une fois, quand elle est ajoutée, et le redressement se voit là où vous pouvez le défaire. Les champs remplis d’un formulaire vivent à côté de ses pages, pas dedans, si bien qu’une copie de ses seules pages imprimerait le formulaire vide : Sioul le dit plutôt que de l’imprimer vierge (constat 100)."
 
 #. paragraph
-#: docs/guide/papers.md:202
+#: docs/guide/papers.md:212
 msgid "What leaves is a record. A sent letter keeps the address it left with and is never drawn again; a draft follows a change of your address until then. Sioul posts nothing itself: every service that prints and posts a letter for you receives the letter and its recipient's address, and asks for an account with it."
 msgstr "Ce qui part est une trace. Une lettre envoyée garde l’adresse avec laquelle elle est partie et n’est plus jamais redessinée ; un brouillon suit jusque-là un changement de votre adresse. Sioul ne poste rien lui-même : chaque service qui imprime et poste une lettre pour vous reçoit la lettre et l’adresse de son destinataire, et demande d’y ouvrir un compte."
 
 #. paragraph
-#: docs/guide/papers.md:204
+#: docs/guide/papers.md:214
+msgid "A form is filled once and sent; the form itself stays. So Sioul writes the copy after the original's own bytes, as PDF's own updates do, and never over the original: a form you fill again starts from its blank, and a digital signature the form already carried stays valid for what it signed. Your signature is a picture of it, nothing more: a picture placed on a page proves no more than a scan of a signed sheet, so Sioul never calls it an electronic signature."
+msgstr "Un formulaire se remplit une fois et s’envoie ; le formulaire lui-même reste. Sioul écrit donc la copie après les octets de l’original, comme le font les mises à jour propres au PDF, et jamais par-dessus l’original : un formulaire que vous remplissez de nouveau repart de sa version vierge, et une signature numérique que le formulaire portait déjà reste valide pour ce qu’elle signait. Votre signature en est une image, rien de plus : une image placée sur une page ne prouve pas plus qu’un scan d’une feuille signée, aussi Sioul ne l’appelle-t-il jamais une signature électronique."
+
+#. paragraph
+#: docs/guide/papers.md:216
 msgid "More in [what the research says](../dev/research.md), findings 55 to 60, 94 and 100."
 msgstr "Plus de détails dans [ce que dit la recherche (en anglais)](../dev/research.md), constats 55 à 60, 94 et 100."
 
 #. heading
-#: docs/guide/papers.md:206
+#: docs/guide/papers.md:218
 msgid "Compared with other apps"
 msgstr "Comparé à d’autres applications"
 
 #. paragraph
-#: docs/guide/papers.md:208
+#: docs/guide/papers.md:220
 msgid "As of October 2026, from each app's own documentation."
 msgstr "En octobre 2026, d’après la documentation de chaque application."
 
 #. paragraph
-#: docs/guide/papers.md:210
+#: docs/guide/papers.md:222
 msgid "✓ documented; **partly**, with a note; ✗ not found in the app's own documentation (for Sioul: not built); ? not confirmed; — not applicable. Sioul's column was checked against its code."
 msgstr "✓ documenté ; **en partie**, avec une note ; ✗ introuvable dans la documentation de l’application (pour Sioul : pas fait) ; ? pas confirmé ; — sans objet. La colonne de Sioul a été vérifiée dans son code."
 
 #. paragraph
-#: docs/guide/papers.md:212
+#: docs/guide/papers.md:224
 msgid "**For everyone**"
 msgstr "**Pour tout le monde**"
 
 #. cell
-#: docs/guide/papers.md:214 docs/guide/papers.md:254
+#: docs/guide/papers.md:226 docs/guide/papers.md:266
 msgctxt "table: "
 msgid "Sioul"
 msgstr "Sioul"
 
 #. cell
-#: docs/guide/papers.md:214 docs/guide/papers.md:254
+#: docs/guide/papers.md:226 docs/guide/papers.md:266
 msgctxt "table: "
 msgid "Paperless-ngx"
 msgstr "Paperless-ngx"
 
 #. cell
-#: docs/guide/papers.md:214 docs/guide/papers.md:254
+#: docs/guide/papers.md:226 docs/guide/papers.md:266
 msgctxt "table: "
 msgid "Docspell"
 msgstr "Docspell"
 
 #. cell
-#: docs/guide/papers.md:214 docs/guide/papers.md:254
+#: docs/guide/papers.md:226 docs/guide/papers.md:266
 msgctxt "table: "
 msgid "Adobe Scan"
 msgstr "Adobe Scan"
 
 #. cell
-#: docs/guide/papers.md:214 docs/guide/papers.md:254
+#: docs/guide/papers.md:226 docs/guide/papers.md:266
 msgctxt "table: "
 msgid "Evernote"
 msgstr "Evernote"
 
 #. cell
-#: docs/guide/papers.md:214 docs/guide/papers.md:254
+#: docs/guide/papers.md:226 docs/guide/papers.md:266
 msgctxt "table: "
 msgid "Digiposte"
 msgstr "Digiposte"
 
 #. cell
-#: docs/guide/papers.md:216
+#: docs/guide/papers.md:228
 msgid "Reads the text of scans and photos"
 msgstr "Lit le texte des scans et des photos"
 
 #. cell
-#: docs/guide/papers.md:216 docs/guide/papers.md:225
+#: docs/guide/papers.md:228 docs/guide/papers.md:237
 msgctxt "column: Digiposte"
 msgid "partly²"
 msgstr "en partie²"
 
 #. cell
-#: docs/guide/papers.md:217
+#: docs/guide/papers.md:229
 msgid "Says who wrote and what the letter asks: amount, date, appointment"
 msgstr "Dit qui a écrit et ce que demande la lettre : montant, date, rendez-vous"
 
 #. cell
-#: docs/guide/papers.md:217
+#: docs/guide/papers.md:229
 msgctxt "column: Paperless-ngx"
 msgid "partly³"
 msgstr "en partie³"
 
 #. cell
-#: docs/guide/papers.md:217
+#: docs/guide/papers.md:229
 msgctxt "column: Docspell"
 msgid "partly⁴"
 msgstr "en partie⁴"
 
 #. cell
-#: docs/guide/papers.md:218
+#: docs/guide/papers.md:230
 msgid "Turns \"within two months\" into a date"
 msgstr "Change « dans un délai de deux mois » en date"
 
 #. cell
-#: docs/guide/papers.md:219
+#: docs/guide/papers.md:231
 msgid "A task, a reminder or an agenda entry for that date"
 msgstr "Une tâche, un rappel ou une entrée d’agenda pour cette date"
 
 #. cell
-#: docs/guide/papers.md:219 docs/guide/papers.md:221
+#: docs/guide/papers.md:231 docs/guide/papers.md:233
 msgctxt "column: Paperless-ngx"
 msgid "partly⁵"
 msgstr "en partie⁵"
 
 #. cell
-#: docs/guide/papers.md:219 docs/guide/papers.md:221
+#: docs/guide/papers.md:231 docs/guide/papers.md:233
 msgctxt "column: Docspell"
 msgid "partly⁶"
 msgstr "en partie⁶"
 
 #. cell
-#: docs/guide/papers.md:219 docs/guide/papers.md:221
+#: docs/guide/papers.md:231 docs/guide/papers.md:233
 msgctxt "column: Evernote"
 msgid "partly⁷"
 msgstr "en partie⁷"
 
 #. cell
-#: docs/guide/papers.md:220
+#: docs/guide/papers.md:232
 msgid "Files each scan by year, sender and kind"
 msgstr "Classe chaque scan par année, expéditeur et type"
 
 #. cell
-#: docs/guide/papers.md:220
+#: docs/guide/papers.md:232
 msgctxt "column: Docspell"
 msgid "partly⁸"
 msgstr "en partie⁸"
 
 #. cell
-#: docs/guide/papers.md:220
+#: docs/guide/papers.md:232
 msgctxt "column: Adobe Scan"
 msgid "partly⁹"
 msgstr "en partie⁹"
 
 #. cell
-#: docs/guide/papers.md:221
+#: docs/guide/papers.md:233
 msgid "Identity papers with their end date, and a reminder when renewing should start"
 msgstr "Les papiers d’identité avec leur date de fin, et un rappel quand le renouvellement doit commencer"
 
 #. cell
-#: docs/guide/papers.md:222
+#: docs/guide/papers.md:234
 msgid "Says when a paper is older than usually asked"
 msgstr "Dit quand un papier est plus vieux que ce qui est demandé d’habitude"
 
 #. cell
-#: docs/guide/papers.md:223
+#: docs/guide/papers.md:235
 msgid "Keeps an attachment from your mail"
 msgstr "Garde une pièce jointe de vos courriels"
 
 #. cell
-#: docs/guide/papers.md:223
+#: docs/guide/papers.md:235
 msgctxt "column: Digiposte"
 msgid "partly¹²"
 msgstr "en partie¹²"
 
 #. cell
-#: docs/guide/papers.md:224
+#: docs/guide/papers.md:236
 msgid "Scans with your phone's camera"
 msgstr "Scanne avec l’appareil photo de votre téléphone"
 
 #. cell
-#: docs/guide/papers.md:224
+#: docs/guide/papers.md:236
 msgctxt "column: Paperless-ngx"
 msgid "partly¹⁴"
 msgstr "en partie¹⁴"
 
 #. cell
-#: docs/guide/papers.md:224
+#: docs/guide/papers.md:236
 msgctxt "column: Docspell"
 msgid "partly¹⁵"
 msgstr "en partie¹⁵"
 
 #. cell
-#: docs/guide/papers.md:225
+#: docs/guide/papers.md:237
 msgid "Searches the text of every document"
 msgstr "Cherche dans le texte de chaque document"
 
 #. cell
-#: docs/guide/papers.md:226
+#: docs/guide/papers.md:238
 msgid "Several people, each with their own access"
 msgstr "Plusieurs personnes, chacune avec son propre accès"
 
 #. cell
-#: docs/guide/papers.md:226
+#: docs/guide/papers.md:238
 msgctxt "column: Sioul"
 msgid "partly¹⁷"
 msgstr "en partie¹⁷"
 
 #. cell
-#: docs/guide/papers.md:226
+#: docs/guide/papers.md:238
 msgctxt "column: Adobe Scan"
 msgid "partly¹⁸"
 msgstr "en partie¹⁸"
 
 #. cell
-#: docs/guide/papers.md:226
+#: docs/guide/papers.md:238
 msgctxt "column: Evernote"
 msgid "partly¹⁹"
 msgstr "en partie¹⁹"
 
 #. cell
-#: docs/guide/papers.md:226
+#: docs/guide/papers.md:238
 msgctxt "column: Digiposte"
 msgid "partly²⁰"
 msgstr "en partie²⁰"
 
 #. cell
-#: docs/guide/papers.md:227
+#: docs/guide/papers.md:239
 msgid "For other people: papers for each of your people"
 msgstr "Pour d’autres personnes : des papiers pour chaque personne de vos proches"
 
 #. cell
-#: docs/guide/papers.md:227
+#: docs/guide/papers.md:239
 msgctxt "column: Digiposte"
 msgid "partly²²"
 msgstr "en partie²²"
 
 #. item
-#: docs/guide/papers.md:229
+#: docs/guide/papers.md:241
 msgid "On your own computer, by your system's Tesseract and Poppler."
 msgstr "Sur votre propre ordinateur, par Tesseract et Poppler, ceux de votre système."
 
 #. item
-#: docs/guide/papers.md:230
+#: docs/guide/papers.md:242
 msgid "\"Recherche dans le contenu\", in Premium."
 msgstr "« Recherche dans le contenu », dans l’offre Premium."
 
 #. item
-#: docs/guide/papers.md:231
+#: docs/guide/papers.md:243
 msgid "Suggests the sender, the kind of document, tags and a storage path, and reads the document's date; reading amounts or deadlines is not described."
 msgstr "Propose l’expéditeur, le type de document, des étiquettes et un chemin de rangement, et lit la date du document ; la lecture des montants ou des échéances n’est pas décrite."
 
 #. item
-#: docs/guide/papers.md:232
+#: docs/guide/papers.md:244
 msgid "Suggests correspondents and tags, and finds dates."
 msgstr "Propose des correspondants et des étiquettes, et trouve les dates."
 
 #. item
-#: docs/guide/papers.md:233
+#: docs/guide/papers.md:245
 msgid "A scheduled workflow can send an e-mail or a webhook a set time before or after a date field you fill."
 msgstr "Un traitement programmé peut envoyer un courriel ou un webhook un temps donné avant ou après un champ de date que vous remplissez."
 
 #. item
-#: docs/guide/papers.md:234
+#: docs/guide/papers.md:246
 msgid "Notifications for documents with due dates, by e-mail, Matrix or Gotify."
 msgstr "Des notifications pour les documents qui ont une échéance, par courriel, Matrix ou Gotify."
 
 #. item
-#: docs/guide/papers.md:235
+#: docs/guide/papers.md:247
 msgid "Dates and reminders you set yourself, from the Starter plan."
 msgstr "Des dates et des rappels que vous réglez vous-même, à partir de l’offre Starter."
 
 #. item
-#: docs/guide/papers.md:236
+#: docs/guide/papers.md:248
 msgid "Tags and folders, inside Docspell."
 msgstr "Des étiquettes et des dossiers, dans Docspell."
 
 #. item
-#: docs/guide/papers.md:237
+#: docs/guide/papers.md:249
 msgid "Suggested file names with dates."
 msgstr "Des noms de fichiers proposés avec des dates."
 
 #. item
-#: docs/guide/papers.md:238
+#: docs/guide/papers.md:250
 msgid "Folders that gather what a procedure asks (renewing an identity card, renting); no reminder is described."
 msgstr "Des dossiers qui rassemblent ce que demande une démarche (renouveler une carte d’identité, louer) ; aucun rappel n’est décrit."
 
 #. item
-#: docs/guide/papers.md:239
+#: docs/guide/papers.md:251
 msgid "After your antivirus checked it."
 msgstr "Après la vérification de votre antivirus."
 
 #. item
-#: docs/guide/papers.md:240
+#: docs/guide/papers.md:252
 msgid "Documents sent by connected employers and providers."
 msgstr "Les documents envoyés par des employeurs et des fournisseurs connectés."
 
 #. item
-#: docs/guide/papers.md:241
+#: docs/guide/papers.md:253
 msgid "Your phone's scanner app can save into the scans' folder, which Sioul reads."
 msgstr "L’appli de scan de votre téléphone peut enregistrer dans le dossier des scans, que Sioul lit."
 
 #. item
-#: docs/guide/papers.md:242
+#: docs/guide/papers.md:254
 msgid "\"Mobile devices are supported\", with scanning tools of your choice."
 msgstr "« Mobile devices are supported », avec les outils de scan de votre choix."
 
 #. item
-#: docs/guide/papers.md:243
+#: docs/guide/papers.md:255
 msgid "An Android app uploads files."
 msgstr "Une application Android envoie des fichiers."
 
 #. item
-#: docs/guide/papers.md:244
+#: docs/guide/papers.md:256
 msgid "Notes are searched by title, folder and tags."
 msgstr "Les notes se cherchent par titre, dossier et étiquettes."
 
 #. item
-#: docs/guide/papers.md:245
+#: docs/guide/papers.md:257
 msgid "**For** says whom each paper is for among your people; sharing is between your own devices only."
 msgstr "**Pour** dit pour qui est chaque papier parmi vos proches ; le partage se fait entre vos propres appareils seulement."
 
 #. item
-#: docs/guide/papers.md:246
+#: docs/guide/papers.md:258
 msgid "Sharing by link or e-mail."
 msgstr "Un partage par lien ou par courriel."
 
 #. item
-#: docs/guide/papers.md:247
+#: docs/guide/papers.md:259
 msgid "Tasks can be assigned to others."
 msgstr "Des tâches peuvent être confiées à d’autres."
 
 #. item
-#: docs/guide/papers.md:248
+#: docs/guide/papers.md:260
 msgid "Sharing with an expiry date and a code."
 msgstr "Un partage avec une date d’expiration et un code."
 
 #. item
-#: docs/guide/papers.md:249
+#: docs/guide/papers.md:261
 msgid "Persons kept by you, on your devices, linked to their papers and agendas, each closed to AI agents until opened. Elsewhere, Trustworthy keeps each family member's identity papers with reminders; Apple's and Google's family groups make each member an account, with their location."
 msgstr "Des personnes gardées par vous, sur vos appareils, liées à leurs papiers et à leurs agendas, chacune fermée aux agents d’IA tant qu’elle n’est pas ouverte. Ailleurs, Trustworthy garde les papiers d’identité de chaque membre de la famille, avec des rappels ; les groupes familiaux d’Apple et de Google font de chaque membre un compte, avec sa position."
 
 #. item
-#: docs/guide/papers.md:250
+#: docs/guide/papers.md:262
 msgid "\"Everything is stored in the same place for the whole family\", shared by links."
 msgstr "« Tout est stocké au même endroit pour toute la famille », partagé par des liens."
 
 #. paragraph
-#: docs/guide/papers.md:252
+#: docs/guide/papers.md:264
 msgid "**For technical readers**"
 msgstr "**Côté technique**"
 
 #. cell
-#: docs/guide/papers.md:256
+#: docs/guide/papers.md:268
 msgid "Where the text is read"
 msgstr "Où le texte est lu"
 
 #. cell
-#: docs/guide/papers.md:256
+#: docs/guide/papers.md:268
 msgctxt "column: Sioul"
 msgid "your computer"
 msgstr "votre ordinateur"
 
 #. cell
-#: docs/guide/papers.md:256
+#: docs/guide/papers.md:268
 msgctxt "column: Paperless-ngx"
 msgid "your server; Azure AI if you choose it"
 msgstr "votre serveur ; Azure AI si vous le choisissez"
 
 #. cell
-#: docs/guide/papers.md:256 docs/guide/papers.md:258
+#: docs/guide/papers.md:268 docs/guide/papers.md:270
 msgctxt "column: Docspell"
 msgid "your server"
 msgstr "votre serveur"
 
 #. cell
-#: docs/guide/papers.md:256
+#: docs/guide/papers.md:268
 msgctxt "column: Adobe Scan"
 msgid "not stated"
 msgstr "non précisé"
 
 #. cell
-#: docs/guide/papers.md:256
+#: docs/guide/papers.md:268
 msgctxt "column: Evernote"
 msgid "not stated"
 msgstr "non précisé"
 
 #. cell
-#: docs/guide/papers.md:256
+#: docs/guide/papers.md:268
 msgctxt "column: Digiposte"
 msgid "not stated"
 msgstr "non précisé"
 
 #. cell
-#: docs/guide/papers.md:257
+#: docs/guide/papers.md:269
 msgid "How letters are sorted"
 msgstr "Comment les lettres sont triées"
 
 #. cell
-#: docs/guide/papers.md:257
+#: docs/guide/papers.md:269
 msgctxt "column: Sioul"
 msgid "written rules, French and English"
 msgstr "des règles écrites, en français et en anglais"
 
 #. cell
-#: docs/guide/papers.md:257
+#: docs/guide/papers.md:269
 msgctxt "column: Paperless-ngx"
 msgid "matching rules and machine learning; a language model if you turn it on (OpenAI-compatible, or Ollama on your machine)"
 msgstr "des règles de correspondance et de l’apprentissage automatique ; un modèle de langage si vous l’activez (compatible OpenAI, ou Ollama sur votre machine)"
 
 #. cell
-#: docs/guide/papers.md:257
+#: docs/guide/papers.md:269
 msgctxt "column: Docspell"
 msgid "machine learning and language rules (German, English, French, Spanish)"
 msgstr "apprentissage automatique et règles de langue (allemand, anglais, français, espagnol)"
 
 #. cell
-#: docs/guide/papers.md:258
+#: docs/guide/papers.md:270
 msgid "Where documents are kept"
 msgstr "Où les documents sont gardés"
 
 #. cell
-#: docs/guide/papers.md:258
+#: docs/guide/papers.md:270
 msgctxt "column: Sioul"
 msgid "folders of your own, on your device"
 msgstr "des dossiers à vous, sur votre appareil"
 
 #. cell
-#: docs/guide/papers.md:258
+#: docs/guide/papers.md:270
 msgctxt "column: Paperless-ngx"
 msgid "your server, \"in clear text without encryption\""
 msgstr "votre serveur, « in clear text without encryption »"
 
 #. cell
-#: docs/guide/papers.md:258
+#: docs/guide/papers.md:270
 msgctxt "column: Adobe Scan"
 msgid "Adobe Document Cloud"
 msgstr "Adobe Document Cloud"
 
 #. cell
-#: docs/guide/papers.md:258
+#: docs/guide/papers.md:270
 msgctxt "column: Evernote"
 msgid "Google Cloud, in the United States"
 msgstr "Google Cloud, aux États-Unis"
 
 #. cell
-#: docs/guide/papers.md:258
+#: docs/guide/papers.md:270
 msgctxt "column: Digiposte"
 msgid "La Poste's servers, in France"
 msgstr "les serveurs de La Poste, en France"
 
 #. cell
-#: docs/guide/papers.md:259
+#: docs/guide/papers.md:271
 msgid "Encrypted end to end between your devices"
 msgstr "Chiffré de bout en bout entre vos appareils"
 
 #. cell
-#: docs/guide/papers.md:260
+#: docs/guide/papers.md:272
 msgid "Needs an account with the maker"
 msgstr "Demande un compte chez l’éditeur"
 
 #. cell
-#: docs/guide/papers.md:260
+#: docs/guide/papers.md:272
 msgctxt "column: Sioul"
 msgid "no"
 msgstr "non"
 
 #. cell
-#: docs/guide/papers.md:260
+#: docs/guide/papers.md:272
 msgctxt "column: Paperless-ngx"
 msgid "no"
 msgstr "non"
 
 #. cell
-#: docs/guide/papers.md:260
+#: docs/guide/papers.md:272
 msgctxt "column: Docspell"
 msgid "no"
 msgstr "non"
 
 #. cell
-#: docs/guide/papers.md:260
+#: docs/guide/papers.md:272
 msgctxt "column: Adobe Scan"
 msgid "yes, across devices"
 msgstr "oui, d’un appareil à l’autre"
 
 #. cell
-#: docs/guide/papers.md:260
+#: docs/guide/papers.md:272
 msgctxt "column: Evernote"
 msgid "yes"
 msgstr "oui"
 
 #. cell
-#: docs/guide/papers.md:260
+#: docs/guide/papers.md:272
 msgctxt "column: Digiposte"
 msgid "yes"
 msgstr "oui"
 
 #. cell
-#: docs/guide/papers.md:261
+#: docs/guide/papers.md:273
 msgid "Free software"
 msgstr "Logiciel libre"
 
 #. cell
-#: docs/guide/papers.md:261
+#: docs/guide/papers.md:273
 msgctxt "column: Sioul"
 msgid "✓ GPL-3.0+"
 msgstr "✓ GPL-3.0+"
 
 #. cell
-#: docs/guide/papers.md:261
+#: docs/guide/papers.md:273
 msgctxt "column: Paperless-ngx"
 msgid "✓ GPL-3.0"
 msgstr "✓ GPL-3.0"
 
 #. cell
-#: docs/guide/papers.md:261
+#: docs/guide/papers.md:273
 msgctxt "column: Docspell"
 msgid "✓ AGPL-3.0+"
 msgstr "✓ AGPL-3.0+"
 
 #. item
-#: docs/guide/papers.md:263
+#: docs/guide/papers.md:275
 msgid "Each file compressed and sealed apart (XChaCha20-Poly1305), its name hidden; once you switch the **Papers** part on."
 msgstr "Chaque fichier compressé et scellé à part (XChaCha20-Poly1305), son nom caché ; une fois la partie **Papiers** activée."
 
 #. item
-#: docs/guide/papers.md:264
+#: docs/guide/papers.md:276
 msgid "One server, reached with a browser: nothing travels between copies."
 msgstr "Un seul serveur, ouvert dans un navigateur : rien ne voyage entre des copies."
 
 #. item
-#: docs/guide/papers.md:265
+#: docs/guide/papers.md:277
 msgid "Encrypted at rest with keys Google manages; end-to-end encryption is not mentioned."
 msgstr "Chiffré au repos avec des clés que gère Google ; le chiffrement de bout en bout n’est pas mentionné."
 
 #. paragraph
-#: docs/guide/papers.md:267
+#: docs/guide/papers.md:279
 msgid "Others do more in places: all five search the text of every document, Adobe Scan, Evernote and Digiposte scan with the phone's own camera, and Paperless-ngx and Docspell serve several people with permissions and learn your own sorting by machine learning. What Sioul adds is the letter read for what it asks and by when, its delay turned into a date, and one reminder when a paper should be renewed, all read on your own computer."
 msgstr "D’autres en font plus par endroits : les cinq cherchent dans le texte de chaque document, Adobe Scan, Evernote et Digiposte scannent avec l’appareil photo du téléphone, et Paperless-ngx et Docspell servent plusieurs personnes avec des droits et apprennent votre propre rangement par apprentissage automatique. Ce que Sioul ajoute, c’est la lettre lue pour ce qu’elle demande et pour quand, son délai changé en date, et un seul rappel quand un papier doit être renouvelé, le tout lu sur votre propre ordinateur."
 
 #. title
-#: docs/guide/papers.md:269
+#: docs/guide/papers.md:281
 msgid "Sources"
 msgstr "Sources"
 
 #. paragraph
-#: docs/guide/papers.md:270
+#: docs/guide/papers.md:282
 msgid "All read on 8 October 2026."
 msgstr "Toutes lues le 8 octobre 2026."
 
 #. item
-#: docs/guide/papers.md:272
+#: docs/guide/papers.md:284
 msgid "**Paperless-ngx**, its documentation's own files in its repository (its documentation site could not be read): the index, usage, configuration and advanced usage, its README and its licence: <https://raw.githubusercontent.com/paperless-ngx/paperless-ngx/main/docs/index.md>, <https://raw.githubusercontent.com/paperless-ngx/paperless-ngx/main/docs/usage.md>, <https://raw.githubusercontent.com/paperless-ngx/paperless-ngx/main/docs/configuration.md>, <https://raw.githubusercontent.com/paperless-ngx/paperless-ngx/main/docs/advanced_usage.md>, <https://raw.githubusercontent.com/paperless-ngx/paperless-ngx/main/README.md>, <https://github.com/paperless-ngx/paperless-ngx>"
 msgstr "**Paperless-ngx**, les fichiers mêmes de sa documentation dans son dépôt (son site de documentation n’a pas pu être lu) : l’index, l’utilisation, la configuration et l’utilisation avancée, son README et sa licence : <https://raw.githubusercontent.com/paperless-ngx/paperless-ngx/main/docs/index.md>, <https://raw.githubusercontent.com/paperless-ngx/paperless-ngx/main/docs/usage.md>, <https://raw.githubusercontent.com/paperless-ngx/paperless-ngx/main/docs/configuration.md>, <https://raw.githubusercontent.com/paperless-ngx/paperless-ngx/main/docs/advanced_usage.md>, <https://raw.githubusercontent.com/paperless-ngx/paperless-ngx/main/README.md>, <https://github.com/paperless-ngx/paperless-ngx>"
 
 #. item
-#: docs/guide/papers.md:273
+#: docs/guide/papers.md:285
 msgid "**Docspell**, its features, its page on file processing and its README: <https://docspell.org/docs/features/>, <https://docspell.org/docs/joex/file-processing/>, <https://raw.githubusercontent.com/eikek/docspell/master/README.md>"
 msgstr "**Docspell**, ses fonctions, sa page sur le traitement des fichiers et son README : <https://docspell.org/docs/features/>, <https://docspell.org/docs/joex/file-processing/>, <https://raw.githubusercontent.com/eikek/docspell/master/README.md>"
 
 #. item
-#: docs/guide/papers.md:274
+#: docs/guide/papers.md:286
 msgid "**Adobe Scan**, Adobe's page on the scanner app and its own description in Apple's App Store (Adobe's help could not be read): <https://www.adobe.com/acrobat/mobile/scanner-app.html>, <https://apps.apple.com/us/app/adobe-scan-pdf-scanner-ocr/id1199564834>"
 msgstr "**Adobe Scan**, la page d’Adobe sur l’application de scan et sa propre description dans l’App Store d’Apple (l’aide d’Adobe n’a pas pu être lue) : <https://www.adobe.com/acrobat/mobile/scanner-app.html>, <https://apps.apple.com/us/app/adobe-scan-pdf-scanner-ocr/id1199564834>"
 
 #. item
-#: docs/guide/papers.md:275
+#: docs/guide/papers.md:287
 msgid "**Evernote**, its features, its plans and its security page: <https://evernote.com/features>, <https://evernote.com/en-us/compare-plans>, <https://evernote.com/security>"
 msgstr "**Evernote**, ses fonctions, ses offres et sa page sur la sécurité : <https://evernote.com/features>, <https://evernote.com/en-us/compare-plans>, <https://evernote.com/security>"
 
 #. item
-#: docs/guide/papers.md:276
+#: docs/guide/papers.md:288
 msgid "**Digiposte**, La Poste's page on it: <https://www.laposte.fr/digiposte/tous-mes-documents-partout-et-tout-le-temps>"
 msgstr "**Digiposte**, la page de La Poste qui le présente : <https://www.laposte.fr/digiposte/tous-mes-documents-partout-et-tout-le-temps>"
 
 #. heading
-#: docs/guide/papers.md:278
+#: docs/guide/papers.md:290
 msgid "For technical readers"
 msgstr "Côté technique"
 
 #. paragraph
-#: docs/guide/papers.md:280
+#: docs/guide/papers.md:292
 msgid "**Reading a scan.** A PDF that holds its text is read by Poppler's `pdftotext`; otherwise its pages are made images by `pdftoppm` and read by Tesseract, as photos and images are, with Tesseract's models of the languages ticked under **Languages read** (`fra+eng` for French and English), those of them that are installed, else English alone. These are your system's own programs, run as local processes on your computer; their pages are written in Sioul's cache while read, then emptied. Nothing leaves the computer. When they are missing, the scans wait, and the Letters page says how to install them."
 msgstr "**Lire un scan.** Un PDF qui contient son texte est lu par `pdftotext` de Poppler ; sinon, ses pages sont changées en images par `pdftoppm` et lues par Tesseract, comme les photos et les images, avec les modèles Tesseract des langues cochées sous **Langues lues** (`fra+eng` pour le français et l’anglais), ceux qui sont installés, sinon l’anglais seul. Ce sont les programmes de votre système, lancés comme processus locaux sur votre ordinateur ; leurs pages sont écrites dans le cache de Sioul le temps d’être lues, puis vidées. Rien ne quitte l’ordinateur. Quand ils manquent, les scans attendent, et la page Courrier dit comment les installer."
 
 #. paragraph
-#: docs/guide/papers.md:282
+#: docs/guide/papers.md:294
 msgid "**The inbox.** `inbox` in the letters' folder (`letters/inbox` in the notes folder until Sioul's lists move), or a folder you choose (`letters.inbox`); once the lists have moved and none is chosen, the old `letters/inbox` of the notes folder is read too while it is there; PDF, PNG, JPEG, TIFF and WebP. A file changed in the last 20 seconds waits for the next minute, and each file is read once (by its name, size and time)."
 msgstr "**Le dossier d’arrivée.** `inbox` dans le dossier des courriers (`letters/inbox` dans le dossier de notes tant que les listes de Sioul n’ont pas été déplacées), ou un dossier que vous choisissez (`letters.inbox`) ; une fois les listes déplacées et sans dossier choisi, l’ancien `letters/inbox` du dossier de notes est lu aussi tant qu’il existe ; PDF, PNG, JPEG, TIFF et WebP. Un fichier modifié dans les 20 dernières secondes attend la minute suivante, et chaque fichier n’est lu qu’une fois (d’après son nom, sa taille et son heure)."
 
 #. paragraph
-#: docs/guide/papers.md:284
+#: docs/guide/papers.md:296
 msgid "**Understanding it.** Written rules, no machine learning: the sender by the words of its letterhead; the kind by its phrases; the amount on the line that asks for it (\"à payer\", \"montant dû\", \"amount due\"), else the first amount after a word that names one; the deadline, a date within six words after words that ask by when (\"avant le\", \"au plus tard le\", \"date limite\", \"échéance\", \"no later than\", \"due by\"), never more than 30 days before the scan's day; a delay (\"dans un délai de deux mois à compter de la notification\", \"sous huitaine\", \"within 30 days\") counted from the day the scan came, or from the letter's own date."
 msgstr "**La comprendre.** Des règles écrites, pas d’apprentissage automatique : l’expéditeur d’après les mots de son en-tête ; le type d’après ses formules ; le montant sur la ligne qui le demande (« à payer », « montant dû », « amount due »), sinon le premier montant après un mot qui en nomme un ; l’échéance, une date à six mots au plus après des mots qui demandent pour quand (« avant le », « au plus tard le », « date limite », « échéance », « no later than », « due by »), jamais plus de 30 jours avant le jour du scan ; un délai (« dans un délai de deux mois à compter de la notification », « sous huitaine », « within 30 days ») compté à partir du jour où le scan est arrivé, ou de la date de la lettre elle-même."
 
 #. paragraph
-#: docs/guide/papers.md:286
+#: docs/guide/papers.md:298
 msgid "**Files.** Each written whole beside its place, then moved into it: `sioul-papers.toml` in `records/` of Sioul's data folder (`~/.local/share/sioul/records/` on Linux), each paper's `file` named from the papers' folder (`passport.pdf`); the letters' list, `records/letters/letters.toml`, each letter's text in `records/letters/<id>.txt`, the scans filed in `<state>/[<folders>/]<year>/` of the letters' folder, each letter's `file` named from it (`received/2026/…`); the list says `version = 2` and each letter's `state` (`received`, `sent`, `draft`), and keeps any field it does not know. An older Sioul reads the list and writes it back without the states: the next device that knows them reads each state from its scan's folder again. The papers' and letters' folders are `papers.folder` and `letters.folder` in `config.toml`, each device's own; unset, `Papers` and `Letters` in your system's documents folder, and on Android beside your notes folder when it is on the shared storage, else in Sioul's own storage. Before the move, everything was in the notes folder: `sioul-papers.toml` and `papers/` at its root, `letters/letters.toml`, `letters/<id>.txt`, `letters/<year>/`; a device not moved yet and one moved read each other's paths. Plain files, readable by other programs."
 msgstr "**Les fichiers.** Chacun écrit en entier à côté de sa place, puis déplacé à sa place : `sioul-papers.toml` dans `records/` du dossier de données de Sioul (`~/.local/share/sioul/records/` sous Linux), le `file` de chaque papier nommé depuis le dossier des papiers (`passport.pdf`) ; la liste des courriers, `records/letters/letters.toml`, le texte de chaque lettre dans `records/letters/<id>.txt`, les scans classés dans `<état>/[<dossiers>/]<année>/` du dossier des courriers, le `file` de chaque lettre nommé depuis lui (`received/2026/…`) ; la liste dit `version = 2` et l’état de chaque lettre, `state` (`received`, `sent`, `draft`), et garde tout champ qu’elle ne connaît pas. Un Sioul plus ancien lit la liste et la réécrit sans les états : le prochain appareil qui les connaît relit l’état de chaque lettre dans le dossier de son scan. Le dossier des papiers et celui des courriers sont `papers.folder` et `letters.folder` dans `config.toml`, propres à chaque appareil ; sans réglage, `Papers` et `Letters` dans le dossier de documents de votre système, et sur Android à côté de votre dossier de notes quand il est sur le stockage partagé, sinon dans le stockage propre à Sioul. Avant le déplacement, tout était dans le dossier de notes : `sioul-papers.toml` et `papers/` à sa racine, `letters/letters.toml`, `letters/<id>.txt`, `letters/<année>/` ; un appareil qui n’a pas encore fait le déplacement et un appareil qui l’a fait lisent les chemins l’un de l’autre. Des fichiers lisibles, que d’autres programmes lisent aussi."
 
 #. paragraph
-#: docs/guide/papers.md:288
+#: docs/guide/papers.md:300
 msgid "**Sealed between devices.** `sioul-papers.toml` travels sealed like every record, in **Projects and money** once Sioul's lists have moved (in **Papers** before). With **Papers** on in Sioul's sharing, each file of the papers' folder is compressed and sealed apart, in pieces of 1 MiB, each sealed with XChaCha20-Poly1305 with the file's name, its index and an end flag as associated data, so that pieces cannot be swapped, cut or added. Their names in the folder are HMAC-SHA-256 of the content's hash, under a sub-key derived by HKDF-SHA-256 from the sharing key: the folder sees neither the files' names nor their contents. Files over 64 MiB stay on the device that has them ([Sharing](sharing.md#what-it-protects-and-what-it-cannot-hide)). Once Sioul's lists have moved, the letters' list and texts travel in **Projects and money** and their scans in **Papers**; before, letters travel with the notes."
 msgstr "**Scellés entre vos appareils.** `sioul-papers.toml` voyage scellé comme tout enregistrement, dans **Projets et argent** une fois les listes de Sioul déplacées (dans **Papiers** avant). Avec **Papiers** activé dans le partage de Sioul, chaque fichier du dossier des papiers est compressé et scellé à part, en morceaux de 1 Mio, chacun scellé avec XChaCha20-Poly1305 avec le nom du fichier, son rang et une marque de fin comme données associées, pour qu’on ne puisse ni échanger, ni couper, ni ajouter de morceaux. Leurs noms dans le dossier sont un HMAC-SHA-256 de l’empreinte du contenu, sous une sous-clé tirée de la clé du partage par HKDF-SHA-256 : le dossier ne voit ni le nom des fichiers ni leur contenu. Les fichiers de plus de 64 Mio restent sur l’appareil qui les a ([Le partage](sharing.md#what-it-protects-and-what-it-cannot-hide)). Une fois les listes de Sioul déplacées, la liste des courriers et leurs textes voyagent dans **Projets et argent** et leurs scans dans **Papiers** ; avant, les lettres voyagent avec les notes."
 
 #. paragraph
-#: docs/guide/papers.md:290
+#: docs/guide/papers.md:302
 msgid "**The antivirus.** **Keep in papers** goes through your system's antivirus first: ClamAV on Linux and macOS (`clamdscan`, else `clamscan`), Windows' own on Windows, Microsoft Defender or the one installed ([Attachments and the antivirus](privacy-security.md#attachments-and-the-antivirus)). Without one, Sioul asks you first; Android has none Sioul can call, and there the file is kept unchecked. A program (`.exe`, `.js`, `.lnk`, `.desktop`…) is never kept as a paper, and mail set aside never has its attachments opened."
 msgstr "**L’antivirus.** **Garder dans les papiers** passe d’abord par l’antivirus de votre système : ClamAV sous Linux et macOS (`clamdscan`, sinon `clamscan`), celui de Windows sous Windows, Microsoft Defender ou celui qui est installé ([Les pièces jointes et l’antivirus](privacy-security.md#attachments-and-the-antivirus)). Sans antivirus, Sioul vous demande d’abord ; Android n’en a pas que Sioul puisse appeler, et là le fichier est gardé sans vérification. Un programme (`.exe`, `.js`, `.lnk`, `.desktop`…) n’est jamais gardé comme papier, et les courriels mis de côté n’ont jamais leurs pièces jointes ouvertes."
 
 #. paragraph
-#: docs/guide/papers.md:292
+#: docs/guide/papers.md:304
 msgid "**Whom a paper is for.** Each person a paper is for is a tie in Sioul's own `links.toml` (`sioul:paper/<id>` to `sioul:person/<id>`), and the paper's `holder` keeps their names, joined by \", \", which an older Sioul shows; a paper with neither is yours. A name written by an older Sioul is matched to a person by name, case and accents aside ([Your people](contacts.md#household))."
 msgstr "**Pour qui est un papier.** Chaque personne pour qui est un papier est un lien dans le `links.toml` de Sioul (`sioul:paper/<id>` vers `sioul:person/<id>`), et le `holder` du papier garde leurs noms, joints par des virgules, qu’un Sioul plus ancien montre ; un papier sans l’un ni l’autre est le vôtre. Un nom écrit par un Sioul plus ancien est rapproché d’une personne par son nom, sans tenir compte de la casse ni des accents ([Vos proches](contacts.md#household))."
 
 #. paragraph
-#: docs/guide/papers.md:294
+#: docs/guide/papers.md:306
 msgid "**An AI agent.** Its `letters` tool gives what was read of each letter, never its text. Its `read_note` tool reads the notes folder alone: text notes only (`.md`, `.txt`), masked; a PDF or a picture is named, never read; `sioul-papers.toml` is not a note. So a letter's text (`letters/<id>.txt`) and a paper's file name (`papers/…`) are within its reach only while they are in the notes folder. Its `papers` tool gives no file, and leaves out, and counts, the papers of a person not opened to agents and every health paper of anyone but you."
 msgstr "**Un agent d’IA.** Son outil `read_note` ne lit que le dossier de notes, et seulement les notes en texte (`.md`, `.txt`), masquées ; un PDF ou une image est nommé, jamais lu ; `sioul-papers.toml` n’est pas une note. Le texte d’une lettre (`letters/<id>.txt`) et le nom du fichier d’un papier (`papers/…`) ne sont donc à sa portée que tant qu’ils sont dans le dossier de notes. Son outil `letters` donne ce qui a été lu de chaque lettre, jamais son texte. Son outil `papers` ne donne aucun fichier, et laisse de côté, en les comptant, les papiers d’une personne qui ne lui est pas ouverte et tout papier de santé d’une autre personne que vous."
 
 #. paragraph
-#: docs/guide/papers.md:296
+#: docs/guide/papers.md:308
 msgid "**What is not built.** Searching inside every letter from the window (notes are searched by title, path and tags); reading scans on Android, which has no text-recognition programs; a check that a letter is genuine."
 msgstr "**Ce qui n’est pas fait.** Chercher dans toutes les lettres depuis la fenêtre (les notes se cherchent par titre, chemin et étiquettes) ; lire les scans sur Android, qui n’a pas de programmes de reconnaissance de texte ; vérifier qu’une lettre est authentique."

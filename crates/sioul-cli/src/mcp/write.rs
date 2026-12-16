@@ -258,17 +258,32 @@ fn preset_set_on(s: &Session, consent: &Consent, id: &str, on: bool) -> Result<A
     if call::preset_on(&s.config, id) == on {
         return Ok(Answer { text: format!("{address} is already {}.", if on { "on" } else { "off" }), data: json!({"id": address, "on": on, "changed": false}) });
     }
-    let mut set = call::preset_settings(&s.config, id);
-    // Turned on again: from now on every device, as the settings travel (`engine::turned_on`).
-    if on {
-        set.since = Some(jiff::Timestamp::now().as_second());
-    }
-    set.on = Some(on);
-    if set.ways.as_ref().is_some_and(Vec::is_empty) {
-        set.ways = None;
-    }
     let before = crate::files::read_to_string(&s.config_path).ok();
-    sioul_core::config::set_preset(&s.config_path, id, &set)?;
+    match declare::old_switch(id) {
+        // A preset whose switch is a setting of its own (public services' hours, do-not-disturb's
+        // reasons): that setting, its one truth, as the Rules page writes it.
+        Some(key) => {
+            sioul_core::config::set_value(&s.config_path, key, &sioul_core::config::SettingValue::Bool(on))?;
+            // An "off" of the preset's own, which would keep it off whatever the switch says.
+            let mut set = call::preset_settings(&s.config, id);
+            if on && set.on == Some(false) {
+                set.on = None;
+                sioul_core::config::set_preset(&s.config_path, id, &set)?;
+            }
+        }
+        None => {
+            let mut set = call::preset_settings(&s.config, id);
+            // Turned on again: from now on every device, as the settings travel (`engine::turned_on`).
+            if on {
+                set.since = Some(jiff::Timestamp::now().as_second());
+            }
+            set.on = Some(on);
+            if set.ways.as_ref().is_some_and(Vec::is_empty) {
+                set.ways = None;
+            }
+            sioul_core::config::set_preset(&s.config_path, id, &set)?;
+        }
+    }
     sioul_core::changes::said(sioul_core::changes::Kind::Rules);
     let sentence = s.tr.own(&format!("rule-preset-{id}")).unwrap_or_else(|| address.clone());
     let line = s.say(if on { "agent-preset-on" } else { "agent-preset-off" }, &[("sentence", sentence)]);
@@ -323,6 +338,11 @@ pub(super) const AGENT_EDITABLE: &[(&str, Takes, &str)] = &[
     // A turn of a task that comes back skipped (phase 13): the person's own tasks, with Undo.
     ("presets.turn-skipped-skips-waiters.on", Takes::Bool, "Whether what waited for a turn that was skipped skips its own turn too, by itself (one of Sioul's rules, on the Rules page)."),
     ("presets.turn-skipped-frees-first.on", Takes::Bool, "Whether what a skipped turn waited for becomes optional that day, still offered and never planned, when nothing else waits for it (one of Sioul's rules, on the Rules page)."),
+    // An invoice issued at another service, brought by an extension (phase 14): its ties and its client's billing details, with Undo.
+    ("presets.external-invoice-client.on", Takes::Bool, "Whether an invoice from another service is tied by itself to the client its customer's details prove (one of Sioul's rules, on the Rules page)."),
+    ("presets.external-invoice-project.on", Takes::Bool, "Whether an invoice from another service is tied by itself to its client's one open project (one of Sioul's rules, on the Rules page)."),
+    ("presets.external-invoice-event.on", Takes::Bool, "Whether an invoice from another service is tied by itself to its client's one appointment on the days it bills (one of Sioul's rules, on the Rules page)."),
+    ("presets.external-invoice-billing.on", Takes::Bool, "Whether a client's empty address and identifiers are filled by themselves from what another service says of that customer (one of Sioul's rules, on the Rules page)."),
     ("weather.air_quality", Takes::Bool, "Whether the weather shows the air quality; on, the air's forecast is asked of Open-Meteo, which already has the weather's place for the weather."),
 ];
 

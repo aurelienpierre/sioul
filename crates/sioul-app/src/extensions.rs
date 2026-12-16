@@ -43,15 +43,22 @@
 //!   item by a mark, or adopted by its link, the service's state followed only
 //!   when it changes, never deleted), under the same freshest-fetch rule.
 //!   Remove leaves every task where it is.
+//! - **The invoices** an extension brings (a service's customer invoices) are
+//!   kept as external invoices in Budgets ▸ Invoices (`take_in_invoices`,
+//!   `sioul_core::invoice::external`), each file fetched by Sioul's host
+//!   itself under the manifest's hosts (`sioul_sync::extensions::files`), a
+//!   file not fetched asked again at the next refresh (`Installed::wanted`);
+//!   a reply with more to hand runs again a minute later, twenty times in a
+//!   row at most (`Installed::more`).
 
 use crate::backend::{QtThread, load_config, say, tr};
 use cxx_qt_lib::QString;
 use serde_json::{Value, json};
-use sioul_core::extensions::manifest::{CredField, FieldWords, Manifest, Offer};
+use sioul_core::extensions::manifest::{CredField, FieldWords, Grants, Manifest, Offer};
 use sioul_core::extensions::tasks as listed_tasks;
 use sioul_core::extensions::{cards, door, origin};
-use sioul_core::extensions::reply::{self, AgendaReply, ContactSet, ProblemKind, RefreshReply, SignInReply};
-use sioul_core::extensions::state::{self, Brought, BroughtSet, BroughtTasks, Installed, State};
+use sioul_core::extensions::reply::{self, AgendaReply, ContactSet, InvoiceItem, InvoiceSet, ProblemKind, RefreshReply, SignInReply};
+use sioul_core::extensions::state::{self, Brought, BroughtInvoices, BroughtSet, BroughtTasks, Installed, State};
 use sioul_sync::extensions::{self as store, Call, Real, SignInPage, engine::Outcome};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Mutex;
@@ -60,6 +67,10 @@ use std::sync::Mutex;
 const EVERY: i64 = 3 * 3600;
 /// The manifest read once a day while an extension is enabled.
 const DAILY: i64 = 24 * 3600;
+/// A reply with more to hand (`reply::RefreshReply::more`) runs again a minute later.
+const MORE_WAIT: i64 = 60;
+/// The most invoices' files one refresh fetches: the others are asked for again at the next.
+const MOST_FILES: usize = 100;
 
 /// The manifest last read here, and where from; or why it was not.
 struct Listed {
@@ -462,6 +473,147 @@ fn merged_sets(before: &[BroughtSet], now: Vec<BroughtSet>) -> Vec<BroughtSet> {
     }
     out.truncate(state::MOST_KEPT);
     out
+}
+
+// ---------------------------------------------------------------- the invoices
+
+/// The invoices' door an extension's set goes through: its files fetched by
+/// Sioul's host, the set kept as external invoices in the invoices' folder.
+/// A trait so that the runs' rules are tested without the network.
+pub(crate) trait InvoicesDoor {
+    /// Whether the file of `item` is still to fetch (`external::wants_file`).
+    fn wants(&self, extension: &str, item: &InvoiceItem) -> bool;
+    /// The file at `url`, fetched under the manifest's `hosts` (`store::files::fetch`).
+    fn fetch(&self, url: &str, hosts: &BTreeSet<String>) -> Result<Vec<u8>, store::files::Refusal>;
+    /// The set taken in (`external::take_in`).
+    fn take_invoices(&self, extension: &str, set: &InvoiceSet, files: &BTreeMap<String, Vec<u8>>) -> Result<sioul_core::invoice::external::Taken, String>;
+    /// Whether the invoice of the service's id `item` is kept here without its file.
+    fn still_wanted(&self, extension: &str, item: &str) -> bool;
+    /// How many external invoices of the extension are kept.
+    fn kept(&self, extension: &str) -> usize;
+}
+
+impl InvoicesDoor for Door {
+    fn wants(&self, extension: &str, item: &InvoiceItem) -> bool {
+        sioul_core::invoice::external::wants_file(&sioul_core::invoice::folder(), extension, item)
+    }
+
+    fn fetch(&self, url: &str, hosts: &BTreeSet<String>) -> Result<Vec<u8>, store::files::Refusal> {
+        store::files::fetch(url, hosts)
+    }
+
+    fn take_invoices(&self, extension: &str, set: &InvoiceSet, files: &BTreeMap<String, Vec<u8>>) -> Result<sioul_core::invoice::external::Taken, String> {
+        let taken = sioul_core::invoice::external::take_in(&sioul_core::invoice::folder(), extension, set, files);
+        if taken.as_ref().is_ok_and(|t| t.written + t.removed + t.marked_gone > 0) {
+            sioul_core::changes::said(sioul_core::changes::Kind::Issued);
+        }
+        taken
+    }
+
+    fn still_wanted(&self, extension: &str, item: &str) -> bool {
+        use sioul_core::invoice::external;
+        external::find(&sioul_core::invoice::folder(), extension, &external::key(extension, item)).is_some_and(|r| !r.draft && r.file_sha256.is_empty())
+    }
+
+    fn kept(&self, extension: &str) -> usize {
+        sioul_core::invoice::external::of_extension(&sioul_core::invoice::folder(), extension).len()
+    }
+}
+
+/// What taking a refresh's invoices in came to: the set as last seen here,
+/// the ids whose files are still wanted, and the log's lines (fixed words,
+/// counts and the refusals' words, never an address nor a number).
+pub(crate) struct InvoicesTaken {
+    pub brought: Option<BroughtInvoices>,
+    pub wanted: Vec<String>,
+    pub log: Vec<String>,
+}
+
+/// A refresh's invoices taken in through `door` when `write` (this device's
+/// fetch is the freshest): first the files still to fetch, each by Sioul's
+/// host under the accepted `grants`' hosts while they give GET, `MOST_FILES`
+/// at most; then the set kept as external
+/// invoices. The files still wanted: those of this reply not kept, and those
+/// wanted before that this reply did not hand and are still without their
+/// file (`reply::MOST_WANTED` at most). Without invoices in the reply, what
+/// was wanted stays wanted.
+pub(crate) fn take_in_invoices(door: &dyn InvoicesDoor, extension: &str, grants: &Grants, reply: &RefreshReply, write: bool, fetched: i64, wanted_before: &[String]) -> InvoicesTaken {
+    let Some(set) = &reply.invoices else { return InvoicesTaken { brought: None, wanted: wanted_before.to_vec(), log: Vec::new() } };
+    let mut log = Vec::new();
+    let mut brought = BroughtInvoices { id: set.id.clone(), name: set.name.clone(), kept: door.kept(extension), ..BroughtInvoices::default() };
+    if !write {
+        log.push(format!("invoices {}: {} handed, not written: another device's fetch is fresher", set.id, set.items.len()));
+        return InvoicesTaken { brought: Some(brought), wanted: wanted_before.to_vec(), log };
+    }
+    let mut files: BTreeMap<String, Vec<u8>> = BTreeMap::new();
+    let mut refused: BTreeMap<String, usize> = BTreeMap::new();
+    let mut asked = 0;
+    for item in set.items.iter().filter(|i| door.wants(extension, i)) {
+        let Some(file) = &item.file else { continue };
+        if asked >= MOST_FILES {
+            break;
+        }
+        asked += 1;
+        // The host's fetch is a GET without the sign-in's token; still never
+        // given to an offer whose accepted methods leave GET out.
+        if !grants.methods.contains("GET") {
+            *refused.entry("the methods accepted leave GET out".to_string()).or_default() += 1;
+            continue;
+        }
+        match door.fetch(&file.url, &grants.hosts) {
+            Ok(bytes) => {
+                files.insert(item.id.clone(), bytes);
+            }
+            Err(refusal) => *refused.entry(refusal.to_string()).or_default() += 1,
+        }
+    }
+    let mut wanted: Vec<String> = Vec::new();
+    match door.take_invoices(extension, set, &files) {
+        Ok(taken) => {
+            brought.read = fetched;
+            brought.kept = door.kept(extension);
+            log.push(format!(
+                "invoices {}: {} handed; {} written, {} unchanged, {} drafts removed, {} marked no longer at the service, {} files kept, {} files fetched, {} still wanted",
+                set.id,
+                set.items.len(),
+                taken.written,
+                taken.unchanged,
+                taken.removed,
+                taken.marked_gone,
+                taken.files,
+                files.len(),
+                taken.wanted.len()
+            ));
+            if taken.newer > 0 {
+                log.push(format!("invoices {}: {} written by a newer Sioul, left as they are", set.id, taken.newer));
+            }
+            wanted = taken.wanted;
+        }
+        Err(problem) => {
+            brought.problem = Some("written".into());
+            log.push(format!("invoices {}: nothing written: {}", set.id, problem.chars().filter(|c| !c.is_control()).take(200).collect::<String>()));
+            wanted.extend(set.items.iter().filter(|i| !i.draft && i.file.is_some()).map(|i| i.id.clone()));
+        }
+    }
+    for (why, count) in refused {
+        log.push(format!("invoices {}: {count} files not fetched: {why}", set.id));
+    }
+    let handed: BTreeSet<&str> = set.items.iter().map(|i| i.id.as_str()).collect();
+    for id in wanted_before {
+        if !handed.contains(id.as_str()) && !wanted.contains(id) && door.still_wanted(extension, id) {
+            wanted.push(id.clone());
+        }
+    }
+    wanted.truncate(reply::MOST_WANTED);
+    InvoicesTaken { brought: Some(brought), wanted, log }
+}
+
+/// How many refreshes in a row an extension's replies asked for, once this
+/// one is taken in: one more when the reply has more to hand, until
+/// `reply::MOST_MORE`, where the run ends and the next waits three hours;
+/// none when it has not.
+fn more_after(before: u32, more: bool) -> u32 {
+    if !more || before >= reply::MOST_MORE { 0 } else { before + 1 }
 }
 
 // ---------------------------------------------------------------- the tasks' door
@@ -918,7 +1070,7 @@ fn when(at: i64) -> String {
 /// What an offer brings, said: a sentence for each kind its list names, in the interface's order.
 fn brings_line(offer: &Offer) -> String {
     let mut said = Vec::new();
-    for (kind, id) in [("agenda", "extension-brings-agenda"), ("contacts", "extension-brings-contacts"), ("tasks", "extension-brings-tasks")] {
+    for (kind, id) in [("agenda", "extension-brings-agenda"), ("contacts", "extension-brings-contacts"), ("tasks", "extension-brings-tasks"), ("invoices", "extension-brings-invoices")] {
         if offer.brings.iter().any(|b| b == kind) {
             said.push(say(id, &[]));
         }
@@ -926,11 +1078,19 @@ fn brings_line(offer: &Offer) -> String {
     said.join(" ")
 }
 
+/// The sites an offer talks to, said; and, when its requests only read
+/// (`Offer::only_reads`), that it only reads, whatever its sign-in allows:
+/// said where the person accepts it, before anything is enabled.
+fn sites_line(offer: &Offer) -> String {
+    let hosts: Vec<&str> = offer.hosts.iter().map(String::as_str).collect();
+    let sites = say("extension-sites", &[("count", hosts.len().to_string()), ("sites", hosts.join(", "))]);
+    if offer.only_reads() { format!("{sites} {}", say("extension-only-reads", &[])) } else { sites }
+}
+
 /// An offer, and this device's record of it, for ExtensionsTab.qml.
 fn offer_json(offer: &Offer, installed: Option<&Installed>, running: bool, calendars: &Calendars, books: &Books, lists: &Lists) -> Value {
     let fr = french();
     let name = offer.name.said(fr).to_string();
-    let hosts: Vec<&str> = offer.hosts.iter().map(String::as_str).collect();
     let mut line = String::new();
     let mut agendas = Vec::new();
     let mut sets = Vec::new();
@@ -962,7 +1122,7 @@ fn offer_json(offer: &Offer, installed: Option<&Installed>, running: bool, calen
         "update": update.as_ref().filter(|(_, waits)| !waits).map(|(o, _)| o.version.clone()).unwrap_or_default(),
         "updateLabel": update.as_ref().filter(|(_, waits)| !waits).map(|(o, _)| say("extension-update", &[("version", o.version.clone())])).unwrap_or_default(),
         "brings": brings_line(offer),
-        "sites": say("extension-sites", &[("count", hosts.len().to_string()), ("sites", hosts.join(", "))]),
+        "sites": sites_line(offer),
         "signIn": if !offer.credentials.is_empty() { say("extension-keeps-credentials", &[]) } else if offer.sign_in.is_some() { say("extension-keeps-sign-in", &[]) } else { say("extension-keeps-no-sign-in", &[]) },
         "needsSignIn": needs_sign_in,
         "usable": offer.usable(),
@@ -978,6 +1138,9 @@ fn offer_json(offer: &Offer, installed: Option<&Installed>, running: bool, calen
         "agendas": agendas,
         "sets": sets,
         "taskSets": task_sets,
+        // Its invoices: kept in Budgets ▸ Invoices, with how it went (no place to choose).
+        "invoicesLine": installed.and_then(|i| i.invoices.as_ref()).map(invoices_line).unwrap_or_default(),
+        "invoicesWarn": installed.and_then(|i| i.invoices.as_ref()).is_some_and(|b| b.problem.is_some()),
         // Remove asks of its lessons only when it brings agendas.
         "bringsAgenda": offer.brings.iter().any(|b| b == "agenda"),
     })
@@ -997,7 +1160,10 @@ fn waiting_line(installed: &Installed) -> Option<String> {
     let new_sign_in = w.sign_in.is_some() && had.sign_in != w.sign_in;
     let new_credentials = !w.credentials.iter().all(|c| had.credentials.contains(c));
     let sign_in = new_sign_in || new_credentials;
-    Some(say("extension-update-asks", &[("version", w.version.clone()), ("sites", if added.is_empty() { "none".to_string() } else { added.join(", ") }), ("signin", if sign_in { "yes" } else { "no" }.to_string())]))
+    let asks = say("extension-update-asks", &[("version", w.version.clone()), ("sites", if added.is_empty() { "none".to_string() } else { added.join(", ") }), ("signin", if sign_in { "yes" } else { "no" }.to_string())]);
+    // A method not accepted (POST where the version in use only reads): said in its own sentence.
+    let writes = !w.methods_given().is_subset(&had.methods_given());
+    Some(if writes { format!("{asks} {}", say("extension-update-writes", &[])) } else { asks })
 }
 
 /// The versions of an offer, in one sentence: the one that runs on this
@@ -1368,6 +1534,16 @@ fn tasks_json(extension: &str, set: &BroughtTasks, lists: &Lists) -> Value {
     json!({ "id": set.id, "name": set.name, "line": line, "warn": warn, "place": place })
 }
 
+/// The line of an extension's invoices on its card: where they are kept, how
+/// many, when read; or that they could not be written.
+fn invoices_line(set: &BroughtInvoices) -> String {
+    match (set.problem.as_deref(), set.read) {
+        (Some(_), _) => say("extension-invoices-not-written", &[("name", set.name.clone())]),
+        (None, 0) => say("extension-invoices-next", &[("name", set.name.clone())]),
+        (None, read) => say("extension-invoices-read", &[("name", set.name.clone()), ("count", set.kept.to_string()), ("when", when(read))]),
+    }
+}
+
 /// The page's view set on the window's thread.
 fn show(qt: &QtThread) {
     let view = page_json();
@@ -1519,13 +1695,16 @@ fn version_order(a: &str, b: &str) -> std::cmp::Ordering {
 }
 
 /// What the offer accepted here may still be given under `listed`: its hosts
-/// that `listed` names too, its sign-in only while `listed` has one.
+/// that `listed` names too, the methods both give, its sign-in only while
+/// `listed` has one.
 fn narrowed(accepted: &Offer, listed: &Offer) -> Offer {
     let hosts: Vec<String> = accepted.hosts.iter().filter(|h| listed.hosts.iter().any(|l| l.eq_ignore_ascii_case(h))).cloned().collect();
     let sign_in = if listed.sign_in.is_some() { accepted.sign_in.clone() } else { None };
     // Only the credential fields the list still names: no field is asked for that the list dropped.
     let credentials: Vec<CredField> = accepted.credentials.iter().filter(|c| listed.credentials.contains(c)).copied().collect();
-    Offer { hosts, sign_in, credentials, ..accepted.clone() }
+    // Only the methods both give: a list that now says GET alone takes POST away at once.
+    let methods = accepted.methods_under(listed);
+    Offer { hosts, methods, sign_in, credentials, ..accepted.clone() }
 }
 
 /// The changes `manifest` brings to `state` (M1): an installed extension it
@@ -2447,13 +2626,15 @@ fn refresh_since(qt: Option<&QtThread>, id: &str, seen: Option<i64>) {
     // sets the shared settings give a place, so that it may ask its service only those.
     let memo = state::memo(id);
     let brought = crate::backend::config_read().map(|c| brought_sets(&c.extensions, id)).unwrap_or_default();
-    let (outcome, _) = store::run(&installed.offer, Call::Refresh { memo: memo.as_deref(), brought: &brought }, french(), Real::new(id, None).removable());
+    let (outcome, _) = store::run(&installed.offer, Call::Refresh { memo: memo.as_deref(), brought: &brought, wanted_files: &installed.wanted }, french(), Real::new(id, None).removable());
     keep_log(id, "refresh", &outcome);
     // The data's age: when its last answer came, not when the run began (R2 b).
     let fetched = outcome.answered.unwrap_or_else(now);
     let mut brought: Option<Vec<Brought>> = None;
     let mut brought_sets: Option<Vec<BroughtSet>> = None;
     let mut brought_tasks: Option<Vec<BroughtTasks>> = None;
+    let mut brought_invoices: Option<InvoicesTaken> = None;
+    let mut more = false;
     let mut wrote = false;
     // Whether the reply brought anything (an agenda, a set of contacts): a sign-in problem
     // then ends nothing (one half of an extension still works, its card asking for a sign-in).
@@ -2484,7 +2665,7 @@ fn refresh_since(qt: Option<&QtThread>, id: &str, seen: Option<i64>) {
                     Some("settings".into())
                 }
                 Some(((calendars, books), lists)) => {
-                    brought_any = !reply.agendas.is_empty() || !reply.contacts.is_empty() || !reply.tasks.is_empty();
+                    brought_any = !reply.agendas.is_empty() || !reply.contacts.is_empty() || !reply.tasks.is_empty() || reply.invoices.is_some();
                     let write = brought_any && may_write(id, fetched);
                     // The sets first: an appointment is tied to its client's card as the books stand
                     // once they are written (a card made now, bound, merged since: `door::lessons`).
@@ -2493,9 +2674,14 @@ fn refresh_since(qt: Option<&QtThread>, id: &str, seen: Option<i64>) {
                     lines.extend(set_lines);
                     let (task_sets, task_lines) = take_in_tasks(&door(), id, &reply, write, &lists, fetched);
                     lines.extend(task_lines);
+                    // The invoices after the sets: a customer's card is written before its invoices are read.
+                    let invoices = take_in_invoices(&door(), id, &installed.offer.grants(), &reply, write, fetched, &installed.wanted);
+                    lines.extend(invoices.log.iter().cloned());
+                    more = reply.more;
                     let at = stamp();
                     let _ = state::append_log(&state::log_path(id), &lines.iter().map(|line| format!("{at} sioul: {line}")).collect::<Vec<_>>());
-                    wrote = taken.iter().any(|b| b.read == fetched) || sets.iter().any(|s| s.read == fetched) || task_sets.iter().any(|s| s.read == fetched);
+                    wrote = taken.iter().any(|b| b.read == fetched) || sets.iter().any(|s| s.read == fetched) || task_sets.iter().any(|s| s.read == fetched) || invoices.brought.as_ref().is_some_and(|b| b.read == fetched);
+                    brought_invoices = Some(invoices);
                     if wrote {
                         note_written(id, fetched);
                     }
@@ -2530,6 +2716,15 @@ fn refresh_since(qt: Option<&QtThread>, id: &str, seen: Option<i64>) {
             if let Some(sets) = &brought_tasks {
                 i.tasks = merged_tasks(&i.tasks, sets.clone());
             }
+            if let Some(invoices) = &brought_invoices {
+                if let Some(now) = &invoices.brought {
+                    let read = if now.read == 0 { i.invoices.as_ref().map_or(0, |b| b.read) } else { now.read };
+                    i.invoices = Some(BroughtInvoices { read, ..now.clone() });
+                }
+                i.wanted = invoices.wanted.clone();
+            }
+            // A reply read (with or without a problem) says whether more is to hand; a stop says nothing more.
+            i.more = if brought_invoices.is_some() || brought_tasks.is_some() { more_after(i.more, more) } else { 0 };
             if signed_out {
                 i.signed_in = false;
             }
@@ -2782,7 +2977,8 @@ fn due(state: &State, now: i64, started: &BTreeSet<String>, attempted: &BTreeMap
         .filter(|i| i.enabled && may_run(i) && !running.contains(&i.offer.id))
         .filter(|i| {
             let last = i.last_run.max(attempted.get(&i.offer.id).copied().unwrap_or(0));
-            !started.contains(&i.offer.id) || now - last >= EVERY
+            // More to hand: again a minute after its last run (`Installed::more`).
+            !started.contains(&i.offer.id) || now - last >= EVERY || (i.more > 0 && now - last >= MORE_WAIT)
         })
         .map(|i| i.offer.id.clone())
         .collect()
@@ -3414,6 +3610,123 @@ mod tests {
         }
     }
 
+    /// An invoices' door in memory: the files the host would fetch, by address; what it kept.
+    #[derive(Default)]
+    struct MemoryInvoices {
+        files: BTreeMap<String, Result<Vec<u8>, store::files::Refusal>>,
+        /// The items whose files are kept, by the service's id.
+        kept_files: RefCell<BTreeSet<String>>,
+        asked: RefCell<Vec<String>>,
+        refuse: bool,
+    }
+
+    impl InvoicesDoor for MemoryInvoices {
+        fn wants(&self, _: &str, item: &InvoiceItem) -> bool {
+            !item.draft && item.file.is_some() && !self.kept_files.borrow().contains(&item.id)
+        }
+        fn fetch(&self, url: &str, _: &BTreeSet<String>) -> Result<Vec<u8>, store::files::Refusal> {
+            self.asked.borrow_mut().push(url.to_string());
+            self.files.get(url).cloned().unwrap_or(Err(store::files::Refusal::Status(404)))
+        }
+        fn take_invoices(&self, _: &str, set: &InvoiceSet, files: &BTreeMap<String, Vec<u8>>) -> Result<sioul_core::invoice::external::Taken, String> {
+            if self.refuse {
+                return Err("the folder refused".into());
+            }
+            self.kept_files.borrow_mut().extend(files.keys().cloned());
+            let wanted = set.items.iter().filter(|i| !i.draft && i.file.is_some() && !self.kept_files.borrow().contains(&i.id)).map(|i| i.id.clone()).collect();
+            Ok(sioul_core::invoice::external::Taken { written: set.items.len(), files: files.len(), wanted, ..Default::default() })
+        }
+        fn still_wanted(&self, _: &str, item: &str) -> bool {
+            !self.kept_files.borrow().contains(item)
+        }
+        fn kept(&self, _: &str) -> usize {
+            3
+        }
+    }
+
+    fn with_invoices(items: serde_json::Value) -> RefreshReply {
+        refresh_reply(&json!({ "invoices": { "id": "invoices", "name": "Invoices", "items": items } }).to_string()).unwrap()
+    }
+
+    /// A refresh's invoices: each file still wanted fetched by the host, the
+    /// set kept; a file not fetched wanted again, one wanted before kept wanted
+    /// while it is still without its file; a device whose fetch is older
+    /// writes nothing and fetches nothing.
+    #[test]
+    fn a_refresh_s_invoices_are_kept_with_their_files() {
+        let reply = with_invoices(json!([
+            { "id": "1", "number": "F-1", "file": { "url": "https://app.example.org/1.pdf" } },
+            { "id": "2", "number": "F-2", "file": { "url": "https://app.example.org/2.pdf" } },
+            { "id": "d", "draft": true }
+        ]));
+        let door = MemoryInvoices { files: [("https://app.example.org/1.pdf".to_string(), Ok(b"%PDF-1.7".to_vec()))].into(), ..Default::default() };
+        let hosts = Grants { hosts: ["app.example.org".to_string()].into(), methods: sioul_core::extensions::manifest::every_method(), ..Grants::default() };
+        let taken = take_in_invoices(&door, "ledger", &hosts, &reply, true, 1_795_000_000, &["0".to_string(), "9".to_string()]);
+        let brought = taken.brought.unwrap();
+        assert_eq!((brought.read, brought.kept, brought.problem), (1_795_000_000, 3, None));
+        assert_eq!(door.asked.borrow().len(), 2, "the draft's file is never asked");
+        assert_eq!(taken.wanted, vec!["2".to_string(), "0".to_string(), "9".to_string()], "the one refused, then those wanted before still without their file");
+        assert!(taken.log.iter().any(|l| l.contains("1 files not fetched: the service answered 404")), "{:?}", taken.log);
+        assert!(taken.log.iter().all(|l| !l.contains("app.example.org")), "no address in the log");
+        // Kept since: no longer wanted, never asked again.
+        door.kept_files.borrow_mut().insert("0".into());
+        door.asked.borrow_mut().clear();
+        let again = take_in_invoices(&door, "ledger", &hosts, &reply, true, 1_795_000_100, &taken.wanted);
+        assert_eq!(again.wanted, vec!["2".to_string(), "9".to_string()]);
+        assert_eq!(door.asked.borrow().as_slice(), ["https://app.example.org/2.pdf"], "only the one still wanted");
+        // Another device's fetch is fresher: nothing fetched nor written, the wanted kept.
+        door.asked.borrow_mut().clear();
+        let later = take_in_invoices(&door, "ledger", &hosts, &reply, false, 1_795_000_200, &again.wanted);
+        assert!(door.asked.borrow().is_empty());
+        assert_eq!((later.brought.unwrap().read, later.wanted), (0, again.wanted.clone()));
+        // No invoices in the reply: what was wanted stays wanted.
+        let none = take_in_invoices(&door, "ledger", &hosts, &RefreshReply::default(), true, 1_795_000_300, &again.wanted);
+        assert_eq!((none.brought, none.wanted), (None, again.wanted.clone()));
+        // The folder refused: said, every file of the reply wanted again.
+        let refusing = MemoryInvoices { refuse: true, ..Default::default() };
+        let refused = take_in_invoices(&refusing, "ledger", &hosts, &reply, true, 1_795_000_400, &[]);
+        assert_eq!(refused.brought.unwrap().problem.as_deref(), Some("written"));
+        assert_eq!(refused.wanted, vec!["1".to_string(), "2".to_string()]);
+        // Accepted methods without GET (the review of 15 December 2026, B1): the host fetches nothing, each file wanted again.
+        let posting = MemoryInvoices::default();
+        let no_get = Grants { methods: ["POST".to_string()].into(), ..hosts.clone() };
+        let held = take_in_invoices(&posting, "ledger", &no_get, &reply, true, 1_795_000_500, &[]);
+        assert!(posting.asked.borrow().is_empty(), "nothing fetched");
+        assert_eq!(held.wanted, vec!["1".to_string(), "2".to_string()]);
+        assert!(held.log.iter().any(|l| l.contains("2 files not fetched: the methods accepted leave GET out")), "{:?}", held.log);
+        let reading = Grants { methods: ["GET".to_string()].into(), ..hosts.clone() };
+        let fetched = MemoryInvoices { files: [("https://app.example.org/1.pdf".to_string(), Ok(b"%PDF-1.7".to_vec()))].into(), ..Default::default() };
+        take_in_invoices(&fetched, "ledger", &reading, &reply, true, 1_795_000_600, &[]);
+        assert_eq!(fetched.asked.borrow().len(), 2, "reading alone: the files are fetched");
+    }
+
+    /// More to hand: again a minute after the last run, twenty times in a row at most.
+    #[test]
+    fn more_to_hand_runs_again_a_minute_later_twenty_times_at_most() {
+        assert_eq!(more_after(0, true), 1);
+        assert_eq!(more_after(19, true), 20);
+        assert_eq!(more_after(reply::MOST_MORE, true), 0, "the run ends: the next waits three hours");
+        assert_eq!(more_after(7, false), 0);
+        let offer = sioul_core::extensions::manifest::parse(&format!(
+            "format = 1\nserial = 1\n[[extension]]\nid = \"t\"\nversion = \"1\"\ninterface = 1\nname = {{ en = \"T\", fr = \"T\" }}\nabout = {{ en = \"T\", fr = \"T\" }}\nbrings = [\"invoices\"]\nhosts = [\"api.example.org\"]\nfile = \"t.wasm\"\nsha256 = \"{}\"\n",
+            "0".repeat(64)
+        ))
+        .unwrap()
+        .offers
+        .remove(0);
+        let mut installed = Installed::new(offer);
+        installed.last_run = 1000;
+        installed.more = 1;
+        let state = State { extensions: vec![installed], ..State::default() };
+        let started: BTreeSet<String> = ["t".to_string()].into();
+        let never = BTreeMap::new();
+        assert!(due(&state, 1000 + MORE_WAIT - 1, &started, &never).is_empty());
+        assert_eq!(due(&state, 1000 + MORE_WAIT, &started, &never), vec!["t".to_string()]);
+        let mut rested = state.clone();
+        rested.extensions[0].more = 0;
+        assert!(due(&rested, 1000 + MORE_WAIT, &started, &never).is_empty(), "nothing more: three hours");
+    }
+
     #[test]
     fn a_refresh_is_due_at_start_then_every_three_hours() {
         let offer = sioul_core::extensions::manifest::parse(&format!(
@@ -3559,6 +3872,62 @@ mod tests {
         installed.enabled = true;
         installed.leaving = true;
         assert_eq!(waiting_line(&installed), None);
+    }
+
+    /// The methods the person accepted (the review of 15 December 2026, B1):
+    /// an offer accepted before the field gives GET and POST until the list
+    /// says GET alone, which takes POST away at once, its file unchanged; a
+    /// newer version that asks for POST again waits for the person's yes, its
+    /// sentence saying it would write; one that reads alone is said so where
+    /// the person accepts it; an unknown method in the list widens nothing.
+    #[test]
+    fn methods_narrow_at_once_and_a_wider_update_waits() {
+        let methods = |offer: &mut Offer, named: Option<&[&str]>| offer.methods = named.map(|m| m.iter().map(|s| s.to_string()).collect());
+        let state = State { extensions: manifest_of(&[("a", "1", &["api.example.org"], None)]).offers.into_iter().map(Installed::new).collect(), ..State::default() };
+        assert_eq!(state.extensions[0].offer.grants().methods, sioul_core::extensions::manifest::every_method(), "accepted before the field: GET and POST");
+        // The same file, the list now says GET alone: POST goes at once, nothing asked.
+        let mut reading = manifest_of(&[("a", "1", &["api.example.org"], None)]);
+        methods(&mut reading.offers[0], Some(&["GET"][..]));
+        let planned = plan(&state, &reading);
+        assert_eq!(planned.narrowed.len(), 1, "{planned:?}");
+        assert!(planned.narrowed[0].only_reads());
+        assert!(planned.taken.is_empty() && planned.waiting.is_empty(), "{planned:?}");
+        // A new file whose list says GET alone: the file waits for nothing more, and POST goes at once.
+        let mut newer_reading = manifest_of(&[("a", "2", &["api.example.org"], None)]);
+        methods(&mut newer_reading.offers[0], Some(&["GET"][..]));
+        newer_reading.offers[0].version = "2".into();
+        let planned = plan(&state, &newer_reading);
+        assert_eq!(planned.narrowed.len(), 1, "{planned:?}");
+        assert!(planned.narrowed[0].only_reads(), "the file in use reads alone until the update is taken");
+        assert_eq!(planned.taken.len(), 1, "reading alone asks for less: taken");
+        assert!(planned.taken[0].only_reads());
+        assert!(narrowed(&planned.taken[0], &state.extensions[0].offer).only_reads(), "reading alone stays reading alone under a list without methods");
+        // Accepted as reading alone, a newer version that would post again waits for a yes, and says so.
+        let mut accepted = Installed::new(planned.taken[0].clone());
+        let mut posting = manifest_of(&[("a", "3", &["api.example.org"], None)]);
+        posting.offers[0].version = "3".into();
+        let planned = plan(&State { extensions: vec![accepted.clone()], ..State::default() }, &posting);
+        assert_eq!(planned.waiting.len(), 1, "{planned:?}");
+        assert!(planned.taken.is_empty() && planned.narrowed.is_empty(), "{planned:?}");
+        accepted.waiting = Some(planned.waiting[0].clone());
+        let said = waiting_line(&accepted).expect("said");
+        assert!(said.ends_with(&say("extension-update-writes", &[])), "{said}");
+        assert!(said.starts_with(&say("extension-update-asks", &[("version", "3".into()), ("sites", "none".into()), ("signin", "no".into())])), "{said}");
+        // A method this Sioul does not send, in any case: no wider, nothing asked.
+        let mut odd = posting.offers[0].clone();
+        methods(&mut odd, Some(&["get", "DELETE"][..]));
+        assert_eq!(odd.methods_given(), BTreeSet::from(["GET".to_string()]));
+        assert!(!odd.grants().asks_more_than(&accepted.offer.grants()));
+        // Where the person accepts it: it only reads, said after its sites; nothing more said otherwise.
+        let sites = say("extension-sites", &[("count", "1".into()), ("sites", "api.example.org".into())]);
+        assert_eq!(sites_line(&accepted.offer), format!("{sites} {}", say("extension-only-reads", &[])));
+        assert_eq!(sites_line(&posting.offers[0]), sites);
+        for lang in ["en", "fr"] {
+            let words = sioul_core::i18n::Translator::new(lang);
+            for key in ["extension-only-reads", "extension-update-writes"] {
+                assert!(words.own(key).is_some_and(|l| !l.is_empty()), "{key} in {lang}");
+            }
+        }
     }
 
     /// The form's values made ready for the extension: the spaces a phone's

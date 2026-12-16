@@ -1123,6 +1123,19 @@ pub struct ContactSettings {
     /// (`contacts::book_for_new`). A Sioul before it passes over the key.
     #[serde(default)]
     pub book: Option<String>,
+    /// Public services' hours looked up by themselves (Contacts ⚙, decided 15
+    /// December 2026): the one switch of the presets H.1 to H.4
+    /// (`wiring::declare::PUBLIC_HOURS_PRESETS`); on unless said. It travels
+    /// with the settings; a Sioul before it passes over the key.
+    #[serde(default)]
+    pub public_hours: Option<bool>,
+}
+
+impl ContactSettings {
+    /// Whether public services' hours are looked up by themselves: on unless you said otherwise.
+    pub fn public_hours(&self) -> bool {
+        self.public_hours.unwrap_or(true)
+    }
 }
 
 /// What you said of one address book.

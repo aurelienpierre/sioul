@@ -71,8 +71,8 @@ pub struct Field {
 
 /// Every data type Sioul keeps, by the name its table has or will have.
 pub const TYPES: &[&str] = &[
-    "task", "event", "routine", "reminder", "project", "time", "timer", "link", "calendar", "contact", "person", "message", "draft", "text", "call", "phone-message", "note", "bookmark", "capture", "paper", "letter", "contract", "supply", "health", "device", "site", "money-account", "budget",
-    "movement", "invoice", "client", "rule", "setting",
+    "task", "event", "routine", "reminder", "project", "time", "timer", "background", "background-stretch", "link", "calendar", "contact", "person", "message", "draft", "text", "call", "phone-message", "note", "bookmark", "capture", "paper", "letter", "contract", "supply", "health", "device", "site", "money-account", "budget",
+    "movement", "invoice", "external-invoice", "client", "rule", "setting",
 ];
 
 /// The types without a table yet, each with the step of the plan that brings
@@ -208,6 +208,60 @@ const EVENT_READ_AS: &[(&str, &str)] = &[
     ("anchor", "leg_of"),
 ];
 
+/// The service keeps it: changed at the service, never here (phase 1 of the external invoices).
+const SERVICE: &str = "The service's own (its extension brings it): change it at the service; update_external_invoice says so.";
+
+/// An external invoice (`invoice::external::Record`, an extension's, issued
+/// at a service): every field of its record, the service's alone, read
+/// only; the person's own beside them (its client, project and appointment,
+/// "not this one", a note), read and written by update_external_invoice,
+/// never in the record.
+const EXTERNAL_FACTS: &[Fact] = &[
+    ("address", ReadOnly, "String", "Its address, sioul:external-invoice/<extension>/<key>.", "Made from the extension and the service's id, the same on every device.", ""),
+    ("source", ReadOnly, "String", "Where it comes from, as Sioul names the extension (\"Pennylane\").", "The extension's id, capitalised.", ""),
+    ("format", Internal, "u32", "Its record's format.", "Sioul's own: which Sioul wrote the record.", ""),
+    ("extension", ReadOnly, "String", "The extension that brought it.", SERVICE, ""),
+    ("id", ReadOnly, "String", "The service's own id of it.", SERVICE, ""),
+    ("number", ReadOnly, "String", "Its number at the service; \"\" for a draft.", SERVICE, ""),
+    ("kind", ReadOnly, "String", "invoice or credit-note.", SERVICE, ""),
+    ("draft", ReadOnly, "bool", "A draft at the service, not numbered yet.", SERVICE, ""),
+    ("state", ReadOnly, "String", "The service's own word for where it stands (paid, late, upcoming…).", SERVICE, ""),
+    ("status", ReadOnly, "String", "Where it stands in Sioul's words: draft, unpaid (not paid yet, never late), partly-paid, paid, cancelled, credit-note, other (a state of the service's that says neither paid nor waiting for payment).", "Computed from the service's state.", ""),
+    ("date", ReadOnly, "String", "Its day, 2026-11-20.", SERVICE, ""),
+    ("due", ReadOnly, "String", "When payment is due.", SERVICE, ""),
+    ("service_from", ReadOnly, "String", "The first day of the service it bills.", SERVICE, ""),
+    ("service_to", ReadOnly, "String", "The last day of the service it bills.", SERVICE, ""),
+    ("currency", ReadOnly, "String", "Its currency, three letters.", SERVICE, ""),
+    ("total", ReadOnly, "String", "Its total with tax, a decimal string as the service wrote it.", SERVICE, ""),
+    ("before_tax", ReadOnly, "String", "Its total before tax.", SERVICE, ""),
+    ("tax", ReadOnly, "String", "Its tax.", SERVICE, ""),
+    ("left", ReadOnly, "String", "What is left to pay.", SERVICE, ""),
+    ("paid", ReadOnly, "bool", "Paid, as the service says.", SERVICE, ""),
+    ("paid_on", ReadOnly, "Vec<String>", "The days of the payments the service matched.", SERVICE, ""),
+    ("label", ReadOnly, "String", "Its label at the service.", SERVICE, ""),
+    ("customer", ReadOnly, "String", "The mark of the customer's card (the extension's person), never the service's id.", "Made by Sioul from the service's customer.", ""),
+    ("customer_name", ReadOnly, "String", "The customer's name as the service writes it.", SERVICE, ""),
+    ("credits", ReadOnly, "String", "The invoice a credit note answers, by its key.", SERVICE, ""),
+    ("external_reference", ReadOnly, "String", "Its external reference at the service.", SERVICE, ""),
+    ("purchase_order", ReadOnly, "String", "The purchase order it answers.", SERVICE, ""),
+    ("e_invoicing", ReadOnly, "String", "The service's word for its electronic sending.", SERVICE, ""),
+    ("factur_x", ReadOnly, "bool", "The service says its PDF carries Factur-X.", SERVICE, ""),
+    ("updated", ReadOnly, "String", "Its last change at the service.", SERVICE, ""),
+    ("file_name", ReadOnly, "String", "Its PDF's name as the service gave it.", SERVICE, ""),
+    ("file_sha256", ReadOnly, "String", "The SHA-256 of the PDF kept beside it; \"\" while none is kept.", "Sioul's own hash of the file it fetched.", ""),
+    ("has_file", ReadOnly, "bool", "Its PDF is kept on this device.", "Computed from the file kept.", ""),
+    ("gone", ReadOnly, "bool", "No longer at the service: a numbered invoice stays, marked so.", "Written by Sioul when a whole read no longer finds it.", ""),
+    ("lines", ReadOnly, "Vec<Line>", "Its lines: label, description, quantity, unit, unit price, the service's VAT code, amount, discount.", SERVICE, ""),
+    ("client", ReadWrite, "Tie", "Its client: tied by the person (hand), found by the customer's card (found), offered by a name (offered), or none.", "", "In the client's tie files, as the window's This one writes it; never in the record."),
+    ("contact", ReadOnly, "String", "The card it bills, by its UID: the customer's card, else its client's first.", "Computed from its client and the customer's card.", ""),
+    ("project", ReadWrite, "Tie", "Its project: tied by the person, found (the one open project of its client), or offered (several).", "", "As a tie in Sioul's links (link), as the window's This one writes it."),
+    ("event", ReadWrite, "Tie", "Its appointment: tied by the person, found (its client's one appointment on its days), or offered.", "", "As a tie in Sioul's links (link), as the window's This one writes it."),
+    ("not_this", ReadWrite, "Vec<String>", "What the person said it is not tied to (\"not this one\"): clients', projects', appointments' addresses.", "", "In the invoices' life files ([[refused]]), the latest said winning on every device."),
+    ("others", ReadOnly, "Vec<String>", "Tasks and other things tied to it by hand, by their addresses.", "link and unlink make and undo ties.", ""),
+    ("conflicts", ReadOnly, "Vec<String>", "What is at odds, in words (another client, a number of the person's own, no PDF yet…).", "Computed each time it is read.", ""),
+    ("note", ReadWrite, "String", "The person's note on it; \"\" none.", "", "In the invoices' life files ([[note]]), the latest said winning on every device."),
+];
+
 /// The person's switches for agents, wherever a table has them: read, never
 /// written by an agent (agents never change their own access; set on the
 /// person's page). Not checked for staleness: a table holds those it has.
@@ -228,7 +282,7 @@ const CONTACT_FACTS: &[Fact] = &[
     ("read_only", ReadOnly, "bool", "Its address book can only be read.", "Its server's: a card in a book that can only be read is never written.", ""),
     ("photo", ReadOnly, "String", "Its picture, a file in Sioul's cache (file://…); \"\" without one.", "The window never writes a card's picture: other programs set it, Sioul shows it.", ""),
     ("photo_web", ReadOnly, "String", "The web address of a picture the card names, while no copy of it is kept.", "The window loads it only when the person asks, and writes no picture.", ""),
-    ("hours", ReadWrite, "CardHours", "Its opening hours, when it is an office's: open and phone (each value, source, checked, holidays_open), the free line (note), a second line's text (extra).", "", "Through the card's writer for hours (contacts::with_hours), as its hours form saves them: a second line's text joins the free line; its open calls and outings are ticked “Needs an open office” when it gets hours for the first time."),
+    ("hours", ReadWrite, "CardHours", "Its opening hours, when it is an office's: open and phone (each value, source, checked, holidays_open, updated: the source's own day, reference: the source's id of its record, page: its page there), other (another source's hours shown beside those followed, never counted), the free line (note), a second line's text (extra).", "", "Through the card's writer for hours (contacts::with_hours), as its hours form saves them: a second line's text joins the free line; its open calls and outings are ticked “Needs an open office” when it gets hours for the first time."),
     ("kind", ReadWrite, "String", "What the card says it is: \"org\" for an organisation's, \"person\" for a person's, \"\" when it says neither.", "", "\"org\" only, as the window's “This is an office, a shop or a practice” marks it (contacts::as_office), in its version's own way; a mark is taken back with Undo."),
     ("persons", ReadOnly, "Vec<String>", "The persons of the household this card is, by address (sioul:person/<id>): those open to agents.", "Written on the person's side: the person's cards (update_profile).", ""),
     ("other_lines", ReadOnly, "Vec<String>", "The card's other lines as written (GENDER, NICKNAME, IMPP, RELATED, another program's lines…), its picture's left out.", "Kept byte for byte by every write: the window shows and edits none of them.", ""),
@@ -245,6 +299,7 @@ const PERSON_FORM: &[FormRule] = &[
     ("phones", ReadWrite, "", "Each entry under its id: {label, value, order}; a key that is no id gets one of its own; null takes an entry out."),
     ("emails", ReadWrite, "", "As phones."),
     ("places", ReadWrite, "", "As phones: {label, name, lines, postcode, city, state, country, order}, the country an ISO 3166-1 code."),
+    ("signature", ReadWrite, "", "A PNG in base64 (or a data URL), made transparent and cropped as the window makes it, as update_profile's own `signature`; \"\" or null takes it out; what is no picture is refused."),
     ("handed", ReadOnly, "Sioul's mark of the hand-over notice said on a child's page (16, then 18): set once the window has said it.", ""),
     ("other", ReadOnly, "What a later version of Sioul writes in the person's table: kept as it is, written by that version.", ""),
 ];
@@ -279,6 +334,31 @@ const TIMER_FORM: &[FormRule] = &[
 const TIMER_FACTS: &[Fact] = &[
     ("elapsed", ReadOnly, "u32", "Whole minutes of focus so far, the pauses left out.", "Computed from start and the pauses.", ""),
     ("title", ReadOnly, "String", "Its task's title.", "Its task's own title.", ""),
+];
+
+/// A task in the background (`background::Held`, TODO 15p): every field
+/// read and written (the timer tool's `background` action merges `fields`
+/// over it, as the window's menu sets them).
+const BACKGROUND_FORM: &[FormRule] = &[
+    ("since", ReadWrite, "", "Set when it goes in the background (timer, action background); a stretch counts from it."),
+    ("back_at", ReadWrite, "", "Set by timer's background (minutes or at) and more: the person is called back then, once, by the preset background-asks-told."),
+    ("asks", ReadWrite, "", "Set by timer's ask: someone else's words, plain text, cut to one line."),
+];
+
+const BACKGROUND_FACTS: &[Fact] = &[
+    ("task", ReadOnly, "String", "The task in the background, its UID.", "What names the entry: timer's background puts a task there, back and leave take it out.", ""),
+    ("title", ReadOnly, "String", "Its task's title.", "Its task's own title.", ""),
+    ("when", ReadOnly, "String", "When it went in the background, in the person's time zone.", "since said as a day and a time: since writes it.", ""),
+];
+
+/// A stretch a task spent in the background (`background::Stretch`): every
+/// field read and written (the timer tool's `stretch` action), its id read only.
+const BACKGROUND_STRETCH_FORM: &[FormRule] = &[("minutes", ReadWrite, "", "Whole minutes; never a session's, so never billed nor counted in the task's own minutes.")];
+
+const BACKGROUND_STRETCH_FACTS: &[Fact] = &[
+    ("id", ReadOnly, "String", "Its id, given once when it is kept: what timer's stretch action names it by.", "Given once when it is kept.", ""),
+    ("title", ReadOnly, "String", "Its task's title.", "Its task's own title.", ""),
+    ("when", ReadOnly, "String", "When it began, in the person's time zone.", "start said as a day and a time: start writes it.", ""),
 ];
 
 const ROUTINE_FORM: &[FormRule] = &[
@@ -555,6 +635,8 @@ fn rules_of(kind: &str) -> Option<(&'static [FormRule], &'static [Fact], &'stati
     match kind {
         "time" => Some((TIME_FORM, TIME_FACTS, &[])),
         "timer" => Some((TIMER_FORM, TIMER_FACTS, &[])),
+        "background" => Some((BACKGROUND_FORM, BACKGROUND_FACTS, &[])),
+        "background-stretch" => Some((BACKGROUND_STRETCH_FORM, BACKGROUND_STRETCH_FACTS, &[])),
         "routine" => Some((ROUTINE_FORM, &[], &[])),
         "reminder" => Some((REMINDER_FORM, REMINDER_FACTS, &[])),
         "project" => Some((PROJECT_FORM, PROJECT_FACTS, PROJECT_READ_AS)),
@@ -566,6 +648,8 @@ fn rules_of(kind: &str) -> Option<(&'static [FormRule], &'static [Fact], &'stati
         "supply" => Some((SUPPLY_FORM, SUPPLY_FACTS, &[])),
         "task" => Some((TASK_FORM, TASK_FACTS, TASK_READ_AS)),
         "event" => Some((EVENT_FORM, EVENT_FACTS, EVENT_READ_AS)),
+        // No form: an external invoice's record is the service's, its fields all facts.
+        "external-invoice" => Some((&[], EXTERNAL_FACTS, &[])),
         "contact" => Some((CONTACT_FORM, CONTACT_FACTS, CONTACT_READ_AS)),
         "person" => Some((PERSON_FORM, PERSON_FACTS, &[])),
         "message" => Some((MESSAGE_FORM, MESSAGE_FACTS, &[])),
@@ -750,7 +834,7 @@ mod tests {
                 assert_eq!(field.access, ReadOnly, "{kind}: {}", field.name);
             }
         }
-        for written in ["name", "full_name", "usual_name", "relation", "born", "lives_with", "cards", "of", "since", "until", "phones", "emails", "places"] {
+        for written in ["name", "full_name", "usual_name", "relation", "born", "lives_with", "cards", "of", "since", "until", "phones", "emails", "places", "signature"] {
             assert!(writable("person").iter().any(|w| w == written), "{written}");
         }
         assert!(writable("contact").iter().any(|w| w == "hours") && !writable("contact").iter().any(|w| w == "photo"), "{:?}", writable("contact"));
@@ -811,7 +895,7 @@ mod tests {
     #[test]
     fn the_developers_note_lists_every_field() {
         let note = crate::files::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/mcp.md")).expect("docs/mcp.md");
-        for (kind, heading) in [("task", "#### A task's fields"), ("event", "#### An event's fields"), ("contact", "#### A contact's fields"), ("person", "#### A person's fields")] {
+        for (kind, heading) in [("task", "#### A task's fields"), ("event", "#### An event's fields"), ("contact", "#### A contact's fields"), ("person", "#### A person's fields"), ("external-invoice", "#### An external invoice's fields")] {
             let section = note.split(heading).nth(1).unwrap_or_else(|| panic!("docs/mcp.md has no “{heading}”")).split("\n#").next().unwrap_or_default();
             for field in table(kind).unwrap() {
                 let access = match field.access {
@@ -826,7 +910,7 @@ mod tests {
     }
 
     /// The records Sioul keeps in its own files and folders (step 4 of the plan of 12 December 2026).
-    const KEPT: [&str; 7] = ["time", "timer", "routine", "reminder", "project", "calendar", "link"];
+    const KEPT: [&str; 9] = ["time", "timer", "background", "background-stretch", "routine", "reminder", "project", "calendar", "link"];
 
     /// Each kept record's table holds every field of its structs once, as a
     /// task's and an event's do; no rule names a field gone; each field
@@ -866,6 +950,8 @@ mod tests {
         };
         check("time", serde_json::to_value(crate::timelog::Session { id: "s-1".into(), task: "t-1".into(), project: "p".into(), unbilled: true, invoice: "2030-001".into(), start: 1, minutes: 25, done: true, note: "a word".into(), kind: Some(crate::timelog::Kind::Typed) }).unwrap());
         check("timer", serde_json::to_value(crate::timelog::Running { task: "t-1".into(), start: 1, planned: 25, paused_at: Some(2), paused: 3, busy: true }).unwrap());
+        check("background", serde_json::to_value(crate::background::Held { since: 1, back_at: Some(2), line: "the build runs".into(), planned: 10, asks: "2 decisions".into(), asked_by: "agent".into(), asked_at: Some(3) }).unwrap());
+        check("background-stretch", serde_json::to_value(crate::background::Stretch { task: "t-1".into(), start: 1, minutes: 15, ended: "hand".into(), corrected: true }).unwrap());
         check("routine", serde_json::to_value(crate::routines::Routine { id: "morning".into(), title: "Morning".into(), auto: true, steps: vec![crate::routines::Step { title: "Water".into(), minutes: 5, open: "porch".into() }] }).unwrap());
         check("project", serde_json::to_value(crate::projects::ProjectEdit { title: "Garden".into(), kind: "project".into(), status: "waiting".into(), client: "Someone".into(), rate: 40.0, budget: "home".into(), area: "admin".into(), ai: Some(true), outcome: Some("Planted".into()), waiting_for: Some("The council".into()), look_again: Some("2030-01-15".into()), record: Some("Garden/plan.md".into()) }).unwrap());
         let said = Some("x".to_string());
@@ -1050,6 +1136,59 @@ mod tests {
         assert!(described(at).contains("Written: As its time block"), "{}", described(at));
         assert_eq!(writable("task").iter().filter(|n| *n == "title").count(), 1);
         assert!(!readable("task").contains(&"file".to_string()), "internal");
+    }
+
+    /// An external invoice's table holds every field its record writes, once
+    /// each; the service's are read only, the person's read and written.
+    #[test]
+    fn an_external_invoice_s_table_holds_every_field_of_its_record() {
+        let table = table("external-invoice").expect("a table");
+        let names: Vec<&str> = table.iter().map(|f| f.name.as_str()).collect();
+        let mut unique = names.clone();
+        unique.sort_unstable();
+        unique.dedup();
+        assert_eq!(unique.len(), names.len(), "a field twice: {names:?}");
+        let x = || "x".to_string();
+        let full = crate::invoice::external::Record {
+            format: 1,
+            extension: x(),
+            id: x(),
+            number: x(),
+            kind: x(),
+            draft: true,
+            state: x(),
+            date: x(),
+            due: x(),
+            service_from: x(),
+            service_to: x(),
+            currency: x(),
+            total: x(),
+            before_tax: x(),
+            tax: x(),
+            left: x(),
+            paid: true,
+            paid_on: vec![x()],
+            label: x(),
+            customer: x(),
+            customer_name: x(),
+            credits: x(),
+            external_reference: x(),
+            purchase_order: x(),
+            e_invoicing: x(),
+            factur_x: true,
+            updated: x(),
+            file_name: x(),
+            file_sha256: x(),
+            gone: true,
+            lines: vec![crate::invoice::external::Line::default()],
+            key: x(),
+        };
+        let written = serde_json::to_value(&full).unwrap();
+        for key in written.as_object().unwrap().keys() {
+            assert!(names.contains(&key.as_str()), "the record's {key} has no place in the table");
+        }
+        assert_eq!(writable("external-invoice"), ["client", "project", "event", "not_this", "note"]);
+        assert!(!readable("external-invoice").contains(&"format".to_string()), "internal");
     }
 
     /// The records Sioul files in its own lists (step 5 of the plan of 12 December 2026).

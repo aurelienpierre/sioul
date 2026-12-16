@@ -206,6 +206,7 @@ fn main() {
         "qml/MoneyMailTab.qml",
         // Money ▸ Invoices: the list, the editor, its dialogs; client profiles; Settings ▸ Invoices.
         "qml/InvoicesTab.qml",
+        "qml/ExternalInvoicePane.qml",
         "qml/InvoiceEditor.qml",
         "qml/InvoicePaidDialog.qml",
         "qml/InvoiceCreditDialog.qml",
@@ -216,6 +217,7 @@ fn main() {
         "qml/OpeningHours.qml",
         "qml/OpeningHoursForm.qml",
         "qml/OpeningHoursLookup.qml",
+        "qml/HoursLinks.qml",
         "qml/SitesPage.qml",
         "qml/SitesWeb.qml",
         "qml/SiteDownloads.qml",
@@ -273,6 +275,9 @@ fn main() {
         "qml/Household.qml",
         "qml/PersonPage.qml",
         "qml/PersonDialog.qml",
+        // PDF forms filled, and a signature drawn (docs/pdf-forms.md).
+        "qml/PdfFormDialog.qml",
+        "qml/SignaturePad.qml",
         "qml/RemovePersonDialog.qml",
         "qml/PersonChooser.qml",
         // Whose an agenda is: its line in Agenda ⚙ and the forms that make a calendar; the form that makes one.
@@ -426,7 +431,7 @@ fn main() {
     }
     let cpp = headers_beside_moc(&cpp);
     let builder = CxxQtBuilder::new_qml_module(QmlModule::new("com.aurelienpierre.sioul").depend("QtQuick").qml_files(pages))
-        .files(["src/backend.rs", "src/desktop.rs", "src/storegate.rs"])
+        .files(["src/backend.rs", "src/desktop.rs", "src/storegate.rs", "src/pdfforms.rs"])
         .cpp_files(cpp)
         .qt_module("Quick")
         // The sounds made as they play (cpp/livesound.cpp).
