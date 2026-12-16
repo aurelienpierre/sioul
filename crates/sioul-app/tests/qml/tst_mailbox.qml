@@ -72,6 +72,11 @@ Item {
                 out[flag] = true
         if (row.spam)
             out.spam = row.spam
+        for (const word of ["standing", "flag", "origin", "unconfirmed", "asks"])
+            if (row[word])
+                out[word] = row[word]
+        if (row.waits)
+            out.waits = true
         return out
     }
     // A crowded fortnight, for the pages and the objects: `n` more rows of one address.
@@ -83,13 +88,15 @@ Item {
     }
 
     // What the stand-in Rust answers: every row, then those the ask keeps.
+    // Rows a test adds for itself (the mail rows' signs, the fade), taken away after it.
+    property var extra: []
     readonly property var allRows: [
         rowOf(1, "Today", ["work", "home"], "On both lists", { unread: true, read: false }),
         rowOf(2, "Today", "work", "Quote for the cooperative", { unread: true, read: false }),
         // Sent to Iris, who wrote back on the same conversation copy: received and sent, so in All.
         rowOf(3, "Yesterday", "work", "Sent to Iris", { kinds: ["received", "sent"], who: "You, to Iris" }),
         rowOf(4, "Yesterday", "home", "Dinner on Friday"),
-        rowOf(5, "Monday 26 October", "work", "You have won", { kinds: ["spam"], spam: "your provider: spam" }),
+        rowOf(5, "Monday 26 October", "work", "You have won", { kinds: ["spam"], spam: "your provider: spam", standing: "spam" }),
         // Sent alone: under Sent, never in All (8 November 2026); a delivery report says it never arrived.
         rowOf(6, "Monday 26 October", "work", "Sent to Paul", { kinds: ["sent"], who: "To Paul", undelivered: "mid:dsn-6@mx.example.net" })
     ]
@@ -112,7 +119,7 @@ Item {
     // What the stand-in Rust answers to an ask: the rows it keeps, cut into
     // the pages it publishes (sixty rows each, as many as asked for).
     function pagesFor(ask) {
-        const every = root.allRows.concat(root.bulkRows(mock.bulk))
+        const every = root.allRows.concat(root.extra).concat(root.bulkRows(mock.bulk))
         const rows = every.filter(r => !root.keysOf(r).every(k => mock.gone.indexOf(k) >= 0)
             && (ask.chip === "spam" ? !!r.spam : !r.spam)
             && (ask.chip !== "sent" || r.kinds.indexOf("sent") >= 0)
@@ -533,54 +540,43 @@ Item {
         // a computer, in its menu instead of Junk, and in the reader; the act
         // is the Porch's own (`act`, each address's copy); rows not flagged
         // offer Junk as before. A folder's flagged row, the same.
-        function test_spam_and_not_spam_on_rows_to_settle() {
+        // The mail rows' design (16 December 2026): no Spam or Not spam on a row; its menu starts
+        // with what the message is (Légitime, Usurpé, Indésirable), the current state ticked, each
+        // its act; a spam row carries its sign in the picture's place.
+        function test_the_state_is_said_in_the_row_s_menu() {
             const page = made()
             find(page, "chip:spam").clicked()
             tryVerify(() => rowItem(page, "You have won") !== null)
             const row = rowItem(page, "You have won")
-            const spam = all(row, i => i.objectName === "rowSpam" && i.visible)[0]
-            const notSpam = all(row, i => i.objectName === "rowNotSpam" && i.visible)[0]
-            verify(spam && notSpam, "both beside the row")
-            notSpam.clicked()
-            compare(mock.acted[mock.acted.length - 1], { keys: [root.keyOf(5, "work")], action: "not-spam", one: true })
-            spam.clicked()
-            compare(mock.acted[mock.acted.length - 1].action, "spam")
-            // Its menu: Spam and Not spam, no Junk.
+            verify(all(row, i => (i.objectName === "rowSpam" || i.objectName === "rowNotSpam") && i.visible).length === 0, "no button on the row")
+            const sign = all(row, i => i.objectName === "rowSign" && i.visible)[0]
+            verify(sign !== undefined && sign.kind === "spam", "its sign in the picture's place")
+            verify(all(row, i => i.objectName === "rowFace" && i.visible).length === 0, "no picture beside it")
             openMenu(page, "You have won")
-            tryVerify(() => menuItem(page, "ui-not-spam") !== null)
-            verify(menuItem(page, "ui-spam") !== null && menuItem(page, "ui-junk") === null)
-            menuItem(page, "ui-not-spam").triggered()
-            compare(mock.acted[mock.acted.length - 1].action, "not-spam")
+            tryVerify(() => menuItem(page, "standing-legitimate") !== null)
+            verify(menuItem(page, "standing-spam").checked && !menuItem(page, "standing-legitimate").checked, "the current state ticked")
+            menuItem(page, "standing-legitimate").triggered()
+            compare(mock.acted[mock.acted.length - 1], { keys: [root.keyOf(5, "work")], action: "not-spam", one: true })
             // The reader: its one control of legitimate, usurped or spam (the words of 15 December 2026), no Spam button beside it.
             const before = mock.reading
             mock.reading = JSON.stringify(Object.assign(JSON.parse(before), { standing: { now: "spam", by: "sioul", acts: { legitimate: "not-spam", usurped: "forged", spam: "spam" }, note: "", account: "work", folder: "", choices: [], suggested: "Usurpations" } }))
             page.clickRow(0, page.listItems[0].key, 0)
             tryVerify(() => find(page, "mailReader") !== null && find(page, "mailReader").item !== null)
             const reader = find(page, "mailReader")
-            tryVerify(() => find(reader, "readerStanding") !== null && find(reader, "readerStanding").visible)
-            compare(find(reader, "readerStanding").text, "standing-spam")
             verify(find(reader, "act:spam") === null && find(reader, "act:not-spam") === null, "one control, not two buttons")
             mock.reading = before
             page.back()
-            // A row not flagged: no word to settle, Junk in its menu.
+            // A row that is legitimate: « Indésirable » and « Usurpé » in its menu, each its act.
             find(page, "chip:all").clicked()
-            tryVerify(() => rowItem(page, "Quote for the cooperative") !== null)
-            verify(all(rowItem(page, "Quote for the cooperative"), i => i.objectName === "rowSpam" && i.visible).length === 0)
             openMenu(page, "Quote for the cooperative")
-            tryVerify(() => menuItem(page, "ui-junk") !== null)
-            verify(menuItem(page, "ui-spam") === null)
-            menuItem(page, "ui-junk").triggered()
-            // A folder's row your filter flagged: the same buttons.
-            const flagged = { key: "/stand-in/mail/work/cur/17770008.U7-8.sioul:2,S", uri: "mid:f8@example.org", who: "Ben", address: "ben@example.org", subject: "A doubt", date: "09:00", unread: false, read: true, flagged: false, answered: false, attachments: false, trust_level: "verified", trust: "", checks: "", server: false, spam: "maybe spam" }
-            mock.mailFolder = JSON.stringify({ items: [flagged], title: "Inbox", sentence: "", role: "inbox", more: false })
-            page.openFolder("work", "INBOX")
-            tryVerify(() => find(page, "folderList").count === 1)
-            wait(50)
-            const settle = all(page, i => i.objectName === "rowNotSpam" && i.visible)[0]
-            verify(settle, "Not spam on the folder's flagged row")
-            settle.clicked()
-            compare(mock.acted[mock.acted.length - 1], { keys: [flagged.key], action: "not-spam", one: true })
-            mock.mailFolder = ""
+            tryVerify(() => menuItem(page, "standing-spam") !== null)
+            verify(menuItem(page, "standing-legitimate").checked)
+            menuItem(page, "standing-spam").triggered()
+            compare(mock.acted[mock.acted.length - 1].action, "spam")
+            openMenu(page, "Quote for the cooperative")
+            tryVerify(() => menuItem(page, "standing-usurped") !== null)
+            menuItem(page, "standing-usurped").triggered()
+            compare(mock.acted[mock.acted.length - 1], { keys: [root.keyOf(2, "work")], action: "forged", one: true })
         }
 
         // The chips, one at a time, nothing counted; what was chosen kept, read back next time.
@@ -805,6 +801,8 @@ Item {
             let first = null
             tryVerify(() => (first = all(page.Overlay.overlay, i => i.objectName === "act:read" && i.visible && i.triggered !== undefined)[0] || null) !== null)
             const menu = first.menu
+            // What the message is comes first: its three states (the mail rows' design, 16 December 2026).
+            compare([0, 1, 2].map(i => menu.itemAt(i).objectName), ["state:legitimate", "state:usurped", "state:spam"])
             // Its entries by their acts, Add ▸'s apart.
             const acts = []
             const added = []
@@ -819,8 +817,8 @@ Item {
                     acts.push(item.objectName)
                 }
             }
-            const may = ["act:select", "act:reply", "act:forward", "act:copy-sender", "act:read", "act:flag", "act:topic", "act:archive", "act:trash", "act:junk",
-                         "act:spam", "act:not-spam", "act:move", "act:rule", "act:link"]
+            const may = ["state:legitimate", "state:usurped", "state:spam", "act:select", "act:reply", "act:forward", "act:copy-sender", "act:read", "act:flag", "act:topic", "act:archive", "act:trash",
+                         "act:move", "act:rule", "act:link"]
             for (const name of acts)
                 verify(may.indexOf(name) >= 0, "the menu holds " + name + ": " + JSON.stringify(acts))
             for (const name of added)
@@ -834,7 +832,7 @@ Item {
             // Every act of the row's menu at 3ffa0737, by its words then, and the act that does it now.
             const before = [["Select", "act:select"], ["Reply", "act:reply"], ["Forward", "act:forward"], ["Copy the sender's address", "act:copy-sender"],
                             ["Mark read", "act:read"], ["Flag", "act:flag"], ["Topic…", "act:topic"], ["Archive", "act:archive"], ["Trash", "act:trash"],
-                            ["Junk", "act:junk"], ["Move to…", "act:move"], ["A payment…", "add:movement"], ["Add ▸ A task", "add:task"],
+                            ["Junk, now « Indésirable » first in the menu (16 December 2026)", "state:spam"], ["Move to…", "act:move"], ["A payment…", "add:movement"], ["Add ▸ A task", "add:task"],
                             ["Add ▸ A rule for mail like this one", "act:rule"], ["Link to…", "act:link"]]
             for (const was of before)
                 verify(every.indexOf(was[1]) >= 0, was[0] + " is still there, as " + was[1])
@@ -920,12 +918,15 @@ Item {
             mock.mailFolder = JSON.stringify({ items: [row(1, "First flagged"), row(2, "Second flagged")], title: "Inbox", sentence: "", role: "inbox", more: false })
             page.openFolder("work", "INBOX")
             tryCompare(find(page, "folderList"), "count", 2)
-            tryVerify(() => rowItem(page, "Second flagged") !== null && find(rowItem(page, "Second flagged"), "rowNotSpam") !== null)
+            tryVerify(() => rowItem(page, "Second flagged") !== null)
             const second = rowItem(page, "Second flagged")
             mock.mailFolder = JSON.stringify({ items: [row(0, "New flagged"), row(1, "First flagged"), row(2, "Second flagged")], title: "Inbox", sentence: "", role: "inbox", more: false })
             compare(page.listItems[1].subject, "First flagged", "the page's rows shifted")
             mock.acted = []
-            find(second, "rowNotSpam").clicked()
+            // Its menu's « Indésirable » (the row's buttons gone, 16 December 2026) acts on the row drawn.
+            mouseClick(second, 120, second.height / 2, Qt.RightButton)
+            tryVerify(() => menuItem(page, "standing-spam") !== null)
+            menuItem(page, "standing-spam").triggered()
             compare(mock.acted[mock.acted.length - 1].keys, [row(2, "").key])
             compare(page.rowOf(second.item).subject, "Second flagged")
             mock.mailFolder = ""
@@ -948,8 +949,10 @@ Item {
             compare(mock.asks.length, 1, "known: not asked again")
             tryVerify(() => rowItem(page, row.subject) !== null)
             compare(rowItem(page, row.subject).Accessible.description, "Hello Noa,\n\nThe meeting moves to Thursday.")
-            const subject = find(rowItem(page, row.subject), "rowSubject")
-            compare(subject.ToolTip.text, testTheme.plain("Hello Noa,\n\nThe meeting moves to Thursday."))
+            // The list's one tooltip (WholeTip.qml): the whole subject when cut, then the start of its text.
+            compare(page.subjectTip(row, false), "Hello Noa,\n\nThe meeting moves to Thursday.")
+            compare(page.subjectTip(row, true), row.subject + "\nHello Noa,\n\nThe meeting moves to Thursday.")
+            verify(find(page, "wholeTip") !== null)
             compare(page.startOf({ key: "x", server: true }), "mail-start-not-here")
             page.askStart({ key: "y", server: true })
             page.askStart({ key: "z", hostile: true })
@@ -965,31 +968,28 @@ Item {
             compare(mock.asks.length, 1, "neither a server's row, a hostile one nor a phone asks")
         }
 
-        // One row for both lists (11 December 2026): a folder draws the mailbox's own
-        // row, with the sender's shield between who and the subject, its word then
-        // each check in its tip and its name; none on what you sent; the folder's
-        // address's colour on its left edge.
-        function test_a_folder_draws_the_mailbox_s_row_with_its_shield() {
+        // One row for both lists (11 December 2026), no shield on it (the mail rows' design,
+        // 16 December 2026): how far the origin is proven ends who's tooltip, « Non confirmé »
+        // there for a failed check; the address's colour on the left edge only with « Codage couleur ».
+        function test_a_folder_draws_the_mailbox_s_row_without_a_shield() {
             const page = made()
-            const row = (n, level, trust, checks) => ({ key: "/stand-in/mail/work/cur/1779000" + n + ".U7-" + n + ".sioul:2,S", uri: "mid:s" + n + "@example.org", who: "Ben", address: "ben@example.org", subject: "Shield " + n, date: "09:00", unread: false, read: true, flagged: false, answered: false, attachments: false, trust_level: level, trust: trust, checks: checks, server: false })
-            mock.mailFolder = JSON.stringify({ items: [row(1, "verified", "verified", "DKIM: passes"), row(2, "own", "", "")], title: "Inbox", sentence: "", role: "inbox", more: false })
+            const row = (n, level, origin, unconfirmed) => ({ key: "/stand-in/mail/work/cur/1779000" + n + ".U7-" + n + ".sioul:2,S", uri: "mid:s" + n + "@example.org", who: "Ben", address: "ben@example.org", subject: "Shield " + n, date: "09:00", unread: false, read: true, flagged: false, answered: false, attachments: false, trust_level: level, trust: "", checks: "", server: false, origin: origin, unconfirmed: unconfirmed })
+            mock.mailFolder = JSON.stringify({ items: [row(1, "verified", "domain", ""), row(2, "own", "", ""), row(3, "forged", "unknown", "letters.example")], title: "Inbox", sentence: "", role: "inbox", more: false })
             failOnWarning(/undefined|TypeError|ReferenceError/)
             page.openFolder("work", "INBOX")
-            tryCompare(find(page, "folderList"), "count", 2)
+            tryCompare(find(page, "folderList"), "count", 3)
             tryVerify(() => rowItem(page, "Shield 1") !== null)
-            const shield = find(rowItem(page, "Shield 1"), "rowShield")
-            compare(shield.tip, "verified\nDKIM: passes")
-            compare(shield.iconName, "security-high")
-            compare(shield.Accessible.name, "verified\nDKIM: passes")
-            compare(find(rowItem(page, "Shield 2"), "rowShield").tip, "", "what you sent: no check said")
-            verify(page.boxRowWords(page.folderRowOf(page.listItems[0])).indexOf("verified") > 0)
+            verify(all(page, i => i.objectName === "rowShield").length === 0, "no shield on any row")
+            compare(page.whoTip(page.listItems[0]), "Ben\nben@example.org\ntrust-origin-domain")
+            compare(page.whoTip(page.listItems[1]), "Ben\nben@example.org", "what you sent: no check said")
+            verify(page.whoTip(page.listItems[2]).indexOf("trust-unconfirmed") > 0, page.whoTip(page.listItems[2]))
+            verify(all(rowItem(page, "Shield 3"), i => i.objectName === "rowSign" && i.visible).length === 0, "a failed check: no sign")
             const edge = find(rowItem(page, "Shield 1").background, "rowEdge")
-            verify(page.edged && edge.visible)
+            verify(page.edged && !edge.visible, "no colour coding by default")
+            testTheme.rows = Object.assign({}, testTheme.rows, { colour_coding: true })
+            tryVerify(() => edge.visible)
             verify(Qt.colorEqual(edge.color, page.accentOf("work")), String(edge.color))
-            // The mailbox's rows carry it too.
-            page.openBox()
-            tryVerify(() => rowItem(page, "Quote for the cooperative") !== null)
-            verify(find(rowItem(page, "Quote for the cooperative"), "rowShield") !== null)
+            testTheme.rows = Object.assign({}, testTheme.rows, { colour_coding: false })
             mock.mailFolder = ""
         }
 
@@ -1007,10 +1007,10 @@ Item {
             compare(page.sharedTopic([page.listItems[3].key, page.listItems[0].key], null), "", "mixed: none")
             compare(page.sharedTopic([page.listItems[2].key], page.listItems[2]), "", "one row's doubt")
             compare(page.sharedTopic([page.listItems[1].key], page.listItems[1]), "tax")
-            // A folder's row says its topic quietly after the subject, as the mailbox's does.
+            // A category's name leaves the rows (the mail rows' design, 16 December 2026): no word for it.
             wait(50)
             const quiet = all(page, c => (c.objectName === "rowWord" || c.objectName === "rowWordNarrow") && c.visible).map(c => c.text)
-            verify(quiet.filter(t => t === "Impôts").length >= 2, JSON.stringify(quiet))
+            verify(quiet.filter(t => t === "Impôts").length === 0, JSON.stringify(quiet))
             mock.mailFolder = ""
         }
 
@@ -1099,11 +1099,13 @@ Item {
             // address's edge is the background's gradient, its dot the picture's ring. One more for
             // the topic's bare icon before its word (11 December 2026). One more for the sender's
             // shield before who wrote, the shared row's (11 December 2026, one row for both lists).
+            // The mail rows' design (16 December 2026): the shield gone; the dot back before who
+            // (no ring), the sign's place (an empty Loader on most rows) and the mark of what it asks: 17.
             for (const one of rows)
-                verify(count(one) <= 15, one.objectName + ": " + count(one))
-            // The page: 430 since the topic's icon, 450 since the shield (11 December 2026), one
-            // object on each of ~20 rows each time.
-            verify(count(page) <= 450, "the whole page: " + count(page))
+                verify(count(one) <= 17, one.objectName + ": " + count(one))
+            // The page: 430 since the topic's icon, 450 since the shield (11 December 2026), 490 since
+            // the mail rows' design (16 December 2026), two objects more on each of ~20 rows.
+            verify(count(page) <= 490, "the whole page: " + count(page))
             console.info("sioul-objects: a phone's mailbox page " + count(page) + ", its rows " + rows.length + ", a row at most " + Math.max(...rows.map(count)))
             // A long press: the row's menu, then Select, then a tap chooses another.
             row.pressAndHold()
@@ -1126,7 +1128,7 @@ Item {
             compare(list.contentY, y)
             // The reader goes with Back: the page within its objects again.
             console.info("DBG after back " + count(page) + " rows " + all(page, i => i.objectName.indexOf("mailboxRow:") === 0).length + " reader " + all(page, i => i.objectName === "phoneTopicIcon").length)
-            tryVerify(() => count(page) <= 450, 5000, "after Back: " + count(page))
+            tryVerify(() => count(page) <= 490, 5000, "after Back: " + count(page))
             // Shown again: asked again within the minute, once more (Rust keeps the minute).
             page.visible = false
             page.visible = true
@@ -1186,12 +1188,12 @@ Item {
             }
             areas.fold()
             page.foldersShown = false
-            // A long press on a row to settle: Spam and Not spam in its menu.
+            // A long press on a row: its three states first in its menu.
             find(page, "chip:spam").clicked()
             tryVerify(() => rowItem(page, "You have won") !== null)
             rowItem(page, "You have won").pressAndHold()
-            tryVerify(() => menuItem(page, "ui-not-spam") !== null)
-            verify(menuItem(page, "ui-spam") !== null)
+            tryVerify(() => menuItem(page, "standing-legitimate") !== null)
+            verify(menuItem(page, "standing-spam") !== null && menuItem(page, "standing-usurped") !== null)
             fakeWindow.compact = false
         }
 
@@ -1254,8 +1256,12 @@ Item {
             const page = made()
             tryVerify(() => rowItem(page, "Quote for the cooperative") !== null)
             const edge = find(rowItem(page, "Quote for the cooperative").background, "rowEdge")
-            verify(page.mixed && edge.visible)
+            // « Codage couleur » off by default (« Sobre »): no edge; on, the address's colour.
+            verify(page.mixed && !edge.visible)
+            testTheme.rows = Object.assign({}, testTheme.rows, { colour_coding: true })
+            tryVerify(() => edge.visible)
             verify(Qt.colorEqual(edge.color, testTheme.accents[0]), String(edge.color))
+            testTheme.rows = Object.assign({}, testTheme.rows, { colour_coding: false })
             compare(page.accentOf("home"), testTheme.accents[1])
             verify(page.boxRowWords(page.listItems[0]).indexOf("noa@work.example.org") === 0, "its address said first")
             // A folder of one address: its edge in that address's colour (11 December 2026).
@@ -1263,8 +1269,80 @@ Item {
             verify(!page.mixed && page.edged)
         }
 
+        // The five settings of the lists' rows (the mail rows' design, 16 December 2026), each
+        // changing only what it names: the pictures in black and white by default, at 80 %; in
+        // colour; hidden, who starting at the row's edge, a usurped row's name and a spam row's
+        // subject struck through instead of their sign; the marks and the category's icon.
+        function test_the_rows_settings_change_what_they_name() {
+            const sober = Object.assign({}, testTheme.rows)
+            root.extra = [root.rowOf(7, "Today", "work", "Your account", { who: "PayPal", standing: "usurped", flag: "says it is PayPal; comes from web.example", answered: true, attachments: true, flagged: true, asks: "check" })]
+            const page = made()
+            tryVerify(() => rowItem(page, "Your account") !== null && rowItem(page, "Quote for the cooperative") !== null)
+            const usurped = rowItem(page, "Your account")
+            const plain = rowItem(page, "Quote for the cooperative")
+            const face = find(plain, "rowFace")
+            verify(face.visible && face.grey && Math.abs(face.opacity - 0.8) < 0.001, "black and white at 80 %")
+            const sign = all(usurped, i => i.objectName === "rowSign" && i.visible)[0]
+            verify(sign !== undefined && sign.kind === "usurped", "the sign in the picture's place")
+            compare(page.signTip(usurped.item), "row-sign-usurped\nsays it is PayPal; comes from web.example")
+            const who = find(usurped, "rowWho")
+            verify(!who.font.strikeout, "pictures shown: the sign says it")
+            const order = ["rowAnswered", "rowAttachment", "rowFlag", "rowAsks", "rowTime"].map(n => find(usurped, n))
+            verify(order.every(i => i !== null && i.visible), "the marks, then what it asks, then the hour")
+            for (let i = 1; i < order.length; ++i)
+                verify(order[i - 1].mapToItem(usurped, 0, 0).x < order[i].mapToItem(usurped, 0, 0).x, order[i - 1].objectName + " before " + order[i].objectName)
+            verify(find(usurped, "rowSubject").mapToItem(usurped, 0, 0).x < order[0].mapToItem(usurped, 0, 0).x, "the subject before the marks")
+            compare(find(usurped, "rowAsks").iconName, testTheme.kindIcons.movement)
+            // Who's column: 140 to 220 points.
+            verify(who.width >= 139.5 && who.width <= 220.5, "who: " + who.width)
+            // In colour, at 100 %.
+            testTheme.rows = Object.assign({}, sober, { pictures: "colour", opacity: 1 })
+            tryVerify(() => !face.grey && face.opacity === 1)
+            // Hidden: no picture, no sign; the usurped row's name struck through.
+            testTheme.rows = Object.assign({}, sober, { pictures: "hidden" })
+            tryVerify(() => !face.visible)
+            verify(all(usurped, i => i.objectName === "rowSign" && i.visible).length === 0, "no sign with the pictures hidden (the owner's word of 16 December 2026)")
+            verify(find(usurped, "rowWho").font.strikeout && !find(usurped, "rowSubject").font.strikeout)
+            verify(page.boxRowWords(usurped.item).indexOf("standing-usurped") >= 0, "said in words whatever is drawn")
+            // The marks off: none, the signs' words still said.
+            testTheme.rows = Object.assign({}, sober, { marks: false })
+            tryVerify(() => !find(usurped, "rowAnswered").visible && !find(usurped, "rowAsks").visible)
+            verify(find(usurped, "rowTime").visible)
+            testTheme.rows = sober
+            root.extra = []
+        }
+
+        // A spam row with the pictures hidden: its subject struck through, never its sender's name.
+        function test_a_spam_row_s_subject_is_struck_with_the_pictures_hidden() {
+            const sober = Object.assign({}, testTheme.rows)
+            testTheme.rows = Object.assign({}, sober, { pictures: "hidden" })
+            const page = made()
+            find(page, "chip:spam").clicked()
+            tryVerify(() => rowItem(page, "You have won") !== null)
+            const row = rowItem(page, "You have won")
+            verify(find(row, "rowSubject").font.strikeout && !find(row, "rowWho").font.strikeout)
+            verify(all(row, i => i.objectName === "rowSign" && i.visible).length === 0)
+            testTheme.rows = sober
+            find(page, "chip:all").clicked()
+        }
+
+        // What can wait is muted and has no dot; a failed check changes nothing on the row.
+        function test_what_can_wait_is_muted() {
+            root.extra = [root.rowOf(8, "Today", "work", "Our December news", { who: "Shop", waits: true }),
+                          root.rowOf(9, "Today", "work", "Tr: photos", { who: "Lefèvre", unconfirmed: "lefevre.example", origin: "unknown", unread: true, read: false })]
+            const page = made()
+            tryVerify(() => rowItem(page, "Our December news") !== null && rowItem(page, "Tr: photos") !== null)
+            const news = rowItem(page, "Our December news")
+            verify(Qt.colorEqual(find(news, "rowWho").color, testTheme.muted) && Qt.colorEqual(find(news, "rowSubject").color, testTheme.muted))
+            const failed = rowItem(page, "Tr: photos")
+            verify(Qt.colorEqual(find(failed, "rowSubject").color, testTheme.text) && find(failed, "rowFace").visible, "nothing on the row")
+            verify(all(failed, i => i.objectName === "rowSign" && i.visible).length === 0)
+            verify(page.whoTip(failed.item).indexOf("trust-unconfirmed") > 0)
+            root.extra = []
+        }
+
         // Who wrote, by their picture where one is kept, else their initials on
-        // a disc; a phone's row rings it while it waits to be read.
+        // a disc; a phone's row says it waits to be read by a dot before who (16 December 2026).
         function test_pictures_beside_the_rows() {
             const page = made()
             conversationPage(page)
@@ -1280,8 +1358,8 @@ Item {
             phone.width = 412
             conversationPage(phone)
             tryVerify(() => rowItem(phone, "Re: Plans") !== null)
-            const ring = find(rowItem(phone, "Re: Plans"), "rowFace")
-            verify(ring.ring && ring.border.width > 0, "unread: its ring")
+            const dot = find(rowItem(phone, "Re: Plans"), "rowDot")
+            verify(dot.width > 0 && !find(rowItem(phone, "Re: Plans"), "rowFace").ring, "unread: its dot, no ring")
             fakeWindow.compact = false
         }
 
@@ -1298,22 +1376,22 @@ Item {
             verify(web.radius >= web.width / 2 - 0.5, "the initials")
         }
 
-        // On a phone, a label never cuts the subject: it goes on a line of its
-        // own under it, the subject as wide as the row allows.
-        function test_a_phone_s_label_has_its_own_line() {
+        // On a phone, a row is two lines whatever it holds (the mail rows' design, 16 December
+        // 2026): its one word sits on the subject's line, after it, never on a third.
+        function test_a_phone_s_row_is_two_lines() {
             fakeWindow.compact = true
+            root.extra = [root.rowOf(10, "Today", "work", "A doubt", { flag: "maybe spam" })]
             const page = made()
             page.width = 412
             page.height = 891
-            find(page, "chip:spam").clicked()
-            tryVerify(() => rowItem(page, "You have won") !== null)
-            const row = rowItem(page, "You have won")
+            tryVerify(() => rowItem(page, "A doubt") !== null && rowItem(page, "Quote for the cooperative") !== null)
+            const row = rowItem(page, "A doubt")
             const word = find(row, "phoneRowWord")
-            verify(word && word.visible && word.text !== "", "its label shown")
-            const subject = all(row, i => i.text === "You have won" && i.visible)[0]
-            verify(word.y >= subject.y + subject.height - 1, "under the subject: " + word.y + " / " + subject.y)
-            verify(subject.width > row.width * 0.6, "the subject keeps the row's width: " + subject.width)
-            find(page, "chip:all").clicked()
+            verify(word && word.visible && word.text === "maybe spam", "its word shown")
+            const subject = all(row, i => i.text === "A doubt" && i.visible)[0]
+            verify(Math.abs((word.y + word.height / 2) - (subject.y + subject.height / 2)) < 3, "on the subject's line: " + word.y + " / " + subject.y)
+            compare(row.height, rowItem(page, "Quote for the cooperative").height, "every row the same height")
+            root.extra = []
             fakeWindow.compact = false
         }
 

@@ -106,6 +106,10 @@ Panel {
         readerTopics.openAt(from, JSON.stringify([reader.item && reader.item.keys ? reader.item.keys.split("\n") : [reader.key]]), reader.key, reader.sureTopic)
     }
     // What the shield says: the check's word, then what each check found (`view::checks`).
+    // What the message is now (`view::StandingView`): "legitimate", "usurped", "spam"; "" until read.
+    readonly property string standingNow: reader.reading && reader.reading.standing && reader.reading.standing.now ? reader.reading.standing.now : ""
+    // Its sign in the picture's place on the sender's line: usurped, or spam.
+    readonly property string signKind: reader.standingNow === "usurped" || reader.standingNow === "spam" ? reader.standingNow : ""
     readonly property string shieldWords: [reader.item && reader.item.trust ? reader.item.trust : "", reader.reading ? reader.reading.checks || "" : ""].filter(w => w !== "").join("\n")
     // The invitation the message carries, if any.
     property var invite: null
@@ -867,21 +871,25 @@ Panel {
                             Layout.fillWidth: true
                             spacing: 8
 
-                            // Who wrote, by their picture (`faces`), else their initials.
+                            // Who wrote, by their picture (`faces`), else their initials, as the rows'
+                            // settings draw them (in colour, in black and white, hidden); usurped or
+                            // unwanted, its sign in the picture's place (the mail rows' design, 16 December 2026).
                             Face {
                                 objectName: "readerFace"
+                                visible: reader.theme.rows.pictures !== "hidden" && reader.signKind === ""
                                 theme: reader.theme
                                 size: 32
+                                grey: reader.theme.rows.pictures === "grey"
+                                opacity: reader.theme.rows.opacity
                                 source: reader.reading && reader.reading.face ? reader.reading.face : ""
                                 name: reader.reading ? reader.reading.from_name || reader.reading.from_address.split("@")[0] : ""
                             }
-                            // The sender's check, by the shield alone: its word ("verified", "not
-                            // verified") first in its tip and its accessible name, then each check.
-                            Icon {
-                                objectName: "readerShield"
-                                visible: reader.item === null || reader.item.trust_level !== "own"
-                                iconName: reader.item ? reader.trustIcon(reader.item.trust_level) : "security-medium"
-                                tip: reader.shieldWords
+                            RowSign {
+                                objectName: "readerSign"
+                                visible: reader.signKind !== ""
+                                theme: reader.theme
+                                size: 24
+                                kind: reader.signKind
                             }
                             // What the message says of itself is plain text: a "<" opens no tag.
                             // Selectable, and copied by its menu (PersonText.qml). A name that only
@@ -898,6 +906,37 @@ Panel {
                                 text: reader.sender.name || reader.sender.address
                                 font.pixelSize: 16
                                 font.weight: Font.DemiBold
+                            }
+                            // How far its origin is proven, after the name: the confidence ladder's shield,
+                            // one muted ink, never green; struck with « Non confirmé » after a failed check;
+                            // none when usurped; a lock when encrypted (TrustShield.qml).
+                            TrustShield {
+                                objectName: "readerShield"
+                                visible: reader.item !== null && reader.item.trust_level !== "own" && !shieldUsurped && (origin !== "" || unconfirmed !== "")
+                                readonly property bool shieldUsurped: reader.signKind === "usurped"
+                                sioul: reader.sioul
+                                theme: reader.theme
+                                origin: reader.reading && reader.reading.protection && reader.reading.protection.author ? "author" : reader.item && reader.item.origin ? reader.item.origin : ""
+                                unconfirmed: reader.item && reader.item.unconfirmed ? reader.item.unconfirmed : ""
+                                encrypted: reader.reading !== null && reader.reading.protection !== null && reader.reading.protection !== undefined && reader.reading.protection.encrypted === true
+                                usurped: shieldUsurped
+                            }
+                            // Its state after the shield: what is ordinary is a mark alone, what is not carries its word.
+                            Icon {
+                                objectName: "readerStateMark"
+                                visible: reader.standingNow === "legitimate"
+                                iconName: "mail-mark-notjunk"
+                                size: 14
+                                opacity: 0.6
+                                tip: reader.sioul.text("standing-legitimate")
+                            }
+                            Label {
+                                objectName: "readerStateWord"
+                                visible: reader.standingNow === "usurped" || reader.standingNow === "spam"
+                                text: reader.standingNow !== "" ? reader.sioul.text("standing-" + reader.standingNow) : ""
+                                textFormat: Text.PlainText
+                                font.pixelSize: 13
+                                color: reader.standingNow === "usurped" ? reader.theme.warm : reader.theme.muted
                             }
                             Icon {
                                 visible: reader.flagged
@@ -938,7 +977,8 @@ Panel {
                                 name: reader.sender.name
                                 address: reader.sender.address
                                 text: reader.sender.address
-                                color: reader.item ? reader.trustColor(reader.item.trust_level) : reader.theme.muted
+                                // Never in the colour of its check (16 December 2026): the shield says how far it is proven.
+                                color: reader.theme.muted
                                 // The size it had before CopyText gave labels' 15.
                                 font.pixelSize: 13
                             }

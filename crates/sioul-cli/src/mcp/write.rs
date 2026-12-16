@@ -300,6 +300,12 @@ pub(super) const AGENT_EDITABLE: &[(&str, Takes, &str)] = &[
     ("reading.family", Takes::Text, "The font of long text."),
     ("reading.size", Takes::Whole(8, 40), "The size of long text."),
     ("reading.spacing", Takes::Number(1.0, 3.0), "The line height of long text."),
+    // The lists' rows, this device's own (Settings ▸ Display ▸ Rows of the lists, 16 December 2026): how they look, nothing else.
+    ("rows.pictures", Takes::OneOf(&["colour", "grey", "hidden"]), "The senders' pictures beside the mail rows: in colour, in black and white, or hidden (a usurped sender's name and a spam subject are then struck through)."),
+    ("rows.opacity", Takes::Number(0.6, 1.0), "How strong the senders' pictures are on the mail rows, 0.6 to 1, by tenths."),
+    ("rows.colour_coding", Takes::Bool, "Whether a mail row shows, at its left edge, the colour of the address that received the message."),
+    ("rows.marks", Takes::Bool, "Whether mail rows show their marks: answered, attachment, followed, what a message asks."),
+    ("rows.category_icon", Takes::Bool, "Whether mail rows show their category's icon before the subject."),
     ("mail.threads", Takes::Bool, "Whether folders show mail by conversation."),
     ("tasks.estimate", Takes::Whole(1, 600), "The minutes counted for a task without an estimate."),
     ("planning.window_days", Takes::Whole(14, 90), "How many past days the planning learns from."),

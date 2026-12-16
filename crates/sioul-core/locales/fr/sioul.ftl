@@ -14971,3 +14971,39 @@ rule-preset-invitation-asks = Quand un courriel apporte une invitation, sa ligne
 rule-preset-bill-asks = Quand un courriel apporte une facture, sa ligne est marquée : il demande une vérification.
 rule-preset-payment-refused-asks = Quand un courriel dit qu’un paiement a été refusé, sa ligne est marquée : il demande une vérification.
 rule-preset-code-asks = Quand un courriel contient un code, un mot de passe ou un lien de connexion, sa ligne est marquée : il demande à être utilisé.
+
+# The lists' rows (Settings ▸ Display, config::Rows; the mail rows' design, 16 December 2026).
+set-rows-group = Lignes des listes
+set-rows-preset = Préréglage
+set-rows-preset-help = Pose d’un coup les cinq réglages ci-dessous. Changez-en un à la main, aucun ne reste allumé.
+set-rows-sober = Sobre
+set-rows-detailed = Détaillé
+set-rows-pictures = Portraits et icônes de sites
+set-rows-pictures-help = À côté de chaque expéditeur, dans Courriels et sur le Porche, sur cet appareil.
+set-rows-pictures-colour = En couleurs
+set-rows-pictures-grey = En noir et blanc
+set-rows-pictures-hidden = Masqués
+set-rows-opacity = Opacité des portraits
+set-rows-opacity-help = La force des portraits ; jamais celle des signes des courriels usurpés et indésirables.
+set-rows-colour-coding = Codage couleur
+set-rows-colour-coding-help = Un trait au bord gauche de la ligne, de la couleur de l’adresse qui a reçu le courriel, dans la boîte de réception unifiée.
+set-rows-marks = Marques des courriels
+set-rows-marks-help = Répondu, pièce jointe, suivi, à faire.
+set-rows-category-icon = Icône de la catégorie
+set-rows-category-icon-help = Avant l’objet ; son nom vient en infobulle.
+
+# The mail rows (MailPage.qml, Reader.qml; the mail rows' design, 16 December 2026).
+trust-origin-unknown = Origine non vérifiable
+trust-origin-server = Serveur confirmé (SPF)
+trust-origin-domain = Domaine confirmé (DKIM)
+trust-origin-author = Auteur confirmé (clé OpenPGP)
+trust-unconfirmed = Non confirmé
+trust-unconfirmed-why = La vérification de { $domain } a échoué pour ce courriel. Un serveur mal réglé, un transfert ou une liste de diffusion le provoquent aussi : il peut être authentique.
+trust-encrypted = Chiffré
+row-sign-usurped = Usurpé : l’expéditeur n’est pas celui qu’il prétend être.
+row-sign-spam = Indésirable
+mail-asks-answer = Invitation : à accepter ou à refuser
+mail-asks-check = Paiement : à vérifier
+mail-asks-use = Code : à utiliser
+mail-row-flagged-tip = Suivi : vous l’avez marqué
+mail-row-waits = peut attendre

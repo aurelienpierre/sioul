@@ -14507,3 +14507,39 @@ rule-preset-invitation-asks = When a message brings an invitation, its row is ma
 rule-preset-bill-asks = When a message brings a bill, its row is marked: it asks for a check.
 rule-preset-payment-refused-asks = When a message says a payment was refused, its row is marked: it asks for a check.
 rule-preset-code-asks = When a message holds a code, a password or a sign-in link, its row is marked: it asks to be used.
+
+# The lists' rows (Settings ▸ Display, config::Rows; the mail rows' design, 16 December 2026).
+set-rows-group = Rows of the lists
+set-rows-preset = Preset
+set-rows-preset-help = Sets the five settings below at once. Change one by hand and neither stays lit.
+set-rows-sober = Sober
+set-rows-detailed = Detailed
+set-rows-pictures = Portraits and site icons
+set-rows-pictures-help = Beside each sender, in Mail and on the Porch, on this device.
+set-rows-pictures-colour = In colour
+set-rows-pictures-grey = In black and white
+set-rows-pictures-hidden = Hidden
+set-rows-opacity = Portraits' opacity
+set-rows-opacity-help = How strong the portraits are; never the signs of usurped and unwanted mail.
+set-rows-colour-coding = Colour coding
+set-rows-colour-coding-help = A line at the row's left in the colour of the address that received the message, in the unified mailbox.
+set-rows-marks = Mail marks
+set-rows-marks-help = Answered, attachment, followed, to do.
+set-rows-category-icon = Category icon
+set-rows-category-icon-help = Before the subject; its name comes as a tooltip.
+
+# The mail rows (MailPage.qml, Reader.qml; the mail rows' design, 16 December 2026).
+trust-origin-unknown = Origin cannot be checked
+trust-origin-server = Server confirmed (SPF)
+trust-origin-domain = Domain confirmed (DKIM)
+trust-origin-author = Author confirmed (OpenPGP key)
+trust-unconfirmed = Not confirmed
+trust-unconfirmed-why = The check of { $domain } failed for this message. A badly set server, a forward or a mailing list cause it too: it may be genuine.
+trust-encrypted = Encrypted
+row-sign-usurped = Usurped: the sender is not who they claim to be.
+row-sign-spam = Unwanted
+mail-asks-answer = Invitation: to accept or decline
+mail-asks-check = Payment: to check
+mail-asks-use = Code: to use
+mail-row-flagged-tip = Followed: you marked it
+mail-row-waits = can wait

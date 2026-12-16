@@ -1421,6 +1421,8 @@ SioulWindow {
         readingFamily: sioul.reading ? JSON.parse(sioul.reading).family : ""
         readingSize: sioul.reading ? JSON.parse(sioul.reading).size : 16
         readingSpacing: sioul.reading ? JSON.parse(sioul.reading).spacing : 1.5
+        // The lists' rows (Settings ▸ Display ▸ Rows of the lists), this device's own.
+        rows: sioul.reading && JSON.parse(sioul.reading).rows ? JSON.parse(sioul.reading).rows : ({ pictures: "grey", opacity: 0.8, colour_coding: false, marks: true, category_icon: false })
         // Tags' looks, as the shared settings keep them (docs/looks.md).
         tagLooks: sioul.tagLooks ? JSON.parse(sioul.tagLooks) : ({})
         // The menu of the fields you type in (FieldMenu.qml), in your language.

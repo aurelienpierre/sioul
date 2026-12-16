@@ -293,7 +293,9 @@ Item {
             wait(50)
             const got = rowMenuActs("Ana 1")
             for (const name of got.acts)
-                verify(["act:read", "act:dismiss", "act:rule", "act:link"].indexOf(name) >= 0, "the menu holds " + name + ": " + JSON.stringify(got.acts))
+                verify(["act:state:legitimate", "act:state:usurped", "act:state:spam", "act:read", "act:dismiss", "act:rule", "act:link"].indexOf(name) >= 0, "the menu holds " + name + ": " + JSON.stringify(got.acts))
+            // What the message is comes first (the mail rows' design, 16 December 2026): no button on the row.
+            compare(got.acts.slice(0, 3), ["act:state:legitimate", "act:state:usurped", "act:state:spam"])
             for (const name of got.made)
                 verify(/^add:/.test(name), "Add ▸ holds " + name)
             const every = got.acts.concat(got.made)

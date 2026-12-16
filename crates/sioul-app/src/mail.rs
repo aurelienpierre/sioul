@@ -401,6 +401,25 @@ struct RowOut<'a> {
     /// Sent and not delivered: the delivery report's address, which its mark opens.
     #[serde(skip_serializing_if = "str::is_empty")]
     undelivered: &'a str,
+    /// Usurped or spam (`mailbox::Row::standing`): its sign, or its struck name or subject; legitimate left out.
+    #[serde(skip_serializing_if = "is_legitimate")]
+    standing: &'a str,
+    /// How far its origin is proven, for who's tooltip (`trust::Origin`).
+    #[serde(skip_serializing_if = "str::is_empty")]
+    origin: &'a str,
+    /// The domain whose check failed on arrival: « Non confirmé » in who's tooltip.
+    #[serde(skip_serializing_if = "str::is_empty")]
+    unconfirmed: &'a str,
+    /// It can wait: muted, never a dot.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    waits: bool,
+    /// What it asks of you, as the rules marked it: "answer", "check", "use".
+    #[serde(skip_serializing_if = "str::is_empty")]
+    asks: &'a str,
+}
+
+fn is_legitimate(standing: &&str) -> bool {
+    standing.is_empty() || *standing == "legitimate"
 }
 
 fn is_one(n: &usize) -> bool {
@@ -527,6 +546,11 @@ fn page_texts(page: &sioul_core::mailbox::Page, ask: &sioul_core::mailbox::Ask, 
                     thread: &r.thread,
                     size: r.size,
                     member: r.member,
+                    standing: r.standing,
+                    origin: r.origin,
+                    unconfirmed: &r.unconfirmed,
+                    waits: r.waits,
+                    asks: &r.asks,
                 })
                 .collect();
             json(&PageOut {
@@ -3282,6 +3306,12 @@ mod tests {
         let first = &pages[0]["rows"][0];
         assert_eq!((first["key"].as_str(), first["unread"].as_bool(), first.get("read"), first.get("flagged"), first.get("keys"), first["marks"].as_str()), (Some("work/cur/1777000000.U7-0.sioul:2,S"), Some(true), None, None, None, Some("0")));
         assert_eq!((pages[0]["rows"][1]["keys"].as_str(), pages[0]["rows"][1]["marks"].as_str()), (Some("work/cur/1777000001.U7-1.sioul:2,S\nhome/cur/1777000001.U7-1.sioul:2,S"), Some("0,1")));
+        // The mail rows' fields (16 December 2026): only what a row has crosses; a usurped row says so.
+        assert!(first.get("standing").is_none() && first.get("waits").is_none() && first.get("asks").is_none(), "{first}");
+        let marked = Row { standing: "usurped", unconfirmed: "letters.example".into(), waits: true, asks: "check".into(), ..row(7, &["work"]) };
+        let crossed: serde_json::Value = serde_json::from_str(&texts_of(&page_of(vec![marked], false))[0]).unwrap();
+        let one = &crossed["rows"][0];
+        assert_eq!((one["standing"].as_str(), one["unconfirmed"].as_str(), one["waits"].as_bool(), one["asks"].as_str(), one["origin"].as_str()), (Some("usurped"), Some("letters.example"), Some(true), Some("check"), Some("unknown")));
         // Published only when changed: the same pages, nothing; a new message at the top, every page.
         let mut held = Vec::new();
         assert_eq!(changed_pages(&mut held, &texts).len(), 3, "new to the window: every page");

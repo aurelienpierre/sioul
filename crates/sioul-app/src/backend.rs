@@ -5204,7 +5204,10 @@ pub(crate) fn reading_json() -> String {
     let config = load_config();
     let reading = config.reading;
     // colour: and the sites' colours, as the Sites page's ⚙ has them (SitesPage.qml, docs/colour.md).
-    serde_json::json!({ "family": reading.family, "size": reading.size, "spacing": reading.spacing, "theme": config.theme.unwrap_or_default(), "places_named": config.places_named, "screen_colours": config.screen_colours.unwrap_or(true), "calmer_colours": config.calmer_colours.unwrap_or_default() }).to_string()
+    // The lists' rows (Settings ▸ Display ▸ Rows of the lists, `config::Rows`): every list reads them.
+    let rows = &config.rows;
+    let rows = serde_json::json!({ "pictures": rows.pictures(), "opacity": rows.opacity(), "colour_coding": rows.colour_coding, "marks": rows.marks, "category_icon": rows.category_icon });
+    serde_json::json!({ "family": reading.family, "size": reading.size, "spacing": reading.spacing, "theme": config.theme.unwrap_or_default(), "places_named": config.places_named, "screen_colours": config.screen_colours.unwrap_or(true), "calmer_colours": config.calmer_colours.unwrap_or_default(), "rows": rows }).to_string()
 }
 
 /// What the Porch and the budgets read: the configuration and its lists.
@@ -11445,7 +11448,7 @@ impl qobject::Sioul {
             pim::nudge(&shared, &account);
         }
         // colour: the sites' colours travel with the reading's settings (docs/colour.md).
-        if key.starts_with("reading.") || key == "theme" || key == "places_named" || key == "screen_colours" || key == "calmer_colours" {
+        if key.starts_with("reading.") || key.starts_with("rows.") || key == "theme" || key == "places_named" || key == "screen_colours" || key == "calmer_colours" {
             self.as_mut().set_reading(QString::from(&reading_json()));
         }
         if key.contains("fetch_minutes") {

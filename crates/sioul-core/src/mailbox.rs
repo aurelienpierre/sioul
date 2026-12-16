@@ -1050,8 +1050,24 @@ fn page_of_windows(addresses: &[Address], world: &World, ask: &Ask, hidden: &BTr
             })
             .flatten();
         let flag_word = provider_mark.or(flag_word);
-        // Usurped, or in the folder for forged mail: its quiet word, whatever else is said of it.
-        let flag_word = if usurped.is_some() || copies.iter().any(|c| c.role == Role::Forged) { Some(tr.text("mailbox-forged", None)) } else { flag_word };
+        // Usurped, or in the folder for forged mail: its quiet word, whatever else is said of it: the
+        // reason with the words that exist (the mail rows' design, 16 December 2026), "says it is Exemple;
+        // comes from web.example", "bank.example says it did not send it", else "forged".
+        let flag_word = match &usurped {
+            Some(crate::porch::Reason::Impersonation { brand, domain }) => {
+                let mut args = i18n::args();
+                args.set("brand", brand.clone());
+                args.set("domain", domain.clone());
+                Some(tr.text("forged-says-it-is", Some(&args)))
+            }
+            Some(crate::porch::Reason::Forged) if !copies.iter().any(|c| c.role == Role::Forged) => {
+                let mut args = i18n::args();
+                args.set("domain", card.sender_domain().unwrap_or_default().to_string());
+                Some(tr.text("forged-disowned", Some(&args)))
+            }
+            _ if usurped.is_some() || copies.iter().any(|c| c.role == Role::Forged) => Some(tr.text("mailbox-forged", None)),
+            _ => flag_word,
+        };
         let sent_kind = copies.iter().any(sent_copy);
         let received_kind = copies.iter().zip(&spam_words).any(|(c, s)| received_copy(c) && s.is_none());
         let spam = (!sent_kind && !received_kind).then(|| spam_words.iter().flatten().next().cloned()).flatten();
@@ -1647,7 +1663,8 @@ mod tests {
         }
         let spam = stand.page(&world, &Ask { chip: Chip::Spam, ..Ask::default() }, &BTreeSet::new());
         let row = row(&spam, "Votre compte");
-        assert_eq!((row.flag.as_str(), row.spam.as_str(), row.kinds.clone(), row.trust_level, row.unread, row.borrowed), ("forged", "", vec!["received"], "forged", false, true));
+        // Its word says why (the mail rows' design, 16 December 2026): the name it borrows, where it comes from.
+        assert_eq!((row.flag.as_str(), row.spam.as_str(), row.kinds.clone(), row.trust_level, row.unread, row.borrowed, row.standing), ("says it is PayPal; comes from web.example", "", vec!["received"], "forged", false, true, "usurped"));
     }
 
     /// A stranger borrowing a brand's name, its own domain's DKIM and DMARC
@@ -1676,7 +1693,7 @@ mod tests {
         let spam = stand.page(&world, &Ask { chip: Chip::Spam, ..Ask::default() }, &BTreeSet::new());
         assert_eq!(subjects(&spam), ["Votre compte"]);
         let usurped = row(&spam, "Votre compte");
-        assert_eq!((usurped.trust_level, usurped.trust.as_str(), usurped.flag.as_str(), usurped.unread), ("forged", "forged", "forged", false));
+        assert_eq!((usurped.trust_level, usurped.trust.as_str(), usurped.flag.as_str(), usurped.unread), ("forged", "forged", "says it is PayPal; comes from web.example", false));
         assert!(usurped.checks.starts_with("It uses the name PayPal but comes from web.example.\n"), "{}", usurped.checks);
         assert!(usurped.borrowed, "a borrowed name: no picture");
         assert!(!row(&stand.page(&world, &Ask::default(), &BTreeSet::new()), "Genuine").borrowed);

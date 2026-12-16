@@ -1423,12 +1423,16 @@ fn an_agent_changes_only_the_settings_meant_for_agents() {
         assert!(keys.iter().any(|k| k == key), "{key} is listed");
     }
     // A value of the wrong kind, or out of its range, is refused before anything is looked at or written (mcp-ux, 3).
-    for (key, body) in [("language", "12"), ("language", "\"klingon\""), ("reading.size", "200"), ("agenda.between", "\"5\""), ("mail.threads", "\"yes\""), ("reading.family", "\"a\\nb\""), ("theme", "dark")] {
+    for (key, body) in [("language", "12"), ("language", "\"klingon\""), ("reading.size", "200"), ("agenda.between", "\"5\""), ("mail.threads", "\"yes\""), ("reading.family", "\"a\\nb\""), ("theme", "dark"), ("rows.opacity", "2"), ("rows.pictures", "\"sepia\"")] {
         let refused = call(&mut server, "edit_config", json!({ "action": "set", "file": "config.toml", "key": key, "body": body }));
         assert_eq!(refused["isError"], true, "{refused}");
         assert!(text(&refused).contains(&format!("“{key}” takes")), "{key} = {body}: {}", text(&refused));
     }
     assert_eq!(listed["structuredContent"]["takes"]["reading.size"], "a whole number from 8 to 40");
+    // The lists' rows (16 December 2026): the five an agent may set, offered with what they take.
+    for key in ["rows.pictures", "rows.opacity", "rows.colour_coding", "rows.marks", "rows.category_icon"] {
+        assert!(keys.iter().any(|k| k == key), "{key} offered: {keys:?}");
+    }
 }
 
 /// The weather and the air through MCP (14 December 2026; the standing rule
