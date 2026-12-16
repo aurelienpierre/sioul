@@ -581,11 +581,11 @@ fn a_mail_folder_changed_is_read_again_alone() {
     settle(".Archives");
     let roots = [crate::mailindex::Root { account: format!("kept-{}", std::process::id()), path: base.clone(), folders: Vec::new() }];
     let mut kept = away();
-    assert_eq!(kept.look_mail(&roots, true), 2);
+    assert_eq!(kept.look_mail(&roots, true, &crate::files::Pass::new()), 2);
     assert_eq!(format!("{:?}", kept.mail), format!("{:?}", MailIndex::build_ranked(&roots)));
-    assert_eq!(kept.look_mail(&roots, false), 0, "nothing moved: nothing read");
+    assert_eq!(kept.look_mail(&roots, false, &crate::files::Pass::new()), 0, "nothing moved: nothing read");
     put(".Archives", "3", "three@example.org");
-    assert_eq!(kept.look_mail(&roots, false), 1, "the archive alone");
+    assert_eq!(kept.look_mail(&roots, false, &crate::files::Pass::new()), 1, "the archive alone");
     assert_eq!(format!("{:?}", kept.mail), format!("{:?}", MailIndex::build_ranked(&roots)));
     assert!(kept.mail.get("three@example.org").is_some());
     let _ = std::fs::remove_dir_all(&base);
