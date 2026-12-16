@@ -605,12 +605,15 @@ fn every_field_of_a_contact_is_read_and_written_through_mcp() {
         assert!(first["other_lines"].as_array().unwrap().contains(&json!(line)), "{line}: {first:?}");
     }
     assert!(!first["other_lines"].to_string().contains("PHOTO") && !first.contains_key("file"), "its picture's line and its file are not other lines");
+    assert_eq!(first["changed"].as_str(), Some("20261001T120000Z"), "its REV read back, what the list sorts by: {first:?}");
     // A change of its notes alone: every other line as the server wrote it, its stamp renewed.
     let noted = call(&mut server, "update_contact", json!({ "contact": uri, "fields": { "notes": "Met at the market, twice." } }));
     assert_eq!(noted["isError"], false, "{noted}");
     let after = std::fs::read_to_string(&file).unwrap();
     assert_eq!(lines_but(&after, &["NOTE", "REV"]), lines_but(&card, &["NOTE", "REV"]), "the CardDAV form kept byte for byte where unchanged:\n{after}");
     assert!(after.contains("\r\nNOTE:Met at the market\\, twice.\r\n"), "{after}");
+    let renewed = record(&call(&mut server, "get_contact", json!({ "contact": uri })), "contact");
+    assert!(renewed["changed"].as_str().is_some_and(|c| c != "20261001T120000Z" && sioul_core::contacts::changed_key(c).len() == 14), "its REV renewed by the write, read back: {renewed:?}");
     assert!(said_about("Zz Fields Camille").put_back(), "Undo");
     assert_eq!(std::fs::read_to_string(&file).unwrap(), card, "put back byte for byte");
     // Every field the table writes, changed at once.

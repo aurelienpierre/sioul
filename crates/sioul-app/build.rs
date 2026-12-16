@@ -71,7 +71,6 @@ fn main() {
         "qml/ContactsPage.qml",
         "qml/ContactForm.qml",
         "qml/ContactDuplicates.qml",
-        "qml/ContactFilters.qml",
         "qml/ContactSelection.qml",
         "qml/ContactImport.qml",
         "qml/AddressBooksSetup.qml",

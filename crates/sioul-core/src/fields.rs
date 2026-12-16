@@ -231,6 +231,7 @@ const CONTACT_FACTS: &[Fact] = &[
     ("hours", ReadWrite, "CardHours", "Its opening hours, when it is an office's: open and phone (each value, source, checked, holidays_open), the free line (note), a second line's text (extra).", "", "Through the card's writer for hours (contacts::with_hours), as its hours form saves them: a second line's text joins the free line; its open calls and outings are ticked “Needs an open office” when it gets hours for the first time."),
     ("kind", ReadWrite, "String", "What the card says it is: \"org\" for an organisation's, \"person\" for a person's, \"\" when it says neither.", "", "\"org\" only, as the window's “This is an office, a shop or a practice” marks it (contacts::as_office), in its version's own way; a mark is taken back with Undo."),
     ("persons", ReadOnly, "Vec<String>", "The persons of the household this card is, by address (sioul:person/<id>): those open to agents.", "Written on the person's side: the person's cards (update_profile).", ""),
+    ("changed", ReadOnly, "String", "When the card was last changed, as its REV says it (20261003T120000Z); \"\" when it says none.", "Renewed by each write of Sioul's and of other programs: it follows the card's changes.", ""),
     ("other_lines", ReadOnly, "Vec<String>", "The card's other lines as written (GENDER, NICKNAME, IMPP, RELATED, another program's lines…), its picture's left out.", "Kept byte for byte by every write: the window shows and edits none of them.", ""),
 ];
 

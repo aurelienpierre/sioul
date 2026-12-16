@@ -115,6 +115,7 @@ fn record(s: &Session, store: &Persons, card: &Card) -> Map<String, Value> {
             "photo_web" => json!(contact.photo_web),
             "hours" => json!(contact.hours),
             "kind" => json!(contact.card),
+            "changed" => json!(contact.changed),
             "persons" => json!(store.persons.iter().filter(|p| p.agents && p.cards.iter().any(|c| c.trim() == contact.uid.trim())).map(|p| sioul_core::persons::uri(&p.id)).collect::<Vec<_>>()),
             "other_lines" => json!(other_lines(&card.text)),
             _ => default_of(&field.shape),

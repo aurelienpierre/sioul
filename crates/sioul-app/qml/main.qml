@@ -4613,10 +4613,10 @@ SioulWindow {
                 () => {},
                 () => {},
                 () => grabber.save("contacts-filters"),
-                // On a phone, the filters unfolded by their button, then folded again.
+                // On a phone, the head's « Filtres » sheet open, then closed again.
                 () => {
                     if (window.phoneGrab)
-                        grabber.named(contactsPage, "contactFilters").unfolded = true
+                        grabber.named(contactsPage, "contactsHead").openSheet()
                 },
                 () => {},
                 () => {
@@ -4624,7 +4624,7 @@ SioulWindow {
                         grabber.save("contacts-filters-open")
                 },
                 () => {
-                    grabber.named(contactsPage, "contactFilters").unfolded = false
+                    grabber.named(contactsPage, "contactsHead").filtersSheet.close()
                 },
                 () => {
                     contactsPage.selecting = true

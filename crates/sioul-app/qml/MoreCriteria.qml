@@ -35,6 +35,8 @@ Item {
 
     readonly property bool isSet: more.setCount > 0
     readonly property alias unfolded: list.opened
+    // The column its fields lie in (tests reach them there).
+    readonly property alias fields: lines
     readonly property string said: more.isSet ? more.sioul.textArgs("view-filter-counted", JSON.stringify({ name: more.sioul.text("view-more-criteria"), n: more.setCount })) : more.sioul.text("ui-search-more")
 
     implicitWidth: button.implicitWidth
