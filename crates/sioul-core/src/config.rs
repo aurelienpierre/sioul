@@ -1587,7 +1587,7 @@ pub struct WeatherSettings {
     #[serde(default)]
     pub longitude: Option<f64>,
     /// The air quality, pollens and desert dust beside the weather
-    /// (docs/weather.md), Settings ▸ Look ▸ Weather: on unless false; off,
+    /// (docs/weather.md), Settings ▸ Display ▸ Weather: on unless false; off,
     /// Open-Meteo's air quality service is not asked. An older Sioul skips the line.
     #[serde(default)]
     pub air_quality: Option<bool>,

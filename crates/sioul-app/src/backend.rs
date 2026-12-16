@@ -11464,7 +11464,7 @@ impl qobject::Sioul {
         if key == "spam.train_here" {
             crate::spam::train_here_turned(load_config().spam.trains_here());
         }
-        // The air beside the weather, on or off (Settings ▸ Look ▸ Weather).
+        // The air beside the weather, on or off (Settings ▸ Display ▸ Weather).
         if key == "weather.air_quality" {
             weather_air_turned(&qt, &shared);
         }

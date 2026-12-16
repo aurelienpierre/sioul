@@ -2038,7 +2038,7 @@ mod tests {
         }
     }
 
-    /// The air beside the weather has its one place in Settings ▸ Look,
+    /// The air beside the weather has its one place in Settings ▸ Display,
     /// under Weather: on unless set off, as the file says.
     #[test]
     fn the_air_quality_switch_is_in_settings_look() {

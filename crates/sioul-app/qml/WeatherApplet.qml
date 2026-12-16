@@ -11,7 +11,7 @@
 // only from moderate on, never on a narrow window; in the pop-up, its level
 // as an icon beside each hour and part of a day (AirLevel.qml), the chance
 // of rain behind a raindrop, and one line for effort outdoors only when
-// something is high. Its switch is Settings ▸ Look ▸ Weather's.
+// something is high. Its switch is Settings ▸ Display ▸ Weather's.
 
 pragma ComponentBehavior: Bound
 
@@ -33,7 +33,7 @@ LineButton {
     readonly property var hours: []
     property bool choosing: false
     readonly property var places: applet.sioul.placesFound ? JSON.parse(applet.sioul.placesFound) : []
-    // The air quality asked for (`[weather] air_quality`, on unless set off: Settings ▸ Look).
+    // The air quality asked for (`[weather] air_quality`, on unless set off: Settings ▸ Display).
     readonly property bool airOn: applet.shown === null || applet.shown.air_on !== false
     // The air over the hour under way and the next four; null without it.
     readonly property var air: applet.airOn && applet.shown && applet.shown.view.air ? applet.shown.view.air : null
@@ -270,7 +270,7 @@ LineButton {
                     linkColor: applet.theme.muted
                     onLinkActivated: link => Qt.openUrlExternally(link)
                 }
-                // The place is chosen here; the air's switch is Settings ▸ Look's.
+                // The place is chosen here; the air's switch is Settings ▸ Display's.
                 Button {
                     flat: true
                     text: applet.sioul.text("weather-change")

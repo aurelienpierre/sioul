@@ -1,12 +1,13 @@
 # The weather and the air
 
-The status line carries the weather at a place you choose, and beside it the air quality, so that a trip by bicycle or on foot can be moved a little sooner or later: rain showers and bad air both come and go within hours. The user guide's page is [The weather and the air](https://sioul.aurelienpierre.com/guide/weather.html); the research is [research.md](research.md), finding 98.
+The status line carries the weather at a place you choose, and beside it the air quality, the pollens and desert dust, so that an outing or an effort outdoors can be moved a little sooner or later: rain showers, bad air and pollen peaks come and go within hours. The user guide's page is [The weather and the air](https://sioul.aurelienpierre.com/guide/weather.html); the research is [research.md](research.md), finding 98.
 
 ## What shows where
 
-- **The status line** (`qml/WeatherApplet.qml`): the weather now, and where the window has room the next two hours, each as an icon and a temperature. The air there in two words ("Moderate air", « Air dégradé ») only while the hour under way or one of the next four is moderate or worse, and never on a narrow window (a phone): the line keeps its room for the rest. Its tip and its name for screen readers carry the air's line.
-- **The pop-up** (a click on it): now, the next four hours, then the parts of the days to come (this evening, tonight, tomorrow morning…), each with its icon, temperature, chance of rain from 20 %, and the air's word ("moderate"; over a part of a day, its worst hour's). Under them, one line for cycling over the hour under way and the next four, what sets the index while it matters ("Mostly fine particles (PM2.5)."), the credits, the switch **Show the air quality** and what it asks of whom.
-- **The phone's card on the home screen** (`homecard.rs`, `HomeCardToday.java`): each hour of the card carries `air`, the same line, only while it asks for an easy ride; Java shows it on the line above the weather (the view that says "No forecast yet." without a forecast). An older Java ignores the field; a card an older Sioul wrote has none.
+- **The status line** (`qml/WeatherApplet.qml`): the weather now, and where the window has room the next two hours, each as an icon and a temperature. The air there in two words ("Moderate air", « Air dégradé ») only while the hour under way or one of the next four is moderate or worse, and never on a narrow window (a phone): the line keeps its room for the rest. Its tip and its name for screen readers carry the line for effort, when there is one.
+- **The pop-up** (a click on it): the place, then now, the next four hours and the parts of the days to come (this evening, tonight, tomorrow morning…), each row with its weather icon, its temperature, the chance of rain from 20 % behind a raindrop (`raindrop-symbolic`, named "Chance of rain: 40 %"), and the air's level as an icon (`qml/AirLevel.qml`; over a part of a day, its worst hour's). Under them, the line for effort outdoors only when something is high, the credits, and **Change the place**. No legend and no setting on the card.
+- **The air's level icon** (`AirLevel.qml`): a ring holding one dot for good air, two for fair, up to six for extremely poor, laid out as a die's faces: more specks, more in the air. Muted below moderate, in the text's colour from moderate on. It is a status, not a control: its band in words ("Moderate air", « Air dégradé ») is its tip and its name for screen readers (`Slot::air`; the icon draws from `Slot::air_band`).
+- **The phone's card on the home screen** (`homecard.rs`, `HomeCardToday.java`): each hour of the card carries `air`, the line for effort over that hour's own cells (the hour under way, the next four, the next four parts of the day), "" when nothing is high; Java shows it on the line above the weather (the view that says "No forecast yet." without a forecast). An older Java ignores the field; a card an older Sioul wrote has none.
 - **Agents** (MCP): `weather` reads it all, `edit_config` reads and writes the switch ([mcp.md](mcp.md)).
 
 ## Where it comes from
@@ -16,9 +17,11 @@ Two services of Open-Meteo, no key, no account (`sioul_sync::weather`):
 | What | Host | Asked for |
 |---|---|---|
 | The forecast | `api.open-meteo.com/v1/forecast` | 72 hours (temperature, chance of rain, WMO code, day or night) and 9 days (`weather::query`) |
-| The air | `air-quality-api.open-meteo.com/v1/air-quality` | 72 hours of the European Air Quality Index, each pollutant's own index and its concentration in µg/m³: PM2.5, PM10, nitrogen dioxide, ozone, sulphur dioxide (`air::query`) |
+| The air | `air-quality-api.open-meteo.com/v1/air-quality` | 72 hours of the European Air Quality Index, each pollutant's own index and its concentration in µg/m³ (PM2.5, PM10, nitrogen dioxide, ozone, sulphur dioxide), the desert dust near the ground (µg/m³) and six pollens (alder, birch, grass, mugwort, olive, ragweed; grains/m³), all in the one request (`air::query`) |
 
 They are two services on two hosts, and the forecast's cannot give the air: one request each, made in the same round (`backend::update_weather`), never the air alone. The round runs when the forecast or the air kept is half an hour old, from the window's minute; nothing while `SIOUL_DEMO` is set. Each answer is kept in the state folder, `weather.json` and `air.json` (`weather::cache_in`, `air::cache_in`), read by the window, the phone's card and agents. A new place removes both; the air switched off removes `air.json`.
+
+The pollens and the dust added about 4 KB of numbers to that answer (72 hours of seven more values), no request: the air's switch covers them with the index. The pollens come only from CAMS's European model, in season, four days ahead: elsewhere, and out of season, the answer says null and nothing is said of them (checked on 16 December 2026: Geneva's pollens 0.0, Montréal's null; Open-Meteo's documentation, read the same day: "Only available in Europe during pollen season with 4 days forecast").
 
 The coordinates go rounded to two decimals (about a kilometre), as the forecast's already did. The air's data is CAMS's (Copernicus Atmosphere Monitoring Service): its European model (0.1°, about 11 km, hourly, four days) where it covers, its global one elsewhere (0.4°, three-hourly); Open-Meteo's `domains=auto` chooses. Where an hour has no value, the nearest within an hour and a half stands for it (`AirForecast::near`).
 
@@ -39,27 +42,31 @@ Concentrations in µg/m³, hourly, as Open-Meteo documents them. Open-Meteo inte
 
 French uses the ATMO index's six qualifiers, which Atmo France says are the European index's own; the numbers are the European index's, hourly, not the ATMO index of the day (finding 98 says why).
 
-## The line, and what each part rests on
+## The line for effort outdoors, and what each part rests on
 
-`air::line` looks at the hour under way and the next four (the window's and the card's), takes the worst of them, and says:
+`air::effort` looks at the rows the pop-up shows (the hour under way, the next four hours, the parts of the days; on the phone's card, that hour's own cells) and names each thing high once, with the first row it is high in:
 
-| Worst band | The advice | Its source |
+| What | High from | Its source |
 |---|---|---|
-| good, fair | "ride as usual" (« roulez comme d’habitude ») | the EEA: "Enjoy your usual outdoor activities" for everyone; Atmo France, from good to fair (« bon à moyen »): be active outdoors, by bicycle among others |
-| moderate, poor, very poor | "ride easy, on short trips" (« roulez tranquille, sur des trajets courts ») | Atmo France, from degraded to extremely bad (« dégradé à extrêmement mauvais »): « privilégier des trajets courts et moins intenses pour les déplacements en vélo », « limiter les activités physiques intenses »; the EEA: sensitive people consider reducing intense outdoor activities from moderate on, everyone with symptoms from poor on |
-| extremely poor | "ride less, short and easy" (« roulez moins, court et tranquille ») | the EEA: "Reduce physical activities outdoors" for everyone; Atmo France: being active outdoors stays possible, shorter and easier |
+| The air | moderate (index above 40), the worst hour of the row | the EEA: from moderate, sensitive people consider reducing intense activities outdoors; from poor, everyone with symptoms; Atmo France, from « dégradé »: limit intense physical activity |
+| A pollen | its "high" class, on the row's mean: alder and birch 70, grass 50, mugwort 15, ragweed 11 grains/m³; olive beyond 200 | MeteoSwiss, "Threshold values for pollen load classes of allergenic pollen types" (classes on the mean daily concentration: low, moderate, high, very high; olive not classed there); the Spanish Aerobiology Network for olive (Galán et al., 2007: low 1–50, moderate 51–200, high beyond 200), as the City of Zaragoza's pollen page gives it (read on 16 December 2026) |
+| Desert dust | 45 µg/m³ at the row's worst hour | the WHO's 24-hour level for PM10 (2021), where PM10 alone makes the index moderate |
 
-While the air is good or fair, the line names no hour: riding as usual holds for all five. From moderate on it says until when ("Moderate air until 13:00: …") when the hour under way is among those that ask for an easy ride and they end within the five, or from when ("… from 13:00: …") when they start later; all five, no hour. The words stay calm and factual: the band's own name, never a colour, never a warning; nothing medical beyond the agencies' own advice. The pollutant that sets the index at the worst hour is said apart, small, while it matters.
+"Outdoor effort: moderate air from 15:00, high grass pollen this afternoon." (« Effort dehors : air dégradé dès 15:00, pollens de graminées élevés cet après-midi. »). When nothing is high, there is no line: a sentence that says nothing is not written. The line says what is high and when, never what to do, never a sport, a vehicle or a person's state: each person knows what an effort costs them and maps it to their own plans. When dust is high from the same row as the air, the dust stands for it: it is what makes the air bad then.
 
-The air is said in the status line and on the phone's card only from moderate on (`Band::matters`): that is where the agencies' advice for exercise changes.
+The classes are daily means; the line applies them to a row's mean, an hour's row being that hour, so a peak hour may be said where the day's mean would stay under the class. That errs toward saying it. The thresholds are the most widely published national ones; sensitivity varies a lot between people (a systematic review of pollen thresholds found no consensus, Steckling-Muschack et al., Aerobiologia 2021), which is one more reason the line names the level and leaves the rest to each person.
+
+The pollutant that sets the index at the worst hour (`AirLine::mostly`) stays in the data and in the agents' answer; the card no longer says it.
+
+The air is said in the status line from moderate on (`Band::matters`): that is where the agencies' advice for exercise changes.
 
 ## The setting
 
-`[weather] air_quality` (`config::WeatherSettings::air_quality`): on unless `false`. Its one place is the weather's pop-up, under the air's line, as the place itself is chosen there (the window's rule of one canonical place per setting). Off: the air is neither asked for nor shown, and `air.json` is removed. It travels with `config.toml`; an older Sioul skips the line.
+`[weather] air_quality` (`config::WeatherSettings::air_quality`): on unless `false`; it covers the index, the pollens and the dust, which come in one request. Its one place is **Settings ▸ Display ▸ Weather** ("Show the air quality, pollen and desert dust", `settings::for_view("parameters")`): the weather shows in the status line of every page, so its setting is a global one, and a card keeps no switch or help text (the window's rules; 16 December 2026). The place stays chosen at the weather itself (**Change the place**), the only place it is set. Off: nothing is asked of the air's service, nothing is shown, and `air.json` is removed, off the window's thread (`backend::weather_air_turned`). It travels with `config.toml`; an older Sioul skips the line, and still shows its own switch on its card.
 
 ## Agents
 
-- `weather` (read-only, `mcp/weather.rs`): the place and its coordinates, `air_quality`, the forecast kept (every field of each hour and day, each hour's moment beside its Unix time), the air kept (every field of each hour: the index, each pollutant's concentration and own index, the band, the pollutant that sets it), and the window's view with its words. Nothing is fetched: what the window kept, with when it was fetched. The weather is no one's thing, as the moment now is not: no project's switch keeps it from agents.
+- `weather` (read-only, `mcp/weather.rs`): the place and its coordinates, `air_quality`, the forecast kept (every field of each hour and day, each hour's moment beside its Unix time), the air kept (every field of each hour: the index, each pollutant's concentration and own index, the desert dust, the six pollens, the band, the pollutant that sets it), and the window's view with its words (each row's air and band, the chance of rain, the line for effort). Nothing is fetched: what the window kept, with when it was fetched. The weather is no one's thing, as the moment now is not: no project's switch keeps it from agents.
 - `edit_config` lists, reads and writes `weather.air_quality`, said in the window with Undo, as its other settings.
 
 ## Credits
@@ -69,10 +76,10 @@ Open-Meteo's data is CC BY 4.0, credited where shown ("Weather data by Open-Mete
 ## Not done
 
 - **France's ATMO index of the day**, per commune: daily, not hourly; the national API asks for an account; a regional network's open data covers its own region alone. The European index serves everyone, hour by hour.
-- **A setting for sensitive people** (asthma, a heart condition), whose advice starts earlier: one uniform line for now.
-- **Pollen, the UV index**, which the same service offers.
+- **Thresholds per person** (a pollen someone reacts to, asthma): one uniform line, which names the level and leaves the rest to each person.
+- **The UV index**, which the same service offers.
 - **Pollution episodes declared by a prefecture**: their measures are local and written elsewhere.
 
 ## Checked
 
-`cargo test -p sioul-core air` (a saved answer for Geneva read field by field, `tests/fixtures/weather/open-meteo-air.json`; hours without an index; the bands and their limits; the nearest hour; the line in English and French; what sets the index; the credit), `cargo test -p sioul-core weather` (`the_air_beside_the_hours`: each hour's and part's word, the line, the phone card's, none without the air), `cargo test -p sioul-app homecard` (`the_air_is_said_above_the_weather_when_it_matters`), `cargo test -p sioul-cli mcp::tests::an_agent_reads_the_weather_and_the_air`, the QML test `tst_weatherair.qml` (the line's two words only when it matters and never narrow, the pop-up's words, line and switch, off and on without a forecast), `android/jvm-checks/CardCheck.java` (the air's line above the weather while it lasts).
+`cargo test -p sioul-core air` (a saved answer for Geneva read field by field, `tests/fixtures/weather/open-meteo-air.json`; hours without an index; pollens and dust read, null where the model has none, an older cache read; the bands and their limits; the nearest hour; `the_line_for_effort`: nothing when nothing is high, each pollen and part of a day in both languages, the order things start in, dust standing for the air; what sets the index; the credit), `cargo test -p sioul-core weather` (`the_air_beside_the_hours`: each row's band and name, the rain's name, the line over the rows, the phone card's, nothing without the air), `cargo test -p sioul-core settings` (`the_air_quality_switch_is_in_settings_look`), `cargo test -p sioul-app homecard` (`the_air_is_said_above_the_weather_when_it_matters`), `cargo test -p sioul-cli mcp::tests::an_agent_reads_the_weather_and_the_air`, the QML test `tst_weatherair.qml` (an icon per row named by its band, no switch on the card, the raindrop and its name, no line when the air is fine, the line when pollen is high, the status line's two words, off, an older forecast), `android/jvm-checks/CardCheck.java` (the line above the weather while it lasts).

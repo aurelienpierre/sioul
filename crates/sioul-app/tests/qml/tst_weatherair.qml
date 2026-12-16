@@ -7,7 +7,7 @@
 // level as an icon beside each hour and part of a day, named for screen
 // readers and on hover; the chance of rain behind a raindrop that names it;
 // the line for effort outdoors only when something is high; no switch (it
-// is Settings ▸ Look's); off, none of it. Run by tools/qml-test.sh.
+// is Settings ▸ Display's); off, none of it. Run by tools/qml-test.sh.
 
 import QtQuick
 import QtQuick.Controls.Basic
