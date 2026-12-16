@@ -570,7 +570,7 @@ mod tests {
         // The query asks for every value read, three days of hours.
         let asked = query(46.2, 6.15);
         assert!(asked.starts_with("https://air-quality-api.open-meteo.com/v1/air-quality?latitude=46.20&longitude=6.15&"), "{asked}");
-        for value in ["european_aqi,", "european_aqi_pm2_5", "european_aqi_sulphur_dioxide", ",pm2_5,", ",pm10,", "nitrogen_dioxide", ",ozone,", "sulphur_dioxide&", "forecast_hours=72", "timeformat=unixtime"] {
+        for value in ["european_aqi,", "european_aqi_pm2_5", "european_aqi_sulphur_dioxide", ",pm2_5,", ",pm10,", "nitrogen_dioxide", ",ozone,", ",sulphur_dioxide,", "ragweed_pollen&", "forecast_hours=72", "timeformat=unixtime"] {
             assert!(asked.contains(value), "{value}: {asked}");
         }
     }
