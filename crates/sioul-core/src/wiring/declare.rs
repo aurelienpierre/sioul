@@ -42,8 +42,13 @@ use serde::Serialize;
 /// its own (`external-invoice`: its event `is-updated`, its three ties,
 /// presets F.9), which a Sioul of phase 13 keeps and never runs. Phase 15
 /// (15 December 2026, `BACKGROUND`): a task in the background, its three
-/// events and the preset that tells you when it asks for you.
-pub const PHASE: u8 = BACKGROUND;
+/// events and the preset that tells you when it asks for you. Phase 16
+/// (15 December 2026, `PUBLIC_HOURS`): public services' hours looked up by
+/// themselves (the field `office` of a task, an appointment and a card, their
+/// event `names-office`, a card's `hours-due`, the actions
+/// `contact/look-up-hours` and `contact/office-card`, presets H.1 to H.4),
+/// which an older Sioul keeps and never runs.
+pub const PHASE: u8 = PUBLIC_HOURS;
 
 /// The phase of the invoices issued at another service (Pennylane's branch):
 /// the type `external-invoice`, its event, fields, actions and presets F.9
@@ -59,6 +64,12 @@ pub const EXTERNAL_INVOICES: u8 = 14;
 /// `EXTERNAL_INVOICES`; taken after them, so that this one number is the only
 /// line to change if the order differs.
 pub const BACKGROUND: u8 = 15;
+
+/// The phase of public services' hours looked up by themselves (docs/rules.md,
+/// "Phase 16"). Phase 12 is `FOLLOWING`, 13 `TURNS`, 14 `EXTERNAL_INVOICES`
+/// and 15 `BACKGROUND`: if they land in another order, only this constant and
+/// `PHASE` change.
+pub const PUBLIC_HOURS: u8 = 16;
 
 /// The mark of what is not planned at all: what the audit of 10 December
 /// 2026 left to the modules (automations/audit-presets.md). It was 9 until
@@ -172,7 +183,8 @@ pub enum Writes {
     Mode,
     /// A note's front matter (a tag, a tie): never its text.
     Note,
-    /// A card of your address books (a group): never made, merged, renamed nor removed.
+    /// A card of your address books (a group, its hours): never merged, renamed
+    /// nor removed; made only as a public service's card (`contact/office-card`).
     Card,
     /// A contract you noted: made from a recurring payment, never ended nor its notice sent.
     Contract,
@@ -724,6 +736,8 @@ const TASK: TypeDecl = TypeDecl {
         // A turn of a task that comes back skipped (« Pas aujourd'hui » on a turn, TODO 15m): once per turn,
         // named by the moment its trace says (`objects::task_happened`).
         event("turn-skipped", TURNS),
+        // A public service named by its title or its place, first or anew (`objects::names_office`).
+        event("names-office", PUBLIC_HOURS),
     ],
     fields: &[
         later("title", WORDS, 2),
@@ -747,6 +761,8 @@ const TASK: TypeDecl = TypeDecl {
         later("letter", PRESENT, 11),
         // In the background now (`objects::in_background`).
         later("in-background", PRESENT, BACKGROUND),
+        // The public service it names, by the directory's type: a call, an outing, or no kind with a place (`publicservices`).
+        later("office", PRESENT, PUBLIC_HOURS),
     ],
     actions: &[
         ActionDecl {
@@ -929,7 +945,7 @@ const EVENT: TypeDecl = TypeDecl {
     read: Some(super::objects::events_here),
     happened: Some(super::objects::event_happened),
     yours: true,
-    events: &[event("is-made", 2), event("moves", 2), event("is-over", 2), event("starts-soon", 3), event("is-cancelled", 3), event("changes", 3), event("is-deleted", 3)],
+    events: &[event("is-made", 2), event("moves", 2), event("is-over", 2), event("starts-soon", 3), event("is-cancelled", 3), event("changes", 3), event("is-deleted", 3), event("names-office", PUBLIC_HOURS)],
     fields: &[
         later("title", WORDS, 2),
         later("calendar", &[test("is", Value::List)], 2),
@@ -940,6 +956,8 @@ const EVENT: TypeDecl = TypeDecl {
         later("all-day", PRESENT, 3),
         later("tentative", PRESENT, 3),
         later("contact", &[test("is", Value::Contact)], 3),
+        // The public service its place or its title names (`publicservices`).
+        later("office", PRESENT, PUBLIC_HOURS),
     ],
     actions: &[
         ActionDecl {
@@ -1047,7 +1065,16 @@ const CONTACT: TypeDecl = TypeDecl {
     read: Some(super::objects::contacts_here),
     happened: Some(super::objects::contact_happened),
     yours: true,
-    events: &[event("is-made", 3), event("changes", 3), event("birthday-nears", 3), event("is-deleted", 3)],
+    events: &[
+        event("is-made", 3),
+        event("changes", 3),
+        event("birthday-nears", 3),
+        event("is-deleted", 3),
+        // An organisation's card naming a public service, first or anew (`objects::names_office`).
+        event("names-office", PUBLIC_HOURS),
+        // Its hours from the State's directory, while something tied to it is planned within a week: once a day.
+        event("hours-due", PUBLIC_HOURS),
+    ],
     fields: &[
         later("name", WORDS, 3),
         later("organisation", CONTAINS, 3),
@@ -1056,20 +1083,54 @@ const CONTACT: TypeDecl = TypeDecl {
         later("email", PRESENT, 3),
         later("phone", PRESENT, 3),
         later("place", CONTAINS, 3),
+        // The public service an organisation's card names (`publicservices`).
+        later("office", PRESENT, PUBLIC_HOURS),
     ],
-    actions: &[ActionDecl {
-        id: "add-to-group",
-        group: "self",
-        params: &[param("group", Value::Text, true)],
-        writes: Writes::Card,
-        undo: true,
-        once: "rules-once-record",
-        refuses: &["rules-refused-read-only", "rules-refused-card-gone"],
-        phase: 3,
-        run: Some(super::kept::run_add_to_group),
-        back: Some(super::kept::back_card),
-        records: &["grouped"],
-    }],
+    actions: &[
+        ActionDecl {
+            id: "add-to-group",
+            group: "self",
+            params: &[param("group", Value::Text, true)],
+            writes: Writes::Card,
+            undo: true,
+            once: "rules-once-record",
+            refuses: &["rules-refused-read-only", "rules-refused-card-gone"],
+            phase: 3,
+            run: Some(super::kept::run_add_to_group),
+            back: Some(super::kept::back_card),
+            records: &["grouped"],
+        },
+        // Its hours asked of the State's directory by type and commune's code alone, a single match
+        // written with its source, its day there, Sioul's check day and its reference (presets H.1, H.4).
+        ActionDecl {
+            id: "look-up-hours",
+            group: "self",
+            params: &[],
+            writes: Writes::Card,
+            undo: true,
+            once: "rules-once-record",
+            refuses: &["rules-refused-read-only", "rules-refused-card-gone", "rules-refused-hours-asking", "rules-refused-hours-none", "rules-refused-hours-several", "rules-refused-no-commune"],
+            phase: PUBLIC_HOURS,
+            run: Some(super::offices::run_look_up),
+            back: Some(super::offices::back_hours),
+            records: &["hours-found"],
+        },
+        // After a task or an appointment naming a public service with no card: its office's card made in
+        // your usual address book, with its hours, and tied to it (presets H.2, H.3).
+        ActionDecl {
+            id: "office-card",
+            group: "make",
+            params: &[],
+            writes: Writes::Card,
+            undo: true,
+            once: "rules-once-made",
+            refuses: &["rules-refused-has-card", "rules-refused-no-book", "rules-refused-hours-asking", "rules-refused-hours-none", "rules-refused-hours-several", "rules-refused-no-commune", "rules-refused-read-only"],
+            phase: PUBLIC_HOURS,
+            run: Some(super::offices::run_office_card),
+            back: Some(super::offices::back_office_card),
+            records: &["office-card", "office-tied"],
+        },
+    ],
 };
 
 /// Which way money goes (`movements::Way`).
@@ -1768,6 +1829,8 @@ pub fn after(then_kind: &str, action: &str) -> &'static [&'static str] {
         ("message", action) if AT_FETCH_ACTIONS.contains(&action) => &["message/arrives"],
         ("message", _) => &["message"],
         ("note", _) => &["note"],
+        // A public service's card, after the task or the appointment that names it (presets H.2, H.3).
+        ("contact", "office-card") => &["task/names-office", "event/names-office"],
         ("contact", _) => &["contact"],
         // A letter's scan or a site's file kept as a paper; whom a paper is for, after the paper.
         ("paper", "keep") => &["letter", "site/offers-file"],
@@ -2284,6 +2347,12 @@ const PRESETS: &[PresetDecl] = &[
     PresetDecl { conditions: &[("supplies", "exists", &[])], ..preset("supplies-used", "B.1", ("task", "is-done"), ("supply", "take-out"), 5) },
     // The task made for a letter done: the letter dealt with, off the Porch (14 December 2026). On until you turn it off.
     PresetDecl { conditions: &[("letter", "exists", &[])], ..preset("letter-task-done", "G.4", ("task", "is-done"), ("letter", "mark-done"), 11) },
+    // Public services' hours looked up by themselves (15 December 2026): on until you turn them off, the four
+    // with one switch, Contacts ⚙ (`[contacts] public_hours`, `old_switch`).
+    PresetDecl { conditions: &[("office", "exists", &[])], setting: Some(PUBLIC_HOURS_SWITCH), ..preset("office-card-for-task", "H.1", ("task", "names-office"), ("contact", "office-card"), PUBLIC_HOURS) },
+    PresetDecl { conditions: &[("office", "exists", &[])], setting: Some(PUBLIC_HOURS_SWITCH), ..preset("office-card-for-event", "H.2", ("event", "names-office"), ("contact", "office-card"), PUBLIC_HOURS) },
+    PresetDecl { conditions: &[("office", "exists", &[])], setting: Some(PUBLIC_HOURS_SWITCH), ..preset("office-hours-on-card", "H.3", ("contact", "names-office"), ("contact", "look-up-hours"), PUBLIC_HOURS) },
+    PresetDecl { setting: Some(PUBLIC_HOURS_SWITCH), ..preset("office-hours-refreshed", "H.4", ("contact", "hours-due"), ("contact", "look-up-hours"), PUBLIC_HOURS) },
     PresetDecl { params: &[("list", "supplies.list")], ..preset("resupply-task", "B.2", ("supply", "runs-low"), ("supply", "resupply"), 5) },
     preset("repeating-task-next-turn", "B.3", ("task", "is-done"), ("task", "set-date"), NOT_PLANNED),
     // A bigger task without an estimate of its own, which does not come back, done with its last step (phase 12).
@@ -2403,12 +2472,20 @@ pub const EVERYWHERE_PRESETS: &[&str] = &["dnd-pauses", "dnd-sleep", "dnd-busy",
 /// device and an older Sioul read it; an upgrade keeps what you had).
 pub fn old_switch(preset: &str) -> Option<&'static str> {
     match preset {
+        // Public services' hours (phase 16): the four presets, one switch in Contacts ⚙.
+        id if PUBLIC_HOURS_PRESETS.contains(&id) => Some(PUBLIC_HOURS_SWITCH),
         "dnd-pauses" => Some("dnd.pauses"),
         "dnd-sleep" => Some("dnd.sleep"),
         "dnd-busy" => Some("dnd.focus"),
         _ => None,
     }
 }
+
+/// The presets of public services' hours (phase 16), turned on and off together.
+pub const PUBLIC_HOURS_PRESETS: &[&str] = &["office-card-for-task", "office-card-for-event", "office-hours-on-card", "office-hours-refreshed"];
+
+/// Their one switch, in Contacts ⚙: on unless said (`config::ContactSettings::public_hours`).
+pub const PUBLIC_HOURS_SWITCH: &str = "contacts.public_hours";
 
 /// Presets the rules' engine runs (`wiring::call` for calls, `engine` for
 /// the others): no module of their own; their switch and choices are theirs
@@ -2441,6 +2518,10 @@ pub const BY_ENGINE: &[&str] = &[
     "external-invoice-event",
     "external-invoice-billing",
     "background-asks-told",
+    "office-card-for-task",
+    "office-card-for-event",
+    "office-hours-on-card",
+    "office-hours-refreshed",
 ];
 
 /// Presets the engine runs that stay off until you turn them on (phase 4):
@@ -2495,7 +2576,7 @@ pub fn moved_in(preset: &str) -> Option<u8> {
 /// `by_rules`), so that every one is told exactly once. Phase 5 adds an
 /// invoice due and not paid, a supply that stays low, a movement planned
 /// whose day came and that is not done yet: each while it lasts.
-pub const LASTING: &[(&str, &str)] = &[("paper", "renewal-nears"), ("contract", "notice-nears"), ("invoice", "is-due"), ("supply", "runs-low"), ("movement", "day-comes")];
+pub const LASTING: &[(&str, &str)] = &[("paper", "renewal-nears"), ("contract", "notice-nears"), ("invoice", "is-due"), ("supply", "runs-low"), ("movement", "day-comes"), ("contact", "hours-due")];
 
 /// Whether `event` of `kind` is a moment that lasts (`LASTING`).
 pub fn lasting(kind: &str, event: &str) -> bool {
@@ -2713,6 +2794,7 @@ mod tests {
                 ("task", "asks-for-you"),
                 ("task", "back-in-hand"),
                 ("task", "turn-skipped"),
+                ("task", "names-office"),
                 ("event", "is-made"),
                 ("event", "moves"),
                 ("event", "is-over"),
@@ -2720,6 +2802,7 @@ mod tests {
                 ("event", "is-cancelled"),
                 ("event", "changes"),
                 ("event", "is-deleted"),
+                ("event", "names-office"),
                 ("note", "is-made"),
                 ("note", "changes"),
                 ("note", "box-ticked"),
@@ -2728,6 +2811,8 @@ mod tests {
                 ("contact", "changes"),
                 ("contact", "birthday-nears"),
                 ("contact", "is-deleted"),
+                ("contact", "names-office"),
+                ("contact", "hours-due"),
                 ("movement", "appears"),
                 ("movement", "is-done"),
                 ("movement", "did-not-leave"),
@@ -2807,6 +2892,8 @@ mod tests {
                 ("event", "end"),
                 ("note", "tag"),
                 ("contact", "add-to-group"),
+                ("contact", "look-up-hours"),
+                ("contact", "office-card"),
                 ("movement", "plan"),
                 ("movement", "same"),
                 ("movement", "place"),

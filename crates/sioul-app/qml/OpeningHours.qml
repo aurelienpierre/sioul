@@ -14,6 +14,10 @@
 // as the contacts' other changes are; the lookup is offered from then on. Read from the backend when the card opens, when the
 // contacts change, and each minute while it shows, since what is true now
 // moves on. Words from the card or a source are drawn as plain text.
+// Hours from the State's directory say both their dates and offer "See its
+// page" and "Its site" beside their source; another source's hours that
+// differ show under them with "Follow these instead"; several offices of
+// the directory are offered quietly, one press each (15 December 2026).
 
 pragma ComponentBehavior: Bound
 
@@ -48,6 +52,14 @@ Section {
             return
         calledAgain.start()
         hours.calledBack(JSON.parse(hours.sioul.callBack(hours.key) || "{}"))
+    }
+
+    // Hours followed by one press (another source's, or one office of several): picked as a
+    // lookup's pick writes them, with their source and their dates; read again at once.
+    function take(found) {
+        const answer = JSON.parse(hours.sioul.pickHours(hours.key, JSON.stringify(found)) || "{}")
+        hours.reload()
+        return answer
     }
 
     function reload() {
@@ -178,6 +190,94 @@ Section {
                 wrapMode: Text.Wrap
                 font.pixelSize: 12
                 color: hours.theme.muted
+            }
+            // Beside the source, never a row of their own: the record's page, the office's site.
+            HoursLinks {
+                sioul: hours.sioul
+                theme: hours.theme
+                page: part.modelData.part.page || ""
+                site: part.modelData.part.site || ""
+                prefix: part.modelData.phone ? "openingHoursPhone" : "openingHours"
+                Layout.fillWidth: true
+            }
+        }
+    }
+    // Another source's hours beside those followed (the State's directory's beside yours): shown, never
+    // counted, and followed instead with one press, as a lookup's pick.
+    ColumnLayout {
+        objectName: "openingHoursOther"
+        visible: hours.shown !== null && !!hours.shown.other
+        Layout.fillWidth: true
+        spacing: 2
+
+        Label {
+            objectName: "openingHoursOtherLine"
+            Layout.fillWidth: true
+            text: hours.shown && hours.shown.other ? hours.sioul.textWith("hours-other-directory", "hours", hours.shown.other.view.lines.length > 0 ? hours.shown.other.view.lines.join("; ") : hours.shown.other.view.value) : ""
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            color: hours.theme.text
+        }
+        Label {
+            Layout.fillWidth: true
+            text: hours.shown && hours.shown.other ? hours.shown.other.view.source : ""
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            font.pixelSize: 12
+            color: hours.theme.muted
+        }
+        HoursLinks {
+            sioul: hours.sioul
+            theme: hours.theme
+            page: hours.shown && hours.shown.other ? hours.shown.other.view.page || "" : ""
+            site: hours.shown && hours.shown.other ? hours.shown.other.view.site || "" : ""
+            prefix: "openingHoursOther"
+            Layout.fillWidth: true
+        }
+        Button {
+            objectName: "openingHoursFollowOther"
+            visible: hours.writable
+            flat: true
+            text: hours.sioul.text("hours-follow-other")
+            onClicked: hours.take(hours.shown.other.follow)
+        }
+    }
+    // Several offices in the State's directory: the choice offered quietly, never a notice.
+    ColumnLayout {
+        objectName: "openingHoursChoices"
+        visible: hours.writable && (hours.shown.choices || []).length > 1
+        Layout.fillWidth: true
+        spacing: 2
+
+        Label {
+            Layout.fillWidth: true
+            text: hours.sioul.text("hours-which-office")
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            color: hours.theme.text
+        }
+        Repeater {
+            model: hours.shown === null ? [] : hours.shown.choices || []
+
+            delegate: Button {
+                id: choice
+
+                required property var modelData
+                required property int index
+
+                objectName: "openingHoursChoice" + index
+                Layout.maximumWidth: hours.body.width
+                flat: true
+                text: choice.modelData.name + (choice.modelData.lines.length > 0 ? " · " + choice.modelData.lines.join("; ") : "")
+                Accessible.name: text
+                onClicked: hours.take(choice.modelData)
+
+                contentItem: Label {
+                    text: choice.text
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
+                    color: hours.theme.text
+                }
             }
         }
     }

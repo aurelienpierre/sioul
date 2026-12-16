@@ -208,6 +208,7 @@ mod nfc;
 mod notesview;
 mod notices;
 mod offices;
+mod publichours;
 mod ledger;
 mod leave;
 mod letters;

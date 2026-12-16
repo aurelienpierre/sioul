@@ -1,0 +1,280 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright © 2026 Aurélien Pierre
+
+//! Public services' hours through the rules (phase 16): a task naming a
+//! public service waits for the State's directory, then gets its office's
+//! card made and tied, once, with Undo; several answers write nothing and
+//! say nothing; an organisation's card keeps the hours you typed, the
+//! directory's beside them; with the switch off nothing is asked. The
+//! directory is never called: its answers are put in this device's book as
+//! the window's step would (`publicservices::Book::answered`). Invented
+//! offices; Grenoble only as a real commune's name, from the shipped table.
+
+use super::*;
+use crate::hourslookup::Found;
+use crate::i18n::Translator;
+use crate::publicservices::{Book, Question};
+use crate::wiring::acts::Acts;
+use crate::wiring::engine::{Engine, Place};
+use crate::wiring::objects::{Item, Memory};
+use crate::wiring::store::Rules;
+use std::path::{Path, PathBuf};
+
+/// 23 November 2026, noon UTC.
+fn noon() -> jiff::Zoned {
+    "2026-11-23T12:00".parse::<jiff::civil::DateTime>().unwrap().to_zoned(jiff::tz::TimeZone::UTC).unwrap()
+}
+
+/// The device's book of the directory's answers is one file: one test at a time writes it.
+fn book_lock() -> std::sync::MutexGuard<'static, ()> {
+    static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+fn scratch(name: &str) -> PathBuf {
+    crate::config::stand_ins_only();
+    let dir = std::env::temp_dir().join(format!("sioul-wiring-offices-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+/// A list of tasks in `dir`.
+fn list(dir: &Path, id: &str) -> crate::vdir::Collection {
+    std::fs::create_dir_all(dir.join(id)).unwrap();
+    crate::vdir::Collection { kind: crate::vdir::Kind::Calendars, account: "local".into(), id: id.into(), dir: dir.join(id), name: id.into(), color: None, read_only: false, components: vec!["VTODO".into()] }
+}
+
+/// The tasks of `lists` as rules read them, each with the public service it names.
+fn tasks_in(lists: &[crate::vdir::Collection]) -> Vec<Item> {
+    let zone = jiff::tz::TimeZone::UTC;
+    let tasks: Vec<crate::tasks::Task> = lists.iter().flat_map(|l| std::fs::read_dir(&l.dir).unwrap().filter_map(|f| crate::tasks::read(&f.ok()?.path(), l, &zone))).collect();
+    let words = crate::words::Words::builtin().offices.clone();
+    let mut items = crate::wiring::objects::steps_counted(&tasks);
+    for item in &mut items {
+        crate::wiring::objects::tasks_office(item, &words);
+    }
+    items
+}
+
+/// An engine of `device` over `lists`, every other preset off; public
+/// services' hours as `config` says (on unless said).
+fn engine(dir: &Path, device: &str, lists: Vec<crate::vdir::Collection>, mut config: crate::config::Config) -> Engine<'static> {
+    for id in crate::wiring::declare::BY_ENGINE.iter().filter(|id| !crate::wiring::declare::PUBLIC_HOURS_PRESETS.contains(id)) {
+        config.presets.insert((*id).to_string(), crate::config::PresetSettings { on: Some(false), ..Default::default() });
+    }
+    let mut engine = Engine::of(&config, device, &noon(), Rules::default(), None, crate::porch::Senders::default(), Vec::new());
+    engine.acts = Acts::read(&dir.join("acts"));
+    engine.place = Place { device: device.into(), acts: dir.join("acts"), ties: dir.join(format!("{device}-links.toml")), topics: dir.join("topics") };
+    engine.presets_since = 0;
+    engine.moved = crate::wiring::engine::Moved::at(0);
+    engine.workdays = crate::routetasks::Workdays::new(&[], crate::vacations::DaysOff::default());
+    engine.tells_here = true;
+    let (a, b, c) = (lists.clone(), lists.clone(), lists);
+    engine.find_list = Box::new(move |id: &str| a.iter().find(|l| format!("{}/{}", l.account, l.id) == id).cloned());
+    engine.all_lists = Box::new(move || b.clone());
+    engine.reread = Box::new(move |_| tasks_in(&c));
+    engine
+}
+
+/// An address book of the test's own, among the device's (the stand-in folders').
+fn book(name: &str) -> crate::vdir::Collection {
+    let id = format!("offices-{name}-{}", std::process::id());
+    crate::vdir::prepare(crate::vdir::Kind::Contacts, "local", &id, &id, None).unwrap();
+    crate::vdir::collections(crate::vdir::Kind::Contacts).into_iter().find(|c| c.account == "local" && c.id == id).unwrap()
+}
+
+/// The directory's record of an invented town hall.
+fn town_hall(reference: &str) -> Found {
+    Found {
+        source: crate::opening::DIRECTORY.into(),
+        name: format!("Mairie - Exemple {reference}"),
+        address: "1 place de l'Exemple\n38000 Grenoble".into(),
+        phone: "01 23 45 67 89".into(),
+        hours: "Mo-Fr 08:00-17:00; PH off".into(),
+        updated: "2026-05-05".into(),
+        reference: reference.into(),
+        page: format!("https://lannuaire.service-public.gouv.fr/example/{reference}"),
+        site: "https://mairie.example.org".into(),
+        ..Found::default()
+    }
+}
+
+/// The book's answer to `question`, as the window's step writes it after asking the directory.
+fn answered(question: &Question, found: Vec<Found>) {
+    let path = Book::path();
+    let mut book = Book::load(&path);
+    book.answered(question, found, noon().date());
+    book.save(&path).unwrap();
+}
+
+fn no_list(_: &str) -> Option<crate::vdir::Collection> {
+    None
+}
+
+fn no_lists() -> Vec<crate::vdir::Collection> {
+    Vec::new()
+}
+
+/// A task naming a public service with no card: the directory asked by
+/// type and commune's code, quietly waiting; once answered, its office's
+/// card made in an address book of yours with its hours, source, dates and
+/// reference, and the task tied to it; once; Undo takes both back.
+#[test]
+fn a_task_naming_a_public_service_gets_its_card_once_the_directory_answered() {
+    let _book_file = book_lock();
+    let dir = scratch("task");
+    let _book = book("task");
+    let errands = list(&dir, "errands");
+    let task = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Other//EN\r\nBEGIN:VTODO\r\nUID:t-hall\r\nDTSTAMP:20261122T090000Z\r\nCREATED:20261122T090000Z\r\nSUMMARY:Déposer le formulaire à la mairie de Grenoble\r\nLOCATION:Place de l'Exemple\\, 38000 Grenoble\r\nSTATUS:NEEDS-ACTION\r\nEND:VTODO\r\nEND:VCALENDAR\r\n";
+    std::fs::write(errands.dir.join("t-hall.ics"), task).unwrap();
+    let items = tasks_in(std::slice::from_ref(&errands));
+    assert_eq!(items[0].field("office"), ["mairie".to_string()], "{:?}", items[0]);
+    let question = Question::serving("mairie", "38185").unwrap();
+    // Nothing asked yet: the rule leaves its question in the book and waits, saying nothing.
+    let path = Book::path();
+    let _ = std::fs::remove_file(&path);
+    let kinds: std::collections::BTreeSet<&'static str> = ["task"].into();
+    let mut memory = Memory::load(&dir.join("memory.json"));
+    let tr = Translator::new("en");
+    let first = engine(&dir, "desk", vec![errands.clone()], crate::config::Config::default()).on_items(&items, &kinds, &mut memory, &tr);
+    assert!(first.done.is_empty(), "{:?}", first.done);
+    assert!(first.refused.iter().any(|r| r.why == "rules-refused-hours-asking" && r.waits), "{:?}", first.refused);
+    assert!(first.refused.iter().all(|r| crate::wiring::dispatch::quiet(r.why)), "a lookup says nothing until it writes");
+    assert_eq!(Book::load(&path).wanted, vec![question.clone()], "only a type and a commune's code");
+    // The answer comes: the card made and the task tied, said once with Undo.
+    answered(&question, vec![town_hall("ex-hall-1")]);
+    let second = engine(&dir, "desk", vec![errands.clone()], crate::config::Config::default()).on_items(&items, &kinds, &mut memory, &tr);
+    let done: Vec<(&str, bool)> = second.done.iter().map(|d| (d.act.act.as_str(), d.act.wrote)).collect();
+    assert_eq!(done, [("office-card", true), ("office-tied", true)], "{:?}", second.refused);
+    let card_uri = second.done[0].act.result.clone();
+    let card = crate::contacts::all().into_iter().find(|c| crate::links::contact_uri(&c.uid) == card_uri).expect("the card made");
+    let open = card.hours.open.clone().unwrap();
+    assert_eq!((open.source.as_str(), open.updated.as_str(), open.reference.as_str(), open.checked.as_str()), (crate::opening::DIRECTORY, "2026-05-05", "ex-hall-1", "2026-11-23"));
+    assert_eq!(card.card, "org", "an organisation's card");
+    let tied = crate::tasks::read(&errands.dir.join("t-hall.ics"), &errands, &jiff::tz::TimeZone::UTC).unwrap();
+    assert!(tied.contacts.iter().any(|c| crate::contacts::names_card(&c.uri, &card.uid)), "{:?}", tied.contacts);
+    let line = crate::wiring::words::act_line(&second.done[0].act, &Default::default(), &tr);
+    assert!(line.contains("State's directory") && !line.contains("rule-"), "{line}");
+    // Once: the next pass writes nothing.
+    let again = tasks_in(std::slice::from_ref(&errands));
+    assert!(engine(&dir, "desk", vec![errands.clone()], crate::config::Config::default()).on_items(&again, &kinds, &mut memory, &tr).done.is_empty());
+    // Undo: the task's contact taken off, the card taken out, each while as the rule left it.
+    let here = engine(&dir, "desk", vec![errands.clone()], crate::config::Config::default());
+    let lists = vec![errands.clone()];
+    let find = |id: &str| lists.iter().find(|l| format!("{}/{}", l.account, l.id) == id).cloned();
+    let all = || lists.clone();
+    let u = crate::wiring::dispatch::Undoing { place: &here.place, places: None, find_list: &find, all_lists: &all, now_ms: noon().timestamp().as_millisecond() };
+    assert!(crate::wiring::dispatch::put_back(&second.done[1].act, &u).unwrap());
+    assert!(crate::wiring::dispatch::put_back(&second.done[0].act, &u).unwrap());
+    assert!(crate::tasks::read(&errands.dir.join("t-hall.ics"), &errands, &jiff::tz::TimeZone::UTC).unwrap().contacts.is_empty());
+    assert!(!crate::contacts::all().iter().any(|c| crate::links::contact_uri(&c.uid) == card_uri), "the card taken out");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Several services answer: nothing written, nothing said, never asked
+/// again for that task (the card offers the choice); with the switch off,
+/// nothing is even asked.
+#[test]
+fn several_answers_write_nothing_and_the_switch_off_asks_nothing() {
+    let _book_file = book_lock();
+    let dir = scratch("several");
+    let _book = book("several");
+    let errands = list(&dir, "errands");
+    let task = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Other//EN\r\nBEGIN:VTODO\r\nUID:t-caf\r\nDTSTAMP:20261122T090000Z\r\nCREATED:20261122T090000Z\r\nSUMMARY:Appeler la CAF de Grenoble\r\nLOCATION:38000 Grenoble\r\nSTATUS:NEEDS-ACTION\r\nEND:VTODO\r\nEND:VCALENDAR\r\n";
+    std::fs::write(errands.dir.join("t-caf.ics"), task).unwrap();
+    let items = tasks_in(std::slice::from_ref(&errands));
+    let kinds: std::collections::BTreeSet<&'static str> = ["task"].into();
+    let tr = Translator::new("en");
+    let path = Book::path();
+    let _ = std::fs::remove_file(&path);
+    // The switch off (Contacts ⚙): no rule runs, no question is left.
+    let mut off = crate::config::Config::default();
+    off.contacts.public_hours = Some(false);
+    let quiet = engine(&dir, "desk", vec![errands.clone()], off).on_items(&items, &kinds, &mut Memory::load(&dir.join("memory-off.json")), &tr);
+    assert!(quiet.done.is_empty() && quiet.refused.is_empty(), "{:?}", quiet.refused);
+    assert!(Book::load(&path).wanted.is_empty(), "nothing to ask");
+    // On: two offices serve the commune; nothing written, nothing said aloud, never tried again.
+    let question = Question::serving("caf", "38185").unwrap();
+    answered(&question, vec![town_hall("ex-caf-1"), town_hall("ex-caf-2")]);
+    let mut memory = Memory::load(&dir.join("memory.json"));
+    let out = engine(&dir, "desk", vec![errands.clone()], crate::config::Config::default()).on_items(&items, &kinds, &mut memory, &tr);
+    assert!(out.done.is_empty(), "{:?}", out.done);
+    assert!(out.refused.iter().any(|r| r.why == "rules-refused-hours-several" && !r.waits && crate::wiring::dispatch::quiet(r.why)), "{:?}", out.refused);
+    assert!(!crate::wiring::dispatch::retried("rules-refused-hours-several"));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// An organisation's card naming a public service, hours typed on it: they
+/// stay as they are; the directory's, which differ, go beside them, with
+/// their source and their day there.
+#[test]
+fn hours_you_typed_stay_and_the_directory_s_show_beside_them() {
+    let _book_file = book_lock();
+    let dir = scratch("card");
+    let book = book("card");
+    let uid = format!("c-hall-{}", std::process::id());
+    let neighbour = format!("c-other-{}", std::process::id());
+    let kinds: std::collections::BTreeSet<&'static str> = ["contact"].into();
+    let tr = Translator::new("en");
+    let words = crate::words::Words::builtin().offices.clone();
+    let mine = |item: &Item| crate::links::id_of(&item.address) == uid;
+    let read = || -> Vec<Item> {
+        crate::contacts::all()
+            .iter()
+            .filter(|c| c.uid == uid || c.uid == neighbour)
+            .map(|c| {
+                let mut item = crate::wiring::objects::of_contact(c);
+                crate::wiring::objects::contacts_office(&mut item, c, &words);
+                item
+            })
+            .collect()
+    };
+    // The first look at cards, the book holding one card already: what is there was there before.
+    let other = book.dir.join(format!("{neighbour}.vcf"));
+    crate::vdir::write_item(&other, &format!("BEGIN:VCARD\r\nVERSION:3.0\r\nUID:{neighbour}\r\nFN:Camille Exemple\r\nN:Exemple;Camille;;;\r\nEND:VCARD\r\n")).unwrap();
+    let mut memory = Memory::load(&dir.join("memory.json"));
+    let _ = engine(&dir, "desk", Vec::new(), crate::config::Config::default()).on_items(&read(), &kinds, &mut memory, &tr);
+    let card = format!(
+        "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:{uid}\r\nFN:Mairie de Grenoble\r\nORG:Mairie de Grenoble\r\nADR;TYPE=work:;;1 place de l'Exemple;Grenoble;;38000;France\r\nX-SIOUL-OPENING-HOURS;X-SIOUL-SOURCE=typed;X-SIOUL-CHECKED=2026-11-01:Mo-Fr 09:00-12:00\\; PH off\r\nEND:VCARD\r\n"
+    );
+    let file = book.dir.join(format!("{uid}.vcf"));
+    crate::vdir::write_item(&file, &card).unwrap();
+    let items = read();
+    assert!(items.iter().any(|i| mine(i) && i.field("office") == ["mairie".to_string()]), "{items:?}");
+    let question = Question::serving("mairie", "38185").unwrap();
+    answered(&question, vec![town_hall("ex-hall-9")]);
+    let out = engine(&dir, "desk", Vec::new(), crate::config::Config::default()).on_items(&items, &kinds, &mut memory, &tr);
+    assert_eq!(out.done.iter().map(|d| (d.act.act.as_str(), d.act.wrote)).collect::<Vec<_>>(), [("hours-found", true)], "{:?}", out.refused);
+    let after = crate::contacts::all().into_iter().find(|c| c.uid == uid).unwrap();
+    let open = after.hours.open.clone().unwrap();
+    assert_eq!((open.source.as_str(), open.value.as_str()), ("typed", "Mo-Fr 09:00-12:00; PH off"), "yours stay");
+    let directory = after.hours.other.clone().expect("the directory's beside them");
+    assert_eq!((directory.source.as_str(), directory.updated.as_str(), directory.reference.as_str()), (crate::opening::DIRECTORY, "2026-05-05", "ex-hall-9"));
+    assert!(directory.value.contains("08:00-17:00"));
+    // Undo: the card's hours as they were.
+    let here = engine(&dir, "desk", Vec::new(), crate::config::Config::default());
+    let u = crate::wiring::dispatch::Undoing { place: &here.place, places: None, find_list: &no_list, all_lists: &no_lists, now_ms: noon().timestamp().as_millisecond() };
+    assert!(crate::wiring::dispatch::put_back(&out.done[0].act, &u).unwrap());
+    assert!(crate::contacts::all().into_iter().find(|c| c.uid == uid).unwrap().hours.other.is_none());
+    let _ = crate::vdir::remove_item(&file);
+    let _ = crate::vdir::remove_item(&other);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// The four presets, run by the engine, on until you turn them off, with one switch.
+#[test]
+fn the_four_presets_share_one_switch() {
+    let on = crate::config::Config::default();
+    let mut off = crate::config::Config::default();
+    off.contacts.public_hours = Some(false);
+    for id in crate::wiring::declare::PUBLIC_HOURS_PRESETS {
+        assert!(crate::wiring::declare::BY_ENGINE.contains(id), "{id}");
+        assert!(crate::wiring::call::preset_on(&on, id) && !crate::wiring::call::preset_on(&off, id), "{id}");
+        let preset = crate::wiring::declare::presets().into_iter().find(|p| p.id == *id).unwrap();
+        assert!(preset.offered && preset.runs == "engine" && preset.rule.problem().is_none(), "{id}: {:?}", preset.rule.problem());
+        assert_eq!(preset.setting, Some(crate::wiring::declare::PUBLIC_HOURS_SWITCH));
+    }
+    assert!(crate::wiring::declare::follows("task", "names-office", "contact", "office-card") && !crate::wiring::declare::follows("contact", "names-office", "contact", "office-card"));
+    assert_eq!(objects::base_of("sioul:task/t-1#names-office-0a1b"), "sioul:task/t-1");
+}

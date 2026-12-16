@@ -258,17 +258,32 @@ fn preset_set_on(s: &Session, consent: &Consent, id: &str, on: bool) -> Result<A
     if call::preset_on(&s.config, id) == on {
         return Ok(Answer { text: format!("{address} is already {}.", if on { "on" } else { "off" }), data: json!({"id": address, "on": on, "changed": false}) });
     }
-    let mut set = call::preset_settings(&s.config, id);
-    // Turned on again: from now on every device, as the settings travel (`engine::turned_on`).
-    if on {
-        set.since = Some(jiff::Timestamp::now().as_second());
-    }
-    set.on = Some(on);
-    if set.ways.as_ref().is_some_and(Vec::is_empty) {
-        set.ways = None;
-    }
     let before = crate::files::read_to_string(&s.config_path).ok();
-    sioul_core::config::set_preset(&s.config_path, id, &set)?;
+    match declare::old_switch(id) {
+        // A preset whose switch is a setting of its own (public services' hours, do-not-disturb's
+        // reasons): that setting, its one truth, as the Rules page writes it.
+        Some(key) => {
+            sioul_core::config::set_value(&s.config_path, key, &sioul_core::config::SettingValue::Bool(on))?;
+            // An "off" of the preset's own, which would keep it off whatever the switch says.
+            let mut set = call::preset_settings(&s.config, id);
+            if on && set.on == Some(false) {
+                set.on = None;
+                sioul_core::config::set_preset(&s.config_path, id, &set)?;
+            }
+        }
+        None => {
+            let mut set = call::preset_settings(&s.config, id);
+            // Turned on again: from now on every device, as the settings travel (`engine::turned_on`).
+            if on {
+                set.since = Some(jiff::Timestamp::now().as_second());
+            }
+            set.on = Some(on);
+            if set.ways.as_ref().is_some_and(Vec::is_empty) {
+                set.ways = None;
+            }
+            sioul_core::config::set_preset(&s.config_path, id, &set)?;
+        }
+    }
     sioul_core::changes::said(sioul_core::changes::Kind::Rules);
     let sentence = s.tr.own(&format!("rule-preset-{id}")).unwrap_or_else(|| address.clone());
     let line = s.say(if on { "agent-preset-on" } else { "agent-preset-off" }, &[("sentence", sentence)]);

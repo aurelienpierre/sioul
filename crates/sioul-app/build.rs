@@ -214,6 +214,7 @@ fn main() {
         "qml/OpeningHours.qml",
         "qml/OpeningHoursForm.qml",
         "qml/OpeningHoursLookup.qml",
+        "qml/HoursLinks.qml",
         "qml/SitesPage.qml",
         "qml/SitesWeb.qml",
         "qml/SiteDownloads.qml",

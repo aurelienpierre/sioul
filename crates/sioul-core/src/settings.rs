@@ -822,6 +822,10 @@ pub fn for_view(view: &str, config: &Config, tr: &Translator, lists: &[(String, 
             {
                 b.note(tr.text("map-search-waiting", None), Vec::new());
             }
+            // Public services' hours (France, decided 15 December 2026): the one switch of the rules' presets
+            // H.1 to H.4, under its heading, its sentence saying what is sent and where.
+            b.group = tr.text("set-public-hours-group", None);
+            b.push(crate::wiring::declare::PUBLIC_HOURS_SWITCH, "contacts-public-hours", Kind::Bool, SettingValue::Bool(config.contacts.public_hours()));
             b.group = tr.text("set-contacts-more-group", None);
             b.push("map.geocode", "map-geocode", Kind::Bool, SettingValue::Bool(config.map.geocode));
             b.push("map.tiles", "map-tiles", Kind::Text, SettingValue::Text(config.map.tiles.clone().unwrap_or_default()));
@@ -1128,6 +1132,7 @@ pub const WORD_LINES: &[(&str, &str, &[&str])] = &[
         ],
     ),
     ("tasks", "spam", &["spam.provider_tags"]),
+    ("tasks", "offices", &["offices.kinds", "offices.streets", "offices.not_the_office"]),
     ("tasks", "shield", &["shield.threats", "shield.insults", "shield.rude", "shield.topics.work", "shield.topics.support", "shield.topics.press", "shield.topics.thanks", "shield.topics.donation"]),
 ];
 
@@ -2006,7 +2011,7 @@ mod tests {
         // Who is on which list; when each list reaches you is the matrix's (What reaches you ▸ By person).
         assert_eq!(keys("senders"), vec!["safe", "restricted", "blocked"]);
         // The address books' own block first (wave D), whatever this computer holds.
-        assert_eq!(keys("contacts"), vec!["addressbooks", "contacts.book", "contacts.batches", "map.search", "map.geocode", "map.tiles", "contacts.region", "looks.group"]);
+        assert_eq!(keys("contacts"), vec!["addressbooks", "contacts.book", "contacts.batches", "map.search", "contacts.public_hours", "map.geocode", "map.tiles", "contacts.region", "looks.group"]);
         // The sites' colours, which only the Sites page reads; Bitwarden is Accounts' card alone.
         assert_eq!(keys("sites"), vec!["screen_colours", "calmer_colours"]);
         // Bitwarden, Accounts' card: its account, its server, the lock after a time (the

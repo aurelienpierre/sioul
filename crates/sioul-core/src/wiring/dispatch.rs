@@ -256,7 +256,34 @@ pub fn once_object(rule: &Rule, event: &str, object: &str, at: Option<i64>) -> S
 /// for a week. The others are final: your own word, a message without an
 /// identifier, what the rule made itself, a chain at its end, a file refused.
 pub fn retried(why: &str) -> bool {
-    !matches!(why, "rules-refused-your-word" | "rules-refused-no-id" | "rules-refused-own" | "rules-refused-chain" | "rules-refused-infected" | "rules-refused-infected-file" | "rules-refused-no-file" | "rules-refused-code-told" | "rules-refused-no-attachment" | "rules-refused-too-large" | "rules-refused-no-letter")
+    !matches!(
+        why,
+        "rules-refused-your-word"
+            | "rules-refused-no-id"
+            | "rules-refused-own"
+            | "rules-refused-chain"
+            | "rules-refused-infected"
+            | "rules-refused-infected-file"
+            | "rules-refused-no-file"
+            | "rules-refused-code-told"
+            | "rules-refused-no-attachment"
+            | "rules-refused-too-large"
+            | "rules-refused-no-letter"
+            | "rules-refused-hours-none"
+            | "rules-refused-hours-several"
+            | "rules-refused-no-commune"
+            | "rules-refused-has-card"
+            | "rules-refused-not-office"
+    )
+}
+
+/// The refusals the status line never says (phase 16, decided 15 December
+/// 2026: a lookup's failure is quiet): a question waiting for the State's
+/// directory, nothing found, several found (the card offers the choice
+/// quietly), no commune to ask for, a card there already. The rule's
+/// history still holds them.
+pub fn quiet(why: &str) -> bool {
+    matches!(why, "rules-refused-hours-asking" | "rules-refused-hours-none" | "rules-refused-hours-several" | "rules-refused-no-commune" | "rules-refused-has-card" | "rules-refused-not-office")
 }
 
 impl Engine<'_> {
