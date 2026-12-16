@@ -397,7 +397,7 @@ pub(crate) fn hand_over(_addresses: &[String], _calendars: &[std::path::PathBuf]
 }
 
 #[cfg(not(any(windows, all(unix, not(target_os = "android")))))]
-pub(crate) fn to_older(_calendars: &[std::path::PathBuf]) {}
+pub(crate) fn to_older(_hours: &crate::hours::Hours, _calendars: &[std::path::PathBuf]) {}
 
 /// The token a desktop gives the program it starts, on Wayland, so that the
 /// window it opens may come to the front (xdg-activation-v1: the launcher's

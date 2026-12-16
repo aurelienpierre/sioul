@@ -943,7 +943,7 @@ fn step(hours: &crate::hours::Hours, reason: &str) -> serde_json::Value {
     // while the phone charges with its screen off (`spam::background_step`):
     // on a thread of this process, under a wake lock of its own, never waited for.
     #[cfg(target_os = "android")]
-    crate::spam::background_step();
+    crate::spam::background_step(hours);
     // 8. The extensions enabled and signed in on this phone, every three
     // hours (`extensions::background_step`, docs/extensions.md): on a thread
     // of this process, waited for with the sealed files below at most.

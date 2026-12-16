@@ -637,8 +637,8 @@ pub(crate) fn by_itself(hours: &crate::hours::Hours, qt: QtThread) {
 /// A phone's background step (`steps::step`): training by itself, in this
 /// process (the service's), when everything allows it; nothing waits for it.
 #[cfg(target_os = "android")]
-pub(crate) fn background_step() {
-    training::on_phone();
+pub(crate) fn background_step(hours: &crate::hours::Hours) {
+    training::on_phone(hours);
 }
 
 /// What the phone says of itself for the training by itself (Android's
