@@ -1945,8 +1945,17 @@ mod tests {
     fn the_calendars_stamp_moves_with_an_item_and_only_then() {
         crate::config::stand_ins_only();
         let dir = prepare(Kind::Calendars, "stamped", "cal", "Stamped", None).unwrap();
-        let before = calendars_stamp();
-        assert_eq!(calendars_stamp(), before, "nothing changed: the same");
+        // The stamp covers every calendar, which tests running beside this one write too:
+        // nothing changed means two readings in a row agree, within a few tries.
+        let before = (0..50)
+            .find_map(|_| {
+                let first = calendars_stamp();
+                (calendars_stamp() == first).then_some(first).or_else(|| {
+                    std::thread::sleep(std::time::Duration::from_millis(20));
+                    None
+                })
+            })
+            .expect("nothing changed: the same");
         std::thread::sleep(std::time::Duration::from_millis(50));
         let item = dir.join("stamped-1.ics");
         std::fs::write(item.with_extension("tmp"), "BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n").unwrap();
