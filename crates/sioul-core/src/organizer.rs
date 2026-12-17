@@ -826,6 +826,7 @@ pub fn aside_of(text: &str) -> Aside {
     let source = lines::unfold(text);
     let mut aside = Aside::default();
     let mut own_lines = false;
+    let mut also: Vec<String> = Vec::new();
     let mut main_seen = false;
     for range in events(&source) {
         let block = &source[range];
@@ -871,12 +872,14 @@ pub fn aside_of(text: &str) -> Aside {
                     }
                 }
                 name if main && [crate::demands::BEFORE, crate::demands::AFTER, crate::demands::COST, crate::demands::GAIN, crate::reminders::REMIND, crate::for_you::EVENT_LINE].contains(&name) => own_lines = true,
+                // Your further reminders: into your own file, each line as it is.
+                name if main && name == crate::ownremind::ALSO_REMIND => also.push(line.clone()),
                 _ => aside.lines.push((time.clone(), line.clone())),
             }
         }
     }
-    if own_lines && let Some(edit) = crate::agenda::edit_of_text(text, &crate::zone::current()) {
-        aside.own = Some(crate::own_time::Own { before: edit.margins.before, after: edit.margins.after, demands: edit.demands, remind: edit.remind, for_you: edit.for_you });
+    if (own_lines || !also.is_empty()) && let Some(edit) = crate::agenda::edit_of_text(text, &crate::zone::current()) {
+        aside.own = Some(crate::own_time::Own { before: edit.margins.before, after: edit.margins.after, demands: edit.demands, remind: edit.remind, for_you: edit.for_you, remind_rings: edit.remind_rings.unwrap_or_default(), also });
     }
     aside
 }
@@ -889,7 +892,7 @@ pub fn kept_apart(line: &str, main: bool) -> bool {
         return without_sioul_links(line).is_none();
     }
     let name = lines::name(line);
-    !(main && ["LINK", "RELATED-TO", "REFID", crate::demands::BEFORE, crate::demands::AFTER, crate::demands::COST, crate::demands::GAIN, crate::reminders::REMIND, crate::for_you::EVENT_LINE].contains(&name.as_str()))
+    !(main && ["LINK", "RELATED-TO", "REFID", crate::demands::BEFORE, crate::demands::AFTER, crate::demands::COST, crate::demands::GAIN, crate::reminders::REMIND, crate::for_you::EVENT_LINE, crate::ownremind::ALSO_REMIND].contains(&name.as_str()))
 }
 
 /// A meeting's file as its guests may read it (`for_guests`), and what it

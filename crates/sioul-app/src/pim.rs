@@ -970,7 +970,7 @@ pub(crate) fn set_own_time(path: &Path, edit: &EventEdit) -> Result<(), String> 
         return Err(tr().text("agenda-gone", None));
     }
     let uid = uid_of(&text).ok_or_else(|| tr().text("agenda-gone", None))?;
-    let own = sioul_core::own_time::Own { before: edit.margins.before, after: edit.margins.after, demands: edit.demands, remind: edit.remind.clone(), for_you: edit.for_you };
+    let own = sioul_core::own_time::Own::of_edit(edit, sioul_core::own_time::current().events.get(&uid));
     sioul_core::own_time::set(&sioul_core::own_time::default_path(), &uid, Some(own)).map(drop)
 }
 
@@ -1101,7 +1101,7 @@ fn write_event_with(key: &str, edit: &str, calendar: &str, events: &[sioul_core:
             // the unified agenda's part 4): nothing written into it, whose server tells every guest.
             if meeting {
                 let uid = uid_of(&current).ok_or_else(|| tr().text("agenda-gone", None))?;
-                let own = sioul_core::own_time::Own { before: edit.margins.before, after: edit.margins.after, demands: edit.demands, remind: edit.remind.clone(), for_you: edit.for_you };
+                let own = sioul_core::own_time::Own::of_edit(&edit, sioul_core::own_time::current().events.get(&uid));
                 sioul_core::own_time::set(&sioul_core::own_time::default_path(), &uid, Some(own))?;
                 let title = agenda::edit_of_text(&current, &zone).map(|e| e.title).unwrap_or_default();
                 return Ok(SavedEvent { path, accounts: Vec::new(), renamed: None, title, legs: Vec::new(), told: String::new() });
@@ -1155,7 +1155,9 @@ fn write_event_with(key: &str, edit: &str, calendar: &str, events: &[sioul_core:
         // A meeting's file holds what its guests may read alone: the form's time kept around
         // it, its costs and gain and your reminder go to your own file (review of 1e8551e, F5).
         if agenda::meeting_with_others(&plan.text, &own) {
-            plan.aside.own = Some(sioul_core::own_time::Own { before: edit.margins.before, after: edit.margins.after, demands: edit.demands, remind: edit.remind.clone(), for_you: edit.for_you });
+            // Your own reminders the form did not say: as the file had them, else as your own file keeps them.
+            let kept = plan.aside.own.clone().filter(|own| own.remind_rings || !own.also.is_empty()).or_else(|| uid_of(&plan.text).and_then(|uid| sioul_core::own_time::current().events.get(&uid).cloned()));
+            plan.aside.own = Some(sioul_core::own_time::Own::of_edit(&edit, kept.as_ref()));
             plan.own_given = true;
         }
         // Its times changed, its rides and walks move with it, as an appointment's (F19).
