@@ -15011,3 +15011,6 @@ letters-folder-emptied = Dossier « { $name } » supprimé ; ses lettres restent
 letters-folder-kept = « { $name } » reste : il garde des fichiers qui ne sont pas des lettres de Sioul. Ses lettres l’ont quitté, sans dossier.
 note-moved = « { $title } » déplacée.
 tree-folder-made = Dossier « { $name } » créé.
+tree-name = Nom du dossier
+tree-line-menu = Que faire de ce dossier
+bookmarks-folder-delete-ask = Supprimer « { $name } » et les signets qu’il contient, ceux de ses dossiers compris ?

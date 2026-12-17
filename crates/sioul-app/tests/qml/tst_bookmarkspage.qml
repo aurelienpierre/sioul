@@ -106,7 +106,8 @@ Item {
         }
 
         function init() {
-            mock.texts = {}
+            // Recipes open, as kept on this device (the one tree's folders are shut at first).
+            mock.texts = { "tree-open.bookmarks-folder": JSON.stringify(["Recipes"]) }
             mock.store = "open"
             mock.folders = ["Garden", "Recipes", "Recipes/Bread"]
             makeAgain()

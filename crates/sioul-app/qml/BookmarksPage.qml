@@ -79,6 +79,36 @@ Item {
             page.waiting[ticket] = then
     }
 
+    // An act of the folder tree (FolderTree.qml): a new folder, a rename or a move asked
+    // in the one dialog; a delete at once when the folder is empty, asked once otherwise.
+    function folderAct(act, path) {
+        if (act === "make")
+            folderAsk.ask("make", "", path)
+        else if (act === "rename")
+            folderAsk.ask("rename", path)
+        else if (act === "move")
+            folderAsk.ask("move", path, path.indexOf("/") > 0 ? path.slice(0, path.lastIndexOf("/")) : "")
+        else {
+            const inside = (page.shown.bookmarks || []).filter(b => b.folder === path || b.folder.startsWith(path + "/")).length
+            if (inside === 0)
+                page.removeFolder(path, false)
+            else {
+                folderDelete.path = path
+                folderDelete.sentence = page.sioul.textWith("bookmarks-folder-delete-ask", "name", path.split("/").pop())
+                folderDelete.open()
+            }
+        }
+    }
+
+    function removeFolder(path, withBookmarks) {
+        page.call("folder", { action: "remove", path: path, to: "", with: withBookmarks }, problem => {
+            page.line = problem
+            if (problem === "" && (folderTree.selected === path || folderTree.selected.startsWith(path + "/")))
+                folderTree.choose("")
+            page.reload()
+        })
+    }
+
     // The page's data again; `then()` once it came.
     function reload(then) {
         page.call("page", {}, answer => {
@@ -195,7 +225,6 @@ Item {
             Layout.fillHeight: true
             sioul: page.sioul
             theme: page.theme
-            title: page.sioul.text("bookmarks-folders")
             all: page.sioul.text("bookmarks-all")
             allIcon: "bookmarks-organize"
             folders: page.shown.folders
@@ -203,32 +232,8 @@ Item {
             folderOf: b => b.folder
             keptAs: "bookmarks-folder"
             ready: page.shown.store === "open"
-
-            Button {
-                enabled: page.shown.store === "open"
-                text: page.sioul.text("bookmarks-folder-new")
-                icon.name: "folder-new"
-                onClicked: folderAsk.ask("add", page.folder)
-            }
-            Button {
-                visible: page.folder !== ""
-                flat: true
-                text: page.sioul.text("bookmarks-folder-rename")
-                onClicked: folderAsk.ask("rename", page.folder)
-            }
-            Button {
-                visible: page.folder !== ""
-                flat: true
-                text: page.sioul.text("bookmarks-folder-remove")
-                onClicked: {
-                    page.call("folder", { action: "remove", path: page.folder, to: "", with: false }, problem => {
-                        page.line = problem
-                        if (problem === "")
-                            folderTree.choose("")
-                        page.reload()
-                    })
-                }
-            }
+            makes: page.shown.store === "open"
+            onAsked: (act, path) => page.folderAct(act, path)
         }
 
         // The bookmarks of the folder chosen.
@@ -583,64 +588,38 @@ Item {
         }
     }
 
-    // A folder made or renamed, asked in one field.
-    SafeDialog {
+    // A folder made, renamed or moved (TreeDialog.qml, the one dialog of every tree).
+    TreeDialog {
         id: folderAsk
 
-        property string action: "add"
-        property string from: ""
-
-        function ask(action, from) {
-            folderAsk.action = action
-            folderAsk.from = from
-            folderName.text = action === "rename" ? from : (from === "" ? "" : from + "/")
-            folderAsk.open()
-            folderName.forceActiveFocus()
-        }
-
-        function done() {
-            const action = folderAsk.action
-            const to = folderName.text
-            page.call("folder", { action: action, path: action === "rename" ? folderAsk.from : to, to: to, with: false }, problem => {
-                page.line = problem
-                if (problem === "" && action === "rename")
-                    folderTree.choose(to)
+        sioul: page.sioul
+        theme: page.theme
+        places: folderTree.places
+        onActed: (mode, path, name, into) => {
+            const to = mode === "rename" ? (path.indexOf("/") > 0 ? path.slice(0, path.lastIndexOf("/") + 1) : "") + name : mode === "move" ? (into === "" ? "" : into + "/") + path.split("/").pop() : (into === "" ? "" : into + "/") + name
+            page.call("folder", { action: mode === "make" ? "add" : "rename", path: mode === "make" ? to : path, to: to, with: false }, problem => {
+                folderAsk.problem = problem
+                if (problem !== "")
+                    return
+                folderAsk.close()
+                if (mode !== "make" && (folderTree.selected === path || folderTree.selected.startsWith(path + "/")))
+                    folderTree.choose(to + folderTree.selected.slice(path.length))
                 page.reload()
             })
-            folderAsk.close()
-        }
-
-        parent: Overlay.overlay
-        anchors.centerIn: parent
-        modal: true
-        title: page.sioul.text(folderAsk.action === "rename" ? "bookmarks-folder-rename" : "bookmarks-folder-new")
-
-        contentItem: ColumnLayout {
-            spacing: 8
-
-            TextField {
-                id: folderName
-
-                Layout.preferredWidth: 320
-                placeholderText: page.sioul.text("bookmarks-field-folder-hint")
-                onAccepted: folderAsk.done()
-            }
-            RowLayout {
-                Item {
-                    Layout.fillWidth: true
-                }
-                Button {
-                    text: page.sioul.text("ui-cancel")
-                    onClicked: folderAsk.close()
-                }
-                Button {
-                    text: page.sioul.text("ui-save")
-                    enabled: folderName.text.trim() !== ""
-                    onClicked: folderAsk.done()
-                }
-            }
         }
     }
+    // A folder holding bookmarks deleted only once asked: what goes with it.
+    ConfirmDialog {
+        id: folderDelete
+
+        property string path: ""
+
+        sioul: page.sioul
+        theme: page.theme
+        action: page.sioul.text("tree-delete").replace("…", "")
+        onConfirmed: page.removeFolder(folderDelete.path, true)
+    }
+
 
     FileDialog {
         id: fileChooser

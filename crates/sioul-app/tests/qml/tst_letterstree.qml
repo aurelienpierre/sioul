@@ -166,15 +166,22 @@ Item {
             narrow.active = false
         }
 
-        // The states in their order and words, each folder under its own state, how many each holds.
+        // The states in their order and words, open at first, each folder under its own state,
+        // shut until opened (the one tree), no number on a line.
         function test_the_tree_shows_the_states_then_their_folders() {
             const page = made(wide)
             const tree = findChild(page, "letterTree")
             verify(tree.visible && !tree.folds, "beside the list on a computer")
             const paths = tree.rows.map(r => r.path)
-            compare(paths.join(" | "), "received | received/Bank | received/Health | received/Health/Insurer | sent | sent/Town hall | draft")
-            compare(paths.map(p => line(page, p).text).join(" | "), "Received | Bank | Health | Insurer | Sent | Town hall | Drafts")
-            compare(paths.map(p => findChild(line(page, p), "folderCount").text).join(" "), "4 1 2 1 2 2 1")
+            compare(paths.join(" | "), "received | received/Bank | received/Health | sent | sent/Town hall | draft")
+            compare(paths.map(p => line(page, p).text).join(" | "), "Received | Bank | Health | Sent | Town hall | Drafts")
+            verify(paths.every(p => !findChild(line(page, p), "folderCount").visible), "no number")
+            tree.toggle("received/Health")
+            compare(tree.rows.map(r => r.path).indexOf("received/Health/Insurer"), 3, "opened")
+            compare(mock.texts["tree-open.letters-node"], JSON.stringify(["received/Health"]), "kept on this device")
+            tree.toggle("sent")
+            verify(tree.rows.map(r => r.path).indexOf("sent/Town hall") < 0, "a state shut")
+            compare(mock.texts["tree-open.letters-node"], JSON.stringify(["-sent", "received/Health"]))
             verify(line(page, "received").highlighted, "Received, at first")
             compare(shown(page), "w1 w2 f1 f4")
         }

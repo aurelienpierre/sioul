@@ -137,6 +137,7 @@ fn main() {
         // The folder tree: its lines (Notes, Bookmarks, Letters) and the sidebar (Bookmarks, Letters).
         "qml/FolderNodes.qml",
         "qml/FolderTree.qml",
+        "qml/TreeDialog.qml",
         // The views' one head (docs/qt-quick.md, rule 14) and its parts; the trees' scroll bar.
         "qml/ViewHead.qml",
         "qml/FilterDrop.qml",

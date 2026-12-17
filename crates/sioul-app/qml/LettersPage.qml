@@ -80,6 +80,23 @@ Item {
     property string wanted: ""
     property alias section: section
 
+    // An act of the folder tree (FolderTree.qml): asked in the one dialog, or a delete at
+    // once (the letters never go: they stay in their state, with no folder).
+    function folderAct(act, path) {
+        folderDialog.letterState = path.split("/")[0] || "received"
+        if (act === "make")
+            folderDialog.ask("make", "", path)
+        else if (act === "rename")
+            folderDialog.ask("rename", path)
+        else if (act === "move")
+            folderDialog.ask("move", path, path.slice(0, path.lastIndexOf("/")))
+        else {
+            page.sioul.letterDeleteFolder(folderDialog.letterState, path.slice(path.indexOf("/") + 1))
+            if (letterTree.selected === path || letterTree.selected.startsWith(path + "/"))
+                letterTree.choose(folderDialog.letterState)
+        }
+    }
+
     function reload() {
         lettersPlace.keep(() => {
             page.shown = JSON.parse(page.sioul.letters())
@@ -225,7 +242,6 @@ Item {
         Layout.fillHeight: !page.compact
         sioul: page.sioul
         theme: page.theme
-        title: page.sioul.text("letters-tree")
         tops: (page.shown.states || []).map(st => ({ path: st.id, label: st.label, icon: ({ received: "mail-folder-inbox", sent: "mail-folder-sent", draft: "document-edit" })[st.id] || "" }))
         folders: [].concat(...(page.shown.states || []).map(st => (st.folders || []).map(f => st.id + "/" + f)))
         items: page.everyLetter
@@ -235,20 +251,11 @@ Item {
         // The list read (`letters::View::read`): a list that does not read this minute never clears the line kept.
         ready: page.shown.read === true
         folds: page.compact
-
-        // A folder of the person's own, made inside the line chosen.
-        Button {
-            objectName: "letterFolderNew"
-            visible: page.place
-            flat: true
-            text: page.sioul.text("letters-folder-new")
-            icon.name: "folder-new"
-            onClicked: {
-                folderDialog.problem = ""
-                folderName.text = page.folderShown === "" ? "" : page.folderShown + "/"
-                folderDialog.open()
-            }
-        }
+        // No new folder on a phone, as before the one tree (its scans are read on a computer).
+        makes: !page.compact && page.place
+        newPlace: letterTree.selected.split("/")[0] || "received"
+        own: path => path.indexOf("/") > 0
+        onAsked: (act, path) => page.folderAct(act, path)
     }
 
     // The border between the folders and the list (16 December 2026), which drags (CardEdge.qml):
@@ -619,67 +626,37 @@ Item {
         }
     }
 
-    // A folder of the person's own, made inside the state shown.
-    SafeDialog {
+    // A folder of the person's own made, renamed or moved (TreeDialog.qml, the one
+    // dialog of every tree): inside one state, whose folders are its places.
+    TreeDialog {
         id: folderDialog
 
-        property string problem: ""
+        sioul: page.sioul
+        theme: page.theme
+        top: false
+        places: letterTree.places.filter(p => p.path.split("/")[0] === folderDialog.letterState)
 
-        parent: Overlay.overlay
-        anchors.centerIn: parent
-        modal: true
-        title: page.sioul.text("letters-folder-new")
-        width: Math.min(480, (parent ? folderDialog.roomWidth : 480) - 2 * page.theme.gap)
+        property string letterState: "received"
 
-        contentItem: ColumnLayout {
-            spacing: 8
-
-            TextField {
-                id: folderName
-
-                objectName: "letterFolderName"
-                Layout.fillWidth: true
-                placeholderText: page.sioul.text("letters-folder-name")
-            }
-            Label {
-                Layout.fillWidth: true
-                text: page.sioul.textWith("letters-folder-new-help", "state", ((page.shown.states || []).find(st => st.id === page.stateShown) || { label: "" }).label)
-                textFormat: Text.PlainText
-                wrapMode: Text.Wrap
-                font.pixelSize: 12
-                color: page.theme.muted
-            }
-            Label {
-                visible: folderDialog.problem !== ""
-                Layout.fillWidth: true
-                text: folderDialog.problem
-                textFormat: Text.PlainText
-                wrapMode: Text.Wrap
-                color: page.theme.warm
-            }
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 8
-
-                Item {
-                    Layout.fillWidth: true
+        onActed: (mode, path, name, into) => {
+            const inside = p => p.indexOf("/") > 0 ? p.slice(p.indexOf("/") + 1) : ""
+            const join = (parent, leaf) => parent === "" ? leaf : parent + "/" + leaf
+            if (mode === "make") {
+                folderDialog.problem = page.sioul.letterNewFolder(folderDialog.letterState, join(inside(into), name))
+                if (folderDialog.problem === "") {
+                    folderDialog.close()
+                    page.reload()
                 }
-                Button {
-                    text: page.sioul.text("ui-cancel")
-                    onClicked: folderDialog.close()
-                }
-                Button {
-                    highlighted: true
-                    text: page.sioul.text("ui-save")
-                    onClicked: {
-                        folderDialog.problem = page.sioul.letterNewFolder(page.stateShown, folderName.text)
-                        if (folderDialog.problem === "") {
-                            folderDialog.close()
-                            page.reload()
-                        }
-                    }
-                }
+                return
             }
+            const from = inside(path)
+            const parent = from.indexOf("/") > 0 ? from.slice(0, from.lastIndexOf("/")) : ""
+            const to = mode === "rename" ? join(parent, name) : join(inside(into), from.split("/").pop())
+            page.sioul.letterMoveFolder(folderDialog.letterState, from, to)
+            folderDialog.close()
+            if (letterTree.selected === path || letterTree.selected.startsWith(path + "/"))
+                letterTree.choose(folderDialog.letterState + "/" + to + letterTree.selected.slice(path.length))
         }
     }
+
 }
