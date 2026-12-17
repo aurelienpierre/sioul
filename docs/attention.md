@@ -189,8 +189,8 @@ A mail app's notification on a phone takes the Mail rows (◑ held, since a phon
 | Sioul's own | W | A | L | M | S | P | F | Y | D |
 |---|---|---|---|---|---|---|---|---|---|
 | Codes and links you asked for | **●** | **●** | **●** | **●** | **●** | **●** | **●** | **●** | **●** |
-| A security alert by mail (`security-alerts`, 17 December 2026) | ● | ● | ● | ● | ○ | ○ | ○ | ● | ● |
-| A purchase or a payment by mail (`purchases`, 17 December 2026) | ● | ● | ● | ● | ○ | ○ | ○ | ● | ● |
+| A security alert by mail (`security-alerts`, 17 December 2026) | ● | ● | ● | ● | ○ | ○ | ○ | ● | ○ |
+| A purchase or a payment by mail (`purchases`, 17 December 2026) | ● | ● | ● | ● | ○ | ○ | ○ | ● | ○ |
 | Doses | **●** | **●** | **●** | **●** | ● | ● | **●** | **●** | **●** |
 | The alarm at waking | **●** | **●** | **●** | **●** | **●** | **●** | **●** | **●** | **●** |
 | An event's alarms | ● | ● | ● | ● | ◐ | **●** | ◐ | ● | **●** |

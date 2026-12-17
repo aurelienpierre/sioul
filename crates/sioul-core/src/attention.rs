@@ -592,7 +592,9 @@ pub fn usual(row: Row, column: Column) -> Level {
             Kind::Codes => Now,
             Kind::Doses | Kind::Wake | Kind::Time => Now,
             Kind::Alarms | Kind::Before => if matches!(column, Sleep | Free) { Event } else { Now },
-            Kind::Dates | Kind::Told | Kind::SecurityAlerts | Kind::Purchases => if rests { Later } else { Now },
+            Kind::Dates | Kind::Told => if rests { Later } else { Now },
+            // Mail's kinds: as the dates, but held under do-not-disturb, as mail is (question 42).
+            Kind::SecurityAlerts | Kind::Purchases => if rests || column == Dnd { Later } else { Now },
             Kind::Needs => if rests { Never } else { Now },
             Kind::Move => if hours { Now } else { Never },
             Kind::WorkOver => if column == Work || rests { Never } else { Now },
@@ -1707,8 +1709,10 @@ impl Attention {
         if let Some(kind) = lane.kind() {
             let area = if event.unsaid { None } else { event.area };
             let out = self.own(kind, &Event { area, ..event.clone() }, now);
-            // Shown as mail is (`Output::at`): held, it waits off the Porch and has no dot.
-            return Output { shown: out.level != Level::Later, ..out };
+            // Shown as mail is (`Output::at`): held, it waits off the Porch and has no dot;
+            // the Porch resting after a pause tells no mail, this one neither (Reachable lifts it).
+            let rests = out.told && now.holds.porch_rests && !now.reachable;
+            return Output { shown: out.level != Level::Later, told: out.told && !rests, step: if rests { Step::Hold } else { out.step }, ..out };
         }
         let mut level = self.person(Channel::Mail, person, always, now);
         let mut step = Step::Matrix;
@@ -2385,7 +2389,8 @@ fn older_notify(row: &str, column: Column) -> &'static str {
         "doses" | "wake" | "time" => "now",
         "alarms" | "before" => if matches!(column, Sleep | Free) { "event" } else { "now" },
         // What your rules tell you, a security alert and a purchase came after `[notify]`: seeded as the dates are.
-        "dates" | "told" | "security-alerts" | "purchases" => if held { "later" } else { "now" },
+        "dates" | "told" => if held { "later" } else { "now" },
+        "security-alerts" | "purchases" => if held || column == Dnd { "later" } else { "now" },
         "needs" => if held { "never" } else { "now" },
         "move" => if hours { "now" } else { "never" },
         "work-over" => if column == Work || held { "never" } else { "now" },
@@ -3117,8 +3122,8 @@ mod tests {
             ("messages.blocked", "–––––––––"),
             ("codes", "●●●●●●●●●"),
             // Question 42 of the mail rows (17 December 2026): as the dates.
-            ("security-alerts", "●●●●○○○●●"),
-            ("purchases", "●●●●○○○●●"),
+            ("security-alerts", "●●●●○○○●○"),
+            ("purchases", "●●●●○○○●○"),
             ("doses", "●●●●●●●●●"),
             ("wake", "●●●●●●●●●"),
             ("alarms", "●●●●◐●◐●●"),
