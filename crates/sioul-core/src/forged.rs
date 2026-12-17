@@ -111,9 +111,11 @@ impl Remembered {
 /// (`Remembered::sent`: `replies_to_yours`), never one moved before, on any
 /// device (`Remembered::moved`), never one without a Message-ID (moved back,
 /// nothing could tell it was moved before: review of the second build, N5).
-/// Those stay where they are, marked, in the Porch's Forged lane: nothing
-/// here writes a word of yours.
-pub fn plan(account: &str, root: &Path, folders: &[Folder], judged: &[Triaged], remembered: &Remembered) -> Vec<Planned> {
+/// never a claim of a brand that only marks (`moves_claim`: the brand data
+/// is not sure of it, or you said so; `brands`: the person's brands,
+/// `words::Words::of`). Those stay where they are, marked, in the Porch's
+/// Forged lane: nothing here writes a word of yours.
+pub fn plan(account: &str, root: &Path, folders: &[Folder], judged: &[Triaged], remembered: &Remembered, brands: &crate::words::BrandWords) -> Vec<Planned> {
     let has_id = |t: &&Triaged| t.card.message_id.as_deref().is_some_and(|id| !crate::mailindex::bare_id(id).is_empty());
     judged
         .iter()
@@ -132,6 +134,9 @@ pub fn plan(account: &str, root: &Path, folders: &[Folder], judged: &[Triaged], 
             });
             // A borrowed identity, not the domain's check alone (review of dde0aba0, B3).
             let (claims, domain) = borrowed?;
+            if !moves_claim(brands, &claims) {
+                return None;
+            }
             Some(Planned { account: account.to_string(), file: path.to_path_buf(), from: folder.name.clone(), claims: Some(claims), domain })
         })
         .collect()
@@ -140,11 +145,21 @@ pub fn plan(account: &str, root: &Path, folders: &[Folder], judged: &[Triaged], 
 /// `plan`, what it remembers (`remembered`: your Sent folders' ids, every
 /// device's moves) read only when `judged` holds forged mail: a fetch with
 /// none reads neither (review of the second build, N3).
-pub fn plan_lazily(account: &str, root: &Path, folders: &[Folder], judged: &[Triaged], remembered: impl FnOnce() -> Remembered) -> Vec<Planned> {
+pub fn plan_lazily(account: &str, root: &Path, folders: &[Folder], judged: &[Triaged], remembered: impl FnOnce() -> Remembered, brands: &crate::words::BrandWords) -> Vec<Planned> {
     if !judged.iter().any(|t| t.lane == Lane::Forged) {
         return Vec::new();
     }
-    plan(account, root, folders, judged, &remembered())
+    plan(account, root, folders, judged, &remembered(), brands)
+}
+
+/// Whether a message claiming `claimed` may move into the folder for forged
+/// mail: not when the name is one of `brands.marks_only` (a brand the brand
+/// data is not sure of, or one you said only marks; docs/words.md, "Brands"),
+/// whose claims are marked and stay where they arrived. Your own domains,
+/// addresses and mail hosts are in no such list: their claims move.
+pub fn moves_claim(brands: &crate::words::BrandWords, claimed: &str) -> bool {
+    let claimed = crate::words::folded(claimed);
+    !brands.marks_only.iter().any(|m| crate::words::folded(m) == claimed)
 }
 
 /// The messages of the folder for forged mail (`in_folder`, read there)
@@ -253,12 +268,16 @@ pub fn vouches(claimed: &str, domain: &str, trust: crate::trust::Trust, shared: 
     trust == crate::trust::Trust::Verified && !domain.is_empty() && !claimed.contains('@') && !shared.iter().any(|s| s.trim().eq_ignore_ascii_case(domain))
 }
 
-/// "It is genuine": `domain` joins the domains of the identity `claimed` in
-/// your words (`[words.brands.brands]`'s `add`, written as the Words tab
-/// writes it), so that its mail passes on every device. An identity your
-/// words do not have yet (your mail host) is added, with that domain. A
-/// domain millions share is refused (`vouches`). Returns whether the domain
-/// was added: only then does Undo take it out (`unvouch`).
+/// "It is genuine": `domain` is genuine for the name `claimed` from then on,
+/// on every device: a fact of your own words (`[words.brands.genuine]`'s
+/// `add`, written as the Words tab writes it), apart from the brands Sioul
+/// ships, which each release makes again. It joins the identity of that name
+/// wherever one is, your mail host's included (`words::vouched`), and is
+/// nothing where none is: a later brand data that drops or renames the name
+/// never turns your word into an identity of its own that claims the brand's
+/// mail (review 2, SF6). A domain millions share is refused (`vouches`).
+/// Returns whether the domain was added: only then does Undo take it out
+/// (`unvouch`).
 pub fn vouch_for(config_path: &Path, config: &crate::config::Config, claimed: &str, domain: &str) -> Result<bool, String> {
     let domain = domain.trim().trim_end_matches('.').to_ascii_lowercase();
     if domain.is_empty() || claimed.trim().is_empty() {
@@ -268,23 +287,23 @@ pub fn vouch_for(config_path: &Path, config: &crate::config::Config, claimed: &s
         return Ok(false);
     }
     let compared = crate::words::compared(config);
-    let shipped = crate::settings::names_at(&compared.shipped, "brands.brands");
-    let yours = crate::settings::names_at(&compared.yours, "brands.brands");
+    let shipped = crate::settings::names_at(&compared.shipped, "brands.genuine");
+    let yours = crate::settings::names_at(&compared.yours, "brands.genuine");
     let wanted = with_domain(yours.clone(), claimed, &domain);
     if wanted == yours {
         return Ok(false);
     }
-    crate::words::write_names(config_path, "brands.brands", &wanted, &shipped).map(|()| true)
+    crate::words::write_names(config_path, "brands.genuine", &wanted, &shipped).map(|()| true)
 }
 
-/// Undo of `vouch_for`: `domain` leaves the domains of `claimed` in your
-/// words again; an identity left with no domain is taken out.
+/// Undo of `vouch_for`: `domain` is no longer genuine for `claimed`; a name
+/// left with no domain is taken out of what you said genuine.
 pub fn unvouch(config_path: &Path, config: &crate::config::Config, claimed: &str, domain: &str) -> Result<(), String> {
     let domain = domain.trim().trim_end_matches('.').to_ascii_lowercase();
     let compared = crate::words::compared(config);
-    let shipped = crate::settings::names_at(&compared.shipped, "brands.brands");
-    let wanted = without_domain(crate::settings::names_at(&compared.yours, "brands.brands"), claimed, &domain);
-    crate::words::write_names(config_path, "brands.brands", &wanted, &shipped)
+    let shipped = crate::settings::names_at(&compared.shipped, "brands.genuine");
+    let wanted = without_domain(crate::settings::names_at(&compared.yours, "brands.genuine"), claimed, &domain);
+    crate::words::write_names(config_path, "brands.genuine", &wanted, &shipped)
 }
 
 /// Whether "It is forged" on a message from `domain`, its sender judged
@@ -297,8 +316,8 @@ pub fn unvouches(domain: &str, trust: crate::trust::Trust) -> bool {
 }
 
 /// "It is forged", on a message whose own domain proved it (`unvouches`):
-/// `domain` leaves every identity of your words that it was added to, by
-/// "It is genuine" or in the Words tab, so that its mail is caught again on
+/// `domain` leaves every name you said it genuine for (`[words.brands.genuine]`)
+/// and every identity of your words it was added to in the Words tab, so that its mail is caught again on
 /// every device (review of the second build, SF2). An identity's own
 /// domains, as Sioul ships them, stay; an identity of yours left with no
 /// domain is taken out. Returns the identities it left, for Undo
@@ -309,10 +328,22 @@ pub fn unvouch_domain(config_path: &Path, config: &crate::config::Config, domain
         return Ok(Vec::new());
     }
     let compared = crate::words::compared(config);
-    let shipped = crate::settings::names_at(&compared.shipped, "brands.brands");
-    let (wanted, left) = without_vouched(crate::settings::names_at(&compared.yours, "brands.brands"), &shipped, &domain);
+    // What you said genuine (`[words.brands.genuine]`, review 2, SF6): your own facts, none shipped.
+    let genuine_shipped = crate::settings::names_at(&compared.shipped, "brands.genuine");
+    let (genuine, mut left) = without_vouched(crate::settings::names_at(&compared.yours, "brands.genuine"), &genuine_shipped, &domain);
     if !left.is_empty() {
+        crate::words::write_names(config_path, "brands.genuine", &genuine, &genuine_shipped)?;
+    }
+    // A domain you added to a brand in the Words tab.
+    let shipped = crate::settings::names_at(&compared.shipped, "brands.brands");
+    let (wanted, added) = without_vouched(crate::settings::names_at(&compared.yours, "brands.brands"), &shipped, &domain);
+    if !added.is_empty() {
         crate::words::write_names(config_path, "brands.brands", &wanted, &shipped)?;
+    }
+    for name in added {
+        if !left.iter().any(|n| crate::words::folded(n) == crate::words::folded(&name)) {
+            left.push(name);
+        }
     }
     Ok(left)
 }
@@ -364,22 +395,32 @@ pub fn crossed(vouches: &[crate::spam::labels::Vouch], yours: &[(String, Vec<Str
 }
 
 /// Your words settled by every device's `Vouch` lines (`crossed`), after an
-/// exchange: what the newest line takes out is taken out of your words, as
-/// `[words.brands.brands]` writes it. Returns what was taken out; nothing
-/// written when nothing is.
+/// exchange: what the newest line takes out is taken out of your words:
+/// of what you said genuine (`[words.brands.genuine]`, where "It is genuine"
+/// writes since review 2, SF6) and of the identities of your words
+/// (`[words.brands.brands]`, where an older version wrote it). Returns what
+/// was taken out, once each; nothing written when nothing is.
 pub fn settle_vouches(config_path: &Path, config: &crate::config::Config, vouches: &[crate::spam::labels::Vouch]) -> Result<Vec<(String, String)>, String> {
     if !vouches.iter().any(|v| !v.passes) {
         return Ok(Vec::new());
     }
     let compared = crate::words::compared(config);
-    let shipped = crate::settings::names_at(&compared.shipped, "brands.brands");
-    let yours = crate::settings::names_at(&compared.yours, "brands.brands");
-    let out = crossed(vouches, &yours, &shipped);
-    if out.is_empty() {
-        return Ok(out);
+    let mut out: Vec<(String, String)> = Vec::new();
+    for list in ["brands.genuine", "brands.brands"] {
+        let shipped = crate::settings::names_at(&compared.shipped, list);
+        let yours = crate::settings::names_at(&compared.yours, list);
+        let taken = crossed(vouches, &yours, &shipped);
+        if taken.is_empty() {
+            continue;
+        }
+        let wanted = taken.iter().fold(yours, |named, (brand, domain)| without_domain(named, brand, domain));
+        crate::words::write_names(config_path, list, &wanted, &shipped)?;
+        for one in taken {
+            if !out.contains(&one) {
+                out.push(one);
+            }
+        }
     }
-    let wanted = out.iter().fold(yours, |named, (brand, domain)| without_domain(named, brand, domain));
-    crate::words::write_names(config_path, "brands.brands", &wanted, &shipped)?;
     Ok(out)
 }
 
@@ -669,12 +710,48 @@ mod tests {
             item(".Club", "From: Spam <win@lottery.example>", Lane::SetAside, vec![]),
         ];
         let remembered = Remembered { sent: ["ticket-1@me.example".to_string()].into(), ..Remembered::default() };
-        let planned = plan("home", &root, &listed, &judged, &remembered);
+        let planned = plan("home", &root, &listed, &judged, &remembered, &crate::words::Words::builtin().brands);
         let said: Vec<(&str, Option<&str>, &str)> = planned.iter().map(|p| (p.from.as_str(), p.claims.as_deref(), p.domain.as_str())).collect();
         assert_eq!(said, vec![("INBOX", Some("Exemple"), "web.example"), ("INBOX.Club", Some("Exemple"), "web.example")]);
         assert!(planned.iter().all(|p| p.account == "home"));
         // Without the Sent copy, the help desk's reply is a stranger's claim like any other.
-        assert_eq!(plan("home", &root, &listed, &judged, &Default::default()).len(), 3);
+        assert_eq!(plan("home", &root, &listed, &judged, &Default::default(), &crate::words::Words::builtin().brands).len(), 3);
+    }
+
+    /// A brand that only marks (`brands.marks_only`: the brand data is not
+    /// sure of it, or you said so) is set aside in the Forged lane and stays
+    /// where it arrived; a brand of high confidence, your own domain and a
+    /// name you take out of the list move (the decision of 13 December 2026:
+    /// only high-confidence brands move mail).
+    #[test]
+    fn a_brand_that_only_marks_never_moves() {
+        let root = PathBuf::from("/mail/home");
+        let listed = listed();
+        let item = |n: usize, brand: &str| {
+            let mut card = crate::card::Card::from_bytes(format!("From: {brand} <a{n}@web.example>\r\nMessage-ID: <m{n}@web.example>\r\nSubject: Votre compte\r\n\r\nx\r\n").as_bytes()).unwrap();
+            card.path = Some(root.join("cur").join(format!("{n}.eml")));
+            Triaged { card, lane: Lane::Forged, trust: crate::trust::Trust::Verified, code: None, reasons: vec![Reason::Impersonation { brand: brand.into(), domain: "web.example".into() }], priority: crate::config::Priority::Average, checks: None, assessment: None }
+        };
+        let judged = vec![item(1, "Exemple"), item(2, "Marque Exemple"), item(3, "janedoe.example")];
+        let config: crate::config::Config = toml::from_str(
+            "[words]\nlanguages = [\"en\"]\ncountries = []\n[words.brands.brands]\nadd = { Exemple = [\"exemple.example\"], \"Marque Exemple\" = [\"marque.example\"] }\n[words.brands.marks_only]\nadd = [\"MARQUE EXEMPLE\"]\n",
+        )
+        .unwrap();
+        let words = crate::words::Words::of(&config);
+        assert!(!moves_claim(&words.brands, "Marque Exemple") && moves_claim(&words.brands, "Exemple"));
+        let moving = |brands: &crate::words::BrandWords| plan("home", &root, &listed, &judged, &Remembered::default(), brands).into_iter().filter_map(|p| p.claims).collect::<Vec<_>>();
+        assert_eq!(moving(&words.brands), vec!["Exemple".to_string(), "janedoe.example".to_string()]);
+        // Taken out of the list, its fakes move too.
+        let mut all = words.brands.clone();
+        all.marks_only.clear();
+        assert_eq!(moving(&all).len(), 3);
+        // The shipped data: a brand below high confidence marks, one of high confidence moves.
+        let shipped = crate::brands::shipped();
+        let france = crate::words::Words::builtin();
+        let unsure = shipped.in_use(&["FR".to_string()]).find(|b| !b.moves()).expect("a French or worldwide brand below high confidence");
+        let sure = shipped.in_use(&["FR".to_string()]).find(|b| b.moves() && b.confidence == Some(crate::brands::Confidence::High)).unwrap();
+        assert!(!moves_claim(&france.brands, &unsure.claim_names[0]), "{}", unsure.id);
+        assert!(moves_claim(&france.brands, &sure.claim_names[0]), "{}", sure.id);
     }
 
     /// A move is kept whether the server said where the message went or not
@@ -711,7 +788,7 @@ mod tests {
         let judged = vec![forged_item(&root, "", "back@web.example"), forged_item(&root, "", "new@web.example"), forged_item(&root, ".Usurpations", "there@web.example")];
         let moves = [forged_move("home", "back@web.example"), forged_move("home", "there@web.example"), forged_move("work", "new@web.example")];
         let remembered = Remembered::of(Default::default(), &moves, "home");
-        assert_eq!(plan("home", &root, &listed, &judged, &remembered).iter().map(|p| p.file.clone()).collect::<Vec<_>>(), vec![root.join("cur").join("new@web.example.eml")]);
+        assert_eq!(plan("home", &root, &listed, &judged, &remembered, &crate::words::Words::builtin().brands).iter().map(|p| p.file.clone()).collect::<Vec<_>>(), vec![root.join("cur").join("new@web.example.eml")]);
     }
 
     /// What a fetch remembers is read only when it fetched forged mail (N3),
@@ -727,12 +804,12 @@ mod tests {
             read.set(read.get() + 1);
             Remembered::default()
         };
-        assert!(plan_lazily("home", &root, &listed, std::slice::from_ref(&plain), remember).is_empty());
+        assert!(plan_lazily("home", &root, &listed, std::slice::from_ref(&plain), remember, &crate::words::Words::builtin().brands).is_empty());
         assert_eq!(read.get(), 0, "nothing forged: nothing read");
         let judged = vec![plain, forged_item(&root, "", "fake@web.example")];
-        let planned = plan_lazily("home", &root, &listed, &judged, remember);
+        let planned = plan_lazily("home", &root, &listed, &judged, remember, &crate::words::Words::builtin().brands);
         assert_eq!((planned.len(), read.get()), (1, 1));
-        assert_eq!(planned, plan("home", &root, &listed, &judged, &Remembered::default()));
+        assert_eq!(planned, plan("home", &root, &listed, &judged, &Remembered::default(), &crate::words::Words::builtin().brands));
     }
 
     /// A message without a Message-ID never moves by itself: moved back, it
@@ -745,7 +822,7 @@ mod tests {
         nameless.card.message_id = None;
         let mut blank = forged_item(&root, "", "y@web.example");
         blank.card.message_id = Some("<>".into());
-        assert!(plan("home", &root, &listed(), &[nameless, blank], &Remembered::default()).is_empty());
+        assert!(plan("home", &root, &listed(), &[nameless, blank], &Remembered::default(), &crate::words::Words::builtin().brands).is_empty());
     }
 
     /// Your word "It is genuine" on a message this device moved into the
@@ -779,7 +856,7 @@ mod tests {
         let judged = vec![forged_item(&root, ".Usurpations", "x@web.example"), forged_item(&root, "", "x@web.example"), forged_item(&root, ".Archive", "kept@web.example"), forged_item(&root, "", "undone@web.example")];
         let moves = [forged_move("home", "x@web.example"), forged_move("home", "kept@web.example"), forged_move("home", "undone@web.example")];
         let remembered = Remembered::of(Default::default(), &moves, "home");
-        assert!(plan("home", &root, &listed, &judged, &remembered).is_empty(), "never moved again");
+        assert!(plan("home", &root, &listed, &judged, &remembered, &crate::words::Words::builtin().brands).is_empty(), "never moved again");
     }
 
     /// "It is genuine": the sender's domain joins the identity's domains, or
@@ -829,6 +906,10 @@ mod tests {
         assert!(crate::lookalike::impersonation(&after.brands, Some("Banque Exemple"), Some("phish.example"), &[]).is_some());
         assert!(!vouch_for(&path, &config, "Banque Exemple", "survey.example").unwrap(), "said twice: nothing more to undo");
         assert!(!vouch_for(&path, &config, "Banque Exemple", "gmail.com").unwrap(), "never a domain millions share");
+        // Kept as a fact of its own, apart from the brands (review 2, SF6).
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(text.contains("[words.brands.genuine]") && text.contains("survey.example"), "{text}");
+        assert_eq!(after.brands.genuine, vec![("Banque Exemple".to_string(), vec!["survey.example".to_string()])]);
         // Undo: the configuration as it was before (review of dde0aba0, S2).
         unvouch(&path, &config, "Banque Exemple", "survey.example").unwrap();
         let config = crate::config::Config::load(&path).unwrap();
@@ -880,6 +961,35 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// What you said genuine outlives the brand data it was said over: a name
+    /// the data no longer has makes no identity of your word, so the brand's
+    /// own mail never claims it; where the name is, the domain joins it
+    /// (review 2, SF6).
+    #[test]
+    fn a_vouch_never_becomes_an_identity_of_its_own() {
+        let dir = std::env::temp_dir().join(format!("sioul-forged-vouch-kept-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("config.toml");
+        // Said genuine over a brand a later release no longer ships ("Marque Disparue"), and over one it ships (Temu).
+        std::fs::write(&path, "[words]\nlanguages = [\"fr\"]\ncountries = [\"FR\"]\n[words.brands.genuine]\nadd = { \"Marque Disparue\" = [\"partner.example\"], Temu = [\"partner.example\"] }\n").unwrap();
+        let words = crate::words::Words::of(&crate::config::Config::load(&path).unwrap());
+        assert!(!words.brands.brands.iter().any(|(n, _)| n == "Marque Disparue"), "no identity made of your word");
+        assert_eq!(crate::lookalike::impersonation(&words.brands, Some("Marque Disparue"), Some("marque-disparue.example"), &[]), None, "its own mail claims nothing");
+        let temu = words.brands.brands.iter().find(|(n, _)| n == "Temu").map(|(_, d)| d.clone()).unwrap();
+        assert!(temu.contains(&"temu.com".to_string()) && temu.contains(&"partner.example".to_string()), "{temu:?}");
+        assert_eq!(crate::lookalike::impersonation(&words.brands, Some("Temu"), Some("partner.example"), &[]), None);
+        assert!(crate::lookalike::impersonation(&words.brands, Some("Temu"), Some("phish.example"), &[]).is_some());
+        // Vouched and undone: the brands as they were.
+        let config = crate::config::Config::load(&path).unwrap();
+        assert!(vouch_for(&path, &config, "Temu", "colis.example").unwrap());
+        let config = crate::config::Config::load(&path).unwrap();
+        unvouch(&path, &config, "Temu", "colis.example").unwrap();
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(!text.contains("colis.example") && text.contains("partner.example"), "{text}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     /// Words crossing between two devices (third review, 2): the phone,
     /// offline, said "It is genuine" (the domain let pass for the identity),
     /// the computer then said "It is forged" of a message from that domain
@@ -914,6 +1024,14 @@ mod tests {
         assert!(crossed(&[line(10, None, "survey.example", false), line(20, Some("Banque Exemple"), "survey.example", true)], &yours, &[]).is_empty());
         // Another identity's line says nothing of this one.
         assert!(crossed(&[line(10, Some("Banque Exemple"), "survey.example", true), line(20, Some("Autre"), "survey.example", false)], &yours, &[]).is_empty());
+        // Where "It is genuine" writes since review 2 (SF6), what you said genuine: taken out the same way.
+        std::fs::write(&path, "[words]\nlanguages = [\"en\"]\ncountries = []\n[words.brands.brands]\nadd = { \"Banque Exemple\" = [\"banque-exemple.example\"] }\n[words.brands.genuine]\nadd = { \"Banque Exemple\" = [\"survey.example\"] }\n").unwrap();
+        let config = crate::config::Config::load(&path).unwrap();
+        assert_eq!(crate::lookalike::impersonation(&crate::words::Words::of(&config).brands, Some("Banque Exemple"), Some("survey.example"), &[]), None, "said genuine: let pass");
+        assert_eq!(settle_vouches(&path, &config, &vouches).unwrap(), vec![("Banque Exemple".to_string(), "survey.example".to_string())]);
+        let config = crate::config::Config::load(&path).unwrap();
+        assert!(crate::lookalike::impersonation(&crate::words::Words::of(&config).brands, Some("Banque Exemple"), Some("survey.example"), &[]).is_some(), "said genuine, then forged: caught again");
+        assert!(!std::fs::read_to_string(&path).unwrap().contains("survey.example"));
         let _ = std::fs::remove_dir_all(&dir);
     }
 

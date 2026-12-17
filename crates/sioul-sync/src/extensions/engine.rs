@@ -74,6 +74,10 @@ pub struct Limits {
     /// Lines the extension may write in its log a call, and a line's length.
     pub log_lines: usize,
     pub log_width: usize,
+    /// How fast its service lets it ask (the manifest's `pace`): this many
+    /// requests in any such span; a request past it waits within the call's
+    /// time (an extension cannot sleep). None: no wait.
+    pub pace: Option<(u32, Duration)>,
 }
 
 impl Default for Limits {
@@ -99,6 +103,7 @@ impl Default for Limits {
             asks: 5_000,
             log_lines: 50,
             log_width: 300,
+            pace: None,
         }
     }
 }
@@ -235,12 +240,14 @@ pub struct WebRequest {
     pub body: Option<String>,
 }
 
-/// A web request's answer.
+/// A web request's answer: its body as the bytes that came, once unpacked.
+/// The extension gets them as text (bytes that are not UTF-8 replaced), and
+/// also in base64 when its ask says `"binary": true` (`web_answer`).
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct WebAnswer {
     pub status: u16,
     pub headers: Vec<(String, String)>,
-    pub body: String,
+    pub body: Vec<u8>,
 }
 
 /// What the asks reach once checked: the network, the keyring, the person.
@@ -378,6 +385,8 @@ struct Visit<S> {
     held: usize,
     /// When the last web answer came (`Outcome::answered`).
     answered: Option<i64>,
+    /// When the last requests were made, the oldest first, as many as the pace counts (`Limits::pace`).
+    paced: std::collections::VecDeque<Instant>,
 }
 
 impl<S: Services> Visit<S> {
@@ -564,6 +573,11 @@ fn web_answer<S: Services>(visit: &mut Visit<S>, ask: &Value) -> Value {
         Some("POST") => "POST",
         _ => return refused("form"),
     };
+    // The methods the person accepted (`Offer::methods`): a token able to write
+    // is used for reading alone when the offer says so, whatever the extension asks.
+    if !visit.grants.methods.contains(method) {
+        return refused("method");
+    }
     let Some(url) = ask["url"].as_str() else { return refused("form") };
     let host = match https_host(url) {
         Ok(host) => host,
@@ -600,8 +614,33 @@ fn web_answer<S: Services>(visit: &mut Visit<S>, ask: &Value) -> Value {
         Value::String(_) => return refused("size"),
         _ => return refused("form"),
     };
+    let binary = match &ask["binary"] {
+        Value::Null => false,
+        Value::Bool(binary) => *binary,
+        _ => return refused("form"),
+    };
     if visit.requests >= visit.limits.requests {
         return refused("count");
+    }
+    // The service's pace: past it, the request waits until the oldest of the span leaves it,
+    // within the call's time; a wait the call has no time for is refused, never slept.
+    if let Some((most, span)) = visit.limits.pace {
+        if visit.paced.len() >= most as usize
+            && let Some(&oldest) = visit.paced.front()
+        {
+            let wait = span.saturating_sub(oldest.elapsed());
+            if wait + Duration::from_secs(1) > visit.left() {
+                visit.said(format!("{method} {host}{} waited for the service's pace, past the call's time", path_of(url)));
+                return refused("time");
+            }
+            if !wait.is_zero() {
+                std::thread::sleep(wait);
+            }
+        }
+        visit.paced.push_back(Instant::now());
+        while visit.paced.len() > most as usize {
+            visit.paced.pop_front();
+        }
     }
     let left = visit.left();
     if left < Duration::from_secs(1) {
@@ -623,7 +662,13 @@ fn web_answer<S: Services>(visit: &mut Visit<S>, ask: &Value) -> Value {
             visit.answered = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).ok().map(|d| d.as_secs() as i64);
             visit.said(format!("{method} {host}{path} answered {} in {ms} ms ({} bytes)", answer.status, answer.body.len()));
             let headers: Vec<[String; 2]> = answer.headers.iter().map(|(n, v)| [n.to_ascii_lowercase(), v.clone()]).collect();
-            json!({ "status": answer.status, "headers": headers, "body": answer.body })
+            let mut said = json!({ "status": answer.status, "headers": headers, "body": String::from_utf8_lossy(&answer.body) });
+            // The bytes as they came, for a file that is not text: an extension's ask says so.
+            if binary {
+                use base64::Engine;
+                said["body_base64"] = Value::String(base64::engine::general_purpose::STANDARD.encode(&answer.body));
+            }
+            said
         }
         Err(why) => {
             let from = visit.services.last_failure().map(|f| format!(" ({f})")).unwrap_or_default();
@@ -948,6 +993,7 @@ pub fn call<S: Services + 'static>(file: &[u8], grants: &Grants, call: &str, ser
         stop: None,
         held: 0,
         answered: None,
+        paced: std::collections::VecDeque::new(),
         store_limits: StoreLimitsBuilder::new().memory_size(limits.memory).memories(1).tables(1).table_elements(10_000).instances(1).trap_on_grow_failure(true).build(),
     };
     let mut config = Config::default();

@@ -15,7 +15,7 @@ import java.nio.file.Paths;
  * android.jar's stubs): HomeCardToday.Lines.of, what the card says at a time,
  * from a card as homecard.rs writes it (version 3):
  * - today: the date's wording, the weather's hour for now (now, the next four
- *   hours, the parts of the day, the air when it asks for an easy ride), the
+ *   hours, the parts of the day, the line for effort when something is high), the
  *   seven days after today, the credit;
  * - the Porch's lines: a dose, a code and its warning, the reminders the
  *   frame shows from their time (the same words once), the calls, two events
@@ -74,7 +74,7 @@ public final class CardCheck
             .put("date", new JSONArray().put(new JSONObject().put("until", DAY + 24 * HOUR).put("text", "Thursday 8 October")).put(new JSONObject().put("until", DAY + 48 * HOUR).put("text", "Friday 9 October")))
             .put("line", "")
             .put("weather", new JSONObject()
-                .put("hours", new JSONArray().put(hour(DAY + 9 * HOUR, "16°").put("air", "Moderate air until 10:00: ride easy, on short trips.")).put(hour(DAY + 10 * HOUR, "15°")))
+                .put("hours", new JSONArray().put(hour(DAY + 9 * HOUR, "16°").put("air", "Outdoor effort: moderate air now.")).put(hour(DAY + 10 * HOUR, "15°")))
                 .put("days", new JSONArray().put(day(0, "Thu", "16°", "13°")).put(day(1, "Fri", "17°", "13°")).put(day(2, "Sat", "16°", "12°")))
                 .put("credit", "Weather: Open-Meteo.com"));
         JSONObject work = new JSONObject().put("from", DAY + 9 * HOUR + 20 * 60_000).put("until", DAY + 12 * HOUR + 10 * 60_000).put("kind", "work")
@@ -115,8 +115,8 @@ public final class CardCheck
         // The days after today: Friday first, its high and low.
         expect("days", lines.days.size() + " " + lines.days.get(0).label + " " + lines.days.get(0).temperature + "/" + lines.days.get(0).low, "2 Fri 17°/13°");
         expect("credit", lines.texts[HomeCardToday.CREDIT], "Weather: Open-Meteo.com");
-        // The air over the hour under way and the next four, on the line above the weather, while it asks for an easy ride.
-        expect("air", lines.texts[HomeCardToday.WEATHER_LINE], "Moderate air until 10:00: ride easy, on short trips.");
+        // The line for effort over the hour's cells, on the line above the weather, while something is high.
+        expect("air", lines.texts[HomeCardToday.WEATHER_LINE], "Outdoor effort: moderate air now.");
         expect("status", lines.texts[HomeCardToday.STATUS], "Work until 12:10.");
         expect("dose, known", lines.texts[HomeCardToday.DOSE], "Magnesium · 300 mg, 09:15");
         expect("code", lines.texts[HomeCardToday.CODE] + " → " + lines.opens[HomeCardToday.CODE], "Code from La Banque (verified): 482913 → porch");

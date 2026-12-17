@@ -42,17 +42,16 @@ Item {
         function textCounted(key, n) { return key }
         function reachCard() { return JSON.stringify({ now: ["Work until 12:30."], held: "", talks: [], realtime: false, screening: "", calls: { shown: false, through: false, line: "" } }) }
         function calmSounds() { return "[]" }
-        function setWeatherAir(on) {}
         function findPlaces(name) {}
         function setWeatherPlace(name, latitude, longitude) {}
         function pauseNow() {}
     }
 
-    // The air over the hours to come asking for an easy ride: the widest pop-up, its words beside each hour.
-    readonly property var air: ({ band: "moderate", index: 45, advice: "easy", short: "Moderate air", line: "Moderate air until 12:00: ride easy, on short trips.", matters: true, mostly: "Mostly fine particles (PM2.5).", main: "pm2_5", credit: "Air quality by Open-Meteo.com, generated using Copernicus Atmosphere Monitoring Service information 2026" })
+    // The air moderate, a pollen high: the fullest pop-up, a level and a raindrop beside each hour, the line for effort under them.
+    readonly property var air: ({ band: "moderate", index: 45, short: "Moderate air", effort: "Outdoor effort: moderate air now, high grass pollen this evening.", matters: true, mostly: "Mostly fine particles (PM2.5).", main: "pm2_5", credit: "Air quality by Open-Meteo.com, generated using Copernicus Atmosphere Monitoring Service information 2026" })
 
     function slot(label) {
-        return { label: label, icon: "weather-clouds-symbolic", temperature: "6°", rain: "20 %", words: "Overcast", air: "moderate" }
+        return { label: label, icon: "weather-clouds-symbolic", temperature: "6°", rain: "20 %", rain_said: "Chance of rain: 20 %", words: "Overcast", air: "Moderate air", air_band: "moderate" }
     }
 
     readonly property string forecast: JSON.stringify({

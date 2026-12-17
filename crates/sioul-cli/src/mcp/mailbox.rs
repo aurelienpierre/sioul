@@ -92,7 +92,7 @@ pub fn mailbox(s: &Session, args: &Args) -> Result<Answer, String> {
     };
     match kind.as_deref() {
         None | Some("received" | "sent") => {}
-        Some("spam") if !s.config.mcp.spam => return Err(SPAM_CLOSED.into()),
+        Some("spam") if !sioul_core::agents::Access::of(&s.config).reach("spam").reads() => return Err(SPAM_CLOSED.into()),
         Some("spam") => {}
         Some(other) => return Err(format!("“kind” is received, sent or spam; not “{}”.", one_line(other))),
     }
@@ -164,7 +164,7 @@ pub fn mailbox(s: &Session, args: &Args) -> Result<Answer, String> {
         if !consent.allows_mail(id, card.as_ref()) {
             continue;
         }
-        let subject = if row.hostile { row.subject.clone() } else { mask::message(&words, &row.subject, card.as_ref().map_or("", |c| c.excerpt.as_str())).0 };
+        let subject = if row.hostile { row.subject.clone() } else { mask::message_as(&words, &row.subject, card.as_ref().map_or("", |c| c.excerpt.as_str()), mask::of(s)).0 };
         let addresses: Vec<String> = row.marks.iter().map(|m| m.account.clone()).collect();
         let addresses = if addresses.is_empty() { vec![row.account.clone()] } else { addresses };
         let unread_here = row.kinds.contains(&"received") && !row.read;
@@ -251,7 +251,7 @@ pub(super) fn head(resting: &[(String, String)]) -> Vec<String> {
 }
 
 /// What a closed spam tool's `kind` is told.
-pub(super) const SPAM_CLOSED: &str = "Spam is closed to agents here (`[mcp] spam = false`): the mailbox gives received and sent mail only. Ask the person if the spam matters.";
+pub(super) const SPAM_CLOSED: &str = "Spam is closed to agents here (Settings ▸ AI agents, “Your spam filter” off): the mailbox gives received and sent mail only. Ask the person if the spam matters.";
 
 #[cfg(test)]
 mod tests {

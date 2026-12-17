@@ -421,6 +421,24 @@ pub struct BankAccountEdit {
     /// The reserves that top it up, the first first.
     #[serde(default)]
     pub topped_up_by: Vec<String>,
+    /// What its exports call it besides its id (an account number, an
+    /// IBAN), whole; None leaves the file's as it is (the window's card
+    /// sends none: an import adds them, `add_export_name`).
+    #[serde(default)]
+    pub exports: Option<Vec<String>>,
+    /// Projects, notes, tasks it belongs with, whole; None leaves the file's as it is.
+    #[serde(default)]
+    pub links: Option<Vec<String>>,
+}
+
+/// A list of words written under `key`, or taken out when it holds none.
+fn set_words(table: &mut Table, key: &str, list: &[String]) {
+    let words = words_array(list);
+    if words.is_empty() {
+        table.remove(key);
+    } else {
+        table[key] = value(words);
+    }
 }
 
 /// Makes a bank account (`id` empty) or changes one; returns its id.
@@ -457,6 +475,12 @@ pub fn save_bank_account(path: &std::path::Path, id: &str, edit: &BankAccountEdi
             table.remove("floor");
         }
         table["topped_up_by"] = value(words_array(&edit.topped_up_by));
+        if let Some(exports) = &edit.exports {
+            set_words(table, "exports", exports);
+        }
+        if let Some(links) = &edit.links {
+            set_words(table, "links", links);
+        }
         write(path, &doc)?;
         Ok(id)
     })
@@ -660,6 +684,10 @@ pub struct ReserveEdit {
     pub floor: f64,
     #[serde(default)]
     pub delay_days: u32,
+    /// Projects, notes, tasks it belongs with, whole; None leaves the file's
+    /// as it is (the window's card sends none).
+    #[serde(default)]
+    pub links: Option<Vec<String>>,
 }
 
 /// Makes a reserve (`id` empty) or changes one; returns its id.
@@ -693,6 +721,9 @@ pub fn save_reserve(path: &std::path::Path, id: &str, edit: &ReserveEdit, today:
             table["delay_days"] = value(i64::from(edit.delay_days));
         } else {
             table.remove("delay_days");
+        }
+        if let Some(links) = &edit.links {
+            set_words(table, "links", links);
         }
         write(path, &doc)?;
         Ok(id)
@@ -795,7 +826,7 @@ mod tests {
     fn written_in_the_file() {
         let path = std::env::temp_dir().join(format!("sioul-accounts-{}.toml", std::process::id()));
         std::fs::write(&path, "# My budgets.\n[[budget]]\nid = 'duties'\ntitle = 'Duties'\nperiod = 'month'\n").unwrap();
-        let edit = BankAccountEdit { title: "My bank".into(), kind: "bank".into(), fills: vec!["duties".into()], floor: 100.0, topped_up_by: vec!["livret-a".into()] };
+        let edit = BankAccountEdit { title: "My bank".into(), kind: "bank".into(), fills: vec!["duties".into()], floor: 100.0, topped_up_by: vec!["livret-a".into()], ..BankAccountEdit::default() };
         let id = save_bank_account(&path, "", &edit).unwrap();
         assert_eq!(id, "my-bank");
         add_export_name(&path, &id, "0123456A").unwrap();
@@ -803,7 +834,7 @@ mod tests {
         set_assignment(&path, &id, "m1", "none").unwrap();
         set_assignment(&path, &id, "m2", "budget:duties").unwrap();
         set_assignment(&path, &id, "m1", "").unwrap();
-        save_reserve(&path, "", &ReserveEdit { title: "Livret A".into(), balance: 1200.5, as_of: String::new(), floor: 0.0, delay_days: 0 }, day("2026-10-04")).unwrap();
+        save_reserve(&path, "", &ReserveEdit { title: "Livret A".into(), balance: 1200.5, as_of: String::new(), floor: 0.0, delay_days: 0, links: None }, day("2026-10-04")).unwrap();
         let text = std::fs::read_to_string(&path).unwrap();
         assert!(text.starts_with("# My budgets."), "{text}");
         let ledger: Ledger = toml::from_str(&text).unwrap();

@@ -671,7 +671,24 @@ SioulWindow {
             ruleEditor.now().edit(null)
         } else if (kind === "stopped") {
             window.askNeed("")
+        } else if (kind === "form") {
+            window.fillForm("")
         }
+    }
+
+    // A PDF form filled in its own card (docs/pdf-forms.md): a file given, or chosen there.
+    function fillForm(url) {
+        if (pdfFormCard.item === null)
+            pdfFormCard.setSource("PdfFormDialog.qml", { sioul: sioul, theme: theme, window: window })
+        pdfFormCard.item.begin(url || "")
+    }
+
+    // Whether a PDF holds a form to fill (or an XFA form, said there): what offers "Fill the form…".
+    // Answered from what was found (pdfforms.rs), false until known, the file read off the window's
+    // thread: a card's binding asks again when an answer changed (`pdfFormsFound`).
+    property int pdfFormsFound: 0
+    function hasForm(url) {
+        return window.pdfFormsFound >= 0 && url !== "" && pdfFormsObject.hasForm(url)
     }
 
     // Put away on a phone: what was marked goes out, and your other devices
@@ -8386,6 +8403,17 @@ SioulWindow {
     }
     Loader {
         id: howWasItForm
+    }
+    // PDF forms and signatures (pdfforms.rs): the person's form and a form's card ask it.
+    PdfForms {
+        id: pdfFormsObject
+
+        onFormKnown: window.pdfFormsFound += 1
+    }
+    readonly property var pdfForms: pdfFormsObject
+    // A PDF form filled in its own card (PdfFormDialog.qml), made the first time.
+    Loader {
+        id: pdfFormCard
     }
     Loader {
         id: suppliesUsedForm

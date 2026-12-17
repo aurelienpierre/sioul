@@ -150,6 +150,14 @@ SafeDialog {
                     onClicked: form.window.openFile(form.file.startsWith("file:") ? form.file : form.theme.fileUrl(form.file))
                 }
                 Button {
+                    // A PDF form: filled in its own card, its copy saved beside the paper's file (docs/pdf-forms.md).
+                    objectName: "paperFillForm"
+                    readonly property string address: form.file.startsWith("file:") ? form.file : form.theme.fileUrl(form.file)
+                    visible: form.file !== "" && !form.file.startsWith("content:") && !!form.window && typeof form.window.hasForm === "function" && form.window.hasForm(address)
+                    text: form.sioul.text("pdf-form-fill")
+                    onClicked: form.window.fillForm(address)
+                }
+                Button {
                     text: form.sioul.text("papers-choose")
                     onClicked: picker.open()
                 }

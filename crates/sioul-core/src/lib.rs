@@ -136,6 +136,8 @@
 //! - [`money`]: exact amounts, and the amounts written in mail.
 //! - [`contracts`]: contracts and subscriptions: when each renews, how to stop it.
 //! - [`papers`]: the papers wallet: the papers asked again and again, and when each ends.
+//! - [`pdfform`]: PDF forms: their fields read and filled, a signature placed, the copy flattened.
+//! - [`signature`]: a person's signature as a picture, drawn or taken from a scan.
 //!
 //! ## Hours, pauses and reminders
 //!
@@ -198,7 +200,7 @@
 //! - [`sites`]: sites kept open in Sioul (a bank's secure mailbox, a chat), and what they notified.
 //! - [`presets`]: sites people commonly keep, offered when adding one.
 //! - [`weather`]: the weather at a place you chose, for the status line.
-//! - [`air`]: the air there, hour by hour, in a few calm words for cycling.
+//! - [`air`]: the air there, hour by hour (the index, pollens, desert dust), and one line for effort outdoors when something is high.
 //! - [`filelock`]: one writer at a time on a file that two parts of Sioul change.
 
 pub mod accounts;
@@ -210,22 +212,26 @@ pub mod agendamoves;
 pub mod anchors;
 #[cfg(test)]
 mod test_marks_tests;
+pub mod agents;
 // Locks for this crate's tests alone, one per file of the stand-in home they share (TODO 15az).
 #[cfg(test)]
 #[path = "test_locks_tests.rs"]
 pub(crate) mod test_locks;
 pub mod agentmail;
 pub mod agentwrites;
-// The air at the weather's place, for cycling (docs/weather.md).
+// The air at the weather's place, for effort outdoors (docs/weather.md).
 pub mod air;
 pub mod appointments;
 pub mod appnotes;
 pub mod areafilter;
 pub mod areas;
 pub mod availability;
+// Tasks in the background: on your mind while your hands are on another (docs/tasks.md, "In the background").
+pub mod background;
 pub mod attention;
 pub mod behaviours;
 pub mod bank;
+pub mod brands;
 pub mod barcodes;
 pub mod busy;
 pub mod blocks;
@@ -343,6 +349,10 @@ pub mod opening;
 // hourslookup: an office's hours looked up when the person asks (the administration's directory, OpenStreetMap).
 pub mod holidays;
 pub mod hourslookup;
+// publicservices: a public service named by a task, an appointment or a card, its hours asked of the State's directory by type and commune's code alone.
+pub mod publicservices;
+// communes: France's communes shipped with Sioul, so that a town becomes its code on the device.
+pub mod communes;
 // mapsearch: the map's search service (the contacts' map, an event's map, a lookup), its setting and its refusals.
 pub mod mapsearch;
 pub mod organizer;
@@ -364,7 +374,11 @@ pub mod porch;
 pub mod presets;
 pub mod processors;
 pub mod papers;
+// PDF forms read, filled, signed and flattened (docs/pdf-forms.md).
+pub mod pdfform;
 pub mod persons;
+// A person's signature as a picture: drawn, or taken from a scan (docs/pdf-forms.md).
+pub mod signature;
 pub mod pause;
 pub mod quiet;
 pub mod reach;

@@ -29,6 +29,14 @@ sioul-app/src/appnotes.rs	release_talk	1	sioul_core::filelock::replace(&path, te
 
 # sioul-app/src/faces.rs: the mark that the web has no picture for an address, in the pictures' cache (cache): no item.
 sioul-app/src/faces.rs	said_none	1	crate::files::write(sioul_core::faces::none_mark(folder, name), b"")
+
+# sioul-app/src/pdfforms.rs: a filled PDF form's copy, beside the original or where Save as said, never over a file (docs/pdf-forms.md): no item.
+sioul-app/src/pdfforms.rs	fill_json	1	crate::files::write(&path, &filled)
+sioul-app/src/pdfforms.rs	fill_json	1	crate::files::write(path, &filled)
+
+# sioul-cli/src/mcp/forms.rs: a PDF form an agent filled, its copy beside the original, never over a file (docs/pdf-forms.md): no item.
+sioul-cli/src/mcp/forms.rs	fill_pdf_form	1	crate::files::write(&copy, &filled)
+
 # sioul-core/src/agendaview.rs: the agenda's Show choices on this device, set one by one for agents (state, the window's agenda-view.toml): no item.
 sioul-core/src/agendaview.rs	set_in	1	crate::filelock::replace(path, written.as_bytes())
 
@@ -56,7 +64,7 @@ sioul-app/src/attachments.rs	save	1	sioul_core::filelock::remove_wiping(file)
 sioul-app/src/attachments.rs	saved	1	sioul_core::filelock::remove_wiping(path)
 
 # sioul-app/src/backend.rs: the weather's and the air's caches (state: what Open-Meteo answered, removed with a new place or the air switched off), attachments opened or checked (a temporary file of their own, then copied where you choose), Windows' mark of a file from mail: no item.
-sioul-app/src/backend.rs	update_weather	1	crate::files::write(path, text)
+sioul-app/src/backend.rs	weather_round	1	crate::files::write(path, text)
 sioul-app/src/backend.rs	forget_opened_attachments	1	sioul_core::filelock::remove_dir_wiping(&entry.path())
 sioul-app/src/backend.rs	mark_from_outside	1	crate::files::write(stream, "[ZoneTransfer]\r\nZoneId=3\r\n")
 sioul-app/src/backend.rs	checked_attachment	1	crate::files::write(&file, &bytes)
@@ -64,7 +72,7 @@ sioul-app/src/backend.rs	checked_attachment	4	sioul_core::filelock::remove_wipin
 sioul-app/src/backend.rs	checked_attachment	1	crate::files::copy(&file, &target)
 sioul-app/src/backend.rs	set_weather_place	1	crate::files::remove_file(weather_cache())
 sioul-app/src/backend.rs	set_weather_place	1	crate::files::remove_file(air_cache())
-sioul-app/src/backend.rs	set_weather_air	1	crate::files::remove_file(air_cache())
+sioul-app/src/backend.rs	weather_air_turned	1	crate::files::remove_file(air_cache())
 
 # sioul-app/src/chosen.rs: a file chosen in a dialog on a phone, copied into Sioul's cache while what asked for it takes it (its held folder taken away once taken, and the whole held folder at start), then placed in the folder it was chosen for; and a file saved where Android made its document: no item.
 sioul-app/src/chosen.rs	gone	1	sioul_core::filelock::remove_wiping(&entry.path())
@@ -178,6 +186,9 @@ sioul-app/src/persons.rs	keeps	1	crate::files::copy(&file, papers_dir.join(&name
 # sioul-app/src/persons.rs: the last removal's Undo, the files as they were, kept on this device and taken out once undone (state): no item. Its Undo puts files back through agentwrites::Said::put_back, whose writes go through vdir's doors.
 sioul-app/src/persons.rs	remove	1	crate::files::write(&path, serde_json::to_string(&undo).unwrap_or_default())
 sioul-app/src/persons.rs	undo_remove	1	crate::files::remove_file(&path)
+
+# sioul-app/src/invoices.rs: an external invoice's PDF copied where the person's invoices go (Settings ▸ Invoices' folder): no item.
+sioul-app/src/invoices.rs	external_file	1	sioul_core::filelock::replace(&destination, &bytes)
 
 # sioul-app/src/projects.rs: a time sheet exported where you choose: no item.
 sioul-app/src/projects.rs	export_time_csv	1	crate::files::write(path, &csv)
@@ -381,6 +392,9 @@ sioul-core/src/agentwrites.rs	mark_seen	1	crate::files::write(seen, at.to_string
 # sioul-core/src/anchors.rs: whether a leg may be a step's time, as the window found it (state): no item.
 sioul-core/src/anchors.rs	say_steps_offered	1	crate::files::write(&path, format!("{word}\n"))
 
+# sioul-core/src/background.rs: the tasks in the background (`time/background.toml`, beside the timer's `running.toml`): no item.
+sioul-core/src/background.rs	change_in	1	crate::files::write_whole(&path, &path.with_extension("toml.new"), text)
+
 # sioul-core/src/bank.rs: a bank statement's lines: no item.
 sioul-core/src/bank.rs	write	1	crate::files::write_whole(&path, &temporary, doc.to_string())
 
@@ -581,6 +595,14 @@ sioul-core/src/invoice/kept.rs	remove	1	crate::files::remove_file(path(dir, invo
 sioul-core/src/invoice/kept.rs	set_aside	1	crate::files::rename(file, &target)
 sioul-core/src/invoice/kept.rs	tidy	1	crate::files::rename(&file, dir.join(&kept_name))
 
+# sioul-core/src/invoice/external.rs: the invoices an extension brought from a service, each a record and its PDF in the invoices' folder (written whole when its bytes changed; a draft that left, an invoice taken out with its PDF, or every one of an extension taken out with it): no item.
+sioul-core/src/invoice/external.rs	write_record	1	crate::filelock::replace(&path, &bytes)
+sioul-core/src/invoice/external.rs	remove	1	crate::files::remove_file(&path)
+sioul-core/src/invoice/external.rs	remove	1	crate::files::remove_file(pdf_path(dir, &record.extension, &record.key))
+sioul-core/src/invoice/external.rs	take_in	1	crate::filelock::replace(&path, bytes)
+sioul-core/src/invoice/external.rs	take_in	1	crate::files::remove_file(pdf_path(dir, extension, &record.key))
+sioul-core/src/invoice/external.rs	forget	1	crate::files::remove_dir(folder(dir, extension))
+
 # sioul-core/src/invoice/series.rs: this device's own series journal, beside the invoices: no item.
 sioul-core/src/invoice/series.rs	save	1	super::write_whole(&path, &text)
 
@@ -717,6 +739,9 @@ sioul-core/src/projects.rs	rename_file	1	crate::files::write(new.with_extension(
 sioul-core/src/projects.rs	rename_file	1	crate::files::rename(new.with_extension("toml.new"), &new)
 sioul-core/src/projects.rs	rename_file	1	crate::files::rename(&old, &kept)
 
+# sioul-core/src/publicservices.rs: the directory's answers about public services' hours, kept on this device (`state/hours/public.json`): no item.
+sioul-core/src/publicservices.rs	save	1	crate::files::write_whole(path, &temporary, text)
+
 # sioul-core/src/quiet.rs: the hours' overrides (quiet.toml): no item.
 sioul-core/src/quiet.rs	save	1	crate::filelock::save_state_merged(path, &self.read, self)
 
@@ -828,6 +853,10 @@ sioul-core/src/series.rs	remember	1	crate::filelock::replace(&path, toml::to_str
 sioul-core/src/subscribed.rs	save	1	crate::filelock::replace(&path, toml::to_string(self).map_err(|e| e.to_string())?.as_bytes())
 sioul-core/src/subscribed.rs	settle	1	crate::files::remove_file(Fetched::path(&id))
 sioul-core/src/subscribed.rs	stop	1	crate::files::remove_file(Fetched::path(id))
+
+# sioul-core/src/vdir.rs: the version of an account's calendar item last synced, kept by its hash before a change here, for the sync's merge (state): no item.
+sioul-core/src/vdir.rs	keep_base	1	crate::files::write(&target, &bytes)
+sioul-core/src/vdir.rs	keep_base	1	crate::files::remove_file(entry.path())
 
 # sioul-core/src/vdir.rs:
 #   set_account_off: an account's mark of being off (no item).
@@ -1067,6 +1096,8 @@ sioul-sync/src/remote.rs	forget	1	crate::files::remove_file(Lane::Urgent.memory(
 sioul-sync/src/remote.rs	download	1	crate::files::rename(&temporary, path)
 sioul-sync/src/remote.rs	download	1	crate::files::remove_file(&temporary)
 sioul-sync/src/remote.rs	download_aside	1	crate::files::remove_file(&temporary)
+sioul-sync/src/remote.rs	download_resuming	6	crate::files::remove_file(part)
+sioul-sync/src/remote.rs	download_resuming	1	crate::files::OpenOptions::new()
 sioul-sync/src/remote.rs	find_with	1	crate::files::remove_dir_all(cache_of(memory))
 sioul-sync/src/remote.rs	confirm	1	crate::files::remove_dir_all(&cache)
 sioul-sync/src/remote.rs	confirm	1	crate::share::write_atomically(&cache.join("seal.toml"), seal)
@@ -1087,7 +1118,7 @@ sioul-sync/src/remote.rs	place_fetched	1	crate::files::rename(temporary, folder.
 sioul-sync/src/remote.rs	save	1	crate::share::write_atomically(&lane.memory(memory), format!("# Sioul: this device's files sent to the sharing folder's server beside the sync app (docs/database.md). Never shared.\n{text}").as_bytes())
 sioul-sync/src/remote.rs	place_urgent	1	crate::files::remove_file(&target)
 sioul-sync/src/remote.rs	place_urgent	1	crate::share::write_atomically(&target, &bytes)
-sioul-sync/src/remote.rs	fetch_one	1	crate::files::remove_file(&temporary)
+sioul-sync/src/remote.rs	fetch_one	1	crate::files::remove_file(&part)
 
 # sioul-sync/src/hostclock.rs: the servers that asked this device to wait or refused its password (state, its own): no item.
 sioul-sync/src/hostclock.rs	save	1	crate::files::remove_file(&path)
@@ -1189,8 +1220,6 @@ sioul-sync/src/share_journal.rs	settle	1	crate::files::remove_file(&self.path)
 sioul-sync/src/share_journal.rs	settle	1	write_synced(&self.path, &text)
 
 # sioul-sync/src/verify.rs: the sharing folder's checks: no item.
-sioul-sync/src/verify.rs	verify_folder	1	crate::files::rename(&temporary, &path)
-sioul-sync/src/verify.rs	verify_folder	1	crate::files::File::options()
 sioul-sync/src/verify.rs	write_private	1	crate::files::OpenOptions::new()
 
 # sioul-core/src/config.rs: what a phone's Notes page offered once, its notes in Documents (state): no item.
@@ -1206,8 +1235,9 @@ sioul-core/src/mailcache.rs	forget	1	write_whole(&index, &header, &lines)
 sioul-core/src/replies.rs	save	1	crate::files::remove_file(&path)
 sioul-core/src/replies.rs	save	1	crate::filelock::replace(&path, text.as_bytes())
 
-# sioul-sync/src/verify.rs: stored mail's own stamp checked again once, and its folders' state: no calendar item.
+# sioul-sync/src/verify.rs: stored mail's own stamp checked again once (and late stamps softened once), and its folders' state: no calendar item.
 sioul-sync/src/verify.rs	recheck_tagged_once	1	sioul_core::filelock::replace(&path, text.as_bytes())
+sioul-sync/src/verify.rs	soften_late_once	1	sioul_core::filelock::replace(&path, text.as_bytes())
 sioul-sync/src/verify.rs	write_in_place	1	crate::files::rename(&temporary, path)
 sioul-sync/src/verify.rs	write_in_place	1	crate::files::File::options()
 sioul-sync/src/verify.rs	write_in_place	1	crate::files::remove_file(&temporary)
