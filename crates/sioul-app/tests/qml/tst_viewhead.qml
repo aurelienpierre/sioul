@@ -47,6 +47,17 @@ Item {
     property int stops: 0
 
     Component {
+        id: sortComponent
+
+        App.SortDrop {
+            sioul: mock
+            theme: look
+            options: [{ id: "date", text: "Par date" }, { id: "topic", text: "Par catégorie" }]
+            chosen: "date"
+        }
+    }
+
+    Component {
         id: headComponent
 
         App.ViewHead {
@@ -158,6 +169,19 @@ Item {
             return head
         }
 
+        // The sort's box as wide as its widest order, measured without a binding loop (17
+        // December 2026: a TextMetrics written inside the binding said "Binding loop detected
+        // for property widest" again and again in the log).
+        function test_the_sort_measures_its_widest_order_without_a_loop() {
+            failOnWarning(/Binding loop/)
+            const sort = createTemporaryObject(sortComponent, root)
+            verify(sort !== null)
+            const before = sort.widest
+            verify(before > 0, "the widest order measured")
+            sort.options = sort.options.concat([{ id: "long", text: "Par catégorie, la plus longue des façons de ranger" }])
+            verify(sort.widest > before, "a longer order widens the box")
+        }
+
         function test_the_actions_sit_at_the_right_of_the_tabs() {
             const head = make()
             const tabsLine = find(head, "viewHeadTabsLine")
@@ -182,6 +206,24 @@ Item {
             for (let i = 1; i < xs.length; ++i)
                 verify(xs[i - 1] < xs[i], "the order: search, État, Domaine, the sort")
             verify(!find(head, "viewShowAll").visible, "nothing set: no « Tout montrer »")
+        }
+
+        // One height for every object on the tools' line (a report of 17 December 2026: the
+        // search and the drop-downs beside it were misaligned): the search, a FilterDrop, the
+        // SortDrop and a button share the theme's `controlHeight` and one vertical centre.
+        function test_the_tools_share_one_height_and_one_centre() {
+            root.areas = ["work"]
+            const head = make()
+            const parts = ["viewSearch", "filter:state", "filter:areas", "sort", "viewShowAll"].map(name => find(head, name))
+            for (const part of parts)
+                verify(part !== null && part.visible, "every part shown")
+            for (const part of parts) {
+                fuzzyCompare(part.height, look.controlHeight, 1, part.objectName + "'s height")
+                const centre = part.mapToItem(head, 0, part.height / 2).y
+                const first = parts[0].mapToItem(head, 0, parts[0].height / 2).y
+                fuzzyCompare(centre, first, 1, part.objectName + "'s centre")
+            }
+            verify(look.controlHeight >= 32, "never under 32: " + look.controlHeight)
         }
 
         function test_each_drop_down_has_its_icon_and_says_its_name_at_rest() {

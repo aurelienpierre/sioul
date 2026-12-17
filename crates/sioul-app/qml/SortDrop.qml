@@ -52,11 +52,28 @@ Item {
         return list
     }
 
+    // The widest order's words: the box as wide whatever order is chosen, so that the
+    // head's line neither folds nor unfolds as the order changes (17 December 2026).
+    // FontMetrics measures without being changed: a TextMetrics whose text the binding set
+    // made it depend on itself (a binding loop, 17 December 2026).
+    FontMetrics {
+        id: metrics
+
+        font: button.font
+    }
+    readonly property real widest: {
+        let most = 0
+        for (const one of sort.options)
+            most = Math.max(most, metrics.advanceWidth(sort.theme.plain(String(one.text))))
+        return Math.ceil(most)
+    }
+
     DropDown {
         id: button
 
         objectName: "sort"
         anchors.fill: parent
+        wordsWidth: sort.widest
         theme: sort.theme
         iconName: "view-sort"
         text: sort.theme.plain(sort.said)

@@ -39,6 +39,10 @@ T.Button {
     property string iconName: ""
     // A filter set away from its page's usual state: the selected look.
     property bool chosen: false
+    // Already at the head's one height (Theme.qml's `fitHead` leaves it).
+    readonly property bool headSized: true
+    // The words' room at least this wide (a sort's widest order): the box keeps its width as its value changes.
+    property real wordsWidth: 0
 
     // Basic's ComboBox's sizes: its box 140 by 40, its words 12 points in, the ⇕ 6 from the edge.
     implicitWidth: Math.max(implicitBackgroundWidth + leftInset + rightInset,
@@ -46,8 +50,8 @@ T.Button {
     implicitHeight: Math.max(implicitBackgroundHeight + topInset + bottomInset,
                              implicitContentHeight + topPadding + bottomPadding)
 
-    padding: 4
-    leftPadding: 10
+    padding: control.theme.controlPadding
+    leftPadding: control.theme.controlSide
     rightPadding: padding + arrows.width + spacing
     spacing: 6
     Accessible.role: Accessible.ComboBox
@@ -61,7 +65,7 @@ T.Button {
     }
 
     contentItem: Item {
-        implicitWidth: (glyph.visible ? glyph.width + control.spacing : 0) + words.implicitWidth
+        implicitWidth: (glyph.visible ? glyph.width + control.spacing : 0) + Math.max(words.implicitWidth, control.wordsWidth)
         implicitHeight: Math.max(glyph.visible ? glyph.height : 0, words.implicitHeight)
 
         Icon {
@@ -110,8 +114,8 @@ T.Button {
 
     background: Rectangle {
         implicitWidth: 140
-        // A field's height (StyleTextField.qml): the head's search and its drop-downs alike.
-        implicitHeight: 32
+        // The head's one height (Theme.qml's `controlHeight`): its search, drop-downs and buttons alike.
+        implicitHeight: control.theme.controlHeight
         color: control.down ? control.palette.mid : control.chosen ? control.theme.chosenTint : control.theme.field
         border.color: control.activeFocus ? control.theme.focusEdge : control.chosen ? control.theme.accent : control.enabled ? control.theme.edge : Color.blend(control.theme.edge, control.theme.background, 0.6)
         border.width: control.activeFocus || control.chosen ? 2 : 1
