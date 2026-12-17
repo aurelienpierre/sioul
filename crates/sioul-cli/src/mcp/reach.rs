@@ -27,6 +27,13 @@ pub enum Gate {
     Type(&'static [&'static str]),
     /// A protection's switch: the tool is there only while it is open.
     Protection(Protection),
+    /// A file named by the call's `file` argument, of one of these types:
+    /// a paper's (`sioul:paper/…`) or a letter's (`sioul:letter/…`) file,
+    /// else a file of the notes folder (`file_type`). A call that reads
+    /// needs that type read; a call that writes needs it read and written,
+    /// since what it writes goes beside the file, into the same place. The
+    /// consent is then asked file by file, as for any thing.
+    File(&'static [&'static str]),
     /// No row of its own: every kind of thing, each one asked of the consent
     /// (`Consent::allows`, which keeps the kinds of a type that is off), or
     /// nothing of the person's (Sioul's documentation, what now is for, an
@@ -89,8 +96,8 @@ pub const GATES: &[(&str, Gate)] = &[
     ("weather", Gate::Type(&["settings"])),
     ("docs", Gate::Any),
     ("check_address", Gate::Any),
-    // A PDF form in the notes folder, papers or letters: each file asked of the consent, as `link` asks each end.
-    ("pdf_form", Gate::Any),
+    // A PDF form in the notes folder, papers or letters: read as its place is read; each file asked of the consent too.
+    ("pdf_form", Gate::File(FORMS)),
     ("edit_config", Gate::Type(&["settings"])),
     ("hours", Gate::Type(&["settings"])),
     ("meal_now", Gate::Type(&["settings"])),
@@ -167,7 +174,8 @@ pub const GATES: &[(&str, Gate)] = &[
     ("update_profile", Gate::Type(&["people"])),
     ("add_contact", Gate::Type(&["contacts"])),
     ("update_contact", Gate::Type(&["contacts"])),
-    ("fill_pdf_form", Gate::Any),
+    // A filled copy goes beside its form: written only where the form's place is written.
+    ("fill_pdf_form", Gate::File(FORMS)),
     // The brands a forged message may borrow (Settings ▸ Words).
     ("brands", Gate::Type(&["settings"])),
     ("bookmarks", Gate::Type(&["bookmarks"])),
@@ -193,6 +201,23 @@ pub const GATES: &[(&str, Gate)] = &[
     ("add_site", Gate::Type(&["sites"])),
     ("update_site", Gate::Type(&["sites"])),
 ];
+
+/// Where a PDF form may be: the notes folder, a paper's file, a letter's scan.
+const FORMS: &[&str] = &["notes", "papers", "letters"];
+
+/// The type of the file a call names by its address (`Gate::File`): a
+/// paper's, a letter's, else the notes folder's (a `sioul:note/…` address
+/// or a path inside the folder).
+pub fn file_type(address: &str) -> &'static str {
+    let address = address.trim();
+    if address.starts_with("sioul:paper/") {
+        "papers"
+    } else if address.starts_with("sioul:letter/") {
+        "letters"
+    } else {
+        "notes"
+    }
+}
 
 /// What opens this tool; none for a tool without its line, never offered.
 pub fn gate(tool: &str) -> Option<Gate> {
@@ -227,6 +252,7 @@ pub fn offered(tool: &Tool, access: &Access) -> bool {
     match gate(tool.name) {
         Some(Gate::Type(types)) => types.iter().all(|t| access.reach(t).reads()) && (reads_at_times(tool) || types.iter().all(|t| access.reach(t).writes())),
         Some(Gate::Protection(protection)) => access.opens(protection),
+        Some(Gate::File(types)) => types.iter().any(|t| access.reach(t).reads() && (reads_at_times(tool) || access.reach(t).writes())),
         Some(Gate::Any) => access.on,
         None => false,
     }
@@ -244,6 +270,7 @@ pub fn refusal(tool: &Tool, arguments: &Value, access: &Access) -> Option<String
         None => Some(format!("“{}” is not open to agents: Sioul does not know what it reaches.", tool.name)),
         Some(Gate::Protection(protection)) => (!access.opens(protection)).then(|| closed(protection)),
         Some(Gate::Type(types)) => types.iter().find_map(|t| type_refusal(t, writing, access)),
+        Some(Gate::File(_)) => type_refusal(file_type(arguments.get("file").and_then(Value::as_str).unwrap_or_default()), writing, access),
         Some(Gate::Any) if matches!(tool.name, "link" | "unlink") => ["from", "to"]
             .iter()
             .filter_map(|end| arguments.get(*end).and_then(Value::as_str))
@@ -254,7 +281,7 @@ pub fn refusal(tool: &Tool, arguments: &Value, access: &Access) -> Option<String
 }
 
 /// Why type `id` refuses a call that reads, or writes (`writing`); none when it may.
-fn type_refusal(id: &str, writing: bool, access: &Access) -> Option<String> {
+pub(super) fn type_refusal(id: &str, writing: bool, access: &Access) -> Option<String> {
     let reach = access.reach(id);
     if !reach.reads() {
         Some(format!("“{}” is kept from agents: the person keeps its row off (Settings ▸ AI agents, “What agents reach”). Sioul neither lists, reads nor writes it for an agent; ask the person if it matters.", type_name(id)))
@@ -301,7 +328,7 @@ mod tests {
         let gated: Vec<&str> = GATES.iter().map(|(name, _)| *name).collect();
         assert_eq!(gated, listed, "one line per tool, in the tools' order");
         for (name, gate) in GATES {
-            if let Gate::Type(types) = gate {
+            if let Gate::Type(types) | Gate::File(types) = gate {
                 assert!(!types.is_empty() && types.iter().all(|t| agents::type_of(t).is_some()), "{name}: {types:?}");
             }
         }
