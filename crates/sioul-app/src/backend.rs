@@ -2384,6 +2384,18 @@ pub mod qobject {
         #[qinvokable]
         fn letter_new_folder(self: Pin<&mut Sioul>, state: &QString, folder: &QString) -> QString;
 
+        /// A folder of the person's own among the letters of a state renamed
+        /// or moved (`from` and `to` as `a/b`), its letters with it, on a
+        /// thread of its own; said in the status line.
+        #[qinvokable]
+        fn letter_move_folder(self: Pin<&mut Sioul>, state: &QString, from: &QString, to: &QString);
+
+        /// A folder of the person's own among the letters of a state taken
+        /// out, its letters kept at the state's own level, on a thread of
+        /// its own; said in the status line.
+        #[qinvokable]
+        fn letter_delete_folder(self: Pin<&mut Sioul>, state: &QString, folder: &QString);
+
         /// A written letter's source as the editor's form shows it (`writing::fields`): JSON.
         #[qinvokable]
         fn letter_fields(self: &Sioul, source: &QString) -> QString;
@@ -9282,6 +9294,14 @@ impl qobject::Sioul {
 
     fn letter_new_folder(self: Pin<&mut Self>, state: &QString, folder: &QString) -> QString {
         QString::from(&crate::letters::new_folder(&state.to_string(), &folder.to_string()))
+    }
+
+    fn letter_move_folder(self: Pin<&mut Self>, state: &QString, from: &QString, to: &QString) {
+        crate::letters::move_folder(&self.qt_thread(), &self.shared(), &state.to_string(), &from.to_string(), &to.to_string());
+    }
+
+    fn letter_delete_folder(self: Pin<&mut Self>, state: &QString, folder: &QString) {
+        crate::letters::delete_folder(&self.qt_thread(), &self.shared(), &state.to_string(), &folder.to_string());
     }
 
     fn letter_fields(&self, source: &QString) -> QString {

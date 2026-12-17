@@ -592,6 +592,9 @@ sioul-core/src/letters.rs	save_text	1	crate::files::write(folder.join(format!("{
 sioul-core/src/letters.rs	write	1	crate::files::write_whole(&path, &temporary, doc.to_string())
 # sioul-core/src/letters.rs: a letter's scan moved to its state's and its folder's place, with its source and signature beside it (the letters' folder): no item.
 sioul-core/src/letters.rs	move_file	1	crate::files::rename(from, to)
+# sioul-core/src/letters.rs: a folder of the person's own moved or renamed whole, its letters with it; an emptied folder taken out (the letters' folder): no item.
+sioul-core/src/letters.rs	move_folder	1	crate::files::rename(&old, &new)
+sioul-core/src/letters.rs	prune	1	let _ = crate::files::remove_dir(dir);
 # sioul-core/src/letter/written.rs: a written letter's source and PDF side by side in the letters' folder, and its signature taken out when it goes back to draft: no item.
 sioul-core/src/letter/written.rs	write_both	1	crate::files::write(&md, &source)
 sioul-core/src/letter/written.rs	write_both	1	crate::files::write(&pdf, &rendered.pdf)
