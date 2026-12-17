@@ -1491,7 +1491,27 @@ fn an_agent_reads_the_weather_and_the_air() {
     let kept_air = AirForecast {
         fetched: now - 60,
         hours: (0..30)
-            .map(|i| AirHour { at: first + i * 3600, index: index(i), pm2_5: Some(18.0), pm10: Some(20.0), nitrogen_dioxide: Some(12.0), ozone: Some(40.0), sulphur_dioxide: Some(1.0), index_pm2_5: Some(index(i)), index_pm10: Some(13.0), index_nitrogen_dioxide: Some(21.0), index_ozone: Some(13.0), index_sulphur_dioxide: Some(1.0) })
+            .map(|i| AirHour {
+                at: first + i * 3600,
+                index: index(i),
+                pm2_5: Some(18.0),
+                pm10: Some(20.0),
+                nitrogen_dioxide: Some(12.0),
+                ozone: Some(40.0),
+                sulphur_dioxide: Some(1.0),
+                index_pm2_5: Some(index(i)),
+                index_pm10: Some(13.0),
+                index_nitrogen_dioxide: Some(21.0),
+                index_ozone: Some(13.0),
+                index_sulphur_dioxide: Some(1.0),
+                dust: Some(2.0),
+                alder_pollen: Some(0.0),
+                birch_pollen: Some(0.0),
+                grass_pollen: Some(3.0),
+                mugwort_pollen: Some(0.0),
+                olive_pollen: Some(0.0),
+                ragweed_pollen: Some(0.0),
+            })
             .collect(),
     };
     std::fs::write(weather::cache_in(&state), serde_json::to_string(&forecast).unwrap()).unwrap();
@@ -1503,7 +1523,7 @@ fn an_agent_reads_the_weather_and_the_air() {
     assert_eq!((data["place"].as_str(), data["latitude"].as_f64(), data["air_quality"].as_bool()), (Some("Geneva, Geneva, Switzerland"), Some(46.2), Some(true)));
     // Every field of an hour of the air, its band and what sets it beside.
     let hour = &data["air"]["hours"][0];
-    for field in ["at", "time", "index", "band", "main", "pm2_5", "pm10", "nitrogen_dioxide", "ozone", "sulphur_dioxide", "index_pm2_5", "index_pm10", "index_nitrogen_dioxide", "index_ozone", "index_sulphur_dioxide"] {
+    for field in ["at", "time", "index", "band", "main", "pm2_5", "pm10", "nitrogen_dioxide", "ozone", "sulphur_dioxide", "index_pm2_5", "index_pm10", "index_nitrogen_dioxide", "index_ozone", "index_sulphur_dioxide", "dust", "alder_pollen", "birch_pollen", "grass_pollen", "mugwort_pollen", "olive_pollen", "ragweed_pollen"] {
         assert!(!hour[field].is_null(), "{field}: {hour}");
     }
     assert_eq!((hour["band"].as_str(), hour["main"].as_str(), hour["pm2_5"].as_f64(), hour["index"].as_f64()), (Some("moderate"), Some("pm2_5"), Some(18.0), Some(45.0)));
@@ -1512,13 +1532,13 @@ fn an_agent_reads_the_weather_and_the_air() {
     for field in ["at", "time", "temperature", "rain", "code", "day"] {
         assert!(!data["forecast"]["hours"][0][field].is_null(), "{field}: {}", data["forecast"]);
     }
-    // The window's words: each hour's air, and the line over the hour under way and the next four.
-    let until = jiff::Timestamp::from_second(first + 2 * 3600).unwrap().to_zoned(sioul_core::zone::current()).strftime("%H:%M").to_string();
-    let line = format!("Moderate air until {until}: ride easy, on short trips.");
-    assert_eq!(data["view"]["air"]["line"].as_str(), Some(line.as_str()), "{read}");
+    assert_eq!((hour["dust"].as_f64(), hour["grass_pollen"].as_f64()), (Some(2.0), Some(3.0)));
+    // The window's words: each hour's air, and the line for effort over the rows.
+    let line = "Outdoor effort: moderate air now.";
+    assert_eq!(data["view"]["air"]["effort"].as_str(), Some(line), "{read}");
     assert_eq!((data["view"]["air"]["band"].as_str(), data["view"]["air"]["matters"].as_bool()), (Some("moderate"), Some(true)));
-    assert_eq!(data["view"]["now"]["air"], "moderate");
-    assert!(text(&read).contains(&format!("Air: {line} Mostly fine particles (PM2.5).")), "{}", text(&read));
+    assert_eq!((data["view"]["now"]["air"].as_str(), data["view"]["now"]["air_band"].as_str()), (Some("Moderate air"), Some("moderate")));
+    assert!(text(&read).contains(&format!("Air: Moderate air. {line} Mostly fine particles (PM2.5).")), "{}", text(&read));
     // The switch: listed, read (unset: on), refused with a wrong value, written as the window writes it.
     let listed = call(&mut server, "edit_config", json!({ "action": "list", "section": "weather" }));
     assert!(listed["structuredContent"]["keys"].as_array().unwrap().iter().any(|k| k["key"] == "weather.air_quality" && k["access"] == "read and written"), "{listed}");

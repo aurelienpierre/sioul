@@ -131,7 +131,7 @@ Sioul has its own names for its parts. The design notes use them without explain
 | **the five times** | What now is for: work, admin, meals, sleep, leisure (`sioul_core::areas::Time`, decided by `sioul_core::quiet::mode`). | [areas.md](areas.md) |
 | **reach** | Who may reach you, on which channel (mail, calls, other apps' messages), at which time: safe, neutral, restricted, strangers, blocked, and a matrix per channel (`sioul_core::reach`). | [porch.md](porch.md), "Who may reach you, and when" |
 | **the pauses** | **Free time** (« Temps libre »), leisure whatever the hour, and **Pause** (« En pause »), which holds everything on every device (`sioul_core::pause`). | [pauses.md](pauses.md) |
-| **the air quality** | The European Air Quality Index at the weather's place, hour by hour, its band in words and one calm line for cycling beside the weather (`sioul_core::air`). | [weather.md](weather.md) |
+| **the air quality** | The European Air Quality Index, the pollens and desert dust at the weather's place, hour by hour: a level icon beside each row of the weather, and one line for effort outdoors when something is high (`sioul_core::air`). | [weather.md](weather.md) |
 | **do-not-disturb** | Sioul's own, shared by your devices: its switch, a focus session, sleep, the pauses (`sioul_core::everywhere`). | [do-not-disturb.md](do-not-disturb.md) |
 | **the plan** | When each task could happen, computed from the tasks each time, never stored (`sioul_core::plan`). | [tasks.md](tasks.md) |
 | **Now** | The one next step the plan picks, with its reason (Tasks ▸ Now). | [tasks.md](tasks.md) |
