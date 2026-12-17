@@ -2689,7 +2689,7 @@ pub(crate) fn undo(qt: &QtThread, shared: &Arc<Shared>) -> Option<String> {
             let path = sioul_core::quiet::Overrides::default_path();
             // Not saved (its lock refused, the file there not read), its sentence says so, never "Undone".
             let saved = sioul_core::quiet::Overrides::load(&path).put_back(previous, after).save(&path);
-            let _ = qt.queue(|mut sioul| sioul.as_mut().set_mode(QString::from(&crate::backend::mode_json())));
+            crate::nowkept::ask(qt, shared);
             show(qt, shared);
             crate::work::show_work(qt, shared);
             (crate::backend::state_saved(&path, saved, tr().text("undo-done", None)), None)

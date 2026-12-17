@@ -27,7 +27,7 @@
 //!   Sioul can (`apply`), and says what stays.
 
 use crate::backend::qobject::Sioul;
-use crate::backend::{QtThread, Shared, load_config, mode_json, say, tr};
+use crate::backend::{QtThread, Shared, load_config, say, tr};
 use crate::dnd::{Ask, Report, Which};
 use cxx_qt::Threading;
 use cxx_qt_lib::QString;
@@ -519,7 +519,7 @@ pub(crate) fn toggle(mut sioul: Pin<&mut Sioul>, on: bool, minutes: i32) {
     let (qt, shared) = (sioul.qt_thread(), sioul.shared());
     crate::spawn_named("everywhere", move || {
         apply();
-        let _ = qt.queue(|mut sioul| sioul.as_mut().set_mode(QString::from(&mode_json())));
+        crate::nowkept::ask(&qt, &shared);
         crate::share::exchange(&qt, &shared);
     });
 }
@@ -635,7 +635,7 @@ pub(crate) fn choose(mut sioul: Pin<&mut Sioul>, state: &str, length: &str) {
     let (qt, shared) = (sioul.qt_thread(), sioul.shared());
     crate::spawn_named("everywhere", move || {
         apply();
-        let _ = qt.queue(|mut sioul| sioul.as_mut().set_mode(QString::from(&mode_json())));
+        crate::nowkept::ask(&qt, &shared);
         crate::backend::follow_reachable(&qt, &shared);
         crate::share::exchange(&qt, &shared);
     });
@@ -814,7 +814,7 @@ fn told() {
     let window = WINDOW.lock().ok().and_then(|window| window.clone());
     match window {
         Some((qt, shared)) => {
-            let _ = qt.queue(|mut sioul| sioul.as_mut().set_mode(QString::from(&mode_json())));
+            crate::nowkept::ask(&qt, &shared);
             crate::share::exchange(&qt, &shared);
         }
         None => crate::steps::send_now(),
