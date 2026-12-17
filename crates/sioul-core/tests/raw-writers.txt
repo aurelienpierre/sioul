@@ -1433,5 +1433,3 @@ sioul-cli/src/letter.rs	run	1	crate::files::write(&out, &rendered.pdf)
 # sioul-cli/src/mcp/filing.rs: a file an agent files, as a paper (its source removed once the copy is whole) or as a letter (its scan placed in the letters' folder): no item.
 sioul-cli/src/mcp/filing.rs	add_paper	1	crate::files::remove_file(source)
 sioul-cli/src/mcp/filing.rs	add_letter	1	sioul_core::filelock::place_new(&source, &all.docs.folder, &names, false)
-# sioul-cli/src/mcp/kept.rs: a reminder's mark of told taken off by an agent, as asked (state): no item.
-sioul-cli/src/mcp/kept.rs	update_reminder	1	crate::files::remove_file(&path)
