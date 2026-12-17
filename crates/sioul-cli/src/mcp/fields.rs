@@ -826,6 +826,10 @@ pub(super) fn event_fields(s: &Session, consent: &Consent, record: Option<&Map<S
                 super::write::may_write(consent, &projects)?;
                 asked.projects = Some(projects);
             }
+            // A reminder that rings, newly asked: the special permission (`agents::Protection::Ring`).
+            "remind_rings" | "also_remind" if rings_asked(key, value, record) && !sioul_core::agents::Access::of(&s.config).opens(sioul_core::agents::Protection::Ring) => {
+                return Err(super::reach::closed(sioul_core::agents::Protection::Ring));
+            }
             _ => {
                 patch.insert(key.clone(), value.clone());
             }
@@ -838,6 +842,17 @@ pub(super) fn event_fields(s: &Session, consent: &Consent, record: Option<&Map<S
         *edit = next;
     }
     Ok((arguments, asked))
+}
+
+/// Whether an event's `remind_rings` or `also_remind` (`value`) asks for a
+/// reminder that rings that its record (`record`, none for a new event) does
+/// not hold already: taking one off, or keeping one, asks nothing.
+fn rings_asked(key: &str, value: &Value, record: Option<&Map<String, Value>>) -> bool {
+    let before = record.and_then(|r| r.get(key));
+    match key {
+        "remind_rings" => value.as_bool() == Some(true) && before.and_then(Value::as_bool) != Some(true),
+        _ => value.as_array().into_iter().flatten().filter(|own| own["how"] == "ring").any(|own| !before.and_then(Value::as_array).is_some_and(|was| was.contains(own))),
+    }
 }
 
 /// Each new value of an event's form checked as the window and the named arguments check it.
@@ -874,6 +889,12 @@ fn check_event(s: &Session, next: &mut EventEdit, patch: &Map<String, Value>) ->
                 let remind = next.remind.trim();
                 if !(remind.is_empty() || remind == "none" || remind.parse::<u32>().is_ok_and(|m| m <= 10_080)) {
                     return Err("“remind” is \"\" (as usual), none, or minutes before it (\"15\").".into());
+                }
+            }
+            "also_remind" => {
+                let list = next.also_remind.as_deref().unwrap_or_default();
+                if list.len() > 12 || list.iter().any(|own| own.bounded().is_none()) {
+                    return Err("“also_remind” is a list of at most 12 reminders, each {\"when\": \"before\", \"minutes\": 1 to 44640}, {\"when\": \"days-before\", \"days\": 0 to 31, \"at\": minutes from midnight}, or {\"when\": \"leave\"}, with \"how\": tell or ring.".into());
                 }
             }
             "clock" => {

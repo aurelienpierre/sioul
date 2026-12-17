@@ -94,7 +94,7 @@ Sioul's own documentation comes by topic from the `docs` tool (its index is the 
 /// 2026): turning rules on, automatic replies, unsubscribing; each closed
 /// until opened.
 fn special(access: &Access) -> String {
-    let open: Vec<&str> = [(Protection::RulesOn, "turning rules on"), (Protection::Autoreplies, "automatic replies"), (Protection::Unsubscribe, "unsubscribing")].into_iter().filter(|(p, _)| access.opens(*p)).map(|(_, words)| words).collect();
+    let open: Vec<&str> = [(Protection::RulesOn, "turning rules on"), (Protection::Autoreplies, "automatic replies"), (Protection::Unsubscribe, "unsubscribing"), (Protection::Ring, "reminders that ring")].into_iter().filter(|(p, _)| access.opens(*p)).map(|(_, words)| words).collect();
     if open.is_empty() { "no rule turned on, no automatic reply, no unsubscription by you".to_string() } else { format!("special permissions given, each only when the person asks: {}", open.join(", ")) }
 }
 

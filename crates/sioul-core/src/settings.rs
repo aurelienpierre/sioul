@@ -361,6 +361,7 @@ fn agents_rows(b: &mut Builder<'_>, config: &Config) {
     b.push(Protection::RulesOn.key(), "ai-rules-on", Kind::Bool, SettingValue::Bool(config.mcp.rules_on));
     b.push(Protection::Autoreplies.key(), "ai-autoreplies", Kind::Bool, SettingValue::Bool(config.mcp.autoreplies));
     b.push(Protection::Unsubscribe.key(), "ai-unsubscribe", Kind::Bool, SettingValue::Bool(config.mcp.unsubscribe));
+    b.push(Protection::Ring.key(), "ai-ring", Kind::Bool, SettingValue::Bool(config.mcp.ring));
     b.group = tr.text("set-ai-limits-group", None);
     b.note(tr.text("set-ai-limits", None), Vec::new());
 }
@@ -2204,7 +2205,7 @@ mod tests {
                 "weather.air_quality", "device_kind", "plain.carry", "plain.account", "agenda.time_zone", "window", "window.admin", "for_you", "needs", "time_off", "reminders.mail", "reminders.mail_newsletters", "reminders.gather", "notices.informative_minutes", "reminders.gathered", "free_time.nothing",
                 "dnd.button", "dnd.focus", "dnd.pauses", "dnd.sleep", "reminders.before_event", "reminders.asked_days", "reminders.waits", "reminders.payment_days", "presets.paper-renewal-told.on", "presets.contract-notice-told.on", "presets.invoice-due-told.on", "reminders_closed",
                 "free_time.moves", "free_time.latest_after", "free_time.movement", "pause.helps", "pause.grounding", "pause.breathing", "pause.pace", "pause.after", "pause.country", "invoice",
-                "invoice.folder", "invoice.rate", "mcp.reach", "mcp.open_unsaid", "mcp.outside_projects", "mcp.show_codes", "mcp.show_numbers", "mcp.purge_trash", "mcp.calls", "mcp.rules_on", "mcp.autoreplies", "mcp.unsubscribe"
+                "invoice.folder", "invoice.rate", "mcp.reach", "mcp.open_unsaid", "mcp.outside_projects", "mcp.show_codes", "mcp.show_numbers", "mcp.purge_trash", "mcp.calls", "mcp.rules_on", "mcp.autoreplies", "mcp.unsubscribe", "mcp.ring"
             ]
         );
         // Notes, papers and letters on your server: the Sharing tab's, the folders there once an account is chosen.
@@ -2646,7 +2647,7 @@ mod tests {
         }
         assert_eq!(groups, ["set-ai-agents-group", "set-ai-reach-group", "set-ai-where-group", "set-ai-protect-group", "set-ai-limits-group"].map(|id| tr.text(id, None)));
         let keys: Vec<&str> = rows.iter().filter(|s| s.kind != Kind::Note).map(|s| s.key.as_str()).filter(|k| *k != "person" && *k != "client" && !k.starts_with("clients.protect.")).collect();
-        assert_eq!(keys, ["mcp.reach", "mcp.open_unsaid", "mcp.outside_projects", "project", "mcp.show_codes", "mcp.show_numbers", "mcp.purge_trash", "mcp.calls", "mcp.rules_on", "mcp.autoreplies", "mcp.unsubscribe"]);
+        assert_eq!(keys, ["mcp.reach", "mcp.open_unsaid", "mcp.outside_projects", "project", "mcp.show_codes", "mcp.show_numbers", "mcp.purge_trash", "mcp.calls", "mcp.rules_on", "mcp.autoreplies", "mcp.unsubscribe", "mcp.ring"]);
         for row in &rows {
             assert!(!row.label.starts_with("set-") && !row.help.starts_with("set-") && row.rows.iter().chain(&row.choices).all(|c| !c.label.starts_with("set-")), "{row:?}");
         }
@@ -2661,7 +2662,7 @@ mod tests {
         let projects = rows.iter().find(|s| s.key == "project").unwrap();
         assert_eq!(projects.rows.iter().map(|r| r.label.as_str()).collect::<Vec<_>>(), ["Taxes", "The flat"], "the one put away is left out");
         assert_eq!(projects.value, SettingValue::Texts(vec!["taxes.ai:open".into(), "flat.ai:closed".into()]));
-        for key in ["mcp.show_codes", "mcp.show_numbers", "mcp.purge_trash", "mcp.calls", "mcp.rules_on", "mcp.autoreplies", "mcp.unsubscribe"] {
+        for key in ["mcp.show_codes", "mcp.show_numbers", "mcp.purge_trash", "mcp.calls", "mcp.rules_on", "mcp.autoreplies", "mcp.unsubscribe", "mcp.ring"] {
             assert_eq!(rows.iter().find(|s| s.key == key).unwrap().value, SettingValue::Bool(false), "{key} closed by default");
         }
         // Each row saved as the window saves it (`change`: the grid's row by `<key>.<row>`).

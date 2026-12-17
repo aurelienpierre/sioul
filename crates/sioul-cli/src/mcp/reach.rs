@@ -286,6 +286,7 @@ pub fn closed(protection: Protection) -> String {
         Protection::RulesOn => "Turning a rule on is a special permission the person has not given (Settings ▸ AI agents, “Turn rules on”).".to_string(),
         Protection::Autoreplies => "Turning on a rule that replies to mail by itself is a special permission the person has not given (Settings ▸ AI agents, “Turn automatic replies on”).".to_string(),
         Protection::Unsubscribe => "Unsubscribing from a mailing list is a special permission the person has not given (Settings ▸ AI agents, “Unsubscribe from lists”).".to_string(),
+        Protection::Ring => "A reminder that rings is a special permission the person has not given (Settings ▸ AI agents, “Reminders that ring”). A reminder that tells (how: tell) needs none.".to_string(),
     }
 }
 

@@ -24,13 +24,13 @@
 
 use crate::reminders::How;
 use jiff::tz::TimeZone;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 /// The line of each further reminder set by hand.
 pub const ALSO_REMIND: &str = "X-SIOUL-ALSO-REMIND";
 
 /// When a reminder set by hand comes.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case", tag = "when")]
 pub enum When {
     /// So many minutes before its start (`PT1H`, `PT15M`).
@@ -44,11 +44,12 @@ pub enum When {
 }
 
 /// One reminder set by hand.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Own {
     #[serde(flatten)]
     pub when: When,
-    /// « Me prévenir » (`Tell`) or « Sonner » (`Ring`); none other is offered.
+    /// « Me prévenir » (`Tell`, when unsaid) or « Sonner » (`Ring`); none other is offered.
+    #[serde(default)]
     pub how: How,
 }
 
@@ -113,6 +114,18 @@ impl Own {
         Some(Own { when, how })
     }
 
+    /// Itself when its values hold (an hour of the day under 24:00, at most
+    /// 31 days before), as a form or an agent may send anything; none else.
+    pub fn bounded(self) -> Option<Own> {
+        let month = 31 * 24 * 60;
+        let holds = match self.when {
+            When::Before { minutes } => minutes > 0 && minutes <= month,
+            When::DaysBefore { days, at } => days <= 31 && at < 24 * 60,
+            When::Leave => true,
+        };
+        holds.then_some(self)
+    }
+
     /// Its line, as written on the thing.
     pub fn line(&self) -> String {
         let how = if self.how == How::Ring { "RING" } else { "TELL" };
@@ -150,6 +163,14 @@ impl Own {
     }
 }
 
+/// Whether a further reminder's whole line (`X-SIOUL-ALSO-REMIND;…:…`) reads
+/// as one this Sioul tells: one that does not is kept on its thing untouched.
+pub fn understood(line: &str) -> bool {
+    let Some((head, value)) = line.split_once(':') else { return false };
+    let param = |key: &str| head.split(';').skip(1).find_map(|p| p.split_once('=').filter(|(k, _)| k.trim().eq_ignore_ascii_case(key)).map(|(_, v)| v.trim().to_string()));
+    Own::read(value, param("HOW").as_deref(), param("AT").as_deref()).is_some()
+}
+
 /// Minutes as an ISO 8601 duration: "PT15M", "PT1H", "PT1H30M", "P1D".
 fn duration(minutes: u32) -> String {
     if minutes > 0 && minutes % (24 * 60) == 0 {
@@ -185,6 +206,30 @@ mod tests {
         }
         assert_eq!(Own::read("PT1H", Some("LOUD"), None).unwrap().how, How::Tell);
         assert_eq!(Own::read("P1D", None, Some("25:00")).unwrap().when, When::Before { minutes: 24 * 60 }, "an AT not understood: before by its duration");
+    }
+
+    /// As a form or an agent sends it, and back: `{"when": "before",
+    /// "minutes": 60, "how": "tell"}`; values that do not hold are refused.
+    #[test]
+    fn it_reads_and_writes_as_a_form_sends_it() {
+        let eve: Own = serde_json::from_str(r#"{"when":"days-before","days":1,"at":1140,"how":"ring"}"#).unwrap();
+        assert_eq!(eve, Own { when: When::DaysBefore { days: 1, at: 19 * 60 }, how: How::Ring });
+        assert_eq!(serde_json::to_value(eve).unwrap(), serde_json::json!({ "when": "days-before", "days": 1, "at": 1140, "how": "ring" }));
+        let leave: Own = serde_json::from_str(r#"{"when":"leave","how":"tell"}"#).unwrap();
+        assert_eq!(leave.when, When::Leave);
+        assert_eq!(Own { when: When::DaysBefore { days: 1, at: 24 * 60 }, how: How::Tell }.bounded(), None);
+        assert_eq!(Own { when: When::Before { minutes: 0 }, how: How::Tell }.bounded(), None);
+        assert_eq!(Own { when: When::Before { minutes: 32 * 24 * 60 }, how: How::Tell }.bounded(), None);
+        assert_eq!(eve.bounded(), Some(eve));
+    }
+
+    /// A whole line understood, or kept for a newer Sioul.
+    #[test]
+    fn a_line_is_understood_or_kept() {
+        assert!(understood("X-SIOUL-ALSO-REMIND;HOW=TELL;AT=1900:P1D"));
+        assert!(understood("X-SIOUL-ALSO-REMIND:LEAVE"));
+        assert!(!understood("X-SIOUL-ALSO-REMIND:someday"));
+        assert!(!understood("X-SIOUL-ALSO-REMIND;HOW=RING"));
     }
 
     /// Its moment: so long before the start; the day before at its hour, on

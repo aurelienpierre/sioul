@@ -1698,6 +1698,11 @@ pub struct McpSettings {
     /// person asks (`agents::Protection::Unsubscribe`): closed unless set to true.
     #[serde(default)]
     pub unsubscribe: bool,
+    /// An agent may set a reminder that rings (« Sonner ») on an event or a
+    /// task, when the person asks (`agents::Protection::Ring`): closed
+    /// unless set to true. One that only tells needs nothing.
+    #[serde(default)]
+    pub ring: bool,
 }
 
 impl McpSettings {
@@ -1709,7 +1714,7 @@ impl McpSettings {
 
 impl Default for McpSettings {
     fn default() -> Self {
-        McpSettings { open_unsaid: false, spam: None, outside: None, texts: false, work_accounts: false, reach: std::collections::BTreeMap::new(), show_codes: false, show_numbers: false, purge_trash: false, calls: None, rules_on: false, autoreplies: false, unsubscribe: false }
+        McpSettings { open_unsaid: false, spam: None, outside: None, texts: false, work_accounts: false, reach: std::collections::BTreeMap::new(), show_codes: false, show_numbers: false, purge_trash: false, calls: None, rules_on: false, autoreplies: false, unsubscribe: false, ring: false }
     }
 }
 

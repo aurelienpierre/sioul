@@ -256,11 +256,15 @@ pub enum Protection {
     /// (`[mcp] unsubscribe`): closed unless opened. Sending the unsubscription
     /// is the window's act, as a message's other changes are.
     Unsubscribe,
+    /// Setting a reminder that rings (« Sonner ») on an event or a task, when
+    /// the person asks (`[mcp] ring`; the reminders model, question 5):
+    /// closed unless opened. A reminder that only tells needs none.
+    Ring,
 }
 
 impl Protection {
-    /// The eight, in the page's order: the protections, then the special permissions.
-    pub const ALL: [Protection; 8] = [Protection::Codes, Protection::Numbers, Protection::PurgeTrash, Protection::Calls, Protection::OwnHealth, Protection::RulesOn, Protection::Autoreplies, Protection::Unsubscribe];
+    /// The nine, in the page's order: the protections, then the special permissions.
+    pub const ALL: [Protection; 9] = [Protection::Codes, Protection::Numbers, Protection::PurgeTrash, Protection::Calls, Protection::OwnHealth, Protection::RulesOn, Protection::Autoreplies, Protection::Unsubscribe, Protection::Ring];
 
     /// Its id, for its words (`set-ai-<id>`, `set-ai-<id>-help`).
     pub fn id(self) -> &'static str {
@@ -273,6 +277,7 @@ impl Protection {
             Protection::RulesOn => "rules-on",
             Protection::Autoreplies => "autoreplies",
             Protection::Unsubscribe => "unsubscribe",
+            Protection::Ring => "ring",
         }
     }
 
@@ -287,6 +292,7 @@ impl Protection {
             Protection::RulesOn => "mcp.rules_on",
             Protection::Autoreplies => "mcp.autoreplies",
             Protection::Unsubscribe => "mcp.unsubscribe",
+            Protection::Ring => "mcp.ring",
         }
     }
 }
@@ -340,6 +346,8 @@ pub struct Access {
     pub autoreplies: bool,
     /// The person may be unsubscribed from a list.
     pub unsubscribe: bool,
+    /// A reminder that rings may be set.
+    pub ring: bool,
 }
 
 impl Access {
@@ -364,6 +372,7 @@ impl Access {
             rules_on: mcp.rules_on,
             autoreplies: mcp.autoreplies,
             unsubscribe: mcp.unsubscribe,
+            ring: mcp.ring,
         }
     }
 
@@ -403,6 +412,7 @@ impl Access {
                 // An automatic reply is a rule turned on: both switches.
                 Protection::Autoreplies => self.rules_on && self.autoreplies,
                 Protection::Unsubscribe => self.unsubscribe,
+                Protection::Ring => self.ring,
             }
     }
 
@@ -517,7 +527,7 @@ mod tests {
     /// the texts until said; the general switch off closes everything.
     #[test]
     fn each_protection_has_its_own_switch() {
-        let open = Access::in_settings(&mcp("[mcp]\nshow_codes = true\nshow_numbers = true\npurge_trash = true\ncalls = true\nrules_on = true\nautoreplies = true\nunsubscribe = true\n"), None, Some(true));
+        let open = Access::in_settings(&mcp("[mcp]\nshow_codes = true\nshow_numbers = true\npurge_trash = true\ncalls = true\nrules_on = true\nautoreplies = true\nunsubscribe = true\nring = true\n"), None, Some(true));
         for p in Protection::ALL {
             assert!(open.opens(p), "{p:?}");
         }
@@ -531,6 +541,8 @@ mod tests {
         let rules = Access::in_settings(&mcp("[mcp]\nrules_on = true\n"), None, None);
         assert!(rules.opens(Protection::RulesOn) && !rules.opens(Protection::Autoreplies) && !rules.opens(Protection::Unsubscribe));
         assert!(Access::in_settings(&mcp("[mcp]\nunsubscribe = true\n"), None, None).opens(Protection::Unsubscribe));
+        let ring = Access::in_settings(&mcp("[mcp]\nring = true\n"), None, None);
+        assert!(ring.opens(Protection::Ring) && !ring.opens(Protection::Unsubscribe) && !rules.opens(Protection::Ring), "a reminder that rings: its own switch");
         // The calls: with the texts while unsaid, as before; their own once said.
         assert!(Access::in_settings(&mcp("[mcp]\ntexts = true\n"), None, None).opens(Protection::Calls));
         assert!(!Access::in_settings(&mcp("[mcp]\ntexts = true\ncalls = false\n"), None, None).opens(Protection::Calls));

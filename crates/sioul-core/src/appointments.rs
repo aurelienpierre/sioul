@@ -77,6 +77,9 @@ pub fn event_of(task: &Task, time: Option<(i64, i64)>, today: Date, zone: &TimeZ
         // A task marked busy stays busy; one that is not keeps its kind's own (a time busy).
         busy: task.busy.then_some(true),
         for_you: false,
+        // Its own reminders unsaid: none written on a new event.
+        remind_rings: None,
+        also_remind: None,
     }
 }
 
