@@ -1292,7 +1292,7 @@ Panel {
                     Accessible.name: panel.sioul.text("chain-kind-task")
 
                     Icon {
-                        iconName: panel.theme.kindIcons["task"] || "view-task"
+                        iconName: "view-task"
                         size: 16
                         opacity: 0.7
                     }
