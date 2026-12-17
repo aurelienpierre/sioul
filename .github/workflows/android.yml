@@ -240,7 +240,7 @@ jobs:
           "$ANDROID_SDK_ROOT/build-tools/$BUILD_TOOLS/apksigner" verify --print-certs "$apk"
           ls -l dist
           # The works of others inside the program travel with their licences (NOTICES.md).
-          for notice in NOTICES.md LICENSE-Liberation LICENSE-iso-codes LICENSE-DejaVu COPYING-ICONS LICENSE-zxing-cpp; do
+          for notice in NOTICES.md LICENSE-Liberation LICENSE-iso-codes LICENSE-DejaVu LICENSE-NotoEmoji COPYING-ICONS LICENSE-zxing-cpp; do
             unzip -l "$apk" "assets/licenses/$notice" > /dev/null || { echo "The APK lacks assets/licenses/$notice" >&2; exit 1; }
           done
 

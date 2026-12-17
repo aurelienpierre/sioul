@@ -272,7 +272,7 @@ jobs:
           find "$app/Contents" -path '*/Qt/labs/platform/qmldir' | grep -q . || { echo "macdeployqt left out the QML module Qt.labs.platform (the tray)" >&2; exit 1; }
           # The works of others inside the programs, with their licences (NOTICES.md).
           mkdir -p "$app/Contents/Resources/licenses"
-          cp NOTICES.md crates/sioul-core/data/fonts/LICENSE-Liberation crates/sioul-core/data/LICENSE-iso-codes crates/sioul-app/fonts/LICENSE-DejaVu crates/sioul-app/icons/COPYING-ICONS third_party/zxing-cpp/LICENSE-zxing-cpp "$app/Contents/Resources/licenses/"
+          cp NOTICES.md crates/sioul-core/data/fonts/LICENSE-Liberation crates/sioul-core/data/LICENSE-iso-codes crates/sioul-app/fonts/LICENSE-DejaVu crates/sioul-app/fonts/LICENSE-NotoEmoji crates/sioul-app/icons/COPYING-ICONS third_party/zxing-cpp/LICENSE-zxing-cpp "$app/Contents/Resources/licenses/"
           codesign --force --deep --sign - "$app"
           for try in 1 2 3; do
             hdiutil create -volname Sioul -srcfolder "$app" -ov -format UDZO "bundle/Sioul-${version}-macos-universal.dmg" && break
@@ -371,7 +371,7 @@ jobs:
           # pcsc-lite's client is linked in: its BSD licence travels with it.
           install -Dm644 pcsc-lite-2.5.2/COPYING AppDir/usr/share/licenses/pcsc-lite/COPYING
           # The works of others inside the programs, with their licences (NOTICES.md).
-          for notice in NOTICES.md crates/sioul-core/data/fonts/LICENSE-Liberation crates/sioul-core/data/LICENSE-iso-codes crates/sioul-app/fonts/LICENSE-DejaVu crates/sioul-app/icons/COPYING-ICONS third_party/zxing-cpp/LICENSE-zxing-cpp; do
+          for notice in NOTICES.md crates/sioul-core/data/fonts/LICENSE-Liberation crates/sioul-core/data/LICENSE-iso-codes crates/sioul-app/fonts/LICENSE-DejaVu crates/sioul-app/fonts/LICENSE-NotoEmoji crates/sioul-app/icons/COPYING-ICONS third_party/zxing-cpp/LICENSE-zxing-cpp; do
             install -Dm644 "$notice" "AppDir/usr/share/licenses/sioul/$(basename "$notice")"
           done
           curl -fsSLO https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage

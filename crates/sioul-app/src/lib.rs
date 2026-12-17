@@ -328,6 +328,10 @@ unsafe extern "C" {
     /// Sioul's symbols font, and the system's fonts and image formats read on
     /// a thread of their own (cpp/warmup.cpp); once the application is made.
     fn sioul_warm_up();
+    /// Emoji in black and white (the bundled Noto Emoji) or in the system's
+    /// colour font (cpp/warmup.cpp); the emoji families then in use written
+    /// into `families`, one per line, their length returned. On the window's thread.
+    fn sioul_emoji_font(mono: bool, families: *mut std::ffi::c_char, size: i32) -> i32;
     /// Whether the window's C++ was compiled with its text read as UTF-8
     /// (cpp/sourcetext.cpp): qmlcachegen's C++, which carries the QML's
     /// strings, is compiled beside it with the same options.
@@ -939,6 +943,27 @@ pub fn keeps_pdf(shown: &str, path: &std::path::Path) -> String {
     let (Ok(html), Ok(path)) = (std::ffi::CString::new(html), std::ffi::CString::new(path.display().to_string())) else { return "a nul byte".into() };
     // SAFETY: two C strings that live through the call; the C++ side copies them.
     if unsafe { sioul_pdf_write(html.as_ptr(), path.as_ptr()) } == 0 { String::new() } else { "not written".into() }
+}
+
+/// Emoji drawn as Settings ▸ Display says (`reading.emoji`, read in
+/// `reading`, the window's JSON of `backend::reading_json`): in black and
+/// white, the bundled Noto Emoji is the window's emoji font; in colour,
+/// nothing is changed unless `always` (Qt's own choice, the system's).
+/// Read once at start: text already drawn keeps its font. Returns the emoji
+/// families then in use. On the window's thread, the application made.
+#[doc(hidden)]
+pub fn emoji_font(reading: &str, always: bool) -> Vec<String> {
+    let mono = serde_json::from_str::<serde_json::Value>(reading).ok().is_some_and(|r| r.get("emoji").and_then(|e| e.as_str()) == Some("mono"));
+    if !mono && !always {
+        return Vec::new();
+    }
+    // SAFETY: CXX-Qt's own initializer (resources, types), which does its work once (std::call_once).
+    unsafe { cxx_qt_init_crate_sioul_app() };
+    let mut families = vec![0u8; 512];
+    // SAFETY: a buffer of its stated size that lives through the call; the C++ side writes within it.
+    let length = unsafe { sioul_emoji_font(mono, families.as_mut_ptr().cast(), families.len() as i32) };
+    families.truncate(usize::try_from(length).unwrap_or(0).min(511));
+    String::from_utf8_lossy(&families).lines().map(str::to_string).filter(|f| !f.is_empty()).collect()
 }
 
 /// For the test of the bundled icons: the icon theme in use, as Qt names it

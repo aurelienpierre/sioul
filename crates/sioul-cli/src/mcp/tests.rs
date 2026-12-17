@@ -1459,7 +1459,7 @@ fn an_agent_changes_every_setting_but_the_person_s_own_switches() {
     }
     // A value of the wrong kind, out of the range the window holds it to, or a TOML literal that is none,
     // refused before anything is written (mcp-ux, 3: the ranges outlive the allow-list, `sections::RANGES`).
-    for (key, body) in [("reading.size", "\"big\""), ("mail.threads", "\"yes\""), ("language", "not toml"), ("language", "12"), ("language", "\"klingon\""), ("reading.size", "200"), ("agenda.between", "\"5\""), ("reading.family", "\"a\\nb\""), ("theme", "dark"), ("planning.pace", "\"fast\""), ("rows.opacity", "2"), ("rows.pictures", "\"sepia\"")] {
+    for (key, body) in [("reading.size", "\"big\""), ("mail.threads", "\"yes\""), ("language", "not toml"), ("language", "12"), ("language", "\"klingon\""), ("reading.size", "200"), ("agenda.between", "\"5\""), ("reading.family", "\"a\\nb\""), ("theme", "dark"), ("planning.pace", "\"fast\""), ("rows.opacity", "2"), ("rows.pictures", "\"sepia\""), ("reading.emoji", "\"sepia\""), ("reading.emoji", "true"), ("rows.no_emoji", "\"yes\"")] {
         let refused = call(&mut server, "edit_config", json!({ "action": "set", "file": "config.toml", "key": key, "body": body }));
         assert_eq!(refused["isError"], true, "{refused}");
         assert!(text(&refused).contains("Nothing was changed") || text(&refused).contains("nothing was changed"), "{key} = {body}: {}", text(&refused));
@@ -6242,7 +6242,7 @@ fn settings_keys_in_the_text_and_resources_as_mcp_asks() {
     // Since every key opened to agents (step 6), the list goes by section: a section's keys, each with
     // its type, whether an agent writes it, what it takes when the window holds it to a range, and its words.
     let listed = call(&mut server, "edit_config", json!({ "action": "list" }));
-    assert!(text(&listed).contains("\n- reading: 4 keys"), "{}", text(&listed));
+    assert!(text(&listed).contains("\n- reading: 5 keys"), "{}", text(&listed));
     let reading = call(&mut server, "edit_config", json!({ "action": "list", "section": "reading" }));
     assert!(text(&reading).contains("\n- reading.size (") && text(&reading).contains("; read and written; a whole number from 8 to 40): "), "{}", text(&reading));
     let language = call(&mut server, "edit_config", json!({ "action": "list", "section": "language" }));
