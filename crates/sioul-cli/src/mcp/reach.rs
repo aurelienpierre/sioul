@@ -103,6 +103,7 @@ pub const GATES: &[(&str, Gate)] = &[
     ("draft_invoice", Gate::Type(&["invoices"])),
     ("add_steps", Gate::Type(&["tasks"])),
     ("complete_task", Gate::Type(&["tasks"])),
+    ("call_template", Gate::Type(&["tasks"])),
     ("put_off", Gate::Type(&["tasks"])),
     ("add_event", Gate::Type(&["agenda"])),
     ("update_event", Gate::Type(&["agenda"])),
