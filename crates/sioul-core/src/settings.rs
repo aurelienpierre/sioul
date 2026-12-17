@@ -962,6 +962,10 @@ pub fn for_view(view: &str, config: &Config, tr: &Translator, lists: &[(String, 
             // Mail's and the Notes page's "Aa" copies gone, its keys as they were).
             b.group = tr.text("ui-reading", None);
             reading(&mut b, config);
+            // The air beside the weather of the status line, on every page: its one place
+            // (docs/weather.md); the place itself is chosen at the weather.
+            b.group = tr.text("set-weather-group", None);
+            b.push("weather.air_quality", "weather-air", Kind::Bool, SettingValue::Bool(config.weather.air()));
             // The sites' colours are the Sites page's own, behind its ⚙ (only it reads them).
             // What this device is for what follows you (`device_kind`, docs/android.md,
             // "Tablets"), this device's own: its one place is this device's card in Settings ▸
@@ -2101,7 +2105,8 @@ mod tests {
             parameters,
             vec![
                 // colour: "screen_colours" and "calmer_colours" are the Sites page's (below).
-                "language", "theme", "places_named", "passwords_shown", "reading.family", "reading.size", "reading.spacing", "device_kind", "plain.carry", "plain.account", "agenda.time_zone", "window", "window.admin", "for_you", "needs", "time_off", "reminders.mail", "reminders.mail_newsletters", "reminders.gather", "notices.informative_minutes", "reminders.gathered", "free_time.nothing",
+                "language", "theme", "places_named", "passwords_shown", "reading.family", "reading.size", "reading.spacing",
+                "weather.air_quality", "device_kind", "plain.carry", "plain.account", "agenda.time_zone", "window", "window.admin", "for_you", "needs", "time_off", "reminders.mail", "reminders.mail_newsletters", "reminders.gather", "notices.informative_minutes", "reminders.gathered", "free_time.nothing",
                 "dnd.button", "dnd.focus", "dnd.pauses", "dnd.sleep", "reminders.asked_days", "reminders_closed",
                 "free_time.moves", "free_time.latest_after", "free_time.movement", "pause.helps", "pause.grounding", "pause.breathing", "pause.pace", "pause.after", "pause.country", "invoice",
                 "invoice.folder", "invoice.rate", "mcp.reach", "mcp.open_unsaid", "mcp.outside_projects", "mcp.show_codes", "mcp.show_numbers", "mcp.purge_trash", "mcp.calls", "mcp.rules_on", "mcp.autoreplies", "mcp.unsubscribe"
@@ -2145,7 +2150,7 @@ mod tests {
         // reads, once in Porch ⚙, Mail ⚙ and Notes' "Aa", is Settings ▸ Display's alone).
         let mut seen: std::collections::BTreeMap<String, &str> = std::collections::BTreeMap::new();
         let look: Vec<String> = for_view("parameters", &config, &tr, &[], None).into_iter().filter(|s| s.section == "look").map(|s| s.key).collect();
-        assert_eq!(look, ["language", "theme", "places_named", "passwords_shown", "reading.family", "reading.size", "reading.spacing"], "what this device is: its card in Devices alone");
+        assert_eq!(look, ["language", "theme", "places_named", "passwords_shown", "reading.family", "reading.size", "reading.spacing", "weather.air_quality"], "what this device is: its card in Devices alone");
         assert!(for_view("reading", &config, &tr, &[], None).is_empty(), "no reading panel of its own");
         // Who is on which list; when each list reaches you is the matrix's (What reaches you ▸ By person).
         assert_eq!(keys("senders"), vec!["safe", "restricted", "blocked"]);
@@ -2175,6 +2180,21 @@ mod tests {
         }
         for view in ["notes", "mail", "account:a", "tasks", "porch", "parameters", "sites", "bitwarden", "money", "contacts", "agenda", "letters", "papers", "supplies", "bookmarks"] {
             assert!(for_view(view, &config, &tr, &[], None).iter().all(|s| !s.label.starts_with("set-") && !s.help.starts_with("set-")), "{view}: a sentence is missing");
+        }
+    }
+
+    /// The air beside the weather has its one place in Settings ▸ Display,
+    /// under Weather: on unless set off, as the file says.
+    #[test]
+    fn the_air_quality_switch_is_in_settings_look() {
+        let tr = Translator::new("en");
+        for (file, on) in [("", true), ("[weather]\nair_quality = false\n", false), ("[weather]\nair_quality = true\n", true)] {
+            let config: Config = toml::from_str(file).unwrap();
+            let rows = for_view("parameters", &config, &tr, &[], None);
+            let row = rows.iter().find(|s| s.key == "weather.air_quality").expect("in Settings");
+            assert_eq!((row.kind, row.section.as_str(), row.group.as_str(), &row.value), (Kind::Bool, "look", "Weather", &SettingValue::Bool(on)), "{file}");
+            assert_eq!(row.label, "Show the air quality, pollen and desert dust");
+            assert_eq!(page_of("weather.air_quality", &config, &tr), None, "Settings, no page's ⚙");
         }
     }
 
