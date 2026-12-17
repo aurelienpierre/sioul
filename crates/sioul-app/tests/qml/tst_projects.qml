@@ -51,6 +51,9 @@ Item {
         // Where each project stands, and what `setProjectState` was asked.
         property var states: ({})
         property var stateCalls: []
+        // The settings a page's words lead to (`reminderOpened("settings:…")`).
+        property var opened: []
+        function reminderOpened(kind, uri, key) { mock.opened = mock.opened.concat([kind]) }
         function stateOf(id) { return mock.states[id] || "open" }
         function setProjectState(id, state, tasks) {
             mock.stateCalls = mock.stateCalls.concat([[id, state, tasks]])
@@ -171,6 +174,7 @@ Item {
             mock.saved = null
             mock.states = { move: "closed", thesis: "archived" }
             mock.stateCalls = []
+            mock.opened = []
             mock.standings = {}
             shell.opened = []
             shell.compact = true
@@ -558,6 +562,24 @@ Item {
         }
 
         // An archived project shows as it was, read-only: no Edit, no Add…, no time; Reopen.
+        // Open to AI agents or kept, in words that lead to the switch's one place, Settings ▸ AI
+        // agents (the owner's plan of 14 December 2026): the projects' rows, or the tab itself for
+        // one put away, which is not among them.
+        function test_a_project_says_whether_agents_reach_it() {
+            const page = createTemporaryObject(pageComponent, root)
+            waitForRendering(page)
+            page.open("lumen")
+            const agents = named(page, "projectAgents")
+            tryVerify(() => agents !== null && agents.visible, 2000, "said on its page")
+            compare(agents.text, "project-ai-state-kept")
+            verify(agents.checked === undefined, "words that lead, not a switch")
+            agents.activated()
+            compare(mock.opened, ["settings:project"])
+            page.open("thesis")
+            named(page, "projectAgents").activated()
+            compare(mock.opened, ["settings:project", "settings:ai"])
+        }
+
         function test_an_archived_project_is_read_only_and_reopens() {
             const page = createTemporaryObject(pageComponent, root)
             waitForRendering(page)

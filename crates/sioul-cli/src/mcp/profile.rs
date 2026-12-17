@@ -151,13 +151,14 @@ pub(super) struct Kept {
 /// A person's whole record, as agents read it (`profile`'s `fields`): every
 /// field as stored (`raw_record`), a card kept from agents and a child
 /// closed to them left out (returned apart), masked as every answer goes out.
-pub(super) fn person_record(consent: &Consent, store: &Persons, person: &Person) -> (Map<String, Value>, Kept) {
+pub(super) fn person_record(consent: &Consent, store: &Persons, person: &Person, mask: super::mask::Mask) -> (Map<String, Value>, Kept) {
     let mut map = raw_record(person);
     let (cards, kept_cards): (Vec<String>, Vec<String>) = person.cards.iter().cloned().partition(|uid| consent.allows(&links::contact_uri(uid)));
     let (of, kept_of): (Vec<String>, Vec<String>) = person.of.iter().cloned().partition(|id| store.get(id).is_some_and(|p| p.agents));
     map.insert("cards".into(), json!(cards));
     map.insert("of".into(), json!(of));
-    let mut map = match super::mask::json(Value::Object(map)) {
+    // Masked as every answer goes out, by what the person opened (Settings ▸ AI agents).
+    let mut map = match super::mask::json_as(Value::Object(map), mask) {
         Value::Object(map) => map,
         _ => Map::new(),
     };
@@ -338,9 +339,9 @@ fn person_id(given: &str) -> String {
 }
 
 /// One person as `profile` gives them: their details, and every field in `fields`.
-fn shown(consent: &Consent, store: &Persons, person: &Person, language: &str) -> Value {
+fn shown(consent: &Consent, store: &Persons, person: &Person, language: &str, mask: super::mask::Mask) -> Value {
     let mut out = details(person, language);
-    out["fields"] = Value::Object(person_record(consent, store, person).0);
+    out["fields"] = Value::Object(person_record(consent, store, person, mask).0);
     out
 }
 
@@ -359,17 +360,17 @@ pub fn profile(s: &Session, args: &Args) -> Result<Answer, String> {
         }
         let Some(person) = store.profile(id) else { return Err(format!("Sioul knows no person “{}”.", one_line(id))) };
         let said = if person.id == ME { "The person".to_string() } else { format!("{} ({})", person.name, relation_of(&person)) };
-        let mut one = shown(&consent, &store, &person, &language);
+        let mut one = shown(&consent, &store, &person, &language, super::mask::of(s));
         one["signature"] = signature_of(&person, picture);
         return Ok(Answer { text: line_of(&person, &said, &language), data: json!({ "persons": [one], "kept_from_agents": 0 }) });
     }
     let me = store.me();
     let mut lines = vec![line_of(&me, "The person", &language)];
-    let mut out = vec![shown(&consent, &store, &me, &language)];
+    let mut out = vec![shown(&consent, &store, &me, &language, super::mask::of(s))];
     out[0]["signature"] = signature_of(&me, picture);
     for person in opened {
         lines.push(line_of(person, &format!("{} ({})", person.name, relation_of(person)), &language));
-        let mut one = shown(&consent, &store, person, &language);
+        let mut one = shown(&consent, &store, person, &language, super::mask::of(s));
         one["signature"] = signature_of(person, picture);
         out.push(one);
     }
@@ -468,7 +469,7 @@ pub fn update_profile(s: &Session, args: &Args) -> Result<Answer, String> {
     let asked = match super::fields::given(args)? {
         Some(given) => {
             let person = store.profile(&id).ok_or_else(|| format!("Sioul knows no person “{}”.", one_line(&id)))?;
-            let (record, kept) = person_record(&consent, &store, &person);
+            let (record, kept) = person_record(&consent, &store, &person, super::mask::of(s));
             let patch = super::fields::changed("person", &record, &given)?;
             if let Some(twice) = patch.keys().find(|k| NAMED.contains(&k.as_str()) && args.has(k)) {
                 return Err(format!("“{twice}” is given twice, in “fields” and as “{twice}”: give it once."));
@@ -554,7 +555,7 @@ pub fn update_profile(s: &Session, args: &Args) -> Result<Answer, String> {
     })??;
     let after = store_now(&id);
     let who = if id == ME { "your details".to_string() } else { format!("{}'s details", after.name) };
-    let shown_now = |after: &Person| shown(&consent, &Persons::load(&path), after, s.tr.language());
+    let shown_now = |after: &Person| shown(&consent, &Persons::load(&path), after, s.tr.language(), super::mask::of(s));
     if !changed {
         return Ok(Answer { text: format!("Nothing to change in {who}."), data: json!({ "changed": false, "person": shown_now(&after) }) });
     }

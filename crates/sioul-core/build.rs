@@ -361,18 +361,61 @@ const KEPT_RECORDS: &[(&str, &str, &str)] = &[
 /// window's form writes whole (`compose::Draft`).
 const MAIL_RECORDS: &[(&str, &str, &str)] = &[("message", "agentmail::MessageEdit", "mailbox::Row"), ("draft", "compose::Draft", "compose::Draft")];
 
+/// Money's records and the rules (step 6 of the plan of 12 December 2026),
+/// as `RECORDS`: budgets, recurring payments, reserves and bank accounts by
+/// the form the window's card writes and the table of the budgets' file; an
+/// invoice by its record, which the editor's changes write field by field; a
+/// client by its record in the store; a rule by its entry in the rules' list.
+const MONEY_RECORDS: &[(&str, &str, &str)] = &[
+    ("budget", "budget::BudgetEdit", "budget::Budget"),
+    ("recurring", "budget::PresetEdit", "budget::Preset"),
+    ("reserve", "accounts::ReserveEdit", "budget::Reserve"),
+    ("money-account", "accounts::BankAccountEdit", "budget::BankAccount"),
+    ("invoice", "invoice::record::Invoice", "invoice::record::Invoice"),
+    ("client", "clients::record::Client", "clients::record::Client"),
+    ("rule", "wiring::store::Rule", "wiring::store::Rule"),
+];
+
+/// One struct of the records' catalogue: its fields, each with its name as
+/// serde writes it, its type and its documentation.
+fn record_part(every: &std::collections::HashMap<String, ConfigType>, key: &str) -> serde_json::Value {
+    let found = every.get(key).unwrap_or_else(|| panic!("sioul-core declares the struct {key}"));
+    let fields: Vec<serde_json::Value> = found.fields.iter().map(|(name, ty, description)| serde_json::json!({"name": name, "type": ty, "description": description})).collect();
+    serde_json::json!({"struct": key, "fields": fields})
+}
+
+/// What the phones share (their texts, the drafts an agent leaves for them,
+/// their calls, their other apps' messages), the notes, the bookmarks and
+/// their captures, the sites and the devices (step 8 of the plan of 12
+/// December 2026), as `RECORDS`: each by the struct its file or its log
+/// keeps (`form`) and the struct an agent's record is read from (`read`).
+const SHARED_RECORDS: &[(&str, &str, &str)] = &[
+    ("text", "texts::Text", "texts::Text"),
+    ("text-draft", "textdraft::TextDraft", "textdraft::TextDraft"),
+    ("call", "calls::Held", "calls::Object"),
+    ("phone-message", "phonemsgs::Line", "phonemsgs::Line"),
+    ("note", "notes::Note", "notes::Note"),
+    ("bookmark", "bookmarks::Bookmark", "bookmarks::Bookmark"),
+    ("capture", "bookmarks::capture::Record", "bookmarks::capture::Record"),
+    ("site", "sites::Site", "sites::Site"),
+    ("device", "device_said::Said", "device_said::Said"),
+];
+
 /// The records' catalogue (`record-fields.json`, read by `fields`): for each
 /// type of `RECORDS`, both structs' fields, each with its name as serde
 /// writes it, its type and its documentation.
 fn record_catalog(every: &std::collections::HashMap<String, ConfigType>) -> serde_json::Value {
     let mut types = serde_json::Map::new();
-    for (kind, form, read) in RECORDS.iter().chain(KEPT_RECORDS).chain(FILED_RECORDS).chain(MAIL_RECORDS) {
+    for (kind, form, read) in RECORDS.iter().chain(KEPT_RECORDS).chain(FILED_RECORDS).chain(MAIL_RECORDS).chain(SHARED_RECORDS) {
         let part = |key: &str| {
             let found = every.get(key).unwrap_or_else(|| panic!("sioul-core declares the struct {key}"));
             let fields: Vec<serde_json::Value> = found.fields.iter().map(|(name, ty, description)| serde_json::json!({"name": name, "type": ty, "description": description})).collect();
             serde_json::json!({"struct": key, "fields": fields})
         };
         types.insert(kind.to_string(), serde_json::json!({"form": part(form), "read": part(read)}));
+    }
+    for (kind, form, read) in MONEY_RECORDS {
+        types.insert(kind.to_string(), serde_json::json!({"form": record_part(every, form), "read": record_part(every, read)}));
     }
     serde_json::json!({
         "title": "Sioul's records, field by field",

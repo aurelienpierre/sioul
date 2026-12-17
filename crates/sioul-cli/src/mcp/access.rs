@@ -14,6 +14,10 @@
 //! The mail of work and school Microsoft accounts is kept whatever its
 //! projects, unless the person opens it (`[mcp] work_accounts`): Microsoft's
 //! terms count the organisation among whom must allow it (docs/microsoft.md).
+//!
+//! Settings ▸ AI agents (`sioul_core::agents`) adds its own: a type whose row
+//! is off keeps every thing of its kind, and the calls and the texts each
+//! follow their own switch and row (`Consent::follow`).
 
 use crate::Session;
 use sioul_core::consent::Consent;
@@ -32,9 +36,9 @@ pub const KEPT: &str = "(kept from agents)";
 /// (`Consent::keep_errands`): their tasks, steps and time blocks.
 pub fn of(s: &Session, loaded: &Loaded) -> Consent {
     let gate = sioul_core::porch::Gate::load(&s.config, jiff::Timestamp::now().as_second());
-    let mut consent = Consent::of(loaded, s.config.mcp.outside_projects, Some(std::sync::Arc::new(gate)));
-    // The calls follow the texts' switch (decided 27 November 2026).
-    consent.calls = s.config.mcp.texts;
+    let mut consent = Consent::of(loaded, s.config.mcp.outside_projects(), Some(std::sync::Arc::new(gate)));
+    // Settings ▸ AI agents: the calls and the texts by their own switch and row, the types kept.
+    consent.follow(&sioul_core::agents::Access::of(&s.config));
     consent.keep_accounts(kept_accounts(&s.config), &loaded.mail);
     let recorded = sioul_core::health::HealthState::errand_uids(&sioul_core::health::HealthState::default_path());
     consent.keep_errands(loaded, recorded.as_ref());
@@ -152,35 +156,47 @@ pub fn for_mail(s: &Session, index: MailIndex) -> (Consent, MailIndex) {
 pub fn left_out(count: usize) -> Option<String> {
     (count > 0).then(|| {
         let things = if count == 1 { "1 more thing belongs".to_string() } else { format!("{count} more things belong") };
-        format!("({things} to projects the person keeps from agents, to no project while those are kept from agents, to a work or school account kept from agents, or to someone of the household kept from agents, or are health kept from agents: left out on purpose. Do not guess what they are; ask the person if it matters.)")
+        format!("({things} to projects the person keeps from agents, to no project while those are kept from agents, to a work or school account kept from agents, or to someone of the household kept from agents, or are health or a type of thing kept from agents: left out on purpose. Do not guess what they are; ask the person if it matters.)")
     })
 }
 
 /// A thing the agent asked for by its address, kept from agents.
 pub fn kept(what: &str) -> String {
     format!(
-        "{what} is kept from agents: it belongs to a project the person has not opened to agents, to no project while things outside projects are closed to them, to a work or school account kept from agents, or to someone of the household the person has not opened to agents, or it is health kept from agents. Sioul neither reads nor writes it for an agent. The person opens a project on its page in Sioul; work and school accounts in Settings ▸ AI agents; someone of the household, and their health, on their page in Contacts."
+        "{what} is kept from agents: it belongs to a project the person has not opened to agents, to no project while things outside projects are closed to them, to a work or school account kept from agents, or to someone of the household the person has not opened to agents, or it is health or a type of thing kept from agents. Sioul neither reads nor writes it for an agent. The person opens each of these in Settings ▸ AI agents."
     )
 }
 
-/// Whether the texts of the person's phones reach agents: today their
-/// switch, `[mcp] texts`, which `Consent::calls` carries for calls and texts
-/// alike (decided 27 November 2026). The one place that asks it for a
-/// text's address (`texts`, `search_texts`, `link`, `links`, `find`), so
-/// that texts follow a switch of their own once calls have theirs.
+/// Whether the texts of the person's phones reach agents (`Consent::texts`,
+/// the texts' tools): the texts' row of Settings ▸ AI agents read at least.
+pub fn texts_open_in(config: &sioul_core::config::Config) -> bool {
+    sioul_core::agents::Access::of(config).reach("texts").reads()
+}
+
+/// Whether the texts reach agents, as a consent read them (`Consent::texts`,
+/// the texts' row, `texts_open_in`): the one place that asks it for a
+/// text's address (`texts`, `search_texts`, `link`, `links`, `find`).
 pub fn texts_open(consent: &Consent) -> bool {
-    consent.calls
+    consent.texts
 }
 
 /// A text asked for by its address while texts are kept from agents (`texts_open`).
-pub const TEXTS_CLOSED: &str = "The texts of the person's phones are kept from agents unless the person allows them (Settings ▸ AI agents, “Texts and calls”; [mcp] texts = true).";
+pub const TEXTS_CLOSED: &str = "The texts of the person's phones are kept from agents unless the person opens them (Settings ▸ AI agents, “Texts”; [mcp] texts = true).";
+
+/// Whether the calls of the person's phones reach agents (`Consent::calls`,
+/// the calls' tools): their own switch on Settings ▸ AI agents
+/// (`agents::Protection::Calls`; unsaid, the texts' row). Every reader of
+/// the calls' access asks here or through `Consent::follow`.
+pub fn calls_open(config: &sioul_core::config::Config) -> bool {
+    sioul_core::agents::Access::of(config).opens(sioul_core::agents::Protection::Calls)
+}
 
 /// A call asked for by its address while calls are kept from agents (`Consent::calls`).
-pub const CALLS_CLOSED: &str = "The calls of the person's phones are kept from agents unless the person allows texts and calls (Settings ▸ AI agents, “Texts and calls”; [mcp] texts = true). A missed call the person is to return comes as a task.";
+pub const CALLS_CLOSED: &str = "The calls of the person's phones are kept from agents unless the person opens them (Settings ▸ AI agents, “Calls”; until set, the calls follow the texts' row). A missed call the person is to return comes as a task.";
 
 /// A project named by the agent, closed to agents.
 pub fn closed_project(id: &str) -> String {
-    format!("The project “{}” is closed to agents: Sioul neither reads it nor writes into it for an agent. The person opens it on its page in Sioul.", crate::one_line(id))
+    format!("The project “{}” is closed to agents: Sioul neither reads it nor writes into it for an agent. The person opens it in Settings ▸ AI agents.", crate::one_line(id))
 }
 
 /// A new thing in no project, while those are closed to agents.
@@ -294,11 +310,11 @@ pub fn rule_projects(rule: &sioul_core::wiring::store::Rule) -> Vec<String> {
 /// it (review of 8 December 2026, B5, B6): every project it names, in a
 /// condition or in what it does, open to agents, and every budget's; one naming none, while
 /// things outside projects are open; never one this Sioul does not know; one about texts,
-/// only while the person allows texts and calls.
+/// only while the person lets agents read the texts.
 /// A rule kept from agents is answered as a rule that does not exist.
 pub fn rule_open(rule: &sioul_core::wiring::store::Rule, consent: &Consent) -> bool {
-    // A rule about texts names whom the person texts with and what: behind the texts' switch, as the texts are.
-    if rule.when.kind == "text" && !consent.calls {
+    // A rule about texts names whom the person texts with and what: behind the texts' row, as the texts are.
+    if rule.when.kind == "text" && !consent.texts {
         return false;
     }
     let mut projects = rule_projects(rule);

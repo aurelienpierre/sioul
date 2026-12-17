@@ -212,6 +212,7 @@ pub mod agendamoves;
 pub mod anchors;
 #[cfg(test)]
 mod test_marks_tests;
+pub mod agents;
 // Locks for this crate's tests alone, one per file of the stand-in home they share (TODO 15az).
 #[cfg(test)]
 #[path = "test_locks_tests.rs"]

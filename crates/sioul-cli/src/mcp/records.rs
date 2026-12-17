@@ -130,7 +130,7 @@ pub fn persons(s: &Session, _args: &Args) -> Result<Answer, String> {
         let sites: Vec<String> = persons::sites_for(&loaded.local, &person.id).iter().map(|id| links::site_uri(id)).collect();
         lines.push(format!("{} ({relation})  <{}>", person.name, persons::uri(&person.id)));
         // Every field of theirs (`profile`'s `fields`): their date of birth, household, cards…, a card kept from agents left out.
-        let fields = super::profile::person_record(&consent, &store, person).0;
+        let fields = super::profile::person_record(&consent, &store, person, super::mask::of(s)).0;
         out.push(json!({ "uri": persons::uri(&person.id), "name": person.name, "relation": relation, "papers": papers, "letters": letters_for, "agendas": places, "budgets": budgets, "sites": sites, "fields": fields }));
     }
     if out.is_empty() && closed == 0 {
@@ -361,8 +361,8 @@ pub fn invoices(s: &Session, _args: &Args) -> Result<Answer, String> {
     let drafts = invoice::drafts_in(&folder);
     // Drafts first, then invoices, newest first; each project's as the person opened it.
     let every: Vec<&invoice::Invoice> = drafts.iter().chain(all.iter().rev()).filter(|i| !i.unreadable).collect();
-    // One naming a client whose file holds a health mark never reaches an agent (`Invoice::health`), whatever its project.
-    let shown: Vec<&&invoice::Invoice> = every.iter().filter(|i| !i.health && consent.allows_projects([i.project.as_str()])).collect();
+    // One naming a client whose file holds a health mark reaches an agent only while agents may read clients' files (`[clients.protect] agents_files`).
+    let shown: Vec<&&invoice::Invoice> = every.iter().filter(|i| super::invoices::shows(s, &consent, i)).collect();
     let closed = every.len() - shown.len();
     let mut lines = Vec::new();
     let mut out = Vec::new();

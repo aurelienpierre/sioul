@@ -19,7 +19,7 @@
 //!   messages, calls) and `records` (papers, contracts, letters, time,
 //!   invoices, reminders, the moment now) read the rest, read-only.
 //! - `spam`: the spam filter's tools (computers only), on `sioul spam`'s
-//!   own reports; `[mcp] spam = false` keeps them from agents.
+//!   own reports; the spam filter's row of Settings ▸ AI agents keeps them from agents.
 //! - `settings`: the settings an agent changes beyond one value of
 //!   config.toml (the hours, an agenda's own settings, the devices), each
 //!   through the writer the window's own control uses, said with Undo.
@@ -46,6 +46,11 @@
 //! servers (the training corpus, read-only) or trains; none moves mail.
 
 mod access;
+// Money's records, invoices, clients and the settings by section, every field (step 6 of the plan of 12 December 2026).
+mod clients;
+mod invoices;
+mod ledger;
+mod sections;
 mod brands;
 // external: the invoices an extension brought from a service, read whole, the person's own fields written.
 mod external;
@@ -83,9 +88,13 @@ pub(crate) mod mask;
 mod phone;
 mod profile;
 mod protocol;
+// reach: what opens each tool, as Settings ▸ AI agents says it (`sioul_core::agents`).
+mod reach;
 pub(crate) mod read;
 mod records;
 mod settings;
+// shared: every field of what the phones share, of notes and of sites (step 8 of the plan of 12 December 2026).
+mod shared;
 mod spam;
 mod tools;
 mod transport;

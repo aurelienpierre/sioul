@@ -5,7 +5,8 @@
 // name and one line ("Child · 12 · lives with you"), then each section
 // only when it holds something: their papers with where each stands, and a
 // paper to add for them; the contact cards that are them, and one to link;
-// at the foot, quiet, "Open to AI agents". One "?" says what a person is.
+// at the foot, quiet, whether AI agents reach them, in words that lead to
+// Settings ▸ AI agents. One "?" says what a person is.
 // On a phone it takes the page, as a card does.
 
 pragma ComponentBehavior: Bound
@@ -605,53 +606,18 @@ Panel {
                     textFormat: Text.PlainText
                     color: page.theme.muted
                 }
-                // At the foot, quiet: what agents may read. You are always open, as before.
-                Switch {
+                // At the foot, quiet: what agents may read, in words: kept, open, or open with their
+                // health (docs/persons.md). Their switches have one place, Settings ▸ AI agents (the
+                // owner's plan of 14 December 2026), where the words lead, to the household's rows.
+                // You are always open, as before.
+                Link {
                     objectName: "personAgents"
                     visible: page.shown !== null && !page.shown.me
                     Layout.topMargin: 12
                     Layout.fillWidth: true
-                    text: page.sioul.text("person-agents")
-                    checked: page.shown !== null && page.shown.agents === true
-                    onToggled: {
-                        page.problem = page.sioul.setPersonAgents(page.personId, checked)
-                        page.reload()
-                    }
-                }
-                // What it means, in one sentence under it (as a project's page says it).
-                Label {
-                    objectName: "personAgentsHelp"
-                    visible: page.shown !== null && !page.shown.me
-                    Layout.fillWidth: true
-                    text: page.sioul.text("person-agents-help")
-                    textFormat: Text.PlainText
-                    wrapMode: Text.Wrap
-                    font.pixelSize: 12
-                    color: page.theme.muted
-                }
-                // Their health, a switch of its own under it, while they are open (docs/persons.md):
-                // off until turned on, set case by case, never by Sioul nor by an agent.
-                Switch {
-                    objectName: "personAgentsHealth"
-                    visible: page.shown !== null && !page.shown.me && page.shown.agents === true
-                    Layout.topMargin: 4
-                    Layout.fillWidth: true
-                    text: page.sioul.text("person-agents-health")
-                    checked: page.shown !== null && page.shown.agents_health === true
-                    onToggled: {
-                        page.problem = page.sioul.setPersonAgentsHealth(page.personId, checked)
-                        page.reload()
-                    }
-                }
-                Label {
-                    objectName: "personAgentsHealthHelp"
-                    visible: page.shown !== null && !page.shown.me && page.shown.agents === true
-                    Layout.fillWidth: true
-                    text: page.sioul.text("person-agents-health-help")
-                    textFormat: Text.PlainText
-                    wrapMode: Text.Wrap
-                    font.pixelSize: 12
-                    color: page.theme.muted
+                    theme: page.theme
+                    text: page.shown === null || page.shown.agents !== true ? page.sioul.text("person-agents-state-kept") : page.shown.agents_health === true ? page.sioul.text("person-agents-state-health") : page.sioul.text("person-agents-state-open")
+                    onActivated: page.sioul.reminderOpened("settings:person", "", "")
                 }
             }
         }

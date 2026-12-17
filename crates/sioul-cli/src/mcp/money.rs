@@ -76,15 +76,15 @@ pub(super) fn shown_addresses(s: &Session) -> BTreeSet<String> {
 }
 
 /// A movement's words and data, masked (account and card numbers).
-fn shown(lines: Vec<String>) -> Vec<String> {
-    lines.iter().map(|l| mask::text(l)).collect()
+fn shown(lines: Vec<String>, m: mask::Mask) -> Vec<String> {
+    lines.iter().map(|l| mask::text_as(l, m)).collect()
 }
 
 /// A movement's data as an agent gets it: masked as text is, its account's
 /// id too when a card named after its number gave it one (`bank::masked_name`).
-fn movement_data(ledger: &sioul_core::budget::Ledger, m: &Movement) -> Value {
-    let mut data = mask::json(moneylist::data(ledger, m));
-    if let Some(account) = data["account"].as_str().map(sioul_core::bank::masked_name) {
+fn movement_data(ledger: &sioul_core::budget::Ledger, m: &Movement, masked: mask::Mask) -> Value {
+    let mut data = mask::json_as(moneylist::data(ledger, m), masked);
+    if let Some(account) = data["account"].as_str().filter(|_| masked.numbers).map(sioul_core::bank::masked_name) {
         data["account"] = Value::String(account);
     }
     data
@@ -164,7 +164,7 @@ pub fn movements(s: &Session, args: &Args) -> Result<Answer, String> {
         lines.push(moneylist::total_words(&s.tr, total));
     }
     for m in &page.movements {
-        let mut row = shown(moneylist::row_words(&s.tr, &o.books.ledger, m, today));
+        let mut row = shown(moneylist::row_words(&s.tr, &o.books.ledger, m, today), mask::of(s));
         row[0] = format!("{} ({})", row[0], m.address());
         lines.extend(row.into_iter().enumerate().map(|(i, l)| if i == 0 { l } else { format!("  {l}") }));
     }
@@ -175,7 +175,7 @@ pub fn movements(s: &Session, args: &Args) -> Result<Answer, String> {
         lines.push(s.say("movements-more", &[("page", (page.page + 2).to_string())]));
     }
     lines.extend(access::left_out(kept));
-    let rows: Vec<Value> = page.movements.iter().map(|m| movement_data(&o.books.ledger, m)).collect();
+    let rows: Vec<Value> = page.movements.iter().map(|m| movement_data(&o.books.ledger, m, mask::of(s))).collect();
     let total = page.total.map(|t| json!({ "gross": t.gross.cents() as f64 / 100.0, "net": t.net.cents() as f64 / 100.0 }));
     Ok(Answer { text: lines.join("\n"), data: json!({ "movements": rows, "page": page.page + 1, "more": page.more, "total": total, "kept_from_agents": kept }) })
 }
@@ -184,8 +184,8 @@ pub fn get_movement(s: &Session, args: &Args) -> Result<Answer, String> {
     let o = opened(s)?;
     let m = o.find(&args.needed("movement")?)?;
     let today = sioul_core::zone::now().date();
-    let lines = shown(moneylist::detail_words(&s.tr, &o.books.ledger, m, today));
-    Ok(Answer { text: lines.join("\n"), data: movement_data(&o.books.ledger, m) })
+    let lines = shown(moneylist::detail_words(&s.tr, &o.books.ledger, m, today), mask::of(s));
+    Ok(Answer { text: lines.join("\n"), data: movement_data(&o.books.ledger, m, mask::of(s)) })
 }
 
 pub fn add_movement(s: &Session, args: &Args) -> Result<Answer, String> {
@@ -252,12 +252,42 @@ pub fn update_movement(s: &Session, args: &Args) -> Result<Answer, String> {
         planned: if args.has("planned") { Some(args.flag("planned")?) } else { None },
         account: args.text("account")?,
     };
+    // Its parts between budgets, as the money page's split writes them (`acts::move_to`): each budget open to agents.
+    let parts = parts_of(args)?;
+    if let Some(parts) = &parts {
+        if let Some((budget, _)) = parts.iter().find(|(b, _)| !o.open.contains(b)) {
+            return Err(if o.books.ledger.budgets.iter().any(|b| &b.id == budget) { access::kept("This budget") } else { s.tr.text("movement-no-budget", None) });
+        }
+        if change.budget.is_some() {
+            return Err("Give “budget” (one budget) or “parts” (several), not both.".into());
+        }
+    }
     let today = sioul_core::zone::now().date();
     let files = before(&o.root);
     let origin = s.say("movement-origin-agent", &[("date", today.to_string())]);
-    let act = acts::change(&o.root, &sioul_core::words::Words::of(&s.config), &s.tr, &address, &change, &origin, today)?;
+    let words = sioul_core::words::Words::of(&s.config);
+    if let Some(parts) = parts {
+        acts::move_to(&o.root, &words, &m, &movements::Place::Parts(parts))?;
+    }
+    let act = if change == acts::Change::default() { acts::Act { address: address.clone(), said: String::new() } } else { acts::change(&o.root, &words, &s.tr, &address, &change, &origin, today)? };
     say_in_window(window_line(s, "agent-movement-changed", &[("who", mask::text(&m.label))], &act.said), changed(files));
     Ok(Answer { text: act.said.clone(), data: json!({ "movement": act.address, "said": act.said }) })
+}
+
+/// The parts an agent gives a movement: [{budget, amount}], two at least, each signed as the movement.
+fn parts_of(args: &Args) -> Result<Option<Vec<(String, Money)>>, String> {
+    let Some(raw) = args.raw("parts") else { return Ok(None) };
+    let wrong = || "“parts” is a list of {budget, amount}, two at least, each amount signed as the movement.".to_string();
+    let items = raw.as_array().filter(|a| a.len() >= 2).ok_or_else(wrong)?;
+    items
+        .iter()
+        .map(|item| {
+            let budget = item["budget"].as_str().map(str::trim).filter(|b| !b.is_empty()).ok_or_else(wrong)?;
+            let amount = item["amount"].as_f64().filter(|a| a.is_finite()).ok_or_else(wrong)?;
+            Ok((budget.to_string(), Money::from_units(amount)))
+        })
+        .collect::<Result<Vec<_>, String>>()
+        .map(Some)
 }
 
 pub fn delete_movement(s: &Session, args: &Args) -> Result<Answer, String> {
@@ -332,7 +362,7 @@ pub fn money_mail(s: &Session, args: &Args) -> Result<Answer, String> {
         .into_iter()
         .map(|r| {
             let excerpt = sioul_core::maildir::read_one(&r.path).map(|card| card.excerpt).unwrap_or_default();
-            let subject = mask::message(&looked, &r.subject, &excerpt).0;
+            let subject = mask::message_as(&looked, &r.subject, &excerpt, mask::of(s)).0;
             sioul_core::moneyindex::MailRow { subject, ..r }
         })
         // Words with digits must be found in what is shown: an amount, a reference, never a hidden code.
@@ -344,7 +374,7 @@ pub fn money_mail(s: &Session, args: &Args) -> Result<Answer, String> {
         .collect();
     let mut lines: Vec<String> = Vec::new();
     for row in &rows {
-        let words = shown(sioul_core::moneyindex::row_words(&s.tr, &o.books.ledger, row));
+        let words = shown(sioul_core::moneyindex::row_words(&s.tr, &o.books.ledger, row), mask::of(s));
         lines.push(format!("{} ({})", words[0], row.key));
         lines.extend(words[1..].iter().map(|l| format!("  {l}")));
     }
@@ -358,10 +388,12 @@ pub fn money_mail(s: &Session, args: &Args) -> Result<Answer, String> {
         lines.push(s.tr.text("money-mail-waiting", None));
     }
     lines.extend(access::left_out(kept.len()));
+    let masked = mask::of(s);
     let data: Vec<Value> = rows
         .iter()
         .map(|r| {
-            mask::json(json!({
+            mask::json_as(
+                json!({
                 "message": r.key,
                 "address": r.address,
                 "date": r.date.to_string(),
@@ -374,7 +406,9 @@ pub fn money_mail(s: &Session, args: &Args) -> Result<Answer, String> {
                 "fee": r.fee.map(|a| a.cents() as f64 / 100.0),
                 "became": r.became,
                 "words": sioul_core::moneyindex::became_words(&s.tr, &o.books.ledger, r, &r.sender),
-            }))
+                }),
+                masked,
+            )
         })
         .collect();
     Ok(Answer { text: lines.join("\n"), data: json!({ "mail": data, "page": page.page + 1, "more": page.more, "still_reading": page.waiting > 0, "kept_from_agents": kept.len() }) })

@@ -195,6 +195,33 @@ impl Bookmark {
     }
 }
 
+/// How the agents' Undo journal names a file of the bookmarks' store
+/// (`agentwrites::FileChange::path`, step 8 of the plan of 12 December
+/// 2026): this mark, then the file's path in the store (`data/bookmarks/…`).
+/// Never a path of the system: a window that does not know the mark finds
+/// no such file and puts nothing back.
+pub const UNDO_MARK: &str = "sioul-bookmarks:";
+
+/// A file of the bookmarks' store as the Undo journal names it.
+pub fn undo_path(path: &str) -> std::path::PathBuf {
+    std::path::PathBuf::from(format!("{UNDO_MARK}{path}"))
+}
+
+/// The path in the bookmarks' store of a file the Undo journal names; none for a file of the system.
+pub fn store_path(path: &std::path::Path) -> Option<&str> {
+    path.to_str()?.strip_prefix(UNDO_MARK)
+}
+
+/// A file of the bookmarks' store as it is now, as text; none when there is none.
+pub fn text_now(door: &dyn Door, path: &str) -> Result<Option<String>, Error> {
+    Ok(door.read_text(path)?.map(|(text, _)| text))
+}
+
+/// A bookmark's own file in the store, as the Undo journal puts it back.
+pub fn file_of(id: &str) -> String {
+    mark_path(id)
+}
+
 /// A bookmark's address among Sioul's things.
 pub fn uri(id: &str) -> String {
     format!("sioul:bookmark/{id}")

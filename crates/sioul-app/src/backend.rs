@@ -5249,6 +5249,15 @@ struct World {
     senders: porch::Senders,
 }
 
+/// One message judged as the Reader judges it, with the settings and who is
+/// who: what an agent's ask to leave its list is weighed with
+/// (`mail::agent_unsubscribe`); none when it is no message of an account here.
+pub(crate) fn judged_for_unsubscribe(file: &Path) -> Option<(Config, porch::Senders, Triaged)> {
+    let world = World::load();
+    let (_, triaged) = world.judge(&file.to_string_lossy())?;
+    Some((world.config, world.senders, triaged))
+}
+
 impl World {
     fn load() -> World {
         let config = load_config();
@@ -5666,6 +5675,10 @@ fn migrate_at_start() {
     }
     // The call-back switches of Porch ⚙ ▸ Calls of before, carried once into their presets.
     if let Err(e) = config::migrate_presets(&config_path()) {
+        eprintln!("{e}");
+    }
+    // What AI agents reach on a profile from before 15 December 2026, kept as it was (rule 5).
+    if let Err(e) = config::migrate_agents_defaults(&config_path()) {
         eprintln!("{e}");
     }
 }
@@ -10367,6 +10380,7 @@ impl qobject::Sioul {
                     until: movement.until.clone(),
                     estimate: movement.estimate,
                     by_hand: movement.by_hand,
+                    ..budget::PresetEdit::default()
                 };
                 budget::record_preset(&path, &preset, &origin)?;
             } else {
