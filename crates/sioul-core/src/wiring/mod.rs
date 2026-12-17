@@ -41,6 +41,7 @@ pub mod asks;
 pub mod call;
 pub mod declare;
 pub mod dispatch;
+pub mod eachtime;
 pub mod engine;
 pub mod external;
 pub mod faces;
@@ -71,3 +72,6 @@ mod readers_tests;
 
 #[cfg(test)]
 mod everywhere_tests;
+
+#[cfg(test)]
+mod eachtime_tests;

@@ -385,6 +385,10 @@ pub struct Moved {
     pub phases: std::collections::BTreeMap<u8, i64>,
     /// The moment each moved preset was last turned on; absent while off.
     pub on: std::collections::BTreeMap<String, i64>,
+    /// The moment this device first told the three dates through the
+    /// reminders again (`declare::MOVED_BACK`, `dates_back_at`): from then
+    /// the engine runs none of them; none while it never did.
+    pub back: Option<i64>,
 }
 
 impl Moved {
@@ -392,7 +396,7 @@ impl Moved {
     pub fn here(config: &Config) -> Moved {
         let phases: std::collections::BTreeMap<u8, i64> = declare::MOVED_PHASES.iter().map(|p| (*p, moved_since(*p))).collect();
         let on = turned_on(&turned_on_path(), config, &phases, crate::zone::now().timestamp().as_second());
-        Moved { phases, on }
+        Moved { phases, on, back: dates_back_at() }
     }
 
     /// Every moved preset on, each acting from `at` (tests).
@@ -400,7 +404,13 @@ impl Moved {
     pub fn at(at: i64) -> Moved {
         let phases = declare::MOVED_PHASES.iter().map(|p| (*p, at)).collect();
         let on = declare::presets().iter().filter(|p| declare::moved_in(p.id).is_some()).map(|p| (p.id.to_string(), at)).collect();
-        Moved { phases, on }
+        Moved { phases, on, back: None }
+    }
+
+    /// Whether the engine leaves `preset` to the reminders on this device:
+    /// one of the three dates, once the reminders took them back.
+    pub fn given_back(&self, preset: &str) -> bool {
+        self.back.is_some() && declare::MOVED_BACK.contains(&preset)
     }
 
     /// From when a moved preset acts: none while it is off.
@@ -482,7 +492,7 @@ impl Claims {
             return Claims { moved: None, on, now };
         }
         let phases: std::collections::BTreeMap<u8, i64> = declare::MOVED_PHASES.iter().filter_map(|p| moved_at(*p).map(|at| (*p, at))).collect();
-        let moved = Moved { on: turned_on(&turned_on_path(), config, &phases, now), phases };
+        let moved = Moved { on: turned_on(&turned_on_path(), config, &phases, now), phases, back: dates_back_at() };
         Claims { moved: Some(moved), on, now }
     }
 
@@ -497,7 +507,7 @@ impl Claims {
     /// and the moment no earlier than the preset acts from (`Moved::since`).
     pub fn claims(&self, preset: &str, from: i64) -> bool {
         let (Some(moved), Some(phase)) = (&self.moved, declare::moved_in(preset)) else { return false };
-        moved.phases.contains_key(&phase) && moved.since(preset).is_some_and(|since| from >= since)
+        !moved.given_back(preset) && moved.phases.contains_key(&phase) && moved.since(preset).is_some_and(|since| from >= since)
     }
 
     /// `claims`, and the moment within the week the engine reads (`NEWEST`):
@@ -528,7 +538,7 @@ impl Claims {
 pub fn presets_from(config: &Config, since: i64, moved: &Moved) -> Vec<Rule> {
     declare::presets()
         .into_iter()
-        .filter(|p| p.runs == "engine" && p.rule.when.kind != "call" && crate::wiring::call::preset_on(config, p.id))
+        .filter(|p| p.runs == "engine" && p.rule.when.kind != "call" && crate::wiring::call::preset_on(config, p.id) && !moved.given_back(p.id))
         .map(|p| {
             let since = if declare::moved_in(p.id).is_some() { since.max(moved.since(p.id).unwrap_or(i64::MAX)) } else { since };
             Rule { since, ..preset_with_params(config, &p) }
@@ -541,6 +551,28 @@ pub fn presets_from(config: &Config, since: i64, moved: &Moved) -> Vec<Rule> {
 /// `presets_since` keeps phase 2's; written the first time it is asked.
 pub fn moved_since(phase: u8) -> i64 {
     since_in(&crate::config::state_dir().join("rules").join(format!("presets-since-{phase}")))
+}
+
+/// The file of the moment this device first told the three dates through
+/// the reminders again (design §14, step 5), in the rules' state as the
+/// phases' marks are: this device's own, never shared.
+pub fn dates_back_path() -> PathBuf {
+    crate::config::state_dir().join("rules").join("dates-back")
+}
+
+/// The moment this device first told the three dates through the reminders
+/// again (`declare::MOVED_BACK`): a paper's renewal, a contract's notice, an
+/// invoice due. Written the first time the reminders' minute asks (the
+/// window's, the watcher's), as `moved_since` is; from then the engine runs
+/// none of the three here (`Moved::given_back`), and what it told before
+/// stays told (the rules' record, read by `reminders::engine_told`).
+pub fn dates_back_since() -> i64 {
+    since_in(&dates_back_path())
+}
+
+/// `dates_back_since`, read only: none while this device never told them so.
+pub fn dates_back_at() -> Option<i64> {
+    crate::files::read_to_string(&dates_back_path()).ok().and_then(|t| t.trim().parse().ok())
 }
 
 /// `moved_since`, read only: none while this device never ran them (the

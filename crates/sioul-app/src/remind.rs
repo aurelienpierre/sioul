@@ -26,6 +26,9 @@ pub(crate) fn tick(hours: &crate::hours::Hours) {
     crate::spawn_named("remind", move || {
         let Some(_busy) = crate::backend::one_at_a_time(&BUSY) else { return };
         let now = sioul_core::zone::now();
+        // From the first minute here, a paper's renewal, a contract's notice and an invoice due are the
+        // reminders' again, not the rules' engine's (design §14, step 5): the mark that says from when.
+        sioul_core::wiring::engine::dates_back_since();
         // What holds now is the notification matrix's to say (Settings ▸ Reminders and
         // notifications): asleep, as usual, nothing but what you chose to happen then.
         let (mut all, holds) = reminders::gather(&load_config(), tr(), &now);
@@ -50,7 +53,8 @@ pub(crate) fn tick(hours: &crate::hours::Hours) {
         let events: Vec<reminders::Reminder> = if android { all.iter().filter(|r| crate::eventalarms::told_on_android(r.kind, rings)).cloned().collect() } else { Vec::new() };
         // On a computer marked told only once posted (`told_now`): one that cannot come now comes again.
         let dir = reminders::told_dir();
-        let mut told = if android { reminders::to_tell(all, &dir, now.timestamp().as_second(), &holds) } else { reminders::due(all, &dir, now.timestamp().as_second(), &holds) };
+        let log = log();
+        let mut told = if android { reminders::to_tell(all, &dir, &log, now.timestamp().as_second(), &holds) } else { reminders::due(all, &dir, &log.read(), now.timestamp().as_second(), &holds) };
         // Waits over in the same minute (the start of work after a weekend):
         // one notice for them all, as new mail comes, never one each (the
         // check of ef8c0ca, low 10).
@@ -96,15 +100,36 @@ pub(crate) fn tick(hours: &crate::hours::Hours) {
 /// without a word.
 fn told_now(hours: &crate::hours::Hours, reminder: reminders::Reminder, keys: Vec<String>) {
     let row = reminders::row_of(reminder.kind);
-    let dir = reminders::told_dir();
+    let ends = Some(reminder.until);
+    let mut notice = reminder.notice(&tr().text("reminder-open", None));
+    notice.reminders.clone_from(&keys);
     let claimed: crate::tell::Claim = {
-        let (dir, keys) = (dir.clone(), keys.clone());
-        Box::new(move || keys.iter().fold(false, |any, key| reminders::claim(&dir, key) | any))
+        let keys = keys.clone();
+        Box::new(move || fated(&keys, ends, crate::tell::Fate::Posted))
     };
-    if crate::tell::tell_with(hours, reminder.notice(&tr().text("reminder-open", None)), sioul_core::notice::told(Some(row)), None, Some(claimed), false) == crate::tell::Fate::Over {
-        for key in &keys {
-            reminders::claim(&dir, key);
+    if crate::tell::tell_with(hours, notice, sioul_core::notice::told(Some(row)), None, Some(claimed), false) == crate::tell::Fate::Over {
+        fated(&keys, ends, crate::tell::Fate::Over);
+    }
+}
+
+/// This device's log of what was said of reminders, read by every device
+/// (`sioul_core::remindlog`), in the notices' folder the sharing carries.
+pub(crate) fn log() -> sioul_core::remindlog::Log {
+    sioul_core::remindlog::Log::new(&sioul_core::notices::folder(), &crate::notices::here_id())
+}
+
+/// The one way a notice's fate goes back to the reminders it carries
+/// (docs/reminders.md, "The boundary"): posted, or no longer worth telling,
+/// each marked told here and in the log every device reads; waiting or
+/// dropped, nothing, and it is offered again at the next minute. Whether any
+/// was marked by this call (false: told, done or put off meanwhile).
+pub(crate) fn fated(keys: &[String], ends: Option<i64>, fate: crate::tell::Fate) -> bool {
+    match fate {
+        crate::tell::Fate::Posted | crate::tell::Fate::Over => {
+            let (dir, log, now) = (reminders::told_dir(), log(), jiff::Timestamp::now().as_second());
+            keys.iter().fold(false, |any, key| reminders::mark_told(&dir, &log, key, ends, now) | any)
         }
+        crate::tell::Fate::Waits | crate::tell::Fate::Dropped => false,
     }
 }
 
@@ -174,6 +199,54 @@ fn choices_with(tr: &sioul_core::i18n::Translator, usual: u32, current: &str) ->
     ];
     out.extend(minutes.into_iter().map(|m| serde_json::json!({ "value": m.to_string(), "label": lead("event-remind-before", m) })));
     serde_json::Value::Array(out)
+}
+
+/// The chips of the line « Rappel » for further reminders set by hand
+/// (`ownremind`, as JSON `current` gives them, a list of `Own`): each with
+/// its words (« 1 hour before », « the day before at 19:00 · rings »), and
+/// what « + » offers; `leave`: the thing has a time to leave (an event).
+/// As JSON: {chips: [{label, own}], offers: [{label, own}]}.
+pub(crate) fn own_choices(current: &str, leave: bool) -> String {
+    let current: Vec<sioul_core::ownremind::Own> = serde_json::from_str(current).unwrap_or_default();
+    own_choices_with(tr(), &current, leave).to_string()
+}
+
+/// `own_choices`, said by `tr`.
+fn own_choices_with(tr: &sioul_core::i18n::Translator, current: &[sioul_core::ownremind::Own], leave: bool) -> serde_json::Value {
+    use sioul_core::ownremind::{Own, When};
+    let words = |own: &Own| {
+        let mut args = sioul_core::i18n::args();
+        let when = match own.when {
+            When::Before { minutes } => {
+                args.set("lead", reminders::lead_text(tr, minutes));
+                tr.text("event-remind-before", Some(&args))
+            }
+            When::DaysBefore { days, at } => {
+                args.set("days", days);
+                args.set("time", format!("{:02}:{:02}", at / 60, at % 60));
+                tr.text("own-remind-days-before", Some(&args))
+            }
+            When::Leave => tr.text("own-remind-leave", None),
+        };
+        if own.how == reminders::How::Ring {
+            let mut ring = sioul_core::i18n::args();
+            ring.set("what", when);
+            tr.text("own-remind-rings", Some(&ring))
+        } else {
+            when
+        }
+    };
+    let tell = |when: When| Own { when, how: reminders::How::Tell };
+    let mut offers = vec![tell(When::Before { minutes: 15 }), tell(When::Before { minutes: 60 }), tell(When::DaysBefore { days: 1, at: 19 * 60 }), tell(When::DaysBefore { days: 0, at: 8 * 60 })];
+    if leave {
+        offers.push(tell(When::Leave));
+    }
+    // One of each when: one already there is not offered again.
+    offers.retain(|offer| !current.iter().any(|own| own.when == offer.when));
+    serde_json::json!({
+        "chips": current.iter().map(|own| serde_json::json!({ "label": words(own), "own": own })).collect::<Vec<_>>(),
+        "offers": offers.iter().map(|own| serde_json::json!({ "label": words(own), "own": own })).collect::<Vec<_>>(),
+    })
 }
 
 /// An event's reminder before it, as its details say it (AgendaPage.qml),
@@ -521,7 +594,7 @@ mod tests {
     #[test]
     fn an_event_s_reminder_opens_its_time() {
         use sioul_core::notice::Act;
-        let event = reminders::Reminder { key: "e".into(), kind: Kind::Before, at: 1_793_519_100, until: 1_793_520_000, title: "Yoga".into(), body: String::new(), target: "/c/yoga.ics".into(), work: false, starts: Some(1_793_520_000), names: None, event: Some("sioul:event/yoga".into()) };
+        let event = reminders::Reminder { key: "e".into(), kind: Kind::Before, at: 1_793_519_100, until: 1_793_520_000, title: "Yoga".into(), body: String::new(), target: "/c/yoga.ics".into(), work: false, starts: Some(1_793_520_000), names: None, event: Some("sioul:event/yoga".into()), ..Default::default() };
         let notice = event.notice("Open");
         assert_eq!((notice.about.as_str(), notice.hint.as_str(), notice.until), ("sioul:event/yoga#1793520000", "/c/yoga.ics#1793520000", Some(1_793_520_000)));
         assert_eq!(notice.actions[0].act, Act::Open { address: "sioul:event/yoga#1793520000".into(), hint: "/c/yoga.ics#1793520000".into() });
@@ -566,5 +639,23 @@ mod tests {
         assert_eq!(other[0]["label"], "Comme d’habitude (aucun)");
         assert_eq!(other[5]["label"], "20 minutes avant");
         assert_eq!((remind_word("NONE"), remind_word("15"), remind_word("")), ("none".to_string(), "15".to_string(), String::new()));
+    }
+
+    /// The chips of « Rappel »: each further reminder in words, « · rings »
+    /// when it rings; « + » offers the usual ones not there yet, the time to
+    /// leave only for a thing that has one.
+    #[test]
+    fn the_chips_of_your_own_reminders() {
+        use sioul_core::ownremind::{Own, When};
+        let fr = sioul_core::i18n::Translator::new("fr");
+        let current = [Own { when: When::DaysBefore { days: 1, at: 19 * 60 }, how: reminders::How::Tell }, Own { when: When::Before { minutes: 60 }, how: reminders::How::Ring }];
+        let said = own_choices_with(&fr, &current, true);
+        let labels: Vec<&str> = said["chips"].as_array().unwrap().iter().map(|c| c["label"].as_str().unwrap()).collect();
+        assert_eq!(labels, ["la veille à 19:00", "1 heure avant · sonne"]);
+        assert_eq!(said["chips"][1]["own"], serde_json::json!({ "when": "before", "minutes": 60, "how": "ring" }));
+        let offered: Vec<&str> = said["offers"].as_array().unwrap().iter().map(|c| c["label"].as_str().unwrap()).collect();
+        assert_eq!(offered, ["15 minutes avant", "le jour même à 08:00", "au moment de partir"]);
+        let task = own_choices_with(&fr, &[], false);
+        assert_eq!(task["offers"].as_array().unwrap().len(), 4, "a task has no time to leave");
     }
 }

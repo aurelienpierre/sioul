@@ -432,7 +432,7 @@ fn own_time_of_meeting(s: &Session, args: &Args, found: &Found, record: &serde_j
     let zone = sioul_core::zone::current();
     let file = agenda::edit_of_text(&found.text, &zone).ok_or("This event's file does not read.")?;
     // As the person's own file holds it, else as an older Sioul wrote it into the meeting.
-    let mut own = sioul_core::own_time::current().events.get(&found.uid).cloned().unwrap_or_else(|| sioul_core::own_time::Own { before: file.margins.before, after: file.margins.after, demands: file.demands, remind: file.remind.clone(), for_you: false });
+    let mut own = sioul_core::own_time::current().events.get(&found.uid).cloned().unwrap_or_else(|| sioul_core::own_time::Own { before: file.margins.before, after: file.margins.after, demands: file.demands, remind: file.remind.clone(), for_you: false, ..sioul_core::own_time::Own::default() });
     let first = own.clone();
     let remind_of = |remind: &str| -> Result<String, String> {
         let remind = remind.trim();
@@ -1477,6 +1477,19 @@ pub fn update_task(s: &Session, args: &Args) -> Result<Answer, String> {
     // The day it is free for (`fields.optional_on`), as the preset of a turn skipped writes it.
     if let Some(day) = asked.optional_on {
         text = tasks::set_optional_on(&text, day, &now)?;
+    }
+    // The tie's window (`fields.appointment_from`, `fields.appointment_by`): its start and its
+    // date asked written from its appointment's time, as the window says (`pairs::set_window`).
+    if asked.window_from.is_some() || asked.window_by.is_some() {
+        let from = asked.window_from.clone().unwrap_or_else(|| task.tie_from.clone());
+        let by = asked.window_by.clone().unwrap_or_else(|| task.tie_by.clone());
+        if (from.as_str(), by.as_str()) != (task.tie_from.as_str(), task.tie_by.as_str()) {
+            let window = sioul_core::tiewindow::Window::of_words(&from, &by)?;
+            let uid = sioul_core::pairs::appointment_of(&task).ok_or("This task is tied to no appointment: tie it first (attach_to_event), then give its window.")?;
+            let found = find_event(&desk.consent, &uid)?;
+            let now_task = Task { read_only: task.read_only, key: task.key.clone(), ..tasks::task_of_text(&text, &zone).ok_or("This task's file does not read.")? };
+            text = sioul_core::pairs::set_window(&now_task, &text, &found.text, window, &now)?;
+        }
     }
     // A turn's self-care or chore and its version (`fields.meaning_on`, `fields.long_on`), as the card's pills write them.
     if let Some(said) = asked.meaning_on {

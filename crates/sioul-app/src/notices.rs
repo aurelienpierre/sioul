@@ -315,7 +315,7 @@ const MONEY_DAYS: u32 = 14;
 /// work's hours, as each row's area says (docs/areas.md); nothing while you
 /// sleep (the page). An account's shortfall comes first, once the budgets
 /// say one (`shortfall`). Then the books' dated items: each declaration of
-/// turnover and each DES to make (`books::porch_items`), work's, quiet, until
+/// turnover and each DES to make (`sioul_core::books::porch::items`), work's, quiet, until
 /// said done or dismissed. With every movement's notice, whatever the hour
 /// shows: what their words are kept for (`forget`).
 fn money(hours: &crate::hours::Hours, now: &jiff::Zoned) -> (Vec<(Value, Vec<String>)>, Vec<String>) {
@@ -324,10 +324,10 @@ fn money(hours: &crate::hours::Hours, now: &jiff::Zoned) -> (Vec<(Value, Vec<Str
     let mut rows = invoices_twice(hours, now);
     rows.extend(shortfall());
     let coming = sioul_core::due::coming(now.date(), MONEY_DAYS);
-    let items = crate::books::porch_items(&crate::books::loaded(now.date()), now.date());
+    let items = sioul_core::books::porch::items(&crate::books::loaded(now.date()), now.date(), tr);
     let every: Vec<String> = coming.iter().map(|c| rules::money_id(&c.address)).chain(rows.iter().flat_map(|(_, ids)| ids.iter().cloned())).chain(items.iter().map(|i| i.id.clone())).collect();
     for coming in coming.into_iter().filter(|c| mode.brings(c.area)) {
-        let (who, what, amount) = coming_words(&coming, tr);
+        let (who, what, amount) = sioul_core::due::words(&coming, tr);
         let id = rules::money_id(&coming.address);
         let at = coming.day.to_zoned(now.time_zone().clone()).map(|z| z.timestamp().as_millisecond()).unwrap_or(0);
         let notice = Notice { address: coming.address.clone(), at, when: tr.day_short(coming.day), who, what, ..Notice::new(Kind::Money, id.clone(), "money").with_area(Some(coming.area)) };
@@ -467,26 +467,6 @@ fn invoices_twice(hours: &crate::hours::Hours, now: &jiff::Zoned) -> Vec<(Value,
     let note = say("porch-invoices-twice-note", &[("numbers", numbers.join(", "))]);
     let notice = Notice { address: format!("sioul:invoice/{}", numbers[0]), at, when: tr.day_short(day), who: tr.text("porch-invoices-twice-who", None), what: tr.text("porch-invoices-twice-what", None), ..Notice::new(Kind::Money, id.clone(), "money").with_area(Some(sioul_core::areas::Area::WORK)) };
     vec![(row(notice, vec![id.clone()], Vec::new(), json!({ "note": note })), vec![id])]
-}
-
-/// A movement's row in words: who, its state ("Planned", "Not seen on its
-/// account") and its budget, and its signed amount in the locale's format
-/// ("−€62.00", "+€1,200"; "about" an estimate; another currency by its code).
-fn coming_words(c: &sioul_core::due::Coming, tr: &sioul_core::i18n::Translator) -> (String, String, String) {
-    let state = tr.text(&format!("due-state-{}", c.state.id()), None);
-    let what = std::iter::once(state).chain(c.budget.clone().filter(|b| !b.is_empty())).collect::<Vec<_>>().join(" · ");
-    let money = sioul_core::money::Money(c.amount_cents);
-    // The locale's money is in euros (`Translator::money`); another currency by its code.
-    let figure = if c.currency.is_empty() || c.currency.eq_ignore_ascii_case("EUR") { tr.money(money) } else { format!("{} {}", tr.number(money), c.currency) };
-    let signed = if c.amount_cents > 0 { format!("+{figure}") } else { figure };
-    let amount = if c.about {
-        let mut args = sioul_core::i18n::args();
-        args.set("amount", signed);
-        tr.text("due-about", Some(&args))
-    } else {
-        signed
-    };
-    (c.label.clone(), what, amount)
 }
 
 /// The paper letters waiting (`letters::view`), one row each: who sent it,
@@ -707,10 +687,10 @@ mod tests {
             address: "sioul:movement/rent".into(),
         };
         use sioul_core::movements::State;
-        assert_eq!(coming_words(&coming(-62_000, "EUR", false, State::Planned, Some("Home")), &tr), ("Linden Housing".into(), "Planned · Home".into(), "−€620".into()));
-        assert_eq!(coming_words(&coming(120_000, "EUR", true, State::Announced, None), &tr).2, "about +€1,200");
-        assert_eq!(coming_words(&coming(-1_250, "CHF", false, State::NotSeen, None), &tr), ("Linden Housing".into(), "Not seen on its account".into(), "−12.50 CHF".into()));
-        assert_eq!(coming_words(&coming(-990, "EUR", false, State::NotFinal, None), &tr).1, "Not final yet");
+        assert_eq!(sioul_core::due::words(&coming(-62_000, "EUR", false, State::Planned, Some("Home")), &tr), ("Linden Housing".into(), "Planned · Home".into(), "−€620".into()));
+        assert_eq!(sioul_core::due::words(&coming(120_000, "EUR", true, State::Announced, None), &tr).2, "about +€1,200");
+        assert_eq!(sioul_core::due::words(&coming(-1_250, "CHF", false, State::NotSeen, None), &tr), ("Linden Housing".into(), "Not seen on its account".into(), "−12.50 CHF".into()));
+        assert_eq!(sioul_core::due::words(&coming(-990, "EUR", false, State::NotFinal, None), &tr).1, "Not final yet");
     }
 
     /// The agenda's conflicts as the Porch's rows: each its own notice, by

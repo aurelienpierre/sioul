@@ -997,7 +997,8 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
     let kept = |t: &Task| t.status.is_open() && !t.elsewhere && !settings.out_of_plan.contains(&t.list_id);
     // Nor one that is not yours (`Task::not_yours`): assigned to others alone, or to nobody in a list
     // someone else shares with you.
-    let open: Vec<bool> = tasks.iter().map(|&t| kept(t) && !t.not_yours).collect();
+    // Nor a template at rest (« Quand je veux », TODO 15z): in no plan until it is called.
+    let open: Vec<bool> = tasks.iter().map(|&t| kept(t) && !t.not_yours && !t.resting()).collect();
     let theirs: Vec<bool> = tasks.iter().map(|&t| kept(t) && t.not_yours).collect();
     let open_steps: Vec<usize> = (0..n).map(|i| graph.children[i].iter().filter(|&&c| open[c] || theirs[c]).count()).collect();
     let plan_zone = crate::zone::current();
@@ -2009,6 +2010,19 @@ mod tests {
         Task { uid: uid.into(), title: uid.into(), estimate: minutes, ..Task::default() }
     }
 
+    /// A template at rest is in no plan; called for a day, its turn is laid
+    /// that day (TODO 15z).
+    #[test]
+    fn a_template_is_planned_only_once_called() {
+        use crate::tasks::Rhythm;
+        let today: Date = "2026-12-15".parse().unwrap();
+        let resting = Task { rhythm: Rhythm::WhenWanted, ..task("piano", 30) };
+        let called = Task { start: "2026-12-15".into(), rhythm: Rhythm::WhenWanted, ..task("laundry", 20) };
+        let made = plan(&[resting, called], today, &Settings::flat([240; 7]), &BTreeMap::new(), &BTreeSet::new());
+        assert!(!made.order.iter().any(|u| u == "piano") && !made.ready.iter().any(|u| u == "piano"), "{:?}", made.order);
+        assert_eq!(made.items["laundry"].start, Some(today));
+    }
+
     /// A tight day (TODO 15g; the person's answers of 16 December 2026): a turn
     /// said to be skipped gives way first, left out of its day and offered as
     /// optional; then a turn said to wait goes to the next
@@ -2449,7 +2463,7 @@ mod tests {
         let none = BTreeSet::new();
         let on = |cancelled: bool| {
             let mut settings = Settings::default();
-            settings.appointments = Some(BTreeMap::from([("visit".to_string(), crate::pairs::Appointment { day: Some(day("2026-10-08")), cancelled, recurring: true, start: 0, all_day: false })]));
+            settings.appointments = Some(BTreeMap::from([("visit".to_string(), crate::pairs::Appointment { day: Some(day("2026-10-08")), cancelled, recurring: true, start: 0, end: 0, all_day: false })]));
             settings
         };
         let planned = plan(&tasks, today(), &on(false), &BTreeMap::new(), &none);
@@ -2467,7 +2481,7 @@ mod tests {
         let none = BTreeSet::new();
         let on = |day: &str, cancelled: bool| -> Settings {
             let mut settings = Settings::default();
-            settings.appointments = Some(BTreeMap::from([("visit".to_string(), crate::pairs::Appointment { day: Some(day.parse().unwrap()), cancelled, recurring: false, start: 0, all_day: false })]));
+            settings.appointments = Some(BTreeMap::from([("visit".to_string(), crate::pairs::Appointment { day: Some(day.parse().unwrap()), cancelled, recurring: false, start: 0, end: 0, all_day: false })]));
             settings
         };
         // Thursday the 8th: its steps free that day, not before; one with a day of its own, on its day.
@@ -2513,7 +2527,7 @@ mod tests {
         assert_eq!(with_due("2026-10-08", "2026-10-08"), Some(day("2026-10-08")));
         // F7: an appointment whose start cannot be read is here, without a day: nothing parked, nothing held.
         let mut undated = Settings::default();
-        undated.appointments = Some(BTreeMap::from([("visit".to_string(), crate::pairs::Appointment { day: None, cancelled: false, recurring: false, start: 0, all_day: false })]));
+        undated.appointments = Some(BTreeMap::from([("visit".to_string(), crate::pairs::Appointment { day: None, cancelled: false, recurring: false, start: 0, end: 0, all_day: false })]));
         let planned = plan(&tasks, today(), &undated, &BTreeMap::new(), &none);
         assert!(!planned.items["doctor"].parked && planned.ready.contains(&"brush".to_string()));
     }

@@ -1328,6 +1328,12 @@ pub mod qobject {
         #[qinvokable]
         fn reminder_choices(self: &Sioul, current: &QString) -> QString;
 
+        /// The chips of the line « Rappel » for the further reminders set by
+        /// hand (`current`, JSON) and what « + » offers (`remind::own_choices`);
+        /// `leave`: the thing has a time to leave. As JSON.
+        #[qinvokable]
+        fn own_reminder_choices(self: &Sioul, current: &QString, leave: bool) -> QString;
+
         /// An event's own reminder changed for every time it comes ("" as
         /// usual, "none", "15"); returns what went wrong, else "".
         #[qinvokable]
@@ -1594,6 +1600,11 @@ pub mod qobject {
         /// off the window's thread (`taskwrites::turn`).
         #[qinvokable]
         fn set_task_turn(self: Pin<&mut Sioul>, uid: &QString, what: &QString, value: &QString);
+
+        /// The templates the new-task line offers for what is typed, or the five used
+        /// most when nothing is (TODO 15z): [{uid, title}], as JSON; no file read.
+        #[qinvokable]
+        fn templates(self: &Sioul, typed: &QString) -> QString;
 
         /// Saves the task form (JSON); an empty UID makes a new task in `list`.
         /// Returns {"uid": …} or {"error": …}.
@@ -4552,6 +4563,9 @@ pub struct SioulRust {
 /// What the background threads and the window share.
 #[derive(Default)]
 pub(crate) struct Shared {
+    /// How many turns each template had, by UID (`work::template_uses`), kept by the
+    /// plan's job for the new-task line's offers (TODO 15z).
+    pub(crate) template_uses: Mutex<BTreeMap<String, usize>>,
     /// Settings ▸ Extensions' choices of a calendar, an address book or a
     /// task list, made off the window's thread one after the other
     /// (`extensions::Choices`).
@@ -8726,6 +8740,10 @@ impl qobject::Sioul {
         QString::from(&crate::remind::choices(&current.to_string()))
     }
 
+    fn own_reminder_choices(&self, current: &QString, leave: bool) -> QString {
+        QString::from(&crate::remind::own_choices(&current.to_string(), leave))
+    }
+
     fn set_event_reminder(self: Pin<&mut Self>, key: &QString, value: &QString) -> QString {
         let result = crate::remind::set_event(&self.qt_thread(), &self.shared(), &key.to_string(), &value.to_string());
         QString::from(&result.err().unwrap_or_default())
@@ -9039,6 +9057,10 @@ impl qobject::Sioul {
             return QString::from(&line);
         }
         QString::default()
+    }
+
+    fn templates(&self, typed: &QString) -> QString {
+        QString::from(&work::templates_offered(&self.shared(), &typed.to_string()))
     }
 
     fn set_task_turn(self: Pin<&mut Self>, uid: &QString, what: &QString, value: &QString) {

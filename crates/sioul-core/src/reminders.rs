@@ -150,12 +150,13 @@ fn declined(event: &Occurrence, own: &[String]) -> bool {
 }
 
 /// What a reminder is about.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Kind {
     /// An event, the working day before: none made since 13 November 2026
     /// (the notifications' decision 3: the agenda leaves the notifications);
     /// kept for what an older Sioul's reminders say.
+    #[default]
     Event,
     /// An event, so many minutes before it and its margin.
     Before,
@@ -173,10 +174,125 @@ pub enum Kind {
     Contract,
     /// The money watch: a payment missed, a balance short.
     Money,
+    /// Work hours are over: the end of the day's last work or admin hours
+    /// (`work_over`). Told by its own module (the window's reviews, a
+    /// phone's alarm), never by the reminders' minute (`Kind::by_module`).
+    #[serde(rename = "work-over")]
+    WorkOver,
+    /// A threshold of the books reached, crossed, or taking effect on 1
+    /// January (`books::thresholds`): told by the books' module, its memory
+    /// the invoices' life (`remindkept::thresholds`).
+    Threshold,
+    /// A payment due or expected within two weeks: a row of the Porch's
+    /// Money, shown, never told (`remindkept::coming`).
+    Coming,
+    /// A declaration of turnover or a DES to make: a row of the Porch's
+    /// Money, shown in work's hours (`remindkept::declarations`).
+    Declaration,
+    /// A conflict someone else's change made: a row of the Porch's Agenda,
+    /// said once (`remindkept::conflicts`).
+    Conflict,
+    /// A paper letter waiting with a deadline: a row of the Porch's Letters
+    /// (`remindkept::letters`).
+    Letter,
+    /// A reminder you set by hand on an event (`ownremind`, the line
+    /// « Rappel »): at its moment, told or rung as you said.
+    Own,
+    /// An invoice you issued comes due and is not paid yet (`invoices_due`):
+    /// told by the reminders again since step 5 of the model, as a paper's
+    /// renewal and a contract's notice are.
+    Invoice,
+}
+
+impl Kind {
+    /// Whether its own module tells it (with its buttons, its lease, its
+    /// alarm): it is a reminder of the model, listed and said for every
+    /// device, but the reminders' minute never tells it itself.
+    pub fn by_module(self) -> bool {
+        matches!(self, Kind::WorkOver | Kind::Threshold | Kind::Coming | Kind::Declaration | Kind::Conflict | Kind::Letter)
+    }
+
+    /// Whether it is a row of the Porch, whose words (Dismiss, Done, on
+    /// every device: `notices`) say what was said of it.
+    pub fn on_porch(self) -> bool {
+        matches!(self, Kind::Coming | Kind::Declaration | Kind::Conflict | Kind::Letter)
+    }
+}
+
+/// Who asked for a reminder (docs/reminders.md, "The model").
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Source {
+    /// The person, on its object (an event's own lead before it).
+    Own,
+    /// One of Sioul's automatic reminders (`Reminder::preset`).
+    #[default]
+    Preset,
+    /// One of the person's rules attached it.
+    Rule,
+    /// Another program's alarm (`VALARM`) on its object.
+    Program,
+}
+
+/// How a reminder reaches the person when it comes due.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum How {
+    /// Lines only (the Porch, a card), never a notification.
+    Show,
+    /// « Me prévenir »: a notification to know.
+    #[default]
+    Tell,
+    /// A notification to do, which stays until settled.
+    Stay,
+    /// « Sonner »: the alarm's path.
+    Ring,
+}
+
+/// Where a reminder's definition is written.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum HeldIn {
+    /// The object's own lines (`X-SIOUL-REMIND` on an event).
+    Object,
+    /// The reminders' store (`reminders.toml`).
+    Store,
+    /// The configuration of Sioul's automatic reminders.
+    Preset,
+    /// Another program's alarm on its object.
+    Program,
+}
+
+/// Where an instance stands (docs/reminders.md, "How it ends"): `waiting`,
+/// `due` and `over` computed from its object and the time; `told`, `later`
+/// and `done` the words said of it on any device (`remindlog`). Named
+/// apart from a task's `Status`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Standing {
+    Waiting,
+    Due,
+    Told,
+    Later,
+    Done,
+    Over,
+}
+
+impl Standing {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Standing::Waiting => "waiting",
+            Standing::Due => "due",
+            Standing::Told => "told",
+            Standing::Later => "later",
+            Standing::Done => "done",
+            Standing::Over => "over",
+        }
+    }
 }
 
 /// One reminder.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 pub struct Reminder {
     /// Unique to the thing and its date: told once.
     pub key: String,
@@ -204,6 +320,16 @@ pub struct Reminder {
     /// phone's notification of it names, never its file (the leftovers round).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub event: Option<String>,
+    /// Who asked for it: Sioul's preset unless said.
+    pub source: Source,
+    /// How it reaches the person: told unless said (an event's own alarm stays).
+    pub how: How,
+    /// What its own module's memory says of it, read in place (design §14,
+    /// step 4: the invoices' life for a threshold told, the Porch's words for
+    /// a row said done or dismissed): `Told` or `Done`; none for the others,
+    /// whose words are the reminders' log alone.
+    #[serde(skip)]
+    pub kept: Option<Standing>,
 }
 
 /// What waits now.
@@ -301,6 +427,7 @@ pub fn row_of(kind: Kind) -> attention::Kind {
     match kind {
         Kind::Alarm => attention::Kind::Alarms,
         Kind::Before => attention::Kind::Before,
+        Kind::WorkOver => attention::Kind::WorkOver,
         // The working day before's (an older Sioul's: none made since 13 November 2026), its row taken
         // out on 28 November 2026: read as the dates'.
         _ => attention::Kind::Dates,
@@ -316,7 +443,7 @@ impl Reminder {
     /// event's own alarm, to do, until a quarter of an hour after it began.
     pub fn notice(&self, open: &str) -> crate::notice::Notice {
         use crate::notice::{Act, Kind as Of, Notice};
-        let event = matches!(self.kind, Kind::Before | Kind::Alarm | Kind::Event);
+        let event = matches!(self.kind, Kind::Before | Kind::Alarm | Kind::Event | Kind::Own);
         let (about, hint) = if self.kind == Kind::Money {
             // The money watch's all name the budgets: each its own notice, by its key.
             (crate::notice::address::keyed(&self.target, &self.key), String::new())
@@ -329,11 +456,78 @@ impl Reminder {
         };
         let until = match self.kind {
             Kind::Before => self.starts,
-            Kind::Alarm => Some(self.until),
+            Kind::Alarm | Kind::Own => Some(self.until),
             _ => None,
         };
-        let notice = Notice::new(about.clone(), Of::Own(row_of(self.kind)), self.title.clone(), self.body.clone()).hint(hint.clone()).until(until);
+        // « Sonner »: on a computer, a notice to do on the alarms' row, which stays until touched.
+        let row = if self.how == How::Ring { attention::Kind::Alarms } else { row_of(self.kind) };
+        let mut notice = Notice::new(about.clone(), Of::Own(row), self.title.clone(), self.body.clone()).hint(hint.clone()).until(until);
+        notice.reminders = vec![self.key.clone()];
         if about.is_empty() { notice } else { notice.action(open, Act::Open { address: about, hint }) }
+    }
+
+    /// The id it goes by on every device: its key, worked out from what it
+    /// is about and which time (docs/reminders.md, "The model").
+    pub fn id(&self) -> &str {
+        &self.key
+    }
+
+    /// The automatic reminder it is an instance of, by the id its settings
+    /// go by; None for another program's alarm.
+    pub fn preset(&self) -> Option<&'static str> {
+        match self.kind {
+            Kind::Event => Some("day-before"),
+            Kind::Before => Some("time-to-leave"),
+            Kind::Alarm => None,
+            Kind::Asked => Some("date-asked"),
+            Kind::Wait => Some("wait-over"),
+            Kind::Payment => Some("payment"),
+            Kind::Paper => Some("paper-renewal"),
+            Kind::Contract => Some("contract-notice"),
+            Kind::Money => Some("money-watch"),
+            Kind::WorkOver => Some("work-hours-over"),
+            Kind::Threshold => Some("books-thresholds"),
+            Kind::Coming => Some("payments-coming"),
+            Kind::Declaration => Some("declarations"),
+            Kind::Conflict => Some("conflict-said"),
+            Kind::Letter => Some("letter-deadline"),
+            Kind::Invoice => Some("invoice-due"),
+            Kind::Own => None,
+        }
+    }
+
+    /// Where its definition is written.
+    pub fn held_in(&self) -> HeldIn {
+        match self.source {
+            Source::Own => HeldIn::Object,
+            Source::Preset => HeldIn::Preset,
+            Source::Rule => HeldIn::Store,
+            Source::Program => HeldIn::Program,
+        }
+    }
+
+    /// Where it stands at `now` (Unix seconds), by what was said of it on
+    /// any device (`said`) and by the older mark of this device (`told_here`):
+    /// over once its time to matter passed, whatever was said; else done,
+    /// put off, told; else due or waiting.
+    pub fn status(&self, said: &crate::remindlog::Said, told_here: bool, now: i64) -> Standing {
+        use crate::remindlog::Word;
+        if now >= self.until {
+            return Standing::Over;
+        }
+        // Its module's memory said done (a Porch's row dismissed or done on any device): done.
+        if self.kept == Some(Standing::Done) {
+            return Standing::Done;
+        }
+        let said = said.of(&self.key);
+        match said.map(|s| (s.word, s.until)) {
+            Some((Word::Done, _)) => Standing::Done,
+            Some((Word::Later, Some(until))) if now.saturating_mul(1000) < until => Standing::Later,
+            Some((Word::Told, _)) => Standing::Told,
+            None if told_here || self.kept == Some(Standing::Told) => Standing::Told,
+            _ if self.at <= now => Standing::Due,
+            _ => Standing::Waiting,
+        }
     }
 
     /// Whether to tell it now, the matrix as usual (`Holds::usual`).
@@ -346,7 +540,7 @@ impl Reminder {
     /// time now, where the cell says so), and work does not rest for it
     /// (what a thing is for: work's reminders wait while work rests).
     pub fn ready_in(&self, now: i64, holds: &Holds) -> bool {
-        let own = matches!(self.kind, Kind::Alarm | Kind::Before);
+        let own = matches!(self.kind, Kind::Alarm | Kind::Before | Kind::Own);
         let event = attention::Event::own(row_of(self.kind)).starting(self.starts.filter(|_| own)).for_area(self.work.then_some(crate::areas::Area::WORK)).for_device(holds.areas.get(&self.target).copied());
         self.at <= now && now < self.until && holds.attention.decide(&event, &holds.now).told
     }
@@ -621,6 +815,11 @@ fn event_reminders(config: &Config, tr: &Translator, now: &Zoned, events: &[Occu
                 starts: Some(event.start),
                 names: None,
                 event: Some(crate::links::event_uri(&event.uid)),
+                // Its own lead, set on the event (`X-SIOUL-REMIND`), makes it the person's.
+                source: if matches!(Remind::read(&event.remind), Remind::Minutes(_)) || event.remind_rings { Source::Own } else { Source::Preset },
+                // « Sonner » on its line (`HOW=RING`): it rings.
+                how: if event.remind_rings { How::Ring } else { How::Tell },
+                kept: None,
             });
         }
         for (offset, due) in alarms {
@@ -637,7 +836,35 @@ fn event_reminders(config: &Config, tr: &Translator, now: &Zoned, events: &[Occu
                 starts: Some(event.start),
                 names: None,
                 event: Some(crate::links::event_uri(&event.uid)),
+                // Another program's (or the inviter's) alarm: to do, it stays until its time is over.
+                source: Source::Program,
+                how: How::Stay,
+                kept: None,
             });
+        }
+        // Your own further reminders on it (`ownremind`, the line « Rappel »): each at its moment, worth
+        // telling until the event starts (a whole day's, until its day ends), told or rung as you said.
+        if !theirs {
+            let leave = (!event.all_day).then(|| event.start - i64::from(event.margins.before) * 60);
+            let until = if event.all_day { event.end } else { event.start };
+            for own in &event.also {
+                let Some(due) = own.moment(event.start, leave, &zone).filter(|due| *due < until) else { continue };
+                out.push(Reminder {
+                    key: format!("own:{}:{}:{}", event.uid, event.start, own.id()),
+                    kind: Kind::Own,
+                    at: due,
+                    until,
+                    title: if event.summary.is_empty() { tr.text("agenda-untitled", None) } else { event.summary.clone() },
+                    body: place(when.clone()),
+                    target: event.key.clone(),
+                    work: event.work,
+                    starts: Some(event.start),
+                    event: Some(crate::links::event_uri(&event.uid)),
+                    source: Source::Own,
+                    how: own.how,
+                    ..Default::default()
+                });
+            }
         }
         // The working day before: no longer told (13 November 2026, the notifications' decision 3):
         // the agenda stays on the Porch and the widgets, never in the notifications.
@@ -707,6 +934,56 @@ pub fn all(config: &Config, tr: &Translator, now: &Zoned, events: &[Occurrence],
                 starts: None,
                 names: None,
                 event: None,
+                ..Default::default()
+            });
+        }
+        // Your own reminders on it (`ownremind`, the line « Rappel » of its date) and other programs'
+        // alarms on it (its `VALARM`s, told as an event's are: they stay), each at its moment,
+        // counted from its date asked: a day's start for a date alone, worth telling until its
+        // time, or its day's end.
+        let anchor = task.due_at(&zone).or_else(|| task.due_date().and_then(|d| d.to_zoned(zone.clone()).ok()).map(|z| z.timestamp().as_second()));
+        let until = task.due_at(&zone).or_else(|| task.due_date().and_then(|d| d.tomorrow().ok()).and_then(|d| d.to_zoned(zone.clone()).ok()).map(|z| z.timestamp().as_second()));
+        let date = match (task.due_date(), task.due.get(11..16)) {
+            (Some(day), Some(time)) => {
+                let mut at = crate::i18n::args();
+                at.set("date", tr.day(day));
+                at.set("time", time.to_string());
+                tr.text("task-due-at", Some(&at))
+            }
+            (Some(day), None) => tr.day(day),
+            _ => String::new(),
+        };
+        if let (Some(anchor), Some(until)) = (anchor, until) {
+            for own in &task.also_remind {
+                let Some(due) = own.moment(anchor, None, &zone).filter(|due| *due < until) else { continue };
+                out.push(Reminder {
+                    key: format!("own:{}:{}:{}", task.uid, task.due, own.id()),
+                    kind: Kind::Own,
+                    at: due,
+                    until,
+                    title: task.title.clone(),
+                    body: date.clone(),
+                    target: format!("sioul:task/{}", task.uid),
+                    work: !personal(task),
+                    source: Source::Own,
+                    how: own.how,
+                    ..Default::default()
+                });
+            }
+        }
+        for alarm in &task.alarms {
+            out.push(Reminder {
+                key: format!("alarm:{}:{}:{alarm}", task.uid, task.due),
+                kind: Kind::Alarm,
+                at: *alarm,
+                until: until.unwrap_or(*alarm).max(*alarm) + 15 * 60,
+                title: task.title.clone(),
+                body: date.clone(),
+                target: format!("sioul:task/{}", task.uid),
+                work: !personal(task),
+                source: Source::Program,
+                how: How::Stay,
+                ..Default::default()
             });
         }
         // A wait after a step done: once, when the task is free (every task
@@ -749,6 +1026,7 @@ pub fn all(config: &Config, tr: &Translator, now: &Zoned, events: &[Occurrence],
                     starts: None,
                     names: Some(crate::links::task_uri(&last.uid)),
                     event: None,
+                    ..Default::default()
                 });
             }
         }
@@ -790,6 +1068,7 @@ pub fn all(config: &Config, tr: &Translator, now: &Zoned, events: &[Occurrence],
                 starts: None,
                 names: None,
                 event: None,
+                ..Default::default()
             });
         }
     }
@@ -821,6 +1100,7 @@ pub fn all(config: &Config, tr: &Translator, now: &Zoned, events: &[Occurrence],
             starts: None,
             names: None,
             event: None,
+            ..Default::default()
         });
     }
     // Contracts renewing each year: two weeks before the last day a notice can leave.
@@ -848,6 +1128,7 @@ pub fn all(config: &Config, tr: &Translator, now: &Zoned, events: &[Occurrence],
             starts: None,
             names: None,
             event: None,
+            ..Default::default()
         });
     }
     // From the movements: a payment that did not pass, once, a week after;
@@ -864,7 +1145,7 @@ pub fn all(config: &Config, tr: &Translator, now: &Zoned, events: &[Occurrence],
             let Some(from) = m.day.checked_add(Span::new().days(7)).ok().and_then(|d| d.to_zoned(zone.clone()).ok()) else { continue };
             let Some(due) = work_from(&hours, &days_off, &from) else { continue };
             let title = tr.text(if m.way == crate::movements::Way::In { "money-missed-in" } else { "money-missed-out" }, Some(&args));
-            out.push(Reminder { key: format!("missed:{}:{}", m.label, m.day), kind: Kind::Money, at: due.timestamp().as_second(), until: from.timestamp().as_second() + 30 * 86_400, title, body: tr.text("money-missed-why", Some(&args)), target: "sioul:budget/".into(), work: false, starts: None, names: None, event: None });
+            out.push(Reminder { key: format!("missed:{}:{}", m.label, m.day), kind: Kind::Money, at: due.timestamp().as_second(), until: from.timestamp().as_second() + 30 * 86_400, title, body: tr.text("money-missed-why", Some(&args)), target: "sioul:budget/".into(), work: false, starts: None, names: None, event: None, ..Default::default() });
         }
         for short in crate::ahead::shortfalls(money.aheads) {
             let mut args = crate::i18n::args();
@@ -884,11 +1165,37 @@ pub fn all(config: &Config, tr: &Translator, now: &Zoned, events: &[Occurrence],
                 starts: None,
                 names: None,
                 event: None,
+                ..Default::default()
             });
         }
     }
+    // Each of Sioul's automatic reminders as its declaration is set (`remindpresets`): off, none;
+    // how it comes, its own. An event's own lead and another program's alarm keep theirs.
+    out = by_presets(out, config);
     out.sort_by(|a, b| (a.at, &a.key).cmp(&(b.at, &b.key)));
     out
+}
+
+/// The reminders of Sioul's presets as the configuration sets each: those
+/// of a preset turned off left out (what an older key already switches off,
+/// and the switches of the presets that have only their own table), each
+/// coming as its preset says.
+pub fn by_presets(reminders: Vec<Reminder>, config: &Config) -> Vec<Reminder> {
+    reminders
+        .into_iter()
+        .filter_map(|mut r| {
+            if r.source != Source::Preset {
+                return Some(r);
+            }
+            let Some(preset) = r.preset().and_then(crate::remindpresets::find) else { return Some(r) };
+            let state = preset.state(config);
+            // A fixed one's how is its instance's own (an alarm stays; a threshold to do stays).
+            if !preset.fixed {
+                r.how = state.how;
+            }
+            state.on.then_some(r)
+        })
+        .collect()
 }
 
 /// A payment to make by hand, or an invoice to send: its key (told once),
@@ -962,7 +1269,13 @@ pub fn gather(config: &Config, tr: &Translator, now: &Zoned) -> (Vec<Reminder>, 
     let papers = store.as_deref().and_then(|root| crate::papers::Wallet::load(root).ok()).map(|w| w.papers).unwrap_or_default();
     let contracts = store.as_deref().and_then(|root| crate::contracts::Contracts::load(root).ok()).map(|c| c.list).unwrap_or_default();
     let money = books.as_ref().map(|b| Money { movements: &b.movements, aheads: &aheads });
-    let reminders = all(config, tr, now, &events, &tasks, ledger.as_ref(), &papers, &contracts, money.as_ref(), |t| situation.quiet_tasks.keeps(t));
+    let mut reminders = all(config, tr, now, &events, &tasks, ledger.as_ref(), &papers, &contracts, money.as_ref(), |t| situation.quiet_tasks.keeps(t));
+    // The invoices due (design §14, step 5), and what the rules' engine told of the three dates before
+    // they came back here, read as told.
+    reminders.extend(by_presets(invoices_due(config, tr, now, &crate::invoice::all_in(&crate::invoice::folder())), config));
+    if reminders.iter().any(|r| engine_object(r).is_some()) {
+        engine_told(&mut reminders, &crate::wiring::acts::Acts::read(&crate::wiring::acts::folder()));
+    }
     let mut holds = Holds::of(config, &situation.mode, &blocks, stamp);
     // Each task's reminder for its task's own area, on the devices for it (review of phase 2, M6).
     // An asked date names its task as written, a wait by its address (`links::task_uri`): both read.
@@ -1216,24 +1529,198 @@ fn settle_waits(reminders: &[Reminder], dir: &Path, now: i64) {
     let _ = crate::files::write(&mark, "The waits ended before this Sioul first gathered reminders here: marked told, not told.\n");
 }
 
-/// What is due now: those ready, not told yet, none marked. A teller marks
-/// each told (`claim`) only once it is posted, or once it is no longer worth
+/// How long after the end of work the end-of-work notice may still come (seconds).
+pub const WORK_OVER_GRACE: i64 = 10 * 60;
+
+/// `date`'s last hours of work or admin end then, in `zone`; none on a day
+/// without them, or in time off.
+pub fn work_end_on(config: &Config, date: jiff::civil::Date, zone: &TimeZone) -> Option<Zoned> {
+    if DaysOff::of(config).on(date).is_some() {
+        return None;
+    }
+    crate::window::hours_on(&config.week_hours(), date, zone).map(|(_, closing)| closing)
+}
+
+/// The id of the end of work's reminder on `date`: `work-over:<date>`.
+pub fn work_over_key(date: jiff::civil::Date) -> String {
+    format!("work-over:{date}")
+}
+
+/// Work hours are over, today, as a reminder of the model (design §14, step
+/// 4): due at the end of the day's last work or admin hours, worth telling
+/// for its ten minutes (`WORK_OVER_GRACE`), about the work day
+/// (`sioul:day/work:<date>`). Its own module tells it, with **Close the work
+/// day** (the window's reviews, a phone's alarm), and reads what was said of
+/// it in the log (`remindlog`) beside its older mark; this lists it for the
+/// agents, whose words (done, later) hold on every device.
+pub fn work_over(config: &Config, tr: &Translator, now: &Zoned) -> Option<Reminder> {
+    let end = work_end_on(config, now.date(), now.time_zone())?;
+    let at = end.timestamp().as_second();
+    let date = now.date();
+    Some(Reminder {
+        key: work_over_key(date),
+        kind: Kind::WorkOver,
+        at,
+        until: at + WORK_OVER_GRACE,
+        title: tr.text("review-notice-title", None),
+        body: tr.text("review-notice-text", None),
+        target: crate::notice::address::work_day(&date.to_string()),
+        work: true,
+        ..Default::default()
+    })
+}
+
+/// How long an invoice due is worth telling after its day: a week.
+const INVOICE_DAYS: i64 = 7;
+
+/// The invoices you issued that come due and are not paid yet (issued,
+/// sent, paid in part), each told once when work starts on its due day,
+/// worth telling a week, about the invoice: `invoice:<number>:<due>`. Not
+/// while the rules' engine tells it on this device (`engine::by_rules`,
+/// before the reminders took the three dates back); one no longer open (paid,
+/// cancelled) is over.
+pub fn invoices_due(config: &Config, tr: &Translator, now: &Zoned, invoices: &[crate::invoice::Invoice]) -> Vec<Reminder> {
+    let zone = now.time_zone().clone();
+    let hours = hours(config);
+    let days_off = crate::vacations::DaysOff::of(config);
+    let mut out = Vec::new();
+    for invoice in invoices.iter().filter(|i| !i.number.is_empty() && !i.unreadable) {
+        if !matches!(invoice.status(invoices).id(), "issued" | "sent" | "partly-paid") {
+            continue;
+        }
+        let Some(due) = invoice.due_day() else { continue };
+        if crate::wiring::engine::by_rules(config, "invoice-due-told", crate::wiring::filed::lasting_from(due)) {
+            continue;
+        }
+        let Some(at) = due.to_zoned(zone.clone()).ok().and_then(|z| work_from(&hours, &days_off, &z)) else { continue };
+        let Some(end) = due.checked_add(Span::new().days(INVOICE_DAYS + 1)).ok().and_then(|d| d.to_zoned(zone.clone()).ok()) else { continue };
+        let title = if invoice.health || invoice.client.first_line().trim().is_empty() { invoice.number.clone() } else { format!("{} · {}", invoice.number, invoice.client.first_line().trim()) };
+        let mut args = crate::i18n::args();
+        args.set("title", title);
+        args.set("date", tr.day_in(due, now.date()));
+        out.push(Reminder {
+            key: format!("invoice:{}:{due}", invoice.number),
+            kind: Kind::Invoice,
+            at: at.timestamp().as_second(),
+            until: end.timestamp().as_second(),
+            title: tr.text("invoice-due-reminder", Some(&args)),
+            target: crate::links::invoice_uri(&invoice.number),
+            work: true,
+            ..Default::default()
+        });
+    }
+    out
+}
+
+/// The rules' engine's act an instance of the three dates would be, by its
+/// rule and object (`wiring::objects::moment_object`): a paper's renewal
+/// nearing, a contract's notice nearing, an invoice due; none for the others.
+pub fn engine_object(r: &Reminder) -> Option<(&'static str, String)> {
+    let (rule, uri, event): (&str, fn(&str) -> String, &str) = match r.kind {
+        Kind::Paper => ("preset:paper-renewal-told", crate::links::paper_uri, "renewal-nears"),
+        Kind::Contract => ("preset:contract-notice-told", crate::links::contract_uri, "notice-nears"),
+        Kind::Invoice => ("preset:invoice-due-told", crate::links::invoice_uri, "is-due"),
+        _ => return None,
+    };
+    let prefix = match r.kind {
+        Kind::Paper => "paper:",
+        Kind::Contract => "contract:",
+        _ => "invoice:",
+    };
+    let (id, moment) = r.key.strip_prefix(prefix)?.rsplit_once(':')?;
+    Some((rule, crate::wiring::objects::moment_object(&uri(id), event, moment)))
+}
+
+/// What the rules' engine told of the three dates before the reminders took
+/// them back (design §14, step 5): an instance whose act the record holds
+/// (`Acts::touched`, on any device) is told, so nothing is told twice.
+pub fn engine_told(reminders: &mut [Reminder], acts: &crate::wiring::acts::Acts) {
+    for r in reminders.iter_mut() {
+        if let Some((rule, object)) = engine_object(r)
+            && acts.touched(rule, &object)
+        {
+            r.kept = Some(Standing::Told);
+        }
+    }
+}
+
+/// Every reminder of now and the coming days, as `gather` makes them, and
+/// those their own modules tell or show (`work_over`, `remindkept::listed`):
+/// what the agents list.
+pub fn gather_listed(config: &Config, tr: &Translator, now: &Zoned) -> (Vec<Reminder>, Holds) {
+    let (mut all, holds) = gather(config, tr, now);
+    all.extend(by_presets(work_over(config, tr, now).into_iter().collect(), config));
+    // The books' thresholds, the conflicts and the Porch's dated rows, read in place (design §14, step 4).
+    all.extend(by_presets(crate::remindkept::listed(config, tr, now), config));
+    all.sort_by(|a, b| (a.at, &a.key).cmp(&(b.at, &b.key)));
+    (all, holds)
+}
+
+/// Whether the instance `key` should not come at `now` (Unix seconds): the
+/// words said of it on any device decide once one was said (`remindlog`:
+/// told, done, put off until a moment still to come); else this device's
+/// older mark (`reminded/`), which a Sioul without the log wrote.
+pub fn quiet(dir: &Path, said: &crate::remindlog::Said, key: &str, now: i64) -> bool {
+    match said.of(key) {
+        Some(_) => said.quiet(key, now.saturating_mul(1000)),
+        None => told(dir, key),
+    }
+}
+
+/// Marks the instance `key` told, here (`reminded/`) and in the log every
+/// device reads (`log`), just before it is posted or once it is no longer
+/// worth telling: true for whoever marks it first on this device (the
+/// window or `sioul remind`), or when the log lets it come once more (its
+/// later's moment came, it was said again); false when it was told, done or
+/// put off meanwhile, here or elsewhere. `ends` is the end of its relevance
+/// (Unix seconds), for the log to forget it.
+pub fn mark_told(dir: &Path, log: &crate::remindlog::Log, key: &str, ends: Option<i64>, now: i64) -> bool {
+    // Read, tested and said under this device's log's lock: the window and `sioul remind`
+    // never both take one the log lets come once more (the format review's M2). The lock
+    // refused: not now, it comes again at the next minute.
+    let marked: Result<bool, crate::filelock::LockRefused> = crate::filelock::with_lock(&log.own_file(), || {
+        let said = log.read();
+        let now_ms = now.saturating_mul(1000);
+        let first = match said.of(key) {
+            Some(_) if said.quiet(key, now_ms) => return Ok(false),
+            Some(_) => {
+                claim(dir, key);
+                true
+            }
+            None => claim(dir, key),
+        };
+        if first && let Err(e) = log.say(&[key.to_string()], crate::remindlog::Word::Told, None, crate::remindlog::By::Device, ends.map(|e| e.saturating_mul(1000)), now_ms) {
+            eprintln!("sioul: a reminder told: {e}");
+        }
+        Ok(first)
+    });
+    marked.unwrap_or(false)
+}
+
+/// What is due now: those ready, not quiet (`quiet`). A teller marks each
+/// told (`mark_told`) only once it is posted, or once it is no longer worth
 /// telling, so that one not posted (nobody at the desk, a do-not-disturb)
 /// comes again (docs/notifications.md). The waits ended before this Sioul
 /// first ran here never among them (`settle_waits`).
-pub fn due(reminders: Vec<Reminder>, dir: &Path, now: i64, holds: &Holds) -> Vec<Reminder> {
+pub fn due(reminders: Vec<Reminder>, dir: &Path, said: &crate::remindlog::Said, now: i64, holds: &Holds) -> Vec<Reminder> {
     settle_waits(&reminders, dir, now);
-    reminders.into_iter().filter(|r| r.ready_in(now, holds) && !told(dir, &r.key)).collect()
+    // Shown only (lines, never a notification), or told by its own module: never due here.
+    reminders.into_iter().filter(|r| r.how != How::Show && !r.kind.by_module() && r.ready_in(now, holds) && !quiet(dir, said, &r.key, now)).collect()
 }
 
 /// What to tell now, each marked told at once: those ready, not told yet.
-pub fn to_tell(reminders: Vec<Reminder>, dir: &Path, now: i64, holds: &Holds) -> Vec<Reminder> {
-    due(reminders, dir, now, holds).into_iter().filter(|r| claim(dir, &r.key)).collect()
+pub fn to_tell(reminders: Vec<Reminder>, dir: &Path, log: &crate::remindlog::Log, now: i64, holds: &Holds) -> Vec<Reminder> {
+    due(reminders, dir, &log.read(), now, holds).into_iter().filter(|r| mark_told(dir, log, &r.key, Some(r.until), now)).collect()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A device's log of words beside the marks of a test's folder.
+    fn test_log(dir: &Path) -> crate::remindlog::Log {
+        crate::remindlog::Log::new(&dir.join("notices"), "desk")
+    }
 
     /// The watcher stands down while a window holds its lock, and takes over
     /// once it is let go (perf, 16 December 2026: the watcher gathered every
@@ -1343,16 +1830,16 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("sioul-waits-settled-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let now = at("2026-10-26T15:00").timestamp().as_second();
-        let wait = |key: &str, at: i64| Reminder { key: key.into(), kind: Kind::Wait, at, until: at + 7 * 86_400, title: "Follow-up".into(), body: String::new(), target: crate::links::task_uri("follow"), work: false, starts: None, names: None, event: None };
+        let wait = |key: &str, at: i64| Reminder { key: key.into(), kind: Kind::Wait, at, until: at + 7 * 86_400, title: "Follow-up".into(), body: String::new(), target: crate::links::task_uri("follow"), work: false, starts: None, names: None, event: None, ..Default::default() };
         let all = vec![wait("wait:old:1", now - 3 * 86_400), wait("wait:new:1", now + 3600)];
-        assert!(to_tell(all.clone(), &dir, now, &Holds::usual(Wait::Nothing)).is_empty(), "the old one marked, not told");
+        assert!(to_tell(all.clone(), &dir, &test_log(&dir), now, &Holds::usual(Wait::Nothing)).is_empty(), "the old one marked, not told");
         assert!(dir.join(WAITS_SETTLED).exists(), "once");
-        let told = to_tell(all.clone(), &dir, now + 7200, &Holds::usual(Wait::Nothing));
+        let told = to_tell(all.clone(), &dir, &test_log(&dir), now + 7200, &Holds::usual(Wait::Nothing));
         assert_eq!(told.iter().map(|r| r.key.as_str()).collect::<Vec<_>>(), ["wait:new:1"], "the one ending after: told");
-        assert!(to_tell(all, &dir, now + 7260, &Holds::usual(Wait::Nothing)).is_empty(), "never twice");
+        assert!(to_tell(all, &dir, &test_log(&dir), now + 7260, &Holds::usual(Wait::Nothing)).is_empty(), "never twice");
         // The mark kept: a wait whose time came since is told, never settled again.
         let later = vec![wait("wait:later:1", now + 7300)];
-        assert_eq!(to_tell(later, &dir, now + 7400, &Holds::usual(Wait::Nothing)).len(), 1);
+        assert_eq!(to_tell(later, &dir, &test_log(&dir), now + 7400, &Holds::usual(Wait::Nothing)).len(), 1);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -1518,11 +2005,11 @@ mod tests {
         let tuesday = at("2026-10-06T09:05").timestamp().as_second();
         // Asleep: nothing told, nothing marked; told at waking.
         let asleep = Wait::Sleep { from: tuesday - 8 * 3600, until: tuesday + 3600 };
-        assert!(to_tell(all.clone(), &dir, tuesday, &Holds::usual(asleep)).is_empty());
-        let mut told = to_tell(all.clone(), &dir, tuesday, &Holds::usual(Wait::Nothing));
+        assert!(to_tell(all.clone(), &dir, &test_log(&dir), tuesday, &Holds::usual(asleep)).is_empty());
+        let mut told = to_tell(all.clone(), &dir, &test_log(&dir), tuesday, &Holds::usual(Wait::Nothing));
         told.retain(|r| r.kind == Kind::Asked);
         assert_eq!(told.len(), 1);
-        assert!(to_tell(all.clone(), &dir, tuesday + 60, &Holds::usual(Wait::Nothing)).iter().all(|r| r.kind != Kind::Asked), "never twice");
+        assert!(to_tell(all.clone(), &dir, &test_log(&dir), tuesday + 60, &Holds::usual(Wait::Nothing)).iter().all(|r| r.kind != Kind::Asked), "never twice");
         let wait = find("wait:").clone();
         assert!(!wait.ready(tuesday, Wait::Work) && wait.ready(tuesday, Wait::Nothing));
         let night = Wait::Sleep { from: find("payment:").at - 3600, until: find("payment:").at + 3600 };
@@ -1921,15 +2408,77 @@ mod tests {
     /// Two warnings of the money watch, both about the budgets, are two
     /// notices: neither takes the other's place; a due reminder is not
     /// marked told until a teller claims it.
+    /// The model's step 1 and 2 (docs/reminders.md): each reminder carries
+    /// its id (its key, unchanged), who asked for it, how it comes and where
+    /// it is held; its notice names it. What is said of it on one device
+    /// holds on another: an older mark of this device counts as told until
+    /// a word is said; done elsewhere, it is never marked here; put off, it
+    /// comes once more at its moment; said again, it comes.
+    #[test]
+    fn what_is_said_of_a_reminder_on_one_device_holds_on_every_device() {
+        let dir = std::env::temp_dir().join(format!("sioul-reminders-said-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let (desk, phone) = (test_log(&dir), crate::remindlog::Log::new(&dir.join("notices"), "phone"));
+        let now = at("2026-12-17T10:00").timestamp().as_second();
+        let asked = Reminder { key: "asked:t1:2026-12-18".into(), kind: Kind::Asked, at: now - 60, until: now + 86_400, target: crate::links::task_uri("t1"), ..Default::default() };
+        let alarm = Reminder { key: "alarm:e1:1:0".into(), kind: Kind::Alarm, source: Source::Program, how: How::Stay, ..asked.clone() };
+        assert_eq!((asked.id(), asked.source, asked.how, asked.held_in(), asked.preset()), ("asked:t1:2026-12-18", Source::Preset, How::Tell, HeldIn::Preset, Some("date-asked")));
+        assert_eq!((alarm.held_in(), alarm.preset()), (HeldIn::Program, None));
+        assert_eq!(asked.notice("Open").reminders, ["asked:t1:2026-12-18"], "its notice names it");
+        let holds = Holds::usual(Wait::Nothing);
+        let empty = crate::remindlog::Said::default();
+        assert_eq!(asked.status(&empty, false, now), Standing::Due);
+        assert_eq!(asked.status(&empty, false, now + 86_400), Standing::Over, "over beats every word");
+        // An older mark of this device reads as told by it, while nothing is said in the log.
+        assert!(claim(&dir, &asked.key));
+        assert!(due(vec![asked.clone()], &dir, &desk.read(), now, &holds).is_empty());
+        assert_eq!(asked.status(&empty, true, now), Standing::Told);
+        // Put off on the phone: quiet until its moment, then due once more, and told once.
+        phone.say(std::slice::from_ref(&asked.key), crate::remindlog::Word::Later, Some((now + 600) * 1000), crate::remindlog::By::Person, None, now * 1000).unwrap();
+        assert_eq!(asked.status(&desk.read(), true, now), Standing::Later);
+        assert!(due(vec![asked.clone()], &dir, &desk.read(), now + 300, &holds).is_empty(), "not yet");
+        assert_eq!(due(vec![asked.clone()], &dir, &desk.read(), now + 660, &holds).len(), 1, "its moment came");
+        assert!(mark_told(&dir, &desk, &asked.key, Some(asked.until), now + 660), "told once more");
+        assert!(due(vec![asked.clone()], &dir, &desk.read(), now + 720, &holds).is_empty(), "never twice");
+        // Done on the phone: never marked told here, whatever this device's clock.
+        phone.say(std::slice::from_ref(&alarm.key), crate::remindlog::Word::Done, None, crate::remindlog::By::Person, None, (now + 3600) * 1000).unwrap();
+        assert!(!mark_told(&dir, &desk, &alarm.key, Some(alarm.until), now), "done elsewhere");
+        assert_eq!(alarm.status(&desk.read(), false, now), Standing::Done);
+        // Said again: the older mark no longer counts, it comes.
+        desk.say(std::slice::from_ref(&asked.key), crate::remindlog::Word::Again, None, crate::remindlog::By::Agent, None, (now + 800) * 1000).unwrap();
+        assert_eq!(due(vec![asked.clone()], &dir, &phone.read(), now + 900, &holds).len(), 1, "said again");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Work hours are over through the model (design §14, step 4): today's
+    /// instance at the end of the last hours, worth telling ten minutes, about
+    /// the work day, of its preset; listed with the others, never due at the
+    /// reminders' minute (its module tells it); none on a day without hours.
+    #[test]
+    fn work_hours_over_is_a_reminder_its_module_tells() {
+        let config = config();
+        let tr = Translator::new("en");
+        // Thursday 17 December 2026, 17:05.
+        let now = at("2026-12-17T17:05");
+        let r = work_over(&config, &tr, &now).expect("a work day");
+        assert_eq!((r.key.as_str(), r.at, r.until - r.at, r.target.as_str(), r.preset()), ("work-over:2026-12-17", at("2026-12-17T17:00").timestamp().as_second(), WORK_OVER_GRACE, "sioul:day/work:2026-12-17", Some("work-hours-over")));
+        assert_eq!(r.title, tr.text("review-notice-title", None));
+        assert!(r.kind.by_module());
+        let dir = std::env::temp_dir().join(format!("sioul-work-over-{}", std::process::id()));
+        assert!(due(vec![r.clone()], &dir, &crate::remindlog::Said::default(), now.timestamp().as_second(), &Holds::usual(Wait::Nothing)).is_empty(), "its module tells it");
+        assert!(work_over(&config, &tr, &at("2026-12-19T17:05")).is_none(), "Saturday: no hours");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     #[test]
     fn each_money_warning_is_a_notice_of_its_own() {
-        let warning = |key: &str| Reminder { key: key.into(), kind: Kind::Money, at: 1, until: 2, title: String::new(), body: String::new(), target: "sioul:budget/".into(), work: false, starts: None, names: None, event: None };
+        let warning = |key: &str| Reminder { key: key.into(), kind: Kind::Money, at: 1, until: 2, title: String::new(), body: String::new(), target: "sioul:budget/".into(), work: false, starts: None, names: None, event: None, ..Default::default() };
         let (a, b) = (warning("missed:Water bill:2026-11-13").notice("Open"), warning("missed:Power:2026-11-13").notice("Open"));
         assert_ne!(a.key(), b.key());
         assert!(a.about.starts_with("sioul:budget/#missed"), "{}", a.about);
         let dir = std::env::temp_dir().join(format!("sioul-reminders-due-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
-        let due_now = |dir: &Path| due(vec![Reminder { at: 0, until: i64::MAX, ..warning("short:Rent") }], dir, 10, &Holds::usual(Wait::Nothing)).len();
+        let due_now = |dir: &Path| due(vec![Reminder { at: 0, until: i64::MAX, ..warning("short:Rent") }], dir, &crate::remindlog::Said::default(), 10, &Holds::usual(Wait::Nothing)).len();
         assert_eq!(due_now(&dir), 1);
         assert_eq!(due_now(&dir), 1, "not marked: due again");
         assert!(claim(&dir, "short:Rent"));
@@ -1950,14 +2499,14 @@ mod tests {
         let store = std::sync::Arc::new(crate::sealed::Store::create(&crate::sealed::Folders::under(&base), &crate::sealed::RootKey::test(), crate::sealed::Options::default()).unwrap());
         let mounted = crate::sealed::files::mount(store.clone());
         let dir = base.join("state").join("reminded");
-        let rent = Reminder { key: "short:Rent".into(), kind: Kind::Money, at: 0, until: i64::MAX, title: String::new(), body: String::new(), target: "sioul:budget/".into(), work: false, starts: None, names: None, event: None };
+        let rent = Reminder { key: "short:Rent".into(), kind: Kind::Money, at: 0, until: i64::MAX, title: String::new(), body: String::new(), target: "sioul:budget/".into(), work: false, starts: None, names: None, event: None, ..Default::default() };
         let gas = Reminder { key: "short:Gas".into(), ..rent.clone() };
         let mark = |key: &str| crate::sealed::LogicalPath::new(&format!("state/reminded/{}", told_path(&dir, key).file_name().unwrap().to_string_lossy())).unwrap();
         let holds = Holds::usual(Wait::Nothing);
         // The window's round, five minutes in a row: told the first, nothing after.
         let mut told = 0;
         for minute in 0..5 {
-            for r in due(vec![rent.clone()], &dir, 10 + minute * 60, &holds) {
+            for r in due(vec![rent.clone()], &dir, &crate::remindlog::Said::default(), 10 + minute * 60, &holds) {
                 told += usize::from(claim(&dir, &r.key));
                 assert!(!claim(&dir, &r.key), "marked once: the second claim of a round writes nothing");
             }
@@ -1967,7 +2516,7 @@ mod tests {
         assert_eq!(versions.len(), 1, "one write of the mark: {versions:?}");
         assert_eq!(store.read(&mark("short:Rent")).unwrap().unwrap().bytes, b"short:Rent", "the mark holds its key");
         // A phone's round (`to_tell`), five minutes in a row: the same.
-        let rounds: Vec<usize> = (0..5).map(|minute| to_tell(vec![gas.clone(), rent.clone()], &dir, 10 + minute * 60, &holds).len()).collect();
+        let rounds: Vec<usize> = (0..5).map(|minute| to_tell(vec![gas.clone(), rent.clone()], &dir, &test_log(&base), 10 + minute * 60, &holds).len()).collect();
         assert_eq!(rounds, [1, 0, 0, 0, 0], "the new one told once, the one told before never");
         assert_eq!(store.versions(&mark("short:Gas")).unwrap().len(), 1, "one write of the mark");
         assert_eq!(store.versions(&mark("short:Rent")).unwrap().len(), 1, "nothing written again");
@@ -1979,7 +2528,7 @@ mod tests {
     fn each_kind(at: i64, starts: i64) -> Vec<Reminder> {
         [Kind::Before, Kind::Alarm, Kind::Event, Kind::Asked, Kind::Wait, Kind::Payment, Kind::Paper, Kind::Contract, Kind::Money]
             .into_iter()
-            .flat_map(|kind| [false, true].map(move |work| Reminder { key: format!("{kind:?}:{work}"), kind, at, until: starts + 60, title: String::new(), body: String::new(), target: String::new(), work, starts: Some(starts), names: None, event: None }))
+            .flat_map(|kind| [false, true].map(move |work| Reminder { key: format!("{kind:?}:{work}"), kind, at, until: starts + 60, title: String::new(), body: String::new(), target: String::new(), work, starts: Some(starts), names: None, event: None, ..Default::default() }))
             .collect()
     }
 
@@ -2014,7 +2563,7 @@ mod tests {
         let now = at("2026-10-07T23:30").timestamp().as_second();
         let night = Wait::Sleep { from: now - 3600, until: now + 7 * 3600 };
         let after_waking = now + 8 * 3600;
-        let train = Reminder { key: "before:train".into(), kind: Kind::Before, at: now - 60, until: after_waking, title: String::new(), body: String::new(), target: String::new(), work: false, starts: Some(after_waking), names: None, event: None };
+        let train = Reminder { key: "before:train".into(), kind: Kind::Before, at: now - 60, until: after_waking, title: String::new(), body: String::new(), target: String::new(), work: false, starts: Some(after_waking), names: None, event: None, ..Default::default() };
         let dinner = Reminder { key: "alarm:dinner".into(), kind: Kind::Alarm, starts: Some(now + 600), until: now + 600, ..train.clone() };
         let bill = Reminder { key: "payment:water".into(), kind: Kind::Payment, until: now + 86_400, starts: None, ..train.clone() };
         let mut holds = Holds::usual(night);
@@ -2060,7 +2609,7 @@ mod tests {
     fn a_task_s_reminder_comes_on_the_devices_for_its_area() {
         use crate::areas::{Area, Line, Lines};
         let now = at("2026-10-07T09:00").timestamp().as_second();
-        let asked = |uid: &str| Reminder { key: format!("asked:{uid}"), kind: Kind::Asked, at: now - 60, until: now + 86_400, title: String::new(), body: String::new(), target: format!("sioul:task/{uid}"), work: true, starts: None, names: None, event: None };
+        let asked = |uid: &str| Reminder { key: format!("asked:{uid}"), kind: Kind::Asked, at: now - 60, until: now + 86_400, title: String::new(), body: String::new(), target: format!("sioul:task/{uid}"), work: true, starts: None, names: None, event: None, ..Default::default() };
         let (passport, report) = (asked("passport"), asked("report"));
         let (desk, laptop) = (Line::for_area(Area::WORK), Line::for_area(Area::PERSONAL));
         let holds = |wait: Wait, lines: &Lines| {
@@ -2084,5 +2633,163 @@ mod tests {
         let mut reachable = holds(Wait::Nothing, &Lines::of(desk, &[laptop]));
         reachable.now.reachable = true;
         assert!(passport.ready_in(now, &reachable));
+    }
+
+    /// Step 5 of the model: once the reminders took the three dates back
+    /// (`engine::dates_back_since`), the engine runs none of them and claims
+    /// none of their moments, so the reminders tell them; before, as before.
+    #[test]
+    fn the_three_dates_come_back_from_the_engine() {
+        use crate::wiring::engine::{Claims, Moved, presets_from};
+        let config = Config::default();
+        let ran = |moved: &Moved| presets_from(&config, 0, moved).into_iter().map(|r| r.preset).collect::<Vec<String>>();
+        let mut moved = Moved::at(0);
+        for id in crate::wiring::declare::MOVED_BACK {
+            assert!(ran(&moved).iter().any(|p| p == id), "{id} is the engine's before");
+            assert!(Claims::of(Some(moved.clone()), &[id], 1_000).claims(id, 500));
+        }
+        moved.back = Some(100);
+        for id in crate::wiring::declare::MOVED_BACK {
+            assert!(!ran(&moved).iter().any(|p| p == id), "{id} given back");
+            assert!(!Claims::of(Some(moved.clone()), &[id], 1_000).claims(id, 500), "{id}: the reminders' moment");
+            assert!(!crate::wiring::call::drawn(id), "{id} is no row of the Rules page");
+        }
+        assert!(ran(&moved).iter().any(|p| p == "site-file-kept") || !crate::wiring::call::preset_on(&config, "site-file-kept"), "the others run as before");
+        // Their switch is still the preset's, which an older device's engine reads.
+        let off: Config = toml::from_str("[presets.paper-renewal-told]\non = false\n").unwrap();
+        assert!(!crate::remindpresets::find("paper-renewal").unwrap().state(&off).on);
+        assert!(crate::remindpresets::find("contract-notice").unwrap().state(&off).on);
+    }
+
+    /// An invoice issued and not paid is told on its due day, when work
+    /// starts, worth a week, about the invoice; paid, it is none.
+    #[test]
+    fn an_unpaid_invoice_is_told_on_its_due_day() {
+        let tr = Translator::new("en");
+        let issued = crate::invoice::Invoice { number: "2026-040".into(), due: "2026-12-14".into(), totals: crate::invoice::Totals { due: 50_000, ..Default::default() }, ..Default::default() };
+        let list = invoices_due(&config(), &tr, &at("2026-12-10T08:00"), std::slice::from_ref(&issued));
+        assert_eq!(list.len(), 1, "{list:?}");
+        let r = &list[0];
+        assert_eq!((r.key.as_str(), r.kind, r.target.as_str(), r.preset(), r.work), ("invoice:2026-040:2026-12-14", Kind::Invoice, "sioul:invoice/2026-040", Some("invoice-due"), true));
+        // Monday 14 December 2026: when work starts, 09:00; a week after its day.
+        assert_eq!((r.at, r.until), (at("2026-12-14T09:00").timestamp().as_second(), at("2026-12-22T00:00").timestamp().as_second()));
+        assert!(r.title.starts_with("2026-040"), "{}", r.title);
+        let paid = crate::invoice::Invoice { payments: vec![crate::invoice::Payment { id: "p".into(), date: "2026-12-12".into(), amount: 50_000, ..Default::default() }], ..issued };
+        assert!(invoices_due(&config(), &tr, &at("2026-12-10T08:00"), &[paid]).is_empty(), "paid: none");
+    }
+
+    /// What the rules' engine told of the three dates before they came back
+    /// is read as told, by its act in the record on any device: nothing is
+    /// told twice; another instance stays as it was.
+    #[test]
+    fn what_the_engine_told_before_is_told() {
+        use crate::wiring::acts::{Act, Acts};
+        let paper = Reminder { key: "paper:passport-1:2027-03-01".into(), kind: Kind::Paper, ..Default::default() };
+        let contract = Reminder { key: "contract:phone:2027-01-15".into(), kind: Kind::Contract, ..Default::default() };
+        let invoice = Reminder { key: "invoice:2026-040:2026-12-14".into(), kind: Kind::Invoice, ..Default::default() };
+        assert_eq!(engine_object(&paper), Some(("preset:paper-renewal-told", "sioul:paper/passport-1#renewal-nears-2027-03-01".to_string())));
+        assert_eq!(engine_object(&contract).map(|(_, o)| o), Some(crate::wiring::objects::moment_object(&crate::links::contract_uri("phone"), "notice-nears", "2027-01-15")));
+        assert_eq!(engine_object(&invoice).map(|(_, o)| o), Some(crate::wiring::objects::moment_object(&crate::links::invoice_uri("2026-040"), "is-due", "2026-12-14")));
+        let told = |r: &Reminder| {
+            let (rule, object) = engine_object(r).unwrap();
+            Act { at: 1, rule: rule.into(), object, act: "tell".into(), ..Default::default() }
+        };
+        let acts = Acts::of(vec![told(&paper), told(&invoice)]);
+        let mut list = vec![paper, contract, invoice, Reminder { key: "asked:t:2026-12-14".into(), kind: Kind::Asked, ..Default::default() }];
+        engine_told(&mut list, &acts);
+        assert_eq!(list.iter().map(|r| r.kept).collect::<Vec<_>>(), [Some(Standing::Told), None, Some(Standing::Told), None]);
+    }
+
+    /// Your own reminders on an event (`ownremind`): each further one at its
+    /// moment, until the event starts, told or rung as you said, yours; the
+    /// usual one rings with `HOW=RING`; none past the start, none on another
+    /// person's event.
+    #[test]
+    fn your_own_reminders_on_an_event_come_as_you_said() {
+        use crate::ownremind::{Own, When};
+        let tr = Translator::new("en");
+        let now = at("2026-10-12T08:00");
+        let ev = Occurrence {
+            remind_rings: true,
+            also: vec![Own { when: When::Before { minutes: 60 }, how: How::Tell }, Own { when: When::DaysBefore { days: 1, at: 19 * 60 }, how: How::Ring }, Own { when: When::Before { minutes: 0 }, how: How::Tell }],
+            ..event("dentist", "2026-10-14T09:00", vec![])
+        };
+        let all = all(&config(), &tr, &now, std::slice::from_ref(&ev), &[], None, &[], &[], None, |_| true);
+        let own: Vec<&Reminder> = all.iter().filter(|r| r.kind == Kind::Own).collect();
+        let key = |id: &str| format!("own:dentist:{}:{id}", ev.start);
+        assert_eq!(own.iter().map(|r| (r.key.clone(), r.at, r.how, r.source)).collect::<Vec<_>>(), vec![
+            (key("P1D@1900"), at("2026-10-13T19:00").timestamp().as_second(), How::Ring, Source::Own),
+            (key("PT1H"), at("2026-10-14T08:00").timestamp().as_second(), How::Tell, Source::Own),
+        ], "in their time's order; the one at its start itself is none");
+        assert!(own.iter().all(|r| r.until == ev.start && r.held_in() == HeldIn::Object && r.preset().is_none()));
+        let before = all.iter().find(|r| r.kind == Kind::Before).expect("the usual one");
+        assert_eq!((before.how, before.source), (How::Ring, Source::Own), "HOW=RING on its line");
+        let theirs = Occurrence { other_person: true, ..ev.clone() };
+        assert!(super::all(&config(), &tr, &now, &[theirs], &[], None, &[], &[], None, |_| true).iter().all(|r| r.kind != Kind::Own), "another person's: none");
+    }
+
+    /// A meeting with others keeps « Sonner » and your further reminders in
+    /// your own file (the format review's H1): set aside from its file before
+    /// it goes to its server, read back from there, and told.
+    #[test]
+    fn a_meeting_s_own_reminders_are_kept_in_your_own_file_and_told() {
+        use crate::ownremind::{Own, When};
+        let tr = Translator::new("en");
+        let now = at("2026-10-12T08:00");
+        let text = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Sioul//Sioul//EN\r\nBEGIN:VEVENT\r\nUID:dentist\r\nDTSTAMP:20261001T080000Z\r\nDTSTART:20261014T070000Z\r\nDTEND:20261014T080000Z\r\nSUMMARY:Dentist\r\nORGANIZER:mailto:me@example.org\r\nATTENDEE:mailto:desk@example.org\r\nX-SIOUL-REMIND;HOW=RING:30\r\nX-SIOUL-ALSO-REMIND;HOW=TELL;AT=1900:P1D\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
+        let (guests, aside) = crate::organizer::set_aside(text);
+        assert!(!guests.contains("X-SIOUL-ALSO-REMIND") && !guests.contains("HOW=RING"), "nothing of yours goes to the server: {guests}");
+        let own = aside.own.expect("set aside into your own file");
+        assert_eq!((own.remind.as_str(), own.remind_rings, own.also.clone()), ("30", true, vec!["X-SIOUL-ALSO-REMIND;HOW=TELL;AT=1900:P1D".to_string()]));
+        let stored: crate::own_time::OwnTime = toml::from_str(&toml::to_string(&crate::own_time::OwnTime { events: [("dentist".to_string(), own)].into() }).unwrap()).unwrap();
+        let mut meeting = vec![Occurrence { with_others: true, ..event("dentist", "2026-10-14T09:00", vec![]) }];
+        crate::own_time::apply(&mut meeting, &stored);
+        assert_eq!((meeting[0].remind_rings, meeting[0].also.clone()), (true, vec![Own { when: When::DaysBefore { days: 1, at: 19 * 60 }, how: How::Tell }]));
+        let all = all(&config(), &tr, &now, &meeting, &[], None, &[], &[], None, |_| true);
+        assert!(all.iter().any(|r| r.kind == Kind::Own && r.at == at("2026-10-13T19:00").timestamp().as_second()), "the day before at 19:00 comes");
+        assert!(all.iter().any(|r| r.kind == Kind::Before && r.how == How::Ring), "the usual one rings");
+    }
+
+    /// Once a later's moment came, the window and the watcher of one device
+    /// both asking at once tell it once (the format review's M2).
+    #[test]
+    fn a_reminder_let_come_again_is_told_once_by_one_teller() {
+        let dir = std::env::temp_dir().join(format!("sioul-reminders-one-teller-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let now = at("2026-12-17T10:00").timestamp().as_second();
+        let log = test_log(&dir);
+        for round in 0..20 {
+            let key = format!("asked:t{round}:2026-12-18");
+            log.say(std::slice::from_ref(&key), crate::remindlog::Word::Later, Some((now - 60) * 1000), crate::remindlog::By::Person, None, (now - 600) * 1000).unwrap();
+            let told: usize = std::thread::scope(|scope| {
+                let tellers: Vec<_> = (0..2).map(|_| scope.spawn(|| mark_told(&dir, &test_log(&dir), &key, Some(now + 3600), now))).collect();
+                tellers.into_iter().map(|t| usize::from(t.join().unwrap())).sum()
+            });
+            assert!(told <= 1, "round {round}: told {told} times");
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A task's own reminders count from its date asked, and its other
+    /// programs' alarms (`VALARM`, from its date asked with `RELATED=END`,
+    /// or absolute) are told as an event's: they stay; one Sioul wrote for
+    /// other programs (`X-SIOUL-ALARM`) is never told; a task done tells nothing.
+    #[test]
+    fn a_task_s_own_reminders_and_its_alarms_are_told() {
+        let tr = Translator::new("en");
+        let now = at("2026-10-12T08:00");
+        let zone = now.time_zone().clone();
+        let text = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Other//EN\r\nBEGIN:VTODO\r\nUID:form\r\nDTSTAMP:20261001T080000Z\r\nCREATED:20261001T080000Z\r\nSUMMARY:Send the form\r\nDUE;TZID=Europe/Paris:20261014T170000\r\nX-SIOUL-ALSO-REMIND;HOW=RING;AT=1900:P1D\r\nX-SIOUL-ALSO-REMIND:PT2H\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:Form\r\nTRIGGER;RELATED=END:-PT30M\r\nEND:VALARM\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nTRIGGER;VALUE=DATE-TIME:20261013T070000Z\r\nEND:VALARM\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nX-SIOUL-ALARM:block\r\nTRIGGER:-PT5M\r\nEND:VALARM\r\nEND:VTODO\r\nEND:VCALENDAR\r\n";
+        let task = crate::tasks::task_of_text(text, &zone).unwrap();
+        let second = |t: &str| at(t).timestamp().as_second();
+        assert_eq!(task.alarms, vec![second("2026-10-13T09:00"), second("2026-10-14T16:30")], "absolute in UTC, and from its date asked; Sioul's own for other programs left out");
+        let all = all(&config(), &tr, &now, &[], std::slice::from_ref(&task), None, &[], &[], None, |_| true);
+        let own: Vec<(String, i64, How)> = all.iter().filter(|r| r.kind == Kind::Own).map(|r| (r.key.clone(), r.at, r.how)).collect();
+        assert_eq!(own, vec![(format!("own:form:{}:P1D@1900", task.due), second("2026-10-13T19:00"), How::Ring), (format!("own:form:{}:PT2H", task.due), second("2026-10-14T15:00"), How::Tell)]);
+        let alarms: Vec<(i64, How, Source)> = all.iter().filter(|r| r.kind == Kind::Alarm).map(|r| (r.at, r.how, r.source)).collect();
+        assert_eq!(alarms, vec![(second("2026-10-13T09:00"), How::Stay, Source::Program), (second("2026-10-14T16:30"), How::Stay, Source::Program)]);
+        assert!(all.iter().filter(|r| matches!(r.kind, Kind::Own | Kind::Alarm)).all(|r| r.target == "sioul:task/form"));
+        let done = crate::tasks::Task { status: crate::tasks::Status::Completed, ..task };
+        assert!(super::all(&config(), &tr, &now, &[], &[done], None, &[], &[], None, |_| true).iter().all(|r| !matches!(r.kind, Kind::Own | Kind::Alarm)), "a task done: nothing");
     }
 }

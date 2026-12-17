@@ -1673,8 +1673,8 @@ msgstr "**Paramètres ▸ Ce qui vous joint** : la règle habituelle (**Partir
 
 #. item
 #: docs/guide/notifications.md:500
-msgid "**Settings ▸ Reminders**: **Dates asked: working days before**, **With Sioul's window closed** ([Settings](settings.md#reminders)); **Before an event** in the Agenda's ⚙, **A wait over** in the Tasks' ⚙, **Payments planned: working days before** in the Budgets page's ⚙."
-msgstr "**Paramètres ▸ Rappels** : **Dates demandées : jours travaillés avant**, **Fenêtre de Sioul fermée** ([Les paramètres](settings.md#reminders)) ; **Avant un événement** dans le ⚙ de l’Agenda, **Une attente finie** dans celui des Tâches, **Paiements prévus : jours travaillés avant** dans celui de la page Budgets."
+msgid "**Settings ▸ Reminders**: **Before an event**, **Dates asked: working days before**, **A wait over**, **Payments planned: working days before**, **With Sioul's window closed** ([Settings](settings.md#reminders)); the Agenda's, the Tasks' and the Budgets page's ⚙ keep a door to theirs. What is said of a reminder on one device, told or marked done by an AI agent, holds on your other devices."
+msgstr "**Paramètres ▸ Rappels** : **Avant un événement**, **Dates demandées : jours travaillés avant**, **Une attente finie**, **Paiements prévus : jours travaillés avant**, **Fenêtre de Sioul fermée** ([Paramètres](settings.md#reminders)) ; les ⚙ de l’Agenda, des Tâches et de la page Budgets gardent une porte vers le leur. Ce qui est dit d’un rappel sur un appareil, dit ou marqué fait par un agent d’IA, vaut sur vos autres appareils."
 
 #. item
 #: docs/guide/notifications.md:501
@@ -1780,6 +1780,9 @@ msgstr "Au-delà du seuil majoré de la franchise en base de TVA, la TVA s’app
 #: docs/guide/notifications.md:525
 msgid "More in [what the research says](../dev/research.md), findings 1, 2, 21, 75, 79 and 81, and in [the attention model](../dev/attention.md). How other mail apps notify is in [the Porch's tables](porch.md#compared-with-other-apps)."
 msgstr "Plus de détails dans [ce que dit la recherche (en anglais)](../dev/research.md), constats 1, 2, 21, 75, 79 et 81, et dans [le modèle de l’attention (en anglais)](../dev/attention.md). Ce que font les autres applications de courriel est dans [les tableaux du Porche](porch.md#compared-with-other-apps)."
+
+#~ msgid "**Settings ▸ Reminders**: **Dates asked: working days before**, **With Sioul's window closed** ([Settings](settings.md#reminders)); **Before an event** in the Agenda's ⚙, **A wait over** in the Tasks' ⚙, **Payments planned: working days before** in the Budgets page's ⚙."
+#~ msgstr "**Paramètres ▸ Rappels** : **Dates demandées : jours travaillés avant**, **Fenêtre de Sioul fermée** ([Les paramètres](settings.md#reminders)) ; **Avant un événement** dans le ⚙ de l’Agenda, **Une attente finie** dans celui des Tâches, **Paiements prévus : jours travaillés avant** dans celui de la page Budgets."
 
 #~ msgid "The button and its card"
 #~ msgstr "Le bouton et sa carte"

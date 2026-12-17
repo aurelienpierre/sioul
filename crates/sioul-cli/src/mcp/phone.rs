@@ -677,7 +677,7 @@ fn mark_asked(value: &Value, readable: bool) -> Result<Mark, String> {
 /// message, the same in the older Seen log beside (`seen`: its folder and
 /// their own ids), for a Sioul that knows only Seen. Each file as it was
 /// before and after, for Undo.
-fn say_word(ids: &[String], mark: Mark, seen: Option<(&std::path::Path, &[String])>) -> Result<Vec<FileChange>, String> {
+pub(super) fn say_word(ids: &[String], mark: Mark, seen: Option<(&std::path::Path, &[String])>) -> Result<Vec<FileChange>, String> {
     let here = here();
     let folder = notices::folder();
     let log = notices::own_file(&folder, &here);

@@ -43,6 +43,7 @@ Item {
         function textWith(key, name, value) { return key + ":" + value }
         function textArgs(key, args) { return key }
         function calendars() { return JSON.stringify([{ id: "local/personal", name: "Personal · on this device only", color: null }, { id: "murena/personal", name: "Personal · example.org", color: null }]) }
+        function ownReminderChoices(current, leave) { return JSON.stringify({ chips: JSON.parse(current).map(o => ({ label: o.when + ":" + o.how, own: o })), offers: [{ label: "own-offer", own: { when: "before", minutes: 15, how: "tell" } }] }) }
         function reminderChoices(current) { return "[]" }
         function pauseSources() {
             return JSON.stringify({ sources: [{ id: "vacations", name: "my vacations" }, { id: "public", name: "public holidays" }, { id: "school/zone-a", name: "Zone A" }] })

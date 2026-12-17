@@ -69,49 +69,133 @@ pub(super) fn patched<T: serde::Serialize + serde::de::DeserializeOwned>(kind: &
 
 // ---------------------------------------------------------------- reminders
 
+/// What was said of a reminder that a record shows: where it stands now
+/// (`reminders::Standing`), a later's moment, whether it was told.
+pub(super) struct Standing {
+    pub status: sioul_core::reminders::Standing,
+    pub later: Option<i64>,
+}
+
+impl Standing {
+    /// Where `reminder` stands at `now` (Unix seconds), by the words every
+    /// device said (`said`) and this device's older mark in `dir`.
+    pub(super) fn of(reminder: &sioul_core::reminders::Reminder, said: &sioul_core::remindlog::Said, dir: &Path, now: i64) -> Standing {
+        let words = said.of(&reminder.key);
+        let told_here = words.is_none() && sioul_core::reminders::told(dir, &reminder.key);
+        let status = reminder.status(said, told_here, now);
+        let later = words.filter(|w| w.word == sioul_core::remindlog::Word::Later).and_then(|w| w.until).map(|ms| ms.div_euclid(1000));
+        Standing { status, later }
+    }
+}
+
 /// A reminder's record, as `reminders` gives it in `fields`: every field of
-/// the reminder computed (`reminders::Reminder`), what it is about by its
-/// address, and whether it was told.
-pub(super) fn reminder_record(reminder: &sioul_core::reminders::Reminder, about: &str, told: bool) -> Map<String, Value> {
+/// the reminder computed (`reminders::Reminder`: who asked for it, how it
+/// comes), what it is about by its address, where its definition is held,
+/// the automatic reminder it is an instance of, where it stands now, a
+/// later's moment, and whether it was told.
+pub(super) fn reminder_record(reminder: &sioul_core::reminders::Reminder, about: &str, standing: &Standing) -> Map<String, Value> {
     let mut record = object_of(reminder);
     record.insert("about".into(), json!(about));
-    record.insert("told".into(), json!(told));
+    record.insert("told".into(), json!(standing.status == sioul_core::reminders::Standing::Told));
+    record.insert("state".into(), json!(standing.status.as_str()));
+    record.insert("later_until".into(), json!(standing.later.map(super::read::instant).map(|t| t.chars().take(16).collect::<String>()).unwrap_or_default()));
+    record.insert("held_in".into(), json!(reminder.held_in()));
+    record.insert("preset".into(), json!(reminder.preset().unwrap_or_default()));
     whole("reminder", record)
 }
 
-/// A reminder's one field an agent writes, whether it was told (`told`):
-/// true marks it told, as the window marks one once said, so that it does
-/// not come; false takes the mark off, so that it comes when its time is
-/// there. Every other field is computed from what it is about. Said in the
-/// window with Undo.
+/// What an agent says of a reminder (`update_reminder`), from the fields it
+/// changed: `told` (true: told; false: again), `state` (told, done, later,
+/// again; due and waiting read as again), `later_until` (a later's moment).
+fn word_of(changed: &Map<String, Value>, zone: &jiff::tz::TimeZone) -> Result<(sioul_core::remindlog::Word, Option<i64>), String> {
+    use sioul_core::remindlog::Word;
+    let later = match changed.get("later_until").and_then(Value::as_str).filter(|t| !t.is_empty()) {
+        Some(text) => Some(text.parse::<jiff::civil::DateTime>().ok().and_then(|d| d.to_zoned(zone.clone()).ok()).map(|z| z.timestamp().as_millisecond()).ok_or("“later_until” is a local moment, as 2026-10-05T09:00.")?),
+        None => None,
+    };
+    let word = match (changed.get("state").and_then(Value::as_str), changed.get("told").and_then(Value::as_bool)) {
+        (Some("told"), _) => Word::Told,
+        (Some("done"), _) => Word::Done,
+        (Some("later"), _) => Word::Later,
+        (Some("again" | "due" | "waiting"), _) => Word::Again,
+        (Some("over"), _) => return Err("“over” comes from what it is about (its date passed, its thing settled): change that thing instead.".into()),
+        (Some(other), _) => return Err(format!("“state” is told, done, later or again, not “{}”.", one_line(other))),
+        (None, Some(true)) => Word::Told,
+        (None, Some(false)) => Word::Again,
+        (None, None) if later.is_some() => Word::Later,
+        (None, None) => return Err("Nothing to say of it: give “state”, “told” or “later_until”.".into()),
+    };
+    if word == Word::Later && later.is_none() {
+        return Err("“later” needs “later_until”: when it comes again, as 2026-10-05T09:00.".into());
+    }
+    Ok((word, later.filter(|_| word == Word::Later)))
+}
+
+/// What an agent says of a reminder, for every device (`remindlog`): told
+/// (`told: true`, `state: "told"`: it does not come), done (it needs no
+/// more attention), later (`later_until`: it comes again then), again
+/// (`told: false`: the words taken back, it comes when its time is there).
+/// Every other field is computed from what it is about. Said in the window
+/// with Undo.
 pub fn update_reminder(s: &Session, args: &Args) -> Result<Answer, String> {
+    use sioul_core::remindlog::{By, Word};
     use sioul_core::reminders;
     let key = args.needed("reminder")?;
-    let given = super::fields::given(args)?.ok_or_else(|| "update_reminder needs “fields”: {\"told\": true} or {\"told\": false}.".to_string())?;
+    let given = super::fields::given(args)?.ok_or_else(|| "update_reminder needs “fields”: {\"state\": \"done\"}, {\"told\": true}, {\"later_until\": \"2026-10-05T09:00\"}.".to_string())?;
     let now = sioul_core::zone::now();
-    let (all, _) = reminders::gather(&s.config, &s.tr, &now);
+    let stamp = now.timestamp().as_second();
+    let (all, _) = reminders::gather_listed(&s.config, &s.tr, &now);
     let shown = super::records::reminders_shown(s, &all);
     let Some((reminder, about)) = shown.into_iter().find(|(r, _)| r.key == key) else {
         return Err(format!("No reminder “{}” an agent may see now: reminders gives their keys. Nothing was changed.", one_line(&key)));
     };
     let dir = reminders::told_dir();
-    let record = reminder_record(reminder, &about, reminders::told(&dir, &reminder.key));
+    let log = crate::remind::log();
+    let record = reminder_record(reminder, &about, &Standing::of(reminder, &log.read(), &dir, stamp));
     let changed = super::fields::changed("reminder", &record, &given)?;
-    let Some(told) = changed.get("told") else {
+    if changed.is_empty() {
         return Ok(Answer { text: "Nothing changed: it was already so.".into(), data: json!({ "reminder": key, "changed": false }) });
-    };
-    let told = told.as_bool().ok_or_else(|| "“told” is true or false.".to_string())?;
-    let path = reminders::told_path(&dir, &reminder.key);
-    let before = crate::files::read_to_string(&path).ok();
-    if told {
-        reminders::claim(&dir, &reminder.key);
-    } else {
-        crate::files::remove_file(&path).map_err(|e| format!("{}: {e}", path.display()))?;
     }
-    let change = FileChange::of(&path, before);
-    let line = s.say(if told { "agent-reminder-told" } else { "agent-reminder-again" }, &[("title", one_line(&reminder.title))]);
-    super::items::say_in_window(line.clone(), vec![change]);
-    Ok(Answer { text: format!("{line} Sioul's window says so, with Undo."), data: json!({ "reminder": key, "changed": true, "told": told }) })
+    let (word, later) = word_of(&changed, now.time_zone())?;
+    // Kept in place by its own module (design §14, step 4): a threshold is the books' to tell and the
+    // tax scheme's to settle; a Porch's row takes the Porch's own word, done, on every device.
+    if reminder.kind == reminders::Kind::Threshold {
+        return Err("A threshold of the books is told by the books and settled when the tax scheme changes: nothing to write here. Nothing was changed.".into());
+    }
+    if reminder.kind.on_porch() {
+        if word != Word::Done {
+            return Err("A row of the Porch takes one word here, “state”: “done”, as its Done button says it on every device. Nothing was changed.".into());
+        }
+        let changes = super::phone::say_word(std::slice::from_ref(&reminder.key), sioul_core::notices::Mark::Done, None)?;
+        let line = s.say("agent-reminder-done", &[("title", one_line(&reminder.title))]);
+        super::items::say_in_window(line.clone(), changes);
+        return Ok(Answer { text: format!("{line} Sioul's window says so, with Undo."), data: json!({ "reminder": key, "changed": true, "told": false, "state": "done" }) });
+    }
+    let (mark, file) = (reminders::told_path(&dir, &reminder.key), log.own_file());
+    let (mark_before, file_before) = (crate::files::read_to_string(&mark).ok(), crate::files::read_to_string(&file).ok());
+    log.say(&[reminder.key.clone()], word, later, By::Agent, Some(reminder.until.saturating_mul(1000)), now.timestamp().as_millisecond())?;
+    // This device's older mark follows, for a Sioul of this device without the log.
+    match word {
+        Word::Told | Word::Done => {
+            reminders::claim(&dir, &reminder.key);
+        }
+        Word::Later | Word::Again => {
+            if reminders::told(&dir, &reminder.key) {
+                crate::files::remove_file(&mark).map_err(|e| format!("{}: {e}", mark.display()))?;
+            }
+        }
+    }
+    let changes: Vec<FileChange> = [FileChange::of(&file, file_before), FileChange::of(&mark, mark_before)].into_iter().filter(|c| c.before != c.after).collect();
+    let said = match word {
+        Word::Told => "agent-reminder-told",
+        Word::Done => "agent-reminder-done",
+        Word::Later => "agent-reminder-later",
+        Word::Again => "agent-reminder-again",
+    };
+    let line = s.say(said, &[("title", one_line(&reminder.title))]);
+    super::items::say_in_window(line.clone(), changes);
+    let after = Standing::of(reminder, &log.read(), &dir, stamp);
+    Ok(Answer { text: format!("{line} Sioul's window says so, with Undo."), data: json!({ "reminder": key, "changed": true, "told": after.status == reminders::Standing::Told, "state": after.status.as_str() }) })
 }
 
 // ---------------------------------------------------------------- ties

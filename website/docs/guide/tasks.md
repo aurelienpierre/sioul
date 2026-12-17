@@ -357,7 +357,7 @@ A task tagged `joy` is offered under **If you want**, never proposed as the next
 - **Adaptive or steady**, in the Tasks ⚙, **How the plan follows changes**. *Adaptive*, unless you change it, is the plan above, made again at each change. *Steady* keeps today's order as it was first planned, on every device: a new task, a date that moves or a step running long change the days after, not today's order. Only a step that must start today for its date to hold comes before it; a step done, put off with **Not now**, or waiting leaves its place. Now then says "Today's order stays as it was first planned.", with **Plan again**, which plans today anew from now. Tomorrow starts afresh.
 - **When a date will not hold**, the task says so once: "At this pace, the plan ends after 30 October. Doing it sooner, making it smaller or handing it over would keep the date." Near a date asked, Now says how much fits: "Until Wednesday 7 October: about 30 min of steps, 3 h of room."
 
-A reminder comes, once, two working days before a date asked (**Dates asked: working days before**, in Settings ▸ Reminders), and when a wait is over (**A wait over**, in the Tasks ⚙). A computer tells these two while Sioul is open or, if you ask, with its window closed, and a tablet tells them too; a phone does not, and its card on the home screen lists them instead ([Settings](settings.md#reminders)).
+A reminder comes, once, two working days before a date asked (**Dates asked: working days before**, in Settings ▸ Reminders), and when a wait is over (**A wait over**, in Settings ▸ Reminders too, with a door in the Tasks ⚙). A computer tells these two while Sioul is open or, if you ask, with its window closed, and a tablet tells them too; a phone does not, and its card on the home screen lists them instead ([Settings](settings.md#reminders)).
 
 ### What a day holds {#what-a-day-holds}
 
@@ -415,7 +415,7 @@ The ⚙ at the top of the page:
 - **What a new task is for**: *As the hours say, within its list* (unless you change it) or *As its list says* ([A new task](#a-new-task)).
 - **Time blocks go into**: the calendar of the tasks you pin to a time; unless you choose one, the calendar new events go into ("Planned tasks" beside each task's list if you have one from before; for a list kept on this device only, a calendar of this device alone), else the time stays on the task itself. Sioul never makes one by itself.
 - **An alarm in each block**: off unless you turn it on; five minutes before it, in the blocks made or moved from then on.
-- **A wait over**: when a wait after a step done is over (an answer due), a quiet reminder, once, when work is there. On unless you turn it off.
+- **A wait over ↗**: opens its row in [Settings ▸ Reminders](settings.md#reminders).
 - **What a day holds** ([above](#what-a-day-holds)):
     - **Start from**: *As now*, *Lighter* or *Much lighter*;
     - **Days learned from**: 28 unless you change it, from 14 to 90;
@@ -443,7 +443,13 @@ In a task's form, **Its appointment…** finds an event by a few words of its ti
 - When that time has passed and the task is not done, the task stays open and reads "Was before: …". Nothing marks it, nothing counts it, and it never moves by itself. One button, **Next one: Thu 12 Nov**, moves it. A time cancelled, or gone since the series was timed otherwise, is said the same way: the task keeps its date, **Next one** is offered, and nothing is deleted.
 - Tied to an event of one time, a task also takes that event's start as its date, its hour with it. A task tied before this keeps the date it has.
 - A list on Google Tasks keeps no tie, so its form offers none.
-- There is no "each time": a task tied to one time of a series stays with that time until you move it.
+- A task tied to one time of a series stays with that time until you move it.
+- **From when, by when.** A tied task can say from when it can be done and by when, each from the event: "from 19:00 the day before, by its start", or "from its end, by 10:00 that day". Its start and its date asked are written from it, and move with the event. An AI agent you connect reads and writes it as `appointment_from` and `appointment_by`.
+- **Each time.** For something to do before (or after) every time of a repeating event, such as the bins before each collection, make a rule on the Rules page: when an event of that agenda has a time within a week, call a template. Each time gets a task of its own, made from the template, tied to that time, with its window. With **one task per day**, the events of the same day share one task, each named in its list. Two devices make it once.
+
+#### Why it works this way {#why-each-time}
+
+A repeating task beside a repeating event would copy the event's rhythm and drift from it at the first holiday. A task of its own per time follows its own time, can get things of its own ("this time: …"), and is gone with that time, while the template keeps what is the same each time.
 
 ### Tasks given to others {#tasks-given-to-others}
 
@@ -471,6 +477,7 @@ Some things must be done before a time, however the day goes: before leaving hom
 
 Watering the plants, the bins, the laundry: a task that comes back is one task with many turns. Ticked done, it comes back at its next turn, open again.
 
+- **When you want: a template.** Piano, ironing, the laundry: a task you do now and then, never on a schedule. In the editor of its date, choose **when I want** as its unit. It rests out of your plan and your lists; in the new-task line, type the beginning of its title and Enter calls it for today (with nothing typed, the line offers the five you do most). Done, it rests again. Its card says how long it usually takes and the last time: "35 min usually, last time Saturday".
 - **How often, and from when.** In the editor of its date, **Comes back** takes a number and a unit: every day, every 14 days, every 2 weeks, every month, every year; 0, it does not come back. Beside it, **Counted** says from when: **On fixed dates** (the bins on Tuesdays, the rent on the 5th) or **Since the last time** (the sheets, the sourdough: done two days late, the next turn comes 14 days after that). The pill of the date says it in words: "Every 14 days, since the last time".
 
 - **On its day of the month.** A task asked for the 31st comes on the 28th in February, and on the 31st again in March: each turn is counted from the day the series began, never from the turn before. A task on 29 February comes on the 28th, and on the 29th again in a leap year. Change its dates or how it comes back, and the series starts again from the day you give.

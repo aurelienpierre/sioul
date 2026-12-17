@@ -37,6 +37,7 @@
 
 pragma ComponentBehavior: Bound
 
+import QtQml
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
@@ -292,6 +293,23 @@ Panel {
         }
         const made = (panel.givenTitle + " " + typed.replace(/\s+/g, " ")).trim()
         return made !== "" ? made : line
+    }
+
+    // The templates the line offers (TODO 15z): those whose title starts with what is typed,
+    // or the five used most while nothing is typed. Read from what Sioul holds, no file.
+    readonly property var lineTemplates: panel.making && typeof panel.sioul.templates === "function" ? JSON.parse(panel.sioul.templates(panel.typedLine) || "[]") : []
+
+    // A template called for today from the line: its turn opens (written off the window's
+    // thread), and its card opens in place of the new task's.
+    function callTemplate(uid) {
+        panel.sioul.setTaskTurn(uid, "call", "")
+        error.text = ""
+        panel.making = false
+        panel.byHand = ({})
+        panel.keptWords = []
+        panel.givenTitle = ""
+        title.text = ""
+        panel.made(uid)
     }
 
     // A chip's ✕: what it understood goes back into the title as words, for this task.
@@ -715,7 +733,17 @@ Panel {
     readonly property var repeatUnits: ["daily", "weekly", "monthly", "yearly"]
 
     // Comes back every `every` of the unit at `unit` (`repeatUnits`); 0, it does not come back.
+    // The unit after the four, « quand je veux », makes it a template (TODO 15z): no repeat of its
+    // own, at rest until called from the new-task line.
     function setRepeat(every, unit) {
+        if (unit === panel.repeatUnits.length) {
+            if (panel.edit && panel.edit.repeat)
+                panel.change("repeat", "")
+            panel.change("rhythm", "when-wanted")
+            return
+        }
+        if (panel.edit && panel.edit.rhythm === "when-wanted")
+            panel.change("rhythm", "fixed")
         if (every <= 0) {
             panel.change("repeat", "")
             return
@@ -726,6 +754,9 @@ Panel {
         if (!panel.edit || panel.edit.every !== every)
             panel.change("every", every)
     }
+
+    // A template (« Quand je veux », TODO 15z).
+    readonly property bool template: panel.edit !== null && panel.edit.rhythm === "when-wanted"
 
     // How it comes back, in words: « Tous les 14 jours », « Toutes les semaines, depuis la dernière fois ».
     function repeatWords(edit) {
@@ -1467,7 +1498,10 @@ Panel {
                 // stays in the line (the review of the light cards, 1). A title written in place
                 // is saved as it is left.
                 onAccepted: {
-                    if (panel.making)
+                    // What is typed starts a template's title: Enter calls it (TODO 15z).
+                    if (panel.making && panel.typedLine.trim() !== "" && panel.lineTemplates.length > 0)
+                        panel.callTemplate(panel.lineTemplates[0].uid)
+                    else if (panel.making)
                         panel.make()
                 }
                 onEditingFinished: {
@@ -1573,6 +1607,31 @@ Panel {
                             }
                         }
                     }
+                    // The templates the line offers (TODO 15z): « Modèle : Piano », called by a press,
+                        // or by Enter for the first; while nothing is typed, the five used most.
+                    Flow {
+                        objectName: "taskLineTemplates"
+                        visible: panel.making && panel.lineTemplates.length > 0
+                        Layout.fillWidth: true
+                        Layout.bottomMargin: 2
+                        spacing: 6
+
+                        Repeater {
+                            model: panel.lineTemplates
+
+                            delegate: Pill {
+                                id: templateChip
+
+                                required property var modelData
+
+                                objectName: "taskLineTemplate:" + templateChip.modelData.uid
+                                plain: true
+                                word: panel.sioul.textWith("task-line-template", "title", templateChip.modelData.title)
+                                Accessible.name: templateChip.word
+                                onClicked: panel.callTemplate(templateChip.modelData.uid)
+                            }
+                        }
+                    }
                     Flow {
                         objectName: "taskPillsFiled"
                         Layout.fillWidth: true
@@ -1669,8 +1728,8 @@ Panel {
                             objectName: "taskWhen"
                             readonly property var e: panel.edit
                             enabled: panel.canEdit
-                            word: !whenPill.e ? "" : (whenPill.e.repeat || "") !== "" ? panel.repeatWords(whenPill.e) : (whenPill.e.due || "") !== "" ? panel.sioul.textWith("task-pill-due", "date", panel.dayWords(whenPill.e.due)) : (whenPill.e.start || "") !== "" ? panel.dayWords(whenPill.e.start) : panel.sioul.text("task-pill-when-empty")
-                            faint: !whenPill.e || ((whenPill.e.repeat || "") === "" && (whenPill.e.due || "") === "" && (whenPill.e.start || "") === "")
+                            word: !whenPill.e ? "" : panel.template && (whenPill.e.start || "") === "" ? panel.sioul.text("repeat-when-wanted") : (whenPill.e.repeat || "") !== "" ? panel.repeatWords(whenPill.e) : (whenPill.e.due || "") !== "" ? panel.sioul.textWith("task-pill-due", "date", panel.dayWords(whenPill.e.due)) : (whenPill.e.start || "") !== "" ? panel.dayWords(whenPill.e.start) : panel.sioul.text("task-pill-when-empty")
+                            faint: !whenPill.e || (!panel.template && (whenPill.e.repeat || "") === "" && (whenPill.e.due || "") === "" && (whenPill.e.start || "") === "")
                             Accessible.name: panel.sioul.textWith("task-pill-when", "when", whenPill.word)
                             chosen: whenEditor.item !== null && whenEditor.item.visible
                             onClicked: whenEditor.now().ask(whenPill)
@@ -3708,6 +3767,93 @@ Panel {
                             }
                         }
                     }
+                    // Its own reminders (docs/reminders.md, "Your own reminders"), counted from its
+                    // date asked: a chip each (a press chooses « Me prévenir » or « Sonner », × takes it
+                    // off) and « + »; only once it has a date asked.
+                    Label {
+                        visible: dueField.date !== ""
+                        text: panel.sioul.text("event-remind")
+                        color: panel.theme.muted
+                        Layout.maximumWidth: 120
+                        wrapMode: Text.Wrap
+                    }
+                    Flow {
+                        id: taskReminders
+
+                        readonly property var own: panel.edit && panel.edit.also_remind ? panel.edit.also_remind : []
+                        readonly property var said: JSON.parse(panel.sioul.ownReminderChoices(JSON.stringify(taskReminders.own), false) || "{}")
+
+                        objectName: "taskReminders"
+                        visible: dueField.date !== ""
+                        Layout.fillWidth: true
+                        spacing: 6
+
+                        Repeater {
+                            model: taskReminders.said.chips || []
+
+                            delegate: TagChip {
+                                id: taskOwnChip
+
+                                required property var modelData
+                                required property int index
+
+                                objectName: "taskOwnReminder"
+                                theme: panel.theme
+                                name: modelData.label
+                                removable: panel.canEdit
+                                removeName: panel.sioul.text("ui-remove")
+                                onRemoveAsked: panel.change("also_remind", taskReminders.own.filter((_, i) => i !== taskOwnChip.index))
+
+                                TapHandler {
+                                    enabled: panel.canEdit
+                                    onTapped: taskHowMenu.popup()
+                                }
+                                Menu {
+                                    id: taskHowMenu
+
+                                    MenuItem {
+                                        text: panel.sioul.text("task-waits-end-tell")
+                                        checkable: true
+                                        checked: taskOwnChip.modelData.own.how !== "ring"
+                                        onTriggered: panel.change("also_remind", taskReminders.own.map((own, i) => i === taskOwnChip.index ? Object.assign({}, own, { how: "tell" }) : own))
+                                    }
+                                    MenuItem {
+                                        text: panel.sioul.text("task-waits-end-ring-choice")
+                                        checkable: true
+                                        checked: taskOwnChip.modelData.own.how === "ring"
+                                        onTriggered: panel.change("also_remind", taskReminders.own.map((own, i) => i === taskOwnChip.index ? Object.assign({}, own, { how: "ring" }) : own))
+                                    }
+                                }
+                            }
+                        }
+                        ToolButton {
+                            objectName: "taskAddReminder"
+                            visible: panel.canEdit && (taskReminders.said.offers || []).length > 0
+                            icon.name: "list-add"
+                            Accessible.name: panel.sioul.text("own-remind-add")
+                            ToolTip.visible: hovered
+                            ToolTip.text: panel.sioul.text("own-remind-add")
+                            onClicked: taskAddMenu.popup()
+
+                            Menu {
+                                id: taskAddMenu
+
+                                Instantiator {
+                                    model: taskReminders.said.offers || []
+
+                                    delegate: MenuItem {
+                                        required property var modelData
+
+                                        text: modelData.label
+                                        onTriggered: panel.change("also_remind", taskReminders.own.concat([modelData.own]))
+                                    }
+
+                                    onObjectAdded: (index, object) => taskAddMenu.insertItem(index, object)
+                                    onObjectRemoved: (index, object) => taskAddMenu.removeItem(object)
+                                }
+                            }
+                        }
+                    }
                     Label {
                         text: panel.sioul.text("task-field-start")
                         color: panel.theme.muted
@@ -3748,6 +3894,7 @@ Panel {
                             id: repeatEvery
 
                             objectName: "taskRepeatEvery"
+                            visible: !panel.template
                             from: 0
                             to: 999
                             editable: true
@@ -3763,12 +3910,12 @@ Panel {
 
                             objectName: "taskRepeatUnit"
                             Layout.fillWidth: true
-                            model: [panel.sioul.textCounted("task-waits-gap-days", repeatEvery.value), panel.sioul.textCounted("task-waits-gap-weeks", repeatEvery.value), panel.sioul.textCounted("task-waits-gap-months", repeatEvery.value), panel.sioul.textCounted("task-repeat-unit-years", repeatEvery.value)]
-                            currentIndex: panel.edit ? Math.max(0, panel.repeatUnits.indexOf(panel.edit.repeat || "")) : 0
+                            model: [panel.sioul.textCounted("task-waits-gap-days", repeatEvery.value), panel.sioul.textCounted("task-waits-gap-weeks", repeatEvery.value), panel.sioul.textCounted("task-waits-gap-months", repeatEvery.value), panel.sioul.textCounted("task-repeat-unit-years", repeatEvery.value), panel.sioul.text("task-repeat-unit-when-wanted")]
+                            currentIndex: panel.template ? panel.repeatUnits.length : panel.edit ? Math.max(0, panel.repeatUnits.indexOf(panel.edit.repeat || "")) : 0
                             Accessible.name: panel.sioul.text("task-field-repeat")
                             onActivated: index => {
                                 panel.setRepeat(Math.max(1, repeatEvery.value), index)
-                                repeatUnit.currentIndex = Qt.binding(() => panel.edit ? Math.max(0, panel.repeatUnits.indexOf(panel.edit.repeat || "")) : 0)
+                                repeatUnit.currentIndex = Qt.binding(() => panel.template ? panel.repeatUnits.length : panel.edit ? Math.max(0, panel.repeatUnits.indexOf(panel.edit.repeat || "")) : 0)
                             }
                         }
                     }

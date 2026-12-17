@@ -32,6 +32,8 @@ ColumnLayout {
     signal save(string key, var value, var shown)
     // Another row of the panel asked for (a calendar of busy blocks opens Your availability).
     signal goTo(string key)
+    // A door pressed: its setting opened in its place, the panel that showed the door closes.
+    signal doorPressed()
     // What the panel shows changed behind its back (lists left, the vault locked): its rows read again.
     signal changedElsewhere()
     // The vault's state as the card that holds a "vault" row reads it ("locked", "unlocked"),
@@ -53,7 +55,7 @@ ColumnLayout {
 
     Label {
         // A block under a heading of its own (the panel's Section) says no title again.
-        visible: field.setting.kind !== "note" && field.setting.kind !== "filters" && field.setting.kind !== "action" && field.setting.kind !== "leavespam" && field.setting.kind !== "invoicing" && field.setting.kind !== "needs" && field.setting.kind !== "foryou" && field.setting.kind !== "textssending" && field.setting.kind !== "addressbooks" && field.setting.kind !== "contactbatches" && field.setting.kind !== "mapsearch"
+        visible: field.setting.kind !== "note" && field.setting.kind !== "filters" && field.setting.kind !== "action" && field.setting.kind !== "leavespam" && field.setting.kind !== "invoicing" && field.setting.kind !== "needs" && field.setting.kind !== "foryou" && field.setting.kind !== "textssending" && field.setting.kind !== "addressbooks" && field.setting.kind !== "contactbatches" && field.setting.kind !== "mapsearch" && field.setting.kind !== "door"
         Layout.fillWidth: true
         text: field.setting.label
         textFormat: Text.PlainText
@@ -123,6 +125,28 @@ ColumnLayout {
                         vault.asked = field.sioul.bitwardenState()
                         field.changedElsewhere()
                     }
+                }
+            }
+        }
+    }
+
+    // A door to a setting whose one place is elsewhere (the reminders' rows,
+    // Settings ▸ Reminders, from a page's ⚙): named as it is there, a flat
+    // link; pressed, the window opens it there, as a notice's
+    // `sioul:settings/<key>` does (NoticeOpener.qml).
+    Loader {
+        active: field.setting.kind === "door"
+        visible: active
+
+        sourceComponent: Component {
+            ToolButton {
+                objectName: "door"
+                flat: true
+                text: field.theme.plain(field.setting.label) + " ↗"
+                Accessible.name: field.setting.label
+                onClicked: {
+                    field.doorPressed()
+                    field.sioul.reminderOpened("", "sioul:settings/" + String(field.setting.value), "")
                 }
             }
         }

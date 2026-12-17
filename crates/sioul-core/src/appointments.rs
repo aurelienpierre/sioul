@@ -77,6 +77,9 @@ pub fn event_of(task: &Task, time: Option<(i64, i64)>, today: Date, zone: &TimeZ
         // A task marked busy stays busy; one that is not keeps its kind's own (a time busy).
         busy: task.busy.then_some(true),
         for_you: false,
+        // Its own reminders set by hand go along (the format review's M1).
+        remind_rings: None,
+        also_remind: Some(task.also_remind.clone()).filter(|list| !list.is_empty()),
     }
 }
 
@@ -104,6 +107,8 @@ pub fn task_of(event: &EventEdit) -> TaskEdit {
         demands: event.demands,
         // Busy as an event, busy as a task: its block keeps counting in the availability you share.
         busy: event.busy.unwrap_or(!event.all_day),
+        // Its further reminders set by hand go along (the format review's M1).
+        also_remind: event.also_remind.clone().filter(|list| !list.is_empty()),
         ..TaskEdit::default()
     }
 }
@@ -449,5 +454,21 @@ mod tests {
         assert_eq!((task.title.as_str(), task.location.as_str(), task.start.as_str(), task.estimate, task.repeat.as_str()), ("Bank", "Example Street", "2026-10-23", 90, "weekly"));
         let whole = EventEdit { all_day: true, start: "2026-10-23".into(), end: "2026-10-23".into(), ..event };
         assert_eq!((task_of(&whole).estimate, task_of(&whole).start.as_str()), (0, "2026-10-23"));
+    }
+
+    /// A task's reminders set by hand go with it when it becomes an
+    /// appointment, and an event's when it becomes a task (the format
+    /// review's M1): nothing lost without a word.
+    #[test]
+    fn own_reminders_go_along_both_ways() {
+        use crate::ownremind::{Own, When};
+        let eve = Own { when: When::DaysBefore { days: 1, at: 19 * 60 }, how: crate::reminders::How::Ring };
+        let zone = jiff::tz::TimeZone::UTC;
+        let task = Task { title: "Bank".into(), start: "2026-10-23".into(), also_remind: vec![eve], ..Task::default() };
+        let event = event_of(&task, None, "2026-10-20".parse().unwrap(), &zone);
+        assert_eq!(event.also_remind, Some(vec![eve]));
+        assert_eq!(task_of(&event).also_remind, Some(vec![eve]));
+        let none = event_of(&Task { also_remind: Vec::new(), ..task }, None, "2026-10-20".parse().unwrap(), &zone);
+        assert_eq!((none.also_remind.clone(), task_of(&none).also_remind), (None, None), "none: unsaid");
     }
 }

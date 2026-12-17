@@ -165,6 +165,7 @@ Item {
             return ""
         }
         // As `remind::choices` gives them: "As usual" with its words for a free event beside.
+        function ownReminderChoices(current, leave) { return JSON.stringify({ chips: JSON.parse(current).map(o => ({ label: o.when + ":" + o.how, own: o })), offers: [{ label: "own-offer", own: { when: "before", minutes: 15, how: "tell" } }] }) }
         function reminderChoices(current) { return JSON.stringify([{ value: "", label: "event-remind-usual", free: "event-remind-usual-free" }, { value: "none", label: "event-remind-none" }]) }
         function eventPairing(key) { return "null" }
         function related(uri) {
@@ -440,6 +441,12 @@ Item {
             blank.area_how = "hours"
             blank.area_from = "preset"
             return JSON.stringify(blank)
+        }
+        // The templates the line offers (TODO 15z): "Piano" for "pi…" or nothing typed.
+        property bool hasTemplates: false
+        function templates(typed) {
+            const t = typed.trim().toLowerCase()
+            return JSON.stringify(mock.hasTemplates && (t === "" || "piano".startsWith(t)) && t.length !== 1 ? [{ uid: "t-piano", title: "Piano" }] : [])
         }
         // A typed line read as the core reads it (`capture`), for the words these tests type:
         // "tomorrow" a day to start, "~20m" a length, "#client" the project, "#word" a category.
@@ -1425,6 +1432,34 @@ Item {
             dialog.close()
         }
 
+        // Your own reminders (reminders model, step 6): the usual one rings by its button, each
+        // further one a chip on the same line, « + » adds one, a chip's how changes; the form
+        // sends them; a meeting with others sends none (kept as its file has them).
+        function test_own_reminders_are_chips_on_the_remind_line() {
+            const dialog = createTemporaryObject(dialogComponent, root, { keeper: keeper })
+            dialog.edit("/c/dentist.ics", "")
+            const rings = root.find(dialog.contentItem, "eventRemindRings")
+            verify(rings !== null && rings.visible && !rings.checked)
+            rings.toggle()
+            rings.toggled()
+            verify(dialog.remindRings, "the usual one rings")
+            dialog.alsoRemind = [{ when: "days-before", days: 1, at: 1140, how: "tell" }]
+            compare(dialog.ownSaid.chips.length, 1)
+            const chip = root.find(dialog.contentItem, "eventOwnReminder")
+            verify(chip !== null && chip.visible, "a chip on the line")
+            compare(chip.name, "days-before:tell")
+            dialog.setOwnHow(0, "ring")
+            compare(dialog.alsoRemind[0].how, "ring")
+            verify(root.find(dialog.contentItem, "eventAddReminder").visible, "« + » while something is offered")
+            const sent = dialog.form()
+            compare(JSON.stringify([sent.remind_rings, sent.also_remind]), JSON.stringify([true, [{ when: "days-before", days: 1, at: 1140, how: "ring" }]]))
+            chip.removeAsked()
+            compare(dialog.alsoRemind.length, 0, "× takes it off")
+            dialog.withOthers = true
+            compare(JSON.stringify([dialog.form().remind_rings, dialog.form().also_remind]), "[null,null]", "a meeting with others: unsaid, kept")
+            dialog.close()
+        }
+
         // Another person's event (second review, item 7): its form offers no Remind; its card
         // says whose agenda it is and nothing of your rules for busy time.
         function test_another_person_s_event_offers_no_remind_nor_your_busy_rules() {
@@ -1540,6 +1575,37 @@ Item {
             const made = mock.calls.filter(c => c.what === "saveTask" && c.uid === "")
             compare(made.length, 1, "made by Enter")
             compare([made[0].edit.title, made[0].list].join(" | "), "Prepare the board meeting | dav/home")
+        }
+
+        // A template (« Quand je veux », TODO 15z): the empty line offers it, a typed beginning of
+        // its title too; Enter, or its pill, calls it for today instead of making a new task.
+        function test_the_line_calls_a_template() {
+            const host = makeHost()
+            mock.hasTemplates = true
+            mock.calls = []
+            compare(host.startNewTask(null), "")
+            wait(20)
+            const panel = host.taskPanel
+            const title = root.find(panel, "taskTitle")
+            const offers = root.find(panel, "taskLineTemplates")
+            verify(offers !== null && offers.visible, "the empty line offers the template used most")
+            title.text = "Pia"
+            wait(10)
+            verify(root.find(panel, "taskLineTemplate:t-piano") !== null, "a beginning of its title")
+            title.accepted()
+            compare(JSON.stringify(mock.calls.filter(c => c.what === "setTaskTurn").map(c => [c.uid, c.turn])), JSON.stringify([["t-piano", "call"]]))
+            compare(mock.calls.filter(c => c.what === "saveTask" && c.uid === "").length, 0, "no new task made")
+            verify(!panel.making)
+            // Another title: a new task, as before.
+            mock.calls = []
+            compare(host.startNewTask(null), "")
+            wait(20)
+            title.text = "Polish the shoes"
+            wait(10)
+            verify(!root.find(panel, "taskLineTemplates").visible)
+            title.accepted()
+            compare(mock.calls.filter(c => c.what === "saveTask" && c.uid === "").length, 1)
+            mock.hasTemplates = false
         }
 
         // Regression (review of the light cards, 2): the line cut words out of the title with no
@@ -1884,6 +1950,13 @@ Item {
             every.value = 0
             every.valueModified()
             compare(saved().pop().repeat, "", "0: it no longer comes back")
+            // « quand je veux »: a template (TODO 15z), its number hidden, its pill saying so.
+            mock.calls = []
+            unit.currentIndex = 4
+            unit.activated(4)
+            compare(saved().pop().rhythm, "when-wanted")
+            verify(!every.visible, "no number for a template")
+            compare(root.find(panel, "taskWhen").word, "repeat-when-wanted")
             editor.close()
             // The one-line entry's chip says it the same way (`capture::Comes`).
             compare(panel.chipWords({ kind: "repeat", text: "tous les 3 jours", value: "daily 3 since-done" }), "repeat-since-done")

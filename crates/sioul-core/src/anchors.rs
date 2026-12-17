@@ -506,9 +506,11 @@ pub fn leg_of(text: &str, events: &[EventRef], tr: &crate::i18n::Translator, zon
 /// A step's text said to come after its appointment (`after`), or before it
 /// (the usual, nothing written): `X-SIOUL-ANCHOR:AFTER` (part E6; another
 /// program keeps the line as it is, an older Sioul too, and lays the step
-/// before, as it lays every step).
+/// before, as it lays every step). The tie's window on that line, if any
+/// (`tiewindow`), is kept.
 pub fn step_side(text: &str, after: bool, now: &Zoned) -> Result<String, String> {
-    crate::tasks::replace_lines(text, |l| crate::lines::name(l) == ANCHOR, if after { vec![format!("{ANCHOR}:AFTER")] } else { Vec::new() }, now)
+    let window = own_lines(text).iter().find(|l| crate::lines::name(l) == ANCHOR).map(|l| crate::tiewindow::Window::of_line(l)).unwrap_or_default();
+    crate::tasks::replace_lines(text, |l| crate::lines::name(l) == ANCHOR, crate::tiewindow::anchor_line(after, &window).into_iter().collect(), now)
 }
 
 /// The legs of the appointment `uid` among `events`.

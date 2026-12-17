@@ -2570,6 +2570,8 @@ agent-routine-changed = Un agent d’IA a changé la routine « { $title } �
 agent-routine-taken-out = Un agent d’IA a retiré la routine « { $title } ».
 agent-reminder-told = Un agent d’IA a marqué le rappel « { $title } » comme dit : il ne viendra pas.
 agent-reminder-again = Un agent d’IA a ôté la marque du rappel « { $title } » : il viendra à son heure.
+agent-reminder-done = Un agent d’IA a marqué le rappel « { $title } » comme fait : il ne viendra sur aucun appareil.
+agent-reminder-later = Un agent d’IA a remis le rappel « { $title } » à plus tard : il reviendra à l’heure choisie.
 agent-tie-changed = Un agent d’IA a changé le lien entre « { $from } » et « { $to } ».
 agent-calendar-changed = Un agent d’IA a changé l’agenda « { $name } ».
 agent-calendar-made = Un agent d’IA a créé l’agenda « { $name } », sous le nom que vous avez donné.
@@ -2955,6 +2957,8 @@ set-ai-autoreplies = Allumer des réponses automatiques
 set-ai-autoreplies-help = Une permission spéciale, avec « Allumer des règles » : une réponse automatique répond seule aux courriels, à d’autres personnes. Activé : quand vous le demandez, un agent peut allumer une règle qui répond seule.
 set-ai-unsubscribe = Se désabonner de listes
 set-ai-unsubscribe-help = Une permission spéciale : se désabonner envoie un message ou ouvre un lien de l’expéditeur de la liste. Activé : quand vous le demandez, un agent peut demander à la fenêtre de Sioul de vous désabonner d’une liste de diffusion ; la fenêtre le fait, dit avec Annuler.
+set-ai-ring = Rappels qui sonnent
+set-ai-ring-help = Une permission spéciale : un rappel qui sonne passe le calme. Activé : quand vous le demandez, un agent peut régler un rappel « Sonner » sur un rendez-vous ou une tâche. Un rappel « Me prévenir » n’en a pas besoin.
 set-ai-limits-group = Ce qui ne change jamais
 set-ai-limits = Quoi que dise cette page, un agent n’envoie aucun courriel hors de ce que vous avez ouvert plus haut (une réponse automatique, un désabonnement), et n’écrit, ne déplace ni ne supprime jamais une réunion avec d’autres, car son serveur le dirait à chaque invité. Les brouillons attendent dans Sioul jusqu’à ce que vous les envoyiez vous-même. Aucun agent ne peut changer cette page.
 set-theme = Couleurs
@@ -5571,6 +5575,15 @@ reminders-update-theirs = Depuis cette version, les événements de { $agendas }
 reminders-update-free = Depuis cette version, un événement qui vous laisse libre n’a pas de rappel de lui-même, sauf si vous en mettez un dans son Rappel.
 event-remind-none = Pas pour celui-ci
 event-remind-before = { $lead } avant
+own-remind-days-before = { $days ->
+        [0] le jour même à { $time }
+        [one] la veille à { $time }
+       *[other] { $days } jours avant à { $time }
+    }
+own-remind-leave = au moment de partir
+own-remind-rings = { $what } · sonne
+own-remind-add = Ajouter un rappel
+own-remind-ring = Sonner
 event-reminds = Rappel : { $when }
 event-reminds-none = Pas de rappel avant
 # Les nouveaux courriels, dits aux heures où ils peuvent venir (docs/porch.md, « Notifications »).
@@ -5596,9 +5609,16 @@ set-reminders-waits = Une attente finie
 set-reminders-waits-help = Quand une attente après une étape faite est finie (une réponse due), une fois, quand le travail est là.
 set-reminders-payment = Paiements prévus : jours travaillés avant
 set-reminders-payment-help = Au début du travail, tant de jours travaillés avant un paiement prévu (une facture, un impôt) ; 0 pour aucun. Les prélèvements qui partent seuls ne sont pas rappelés : la veille sur l’argent dit quand le compte ne les tiendra pas.
+set-reminders-paper-renewal = Un papier à renouveler
+set-reminders-paper-renewal-help = Quand le renouvellement d’un papier peut commencer, une fois, quand le travail est là.
+set-reminders-contract-notice = Le dernier jour de préavis d’un contrat
+set-reminders-contract-notice-help = Deux semaines avant le dernier jour pour donner son préavis, sur un contrat renouvelé chaque année.
+set-reminders-invoice-due = L’échéance d’une facture impayée
+set-reminders-invoice-due-help = Le jour d’échéance d’une facture émise qui n’est pas encore payée, au début du travail.
 set-reminders-closed = Fenêtre de Sioul fermée
 set-reminders-closed-help = Votre session lance un petit veilleur (« sioul remind --watch ») qui dit les rappels quand la fenêtre est fermée ; rien d’autre ne tourne. Chaque rappel ne vient toujours qu’une fois.
 paper-reminder = { $title } : valable jusqu’au { $date }
+invoice-due-reminder = { $title } : échéance le { $date }
 paper-renew-identity = Le renouvellement prend des semaines (un rendez-vous, puis la fabrication) : une étape maintenant ?
 paper-renew-health = Elle ne se renouvelle pas seule : redemandez-la avant la fin.
 paper-renew-home = Un nouveau devrait venir ; demandez-le sinon.
@@ -9829,6 +9849,8 @@ agent-budget-mail-rule-let-go = Un agent d’IA a laissé une règle de courriel
 agent-preset-on = Un agent d’IA a allumé une règle de Sioul : { $sentence }
 agent-preset-off = Un agent d’IA a éteint une règle de Sioul : { $sentence }
 agent-project-state = Un agent d’IA a marqué le projet « { $project } » comme { $state }.
+agent-template-called = Un agent d’IA a appelé « { $title } » pour { $day }.
+agent-template-called-already = « { $title } » est déjà appelée, pour le { $day } : rien n’a changé.
 agent-project-changed = Un agent d’IA a changé le projet « { $project } » : { $fields }.
 agent-profile-changed = Un agent d’IA a changé { $who }, comme vous l’avez demandé.
 agent-profile-yours = vos coordonnées
@@ -12192,6 +12214,7 @@ rules-event-task-comes-due = arrive à sa date
 rules-event-event-is-made = est créé
 rules-event-event-moves = est déplacé
 rules-event-event-starts-soon = commence bientôt
+rules-event-event-time-comes = a une date dans la semaine
 rules-event-event-is-over = est terminé
 rules-event-movement-appears = apparaît
 rules-event-movement-did-not-leave = n’est pas parti à son jour
@@ -12332,6 +12355,7 @@ rules-action-event-end = finir ses créneaux
 rules-action-task-set-aside-preparation = mettre de côté ce qui le préparait
 rules-action-task-skip-waiting-turns = faire sauter les tours qui l’attendaient
 rules-action-task-free-waited-turn = rendre facultatif aujourd’hui ce qu’il attendait
+rules-action-task-call-template = appeler un modèle pour cette date
 rules-action-task-set-aside = la mettre de côté
 rules-action-task-estimate = lui donner une première estimation
 rules-action-task-call-back = créer une tâche pour la rappeler
@@ -12352,6 +12376,13 @@ rules-param-type = Quelles pièces jointes
 rules-param-name = Dont le nom contient
 rules-param-kind = Le type du papier
 rules-param-title = Son nom
+rules-param-template = Le modèle (son nom)
+rules-param-after = Après (sinon avant)
+rules-param-by-day = Une tâche par jour pour tous les événements que la règle nomme
+rules-param-from-days = À partir de tant de jours
+rules-param-from-time = À partir de quelle heure
+rules-param-by-days = Au plus tard à tant de jours
+rules-param-by-time = Au plus tard à quelle heure
 rules-param-for = Pour qui
 rules-param-folder = Le dossier
 rules-param-model = Le modèle
@@ -12759,6 +12790,7 @@ rule-heading-task-comes-due = Quand une tâche arrive à sa date
 rule-heading-event-is-made = Quand un événement est créé
 rule-heading-event-moves = Quand un événement est déplacé
 rule-heading-event-starts-soon = Quand un événement commence bientôt
+rule-heading-event-time-comes = Quand une date d’un événement est dans une semaine
 rule-heading-event-is-over = Quand un événement est fini
 rule-heading-movement-appears = Quand un mouvement d’argent apparaît
 rule-heading-movement-did-not-leave = Quand un paiement n’est pas parti à sa date
@@ -13121,6 +13153,8 @@ rule-do-event-end = { $same ->
 rule-do-task-set-aside-preparation = mettre de côté les étapes qui le préparaient, et clore sa tâche quand il n’en reste aucune
 rule-do-task-skip-waiting-turns = faire sauter aussi le tour de ce qui l’attendait, de proche en proche
 rule-do-task-free-waited-turn = rendre facultatif ce jour-là ce qu’il attendait, quand plus rien d’autre ne l’attend
+rule-do-task-call-template = appeler le modèle { $template } comme tâche à part pour cette date
+rule-do-task-call-template-plain = appeler un modèle comme tâche à part pour cette date
 rule-do-task-set-aside = mettre sa préparation de côté
 rule-do-task-estimate = lui donner une première estimation
 rule-do-task-set-date-plain = { $same ->
@@ -13302,6 +13336,7 @@ rules-tell-body-item = { $event ->
         [event-is-made] Un événement a été créé : { $title }
         [event-moves] Un événement a changé d’heure : { $title }
         [event-starts-soon] Un événement commence bientôt : { $title }
+        [event-time-comes] Une date d’un événement est dans une semaine : { $title }
         [event-is-cancelled] Un événement a été annulé : { $title }
         [event-changes] Un événement a changé : { $title }
         [event-is-deleted] Un événement a été supprimé : { $title }
@@ -14260,6 +14295,14 @@ rule-act-skipped = { $wrote ->
         [no] Ce tour de { $Subject } est sauté : rien ne l’attendait.
        *[yes] Ce tour de { $Subject } est sauté : { $Result } saute aussi le sien.
     }
+rule-act-called = { $wrote ->
+        [no] { $Result } existait déjà.
+       *[yes] { $Result } faite pour { $Subject }.
+    }
+rule-act-boxed = { $wrote ->
+        [no] { $Result } nomme déjà { $Subject }.
+       *[yes] { $Subject } ajouté à { $Result }.
+    }
 rule-act-freed = { $wrote ->
         [no] Ce tour de { $Subject } est sauté : rien à rendre facultatif.
        *[yes] { $Result } est facultatif aujourd’hui : plus rien ne l’attend.
@@ -15211,6 +15254,15 @@ task-spent-said = { $n ->
        *[other] { $time } passées
     }
 task-spent-today = { $time } aujourd’hui
+task-template-usual-last = { $time } d’habitude, la dernière fois { $day }
+task-template-usual = { $time } d’habitude
+task-template-last = la dernière fois { $day }
+task-template-today = aujourd’hui
+task-template-yesterday = hier
+repeat-when-wanted = Quand je veux
+task-repeat-unit-when-wanted = quand je veux
+task-line-template = Modèle : { $title }
+task-template-called = { $title } : appelée pour aujourd’hui.
 task-back = Tâches
 task-new-back = Nouvelle tâche
 task-timer-running = En cours · { $time }

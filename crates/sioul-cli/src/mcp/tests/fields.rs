@@ -154,6 +154,7 @@ fn every_field_of_a_task_is_read_and_written_through_mcp() {
         assigned_to: vec![Assignee { name: String::new(), address: "sam@example.net".into(), contact: String::new() }],
         projects: vec!["zz-fields".into()],
         supplies: vec![sioul_core::supplies::Use { id: "paper".into(), quantity: sioul_core::supplies::Qty::whole(2) }],
+        also_remind: Some(vec![sioul_core::ownremind::Own { when: sioul_core::ownremind::When::DaysBefore { days: 1, at: 19 * 60 }, how: sioul_core::reminders::How::Tell }]),
         ..TaskEdit::default()
     };
     let uid = "zz-fields-task";
@@ -209,6 +210,8 @@ fn every_field_of_a_task_is_read_and_written_through_mcp() {
         "meaning_on": [tomorrow.to_string(), "care"],
         "long_on": [tomorrow.to_string(), true],
         "supplies": [{ "id": "stamps", "quantity": 1 }],
+        // Its own reminders, telling (one that rings asks the special permission).
+        "also_remind": [{ "when": "before", "minutes": 120, "how": "tell" }],
         "list": other_list_id,
     });
     changed["wait_gaps"] = Value::Object(Map::from_iter([(waited_b.clone(), json!(2880))]));
@@ -221,7 +224,8 @@ fn every_field_of_a_task_is_read_and_written_through_mcp() {
     // with it is health, kept from agents until the person opens their health); who takes a
     // child's task, in a child's list (`a_child_s_task_says_who_takes_it`).
     // What it used, for a task done, is written apart too: tests/fields_filed.rs, with the supplies.
-    let apart = ["done_on", "errand", "holder", "supplies_used"];
+    // The tie's window, for a task tied to an appointment: `a_task_s_window_is_read_and_written_through_mcp`.
+    let apart = ["done_on", "errand", "holder", "supplies_used", "appointment_from", "appointment_by"];
     for name in fields::writable("task") {
         assert!(changed.contains_key(&name) || apart.contains(&name.as_str()), "the guard's sample leaves out {name}: set it here, so that it is written and read back");
     }
@@ -265,6 +269,47 @@ fn every_field_of_a_task_is_read_and_written_through_mcp() {
     let _ = std::fs::remove_file(book.dir.join("alex-fields.vcf"));
 }
 
+/// The tie's window (`appointment_from`, `appointment_by`; TODO 15at.4 and
+/// the bins' design): written through `update_task` on a task tied to an
+/// appointment, read back, its start and date asked written from the
+/// appointment's time; refused on a task tied to nothing, an edge that does
+/// not read, and on a new task; taken off with "".
+#[test]
+fn a_task_s_window_is_read_and_written_through_mcp() {
+    let _home = super::home_lock();
+    home();
+    let mut server = server();
+    let added = call(&mut server, "add_event", json!({ "title": "Zz window, collection", "start": "2099-11-24T04:00", "end": "2099-11-24T05:00" }));
+    let uri = added["structuredContent"]["uri"].as_str().unwrap().to_string();
+    let out = call(&mut server, "add_task", json!({ "title": "Zz window, put the bins out" }));
+    let uid = out["structuredContent"]["uid"].as_str().unwrap().to_string();
+    let loose = call(&mut server, "add_task", json!({ "title": "Zz window, tied to nothing" }))["structuredContent"]["uid"].as_str().unwrap().to_string();
+    assert_eq!(call(&mut server, "attach_to_event", json!({ "task": uid, "event": uri }))["isError"], false);
+    let first = record(&call(&mut server, "get_task", json!({ "task": uid })), "task");
+    assert_eq!((first["appointment_from"].as_str(), first["appointment_by"].as_str()), (Some(""), Some("")), "{first:?}");
+    let changed = call(&mut server, "update_task", json!({ "task": uid, "fields": { "appointment_from": "-P1D@1900", "appointment_by": "START" } }));
+    assert_eq!(changed["isError"], false, "{changed}");
+    let second = record(&call(&mut server, "get_task", json!({ "task": uid })), "task");
+    assert_eq!((second["appointment_from"].as_str(), second["appointment_by"].as_str()), (Some("-P1D@1900"), Some("START")), "{second:?}");
+    assert_eq!((second["start"].as_str(), second["due"].as_str()), (Some("2099-11-23T19:00"), Some("2099-11-24T04:00")), "{second:?}");
+    assert!(std::fs::read_to_string(task_file(&uid)).unwrap().contains("X-SIOUL-ANCHOR;FROM=-P1D@1900;BY=START:BEFORE"));
+    // The whole record given back changes nothing.
+    let same = call(&mut server, "update_task", json!({ "task": uid, "fields": second }));
+    assert_eq!(same["structuredContent"]["changed"], false, "{same}");
+    // Refused: an edge that does not read, a task tied to nothing, a new task.
+    assert_eq!(call(&mut server, "update_task", json!({ "task": uid, "fields": { "appointment_by": "tomorrow" } }))["isError"], true);
+    assert_eq!(call(&mut server, "update_task", json!({ "task": loose, "fields": { "appointment_from": "-P1D@1900" } }))["isError"], true);
+    assert_eq!(call(&mut server, "add_task", json!({ "title": "Zz window, new", "fields": { "appointment_by": "START" } }))["isError"], true);
+    // Taken off: its start goes, its date asked is the appointment's start again.
+    let off = call(&mut server, "update_task", json!({ "task": uid, "fields": { "appointment_from": "", "appointment_by": "" } }));
+    assert_eq!(off["isError"], false, "{off}");
+    let third = record(&call(&mut server, "get_task", json!({ "task": uid })), "task");
+    assert_eq!((third["appointment_from"].as_str(), third["start"].as_str(), third["due"].as_str()), (Some(""), Some(""), Some("2099-11-24T04:00")), "{third:?}");
+    for gone in [task_file(&uid), task_file(&loose)] {
+        let _ = std::fs::remove_file(gone);
+    }
+}
+
 /// Every field of an event (the standing rule of 12 December 2026): a
 /// sample with every field of the form set, and its status, categories and
 /// projects, written by the event's own writers (`agenda::new_event`,
@@ -301,6 +346,8 @@ fn every_field_of_an_event_is_read_and_written_through_mcp() {
         geo: "48.856600;2.352200".into(),
         busy: Some(false),
         for_you: false,
+        remind_rings: Some(true),
+        also_remind: Some(vec![sioul_core::ownremind::Own { when: sioul_core::ownremind::When::DaysBefore { days: 1, at: 19 * 60 }, how: sioul_core::reminders::How::Tell }]),
     };
     let text = agenda::new_event(&sample, &zone).unwrap();
     let text = agenda::with_lists(&text, Some(&["Music".to_string()][..]), Some(&["zz-fields".to_string()][..])).unwrap();
@@ -340,7 +387,10 @@ fn every_field_of_an_event_is_read_and_written_through_mcp() {
         "pauses": [],
         "margins": { "before": 0, "after": 20 },
         "demands": { "cognitive": null, "emotional": null, "anxiety": null, "body": null, "gain": 6 },
-        "remind": "none",
+        "remind": "45",
+        // Its ringing taken off, which asks no permission; its further reminders, telling.
+        "remind_rings": false,
+        "also_remind": [{ "when": "before", "minutes": 90, "how": "tell" }, { "when": "leave", "how": "tell" }],
         "clock": clock,
         "geo": "40.712800;-74.006000",
         "busy": true,
@@ -1014,4 +1064,54 @@ fn a_person_renamed_renames_the_texts_that_named_them() {
     assert!(refused["isError"] == true && text(&refused).contains("rename them on their page"), "{refused}");
     assert_eq!(std::fs::read(&persons_path).unwrap(), persons_before, "nothing written");
     std::fs::write(&persons_path, was).unwrap();
+}
+
+/// An event's own reminders through MCP (the reminders model, step 6): a
+/// reminder that only tells is written with no permission; one that rings is
+/// the special permission « Reminders that ring » (`mcp.ring`), refused
+/// before anything is written while closed; a change that names neither
+/// keeps them, never wipes them; taking one that rings off asks nothing.
+#[test]
+fn an_event_s_own_reminders_are_written_through_mcp_and_ringing_asks_its_permission() {
+    let _home = super::home_lock();
+    let config = home().config.clone();
+    let mut server = server();
+    let zone = sioul_core::zone::current();
+    let calendar = vdir::collections(Kind::Calendars).into_iter().find(|c| c.name == "Agenda").unwrap();
+    let day = sioul_core::zone::now().date().checked_add(12.days()).unwrap();
+    let edit = EventEdit { title: "Zz own reminders, dentist".into(), start: format!("{day}T10:00"), end: format!("{day}T11:00"), ..EventEdit::default() };
+    let file = calendar.dir.join("zz-own-reminders.ics");
+    vdir::write_item(&file, &agenda::new_event(&edit, &zone).unwrap()).unwrap();
+    let uri = sioul_core::links::event_uri(&agenda::event_ref(&std::fs::read_to_string(&file).unwrap(), "", &zone).unwrap().uid);
+    let read = || std::fs::read_to_string(&file).unwrap();
+    let first = read();
+    for asked in [json!({ "also_remind": [{ "when": "before", "minutes": 30, "how": "ring" }] }), json!({ "remind_rings": true })] {
+        let refused = call(&mut server, "update_event", json!({ "event": uri, "fields": asked }));
+        assert!(refused["isError"] == true && text(&refused).contains("Reminders that ring"), "{refused}");
+        assert_eq!(read(), first, "nothing written");
+    }
+    let told = call(&mut server, "update_event", json!({ "event": uri, "fields": { "also_remind": [{ "when": "days-before", "days": 1, "at": 1140 }, { "when": "before", "minutes": 30 }] } }));
+    assert_eq!(told["isError"], false, "{told}");
+    assert!(read().contains("X-SIOUL-ALSO-REMIND;HOW=TELL;AT=1900:P1D") && read().contains("X-SIOUL-ALSO-REMIND;HOW=TELL:PT30M"), "{}", read());
+    let bad = call(&mut server, "update_event", json!({ "event": uri, "fields": { "also_remind": [{ "when": "days-before", "days": 1, "at": 1500 }] } }));
+    assert_eq!(bad["isError"], true, "an hour past midnight's end: {bad}");
+    // A change that names neither keeps them.
+    let renamed = call(&mut server, "update_event", json!({ "event": uri, "title": "Zz own reminders, dentist moved" }));
+    assert_eq!(renamed["isError"], false, "{renamed}");
+    assert_eq!(read().matches("X-SIOUL-ALSO-REMIND").count(), 2, "kept: {}", read());
+    let shown = record(&call(&mut server, "get_event", json!({ "event": uri })), "event");
+    assert_eq!(shown["also_remind"], json!([{ "when": "days-before", "days": 1, "at": 1140, "how": "tell" }, { "when": "before", "minutes": 30, "how": "tell" }]), "{shown:?}");
+    assert_eq!(shown["remind_rings"], false);
+    // Opened: it rings; taken off again with the permission closed, nothing asked.
+    let open = home().root.join("config/sioul/fields-ring.toml");
+    write_config_with(&open, &std::fs::read_to_string(&config).unwrap(), "mcp.ring", "true");
+    let mut opened = super::Server::new(&open, "en");
+    let rings = call(&mut opened, "update_event", json!({ "event": uri, "fields": { "remind": "20", "remind_rings": true } }));
+    assert_eq!(rings["isError"], false, "{rings}");
+    assert!(read().contains("X-SIOUL-REMIND;HOW=RING:20"), "{}", read());
+    let off = call(&mut server, "update_event", json!({ "event": uri, "fields": { "remind_rings": false, "also_remind": [] } }));
+    assert_eq!(off["isError"], false, "{off}");
+    assert!(read().contains("X-SIOUL-REMIND:20") && !read().contains("HOW=RING") && !read().contains("X-SIOUL-ALSO-REMIND"), "{}", read());
+    let _ = std::fs::remove_file(open);
+    let _ = std::fs::remove_file(file);
 }

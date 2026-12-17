@@ -47,8 +47,12 @@ use serde::Serialize;
 /// themselves (the field `office` of a task, an appointment and a card, their
 /// event `names-office`, a card's `hours-due`, the actions
 /// `contact/look-up-hours` and `contact/office-card`, presets H.1 to H.4),
-/// which an older Sioul keeps and never runs.
-pub const PHASE: u8 = PUBLIC_HOURS;
+/// which an older Sioul keeps and never runs. Phase 17 (`EACH_TIME`, 16
+/// December 2026): a time of an appointment comes (`event/time-comes`, a week
+/// ahead), and a rule calls a template for it, « Avant chaque fois »
+/// (`task/call-template`), one turn per time or per day; a Sioul of phase 16
+/// keeps such a rule and never runs it.
+pub const PHASE: u8 = EACH_TIME;
 
 /// The phase of the invoices issued at another service (Pennylane's branch):
 /// the type `external-invoice`, its event, fields, actions and presets F.9
@@ -949,6 +953,30 @@ const TASK: TypeDecl = TypeDecl {
             back: Some(super::kept::back_turn),
             records: &["freed"],
         },
+        // « Avant chaque fois » (phase 17): a time of an appointment comes, a template is called for it as a
+        // task of its own, tied to that time with its window (`eachtime`); with `by-day`, one per day for
+        // every appointment the rule's conditions name that day, their names its boxes.
+        ActionDecl {
+            id: "call-template",
+            group: "make",
+            params: &[
+                param("template", Value::Text, true),
+                param("after", Value::Flag, false),
+                param("by-day", Value::Flag, false),
+                param("from-days", Value::Number, false),
+                param("from-time", Value::Time, false),
+                param("by-days", Value::Number, false),
+                param("by-time", Value::Time, false),
+            ],
+            writes: Writes::Task,
+            undo: true,
+            once: "rules-once-made",
+            refuses: &["rules-refused-read-only", "rules-refused-no-task"],
+            phase: EACH_TIME,
+            run: Some(super::eachtime::run_call_template),
+            back: Some(super::eachtime::back_called),
+            records: &["called", "boxed"],
+        },
         // A task's first estimate (preset B.7): its own module, as today.
         ActionDecl { id: "estimate", group: "self", writes: Writes::Task, ..LATER },
     ],
@@ -963,7 +991,8 @@ const EVENT: TypeDecl = TypeDecl {
     read: Some(super::objects::events_here),
     happened: Some(super::objects::event_happened),
     yours: true,
-    events: &[event("is-made", 2), event("moves", 2), event("is-over", 2), event("starts-soon", 3), event("is-cancelled", 3), event("changes", 3), event("is-deleted", 3), event("names-office", PUBLIC_HOURS)],
+    // `time-comes`: each time of it, a repeating one's too, a week ahead (`objects::times_coming`).
+    events: &[event("is-made", 2), event("moves", 2), event("is-over", 2), event("starts-soon", 3), event("is-cancelled", 3), event("changes", 3), event("is-deleted", 3), event("names-office", PUBLIC_HOURS), event("time-comes", EACH_TIME)],
     fields: &[
         later("title", WORDS, 2),
         later("calendar", &[test("is", Value::List)], 2),
@@ -1995,6 +2024,12 @@ pub const FOLLOWING: u8 = 12;
 /// was made: whichever lands second takes the next).
 pub const TURNS: u8 = 13;
 
+/// The phase of « Avant chaque fois » (TODO 15at.6, the bins' design): the
+/// event `event/time-comes` and the action `task/call-template`. The one
+/// number to change if the branches land in another order (whichever lands
+/// second takes the next).
+pub const EACH_TIME: u8 = 17;
+
 /// The phase a rule that plans a movement by proposing it needs (`proposes`):
 /// a Sioul of phase 9 would plan its line without asking.
 pub const PROPOSES: u8 = 10;
@@ -2576,6 +2611,14 @@ pub const SINCE_PHASE_FIVE: &[&str] = &["invoice-due-told", "supplies-used", "re
 /// (B.6, `blocks::closing`).
 pub const SINCE_PHASE_FOLLOWING: &[&str] = &["bigger-task-closes", "preparation-set-aside", "paired-task-follows", "time-blocks-end-done", "time-blocks-end-aside"];
 
+/// The presets the engine tells no more once the reminders took them back
+/// (design §14, step 5; the owner's answer 6A of 16 December 2026): a paper's
+/// renewal, a contract's notice, an invoice due are automatic reminders
+/// again (`remindpresets`), their switch still `[presets.<id>] on`, which an
+/// older device reads. On a device from the moment it first told them so
+/// (`engine::dates_back_since`): what the engine told before is read as told.
+pub const MOVED_BACK: &[&str] = &["paper-renewal-told", "contract-notice-told", "invoice-due-told"];
+
 /// The phases in which presets moved into the engine from a module of their own (`moved_in`).
 pub const MOVED_PHASES: &[u8] = &[4, 5, FOLLOWING];
 
@@ -2830,6 +2873,7 @@ mod tests {
                 ("event", "changes"),
                 ("event", "is-deleted"),
                 ("event", "names-office"),
+                ("event", "time-comes"),
                 ("note", "is-made"),
                 ("note", "changes"),
                 ("note", "box-ticked"),
@@ -2914,6 +2958,7 @@ mod tests {
                 ("task", "set-aside-preparation"),
                 ("task", "skip-waiting-turns"),
                 ("task", "free-waited-turn"),
+                ("task", "call-template"),
                 ("event", "make"),
                 ("event", "move"),
                 ("event", "give-category"),

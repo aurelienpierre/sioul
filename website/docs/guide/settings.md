@@ -71,12 +71,16 @@ See [What reaches you, and when](notifications.md).
 
 Each reminder comes once, as a quiet notification, without sound, never repeated. Remembering "on the 30th" is what fails most, with autism and with ADHD (Landsiedel, Williams & Abbot-Smith 2017; Altgassen, Kretschmer & Kliegel 2014), and reminders help where memory is the bottleneck (Jamieson et al. 2014).
 
-Three reminders are set with the things they remind you of: **Before an event** in the [Agenda's ⚙](agenda.md#the-agenda-settings), **A wait over** in the [Tasks' ⚙](tasks.md#the-tasks-settings), **Payments planned: working days before** in the [Budgets page's ⚙](budgets.md#the-bank-watch) ([below](#each-pages-own-settings)). Here, the others:
+Sioul's automatic reminders are one list, here. The Agenda's, the Tasks' and the Budgets page's ⚙ keep a door to the one about their things, which opens it here.
 
+- **Before an event**: a quiet reminder this long before each event that takes your time: none, 5, 10, 15 (unless you change it) or 30 minutes, 1 or 2 hours, counted before the event's time to get ready and get there ([Agenda](agenda.md#reminders)). On Android, the setting says whether the system lets these reminders come on time.
 - **Dates asked: working days before**: when work starts, so many working days before a task's date asked (2 unless you change it); 0 for none.
+- **A wait over**: when a wait after a step done is over (an answer due), a quiet reminder, once, when work is there. On unless you turn it off.
+- **Payments planned: working days before**: when work starts, so many working days before a payment you make yourself or an invoice you send (2 unless you change it); 0 for none ([Budgets](budgets.md#the-bank-watch)).
+- **A paper to renew**, **A contract's last day of notice** and **An unpaid invoice's due day**: once each, when work starts: the day renewing a paper can start ([Papers](papers.md)), two weeks before the last day to give notice on a contract that renews each year, the due day of an invoice you issued that is not paid yet. On unless you turn them off. Rules told these three for a while; what a rule told then is not told again.
 - **With Sioul's window closed**: your session starts a small watcher that tells reminders when the window is closed; nothing else runs, no mail is fetched. It needs the `sioul` command installed next to Sioul ([Install](install.md#into-your-application-menu)). It goes on after an update, and starts again if it was stopped otherwise than by this setting (on Linux and macOS, and each time the window starts). Not on Windows yet; on Android the switch shows, but cannot be turned on, and says why.
 
-When each reminder may come, and new mail, is in [What reaches you](#what-reaches-you); so are the gathered times (**Gathered at**), at which what your sites notify comes in one notification and, on Android, other apps' notifications from automatons come back. Doses of medicine are reminded from the [Health](health.md) page, and papers to renew from [Papers](papers.md). On a phone, the doses, the events and new mail are told; the other reminders come on a computer or a tablet ([On a phone or a tablet](first-steps.md#on-a-phone)).
+When each reminder may come, and new mail, is in [What reaches you](#what-reaches-you); so are the gathered times (**Gathered at**), at which what your sites notify comes in one notification and, on Android, other apps' notifications from automatons come back. Doses of medicine are reminded from the [Health](health.md) page. On a phone, the doses, the events and new mail are told; the other reminders come on a computer or a tablet ([On a phone or a tablet](first-steps.md#on-a-phone)).
 
 ## Pauses
 

@@ -562,6 +562,11 @@ pub enum Rhythm {
     #[default]
     Fixed,
     SinceDone,
+    /// « Quand je veux » (TODO 15z, task-templates design part 2): a template.
+    /// No RRULE; it rests, in no plan and no list, until it is called for a day
+    /// (`call_template`: its start set to that day); done, it rests again, its
+    /// turn kept (`TURN_ENDED`, `turns`).
+    WhenWanted,
 }
 
 impl Rhythm {
@@ -570,16 +575,27 @@ impl Rhythm {
         match self {
             Rhythm::Fixed => "fixed",
             Rhythm::SinceDone => "since-done",
+            Rhythm::WhenWanted => "when-wanted",
         }
     }
 
     /// From its word ("since-done", "SINCE-DONE"); anything else is fixed.
     pub fn parse(word: &str) -> Rhythm {
-        if word.trim().eq_ignore_ascii_case("since-done") { Rhythm::SinceDone } else { Rhythm::Fixed }
+        match word.trim().to_ascii_lowercase().as_str() {
+            "since-done" => Rhythm::SinceDone,
+            "when-wanted" => Rhythm::WhenWanted,
+            _ => Rhythm::Fixed,
+        }
     }
 }
 
-/// The rhythm's line (`Rhythm`): `X-SIOUL-RHYTHM:SINCE-DONE`; absent for fixed dates.
+/// A turn of a template called for an appointment (« Avant chaque fois »,
+/// TODO 15at.6): `X-SIOUL-TEMPLATE:<the template's UID>`. Its own task, made
+/// by the rule's act; an older Sioul keeps the line and sees a plain task.
+pub const TEMPLATE: &str = "X-SIOUL-TEMPLATE";
+
+/// The rhythm's line (`Rhythm`): `X-SIOUL-RHYTHM:SINCE-DONE`, or `WHEN-WANTED`
+/// for a template (no RRULE); absent for fixed dates.
 pub const RHYTHM: &str = "X-SIOUL-RHYTHM";
 
 /// The day a series on fixed dates was made for (`X-SIOUL-SERIES-DAY:20260131`,
@@ -825,6 +841,14 @@ pub struct Task {
     pub long_on: Option<(Date, bool)>,
     /// The day it is free for (`OPTIONAL_ON`).
     pub optional_on: Option<Date>,
+    /// Its further reminders set by hand (`ownremind`, one
+    /// `X-SIOUL-ALSO-REMIND` line each), counted from its date asked.
+    pub also_remind: Vec<crate::ownremind::Own>,
+    /// Other programs' alarms on it (its `VALARM`s), as instants in Unix
+    /// seconds: an absolute trigger, or one counted from its date asked
+    /// (`RELATED=END`) or its start (else its date asked). An alarm Sioul
+    /// wrote for other programs (`X-SIOUL-ALARM`) is never one of them.
+    pub alarms: Vec<i64>,
     /// When it was made (CREATED, else DTSTAMP), in Unix seconds: the order among equals.
     pub created: i64,
     /// When it was last changed (LAST-MODIFIED, else DTSTAMP), in Unix seconds; 0 when unsaid.
@@ -848,6 +872,17 @@ pub struct Task {
     /// `X-SIOUL-ANCHOR:AFTER`): laid forward from the appointment's end, said
     /// under Coming back, never dropped when the appointment is over.
     pub after: bool,
+    /// From when it can be done, relative to its appointment (`tiewindow`,
+    /// `X-SIOUL-ANCHOR;FROM=…`): `START`, `END`, `-P1D@1900`; "" unsaid.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub tie_from: String,
+    /// By when, relative to its appointment (`X-SIOUL-ANCHOR;BY=…`); "" unsaid.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub tie_by: String,
+    /// The template it is a turn of, for an appointment (« Avant chaque fois »,
+    /// `X-SIOUL-TEMPLATE:<the template's UID>`); "" for any other task.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub template_of: String,
     /// Set aside by itself once its appointment was over (`pairs::closing`,
     /// `X-SIOUL-SET-ASIDE:<the appointment's UID>`): that UID; "" for none.
     pub set_aside: String,
@@ -1374,6 +1409,7 @@ pub fn task_of_text(text: &str, zone: &TimeZone) -> Option<Task> {
             ESTIMATE_LONG => task.estimate_long = minutes_of(value).map_or(0, |m| u32::try_from(m.max(0)).unwrap_or(u32::MAX)),
             LENGTH => task.long_on = on_day(line).map(|day| (day, value.trim().eq_ignore_ascii_case("LONG"))),
             OPTIONAL_ON => task.optional_on = Date::strptime("%Y%m%d", value.trim()).ok(),
+            crate::ownremind::ALSO_REMIND => task.also_remind.extend(crate::ownremind::Own::read(value, lines::param(line, "HOW").as_deref(), lines::param(line, "AT").as_deref())),
             "CREATED" => task.created = zoned(line, zone).map_or(0, |z| z.timestamp().as_second()),
             "LAST-MODIFIED" => task.modified = zoned(line, zone).map_or(0, |z| z.timestamp().as_second()),
             crate::pairs::UNTIED => task.untied.push(value.trim().to_string()),
@@ -1385,7 +1421,13 @@ pub fn task_of_text(text: &str, zone: &TimeZone) -> Option<Task> {
             crate::supplies::RESUPPLY => task.resupply = value.trim().to_string(),
             crate::health::ERRAND => task.errand = crate::health::errand_marker_of(value),
             crate::routetasks::ORIGIN => task.origin = lines::unescape(value.trim()),
-            crate::anchors::ANCHOR => task.after = value.trim().eq_ignore_ascii_case("AFTER"),
+            crate::anchors::ANCHOR => {
+                task.after = value.trim().eq_ignore_ascii_case("AFTER");
+                let window = crate::tiewindow::Window::of_line(line);
+                task.tie_from = window.from.map(crate::tiewindow::Edge::word).unwrap_or_default();
+                task.tie_by = window.by.map(crate::tiewindow::Edge::word).unwrap_or_default();
+            }
+            TEMPLATE => task.template_of = value.trim().to_string(),
             crate::pairs::SET_ASIDE => {
                 task.set_aside = value.trim().to_string();
                 task.brought_back = lines::param(line, "BROUGHT-BACK").is_some_and(|b| b.trim().eq_ignore_ascii_case("TRUE"));
@@ -1433,7 +1475,66 @@ pub fn task_of_text(text: &str, zone: &TimeZone) -> Option<Task> {
     if task.completed.is_some() && !has_status {
         task.status = Status::Completed;
     }
+    task.alarms = alarms_of(&source, &range, &task, zone);
     Some(task)
+}
+
+/// The day's start, or the instant, a task's moment ("2026-10-05",
+/// "2026-10-05T09:00") falls at in `zone`.
+fn instant_of(moment: &str, zone: &TimeZone) -> Option<i64> {
+    match moment.len() {
+        10 => moment.parse::<Date>().ok()?.to_zoned(zone.clone()).ok(),
+        _ => moment.parse::<DateTime>().ok()?.to_zoned(zone.clone()).ok(),
+    }
+    .map(|z| z.timestamp().as_second())
+}
+
+/// The instants of the main VTODO's alarms (RFC 5545 §3.6.6, §3.8.6.3):
+/// an absolute trigger (`VALUE=DATE-TIME`, UTC); a duration from its date
+/// asked (`RELATED=END`), else from its start, else from its date asked,
+/// as Tasks.org, Nextcloud Tasks and Thunderbird write them. An alarm
+/// marked as Sioul's own for other programs (`X-SIOUL-ALARM`) is left out;
+/// a trigger that does not read, or has nothing to count from, is none.
+fn alarms_of(source: &[String], range: &Range<usize>, task: &Task, zone: &TimeZone) -> Vec<i64> {
+    let (start, due) = (instant_of(&task.start, zone), instant_of(&task.due, zone));
+    let mut out = Vec::new();
+    let (mut depth, mut trigger, mut marked) = (0usize, None::<String>, false);
+    for line in &source[range.start + 1..range.end.saturating_sub(1)] {
+        let name = lines::name(line);
+        let value = lines::value(line).trim().to_ascii_uppercase();
+        match name.as_str() {
+            "BEGIN" => {
+                depth += 1;
+                if depth == 1 && value == "VALARM" {
+                    (trigger, marked) = (None, false);
+                }
+            }
+            "END" => {
+                if depth == 1
+                    && value == "VALARM"
+                    && !marked
+                    && let Some(line) = trigger.take()
+                {
+                    let value = lines::value(&line).trim().to_string();
+                    let absolute = lines::param(&line, "VALUE").is_some_and(|v| v.eq_ignore_ascii_case("DATE-TIME")) || value.ends_with(['Z', 'z']);
+                    let at = if absolute {
+                        zoned(&line, zone).map(|z| z.timestamp().as_second())
+                    } else {
+                        let from = if lines::param(&line, "RELATED").is_some_and(|r| r.eq_ignore_ascii_case("END")) { due } else { start.or(due) };
+                        minutes_of(&value).zip(from).and_then(|(minutes, from)| from.checked_add(minutes.checked_mul(60)?))
+                    };
+                    out.extend(at);
+                }
+                depth = depth.saturating_sub(1);
+            }
+            "TRIGGER" if depth == 1 => trigger = Some(line.clone()),
+            "X-SIOUL-ALARM" if depth == 1 => marked = true,
+            _ => {}
+        }
+    }
+    out.sort_unstable();
+    out.dedup();
+    out
 }
 
 /// What the task form gives back, and what a task is as the form shows it.
@@ -1560,6 +1661,11 @@ pub struct TaskEdit {
     /// "tell", unsaid, "ring", "quiet"; `GAP_END`), never read back either.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub wait_at_end: BTreeMap<String, GapEnd>,
+    /// Its further reminders set by hand (`ownremind`): none (left out)
+    /// keeps what the task has, so that a form or a tool that does not know
+    /// the field never takes them away; an empty list takes them off.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub also_remind: Option<Vec<crate::ownremind::Own>>,
     /// A new step's place among its bigger task's steps (`next_in_sequence`),
     /// written by `new_task` alone; a task's place changes by `set_sequence`.
     /// Never read from a task, never given to the window.
@@ -1676,6 +1782,8 @@ impl TaskEdit {
             supplies: task.supplies.clone(),
             // No mark: none to keep (`None`), so that a task without one reads back as written.
             errand: Some(task.errand.clone()).filter(|e| !e.is_empty()),
+            // None: none to keep, so that a task without one reads back as written.
+            also_remind: Some(task.also_remind.clone()).filter(|list| !list.is_empty()),
         }
     }
 
@@ -1720,12 +1828,14 @@ impl TaskEdit {
             }),
             assigned_to: unique_assignees(&self.assigned_to),
             projects: unique(self.projects.iter().map(|c| c.trim().to_string()).filter(|c| !c.is_empty())),
-            repeat: self.repeat.trim().to_lowercase(),
-            every: if self.repeat.trim().is_empty() { 0 } else { self.every.clamp(1, 999) },
-            rhythm: if self.repeat.trim().is_empty() { Rhythm::Fixed } else { self.rhythm },
+            // A template (« Quand je veux », TODO 15z) has no repeat of its own: it rests until called.
+            repeat: if self.rhythm == Rhythm::WhenWanted { String::new() } else { self.repeat.trim().to_lowercase() },
+            every: if self.repeat.trim().is_empty() || self.rhythm == Rhythm::WhenWanted { 0 } else { self.every.clamp(1, 999) },
+            rhythm: if self.rhythm == Rhythm::WhenWanted { Rhythm::WhenWanted } else if self.repeat.trim().is_empty() { Rhythm::Fixed } else { self.rhythm },
             supplies: crate::supplies::merged(self.supplies.iter().filter(|u| crate::supplies::is_id(u.id.trim()) && u.quantity > crate::supplies::Qty::ZERO).map(|u| crate::supplies::Use { id: u.id.trim().to_string(), quantity: u.quantity }).collect()),
             // A word it does not know leaves the mark as it is.
             errand: self.errand.as_deref().and_then(crate::health::errand_edit_of),
+            also_remind: self.also_remind.as_ref().map(|list| list.iter().filter_map(|own| own.bounded()).collect()),
             ..self.clone()
         }
     }
@@ -2007,6 +2117,7 @@ struct Changed {
     estimate_long: bool,
     supplies: bool,
     errand: bool,
+    also_remind: bool,
 }
 
 impl Changed {
@@ -2038,10 +2149,12 @@ impl Changed {
             supplies: old.supplies != new.supplies,
             // Left out, the mark stays (`TaskEdit::errand`).
             errand: new.errand.is_some() && new.errand != old.errand,
+            // Left out, they stay (`TaskEdit::also_remind`).
+            also_remind: new.also_remind.is_some() && new.also_remind != old.also_remind,
         }
     }
 
-    const ALL: Changed = Changed { title: true, notes: true, location: true, status: true, start: true, due: true, at: true, estimate: true, priority: true, categories: true, kind: true, office: true, non_negotiable: true, office_times: true, area: true, billable: true, busy: true, energy: true, margins: true, demands: true, repeat: true, meaning: true, estimate_long: true, supplies: true, errand: true };
+    const ALL: Changed = Changed { title: true, notes: true, location: true, status: true, start: true, due: true, at: true, estimate: true, priority: true, categories: true, kind: true, office: true, non_negotiable: true, office_times: true, area: true, billable: true, busy: true, energy: true, margins: true, demands: true, repeat: true, meaning: true, estimate_long: true, supplies: true, errand: true, also_remind: true };
 
     /// Whether a line of this name is written again.
     fn rewrites(&self, name: &str) -> bool {
@@ -2069,6 +2182,7 @@ impl Changed {
             SERIES_DAY => self.repeat || self.start || self.due,
             crate::supplies::PLANNED => self.supplies,
             crate::health::ERRAND => self.errand,
+            crate::ownremind::ALSO_REMIND => self.also_remind,
             _ => false,
         }
     }
@@ -2144,7 +2258,11 @@ fn field_lines(edit: &TaskEdit, changed: Changed, zone: &TimeZone, now: &Zoned) 
             out.push(format!("{}:{gain}", crate::demands::GAIN));
         }
     }
-    if changed.repeat && matches!(edit.repeat.as_str(), "daily" | "weekly" | "monthly" | "yearly") {
+    // A template (« Quand je veux », TODO 15z): its rhythm alone, no RRULE.
+    if changed.repeat && edit.rhythm == Rhythm::WhenWanted {
+        out.push(format!("{RHYTHM}:WHEN-WANTED"));
+    }
+    if changed.repeat && edit.rhythm != Rhythm::WhenWanted && matches!(edit.repeat.as_str(), "daily" | "weekly" | "monthly" | "yearly") {
         let every = if edit.every > 1 { format!(";INTERVAL={}", edit.every) } else { String::new() };
         out.push(format!("RRULE:FREQ={}{every}", edit.repeat.to_ascii_uppercase()));
         if edit.rhythm == Rhythm::SinceDone {
@@ -2165,6 +2283,9 @@ fn field_lines(edit: &TaskEdit, changed: Changed, zone: &TimeZone, now: &Zoned) 
     }
     if changed.errand && let Some(kind) = edit.errand.as_deref().filter(|k| !k.is_empty()) {
         out.push(crate::health::errand_line(kind));
+    }
+    if changed.also_remind {
+        out.extend(edit.also_remind.iter().flatten().map(|own| own.line()));
     }
     Ok(out)
 }
@@ -2257,6 +2378,14 @@ fn apply_with(text: &str, edit: &TaskEdit, zone: &TimeZone, now: &Zoned, used: O
     if edit.errand.is_none() {
         edit.errand = old.errand.clone();
     }
+    // Its own reminders left out of the edit stay as the file has them.
+    if edit.also_remind.is_none() {
+        edit.also_remind = old.also_remind.clone();
+    }
+    // None to take off when the file has none: nothing changes.
+    if edit.also_remind.as_ref().is_some_and(Vec::is_empty) && old.also_remind.is_none() {
+        edit.also_remind = None;
+    }
     if old == edit && used.is_none() {
         return Ok(text.to_string());
     }
@@ -2313,6 +2442,8 @@ fn apply_with(text: &str, edit: &TaskEdit, zone: &TimeZone, now: &Zoned, used: O
                 let value = lines::value(line);
                 !((changed.kind && kind_of_concept(value).is_some()) || (changed.office && value.trim() == OFFICE_CONCEPT) || (changed.non_negotiable && value.trim() == NON_NEGOTIABLE_CONCEPT))
             }
+            // A further reminder this Sioul does not understand (a newer one's) stays as it is.
+            crate::ownremind::ALSO_REMIND => !changed.also_remind || !crate::ownremind::understood(line),
             other => !changed.rewrites(other),
         }
     };
@@ -2324,6 +2455,10 @@ fn apply_with(text: &str, edit: &TaskEdit, zone: &TimeZone, now: &Zoned, used: O
 /// trace kept (`end_turn`).
 pub fn set_status(text: &str, status: Status, zone: &TimeZone, now: &Zoned) -> Result<String, String> {
     let task = task_of_text(text, zone).ok_or("no task")?;
+    // A template's turn done: it rests again, its turn kept (TODO 15z).
+    if status == Status::Completed && task.rhythm == Rhythm::WhenWanted && task.status.is_open() {
+        return rest(text, &task, TurnEnd::Done, zone, now);
+    }
     if status == Status::Completed
         && !task.repeat.is_empty()
         && let Some(next) = end_turn(text, &task, TurnEnd::Done, zone, now)?
@@ -2353,6 +2488,10 @@ pub fn set_status(text: &str, status: Status, zone: &TimeZone, now: &Zoned) -> R
 /// back is left as it is.
 pub fn skip_turn(text: &str, zone: &TimeZone, now: &Zoned) -> Result<String, String> {
     let task = task_of_text(text, zone).ok_or("no task")?;
+    // A template's turn skipped: it rests again, the trace says skipped (TODO 15z).
+    if task.rhythm == Rhythm::WhenWanted && task.status.is_open() && task.called() {
+        return rest(text, &task, TurnEnd::Skipped, zone, now);
+    }
     if task.repeat.is_empty() || !task.status.is_open() {
         return Ok(text.to_string());
     }
@@ -2403,6 +2542,35 @@ fn end_turn(text: &str, task: &Task, how: TurnEnd, zone: &TimeZone, now: &Zoned)
     replace_lines(&rolled, |l| matches!(lines::name(l).as_str(), TURN_ENDED | SERIES_DAY), added, now).map(Some)
 }
 
+/// A template's turn ended (TODO 15z): it rests again, its dates taken away,
+/// its checklist and steps opened again, the trace of the turn written as a
+/// repeating task's is (`TURN_ENDED`), so that `turns` keeps it.
+fn rest(text: &str, task: &Task, how: TurnEnd, zone: &TimeZone, now: &Zoned) -> Result<String, String> {
+    let mut edit = TaskEdit::of(task);
+    edit.start = String::new();
+    edit.due = String::new();
+    edit.at = String::new();
+    edit.status = Status::NeedsAction;
+    edit.notes = crate::checklist::reopened(&task.notes);
+    let rested = apply_with(text, &edit, zone, now, None)?;
+    let turn = Turn { how, at: now.timestamp().as_second(), day: turn_day(task) };
+    replace_lines(&rested, |l| lines::name(l) == TURN_ENDED, vec![turn_line(&turn)], now)
+}
+
+/// A template called for `day` (TODO 15z, « Quand je veux »): its turn opens,
+/// its start that day, so that the plan lays it then. One already called keeps
+/// its turn: "called while a turn is open: the open turn is shown, no second
+/// one is made". A task that is no template is left as it is.
+pub fn call_template(text: &str, day: Date, zone: &TimeZone, now: &Zoned) -> Result<String, String> {
+    let task = task_of_text(text, zone).ok_or("no task")?;
+    if task.rhythm != Rhythm::WhenWanted || task.called() || !task.status.is_open() {
+        return Ok(text.to_string());
+    }
+    let mut edit = TaskEdit::of(&task);
+    edit.start = day.to_string();
+    apply(text, &edit, zone, now)
+}
+
 /// A task's next turn: its dates, and the day its series was made for (fixed dates).
 struct NextTurn {
     start: String,
@@ -2433,7 +2601,8 @@ fn next_turn(task: &Task, rule: &str, today: Date) -> NextTurn {
         return NextTurn { start: step(1).and_then(|span| today.checked_add(span).ok()).map(|d| d.to_string()).unwrap_or_default(), due: String::new(), series: None };
     };
     let (next, series) = match task.rhythm {
-        Rhythm::SinceDone => (step(1).and_then(|span| today.checked_add(span).ok()).unwrap_or(current), None),
+        // A template has no RRULE and never rolls (`rest`); as a delay, should one ever come here.
+        Rhythm::SinceDone | Rhythm::WhenWanted => (step(1).and_then(|span| today.checked_add(span).ok()).unwrap_or(current), None),
         Rhythm::Fixed => {
             let anchor = task.series_day.filter(|d| *d <= current).unwrap_or(current);
             let after = current.max(today);
@@ -2477,6 +2646,22 @@ pub fn set_optional_on(text: &str, day: Option<Date>, now: &Zoned) -> Result<Str
 }
 
 impl Task {
+    /// A template (« Quand je veux », TODO 15z).
+    pub fn template(&self) -> bool {
+        self.rhythm == Rhythm::WhenWanted
+    }
+
+    /// A template whose turn is open: called for a day (its start or its date asked).
+    pub fn called(&self) -> bool {
+        self.template() && (!self.start.is_empty() || !self.due.is_empty())
+    }
+
+    /// A template at rest, open and not called: in no plan and no list, found by
+    /// the search and the new-task line (TODO 15z).
+    pub fn resting(&self) -> bool {
+        self.template() && self.status.is_open() && !self.called()
+    }
+
     /// Self-care or chore, as said for the turn of `day` (a task that comes
     /// back), else for the task itself (a task done once).
     pub fn meaning_for(&self, day: Date) -> Meaning {
@@ -2730,6 +2915,30 @@ mod tests {
         for c in [events, both, tasks] {
             let _ = std::fs::remove_dir_all(&c.dir);
         }
+    }
+
+    /// A task's own reminders (the reminders model, step 6): written by the
+    /// form, read back; kept by a form or a tool that leaves the field out;
+    /// a line a newer Sioul wrote stays when the others are written again;
+    /// an empty list takes the rest off; other programs' alarms untouched.
+    #[test]
+    fn a_task_s_own_reminders_are_written_and_kept_when_unsaid() {
+        use crate::ownremind::{Own, When};
+        use crate::reminders::How;
+        let (zone, now) = (TimeZone::UTC, Zoned::now());
+        let eve = Own { when: When::DaysBefore { days: 1, at: 19 * 60 }, how: How::Ring };
+        let made = new_task(&TaskEdit { title: "Send the form".into(), due: "2026-10-14".into(), also_remind: Some(vec![eve]), ..TaskEdit::default() }, "own-reminders-1", &zone, &now).unwrap();
+        assert!(made.contains("X-SIOUL-ALSO-REMIND;HOW=RING;AT=1900:P1D"), "{made}");
+        let made = made.replace("END:VTODO", "X-SIOUL-ALSO-REMIND:someday\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nTRIGGER;RELATED=END:-PT1H\r\nEND:VALARM\r\nEND:VTODO");
+        let task = task_of_text(&made, &zone).unwrap();
+        assert_eq!(task.also_remind, vec![eve]);
+        let renamed = apply(&made, &TaskEdit { title: "Send the form today".into(), also_remind: None, ..TaskEdit::of(&task) }, &zone, &now).unwrap();
+        assert_eq!(task_of_text(&renamed, &zone).unwrap().also_remind, vec![eve], "left out: kept {renamed}");
+        let hour = Own { when: When::Before { minutes: 60 }, how: How::Tell };
+        let changed = apply(&renamed, &TaskEdit { also_remind: Some(vec![hour]), ..TaskEdit::of(&task_of_text(&renamed, &zone).unwrap()) }, &zone, &now).unwrap();
+        assert!(changed.contains("X-SIOUL-ALSO-REMIND;HOW=TELL:PT1H") && !changed.contains("AT=1900") && changed.contains("X-SIOUL-ALSO-REMIND:someday") && changed.contains("BEGIN:VALARM"), "{changed}");
+        let off = apply(&changed, &TaskEdit { also_remind: Some(Vec::new()), ..TaskEdit::of(&task_of_text(&changed, &zone).unwrap()) }, &zone, &now).unwrap();
+        assert!(off.matches("X-SIOUL-ALSO-REMIND").count() == 1 && off.contains("BEGIN:VALARM"), "{off}");
     }
 
     /// An errand Sioul made carries its own mark (`health::ERRAND`), so that
@@ -3094,6 +3303,39 @@ mod tests {
         assert!(!fixed.contains("X-SIOUL-RHYTHM"));
         let on_dates = set_status(&fixed, Status::Completed, &paris(), &at("2026-12-10")).unwrap();
         assert_eq!(task_of_text(&on_dates, &paris()).unwrap().due, "2026-12-15", "on fixed dates: the 1st, then the 15th");
+    }
+
+    /// A template, « Quand je veux » (TODO 15z, task-templates design part 2):
+    /// its rhythm alone, no RRULE; it rests until called for a day; called again
+    /// while its turn is open, nothing changes; done or skipped, it rests again,
+    /// its checklist open again and its turn's trace written.
+    #[test]
+    fn a_template_rests_until_called_and_rests_again() {
+        let edit = TaskEdit { title: "Piano".into(), rhythm: Rhythm::WhenWanted, repeat: "daily".into(), every: 3, notes: "- [ ] scales".into(), ..TaskEdit::default() };
+        let text = new_task(&edit, "piano", &paris(), &at("2026-11-20")).unwrap();
+        assert!(text.contains("X-SIOUL-RHYTHM:WHEN-WANTED") && !text.contains("RRULE"), "{text}");
+        let read = task_of_text(&text, &paris()).unwrap();
+        assert!(read.template() && read.resting() && !read.called() && read.repeat.is_empty(), "{read:?}");
+        assert_eq!(TaskEdit::of(&read).rhythm, Rhythm::WhenWanted, "read back as a template");
+        // Called for a day: its turn opens on that day; called again, the open turn stays.
+        let day: Date = "2026-11-21".parse().unwrap();
+        let called = call_template(&text, day, &paris(), &at("2026-11-21")).unwrap();
+        let turn = task_of_text(&called, &paris()).unwrap();
+        assert!(turn.called() && !turn.resting() && turn.start == "2026-11-21", "{turn:?}");
+        assert_eq!(call_template(&called, "2026-11-22".parse().unwrap(), &paris(), &at("2026-11-22")).unwrap(), called, "the open turn is shown, no second one");
+        // Done: it rests again, its checklist open, the turn's trace written.
+        let ticked = called.replace("- [ ] scales", "- [x] scales");
+        let done = set_status(&ticked, Status::Completed, &paris(), &at("2026-11-21")).unwrap();
+        let rested = task_of_text(&done, &paris()).unwrap();
+        assert!(rested.resting() && rested.status == Status::NeedsAction && rested.start.is_empty(), "{rested:?}");
+        assert!(rested.notes.contains("- [ ] scales"), "{}", rested.notes);
+        assert_eq!(rested.turn.map(|t| (t.how, t.day)), Some((TurnEnd::Done, Some(day))));
+        // Skipped while called: it rests, said skipped; at rest, skipping changes nothing.
+        let skipped = skip_turn(&called, &paris(), &at("2026-11-21")).unwrap();
+        assert_eq!(task_of_text(&skipped, &paris()).unwrap().turn.map(|t| t.how), Some(TurnEnd::Skipped));
+        assert_eq!(skip_turn(&text, &paris(), &at("2026-11-21")).unwrap(), text);
+        // Not a template: calling it changes nothing.
+        assert_eq!(call_template(LETTER, day, &paris(), &at("2026-11-21")).unwrap(), LETTER);
     }
 
     /// TODO 15f and 15r: a turn done leaves its trace in the task (how, the

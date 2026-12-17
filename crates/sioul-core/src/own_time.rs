@@ -48,6 +48,17 @@ pub struct Own {
     /// it: the mark is then lost for that meeting, on every device.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub for_you: bool,
+    /// Your usual reminder rings (« Sonner », `HOW=RING` on `X-SIOUL-REMIND`),
+    /// kept here since the meeting's own line is never written into it. An
+    /// older Sioul passes it over, and drops it when it writes this entry again.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub remind_rings: bool,
+    /// Your further reminders on it, each as its line says it
+    /// (`X-SIOUL-ALSO-REMIND;HOW=TELL:PT1H`, `ownremind`), kept here for the
+    /// same reason; a line not understood is kept as it is. An older Sioul
+    /// passes them over, as `remind_rings`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub also: Vec<String>,
 }
 
 fn is_unsaid(demands: &Demands) -> bool {
@@ -55,6 +66,24 @@ fn is_unsaid(demands: &Demands) -> bool {
 }
 
 impl Own {
+    /// Your own time around a meeting as its form says it (`edit`); your own
+    /// reminders the form does not say (`None`: an older window, an agent)
+    /// kept as `kept`, the entry it had, holds them.
+    pub fn of_edit(edit: &crate::agenda::EventEdit, kept: Option<&Own>) -> Own {
+        Own {
+            before: edit.margins.before,
+            after: edit.margins.after,
+            demands: edit.demands,
+            remind: edit.remind.clone(),
+            for_you: edit.for_you,
+            remind_rings: edit.remind_rings.or_else(|| kept.map(|k| k.remind_rings)).unwrap_or_default(),
+            also: match &edit.also_remind {
+                Some(list) => list.iter().filter_map(|own| own.bounded()).map(|own| own.line()).collect(),
+                None => kept.map(|k| k.also.clone()).unwrap_or_default(),
+            },
+        }
+    }
+
     pub fn margins(&self) -> Margins {
         Margins { before: self.before, after: self.after }
     }
@@ -178,6 +207,9 @@ pub fn apply(occurrences: &mut [crate::agenda::Occurrence], own: &OwnTime) {
             o.demands = mine.demands;
             o.remind = mine.remind.clone();
             o.for_you = mine.for_you;
+            // Your own reminders on it, kept here: never in the meeting's file.
+            o.remind_rings = mine.remind_rings;
+            o.also = mine.also.iter().filter_map(|line| crate::ownremind::from_line(line)).collect();
         }
     }
 }

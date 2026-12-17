@@ -93,7 +93,8 @@ pub(crate) fn told_rules_in(tr: &sioul_core::i18n::Translator) -> Vec<(String, S
     let list = rules().unwrap_or_default();
     let names = words::Names::load(&config, project_store(&config).as_ref(), &list);
     // Read as the Rules page reads them: nothing written (the engine's `presets_on` notes when each began).
-    let presets: Vec<Rule> = declare::presets().into_iter().filter(|p| p.runs == "engine" && sioul_core::wiring::call::preset_on(&config, p.id)).map(|p| engine::preset_with_params(&config, &p)).collect();
+    // The three dates the reminders took back tell as reminders, on the dates' row (`call::drawn`).
+    let presets: Vec<Rule> = declare::presets().into_iter().filter(|p| p.runs == "engine" && sioul_core::wiring::call::drawn(p.id) && sioul_core::wiring::call::preset_on(&config, p.id)).map(|p| engine::preset_with_params(&config, &p)).collect();
     let tells = |r: &&Rule| r.then.kind == "none" && r.then.action == "tell";
     let yours = list.rules.iter().filter(tells).map(|r| (r.id.clone(), words::sentence(r, &names, tr)));
     // A preset by its own sentence, as the Rules page says it.
@@ -649,7 +650,8 @@ pub(crate) fn view(shared: &Shared) -> String {
     // What Sioul does by itself through the rules' engine: a row each, its switch here, its one place.
     // One a rule of yours replaced (made from it and saved on: `save` turned the preset off) is that rule's row.
     let replaced: BTreeSet<&str> = list.rules.iter().filter(|r| !r.preset.is_empty()).map(|r| r.preset.as_str()).collect();
-    for preset in declare::presets().into_iter().filter(|p| p.runs == "engine") {
+    // The three dates the reminders took back are Settings ▸ Reminders' rows (`call::drawn`).
+    for preset in declare::presets().into_iter().filter(|p| p.runs == "engine" && sioul_core::wiring::call::drawn(p.id)) {
         let on = sioul_core::wiring::call::preset_on(&config, preset.id);
         if !on && replaced.contains(preset.id) {
             continue;
@@ -743,6 +745,8 @@ fn kept_by_module(config: &Config, names: &words::Names) -> Vec<Row> {
         .into_iter()
         // A reply following its conversation's project: the tail of your mappings, never a row (§3.3).
         .filter(|preset| !sioul_core::wiring::call::NOT_DRAWN.contains(&preset.id))
+        // The reminders' are Settings ▸ Reminders' rows: the page shows actions only.
+        .filter(|preset| !sioul_core::wiring::call::REMINDERS.contains(&preset.id))
         .filter_map(|preset| {
             let kept = sioul_core::wiring::call::kept_by_module(config, &preset)?;
             let mut row = row_of(&preset.rule, names);
@@ -2325,6 +2329,10 @@ mod tests {
         let rows = kept_by_module(&Config::default(), &words::Names::default());
         assert!(!rows.iter().any(|r| r.preset == "conversation-follows-project"));
         assert!(rows.iter().any(|r| r.preset == "github-mail"), "the other rows stay");
+        // The reminders leave the page too (the owner's answer 2A of 16 December 2026): Settings ▸ Reminders holds them.
+        for id in sioul_core::wiring::call::REMINDERS {
+            assert!(!rows.iter().any(|r| r.preset == *id), "{id}");
+        }
     }
 
     /// A row with no door has no arrow (B1): always on with nothing to set,
@@ -2340,7 +2348,7 @@ mod tests {
         // B.4 and D.1, whose switch was their own here, are the engine's since phase 12: rows of presets.
         assert!(!rows.iter().any(|r| [sioul_core::composed::BIGGER_TASK_CLOSES, sioul_core::pairs::PREPARATION_SET_ASIDE].contains(&r.preset.as_str())));
         // One with a door keeps its arrow and has a switch, greyed or not.
-        let door = row("wait-over-told");
+        let door = row("spam-filter-moves");
         assert!(door.open.is_some() && door.mark == "kept" && !door.fixed);
     }
 

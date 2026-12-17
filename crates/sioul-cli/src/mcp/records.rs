@@ -545,22 +545,24 @@ pub fn reminders(s: &Session, args: &Args) -> Result<Answer, String> {
     let days = args.number("days", 14, 1, 92)?;
     let now = sioul_core::zone::now();
     let stamp = now.timestamp().as_second();
-    let (all, _) = reminders::gather(&s.config, &s.tr, &now);
+    let (all, _) = reminders::gather_listed(&s.config, &s.tr, &now);
     let (consent, _) = consent(s);
     let coming: Vec<reminders::Reminder> = all.into_iter().filter(|r| r.until > stamp && r.at < stamp + days * 86_400).collect();
     let shown = reminders_shown(s, &coming);
     let closed = coming.len() - shown.len();
     let told = reminders::told_dir();
+    let said = crate::remind::log().read();
     let mut lines = Vec::new();
     let mut out = Vec::new();
     for (r, about) in shown {
         let when = crate::date(s, Some(r.at));
         let body = if r.body.is_empty() { String::new() } else { format!(" — {}", r.body) };
         lines.push(format!("{when} · {}{body}", r.title));
-        let was_told = reminders::told(&told, &r.key);
-        // Every field (the standing rule of 12 December 2026): update_reminder writes its mark of told.
-        let fields = super::kept::reminder_record(r, &about, was_told);
-        out.push(json!({ "key": r.key, "at": instant(r.at), "until": instant(r.until), "kind": r.kind, "title": r.title, "body": r.body, "about": about, "work": r.work, "told": was_told, "fields": fields }));
+        let standing = super::kept::Standing::of(r, &said, &told, stamp);
+        let was_told = standing.status == reminders::Standing::Told;
+        // Every field (the standing rule of 12 December 2026): update_reminder writes what was said of it.
+        let fields = super::kept::reminder_record(r, &about, &standing);
+        out.push(json!({ "key": r.key, "at": instant(r.at), "until": instant(r.until), "kind": r.kind, "title": r.title, "body": r.body, "about": about, "work": r.work, "told": was_told, "state": standing.status.as_str(), "source": r.source, "how": r.how, "fields": fields }));
     }
     if out.is_empty() {
         lines.push(s.tr.text("remind-nothing", None));

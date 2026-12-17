@@ -125,6 +125,9 @@ const TASK_FACTS: &[Fact] = &[
     ("occurrence", ReadOnly, "String", "The time of a repeating appointment it is tied to.", PAIRING, ""),
     ("due_written", ReadOnly, "String", "The date asked the pairing wrote.", PAIRING, ""),
     ("after_appointment", ReadOnly, "bool", "A step that comes after its appointment (X-SIOUL-ANCHOR:AFTER).", PAIRING, ""),
+    ("appointment_from", ReadWrite, "String", "From when it can be done, relative to its appointment (X-SIOUL-ANCHOR;FROM=…): START, END, or a day from the appointment's and an hour, as -P1D@1900 (the day before at 19:00); \"\" unsaid (free now before it, from its end after it).", "", "On its anchor line, for a task tied to an appointment: its start (DTSTART) written from it, followed when that time moves (pairs::set_window)."),
+    ("appointment_by", ReadWrite, "String", "By when it is done, relative to its appointment (X-SIOUL-ANCHOR;BY=…): START, END, or a day and an hour, as P0D@1000 (the same day at 10:00); \"\" unsaid (by the appointment's start before it).", "", "On its anchor line, for a task tied to an appointment: its date asked (DUE) written from it, followed when that time moves (pairs::set_window)."),
+    ("template", ReadOnly, "String", "The template it is a turn of, made for one time or one day of an appointment (X-SIOUL-TEMPLATE): the template's UID; \"\" for any other task.", "Written once by the rule « Avant chaque fois » that made it (task/call-template).", ""),
     ("set_aside", ReadOnly, "String", "Set aside by itself once its appointment was over: that appointment's UID.", PAIRING, ""),
     ("brought_back", ReadOnly, "bool", "Brought back since it was set aside.", PAIRING, ""),
     ("set_aside_end", ReadOnly, "i64", "The appointment's end when it set the task aside, Unix seconds.", PAIRING, ""),
@@ -142,11 +145,12 @@ const TASK_FACTS: &[Fact] = &[
     ("turn", ReadOnly, "Option<Turn>", "Its last turn: how it ended (done, skipped), the day it was for, when (X-SIOUL-TURN-ENDED).", "Written when a turn ends: complete_task, or put_off until tomorrow on a turn that skips.", ""),
     ("meaning_on", ReadWrite, "Option<(Date, Meaning)>", "Self-care or chore said for one turn (X-SIOUL-MEANING dated).", "", "As the card's pill says it for a turn: [day, \"care\" or \"chore\"], the line of any other day dropped (one turn is open at a time); null, or [day, \"\"], takes it off (tasks::set_meaning_on)."),
     ("long_on", ReadWrite, "Option<(Date, bool)>", "The version chosen for one turn, true for the long one (X-SIOUL-LENGTH dated).", "", "As the card's length pill chooses it for a turn: [day, true] for the long version, [day, false] for the short one; null takes the choice off (tasks::set_long_on)."),
+    ("alarms", ReadOnly, "Vec<i64>", "Other programs' alarms on it (VALARM), as instants in Unix seconds: told as an event's are; one Sioul wrote for other programs (X-SIOUL-ALARM) left out.", "Another program's: kept byte for byte, changed in that program.", ""),
     ("optional_on", ReadWrite, "Option<Date>", "The day it is free for: offered, never laid (X-SIOUL-OPTIONAL-ON).", "", "Written by the rules when the turn of what waited for it is skipped (turn-skipped-frees-first); written here as a day, YYYY-MM-DD, null taking it off (tasks::set_optional_on)."),
 ];
 
 /// The task's read fields (`tasks::Task`) under another name in the record.
-const TASK_READ_AS: &[(&str, &str)] = &[("key", "file"), ("completed", "done_on"), ("felt", "felt_days"), ("after", "after_appointment"), ("list", "list_name"), ("list_id", "list"), ("color", "list_color")];
+const TASK_READ_AS: &[(&str, &str)] = &[("key", "file"), ("completed", "done_on"), ("felt", "felt_days"), ("after", "after_appointment"), ("tie_from", "appointment_from"), ("tie_by", "appointment_by"), ("template_of", "template"), ("list", "list_name"), ("list_id", "list"), ("color", "list_color")];
 
 const EVENT_FORM: &[FormRule] = &[
     ("start", ReadWrite, "", "In the person's time zone; its own clock is `clock`."),
@@ -366,11 +370,17 @@ const REMINDER_FORM: &[FormRule] = &[
     ("starts", ReadOnly, COMPUTED, ""),
     ("names", ReadOnly, COMPUTED, ""),
     ("event", ReadOnly, COMPUTED, ""),
+    ("source", ReadOnly, "Who asked for it: own (the person, on its thing: an event's own lead), preset (one of Sioul's automatic reminders), rule, program (another program's alarm). Change it on its thing, or in the reminders' settings.", ""),
+    ("how", ReadOnly, "How it comes: show (lines only), tell (a notification to know), stay (a notification to do, until settled), ring. Set by its thing or its automatic reminder.", ""),
 ];
 
 const REMINDER_FACTS: &[Fact] = &[
     ("about", ReadOnly, "String", "What it is about, by its address (sioul:task/…, sioul:event/…, sioul:paper/…).", "Its thing's own address.", ""),
-    ("told", ReadWrite, "bool", "Told already: it does not come again.", "", "Its mark of told, as the window marks it once said (reminders::claim): true, it does not come; false, it comes when its time is there."),
+    ("told", ReadWrite, "bool", "Told already: it does not come again.", "", "Said for every device (the reminders' log): true, told, it does not come; false, the words said of it taken back, it comes when its time is there."),
+    ("state", ReadWrite, "String", "Where it stands: waiting, due, told, later (until later_until), done, over.", "", "Said for every device (the reminders' log): told, done (it needs no more attention), later (with later_until), again (the words taken back). over comes from its thing alone."),
+    ("later_until", ReadWrite, "String", "When a reminder put off comes again, local (2026-10-05T09:00); \"\" when it is not put off.", "", "Puts it off until then, for every device."),
+    ("held_in", ReadOnly, "String", "Where its definition is written: object (its thing's own lines), store, preset (the reminders' settings), program (another program's alarm).", "Follows from who asked for it.", ""),
+    ("preset", ReadOnly, "String", "The automatic reminder it is an instance of (time-to-leave, date-asked, wait-over, payment, paper-renewal, contract-notice, money-watch); \"\" for another program's alarm.", "Follows from what it is about.", ""),
 ];
 
 const PROJECT_FORM: &[FormRule] = &[
@@ -1411,9 +1421,9 @@ mod tests {
         check("calendar", serde_json::to_value(calendar).unwrap());
         check("link", serde_json::to_value(crate::tasks::Link { uri: "https://example.org".into(), label: "The form".into(), rel: "related".into() }).unwrap());
         check("link", serde_json::to_value(crate::links::Edge { from: "sioul:task/a".into(), to: "sioul:task/b".into(), how: "link".into() }).unwrap());
-        let reminder = crate::reminders::Reminder { key: "k".into(), kind: crate::reminders::Kind::Asked, at: 1, until: 2, title: "T".into(), body: "B".into(), target: "sioul:task/a".into(), work: true, starts: Some(3), names: Some("sioul:task/b".into()), event: Some("sioul:event/c".into()) };
+        let reminder = crate::reminders::Reminder { key: "k".into(), kind: crate::reminders::Kind::Asked, at: 1, until: 2, title: "T".into(), body: "B".into(), target: "sioul:task/a".into(), work: true, starts: Some(3), names: Some("sioul:task/b".into()), event: Some("sioul:event/c".into()), ..Default::default() };
         check("reminder", serde_json::to_value(reminder).unwrap());
-        assert_eq!(writable("reminder"), ["told"], "a reminder is computed: only its mark of told is written");
+        assert_eq!(writable("reminder"), ["told", "state", "later_until"], "a reminder is computed: only what was said of it is written");
         assert!(writable("timer").is_empty(), "the timer's own tool sets it");
         assert!(!writable("project").contains(&"ai".to_string()), "agents never change their own access");
         for kind in ["project", "calendar", "time", "routine", "link"] {

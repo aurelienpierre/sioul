@@ -115,6 +115,13 @@ pub struct Occurrence {
     /// Its reminder before, as it says it (`reminders::REMIND`): "" as usual,
     /// "NONE", "15"; a changed occurrence's own, else its series'.
     pub remind: String,
+    /// That reminder rings (`HOW=RING` on its line: « Sonner »).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub remind_rings: bool,
+    /// Its further reminders set by hand (`ownremind::ALSO_REMIND`); a
+    /// changed occurrence's own, else its series'.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub also: Vec<crate::ownremind::Own>,
     /// Which time of its series it is (`Turn::rid`), for a repeating event alone; "" otherwise.
     #[serde(skip)]
     pub rid: String,
@@ -844,6 +851,8 @@ fn read_occurrences_in(path: &Path, calendar: &Collection, marks: &crate::agenda
                 task: text_of(component, &ICalendarProperty::Other(crate::blocks::TASK.to_string())),
                 turn: text_of(component, &ICalendarProperty::Other(crate::blocks::TURN.to_string())),
                 remind: remind_of(&ical, component),
+                remind_rings: own_reminders_of(&ical, component).0,
+                also: own_reminders_of(&ical, component).1,
                 for_you: crate::for_you::marked(&text_of(component, &ICalendarProperty::Other(crate::for_you::EVENT_LINE.to_string()))),
                 with_others,
                 organized,
@@ -1979,6 +1988,18 @@ pub struct EventEdit {
     /// meeting. It stays an appointment in every way.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub for_you: bool,
+    /// Whether its usual reminder rings (« Sonner », `HOW=RING` on
+    /// `X-SIOUL-REMIND`) rather than tells (« Me prévenir »). None from a
+    /// caller that does not say it (an older window, an agent): the file's
+    /// own kept, never wiped.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub remind_rings: Option<bool>,
+    /// Its further reminders set by hand, each a when and a how
+    /// (`ownremind::Own`, one `X-SIOUL-ALSO-REMIND` line each), in order.
+    /// None from a caller that does not say them: the file's own kept,
+    /// never wiped; an empty list takes them all off.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub also_remind: Option<Vec<crate::ownremind::Own>>,
 }
 
 /// Busy or free as an event's main VEVENT says it (its TRANSP); none when it
@@ -2122,6 +2143,28 @@ fn remind_of(ical: &ICalendar, component: &ICalendarComponent) -> String {
         .unwrap_or_default()
 }
 
+/// How its usual reminder comes (`HOW=RING` on `reminders::REMIND`: it
+/// rings) and its further reminders set by hand (`ownremind::ALSO_REMIND`),
+/// a changed occurrence's own, else its series' (as `remind_of`).
+fn own_reminders_of(ical: &ICalendar, component: &ICalendarComponent) -> (bool, Vec<crate::ownremind::Own>) {
+    let read = |c: &ICalendarComponent| {
+        let param = |e: &calcard::icalendar::ICalendarEntry, key: &str| e.params.iter().find(|p| matches!(&p.name, ICalendarParameterName::Other(n) if n.eq_ignore_ascii_case(key))).and_then(|p| p.value.as_text()).map(str::to_string);
+        let (remind, also) = (ICalendarProperty::Other(crate::reminders::REMIND.to_string()), ICalendarProperty::Other(crate::ownremind::ALSO_REMIND.to_string()));
+        let rings = c.entries.iter().find(|e| e.name == remind).is_some_and(|e| crate::ownremind::how_of(param(e, "HOW").as_deref()) == crate::reminders::How::Ring);
+        let list: Vec<crate::ownremind::Own> = c.entries.iter().filter(|e| e.name == also).filter_map(|e| crate::ownremind::Own::read(e.values.first().and_then(ICalendarValue::as_text).unwrap_or_default(), param(e, "HOW").as_deref(), param(e, "AT").as_deref())).collect();
+        (rings, list)
+    };
+    let own = read(component);
+    if own.0 || !own.1.is_empty() || component.property(&ICalendarProperty::RecurrenceId).is_none() {
+        return own;
+    }
+    ical.components
+        .iter()
+        .find(|c| c.component_type == ICalendarComponentType::VEvent && c.property(&ICalendarProperty::RecurrenceId).is_none() && c.uid() == component.uid())
+        .map(read)
+        .unwrap_or_default()
+}
+
 /// An event as the form shows it, from its file, in your time zone.
 pub fn edit_of(path: &Path) -> Option<EventEdit> {
     edit_of_text(&crate::files::read_to_string(path).ok()?, &crate::zone::current())
@@ -2158,6 +2201,7 @@ pub fn edit_of_text(text: &str, zone: &TimeZone) -> Option<EventEdit> {
     let (ends, until, count) = if repeat.is_empty() { (String::new(), String::new(), 0) } else { end_of_rule(text, &zone) };
     let pauses = if repeat.is_empty() { Vec::new() } else { pause_ids(text) };
     let (margins, demands) = demands_of(master);
+    let (rings, also) = own_reminders_of(&ical, master);
     Some(EventEdit {
         title: lines::unescape(&text_of(master, &ICalendarProperty::Summary)),
         location: lines::unescape(&text_of(master, &ICalendarProperty::Location)),
@@ -2179,6 +2223,8 @@ pub fn edit_of_text(text: &str, zone: &TimeZone) -> Option<EventEdit> {
         geo: geo_of(text).map(|(lat, lon)| geo_value(lat, lon)).unwrap_or_default(),
         busy: busy_said(master),
         for_you: crate::for_you::marked(&text_of(master, &ICalendarProperty::Other(crate::for_you::EVENT_LINE.to_string()))),
+        remind_rings: Some(rings),
+        also_remind: Some(also),
     })
 }
 
@@ -2707,7 +2753,10 @@ struct Changed {
     rule: bool,
     margins: bool,
     demands: bool,
+    /// The usual reminder: its minutes, or whether it rings.
     remind: bool,
+    /// The further reminders set by hand (`ownremind::ALSO_REMIND`).
+    also: bool,
     geo: bool,
     /// Busy or free (TRANSP).
     transp: bool,
@@ -2719,7 +2768,7 @@ struct Changed {
 }
 
 impl Changed {
-    const ALL: Changed = Changed { pauses: true, title: true, location: true, notes: true, rule: true, margins: true, demands: true, remind: true, geo: true, transp: true, for_you: true, end_form: false };
+    const ALL: Changed = Changed { pauses: true, title: true, location: true, notes: true, rule: true, margins: true, demands: true, remind: true, also: true, geo: true, transp: true, for_you: true, end_form: false };
 }
 
 /// SUMMARY, LOCATION, DESCRIPTION and the repeat rule, those that changed.
@@ -2762,10 +2811,21 @@ fn content_lines(edit: &EventEdit, changed: Changed, old_rule: Option<&str>, sta
             out.push(format!("{}:{}", crate::demands::GAIN, gain.min(10)));
         }
     }
-    if changed.remind
-        && let Some(value) = crate::reminders::Remind::read(&edit.remind).value()
+    if changed.remind {
+        // « Sonner » said as its parameter (`HOW=RING`), which an older Sioul passes over; as
+        // usual and ringing, the value stays empty, which every Sioul reads as usual.
+        let remind = crate::reminders::Remind::read(&edit.remind);
+        let rings = edit.remind_rings == Some(true) && remind != crate::reminders::Remind::Never;
+        match (remind.value(), rings) {
+            (Some(value), false) => out.push(format!("{}:{value}", crate::reminders::REMIND)),
+            (value, true) => out.push(format!("{};HOW=RING:{}", crate::reminders::REMIND, value.unwrap_or_default())),
+            (None, false) => {}
+        }
+    }
+    if changed.also
+        && let Some(also) = &edit.also_remind
     {
-        out.push(format!("{}:{value}", crate::reminders::REMIND));
+        out.extend(also.iter().filter_map(|own| own.bounded()).map(|own| own.line()));
     }
     if changed.transp
         && let Some(busy) = edit.busy
@@ -2815,7 +2875,10 @@ pub fn apply(text: &str, edit: &EventEdit, zone: &TimeZone) -> Result<String, St
     // Busy unsaid (an agent, an older window): as the file says it. Each time
     // is 1, whether said 0 (unsaid, from an agent) or 1; one that does not repeat has none.
     let busy = edit.busy.or_else(|| before.as_ref().and_then(|b| b.busy));
-    let edit = &settled_repeat(&EventEdit { every: if edit.repeat.is_empty() { 1 } else { edit.every.max(1) }, busy, ..edit.clone() });
+    // Your own reminders unsaid (an older window, an agent that does not name them): as the file says them.
+    let remind_rings = edit.remind_rings.or_else(|| before.as_ref().and_then(|b| b.remind_rings));
+    let also_remind = edit.also_remind.clone().or_else(|| before.as_ref().and_then(|b| b.also_remind.clone()));
+    let edit = &settled_repeat(&EventEdit { every: if edit.repeat.is_empty() { 1 } else { edit.every.max(1) }, busy, remind_rings, also_remind, ..edit.clone() });
     // Nothing changed: nothing is written, not even the stamps.
     if before.as_ref() == Some(edit) {
         return Ok(text.to_string());
@@ -2843,12 +2906,12 @@ pub fn apply(text: &str, edit: &EventEdit, zone: &TimeZone) -> Result<String, St
             // whole day, whose own default differs: written then, so that it stays what was said.
             // Unsaid, it stays unsaid: the new kind's own holds (review B6).
             let transp = b.busy != edit.busy || (b.all_day != edit.all_day && edit.busy.is_some());
-            Changed { pauses: pauses_changed, title: !same_field(&b.title, &edit.title), location, notes: !same_field(&b.notes, &edit.notes), rule: rule_changed, margins: b.margins != edit.margins, demands: b.demands != edit.demands, remind: crate::reminders::Remind::read(&b.remind) != crate::reminders::Remind::read(&edit.remind), geo, transp, for_you: b.for_you != edit.for_you, end_form }
+            Changed { pauses: pauses_changed, title: !same_field(&b.title, &edit.title), location, notes: !same_field(&b.notes, &edit.notes), rule: rule_changed, margins: b.margins != edit.margins, demands: b.demands != edit.demands, remind: crate::reminders::Remind::read(&b.remind) != crate::reminders::Remind::read(&edit.remind) || b.remind_rings.unwrap_or_default() != edit.remind_rings.unwrap_or_default(), also: b.also_remind.as_deref().unwrap_or_default() != edit.also_remind.as_deref().unwrap_or_default(), geo, transp, for_you: b.for_you != edit.for_you, end_form }
         }
         None => Changed::ALL,
     };
     // Nothing changed but how the form gives text back: nothing is written, not even the stamps (N2).
-    if before.is_some() && !times_changed && !rule_changed && !(changed.pauses || changed.title || changed.location || changed.notes || changed.margins || changed.demands || changed.remind || changed.geo || changed.transp || changed.for_you) {
+    if before.is_some() && !times_changed && !rule_changed && !(changed.pauses || changed.title || changed.location || changed.notes || changed.margins || changed.demands || changed.remind || changed.also || changed.geo || changed.transp || changed.for_you) {
         return Ok(text.to_string());
     }
     // Its place changed without a point: written with none.
@@ -2871,6 +2934,7 @@ pub fn apply(text: &str, edit: &EventEdit, zone: &TimeZone) -> Result<String, St
             || (changed.margins && (name == crate::demands::BEFORE || name == crate::demands::AFTER))
             || (changed.demands && (name == crate::demands::COST || name == crate::demands::GAIN))
             || (changed.remind && name == crate::reminders::REMIND)
+            || (changed.also && name == crate::ownremind::ALSO_REMIND)
             || (changed.geo && name == "GEO")
             || (changed.pauses && name == crate::series::PAUSE_DURING)
             || (changed.transp && name == "TRANSP")
@@ -2917,7 +2981,8 @@ pub fn apply(text: &str, edit: &EventEdit, zone: &TimeZone) -> Result<String, St
                 continue;
             }
             let sequence = event.iter().find(|l| lines::name(l) == "SEQUENCE").and_then(|l| lines::value(l).trim().parse::<u32>().ok()).unwrap_or(0);
-            let mut kept: Vec<String> = event.drain(..).filter(|l| !rewritten(&lines::name(l))).collect();
+            // A further reminder this Sioul does not understand (a newer one's) is kept as it is.
+            let mut kept: Vec<String> = event.drain(..).filter(|l| !rewritten(&lines::name(l)) || (lines::name(l) == crate::ownremind::ALSO_REMIND && !crate::ownremind::understood(l))).collect();
             let at = kept.iter().position(|l| lines::name(l) == "BEGIN" && lines::value(l).trim().eq_ignore_ascii_case("VALARM")).unwrap_or(kept.len());
             let mut added = vec![format!("DTSTAMP:{}", utc(&crate::zone::now())), format!("LAST-MODIFIED:{}", utc(&crate::zone::now()))];
             if revised {
@@ -5136,6 +5201,55 @@ mod tests {
             assert_eq!(found[0].demands.costs(), [Some(3), None, None, Some(5)], "{cost}");
             assert_eq!(edit_of_text(&rated(cost), &paris()).unwrap().demands.costs(), [Some(3), None, None, Some(5)], "{cost}");
         }
+    }
+
+    /// Your own reminders on an event (`ownremind`): its usual one rings with
+    /// `HOW=RING`, its further lines read with their how and hour; a line not
+    /// understood is passed over; an older Sioul's value still reads.
+    #[test]
+    fn an_event_s_own_reminders_are_read_with_their_how() {
+        let text = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Sioul//Sioul//EN\r\nBEGIN:VEVENT\r\nUID:reminded\r\nDTSTAMP:20261020T080000Z\r\nDTSTART:20261021T080000Z\r\nDTEND:20261021T090000Z\r\nSUMMARY:Reminded\r\nX-SIOUL-REMIND;HOW=RING:30\r\nX-SIOUL-ALSO-REMIND;HOW=TELL:PT1H\r\nX-SIOUL-ALSO-REMIND;HOW=RING;AT=1900:P1D\r\nX-SIOUL-ALSO-REMIND:someday\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
+        let path = write_temp("reminded.ics", text);
+        let found = file_occurrences(&path, &calendar(), at("2026-10-21T00:00"), at("2026-10-22T00:00"), &paris());
+        assert_eq!(found.len(), 1);
+        assert_eq!((found[0].remind.as_str(), found[0].remind_rings), ("30", true), "the value an older Sioul reads, and its how");
+        use crate::ownremind::{Own, When};
+        use crate::reminders::How;
+        assert_eq!(found[0].also, [Own { when: When::Before { minutes: 60 }, how: How::Tell }, Own { when: When::DaysBefore { days: 1, at: 19 * 60 }, how: How::Ring }]);
+    }
+
+    /// Your own reminders written by the form or an agent (step 6): its
+    /// usual one rings by its parameter, an older Sioul's value kept; its
+    /// further ones written each on its line; a form that does not say them
+    /// keeps them; a line not understood stays; an empty list takes the rest off.
+    #[test]
+    fn an_event_s_own_reminders_are_written_and_kept_when_unsaid() {
+        use crate::ownremind::{Own, When};
+        use crate::reminders::How;
+        let zone = paris();
+        let text = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Sioul//Sioul//EN\r\nBEGIN:VEVENT\r\nUID:own\r\nDTSTAMP:20261020T080000Z\r\nDTSTART:20261021T080000Z\r\nDTEND:20261021T090000Z\r\nSUMMARY:Own\r\nX-SIOUL-ALSO-REMIND:someday\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
+        let before = edit_of_text(text, &zone).unwrap();
+        assert_eq!((before.remind_rings, before.also_remind.clone()), (Some(false), Some(Vec::new())));
+        let eve = Own { when: When::DaysBefore { days: 1, at: 19 * 60 }, how: How::Tell };
+        let leave = Own { when: When::Leave, how: How::Ring };
+        let asked = EventEdit { remind: "30".into(), remind_rings: Some(true), also_remind: Some(vec![eve, leave]), ..before.clone() };
+        let written = apply(text, &asked, &zone).unwrap();
+        assert!(written.contains("X-SIOUL-REMIND;HOW=RING:30\r\n") && written.contains("X-SIOUL-ALSO-REMIND;HOW=TELL;AT=1900:P1D\r\n") && written.contains("X-SIOUL-ALSO-REMIND;HOW=RING:LEAVE\r\n"), "{written}");
+        assert!(written.contains("X-SIOUL-ALSO-REMIND:someday\r\n"), "a line not understood stays: {written}");
+        let read = edit_of_text(&written, &zone).unwrap();
+        assert_eq!((read.remind.as_str(), read.remind_rings, read.also_remind.clone()), ("30", Some(true), Some(vec![eve, leave])));
+        // Unsaid (an older window, an agent naming neither): kept, nothing else changes.
+        let renamed = apply(&written, &EventEdit { title: "Own, moved".into(), remind_rings: None, also_remind: None, ..read.clone() }, &zone).unwrap();
+        assert_eq!(renamed.matches("X-SIOUL-ALSO-REMIND").count(), 3, "{renamed}");
+        assert!(renamed.contains("X-SIOUL-REMIND;HOW=RING:30\r\n"));
+        assert_eq!(apply(&written, &EventEdit { remind_rings: None, also_remind: None, ..read.clone() }, &zone).unwrap(), written, "nothing changed: nothing written");
+        // Ringing as usual: an empty value, as usual for every Sioul; taken off.
+        let usual = apply(&written, &EventEdit { remind: String::new(), also_remind: Some(Vec::new()), ..read.clone() }, &zone).unwrap();
+        assert!(usual.contains("X-SIOUL-REMIND;HOW=RING:\r\n") && usual.matches("X-SIOUL-ALSO-REMIND").count() == 1, "{usual}");
+        let back = edit_of_text(&usual, &zone).unwrap();
+        assert_eq!((back.remind.as_str(), back.remind_rings), ("", Some(true)));
+        let quiet = apply(&usual, &EventEdit { remind_rings: Some(false), ..back }, &zone).unwrap();
+        assert!(!quiet.contains("X-SIOUL-REMIND"), "{quiet}");
     }
 
     /// An event's categories, on one line or several, each once without

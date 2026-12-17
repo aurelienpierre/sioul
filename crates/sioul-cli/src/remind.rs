@@ -10,19 +10,26 @@ use crate::Session;
 use sioul_core::config::{self, Config};
 use sioul_core::reminders;
 
+/// This device's log of what was said of reminders, which every device
+/// reads (`sioul_core::remindlog`), in the notices' folder the sharing carries.
+pub(crate) fn log() -> sioul_core::remindlog::Log {
+    sioul_core::remindlog::Log::new(&sioul_core::notices::folder(), &sioul_sync::share::Here::load(&config::state_dir()).id)
+}
+
 /// What comes in the next two weeks, with what was told already.
 pub(crate) fn list(s: &Session) -> Result<(), String> {
     let now = sioul_core::zone::now();
     let (all, _) = reminders::gather(&s.config, &s.tr, &now);
     let stamp = now.timestamp().as_second();
     let dir = reminders::told_dir();
+    let said = log().read();
     let coming: Vec<&reminders::Reminder> = all.iter().filter(|r| r.until > stamp && r.at < stamp + 14 * 86_400).collect();
     if coming.is_empty() {
         println!("{}", s.tr.text("remind-nothing", None));
     }
     for reminder in coming {
         let at = jiff::Timestamp::from_second(reminder.at).map(|t| t.to_zoned(now.time_zone().clone())).map_err(|e| e.to_string())?;
-        let told = if reminders::told(&dir, &reminder.key) { format!(" ({})", s.tr.text("remind-told", None)) } else { String::new() };
+        let told = if reminders::quiet(&dir, &said, &reminder.key, stamp) { format!(" ({})", s.tr.text("remind-told", None)) } else { String::new() };
         // Titles of tasks, events and mail: one line each, never a terminal's escape sequences.
         println!("{}{told}\n    {}{}", s.tr.date(&at, true), crate::one_line(&reminder.title), if reminder.body.is_empty() { String::new() } else { format!(" — {}", crate::one_line(&reminder.body)) });
     }
@@ -83,13 +90,16 @@ pub(crate) fn watch(s: &Session, for_session: bool) -> Result<(), String> {
         }
         // What holds now, as the matrix of what reaches you says, its layers read
         // from their files: today's slots of time for you, do-not-disturb.
+        // The three dates are the reminders' again from this device's first minute (design §14, step 5).
+        sioul_core::wiring::engine::dates_back_since();
         let (all, holds) = reminders::gather(&config, &s.tr, &now);
         let stamp = now.timestamp().as_second();
         // On this device: a work date waits where work does not come (docs/areas.md, "What each device is for").
         let holds = holds.on(&sioul_sync::dispatch::Known::read(&config, &config::state_dir(), stamp).lines_for_dates());
         let moment = sioul_core::notice::moment_from_files(&config, &now, present());
         relevant.retain(|(_, at)| *at > stamp);
-        for reminder in reminders::due(all, &dir, stamp, &holds) {
+        let log = log();
+        for reminder in reminders::due(all, &dir, &log.read(), stamp, &holds) {
             // As the window tells it (docs/notifications.md), without its buttons: nothing here opens a thing.
             let mut notice = reminder.notice("");
             let key = notice.key();
@@ -99,7 +109,7 @@ pub(crate) fn watch(s: &Session, for_session: bool) -> Result<(), String> {
             match sioul_core::notice::decide(&notice, &told, moment, config.notices.minutes(), stamp) {
                 // Marked told as it goes: whichever of this and the window posts it, once.
                 Decision::Post(shape) => {
-                    if reminders::claim(&dir, &reminder.key) {
+                    if reminders::mark_told(&dir, &log, &reminder.key, Some(reminder.until), stamp) {
                         sioul_sync::notify::teller().post(notice, shape, "", None);
                     }
                 }
@@ -112,7 +122,7 @@ pub(crate) fn watch(s: &Session, for_session: bool) -> Result<(), String> {
                 Decision::Drop(Dropped::NotTold | Dropped::NotOurs) => {}
                 // No longer worth telling: marked so, without a word.
                 Decision::Drop(_) => {
-                    reminders::claim(&dir, &reminder.key);
+                    reminders::mark_told(&dir, &log, &reminder.key, Some(reminder.until), stamp);
                 }
             }
         }

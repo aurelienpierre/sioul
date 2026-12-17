@@ -1437,6 +1437,16 @@ pub const TOOLS: &[Tool] = &[
         run: write::complete_task,
     },
     Tool {
+        name: "call_template",
+        title: "Call a template for a day",
+        description: "Only when the person asked for it: opens a turn of a template (a task that comes back when wanted, `rhythm` \"when-wanted\": it rests out of the plan and the lists until called), as the new-task line calls it: its start set to `day` (today unsaid), so that the plan lays it then. A template called already keeps its turn: nothing changes. Done (complete_task), it rests again, its turn kept. Said in Sioul's window with Undo.",
+        writes: true,
+        idempotent: true,
+        open_world: false,
+        schema: || object(json!({ "task": { "type": "string", "description": "Its UID (best), or words of its title that match it alone." }, "day": { "type": "string", "description": "The day its turn is for, YYYY-MM-DD; today unsaid." } }), &["task"]),
+        run: write::call_template,
+    },
+    Tool {
         name: "put_off",
         title: "Put a task off: later today, or tomorrow",
         description: "As the task card's Put off… says it. `until` \"later\" (Not now, the default): the task comes back after the day's other steps, offered again later today; \"tomorrow\" (Not today): it and the tasks tied to it (what they wait for, the steps of the same task) wait until tomorrow, refused for a task that is not negotiable, as on the card; \"now\" takes it out of both, offered again now. A task with steps: its open steps with it. This changes only today's own choices (today.toml), never the task, its file or its dates; a new day starts clean. `list_tasks` with `view` \"now\" gives both lists back: `later` and `aside`.",
@@ -2545,8 +2555,8 @@ pub const TOOLS: &[Tool] = &[
     },
     Tool {
         name: "update_reminder",
-        title: "Mark a reminder told",
-        description: "Only when the person asked for it: changes whether a reminder was told (`fields.told`): true, it does not come (as once the window said it); false, it comes when its time is there. Every other field of a reminder is computed from what it is about: change that thing (a task's date asked, an event's reminder), and the reminder follows. Said in Sioul's window with Undo.",
+        title: "Say a reminder told, done or later",
+        description: "Only when the person asked for it: changes what holds of a reminder, for every device: `fields.state` \"told\" (it does not come, as once a device said it), \"done\" (it needs no more attention), \"later\" with `fields.later_until` (a local moment: it comes again then), \"again\" (the words taken back: it comes when its time is there); `fields.told` true or false says told or again. Every other field of a reminder is computed from what it is about: change that thing (a task's date asked, an event's reminder), and the reminder follows. Said in Sioul's window with Undo.",
         writes: true,
         idempotent: true,
         open_world: false,

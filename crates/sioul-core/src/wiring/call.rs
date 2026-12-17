@@ -279,6 +279,22 @@ pub struct KeptByModule {
 /// said once on each project's mail card, and in the guide.
 pub const NOT_DRAWN: &[&str] = &["conversation-follows-project"];
 
+/// Presets that are reminders, which the Rules page no longer draws: a
+/// reminder is display, not an action (the owner's word of 16 December
+/// 2026); each is a row of Settings ▸ Reminders (`remindpresets`), and the
+/// page shows actions only (the owner's answer 2A). Still declared, so that a rule
+/// naming them and an agent's `edit_rule` read as before.
+pub const REMINDERS: &[&str] = &["wait-over-told", "date-asked-reminded", "event-reminded"];
+
+/// Whether the Rules page draws a preset as a row of what Sioul does by
+/// itself: never one that is a reminder (`REMINDERS`), nor the three dates
+/// the reminders took back (`declare::MOVED_BACK`: a paper's renewal, a
+/// contract's notice, an invoice due, whose switch is their row of Settings ▸
+/// Reminders since step 5 of the reminders' model), nor `NOT_DRAWN`.
+pub fn drawn(id: &str) -> bool {
+    !REMINDERS.contains(&id) && !NOT_DRAWN.contains(&id) && !declare::MOVED_BACK.contains(&id)
+}
+
 /// Presets its own module keeps that are listed nowhere else: each phone's
 /// screening of calls (E.1), decided in Java before the phone rings.
 pub const KEPT_ALSO: &[&str] = &["calls-screened"];

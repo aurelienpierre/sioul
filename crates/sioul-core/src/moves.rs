@@ -296,7 +296,7 @@ pub fn upkeep_where(tasks: &[crate::tasks::Task], events: &[crate::agenda::Event
         let at = seen.at.get(uid).copied();
         let (mut settled, mut waits) = (true, Vec::new());
         let day = jiff::Timestamp::from_second(appointment.instants.start).ok().map(|t| t.to_zoned(zone.clone()).date());
-        let dated = crate::pairs::Appointment { day, cancelled: reference.cancelled, recurring: reference.recurring, start: appointment.instants.start, all_day: appointment.all_day };
+        let dated = crate::pairs::Appointment { day, cancelled: reference.cancelled, recurring: reference.recurring, start: appointment.instants.start, end: appointment.instants.end, all_day: appointment.all_day };
         for task in tied {
             let Ok(text) = crate::files::read_to_string(&task.key) else {
                 settled = false;
@@ -343,7 +343,7 @@ pub fn upkeep_where(tasks: &[crate::tasks::Task], events: &[crate::agenda::Event
         let pull = Pull::of_with(path, local);
         let at = seen.at.get(&key).copied();
         let day = jiff::Timestamp::from_second(turn.start).ok().map(|t| t.to_zoned(zone.clone()).date());
-        let dated = crate::pairs::Appointment { day, cancelled: false, recurring: false, start: turn.start, all_day: turn.all_day };
+        let dated = crate::pairs::Appointment { day, cancelled: false, recurring: false, start: turn.start, end: turn.end, all_day: turn.all_day };
         let (mut settled, mut waits) = (true, Vec::new());
         for task in tied {
             let Ok(text) = crate::files::read_to_string(&task.key) else {

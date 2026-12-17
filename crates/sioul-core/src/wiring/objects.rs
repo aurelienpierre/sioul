@@ -85,6 +85,9 @@ pub struct Item {
     /// set aside and an appointment moved are stamped and named with
     /// (`change_stamp`), the same on every device.
     pub modified: i64,
+    /// An event: its file, where its times to come are read (`event_happened`,
+    /// "a time of it comes"); outside its digest.
+    pub source: String,
     /// Every field its declaration names, by the field's id, as words: what
     /// a condition reads (`holds`). A flag is `["yes"]` when it holds, absent otherwise.
     pub fields: BTreeMap<&'static str, Vec<String>>,
@@ -283,6 +286,7 @@ pub fn of_event(event: &EventRef, calendar: &str) -> Item {
         recurring: event.recurring,
         cancelled: event.cancelled,
         modified: event.modified,
+        source: event.key.clone(),
         fields,
         memo,
         ..Item::default()
@@ -832,7 +836,38 @@ pub fn event_happened(item: &Item, before: Option<&Mark>, moment: &Moment) -> Ve
     if item.cancelled && memo_of(before, "cancelled") == Some("no") {
         out.push(Happening::of("is-cancelled", moment.now, moment_object(&item.address, "is-cancelled", &item.digest())));
     }
+    // Each time of it to come within `COMING` (« Avant chaque fois », phase 17): named by
+    // that time (its RECURRENCE-ID's form, `agenda::Turn::rid`), stamped with its start,
+    // the same on every device; a time cancelled, never.
+    for (rid, start) in times_coming(item, moment) {
+        out.push(Happening::of("time-comes", start, moment_object(&item.address, "time-comes", &rid)));
+    }
     out
+}
+
+/// How far ahead a time of an event "comes" (`time-comes`): a week, as the
+/// model's « Avant chaque fois » calls its template seven days ahead.
+pub const COMING: i64 = 7 * 86_400;
+
+/// The times of an event to come within `COMING` of the moment: a repeating
+/// one's from its file (`Item::source`), each by its name and its start; one
+/// of one time by its start. None for an event cancelled.
+pub fn times_coming(item: &Item, moment: &Moment) -> Vec<(String, i64)> {
+    if item.cancelled {
+        return Vec::new();
+    }
+    let within = |start: i64| start > moment.now && start - moment.now <= COMING;
+    if !item.recurring {
+        let all_day = item.field("all-day").first().is_some_and(|y| y == "yes");
+        return if item.start > 0 && within(item.start) { vec![(crate::agenda::rid_of_start(item.start, all_day, &moment.zone), item.start)] } else { Vec::new() };
+    }
+    let Ok(text) = crate::files::read_to_string(&item.source) else { return Vec::new() };
+    crate::agenda::turns(&text, moment.now, moment.now + COMING, &moment.zone).into_iter().filter(|t| !t.cancelled && within(t.start)).map(|t| (t.rid, t.start)).collect()
+}
+
+/// The time a `time-comes` object names (`event_happened`): its RECURRENCE-ID's form.
+pub fn time_of(object: &str) -> Option<&str> {
+    object.rsplit_once("#time-comes-").map(|(_, rid)| rid).filter(|rid| !rid.is_empty())
 }
 
 /// A note: made, changed, a box ticked in it (more ticked than this device saw).

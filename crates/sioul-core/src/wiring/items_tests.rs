@@ -84,8 +84,11 @@ fn what_happens_to_tasks_and_events() {
     assert_eq!(happened, ["is-made", "is-over"], "seen at this start before: no move");
     let moved = event_item(&EVENT.replace("DTSTART:20261123T090000Z\r\nDTEND:20261123T093000Z", "DTSTART:20261125T090000Z\r\nDTEND:20261125T093000Z"));
     let happened: Vec<(&str, String)> = events(&moved, Some(event.start), now, today).into_iter().map(|(e, _, o)| (e, o)).collect();
-    assert_eq!(happened, [("is-made", "sioul:event/e-dentist".to_string()), ("moves", moved_object("sioul:event/e-dentist", at("2026-11-25T09:00")))]);
+    // Within a week, its time comes too (« Avant chaque fois », phase 17), named by that time.
+    assert_eq!(happened, [("is-made", "sioul:event/e-dentist".to_string()), ("moves", moved_object("sioul:event/e-dentist", at("2026-11-25T09:00"))), ("time-comes", "sioul:event/e-dentist#time-comes-20261125T090000Z".to_string())]);
     assert_eq!(base_of(&happened[1].1), "sioul:event/e-dentist");
+    assert_eq!(base_of(&happened[2].1), "sioul:event/e-dentist");
+    assert_eq!(crate::wiring::objects::time_of(&happened[2].1), Some("20261125T090000Z"));
     assert!(events(&moved, None, now, today).iter().all(|(e, _, _)| *e != "moves"), "first seen: never a move");
     // Conditions.
     assert!(holds(&When { conditions: vec![condition("title", "has-words", &["tax forms"]), condition("tag", "is", &["paperwork"]), condition("project", "is", &["taxes"])], ..When::default() }, &task));
