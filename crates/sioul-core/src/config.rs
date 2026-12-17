@@ -106,6 +106,10 @@ pub struct Config {
     /// How long text reads: the family, size and line spacing of notes, mail and task notes.
     #[serde(default)]
     pub reading: Reading,
+    /// How the lists' rows look (Courriels and the Porch's mail): five
+    /// settings, this device's own (the mail rows' design, 16 December 2026).
+    #[serde(default)]
+    pub rows: Rows,
     /// Mail's display and filing choices: threads, account filters and what the spam verdict does.
     #[serde(default)]
     pub mail: MailSettings,
@@ -568,6 +572,89 @@ impl Reading {
 
     fn default_spacing() -> f64 {
         1.5
+    }
+}
+
+/// How the lists' rows look (Settings ▸ Display ▸ « Lignes des listes »),
+/// this device's own: the senders' pictures in colour, in black and white or
+/// hidden, and how strong; the address's colour coding; the messages' marks;
+/// the category's icon. « Sobre » (the default) and « Détaillé » set the five
+/// at once (`Rows::SOBER`, `Rows::DETAILED`); nothing stores which. No setting
+/// takes away the dot, the faded ink, the row's word, the hour, nor the signs
+/// of usurped and unwanted mail.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct Rows {
+    /// "colour", "grey", "hidden".
+    #[serde(default = "Rows::default_pictures")]
+    pub pictures: String,
+    /// The pictures' opacity, 0.6 to 1.0 by 0.1 (`Rows::opacity`).
+    #[serde(default = "Rows::default_opacity")]
+    pub opacity: f64,
+    /// The colour of the address that received a message, an edge at the
+    /// row's left, where the unified mailbox mixes addresses (« Codage couleur »).
+    #[serde(default)]
+    pub colour_coding: bool,
+    /// Answered, attachment, followed and what it asks of you, as small icons.
+    #[serde(default = "Rows::yes")]
+    pub marks: bool,
+    /// The category's icon before the subject, its name in a tooltip.
+    #[serde(default)]
+    pub category_icon: bool,
+}
+
+impl Rows {
+    fn default_pictures() -> String {
+        "grey".into()
+    }
+
+    fn default_opacity() -> f64 {
+        0.8
+    }
+
+    fn yes() -> bool {
+        true
+    }
+
+    /// The pictures' three ways.
+    pub const PICTURES: [&'static str; 3] = ["colour", "grey", "hidden"];
+
+    /// « Sobre »: black and white at 80 %, no colour coding, the marks, no category icon.
+    pub fn sober() -> Rows {
+        Rows { pictures: "grey".into(), opacity: 0.8, colour_coding: false, marks: true, category_icon: false }
+    }
+
+    /// « Détaillé »: in colour at 100 %, colour coding, the marks, the category's icon.
+    pub fn detailed() -> Rows {
+        Rows { pictures: "colour".into(), opacity: 1.0, colour_coding: true, marks: true, category_icon: true }
+    }
+
+    /// The pictures' way as one of `PICTURES`: an unknown word reads as the default.
+    pub fn pictures(&self) -> &'static str {
+        Rows::PICTURES.iter().copied().find(|p| *p == self.pictures.trim()).unwrap_or("grey")
+    }
+
+    /// The opacity brought into its range and onto its steps: 0.6 to 1.0 by 0.1.
+    pub fn opacity(&self) -> f64 {
+        let o = if self.opacity.is_finite() { self.opacity } else { 0.8 };
+        (o.clamp(0.6, 1.0) * 10.0).round() / 10.0
+    }
+
+    /// Which preset the five settings equal: "sober", "detailed", or "" when set by hand.
+    pub fn preset(&self) -> &'static str {
+        let same = |p: &Rows| self.pictures() == p.pictures && (self.opacity() - p.opacity).abs() < 0.01 && self.colour_coding == p.colour_coding && self.marks == p.marks && self.category_icon == p.category_icon;
+        if same(&Rows::sober()) {
+            "sober"
+        } else if same(&Rows::detailed()) {
+            "detailed"
+        } else {
+            ""
+        }
+    }
+}
+
+impl Default for Rows {
+    fn default() -> Rows {
+        Rows::sober()
     }
 }
 
@@ -2319,6 +2406,11 @@ impl Config {
         let history = self.history_weeks;
         for account in self.accounts.iter_mut().chain(self.accounts_off.iter_mut()) {
             account.history_weeks = account.history_weeks.or(history);
+        }
+        // A preset's category still named as the preset shows in the window's language (question 20, 16 December 2026).
+        if self.topics.iter().any(|t| t.preset.is_some()) {
+            let language = self.language.clone().filter(|l| !l.is_empty()).unwrap_or_else(crate::i18n::system_language);
+            crate::topics::presets::localize(&mut self.topics, &crate::topics::presets::built_in(), &language);
         }
     }
 

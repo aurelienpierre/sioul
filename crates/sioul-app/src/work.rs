@@ -274,7 +274,7 @@ fn settings(weather: Weather, situation: &sioul_core::quiet::Situation, loaded: 
         pins,
         needs: &needs,
         days: crate::health::days(),
-        hour_blocks: crate::hours::blocks(&now),
+        hour_blocks: crate::hours::blocks(&shared.hours, &now),
         weather,
         situation,
         projects: &loaded.projects,
@@ -326,7 +326,7 @@ fn assignee_choices(tasks: &[Task], lists_off: &BTreeSet<String>, household: &si
 /// The tasks made on the page, each with the line its row says while the
 /// hours hide it: when it comes back, from the hours of the coming week
 /// (`quiet::back_for`); none made, nothing read.
-fn fresh_lines(tasks: &[Task], quiet: Option<&sioul_core::quiet::QuietTasks>) -> BTreeMap<String, String> {
+fn fresh_lines(hours: &crate::hours::Hours, tasks: &[Task], quiet: Option<&sioul_core::quiet::QuietTasks>) -> BTreeMap<String, String> {
     let fresh: Vec<String> = FRESH.lock().map(|f| f.iter().cloned().collect()).unwrap_or_default();
     if fresh.is_empty() {
         return BTreeMap::new();
@@ -338,7 +338,7 @@ fn fresh_lines(tasks: &[Task], quiet: Option<&sioul_core::quiet::QuietTasks>) ->
             let config = load_config();
             let overrides = sioul_core::quiet::Overrides::load(&sioul_core::quiet::Overrides::default_path());
             let horizon = now.checked_add(jiff::Span::new().days(7)).unwrap_or_else(|_| now.clone());
-            sioul_core::quiet::frames(&config.week_hours(), &sioul_core::vacations::DaysOff::of(&config), &overrides, &crate::hours::blocks(&now), &config.porch_windows(), &now, &horizon, &[], 400)
+            sioul_core::quiet::frames(&config.week_hours(), &sioul_core::vacations::DaysOff::of(&config), &overrides, &crate::hours::blocks(hours, &now), &config.porch_windows(), &now, &horizon, &[], 400)
         }
         _ => Vec::new(),
     };
@@ -362,12 +362,12 @@ fn fresh_lines(tasks: &[Task], quiet: Option<&sioul_core::quiet::QuietTasks>) ->
 
 /// The moment, for the task pages: quiet or not, offices open or not (each
 /// task's office by its card's hours, when it has some).
-pub(crate) fn situation(loaded: &Loaded) -> sioul_core::quiet::Situation {
+pub(crate) fn situation(hours: &crate::hours::Hours, loaded: &Loaded) -> sioul_core::quiet::Situation {
     let overrides = sioul_core::quiet::Overrides::load(&sioul_core::quiet::Overrides::default_path());
     let now = sioul_core::zone::now();
     let cards = sioul_core::opening::Cards::of(&loaded.contacts);
     // On this device: the task pages keep what comes forward on it (`Situation::on`).
-    sioul_core::quiet::Situation::now(&load_config(), &overrides, &crate::hours::blocks(&now), &now, tr(), &loaded.projects, &cards).on(&crate::dispatch::lines())
+    sioul_core::quiet::Situation::now(&load_config(), &overrides, &crate::hours::blocks(hours, &now), &now, tr(), &loaded.projects, &cards).on(&crate::dispatch::lines())
 }
 
 /// The plan, and what it needs, from what was read.
@@ -401,7 +401,7 @@ impl Desk {
         let sessions = timelog::sessions();
         let spent = timelog::spent_now(&sessions, &loaded.tasks);
         let stopped = sessions.iter().filter(|s| !s.note.is_empty()).map(|s| (s.task.clone(), s.note.clone())).collect();
-        let situation = situation(&loaded);
+        let situation = situation(&shared.hours, &loaded);
         // The plan's one read of the calendars (`read`), kept as read; the plan leaves out what waits for Undo.
         let midnight = date.to_zoned(now.time_zone().clone()).map_or(0, |z| z.timestamp().as_second());
         let read = Arc::new(sioul_core::agenda::occurrences(midnight, midnight + sioul_core::plan::HORIZON_DAYS * 86_400));
@@ -633,7 +633,7 @@ fn today_laid_out(desk: &Desk, shared: &Shared) -> sioul_core::dayview::DayView 
     let (removed, skipped) = crate::mail::hidden_pim(shared);
     let events: Vec<sioul_core::agenda::Occurrence> = pim::without_waiting(desk.read.iter().filter(|o| o.end > midnight && o.start < next_midnight).cloned().collect(), &removed, &skipped);
     let two = sioul_core::dayview::today(&now, &events, &desk.plan, &desk.loaded.tasks, desk.filter.quiet.as_ref(), &desk.settings);
-    dressed_today(two, &desk.loaded.tasks, crate::capacity::dress)
+    dressed_today(two, &desk.loaded.tasks, |day, tasks| crate::capacity::dress(&shared.hours, day, tasks))
 }
 
 /// Today's two layouts dressed: the slots in force written from the one laid
@@ -1166,7 +1166,7 @@ fn replan_now(qt: &QtThread, shared: &Arc<Shared>) {
         // The one agenda filter of every view (several agendas): a list it leaves out now is in no view here.
         let agendas = crate::agenda::filter_now();
         // Now and the day are yours alone: theirs, asked, show in the full views only.
-        let page_filter = Filter { project: state.project.clone(), quiet: desk.filter.quiet.clone(), fresh: fresh_lines(&desk.loaded.tasks, desk.filter.quiet.as_ref()), lists_off: agendas.hidden(), others: Others::Left, ..state.filter.clone() };
+        let page_filter = Filter { project: state.project.clone(), quiet: desk.filter.quiet.clone(), fresh: fresh_lines(&shared.hours, &desk.loaded.tasks, desk.filter.quiet.as_ref()), lists_off: agendas.hidden(), others: Others::Left, ..state.filter.clone() };
         let cx = desk.context_with(&page_filter);
         // The full views show every task, work, admin and leisure, whatever the hour, as the
         // unified mailbox does: the hours shape Now alone (8 November 2026). What you said
@@ -1204,7 +1204,7 @@ fn replan_now(qt: &QtThread, shared: &Arc<Shared>) {
             first_step: first.0,
             first_step_task: first.1,
             budget: desk.next_budget(),
-            free: crate::pauses::offers(&desk.loaded.tasks, desk.filter.quiet.as_ref(), crate::hours::mode_now().free()),
+            free: crate::pauses::offers(&desk.loaded.tasks, desk.filter.quiet.as_ref(), crate::hours::mode_now(&shared.hours).free()),
             agendas: agendas.shown(true),
             agendas_full: agendas.shown_as(true, true),
             steady: load_config().planning.steady(),
@@ -1274,6 +1274,9 @@ fn replan_now(qt: &QtThread, shared: &Arc<Shared>) {
         if let Ok(mut kept) = shared.template_uses.lock() {
             *kept = uses;
         }
+        // A turn left out of its own day by a tight day, still open once that day is over, is
+        // skipped (TODO 15g, the person's answer to Q2): as « Pas aujourd'hui » skips it, with Undo.
+        skip_yielded_turns(&qt, &shared, &desk.plan, &desk.loaded.tasks, now.date());
         // The plan's time for busy tasks with a date asked and no time of their own, as this
         // window's plan lays it (`availability::plan_spans`), for the busy tasks' shared record
         // (`mirrors::plan_seen`); then your availabilities: their mirrors from the freshest view,
@@ -1298,7 +1301,7 @@ fn replan_now(qt: &QtThread, shared: &Arc<Shared>) {
             show_work(&qt, &shared);
         }
         // The phone's home screen card: the next step as each coming time will have it (homecard.rs).
-        crate::homecard::plan_seen(&desk.loaded, &desk.plan, &desk.today, &desk.spent, &desk.stopped);
+        crate::homecard::plan_seen(&shared.hours, &desk.loaded, &desk.plan, &desk.today, &desk.spent, &desk.stopped);
         let upkept_in = blocks_in + upkeeping.elapsed();
         // Published: the agenda draws from it (a re-plan asked meanwhile sets it again).
         due.published();
@@ -1431,7 +1434,7 @@ pub(crate) fn closing(shared: &Shared) -> Closed {
     let today = Today::load(&Today::default_path(), date);
     let sessions = timelog::sessions();
     let spent = timelog::spent_now(&sessions, &loaded.tasks);
-    let mut situation = situation(&loaded);
+    let mut situation = situation(&shared.hours, &loaded);
     // The calendars read once for both plans, what waits for Undo left out (`Desk::new`).
     let midnight = date.to_zoned(now.time_zone().clone()).map_or(0, |z| z.timestamp().as_second());
     let (removed, skipped) = mail::hidden_pim(shared);
@@ -3001,6 +3004,53 @@ pub(crate) fn not_now(qt: &QtThread, shared: &Arc<Shared>, uid: &str) {
 }
 
 /// "Not today": a task and its stream put off until tomorrow (`Today::put_off`).
+/// The turns a tight day left out on this device (`plan::Planned::yields_on`), by UID: the day
+/// each was left out. This device's own (state), never shared: each device skips what its own
+/// plan left out, and a turn skipped elsewhere has moved on by the time this one looks.
+#[derive(Debug, Default, PartialEq, Eq, Serialize, serde::Deserialize)]
+struct Yields {
+    #[serde(default)]
+    turns: BTreeMap<String, Date>,
+}
+
+fn yields_path() -> PathBuf {
+    sioul_core::config::state_dir().join("tight-yields.toml")
+}
+
+/// What a tight day left out, once its day is over (TODO 15g; tasks-model/tight-day-scenarios.md,
+/// the person's answer to Q2 of 16 December 2026): a turn that says it can be skipped, still open, its turn
+/// still the one left out (its day on or before the day it was left out), is skipped as « Pas
+/// aujourd'hui » skips it (`put_off`): its next turn comes, said with Undo, the rules hear « a turn
+/// is skipped ». The plan writes nothing; this upkeep keeps today's list for tomorrow, written only
+/// when it changes.
+fn skip_yielded_turns(qt: &QtThread, shared: &Arc<Shared>, plan: &Plan, tasks: &[Task], today: Date) {
+    let kept: Yields = crate::files::read_to_string(yields_path()).ok().and_then(|t| toml::from_str(&t).ok()).unwrap_or_default();
+    for uid in yields_over(&kept, tasks, today) {
+        put_off(qt, shared, &uid, true);
+    }
+    let now = Yields { turns: plan.items.iter().filter(|(_, p)| p.yields_on == Some(today)).map(|(uid, _)| (uid.clone(), today)).collect() };
+    if now != kept {
+        keep_yields(&now);
+    }
+}
+
+/// The turns left out on a day now over, still open and still that turn, that say they can be skipped.
+fn yields_over(kept: &Yields, all: &[Task], today: Date) -> Vec<String> {
+    kept.turns
+        .iter()
+        .filter(|(_, day)| **day < today)
+        .filter(|(uid, day)| all.iter().any(|t| &t.uid == *uid && t.status.is_open() && t.tight == tasks::Tight::Skips && tasks::turn_day(t).is_some_and(|d| d <= **day)))
+        .map(|(uid, _)| uid.clone())
+        .collect()
+}
+
+fn keep_yields(yields: &Yields) {
+    let path = yields_path();
+    if let Ok(text) = toml::to_string(yields) {
+        let _ = sioul_core::filelock::replace(&path, text.as_bytes());
+    }
+}
+
 pub(crate) fn not_today(qt: &QtThread, shared: &Arc<Shared>, uid: &str) {
     put_off(qt, shared, uid, true);
 }
@@ -3365,7 +3415,7 @@ pub(crate) fn focus_start(qt: &QtThread, shared: &Arc<Shared>, uid: &str, minute
     }
     focus_said(qt, shared);
     // A busy task is busy while its timer runs: the phone's calls' table again.
-    crate::calls::timer_changed();
+    crate::calls::timer_changed(&shared.hours);
     // Started, it is in the "Started" column; a task that cannot be changed (a list shared
     // read only) is timed all the same, and left as it is.
     if find(shared, uid).is_ok_and(|t| t.status == Status::NeedsAction && !t.read_only)
@@ -3408,7 +3458,7 @@ pub(crate) fn focus_background(qt: &QtThread, shared: &Arc<Shared>, uid: &str, m
         return said;
     }
     // Its hands free: busy, the pauses and the calls' table read the task in hand alone.
-    crate::calls::timer_changed();
+    crate::calls::timer_changed(&shared.hours);
     show_work(qt, shared);
     String::new()
 }
@@ -3427,7 +3477,7 @@ pub(crate) fn focus_back(qt: &QtThread, shared: &Arc<Shared>, uid: &str) -> Stri
         tell(qt, shared, said.clone());
         return said;
     }
-    crate::calls::timer_changed();
+    crate::calls::timer_changed(&shared.hours);
     show_work(qt, shared);
     String::new()
 }
@@ -3496,7 +3546,7 @@ pub(crate) fn focus_stop(qt: &QtThread, shared: &Arc<Shared>, done: bool, note: 
             return e;
         }
     };
-    crate::calls::timer_changed();
+    crate::calls::timer_changed(&shared.hours);
     let mut args = tr().counted(session.minutes as usize);
     args.set("minutes", session.minutes.to_string());
     let kept = tr().text("focus-stopped", Some(&args));
@@ -3517,7 +3567,7 @@ pub(crate) fn focus_stop(qt: &QtThread, shared: &Arc<Shared>, done: bool, note: 
     mail::offer_back_quietly(qt, shared, kept.clone(), move |qt, shared| match timelog::unstop_in(&timelog::folder(), &back_session, &back_running) {
         Ok(true) => {
             focus_said(qt, shared);
-            crate::calls::timer_changed();
+            crate::calls::timer_changed(&shared.hours);
             show_work(qt, shared);
             String::new()
         }
@@ -4867,6 +4917,28 @@ mod tests {
         assert!(shared.kept.lock().unwrap().loaded().is_some_and(|kept| Arc::ptr_eq(&kept, &first)), "the reading given is the kept one");
     }
 
+    /// A turn a tight day left out (TODO 15g, the person's answer to Q2): skipped once its day is
+    /// over, only while it is open, still that turn, and says it can be skipped; a turn
+    /// left out today waits for tomorrow.
+    #[test]
+    fn a_turn_left_out_is_skipped_once_its_day_is_over() {
+        let today: Date = "2026-03-03".parse().unwrap();
+        let yesterday: Date = "2026-03-02".parse().unwrap();
+        let turn = |uid: &str, start: &str| Task { uid: uid.into(), repeat: "daily".into(), start: start.into(), tight: tasks::Tight::Skips, ..Task::default() };
+        let all = vec![
+            turn("left", "2026-03-02"),
+            turn("today", "2026-03-03"),
+            Task { status: Status::Completed, ..turn("done", "2026-03-02") },
+            turn("moved", "2026-03-03"),
+            Task { tight: tasks::Tight::Waits, ..turn("waits", "2026-03-02") },
+        ];
+        let kept = Yields { turns: [("left", yesterday), ("today", today), ("done", yesterday), ("moved", yesterday), ("waits", yesterday), ("gone", yesterday)].into_iter().map(|(u, d)| (u.to_string(), d)).collect() };
+        assert_eq!(yields_over(&kept, &all, today), ["left"]);
+        // As kept on this device: read back as written.
+        let text = toml::to_string(&kept).unwrap();
+        assert_eq!(toml::from_str::<Yields>(&text).unwrap(), kept);
+    }
+
     /// The person filter's people (16 December 2026): each with a bare
     /// count, named as the household names them (their card, or their
     /// address), else as the task does; you never, « Me » says you.
@@ -5938,7 +6010,7 @@ mod tests {
         let undo = body.find("mail::offer_back_quietly(").expect("said with Undo");
         let back = &body[undo..];
         assert!(back.contains("timelog::unstop_in("), "Undo runs the session on");
-        assert!(back.contains("focus_said(qt, shared)") && back.contains("crate::calls::timer_changed()"), "the undone session shows at once, here and on the notification");
+        assert!(back.contains("focus_said(qt, shared)") && back.contains("crate::calls::timer_changed(&shared.hours)"), "the undone session shows at once, here and on the notification");
         let note = include_str!("timenote.rs");
         assert!(note.contains("timelog::Press::Stop => drop(crate::work::focus_stop(qt, shared, false, \"\"))"), "the notification's Stop goes the same way");
         let card = include_str!("../qml/TaskPanel.qml");

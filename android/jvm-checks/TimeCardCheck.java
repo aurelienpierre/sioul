@@ -130,11 +130,11 @@ public final class TimeCardCheck
         String press = code(read(root.resolve("android/package/src/com/aurelienpierre/sioul/CardPress.java")));
         expect("CardPress hands a time press to Rust", press.contains("TimeReceiver.act(app, TimeReceiver.word(action))"));
         String receiver = code(read(root.resolve("android/package/src/com/aurelienpierre/sioul/TimeReceiver.java")));
-        expect("the press reaches Rust", body(receiver, "static void act(", "\n    }\n").contains("TimeNote.nativeAction(action)"));
+        expect("the press reaches Rust", body(receiver, "static void act(", "\n    }\n").contains("TimeNote.nativeAction(SioulApp.hours(app), action)"));
 
         String rust = code(read(root.resolve("crates/sioul-app/src/timenote.rs")));
         String action = body(rust, "pub unsafe extern \"C\" fn sioul_time_action(", "\n}\n");
-        expect("a press: acted, shown, then sent", action.contains("pressed_then_sent(|| act(&action, window), || post(window), || drop(crate::share::exchange_here(false))"));
+        expect("a press: acted, shown, then sent", action.contains("pressed_then_sent(|| act(&action, window), || post(&hours, window), || drop(crate::share::exchange_here(&hours, false))"));
         String order = body(rust, "fn pressed_then_sent<", "\n}\n");
         int posted = order.indexOf("post();");
         int exchanged = order.indexOf("exchange();");

@@ -46,7 +46,7 @@ final class TimeNote
     private TimeNote() {}
 
     /** A button's action ("pause", "resume", "stop") done by Rust: the note it then showed, "" when none is left. */
-    static native String nativeAction(String action);
+    static native String nativeAction(long hours, String action);
 
     /**
      * What the card shows, read from Rust's JSON (timenote.rs's Note): its

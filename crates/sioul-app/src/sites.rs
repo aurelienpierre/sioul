@@ -276,7 +276,7 @@ static GATHERED: Mutex<i64> = Mutex::new(0);
 /// "Notifications"): what its sites said waits for the Porch.
 pub(crate) fn gather_tick(qt: &QtThread, shared: &Arc<Shared>) {
     let config = load_config();
-    if cfg!(target_os = "android") || !config.reminders.gather || crate::hours::level(sioul_core::attention::Kind::Sites) != sioul_core::attention::Level::Gathered {
+    if cfg!(target_os = "android") || !config.reminders.gather || crate::hours::level(&shared.hours, sioul_core::attention::Kind::Sites) != sioul_core::attention::Level::Gathered {
         return;
     }
     let now = sioul_core::zone::now();
@@ -307,9 +307,9 @@ pub(crate) fn gather_tick(qt: &QtThread, shared: &Arc<Shared>) {
     }
     let path = Notices::default_path();
     let notices = Notices::load(&path);
-    let mode = crate::backend::mode_now();
+    let mode = crate::backend::mode_now(&shared.hours);
     // While you are Reachable, no device keeps a site back: the hours alone.
-    let reachable = crate::hours::reachable_at(&sioul_core::zone::now());
+    let reachable = crate::hours::reachable_at(&shared.hours, &sioul_core::zone::now());
     let named: Vec<(String, String)> = sites::sites(&config).iter().filter(|s| !s.muted && if reachable { sioul_core::areas::in_view(s.area, mode.time, mode.week) } else { mode.brings(s.area) }).map(|s| (s.id.clone(), s.name.clone())).collect();
     // What is new since the last time it rang: each notification named once (the Porch keeps them all).
     let lines: Vec<String> = named
@@ -335,14 +335,14 @@ pub(crate) fn gather_tick(qt: &QtThread, shared: &Arc<Shared>) {
     });
     use sioul_core::notice::{Act, Kind, Notice, address};
     let notice = Notice::new(address::PORCH, Kind::Own(sioul_core::attention::Kind::Sites), tr().text("sites-gathered", None), lines.join(" · ")).action(tr().text("sites-gathered-open", None), Act::Open { address: address::PORCH.to_string(), hint: String::new() });
-    crate::tell::tell_with(notice, sioul_core::notice::told(Some(sioul_core::attention::Kind::Sites)), None, Some(claim), true);
+    crate::tell::tell_with(&shared.hours, notice, sioul_core::notice::told(Some(sioul_core::attention::Kind::Sites)), None, Some(claim), true);
 }
 
 /// The sites, for their list. In quiet time, work sites keep their news to
 /// themselves. On Android each says where it opens (`siteview`).
-pub(crate) fn list() -> String {
+pub(crate) fn list(hours: &crate::hours::Hours) -> String {
     let notices = Notices::load(&Notices::default_path());
-    let mode = crate::backend::mode_now();
+    let mode = crate::backend::mode_now(hours);
     // On Android, where each opens: this device's web view asked once for the list.
     let opens = crate::siteview::lines_here();
     let rows: Vec<SiteRow> = sites::sites(&load_config())
@@ -406,7 +406,7 @@ pub(crate) fn notified(qt: &QtThread, shared: &Arc<Shared>, id: &str, key: &str,
     let call = sites::is_call(title, text) && !site.muted;
     let chat = site.kind == "chat";
     let named = if chat { sioul_core::porch::Senders::load(&config).judge_name(title.trim()).map(|j| j.row()) } else { None };
-    let mut now = crate::hours::attention_here();
+    let mut now = crate::hours::attention_here(&shared.hours);
     now.realtime = everywhere;
     now.holds.chats = chat && crate::health::chats_covered();
     let out = crate::hours::attention().decide(&Event::of(Source::Site { call, live: site.realtime, named }).for_area(Some(site.area)), &now);
@@ -434,7 +434,7 @@ pub(crate) fn notified(qt: &QtThread, shared: &Arc<Shared>, id: &str, key: &str,
     let until = call.then(|| jiff::Timestamp::now().as_second() + CALL_RINGS);
     let about = address::site(&site.id, key);
     let notice = Told::new(about.clone(), Kind::Own(kind), format!("{} · {}", site.name, title), text).icon(icon).until(until);
-    let fate = crate::tell::tell_as(notice, out, None);
+    let fate = crate::tell::tell_as(&shared.hours, notice, out, None);
     let told = matches!(fate, crate::tell::Fate::Posted | crate::tell::Fate::Waits);
     if told && call {
         let mut calls = CALLS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -466,9 +466,9 @@ struct Waiting {
 
 /// What the sites notified, for the Porch: each site with its lines, oldest
 /// first; in quiet time, only your own sites'.
-pub(crate) fn waiting() -> String {
+pub(crate) fn waiting(hours: &crate::hours::Hours) -> String {
     let notices = Notices::load(&Notices::default_path());
-    let mode = crate::backend::mode_now();
+    let mode = crate::backend::mode_now(hours);
     let rows: Vec<Waiting> = sites::sites(&load_config())
         .into_iter()
         .filter(|site| mode.brings(site.area))

@@ -1650,1822 +1650,1827 @@ msgstr "**Le temps passé est celui de ce tour** : « 8 min aujourd’hui », 
 
 #. item
 #: docs/guide/tasks.md:481
+msgid "**On a tight day**, when the day cannot hold everything, what gives way first is a turn you said can be skipped: it is not planned that day, still offered if you want it, and skipped once the day is over if you did not do it. Then a turn you said waits goes to the next day with room. A task with a long version takes its short one before its turn moves."
+msgstr "**Un jour chargé**, quand la journée ne peut pas tout contenir, ce qui cède d’abord est un tour dont vous avez dit qu’il peut être sauté : il n’est pas prévu ce jour-là, reste proposé si vous le voulez, et est sauté une fois la journée finie si vous ne l’avez pas fait. Ensuite, un tour dont vous avez dit qu’il attend passe au jour suivant qui a de la place. Une tâche qui a une version longue prend sa version courte avant que son tour ne bouge."
+
+#. item
+#: docs/guide/tasks.md:482
 msgid "**Not today**, on a task that comes back every day, skips this turn: the status line says so, with **Undo**, and it comes back tomorrow, its next turn. On a task that comes back less often, **Not today** puts it off until tomorrow, the turn waiting."
 msgstr "**Pas aujourd’hui**, sur une tâche qui revient chaque jour, saute ce tour : la ligne d’état le dit, avec **Annuler**, et elle revient demain, son tour suivant. Sur une tâche qui revient moins souvent, **Pas aujourd’hui** la remet à demain, le tour attendant."
 
 #. item
-#: docs/guide/tasks.md:482
+#: docs/guide/tasks.md:483
 msgid "**What waits for it waits for one turn.** Hanging the laundry waits for this day's washing, never for tomorrow's: once the washing is done, the laundry is free the same day. With the washing every two days and the folding every day, on a day without washing the folding waits for nothing. A task done once that waits for one that comes back is free once a turn is done after it was made. A wait \"a week after\" counts from the turn done, and its reminder comes then."
 msgstr "**Ce qui l’attend attend un tour.** Étendre le linge attend la lessive de ce jour, jamais celle de demain : une fois la lessive faite, le linge est libre le jour même. Avec la lessive tous les deux jours et le pliage chaque jour, un jour sans lessive le pliage n’attend rien. Une tâche à faire une fois qui attend une tâche qui revient est libre dès qu’un tour est fait après sa création. Une attente « une semaine après » compte depuis le tour fait, et son rappel vient alors."
 
 #. item
-#: docs/guide/tasks.md:483
+#: docs/guide/tasks.md:484
 msgid "**A turn skipped carries what waited for it.** **Not today** on the washing moves the laundry to its next turn too, and the folding after it. **Not today** on the laundry leaves the washing optional that day: still offered, never planned, unless something else waits for it or it cannot wait. Each is said on the status line with **Undo**, and the skip's own **Undo** puts them back with it. These are two rules you can turn off on the Rules page: **A turn skipped skips what waited for it** and **A turn skipped frees what it waited for**."
 msgstr "**Un tour sauté emporte ce qui l’attendait.** **Pas aujourd’hui** sur la lessive fait passer aussi l’étendage à son tour suivant, et le pliage après lui. **Pas aujourd’hui** sur l’étendage laisse la lessive facultative ce jour-là : toujours proposée, jamais prévue, sauf si autre chose l’attend ou si elle ne peut pas attendre. Chacun est dit sur la ligne d’état avec **Annuler**, et l’**Annuler** du tour sauté les remet avec lui. Ce sont deux règles que vous pouvez éteindre dans la page Règles : **Un tour sauté fait sauter ce qui l’attendait** et **Un tour sauté rend facultatif ce qu’il attendait**."
 
 #. item
-#: docs/guide/tasks.md:484
+#: docs/guide/tasks.md:485
 msgid "**Given up for good**, a task holds what waits for it: that is no longer offered nor planned. Its card says what it waits for was given up (\"Waits for: Run the washing machine, given up\"), with two buttons under that wait: **Give up too**, and **No longer needs it**, which takes the wait away."
 msgstr "**Abandonnée pour de bon**, une tâche retient ce qui l’attend : ce qui l’attend n’est plus proposé ni prévu. Sa fiche dit que ce qu’elle attend a été abandonné (« Attend : Lancer la lessive, abandonnée »), avec deux boutons sous cette attente : **Abandonner aussi**, et **N’en a plus besoin**, qui retire l’attente."
 
 #. item
-#: docs/guide/tasks.md:485
+#: docs/guide/tasks.md:486
 msgid "**Not negotiable**: what a task that cannot wait waits for cannot wait either, that day."
 msgstr "**Non négociable** : ce qu’attend une tâche qui ne peut pas attendre ne peut pas attendre non plus, ce jour-là."
 
 #. item
-#: docs/guide/tasks.md:486
+#: docs/guide/tasks.md:487
 msgid "An AI agent you connect reads its last turn (`turn`), how often it comes back (`every`) and how its next turn is counted (`rhythm`), and reads and sets the day it is optional (`optional_on`)."
 msgstr "Un agent d’IA que vous connectez lit son dernier tour (`turn`), sa fréquence (`every`) et la façon dont son tour suivant est compté (`rhythm`), et lit et fixe le jour où elle est facultative (`optional_on`)."
 
 #. heading
-#: docs/guide/tasks.md:488
+#: docs/guide/tasks.md:489
 msgid "Elsewhere in Sioul"
 msgstr "Ailleurs dans Sioul"
 
 #. item
-#: docs/guide/tasks.md:490
+#: docs/guide/tasks.md:491
 msgid "**An AI agent you connect** ([Using an AI agent](ai-agent.md)) can read your tasks, add some and mark them done, on this device's files; when you ask, it also changes, deletes or moves them, their steps and their list to tick, each change said in the window with **Undo**. It sees a project's tasks only once you open that project to agents. What it does with what it reads is up to the agent."
 msgstr "**Un agent d’IA que vous connectez** ([Avec un agent d’IA](ai-agent.md)) peut lire vos tâches, en ajouter et les marquer faites, dans les fichiers de cet appareil ; quand vous le demandez, il les change aussi, les supprime ou les déplace, avec leurs étapes et leur liste à cocher, chaque changement dit dans la fenêtre avec **Annuler**. Il ne voit les tâches d’un projet qu’une fois ce projet ouvert aux agents. Ce qu’il fait de ce qu’il lit dépend de l’agent."
 
 #. item
-#: docs/guide/tasks.md:491
+#: docs/guide/tasks.md:492
 msgid "**From the command line**: `sioul tasks` and `sioul focus` do what the page does ([below](#from-the-command-line))."
 msgstr "**En ligne de commande** : `sioul tasks` et `sioul focus` font ce que fait la page ([plus bas](#from-the-command-line))."
 
 #. heading
-#: docs/guide/tasks.md:493
+#: docs/guide/tasks.md:494
 msgid "Why it works this way"
 msgstr "Pourquoi cela fonctionne ainsi"
 
 #. item
-#: docs/guide/tasks.md:495
+#: docs/guide/tasks.md:496
 msgid "One next step, small, with a when: \"When X, I do Y\" plans raise follow-through (Gollwitzer & Sheeran 2006). Too many options weigh most when choosing is hard (Chernev, Böckenholt & Goodman 2015)."
 msgstr "Une seule étape suivante, petite, avec un quand : les plans « Quand X, je fais Y » augmentent le passage à l’acte (Gollwitzer & Sheeran 2006). Trop d’options pèsent surtout quand choisir est difficile (Chernev, Böckenholt & Goodman 2015)."
 
 #. item
-#: docs/guide/tasks.md:496
+#: docs/guide/tasks.md:497
 msgid "Nothing overdue: forgiving oneself for procrastinating lowered later procrastination (Wohl, Pychyl & Bennett 2010)."
 msgstr "Rien en retard : se pardonner d’avoir procrastiné a réduit la procrastination ensuite (Wohl, Pychyl & Bennett 2010)."
 
 #. item
-#: docs/guide/tasks.md:497
+#: docs/guide/tasks.md:498
 msgid "Splitting a task makes it startable and its estimate truer (Kruger & Evans 2004)."
 msgstr "Découper une tâche permet de la commencer, et rend son estimation plus juste (Kruger & Evans 2004)."
 
 #. item
-#: docs/guide/tasks.md:498
+#: docs/guide/tasks.md:499
 msgid "Time made visible, without a ticking clock: training with visual timers and day schedules helped children with ADHD manage time, tested together (Wennberg et al. 2018)."
 msgstr "Le temps rendu visible, sans tic-tac : un entraînement avec minuteurs visuels et plannings a aidé des enfants avec un TDAH à gérer le temps, le tout testé ensemble (Wennberg et al. 2018)."
 
 #. item
-#: docs/guide/tasks.md:499
+#: docs/guide/tasks.md:500
 msgid "A line for where you stopped frees the mind for the next thing (Leroy & Glomb 2018)."
 msgstr "Une ligne pour noter où l’on s’est arrêté libère l’esprit pour la suite (Leroy & Glomb 2018)."
 
 #. item
-#: docs/guide/tasks.md:500
+#: docs/guide/tasks.md:501
 msgid "In the background: two tasks disturb each other most when they draw on the same resource (Wickens 2008). Waiting for a build takes the mind, shining shoes takes the hands, so the load keeps the mind's costs of the task in the background and drops its body's. That this split matches how a day feels was not tested: a design choice of Sioul's, built on that finding."
 msgstr "En fond : deux tâches se gênent le plus quand elles puisent dans la même ressource (Wickens 2008). Attendre une construction prend la tête, cirer des chaussures prend les mains : la charge garde donc les coûts de la tête de la tâche en fond et laisse tomber celui du corps. Que ce partage corresponde au ressenti d’une journée n’a pas été testé : un choix de conception de Sioul, fondé sur ce constat."
 
 #. item
-#: docs/guide/tasks.md:501
+#: docs/guide/tasks.md:502
 msgid "A call back said once, at a time you chose, held by do-not-disturb: interruptions cost even when ignored (Mark, Gudith & Klocke 2008), so it never becomes one more. Coming back to check by yourself is the cost it removes; that it removes it was not measured. Its line keeps where you stopped (Leroy & Glomb 2018)."
 msgstr "Un rappel dit une fois, à une heure choisie, retenu par « Ne pas déranger » : les interruptions coûtent même ignorées (Mark, Gudith & Klocke 2008), il n’en devient donc jamais une de plus. Revenir vérifier par soi-même est le coût qu’il enlève ; qu’il l’enlève n’a pas été mesuré. Sa ligne garde où vous en étiez (Leroy & Glomb 2018)."
 
 #. item
-#: docs/guide/tasks.md:502
+#: docs/guide/tasks.md:503
 msgid "A day and an hour by keyboard alone or by pointer alone: no study compares ways of setting a time, so the panel is an inference, resting on what WCAG 2.2 asks ([finding 71](../dev/research.md))."
 msgstr "Un jour et une heure au clavier seul ou au pointeur seul : aucune étude ne compare les façons de régler une heure, le panneau est donc une déduction, appuyée sur ce que demandent les WCAG 2.2 ([constat 71, en anglais](../dev/research.md))."
 
 #. item
-#: docs/guide/tasks.md:503
+#: docs/guide/tasks.md:504
 msgid "Capacity is lower on some days, and only you know which (Raymaker et al. 2020; Chen, Meng & Nie 2026)."
 msgstr "Certains jours, on peut moins, et il n’y a que vous pour savoir lesquels (Raymaker et al. 2020 ; Chen, Meng & Nie 2026)."
 
 #. item
-#: docs/guide/tasks.md:504
+#: docs/guide/tasks.md:505
 msgid "Closing work with a place for what remains helps leave it in the evening (Smit 2016), and a list for tomorrow written at bedtime helped people fall asleep sooner (Scullin et al. 2018). One answer a day on how it went is what a plan needs to learn what a day can hold, rather than what you usually do."
 msgstr "Clore le travail en donnant une place à ce qui reste aide à le laisser le soir (Smit 2016), et une liste pour le lendemain écrite au coucher a aidé à s’endormir plus vite (Scullin et al. 2018). Une réponse par jour sur la façon dont il s’est passé est ce qu’il faut à un plan pour apprendre ce qu’une journée peut tenir, plutôt que ce que vous faites d’habitude."
 
 #. item
-#: docs/guide/tasks.md:506
+#: docs/guide/tasks.md:507
 msgid "A task before an event writes nothing into the event, because a server tells every guest of any change to a meeting (RFC 6638). No standard names one time of a repeating event in a tie (RFC 5545, RFC 9253), so the task carries it, on a line of Sioul's own, and writes its date out where every CalDAV program can read it. That no program loses that line, or what it does if it does, was not tested."
 msgstr "Une tâche avant un événement n’écrit rien dans l’événement, parce qu’un serveur dit à chaque invité tout changement d’une réunion (RFC 6638). Aucune norme ne nomme une date d’un événement répété dans un lien (RFC 5545, RFC 9253) : la tâche le porte, sur une ligne propre à Sioul, et écrit sa date en clair, là où tout programme CalDAV la lit. Qu’aucun programme ne perde cette ligne, ou ce qu’il fait s’il la perd, n’a pas été testé."
 
 #. item
-#: docs/guide/tasks.md:507
+#: docs/guide/tasks.md:508
 msgid "A time passed moves nothing by itself: a task is about that meeting, and which one comes next is yours to say. This is a design rule of Sioul's, not a finding: no study of it turned up."
 msgstr "Une date passée ne déplace rien d’elle-même : une tâche porte sur cette réunion-là, et laquelle vient ensuite, c’est à vous de le dire. C’est une règle de conception de Sioul, pas un résultat : aucune étude n’a été trouvée là-dessus."
 
 #. item
-#: docs/guide/tasks.md:508
+#: docs/guide/tasks.md:509
 msgid "A full view is for managing, so it hides nothing; only the calm tab, Now, follows your hours. A design rule of Sioul's too: fighting a page for the whole picture weighs more than seeing it."
 msgstr "Une vue complète sert à gérer, aussi ne cache-t-elle rien ; seul l’onglet calme, Maintenant, suit vos heures. Une règle de conception de Sioul aussi : se battre avec une page pour tout voir pèse plus que de tout voir."
 
 #. item
-#: docs/guide/tasks.md:509
+#: docs/guide/tasks.md:510
 msgid "Not negotiable is an exception you make, never one Sioul makes for you. The plan judges a day by what you can do, and some things, a child's bag before school, cannot wait for a better day. Its time is taken from that day rather than added to it, so that the day stays as light as it can. A design rule of Sioul's, not a finding."
 msgstr "Non négociable est une exception que vous faites, jamais une que Sioul fait pour vous. Le plan juge une journée selon ce que vous pouvez faire, et certaines choses, le sac d’un enfant avant l’école, ne peuvent pas attendre un meilleur jour. Son temps est pris sur ce jour plutôt qu’ajouté, pour que la journée reste aussi légère que possible. Une règle de conception de Sioul, pas un résultat."
 
 #. item
-#: docs/guide/tasks.md:510
+#: docs/guide/tasks.md:511
 msgid "A plan that moves by itself can be a load of its own, and a plan that never moves misleads: the W3C's guidance on cognitive accessibility asks for consistency and for control over when content changes (W3C 2021), so a steady plan is one choice away, and adaptive stays the default. Which one helps whom was not tested."
 msgstr "Un plan qui bouge tout seul peut être une charge en soi, et un plan qui ne bouge jamais trompe : les recommandations du W3C sur l’accessibilité cognitive demandent de la constance et la maîtrise du moment où le contenu change (W3C 2021) ; un plan stable est donc à un choix près, et l’adaptatif reste le réglage par défaut. Lequel aide qui n’a pas été essayé."
 
 #. paragraph
-#: docs/guide/tasks.md:512
+#: docs/guide/tasks.md:513
 msgid "More in [what the research says](../dev/research.md), findings 6 to 23, 71, 72, 73 and 99, and in [What a day holds](../dev/capacity.md)."
 msgstr "Plus de détails dans [ce que dit la recherche (en anglais)](../dev/research.md), constats 6 à 23, 71, 72, 73 et 99, et dans [Ce que tient une journée (en anglais)](../dev/capacity.md)."
 
 #. heading
-#: docs/guide/tasks.md:514
+#: docs/guide/tasks.md:515
 msgid "Compared with other apps"
 msgstr "Comparé à d’autres applications"
 
 #. paragraph
-#: docs/guide/tasks.md:516
+#: docs/guide/tasks.md:517
 msgid "As of October 2026, from each app's own documentation; the two rows on a task's steps, as of November."
 msgstr "En octobre 2026, d’après la documentation de chaque application ; les deux lignes sur les étapes d’une tâche, en novembre."
 
 #. paragraph
-#: docs/guide/tasks.md:518
+#: docs/guide/tasks.md:519
 msgid "✓ documented; **partly**, with a note; ✗ not found in the app's own documentation (for Sioul: not built); ? not confirmed; — not applicable. Sioul's column was checked against its code."
 msgstr "✓ documenté ; **en partie**, avec une note ; ✗ introuvable dans la documentation de l’application (pour Sioul : pas fait) ; ? pas confirmé ; — sans objet. La colonne de Sioul a été vérifiée dans son code."
 
 #. paragraph
-#: docs/guide/tasks.md:520
+#: docs/guide/tasks.md:521
 msgid "Things 3 and OmniFocus, which run on Apple's devices only (OmniFocus also on the web), are described in one sentence each under the first table. How other CalDAV programs treat waits between tasks is in [For technical readers](#waits-in-other-caldav-programs)."
 msgstr "Things 3 et OmniFocus, qui ne tournent que sur les appareils d’Apple (OmniFocus aussi sur le web), sont décrits en une phrase chacun sous le premier tableau. Ce que font les autres programmes CalDAV des attentes entre tâches est [côté technique](#waits-in-other-caldav-programs)."
 
 #. paragraph
-#: docs/guide/tasks.md:522
+#: docs/guide/tasks.md:523
 msgid "**Your tasks**"
 msgstr "**Vos tâches**"
 
 #. cell
-#: docs/guide/tasks.md:524 docs/guide/tasks.md:587
+#: docs/guide/tasks.md:525 docs/guide/tasks.md:588
 msgctxt "table: "
 msgid "Sioul"
 msgstr "Sioul"
 
 #. cell
-#: docs/guide/tasks.md:524
+#: docs/guide/tasks.md:525
 msgctxt "table: "
 msgid "Todoist"
 msgstr "Todoist"
 
 #. cell
-#: docs/guide/tasks.md:524
+#: docs/guide/tasks.md:525
 msgctxt "table: "
 msgid "TickTick"
 msgstr "TickTick"
 
 #. cell
-#: docs/guide/tasks.md:524
+#: docs/guide/tasks.md:525
 msgctxt "table: "
 msgid "Microsoft To Do"
 msgstr "Microsoft To Do"
 
 #. cell
-#: docs/guide/tasks.md:524
+#: docs/guide/tasks.md:525
 msgctxt "table: "
 msgid "Tasks.org"
 msgstr "Tasks.org"
 
 #. cell
-#: docs/guide/tasks.md:526 docs/guide/tasks.md:594
+#: docs/guide/tasks.md:527 docs/guide/tasks.md:595
 msgid "One next step, with why it comes now"
 msgstr "Une étape suivante, avec pourquoi elle vient maintenant"
 
 #. cell
-#: docs/guide/tasks.md:526
+#: docs/guide/tasks.md:527
 msgctxt "column: TickTick"
 msgid "partly¹"
 msgstr "en partie¹"
 
 #. cell
-#: docs/guide/tasks.md:526
+#: docs/guide/tasks.md:527
 msgctxt "column: Microsoft To Do"
 msgid "partly²"
 msgstr "en partie²"
 
 #. cell
-#: docs/guide/tasks.md:527 docs/guide/tasks.md:593
+#: docs/guide/tasks.md:528 docs/guide/tasks.md:594
 msgid "Tasks that wait for others"
 msgstr "Des tâches qui en attendent d’autres"
 
 #. cell
-#: docs/guide/tasks.md:528
+#: docs/guide/tasks.md:529
 msgid "A day to start, apart from the date asked"
 msgstr "Un jour de début, distinct de la date demandée"
 
 #. cell
-#: docs/guide/tasks.md:528
+#: docs/guide/tasks.md:529
 msgctxt "column: TickTick"
 msgid "partly⁶"
 msgstr "en partie⁶"
 
 #. cell
-#: docs/guide/tasks.md:529
+#: docs/guide/tasks.md:530
 msgid "Plans your day by itself"
 msgstr "Planifie votre journée de lui-même"
 
 #. cell
-#: docs/guide/tasks.md:529
+#: docs/guide/tasks.md:530
 msgctxt "column: TickTick"
 msgid "partly⁷"
 msgstr "en partie⁷"
 
 #. cell
-#: docs/guide/tasks.md:530
+#: docs/guide/tasks.md:531
 msgid "A task in one typed line"
 msgstr "Une tâche en une ligne tapée"
 
 #. cell
-#: docs/guide/tasks.md:530
+#: docs/guide/tasks.md:531
 msgctxt "column: Sioul"
 msgid "partly (its steps, and the command line)"
 msgstr "en partie (ses étapes, et la ligne de commande)"
 
 #. cell
-#: docs/guide/tasks.md:530
+#: docs/guide/tasks.md:531
 msgctxt "column: Microsoft To Do"
 msgid "partly⁸"
 msgstr "en partie⁸"
 
 #. cell
-#: docs/guide/tasks.md:530
+#: docs/guide/tasks.md:531
 msgctxt "column: Tasks.org"
 msgid "partly⁹"
 msgstr "en partie⁹"
 
 #. cell
-#: docs/guide/tasks.md:531
+#: docs/guide/tasks.md:532
 msgid "Board and timeline views"
 msgstr "Vues en tableau et en frise chronologique"
 
 #. cell
-#: docs/guide/tasks.md:531
+#: docs/guide/tasks.md:532
 msgctxt "column: Todoist"
 msgid "partly¹⁰"
 msgstr "en partie¹⁰"
 
 #. cell
-#: docs/guide/tasks.md:532
+#: docs/guide/tasks.md:533
 msgid "A focus timer"
 msgstr "Un minuteur de concentration"
 
 #. cell
-#: docs/guide/tasks.md:532
+#: docs/guide/tasks.md:533
 msgctxt "column: Tasks.org"
 msgid "partly¹³"
 msgstr "en partie¹³"
 
 #. cell
-#: docs/guide/tasks.md:533
+#: docs/guide/tasks.md:534
 msgid "Nothing counted against you: no red overdue, no points"
 msgstr "Rien de compté contre vous : ni retard en rouge, ni points"
 
 #. cell
-#: docs/guide/tasks.md:534 docs/guide/tasks.md:597
+#: docs/guide/tasks.md:535 docs/guide/tasks.md:598
 msgid "An end-of-day review"
 msgstr "Une revue de fin de journée"
 
 #. cell
-#: docs/guide/tasks.md:534
+#: docs/guide/tasks.md:535
 msgctxt "column: TickTick"
 msgid "partly¹⁷"
 msgstr "en partie¹⁷"
 
 #. cell
-#: docs/guide/tasks.md:535
+#: docs/guide/tasks.md:536
 msgid "Reminders at a place"
 msgstr "Des rappels selon le lieu"
 
 #. cell
-#: docs/guide/tasks.md:536
+#: docs/guide/tasks.md:537
 msgid "Shared lists, tasks given to others"
 msgstr "Listes partagées, tâches confiées à d’autres"
 
 #. cell
-#: docs/guide/tasks.md:536
+#: docs/guide/tasks.md:537
 msgctxt "column: Tasks.org"
 msgid "partly²³"
 msgstr "en partie²³"
 
 #. cell
-#: docs/guide/tasks.md:537
+#: docs/guide/tasks.md:538
 msgid "Standard tasks on a server you choose (CalDAV); free software"
 msgstr "Des tâches standard sur un serveur que vous choisissez (CalDAV) ; logiciel libre"
 
 #. cell
-#: docs/guide/tasks.md:538
+#: docs/guide/tasks.md:539
 msgid "Tasks encrypted end to end when they sync"
 msgstr "Des tâches chiffrées de bout en bout quand elles se synchronisent"
 
 #. cell
-#: docs/guide/tasks.md:538
+#: docs/guide/tasks.md:539
 msgctxt "column: Sioul"
 msgid "partly²⁶"
 msgstr "en partie²⁶"
 
 #. cell
-#: docs/guide/tasks.md:538
+#: docs/guide/tasks.md:539
 msgctxt "column: Tasks.org"
 msgid "partly²⁸"
 msgstr "en partie²⁸"
 
 #. cell
-#: docs/guide/tasks.md:539
+#: docs/guide/tasks.md:540
 msgid "Steps inside a task"
 msgstr "Des étapes dans une tâche"
 
 #. cell
-#: docs/guide/tasks.md:540
+#: docs/guide/tasks.md:541
 msgid "A task shows its next step, not all its steps"
 msgstr "Une tâche montre sa prochaine étape, pas toutes ses étapes"
 
 #. item
-#: docs/guide/tasks.md:542
+#: docs/guide/tasks.md:543
 msgid "\"Suggested Tasks\" sorts tasks into four groups to pick from: recently added, postponed, long overdue, upcoming."
 msgstr "Les « Suggested Tasks » rangent les tâches en quatre groupes où choisir : ajoutées récemment, reportées, en retard depuis longtemps, à venir."
 
 #. item
-#: docs/guide/tasks.md:543
+#: docs/guide/tasks.md:544
 msgid "My Day's suggestions, to pick from; whether a reason is shown is not confirmed."
 msgstr "Les suggestions de « Ma journée », où choisir ; qu’une raison soit donnée n’est pas confirmé."
 
 #. item
-#: docs/guide/tasks.md:544
+#: docs/guide/tasks.md:545
 msgid "Only through a third-party add-on listed in its directory."
 msgstr "Seulement par un module d’un tiers, listé dans son annuaire."
 
 #. item
-#: docs/guide/tasks.md:545
+#: docs/guide/tasks.md:546
 msgid "Requested on its tracker since 2020."
 msgstr "Demandé sur son outil de suivi depuis 2020."
 
 #. item
-#: docs/guide/tasks.md:546
+#: docs/guide/tasks.md:547
 msgid "\"Todoist does not support start dates that hide your tasks until their start date is due.\""
 msgstr "« Todoist does not support start dates that hide your tasks until their start date is due. »"
 
 #. item
-#: docs/guide/tasks.md:547
+#: docs/guide/tasks.md:548
 msgid "A task can have a start and an end time (Premium); it is not hidden until then."
 msgstr "Une tâche peut avoir une heure de début et une heure de fin (Premium) ; elle n’est pas cachée jusque-là."
 
 #. item
-#: docs/guide/tasks.md:548
+#: docs/guide/tasks.md:549
 msgid "Its AI assistant can place tasks in your free time when you ask, and changes nothing until you confirm (Premium)."
 msgstr "Son assistant d’IA peut placer des tâches dans votre temps libre quand vous le demandez, et ne change rien avant que vous confirmiez (Premium)."
 
 #. item
-#: docs/guide/tasks.md:549
+#: docs/guide/tasks.md:550
 msgid "Hashtags become tags; dates typed in the title are not confirmed."
 msgstr "Les mots-dièse deviennent des étiquettes ; les dates tapées dans le titre ne sont pas confirmées."
 
 #. item
-#: docs/guide/tasks.md:550
+#: docs/guide/tasks.md:551
 msgid "Tags, priority and simple dates, from its own code; fuller parsing is an open request."
 msgstr "Étiquettes, priorité et dates simples, d’après son propre code ; une lecture plus complète est une demande ouverte."
 
 #. item
-#: docs/guide/tasks.md:551
+#: docs/guide/tasks.md:552
 msgid "A board, and a calendar on the Pro plan; no timeline."
 msgstr "Un tableau, et un calendrier dans l’offre Pro ; pas de frise."
 
 #. item
-#: docs/guide/tasks.md:552
+#: docs/guide/tasks.md:553
 msgid "The Timeline is a Premium view."
 msgstr "La frise (Timeline) est une vue Premium."
 
 #. item
-#: docs/guide/tasks.md:553
+#: docs/guide/tasks.md:554
 msgid "Its own page points to other apps for a timer."
 msgstr "Sa propre page renvoie à d’autres applications pour un minuteur."
 
 #. item
-#: docs/guide/tasks.md:554
+#: docs/guide/tasks.md:555
 msgid "A timer per task that notes the time spent; no Pomodoro."
 msgstr "Un minuteur par tâche qui note le temps passé ; pas de Pomodoro."
 
 #. item
-#: docs/guide/tasks.md:555
+#: docs/guide/tasks.md:556
 msgid "Overdue dates in red; Karma points are lost for tasks five days overdue (Karma can be turned off)."
 msgstr "Les dates dépassées en rouge ; des points Karma perdus pour les tâches en retard de cinq jours (Karma peut se désactiver)."
 
 #. item
-#: docs/guide/tasks.md:556
+#: docs/guide/tasks.md:557
 msgid "An \"Overdue\" group; achievement points can be lost when tasks are delayed."
 msgstr "Un groupe « En retard » ; des points de réussite peuvent se perdre quand des tâches sont retardées."
 
 #. item
-#: docs/guide/tasks.md:557
+#: docs/guide/tasks.md:558
 msgid "An \"Overdue\" filter; overdue dates in the error colour (from its own code)."
 msgstr "Un filtre « En retard » ; les dates dépassées dans la couleur des erreurs (d’après son propre code)."
 
 #. item
-#: docs/guide/tasks.md:558
+#: docs/guide/tasks.md:559
 msgid "A daily reminder to review and plan, and a \"Summary\" of what got done."
 msgstr "Un rappel quotidien pour faire le point et planifier, et un « Summary » de ce qui a été fait."
 
 #. item
-#: docs/guide/tasks.md:559
+#: docs/guide/tasks.md:560
 msgid "My Day empties at midnight; there is no review."
 msgstr "« Ma journée » se vide à minuit ; il n’y a pas de revue."
 
 #. item
-#: docs/guide/tasks.md:560
+#: docs/guide/tasks.md:561
 msgid "On the Pro plan, on phones."
 msgstr "Dans l’offre Pro, sur téléphone."
 
 #. item
-#: docs/guide/tasks.md:561
+#: docs/guide/tasks.md:562
 msgid "On phones (its help says iOS and Android; its feature page says iOS only)."
 msgstr "Sur téléphone (son aide dit iOS et Android ; sa page de fonctions dit iOS seulement)."
 
 #. item
-#: docs/guide/tasks.md:562
+#: docs/guide/tasks.md:563
 msgid "Requested on Microsoft's own forum since 2019."
 msgstr "Demandé sur le forum de Microsoft lui-même depuis 2019."
 
 #. item
-#: docs/guide/tasks.md:563
+#: docs/guide/tasks.md:564
 msgid "A list shared on your CalDAV server, its tasks assigned to people by their contact cards, with no invitation sent; a task assigned to others alone stays out of your plan ([Tasks given to others](#tasks-given-to-others)). A child's tasks, each taken by you or by the other parent, whom Sioul asks ([Agenda, Children's events](agenda.md#childrens-events))."
 msgstr "Une liste partagée sur votre serveur CalDAV, ses tâches assignées à des personnes par leurs fiches de contact, sans qu’aucune invitation ne parte ; une tâche assignée à d’autres seulement reste hors de votre plan ([Tâches confiées à d’autres](#tasks-given-to-others)). Les tâches d’un enfant, chacune prise par vous ou par l’autre parent, à qui Sioul le demande ([Agenda, Les événements des enfants](agenda.md#childrens-events))."
 
 #. item
-#: docs/guide/tasks.md:564
+#: docs/guide/tasks.md:565
 msgid "Shared lists through its cloud, or a Nextcloud, ownCloud or sabre/dav server; no assigning."
 msgstr "Des listes partagées par son nuage, ou par un serveur Nextcloud, ownCloud ou sabre/dav ; pas de répartition."
 
 #. item
-#: docs/guide/tasks.md:565
+#: docs/guide/tasks.md:566
 msgid "It can show CalDAV calendars; its own tasks are not offered over CalDAV."
 msgstr "Il peut montrer des agendas CalDAV ; ses propres tâches ne sont pas offertes en CalDAV."
 
 #. item
-#: docs/guide/tasks.md:566
+#: docs/guide/tasks.md:567
 msgid "Tasks live in Exchange Online."
 msgstr "Les tâches vivent dans Exchange Online."
 
 #. item
-#: docs/guide/tasks.md:567
+#: docs/guide/tasks.md:568
 msgid "A list kept on this device travels sealed between your devices; a list on your CalDAV server is stored there as the standard has it, sent over an encrypted connection but readable by whoever runs the server."
 msgstr "Une liste gardée sur cet appareil voyage scellée entre vos appareils ; une liste sur votre serveur CalDAV y est gardée comme le veut la norme, envoyée par une connexion chiffrée mais lisible par qui gère le serveur."
 
 #. item
-#: docs/guide/tasks.md:568
+#: docs/guide/tasks.md:569
 msgid "Encrypted in transit and at rest on the company's servers; end-to-end encryption is not in its security pages."
 msgstr "Chiffrées pendant le transport et au repos sur les serveurs de l’entreprise ; le chiffrement de bout en bout n’est pas dans ses pages sur la sécurité."
 
 #. item
-#: docs/guide/tasks.md:569
+#: docs/guide/tasks.md:570
 msgid "With EteSync only."
 msgstr "Avec EteSync seulement."
 
 #. item
-#: docs/guide/tasks.md:570
+#: docs/guide/tasks.md:571
 msgid "Sioul: steps in an order of your own; a step can be broken down into steps of its own."
 msgstr "Sioul : des étapes dans un ordre à vous ; une étape peut se découper en étapes à elle."
 
 #. item
-#: docs/guide/tasks.md:571
+#: docs/guide/tasks.md:572
 msgid "Todoist: sub-tasks, in four indent levels."
 msgstr "Todoist : des sous-tâches, sur quatre niveaux de retrait."
 
 #. item
-#: docs/guide/tasks.md:572
+#: docs/guide/tasks.md:573
 msgid "TickTick: subtasks, in five levels, each with what a task has; simple check items in the description too (its post of December 2020)."
 msgstr "TickTick : des sous-tâches, sur cinq niveaux, chacune avec ce qu’a une tâche ; de simples éléments à cocher dans la description aussi (son billet de décembre 2020)."
 
 #. item
-#: docs/guide/tasks.md:573
+#: docs/guide/tasks.md:574
 msgid "Microsoft To Do: Steps inside a to-do (its post of June 2018)."
 msgstr "Microsoft To Do : des Étapes dans une tâche (son billet de juin 2018)."
 
 #. item
-#: docs/guide/tasks.md:574
+#: docs/guide/tasks.md:575
 msgid "Tasks.org: \"infinite-depth subtasks\"."
 msgstr "Tasks.org : « infinite-depth subtasks »."
 
 #. item
-#: docs/guide/tasks.md:575
+#: docs/guide/tasks.md:576
 msgid "Sioul: a task with steps is one row, \"next: Brush teeth\", and its arrow shows the rest. Folded, the row counts nothing; opened, it says how many steps are left."
 msgstr "Sioul : une tâche avec des étapes tient en une ligne, « prochaine étape : Se brosser les dents », et sa flèche montre le reste. Repliée, la ligne ne compte rien ; ouverte, elle dit combien d’étapes restent."
 
 #. item
-#: docs/guide/tasks.md:576
+#: docs/guide/tasks.md:577
 msgid "Todoist: a count of sub-tasks, which opens them all."
 msgstr "Todoist : un nombre de sous-tâches, qui les ouvre toutes."
 
 #. item
-#: docs/guide/tasks.md:577
+#: docs/guide/tasks.md:578
 msgid "TickTick: its help page on multilevel tasks could not be read; a search summary of it says progress is computed from check items."
 msgstr "TickTick : sa page d’aide sur les tâches à plusieurs niveaux n’a pas pu être lue ; un résumé de recherche dit que l’avancement se calcule d’après les éléments à cocher."
 
 #. item
-#: docs/guide/tasks.md:578
+#: docs/guide/tasks.md:579
 msgid "Microsoft To Do: under the name, how many steps there are and how many are done (its post of June 2018)."
 msgstr "Microsoft To Do : sous le nom, combien d’étapes il y a et combien sont faites (son billet de juin 2018)."
 
 #. item
-#: docs/guide/tasks.md:579
+#: docs/guide/tasks.md:580
 msgid "Tasks.org: its own site names subtasks only."
 msgstr "Tasks.org : son propre site ne nomme que les sous-tâches."
 
 #. paragraph
-#: docs/guide/tasks.md:581
+#: docs/guide/tasks.md:582
 msgid "Things 3 keeps a start date apart from the deadline and has no points, and no dependencies: its own tip for a blocked to-do is a \"Waiting\" tag. OmniFocus has sequential projects, where only the first action is available and the next ones wait, defer and planned dates apart from due dates, and sync encrypted end to end; overdue items show in red."
 msgstr "Things 3 garde une date de début à part de l’échéance, n’a pas de points, et pas de dépendances : son propre conseil pour une tâche bloquée est une étiquette « Waiting ». OmniFocus a des projets séquentiels, où seule la première action est disponible et les suivantes attendent, des dates de report et prévues à part des échéances, et une synchronisation chiffrée de bout en bout ; les éléments en retard s’affichent en rouge."
 
 #. paragraph
-#: docs/guide/tasks.md:583
+#: docs/guide/tasks.md:584
 msgid "Things 3 has checklists inside a to-do, and headings inside a project. Apple Reminders lets every reminder have subtasks, with iCloud Reminders. Google Tasks allows up to 2,000 subtasks per task; a repeating task can have none. Nextcloud Tasks supports subtasks. None of these pages describes a task showing its next step in place of the rest."
 msgstr "Things 3 a des listes à cocher dans une tâche, et des titres dans un projet. Rappels d’Apple permet des sous-tâches à chaque rappel, avec les Rappels iCloud. Google Tasks permet jusqu’à 2 000 sous-tâches par tâche ; une tâche répétée ne peut en avoir aucune. Nextcloud Tasks gère les sous-tâches. Aucune de ces pages ne décrit une tâche montrant sa prochaine étape à la place du reste."
 
 #. paragraph
-#: docs/guide/tasks.md:585
+#: docs/guide/tasks.md:586
 msgid "**Planning your day**"
 msgstr "**Planifier votre journée**"
 
 #. cell
-#: docs/guide/tasks.md:587
+#: docs/guide/tasks.md:588
 msgctxt "table: "
 msgid "Motion"
 msgstr "Motion"
 
 #. cell
-#: docs/guide/tasks.md:587
+#: docs/guide/tasks.md:588
 msgctxt "table: "
 msgid "Reclaim.ai"
 msgstr "Reclaim.ai"
 
 #. cell
-#: docs/guide/tasks.md:587
+#: docs/guide/tasks.md:588
 msgctxt "table: "
 msgid "Sunsama"
 msgstr "Sunsama"
 
 #. cell
-#: docs/guide/tasks.md:587
+#: docs/guide/tasks.md:588
 msgctxt "table: "
 msgid "Tiimo"
 msgstr "Tiimo"
 
 #. cell
-#: docs/guide/tasks.md:589
+#: docs/guide/tasks.md:590
 msgid "Places your tasks in the day by itself, around your events"
 msgstr "Place vos tâches dans la journée de lui-même, autour de vos événements"
 
 #. cell
-#: docs/guide/tasks.md:589
+#: docs/guide/tasks.md:590
 msgctxt "column: Reclaim.ai"
 msgid "partly¹"
 msgstr "en partie¹"
 
 #. cell
-#: docs/guide/tasks.md:589
+#: docs/guide/tasks.md:590
 msgctxt "column: Sunsama"
 msgid "partly²"
 msgstr "en partie²"
 
 #. cell
-#: docs/guide/tasks.md:590
+#: docs/guide/tasks.md:591
 msgid "Plans again by itself when something changes"
 msgstr "Replanifie de lui-même quand quelque chose change"
 
 #. cell
-#: docs/guide/tasks.md:590
+#: docs/guide/tasks.md:591
 msgctxt "column: Sunsama"
 msgid "partly⁴"
 msgstr "en partie⁴"
 
 #. cell
-#: docs/guide/tasks.md:591
+#: docs/guide/tasks.md:592
 msgid "Hours for each kind of work (work, personal…)"
 msgstr "Des heures pour chaque type de travail (travail, personnel…)"
 
 #. cell
-#: docs/guide/tasks.md:592
+#: docs/guide/tasks.md:593
 msgid "Room kept for meals, breaks and rest"
 msgstr "De la place gardée pour les repas, les pauses et le repos"
 
 #. cell
-#: docs/guide/tasks.md:592
+#: docs/guide/tasks.md:593
 msgctxt "column: Motion"
 msgid "partly⁷"
 msgstr "en partie⁷"
 
 #. cell
-#: docs/guide/tasks.md:592
+#: docs/guide/tasks.md:593
 msgctxt "column: Sunsama"
 msgid "partly⁹"
 msgstr "en partie⁹"
 
 #. cell
-#: docs/guide/tasks.md:594
+#: docs/guide/tasks.md:595
 msgctxt "column: Motion"
 msgid "partly¹⁰"
 msgstr "en partie¹⁰"
 
 #. cell
-#: docs/guide/tasks.md:594
+#: docs/guide/tasks.md:595
 msgctxt "column: Reclaim.ai"
 msgid "partly¹¹"
 msgstr "en partie¹¹"
 
 #. cell
-#: docs/guide/tasks.md:594
+#: docs/guide/tasks.md:595
 msgctxt "column: Tiimo"
 msgid "partly¹²"
 msgstr "en partie¹²"
 
 #. cell
-#: docs/guide/tasks.md:595
+#: docs/guide/tasks.md:596
 msgid "A lighter plan on a hard day"
 msgstr "Un plan plus léger les jours difficiles"
 
 #. cell
-#: docs/guide/tasks.md:595
+#: docs/guide/tasks.md:596
 msgctxt "column: Reclaim.ai"
 msgid "partly¹⁴"
 msgstr "en partie¹⁴"
 
 #. cell
-#: docs/guide/tasks.md:595
+#: docs/guide/tasks.md:596
 msgctxt "column: Sunsama"
 msgid "partly¹⁵"
 msgstr "en partie¹⁵"
 
 #. cell
-#: docs/guide/tasks.md:595
+#: docs/guide/tasks.md:596
 msgctxt "column: Tiimo"
 msgid "partly¹⁶"
 msgstr "en partie¹⁶"
 
 #. cell
-#: docs/guide/tasks.md:596
+#: docs/guide/tasks.md:597
 msgid "Learns how long your tasks really take"
 msgstr "Apprend combien de temps vos tâches prennent vraiment"
 
 #. cell
-#: docs/guide/tasks.md:597
+#: docs/guide/tasks.md:598
 msgctxt "column: Reclaim.ai"
 msgid "partly¹⁷"
 msgstr "en partie¹⁷"
 
 #. cell
-#: docs/guide/tasks.md:597
+#: docs/guide/tasks.md:598
 msgctxt "column: Tiimo"
 msgid "partly¹⁸"
 msgstr "en partie¹⁸"
 
 #. cell
-#: docs/guide/tasks.md:598
+#: docs/guide/tasks.md:599
 msgid "Missed dates and undone tasks never counted or shown in red"
 msgstr "Dates manquées et tâches non faites jamais comptées ni montrées en rouge"
 
 #. cell
-#: docs/guide/tasks.md:599
+#: docs/guide/tasks.md:600
 msgid "A visual timer; routines played step by step"
 msgstr "Un minuteur visuel ; des routines jouées pas à pas"
 
 #. cell
-#: docs/guide/tasks.md:599
+#: docs/guide/tasks.md:600
 msgctxt "column: Sunsama"
 msgid "partly²²"
 msgstr "en partie²²"
 
 #. cell
-#: docs/guide/tasks.md:600
+#: docs/guide/tasks.md:601
 msgid "Free software; your data on your own devices and servers (CalDAV)"
 msgstr "Logiciel libre ; vos données sur vos appareils et vos serveurs (CalDAV)"
 
 #. item
-#: docs/guide/tasks.md:602
+#: docs/guide/tasks.md:603
 msgid "Reclaim 1.0 places tasks. Reclaim 2.0, the default for new accounts since May 2026, recommends tasks and places only focus, habit and buffer blocks."
 msgstr "Reclaim 1.0 place les tâches. Reclaim 2.0, par défaut pour les nouveaux comptes depuis mai 2026, recommande des tâches et ne place que des blocs de concentration, d’habitudes et de marge."
 
 #. item
-#: docs/guide/tasks.md:603
+#: docs/guide/tasks.md:604
 msgid "On request, for one task or many, inside your schedules and around your events."
 msgstr "Sur demande, pour une tâche ou plusieurs, dans vos plages horaires et autour de vos événements."
 
 #. item
-#: docs/guide/tasks.md:604
+#: docs/guide/tasks.md:605
 msgid "Its Co-planner suggests times that you save; full automatic planning was left out by design."
 msgstr "Son Co-planner propose des heures que vous enregistrez ; la planification entièrement automatique a été écartée à dessein."
 
 #. item
-#: docs/guide/tasks.md:605
+#: docs/guide/tasks.md:606
 msgid "Only its own task blocks, when they overlap or end early; meetings never move."
 msgstr "Seulement ses propres blocs de tâches, quand ils se chevauchent ou finissent tôt ; les réunions ne bougent jamais."
 
 #. item
-#: docs/guide/tasks.md:606
+#: docs/guide/tasks.md:607
 msgid "When you ask the Co-planner."
 msgstr "Quand vous le demandez au Co-planner."
 
 #. item
-#: docs/guide/tasks.md:607
+#: docs/guide/tasks.md:608
 msgid "Your meals, naps and night, a pause after each step, a quarter of an hour after a heavy one, and two slots of time for you."
 msgstr "Vos repas, vos siestes et votre nuit, une pause après chaque étape, un quart d’heure après une étape lourde, et deux moments de temps pour vous."
 
 #. item
-#: docs/guide/tasks.md:608
+#: docs/guide/tasks.md:609
 msgid "\"A 15-minute break every 2 hours\" and travel time; lunch as a fixed event."
 msgstr "« A 15-minute break every 2 hours » et le temps de trajet ; le déjeuner comme un événement fixe."
 
 #. item
-#: docs/guide/tasks.md:609
+#: docs/guide/tasks.md:610
 msgid "A lunch habit inside a window, breaks between tasks, decompression after meetings, travel buffers."
 msgstr "Une habitude de déjeuner dans une plage, des pauses entre les tâches, de quoi souffler après les réunions, des marges pour les trajets."
 
 #. item
-#: docs/guide/tasks.md:610
+#: docs/guide/tasks.md:611
 msgid "A gap before each planned task and break reminders; no rule for lunch or travel."
 msgstr "Un battement avant chaque tâche planifiée et des rappels de pause ; pas de règle pour le déjeuner ni pour les trajets."
 
 #. item
-#: docs/guide/tasks.md:611
+#: docs/guide/tasks.md:612
 msgid "Its agenda shows what is next; reasons are given only for tasks it could not place."
 msgstr "Son agenda montre ce qui vient ensuite ; des raisons ne sont données que pour les tâches qu’il n’a pas pu placer."
 
 #. item
-#: docs/guide/tasks.md:612
+#: docs/guide/tasks.md:613
 msgid "Reclaim 2.0 suggests three to five \"Relevant Now\" tasks, without a reason for each."
 msgstr "Reclaim 2.0 suggère trois à cinq tâches « Relevant Now », sans raison pour chacune."
 
 #. item
-#: docs/guide/tasks.md:613
+#: docs/guide/tasks.md:614
 msgid "Its Co-planner suggests one task to do now."
 msgstr "Son Co-planner suggère une tâche à faire maintenant."
 
 #. item
-#: docs/guide/tasks.md:614
+#: docs/guide/tasks.md:615
 msgid "You say how the day is (clear, haze or fog), and what a day holds is learned from how your evenings say the days went."
 msgstr "Vous dites comment est la journée (clair, brume ou brouillard), et ce que tient une journée s’apprend de ce que vos soirées disent des journées."
 
 #. item
-#: docs/guide/tasks.md:615
+#: docs/guide/tasks.md:616
 msgid "You can ask its assistant for something lighter."
 msgstr "Vous pouvez demander à son assistant quelque chose de plus léger."
 
 #. item
-#: docs/guide/tasks.md:616
+#: docs/guide/tasks.md:617
 msgid "A daily workload limit in hours, with warnings."
 msgstr "Une limite de charge quotidienne en heures, avec des avertissements."
 
 #. item
-#: docs/guide/tasks.md:617
+#: docs/guide/tasks.md:618
 msgid "Its Co-planner asks about your energy; a mood log on iOS."
 msgstr "Son Co-planner demande où en est votre énergie ; un journal d’humeur sur iOS."
 
 #. item
-#: docs/guide/tasks.md:618
+#: docs/guide/tasks.md:619
 msgid "A nightly calendar review and a morning digest (2.0); a weekly report."
 msgstr "Une revue nocturne de l’agenda et un résumé du matin (2.0) ; un rapport hebdomadaire."
 
 #. item
-#: docs/guide/tasks.md:619
+#: docs/guide/tasks.md:620
 msgid "A \"Review today\" check-in, where you choose what to move and can log your mood."
 msgstr "Un point « Review today », où vous choisissez ce qui bouge et pouvez noter votre humeur."
 
 #. item
-#: docs/guide/tasks.md:620
+#: docs/guide/tasks.md:621
 msgid "A red \"Past Due\"."
 msgstr "Un « Past Due » en rouge."
 
 #. item
-#: docs/guide/tasks.md:621
+#: docs/guide/tasks.md:622
 msgid "Tasks roll over at midnight with a counter of the days they rolled over."
 msgstr "Les tâches sont reportées à minuit, avec un compteur des jours de report."
 
 #. item
-#: docs/guide/tasks.md:622
+#: docs/guide/tasks.md:623
 msgid "Streaks and trophies, on iOS."
 msgstr "Des séries et des trophées, sur iOS."
 
 #. item
-#: docs/guide/tasks.md:623
+#: docs/guide/tasks.md:624
 msgid "A task timer, a focus mode and a Pomodoro view; no step-by-step routines."
 msgstr "Un minuteur de tâche, un mode concentration et une vue Pomodoro ; pas de routines pas à pas."
 
 #. item
-#: docs/guide/tasks.md:624
+#: docs/guide/tasks.md:625
 msgid "Google, Outlook or iCloud calendars, no CalDAV; your data in the company's cloud; a proprietary service."
 msgstr "Des agendas Google, Outlook ou iCloud, pas de CalDAV ; vos données dans le nuage de l’entreprise ; un service propriétaire."
 
 #. paragraph
-#: docs/guide/tasks.md:626
+#: docs/guide/tasks.md:627
 msgid "Others do more in places: reminders at a place, sharing and assigning (Todoist, TickTick, Microsoft To Do); tasks encrypted end to end on their way between devices (Tasks.org with EteSync, OmniFocus); Reclaim.ai's protected lunch and travel time in shared calendars; Sunsama's workload limit in hours; Tiimo's visual timers on every step; apps on every platform and many integrations (Todoist). Sioul also warns once when a date asked will not hold, as Motion and Reclaim 2.0 do: the row on red and counting is about colour and counting, not about that warning."
 msgstr "D’autres en font plus par endroits : les rappels selon le lieu, le partage et la répartition des tâches (Todoist, TickTick, Microsoft To Do) ; des tâches chiffrées de bout en bout entre les appareils (Tasks.org avec EteSync, OmniFocus) ; la pause de midi et les trajets protégés de Reclaim.ai dans des agendas partagés ; la limite de charge en heures de Sunsama ; les minuteurs visuels de Tiimo à chaque étape ; des applications sur chaque plateforme et de nombreuses intégrations (Todoist). Sioul prévient aussi, une fois, quand une date demandée ne tiendra pas, comme Motion et Reclaim 2.0 : la ligne sur le rouge et les comptes porte sur la couleur et le compte, pas sur cet avertissement."
 
 #. title
-#: docs/guide/tasks.md:628 docs/guide/tasks.md:740
+#: docs/guide/tasks.md:629 docs/guide/tasks.md:741
 msgid "Sources"
 msgstr "Sources"
 
 #. paragraph
-#: docs/guide/tasks.md:629
+#: docs/guide/tasks.md:630
 msgid "Read on 8 October 2026, but for the steps' sources, marked."
 msgstr "Lues le 8 octobre 2026, sauf les sources sur les étapes, indiquées."
 
 #. item
-#: docs/guide/tasks.md:631
+#: docs/guide/tasks.md:632
 msgid "**Todoist, sub-tasks**, read 6 November 2026: <https://www.todoist.com/help/articles/introduction-to-sub-tasks-kMamDo>"
 msgstr "**Todoist, les sous-tâches**, lu le 6 novembre 2026 : <https://www.todoist.com/help/articles/introduction-to-sub-tasks-kMamDo>"
 
 #. item
-#: docs/guide/tasks.md:632
+#: docs/guide/tasks.md:633
 msgid "**TickTick, its review of 2020**, read 6 November 2026: <https://blog.ticktick.com/2020/12/18/ticktick-feature-review-2020/>"
 msgstr "**TickTick, sa revue de 2020**, lu le 6 novembre 2026 : <https://blog.ticktick.com/2020/12/18/ticktick-feature-review-2020/>"
 
 #. item
-#: docs/guide/tasks.md:633
+#: docs/guide/tasks.md:634
 msgid "**TickTick, multilevel tasks (a search summary)**, read 6 November 2026: <https://help.ticktick.com/articles/7055782219767349248>"
 msgstr "**TickTick, les tâches à plusieurs niveaux (un résumé de recherche)**, lu le 6 novembre 2026 : <https://help.ticktick.com/articles/7055782219767349248>"
 
 #. item
-#: docs/guide/tasks.md:634
+#: docs/guide/tasks.md:635
 msgid "**Microsoft To Do, Steps (2018)**, read 6 November 2026: <https://techcommunity.microsoft.com/blog/to-doblog/introducing-list-sharing-and-steps-in-microsoft-to-do/200109>"
 msgstr "**Microsoft To Do, les Étapes (2018)**, lu le 6 novembre 2026 : <https://techcommunity.microsoft.com/blog/to-doblog/introducing-list-sharing-and-steps-in-microsoft-to-do/200109>"
 
 #. item
-#: docs/guide/tasks.md:635
+#: docs/guide/tasks.md:636
 msgid "**Tasks.org**, read 6 November 2026: <https://tasks.org/>"
 msgstr "**Tasks.org**, lu le 6 novembre 2026 : <https://tasks.org/>"
 
 #. item
-#: docs/guide/tasks.md:636
+#: docs/guide/tasks.md:637
 msgid "**Things 3, its features and guide**, read 6 November 2026: <https://culturedcode.com/things/features/>, <https://culturedcode.com/things/guide/>"
 msgstr "**Things 3, ses fonctions et son guide**, lu le 6 novembre 2026 : <https://culturedcode.com/things/features/>, <https://culturedcode.com/things/guide/>"
 
 #. item
-#: docs/guide/tasks.md:637
+#: docs/guide/tasks.md:638
 msgid "**Apple Reminders, subtasks**, read 6 November 2026: <https://support.apple.com/en-us/102484>"
 msgstr "**Rappels d’Apple, les sous-tâches**, lu le 6 novembre 2026 : <https://support.apple.com/en-us/102484>"
 
 #. item
-#: docs/guide/tasks.md:638
+#: docs/guide/tasks.md:639
 msgid "**Google Tasks, subtasks**, read 6 November 2026: <https://support.google.com/tasks/answer/7675772?hl=en>, <https://developers.google.com/workspace/tasks/reference/rest/v1/tasks/move>"
 msgstr "**Google Tasks, les sous-tâches**, lu le 6 novembre 2026 : <https://support.google.com/tasks/answer/7675772?hl=en>, <https://developers.google.com/workspace/tasks/reference/rest/v1/tasks/move>"
 
 #. item
-#: docs/guide/tasks.md:639
+#: docs/guide/tasks.md:640
 msgid "**Nextcloud Tasks**, read 6 November 2026: <https://github.com/nextcloud/tasks>"
 msgstr "**Nextcloud Tasks**, lu le 6 novembre 2026 : <https://github.com/nextcloud/tasks>"
 
 #. item
-#: docs/guide/tasks.md:640
+#: docs/guide/tasks.md:641
 msgid "**Todoist**, help centre articles on start dates, dates and times, Karma, time blocking, quick add, the board layout and location reminders, its Pomodoro page, the Ganttify add-on's listing and its plans: <https://www.todoist.com/help/articles/does-todoist-support-start-dates-qhqlgZhk>, <https://www.todoist.com/help/articles/introduction-to-dates-and-time-q7VobO>, <https://www.todoist.com/help/todoist/features/introduction-to-karma-OgWkWy>, <https://todoist.com/help/articles/time-blocking-in-todoist-d6Pf1uTpc>, <https://www.todoist.com/help/articles/use-task-quick-add-in-todoist-va4Lhpzz>, <https://www.todoist.com/help/articles/use-the-board-layout-in-todoist-AiAVsyEI>, <https://www.todoist.com/productivity-methods/pomodoro-technique>, <https://www.todoist.com/help/articles/use-location-reminders-in-todoist-uGcwH2AJ6>, <https://www.todoist.com/integrations/apps/ganttify>, <https://www.todoist.com/help/account-and-billing/plans/todoist-plans-pricing-and-billing-faq-Vq2z0HWL6>"
 msgstr "**Todoist**, les articles de son centre d’aide sur les dates de début, les dates et heures, Karma, les créneaux, l’ajout rapide, la vue en tableau et les rappels selon le lieu, sa page sur le Pomodoro, la fiche du module Ganttify et ses offres : <https://www.todoist.com/help/articles/does-todoist-support-start-dates-qhqlgZhk>, <https://www.todoist.com/help/articles/introduction-to-dates-and-time-q7VobO>, <https://www.todoist.com/help/todoist/features/introduction-to-karma-OgWkWy>, <https://todoist.com/help/articles/time-blocking-in-todoist-d6Pf1uTpc>, <https://www.todoist.com/help/articles/use-task-quick-add-in-todoist-va4Lhpzz>, <https://www.todoist.com/help/articles/use-the-board-layout-in-todoist-AiAVsyEI>, <https://www.todoist.com/productivity-methods/pomodoro-technique>, <https://www.todoist.com/help/articles/use-location-reminders-in-todoist-uGcwH2AJ6>, <https://www.todoist.com/integrations/apps/ganttify>, <https://www.todoist.com/help/account-and-billing/plans/todoist-plans-pricing-and-billing-faq-Vq2z0HWL6>"
 
 #. item
-#: docs/guide/tasks.md:641
+#: docs/guide/tasks.md:642
 msgid "**TickTick**, its help centre (all 96 articles searched) and its upgrade page: <https://help.ticktick.com/articles/7401564165023727616>, <https://help.ticktick.com/articles/7055782010496745472>, <https://help.ticktick.com/articles/7503016104470511616>, <https://help.ticktick.com/articles/7055782381696843776>, <https://help.ticktick.com/articles/7082302534169133056>, <https://help.ticktick.com/articles/7056594711640801280>, <https://help.ticktick.com/articles/7055782395743567872>, <https://help.ticktick.com/articles/7209388126463066112>, <https://ticktick.com/upgrade>"
 msgstr "**TickTick**, son centre d’aide (ses 96 articles parcourus) et sa page des offres : <https://help.ticktick.com/articles/7401564165023727616>, <https://help.ticktick.com/articles/7055782010496745472>, <https://help.ticktick.com/articles/7503016104470511616>, <https://help.ticktick.com/articles/7055782381696843776>, <https://help.ticktick.com/articles/7082302534169133056>, <https://help.ticktick.com/articles/7056594711640801280>, <https://help.ticktick.com/articles/7055782395743567872>, <https://help.ticktick.com/articles/7209388126463066112>, <https://ticktick.com/upgrade>"
 
 #. item
-#: docs/guide/tasks.md:642
+#: docs/guide/tasks.md:643
 msgid "**Microsoft To Do**, Microsoft's support pages on My Day, To Do in Outlook, dragging a task to the calendar, assigning in shared lists, and the request for location reminders on Microsoft's own forum: <https://support.microsoft.com/en-us/todo/my-day-and-suggestions>, <https://support.microsoft.com/en-us/outlook/calendar/manage-tasks-with-to-do-in-outlook>, <https://support.microsoft.com/en-us/outlook/calendar/drag-a-task-to-your-calendar-with-to-do-in-outlook>, <https://support.microsoft.com/en-us/todo/assign-tasks-in-shared-lists>, <https://support.microsoft.com/en-us/todo/welcome-to-microsoft-to-do>, <https://techcommunity.microsoft.com/discussions/to-doinsiders_android/feature-request-location-based-reminders/401454>"
 msgstr "**Microsoft To Do**, les pages d’aide de Microsoft sur « Ma journée », To Do dans Outlook, une tâche glissée dans le calendrier, la répartition dans les listes partagées, et la demande de rappels selon le lieu sur le forum de Microsoft : <https://support.microsoft.com/en-us/todo/my-day-and-suggestions>, <https://support.microsoft.com/en-us/outlook/calendar/manage-tasks-with-to-do-in-outlook>, <https://support.microsoft.com/en-us/outlook/calendar/drag-a-task-to-your-calendar-with-to-do-in-outlook>, <https://support.microsoft.com/en-us/todo/assign-tasks-in-shared-lists>, <https://support.microsoft.com/en-us/todo/welcome-to-microsoft-to-do>, <https://techcommunity.microsoft.com/discussions/to-doinsiders_android/feature-request-location-based-reminders/401454>"
 
 #. item
-#: docs/guide/tasks.md:643
+#: docs/guide/tasks.md:644
 msgid "**Tasks.org**, its documentation on sync and places, its prices, its post on shared lists, its tracker and its source code: <https://tasks.org/docs/sync>, <https://tasks.org/docs/location>, <https://tasks.org/pricing>, <https://tasks.org/blog/shared-lists-are-coming>, <https://github.com/tasks/tasks/issues/1202>, <https://github.com/tasks/tasks>"
 msgstr "**Tasks.org**, sa documentation sur la synchronisation et les lieux, ses prix, son billet sur les listes partagées, son outil de suivi et son code source : <https://tasks.org/docs/sync>, <https://tasks.org/docs/location>, <https://tasks.org/pricing>, <https://tasks.org/blog/shared-lists-are-coming>, <https://github.com/tasks/tasks/issues/1202>, <https://github.com/tasks/tasks>"
 
 #. item
-#: docs/guide/tasks.md:644
+#: docs/guide/tasks.md:645
 msgid "**Things 3**, Cultured Code's support articles: <https://culturedcode.com/things/support/articles/2803579/>, <https://culturedcode.com/things/support/articles/2237050/>"
 msgstr "**Things 3**, les articles d’aide de Cultured Code : <https://culturedcode.com/things/support/articles/2803579/>, <https://culturedcode.com/things/support/articles/2237050/>"
 
 #. item
-#: docs/guide/tasks.md:645
+#: docs/guide/tasks.md:646
 msgid "**OmniFocus**, the OmniFocus 4 Reference Manual 4.9.3 (\"Project Type\", \"Dates and Times\", \"Encrypted Sync\", \"Overdue\"): <https://support.omnigroup.com/documentation/omnifocus/universal/4.9.3/en/print>"
 msgstr "**OmniFocus**, le manuel de référence d’OmniFocus 4, version 4.9.3 (« Project Type », « Dates and Times », « Encrypted Sync », « Overdue ») : <https://support.omnigroup.com/documentation/omnifocus/universal/4.9.3/en/print>"
 
 #. item
-#: docs/guide/tasks.md:646
+#: docs/guide/tasks.md:647
 msgid "**Motion**, its whole help centre (176 pages, from its index), with how auto-scheduling works, project stages and blockers, task states, and its prices and downloads: <https://www.usemotion.com/help/llms.txt>, <https://www.usemotion.com/help/time-management/auto-scheduling/reference-auto-scheduling/how-auto-scheduling-works-behind-the-scenes>, <https://www.usemotion.com/help/project-management/projects/reference-projects/project-stages-and-blockers>, <https://www.usemotion.com/help/project-management/task/reference-tasks/task-states-and-task-types>, <https://www.usemotion.com/pricing>, <https://www.usemotion.com/download>"
 msgstr "**Motion**, tout son centre d’aide (176 pages, depuis son index), dont le fonctionnement de la planification automatique, les étapes et blocages des projets, les états des tâches, et ses prix et téléchargements : <https://www.usemotion.com/help/llms.txt>, <https://www.usemotion.com/help/time-management/auto-scheduling/reference-auto-scheduling/how-auto-scheduling-works-behind-the-scenes>, <https://www.usemotion.com/help/project-management/projects/reference-projects/project-stages-and-blockers>, <https://www.usemotion.com/help/project-management/task/reference-tasks/task-states-and-task-types>, <https://www.usemotion.com/pricing>, <https://www.usemotion.com/download>"
 
 #. item
-#: docs/guide/tasks.md:647
+#: docs/guide/tasks.md:648
 msgid "**Reclaim.ai**, its whole help centre (223 articles, from its index), with the 2.0 tasks overview, hours and buffer time, and its prices: <https://help.reclaim.ai/llms.txt>, <https://help.reclaim.ai/en/articles/16558552-reclaim-2-0-tasks-overview>, <https://help.reclaim.ai/en/articles/3600766-set-your-working-meeting-personal-custom-hours>, <https://help.reclaim.ai/en/articles/4281992-buffer-time-overview-travel-decompression-and-tasks-habit-breaks>, <https://reclaim.ai/pricing>"
 msgstr "**Reclaim.ai**, tout son centre d’aide (223 articles, depuis son index), dont la présentation des tâches de la version 2.0, les heures et les marges, et ses prix : <https://help.reclaim.ai/llms.txt>, <https://help.reclaim.ai/en/articles/16558552-reclaim-2-0-tasks-overview>, <https://help.reclaim.ai/en/articles/3600766-set-your-working-meeting-personal-custom-hours>, <https://help.reclaim.ai/en/articles/4281992-buffer-time-overview-travel-decompression-and-tasks-habit-breaks>, <https://reclaim.ai/pricing>"
 
 #. item
-#: docs/guide/tasks.md:648
+#: docs/guide/tasks.md:649
 msgid "**Sunsama**, its user manual (105 pages), with timeboxing, daily planning, planned and actual times, task rollover, and its prices: <https://help.sunsama.com/>, <https://help.sunsama.com/docs/usage-guides/timeboxing/timeboxing-auto-scheduling>, <https://help.sunsama.com/docs/usage-guides/daily-planning>, <https://help.sunsama.com/docs/usage-guides/tasks/planned-and-actual-times>, <https://help.sunsama.com/docs/getting-started/basics/task-rollover-and-recurring-tasks-the-basics>, <https://www.sunsama.com/pricing>"
 msgstr "**Sunsama**, son manuel (105 pages), dont les créneaux, la planification quotidienne, les durées prévues et réelles, le report des tâches, et ses prix : <https://help.sunsama.com/>, <https://help.sunsama.com/docs/usage-guides/timeboxing/timeboxing-auto-scheduling>, <https://help.sunsama.com/docs/usage-guides/daily-planning>, <https://help.sunsama.com/docs/usage-guides/tasks/planned-and-actual-times>, <https://help.sunsama.com/docs/getting-started/basics/task-rollover-and-recurring-tasks-the-basics>, <https://www.sunsama.com/pricing>"
 
 #. item
-#: docs/guide/tasks.md:649
+#: docs/guide/tasks.md:650
 msgid "**Tiimo**, its FAQ and feature guides, its article on the Co-planner's design, and its streaks page: <https://www.tiimoapp.com/faq>, <https://www.tiimoapp.com/resource-hub/ai-co-planner-design>, <https://www.tiimoapp.com/faq/focus-timer>, <https://www.tiimoapp.com/product/streaks>"
 msgstr "**Tiimo**, sa FAQ et ses guides, son article sur la conception du Co-planner, et sa page sur les séries : <https://www.tiimoapp.com/faq>, <https://www.tiimoapp.com/resource-hub/ai-co-planner-design>, <https://www.tiimoapp.com/faq/focus-timer>, <https://www.tiimoapp.com/product/streaks>"
 
 #. paragraph
-#: docs/guide/tasks.md:651
+#: docs/guide/tasks.md:652
 msgid "**An hour on a date asked**"
 msgstr "**Une heure sur une date demandée**"
 
 #. paragraph
-#: docs/guide/tasks.md:653
+#: docs/guide/tasks.md:654
 msgid "As of November 2026, from each maker's own pages; \"summary\" means a search summary of that page, not the page read."
 msgstr "En novembre 2026, d’après les pages de chaque éditeur ; « résumé » veut dire un résumé de cette page par un moteur de recherche, pas la page lue."
 
 #. cell
-#: docs/guide/tasks.md:655
+#: docs/guide/tasks.md:656
 msgctxt "table: "
 msgid "An hour on the date"
 msgstr "Une heure sur la date"
 
 #. cell
-#: docs/guide/tasks.md:655
+#: docs/guide/tasks.md:656
 msgctxt "table: "
 msgid "What it does"
 msgstr "Ce qu’elle fait"
 
 #. cell
-#: docs/guide/tasks.md:657 docs/guide/tasks.md:670
+#: docs/guide/tasks.md:658 docs/guide/tasks.md:671
 msgid "Sioul"
 msgstr "Sioul"
 
 #. cell
-#: docs/guide/tasks.md:657
+#: docs/guide/tasks.md:658
 msgctxt "column: An hour on the date"
 msgid "a day by default, an hour when you give one"
 msgstr "un jour par défaut, une heure quand vous en donnez une"
 
 #. cell
-#: docs/guide/tasks.md:657
+#: docs/guide/tasks.md:658
 msgctxt "column: What it does"
 msgid "\"done by\": the plan places the task before it; a day alone never gets an hour"
 msgstr "« fait pour cette heure-là » : le plan place la tâche avant elle ; un jour seul ne reçoit jamais d’heure"
 
 #. cell
-#: docs/guide/tasks.md:658
+#: docs/guide/tasks.md:659
 msgid "[Google Tasks](https://developers.google.com/workspace/tasks/reference/rest/v1/tasks)"
 msgstr "[Google Tasks](https://developers.google.com/workspace/tasks/reference/rest/v1/tasks)"
 
 #. cell
-#: docs/guide/tasks.md:658
+#: docs/guide/tasks.md:659
 msgctxt "column: An hour on the date"
 msgid "none: \"the time portion of the timestamp is discarded\""
 msgstr "aucune : « the time portion of the timestamp is discarded »"
 
 #. cell
-#: docs/guide/tasks.md:658
+#: docs/guide/tasks.md:659
 msgctxt "column: What it does"
 msgid "`due` is the day to do it, and \"doesn't represent the deadline of the task\""
 msgstr "`due` est le jour où la faire, et « doesn’t represent the deadline of the task »"
 
 #. cell
-#: docs/guide/tasks.md:659
+#: docs/guide/tasks.md:660
 msgid "[Apple Reminders](https://support.apple.com/en-us/102484) (summary)"
 msgstr "[Apple Rappels](https://support.apple.com/en-us/102484) (résumé)"
 
 #. cell
-#: docs/guide/tasks.md:659 docs/guide/tasks.md:660
+#: docs/guide/tasks.md:660 docs/guide/tasks.md:661
 msgctxt "column: An hour on the date"
 msgid "a date, or a date and time"
 msgstr "une date, ou une date et une heure"
 
 #. cell
-#: docs/guide/tasks.md:659
+#: docs/guide/tasks.md:660
 msgctxt "column: What it does"
 msgid "a date without a time notifies at 9:00 by default"
 msgstr "une date sans heure notifie à 9:00 par défaut"
 
 #. cell
-#: docs/guide/tasks.md:660
+#: docs/guide/tasks.md:661
 msgid "[Todoist](https://www.todoist.com/help/articles/introduction-to-reminders-9PezfU) (summary)"
 msgstr "[Todoist](https://www.todoist.com/help/articles/introduction-to-reminders-9PezfU) (résumé)"
 
 #. cell
-#: docs/guide/tasks.md:660
+#: docs/guide/tasks.md:661
 msgctxt "column: What it does"
 msgid "a time can add an automatic reminder, with lead time in settings"
 msgstr "une heure peut ajouter un rappel automatique, avec son avance dans les réglages"
 
 #. cell
-#: docs/guide/tasks.md:661
+#: docs/guide/tasks.md:662
 msgid "[Things](https://culturedcode.com/things/support/articles/2803579/) (summary)"
 msgstr "[Things](https://culturedcode.com/things/support/articles/2803579/) (résumé)"
 
 #. cell
-#: docs/guide/tasks.md:661
+#: docs/guide/tasks.md:662
 msgctxt "column: An hour on the date"
 msgid "a start date and a deadline are separate, a reminder is a separate time"
 msgstr "une date de début et une échéance à part, un rappel à une heure à part"
 
 #. cell
-#: docs/guide/tasks.md:661
+#: docs/guide/tasks.md:662
 msgctxt "column: What it does"
 msgid "a deadline task stays active; a start date brings it forward"
 msgstr "une tâche à échéance reste active ; une date de début l’avance"
 
 #. cell
-#: docs/guide/tasks.md:662
+#: docs/guide/tasks.md:663
 msgid "[Microsoft To Do](https://support.microsoft.com/en-us/todo/add-due-dates-and-reminders-in-microsoft-to-do) (summary)"
 msgstr "[Microsoft To Do](https://support.microsoft.com/en-us/todo/add-due-dates-and-reminders-in-microsoft-to-do) (résumé)"
 
 #. cell
-#: docs/guide/tasks.md:662
+#: docs/guide/tasks.md:663
 msgctxt "column: An hour on the date"
 msgid "a due date, and a separate \"Remind me\" date and time"
 msgstr "une date d’échéance, et un « Me le rappeler » à une date et une heure à part"
 
 #. cell
-#: docs/guide/tasks.md:663
+#: docs/guide/tasks.md:664
 msgid "[Reclaim](https://help.reclaim.ai/en/articles/12304458-carve-out-time-for-work-with-tasks) (summary)"
 msgstr "[Reclaim](https://help.reclaim.ai/en/articles/12304458-carve-out-time-for-work-with-tasks) (résumé)"
 
 #. cell
-#: docs/guide/tasks.md:663
+#: docs/guide/tasks.md:664
 msgctxt "column: An hour on the date"
 msgid "a due date means finish before that date"
 msgstr "une date d’échéance veut dire finir avant cette date"
 
 #. cell
-#: docs/guide/tasks.md:663
+#: docs/guide/tasks.md:664
 msgctxt "column: What it does"
 msgid "it carves out blocks before it"
 msgstr "il réserve des blocs avant elle"
 
 #. cell
-#: docs/guide/tasks.md:664
+#: docs/guide/tasks.md:665
 msgid "[Morgen](https://www.morgen.so/guides/the-starter-guide-to-morgen-tasks) (summary)"
 msgstr "[Morgen](https://www.morgen.so/guides/the-starter-guide-to-morgen-tasks) (résumé)"
 
 #. cell
-#: docs/guide/tasks.md:664
+#: docs/guide/tasks.md:665
 msgctxt "column: An hour on the date"
 msgid "a scheduled block can sit before the due date"
 msgstr "un bloc prévu peut se placer avant la date d’échéance"
 
 #. cell
-#: docs/guide/tasks.md:664
+#: docs/guide/tasks.md:665
 msgctxt "column: What it does"
 msgid "[a recurring due date](https://www.morgen.so/guides/recurring-due-dates) makes a new instance when done"
 msgstr "[une échéance répétée](https://www.morgen.so/guides/recurring-due-dates) crée une nouvelle tâche une fois faite"
 
 #. paragraph
-#: docs/guide/tasks.md:666
+#: docs/guide/tasks.md:667
 msgid "**A task tied to an event**"
 msgstr "**Une tâche liée à un événement**"
 
 #. cell
-#: docs/guide/tasks.md:668
+#: docs/guide/tasks.md:669
 msgctxt "table: "
 msgid "The tie"
 msgstr "Le lien"
 
 #. cell
-#: docs/guide/tasks.md:668
+#: docs/guide/tasks.md:669
 msgctxt "table: "
 msgid "A repeating event"
 msgstr "Un événement qui se répète"
 
 #. cell
-#: docs/guide/tasks.md:670
+#: docs/guide/tasks.md:671
 msgctxt "column: The tie"
 msgid "the task carries the tie and its date; the event is never written"
 msgstr "la tâche porte le lien et sa date ; l’événement n’est jamais écrit"
 
 #. cell
-#: docs/guide/tasks.md:670
+#: docs/guide/tasks.md:671
 msgctxt "column: A repeating event"
 msgid "one time of it, which survives being moved; passed, the task stays open, and one button moves it"
 msgstr "une date de la série, qui tient quand elle bouge ; passée, la tâche reste ouverte, et un bouton la déplace"
 
 #. cell
-#: docs/guide/tasks.md:671
+#: docs/guide/tasks.md:672
 msgid "[Akiflow](https://product.akiflow.com/p/assign-todos-to-meetings)"
 msgstr "[Akiflow](https://product.akiflow.com/p/assign-todos-to-meetings)"
 
 #. cell
-#: docs/guide/tasks.md:671
+#: docs/guide/tasks.md:672
 msgctxt "column: The tie"
 msgid "users ask for it on its board, with no status shown"
 msgstr "des utilisateurs le demandent sur son tableau, sans statut affiché"
 
 #. cell
-#: docs/guide/tasks.md:671
+#: docs/guide/tasks.md:672
 msgctxt "column: A repeating event"
 msgid "the request asks for one occurrence or the series; a slot at the event's time \"doesn't move when the event does\""
 msgstr "la demande vise une occurrence ou la série ; un créneau à l’heure de l’événement « doesn’t move when the event does »"
 
 #. cell
-#: docs/guide/tasks.md:672
+#: docs/guide/tasks.md:673
 msgid "[Google Tasks' API](https://developers.google.com/workspace/tasks/reference/rest/v1/tasks)"
 msgstr "[L’API de Google Tasks](https://developers.google.com/workspace/tasks/reference/rest/v1/tasks)"
 
 #. cell
-#: docs/guide/tasks.md:672
+#: docs/guide/tasks.md:673
 msgctxt "column: The tie"
 msgid "no field links a task to an event"
 msgstr "aucun champ ne lie une tâche à un événement"
 
 #. cell
-#: docs/guide/tasks.md:672
+#: docs/guide/tasks.md:673
 msgctxt "column: A repeating event"
 msgid "not applicable"
 msgstr "sans objet"
 
 #. cell
-#: docs/guide/tasks.md:673
+#: docs/guide/tasks.md:674
 msgid "[Pinwork](https://pinwork.app/articles/add-task-to-apple-calendar-while-creating-it/) (summary)"
 msgstr "[Pinwork](https://pinwork.app/articles/add-task-to-apple-calendar-while-creating-it/) (résumé)"
 
 #. cell
-#: docs/guide/tasks.md:673
+#: docs/guide/tasks.md:674
 msgctxt "column: The tie"
 msgid "a repeating task writes an event for its current occurrence and keeps the rule on the task"
 msgstr "une tâche répétée écrit un événement pour son occurrence en cours et garde la règle sur la tâche"
 
 #. cell
-#: docs/guide/tasks.md:673
+#: docs/guide/tasks.md:674
 msgctxt "column: A repeating event"
 msgid "the opposite direction, with the same one-at-a-time idea"
 msgstr "le sens inverse, avec la même idée d’une à la fois"
 
 #. cell
-#: docs/guide/tasks.md:674
+#: docs/guide/tasks.md:675
 msgid "[RFC 5545](https://icalendar.org/iCalendar-RFC-5545/3-8-4-5-related-to.html)"
 msgstr "[RFC 5545](https://icalendar.org/iCalendar-RFC-5545/3-8-4-5-related-to.html)"
 
 #. cell
-#: docs/guide/tasks.md:674
+#: docs/guide/tasks.md:675
 msgctxt "column: The tie"
 msgid "RELATED-TO names a UID"
 msgstr "RELATED-TO nomme un UID"
 
 #. cell
-#: docs/guide/tasks.md:674
+#: docs/guide/tasks.md:675
 msgctxt "column: A repeating event"
 msgid "[RECURRENCE-ID](https://icalendar.org/iCalendar-RFC-5545/3-8-4-4-recurrence-id.html) addresses one instance, and RELATED-TO has no way to use it"
 msgstr "[RECURRENCE-ID](https://icalendar.org/iCalendar-RFC-5545/3-8-4-4-recurrence-id.html) désigne une occurrence, et RELATED-TO n’a aucun moyen de s’en servir"
 
 #. cell
-#: docs/guide/tasks.md:675
+#: docs/guide/tasks.md:676
 msgid "[RFC 9253](https://www.rfc-editor.org/rfc/rfc9253.html)"
 msgstr "[RFC 9253](https://www.rfc-editor.org/rfc/rfc9253.html)"
 
 #. cell
-#: docs/guide/tasks.md:675
+#: docs/guide/tasks.md:676
 msgctxt "column: The tie"
 msgid "adds FINISHTOSTART and others, GAP, and LINK"
 msgstr "ajoute FINISHTOSTART et d’autres, GAP et LINK"
 
 #. cell
-#: docs/guide/tasks.md:675
+#: docs/guide/tasks.md:676
 msgctxt "column: A repeating event"
 msgid "it does not mention RECURRENCE-ID"
 msgstr "elle ne mentionne pas RECURRENCE-ID"
 
 #. heading
-#: docs/guide/tasks.md:677
+#: docs/guide/tasks.md:678
 msgid "For technical readers"
 msgstr "Côté technique"
 
 #. heading
-#: docs/guide/tasks.md:679
+#: docs/guide/tasks.md:680
 msgid "In the standards"
 msgstr "Dans les normes"
 
 #. paragraph
-#: docs/guide/tasks.md:681
+#: docs/guide/tasks.md:682
 msgid "Each task is a `VTODO` (RFC 5545 §3.6.2) in a CalDAV task list, one file each, changed line by line, so that what another program wrote comes back exactly and a form saved unchanged writes nothing."
 msgstr "Chaque tâche est un `VTODO` (RFC 5545 §3.6.2) dans une liste de tâches CalDAV, un fichier chacune, changé ligne à ligne, pour que ce qu’un autre programme a écrit revienne exactement et qu’un formulaire enregistré sans changement n’écrive rien."
 
 #. cell
-#: docs/guide/tasks.md:683
+#: docs/guide/tasks.md:684
 msgctxt "table: What"
 msgid "What"
 msgstr "Quoi"
 
 #. cell
-#: docs/guide/tasks.md:683
+#: docs/guide/tasks.md:684
 msgctxt "table: What"
 msgid "Written as"
 msgstr "Écrit comme"
 
 #. cell
-#: docs/guide/tasks.md:685
+#: docs/guide/tasks.md:686
 msgctxt "column: What"
 msgid "A step of a bigger task"
 msgstr "Une étape d’une tâche plus grande"
 
 #. cell
-#: docs/guide/tasks.md:685
+#: docs/guide/tasks.md:686
 msgctxt "column: Written as"
 msgid "`RELATED-TO;RELTYPE=PARENT:<UID>`, in the step"
 msgstr "`RELATED-TO;RELTYPE=PARENT:<UID>`, dans l’étape"
 
 #. cell
-#: docs/guide/tasks.md:686
+#: docs/guide/tasks.md:687
 msgctxt "column: What"
 msgid "Its place among the steps"
 msgstr "Sa place parmi les étapes"
 
 #. cell
-#: docs/guide/tasks.md:686
+#: docs/guide/tasks.md:687
 msgctxt "column: Written as"
 msgid "`X-APPLE-SORT-ORDER`, as Nextcloud Tasks, Tasks.org and Apple Reminders write it"
 msgstr "`X-APPLE-SORT-ORDER`, comme l’écrivent Nextcloud Tasks, Tasks.org et Rappels d’Apple"
 
 #. cell
-#: docs/guide/tasks.md:687
+#: docs/guide/tasks.md:688
 msgctxt "column: What"
 msgid "A list to tick"
 msgstr "Une liste à cocher"
 
 #. cell
-#: docs/guide/tasks.md:687
+#: docs/guide/tasks.md:688
 msgctxt "column: Written as"
 msgid "lines of a GitHub task list in its notes (`DESCRIPTION`): `- [ ]`, `- [x]`, and `- [-]` for not needed this time"
 msgstr "des lignes d’une liste de tâches GitHub dans ses notes (`DESCRIPTION`) : `- [ ]`, `- [x]`, et `- [-]` pour pas besoin cette fois"
 
 #. cell
-#: docs/guide/tasks.md:688
+#: docs/guide/tasks.md:689
 msgctxt "column: What"
 msgid "Waits for another task"
 msgstr "Attend une autre tâche"
 
 #. cell
-#: docs/guide/tasks.md:688
+#: docs/guide/tasks.md:689
 msgctxt "column: Written as"
 msgid "`X-SIOUL-RELATED-TO;RELTYPE=DEPENDS-ON:<UID>` (RFC 9253 §5's type), in the task that waits"
 msgstr "`X-SIOUL-RELATED-TO;RELTYPE=DEPENDS-ON:<UID>` (le type de la RFC 9253 §5), dans la tâche qui attend"
 
 #. cell
-#: docs/guide/tasks.md:689
+#: docs/guide/tasks.md:690
 msgctxt "column: What"
 msgid "Waits, with a gap (\"the answer comes within two weeks\")"
 msgstr "Attend, avec un délai (« la réponse vient sous deux semaines »)"
 
 #. cell
-#: docs/guide/tasks.md:689
+#: docs/guide/tasks.md:690
 msgctxt "column: Written as"
 msgid "`X-SIOUL-RELATED-TO;RELTYPE=FINISHTOSTART;GAP=P14D:<UID>`, in the task that comes first (RFC 9253 §4). Written by `sioul tasks import`, and by the form's **Then wait**; in months, `GAP=P62D;X-SIOUL-GAP-MONTHS=2` (31 days a month for programs that know no months: never less); its longest time and what happens at its end beside it, `X-SIOUL-GAP-MAX=PT45M;X-SIOUL-GAP-END=RING` (a program that does not know them reads the least time alone). Read from any program in RFC 9253's own form too (`RELATED-TO`), `NEXT` too"
 msgstr "`X-SIOUL-RELATED-TO;RELTYPE=FINISHTOSTART;GAP=P14D:<UID>`, dans la tâche qui vient d’abord (RFC 9253 §4). Écrit par `sioul tasks import`, et par **Puis attendre** dans le formulaire ; en mois, `GAP=P62D;X-SIOUL-GAP-MONTHS=2` (31 jours par mois pour les programmes qui ne connaissent pas les mois : jamais moins) ; sa durée la plus longue et ce qui se passe à sa fin à côté, `X-SIOUL-GAP-MAX=PT45M;X-SIOUL-GAP-END=RING` (un programme qui ne les connaît pas lit la durée la plus courte seule). Lu de tout programme sous la forme propre à la RFC 9253 aussi (`RELATED-TO`), `NEXT` aussi"
 
 #. cell
-#: docs/guide/tasks.md:690
+#: docs/guide/tasks.md:691
 msgctxt "column: What"
 msgid "Can start from; the date asked"
 msgstr "Peut commencer le ; la date demandée"
 
 #. cell
-#: docs/guide/tasks.md:690
+#: docs/guide/tasks.md:691
 msgctxt "column: Written as"
 msgid "`DTSTART` (kept in `X-SIOUL-START` too where Android's account managers would drop it: the same day as its date asked); `DUE`"
 msgstr "`DTSTART` (gardé aussi dans `X-SIOUL-START` là où les gestionnaires de comptes d’Android le perdraient : le même jour que sa date demandée) ; `DUE`"
 
 #. cell
-#: docs/guide/tasks.md:691
+#: docs/guide/tasks.md:692
 msgctxt "column: What"
 msgid "How long it takes"
 msgstr "Le temps qu’elle prend"
 
 #. cell
-#: docs/guide/tasks.md:691
+#: docs/guide/tasks.md:692
 msgctxt "column: Written as"
 msgid "`ESTIMATED-DURATION` (draft-ietf-calext-ical-tasks)"
 msgstr "`ESTIMATED-DURATION` (draft-ietf-calext-ical-tasks)"
 
 #. cell
-#: docs/guide/tasks.md:692
+#: docs/guide/tasks.md:693
 msgctxt "column: What"
 msgid "Its kind; \"needs an open office\""
 msgstr "Son type ; « demande un bureau ouvert »"
 
 #. cell
-#: docs/guide/tasks.md:692
+#: docs/guide/tasks.md:693
 msgctxt "column: Written as"
 msgid "`X-SIOUL-CONCEPT;VALUE=URI` with a tag URI (RFC 9253 §8.1's `CONCEPT`, RFC 4151)"
 msgstr "`X-SIOUL-CONCEPT;VALUE=URI` avec une URI tag (le `CONCEPT` de la RFC 9253 §8.1, RFC 4151)"
 
 #. cell
-#: docs/guide/tasks.md:693
+#: docs/guide/tasks.md:694
 msgctxt "column: What"
 msgid "Its project"
 msgstr "Son projet"
 
 #. cell
-#: docs/guide/tasks.md:693
+#: docs/guide/tasks.md:694
 msgctxt "column: Written as"
 msgid "`X-SIOUL-REFID` (RFC 9253 §8.3's `REFID`)"
 msgstr "`X-SIOUL-REFID` (le `REFID` de la RFC 9253 §8.3)"
 
 #. cell
-#: docs/guide/tasks.md:694
+#: docs/guide/tasks.md:695
 msgctxt "column: What"
 msgid "Its notes, the mail it came from, its drafts, an event"
 msgstr "Ses notes, le courriel d’où elle vient, ses brouillons, un événement"
 
 #. cell
-#: docs/guide/tasks.md:694
+#: docs/guide/tasks.md:695
 msgctxt "column: Written as"
 msgid "`X-SIOUL-LINK` (RFC 9253's `LINK`) with `LINKREL` `describedby`, `via` or `related`; a message as `mid:` (RFC 2392)"
 msgstr "`X-SIOUL-LINK` (le `LINK` de la RFC 9253) avec un `LINKREL` `describedby`, `via` ou `related` ; un courriel en `mid:` (RFC 2392)"
 
 #. cell
-#: docs/guide/tasks.md:695
+#: docs/guide/tasks.md:696
 msgctxt "column: What"
 msgid "Whom it is assigned to"
 msgstr "À qui elle est assignée"
 
 #. cell
-#: docs/guide/tasks.md:695
+#: docs/guide/tasks.md:696
 msgctxt "column: Written as"
 msgid "`ATTENDEE;CN=<name>;DIR=\"urn:uuid:<the card's UID>\";SCHEDULE-AGENT=CLIENT:mailto:<address>`, one line a person, with no `ORGANIZER`: no server sends an invitation (RFC 6638), and other programs that show a task's people (Thunderbird, jtx Board) show them. Such a task is never a meeting with others in Sioul: you and your agents change it as any task"
 msgstr "`ATTENDEE;CN=<name>;DIR=\"urn:uuid:<the card's UID>\";SCHEDULE-AGENT=CLIENT:mailto:<address>`, une ligne par personne, sans `ORGANIZER` : aucun serveur n’envoie d’invitation (RFC 6638), et les autres programmes qui montrent les personnes d’une tâche (Thunderbird, jtx Board) les montrent. Une telle tâche n’est jamais une réunion avec d’autres dans Sioul : vous et vos agents la modifiez comme toute tâche"
 
 #. cell
-#: docs/guide/tasks.md:696
+#: docs/guide/tasks.md:697
 msgctxt "column: What"
 msgid "The people and offices involved"
 msgstr "Les personnes et les bureaux concernés"
 
 #. cell
-#: docs/guide/tasks.md:696
+#: docs/guide/tasks.md:697
 msgctxt "column: Written as"
 msgid "`CONTACT;ALTREP=\"urn:uuid:<the card's UID>\"`, the standard form of a card's address (an RFC 9562 URN), which other calendar programs keep and send back; `sioul:contact/<UID>`, as tasks were written before 26 November 2026, read too"
 msgstr "`CONTACT;ALTREP=\"urn:uuid:<l’UID de la fiche>\"`, la forme standard de l’adresse d’une fiche (une URN de la RFC 9562), que les autres programmes d’agenda gardent et renvoient ; `sioul:contact/<UID>`, comme les tâches étaient écrites avant le 26 novembre 2026, lu aussi"
 
 #. cell
-#: docs/guide/tasks.md:697
+#: docs/guide/tasks.md:698
 msgctxt "column: What"
 msgid "Costs, gain, felt ratings, first estimate, time before and after, area, office hours, billed"
 msgstr "Coûts, apport, notes ressenties, première estimation, temps avant et après, domaine, horaires du bureau, facturé"
 
 #. cell
-#: docs/guide/tasks.md:697
+#: docs/guide/tasks.md:698
 msgctxt "column: Written as"
 msgid "`X-SIOUL-COST`, `X-SIOUL-GAIN`, `X-SIOUL-FELT-COST`, `X-SIOUL-FELT-GAIN`, `X-SIOUL-ESTIMATE-FIRST`, `X-SIOUL-BEFORE`, `X-SIOUL-AFTER`, `X-SIOUL-AREA`, `X-SIOUL-OFFICE-HOURS`, `X-SIOUL-BILLABLE`"
 msgstr "`X-SIOUL-COST`, `X-SIOUL-GAIN`, `X-SIOUL-FELT-COST`, `X-SIOUL-FELT-GAIN`, `X-SIOUL-ESTIMATE-FIRST`, `X-SIOUL-BEFORE`, `X-SIOUL-AFTER`, `X-SIOUL-AREA`, `X-SIOUL-OFFICE-HOURS`, `X-SIOUL-BILLABLE`"
 
 #. cell
-#: docs/guide/tasks.md:698
+#: docs/guide/tasks.md:699
 msgctxt "column: What"
 msgid "Pinned to a time"
 msgstr "Fixée à une heure"
 
 #. cell
-#: docs/guide/tasks.md:698
+#: docs/guide/tasks.md:699
 msgctxt "column: Written as"
 msgid "a `VEVENT` in a calendar, tied both ways: `X-SIOUL-LINK` with a tag-URI relation (`X-SIOUL-REL`) in each, and `X-SIOUL-TASK` in the event"
 msgstr "un `VEVENT` dans un agenda, lié dans les deux sens : un `X-SIOUL-LINK` avec une relation en URI tag (`X-SIOUL-REL`) dans chacun, et `X-SIOUL-TASK` dans l’événement"
 
 #. paragraph
-#: docs/guide/tasks.md:700
+#: docs/guide/tasks.md:701
 msgid "RFC 9253's links, kinds, projects and waits are written under Sioul's own names since 27 October 2026 (`X-SIOUL-…`, with the same parameters): the account manager of Murena's phones crashes uploading the standard ones, and turns waits into subtasks ([Works with](compatibility.md#other-apps-on-the-same-accounts)). Sioul reads both forms, and rewrote once, in its own, the tasks and events your CalDAV accounts sync."
 msgstr "Les liens, les types, les projets et les attentes de la RFC 9253 sont écrits sous les noms propres à Sioul depuis le 27 octobre 2026 (`X-SIOUL-…`, avec les mêmes paramètres) : le gestionnaire de comptes des téléphones de Murena plante en envoyant ceux du standard, et change les attentes en sous-tâches ([Fonctionne avec](compatibility.md#other-apps-on-the-same-accounts)). Sioul lit les deux formes, et a réécrit une fois, dans la sienne, les tâches et les événements que vos comptes CalDAV synchronisent."
 
 #. paragraph
-#: docs/guide/tasks.md:702
+#: docs/guide/tasks.md:703
 msgid "Taking a wait away in Sioul also takes away a `FINISHTOSTART` or `NEXT` that another program wrote for the same pair in the other task."
 msgstr "Retirer une attente dans Sioul retire aussi un `FINISHTOSTART` ou un `NEXT` qu’un autre programme a écrit pour la même paire dans l’autre tâche."
 
 #. paragraph
-#: docs/guide/tasks.md:704
+#: docs/guide/tasks.md:705
 msgid "New lists are made with `MKCALENDAR` (RFC 4791 §5.3.1) and renamed with `PROPPATCH`. Google Tasks goes through Google's REST API, since Google serves no tasks over CalDAV."
 msgstr "Les nouvelles listes se créent avec `MKCALENDAR` (RFC 4791 §5.3.1) et se renomment avec `PROPPATCH`. Google Tasks passe par l’API REST de Google, puisque Google ne sert aucune tâche en CalDAV."
 
 #. heading
-#: docs/guide/tasks.md:706
+#: docs/guide/tasks.md:707
 msgid "Waits in other CalDAV programs"
 msgstr "Les attentes dans les autres programmes CalDAV"
 
 #. paragraph
-#: docs/guide/tasks.md:708
+#: docs/guide/tasks.md:709
 msgid "RFC 9253 (August 2022) added `DEPENDS-ON` and four temporal relation types (`FINISHTOSTART` and its kin, with an optional `GAP`) to iCalendar's `RELATED-TO`, and three new properties: `LINK`, `CONCEPT` and `REFID`. Few task programs use them yet. cfait, free software for the terminal, the desktop and Android, has written `DEPENDS-ON` since November 2025. None of the seventeen established CalDAV task apps checked has waits between tasks, and requests have stayed open for years: Thunderbird's since 2003, Nextcloud Tasks' since 2017, Tasks.org's since 2020. What was found only in Sioul, among the projects searched, is the combination: `DEPENDS-ON` and `FINISHTOSTART` with `GAP`, each in the direction RFC 9253 gives it; `LINK`, `CONCEPT` and `REFID`; and a planner that schedules around waits. Since 27 October 2026 Sioul writes them under its own names, so that Android's account managers can send them back (above), and reads RFC 9253's own lines from other programs."
 msgstr "La RFC 9253 (août 2022) a ajouté au `RELATED-TO` d’iCalendar le type `DEPENDS-ON` et quatre types de relations temporelles (`FINISHTOSTART` et ses semblables, avec un `GAP` facultatif), ainsi que trois nouvelles propriétés : `LINK`, `CONCEPT` et `REFID`. Peu de programmes de tâches s’en servent encore. cfait, un logiciel libre pour le terminal, le bureau et Android, écrit `DEPENDS-ON` depuis novembre 2025. Aucune des dix-sept applications de tâches CalDAV établies qui ont été vérifiées n’a d’attentes entre tâches, et des demandes restent ouvertes depuis des années : depuis 2003 pour Thunderbird, 2017 pour Nextcloud Tasks, 2020 pour Tasks.org. Ce qui n’a été trouvé que dans Sioul, parmi les projets examinés, c’est l’ensemble : `DEPENDS-ON` et `FINISHTOSTART` avec `GAP`, chacun dans le sens que lui donne la RFC 9253 ; `LINK`, `CONCEPT` et `REFID` ; et un plan qui s’organise autour des attentes. Depuis le 27 octobre 2026, Sioul les écrit sous ses propres noms, pour que les gestionnaires de comptes d’Android puissent les renvoyer (plus haut), et lit les lignes propres à la RFC 9253 des autres programmes."
 
 #. paragraph
-#: docs/guide/tasks.md:710
+#: docs/guide/tasks.md:711
 msgid "As of October 2026, from each program's own code and issue tracker, not tried with Sioul:"
 msgstr "En octobre 2026, d’après le code et l’outil de suivi de chaque programme, sans essai avec Sioul :"
 
 #. cell
-#: docs/guide/tasks.md:712
+#: docs/guide/tasks.md:713
 msgctxt "table: Program"
 msgid "Program"
 msgstr "Programme"
 
 #. cell
-#: docs/guide/tasks.md:712
+#: docs/guide/tasks.md:713
 msgctxt "table: Program"
 msgid "Platforms"
 msgstr "Plateformes"
 
 #. cell
-#: docs/guide/tasks.md:712
+#: docs/guide/tasks.md:713
 msgctxt "table: Program"
 msgid "Steps (subtasks)"
 msgstr "Étapes (sous-tâches)"
 
 #. cell
-#: docs/guide/tasks.md:712
+#: docs/guide/tasks.md:713
 msgctxt "table: Program"
 msgid "Waits between tasks"
 msgstr "Attentes entre tâches"
 
 #. cell
-#: docs/guide/tasks.md:714
+#: docs/guide/tasks.md:715
 msgctxt "column: Program"
 msgid "Sioul"
 msgstr "Sioul"
 
 #. cell
-#: docs/guide/tasks.md:714
+#: docs/guide/tasks.md:715
 msgctxt "column: Platforms"
 msgid "Linux, Windows, macOS, Android"
 msgstr "Linux, Windows, macOS, Android"
 
 #. cell
-#: docs/guide/tasks.md:715
+#: docs/guide/tasks.md:716
 msgctxt "column: Program"
 msgid "cfait"
 msgstr "cfait"
 
 #. cell
-#: docs/guide/tasks.md:715
+#: docs/guide/tasks.md:716
 msgctxt "column: Platforms"
 msgid "Linux, FreeBSD, Windows, macOS, Android"
 msgstr "Linux, FreeBSD, Windows, macOS, Android"
 
 #. cell
-#: docs/guide/tasks.md:716
+#: docs/guide/tasks.md:717
 msgctxt "column: Program"
 msgid "Tasks.org"
 msgstr "Tasks.org"
 
 #. cell
-#: docs/guide/tasks.md:716 docs/guide/tasks.md:718 docs/guide/tasks.md:719
+#: docs/guide/tasks.md:717 docs/guide/tasks.md:719 docs/guide/tasks.md:720
 msgctxt "column: Platforms"
 msgid "Android"
 msgstr "Android"
 
 #. cell
-#: docs/guide/tasks.md:717
+#: docs/guide/tasks.md:718
 msgctxt "column: Program"
 msgid "Nextcloud Tasks"
 msgstr "Nextcloud Tasks"
 
 #. cell
-#: docs/guide/tasks.md:717
+#: docs/guide/tasks.md:718
 msgctxt "column: Platforms"
 msgid "web (in Nextcloud)"
 msgstr "web (dans Nextcloud)"
 
 #. cell
-#: docs/guide/tasks.md:718
+#: docs/guide/tasks.md:719
 msgctxt "column: Program"
 msgid "jtx Board"
 msgstr "jtx Board"
 
 #. cell
-#: docs/guide/tasks.md:719
+#: docs/guide/tasks.md:720
 msgctxt "column: Program"
 msgid "OpenTasks"
 msgstr "OpenTasks"
 
 #. cell
-#: docs/guide/tasks.md:719
+#: docs/guide/tasks.md:720
 msgctxt "column: Steps (subtasks)"
 msgid "partly⁴"
 msgstr "en partie⁴"
 
 #. cell
-#: docs/guide/tasks.md:720
+#: docs/guide/tasks.md:721
 msgctxt "column: Program"
 msgid "Thunderbird"
 msgstr "Thunderbird"
 
 #. cell
-#: docs/guide/tasks.md:720
+#: docs/guide/tasks.md:721
 msgctxt "column: Platforms"
 msgid "Linux, Windows, macOS"
 msgstr "Linux, Windows, macOS"
 
 #. cell
-#: docs/guide/tasks.md:721
+#: docs/guide/tasks.md:722
 msgctxt "column: Program"
 msgid "KOrganizer, Merkuro"
 msgstr "KOrganizer, Merkuro"
 
 #. cell
-#: docs/guide/tasks.md:721 docs/guide/tasks.md:722
+#: docs/guide/tasks.md:722 docs/guide/tasks.md:723
 msgctxt "column: Platforms"
 msgid "Linux"
 msgstr "Linux"
 
 #. cell
-#: docs/guide/tasks.md:722
+#: docs/guide/tasks.md:723
 msgctxt "column: Program"
 msgid "Errands"
 msgstr "Errands"
 
 #. cell
-#: docs/guide/tasks.md:723
+#: docs/guide/tasks.md:724
 msgctxt "column: Program"
 msgid "Vikunja"
 msgstr "Vikunja"
 
 #. cell
-#: docs/guide/tasks.md:723
+#: docs/guide/tasks.md:724
 msgctxt "column: Platforms"
 msgid "web"
 msgstr "web"
 
 #. cell
-#: docs/guide/tasks.md:723
+#: docs/guide/tasks.md:724
 msgctxt "column: Waits between tasks"
 msgid "partly⁸"
 msgstr "en partie⁸"
 
 #. cell
-#: docs/guide/tasks.md:724
+#: docs/guide/tasks.md:725
 msgctxt "column: Program"
 msgid "Apple Reminders"
 msgstr "Rappels d’Apple"
 
 #. cell
-#: docs/guide/tasks.md:724
+#: docs/guide/tasks.md:725
 msgctxt "column: Platforms"
 msgid "iOS, iPadOS, macOS"
 msgstr "iOS, iPadOS, macOS"
 
 #. item
-#: docs/guide/tasks.md:726
+#: docs/guide/tasks.md:727
 msgid "`DEPENDS-ON`, in the task that waits, as Sioul wrote it until 27 October 2026, since version 0.1.7 (November 2025): Sioul reads a wait made in cfait; one made in Sioul, under Sioul's own name since then, is no wait for cfait."
 msgstr "`DEPENDS-ON`, dans la tâche qui attend, comme Sioul l’écrivait jusqu’au 27 octobre 2026, depuis la version 0.1.7 (novembre 2025) : Sioul lit une attente faite dans cfait ; une attente faite dans Sioul, sous le nom propre à Sioul depuis, n’en est pas une pour cfait."
 
 #. item
-#: docs/guide/tasks.md:727
+#: docs/guide/tasks.md:728
 msgid "Requested since 2020. Through DAVx⁵, an RFC 9253 relation type has been rewritten as a parent (reported in 2023)."
 msgstr "Demandé depuis 2020. Par DAVx⁵, un type de relation de la RFC 9253 a été réécrit en parent (signalé en 2023)."
 
 #. item
-#: docs/guide/tasks.md:728
+#: docs/guide/tasks.md:729
 msgid "Requested since 2017, and `DEPENDS-ON` by name since June 2026."
 msgstr "Demandé depuis 2017, et `DEPENDS-ON` nommément depuis juin 2026."
 
 #. item
-#: docs/guide/tasks.md:729
+#: docs/guide/tasks.md:730
 msgid "In its storage, not in its screens; DAVx⁵'s FAQ says it no longer seems developed."
 msgstr "Dans son stockage, pas dans ses écrans ; la FAQ de DAVx⁵ dit qu’il ne semble plus développé."
 
 #. item
-#: docs/guide/tasks.md:730
+#: docs/guide/tasks.md:731
 msgid "Subtasks and dependencies requested since 2003. Thunderbird keeps a relation it does not show as it is."
 msgstr "Sous-tâches et dépendances demandées depuis 2003. Thunderbird garde telle quelle une relation qu’il ne montre pas."
 
 #. item
-#: docs/guide/tasks.md:731
+#: docs/guide/tasks.md:732
 msgid "A wish for dependencies was declined as out of scope in 2004. KCalendarCore, beneath both, reads every `RELATED-TO` as the parent."
 msgstr "Une demande de dépendances a été refusée comme hors sujet en 2004. KCalendarCore, sous les deux, lit chaque `RELATED-TO` comme le parent."
 
 #. item
-#: docs/guide/tasks.md:732
+#: docs/guide/tasks.md:733
 msgid "Reads every `RELATED-TO` as the parent, and writes one plain line back when it saves the task."
 msgstr "Lit chaque `RELATED-TO` comme le parent, et en réécrit une seule ligne simple quand il enregistre la tâche."
 
 #. item
-#: docs/guide/tasks.md:733
+#: docs/guide/tasks.md:734
 msgid "Blocking and preceding relations inside Vikunja; over CalDAV it writes only parent and child, and reads any other type as a parent."
 msgstr "Des relations de blocage et de précédence dans Vikunja ; en CalDAV, il n’écrit que parent et enfant, et lit tout autre type comme un parent."
 
 #. item
-#: docs/guide/tasks.md:734
+#: docs/guide/tasks.md:735
 msgid "Subtasks in iCloud; how they travel over CalDAV is not documented."
 msgstr "Des sous-tâches dans iCloud ; comment elles passent en CalDAV n’est pas documenté."
 
 #. paragraph
-#: docs/guide/tasks.md:736
+#: docs/guide/tasks.md:737
 msgid "Also checked, with steps at most and no waits: GNOME Evolution, GNOME Endeavour, Planify, Chiri, 2Do (its \"dependencies\" are task titles written in a note), Fantastical, todoman and org-caldav. Two small, recent tools also carry dependencies over CalDAV: caldawarrior, a bridge for Taskwarrior (`DEPENDS-ON`), and tasknotes-caldav, a plugin for Obsidian's TaskNotes, which writes the temporal types with `GAP` in the task that waits, the other way round from RFC 9253: Sioul would read such a wait backwards."
 msgstr "Vérifiés aussi, avec au plus des étapes et sans attentes : GNOME Evolution, GNOME Endeavour, Planify, Chiri, 2Do (ses « dépendances » sont des titres de tâches écrits dans une note), Fantastical, todoman et org-caldav. Deux petits outils récents portent aussi des dépendances en CalDAV : caldawarrior, un pont pour Taskwarrior (`DEPENDS-ON`), et tasknotes-caldav, une extension de TaskNotes pour Obsidian, qui écrit les types temporels avec `GAP` dans la tâche qui attend, à l’inverse de la RFC 9253 : Sioul lirait une telle attente à l’envers."
 
 #. paragraph
-#: docs/guide/tasks.md:738
+#: docs/guide/tasks.md:739
 msgid "**What other programs do with a wait.** RFC 5545 (§3.2.15) tells a program that does not know a relation type to read it as `PARENT`, which is why most apps show a wait as a subtask. KCalendarCore (under KOrganizer and Merkuro) and Errands read every `RELATED-TO` as the parent. DAVx⁵, the usual bridge on Android, rewrites RFC 9253's types as `PARENT` (for OpenTasks and Tasks.org) or drops them (for jtx Board) when it uploads a task. So a wait in RFC 9253's own form can turn into a subtask, or disappear, once another app saves that task. Sioul's own form since 27 October 2026 (`X-SIOUL-RELATED-TO`) is kept by DAVx⁵ as it is, and read by no other app ([Works with](compatibility.md#other-apps-on-the-same-accounts)). Google serves no tasks over CalDAV at all."
 msgstr "**Ce que les autres programmes font d’une attente.** La RFC 5545 (§3.2.15) demande à un programme qui ne connaît pas un type de relation de le lire comme `PARENT` : c’est pourquoi la plupart des applications montrent une attente comme une sous-tâche. KCalendarCore (sous KOrganizer et Merkuro) et Errands lisent chaque `RELATED-TO` comme le parent. DAVx⁵, le pont habituel sur Android, réécrit les types de la RFC 9253 en `PARENT` (pour OpenTasks et Tasks.org) ou les retire (pour jtx Board) quand il renvoie une tâche. Une attente sous la forme propre à la RFC 9253 peut donc devenir une sous-tâche, ou disparaître, dès qu’une autre application enregistre cette tâche. La forme propre à Sioul depuis le 27 octobre 2026 (`X-SIOUL-RELATED-TO`) est gardée telle quelle par DAVx⁵, et lue par aucune autre application ([Fonctionne avec](compatibility.md#other-apps-on-the-same-accounts)). Google ne sert aucune tâche en CalDAV."
 
 #. paragraph
-#: docs/guide/tasks.md:741
+#: docs/guide/tasks.md:742
 msgid "All read on 8 October 2026, in each program's own repository, documentation or tracker."
 msgstr "Toutes lues le 8 octobre 2026, dans le dépôt, la documentation ou l’outil de suivi de chaque programme."
 
 #. item
-#: docs/guide/tasks.md:743
+#: docs/guide/tasks.md:744
 msgid "**RFC 9253**, \"Support for iCalendar Relationships\" (August 2022), §4, §5, §6.2, §8: <https://www.rfc-editor.org/rfc/rfc9253.txt>"
 msgstr "**RFC 9253**, « Support for iCalendar Relationships » (août 2022), §4, §5, §6.2, §8 : <https://www.rfc-editor.org/rfc/rfc9253.txt>"
 
 #. item
-#: docs/guide/tasks.md:744
+#: docs/guide/tasks.md:745
 msgid "**RFC 5545**, §3.2.15 (`RELTYPE`): <https://www.rfc-editor.org/rfc/rfc5545.txt>"
 msgstr "**RFC 5545**, §3.2.15 (`RELTYPE`) : <https://www.rfc-editor.org/rfc/rfc5545.txt>"
 
 #. item
-#: docs/guide/tasks.md:745
+#: docs/guide/tasks.md:746
 msgid "**cfait**, its specification, `src/model/adapter.rs` and its changelog (0.1.7), and its F-Droid page: <https://github.com/trougnouf/cfait>, <https://f-droid.org/packages/com.trougnouf.cfait/>"
 msgstr "**cfait**, sa spécification, `src/model/adapter.rs` et son journal des changements (0.1.7), et sa page F-Droid : <https://github.com/trougnouf/cfait>, <https://f-droid.org/packages/com.trougnouf.cfait/>"
 
 #. item
-#: docs/guide/tasks.md:746
+#: docs/guide/tasks.md:747
 msgid "**Tasks.org**, its sync documentation, `iCalendar.kt`, and issues 1202 and 2527: <https://tasks.org/docs/sync/>, <https://github.com/tasks/tasks>, <https://github.com/tasks/tasks/issues/1202>, <https://github.com/tasks/tasks/issues/2527>"
 msgstr "**Tasks.org**, sa documentation sur la synchronisation, `iCalendar.kt`, et les tickets 1202 et 2527 : <https://tasks.org/docs/sync/>, <https://github.com/tasks/tasks>, <https://github.com/tasks/tasks/issues/1202>, <https://github.com/tasks/tasks/issues/2527>"
 
 #. item
-#: docs/guide/tasks.md:747
+#: docs/guide/tasks.md:748
 msgid "**Nextcloud Tasks**, `src/models/task.js`, and issues 131 and 3188: <https://github.com/nextcloud/tasks>, <https://github.com/nextcloud/tasks/issues/131>, <https://github.com/nextcloud/tasks/issues/3188>"
 msgstr "**Nextcloud Tasks**, `src/models/task.js`, et les tickets 131 et 3188 : <https://github.com/nextcloud/tasks>, <https://github.com/nextcloud/tasks/issues/131>, <https://github.com/nextcloud/tasks/issues/3188>"
 
 #. item
-#: docs/guide/tasks.md:748
+#: docs/guide/tasks.md:749
 msgid "**jtx Board**, `Relatedto.kt` and its contract: <https://github.com/TechbeeAT/jtxBoard>"
 msgstr "**jtx Board**, `Relatedto.kt` et son contrat : <https://github.com/TechbeeAT/jtxBoard>"
 
 #. item
-#: docs/guide/tasks.md:749
+#: docs/guide/tasks.md:750
 msgid "**OpenTasks**, its task contract, and DAVx⁵'s FAQ on tasks: <https://github.com/dmfs/opentasks>, <https://davx5.com/faq/tasks/advanced-task-features>"
 msgstr "**OpenTasks**, son contrat des tâches, et la FAQ de DAVx⁵ sur les tâches : <https://github.com/dmfs/opentasks>, <https://davx5.com/faq/tasks/advanced-task-features>"
 
 #. item
-#: docs/guide/tasks.md:750
+#: docs/guide/tasks.md:751
 msgid "**DAVx⁵**, its synctools mapping of relations (`RelationsBuilder.kt`, `RelationsHandler.kt`, `RelatedToHandler.kt`): <https://github.com/bitfireAT/davx5-ose>"
 msgstr "**DAVx⁵**, la correspondance des relations dans synctools (`RelationsBuilder.kt`, `RelationsHandler.kt`, `RelatedToHandler.kt`) : <https://github.com/bitfireAT/davx5-ose>"
 
 #. item
-#: docs/guide/tasks.md:751
+#: docs/guide/tasks.md:752
 msgid "**Thunderbird**, `CalRelation.sys.mjs` and bug 194863: <https://github.com/thunderbird/thunderbird-desktop>, <https://bugzilla.mozilla.org/show_bug.cgi?id=194863>"
 msgstr "**Thunderbird**, `CalRelation.sys.mjs` et le bogue 194863 : <https://github.com/thunderbird/thunderbird-desktop>, <https://bugzilla.mozilla.org/show_bug.cgi?id=194863>"
 
 #. item
-#: docs/guide/tasks.md:752
+#: docs/guide/tasks.md:753
 msgid "**KOrganizer, Merkuro and KCalendarCore**, `incidence.h`, `icalformat_p.cpp`, `incidencewrapper.cpp`, and KDE bug 37011: <https://invent.kde.org/frameworks/kcalendarcore>, <https://github.com/KDE/korganizer>, <https://github.com/KDE/merkuro>, <https://bugs.kde.org/show_bug.cgi?id=37011>"
 msgstr "**KOrganizer, Merkuro et KCalendarCore**, `incidence.h`, `icalformat_p.cpp`, `incidencewrapper.cpp`, et le bogue KDE 37011 : <https://invent.kde.org/frameworks/kcalendarcore>, <https://github.com/KDE/korganizer>, <https://github.com/KDE/merkuro>, <https://bugs.kde.org/show_bug.cgi?id=37011>"
 
 #. item
-#: docs/guide/tasks.md:753
+#: docs/guide/tasks.md:754
 msgid "**Errands**, `errands/lib/data.py`: <https://github.com/mrvladus/Errands>"
 msgstr "**Errands**, `errands/lib/data.py` : <https://github.com/mrvladus/Errands>"
 
 #. item
-#: docs/guide/tasks.md:754
+#: docs/guide/tasks.md:755
 msgid "**Vikunja**, its pages on task relations and CalDAV, and `pkg/caldav/caldav.go`: <https://vikunja.io/help/task-relations/>, <https://vikunja.io/help/caldav/>, <https://github.com/go-vikunja/vikunja>"
 msgstr "**Vikunja**, ses pages sur les relations entre tâches et sur CalDAV, et `pkg/caldav/caldav.go` : <https://vikunja.io/help/task-relations/>, <https://vikunja.io/help/caldav/>, <https://github.com/go-vikunja/vikunja>"
 
 #. item
-#: docs/guide/tasks.md:755
+#: docs/guide/tasks.md:756
 msgid "**Apple Reminders**, its user guide: <https://support.apple.com/guide/reminders/welcome/mac>"
 msgstr "**Rappels d’Apple**, son guide d’utilisation : <https://support.apple.com/guide/reminders/welcome/mac>"
 
 #. item
-#: docs/guide/tasks.md:756
+#: docs/guide/tasks.md:757
 msgid "**GNOME Evolution**, `e-cal-model.c` and issue 838: <https://github.com/GNOME/evolution>, <https://gitlab.gnome.org/GNOME/evolution/-/issues/838>"
 msgstr "**GNOME Evolution**, `e-cal-model.c` et le ticket 838 : <https://github.com/GNOME/evolution>, <https://gitlab.gnome.org/GNOME/evolution/-/issues/838>"
 
 #. item
-#: docs/guide/tasks.md:757
+#: docs/guide/tasks.md:758
 msgid "**GNOME Endeavour**, its sources and issues 347 and 488: <https://gitlab.gnome.org/World/Endeavour>"
 msgstr "**GNOME Endeavour**, ses sources et les tickets 347 et 488 : <https://gitlab.gnome.org/World/Endeavour>"
 
 #. item
-#: docs/guide/tasks.md:758
+#: docs/guide/tasks.md:759
 msgid "**Planify**, `core/Objects/Item.vala`: <https://github.com/alainm23/planify>"
 msgstr "**Planify**, `core/Objects/Item.vala` : <https://github.com/alainm23/planify>"
 
 #. item
-#: docs/guide/tasks.md:759
+#: docs/guide/tasks.md:760
 msgid "**Chiri**, `src/lib/ical/vtodo.ts`: <https://github.com/chiriapp/chiri>"
 msgstr "**Chiri**, `src/lib/ical/vtodo.ts` : <https://github.com/chiriapp/chiri>"
 
 #. item
-#: docs/guide/tasks.md:760
+#: docs/guide/tasks.md:761
 msgid "**2Do**, its pages on CalDAV sync and task links: <https://www.2doapp.com/docs/macos/sync-with-caldav>, <https://www.2doapp.com/docs/macos/task-links>"
 msgstr "**2Do**, ses pages sur la synchronisation CalDAV et les liens entre tâches : <https://www.2doapp.com/docs/macos/sync-with-caldav>, <https://www.2doapp.com/docs/macos/task-links>"
 
 #. item
-#: docs/guide/tasks.md:761
+#: docs/guide/tasks.md:762
 msgid "**Fantastical**, its help: <https://flexibits.com/fantastical/help>"
 msgstr "**Fantastical**, son aide : <https://flexibits.com/fantastical/help>"
 
 #. item
-#: docs/guide/tasks.md:762
+#: docs/guide/tasks.md:763
 msgid "**todoman**, `todoman/model.py` and issue 568: <https://github.com/pimutils/todoman>, <https://github.com/pimutils/todoman/issues/568>"
 msgstr "**todoman**, `todoman/model.py` et le ticket 568 : <https://github.com/pimutils/todoman>, <https://github.com/pimutils/todoman/issues/568>"
 
 #. item
-#: docs/guide/tasks.md:763
+#: docs/guide/tasks.md:764
 msgid "**org-caldav**, `org-caldav.el`: <https://github.com/dengste/org-caldav>"
 msgstr "**org-caldav**, `org-caldav.el` : <https://github.com/dengste/org-caldav>"
 
 #. item
-#: docs/guide/tasks.md:764
+#: docs/guide/tasks.md:765
 msgid "**caldawarrior**, its README: <https://github.com/alexandrebarsacq/caldawarrior>"
 msgstr "**caldawarrior**, son README : <https://github.com/alexandrebarsacq/caldawarrior>"
 
 #. item
-#: docs/guide/tasks.md:765
+#: docs/guide/tasks.md:766
 msgid "**tasknotes-caldav**, `src/caldav/vtodoRelations.ts`: <https://codeberg.org/schobernoise/tasknotes-caldav>"
 msgstr "**tasknotes-caldav**, `src/caldav/vtodoRelations.ts` : <https://codeberg.org/schobernoise/tasknotes-caldav>"
 
 #. item
-#: docs/guide/tasks.md:766
+#: docs/guide/tasks.md:767
 msgid "**Google Calendar**, its CalDAV guide (\"Doesn't support VTODO or VJOURNAL data\"): <https://developers.google.com/workspace/calendar/caldav/v2/guide>"
 msgstr "**Google Agenda**, son guide CalDAV (« Doesn’t support VTODO or VJOURNAL data ») : <https://developers.google.com/workspace/calendar/caldav/v2/guide>"
 
 #. heading
-#: docs/guide/tasks.md:768
+#: docs/guide/tasks.md:769
 msgid "How the plan is made"
 msgstr "Comment le plan est fait"
 
 #. item
-#: docs/guide/tasks.md:770
+#: docs/guide/tasks.md:771
 msgid "**Order**: Kahn's topological sort over the open tasks; loops found as strongly connected components (Tarjan 1972) and said, calmly. Tasks tied by waits or by being steps of one task form a stream (union-find): **Not now** sets a whole stream aside for the day."
 msgstr "**L’ordre** : le tri topologique de Kahn sur les tâches ouvertes ; les boucles trouvées comme composantes fortement connexes (Tarjan 1972) et signalées, calmement. Les tâches liées par des attentes ou par le fait d’être des étapes d’une même tâche forment un courant (union-find) : **Pas maintenant** met de côté tout un courant pour la journée."
 
 #. item
-#: docs/guide/tasks.md:771
+#: docs/guide/tasks.md:772
 msgid "**The next step**, among the tasks free to start: the one started; then the one whose latest start comes first (its date asked, minus the work behind it); then your order (`PRIORITY`); then the one that frees the most; then the smaller."
 msgstr "**L’étape suivante**, parmi les tâches libres de commencer : celle qui est commencée ; puis celle dont le début au plus tard vient d’abord (sa date demandée, moins le travail qui attend derrière elle) ; puis votre ordre (`PRIORITY`) ; puis celle qui en libère le plus ; puis la plus petite."
 
 #. item
-#: docs/guide/tasks.md:772
+#: docs/guide/tasks.md:773
 msgid "**The days**: each task goes into the first day with room in the hours of its kind, after what it waits for (and its gap); events, meals, naps and the night are taken out first, with five minutes around each event and after each step. Each day is filled to 85 % of what it holds, cost by cost and in total; haze keeps 60 % of today's room, fog 30 %."
 msgstr "**Les jours** : chaque tâche va dans le premier jour qui a de la place dans les heures de son type, après ce qu’elle attend (et son délai) ; les événements, les repas, les siestes et la nuit sont retirés d’abord, avec cinq minutes autour de chaque événement et après chaque étape. Chaque jour est rempli à 85 % de ce qu’il tient, coût par coût et en tout ; la brume garde 60 % de la place d’aujourd’hui, le brouillard 30 %."
 
 #. item
-#: docs/guide/tasks.md:773
+#: docs/guide/tasks.md:774
 msgid "**Lengths**: each task is laid at its corrected length ([How long things take](time.md#how-long-things-take)); each day keeps as free time the 85th percentile of a seeded simulation of its steps (one effect shared by the day, one per step), at most a third of the day. The simulation is seeded by the date and the tasks, so every device lays the same day."
 msgstr "**Les durées** : chaque tâche est placée avec sa durée corrigée ([Combien de temps prennent les choses](time.md#how-long-things-take)) ; chaque jour garde comme temps libre le 85e centile d’une simulation à graine de ses étapes (un effet commun à la journée, un par étape), au plus un tiers de la journée. La graine vient de la date et des tâches : chaque appareil dispose la même journée."
 
 #. item
-#: docs/guide/tasks.md:774
+#: docs/guide/tasks.md:775
 msgid "**What a day holds** is replayed from your days each time, never stored: the same record gives the same plan on every device. Its rules, and which numbers are guesses: [What a day holds](../dev/capacity.md)."
 msgstr "**Ce que tient une journée** est rejoué à partir de vos journées à chaque fois, jamais gardé : le même historique donne le même plan sur chaque appareil. Ses règles, et quels nombres sont des suppositions : [les notes de conception (en anglais)](../dev/capacity.md)."
 
 #. item
-#: docs/guide/tasks.md:775
+#: docs/guide/tasks.md:776
 msgid "The plan is made again at start, every twelve hours, at midnight, and at once after any change it depends on, off the window's thread."
 msgstr "Le plan est refait au démarrage, toutes les douze heures, à minuit, et aussitôt après tout changement dont il dépend, hors du fil de la fenêtre."
 
 #. item
-#: docs/guide/tasks.md:776
+#: docs/guide/tasks.md:777
 msgid "**A steady plan** (`[planning] pace = \"steady\"`): the first plan of the day keeps the tasks it lays today, in its order (`kept` in `today.toml`, which travels with the rest of today); later plans rank them first in that order, after a task whose latest start is today, then the others as usual. **Plan again** forgets it, and the next plan keeps its own."
 msgstr "**Un plan stable** (`[planning] pace = \"steady\"`) : le premier plan de la journée garde les tâches qu’il pose aujourd’hui, dans son ordre (`kept` dans `today.toml`, qui voyage avec le reste de la journée) ; les plans suivants les classent d’abord dans cet ordre, après une tâche dont le dernier départ possible est aujourd’hui, puis les autres comme d’habitude. **Refaire le plan** l’oublie, et le plan suivant garde le sien."
 
 #. heading
-#: docs/guide/tasks.md:778
+#: docs/guide/tasks.md:779
 msgid "Security, precisely"
 msgstr "La sécurité, précisément"
 
 #. item
-#: docs/guide/tasks.md:780
+#: docs/guide/tasks.md:781
 msgid "CalDAV only over HTTPS: an `http://` address is refused. TLS through rustls, with your system's root certificates."
 msgstr "CalDAV seulement en HTTPS : une adresse `http://` est refusée. TLS par rustls, avec les certificats racines de votre système."
 
 #. item
-#: docs/guide/tasks.md:781
+#: docs/guide/tasks.md:782
 msgid "Passwords in the system keyring: the Secret Service (KWallet, GNOME Keyring) on Linux, the Keychain on macOS, the Credential Manager on Windows, Android's KeyStore."
 msgstr "Les mots de passe dans le trousseau du système : le Secret Service (KWallet, GNOME Keyring) sous Linux, le Trousseau d’accès sous macOS, le Gestionnaire d’identification sous Windows, le KeyStore d’Android."
 
 #. item
-#: docs/guide/tasks.md:782
+#: docs/guide/tasks.md:783
 msgid "Google: OAuth 2.0 for native apps (RFC 8252) with PKCE (RFC 7636, S256), through a loopback address on a random port; the refresh token in the keyring, the access token in memory only."
 msgstr "Google : OAuth 2.0 pour les applications natives (RFC 8252) avec PKCE (RFC 7636, S256), par une adresse de bouclage sur un port au hasard ; le jeton de rafraîchissement dans le trousseau, le jeton d’accès en mémoire seulement."
 
 #. item
-#: docs/guide/tasks.md:783
+#: docs/guide/tasks.md:784
 msgid "Sharing between your devices: each record sealed with XChaCha20-Poly1305 (a random 24-byte nonce each, bound to its place), under a key made from your passphrase with Argon2id (64 MiB, 3 passes) and kept in each device's keyring. The **Time** part carries the time records, the session running, the day's reviews, the day's weather and where you stopped; **Lists kept here** carries the task lists kept on this device ([Sharing](sharing.md#what-it-protects-and-what-it-cannot-hide))."
 msgstr "Le partage entre vos appareils : chaque enregistrement scellé avec XChaCha20-Poly1305 (un nonce aléatoire de 24 octets chacun, lié à sa place), sous une clé tirée de votre phrase de passe par Argon2id (64 Mio, 3 passes) et gardée dans le trousseau de chaque appareil. La partie **Temps** porte le temps noté, la séance en cours, les revues du jour, la météo du jour et où vous en étiez ; **Listes gardées ici** porte les listes de tâches gardées sur cet appareil ([Le partage](sharing.md#what-it-protects-and-what-it-cannot-hide))."
 
 #. item
-#: docs/guide/tasks.md:784
+#: docs/guide/tasks.md:785
 msgid "Files, on Linux: the reviews in `~/.local/share/sioul/reviews/`, the time in `~/.local/share/sioul/time/`, plain TOML; the system's own data folders elsewhere."
 msgstr "Les fichiers, sous Linux : les revues dans `~/.local/share/sioul/reviews/`, le temps dans `~/.local/share/sioul/time/`, en TOML lisible ; ailleurs, les dossiers de données du système."
 
 #. item
-#: docs/guide/tasks.md:785
+#: docs/guide/tasks.md:786
 msgid "GitHub, through its extension: its REST API, read only, with a fine-grained token kept in the extension's keyring entry; issues come into a list you choose; a task you already have there with the issue's link is marked as the extension's rather than made again."
 msgstr "GitHub, par son extension : son API REST, en lecture seule, avec un jeton à portée limitée gardé dans l’entrée du trousseau de l’extension ; les tickets arrivent dans une liste que vous choisissez ; une tâche que vous y avez déjà avec le lien du ticket est marquée comme celle de l’extension plutôt que refaite."
 
 #. heading
-#: docs/guide/tasks.md:787
+#: docs/guide/tasks.md:788
 msgid "From the command line"
 msgstr "En ligne de commande"
 
 #. code
-#: docs/guide/tasks.md:790
+#: docs/guide/tasks.md:791
 msgid ""
 "sioul tasks [now]                      the next step, why, and the one after it\n"
 "sioul tasks list [--by project|list] [--done] [words]\n"
@@ -3488,6 +3493,6 @@ msgstr ""
 "sioul focus start <task> [--minutes 25] | status | stop [--done] [--note \"…\"]"
 
 #. paragraph
-#: docs/guide/tasks.md:801
+#: docs/guide/tasks.md:802
 msgid "A task is named by its UID or the start of its title. `sioul tasks import` takes a plan written as a TOML file, waits with a gap included: [its format](../dev/tasks.md#importing)."
 msgstr "Une tâche se nomme par son UID ou le début de son titre. `sioul tasks import` prend un plan écrit dans un fichier TOML, attentes avec délai comprises : [son format (en anglais)](../dev/tasks.md#importing)."

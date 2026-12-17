@@ -69,9 +69,9 @@ final class EventAlarms
     private EventAlarms() {}
 
     /** At a reminder's time (eventalarms.rs, `sioul_event_decide`): {"shown"}, {"again_at"}, {}; null when Rust failed. */
-    static native String nativeDecide(String key);
+    static native String nativeDecide(long hours, String key);
     /** The coming reminders, in the phone's `zone` (`sioul_event_coming`); "" when Rust failed. */
-    static native String nativeComing(String zone);
+    static native String nativeComing(long hours, String zone);
 
     // ---------------------------------------------------------------- the list
 
@@ -268,7 +268,7 @@ final class EventAlarms
         String answer = null;
         try {
             DoseAlarms.load(context);
-            answer = nativeComing(ZoneId.systemDefault().getId());
+            answer = nativeComing(SioulApp.hours(context), ZoneId.systemDefault().getId());
         } catch (Throwable e) {
             Log.e(DoseAlarms.TAG, "Events: Sioul did not answer (" + why + "); the list kept goes on.", e);
         }

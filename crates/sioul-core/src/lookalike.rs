@@ -146,6 +146,24 @@ pub fn own_address_claimed(name: Option<&str>, from: Option<&str>, own_addresses
         .map(|mine| Impersonation { brand: mine, domain, claim: Claim::Name })
 }
 
+/// The known identity whose own domain `domain` is, by its name: a brand's
+/// or a public service's (`brands`), else the domain of one of your
+/// addresses (your provider's, your own: `own_addresses`). A check that
+/// fails on such a domain usurps that identity (the owner's decision of 16
+/// December 2026, question 28), while a failure on anyone else's domain is
+/// only "not confirmed": servers set up wrongly, forwards and lists cause it
+/// too. None for any other domain.
+pub fn identity_of(brands: &crate::words::BrandWords, domain: Option<&str>, own_addresses: &[String]) -> Option<String> {
+    let domain = domain?.trim().trim_end_matches('.').to_ascii_lowercase();
+    if domain.is_empty() {
+        return None;
+    }
+    if let Some((brand, _)) = brands.brands.iter().find(|(_, domains)| inside(&domain, domains)) {
+        return Some(brand.clone());
+    }
+    own_addresses.iter().filter_map(|a| a.trim().rsplit_once('@').map(|(_, d)| d.to_ascii_lowercase())).find(|d| inside(&domain, std::slice::from_ref(d)))
+}
+
 /// Whether a name (`raw`: its words as written; `words`: their skeletons)
 /// claims `brand`, whose domains are `domains`: a brand whose name is also an
 /// everyday word or a place (`BrandWords::everyday`) only alone or beside the

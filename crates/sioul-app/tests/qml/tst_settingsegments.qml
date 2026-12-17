@@ -1,0 +1,83 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright © 2026 Aurélien Pierre
+
+// Settings ▸ Display ▸ Rows of the lists ▸ Preset (SettingRow.qml's
+// "segments" kind; the mail rows' design, accepted 16 December 2026): « Sobre »
+// and « Détaillé » as two buttons side by side, the one the value names lit,
+// none once a setting changed by hand; a press saves its choice. Run by
+// tools/qml-test.sh.
+
+import QtQuick
+import QtQuick.Controls.Basic
+import QtTest
+import "../../qml"
+
+Item {
+    id: root
+
+    width: 700
+    height: 300
+
+    Theme {
+        id: testTheme
+    }
+
+    QtObject {
+        id: mock
+
+        function text(key) {
+            return key
+        }
+    }
+
+    property var saved: []
+    property var setting: ({ key: "rows.preset", kind: "segments", label: "Preset", help: "", value: "sober", choices: [{ value: "sober", label: "Sober" }, { value: "detailed", label: "Detailed" }] })
+
+    SettingRow {
+        id: row
+
+        width: parent.width
+        setting: root.setting
+        sioul: mock
+        theme: testTheme
+        onSave: (key, value, shown) => root.saved = root.saved.concat([[key, value]])
+    }
+
+    TestCase {
+        name: "SettingSegments"
+        when: windowShown
+
+        function find(item, name) {
+            if (!item)
+                return null
+            if (item.objectName === name)
+                return item
+            const kids = item.children || []
+            for (let i = 0; i < kids.length; ++i) {
+                const found = find(kids[i], name)
+                if (found)
+                    return found
+            }
+            if (item.contentItem && item.contentItem !== item) {
+                const inside = find(item.contentItem, name)
+                if (inside)
+                    return inside
+            }
+            return null
+        }
+
+        function test_the_preset_s_buttons() {
+            root.saved = []
+            tryVerify(() => find(row, "segment:sober") !== null)
+            const sober = find(row, "segment:sober")
+            const detailed = find(row, "segment:detailed")
+            verify(sober.checked && !detailed.checked, "« Sobre » lit by default")
+            detailed.clicked()
+            compare(root.saved, [["rows.preset", "detailed"]])
+            root.setting = Object.assign({}, root.setting, { value: "detailed" })
+            tryVerify(() => detailed.checked && !sober.checked)
+            root.setting = Object.assign({}, root.setting, { value: "" })
+            tryVerify(() => !detailed.checked && !sober.checked, 2000, "set by hand: neither lit")
+        }
+    }
+}

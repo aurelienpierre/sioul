@@ -20,6 +20,8 @@ import QtQuick.Controls.Basic
 import QtQuick.Layouts
 
 CardFrame {
+    // The type's word on the bar (the cards' one frame, 16 December 2026).
+    typeKind: "event"
     id: card
 
     required property var window

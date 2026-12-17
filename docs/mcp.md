@@ -631,6 +631,10 @@ Step 7 of the plan of 12 December 2026 (`crates/sioul-cli/src/mcp/messages.rs`, 
 | `member` | read only | The mailbox's grouping. |
 | `face` | internal | The window's picture of its sender. |
 | `undelivered` | read only | The delivery report tied to it. |
+| `origin` | read only | Computed from its signatures: how far its origin is proven (unknown, server, domain), never whether its words are honest. |
+| `unconfirmed` | read only | Computed from its signatures: the domain whose check failed on arrival; `standing` writes the person's word. |
+| `waits` | read only | Computed from its headers and what Sioul recognises in it: it can wait, muted, never a dot. |
+| `asks` | read only | Set by the rules' action `mark-asks` and its presets; `edit_rule` changes them. |
 | `listed` | read only | Whether the mailbox lists it: what only the mailbox computes is null when it does not (the trash, a draft, older mail still being read). |
 | `from` | read only | Its sender, {name, address}. |
 | `to` | read only | Its sender's words. |

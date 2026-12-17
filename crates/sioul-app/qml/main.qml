@@ -1438,6 +1438,8 @@ SioulWindow {
         readingFamily: sioul.reading ? JSON.parse(sioul.reading).family : ""
         readingSize: sioul.reading ? JSON.parse(sioul.reading).size : 16
         readingSpacing: sioul.reading ? JSON.parse(sioul.reading).spacing : 1.5
+        // The lists' rows (Settings ▸ Display ▸ Rows of the lists), this device's own.
+        rows: sioul.reading && JSON.parse(sioul.reading).rows ? JSON.parse(sioul.reading).rows : ({ pictures: "grey", opacity: 0.8, colour_coding: false, marks: true, category_icon: false })
         // Tags' looks, as the shared settings keep them (docs/looks.md).
         tagLooks: sioul.tagLooks ? JSON.parse(sioul.tagLooks) : ({})
         // The menu of the fields you type in (FieldMenu.qml), in your language.
@@ -6398,16 +6400,16 @@ SioulWindow {
                 () => window.page = 0,
                 () => {},
                 // The review queue, opened: what the filter flagged or moved, Spam and Not spam on each.
-                () => porchPage.openLane("review"),
+                () => porchPage.openLane("junk"),
                 () => {},
-                () => porchPage.scrollToLane("review"),
+                () => porchPage.scrollToLane("junk"),
                 () => {},
                 () => grabber.save("spam-porch"),
                 () => porchPage.openSpam(""),
                 () => {},
                 () => porchPage.showReasons(),
                 // The Porch's column, narrower beside the message, scrolled to the queue again.
-                () => porchPage.scrollToLane("review"),
+                () => porchPage.scrollToLane("junk"),
                 () => {},
                 () => grabber.save("spam-reader"),
                 () => window.close()

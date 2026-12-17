@@ -300,6 +300,8 @@ Item {
     readonly property bool mixed: page.accounts.length > 1 && (page.boxListed || page.searchOpen)
     // A row's left edge in its address's colour: where addresses mix, and in one address's folder.
     readonly property bool edged: page.mixed || !page.boxListed
+    // The address's colour on a row's left edge: where addresses mix, and while « Codage couleur » is on.
+    readonly property bool coded: page.edged && page.theme.rows.colour_coding
 
     // An address's accent by its id; transparent for one unknown here.
     function accentOf(account) {
@@ -397,7 +399,8 @@ Item {
             trust: row.trust || "", spam: row.spam || "", flag: row.flag || "", marks: row.marks || "", server: false,
             topic: row.topic || "", topic_id: row.topic_id || "", topic_why: row.topic_why || "", topic_from: row.topic_from || "",
             thread: row.thread || "", size: row.size || 1, member: row.member === true, face: row.face || "",
-            undelivered: row.undelivered || "", checks: row.checks || "", place: ""
+            undelivered: row.undelivered || "", checks: row.checks || "", place: "",
+            standing: row.standing || "legitimate", origin: row.origin || "", unconfirmed: row.unconfirmed || "", waits: row.waits === true, asks: row.asks || ""
         }
     }
 
@@ -622,6 +625,22 @@ Item {
             page.sioul.actMany(JSON.stringify([keys]), action)
         else
             page.sioul.act(item.key, action, "")
+    }
+
+    // A row's state chosen in its menu: « Usurpé » is "It is forged" (into the address's folder for
+    // usurped mail, which the status line asks for first when none is chosen); « Indésirable » is
+    // Spam; « Légitime » is "It is genuine" on usurped mail, Not spam otherwise. Each with its Undo.
+    function setStanding(row, state) {
+        if (!row || (row.standing || "legitimate") === state)
+            return
+        if (state === "usurped")
+            page.sioul.act(row.key, "forged", "")
+        else if (state === "spam")
+            page.actOnRow(row, "spam")
+        else if (row.standing === "usurped")
+            page.sioul.act(row.key, "genuine", "")
+        else
+            page.actOnRow(row, "not-spam")
     }
 
     // "Move to…" for `keys`: the folder they are in left out of the choices, when they share one.
@@ -1879,6 +1898,8 @@ Item {
                     key: page.openKey
                     item: page.opened
                     answer: page.answer
+                    // Its ground reaches the page's edges: no margin around the card.
+                    bleed: page.window.compact ? 0 : page.theme.gap
                     onCloseRequested: page.leaveMessage()
                 }
             }
@@ -2199,8 +2220,8 @@ Item {
                 readonly property string role: rowMenuForm.target && rowMenuForm.target.role ? rowMenuForm.target.role : page.listRole
                 // Not read yet: a mailbox's row says it apart from its dot (`read`), which waits for its time.
                 readonly property bool unread: rowMenuForm.target !== null && (rowMenuForm.target.read !== undefined ? !rowMenuForm.target.read : rowMenuForm.target.unread === true)
-                // Flagged by your filter, or in the junk: Spam and Not spam.
-                readonly property bool settles: page.settles(rowMenuForm.target)
+                // What it is now: legitimate, usurped or spam (`mailbox::Row::standing`).
+                readonly property string standing: rowMenuForm.target !== null ? (rowMenuForm.target.standing || "legitimate") : ""
 
                 function show(item, index) {
                     // A row gone meanwhile: no menu for another.
@@ -2213,6 +2234,30 @@ Item {
                     rowMenuForm.popup()
                 }
 
+                // What the message is, first (the mail rows' design, accepted 16 December 2026): the
+                // three states with the card's own words and icons, the current one ticked; each its
+                // act with its Undo (`standing::act`). Two gestures; no button on the row.
+                Repeater {
+                    model: rowMenuForm.remote ? [] : ["legitimate", "usurped", "spam"]
+
+                    delegate: MenuItem {
+                        required property string modelData
+
+                        objectName: "state:" + modelData
+                        text: page.sioul.text("standing-" + modelData)
+                        icon.name: modelData === "usurped" ? "view-private" : modelData === "spam" ? "mail-mark-junk" : "mail-mark-notjunk"
+                        checkable: true
+                        checked: rowMenuForm.standing === modelData
+                        onTriggered: {
+                            checked = Qt.binding(() => rowMenuForm.standing === modelData)
+                            page.setStanding(rowMenuForm.target, modelData)
+                        }
+                    }
+                }
+                MenuSeparator {
+                    visible: !rowMenuForm.remote
+                    height: visible ? implicitHeight : 0
+                }
                 // A selection begins here: then a tap chooses (on a touch screen, after a long press).
                 MenuItem {
                     objectName: "act:select"
@@ -2278,28 +2323,6 @@ Item {
                     onTriggered: page.actOnRow(rowMenuForm.target, "trash")
                 }
                 MenuItem {
-                    objectName: "act:junk"
-                    visible: !rowMenuForm.remote && !rowMenuForm.settles
-                    height: visible ? implicitHeight : 0
-                    text: rowMenuForm.role === "junk" ? page.sioul.text("ui-not-junk") : page.sioul.text("ui-junk")
-                    onTriggered: page.actOnRow(rowMenuForm.target, rowMenuForm.role === "junk" ? "not-junk" : "junk")
-                }
-                // Flagged by your filter, or in the junk: your word on it.
-                MenuItem {
-                    objectName: "act:spam"
-                    visible: rowMenuForm.settles
-                    height: visible ? implicitHeight : 0
-                    text: page.sioul.text("ui-spam")
-                    onTriggered: page.actOnRow(rowMenuForm.target, "spam")
-                }
-                MenuItem {
-                    objectName: "act:not-spam"
-                    visible: rowMenuForm.settles
-                    height: visible ? implicitHeight : 0
-                    text: page.sioul.text("ui-not-spam")
-                    onTriggered: page.actOnRow(rowMenuForm.target, "not-spam")
-                }
-                MenuItem {
                     objectName: "act:move"
                     text: page.sioul.text("ui-move-to")
                     onTriggered: page.askMove(page.selected[rowMenuForm.target.key] ? page.selectedKeys : [rowMenuForm.target.key])
@@ -2330,6 +2353,11 @@ Item {
         }
     }
 
+    // The whole of a cut label, and what a sign or a mark means: one tooltip for the list (WholeTip.qml).
+    WholeTip {
+        id: rowTip
+    }
+
     // The folder's search: in the title's row, or under it on a phone.
     component SearchField: TextField {
         id: searchField
@@ -2354,8 +2382,11 @@ Item {
     // where several mix; its check's word after who ("forged" is its quiet word).
     function boxRowWords(row) {
         const marks = row.marks && page.box !== null ? row.marks.split(",").map(i => (page.box.addresses[Number(i)] || {}).title).filter(t => !!t) : page.mixed && row.account ? [page.accountTitle(row.account)] : []
-        const checked = row.trust_level !== "own" && row.trust_level !== "forged" ? row.trust || "" : ""
-        return marks.concat([row.who, checked, row.subject]).concat(page.rowMarkWords(row)).concat([page.rowWord(row), row.time]).filter(t => !!t).join(", ")
+        // What its sign or its struck name says, in words, whatever is drawn (accessible names, question 22).
+        const state = row.standing === "usurped" ? page.sioul.text("standing-usurped") : row.standing === "spam" ? page.sioul.text("standing-spam") : ""
+        const waits = row.waits ? page.sioul.text("mail-row-waits") : ""
+        const asks = row.asks ? page.sioul.text("mail-asks-" + row.asks) : ""
+        return marks.concat([state, row.who, row.subject, waits]).concat(page.rowMarkWords(row)).concat([asks, page.rowWord(row), row.time]).filter(t => !!t).join(", ")
     }
 
     // The page's own row for a drawn row, by its key, never by its place: a
@@ -2384,7 +2415,7 @@ Item {
         return row
     }
 
-    readonly property var noRow: ({ key: "", keys: "", uri: "", account: "", folder: "", role: "", who: "", address: "", subject: "", day: "", time: "", unread: false, read: false, flagged: false, answered: false, attachments: false, hostile: false, trust_level: "own", trust: "", checks: "", spam: "", flag: "", marks: "", server: false, place: "", topic: "", topic_id: "", topic_why: "", topic_from: "", thread: "", size: 1, member: false, face: "", undelivered: "" })
+    readonly property var noRow: ({ key: "", keys: "", uri: "", account: "", folder: "", role: "", who: "", address: "", subject: "", day: "", time: "", unread: false, read: false, flagged: false, answered: false, attachments: false, hostile: false, trust_level: "own", trust: "", checks: "", spam: "", flag: "", marks: "", server: false, place: "", topic: "", topic_id: "", topic_why: "", topic_from: "", thread: "", size: 1, member: false, face: "", undelivered: "", standing: "legitimate", origin: "", unconfirmed: "", waits: false, asks: "" })
 
     // A folder's or a search's row (`view::MailItem`) in the mailbox's row's
     // shape (`boxRowOf`): both lists draw it with one row (oneLine, twoLines).
@@ -2394,21 +2425,71 @@ Item {
             who: item.who || "", address: item.address || "", subject: item.subject || "", day: "", time: item.date || "",
             unread: item.unread === true, read: item.read === true, flagged: item.flagged === true, answered: item.answered === true,
             attachments: item.attachments === true, hostile: item.hostile === true, trust_level: item.trust_level || "",
-            trust: item.trust || "", checks: item.checks || "", spam: item.spam || "", flag: "", marks: "", server: item.server === true, place: item.place || "",
+            // A folder's `spam` is your filter's or your provider's quiet word on a message where it lies:
+            // the mailbox's `flag` (`view::MailItem::spam`); a message in Junk says it by its state.
+            trust: item.trust || "", checks: item.checks || "", spam: "", flag: item.spam || "", marks: "", server: item.server === true, place: item.place || "",
             topic: item.topic || "", topic_id: item.topic_id || "", topic_why: item.topic_why || "", topic_from: item.topic_from || "",
             thread: item.thread || "", size: item.size || 1, member: item.member === true, face: item.face || "",
-            undelivered: item.undelivered || ""
+            undelivered: item.undelivered || "", standing: item.standing || "legitimate", origin: item.origin || "",
+            unconfirmed: item.unconfirmed || "", waits: item.waits === true, asks: item.asks || ""
         }
     }
 
-    // The shield's icon for a check's level, as the reader's (Reader.qml).
-    function trustIcon(level) {
-        return level === "verified" ? "security-high" : level === "forged" ? "security-low" : "security-medium"
-    }
+    // ---- The rows (the mail rows' design, accepted 16 December 2026) ----
 
-    // The shield's tip and name: its word, then each check, as the reader's.
-    function shieldWords(row) {
-        return row.trust_level === "own" ? "" : [row.trust || "", row.checks || ""].filter(w => w !== "").join("\n")
+    // The pictures shown beside the rows (Settings ▸ Display ▸ Rows of the lists): in colour, in black and white, or hidden.
+    readonly property bool rowPictures: page.theme.rows.pictures !== "hidden"
+    // Who's column: 24 % of the row, never under 140 nor over 220 points (question 9).
+    function whoWidth(available) {
+        return Math.round(Math.min(220, Math.max(140, available * 0.24)))
+    }
+    // Its sign in the picture's place: "usurped", "spam", or "" (a failed check and a filter's doubt have none).
+    function signOf(row) {
+        return row.standing === "usurped" ? "usurped" : row.standing === "spam" ? "spam" : ""
+    }
+    // The pictures hidden, no sign: a usurped row's sender is struck through, a spam row's subject (the owner's word of 16 December 2026).
+    function struckWho(row) {
+        return !page.rowPictures && row.standing === "usurped"
+    }
+    function struckSubject(row) {
+        return !page.rowPictures && row.standing === "spam"
+    }
+    // Its ink: muted when it can wait, for usurped and unwanted mail, and hostile mail's words.
+    function inkOf(row) {
+        return row.hostile || row.waits || row.standing === "usurped" || row.standing === "spam" ? page.theme.muted : page.theme.text
+    }
+    // What a row asks of you (`wiring::asks`, set by the rules): the icon of the place where it is done.
+    function askIcon(asks) {
+        return asks === "answer" ? page.theme.kindIcons.event : asks === "check" ? page.theme.kindIcons.movement : asks === "use" ? "dialog-password" : ""
+    }
+    // How far its origin is proven, in words: the confidence ladder's (never drawn on a row).
+    function originWords(row) {
+        if (row.trust_level === "own" || row.standing === "usurped")
+            return ""
+        if (row.unconfirmed)
+            return page.sioul.text("trust-unconfirmed") + ". " + page.sioul.textWith("trust-unconfirmed-why", "domain", row.unconfirmed)
+        return row.origin ? page.sioul.text("trust-origin-" + row.origin) : ""
+    }
+    // Who's tooltip: the whole name, the real address, then how far its origin is proven (always, cut or not).
+    function whoTip(row) {
+        return [row.who, row.address && row.address !== row.who ? row.address : "", page.originWords(row)].filter(t => !!t).join("\n")
+    }
+    // The sign's words: « Usurpé : l'expéditeur n'est pas celui qu'il prétend être », and why; « Indésirable », and who said so.
+    function signTip(row) {
+        const sign = page.signOf(row)
+        if (sign === "usurped")
+            return [page.sioul.text("row-sign-usurped"), row.flag || ""].filter(t => !!t).join("\n")
+        if (sign === "spam")
+            return [page.sioul.text("row-sign-spam"), row.spam || ""].filter(t => !!t).join("\n")
+        return ""
+    }
+    // The subject's tooltip: the whole subject when it is cut, then the start of its text.
+    function subjectTip(row, cut) {
+        return [cut ? row.subject : "", page.startOf(row)].filter(t => t !== "").join("\n")
+    }
+    // A mark's word: answered, an attachment, followed, what it asks.
+    function markTip(kind, row) {
+        return kind === "asks" ? page.sioul.text("mail-asks-" + row.asks) : page.sioul.text(kind === "answered" ? "mail-row-answered" : kind === "attachments" ? "mail-row-attachment" : "mail-row-flagged-tip")
     }
 
     // Its quiet words: where a search found it ("Inbox · noa@example.com"), then its quiet word.
@@ -2467,22 +2548,24 @@ Item {
                 row.flagged ? page.sioul.text("ui-flagged") : ""].filter(t => t !== "")
     }
 
-    // Its quiet word: spam's, else "forged", else your filter's flag where it lies
-    // ("probably not spam", "maybe spam"; decided 3 November 2026).
+    // Its one word, only when something disagrees (the mail rows' design, 16 December 2026):
+    // « Non remis »; a usurped row's reason; your provider's or your filter's doubt where it
+    // lies ("probably not spam"); a doubt of Sioul's on a category, under that category's
+    // filter. Never the category's name, never spam's word under its sign.
     function quietWord(row) {
         // Sent and not delivered: said before all (9 December 2026).
         if (row.undelivered)
             return page.sioul.text("mail-undelivered")
-        const loud = row.spam ? row.spam : row.trust_level === "forged" ? row.trust : row.flag || ""
+        if (row.flag)
+            return row.flag
         // A doubt of Sioul's ("maybe") shows only under its topic's filter, as "Perhaps".
-        const topic = row.topic_why === "maybe" ? (page.boxTopic !== "" ? page.sioul.textWith("topic-perhaps", "topic", row.topic || "") : "") : row.topic || ""
-        return loud !== "" ? loud : topic
+        return row.topic_why === "maybe" && page.boxTopic !== "" ? page.sioul.textWith("topic-perhaps", "topic", row.topic || "") : ""
     }
 
-    // The topic's look, when a row's quiet word is its topic (docs/looks.md): its icon
-    // before the word, its colour on it, if chosen; null else (a louder word, no topic).
+    // The category's look for its icon before the subject (Settings ▸ Display ▸ Rows of the
+    // lists, « Icône de la catégorie »; docs/looks.md): null when it has none, or for a doubt.
     function topicLook(row) {
-        if (!row || row.undelivered || row.spam || row.trust_level === "forged" || row.flag || !row.topic_id || row.topic_why === "maybe")
+        if (!row || !row.topic_id || row.topic_why === "maybe" || row.standing === "spam")
             return null
         return page.theme.tagLook("topic", row.topic_id)
     }
@@ -2521,7 +2604,7 @@ Item {
             }
             padding: 6
             // Inside a conversation: a step to the right, under its first.
-            leftPadding: (page.edged ? 12 : 8) + (boxRow.item.member ? 20 : 0)
+            leftPadding: (page.coded ? 12 : 8) + (boxRow.item.member ? 20 : 0)
             rightPadding: 8
             topInset: 1
             bottomInset: 1
@@ -2545,7 +2628,7 @@ Item {
 
                 AccountEdge {
                     objectName: "rowEdge"
-                    visible: page.edged
+                    visible: page.coded
                     color: page.accentOf(boxRow.item.account)
                 }
             }
@@ -2592,13 +2675,16 @@ Item {
                 id: marksHover
             }
             // Several addresses: their names; a search's row found on its server only: so.
-            ToolTip.visible: marksHover.hovered && !boxRow.subjectHovered && (boxRow.item.server || boxRow.item.marks.indexOf(",") > 0)
+            ToolTip.visible: marksHover.hovered && !boxRow.subjectHovered && !rowTip.visible && (boxRow.item.server || boxRow.item.marks.indexOf(",") > 0)
             ToolTip.text: boxRow.item.server ? page.sioul.text("search-on-server-tip") : page.theme.plain(page.boxRowWords(boxRow.item))
             ToolTip.delay: 900
 
             contentItem: ColumnLayout {
                 spacing: 3
 
+                // [the picture or the sign] [the dot] [who] [the category's icon, the subject] [its one word]
+                // [answered, attachment, followed] [what it asks] [the hour] [⋮]: what the row means
+                // first, then the message's own marks (the owner's word of 16 December 2026).
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: 8
@@ -2609,12 +2695,29 @@ Item {
                         thread: boxRow.item.thread
                         size: boxRow.item.size
                     }
+                    // The first place: the picture, in colour or in black and white at the chosen
+                    // opacity; usurped or unwanted mail, its sign. The pictures hidden: nothing.
                     Face {
                         objectName: "rowFace"
+                        visible: page.rowPictures && page.signOf(boxRow.item) === ""
                         theme: page.theme
                         size: 24
+                        grey: page.theme.rows.pictures === "grey"
+                        opacity: page.theme.rows.opacity
                         source: boxRow.item.face
                         name: page.faceName(boxRow.item)
+                    }
+                    RowSign {
+                        id: wideSign
+
+                        visible: page.rowPictures && kind !== ""
+                        theme: page.theme
+                        size: 24
+                        kind: page.signOf(boxRow.item)
+
+                        HoverHandler {
+                            onHoveredChanged: hovered ? rowTip.ask(wideSign, page.signTip(boxRow.item)) : rowTip.leave(wideSign)
+                        }
                     }
                     // The addresses a message reached are said by the row's left edge and, for
                     // several, its tooltip and screen-reader name: no letters beside the face.
@@ -2626,24 +2729,44 @@ Item {
                         color: boxRow.item.unread ? page.theme.accent : "transparent"
                     }
                     // A message's own words are plain text: a "<" opens no tag, loads nothing.
+                    // Its tooltip: the whole name, the real address, how far its origin is proven.
                     Label {
+                        id: wideWho
+
+                        objectName: "rowWho"
                         Layout.fillWidth: boxRow.narrow
-                        Layout.preferredWidth: boxRow.narrow ? 0 : Math.round(boxRow.availableWidth * 0.24)
+                        Layout.preferredWidth: boxRow.narrow ? 0 : page.whoWidth(boxRow.availableWidth)
                         text: boxRow.item.who
                         textFormat: Text.PlainText
                         elide: Text.ElideRight
-                        color: boxRow.item.hostile ? page.theme.muted : page.theme.text
+                        font.strikeout: page.struckWho(boxRow.item)
+                        color: page.inkOf(boxRow.item)
+
+                        HoverHandler {
+                            onHoveredChanged: hovered ? rowTip.ask(wideWho, page.whoTip(boxRow.item)) : rowTip.leave(wideWho)
+                        }
                     }
-                    // The sender's check, between who and the subject: the reader's shield,
-                    // its word then each check in its tip and its name for a screen reader.
-                    // Its column kept on what you sent, empty there, so the subjects line up.
-                    Icon {
-                        objectName: "rowShield"
-                        iconName: boxRow.item.trust_level === "own" ? "" : page.trustIcon(boxRow.item.trust_level)
-                        size: 14
-                        tip: page.shieldWords(boxRow.item)
+                    // The category's icon before the subject, when its setting is on: what the
+                    // message is about goes with its subject; its name in the tooltip.
+                    TagChip {
+                        id: wideTopic
+
+                        objectName: "rowTopicIcon"
+                        visible: !boxRow.narrow && page.theme.rows.category_icon && page.topicLook(boxRow.item) !== null && page.topicLook(boxRow.item).icon !== ""
+                        theme: page.theme
+                        kind: "topic"
+                        key: boxRow.item.topic_id || ""
+                        framed: false
+                        quiet: true
+                        pixelSize: 12
+
+                        HoverHandler {
+                            onHoveredChanged: hovered ? rowTip.ask(wideTopic, boxRow.item.topic || "") : rowTip.leave(wideTopic)
+                        }
                     }
                     Label {
+                        id: wideSubject
+
                         objectName: "rowSubject"
                         visible: !boxRow.narrow
                         Layout.fillWidth: true
@@ -2652,144 +2775,166 @@ Item {
                         text: boxRow.item.subject
                         textFormat: Text.PlainText
                         elide: Text.ElideRight
-                        color: boxRow.item.hostile ? page.theme.muted : page.theme.text
-                        // Hovered: the start of its text (`startOf`), asked then.
-                        ToolTip.visible: wideSubjectHover.hovered && page.startOf(boxRow.item) !== ""
-                        ToolTip.text: page.theme.plain(page.startOf(boxRow.item))
-                        ToolTip.delay: 400
+                        font.strikeout: page.struckSubject(boxRow.item)
+                        color: page.inkOf(boxRow.item)
 
+                        // Hovered: the whole subject, then the start of its text (`startOf`), asked then.
                         HoverHandler {
-                            id: wideSubjectHover
-
                             onHoveredChanged: {
                                 boxRow.subjectHovered = hovered
-                                if (hovered)
+                                if (hovered) {
                                     page.askStart(boxRow.item)
+                                    rowTip.ask(wideSubject, page.subjectTip(boxRow.item, wideSubject.truncated))
+                                } else {
+                                    rowTip.leave(wideSubject)
+                                }
                             }
                         }
                     }
-                    // Quiet marks: answered, an attachment, flagged; spam's word, "forged".
-                    Icon {
-                        visible: boxRow.item.answered
-                        iconName: "mail-replied"
-                        size: 14
-                    }
-                    Icon {
-                        visible: boxRow.item.attachments
-                        iconName: "mail-attachment"
-                        size: 14
-                    }
-                    Icon {
-                        visible: boxRow.item.flagged
-                        iconName: "mail-flag"
-                        size: 14
-                    }
-                    TagChip {
-                        objectName: "rowTopicIcon"
-                        visible: !boxRow.narrow && page.topicLook(boxRow.item) !== null && page.topicLook(boxRow.item).icon !== ""
-                        theme: page.theme
-                        kind: "topic"
-                        key: boxRow.item.topic_id || ""
-                        framed: false
-                        quiet: true
-                        pixelSize: 12
-                    }
+                    // One word, muted, only when something disagrees (`quietWord`).
                     Label {
                         objectName: "rowWord"
                         visible: text !== "" && !boxRow.narrow
+                        Layout.maximumWidth: Math.round(boxRow.availableWidth * 0.3)
                         text: page.rowWord(boxRow.item)
                         textFormat: Text.PlainText
+                        elide: Text.ElideRight
                         font.pixelSize: 12
-                        color: boxRow.item.trust_level === "forged" || boxRow.item.undelivered ? page.theme.forged : page.topicLook(boxRow.item) !== null && page.topicLook(boxRow.item).colour !== "" ? page.theme.tagColour(page.topicLook(boxRow.item).colour) : page.theme.muted
+                        color: boxRow.item.standing === "usurped" || boxRow.item.undelivered ? page.theme.forged : page.theme.muted
                     }
-                    // Flagged, or in the junk: your word, Spam or Not spam, the row changing
-                    // at once; made only for such a row.
-                    Loader {
-                        active: page.settles(boxRow.item) && !boxRow.narrow
-                        visible: active
-                        sourceComponent: Component {
-                            SettleButtons {
-                                item: page.rowOf(boxRow.item)
+                    // The message's own marks, only those it has (« Marques des courriels »): « suivi » in
+                    // the text's ink, the others muted; each says itself in a tooltip.
+                    Icon {
+                        id: wideAnswered
+
+                        objectName: "rowAnswered"
+                        visible: page.theme.rows.marks && boxRow.item.answered
+                        iconName: "mail-replied"
+                        size: 14
+                        opacity: 0.7
+
+                        HoverHandler {
+                            onHoveredChanged: hovered ? rowTip.ask(wideAnswered, page.markTip("answered", boxRow.item)) : rowTip.leave(wideAnswered)
+                        }
+                    }
+                    Icon {
+                        id: wideAttachment
+
+                        objectName: "rowAttachment"
+                        visible: page.theme.rows.marks && boxRow.item.attachments
+                        iconName: "mail-attachment"
+                        size: 14
+                        opacity: 0.7
+
+                        HoverHandler {
+                            onHoveredChanged: hovered ? rowTip.ask(wideAttachment, page.markTip("attachments", boxRow.item)) : rowTip.leave(wideAttachment)
+                        }
+                    }
+                    Icon {
+                        id: wideFlag
+
+                        objectName: "rowFlag"
+                        visible: page.theme.rows.marks && boxRow.item.flagged
+                        iconName: "mail-flag"
+                        size: 14
+
+                        HoverHandler {
+                            onHoveredChanged: hovered ? rowTip.ask(wideFlag, page.markTip("flagged", boxRow.item)) : rowTip.leave(wideFlag)
+                        }
+                    }
+                    // What it asks of you, one mark at most, set by the rules: its column kept, so that the hours line up.
+                    Item {
+                        visible: page.theme.rows.marks && !boxRow.narrow
+                        Layout.preferredWidth: 14
+                        Layout.preferredHeight: 14
+
+                        Icon {
+                            id: wideAsks
+
+                            objectName: "rowAsks"
+                            anchors.centerIn: parent
+                            visible: boxRow.item.asks !== ""
+                            iconName: page.askIcon(boxRow.item.asks)
+                            size: 14
+
+                            HoverHandler {
+                                onHoveredChanged: hovered ? rowTip.ask(wideAsks, page.markTip("asks", boxRow.item)) : rowTip.leave(wideAsks)
                             }
                         }
                     }
+                    // The hour: its own column, its digits aligned.
                     Label {
+                        objectName: "rowTime"
+                        Layout.preferredWidth: boxRow.narrow ? implicitWidth : Math.max(34, implicitWidth)
+                        horizontalAlignment: Text.AlignRight
                         text: boxRow.item.time
                         textFormat: Text.PlainText
                         font.pixelSize: 13
+                        font.features: { "tnum": 1 }
                         color: page.theme.muted
                     }
+                    // Its menu, on the row under the pointer, the open one and the one with the keyboard;
+                    // its place kept on every row (no button appears or moves on hover).
+                    ToolButton {
+                        objectName: "rowMenuButton"
+                        visible: !page.window.compact
+                        Layout.preferredWidth: 20
+                        Layout.preferredHeight: 20
+                        padding: 0
+                        opacity: boxRow.hovered || boxRow.highlighted || boxRow.activeFocus ? 1 : 0
+                        enabled: opacity > 0
+                        icon.name: "overflow-menu"
+                        icon.width: 16
+                        icon.height: 16
+                        Accessible.name: page.sioul.text("ui-more")
+                        onClicked: rowMenu.now().show(page.rowOf(boxRow.item), boxRow.index)
+                    }
                 }
-                // Narrow: the subject on a line of its own, its quiet word and Spam or Not spam
-                // after it; made only then.
+                // Narrow: the subject on a line of its own, its one word after it; made only then.
                 Loader {
                     active: boxRow.narrow
                     visible: active
                     Layout.fillWidth: true
-                    Layout.leftMargin: 7 + 8
+                    Layout.leftMargin: (page.rowPictures ? 24 + 8 : 0) + 7 + 8
 
-                    // The subject whole on its line; its label and Spam or Not spam under it, never cutting it.
                     sourceComponent: Component {
                         ColumnLayout {
                             spacing: 2
 
                             Label {
+                                id: narrowSubject
+
                                 objectName: "rowSubject"
                                 Layout.fillWidth: true
                                 Layout.preferredWidth: 0
                                 text: boxRow.item.subject
                                 textFormat: Text.PlainText
                                 elide: Text.ElideRight
-                                color: boxRow.item.hostile ? page.theme.muted : page.theme.text
-                                ToolTip.visible: narrowSubjectHover.hovered && page.startOf(boxRow.item) !== ""
-                                ToolTip.text: page.theme.plain(page.startOf(boxRow.item))
-                                ToolTip.delay: 400
+                                font.strikeout: page.struckSubject(boxRow.item)
+                                color: page.inkOf(boxRow.item)
 
                                 HoverHandler {
-                                    id: narrowSubjectHover
-
                                     onHoveredChanged: {
                                         boxRow.subjectHovered = hovered
-                                        if (hovered)
+                                        if (hovered) {
                                             page.askStart(boxRow.item)
-                                    }
-                                }
-                            }
-                            RowLayout {
-                                visible: narrowWord.text !== "" || page.settles(boxRow.item)
-                                Layout.fillWidth: true
-                                spacing: 8
-
-                                TagChip {
-                                    visible: page.topicLook(boxRow.item) !== null && page.topicLook(boxRow.item).icon !== ""
-                                    theme: page.theme
-                                    kind: "topic"
-                                    key: boxRow.item.topic_id || ""
-                                    framed: false
-                                    quiet: true
-                                    pixelSize: 12
-                                }
-                                Label {
-                                    id: narrowWord
-
-                                    objectName: "rowWordNarrow"
-                                    Layout.fillWidth: true
-                                    Layout.preferredWidth: 0
-                                    text: page.rowWord(boxRow.item)
-                                    textFormat: Text.PlainText
-                                    elide: Text.ElideRight
-                                    font.pixelSize: 12
-                                    color: boxRow.item.trust_level === "forged" || boxRow.item.undelivered ? page.theme.forged : page.theme.muted
-                                }
-                                Loader {
-                                    active: page.settles(boxRow.item)
-                                    visible: active
-                                    sourceComponent: Component {
-                                        SettleButtons {
-                                            item: page.rowOf(boxRow.item)
+                                            rowTip.ask(narrowSubject, page.subjectTip(boxRow.item, narrowSubject.truncated))
+                                        } else {
+                                            rowTip.leave(narrowSubject)
                                         }
                                     }
                                 }
+                            }
+                            Label {
+                                objectName: "rowWordNarrow"
+                                visible: text !== ""
+                                Layout.fillWidth: true
+                                Layout.preferredWidth: 0
+                                text: page.rowWord(boxRow.item)
+                                textFormat: Text.PlainText
+                                elide: Text.ElideRight
+                                font.pixelSize: 12
+                                color: boxRow.item.standing === "usurped" || boxRow.item.undelivered ? page.theme.forged : page.theme.muted
                             }
                         }
                     }
@@ -2823,7 +2968,7 @@ Item {
             Accessible.name: page.boxRowWords(phoneRow.item)
             padding: 6
             // Inside a conversation: a step to the right, under its first.
-            leftPadding: (page.edged ? 12 : 8) + (phoneRow.item.member ? 20 : 0)
+            leftPadding: (page.coded ? 12 : 8) + (phoneRow.item.member ? 20 : 0)
             rightPadding: 8
             topInset: 1
             bottomInset: 1
@@ -2856,7 +3001,7 @@ Item {
                 id: phoneBack
 
                 readonly property color fill: phoneRow.chosen ? page.theme.hover : phoneRow.highlighted || phoneRow.pressed ? page.theme.surface : "transparent"
-                readonly property color edge: page.edged ? page.accentOf(phoneRow.item.account) : phoneBack.fill
+                readonly property color edge: page.coded ? page.accentOf(phoneRow.item.account) : phoneBack.fill
                 readonly property real edgeEnd: 4 / Math.max(4, phoneBack.width)
 
                 objectName: "rowEdge"
@@ -2885,53 +3030,85 @@ Item {
                 }
             }
 
+            // Two lines whatever it holds (the mail rows' design, 16 December 2026): the picture or the
+            // sign, the dot, who, what it asks and the hour; then the subject, its one word, its marks
+            // and its category's icon. The pictures hidden: who starts at the edge, a usurped row's
+            // name and a spam row's subject struck through.
             contentItem: Item {
-                implicitHeight: Math.max(phoneFace.height + 4, phoneWho.implicitHeight + phoneSubject.implicitHeight + 3 + (phoneWord.text !== "" ? phoneWord.implicitHeight + 2 : 0))
+                readonly property real start: page.rowPictures ? 36 + 8 : 0
 
-                // Who wrote, by their picture or initials; its ring, the dot: waits to be
-                // read, and its time has come (a phone's row keeps to its few objects).
+                implicitHeight: Math.max(page.rowPictures ? 36 + 4 : 0, phoneWho.implicitHeight + phoneSubject.implicitHeight + 3)
+
                 Face {
                     id: phoneFace
 
                     objectName: "rowFace"
+                    visible: page.rowPictures && page.signOf(phoneRow.item) === ""
                     anchors.left: parent.left
                     anchors.top: parent.top
                     anchors.topMargin: 2
                     theme: page.theme
                     size: 36
-                    ring: phoneRow.item.unread
+                    grey: page.theme.rows.pictures === "grey"
+                    opacity: page.theme.rows.opacity
                     source: phoneRow.item.face
                     name: page.faceName(phoneRow.item)
                 }
-                // The sender's check before who wrote, on its line (11 December 2026): the
-                // place it costs least, the subject's line left whole; none on what you sent.
-                Icon {
-                    id: phoneShield
+                // Usurped or unwanted: its sign in the picture's place, made only for such a row.
+                Loader {
+                    active: page.rowPictures && page.signOf(phoneRow.item) !== ""
+                    visible: active
+                    anchors.left: parent.left
+                    anchors.top: parent.top
+                    anchors.topMargin: 2
+                    sourceComponent: Component {
+                        RowSign {
+                            theme: page.theme
+                            size: 36
+                            kind: page.signOf(phoneRow.item)
+                        }
+                    }
+                }
+                // Unread, and its time has come: a dot before who, as on a computer.
+                Rectangle {
+                    id: phoneDot
 
-                    objectName: "rowShield"
-                    visible: phoneRow.item.trust_level !== "own"
-                    anchors.left: phoneFace.right
-                    anchors.leftMargin: 8
+                    objectName: "rowDot"
+                    anchors.left: parent.left
+                    anchors.leftMargin: parent.start
                     anchors.verticalCenter: phoneWho.verticalCenter
-                    width: visible ? 14 : 0
-                    iconName: visible ? page.trustIcon(phoneRow.item.trust_level) : ""
-                    size: 14
-                    tip: page.shieldWords(phoneRow.item)
+                    width: phoneRow.item.unread ? 7 : 0
+                    height: 7
+                    radius: 3.5
+                    color: page.theme.accent
                 }
                 // A message's own words are plain text: a "<" opens no tag, loads nothing.
                 Label {
                     id: phoneWho
 
-                    anchors.left: phoneShield.right
-                    anchors.leftMargin: phoneShield.visible ? 4 : 0
-                    anchors.right: phoneTime.left
-                    anchors.rightMargin: 8
+                    anchors.left: phoneDot.right
+                    anchors.leftMargin: phoneRow.item.unread ? 6 : 0
+                    anchors.right: phoneAsks.left
+                    anchors.rightMargin: 6
                     anchors.top: parent.top
-                    // Who wrote, plain: the address is the row's left edge.
                     text: phoneRow.item.who
                     textFormat: Text.PlainText
                     elide: Text.ElideRight
-                    color: phoneRow.item.hostile ? page.theme.muted : page.theme.text
+                    font.strikeout: page.struckWho(phoneRow.item)
+                    color: page.inkOf(phoneRow.item)
+                }
+                // What it asks of you (« Marques des courriels »), before the hour.
+                Icon {
+                    id: phoneAsks
+
+                    objectName: "rowAsks"
+                    anchors.right: phoneTime.left
+                    anchors.rightMargin: visible ? 6 : 0
+                    anchors.verticalCenter: phoneWho.verticalCenter
+                    width: visible ? 14 : 0
+                    visible: page.theme.rows.marks && phoneRow.item.asks !== ""
+                    iconName: visible ? page.askIcon(phoneRow.item.asks) : ""
+                    size: 14
                 }
                 Label {
                     id: phoneTime
@@ -2946,6 +3123,7 @@ Item {
                     text: (phoneTime.conversation ? (phoneTime.open ? "▾ " : "▸ ") + phoneRow.item.size + "  ·  " : "") + phoneRow.item.time
                     textFormat: Text.PlainText
                     font.pixelSize: 13
+                    font.features: { "tnum": 1 }
                     color: phoneTime.conversation ? page.theme.accent : page.theme.muted
 
                     TapHandler {
@@ -2957,19 +3135,36 @@ Item {
                 Label {
                     id: phoneSubject
 
-                    anchors.left: phoneFace.right
-                    anchors.leftMargin: 8
-                    anchors.right: phoneAnswered.left
-                    anchors.rightMargin: 6
+                    anchors.left: parent.left
+                    anchors.leftMargin: parent.start
+                    anchors.right: phoneWord.left
+                    anchors.rightMargin: phoneWord.text !== "" ? 6 : 0
                     anchors.top: phoneWho.bottom
                     anchors.topMargin: 3
                     text: phoneRow.item.subject
                     textFormat: Text.PlainText
                     elide: Text.ElideRight
                     font.pixelSize: 14
-                    color: page.theme.muted
+                    font.strikeout: page.struckSubject(phoneRow.item)
+                    color: page.inkOf(phoneRow.item)
                 }
-                // Quiet marks, right to left: flagged, an attachment, answered.
+                // Its one word, short, only when something disagrees: never cutting the subject's line in two.
+                Label {
+                    id: phoneWord
+
+                    objectName: "phoneRowWord"
+                    anchors.right: phoneAnswered.left
+                    anchors.rightMargin: visible ? 6 : 0
+                    anchors.verticalCenter: phoneSubject.verticalCenter
+                    width: Math.min(implicitWidth, phoneRow.width * 0.35)
+                    visible: text !== ""
+                    text: page.rowWord(phoneRow.item)
+                    textFormat: Text.PlainText
+                    elide: Text.ElideRight
+                    font.pixelSize: 12
+                    color: phoneRow.item.standing === "usurped" || phoneRow.item.undelivered ? page.theme.forged : page.theme.muted
+                }
+                // Its marks, right to left: the category's icon, flagged, an attachment, answered.
                 Icon {
                     id: phoneAnswered
 
@@ -2977,9 +3172,10 @@ Item {
                     anchors.rightMargin: visible ? 4 : 0
                     anchors.verticalCenter: phoneSubject.verticalCenter
                     width: visible ? 14 : 0
-                    visible: phoneRow.item.answered
+                    visible: page.theme.rows.marks && phoneRow.item.answered
                     iconName: "mail-replied"
                     size: 14
+                    opacity: 0.7
                 }
                 Icon {
                     id: phoneAttachment
@@ -2988,54 +3184,36 @@ Item {
                     anchors.rightMargin: visible ? 4 : 0
                     anchors.verticalCenter: phoneSubject.verticalCenter
                     width: visible ? 14 : 0
-                    visible: phoneRow.item.attachments
+                    visible: page.theme.rows.marks && phoneRow.item.attachments
                     iconName: "mail-attachment"
                     size: 14
+                    opacity: 0.7
                 }
                 Icon {
                     id: phoneFlag
 
-                    anchors.right: parent.right
-                    anchors.rightMargin: 0
+                    anchors.right: phoneTopicIcon.left
+                    anchors.rightMargin: visible ? 4 : 0
                     anchors.verticalCenter: phoneSubject.verticalCenter
                     width: visible ? 14 : 0
-                    visible: phoneRow.item.flagged
+                    visible: page.theme.rows.marks && phoneRow.item.flagged
                     iconName: "mail-flag"
                     size: 14
                 }
-                // Its topic's icon before its label (docs/looks.md): the bare icon, one
-                // object, so the row keeps to its budget (test_a_phone_s_mailbox).
+                // Its category's bare icon at the line's end, when its setting is on (docs/looks.md).
                 IconImage {
                     id: phoneTopicIcon
 
                     objectName: "phoneTopicIcon"
                     readonly property var look: page.topicLook(phoneRow.item)
 
-                    visible: phoneWord.visible && phoneTopicIcon.look !== null && phoneTopicIcon.look.icon !== ""
-                    anchors.left: phoneSubject.left
-                    anchors.verticalCenter: phoneWord.verticalCenter
+                    visible: page.theme.rows.category_icon && phoneTopicIcon.look !== null && phoneTopicIcon.look.icon !== ""
+                    anchors.right: parent.right
+                    anchors.verticalCenter: phoneSubject.verticalCenter
+                    width: visible ? 15 : 0
                     source: visible ? "qrc:/tags/" + phoneTopicIcon.look.icon + ".svg" : ""
                     sourceSize: Qt.size(15, 15)
-                    color: phoneTopicIcon.look !== null && phoneTopicIcon.look.coloured ? "transparent" : phoneWord.color
-                }
-                // Its label (spam's word, "forged", its topic) on a line of its own, under the
-                // subject, which it never cuts (9 December 2026); no line when it has none.
-                Label {
-                    id: phoneWord
-
-                    objectName: "phoneRowWord"
-                    visible: text !== ""
-                    anchors.left: phoneSubject.left
-                    anchors.right: parent.right
-                    anchors.top: phoneSubject.bottom
-                    anchors.topMargin: 2
-                    text: page.rowWord(phoneRow.item)
-                    textFormat: Text.PlainText
-                    elide: Text.ElideRight
-                    font.pixelSize: 12
-                    leftPadding: phoneTopicIcon.visible ? phoneTopicIcon.sourceSize.width + 4 : 0
-                    // Its topic's colour, if chosen (docs/looks.md).
-                    color: phoneRow.item.trust_level === "forged" || phoneRow.item.undelivered ? page.theme.forged : page.topicLook(phoneRow.item) !== null && page.topicLook(phoneRow.item).colour !== "" ? page.theme.tagColour(page.topicLook(phoneRow.item).colour) : page.theme.muted
+                    color: phoneTopicIcon.look !== null && phoneTopicIcon.look.coloured ? "transparent" : (phoneTopicIcon.look !== null && phoneTopicIcon.look.colour !== "" ? page.theme.tagColour(phoneTopicIcon.look.colour) : page.theme.muted)
                 }
             }
         }
@@ -3154,33 +3332,6 @@ Item {
         anchors.bottomMargin: 3
         width: 4
         radius: 2
-    }
-
-    // Spam and Not spam on a row to settle (a computer's): the act of the
-    // Porch's review queue and the Reader, on each address's copy (`actOnRow`).
-    component SettleButtons: Row {
-        id: settle
-
-        property var item: null
-
-        spacing: 2
-
-        ToolButton {
-            objectName: "rowSpam"
-            height: 22
-            padding: 2
-            font.pixelSize: 12
-            text: page.sioul.text("ui-spam")
-            onClicked: page.actOnRow(settle.item, "spam")
-        }
-        ToolButton {
-            objectName: "rowNotSpam"
-            height: 22
-            padding: 2
-            font.pixelSize: 12
-            text: page.sioul.text("ui-not-spam")
-            onClicked: page.actOnRow(settle.item, "not-spam")
-        }
     }
 
     // The search by conditions: a word, not an icon, its tip saying what it offers.

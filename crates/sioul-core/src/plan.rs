@@ -76,7 +76,7 @@
 
 use crate::agenda::Occurrence;
 use crate::areas::{Area, TaskAreas, Time, Week, in_view};
-use crate::tasks::{Gap, Status, Task};
+use crate::tasks::{Gap, Status, Task, Tight};
 use crate::window::AdminWindow;
 use jiff::civil::Date;
 use jiff::tz::TimeZone;
@@ -662,6 +662,13 @@ pub struct Planned {
     /// synced yet), or is a step of such a task: it waits for a date,
     /// offered nowhere, laid nowhere (`pairs`).
     pub parked: bool,
+    /// Left out of its own day, a tight day (TODO 15g; tasks-model/tight-day-scenarios.md):
+    /// a turn that says it can be skipped gave way first. Offered all the same, as optional;
+    /// still open when the day ends, it is skipped (`work::skip_yielded_turns`).
+    pub yields_on: Option<Date>,
+    /// Laid at its short length on a tight day, though the long one held: it shortens
+    /// before its turn moves (the person's answer to Q1, 16 December 2026).
+    pub shortened: bool,
     /// Assigned to others alone (`Task::for_others`): never laid, offered
     /// nor counted for you; open, what waits for it waits still.
     pub others: bool,
@@ -1382,6 +1389,29 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
     // Laid as not negotiable: a step (or a task without steps) with an edge, not pinned to a
     // block (its block holds it already), its appointment here.
     let firm_laid: Vec<bool> = (0..n).map(|i| edge[i].is_some() && open_steps[i] == 0 && pins[i].is_none() && !parked[i]).collect();
+    // A tight day (TODO 15g; the person's answers of 16 December 2026): what gives way
+    // first is a turn the person said can be skipped, then a turn said to wait; a long version shortens to its short one before its turn moves. Only a turn
+    // that is a task of its own, with nothing waiting for it and no time or tie of its own,
+    // is laid after the others (so that what waits for it still sees its day); the rest keep
+    // the plan's order.
+    let mut waited_for = vec![false; n];
+    for list in &preds {
+        for &(p, _) in list {
+            waited_for[p] = true;
+        }
+    }
+    let tight_group = |i: usize| -> u8 {
+        // The next step keeps its place: Now proposes it.
+        let a_turn_alone = next != Some(i) && !tasks[i].repeat.is_empty() && open_steps[i] == 0 && graph.parent[i].is_none() && graph.children[i].is_empty() && !waited_for[i] && edge[i].is_none() && pins[i].is_none() && !pinned[i];
+        match (a_turn_alone, tasks[i].tight) {
+            (true, Tight::Skips) => 2,
+            (true, Tight::Waits) => 1,
+            _ => 0,
+        }
+    };
+    // The long version holds today, and a short one exists: its minutes less the difference.
+    let long_today: Vec<bool> = (0..n).map(|i| tasks[i].long_for(today) && tasks[i].estimate > 0 && tasks[i].estimate_long > tasks[i].estimate).collect();
+    let laid_short: Vec<u32> = (0..n).map(|i| if long_today[i] { laid[i].saturating_sub(tasks[i].estimate_long - tasks[i].estimate).max(5) } else { laid[i] }).collect();
     // Each task into the first days with room, each day keeping free time for its
     // steps running long as it fills; `even`, the most a day holds.
     let layout = |even: Option<&Load>| -> Layout {
@@ -1394,7 +1424,7 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
         let mut loaded: BTreeMap<Date, Load> = BTreeMap::new();
         // The minutes laid each day, summed and squared: what its free time grows with.
         let mut sums: BTreeMap<Date, (f32, f32)> = BTreeMap::new();
-        let mut out = Layout { start: vec![None; n], finish: vec![None; n], on_start: vec![0; n], days: BTreeMap::new(), left: BTreeMap::new(), eased: BTreeSet::new() };
+        let mut out = Layout { start: vec![None; n], finish: vec![None; n], on_start: vec![0; n], days: BTreeMap::new(), left: BTreeMap::new(), eased: BTreeSet::new(), yields_on: vec![None; n], shortened: vec![false; n] };
         // The kinds of hours and the heavy steps what is not negotiable holds on each day.
         let mut firm_kinds: BTreeMap<Date, Area> = BTreeMap::new();
         let mut firm_heavy: BTreeSet<Date> = BTreeSet::new();
@@ -1447,7 +1477,10 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
             *kinds = kinds.with(usable[i]);
             (out.start[i], out.finish[i], out.on_start[i]) = (Some(day), Some(day), minutes);
         }
-        for &i in &order {
+        // What gives way first is laid last (`tight_group`), the plan's order kept within each.
+        let mut laying: Vec<usize> = order.clone();
+        laying.sort_by_key(|&i| tight_group(i));
+        for &i in &laying {
             if firm_laid[i] {
                 continue;
             }
@@ -1515,9 +1548,13 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
             }
             let (mut day, mut minutes) = (earliest, minutes_all);
             let margins = !tasks[i].margins.is_empty();
+            // A turn that can be skipped gives way on its own day or not at all; never the next step.
+            let skips = tight_group(i) == 2;
+            // A long version tries its own day whole, then its short one there, before moving.
+            let shortens = long_today[i] && rest.is_none();
             // Done in one go when it is short, or has margins (going there twice is
             // not the same step), and some day can hold it.
-            let whole = (minutes <= WHOLE || margins) && minutes <= biggest;
+            let whole = (minutes <= WHOLE || margins || skips || shortens) && minutes <= biggest;
             // With margins and longer than any day's room: a day of its own.
             let alone = margins && minutes > biggest;
             let per_hour = rates[i].per_hour();
@@ -1647,7 +1684,23 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
                         }
                     }
                 }
+                // Nothing of it laid on its own day, a tight day: a long version shortens there first;
+                // a turn that can be skipped gives way, laid nowhere, offered all the same.
+                if day == earliest && out.start[i].is_none() {
+                    if shortens && !out.shortened[i] && laid_short[i] < minutes {
+                        out.shortened[i] = true;
+                        minutes = if in_run[i] { laid_short[i] } else { laid_short[i].max(SHORTEST) };
+                        continue;
+                    }
+                    if skips {
+                        out.yields_on[i] = Some(earliest);
+                        break;
+                    }
+                }
                 day = add_days(day, 1);
+            }
+            if out.yields_on[i].is_some() {
+                continue;
             }
             out.finish[i] = Some(day);
             out.start[i] = out.start[i].or(Some(day));
@@ -1691,7 +1744,7 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
             slack.insert(date, kept);
         }
     }
-    let Layout { start, finish, on_start, days: mut placed_days, eased, .. } = placed;
+    let Layout { start, finish, on_start, days: mut placed_days, eased, yields_on, shortened, .. } = placed;
     // "Not now": last of today, when today holds it; else where the plan laid it.
     if let Some(steps) = placed_days.get_mut(&today) {
         steps.sort_by_key(|&(i, _)| later(i));
@@ -1722,11 +1775,14 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
                 laid: laid[i],
                 level: rates[i].level().id(),
                 on_start: on_start[i],
-                optional: optional[i],
+                // A turn left out of today by a tight day is offered as optional (`yields_on`).
+                optional: optional[i] || yields_on[i] == Some(today),
                 in_run: in_run[i],
                 // Laid on the same day, whole: else the run is cut there.
                 run_next: joins[i].is_some_and(|j| start[i].is_some() && start[i] == finish[i] && start[j] == start[i]),
                 parked: parked[i],
+                yields_on: yields_on[i],
+                shortened: shortened[i],
                 others: tasks[i].for_others,
             },
         );
@@ -1757,6 +1813,10 @@ struct Layout {
     left: BTreeMap<Date, u32>,
     /// The days what is not negotiable eased (`Plan::eased`).
     eased: BTreeSet<Date>,
+    /// A turn that could be skipped, left out of its own day (`Planned::yields_on`).
+    yields_on: Vec<Option<Date>>,
+    /// Laid at its short length (`Planned::shortened`).
+    shortened: Vec<bool>,
 }
 
 /// The part of a step worth starting in `free` minutes: the whole rest; for a
@@ -1961,6 +2021,41 @@ mod tests {
         let made = plan(&[resting, called], today, &Settings::flat([240; 7]), &BTreeMap::new(), &BTreeSet::new());
         assert!(!made.order.iter().any(|u| u == "piano") && !made.ready.iter().any(|u| u == "piano"), "{:?}", made.order);
         assert_eq!(made.items["laundry"].start, Some(today));
+    }
+
+    /// A tight day (TODO 15g; the person's answers of 16 December 2026): a turn
+    /// said to be skipped gives way first, left out of its day and offered as
+    /// optional; then a turn said to wait goes to the next
+    /// day with room; a long version shortens to its short one before its turn
+    /// moves; with room, nothing gives way.
+    #[test]
+    fn a_tight_day_gives_way_in_the_order_said() {
+        use crate::tasks::{Meaning, Tight};
+        let today: Date = "2026-03-02".parse().unwrap();
+        let tomorrow: Date = "2026-03-03".parse().unwrap();
+        let turn = |uid: &str, minutes: u32, tight: Tight| Task { repeat: "daily".into(), every: 1, start: "2026-03-02".into(), tight, ..task(uid, minutes) };
+        let report = Task { due: "2026-03-02".into(), ..task("report", 30) };
+        let laundry = Task { every: 2, ..turn("laundry", 15, Tight::Waits) };
+        let shave = turn("shave", 15, Tight::Skips);
+        let laid = |room: u32, tasks: &[Task]| plan(tasks, today, &Settings::flat([room; 7]), &BTreeMap::new(), &BTreeSet::new());
+        // 50 minutes: the report and the laundry fit; the shave gives way, offered as optional.
+        let made = laid(50, &[shave.clone(), laundry.clone(), report.clone()]);
+        assert_eq!((made.items["report"].start, made.items["laundry"].start), (Some(today), Some(today)));
+        let shaved = &made.items["shave"];
+        assert_eq!((shaved.start, shaved.yields_on, shaved.optional), (None, Some(today), true), "{shaved:?}");
+        // Then what waits: ahead of the letter in the plan's order by its priority, it gives way to it all the same.
+        let first = Task { priority: 1, ..laundry.clone() };
+        let letter = Task { priority: 2, ..task("letter", 15) };
+        let made = laid(50, &[first, letter, report.clone()]);
+        assert_eq!((made.items["report"].start, made.items["letter"].start, made.items["laundry"].start), (Some(today), Some(today), Some(tomorrow)));
+        // A long version shortens before its turn moves: today's turn self-care, 30 long, 15 short, after 30 of the report.
+        let shower = Task { meaning_on: Some((today, Meaning::Care)), estimate_long: 30, priority: 2, ..turn("shower", 15, Tight::Unsaid) };
+        let made = laid(45, &[Task { priority: 1, ..task("report", 30) }, shower.clone()]);
+        let showered = &made.items["shower"];
+        assert_eq!((showered.start, showered.shortened), (Some(today), true), "{showered:?}");
+        // With room, nothing gives way: the long version holds, the shave is laid.
+        let made = laid(480, &[shave, laundry, report, shower]);
+        assert!(!made.items["shower"].shortened && made.items["shave"].yields_on.is_none() && made.items["shave"].start == Some(today));
     }
 
     /// Short or long (TODO 15g): the plan lays the version that holds

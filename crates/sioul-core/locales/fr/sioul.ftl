@@ -143,8 +143,7 @@ right-now-valid-days = { $days ->
 lane-people = De personnes que vous connaissez
 lane-screener = Nouveaux expéditeurs, en attente de votre accord
 lane-filed = Rangé : infolettres et notifications
-lane-set-aside = Mis de côté
-lane-review = Retenu par votre filtre à indésirables
+lane-junk = Indésirables
 porch-closed = Le Porche ouvre { $when }. D’ici là, ce qui arrive est vérifié et trié.
 porch-open-hint = (`sioul porch --open` l’affiche maintenant.)
 no-date = sans date
@@ -4423,8 +4422,7 @@ lane-about-people = Les courriels de vos carnets d’adresses, des expéditeurs 
 lane-about-screener = Laissez chacun entrer, ou bloquez-le : d’ici là, son courriel attend ici.
 lane-about-filed = Les expéditeurs automatiques et les infolettres, à lire quand vous voulez.
 lane-about-low = Les courriels reçus aux adresses que vous avez classées sous les autres.
-lane-about-set-aside = Les indésirables que votre fournisseur a trouvés, ou les expéditeurs bloqués. Rien n’est supprimé.
-lane-about-review = Ce que votre filtre à indésirables a retenu attend ici, sans notification. Sioul en apprend tel quel ; si l’un n’est pas indésirable, « Pas indésirable » le remet à sa place et l’apprend au filtre.
+lane-about-junk = Les indésirables que votre fournisseur a trouvés, les expéditeurs bloqués, et ce que votre filtre à indésirables a retenu. Rien n’est supprimé, et rien d’ici n’est jamais annoncé.
 lane-about-hostile = Insultes, harcèlement ou menaces envoyés à votre adresse publique. Leurs mots restent cachés.
 lane-yourself = De vous-même
 lane-about-yourself = Ce que vous avez envoyé de l’une de vos adresses à une autre.
@@ -4477,7 +4475,7 @@ rule-review-move = { $class } : déplacé dans le dossier Indésirables du com
 rule-review-flag = { $class } : laissé où il est, signalé, et listé ici.
 rule-review-nothing = { $class } : rien n’est fait ; il va dans sa file comme s’il n’était pas jugé.
 rule-review-protected = Seuls les courriels d’inconnus sont jugés : jamais ceux de quelqu’un que vous connaissez, un code, les courriels d’un projet, les vôtres, ni un courriel dont vous avez dit qu’il n’était pas indésirable, sur aucun de vos appareils.
-rule-review-buttons = Sioul en apprend tels qu’ils sont : ce qui a été déplacé dans le dossier Indésirables, ou signalé comme probablement indésirable, comme indésirable ; un peut-être indésirable, pas avant que vous l’ayez dit. « Pas indésirable » en remet un dans sa file, du dossier Indésirables vers la boîte de réception, pour de bon, sur chaque appareil, et l’apprend au filtre ; « Indésirable » met un courriel signalé dans le dossier Indésirables. Chacun, et chaque « pour tous », s’annule pendant dix secondes.
+rule-review-buttons = Sioul en apprend tels qu’ils sont : ce qui a été déplacé dans le dossier Indésirables, ou signalé comme probablement indésirable, comme indésirable ; un peut-être indésirable, pas avant que vous l’ayez dit. « Légitime », dans le menu d’une ligne, en remet un dans sa file, du dossier Indésirables vers la boîte de réception, pour de bon, sur chaque appareil, et l’apprend au filtre ; « Indésirable » met un courriel signalé dans le dossier Indésirables. Chacun s’annule pendant dix secondes.
 rule-review-where = Ce qu’il fait de chaque avis, et à quel point il doit être sûr : Courriels ▸ ⚙, « Votre filtre à indésirables ».
 rule-blocked = Bloqué : de votre liste d’expéditeurs bloqués ; ces courriels ne sont jamais montrés, jamais comptés.
 rule-project-none = Ce projet n’a pas encore de règle : aucun courriel n’y arrive de lui-même.
@@ -8480,6 +8478,10 @@ attention-person-blocked = Bloqués
 attention-person-blocked-help = Jamais, sur aucun canal, quoi que dise le reste.
 attention-row-codes = Codes et liens demandés
 attention-row-codes-help = Un code à usage unique ou un lien de connexion d’un site que vous venez d’utiliser, dans vos courriels. Un code ou une validation dans une autre application n’est jamais retenu.
+attention-row-security-alerts = Une alerte de sécurité par courriel
+attention-row-security-alerts-help = Une connexion à l’un de vos comptes, ou un paiement refusé, d’un expéditeur que Sioul a prouvé, même envoyé comme une infolettre. Cette ligne décide, quel que soit l’expéditeur ; un expéditeur bloqué, jamais.
+attention-row-purchases = Un achat ou un paiement par courriel
+attention-row-purchases-help = Une commande, une facture, un paiement fait ou reçu, un remboursement, d’un expéditeur que Sioul a prouvé, même envoyé comme une infolettre. Cette ligne décide, quel que soit l’expéditeur ; un expéditeur bloqué, jamais.
 attention-row-doses = Médicaments
 attention-row-doses-help = Le rappel d’un médicament à son heure, et la question sur les médicaments dus pendant que Sioul était fermé. Retenu pendant le sommeil ou une pause, il vient au réveil ou à votre retour.
 attention-row-wake = Le réveil
@@ -15384,3 +15386,64 @@ agent-now-done = Un agent d’IA a dit, à votre demande : travail fini pour a
 agent-now-plan = Un agent d’IA a dit, à votre demande : retour au plan.
 agent-now-too-much = Un agent d’IA a tout mis en attente, à votre demande : « C’est trop ».
 agent-now-too-much-back = Un agent d’IA a mis fin à « C’est trop », à votre demande.
+
+# What a message asks of you: one mark on its row (wiring::asks, 16 December 2026).
+rules-action-message-mark-asks = Marquer ce qu’il vous demande
+rule-do-message-mark-asks = { $same ->
+        [no] marquer sur son courriel ce qu’il vous demande
+       *[yes] marquer ce qu’il vous demande
+    }
+rules-once-mark = La marque elle-même : gardée dans le registre des actes, la même sur chaque appareil, faite une fois.
+rule-act-asks = { $wrote ->
+        [no] { $Subject } était déjà marqué.
+       *[yes] { $Subject } marqué avec ce qu’il vous demande.
+    }
+rule-preset-name-invitation-asks = Une invitation, à laquelle répondre
+rule-preset-name-bill-asks = Une facture, à vérifier
+rule-preset-name-payment-refused-asks = Un paiement refusé, à vérifier
+rule-preset-name-code-asks = Un code, à utiliser
+rule-preset-invitation-asks = Quand un courriel apporte une invitation, sa ligne est marquée : il demande une réponse.
+rule-preset-bill-asks = Quand un courriel apporte une facture, sa ligne est marquée : il demande une vérification.
+rule-preset-payment-refused-asks = Quand un courriel dit qu’un paiement a été refusé, sa ligne est marquée : il demande une vérification.
+rule-preset-code-asks = Quand un courriel contient un code, un mot de passe ou un lien de connexion, sa ligne est marquée : il demande à être utilisé.
+
+# The lists' rows (Settings ▸ Display, config::Rows; the mail rows' design, 16 December 2026).
+set-rows-group = Lignes des listes
+set-rows-preset = Préréglage
+set-rows-preset-help = Pose d’un coup les cinq réglages ci-dessous. Changez-en un à la main, aucun ne reste allumé.
+set-rows-sober = Sobre
+set-rows-detailed = Détaillé
+set-rows-pictures = Portraits et icônes de sites
+set-rows-pictures-help = À côté de chaque expéditeur, dans Courriels et sur le Porche, sur cet appareil.
+set-rows-pictures-colour = En couleurs
+set-rows-pictures-grey = En noir et blanc
+set-rows-pictures-hidden = Masqués
+set-rows-opacity = Opacité des portraits
+set-rows-opacity-help = La force des portraits ; jamais celle des signes des courriels usurpés et indésirables.
+set-rows-colour-coding = Codage couleur
+set-rows-colour-coding-help = Un trait au bord gauche de la ligne, de la couleur de l’adresse qui a reçu le courriel, dans la boîte de réception unifiée.
+set-rows-marks = Marques des courriels
+set-rows-marks-help = Répondu, pièce jointe, suivi, à faire.
+set-rows-category-icon = Icône de la catégorie
+set-rows-category-icon-help = Avant l’objet ; son nom vient en infobulle.
+
+# The mail rows (MailPage.qml, Reader.qml; the mail rows' design, 16 December 2026).
+trust-origin-unknown = Origine non vérifiable
+trust-origin-server = Serveur confirmé (SPF)
+trust-origin-domain = Domaine confirmé (DKIM)
+trust-origin-author = Auteur confirmé (clé OpenPGP)
+trust-unconfirmed = Non confirmé
+trust-unconfirmed-why = La vérification de { $domain } a échoué pour ce courriel. Un serveur mal réglé, un transfert ou une liste de diffusion le provoquent aussi : il peut être authentique.
+trust-encrypted = Chiffré
+row-sign-usurped = Usurpé : l’expéditeur n’est pas celui qu’il prétend être.
+row-sign-spam = Indésirable
+mail-asks-answer = Invitation : à accepter ou à refuser
+mail-asks-check = Paiement : à vérifier
+mail-asks-use = Code : à utiliser
+mail-row-flagged-tip = Suivi : vous l’avez marqué
+mail-row-waits = peut attendre
+
+# The message's card: its full head (Reader.qml; the cards' design, 16 December 2026).
+reader-head-full = Afficher l’en-tête complet
+reader-head-fold = Replier l’en-tête
+reader-received-at = Reçu à
