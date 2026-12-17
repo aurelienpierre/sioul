@@ -910,12 +910,18 @@ fn names(entries: &[String]) -> String {
 }
 
 pub(crate) fn views(shared: &Shared) -> MailViews {
+    // Each part's time, said by `sioul-perf` (17 December 2026: the job took up to two
+    // minutes on a real profile while its pages took a tenth of a second: which part?).
+    let mut parts = Parts::new();
     let config = load_config();
     // The messages read here only, as this device's list says them now.
     load_read_here();
+    parts.mark("config and read-here");
     let (files, drafts) = hidden(shared);
     let waiting = waiting_words(shared);
+    parts.mark("waiting acts");
     let accounts: Vec<(Account, Vec<Folder>)> = config.accounts.iter().filter(|a| a.syncs()).map(|a| (a.clone(), mailbox::folders(&a.id))).collect();
+    parts.mark("folders' lists");
     let open = shared.open_folder.lock().ok().and_then(|o| o.clone());
     let folder = open.and_then(|open| {
         let (account, folders) = accounts.iter().find(|(a, _)| a.id == open.account)?;
@@ -963,14 +969,44 @@ pub(crate) fn views(shared: &Shared) -> MailViews {
         view::mark_undelivered(&mut listed.items, &view::undelivered(&sioul_core::links::LocalLinks::load(&sioul_core::links::LocalLinks::default_path())));
         Some(json(&listed))
     });
+    parts.mark("the folder open");
     let rows: Vec<DraftRow> = Draft::all().iter().filter(|d| !drafts.contains(&d.id)).map(draft_row).collect();
+    parts.mark("drafts");
     let mode = crate::backend::mode_now(&shared.hours);
     let asked = shared.open_mailbox.lock().ok().and_then(|o| o.clone());
     let mailbox = asked.map(|ask| {
         let (files, said) = mailbox_waiting(&files, &waiting);
         mailbox_pages(&config, &ask, &files, &said, shared)
     });
+    parts.mark("the mailbox");
+    if crate::timed() {
+        eprintln!("sioul-perf: mail views: {}", parts.said());
+    }
     MailViews { accounts: json(&view::mail_accounts(&accounts, tr(), &mode)), folder: folder.unwrap_or_default(), mailbox, drafts: json(&rows) }
+}
+
+/// The time of each part of a look, in the order they ran.
+struct Parts {
+    last: std::time::Instant,
+    said: Vec<(&'static str, Duration)>,
+}
+
+impl Parts {
+    fn new() -> Self {
+        Self { last: std::time::Instant::now(), said: Vec::new() }
+    }
+
+    /// The part that just ended, by its name.
+    fn mark(&mut self, name: &'static str) {
+        let now = std::time::Instant::now();
+        self.said.push((name, now - self.last));
+        self.last = now;
+    }
+
+    /// "name N ms, …".
+    fn said(&self) -> String {
+        self.said.iter().map(|(name, took)| format!("{name} {} ms", took.as_millis())).collect::<Vec<_>>().join(", ")
+    }
 }
 
 /// A folder's messages as its list reads them, from the folder's index
@@ -3151,6 +3187,18 @@ pub(crate) fn rename_folder(qt: &QtThread, shared: &Arc<Shared>, account: &str, 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The look's parts said in the order they ran, each by its name and time.
+    #[test]
+    fn a_look_says_its_parts_in_order() {
+        let mut parts = Parts::new();
+        parts.mark("drafts");
+        parts.mark("the mailbox");
+        let said = parts.said();
+        let (first, second) = (said.find("drafts ").unwrap(), said.find("the mailbox ").unwrap());
+        assert!(first < second && said.ends_with(" ms"), "{said}");
+        assert_eq!(said.matches(" ms").count(), 2, "{said}");
+    }
 
     /// A folder renamed on its server: the address's settings that name it
     /// follow, its folders inside too (one not kept here, the folder for
