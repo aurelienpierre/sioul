@@ -901,9 +901,12 @@ Item {
             }
             // On a phone, Search has no day to move through: its one line is the title's below.
             RowLayout {
+                objectName: "agendaHeadLine"
                 visible: !(page.narrow && page.searching)
                 Layout.fillWidth: true
                 spacing: 6
+                // One height for all on the line (Theme.qml's `controlHeight`).
+                Component.onCompleted: page.theme.fitHead(children)
 
                 Button {
                     visible: !page.searching
@@ -988,7 +991,7 @@ Item {
                     onTurnedNow: (ids, on) => page.turnNow(ids, on)
                     window: page.window
                     iconOnly: page.width < 1000
-                    Layout.preferredWidth: page.width < 1000 ? 40 : -1
+                    Layout.preferredWidth: page.width < 1000 ? page.theme.controlHeight : -1
                 }
                 // Which tasks' steps the Day and the Week draw, by their area.
                 AreaFilter {
@@ -1013,7 +1016,7 @@ Item {
 
                     objectName: "agendaShow"
                     visible: !page.narrow && !page.searching
-                    Layout.preferredWidth: page.width < 1000 ? 40 : -1
+                    Layout.preferredWidth: page.width < 1000 ? page.theme.controlHeight : -1
                     text: page.sioul.text("agenda-show")
                     icon.name: "view-filter"
                     icon.color: page.theme.text
@@ -1025,7 +1028,7 @@ Item {
                 Button {
                     objectName: "agendaNewEvent"
                     visible: page.shown.can_add !== false && page.window.railShown !== true
-                    Layout.preferredWidth: page.narrow ? 40 : -1
+                    Layout.preferredWidth: page.narrow ? page.theme.controlHeight : -1
                     text: page.sioul.text("ui-new-event")
                     icon.name: "appointment-new"
                     icon.color: page.theme.text
@@ -1046,6 +1049,7 @@ Item {
                 visible: page.narrow
                 Layout.fillWidth: true
                 spacing: 6
+                Component.onCompleted: page.theme.fitHead(children)
 
                 Label {
                     Layout.fillWidth: true
@@ -1061,7 +1065,7 @@ Item {
                     id: filterButtonNarrow
 
                     visible: page.filterShown.groups.length > 0
-                    Layout.preferredWidth: 40
+                    Layout.preferredWidth: page.theme.controlHeight
                     sioul: page.sioul
                     theme: page.theme
                     shown: page.filterShown
@@ -1074,7 +1078,7 @@ Item {
                 Button {
                     objectName: "agendaNewEventNarrow"
                     visible: page.searching && page.shown.can_add !== false && page.window.railShown !== true
-                    Layout.preferredWidth: 40
+                    Layout.preferredWidth: page.theme.controlHeight
                     text: page.sioul.text("ui-new-event")
                     icon.name: "appointment-new"
                     icon.color: page.theme.text
@@ -1086,7 +1090,7 @@ Item {
                     id: showButtonNarrow
 
                     visible: !page.searching
-                    Layout.preferredWidth: 40
+                    Layout.preferredWidth: page.theme.controlHeight
                     text: page.sioul.text("agenda-show")
                     icon.name: "view-filter"
                     icon.color: page.theme.text

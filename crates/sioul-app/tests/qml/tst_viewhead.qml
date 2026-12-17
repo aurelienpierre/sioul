@@ -184,6 +184,24 @@ Item {
             verify(!find(head, "viewShowAll").visible, "nothing set: no « Tout montrer »")
         }
 
+        // One height for every object on the tools' line (a report of 17 December 2026: the
+        // search and the drop-downs beside it were misaligned): the search, a FilterDrop, the
+        // SortDrop and a button share the theme's `controlHeight` and one vertical centre.
+        function test_the_tools_share_one_height_and_one_centre() {
+            root.areas = ["work"]
+            const head = make()
+            const parts = ["viewSearch", "filter:state", "filter:areas", "sort", "viewShowAll"].map(name => find(head, name))
+            for (const part of parts)
+                verify(part !== null && part.visible, "every part shown")
+            for (const part of parts) {
+                fuzzyCompare(part.height, look.controlHeight, 1, part.objectName + "'s height")
+                const centre = part.mapToItem(head, 0, part.height / 2).y
+                const first = parts[0].mapToItem(head, 0, parts[0].height / 2).y
+                fuzzyCompare(centre, first, 1, part.objectName + "'s centre")
+            }
+            verify(look.controlHeight >= 32, "never under 32: " + look.controlHeight)
+        }
+
         function test_each_drop_down_has_its_icon_and_says_its_name_at_rest() {
             const head = make()
             compare(find(head, "filter:areas").iconName, filterIcons.of("areas"))

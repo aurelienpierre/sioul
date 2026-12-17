@@ -132,6 +132,54 @@ QtObject {
     // arrow (Fold.qml); a level nested under another, one step more.
     readonly property int indent: 24
     readonly property int radius: 6
+    // One height for every object on a head's line (a view's head, the Agenda's
+    // and the Tasks' lines): the search, the drop-downs, the buttons and the icon
+    // buttons (a report of 17 December 2026: "Unify heights for all objects").
+    // A line of the window's font and 4 points of air above and below inside a
+    // frame: 32 at the usual size, taller with a larger font.
+    readonly property FontMetrics controlMetrics: FontMetrics {}
+    readonly property int controlHeight: Math.max(32, Math.ceil(theme.controlMetrics.height) + 14)
+    // Inside such a control: 4 above and below, 10 before words (DropDown.qml's), 8
+    // around an icon alone (a square), the icon 16.
+    readonly property int controlPadding: 4
+    readonly property int controlSide: 10
+    readonly property int controlIcon: 16
+
+    // Gives a head's controls that one height and padding (ViewHead.qml calls it
+    // for what a page puts in its slots; a line of its own, as the Agenda's, for
+    // its children). A field (a TextField) loses a touch screen's room around
+    // its frame, so that its frame is the line's height; a button its padding
+    // and its icon's size; a combo box its height. A DropDown already has it
+    // (`headSized`), and anything else (a label, a holder) is left as it is.
+    function fitHead(items) {
+        if (!items)
+            return
+        for (let i = 0; i < items.length; i++) {
+            const item = items[i]
+            if (!item || item.headSized === true)
+                continue
+            if (item.placeholderText !== undefined && item.echoMode !== undefined) {
+                item.topInset = 0
+                item.bottomInset = 0
+                item.implicitHeight = Qt.binding(() => theme.controlHeight)
+            } else if (item.icon !== undefined && item.display !== undefined && item.checkable !== undefined) {
+                const button = item
+                button.implicitHeight = Qt.binding(() => theme.controlHeight)
+                button.topPadding = theme.controlPadding
+                button.bottomPadding = theme.controlPadding
+                // AbstractButton.IconOnly is 0: an icon alone, square; words, 10 before and after.
+                const bare = () => button.display === 0 || button.text === ""
+                button.leftPadding = Qt.binding(() => bare() ? (theme.controlHeight - theme.controlIcon) / 2 : theme.controlSide)
+                button.rightPadding = Qt.binding(() => bare() ? (theme.controlHeight - theme.controlIcon) / 2 : theme.controlSide)
+                button.icon.width = theme.controlIcon
+                button.icon.height = theme.controlIcon
+            } else if (item.displayText !== undefined && item.indicator !== undefined) {
+                item.implicitHeight = Qt.binding(() => theme.controlHeight)
+                item.topPadding = theme.controlPadding
+                item.bottomPadding = theme.controlPadding
+            }
+        }
+    }
     // A page's column of text and forms (PageColumn.qml): a legible width, centred.
     readonly property int readable: 720
 
