@@ -225,16 +225,6 @@ ColumnLayout {
                 // The line's one height: the filters at the search's centre.
                 Layout.preferredHeight: head.theme.controlHeight
             }
-            Item {
-                id: sortHolder
-
-                visible: sortBox.children.length > 0
-                opacity: head.folded ? 0 : 1
-                clip: true
-                Layout.leftMargin: head.folded ? 0 : 12
-                Layout.preferredWidth: head.folded ? 0 : sortBox.implicitWidth
-                Layout.preferredHeight: head.theme.controlHeight
-            }
             Button {
                 id: showAllButton
 
@@ -256,6 +246,16 @@ ColumnLayout {
             }
             Item {
                 Layout.fillWidth: true
+            }
+            // The sort at the end of the line, apart from the filters: it narrows nothing.
+            Item {
+                id: sortHolder
+
+                visible: sortBox.children.length > 0
+                opacity: head.folded ? 0 : 1
+                clip: true
+                Layout.preferredWidth: head.folded ? 0 : sortBox.implicitWidth
+                Layout.preferredHeight: head.theme.controlHeight
             }
             Button {
                 objectName: "viewNew"
@@ -381,6 +381,7 @@ ColumnLayout {
         objectName: "viewHeadSort"
         parent: head.folded && sheet.opened ? sheetSort : sortHolder
         enabled: !head.folded || sheet.opened
+        spacing: head.theme.labelGap
         onImplicitWidthChanged: head.measureLater()
         onChildrenChanged: head.fit(sortBox.children)
     }

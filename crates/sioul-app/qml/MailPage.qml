@@ -215,19 +215,29 @@ Item {
     // The addresses switched off in the head's « Adresses ».
     readonly property int addressesOff: page.box ? page.box.addresses.filter(a => a.on === false).length : 0
 
-    // The order chosen in the head: by date, by conversation, by category (the mailbox's).
+    // The order chosen in the head: by date, or by category (the mailbox's); kept on this device.
+    // By category groups single messages: conversations are let go for it.
     function chooseOrder(id) {
-        const topic = id === "topic"
-        if (page.byTopic !== topic) {
-            const kept = JSON.parse(page.sioul.viewDisplay("mail") || "{}")
-            kept.sort = topic ? "topic" : ""
-            page.sioul.setViewDisplay("mail", JSON.stringify(kept))
-            page.byTopic = topic
-        }
-        if ((id === "threads") !== page.threadsOn)
-            page.switchThreads(id === "threads")
+        page.keepByTopic(id === "topic")
+        if (page.byTopic && page.threadsOn)
+            page.switchThreads(false)
         else if (page.boxShown)
             page.askBoxAgain()
+    }
+    function keepByTopic(topic) {
+        if (page.byTopic === topic)
+            return
+        const kept = JSON.parse(page.sioul.viewDisplay("mail") || "{}")
+        kept.sort = topic ? "topic" : ""
+        page.sioul.setViewDisplay("mail", JSON.stringify(kept))
+        page.byTopic = topic
+    }
+    // « Par conversation », the head's switch beside the order: an option of the list, not an
+    // order. Turned on, the order goes back to the date (a conversation is never under a category).
+    function chooseThreads(on) {
+        if (on)
+            page.keepByTopic(false)
+        page.switchThreads(on)
     }
 
     // « État ▾ » on a selection: each row as its own menu says it (`setStanding`), the rows
@@ -409,13 +419,15 @@ Item {
     // The mailbox as chosen, asked of Rust (`open_mailbox`): `fresh` when the
     // list holds nothing, every page then new to it.
     function boxAsk(fresh) {
-        return JSON.stringify({ chip: page.boxChip, query: page.query, rows: page.boxWanted, fresh: fresh === true, topic: page.boxTopic, threads: page.listThreads.mailbox === true, by_topic: page.byTopic })
+        return JSON.stringify({ chip: page.boxChip, query: page.query, rows: page.boxWanted, fresh: fresh === true, topic: page.boxTopic, threads: page.listThreads.mailbox === true, by_topic: page.byTopic && page.listThreads.mailbox !== true })
     }
 
-    // Asked anew (another chip, search or filter): the list emptied, its first page asked for.
+    // Asked anew (another chip, order, search or filter): its first page asked for, the rows
+    // shown kept until it comes (`boxFresh`), never an empty list meanwhile (17 December 2026:
+    // a change of order emptied the list).
+    property bool boxFresh: false
     function askBoxAgain() {
-        boxModel.clear()
-        page.boxRows = []
+        page.boxFresh = true
         page.boxMore = false
         page.boxWanted = page.boxPage
         page.sioul.openMailbox(page.boxAsk(true))
@@ -450,6 +462,13 @@ Item {
             page.boxTopic = ""
         page.box = { sentence: got.sentence, hidden: got.hidden || [], addresses: got.addresses, filter: got.filter || null, chip: got.chip }
         const rows = got.rows.map(r => page.boxRowOf(r, got.prefix || ""))
+        // The first page of a fresh ask: the rows held until now go, in the same turn as
+        // the new ones come (never an empty list on the screen meanwhile).
+        if (page.boxFresh && got.start === 0) {
+            page.boxFresh = false
+            boxModel.clear()
+            page.boxRows = []
+        }
         const start = Math.min(got.start, page.boxRows.length)
         const end = start + rows.length
         const last = end >= page.boxRows.length || !got.more
@@ -1544,8 +1563,8 @@ Item {
 
             // The views' one head (ViewHead.qml): Chercher, the view (Tout, Non lus, Envoyés,
             // Indésirables, Usurpations: one at a time), Domaine, Catégorie, Adresses,
-            // « Plus de critères… » (the search by conditions), the order (by date, by
-            // conversation, by category), then ⚙. A selection takes the tools' place with its
+            // « Plus de critères… » (the search by conditions); at the end, apart, the order (by
+            // date, by category) and « Par conversation », then ⚙. A selection takes the tools' place with its
             // acts, « État ▾ » among them. Beside an open message, or on a phone, the tools
             // fold to Chercher and « Filtres ».
             ViewHead {
@@ -1585,15 +1604,35 @@ Item {
                     theme: page.theme
                     view: "mail"
                 }
-                sort: SortDrop {
-                    objectName: "mailSort"
-                    sioul: page.sioul
-                    theme: page.theme
-                    offersReverse: false
-                    options: [{ id: "date", text: page.sioul.text("view-sort-date") }, { id: "threads", text: page.sioul.text("set-mail-threads") }].concat(page.boxListed ? [{ id: "topic", text: page.sioul.text("view-sort-category") }] : [])
-                    chosen: page.threadsOn ? "threads" : page.byTopic && page.boxListed ? "topic" : "date"
-                    onPicked: id => page.chooseOrder(id)
-                }
+                sort: [
+                    SortDrop {
+                        objectName: "mailSort"
+                        sioul: page.sioul
+                        theme: page.theme
+                        offersReverse: false
+                        options: [{ id: "date", text: page.sioul.text("view-sort-date") }].concat(page.boxListed ? [{ id: "topic", text: page.sioul.text("view-sort-category") }] : [])
+                        chosen: page.byTopic && page.boxListed && !page.threadsOn ? "topic" : "date"
+                        onPicked: id => page.chooseOrder(id)
+                    },
+                    // « Par conversation »: how the list shows its messages, beside the order.
+                    Button {
+                        objectName: "mailThreads"
+                        checkable: true
+                        checked: page.threadsOn
+                        icon.name: "view-list-tree"
+                        icon.color: page.theme.text
+                        display: AbstractButton.IconOnly
+                        text: page.sioul.text("set-mail-threads")
+                        Accessible.name: text
+                        ToolTip.visible: hovered
+                        ToolTip.delay: 300
+                        ToolTip.text: page.theme.plain(page.sioul.text("set-mail-threads"))
+                        onToggled: {
+                            page.chooseThreads(checked)
+                            checked = Qt.binding(() => page.threadsOn)
+                        }
+                    }
+                ]
                 selectionActs: [
                     Button {
                         text: page.sioul.text("ui-mark-read")

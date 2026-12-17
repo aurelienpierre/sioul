@@ -41,6 +41,8 @@ T.Button {
     property bool chosen: false
     // Already at the head's one height (Theme.qml's `fitHead` leaves it).
     readonly property bool headSized: true
+    // The words' room at least this wide (a sort's widest order): the box keeps its width as its value changes.
+    property real wordsWidth: 0
 
     // Basic's ComboBox's sizes: its box 140 by 40, its words 12 points in, the ⇕ 6 from the edge.
     implicitWidth: Math.max(implicitBackgroundWidth + leftInset + rightInset,
@@ -63,7 +65,7 @@ T.Button {
     }
 
     contentItem: Item {
-        implicitWidth: (glyph.visible ? glyph.width + control.spacing : 0) + words.implicitWidth
+        implicitWidth: (glyph.visible ? glyph.width + control.spacing : 0) + Math.max(words.implicitWidth, control.wordsWidth)
         implicitHeight: Math.max(glyph.visible ? glyph.height : 0, words.implicitHeight)
 
         Icon {

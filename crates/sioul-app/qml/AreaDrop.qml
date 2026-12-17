@@ -41,10 +41,16 @@ FilterDrop {
         { id: "leisure", text: drop.sioul.text("area-filter-leisure") }
     ]
     usual: ["work", "admin", "leisure"]
-    chosen: drop.shown ? ["work", "admin", "leisure"].filter(a => drop.shown[a] === true) : ["work", "admin", "leisure"]
+    // The ticks as picked, until Rust's next word on them: a box flips at once, the list follows.
+    property var held: null
+    onShownChanged: drop.held = null
+    chosen: drop.held !== null ? drop.held : drop.shown ? ["work", "admin", "leisure"].filter(a => drop.shown[a] === true) : ["work", "admin", "leisure"]
     extras: [{ id: "hours", text: drop.sioul.text("area-filter-as-hours"), checked: drop.hours }]
     extraShown: drop.hours ? drop.sioul.text("area-filter-as-hours") : ""
-    onPicked: ids => drop.ticked(ids.join("+"))
+    onPicked: ids => {
+        drop.held = ids
+        drop.ticked(ids.join("+"))
+    }
     onExtraToggled: (id, on) => {
         if (drop.view !== "") {
             const kept = JSON.parse(drop.sioul.viewDisplay(drop.view) || "{}")
