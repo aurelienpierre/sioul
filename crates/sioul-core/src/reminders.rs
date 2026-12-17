@@ -2754,7 +2754,7 @@ mod tests {
     /// both asking at once tell it once (the format review's M2).
     #[test]
     fn a_reminder_let_come_again_is_told_once_by_one_teller() {
-        let dir = std::env::temp_dir().join(format!("sioul-reminders-once-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("sioul-reminders-one-teller-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let now = at("2026-12-17T10:00").timestamp().as_second();
         let log = test_log(&dir);
