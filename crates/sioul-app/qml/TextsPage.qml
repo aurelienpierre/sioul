@@ -382,6 +382,15 @@ Item {
         page.reload()
     }
 
+    // The archived conversations, or the others again (25 October 2026).
+    function showArchived(on) {
+        if (page.archivedView === on)
+            return
+        page.archivedView = on
+        page.close()
+        page.reload()
+    }
+
     // An AI agent's draft (the conversation's `drafts`, by its place): its words in the
     // box, the draft taken away; sending stays the Send button's.
     function useDraft(index) {
@@ -528,11 +537,32 @@ Item {
             Layout.preferredWidth: page.openId === "" ? columns.width : Math.round((columns.width - columns.spacing) * 0.38)
             spacing: 8
 
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 8
+            // The one head (ViewHead.qml): Chercher and État (the conversations going on, or the
+            // archived ones), ⋮ and ⚙ at the right. No title (the rail names the page); the
+            // phone they come from is the first line of ⋮.
+            ViewHead {
+                id: head
 
-                ActionButton {
+                objectName: "textsHead"
+                Layout.fillWidth: true
+                sioul: page.sioul
+                theme: page.theme
+                tools: page.listed.can
+                searchText: page.query
+                filtersSet: page.archivedView ? 1 : 0
+                onSearched: words => {
+                    page.query = words
+                    searching.restart()
+                }
+                onNewAsked: page.window.showNewMenu(head.toolsLine)
+                onShowAll: page.showArchived(false)
+                moreActions: [
+                    Action {
+                        text: page.listed.can && page.listed.phone ? page.listed.phone.said : ""
+                        enabled: false
+                    }
+                ]
+                navigation: ActionButton {
                     visible: page.openId !== ""
                     theme: page.theme
                     compact: true
@@ -540,39 +570,8 @@ Item {
                     label: page.sioul.text("texts-page-back")
                     onClicked: page.close()
                 }
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    spacing: 0
-
-                    // In a narrow window, the window's own title says it.
-                    Label {
-                        visible: !page.window.compact
-                        Layout.fillWidth: true
-                        text: page.sioul.text("texts-page-title")
-                        font.pixelSize: 19
-                        elide: Text.ElideRight
-                        color: page.theme.text
-                    }
-                    Label {
-                        visible: page.listed.can && !!page.listed.phone && page.listed.phone.said !== ""
-                        Layout.fillWidth: true
-                        text: page.listed.can && page.listed.phone ? page.listed.phone.said : ""
-                        textFormat: Text.PlainText
-                        font.pixelSize: 12
-                        elide: Text.ElideRight
-                        color: page.theme.muted
-                    }
-                }
-                SearchField {
-                    visible: page.listed.can && !page.window.compact
-                    // Narrower when the thread takes the room, as Mail's.
-                    Layout.fillWidth: true
-                    Layout.preferredWidth: 200
-                    Layout.maximumWidth: 200
-                    Layout.minimumWidth: 90
-                }
                 // The page's ⚙: the multimedia messages sent from here (`settings::for_view("texts")`).
-                SettingsButton {
+                settings: SettingsButton {
                     id: textsSettings
 
                     objectName: "textsSettings"
@@ -581,26 +580,23 @@ Item {
                     theme: page.theme
                     view: "texts"
                 }
-            }
 
-            // In a narrow window, the search on a line of its own: the title keeps the first.
-            SearchField {
-                visible: page.listed.can && page.window.compact
-                Layout.fillWidth: true
-            }
-            // The archived conversations, or all the others again (25 October 2026).
-            Button {
-                objectName: "textsArchivedView"
-                visible: page.listed.can
-                flat: true
-                text: page.archivedView ? page.sioul.text("texts-all-view") : page.sioul.text("texts-archived-view")
-                onClicked: {
-                    page.archivedView = !page.archivedView
-                    page.close()
-                    page.reload()
+                // The conversations going on, or the archived ones (one or the other: the phone's
+                // store lists one at a time).
+                FilterDrop {
+                    objectName: "textsArchivedView"
+                    sioul: page.sioul
+                    theme: page.theme
+                    kind: "state"
+                    name: page.sioul.text("view-filter-state")
+                    alwaysValue: true
+                    multi: false
+                    options: [{ id: "going", text: page.sioul.text("texts-all-view") }, { id: "archived", text: page.sioul.text("texts-archived-view") }]
+                    chosen: [page.archivedView ? "archived" : "going"]
+                    usual: ["going"]
+                    onPicked: ids => page.showArchived(ids[0] === "archived")
                 }
             }
-
             // Not read on this computer yet: why, and where to turn it on.
             Label {
                 visible: !page.listed.can && page.listedText !== ""
@@ -1466,18 +1462,6 @@ Item {
     }
 
     // The search through the texts' words: in the title's row, or under it in a narrow window.
-    component SearchField: TextField {
-        id: searchField
-
-        placeholderText: page.sioul.text("ui-search")
-        text: page.query
-        Accessible.name: page.sioul.text("ui-search")
-        onTextEdited: {
-            page.query = searchField.text
-            searching.restart()
-        }
-    }
-
     Later {
         id: deleteChoice
 

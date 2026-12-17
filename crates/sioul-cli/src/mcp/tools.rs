@@ -62,9 +62,9 @@ pub struct Tool {
     pub run: fn(&Session, &Args) -> Result<Answer, String>,
 }
 
-/// Every tool: the general ones, the brands', the bookmarks', then the spam filter's.
+/// Every tool: the general ones, the brands', the bookmarks', the folder trees', the spam filter's, then what the phones share.
 pub fn all() -> impl Iterator<Item = &'static Tool> {
-    TOOLS.iter().chain(super::brands::TOOLS.iter()).chain(super::bookmarks::TOOLS.iter()).chain(super::spam::TOOLS.iter()).chain(super::shared::TOOLS.iter())
+    TOOLS.iter().chain(super::brands::TOOLS.iter()).chain(super::bookmarks::TOOLS.iter()).chain(super::folders::TOOLS.iter()).chain(super::spam::TOOLS.iter()).chain(super::shared::TOOLS.iter())
 }
 
 /// The tool with this name.
@@ -1274,6 +1274,26 @@ pub const TOOLS: &[Tool] = &[
             )
         },
         run: super::settings::devices,
+    },
+    Tool {
+        name: "view_display",
+        title: "What a view's head shows",
+        description: "Lists, for each full view of Sioul's window on this computer (mail, tasks, agenda, projects, time, movements, invoices, supplies, letters, bookmarks, notes, papers, texts, contacts), what its head shows: the states ticked, the domains (all, or some; `hours` yes when they follow the person's hours), the categories, the project, the sources switched off, the view's own filter, the sort and whether it is reversed; or changes one field of one view, as the drop-downs of that view's head do. Kept on this computer only, never shared; nothing expires. A change is said in Sioul's window with Undo. Only when the person asked for it; say the change first.",
+        writes: true,
+        idempotent: true,
+        open_world: false,
+        schema: || {
+            object(
+                json!({
+                    "action": { "type": "string", "enum": ["list", "set"], "description": "List every view's display, or set one field of one." },
+                    "view": { "type": "string", "enum": sioul_core::viewdisplay::VIEWS, "description": "For set: the view." },
+                    "field": { "type": "string", "enum": sioul_core::viewdisplay::FIELDS, "description": "For set: states, areas, categories and sources_off are lists between commas (areas: work, admin, leisure, or all); hours and reverse are yes or no; project, own and sort one word." },
+                    "value": { "type": "string", "description": "For set: the field's value as text; empty: back to the view's usual state for that field." }
+                }),
+                &["action"],
+            )
+        },
+        run: super::settings::view_display,
     },
     Tool {
         name: "edit_rule",

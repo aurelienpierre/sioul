@@ -2,9 +2,9 @@
 // Copyright © 2026 Aurélien Pierre
 
 // Projects, the umbrella over everything else. On the left, each
-// with its open tasks and the time left to bill, by Mail's filter by area
-// (AreaFilter.qml): work's, admin's or leisure's as the hours say on this
-// device, any of them one tick away (docs/areas.md); on the right, the one open:
+// with its open tasks and the time left to bill, under the views' one head
+// (ViewHead.qml: Chercher, État, Domaine, the order): every area at any hour
+// until you tick others (AreaDrop.qml, docs/areas.md); on the right, the one open:
 // what is coming, then what happened, on one line of time; its tasks one
 // click away as a board, a list or a calendar; its time and its invoices;
 // its client's profile (ClientProfileDialog.qml). "Make the invoice" opens
@@ -34,13 +34,68 @@ Item {
 
     // Every project, in the list's order, each with whether the filter shows it (`shown`).
     property var rows: []
-    // Which projects the list shows: "current" (open and waiting), "closed", "archived".
-    property string view: "current"
-    // Words typed in the search: every project they name, whatever its state and area.
+    // Which projects the list shows, ticked together in État: "current" (open and waiting),
+    // "closed", "archived"; kept on this device (`viewdisplay`, "projects").
+    property var views: ["current"]
+    // The first of them, for what is said when none shows.
+    readonly property string view: page.views.length > 0 ? page.views[0] : "current"
+    // The order: "own" (your order, `projects.rs`), "name", "area", "created", "changed"; reversed or not.
+    property string sortBy: "own"
+    property bool reversed: false
+    // « Selon vos heures » ticked in Domaine.
+    property bool hours: false
+    // Words typed in the search: the projects they name among those the filters show.
     property string query: ""
-    readonly property var listed: page.query.trim() !== "" ? page.rows.filter(r => page.named(r)) : page.rows.filter(r => page.viewOf(r) === page.view && (page.view !== "current" || r.shown === true))
+    readonly property var listed: page.sorted(page.rows.filter(r => page.views.indexOf(page.viewOf(r)) >= 0 && (page.viewOf(r) !== "current" || r.shown === true) && (page.query.trim() === "" || page.named(r))))
     // The project open: archived, it shows as it was, read-only.
     readonly property bool archived: page.shown !== null && page.shown.state === "archived"
+
+    // The rows in the order chosen in the head's sort.
+    function sorted(rows) {
+        const out = rows.slice()
+        if (page.sortBy === "name")
+            out.sort((a, b) => a.title.localeCompare(b.title))
+        else if (page.sortBy === "area")
+            out.sort((a, b) => (a.area || "~").localeCompare(b.area || "~") || a.title.localeCompare(b.title))
+        else if (page.sortBy === "created" || page.sortBy === "changed") {
+            // The newest first; a project whose record says no date last, whichever the direction.
+            const dated = out.filter(r => (r[page.sortBy] || "") !== "")
+            const undated = out.filter(r => (r[page.sortBy] || "") === "")
+            dated.sort((a, b) => b[page.sortBy].localeCompare(a[page.sortBy]))
+            if (page.reversed)
+                dated.reverse()
+            return dated.concat(undated)
+        }
+        if (page.reversed)
+            out.reverse()
+        return out
+    }
+
+    // What the head shows, as this device kept it (`viewdisplay`): read again when told.
+    function readDisplay() {
+        const kept = JSON.parse(page.sioul.viewDisplay("projects") || "{}")
+        page.views = kept.states && kept.states.length > 0 ? kept.states : ["current"]
+        page.sortBy = kept.sort || "own"
+        page.reversed = kept.reverse === true
+        page.hours = kept.hours === true
+    }
+
+    // What the head shows, kept on this device (one shape for every view).
+    function keepDisplay() {
+        page.sioul.setViewDisplay("projects", JSON.stringify({ states: page.views.length === 1 && page.views[0] === "current" ? null : page.views, sort: page.sortBy === "own" ? "" : page.sortBy, reverse: page.reversed, hours: page.hours }))
+    }
+
+    Connections {
+        target: page.sioul
+
+        function onViewDisplaysChanged() {
+            const before = page.hours
+            page.readDisplay()
+            if (before !== page.hours)
+                page.reload()
+        }
+    }
+
 
     // The view a row belongs to: "current" for open and waiting (and a row that says nothing), else its state.
     function viewOf(row) {
@@ -226,6 +281,8 @@ Item {
             page.reload()
     }
     Component.onCompleted: {
+        // What the head shows, as this device kept it (read off the window's thread, then told).
+        page.sioul.reloadViewDisplays()
         page.showView(page.sioul.projectsView)
         page.reload()
     }
@@ -289,20 +346,76 @@ Item {
             Layout.preferredWidth: 300
             spacing: 8
 
-            RowLayout {
-                Layout.fillWidth: true
+            // The one head (ViewHead.qml): Chercher, État, Domaine, the order. No title (the
+            // rail names the page) and no "new" button (« Nouveau » makes a project).
+            ViewHead {
+                id: head
 
-                Label {
-                    Layout.fillWidth: true
-                    text: page.sioul.text("ui-projects")
-                    font.pixelSize: 22
-                    color: page.theme.text
+                objectName: "projectsHead"
+                Layout.fillWidth: true
+                sioul: page.sioul
+                theme: page.theme
+                searchText: page.query
+                filtersSet: (stateDrop.isSet ? 1 : 0) + (areaDrop.isSet ? 1 : 0)
+                onSearched: words => page.query = words
+                onNewAsked: page.window.showNewMenu(head.toolsLine)
+                onShowAll: {
+                    page.views = ["current"]
+                    page.hours = false
+                    page.keepDisplay()
+                    page.sioul.tickProjectAreas("work+admin+leisure")
+                    page.reload()
                 }
-                Button {
-                    text: page.sioul.text("project-new")
-                    icon.name: "list-add"
-                    icon.color: page.theme.text
-                    onClicked: projectDialog.now().edit("", null)
+
+                sort: SortDrop {
+                    sioul: page.sioul
+                    theme: page.theme
+                    options: [{ id: "own", text: page.sioul.text("view-sort-own") }, { id: "name", text: page.sioul.text("view-sort-name") }, { id: "area", text: page.sioul.text("view-sort-area") }, { id: "created", text: page.sioul.text("view-sort-created") }, { id: "changed", text: page.sioul.text("view-sort-changed") }]
+                    chosen: page.sortBy
+                    reverse: page.reversed
+                    onPicked: id => {
+                        page.sortBy = id
+                        page.keepDisplay()
+                    }
+                    onReversed: on => {
+                        page.reversed = on
+                        page.keepDisplay()
+                    }
+                }
+
+                FilterDrop {
+                    id: stateDrop
+
+                    sioul: page.sioul
+                    theme: page.theme
+                    kind: "state"
+                    name: page.sioul.text("view-filter-state")
+                    alwaysValue: true
+                    options: ["current", "closed", "archived"].map(v => ({ id: v, text: page.sioul.text("projects-show-" + v) }))
+                    chosen: page.views
+                    usual: ["current"]
+                    onPicked: ids => {
+                        page.views = ids
+                        page.keepDisplay()
+                    }
+                }
+                // What shows: every area until you tick others, at any hour (docs/areas.md).
+                AreaDrop {
+                    id: areaDrop
+
+                    objectName: "projectAreas"
+                    sioul: page.sioul
+                    theme: page.theme
+                    shown: page.filter
+                    hours: page.hours
+                    onTicked: areas => {
+                        page.sioul.tickProjectAreas(areas)
+                        page.reload()
+                    }
+                    onHoursTicked: on => {
+                        page.hours = on
+                        page.keepDisplay()
+                    }
                 }
             }
             Label {
@@ -311,61 +424,6 @@ Item {
                 text: page.sioul.text("project-none")
                 wrapMode: Text.Wrap
                 color: page.theme.muted
-            }
-            // What shows: work's, admin's, leisure's projects, as the hours say until you tick
-            // others; nothing else explains it (docs/areas.md, "A page's filter by area").
-            AreaFilter {
-                objectName: "projectAreas"
-                visible: page.rows.length > 0 && page.filter !== null
-                sioul: page.sioul
-                theme: page.theme
-                shown: page.filter
-                help: page.sioul.text("projects-filter-help")
-                onTicked: picked => {
-                    page.sioul.tickProjectAreas(picked)
-                    page.reload()
-                }
-                onAsHours: {
-                    page.sioul.projectAreasAsHours()
-                    page.reload()
-                }
-            }
-            // Which projects show: the current ones, the closed, the archived.
-            Flow {
-                objectName: "projectsViews"
-                visible: page.rows.length > 0 && page.query.trim() === ""
-                Layout.fillWidth: true
-                spacing: 4
-
-                Repeater {
-                    model: ["current", "closed", "archived"]
-
-                    delegate: Button {
-                        required property string modelData
-
-                        objectName: "projectsView_" + modelData
-                        flat: true
-                        checkable: true
-                        checked: page.view === modelData
-                        text: page.sioul.text("projects-show-" + modelData)
-                        ToolTip.visible: hovered
-                        ToolTip.text: page.sioul.text("projects-show-help")
-                        ToolTip.delay: 600
-                        onClicked: {
-                            page.view = modelData
-                            checked = Qt.binding(() => page.view === modelData)
-                        }
-                    }
-                }
-            }
-            // Every project its words name, closed and archived ones too, whatever is ticked.
-            TextField {
-                objectName: "projectsSearch"
-                visible: page.rows.length > 0
-                Layout.fillWidth: true
-                placeholderText: page.sioul.text("projects-search")
-                text: page.query
-                onTextEdited: page.query = text
             }
             // Projects there are, none for what is ticked, in this view or for these words: said.
             Label {
@@ -376,6 +434,17 @@ Item {
                 textFormat: Text.PlainText
                 wrapMode: Text.Wrap
                 color: page.theme.muted
+            }
+            // Words that find nothing in the states shown: one flat line to look in every state.
+            Button {
+                objectName: "projectsSearchAll"
+                visible: page.rows.length > 0 && page.listed.length === 0 && page.query.trim() !== "" && page.views.length < 3
+                flat: true
+                text: page.sioul.text("projects-search-all")
+                onClicked: {
+                    page.views = ["current", "closed", "archived"]
+                    page.keepDisplay()
+                }
             }
             // A project added, changed or closed: the list keeps its place (ListPlace.qml).
             ListPlace {

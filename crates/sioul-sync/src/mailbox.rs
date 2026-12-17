@@ -143,6 +143,136 @@ pub fn delete_folder(account: &Account, password: &str, name: &str) -> Result<()
     crate::fetch::forget_folder_state(account, name)
 }
 
+/// Where a folder goes on its server: a new name in the same place, or the
+/// same name in another folder (`folders::folder`'s `name`, the server's).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Place<'a> {
+    /// Renamed: its new name as you read it (no separator of levels).
+    Named(&'a str),
+    /// Moved into the folder of this server name; "" for the first level.
+    Into(&'a str),
+}
+
+/// The server's name a folder takes (`Place`), its levels split by the
+/// server's `delimiter`: renamed, its parent kept and the new name in
+/// modified UTF-7; moved, its own name kept under the new parent. At the
+/// first level of a server that keeps every folder under "INBOX." (Courier,
+/// some cPanel hosts), a folder stays under it. None for a name holding the
+/// separator, or an empty one.
+pub fn placed_name(name: &str, delimiter: Option<&str>, place: Place) -> Option<String> {
+    let delimiter = delimiter.filter(|d| !d.is_empty());
+    let (parent, leaf) = match delimiter {
+        Some(d) => name.rsplit_once(d).map_or(("", name), |(p, l)| (p, l)),
+        None => ("", name),
+    };
+    let join = |parent: &str, leaf: &str| match delimiter {
+        Some(d) if !parent.is_empty() => format!("{parent}{d}{leaf}"),
+        _ => leaf.to_string(),
+    };
+    match place {
+        Place::Named(new) => {
+            let new = new.trim();
+            if new.is_empty() || delimiter.is_some_and(|d| new.contains(d)) {
+                return None;
+            }
+            Some(join(parent, &folders::encode_utf7(new)))
+        }
+        Place::Into(into) => {
+            let into = if into.is_empty() {
+                // Under "INBOX." stays under it: such a server makes no folder beside the inbox.
+                match delimiter {
+                    Some(d) if parent.eq_ignore_ascii_case("INBOX") || parent.to_ascii_uppercase().starts_with(&format!("INBOX{d}")) => parent.split(d).next().unwrap_or(""),
+                    _ => "",
+                }
+            } else {
+                into
+            };
+            Some(join(into, leaf))
+        }
+    }
+}
+
+/// Renames or moves a folder on the server (RFC 9051 §6.3.6: its folders
+/// inside go with it), then lists them again; only one of yours, never one
+/// with a purpose, never into itself nor onto a folder that exists. The copy
+/// kept here follows: each folder's directory is renamed and where its sync
+/// stopped goes with it (`follow_renamed`), so nothing is fetched again. A
+/// server that cannot be reached or refuses changes nothing here, and
+/// nothing is kept to try later. Returns the folder's new server name.
+pub fn rename_folder(account: &Account, password: &str, name: &str, place: Place) -> Result<String, SyncError> {
+    let before = folders(&account.id);
+    let folder = before.iter().find(|f| f.name == name).cloned().ok_or_else(|| SyncError::Said(said::NO_FOLDER, name.to_string()))?;
+    if folder.role != Role::Other {
+        return Err(SyncError::Said(said::PURPOSE, folder.display.clone()));
+    }
+    let server = Server::of(account)?;
+    let (new_name, listed) = crate::fetch::block_on(async {
+        let mut session = imap::open(&server, password).await?;
+        let delimiter = {
+            // Every folder listed, as a sync lists them: a pattern of one name would need quoting rules servers differ on.
+            let mut names = imap::within(COMMAND, session.list(Some(""), Some("*"))).await?.map_err(imap::server)?;
+            let mut found = None;
+            while let Some(listed) = names.next().await {
+                if let Ok(listed) = listed
+                    && listed.name() == name
+                {
+                    found = listed.delimiter().map(str::to_string);
+                }
+            }
+            found
+        };
+        let Some(new_name) = placed_name(name, delimiter.as_deref(), place) else {
+            let _ = session.logout().await;
+            return Err(SyncError::Said(said::FOLDER_NAME, String::new()));
+        };
+        let inside = delimiter.as_deref().is_some_and(|d| new_name.starts_with(&format!("{name}{d}")));
+        if new_name == name || inside || before.iter().any(|f| f.name == new_name) {
+            let _ = session.logout().await;
+            return Err(SyncError::Said(said::FOLDER_NAME, new_name));
+        }
+        let renamed = imap::within(COMMAND, session.rename(name, &new_name)).await?.map_err(imap::server);
+        let listed = list(&mut session).await;
+        let _ = session.logout().await;
+        renamed?;
+        Ok((new_name, save_marked(account, listed?)?))
+    })?;
+    follow_renamed(account, &before, &listed, name, &new_name);
+    Ok(new_name)
+}
+
+/// A folder's server name once `from` became `to` on its server: `to` for
+/// `from` itself, `to` and the rest for a folder inside it ("Work/Taxes"
+/// once "Work" is "Job": "Job/Taxes"); None for any other, a sibling whose
+/// name only starts alike ("Work2") included. The window follows the names
+/// it keeps with it (folders not kept here, the folder for forged mail).
+pub fn follow_name(name: &str, from: &str, to: &str) -> Option<String> {
+    if name == from {
+        return Some(to.to_string());
+    }
+    let rest = name.strip_prefix(from)?;
+    rest.starts_with(|c: char| !c.is_alphanumeric() && c != ' ' && c != '_' && c != '-').then(|| format!("{to}{rest}"))
+}
+
+/// The copy kept here of a folder renamed on its server, and of its folders
+/// inside: each directory renamed to the new folder's (`own_dir`) where the
+/// new one is not there yet, where its sync stopped moved to its new name,
+/// and what was on its way there forgotten (it is fetched at its new place).
+pub(crate) fn follow_renamed(account: &Account, before: &[Folder], after: &[Folder], from: &str, to: &str) {
+    for old in before {
+        let Some(new_name) = follow_name(&old.name, from, to) else { continue };
+        let Some(new) = after.iter().find(|f| f.name == new_name) else { continue };
+        if let (Some(here), Some(there)) = (own_dir(account, old), own_dir(account, new))
+            && here != there
+            && here.present()
+            && !there.present()
+        {
+            let _ = crate::files::rename(&here, &there);
+        }
+        let _ = crate::fetch::rename_folder_state(account, &old.name, &new.name);
+        let _ = mailmoved::forget_account(&account.id, Some(&old.name));
+    }
+}
+
 /// A folder no longer kept here: its copy goes (the server keeps it all), and
 /// where its sync stopped is forgotten, so keeping it again brings it back whole.
 pub fn forget_folder(account: &Account, name: &str) -> Result<(), SyncError> {
@@ -1723,6 +1853,58 @@ mod tests {
     }
 
     /// A message of the stand-in's inbox at `uid`, its Message-ID `id`.
+    /// The server's name a folder takes: renamed in its place (its parent
+    /// kept, the new name in modified UTF-7), moved under another folder or
+    /// to the first level; under "INBOX." it stays under it; a name holding
+    /// the separator, or empty, is refused; a server with no levels.
+    #[test]
+    fn a_folder_s_new_server_name() {
+        assert_eq!(placed_name("Work/Taxes", Some("/"), Place::Named("Impôts")).as_deref(), Some("Work/Imp&APQ-ts"));
+        assert_eq!(placed_name("Work", Some("/"), Place::Named("Job")).as_deref(), Some("Job"));
+        assert_eq!(placed_name("Work/Taxes", Some("/"), Place::Into("")).as_deref(), Some("Taxes"));
+        assert_eq!(placed_name("Taxes", Some("/"), Place::Into("Work")).as_deref(), Some("Work/Taxes"));
+        assert_eq!(placed_name("INBOX.Work.Taxes", Some("."), Place::Into("")).as_deref(), Some("INBOX.Taxes"));
+        assert_eq!(placed_name("INBOX.Taxes", Some("."), Place::Into("INBOX.Work")).as_deref(), Some("INBOX.Work.Taxes"));
+        assert_eq!(placed_name("INBOX.Taxes", Some("."), Place::Named("Bills")).as_deref(), Some("INBOX.Bills"));
+        assert_eq!(placed_name("Work", Some("/"), Place::Named("a/b")), None);
+        assert_eq!(placed_name("Work", Some("/"), Place::Named("  ")), None);
+        assert_eq!(placed_name("Work", None, Place::Named("Job")).as_deref(), Some("Job"));
+        // The names kept here follow: the folder, its folders inside, never a sibling.
+        assert_eq!(follow_name("Work", "Work", "Job").as_deref(), Some("Job"));
+        assert_eq!(follow_name("Work/Taxes", "Work", "Job").as_deref(), Some("Job/Taxes"));
+        assert_eq!(follow_name("INBOX.Work.Taxes", "INBOX.Work", "INBOX.Job").as_deref(), Some("INBOX.Job.Taxes"));
+        assert_eq!((follow_name("Work2", "Work", "Job"), follow_name("Work-old", "Work", "Job"), follow_name("Other", "Work", "Job")), (None, None, None));
+    }
+
+    /// A folder renamed on its server, its folder inside with it: each copy
+    /// kept here takes its new directory, its messages in it, and where its
+    /// sync stopped follows its new name, so nothing is fetched again; a
+    /// sibling whose name starts alike stays as it was.
+    #[test]
+    fn a_renamed_folder_s_copy_follows_it() {
+        let account = stand_in("renamed");
+        let root = account.maildir_path();
+        let before = vec![folders::folder("INBOX", Some("/"), Some(Role::Inbox)), folders::folder("Work", Some("/"), None), folders::folder("Work/Taxes", Some("/"), None), folders::folder("Work-old", Some("/"), None)];
+        let after = vec![folders::folder("INBOX", Some("/"), Some(Role::Inbox)), folders::folder("Job", Some("/"), None), folders::folder("Job/Taxes", Some("/"), None), folders::folder("Work-old", Some("/"), None)];
+        for f in &before {
+            for sub in ["tmp", "new", "cur"] {
+                std::fs::create_dir_all(root.join(&f.local).join(sub)).unwrap();
+            }
+        }
+        std::fs::write(root.join(&before[2].local).join("cur").join("1.x"), "Subject: taxes\r\n\r\n").unwrap();
+        crate::fetch::set_folder_state(&account, "Work", 5, 10);
+        crate::fetch::set_folder_state(&account, "Work/Taxes", 6, 20);
+        crate::fetch::set_folder_state(&account, "Work-old", 7, 30);
+        follow_renamed(&account, &before, &after, "Work", "Job");
+        assert!(root.join(&after[2].local).join("cur").join("1.x").exists(), "the message is in the new folder's copy");
+        assert!(!root.join(&before[1].local).exists() && !root.join(&before[2].local).exists());
+        assert!(root.join(&before[3].local).exists(), "the sibling stays");
+        assert_eq!(crate::fetch::folder_state_of(&account, "Job"), Some((5, 10)));
+        assert_eq!(crate::fetch::folder_state_of(&account, "Job/Taxes"), Some((6, 20)));
+        assert_eq!(crate::fetch::folder_state_of(&account, "Work"), None);
+        assert_eq!(crate::fetch::folder_state_of(&account, "Work-old"), Some((7, 30)));
+    }
+
     fn inbox_file(account: &Account, uid: u32, id: &str) -> PathBuf {
         let raw = format!("Message-ID: <{id}>\r\nFrom: <ana@example.org>\r\nSubject: Lunch\r\n\r\nNoon?\r\n");
         maildir::store(&account.maildir_path(), &maildir::Fetched { origin: ImapOrigin { validity: 7, uid }, flags: "S".into(), received: Some(1_777_000_000), raw: raw.as_bytes() }).unwrap()

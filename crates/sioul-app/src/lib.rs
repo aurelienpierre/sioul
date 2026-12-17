@@ -278,6 +278,7 @@ mod wake;
 mod work;
 mod taskwrites;
 // viewstate: how pages are left, written off the window's thread (docs/store.md, "Threads").
+mod viewdisplays;
 mod viewstate;
 
 use cxx_qt_lib::{QGuiApplication, QQmlApplicationEngine, QString, QUrl};

@@ -63,6 +63,17 @@ Item {
             return JSON.stringify({ said: "project-closed-said: " + id })
         }
 
+        // What the views' heads show, kept on this device (`viewdisplay`): here in memory.
+        property var displays: ({})
+        signal viewDisplaysChanged
+        function viewDisplay(view) { return JSON.stringify(mock.displays[view] || {}) }
+        function setViewDisplay(view, text) {
+            const next = Object.assign({}, mock.displays)
+            next[view] = JSON.parse(text)
+            mock.displays = next
+        }
+        function reloadViewDisplays() { mock.viewDisplaysChanged() }
+        function textCounted(key, n) { return key + ":" + n }
         function text(key) { return key }
         function textWith(key, name, value) { return key + ": " + value }
         function textArgs(key, args) { return key }
@@ -166,6 +177,7 @@ Item {
         when: windowShown
 
         function init() {
+            mock.displays = {}
             mock.ticked = "leisure"
             mock.own = false
             mock.ticks = []
@@ -219,12 +231,52 @@ Item {
         }
 
         function named(item, name) {
-            return all(item, i => i.objectName === name)[0] || all(item.Overlay.overlay, i => i.objectName === name)[0] || null
+            const found = all(item, i => i.objectName === name)[0] || all(item.Overlay.overlay, i => i.objectName === name)[0] || null
+            if (found !== null)
+                return found
+            // On a phone the head's filters are in its sheet (ViewHead.qml): opened, then looked for.
+            const head = all(item, i => i.objectName === "projectsHead")[0]
+            if (!head || !head.folded)
+                return null
+            head.openSheet()
+            return all(item.Overlay.overlay, i => i.objectName === name)[0] || null
         }
 
         // The titles the list shows, in its order.
         function listed(page) {
             return page.listed.map(r => r.title)
+        }
+
+        // The one head (ViewHead.qml): no title, no "new" button (« Nouveau » makes a
+        // project), the search, État, Domaine and the order; the order kept on this device.
+        function test_the_head_is_the_views_one_head() {
+            const page = createTemporaryObject(pageComponent, root)
+            waitForRendering(page)
+            verify(named(page, "projectsHead") !== null)
+            compare(all(page, i => i.visible && (i.text === "project-new" || i.text === "ui-projects")).length, 0, "no title, no new button")
+            verify(named(page, "viewSearch").visible)
+            const state = named(page, "filter:state")
+            compare(state.iconName, "task-complete")
+            compare(named(page, "filter:areas").iconName, "sioul-areas")
+            const sort = named(page, "sort").parent
+            sort.picked("name")
+            compare(listed(page), ["Community garden"])
+            compare(mock.displays.projects.sort, "name", "the order kept")
+            mock.ticked = "work+admin+leisure"
+            page.reload()
+            compare(listed(page), ["Community garden", "Studio Lumen site", "Tax return"], "by name")
+            sort.reversed(true)
+            compare(listed(page), ["Tax return", "Studio Lumen site", "Community garden"], "reversed")
+            // By creation and by modification: the newest first, a record without the date last.
+            compare(sort.options.map(o => o.id), ["own", "name", "area", "created", "changed"])
+            const rows = [{ title: "A", created: "2025-01-01T00:00:00Z", changed: "" }, { title: "B", created: "", changed: "2026-12-01T09:00:00Z" }, { title: "C", created: "2026-03-01", changed: "2026-11-01T09:00:00Z" }]
+            sort.reversed(false)
+            sort.picked("created")
+            compare(page.sorted(rows).map(r => r.title), ["C", "A", "B"])
+            sort.picked("changed")
+            compare(page.sorted(rows).map(r => r.title), ["B", "C", "A"])
+            sort.reversed(true)
+            compare(page.sorted(rows).map(r => r.title), ["C", "B", "A"], "reversed, the undated still last")
         }
 
         function test_the_list_shows_what_the_filter_ticks() {
@@ -242,17 +294,14 @@ Item {
             waitForRendering(page)
             const filter = named(page, "projectAreas")
             // Work ticked too, to manage a client's project in the evening.
-            filter.tick("work", true)
+            filter.toggle("work", true)
             compare(mock.ticks, ["work+leisure"], "the three as they then stand, to Rust")
             compare(listed(page), ["Studio Lumen site", "Community garden"], "read again at once")
             verify(filter.shown.own, "your ticks hold")
-            filter.unfold()
-            const back = named(page, "areaFilterAsHours")
-            verify(back !== null && back.visible, "As the hours say, while your ticks hold")
-            back.clicked()
-            compare(mock.asHours, 1)
-            compare(listed(page), ["Community garden"], "the hours' again")
-            filter.fold()
+            // « Tout montrer »: every area again, the list's usual state (a full list never follows the hours).
+            named(page, "projectsHead").showAll()
+            compare(mock.ticks[mock.ticks.length - 1], "work+admin+leisure")
+            compare(listed(page), ["Studio Lumen site", "Community garden", "Tax return"], "every area's current projects")
         }
 
         // Review of 0.2.6: Rust's answer for a project already shown once is the same
@@ -308,7 +357,7 @@ Item {
             compare(all(page, i => i.objectName === "" && i.text === "ui-show-anyway").length, 0, "no Show anyway")
             verify(all(page, i => i.text === "project-resting").length === 0, "no resting line")
             verify(named(page, "projectAreas").visible, "the filter, everything one tick away")
-            named(page, "projectAreas").tick("admin", true)
+            named(page, "projectAreas").toggle("admin", true)
             compare(listed(page), ["Community garden", "Tax return"])
             verify(!named(page, "projectsNoneTicked").visible)
         }
@@ -328,7 +377,7 @@ Item {
             verify(words.indexOf("area-filter-admin") < 0, "no line for an area with nothing done")
             compare(all(page, i => i.text === "ui-show-anyway").length, 0, "no cover, no Show anyway")
             const reads = mock.asked.length
-            filter.tick("work", true)
+            filter.toggle("work", true)
             compare(mock.ticks, ["work+leisure"], "the projects' ticks")
             compare(mock.asked.length, reads + 1, "read again")
             compare(filter.shown.label, "work · leisure")
@@ -341,6 +390,30 @@ Item {
             page.project = ""
             page.showAll()
             compare(mock.ticks[mock.ticks.length - 1], "work+admin+leisure")
+        }
+
+        // Temps has the views' one head, on one line on a wide computer: the tabs, the
+        // period's arrows and name, Projet, Domaine, then « Exporter… » in words; no « new »
+        // button nor icon alone; a project chosen is « Tout montrer »'s to undo.
+        function test_the_time_head_is_one_line() {
+            const wide = root.width
+            root.width = 1500
+            testTheme.compact = false
+            const page = createTemporaryObject(timeComponent, root)
+            waitForRendering(page)
+            const head = named(page, "timeHead")
+            tryVerify(() => head.joined, 2000, "one line: natural " + head.naturalWidth + " in " + head.toolsLine.width)
+            const x = name => named(head, name).mapToItem(head, 0, 0).x
+            verify(x("timePeriods") < x("timeTitle") && x("timeTitle") < x("timeProject") && x("timeProject") < x("timeAreas") && x("timeAreas") < x("timeExport"), "tabs, period, Projet, Domaine, then the action")
+            compare(named(head, "timeExport").text, "view-export", "in words")
+            compare(all(page, i => i.visible && i.text === "time-add").length, 0, "no « new » button")
+            named(head, "timeProject").picked(["lumen"])
+            compare(mock.asked[mock.asked.length - 1], "lumen")
+            compare(head.filtersSet, 1)
+            head.showAll()
+            compare(page.project, "")
+            root.width = wide
+            testTheme.compact = true
         }
 
         function test_the_form_says_what_a_project_is_for() {
@@ -382,19 +455,24 @@ Item {
             const page = createTemporaryObject(pageComponent, root)
             waitForRendering(page)
             compare(listed(page), ["Studio Lumen site", "Community garden", "Tax return"], "the current ones")
-            mouseClick(named(page, "projectsView_closed"))
+            const states = named(page, "filter:state").parent
+            states.picked(["closed"])
             compare(listed(page), ["Moving house"])
-            mouseClick(named(page, "projectsView_archived"))
+            compare(mock.displays.projects.states, ["closed"], "kept on this device")
+            states.picked(["archived"])
             compare(listed(page), ["Old thesis"])
             compare(rowOf(page, "Old thesis").current, false, "dimmed, its state said")
-            mouseClick(named(page, "projectsView_current"))
-            mock.ticked = "leisure"
-            page.reload()
-            const search = named(page, "projectsSearch")
+            states.picked(["current", "closed"])
+            compare(listed(page), ["Studio Lumen site", "Community garden", "Tax return", "Moving house"], "several states together")
+            states.picked(["current"])
+            const search = named(page, "viewSearch")
             search.text = "THESIS"
             search.textEdited()
-            compare(listed(page), ["Old thesis"], "found by the search, outside the areas ticked")
-            verify(!named(page, "projectsViews").visible, "the views put away while searching")
+            compare(listed(page), [], "the search looks among the states shown")
+            const everywhere = named(page, "projectsSearchAll")
+            verify(everywhere.visible, "one flat line to look in every state")
+            everywhere.clicked()
+            compare(listed(page), ["Old thesis"], "found in every state")
             search.text = "nothing like it"
             search.textEdited()
             compare(named(page, "projectsNoneTicked").text, "projects-none-found")
@@ -439,7 +517,7 @@ Item {
             mock.ticked = "work+admin+leisure"
             const page = createTemporaryObject(pageComponent, root)
             waitForRendering(page)
-            mouseClick(named(page, "projectsView_closed"))
+            named(page, "filter:state").parent.picked(["closed"])
             const row = rowOf(page, "Moving house")
             row.pressAndHold()
             const reopen = named(page, "projectMenuReopen")
@@ -448,7 +526,7 @@ Item {
             closeWith(page, "projectMenuArchive", "")
             compare(mock.stateCalls, [["move", "archived", "leave"]])
             compare(listed(page), [], "archived: out of Closed too")
-            mouseClick(named(page, "projectsView_archived"))
+            named(page, "filter:state").parent.picked(["archived"])
             rowOf(page, "Moving house").pressAndHold()
             const again = named(page, "projectMenuReopen")
             tryVerify(() => again !== null && again.visible, 2000)

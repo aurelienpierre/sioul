@@ -129,18 +129,18 @@ msgstr "La recherche vient d’abord : **Chercher dans les notes** trouve une 
 
 #. paragraph
 #: docs/guide/notes.md:45
-msgid "Under the search, one line holds two choices, which Sioul keeps on this device as you leave them:"
-msgstr "Sous la recherche, une ligne porte deux choix, que Sioul garde sur cet appareil tels que vous les laissez :"
+msgid "The search, two drop-downs and ⋮ and ⚙ make the page's one line, as on every page; beside an open note, or on a phone, the drop-downs fold behind **Filters**. Sioul keeps both on this device as you leave them:"
+msgstr "La recherche, deux listes déroulantes, ⋮ et ⚙ forment la ligne unique de la page, comme sur chaque page ; à côté d’une note ouverte, ou sur un téléphone, les listes déroulantes se replient derrière **Filtres**. Sioul garde les deux sur cet appareil telles que vous les laissez :"
 
 #. item
 #: docs/guide/notes.md:47
-msgid "**Show**: **By folder**, as the page starts: the notes **changed lately** (the last ten, folded under their heading until you open it), then every note in its folder, folded until opened. **Last changed**: one list, the latest first, under Today, This week, This month, Earlier this year, then each year before. **Created**: the same, by the day each note was made, those whose day is not known last, under **Not known**."
-msgstr "**Voir** : **Par dossier**, comme la page s’ouvre : les notes **changées récemment** (les dix dernières, repliées sous leur titre jusqu’à ce que vous l’ouvriez), puis toutes les notes dans leurs dossiers, repliés jusqu’à ce que vous les ouvriez. **Par modification** : une seule liste, la plus récente d’abord, sous Aujourd’hui, Cette semaine, Ce mois-ci, Plus tôt cette année, puis chaque année d’avant. **Par création** : de même, selon le jour où chaque note a été créée, celles dont le jour n’est pas connu à la fin, sous **Date inconnue**."
+msgid "**The order**: **By folder**, as the page starts: the notes **changed lately** (the last ten, folded under their heading until you open it), then every note in its folder, folded until opened. **Last changed**: one list, the latest first, under Today, This week, This month, Earlier this year, then each year before. **Created**: the same, by the day each note was made, those whose day is not known last, under **Not known**."
+msgstr "**L’ordre** : **Par dossier**, comme la page s’ouvre : les notes **changées récemment** (les dix dernières, repliées sous leur titre jusqu’à ce que vous l’ouvriez), puis toutes les notes dans leurs dossiers, repliés jusqu’à ce que vous les ouvriez. **Par modification** : une seule liste, la plus récente d’abord, sous Aujourd’hui, Cette semaine, Ce mois-ci, Plus tôt cette année, puis chaque année d’avant. **Par création** : de même, selon le jour où chaque note a été créée, celles dont le jour n’est pas connu à la fin, sous **Date inconnue**."
 
 #. item
 #: docs/guide/notes.md:48
-msgid "**Type**: **Every type**, **Text**, **Sound**, **PDF**, or **Other** (pictures and office documents). It narrows the folders, the dated lists and what the search finds alike; a folder with nothing of that type in it is not shown."
-msgstr "**Type** : **Tous**, **Texte**, **Son**, **PDF** ou **Autres** (images et documents de bureautique). Il restreint de même les dossiers, les listes datées et ce que trouve la recherche ; un dossier qui ne contient rien de ce type n’est pas montré."
+msgid "**Type**: **Every type**, **Text**, **Sound**, **PDF**, or **Other** (pictures and office documents); set, it says its value, and **Show all** brings every type back. It narrows the folders, the dated lists and what the search finds alike; a folder with nothing of that type in it is not shown."
+msgstr "**Type** : **Tous**, **Texte**, **Son**, **PDF** ou **Autres** (images et documents de bureautique) ; choisi, il dit sa valeur, et **Tout montrer** ramène tous les types. Il restreint de même les dossiers, les listes datées et ce que trouve la recherche ; un dossier qui ne contient rien de ce type n’est pas montré."
 
 #. paragraph
 #: docs/guide/notes.md:50
@@ -214,8 +214,8 @@ msgstr "Nouvelles notes"
 
 #. paragraph
 #: docs/guide/notes.md:73
-msgid "**New note**, or **New ▾ ▸ A note**, asks for its title. Every new note goes into one folder of your notes, set in the Notes page's ⚙, under the notes folder: **New notes go into** (`notes` unless you change it). So do the notes you make from elsewhere:"
-msgstr "**Nouvelle note**, ou **Nouveau ▾ ▸ Une note**, demande son titre. Chaque nouvelle note va dans un dossier de vos notes, réglé dans le ⚙ de la page Notes, sous le dossier des notes : **Les nouvelles notes vont dans** (`notes`, sauf si vous le changez). Les notes que vous faites depuis ailleurs y vont aussi :"
+msgid "**New ▾ ▸ A note ▸ A written note** asks for its title (on the Notes page, the first line of **New**, so Ctrl+N then Enter). Every new note goes into one folder of your notes, set in the Notes page's ⚙, under the notes folder: **New notes go into** (`notes` unless you change it). So do the notes you make from elsewhere:"
+msgstr "**Nouveau ▾ ▸ Une note ▸ Une note écrite** demande son titre (sur la page Notes, la première ligne de **Nouveau** : Ctrl+N puis Entrée). Chaque nouvelle note va dans un dossier de vos notes, réglé dans le ⚙ de la page Notes, sous le dossier des notes : **Les nouvelles notes vont dans** (`notes`, sauf si vous le changez). Les notes que vous faites depuis ailleurs y vont aussi :"
 
 #. item
 #: docs/guide/notes.md:75
@@ -234,8 +234,8 @@ msgstr "depuis une tâche, liée à elle."
 
 #. paragraph
 #: docs/guide/notes.md:79
-msgid "To make a note somewhere else, right-click its folder (on a touch screen, press it long): **New note here…**. The same menu has **New folder inside…**, **Rename the folder…** and **Take out this empty folder**. **New folder**, the button beside **New note**, makes a folder at the top of your notes."
-msgstr "Pour faire une note ailleurs, faites un clic droit sur son dossier (sur un écran tactile, un appui long) : **Nouvelle note ici…**. Le même menu propose **Nouveau dossier dedans…**, **Renommer le dossier…** et **Retirer ce dossier vide**. **Nouveau dossier**, le bouton à côté de **Nouvelle note**, fait un dossier en haut de vos notes."
+msgid "To make a note somewhere else, right-click its folder (on a touch screen, press it long): **New note here…**. The same menu has **New folder inside…**, **Rename the folder…** and **Take out this empty folder**. **New folder…**, in the page's ⋮, makes a folder at the top of your notes."
+msgstr "Pour faire une note ailleurs, faites un clic droit sur son dossier (sur un écran tactile, un appui long) : **Nouvelle note ici…**. Le même menu propose **Nouveau dossier dedans…**, **Renommer le dossier…** et **Retirer ce dossier vide**. **Nouveau dossier…**, dans le ⋮ de la page, fait un dossier en haut de vos notes."
 
 #. heading
 #: docs/guide/notes.md:81
@@ -264,8 +264,8 @@ msgstr "`![[scan.png]]` montre l’image dans une note."
 
 #. paragraph
 #: docs/guide/notes.md:91
-msgid "**Record an audio memo** starts recording; the same button, which then reads **Stop** with the time recorded, ends it. The memo goes into a `memos` folder, inside the folder where new notes go, and opens as a note. The microphone is open only while it records."
-msgstr "**Enregistrer un mémo vocal** lance l’enregistrement ; le même bouton, qui affiche alors **Arrêter** et la durée enregistrée, le termine. Le mémo va dans un dossier `memos`, à l’intérieur du dossier où vont les nouvelles notes, et s’ouvre comme une note. Le micro n’est ouvert que pendant l’enregistrement."
+msgid "**New ▾ ▸ A note ▸ An audio memo** starts recording, from any page; while it records, the line of the Notes page's head says **Audio memo**, with **Stop** and the time recorded, which ends it (Enter does too). The memo goes into a `memos` folder, inside the folder where new notes go, and opens as a note. The microphone is open only while it records."
+msgstr "**Nouveau ▾ ▸ Une note ▸ Un mémo vocal** lance l’enregistrement, depuis n’importe quelle page ; pendant l’enregistrement, la ligne de l’en-tête de la page Notes dit **Mémo vocal**, avec **Arrêter** et la durée enregistrée, qui le termine (Entrée aussi). Le mémo va dans un dossier `memos`, à l’intérieur du dossier où vont les nouvelles notes, et s’ouvre comme une note. Le micro n’est ouvert que pendant l’enregistrement."
 
 #. heading
 #: docs/guide/notes.md:93
@@ -1226,3 +1226,6 @@ msgstr "**Les versions précédentes** : une note ou un papier gardé comme un
 #: docs/guide/notes.md:283
 msgid "**Synced folders recognised**: Sioul does not carry a notes folder inside a Nextcloud, ownCloud, Dropbox, Syncthing, OneDrive, pCloud or Seafile folder, since that app already carries it; once Sioul's lists have moved, the same holds for the papers' and the letters' folders. Sioul's own lists are no longer in the notes folder then: they travel by Sioul's sharing alone, never refused."
 msgstr "**Les dossiers synchronisés reconnus** : Sioul ne transporte pas un dossier de notes qui se trouve dans un dossier Nextcloud, ownCloud, Dropbox, Syncthing, OneDrive, pCloud ou Seafile, puisque cette application le transporte déjà ; une fois les listes de Sioul déplacées, il en va de même pour le dossier des papiers et celui des courriers. Les propres listes de Sioul ne sont plus alors dans le dossier de notes : elles voyagent par le partage de Sioul seul, jamais refusées."
+
+#~ msgid "Under the search, one line holds two choices, which Sioul keeps on this device as you leave them:"
+#~ msgstr "Sous la recherche, une ligne porte deux choix, que Sioul garde sur cet appareil tels que vous les laissez :"

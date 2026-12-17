@@ -187,9 +187,19 @@ pub(crate) fn mailbox_filter(mode: &sioul_core::quiet::Mode, now: i64) -> (sioul
     mailbox_filter_in(&mailbox_view_path(), mode, now)
 }
 
+/// What Mail's list shows when you ticked nothing (docs/areas.md, "A full
+/// list never follows the hours"): every area, at any hour, the night
+/// included; the hours' areas only once "Selon vos heures" is ticked in
+/// Domaine (`viewdisplay`, `hours`), read beside the list's own file. What
+/// reaches you (the Porch, notifications) keeps `mailbox::hours_say`.
+fn list_says(path: &Path, mode: &sioul_core::quiet::Mode) -> sioul_core::areas::Area {
+    let display = path.with_file_name("view-display.toml");
+    if sioul_core::viewdisplay::of(&display, "mail").hours { sioul_core::mailbox::hours_say(mode) } else { sioul_core::areas::Area::ALL }
+}
+
 fn mailbox_filter_in(path: &Path, mode: &sioul_core::quiet::Mode, now: i64) -> (sioul_core::mailbox::Filter, sioul_core::areafilter::Shown) {
     let kept = kept_view(path);
-    let said = sioul_core::mailbox::hours_say(mode);
+    let said = list_says(path, mode);
     let shown = sioul_core::areafilter::shown(&kept.areas, said, now, tr()).on(tr(), mode);
     (sioul_core::mailbox::Filter { areas: kept.areas.shown(said, now), off: kept.off }, shown)
 }
@@ -203,7 +213,13 @@ pub(crate) fn tick_mailbox_areas(areas: &str, mode: &sioul_core::quiet::Mode, no
 fn tick_mailbox_areas_in(path: &Path, areas: &str, mode: &sioul_core::quiet::Mode, now: i64) {
     let mut view = kept_view(path);
     let ticked = sioul_core::areas::Area::parse(areas).unwrap_or_default();
-    view.areas.tick(ticked, sioul_core::mailbox::hours_say(mode), mode.until.as_ref().map(|z| z.timestamp().as_second()), now);
+    let said = list_says(path, mode);
+    if said == sioul_core::areas::Area::ALL {
+        // Held until you change them: a full list never follows the hours by itself.
+        view.areas.hold(ticked, said);
+    } else {
+        view.areas.tick(ticked, said, mode.until.as_ref().map(|z| z.timestamp().as_second()), now);
+    }
     write_view(path, &view);
 }
 
@@ -252,9 +268,13 @@ fn switch_mailbox_address_in(path: &Path, id: &str, on: bool) {
 /// window's minute), so that a later time saying the same never brings them
 /// back; whether they were.
 pub(crate) fn settle_mailbox_areas(mode: &sioul_core::quiet::Mode, now: i64) -> bool {
-    let path = mailbox_view_path();
+    settle_mailbox_areas_in(&mailbox_view_path(), mode, now)
+}
+
+fn settle_mailbox_areas_in(path: &Path, mode: &sioul_core::quiet::Mode, now: i64) -> bool {
+    let path = path.to_path_buf();
     let mut view = kept_view(&path);
-    let settled = view.areas.settle(sioul_core::mailbox::hours_say(mode), now);
+    let settled = view.areas.settle(list_says(&path, mode), now);
     if settled {
         write_view(&path, &view);
     }
@@ -3078,9 +3098,72 @@ pub(crate) fn source(key: &str) -> String {
     String::from_utf8_lossy(&raw[..cut]).into_owned()
 }
 
+/// The names an address's settings keep of its folders (those not kept here,
+/// the folder for forged mail), followed once `from` became `to` on its
+/// server (`mailbox::follow_name`): what the configuration should say now,
+/// or None when nothing names it.
+pub(crate) fn names_after_rename(account: &Account, from: &str, to: &str) -> Option<(Vec<String>, Option<String>)> {
+    let follow = |name: &str| mailbox::follow_name(name, from, to).unwrap_or_else(|| name.to_string());
+    let skipped: Vec<String> = account.skip_folders.iter().map(|f| follow(f)).collect();
+    let forged = account.forged_folder.as_deref().map(follow);
+    (skipped != account.skip_folders || forged != account.forged_folder).then_some((skipped, forged))
+}
+
+/// A folder of an address renamed (`moving` false: `value` its new name) or
+/// moved into another (`moving` true: `value` that folder's server name, ""
+/// for the first level) on its server, from the tree, on a thread of its
+/// own (`mailbox::rename_folder`); the address's settings follow its new
+/// name (`names_after_rename`). A server that cannot be reached or refuses
+/// changes nothing, said in the status line.
+pub(crate) fn rename_folder(qt: &QtThread, shared: &Arc<Shared>, account: &str, folder: &str, value: &str, moving: bool) {
+    let (qt, shared, id, folder, value) = (qt.clone(), Arc::clone(shared), account.to_string(), folder.to_string(), value.to_string());
+    crate::spawn_named("mail", move || {
+        let Some(account) = load_config().account(&id).cloned() else { return };
+        let shown = mailbox::folders(&id).into_iter().find(|f| f.name == folder).map_or_else(|| folder.clone(), |f| f.display);
+        let place = if moving { mailbox::Place::Into(&value) } else { mailbox::Place::Named(&value) };
+        let done = secret::password(&account).and_then(|p| mailbox::rename_folder(&account, &p, &folder, place));
+        let new_name = match done {
+            Ok(new_name) => new_name,
+            Err(e) => {
+                tell(&qt, &shared, e.sentence(tr(), &account.id));
+                return;
+            }
+        };
+        // The settings naming it, read and written under the configuration's lock, which the sharing takes too.
+        let path = config_path();
+        let _ = sioul_core::filelock::with_lock(&path, || {
+            let config = Config::load(&path)?;
+            let Some(account) = config.account(&id) else { return Ok(()) };
+            if let Some((skipped, forged)) = names_after_rename(account, &folder, &new_name) {
+                sioul_core::config::set_value(&path, &format!("account.{id}.skip_folders"), &sioul_core::config::SettingValue::Texts(skipped))?;
+                if let Some(forged) = forged {
+                    sioul_core::config::set_value(&path, &format!("account.{id}.forged_folder"), &sioul_core::config::SettingValue::Text(forged))?;
+                }
+            }
+            Ok::<(), String>(())
+        });
+        let said = if moving { say("tree-folder-moved", &[("name", shown)]) } else { say("tree-folder-renamed", &[("from", shown), ("to", value.clone())]) };
+        tell(&qt, &shared, said);
+        show_mail(&qt, &shared);
+    });
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A folder renamed on its server: the address's settings that name it
+    /// follow, its folders inside too (one not kept here, the folder for
+    /// forged mail), a sibling whose name only starts alike stays; nothing
+    /// to write when nothing names it.
+    #[test]
+    fn a_renamed_folder_s_names_follow_in_the_settings() {
+        let mut account = Account::imap("rename-names", "me@example.org", "imap.example.org", 993, sioul_core::config::Security::Tls, None);
+        account.skip_folders = vec!["Work/Old".into(), "Work2".into()];
+        account.forged_folder = Some("Work".into());
+        assert_eq!(names_after_rename(&account, "Work", "Job"), Some((vec!["Job/Old".to_string(), "Work2".to_string()], Some("Job".to_string()))));
+        assert_eq!(names_after_rename(&account, "Elsewhere", "Else"), None);
+    }
 
     /// 0c (13 December 2026): a topic the mailbox's filter keeps that is no
     /// longer one of yours (removed here, on another device, by an agent) is
@@ -3415,11 +3498,14 @@ mod tests {
         let _ = std::fs::remove_dir_all(&fresh);
     }
 
-    /// Mail's filter, kept on this device (part 1 of 4 November 2026): an
-    /// older Sioul's file read (its chip kept, its one address never used);
-    /// an address switched off, then on again; the areas ticked holding
-    /// until the hours change, the hours' again then; the chip changed
-    /// beside them, the filter kept.
+    /// Mail's filter, kept on this device (part 1 of 4 November 2026; the
+    /// views' one head, 16 December 2026): an older Sioul's file read (its
+    /// chip kept, its one address never used); with nothing ticked the list
+    /// shows every area at work, in the evening and at night (it was empty
+    /// while you slept); an address switched off, then on again; the areas
+    /// ticked held at any hour, never expiring; ticked as they show by
+    /// themselves, nothing of the filter left in the file; "Selon vos heures"
+    /// ticked, the hours' areas again.
     #[test]
     fn mail_s_filter_is_kept_on_this_device() {
         use sioul_core::areas::{Area, Time, Week};
@@ -3435,11 +3521,16 @@ mod tests {
         let week = Week { work_hours: true, admin_hours: true, ..Week::default() };
         let at_work = Mode { quiet: false, time: Time::Work, week, reason: Reason::Working, until: Some(end), back: None, label: String::new(), here: sioul_core::areas::Here::default() };
         let evening = Mode { quiet: true, time: Time::Leisure, reason: Reason::Evening, until: None, ..at_work.clone() };
+        let night = Mode { time: Time::Sleep, ..evening.clone() };
+        assert!(night.sleeps() && sioul_core::mailbox::hours_say(&night) == Area::default(), "what reaches you rests at night");
         let (filter, shown) = mailbox_filter_in(&path, &at_work, now);
-        assert_eq!(filter, sioul_core::mailbox::Filter { areas: Area::WORK, off: Vec::new() }, "the older file's address is no filter");
-        assert!(!shown.own && shown.work && !shown.leisure);
+        assert_eq!(filter, sioul_core::mailbox::Filter { areas: Area::ALL, off: Vec::new() }, "the older file's address is no filter; every area");
+        assert!(!shown.own && shown.work && shown.admin && shown.leisure);
         assert_eq!(kept_view(&path).chip, sioul_core::mailbox::Chip::Spam);
-        // Home off, leisure ticked at work.
+        // Regression: the list was empty at night until the person ticked every area again.
+        assert_eq!(mailbox_filter_in(&path, &night, now).0.areas, Area::ALL, "the night shows every area");
+        assert_eq!(mailbox_filter_in(&path, &evening, now).0.areas, Area::ALL);
+        // Home off, work and leisure ticked at work.
         switch_mailbox_address_in(&path, "home", false);
         tick_mailbox_areas_in(&path, "work+leisure", &at_work, now);
         let (filter, shown) = mailbox_filter_in(&path, &at_work, now + 60);
@@ -3449,15 +3540,18 @@ mod tests {
         keep_mailbox_view_in(&path, &sioul_core::mailbox::Ask::default());
         let kept = kept_view(&path);
         assert_eq!((kept.chip, kept.off.clone(), kept.areas.ticked.clone()), (sioul_core::mailbox::Chip::All, vec!["home".to_string()], Some("work+leisure".into())));
-        let text = std::fs::read_to_string(&path).unwrap();
-        assert!(text.contains("[areas]") && text.contains("off = [\"home\"]"), "{text}");
-        // Work ends: the hours' again.
-        assert_eq!(mailbox_filter_in(&path, &evening, now + 3600).0.areas, Area::LEISURE);
-        assert_eq!(mailbox_filter_in(&path, &at_work, now + 3600).0.areas, Area::WORK, "its time over");
-        // Home on again, the hours' own ticked: nothing of the filter left in the file.
+        // Work ends, a week passes: the ticks hold, never brought back by the hours.
+        assert_eq!(mailbox_filter_in(&path, &evening, now + 3600).0.areas, Area { leisure: true, ..Area::WORK });
+        assert_eq!(mailbox_filter_in(&path, &night, now + 7 * 86_400).0.areas, Area { leisure: true, ..Area::WORK });
+        assert!(!settle_mailbox_areas_in(&path, &night, now + 7 * 86_400), "nothing settles them");
+        // "Selon vos heures" ticked in Domaine: the hours' areas, your ticks aside.
+        sioul_core::viewdisplay::set_field_in(&path.with_file_name("view-display.toml"), "mail", "areas", "all").unwrap();
         switch_mailbox_address_in(&path, "home", true);
-        tick_mailbox_areas_in(&path, "work", &at_work, now + 120);
-        assert_eq!(std::fs::read_to_string(&path).unwrap(), "chip = \"all\"\naccount = \"\"\n");
+        tick_mailbox_areas_in(&path, "work+admin+leisure", &at_work, now + 120);
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "chip = \"all\"\naccount = \"\"\n", "ticked as it shows by itself: nothing kept");
+        sioul_core::viewdisplay::set_field_in(&path.with_file_name("view-display.toml"), "mail", "hours", "yes").unwrap();
+        assert_eq!(mailbox_filter_in(&path, &at_work, now + 180).0.areas, Area::WORK);
+        assert_eq!(mailbox_filter_in(&path, &night, now + 180).0.areas, Area::default());
         let _ = std::fs::remove_dir_all(&fresh);
     }
 

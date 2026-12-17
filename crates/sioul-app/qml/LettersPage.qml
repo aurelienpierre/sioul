@@ -76,10 +76,26 @@ Item {
     // letter received is added there. A test stands in for a phone by setting it.
     property bool place: Qt.platform.os !== "android"
     // The chooser "Add a letter", for a test to answer.
-    readonly property alias addForm: addDialog
     // The letter to bring into view once read (`openLetter`), by its id.
     property string wanted: ""
     property alias section: section
+
+    // An act of the folder tree (FolderTree.qml): asked in the one dialog, or a delete at
+    // once (the letters never go: they stay in their state, with no folder).
+    function folderAct(act, path) {
+        folderDialog.letterState = path.split("/")[0] || "received"
+        if (act === "make")
+            folderDialog.ask("make", "", path)
+        else if (act === "rename")
+            folderDialog.ask("rename", path)
+        else if (act === "move")
+            folderDialog.ask("move", path, path.slice(0, path.lastIndexOf("/")))
+        else {
+            page.sioul.letterDeleteFolder(folderDialog.letterState, path.slice(path.indexOf("/") + 1))
+            if (letterTree.selected === path || letterTree.selected.startsWith(path + "/"))
+                letterTree.choose(folderDialog.letterState)
+        }
+    }
 
     function reload() {
         lettersPlace.keep(() => {
@@ -100,12 +116,6 @@ Item {
     // A scan chosen here, copied into the folder: "A letter I received" in the chooser.
     function addScan() {
         section.addScan()
-    }
-
-    // "Add a letter…" (the page's button, the New menu's "A paper letter…"):
-    // which one is asked first, a letter received or a letter to write.
-    function addLetter() {
-        addDialog.open()
     }
 
     // Scans kept elsewhere, linked where they are.
@@ -232,7 +242,6 @@ Item {
         Layout.fillHeight: !page.compact
         sioul: page.sioul
         theme: page.theme
-        title: page.sioul.text("letters-tree")
         tops: (page.shown.states || []).map(st => ({ path: st.id, label: st.label, icon: ({ received: "mail-folder-inbox", sent: "mail-folder-sent", draft: "document-edit" })[st.id] || "" }))
         folders: [].concat(...(page.shown.states || []).map(st => (st.folders || []).map(f => st.id + "/" + f)))
         items: page.everyLetter
@@ -242,23 +251,46 @@ Item {
         // The list read (`letters::View::read`): a list that does not read this minute never clears the line kept.
         ready: page.shown.read === true
         folds: page.compact
-
-        // A folder of the person's own, made inside the line chosen.
-        Button {
-            objectName: "letterFolderNew"
-            visible: page.place
-            flat: true
-            text: page.sioul.text("letters-folder-new")
-            icon.name: "folder-new"
-            onClicked: {
-                folderDialog.problem = ""
-                folderName.text = page.folderShown === "" ? "" : page.folderShown + "/"
-                folderDialog.open()
-            }
+        // No new folder on a phone, as before the one tree (its scans are read on a computer).
+        makes: !page.compact && page.place
+        newPlace: letterTree.selected.split("/")[0] || "received"
+        own: path => path.indexOf("/") > 0
+        // A folder dragged stays in its state, as « Déplacer vers… » keeps it.
+        movesTo: (path, into) => path.split("/")[0] === into.split("/")[0]
+        onAsked: (act, path) => page.folderAct(act, path)
+        onMoved: (path, into) => {
+            folderDialog.letterState = path.split("/")[0]
+            folderDialog.acted("move", path, "", into)
         }
     }
 
+    // The border between the folders and the list (16 December 2026), which drags (CardEdge.qml):
+    // the folders between 160 and 400 points, kept on this device per size of the window.
+    CardEdge {
+        id: lettersTreeEdge
+
+        objectName: "treeEdge"
+        visible: sideSlot.visible
+        x: lettersColumns.x + sideSlot.x + sideSlot.width + lettersColumns.spacing / 2 - width / 2
+        y: lettersColumns.y
+        height: lettersColumns.height
+        sioul: page.sioul
+        theme: page.theme
+        side: "right"
+        lined: true
+        keyBase: "pane-width.letters.tree"
+        least: 160
+        most: 400
+        naturalWidth: 240
+        areaWidth: page.width
+        windowWidth: page.Window.window ? page.Window.window.width : page.width
+        name: page.sioul.text("column-width")
+        help: page.sioul.text("column-width-help")
+    }
+
     RowLayout {
+        id: lettersColumns
+
         anchors.fill: parent
         anchors.margins: page.theme.gap
         spacing: page.theme.gap
@@ -267,8 +299,8 @@ Item {
             id: sideSlot
 
             visible: !page.compact
-            Layout.preferredWidth: 220
-            Layout.maximumWidth: 220
+            Layout.preferredWidth: lettersTreeEdge.columnWidth
+            Layout.maximumWidth: lettersTreeEdge.columnWidth
             Layout.fillHeight: true
         }
 
@@ -288,70 +320,46 @@ Item {
                 room: scroll.availableWidth
                 spacing: 8
 
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 8
+                // The one head (ViewHead.qml): ⋮ (scans linked, the folder opened or chosen) and ⚙
+                // at the right. No title (the rail names the page), no line on where scans go (the
+                // folder field of ⚙ says it), no « Ajouter une lettre… »: « Nouveau ▸ Une lettre
+                // papier » has its two ways, « Une lettre à écrire » and « Une lettre reçue… ».
+                ViewHead {
+                    id: head
 
-                    Label {
-                        Layout.fillWidth: true
-                        text: page.sioul.text("ui-letters")
-                        font.pixelSize: 22
-                        color: page.theme.text
-                    }
-                    SettingsButton {
+                    objectName: "lettersHead"
+                    Layout.fillWidth: true
+                    sioul: page.sioul
+                    theme: page.theme
+                    // The search, the filters and the sort of the letters wait for their list's filter (build report).
+                    tools: page.theme.compact
+                    searchable: false
+                    onNewAsked: page.window.showNewMenu(head.toolsLine)
+                    moreActions: [
+                        Action {
+                            text: page.sioul.text("letters-link")
+                            enabled: page.place
+                            onTriggered: page.linkScans()
+                        },
+                        Action {
+                            text: page.shown.inbox !== "" ? page.sioul.text("letters-open-folder") : page.sioul.text("letters-choose-folder")
+                            enabled: page.place
+                            onTriggered: {
+                                const folder = page.shown.inbox !== "" ? page.sioul.lettersFolder() : ""
+                                if (folder !== "")
+                                    Qt.openUrlExternally(page.theme.fileUrl(folder))
+                                else
+                                    page.openSettings()
+                            }
+                        }
+                    ]
+                    settings: SettingsButton {
                         id: settingsButton
 
                         visible: page.place
                         sioul: page.sioul
                         theme: page.theme
                         view: "letters"
-                    }
-                }
-                // Where scans go: one quiet line; no count, nothing that nags.
-                Label {
-                    visible: page.place
-                    Layout.fillWidth: true
-                    text: page.shown.inbox !== "" ? page.sioul.textWith("letters-place", "folder", page.shown.inbox) : page.sioul.text("letters-place-unset")
-                    textFormat: Text.PlainText
-                    wrapMode: Text.Wrap
-                    font.pixelSize: 13
-                    color: page.theme.muted
-                }
-                // A letter added, on every device: received or to write, asked first (14 December 2026).
-                Button {
-                    objectName: "lettersAdd"
-                    text: page.sioul.text("letters-add-letter")
-                    icon.name: "list-add"
-                    onClicked: page.addLetter()
-                }
-                // The bar: scans linked, the folder opened; without a folder, where to choose one.
-                Flow {
-                    visible: page.place
-                    Layout.fillWidth: true
-                    spacing: 6
-
-                    Button {
-                        objectName: "lettersLink"
-                        text: page.sioul.text("letters-link")
-                        icon.name: "insert-link"
-                        onClicked: page.linkScans()
-                    }
-                    Button {
-                        visible: page.shown.inbox !== ""
-                        flat: true
-                        text: page.sioul.text("letters-open-folder")
-                        icon.name: "document-open"
-                        onClicked: {
-                            const folder = page.sioul.lettersFolder()
-                            if (folder !== "")
-                                Qt.openUrlExternally(page.theme.fileUrl(folder))
-                        }
-                    }
-                    Button {
-                        visible: page.shown.inbox === ""
-                        flat: true
-                        text: page.sioul.text("letters-choose-folder")
-                        onClicked: page.openSettings()
                     }
                 }
                 // Scans waiting, unread: what installs the reader, its command to copy.
@@ -532,96 +540,6 @@ Item {
         }
     }
 
-    // One of the chooser's two answers: its line, then what it does, as one button.
-    // Enter, Return and Space choose it; a screen reader says the line, then what it does.
-    // Given the theme: an inline component does not see this file's ids.
-    component Choice: Button {
-        id: choice
-
-        required property var theme
-        required property string line
-        required property string about
-
-        Layout.fillWidth: true
-        focusPolicy: Qt.StrongFocus
-        Accessible.name: choice.line
-        Accessible.description: choice.about
-        Keys.onReturnPressed: choice.clicked()
-        Keys.onEnterPressed: choice.clicked()
-
-        contentItem: ColumnLayout {
-            spacing: 2
-
-            Label {
-                Layout.fillWidth: true
-                text: choice.line
-                textFormat: Text.PlainText
-                font.bold: true
-                wrapMode: Text.Wrap
-                color: choice.enabled ? choice.theme.text : choice.theme.muted
-            }
-            Label {
-                Layout.fillWidth: true
-                text: choice.about
-                textFormat: Text.PlainText
-                wrapMode: Text.Wrap
-                color: choice.theme.muted
-            }
-        }
-    }
-
-    // "Add a letter": a letter received (its scan) or a letter to write, asked
-    // first, calmly. The first answer offered holds the focus; Tab moves,
-    // Escape closes. A phone reads no scan: its first answer says why.
-    SafeDialog {
-        id: addDialog
-
-        objectName: "lettersAddDialog"
-        parent: Overlay.overlay
-        anchors.centerIn: parent
-        modal: true
-        width: Math.min(440, (parent ? addDialog.roomWidth : 440) - 2 * page.theme.gap)
-        title: page.sioul.text("letters-add-which")
-        onOpened: (receivedChoice.enabled ? receivedChoice : writeChoice).forceActiveFocus(Qt.TabFocusReason)
-
-        contentItem: ColumnLayout {
-            spacing: page.theme.rowGap
-
-            Choice {
-                id: receivedChoice
-
-                objectName: "lettersAddReceived"
-                theme: page.theme
-                enabled: page.place
-                line: page.sioul.text("letters-add-received")
-                about: page.place ? page.sioul.text("letters-add-received-about") : page.sioul.text("letters-add-received-phone")
-                onClicked: {
-                    addDialog.close()
-                    page.addScan()
-                }
-            }
-            Choice {
-                id: writeChoice
-
-                objectName: "lettersAddWrite"
-                theme: page.theme
-                line: page.sioul.text("letters-add-write")
-                about: page.sioul.text("letters-add-write-about")
-                onClicked: {
-                    addDialog.close()
-                    page.writeLetter("")
-                }
-            }
-            Button {
-                objectName: "lettersAddCancel"
-                Layout.alignment: Qt.AlignRight
-                flat: true
-                text: page.sioul.text("ui-cancel")
-                onClicked: addDialog.close()
-            }
-        }
-    }
-
     // Where a letter goes: its state, a folder of the person's own (or a new one typed); its scan moves there.
     SafeDialog {
         id: moveDialog
@@ -714,67 +632,37 @@ Item {
         }
     }
 
-    // A folder of the person's own, made inside the state shown.
-    SafeDialog {
+    // A folder of the person's own made, renamed or moved (TreeDialog.qml, the one
+    // dialog of every tree): inside one state, whose folders are its places.
+    TreeDialog {
         id: folderDialog
 
-        property string problem: ""
+        sioul: page.sioul
+        theme: page.theme
+        top: false
+        places: letterTree.places.filter(p => p.path.split("/")[0] === folderDialog.letterState)
 
-        parent: Overlay.overlay
-        anchors.centerIn: parent
-        modal: true
-        title: page.sioul.text("letters-folder-new")
-        width: Math.min(480, (parent ? folderDialog.roomWidth : 480) - 2 * page.theme.gap)
+        property string letterState: "received"
 
-        contentItem: ColumnLayout {
-            spacing: 8
-
-            TextField {
-                id: folderName
-
-                objectName: "letterFolderName"
-                Layout.fillWidth: true
-                placeholderText: page.sioul.text("letters-folder-name")
-            }
-            Label {
-                Layout.fillWidth: true
-                text: page.sioul.textWith("letters-folder-new-help", "state", ((page.shown.states || []).find(st => st.id === page.stateShown) || { label: "" }).label)
-                textFormat: Text.PlainText
-                wrapMode: Text.Wrap
-                font.pixelSize: 12
-                color: page.theme.muted
-            }
-            Label {
-                visible: folderDialog.problem !== ""
-                Layout.fillWidth: true
-                text: folderDialog.problem
-                textFormat: Text.PlainText
-                wrapMode: Text.Wrap
-                color: page.theme.warm
-            }
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 8
-
-                Item {
-                    Layout.fillWidth: true
+        onActed: (mode, path, name, into) => {
+            const inside = p => p.indexOf("/") > 0 ? p.slice(p.indexOf("/") + 1) : ""
+            const join = (parent, leaf) => parent === "" ? leaf : parent + "/" + leaf
+            if (mode === "make") {
+                folderDialog.problem = page.sioul.letterNewFolder(folderDialog.letterState, join(inside(into), name))
+                if (folderDialog.problem === "") {
+                    folderDialog.close()
+                    page.reload()
                 }
-                Button {
-                    text: page.sioul.text("ui-cancel")
-                    onClicked: folderDialog.close()
-                }
-                Button {
-                    highlighted: true
-                    text: page.sioul.text("ui-save")
-                    onClicked: {
-                        folderDialog.problem = page.sioul.letterNewFolder(page.stateShown, folderName.text)
-                        if (folderDialog.problem === "") {
-                            folderDialog.close()
-                            page.reload()
-                        }
-                    }
-                }
+                return
             }
+            const from = inside(path)
+            const parent = from.indexOf("/") > 0 ? from.slice(0, from.lastIndexOf("/")) : ""
+            const to = mode === "rename" ? join(parent, name) : join(inside(into), from.split("/").pop())
+            page.sioul.letterMoveFolder(folderDialog.letterState, from, to)
+            folderDialog.close()
+            if (letterTree.selected === path || letterTree.selected.startsWith(path + "/"))
+                letterTree.choose(folderDialog.letterState + "/" + to + letterTree.selected.slice(path.length))
         }
     }
+
 }

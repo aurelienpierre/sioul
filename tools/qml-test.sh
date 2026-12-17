@@ -72,6 +72,22 @@ fi
 # has them, where offscreen has a clipboard of its own inside the runner.
 platform=${QML_TEST_PLATFORM:-offscreen}
 
+# Every QML file of the window is in its module (crates/sioul-app/build.rs, `pages`): a file
+# left out is found here by the tests, which import the folder, and missing in the window,
+# whose pages then fail to load. The module takes .qml files only: no .js beside them.
+unlisted=()
+for file in "$repo"/crates/sioul-app/qml/*.qml "$repo"/crates/sioul-app/qml/*.js; do
+    [[ -e "$file" ]] || continue
+    relative="qml/$(basename "$file")"
+    if [[ "$file" == *.js ]] || ! grep -q "\"$relative\"" "$repo/crates/sioul-app/build.rs"; then
+        unlisted+=("$relative")
+    fi
+done
+if [[ ${#unlisted[@]} -gt 0 ]]; then
+    echo "qml-test.sh: not in the window's module (crates/sioul-app/build.rs, \`pages\`), so missing from the window: ${unlisted[*]}. List each .qml file there; a .js file becomes a QML type (FilterIcons.qml)." >&2
+    exit 1
+fi
+
 names=()
 while [[ $# -gt 0 && "$1" != "--" ]]; do
     names+=("$(basename "$1")")

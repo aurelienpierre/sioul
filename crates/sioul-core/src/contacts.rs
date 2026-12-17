@@ -78,6 +78,16 @@ pub struct Contact {
     /// "person" for a person's, "" when it says neither (a card made in the
     /// form, its name line Sioul's guess).
     pub card: &'static str,
+    /// When the card was last changed, as its REV says it ("20261003T120000Z",
+    /// or "2026-10-03T12:00:00Z"); "" when it says none. Every write of Sioul
+    /// renews it; the list sorts by it (`changed_key`). A vCard has no date of creation.
+    pub changed: String,
+}
+
+/// A card's REV as a key that sorts in time, its digits alone ("20261003120000"):
+/// the basic and the extended forms of RFC 6350 §4.3.5 read alike. "" without one.
+pub fn changed_key(changed: &str) -> String {
+    changed.chars().filter(char::is_ascii_digit).take(14).collect()
 }
 
 /// What the contact form gives back (and agents' `fields` of a card,
@@ -387,6 +397,7 @@ fn contact_with(card: &[String], path: &Path, book: &Collection, photos: bool) -
             crate::titles::Card::Person => "person",
             crate::titles::Card::Unknown => "",
         },
+        changed: first("REV"),
     }
 }
 

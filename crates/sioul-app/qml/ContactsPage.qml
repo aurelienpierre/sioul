@@ -13,10 +13,13 @@
 // head, the household (« Proches », docs/persons.md): a person's page opens
 // in the place of a card too. A contact you bill shows its client profile
 // (what its invoices print, ClientProfileDialog.qml) and "Bill this client".
-// Above the list, the filters combined (ContactFilters.qml: books, group, has
-// or lacks, how many show; folded behind one Filters button on a phone);
-// "Select" gives each row a box, and the selection bar acts on many at once
-// (ContactSelection.qml; one row on a phone); "Import…" reads a vCard or
+// Above the list, the views' one head (ViewHead.qml): the tabs Liste and
+// Carte, ⋮ (Chercher les doublons, Importer…, Sélectionner) and ⚙; then
+// Chercher, Carnets, Groupe, « Plus de critères… » (has or lacks a number,
+// an e-mail address, a postal address, a title) and the order (by name, by
+// last change), all kept on this device (`contactfilter`); folded to Chercher
+// and « Filtres » on a phone or beside a card. The selection bar acts on many
+// at once (ContactSelection.qml; one row on a phone); "Import…" reads a vCard or
 // a CSV file (ContactImport.qml, in the window). A card of an address book
 // you only read says so wherever it would be written (wave D). An office's
 // card shows its opening hours beside its numbers (OpeningHours.qml), any
@@ -55,13 +58,31 @@ Item {
         if (page.visible) {
             page.contactsText = page.sioul.contacts
             // The search as this device kept it, once, while it is not being typed.
-            if (!page.searchTaken && page.shown.filter && search.text === "" && !search.activeFocus) {
-                search.text = page.shown.filter.name || ""
+            if (!page.searchTaken && page.shown.filter && listHead.searchText === "" && !listHead.searchField.activeFocus) {
+                listHead.searchText = page.shown.filter.name || ""
                 page.searchTaken = true
             }
         }
     }
     property bool searchTaken: false
+
+    // The filters as the core keeps them on this device (`contactfilter`): {books, group,
+    // ungrouped, phone, email, address, title, name, sort, reverse}; each change goes back whole.
+    readonly property var contactFilter: page.shown.filter || ({})
+    readonly property var contactBooks: page.shown.books || []
+    readonly property var wants: ["any", "has", "lacks"]
+    // Has or lacks, set away from "any": « Plus de critères (n) ».
+    readonly property int wantsSet: ["phone", "email", "address", "title"].filter(k => (page.contactFilter[k] || "any") !== "any").length
+    // The filters set: the books, the group, then « Plus de critères ».
+    readonly property int filtersSet: ((page.contactFilter.books || []).length > 0 ? 1 : 0) + ((page.contactFilter.group || "") !== "" || page.contactFilter.ungrouped === true ? 1 : 0) + page.wantsSet
+
+    // The filter with one change, the words searched kept.
+    function editFilter(change) {
+        const next = Object.assign({ books: [], group: "", ungrouped: false, phone: "any", email: "any", address: "any", title: "any", name: "", sort: "name", reverse: false }, page.contactFilter)
+        change(next)
+        next.name = listHead.searchText
+        page.sioul.setContactsFilter(JSON.stringify(next))
+    }
 
     // "Select": each row a box; the keys ticked, by file.
     property bool selecting: false
@@ -478,6 +499,151 @@ Item {
             Layout.preferredWidth: listColumn.given
             spacing: 8
 
+            // The one head (ViewHead.qml): the tabs Liste and Carte with ⋮ (Chercher les
+            // doublons, Importer…, Sélectionner) and ⚙ at their right; then Chercher, Carnets,
+            // Groupe, « Plus de critères… » (has or lacks a number, an e-mail address, a postal
+            // address, a title) and the order. No « new » button: « Nouveau » makes a contact.
+            // Narrow beside a card, or on a phone, the tools fold to Chercher and « Filtres ».
+            ViewHead {
+                id: listHead
+
+                objectName: "contactsHead"
+                Layout.fillWidth: true
+                sioul: page.sioul
+                theme: page.theme
+                filtersSet: page.filtersSet
+                selectable: !page.mapShown && page.shown.contacts.length > 0
+                onSearched: searching.restart()
+                onNewAsked: page.window.showNewMenu(listHead.toolsLine)
+                onSelectAsked: page.selecting = true
+                onShowAll: page.editFilter(f => {
+                    f.books = []
+                    f.group = ""
+                    f.ungrouped = false
+                    f.phone = "any"
+                    f.email = "any"
+                    f.address = "any"
+                    f.title = "any"
+                })
+                moreActions: [
+                    Action {
+                        objectName: "contactsDuplicates"
+                        text: page.sioul.text("contacts-find-duplicates")
+                        checkable: true
+                        checked: page.duplicatesShown
+                        onTriggered: {
+                            if (page.duplicatesShown)
+                                page.duplicatesShown = false
+                            else
+                                page.showDuplicates()
+                        }
+                    },
+                    // A vCard or a CSV file read, its contacts imported (ContactImport.qml).
+                    Action {
+                        objectName: "contactsImport"
+                        text: page.sioul.text("books-import")
+                        onTriggered: importFile.open()
+                    }
+                ]
+                tabs: Tabs {
+                    objectName: "contactsTabs"
+                    theme: page.theme
+                    name: page.sioul.text("ui-contacts")
+                    model: [{ id: "list", text: page.sioul.text("map-list") }, { id: "map", text: page.sioul.text("map-show") }]
+                    current: page.mapShown ? "map" : "list"
+                    onChosen: id => page.mapShown = id === "map"
+                }
+                settings: SettingsButton {
+                    id: contactsSettings
+
+                    objectName: "contactsSettings"
+                    sioul: page.sioul
+                    theme: page.theme
+                    view: "contacts"
+                }
+                sort: SortDrop {
+                    objectName: "contactsSort"
+                    visible: !page.mapShown
+                    sioul: page.sioul
+                    theme: page.theme
+                    options: [{ id: "name", text: page.sioul.text("view-sort-name") }, { id: "changed", text: page.sioul.text("view-sort-changed") }]
+                    chosen: page.contactFilter.sort || "name"
+                    reverse: page.contactFilter.reverse === true
+                    onPicked: id => page.editFilter(f => f.sort = id)
+                    onReversed: on => page.editFilter(f => f.reverse = on)
+                }
+
+                // The address books shown: every one, or those ticked.
+                FilterDrop {
+                    objectName: "contactFiltersBooks"
+                    visible: page.contactBooks.length > 1
+                    sioul: page.sioul
+                    theme: page.theme
+                    kind: "books"
+                    name: page.sioul.text("view-filter-books")
+                    options: page.contactBooks.map(b => ({ id: b.place, text: b.name }))
+                    usual: page.contactBooks.map(b => b.place)
+                    chosen: (page.contactFilter.books || []).length > 0 ? page.contactFilter.books : page.contactBooks.map(b => b.place)
+                    onPicked: ids => page.editFilter(f => f.books = ids.length === page.contactBooks.length ? [] : ids)
+                }
+                // A group, or in none: what decides who reaches you, never the book.
+                FilterDrop {
+                    objectName: "contactFiltersGroup"
+                    sioul: page.sioul
+                    theme: page.theme
+                    kind: "group"
+                    name: page.sioul.text("view-filter-group")
+                    multi: false
+                    options: [{ id: "", text: page.sioul.text("contacts-filter-group-any") }, { id: "\u0001none", text: page.sioul.text("contacts-filter-group-none") }].concat((page.shown.categories || []).map(g => ({ id: g, text: g })))
+                    usual: [""]
+                    chosen: [page.contactFilter.ungrouped === true ? "\u0001none" : page.contactFilter.group || ""]
+                    onPicked: ids => page.editFilter(f => {
+                        f.ungrouped = ids[0] === "\u0001none"
+                        f.group = f.ungrouped ? "" : ids[0]
+                    })
+                }
+                // Has, or lacks: a phone number, an e-mail address, a postal address, a title;
+                // and how many show.
+                MoreCriteria {
+                    objectName: "contactFiltersMore"
+                    sioul: page.sioul
+                    theme: page.theme
+                    setCount: page.wantsSet
+
+                    Repeater {
+                        model: ["phone", "email", "address", "title"]
+
+                        delegate: PlainComboBox {
+                            id: want
+
+                            required property string modelData
+
+                            objectName: "contactFiltersWant"
+                            Layout.fillWidth: true
+                            Layout.preferredWidth: 260
+                            model: page.wants.map(w => page.sioul.text("contacts-filter-" + want.modelData + "-" + w))
+                            currentIndex: Math.max(0, page.wants.indexOf(page.contactFilter[want.modelData] || "any"))
+                            font.weight: currentIndex > 0 ? Font.DemiBold : Font.Normal
+                            Accessible.name: page.sioul.text("contacts-filter-" + want.modelData)
+                            onActivated: index => page.editFilter(f => f[want.modelData] = page.wants[index])
+                        }
+                    }
+                    Label {
+                        objectName: "contactFiltersCount"
+                        visible: text !== ""
+                        text: page.shown.counted || ""
+                        textFormat: Text.PlainText
+                        color: page.theme.muted
+                    }
+                }
+            }
+            Timer {
+                id: searching
+
+                interval: 250
+                onTriggered: page.sioul.searchContacts(listHead.searchText)
+            }
+
             // The household, at the head: you, the others, a person to add.
             Household {
                 id: household
@@ -497,232 +663,6 @@ Item {
                     if (person)
                         page.personFormNow().edit(person)
                 }
-            }
-
-            // The search and ⚙, and the list's actions with their words, all measured on
-            // the room the column is given (never on the row's own width, which its
-            // minimums would hold wide). On a computer nothing folds: the actions stand
-            // beside the search while they fit beside 200 points of it, else on a line of
-            // their own under it, wrapped, each still one press away. On a phone, "+"
-            // stays, and what has no room waits in ⋮ with its words (ActionFolds.qml).
-            ColumnLayout {
-                id: listHead
-
-                objectName: "contactsHead"
-                // The least the search keeps, where the column has it.
-                readonly property real searchLeast: 200
-                // The column's room, as its layout gives it (`given`).
-                readonly property real given: listColumn.given
-                // ⚙, and ⋮ when something waits in it, at the row's end.
-                readonly property real ends: contactsSettings.implicitWidth + (listMore.visible ? listMore.implicitWidth + headRow.spacing : 0)
-                // The search's least width: 200 points, or all the column has beside its ends
-                // and the actions that stand beside it ("+" on a tablet beside a card).
-                readonly property real searchWidth: Math.max(0, Math.min(listHead.searchLeast, listHead.given - listHead.ends - headRow.spacing - (listHead.oneLine && listHead.actionsWidth > 0 ? listHead.actionsWidth + headRow.spacing : 0)))
-                // The actions beside the search (a phone always: what does not fit folds).
-                readonly property bool oneLine: listFolds.folding || !listFolds.wraps
-                // The actions shown, side by side: the width they take beside the search.
-                readonly property real actionsWidth: {
-                    const shown = [newContact, mapToggle, selectToggle, duplicatesToggle, importButton].filter(a => a.visible)
-                    return shown.reduce((sum, a) => sum + a.implicitWidth, 0) + Math.max(0, shown.length - 1) * listActions.spacing
-                }
-
-                Layout.fillWidth: true
-                spacing: 6
-
-                ActionFolds {
-                    id: listFolds
-
-                    folding: page.theme.touch
-                    actions: [mapToggle, selectToggle, duplicatesToggle, importButton]
-                    // Beside the search at its least, its ends and, on a phone, "+".
-                    room: listHead.given - listHead.searchLeast - contactsSettings.implicitWidth - (listFolds.folding ? newContact.implicitWidth + listMore.implicitWidth + 3 * headRow.spacing : newContact.wideWidth + 3 * headRow.spacing)
-                    spacing: headRow.spacing
-                }
-                RowLayout {
-                    id: headRow
-
-                    Layout.fillWidth: true
-                    spacing: 8
-
-                    TextField {
-                        id: search
-
-                        Layout.fillWidth: true
-                        Layout.minimumWidth: listHead.searchWidth
-                        placeholderText: page.sioul.text("ui-search")
-                        onTextEdited: searching.restart()
-
-                        Timer {
-                            id: searching
-
-                            interval: 250
-                            onTriggered: page.sioul.searchContacts(search.text)
-                        }
-                    }
-                    // The actions' place on this line, while they stand beside the search.
-                    Item {
-                        id: besideSearch
-
-                        visible: listHead.oneLine
-                        implicitWidth: listHead.actionsWidth
-                        implicitHeight: listActions.implicitHeight
-                    }
-                    // ⋮ (a phone): the actions the row has no room for, with their words; Select
-                    // and Duplicates ticked while they are on.
-                    ToolButton {
-                        id: listMore
-
-                        objectName: "contactsMore"
-                        visible: listFolds.folded.length > 0
-                        icon.name: "overflow-menu"
-                        icon.color: page.theme.text
-                        Accessible.name: page.sioul.text("ui-more")
-                        ToolTip.visible: hovered
-                        ToolTip.text: page.sioul.text("ui-more")
-                        ToolTip.delay: 400
-                        onClicked: listMenu.popup(listMore, 0, listMore.height)
-
-                        SioulMenu {
-                            id: listMenu
-
-                            Instantiator {
-                                model: listFolds.folded
-
-                                delegate: MenuItem {
-                                    required property var modelData
-
-                                    text: page.theme.plain(modelData.label)
-                                    icon.name: modelData.iconName
-                                    icon.color: page.theme.text
-                                    // On (Select, Duplicates): ticked, as screen readers say it.
-                                    checkable: modelData === selectToggle || modelData === duplicatesToggle
-                                    checked: modelData.checked
-                                    onTriggered: {
-                                        modelData.clicked()
-                                        // The press ticked it by itself: the action's state says.
-                                        checked = Qt.binding(() => modelData.checked)
-                                    }
-                                }
-                                onObjectAdded: (index, item) => listMenu.insertItem(index, item)
-                                onObjectRemoved: (index, item) => listMenu.removeItem(item)
-                            }
-                        }
-                    }
-                    SettingsButton {
-                        id: contactsSettings
-
-                        objectName: "contactsSettings"
-                        sioul: page.sioul
-                        theme: page.theme
-                        view: "contacts"
-                    }
-                }
-                // Their line of their own under the search, wrapped (a computer beside an open card).
-                Item {
-                    id: underSearch
-
-                    visible: !listHead.oneLine
-                    Layout.fillWidth: true
-                    implicitHeight: listActions.implicitHeight
-                }
-                Flow {
-                    id: listActions
-
-                    parent: listHead.oneLine ? besideSearch : underSearch
-                    // On one line, as wide as its actions (a pixel more: never wrapped there).
-                    width: listHead.oneLine ? listHead.actionsWidth + 1 : underSearch.width
-                    spacing: 8
-
-                    // On a phone "+" alone (rule 10 allows it), never folded: one tap, as before.
-                    ActionButton {
-                        id: newContact
-
-                        objectName: "contactsNew"
-                        offered: page.shown.can_add
-                        compact: page.theme.touch
-                        theme: page.theme
-                        iconName: page.theme.touch ? "list-add" : "contact-new"
-                        label: page.sioul.text("ui-new-contact")
-                        onClicked: page.startNew()
-                    }
-                    // The list, or the map.
-                    ActionButton {
-                        id: mapToggle
-
-                        folds: listFolds
-                        rank: 1
-                        theme: page.theme
-                        iconName: page.mapShown ? "view-list-text" : "mark-location"
-                        label: page.mapShown ? page.sioul.text("map-list") : page.sioul.text("map-show")
-                        onClicked: page.mapShown = !page.mapShown
-                    }
-                    // Many at once: each row a box (ContactSelection.qml).
-                    ActionButton {
-                        id: selectToggle
-
-                        objectName: "contactsSelect"
-                        offered: !page.mapShown && page.shown.contacts.length > 0
-                        folds: listFolds
-                        rank: 2
-                        theme: page.theme
-                        iconName: "edit-select-all"
-                        label: page.sioul.text("contacts-select")
-                        // On, it is drawn selected (a state, not the main action).
-                        checkable: true
-                        checked: page.selecting
-                        onClicked: {
-                            page.selecting = !page.selecting
-                            if (!page.selecting)
-                                page.selected = {}
-                            // A click flips its own tick: the page's state ticks it.
-                            selectToggle.checked = Qt.binding(() => page.selecting)
-                        }
-                    }
-                    // Duplicates, in the place of a card.
-                    ActionButton {
-                        id: duplicatesToggle
-
-                        folds: listFolds
-                        rank: 3
-                        theme: page.theme
-                        iconName: "edit-copy"
-                        label: page.sioul.text("dup-open")
-                        // Shown, it is drawn selected (a state, not the main action).
-                        checkable: true
-                        checked: page.duplicatesShown
-                        onClicked: {
-                            if (page.duplicatesShown)
-                                page.duplicatesShown = false
-                            else
-                                page.showDuplicates()
-                            duplicatesToggle.checked = Qt.binding(() => page.duplicatesShown)
-                        }
-                    }
-                    // A vCard or a CSV file read, its contacts imported (ContactImport.qml).
-                    ActionButton {
-                        id: importButton
-
-                        objectName: "contactsImport"
-                        folds: listFolds
-                        rank: 4
-                        theme: page.theme
-                        iconName: "document-import"
-                        label: page.sioul.text("books-import")
-                        onClicked: importFile.open()
-                    }
-                }
-            }
-
-            // The filters, combined: books, a group or none, has or lacks, how many show;
-            // on a phone, folded behind one Filters button, the count beside it.
-            ContactFilters {
-                visible: !page.mapShown && page.shown.total > 0
-                Layout.fillWidth: true
-                sioul: page.sioul
-                theme: page.theme
-                compact: page.window.compact
-                view: page.shown
-                onAsked: filter => page.sioul.setContactsFilter(JSON.stringify(Object.assign({}, filter, { name: search.text })))
             }
 
             // The selection: how many, all shown, what to do with them; one row on a phone.

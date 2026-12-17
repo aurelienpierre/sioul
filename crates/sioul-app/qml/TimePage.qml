@@ -3,11 +3,12 @@
 
 // Time spent: a week, a month or a year, as bars stacked by project, the
 // hours of each project and what is left to bill, then each stretch of time,
-// newest first. Time is noted by hand here too; a click changes any stretch
-// not billed (its start, its end, what, its task), its menu takes it out.
-// The Projects page's filter by area (AreaFilter.qml, its ticks shared):
-// time on a project not ticked folds; one project chosen shows whatever the
-// ticks (docs/areas.md, "A page's filter by area").
+// newest first. « Nouveau » notes time; a click changes any stretch not
+// billed (its start, its end, what, its task), its menu takes it out. The
+// views' one head (ViewHead.qml), its tabs and its tools on one line when
+// they fit: the period, Projet, and the Projects page's Domaine (AreaDrop.qml,
+// its ticks shared): time on a project not ticked folds; one project chosen
+// shows whatever the ticks (docs/areas.md, "A page's filter by area").
 
 pragma ComponentBehavior: Bound
 
@@ -155,20 +156,116 @@ Item {
         }
     }
 
-    // The week, the month or the year: tabs across the page (Tabs.qml), which stay as the page scrolls.
-    Tabs {
-        id: periods
+    // The one head (ViewHead.qml), on one line when it fits: the tabs Semaine, Mois, Année;
+    // Aujourd'hui ◂ ▸ and the period; Projet, Domaine; then « Exporter… », the page's one
+    // action in words. No « new » button (« Nouveau » notes time). On a phone the tools fold
+    // to the period's arrows and « Filtres ».
+    ViewHead {
+        id: head
 
-        objectName: "timePeriods"
+        objectName: "timeHead"
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: parent.top
         anchors.margins: page.theme.gap
+        sioul: page.sioul
         theme: page.theme
-        name: page.sioul.text("ui-time")
-        model: page.periods.map(p => ({ id: p, text: page.sioul.text("time-period-" + p) }))
-        current: page.period
-        onChosen: id => page.period = id
+        joinable: true
+        searchable: false
+        filtersSet: (page.project !== "" ? 1 : 0) + (areaDrop.visible && areaDrop.isSet ? 1 : 0)
+        onNewAsked: page.window.showNewMenu(head.toolsLine)
+        onShowAll: {
+            page.project = ""
+            page.showAll()
+        }
+
+        tabs: Tabs {
+            id: periods
+
+            objectName: "timePeriods"
+            theme: page.theme
+            name: page.sioul.text("ui-time")
+            model: page.periods.map(p => ({ id: p, text: page.sioul.text("time-period-" + p) }))
+            current: page.period
+            onChosen: id => page.period = id
+        }
+        // A project's billable time, as a spreadsheet.
+        actions: Button {
+            objectName: "timeExport"
+            text: page.sioul.text("view-export")
+            ToolTip.visible: hovered
+            ToolTip.text: page.sioul.text("time-export")
+            ToolTip.delay: 400
+            onClicked: timeExport.now().begin(page.project)
+        }
+        navigation: [
+            Button {
+                objectName: "timeToday"
+                visible: !page.narrow
+                text: page.sioul.text("agenda-today")
+                onClicked: {
+                    page.anchor = page.wall(Date.now())
+                    page.reload()
+                }
+            },
+            Button {
+                implicitWidth: 40
+                text: "◂"
+                Accessible.name: page.sioul.text("agenda-earlier")
+                onClicked: page.move(-1)
+            },
+            Button {
+                implicitWidth: 40
+                text: "▸"
+                Accessible.name: page.sioul.text("agenda-later")
+                onClicked: page.move(1)
+            },
+            Label {
+                objectName: "timeTitle"
+                height: 40
+                verticalAlignment: Text.AlignVCenter
+                text: page.shown ? page.shown.title : ""
+                textFormat: Text.PlainText
+                font.bold: true
+                color: page.theme.text
+            }
+        ]
+
+        FilterDrop {
+            objectName: "timeProject"
+            sioul: page.sioul
+            theme: page.theme
+            kind: "project"
+            name: page.sioul.text("view-filter-project")
+            multi: false
+            options: [{ id: "", text: page.sioul.text("time-all-projects") }].concat(page.projects.map(p => ({ id: p.id, text: p.title })))
+            chosen: [page.project]
+            usual: [""]
+            onPicked: ids => {
+                page.project = ids[0]
+                page.reload()
+            }
+        }
+        // What shows: the time on work's, admin's, leisure's projects, every area until you
+        // tick others (docs/areas.md). Hidden while one project is chosen.
+        AreaDrop {
+            id: areaDrop
+
+            objectName: "timeAreas"
+            view: "projects"
+            visible: page.project === "" && page.shown !== null && !!page.shown.filter
+            sioul: page.sioul
+            theme: page.theme
+            shown: page.shown ? page.shown.filter || null : null
+            onTicked: picked => {
+                page.sioul.tickProjectAreas(picked)
+                page.reload()
+            }
+            onHoursKept: {
+                page.sioul.projectAreasAsHours()
+                page.reload()
+            }
+        }
     }
 
     // Another period, day or project: from its top.
@@ -183,7 +280,7 @@ Item {
 
         anchors.fill: parent
         anchors.margins: page.theme.gap
-        anchors.topMargin: periods.y + periods.height + 12
+        anchors.topMargin: head.y + head.height + 12
         contentWidth: availableWidth
         clip: true
 
@@ -191,106 +288,15 @@ Item {
             width: scroll.availableWidth
             spacing: 12
 
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 6
-
-                Button {
-                    text: page.sioul.text("agenda-today")
-                    onClicked: {
-                        page.anchor = page.wall(Date.now())
-                        page.reload()
-                    }
-                }
-                Button {
-                    implicitWidth: 40
-                    text: "◂"
-                    Accessible.name: page.sioul.text("agenda-earlier")
-                    onClicked: page.move(-1)
-                }
-                Button {
-                    implicitWidth: 40
-                    text: "▸"
-                    Accessible.name: page.sioul.text("agenda-later")
-                    onClicked: page.move(1)
-                }
-                Label {
-                    visible: !page.narrow
-                    Layout.fillWidth: true
-                    text: page.shown ? page.shown.title : ""
-                    textFormat: Text.PlainText
-                    font.pixelSize: 19
-                    elide: Text.ElideRight
-                    color: page.theme.text
-                }
-                Item {
-                    visible: page.narrow
-                    Layout.fillWidth: true
-                }
-                ProjectChoice {
-                    visible: !page.narrow
-                    Layout.preferredWidth: 180
-                }
-                Button {
-                    Layout.preferredWidth: page.narrow ? 40 : -1
-                    text: page.sioul.text("time-note")
-                    icon.name: "chronometer-start"
-                    icon.color: page.theme.text
-                    display: page.narrow ? AbstractButton.IconOnly : AbstractButton.TextBesideIcon
-                    Accessible.name: page.sioul.text("time-note")
-                    onClicked: timeDialog.now().begin(page.project)
-                }
-                // A project's billable time, as a spreadsheet.
-                ToolButton {
-                    icon.name: "document-export"
-                    icon.color: page.theme.text
-                    Accessible.name: page.sioul.text("time-export")
-                    ToolTip.visible: hovered
-                    ToolTip.text: page.sioul.text("time-export")
-                    ToolTip.delay: 400
-                    onClicked: timeExport.now().begin(page.project)
-                }
-            }
-            Label {
-                visible: page.narrow
-                Layout.fillWidth: true
-                text: page.shown ? page.shown.title : ""
-                textFormat: Text.PlainText
-                font.pixelSize: 19
-                wrapMode: Text.Wrap
-                color: page.theme.text
-            }
-            ProjectChoice {
-                visible: page.narrow
-                Layout.fillWidth: true
-            }
-
-            // What shows: the time on work's, admin's, leisure's projects, as the hours say until
-            // you tick others; nothing else explains it. Hidden while one project is chosen.
-            AreaFilter {
-                objectName: "timeAreas"
-                visible: page.project === "" && page.shown !== null && !!page.shown.filter
-                sioul: page.sioul
-                theme: page.theme
-                shown: page.shown ? page.shown.filter || null : null
-                help: page.sioul.text("time-filter-help")
-                onTicked: picked => {
-                    page.sioul.tickProjectAreas(picked)
-                    page.reload()
-                }
-                onAsHours: {
-                    page.sioul.projectAreasAsHours()
-                    page.reload()
-                }
-            }
             Label {
                 Layout.fillWidth: true
-                // What the filter shows, with the whole beside it when it folds some ("12 h shown, 31 h in all").
-                text: page.shown ? (page.shown.sentence !== "" ? page.shown.sentence : page.shown.total_line || page.sioul.textWith("time-total", "time", page.shown.total)) : ""
+                objectName: "timeTotal"
+                // The period's total, with the whole beside it when the filter folds some ("12 h shown, 31 h in all").
+                text: page.shown ? page.shown.total_line || page.sioul.textWith("time-total", "time", page.shown.total) : ""
                 textFormat: Text.PlainText
                 font.pixelSize: 16
                 wrapMode: Text.Wrap
-                color: page.shown && page.shown.sentence !== "" ? page.theme.muted : page.theme.text
+                color: page.theme.text
             }
             Label {
                 visible: page.problem !== ""
@@ -594,17 +600,6 @@ Item {
     }
 
     // The project shown: beside the title, or under it on a phone.
-    component ProjectChoice: PlainComboBox {
-        readonly property var choices: [{ id: "", title: page.sioul.text("time-all-projects") }].concat(page.projects)
-
-        model: choices.map(c => page.theme.plain(c.title))
-        currentIndex: Math.max(0, choices.findIndex(c => c.id === page.project))
-        onActivated: index => {
-            page.project = choices[index].id
-            page.reload()
-        }
-    }
-
     SioulMenu {
         id: entryMenu
 

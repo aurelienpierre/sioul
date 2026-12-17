@@ -64,6 +64,7 @@ pub(crate) mod follow;
 // filed: every field of papers, letters, contracts and supplies (step 5 of the plan of 12 December 2026).
 mod filed;
 mod filing;
+mod folders;
 // gates: the doors closed to agents until the person's switch opens them (step 9 of the field plan).
 mod gates;
 // PDF forms read and filled, a signature placed (docs/pdf-forms.md).
