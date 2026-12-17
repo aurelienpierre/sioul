@@ -836,7 +836,7 @@ pub fn event_happened(item: &Item, before: Option<&Mark>, moment: &Moment) -> Ve
     if item.cancelled && memo_of(before, "cancelled") == Some("no") {
         out.push(Happening::of("is-cancelled", moment.now, moment_object(&item.address, "is-cancelled", &item.digest())));
     }
-    // Each time of it to come within `COMING` (« Avant chaque fois », phase 14): named by
+    // Each time of it to come within `COMING` (« Avant chaque fois », phase 17): named by
     // that time (its RECURRENCE-ID's form, `agenda::Turn::rid`), stamped with its start,
     // the same on every device; a time cancelled, never.
     for (rid, start) in times_coming(item, moment) {

@@ -953,7 +953,7 @@ const TASK: TypeDecl = TypeDecl {
             back: Some(super::kept::back_turn),
             records: &["freed"],
         },
-        // « Avant chaque fois » (phase 14): a time of an appointment comes, a template is called for it as a
+        // « Avant chaque fois » (phase 17): a time of an appointment comes, a template is called for it as a
         // task of its own, tied to that time with its window (`eachtime`); with `by-day`, one per day for
         // every appointment the rule's conditions name that day, their names its boxes.
         ActionDecl {
