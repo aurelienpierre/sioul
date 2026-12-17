@@ -6118,8 +6118,9 @@ fn an_agent_keeps_the_folder_trees() {
     act(&mut server, json!({ "store": "letters", "state": "received", "act": "move", "folder": "Eau", "into": "Bills" }));
     assert_eq!(folder_of(&mut server), "Bills/Eau");
     let tree = call(&mut server, "folders", json!({ "store": "letters" }));
-    let received = tree["structuredContent"]["states"][0]["folders"].clone();
-    assert_eq!(received, json!(["Bills", "Bills/Eau"]), "{tree}");
+    // The shared home holds other tests' folders too: these two among them, "Eau" no longer at the first level.
+    let received: Vec<String> = tree["structuredContent"]["states"][0]["folders"].as_array().unwrap_or_else(|| panic!("{tree}")).iter().filter_map(|f| f.as_str().map(str::to_string)).collect();
+    assert!(received.contains(&"Bills".to_string()) && received.contains(&"Bills/Eau".to_string()) && !received.contains(&"Eau".to_string()), "{tree}");
     assert_eq!(call(&mut server, "change_folder", json!({ "store": "letters", "act": "move", "folder": "Bills", "into": "Bills/Eau" }))["isError"], true, "into itself");
     act(&mut server, json!({ "store": "letters", "state": "received", "act": "delete", "folder": "Bills" }));
     assert_eq!(folder_of(&mut server), "", "its letter kept, with no folder");
