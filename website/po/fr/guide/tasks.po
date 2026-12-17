@@ -1215,8 +1215,8 @@ msgstr "**Quand une date ne tiendra pas**, la tâche le dit une fois : « À
 
 #. paragraph
 #: docs/guide/tasks.md:360
-msgid "A reminder comes, once, two working days before a date asked (**Dates asked: working days before**, in Settings ▸ Reminders), and when a wait is over (**A wait over**, in the Tasks ⚙). A computer tells these two while Sioul is open or, if you ask, with its window closed, and a tablet tells them too; a phone does not, and its card on the home screen lists them instead ([Settings](settings.md#reminders))."
-msgstr "Un rappel vient, une fois, deux jours travaillés avant une date demandée (**Dates demandées : jours travaillés avant**, dans Paramètres ▸ Rappels), et quand une attente est finie (**Une attente finie**, dans le ⚙ de la page Tâches). Un ordinateur dit ces deux rappels quand Sioul est ouvert ou, si vous le demandez, fenêtre fermée, et une tablette les dit aussi ; un téléphone ne les dit pas, et sa carte sur l’écran d’accueil les liste à la place ([Paramètres](settings.md#reminders))."
+msgid "A reminder comes, once, two working days before a date asked (**Dates asked: working days before**, in Settings ▸ Reminders), and when a wait is over (**A wait over**, in Settings ▸ Reminders too, with a door in the Tasks ⚙). A computer tells these two while Sioul is open or, if you ask, with its window closed, and a tablet tells them too; a phone does not, and its card on the home screen lists them instead ([Settings](settings.md#reminders))."
+msgstr "Un rappel vient, une fois, deux jours travaillés avant une date demandée (**Dates demandées : jours travaillés avant**, dans Paramètres ▸ Rappels), et quand une attente est finie (**Une attente finie**, dans Paramètres ▸ Rappels aussi, avec une porte dans le ⚙ de la page Tâches). Un ordinateur dit ces deux rappels quand Sioul est ouvert ou, si vous le demandez, fenêtre fermée, et une tablette les dit aussi ; un téléphone ne les dit pas, et sa carte sur l’écran d’accueil les liste à la place ([Paramètres](settings.md#reminders))."
 
 #. heading
 #: docs/guide/tasks.md:362
@@ -1420,8 +1420,8 @@ msgstr "**Une alarme dans chaque créneau** : désactivée sauf si vous l’ac
 
 #. item
 #: docs/guide/tasks.md:418
-msgid "**A wait over**: when a wait after a step done is over (an answer due), a quiet reminder, once, when work is there. On unless you turn it off."
-msgstr "**Une attente finie** : quand une attente après une étape faite est finie (une réponse due), un rappel discret, une fois, quand le travail est là. Activé sauf si vous le désactivez."
+msgid "**A wait over ↗**: opens its row in [Settings ▸ Reminders](settings.md#reminders)."
+msgstr "**Une attente finie ↗** : ouvre sa ligne dans [Paramètres ▸ Rappels](settings.md#reminders)."
 
 #. item
 #: docs/guide/tasks.md:419
@@ -3506,6 +3506,9 @@ msgstr ""
 #: docs/guide/tasks.md:807
 msgid "A task is named by its UID or the start of its title. `sioul tasks import` takes a plan written as a TOML file, waits with a gap included: [its format](../dev/tasks.md#importing)."
 msgstr "Une tâche se nomme par son UID ou le début de son titre. `sioul tasks import` prend un plan écrit dans un fichier TOML, attentes avec délai comprises : [son format (en anglais)](../dev/tasks.md#importing)."
+
+#~ msgid "**A wait over**: when a wait after a step done is over (an answer due), a quiet reminder, once, when work is there. On unless you turn it off."
+#~ msgstr "**Une attente finie** : quand une attente après une étape faite est finie (une réponse due), un rappel discret, une fois, quand le travail est là. Activé sauf si vous le désactivez."
 
 #~ msgid "There is no \"each time\": a task tied to one time of a series stays with that time until you move it."
 #~ msgstr "Il n’y a pas de « à chaque fois » : une tâche liée à une date d’une série reste avec cette date jusqu’à ce que vous la déplaciez."

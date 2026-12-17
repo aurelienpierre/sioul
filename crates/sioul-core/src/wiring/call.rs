@@ -279,6 +279,13 @@ pub struct KeptByModule {
 /// said once on each project's mail card, and in the guide.
 pub const NOT_DRAWN: &[&str] = &["conversation-follows-project"];
 
+/// Presets that are reminders, which the Rules page no longer draws: a
+/// reminder is display, not an action (the owner's word of 16 December
+/// 2026); each is a row of Settings ▸ Reminders (`remindpresets`), and the
+/// page shows actions only (the owner's answer 2A). Still declared, so that a rule
+/// naming them and an agent's `edit_rule` read as before.
+pub const REMINDERS: &[&str] = &["wait-over-told", "date-asked-reminded", "event-reminded"];
+
 /// Presets its own module keeps that are listed nowhere else: each phone's
 /// screening of calls (E.1), decided in Java before the phone rings.
 pub const KEPT_ALSO: &[&str] = &["calls-screened"];

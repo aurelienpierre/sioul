@@ -1206,7 +1206,7 @@ impl SupplySettings {
 }
 
 /// Reminders before dates (docs/reminders.md): one quiet notification each, never again.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct ReminderSettings {
     /// Events told at the end of the working day before: no longer read
     /// since 13 November 2026 (the notifications' decision 3: the agenda
@@ -1246,6 +1246,12 @@ pub struct ReminderSettings {
     /// Newsletters among it (the Filed lane's lists); automatic senders (a bill from no-reply) are.
     #[serde(default)]
     pub mail_newsletters: bool,
+    /// Every other key of `[reminders]`: the automatic reminders' own tables,
+    /// `[reminders.<preset>]` with `on`, `lead` and `how` (`remindpresets`),
+    /// read after the keys above; and whatever a newer Sioul writes there,
+    /// kept as it is. An older Sioul reads past them.
+    #[serde(flatten)]
+    pub presets: toml::Table,
 }
 
 impl ReminderSettings {
@@ -1258,7 +1264,7 @@ impl ReminderSettings {
 
 impl Default for ReminderSettings {
     fn default() -> Self {
-        ReminderSettings { events: true, asked_days: 2, payment_days: 2, waits: true, gather: true, gathered: None, doses_in_sleep: true, before_event: 15, mail: true, mail_newsletters: false }
+        ReminderSettings { events: true, asked_days: 2, payment_days: 2, waits: true, gather: true, gathered: None, doses_in_sleep: true, before_event: 15, mail: true, mail_newsletters: false, presets: toml::Table::new() }
     }
 }
 

@@ -204,6 +204,19 @@ fn each_preset_its_module_keeps_is_a_kept_row_with_its_sentence() {
     }
 }
 
+/// The presets that are reminders are still declared and kept by their
+/// module, each the row of an automatic reminder (`remindpresets`), so that
+/// the Rules page, which draws actions only, can leave them out.
+#[test]
+fn the_reminders_presets_are_declared_and_each_an_automatic_reminder() {
+    let presets = declare::presets();
+    for (id, reminder) in call::REMINDERS.iter().zip(["wait-over", "date-asked", "time-to-leave"]) {
+        let preset = presets.iter().find(|p| p.id == *id).unwrap_or_else(|| panic!("{id} is still declared"));
+        assert!(call::kept_by_module(&Config::default(), preset).is_some(), "{id} is still kept by its module");
+        assert!(crate::remindpresets::find(reminder).is_some_and(|p| p.elsewhere.is_empty()), "{reminder} is a row of the reminders' list");
+    }
+}
+
 /// A reply following its conversation's project is still Sioul's, declared
 /// and kept by its module, only never drawn on the Rules page (design of
 /// 11 December 2026, §3.3): the page's own test checks it gives no row.

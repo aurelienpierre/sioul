@@ -1029,8 +1029,29 @@ pub fn all(config: &Config, tr: &Translator, now: &Zoned, events: &[Occurrence],
             });
         }
     }
+    // Each of Sioul's automatic reminders as its declaration is set (`remindpresets`): off, none;
+    // how it comes, its own. An event's own lead and another program's alarm keep theirs.
+    out = by_presets(out, config);
     out.sort_by(|a, b| (a.at, &a.key).cmp(&(b.at, &b.key)));
     out
+}
+
+/// The reminders of Sioul's presets as the configuration sets each: those
+/// of a preset turned off left out (what an older key already switches off,
+/// and the switches of the presets that have only their own table), each
+/// coming as its preset says.
+pub fn by_presets(reminders: Vec<Reminder>, config: &Config) -> Vec<Reminder> {
+    reminders
+        .into_iter()
+        .filter_map(|mut r| {
+            if r.source != Source::Preset {
+                return Some(r);
+            }
+            let Some(state) = r.preset().and_then(crate::remindpresets::find).map(|p| p.state(config)) else { return Some(r) };
+            r.how = state.how;
+            state.on.then_some(r)
+        })
+        .collect()
 }
 
 /// A payment to make by hand, or an invoice to send: its key (told once),
@@ -1399,7 +1420,8 @@ pub fn mark_told(dir: &Path, log: &crate::remindlog::Log, key: &str, ends: Optio
 /// first ran here never among them (`settle_waits`).
 pub fn due(reminders: Vec<Reminder>, dir: &Path, said: &crate::remindlog::Said, now: i64, holds: &Holds) -> Vec<Reminder> {
     settle_waits(&reminders, dir, now);
-    reminders.into_iter().filter(|r| r.ready_in(now, holds) && !quiet(dir, said, &r.key, now)).collect()
+    // Shown only (lines, never a notification): never due here.
+    reminders.into_iter().filter(|r| r.how != How::Show && r.ready_in(now, holds) && !quiet(dir, said, &r.key, now)).collect()
 }
 
 /// What to tell now, each marked told at once: those ready, not told yet.

@@ -78,6 +78,12 @@ pub enum Kind {
     /// does one thing when pressed, never by itself; pressing it saves `true`
     /// under its key (the projects' file renamed: `projects::rename_file`).
     Action,
+    /// Nothing to change here: a door to a setting that lives in its one
+    /// place elsewhere (`value`, its key), named as it is there; pressing it
+    /// opens that place (the reminders' rows in Settings ▸ Reminders, from a
+    /// page's ⚙: SettingRow.qml asks the window, as a notice's
+    /// `sioul:settings/<key>` does).
+    Door,
     /// Round buttons in a grid: `rows` down, `choices` across, one per row;
     /// `value` lists each row's as "row:column"; saved a row at a time
     /// (`<key>.<row>`): what Sioul's own spam filter does with each verdict.
@@ -241,6 +247,13 @@ impl Builder<'_> {
         self.out.push(Setting { key: key.to_string(), kind, label, help, value, choices: Vec::new(), places: Vec::new(), rows: Vec::new(), min: 0.0, max: 0.0, step: 1.0, unit: String::new(), group: self.group.clone(), section: self.section.clone() });
         let last = self.out.len() - 1;
         &mut self.out[last]
+    }
+
+    /// A door to the setting `target`, named as its row is (`set-<id>`):
+    /// its key `door.<target>`, its value the target's key.
+    fn door(&mut self, target: &str, id: &str) {
+        let label = self.tr.text(&format!("set-{id}"), None);
+        self.said(&format!("door.{target}"), Kind::Door, label, String::new(), SettingValue::Text(target.to_string()));
     }
 
     /// A sentence to read, nothing to change.
@@ -649,8 +662,9 @@ pub fn for_view(view: &str, config: &Config, tr: &Translator, lists: &[(String, 
             let s = b.push("agenda.new_event", "agenda-new-event", Kind::Int, int(config.agenda.new_event, 30));
             Builder::range(s, 5.0, 240.0, 5.0, "min");
             // An event's reminder before it, counted before its margin; each event may say its
-            // own (docs/reminders.md). Only the agenda's events have it: the Agenda's own.
-            before_event(&mut b, config);
+            // own (docs/reminders.md). Its one place is Settings ▸ Reminders (the owner's answer of
+            // 16 December 2026 on the reminders model, 2A): its door here.
+            b.door("reminders.before_event", "reminders-before");
             // What is typed in a place sent to suggest addresses (5 November 2026): on unless said off.
             b.push("agenda.suggest_addresses", "agenda-suggest-addresses", Kind::Bool, SettingValue::Bool(config.agenda.suggests_addresses()));
             // The time zone is Settings ▸ Hours' (it decides today and every time said, on every page).
@@ -690,8 +704,8 @@ pub fn for_view(view: &str, config: &Config, tr: &Translator, lists: &[(String, 
             s.choices = std::iter::once(Choice { value: SettingValue::Text(String::new()), label: tr.text("set-task-blocks-own", None) }).chain(calendars).collect();
             s.places = places_of(&s.choices, crate::vdir::Kind::Calendars, config, tr);
             b.push("tasks.block_alarms", "task-block-alarms", Kind::Bool, SettingValue::Bool(config.tasks.block_alarms));
-            // A wait after a step done told once it is over (docs/reminders.md): the tasks' waits.
-            b.push("reminders.waits", "reminders-waits", Kind::Bool, SettingValue::Bool(config.reminders.waits));
+            // A wait after a step done told once it is over (docs/reminders.md): its door, the row in Settings ▸ Reminders.
+            b.door("reminders.waits", "reminders-waits");
             // What a day holds, as the plan learns it from your days (docs/capacity.md).
             b.group = tr.text("set-planning-group", None);
             let s = b.push("planning.start", "planning-start", Kind::Choice, SettingValue::Text(config.planning.start.clone().unwrap_or_default()));
@@ -789,10 +803,9 @@ pub fn for_view(view: &str, config: &Config, tr: &Translator, lists: &[(String, 
         "texts" => {
             b.said("texts.sending", Kind::TextsSending, tr.text("texts-sending-title", None), String::new(), SettingValue::Text(String::new()));
         }
-        // The Money page's own: the reminder before a planned payment (docs/reminders.md).
+        // The Money page's: the door to the reminder before a planned payment (docs/reminders.md).
         "money" => {
-            let s = b.push("reminders.payment_days", "reminders-payment", Kind::Int, SettingValue::Int(i64::from(config.reminders.payment_days)));
-            Builder::range(s, 0.0, 10.0, 1.0, "");
+            b.door("reminders.payment_days", "reminders-payment");
         }
         "contacts" => {
             // The address books' own block (wave D), under its heading: their lines, made, renamed, merged, removed, shared.
@@ -979,8 +992,27 @@ pub fn for_view(view: &str, config: &Config, tr: &Translator, lists: &[(String, 
             // Those of one page's things are behind that page's ⚙, each its own alone.
             b.section = "reminders".into();
             b.group = tr.text("set-reminders-group", None);
-            let s = b.push("reminders.asked_days", "reminders-asked", Kind::Int, SettingValue::Int(i64::from(config.reminders.asked_days)));
-            Builder::range(s, 0.0, 10.0, 1.0, "");
+            // Sioul's automatic reminders, one list (docs/reminders.md, "Automatic reminders"; the
+            // owner's answer 2A of 16 December 2026): each its switch and lead, in the order of
+            // their declaration (`remindpresets::PRESETS`); the pages' ⚙ hold doors to them.
+            for preset in crate::remindpresets::PRESETS {
+                match preset.old {
+                    Some("reminders.before_event") => before_event(&mut b, config),
+                    Some("reminders.asked_days") => {
+                        let s = b.push("reminders.asked_days", "reminders-asked", Kind::Int, SettingValue::Int(i64::from(config.reminders.asked_days)));
+                        Builder::range(s, 0.0, 10.0, 1.0, "");
+                    }
+                    Some("reminders.waits") => {
+                        b.push("reminders.waits", "reminders-waits", Kind::Bool, SettingValue::Bool(config.reminders.waits));
+                    }
+                    Some("reminders.payment_days") => {
+                        let s = b.push("reminders.payment_days", "reminders-payment", Kind::Int, SettingValue::Int(i64::from(config.reminders.payment_days)));
+                        Builder::range(s, 0.0, 10.0, 1.0, "");
+                    }
+                    // Fixed (another program's alarm), or switched where it lives until it moves here.
+                    _ => {}
+                }
+            }
             b.push("reminders_closed", "reminders-closed", Kind::Bool, SettingValue::Bool(false));
             // The two pauses, set up on a calm day (docs/pauses.md): free time, then the pause.
             b.section = "pauses".into();
@@ -1931,7 +1963,7 @@ mod tests {
         let switch = |key: &str| rows.iter().find(|s| s.key == key).map(|s| s.value.clone());
         assert_eq!((switch("account.f.forged_move"), switch("account.f.mark_phishing")), (Some(SettingValue::Bool(false)), Some(SettingValue::Bool(false))));
         assert_eq!(keys("accounts"), vec!["fetch_minutes", "ai_key"]);
-        assert_eq!(keys("tasks"), vec!["office_hours", "tasks.kind", "tasks.estimate", "tasks.list", "tasks.new_area", "tasks.blocks", "tasks.block_alarms", "reminders.waits", "planning.start", "planning.window_days", "planning.even_days", "planning.gain_slots", "planning.pace", "quiet.work", "quiet.personal", "looks.category"]);
+        assert_eq!(keys("tasks"), vec!["office_hours", "tasks.kind", "tasks.estimate", "tasks.list", "tasks.new_area", "tasks.blocks", "tasks.block_alarms", "door.reminders.waits", "planning.start", "planning.window_days", "planning.even_days", "planning.gain_slots", "planning.pace", "quiet.work", "quiet.personal", "looks.category"]);
         assert_eq!(for_view("tasks", &config, &tr, &[("acct/plan".into(), "Plan".into())], None).iter().find(|s| s.key == "tasks.list").unwrap().choices.len(), 2);
         // A lane's help holds no setting: the senders you know are Porch ⚙'s alone, the
         // automatic senders' words Settings ▸ Words'.
@@ -1963,7 +1995,7 @@ mod tests {
             vec![
                 // colour: "screen_colours" and "calmer_colours" are the Sites page's (below).
                 "language", "theme", "places_named", "passwords_shown", "reading.family", "reading.size", "reading.spacing", "device_kind", "plain.carry", "plain.account", "agenda.time_zone", "window", "window.admin", "for_you", "needs", "time_off", "reminders.mail", "reminders.mail_newsletters", "reminders.gather", "notices.informative_minutes", "reminders.gathered", "free_time.nothing",
-                "dnd.button", "dnd.focus", "dnd.pauses", "dnd.sleep", "reminders.asked_days", "reminders_closed",
+                "dnd.button", "dnd.focus", "dnd.pauses", "dnd.sleep", "reminders.before_event", "reminders.asked_days", "reminders.waits", "reminders.payment_days", "reminders_closed",
                 "free_time.moves", "free_time.latest_after", "free_time.movement", "pause.helps", "pause.grounding", "pause.breathing", "pause.pace", "pause.after", "pause.country", "invoice",
                 "invoice.folder", "invoice.rate", "mcp.outside_projects", "mcp.texts", "mcp.spam"
             ]
@@ -2017,12 +2049,14 @@ mod tests {
         // Bitwarden, Accounts' card: its account, its server, the lock after a time (the
         // vault's state once an e-mail is set: `the_vault_s_card_holds_its_account`).
         assert_eq!(keys("bitwarden"), vec!["bitwarden.email", "bitwarden.server", "bitwarden.lock_after"]);
-        // Three reminders, each its page's things': before an event in the Agenda's ⚙ (its
-        // calendars, which this computer may hold, left out), a wait over in the Tasks' (above),
-        // a planned payment in Money's.
+        // Three reminders live in Settings ▸ Reminders (the owner's answer 2A of 16 December 2026),
+        // each page's ⚙ keeping its door: before an event in the Agenda's (its calendars, which this
+        // computer may hold, left out), a wait over in the Tasks' (above), a planned payment in Money's.
         let agenda = keys("agenda");
-        assert_eq!(agenda[agenda.iter().position(|k| k == "agenda.new_event").unwrap() + 1], "reminders.before_event", "{agenda:?}");
-        assert_eq!(keys("money"), vec!["reminders.payment_days"]);
+        assert_eq!(agenda[agenda.iter().position(|k| k == "agenda.new_event").unwrap() + 1], "door.reminders.before_event", "{agenda:?}");
+        assert_eq!(keys("money"), vec!["door.reminders.payment_days"]);
+        let door = for_view("money", &config, &tr, &[], None).remove(0);
+        assert_eq!((door.kind, door.value, door.label), (Kind::Door, SettingValue::Text("reminders.payment_days".into()), tr.text("set-reminders-payment", None)));
         // The multimedia messages sent from here: the Texts page's own block.
         assert_eq!(for_view("texts", &config, &tr, &[], None).iter().map(|s| (s.key.as_str(), s.kind)).collect::<Vec<_>>(), [("texts.sending", Kind::TextsSending)]);
         let regions = for_view("contacts", &config, &tr, &[], None).into_iter().find(|s| s.key == "contacts.region").unwrap().choices;
@@ -2046,7 +2080,7 @@ mod tests {
     fn a_link_by_key_opens_the_page_that_holds_it() {
         let config: Config = toml::from_str("").unwrap();
         let tr = Translator::new("en");
-        for (key, page) in [("screen_colours", Some("sites")), ("calmer_colours", Some("sites")), ("sites", Some("sites")), ("case_store", Some("notes")), ("notes_folder", Some("notes")), ("files", None), ("bitwarden", Some("bitwarden")), ("bitwarden.email", Some("bitwarden")), ("bitwarden.server", Some("bitwarden")), ("bitwarden.lock_after", Some("bitwarden")), ("reminders.before_event", Some("agenda")), ("reminders.waits", Some("tasks")), ("reminders.payment_days", Some("money")), ("money", Some("money")), ("porch.voicemail_seconds", Some("porch")), ("porch.calls", Some("porch")), ("texts", Some("texts")), ("texts.sending", Some("texts")), ("reminders.asked_days", None), ("reminders_closed", None), ("reminders.gathered", None), ("theme", None), ("window", None), ("needs", None), ("time_off", None), ("words.languages", None), ("attention.pause", None)] {
+        for (key, page) in [("screen_colours", Some("sites")), ("calmer_colours", Some("sites")), ("sites", Some("sites")), ("case_store", Some("notes")), ("notes_folder", Some("notes")), ("files", None), ("bitwarden", Some("bitwarden")), ("bitwarden.email", Some("bitwarden")), ("bitwarden.server", Some("bitwarden")), ("bitwarden.lock_after", Some("bitwarden")), ("reminders.before_event", None), ("reminders.waits", None), ("reminders.payment_days", None), ("door.reminders.waits", Some("tasks")), ("money", Some("money")), ("porch.voicemail_seconds", Some("porch")), ("porch.calls", Some("porch")), ("texts", Some("texts")), ("texts.sending", Some("texts")), ("reminders.asked_days", None), ("reminders_closed", None), ("reminders.gathered", None), ("theme", None), ("window", None), ("needs", None), ("time_off", None), ("words.languages", None), ("attention.pause", None)] {
             assert_eq!(page_of(key, &config, &tr), page, "{key}");
         }
         // Each page's settings are its own: none of them is in Settings too.

@@ -386,6 +386,7 @@ pub mod receipts;
 pub mod reviews;
 pub mod routines;
 pub mod remindlog;
+pub mod remindpresets;
 pub mod reminders;
 pub mod replies;
 pub mod projects;

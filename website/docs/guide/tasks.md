@@ -357,7 +357,7 @@ A task tagged `joy` is offered under **If you want**, never proposed as the next
 - **Adaptive or steady**, in the Tasks ⚙, **How the plan follows changes**. *Adaptive*, unless you change it, is the plan above, made again at each change. *Steady* keeps today's order as it was first planned, on every device: a new task, a date that moves or a step running long change the days after, not today's order. Only a step that must start today for its date to hold comes before it; a step done, put off with **Not now**, or waiting leaves its place. Now then says "Today's order stays as it was first planned.", with **Plan again**, which plans today anew from now. Tomorrow starts afresh.
 - **When a date will not hold**, the task says so once: "At this pace, the plan ends after 30 October. Doing it sooner, making it smaller or handing it over would keep the date." Near a date asked, Now says how much fits: "Until Wednesday 7 October: about 30 min of steps, 3 h of room."
 
-A reminder comes, once, two working days before a date asked (**Dates asked: working days before**, in Settings ▸ Reminders), and when a wait is over (**A wait over**, in the Tasks ⚙). A computer tells these two while Sioul is open or, if you ask, with its window closed, and a tablet tells them too; a phone does not, and its card on the home screen lists them instead ([Settings](settings.md#reminders)).
+A reminder comes, once, two working days before a date asked (**Dates asked: working days before**, in Settings ▸ Reminders), and when a wait is over (**A wait over**, in Settings ▸ Reminders too, with a door in the Tasks ⚙). A computer tells these two while Sioul is open or, if you ask, with its window closed, and a tablet tells them too; a phone does not, and its card on the home screen lists them instead ([Settings](settings.md#reminders)).
 
 ### What a day holds {#what-a-day-holds}
 
@@ -415,7 +415,7 @@ The ⚙ at the top of the page:
 - **What a new task is for**: *As the hours say, within its list* (unless you change it) or *As its list says* ([A new task](#a-new-task)).
 - **Time blocks go into**: the calendar of the tasks you pin to a time; unless you choose one, the calendar new events go into ("Planned tasks" beside each task's list if you have one from before; for a list kept on this device only, a calendar of this device alone), else the time stays on the task itself. Sioul never makes one by itself.
 - **An alarm in each block**: off unless you turn it on; five minutes before it, in the blocks made or moved from then on.
-- **A wait over**: when a wait after a step done is over (an answer due), a quiet reminder, once, when work is there. On unless you turn it off.
+- **A wait over ↗**: opens its row in [Settings ▸ Reminders](settings.md#reminders).
 - **What a day holds** ([above](#what-a-day-holds)):
     - **Start from**: *As now*, *Lighter* or *Much lighter*;
     - **Days learned from**: 28 unless you change it, from 14 to 90;
