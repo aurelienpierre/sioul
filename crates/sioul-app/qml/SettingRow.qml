@@ -692,6 +692,39 @@ ColumnLayout {
         }
     }
 
+    // A few choices as buttons side by side: a preset that sets several settings at once
+    // (« Sobre », « Détaillé »), the one the value names lit, none once one of them changed.
+    Loader {
+        active: field.setting.kind === "segments"
+        visible: active
+
+        sourceComponent: Component {
+            Row {
+                spacing: 4
+
+                Repeater {
+                    model: field.setting.kind === "segments" ? field.setting.choices : []
+
+                    delegate: Button {
+                        id: segment
+
+                        required property var modelData
+
+                        objectName: "segment:" + segment.modelData.value
+                        text: field.theme.plain(segment.modelData.label)
+                        checkable: true
+                        checked: field.same(segment.modelData.value, field.setting.value)
+                        Accessible.name: field.setting.label + ", " + segment.text
+                        onClicked: {
+                            field.save(field.setting.key, segment.modelData.value, field.setting.value)
+                            segment.checked = Qt.binding(() => field.same(segment.modelData.value, field.setting.value))
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     // One of a few.
     Loader {
         active: field.setting.kind === "choice"

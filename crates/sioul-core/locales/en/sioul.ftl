@@ -140,8 +140,7 @@ right-now-valid-days = { $days ->
 lane-people = From people you know
 lane-screener = Someone new, in the screener
 lane-filed = Filed: newsletters and notifications
-lane-set-aside = Set aside
-lane-review = Caught by your own spam filter
+lane-junk = Spam
 porch-closed = The Porch opens { $when }. Meanwhile, what comes is checked and sorted.
 porch-open-hint = (`sioul porch --open` shows it now.)
 no-date = no date
@@ -4393,8 +4392,7 @@ lane-about-people = Mail from your address books, from the senders you let in, a
 lane-about-screener = Let each one in, or block them: until then, their mail waits here.
 lane-about-filed = Automatic senders and newsletters, to read when you like.
 lane-about-low = Mail to the addresses you ranked below your others.
-lane-about-set-aside = Spam your provider found, or blocked senders. Nothing is deleted.
-lane-about-review = What your own spam filter caught waits here, never notified. Sioul learns from it as it is; if one is not spam, “Not spam” puts it back and teaches the filter.
+lane-about-junk = Spam your provider found, blocked senders, and what your own spam filter caught. Nothing is deleted, nothing here is ever told.
 lane-about-hostile = Insults, harassment or threats to your public address. Their words stay hidden.
 lane-yourself = From yourself
 lane-about-yourself = What you sent from one of your own addresses to another.
@@ -4447,7 +4445,7 @@ rule-review-move = { $class }: moved into the account's Junk folder on the serve
 rule-review-flag = { $class }: left where it is, marked, and listed here.
 rule-review-nothing = { $class }: nothing is done; it goes to its lane as if unjudged.
 rule-review-protected = Only a stranger's mail is judged: never someone you know, a code, a project's mail, your own, nor a message you said is not spam, on any of your devices.
-rule-review-buttons = Sioul learns from them as they are: what was moved into the Junk folder, or flagged as probably spam, as spam; a maybe spam, not until you say. “Not spam” puts one back in its lane, from the Junk folder into the inbox, for good, on every device, and teaches the filter; “Spam” moves a flagged one into the Junk folder. Each, and each “for all”, can be undone for ten seconds.
+rule-review-buttons = Sioul learns from them as they are: what was moved to the Junk folder, or flagged as probably spam, as spam; a maybe spam, not before you say so. "Legitimate" in a row's menu puts one back in its lane, from the Junk folder to the inbox, for good, on every device, and teaches the filter; "Spam" moves a flagged one to the Junk folder. Each can be undone for ten seconds.
 rule-review-where = What it does with each verdict, and how sure it must be: Mail ▸ ⚙, “Your own spam filter”.
 rule-blocked = Blocked: from your list of blocked senders; such mail is never shown, never counted.
 rule-project-none = This project has no route yet: no mail comes here by itself.
@@ -8426,6 +8424,10 @@ attention-person-blocked = Blocked
 attention-person-blocked-help = Never, on any channel, whatever else says.
 attention-row-codes = Codes and links you asked for
 attention-row-codes-help = A one-time code or a sign-in link from a site you just used, in your mail. A code or an approval in another app is never held.
+attention-row-security-alerts = A security alert by mail
+attention-row-security-alerts-help = A sign-in to one of your accounts, or a refused payment, from a sender Sioul proved, even sent like a newsletter. Its row decides, whoever sends it; a blocked sender, never.
+attention-row-purchases = A purchase or a payment by mail
+attention-row-purchases-help = An order, a bill, a payment made or received, a refund, from a sender Sioul proved, even sent like a newsletter. Its row decides, whoever sends it; a blocked sender, never.
 attention-row-doses = Doses
 attention-row-doses-help = A dose's reminder at its time, and the question on doses due while Sioul was closed. Held in sleep or a pause, it comes when you wake or come back.
 attention-row-wake = The alarm at waking
@@ -14904,3 +14906,64 @@ agent-now-done = An AI agent said, as you asked: work done for today.
 agent-now-plan = An AI agent said, as you asked: back to the plan.
 agent-now-too-much = An AI agent put everything on hold, as you asked: “Too much”.
 agent-now-too-much-back = An AI agent ended “Too much”, as you asked.
+
+# What a message asks of you: one mark on its row (wiring::asks, 16 December 2026).
+rules-action-message-mark-asks = Mark what it asks of you
+rule-do-message-mark-asks = { $same ->
+        [no] mark on its message what it asks of you
+       *[yes] mark what it asks of you
+    }
+rules-once-mark = The mark itself: kept in the record of acts, the same on every device, made once.
+rule-act-asks = { $wrote ->
+        [no] { $Subject } was marked already.
+       *[yes] { $Subject } marked with what it asks of you.
+    }
+rule-preset-name-invitation-asks = An invitation, to answer
+rule-preset-name-bill-asks = A bill, to check
+rule-preset-name-payment-refused-asks = A refused payment, to check
+rule-preset-name-code-asks = A code, to use
+rule-preset-invitation-asks = When a message brings an invitation, its row is marked: it asks for an answer.
+rule-preset-bill-asks = When a message brings a bill, its row is marked: it asks for a check.
+rule-preset-payment-refused-asks = When a message says a payment was refused, its row is marked: it asks for a check.
+rule-preset-code-asks = When a message holds a code, a password or a sign-in link, its row is marked: it asks to be used.
+
+# The lists' rows (Settings ▸ Display, config::Rows; the mail rows' design, 16 December 2026).
+set-rows-group = Rows of the lists
+set-rows-preset = Preset
+set-rows-preset-help = Sets the five settings below at once. Change one by hand and neither stays lit.
+set-rows-sober = Sober
+set-rows-detailed = Detailed
+set-rows-pictures = Portraits and site icons
+set-rows-pictures-help = Beside each sender, in Mail and on the Porch, on this device.
+set-rows-pictures-colour = In colour
+set-rows-pictures-grey = In black and white
+set-rows-pictures-hidden = Hidden
+set-rows-opacity = Portraits' opacity
+set-rows-opacity-help = How strong the portraits are; never the signs of usurped and unwanted mail.
+set-rows-colour-coding = Colour coding
+set-rows-colour-coding-help = A line at the row's left in the colour of the address that received the message, in the unified mailbox.
+set-rows-marks = Mail marks
+set-rows-marks-help = Answered, attachment, followed, to do.
+set-rows-category-icon = Category icon
+set-rows-category-icon-help = Before the subject; its name comes as a tooltip.
+
+# The mail rows (MailPage.qml, Reader.qml; the mail rows' design, 16 December 2026).
+trust-origin-unknown = Origin cannot be checked
+trust-origin-server = Server confirmed (SPF)
+trust-origin-domain = Domain confirmed (DKIM)
+trust-origin-author = Author confirmed (OpenPGP key)
+trust-unconfirmed = Not confirmed
+trust-unconfirmed-why = The check of { $domain } failed for this message. A badly set server, a forward or a mailing list cause it too: it may be genuine.
+trust-encrypted = Encrypted
+row-sign-usurped = Usurped: the sender is not who they claim to be.
+row-sign-spam = Unwanted
+mail-asks-answer = Invitation: to accept or decline
+mail-asks-check = Payment: to check
+mail-asks-use = Code: to use
+mail-row-flagged-tip = Followed: you marked it
+mail-row-waits = can wait
+
+# The message's card: its full head (Reader.qml; the cards' design, 16 December 2026).
+reader-head-full = Show the full head
+reader-head-fold = Fold the head
+reader-received-at = Received at

@@ -156,6 +156,8 @@ struct Seen {
     /// contacts' categories are looked at for it.
     senders: std::cell::OnceCell<porch::Senders>,
     attention: Attention,
+    /// The words that say what a message is (`Words::of`): a security alert's, a purchase's own row.
+    words: std::sync::Arc<sioul_core::words::Words>,
     now: Now,
     /// Always through: the people on that list, by their address.
     always: People,
@@ -195,6 +197,7 @@ impl Seen {
         let gathered = mailnote::gathered_at(&config.reminders.gathered_times(), now, mailnote::GATHERING_LAST);
         Seen {
             attention: Attention::of(&config),
+            words: sioul_core::words::Words::of(&config),
             always: People::load(&People::default_path()),
             config,
             senders: std::cell::OnceCell::new(),
@@ -232,7 +235,7 @@ impl Seen {
     /// safe senders: `Event::for_address`).
     fn decided(&self, t: &Triaged) -> Output {
         let area = t.card.account.as_deref().and_then(|id| self.config.account(id)).and_then(sioul_core::mailbox::said_area);
-        self.attention.mail(t, self.senders(), &self.always, area, &self.now)
+        self.attention.mail(t, self.senders(), &self.always, area, &self.words, &self.now)
     }
 
     /// Whether what the reading tells of `t` is sure: on the keeper always;
@@ -277,7 +280,7 @@ impl Seen {
         let Some(then) = self.at_gathering() else { return false };
         let area = t.card.account.as_deref().and_then(|id| self.config.account(id)).and_then(sioul_core::mailbox::said_area);
         let now = Now { gathering: true, ..self.now.clone() };
-        let told = |moment: &Now| self.attention.mail(t, self.senders(), &self.always, area, moment).told;
+        let told = |moment: &Now| self.attention.mail(t, self.senders(), &self.always, area, &self.words, moment).told;
         told(then) && told(&now) && self.sure(t)
     }
 
@@ -373,7 +376,7 @@ fn told(hours: &crate::hours::Hours, _account: &str, files: &[PathBuf], window: 
     // (refused), a write lost costs at most a message told twice, nothing of yours.
     let letters = sioul_core::filelock::with_lock_or_unlocked(&path, || {
         let mut ledger = Ledger::load(&path);
-        let sorted = mailnote::sort(&arrivals, &ledger, newsletters, |t| seen.fate(t));
+        let sorted = mailnote::sort(&arrivals, &ledger, newsletters, &seen.words, |t| seen.fate(t));
         for key in &sorted.never {
             ledger.tell(key, stamp);
         }
@@ -502,7 +505,7 @@ fn tick_from(hours: &crate::hours::Hours, window: Option<Window>) {
         return;
     }
     let items = seen.porch(stamp);
-    let letters = mailnote::waited(&items, &ledger, newsletters, |t| seen.tells(t) || seen.comes_with(t, ledger.waiting.get(&mailnote::key(t)).copied()));
+    let letters = mailnote::waited(&items, &ledger, newsletters, &seen.words, |t| seen.tells(t) || seen.comes_with(t, ledger.waiting.get(&mailnote::key(t)).copied()));
     // This gathering looked through: not again at the next minute.
     if let Some(at) = seen.gathered.filter(|_| gathers) {
         let _ = sioul_core::filelock::with_lock(&path, || {
@@ -512,7 +515,7 @@ fn tick_from(hours: &crate::hours::Hours, window: Option<Window>) {
         });
     }
     // Read meanwhile, blocked, set aside: waiting no more.
-    let gone = mailnote::gone_by(&items, &ledger, newsletters);
+    let gone = mailnote::gone_by(&items, &ledger, newsletters, &seen.words);
     // With the window, gathered with what its fetches bring meanwhile (Sioul
     // starting): one notification. Without it, told now: the process may end.
     // A gathering alone opens no time: its letters are said as a batch is, not as "The Porch opens".

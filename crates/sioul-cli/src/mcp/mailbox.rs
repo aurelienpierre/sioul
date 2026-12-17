@@ -92,9 +92,9 @@ pub fn mailbox(s: &Session, args: &Args) -> Result<Answer, String> {
     };
     match kind.as_deref() {
         None | Some("received" | "sent") => {}
-        Some("spam") if !sioul_core::agents::Access::of(&s.config).reach("spam").reads() => return Err(SPAM_CLOSED.into()),
-        Some("spam") => {}
-        Some(other) => return Err(format!("“kind” is received, sent or spam; not “{}”.", one_line(other))),
+        Some("spam" | "forged") if !sioul_core::agents::Access::of(&s.config).reach("spam").reads() => return Err(SPAM_CLOSED.into()),
+        Some("spam" | "forged") => {}
+        Some(other) => return Err(format!("“kind” is received, sent, spam or forged; not “{}”.", one_line(other))),
     }
     if let Some(id) = &account
         && !s.config.accounts.iter().any(|a| a.syncs() && a.id == *id)
@@ -120,6 +120,7 @@ pub fn mailbox(s: &Session, args: &Args) -> Result<Answer, String> {
         // Received and sent alike unless a kind is asked (the window's All is received mail alone).
         chip: match kind.as_deref() {
             Some("spam") => Chip::Spam,
+            Some("forged") => Chip::Forged,
             Some("sent") => Chip::Sent,
             Some("received") => Chip::All,
             _ => Chip::Every,
@@ -186,6 +187,14 @@ pub fn mailbox(s: &Session, args: &Args) -> Result<Answer, String> {
             "attachments": row.attachments,
             "forged": forged,
             "hidden": row.hostile,
+            "flagged": row.flagged,
+            // The mail rows' fields of 16 December 2026: what it is, how far its origin is proven, a
+            // check failed on arrival, whether it can wait, what it asks of the person.
+            "standing": row.standing,
+            "origin": row.origin,
+            "unconfirmed": row.unconfirmed,
+            "waits": row.waits,
+            "asks": row.asks,
         }));
         last = Some((row.sent, row.uri.clone()));
     }

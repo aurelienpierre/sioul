@@ -349,6 +349,10 @@ fn empty_item(path: &Path) -> view::MailItem {
         topic: view::RowTopic::default(),
         hostile: false,
         borrowed: false,
+        standing: "legitimate",
+        origin: "",
+        unconfirmed: String::new(),
+        waits: false,
     }
 }
 

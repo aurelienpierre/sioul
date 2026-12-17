@@ -89,6 +89,9 @@ pub(super) const RANGES: &[(&str, Takes)] = &[
     ("agenda.between", Takes::Whole(0, 240)),
     ("agenda.new_event", Takes::Whole(5, 1440)),
     ("account[].forged_folder", Takes::Text),
+    // The lists' rows (Settings ▸ Display, 16 December 2026), as the window holds them.
+    ("rows.pictures", Takes::OneOf(&["colour", "grey", "hidden"])),
+    ("rows.opacity", Takes::Number(0.6, 1.0)),
 ];
 
 impl Takes {

@@ -870,7 +870,8 @@ fn porch_at(m: &Moment, input: &PorchInput, mode: &Mode, at: &Zoned) -> PorchMad
     moment.nothing = mode.free() && pause::nothing_now(m.overrides, &m.config.free_time);
     let always = sioul_core::everywhere::People::load(&sioul_core::everywhere::People::default_path());
     let area_of = |t: &Triaged| t.card.account.as_deref().and_then(|id| m.config.account(id)).and_then(sioul_core::mailbox::said_area);
-    let mail: Vec<Triaged> = input.items.iter().filter(|t| attention.mail(t, &input.senders, &always, area_of(t), &moment).shown).cloned().collect();
+    let words = sioul_core::words::Words::of(m.config);
+    let mail: Vec<Triaged> = input.items.iter().filter(|t| attention.mail(t, &input.senders, &always, area_of(t), &words, &moment).shown).cloned().collect();
     let shown = view::porch(&mail, m.config, input.store.as_ref(), m.tr, at, mode.quiet);
     if !shown.open {
         return PorchMade::said(match window::next_opening(&m.config.porch_windows(), at) {
@@ -885,7 +886,7 @@ fn porch_at(m: &Moment, input: &PorchInput, mode: &Mode, at: &Zoned) -> PorchMad
     let mut listed: Vec<(i64, Mail)> = shown
         .lanes
         .iter()
-        .filter(|l| !l.folded && !matches!(l.key.as_str(), "set-aside" | "forged" | "review" | "hostile"))
+        .filter(|l| !l.folded && !matches!(l.key.as_str(), sioul_core::view::JUNK | "forged" | "hostile"))
         .flat_map(|l| l.items.iter())
         // Dismissed or settled on any device: gone from the card as from the Porch; read, listed as a mail card lists it, not bold.
         .filter(|i| !i.hidden && !i.spam && !matches!(input.states.of(&i.notice.id, sioul_core::notices::State::default()).mark, sioul_core::notices::Mark::Dismissed | sioul_core::notices::Mark::Done))
@@ -2268,6 +2269,7 @@ mod tests {
         forged.priority = Priority::Above;
         let mut doubtful = sent_at("Offers <deals@shop.example>", "Big sale", stamp("2026-10-05T09:55[Europe/Paris]"), false);
         doubtful.lane = Lane::Review;
+        doubtful.priority = Priority::Above;
         input.items = vec![
             sent_at("Marie Dupont <marie@example.org>", "Dinner on Saturday", stamp("2026-10-04T18:30[Europe/Paris]"), true),
             club,

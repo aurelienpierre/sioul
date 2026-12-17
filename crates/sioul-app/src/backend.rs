@@ -5242,7 +5242,10 @@ pub(crate) fn reading_json() -> String {
     let config = load_config();
     let reading = config.reading;
     // colour: and the sites' colours, as the Sites page's ⚙ has them (SitesPage.qml, docs/colour.md).
-    serde_json::json!({ "family": reading.family, "size": reading.size, "spacing": reading.spacing, "theme": config.theme.unwrap_or_default(), "places_named": config.places_named, "screen_colours": config.screen_colours.unwrap_or(true), "calmer_colours": config.calmer_colours.unwrap_or_default() }).to_string()
+    // The lists' rows (Settings ▸ Display ▸ Rows of the lists, `config::Rows`): every list reads them.
+    let rows = &config.rows;
+    let rows = serde_json::json!({ "pictures": rows.pictures(), "opacity": rows.opacity(), "colour_coding": rows.colour_coding, "marks": rows.marks, "category_icon": rows.category_icon });
+    serde_json::json!({ "family": reading.family, "size": reading.size, "spacing": reading.spacing, "theme": config.theme.unwrap_or_default(), "places_named": config.places_named, "screen_colours": config.screen_colours.unwrap_or(true), "calmer_colours": config.calmer_colours.unwrap_or_default(), "rows": rows }).to_string()
 }
 
 /// What the Porch and the budgets read: the configuration and its lists.
@@ -5585,7 +5588,8 @@ fn compute(shared: &Shared, porch_made: &dyn Fn(&str, &BTreeMap<String, ImapOrig
         // "Show all mail now": every lane and address, at any hour, on this device, as
         // Reachable shows them, the blocked's apart (decision 12); it tells nothing (`mailnote`).
         moment.reachable |= shared.opened_anyway.load(Ordering::Relaxed);
-        items.retain(|t| attention.mail(t, &world.senders, &always, area_of(t), &moment).shown);
+        let words = sioul_core::words::Words::of(&world.config);
+        items.retain(|t| attention.mail(t, &world.senders, &always, area_of(t), &words, &moment).shown);
     }
     // Asleep no project shows: what your senders wrote about one comes among the people you know.
     if mode.sleeps() {
@@ -6855,6 +6859,8 @@ fn message_view(key: &str, fetched: HashMap<String, Vec<u8>>) -> Option<view::Me
         // Legitimate, usurped or spam: the card's one control, with its account's folder for
         // usurped mail, or what the first-time question offers (docs/porch.md, "Spam, usurped or legitimate").
         shown.standing = standing_view(&triaged, shown.role, located.as_ref().map(|(account, _)| account));
+        // Which of the person's addresses received it, for the full head (whoever it was written to).
+        shown.received_at = located.as_ref().and_then(|(account, _)| account.address.clone()).unwrap_or_default();
         // Sent and not delivered: the delivery report tied to it, which the mark opens (`view::undelivered`).
         if !shown.uri.is_empty() {
             shown.undelivered = view::undelivered(&sioul_core::links::LocalLinks::load(&sioul_core::links::LocalLinks::default_path())).remove(&shown.uri).unwrap_or_default();
@@ -11544,7 +11550,7 @@ impl qobject::Sioul {
             pim::nudge(&shared, &account);
         }
         // colour: the sites' colours travel with the reading's settings (docs/colour.md).
-        if key.starts_with("reading.") || key == "theme" || key == "places_named" || key == "screen_colours" || key == "calmer_colours" {
+        if key.starts_with("reading.") || key.starts_with("rows.") || key == "theme" || key == "places_named" || key == "screen_colours" || key == "calmer_colours" {
             self.as_mut().set_reading(QString::from(&reading_json()));
         }
         if key.contains("fetch_minutes") {

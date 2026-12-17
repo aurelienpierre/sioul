@@ -78,6 +78,10 @@ pub enum Kind {
     /// does one thing when pressed, never by itself; pressing it saves `true`
     /// under its key (the projects' file renamed: `projects::rename_file`).
     Action,
+    /// A few choices as buttons side by side, the one `value` names lit,
+    /// none when it names none (a preset that set several settings at once,
+    /// one of them changed since: « Sobre », « Détaillé »).
+    Segments,
     /// Round buttons in a grid: `rows` down, `choices` across, one per row;
     /// `value` lists each row's as "row:column"; saved a row at a time
     /// (`<key>.<row>`): what Sioul's own spam filter does with each verdict.
@@ -962,6 +966,9 @@ pub fn for_view(view: &str, config: &Config, tr: &Translator, lists: &[(String, 
             // Mail's and the Notes page's "Aa" copies gone, its keys as they were).
             b.group = tr.text("ui-reading", None);
             reading(&mut b, config);
+            // How the lists' rows look, this device's own (the mail rows' design, 16 December 2026).
+            b.group = tr.text("set-rows-group", None);
+            rows(&mut b, config, tr);
             // The air beside the weather of the status line, on every page: its one place
             // (docs/weather.md); the place itself is chosen at the weather.
             b.group = tr.text("set-weather-group", None);
@@ -1409,6 +1416,23 @@ fn reading(b: &mut Builder, config: &Config) {
     Builder::range(s, 1.0, 2.4, 0.1, "×");
 }
 
+/// The lists' rows (`config::Rows`): two presets as buttons, then the five
+/// settings they set; the opacity only while the pictures show.
+fn rows(b: &mut Builder, config: &Config, tr: &Translator) {
+    let rows = &config.rows;
+    let s = b.push("rows.preset", "rows-preset", Kind::Segments, SettingValue::Text(rows.preset().into()));
+    s.choices = [("sober", "set-rows-sober"), ("detailed", "set-rows-detailed")].iter().map(|(v, l)| Choice { value: SettingValue::Text(v.to_string()), label: tr.text(l, None) }).collect();
+    let s = b.push("rows.pictures", "rows-pictures", Kind::Choice, SettingValue::Text(rows.pictures().into()));
+    s.choices = crate::config::Rows::PICTURES.iter().map(|v| Choice { value: SettingValue::Text(v.to_string()), label: tr.text(&format!("set-rows-pictures-{v}"), None) }).collect();
+    if rows.pictures() != "hidden" {
+        let s = b.push("rows.opacity", "rows-opacity", Kind::Float, SettingValue::Float(rows.opacity()));
+        Builder::range(s, 0.6, 1.0, 0.1, "%");
+    }
+    b.push("rows.colour_coding", "rows-colour-coding", Kind::Bool, SettingValue::Bool(rows.colour_coding));
+    b.push("rows.marks", "rows-marks", Kind::Bool, SettingValue::Bool(rows.marks));
+    b.push("rows.category_icon", "rows-category-icon", Kind::Bool, SettingValue::Bool(rows.category_icon));
+}
+
 /// An account's own history setting, before the global one fills it in (`Config::load`).
 fn raw_account_history(config: &Config, id: &str) -> Option<u32> {
     let account = config.accounts.iter().find(|a| a.id == id)?;
@@ -1655,6 +1679,40 @@ pub fn apply(config_path: &Path, config: &Config, key: &str, value: &SettingValu
             let SettingValue::Text(text) = value else { return Err(format!("{key}: an address expected")) };
             let tr = crate::i18n::Translator::new(config.language.as_deref().unwrap_or("en"));
             set_value(config_path, key, &SettingValue::Text(crate::mapsearch::checked(text, &tr)?))
+        }
+        // A preset of the lists' rows: its five settings at once, nothing stored for it (`config::Rows`).
+        "rows.preset" => {
+            let SettingValue::Text(name) = value else { return Err(format!("{key}: sober or detailed expected")) };
+            let rows = match name.trim() {
+                "sober" => crate::config::Rows::sober(),
+                "detailed" => crate::config::Rows::detailed(),
+                other => return Err(format!("{other}: sober or detailed expected")),
+            };
+            set_value(config_path, "rows.pictures", &SettingValue::Text(rows.pictures.clone()))?;
+            set_value(config_path, "rows.opacity", &SettingValue::Float(rows.opacity))?;
+            set_value(config_path, "rows.colour_coding", &SettingValue::Bool(rows.colour_coding))?;
+            set_value(config_path, "rows.marks", &SettingValue::Bool(rows.marks))?;
+            set_value(config_path, "rows.category_icon", &SettingValue::Bool(rows.category_icon))
+        }
+        "rows.pictures" => {
+            let SettingValue::Text(way) = value else { return Err(format!("{key}: colour, grey or hidden expected")) };
+            let way = way.trim();
+            if !crate::config::Rows::PICTURES.contains(&way) {
+                return Err(format!("{way}: colour, grey or hidden expected"));
+            }
+            set_value(config_path, key, &SettingValue::Text(way.to_string()))
+        }
+        // The pictures' opacity, brought into 0.6 to 1.0 by steps of 0.1 (a hand-written 0.45 is 0.6).
+        "rows.opacity" => {
+            let number = match value {
+                SettingValue::Float(f) => *f,
+                SettingValue::Int(i) => *i as f64,
+                SettingValue::Text(t) => t.trim().trim_end_matches('%').trim().parse::<f64>().map_err(|_| format!("{key}: a number between 0.6 and 1 expected"))?,
+                _ => return Err(format!("{key}: a number between 0.6 and 1 expected")),
+            };
+            let number = if number > 1.0 { number / 100.0 } else { number };
+            let rows = crate::config::Rows { opacity: number, ..crate::config::Rows::default() };
+            set_value(config_path, key, &SettingValue::Float(rows.opacity()))
         }
         // The time zone this device shows: a name of the time zone database, or "" for its own.
         "agenda.time_zone" => {
@@ -2082,8 +2140,8 @@ mod tests {
         // The Porch: its letters and its own sorting; every lane said once, none with another page's settings.
         let porch = for_view("porch", &config, &tr, &[], None);
         let notes = porch.iter().filter(|s| s.kind == Kind::Note).count();
-        // The order, then public, what you sent yourself, people, filed, screener, less important, the review queue, set aside, forged, hostile.
-        assert_eq!(notes, 1 + 10, "{porch:?}");
+        // The order, then public, what you sent yourself, people, filed, screener, less important, spam (the review queue and set aside, one section), forged, hostile.
+        assert_eq!(notes, 1 + 9, "{porch:?}");
         // The letters' folder is on the Letters page, with the letters.
         assert_eq!(keys("porch"), vec!["porch.calls", "porch.voicemail_seconds", "known"]);
         assert_eq!(porch.iter().find(|s| s.key == "known").map(|s| s.group.as_str()), Some(tr.text("lane-people", None).as_str()), "under the people's lane");
@@ -2105,7 +2163,7 @@ mod tests {
             parameters,
             vec![
                 // colour: "screen_colours" and "calmer_colours" are the Sites page's (below).
-                "language", "theme", "places_named", "passwords_shown", "reading.family", "reading.size", "reading.spacing",
+                "language", "theme", "places_named", "passwords_shown", "reading.family", "reading.size", "reading.spacing", "rows.preset", "rows.pictures", "rows.opacity", "rows.colour_coding", "rows.marks", "rows.category_icon",
                 "weather.air_quality", "device_kind", "plain.carry", "plain.account", "agenda.time_zone", "window", "window.admin", "for_you", "needs", "time_off", "reminders.mail", "reminders.mail_newsletters", "reminders.gather", "notices.informative_minutes", "reminders.gathered", "free_time.nothing",
                 "dnd.button", "dnd.focus", "dnd.pauses", "dnd.sleep", "reminders.asked_days", "reminders_closed",
                 "free_time.moves", "free_time.latest_after", "free_time.movement", "pause.helps", "pause.grounding", "pause.breathing", "pause.pace", "pause.after", "pause.country", "invoice",
@@ -2150,7 +2208,7 @@ mod tests {
         // reads, once in Porch ⚙, Mail ⚙ and Notes' "Aa", is Settings ▸ Display's alone).
         let mut seen: std::collections::BTreeMap<String, &str> = std::collections::BTreeMap::new();
         let look: Vec<String> = for_view("parameters", &config, &tr, &[], None).into_iter().filter(|s| s.section == "look").map(|s| s.key).collect();
-        assert_eq!(look, ["language", "theme", "places_named", "passwords_shown", "reading.family", "reading.size", "reading.spacing", "weather.air_quality"], "what this device is: its card in Devices alone");
+        assert_eq!(look, ["language", "theme", "places_named", "passwords_shown", "reading.family", "reading.size", "reading.spacing", "rows.preset", "rows.pictures", "rows.opacity", "rows.colour_coding", "rows.marks", "rows.category_icon", "weather.air_quality"], "what this device is: its card in Devices alone");
         assert!(for_view("reading", &config, &tr, &[], None).is_empty(), "no reading panel of its own");
         // Who is on which list; when each list reaches you is the matrix's (What reaches you ▸ By person).
         assert_eq!(keys("senders"), vec!["safe", "restricted", "blocked"]);
@@ -2636,6 +2694,45 @@ mod tests {
         let both = row().unwrap();
         assert!(both.kind == Kind::Note && both.label.contains("sioul-projects.toml"), "{both:?}");
         assert!(apply(&path, &config, "projects.rename", &SettingValue::Bool(true)).is_err());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The lists' rows (the mail rows' design, 16 December 2026): « Sobre »
+    /// by default, its button lit; « Détaillé » sets the five at once and
+    /// lights its own; one setting changed by hand lights neither; the
+    /// opacity holds 0.6 to 1.0 by 0.1 and brings a written value back into
+    /// it; hidden pictures need no opacity; words in both languages.
+    #[test]
+    fn the_lists_rows_settings() {
+        let dir = std::env::temp_dir().join(format!("sioul-rows-settings-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("config.toml");
+        std::fs::write(&path, "language = \"fr\"\n").unwrap();
+        let read = || Config::load(&path).unwrap();
+        let tr = Translator::new("fr");
+        let shown = |config: &Config| for_view("parameters", config, &tr, &[], None).into_iter().filter(|s| s.key.starts_with("rows.")).collect::<Vec<_>>();
+        let first = shown(&read());
+        assert_eq!(first.iter().map(|s| s.key.as_str()).collect::<Vec<_>>(), ["rows.preset", "rows.pictures", "rows.opacity", "rows.colour_coding", "rows.marks", "rows.category_icon"]);
+        assert!(first.iter().all(|s| !s.label.starts_with("set-") && !s.help.starts_with("set-") && s.group == tr.text("set-rows-group", None)), "{first:?}");
+        assert_eq!(first[0].value, SettingValue::Text("sober".into()));
+        assert_eq!(first.iter().find(|s| s.key == "rows.colour_coding").unwrap().label, "Codage couleur", "the owner's word of 16 December 2026");
+        apply(&path, &read(), "rows.preset", &SettingValue::Text("detailed".into())).unwrap();
+        let detailed = read().rows;
+        assert_eq!((detailed.pictures(), detailed.opacity(), detailed.colour_coding, detailed.marks, detailed.category_icon, detailed.preset()), ("colour", 1.0, true, true, true, "detailed"));
+        apply(&path, &read(), "rows.marks", &SettingValue::Bool(false)).unwrap();
+        assert_eq!(read().rows.preset(), "", "set by hand: neither lit");
+        apply(&path, &read(), "rows.opacity", &SettingValue::Float(0.45)).unwrap();
+        assert_eq!(read().rows.opacity(), 0.6);
+        apply(&path, &read(), "rows.opacity", &SettingValue::Text("70 %".into())).unwrap();
+        assert_eq!(read().rows.opacity(), 0.7);
+        assert!(apply(&path, &read(), "rows.pictures", &SettingValue::Text("sepia".into())).is_err());
+        apply(&path, &read(), "rows.pictures", &SettingValue::Text("hidden".into())).unwrap();
+        assert!(shown(&read()).iter().all(|s| s.key != "rows.opacity"), "hidden pictures: no opacity");
+        apply(&path, &read(), "rows.preset", &SettingValue::Text("sober".into())).unwrap();
+        assert_eq!(read().rows, crate::config::Rows::sober());
+        let en = for_view("parameters", &read(), &Translator::new("en"), &[], None);
+        assert!(en.iter().filter(|s| s.key.starts_with("rows.")).all(|s| !s.label.starts_with("set-") && !s.help.starts_with("set-")));
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
