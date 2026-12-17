@@ -115,6 +115,13 @@ pub struct Occurrence {
     /// Its reminder before, as it says it (`reminders::REMIND`): "" as usual,
     /// "NONE", "15"; a changed occurrence's own, else its series'.
     pub remind: String,
+    /// That reminder rings (`HOW=RING` on its line: « Sonner »).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub remind_rings: bool,
+    /// Its further reminders set by hand (`ownremind::ALSO_REMIND`); a
+    /// changed occurrence's own, else its series'.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub also: Vec<crate::ownremind::Own>,
     /// Which time of its series it is (`Turn::rid`), for a repeating event alone; "" otherwise.
     #[serde(skip)]
     pub rid: String,
@@ -844,6 +851,8 @@ fn read_occurrences_in(path: &Path, calendar: &Collection, marks: &crate::agenda
                 task: text_of(component, &ICalendarProperty::Other(crate::blocks::TASK.to_string())),
                 turn: text_of(component, &ICalendarProperty::Other(crate::blocks::TURN.to_string())),
                 remind: remind_of(&ical, component),
+                remind_rings: own_reminders_of(&ical, component).0,
+                also: own_reminders_of(&ical, component).1,
                 for_you: crate::for_you::marked(&text_of(component, &ICalendarProperty::Other(crate::for_you::EVENT_LINE.to_string()))),
                 with_others,
                 organized,
@@ -2119,6 +2128,28 @@ fn remind_of(ical: &ICalendar, component: &ICalendarComponent) -> String {
         .iter()
         .find(|c| c.component_type == ICalendarComponentType::VEvent && c.property(&ICalendarProperty::RecurrenceId).is_none() && c.uid() == component.uid())
         .map(|series| text_of(series, &name))
+        .unwrap_or_default()
+}
+
+/// How its usual reminder comes (`HOW=RING` on `reminders::REMIND`: it
+/// rings) and its further reminders set by hand (`ownremind::ALSO_REMIND`),
+/// a changed occurrence's own, else its series' (as `remind_of`).
+fn own_reminders_of(ical: &ICalendar, component: &ICalendarComponent) -> (bool, Vec<crate::ownremind::Own>) {
+    let read = |c: &ICalendarComponent| {
+        let param = |e: &calcard::icalendar::ICalendarEntry, key: &str| e.params.iter().find(|p| matches!(&p.name, ICalendarParameterName::Other(n) if n.eq_ignore_ascii_case(key))).and_then(|p| p.value.as_text()).map(str::to_string);
+        let (remind, also) = (ICalendarProperty::Other(crate::reminders::REMIND.to_string()), ICalendarProperty::Other(crate::ownremind::ALSO_REMIND.to_string()));
+        let rings = c.entries.iter().find(|e| e.name == remind).is_some_and(|e| crate::ownremind::how_of(param(e, "HOW").as_deref()) == crate::reminders::How::Ring);
+        let list: Vec<crate::ownremind::Own> = c.entries.iter().filter(|e| e.name == also).filter_map(|e| crate::ownremind::Own::read(e.values.first().and_then(ICalendarValue::as_text).unwrap_or_default(), param(e, "HOW").as_deref(), param(e, "AT").as_deref())).collect();
+        (rings, list)
+    };
+    let own = read(component);
+    if own.0 || !own.1.is_empty() || component.property(&ICalendarProperty::RecurrenceId).is_none() {
+        return own;
+    }
+    ical.components
+        .iter()
+        .find(|c| c.component_type == ICalendarComponentType::VEvent && c.property(&ICalendarProperty::RecurrenceId).is_none() && c.uid() == component.uid())
+        .map(read)
         .unwrap_or_default()
 }
 
@@ -5136,6 +5167,21 @@ mod tests {
             assert_eq!(found[0].demands.costs(), [Some(3), None, None, Some(5)], "{cost}");
             assert_eq!(edit_of_text(&rated(cost), &paris()).unwrap().demands.costs(), [Some(3), None, None, Some(5)], "{cost}");
         }
+    }
+
+    /// Your own reminders on an event (`ownremind`): its usual one rings with
+    /// `HOW=RING`, its further lines read with their how and hour; a line not
+    /// understood is passed over; an older Sioul's value still reads.
+    #[test]
+    fn an_event_s_own_reminders_are_read_with_their_how() {
+        let text = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Sioul//Sioul//EN\r\nBEGIN:VEVENT\r\nUID:reminded\r\nDTSTAMP:20261020T080000Z\r\nDTSTART:20261021T080000Z\r\nDTEND:20261021T090000Z\r\nSUMMARY:Reminded\r\nX-SIOUL-REMIND;HOW=RING:30\r\nX-SIOUL-ALSO-REMIND;HOW=TELL:PT1H\r\nX-SIOUL-ALSO-REMIND;HOW=RING;AT=1900:P1D\r\nX-SIOUL-ALSO-REMIND:someday\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
+        let path = write_temp("reminded.ics", text);
+        let found = file_occurrences(&path, &calendar(), at("2026-10-21T00:00"), at("2026-10-22T00:00"), &paris());
+        assert_eq!(found.len(), 1);
+        assert_eq!((found[0].remind.as_str(), found[0].remind_rings), ("30", true), "the value an older Sioul reads, and its how");
+        use crate::ownremind::{Own, When};
+        use crate::reminders::How;
+        assert_eq!(found[0].also, [Own { when: When::Before { minutes: 60 }, how: How::Tell }, Own { when: When::DaysBefore { days: 1, at: 19 * 60 }, how: How::Ring }]);
     }
 
     /// An event's categories, on one line or several, each once without

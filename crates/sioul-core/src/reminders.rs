@@ -196,6 +196,9 @@ pub enum Kind {
     /// A paper letter waiting with a deadline: a row of the Porch's Letters
     /// (`remindkept::letters`).
     Letter,
+    /// A reminder you set by hand on an event (`ownremind`, the line
+    /// « Rappel »): at its moment, told or rung as you said.
+    Own,
     /// An invoice you issued comes due and is not paid yet (`invoices_due`):
     /// told by the reminders again since step 5 of the model, as a paper's
     /// renewal and a contract's notice are.
@@ -441,7 +444,7 @@ impl Reminder {
     /// event's own alarm, to do, until a quarter of an hour after it began.
     pub fn notice(&self, open: &str) -> crate::notice::Notice {
         use crate::notice::{Act, Kind as Of, Notice};
-        let event = matches!(self.kind, Kind::Before | Kind::Alarm | Kind::Event);
+        let event = matches!(self.kind, Kind::Before | Kind::Alarm | Kind::Event | Kind::Own);
         let (about, hint) = if self.kind == Kind::Money {
             // The money watch's all name the budgets: each its own notice, by its key.
             (crate::notice::address::keyed(&self.target, &self.key), String::new())
@@ -454,10 +457,12 @@ impl Reminder {
         };
         let until = match self.kind {
             Kind::Before => self.starts,
-            Kind::Alarm => Some(self.until),
+            Kind::Alarm | Kind::Own => Some(self.until),
             _ => None,
         };
-        let mut notice = Notice::new(about.clone(), Of::Own(row_of(self.kind)), self.title.clone(), self.body.clone()).hint(hint.clone()).until(until);
+        // « Sonner »: on a computer, a notice to do on the alarms' row, which stays until touched.
+        let row = if self.how == How::Ring { attention::Kind::Alarms } else { row_of(self.kind) };
+        let mut notice = Notice::new(about.clone(), Of::Own(row), self.title.clone(), self.body.clone()).hint(hint.clone()).until(until);
         notice.reminders = vec![self.key.clone()];
         if about.is_empty() { notice } else { notice.action(open, Act::Open { address: about, hint }) }
     }
@@ -488,6 +493,7 @@ impl Reminder {
             Kind::Conflict => Some("conflict-said"),
             Kind::Letter => Some("letter-deadline"),
             Kind::Invoice => Some("invoice-due"),
+            Kind::Own => None,
         }
     }
 
@@ -535,7 +541,7 @@ impl Reminder {
     /// time now, where the cell says so), and work does not rest for it
     /// (what a thing is for: work's reminders wait while work rests).
     pub fn ready_in(&self, now: i64, holds: &Holds) -> bool {
-        let own = matches!(self.kind, Kind::Alarm | Kind::Before);
+        let own = matches!(self.kind, Kind::Alarm | Kind::Before | Kind::Own);
         let event = attention::Event::own(row_of(self.kind)).starting(self.starts.filter(|_| own)).for_area(self.work.then_some(crate::areas::Area::WORK)).for_device(holds.areas.get(&self.target).copied());
         self.at <= now && now < self.until && holds.attention.decide(&event, &holds.now).told
     }
@@ -811,8 +817,9 @@ fn event_reminders(config: &Config, tr: &Translator, now: &Zoned, events: &[Occu
                 names: None,
                 event: Some(crate::links::event_uri(&event.uid)),
                 // Its own lead, set on the event (`X-SIOUL-REMIND`), makes it the person's.
-                source: if matches!(Remind::read(&event.remind), Remind::Minutes(_)) { Source::Own } else { Source::Preset },
-                how: How::Tell,
+                source: if matches!(Remind::read(&event.remind), Remind::Minutes(_)) || event.remind_rings { Source::Own } else { Source::Preset },
+                // « Sonner » on its line (`HOW=RING`): it rings.
+                how: if event.remind_rings { How::Ring } else { How::Tell },
                 kept: None,
             });
         }
@@ -835,6 +842,30 @@ fn event_reminders(config: &Config, tr: &Translator, now: &Zoned, events: &[Occu
                 how: How::Stay,
                 kept: None,
             });
+        }
+        // Your own further reminders on it (`ownremind`, the line « Rappel »): each at its moment, worth
+        // telling until the event starts (a whole day's, until its day ends), told or rung as you said.
+        if !theirs {
+            let leave = (!event.all_day).then(|| event.start - i64::from(event.margins.before) * 60);
+            let until = if event.all_day { event.end } else { event.start };
+            for own in &event.also {
+                let Some(due) = own.moment(event.start, leave, &zone).filter(|due| *due < until) else { continue };
+                out.push(Reminder {
+                    key: format!("own:{}:{}:{}", event.uid, event.start, own.id()),
+                    kind: Kind::Own,
+                    at: due,
+                    until,
+                    title: if event.summary.is_empty() { tr.text("agenda-untitled", None) } else { event.summary.clone() },
+                    body: place(when.clone()),
+                    target: event.key.clone(),
+                    work: event.work,
+                    starts: Some(event.start),
+                    event: Some(crate::links::event_uri(&event.uid)),
+                    source: Source::Own,
+                    how: own.how,
+                    ..Default::default()
+                });
+            }
         }
         // The working day before: no longer told (13 November 2026, the notifications' decision 3):
         // the agenda stays on the Porch and the widgets, never in the notifications.
@@ -2574,5 +2605,33 @@ mod tests {
         let mut list = vec![paper, contract, invoice, Reminder { key: "asked:t:2026-12-14".into(), kind: Kind::Asked, ..Default::default() }];
         engine_told(&mut list, &acts);
         assert_eq!(list.iter().map(|r| r.kept).collect::<Vec<_>>(), [Some(Standing::Told), None, Some(Standing::Told), None]);
+    }
+
+    /// Your own reminders on an event (`ownremind`): each further one at its
+    /// moment, until the event starts, told or rung as you said, yours; the
+    /// usual one rings with `HOW=RING`; none past the start, none on another
+    /// person's event.
+    #[test]
+    fn your_own_reminders_on_an_event_come_as_you_said() {
+        use crate::ownremind::{Own, When};
+        let tr = Translator::new("en");
+        let now = at("2026-10-12T08:00");
+        let ev = Occurrence {
+            remind_rings: true,
+            also: vec![Own { when: When::Before { minutes: 60 }, how: How::Tell }, Own { when: When::DaysBefore { days: 1, at: 19 * 60 }, how: How::Ring }, Own { when: When::Before { minutes: 0 }, how: How::Tell }],
+            ..event("dentist", "2026-10-14T09:00", vec![])
+        };
+        let all = all(&config(), &tr, &now, std::slice::from_ref(&ev), &[], None, &[], &[], None, |_| true);
+        let own: Vec<&Reminder> = all.iter().filter(|r| r.kind == Kind::Own).collect();
+        let key = |id: &str| format!("own:dentist:{}:{id}", ev.start);
+        assert_eq!(own.iter().map(|r| (r.key.clone(), r.at, r.how, r.source)).collect::<Vec<_>>(), vec![
+            (key("PT1H"), at("2026-10-14T08:00").timestamp().as_second(), How::Tell, Source::Own),
+            (key("P1D@1900"), at("2026-10-13T19:00").timestamp().as_second(), How::Ring, Source::Own),
+        ], "the one at its start itself is none");
+        assert!(own.iter().all(|r| r.until == ev.start && r.held_in() == HeldIn::Object && r.preset().is_none()));
+        let before = all.iter().find(|r| r.kind == Kind::Before).expect("the usual one");
+        assert_eq!((before.how, before.source), (How::Ring, Source::Own), "HOW=RING on its line");
+        let theirs = Occurrence { other_person: true, ..ev.clone() };
+        assert!(super::all(&config(), &tr, &now, &[theirs], &[], None, &[], &[], None, |_| true).iter().all(|r| r.kind != Kind::Own), "another person's: none");
     }
 }

@@ -357,6 +357,7 @@ pub mod communes;
 pub mod mapsearch;
 pub mod organizer;
 pub mod overlaps;
+pub mod ownremind;
 pub mod own_time;
 pub mod pairs;
 pub mod notes;
