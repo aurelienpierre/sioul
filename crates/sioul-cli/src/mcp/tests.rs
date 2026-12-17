@@ -2805,6 +2805,10 @@ fn health_never_reaches_an_agent() {
         ("bookmarks", json!({}), Refused),
         ("read_bookmark", json!({ "bookmark": "sioul:bookmark/aaaaaaaaaaaaaaaa" }), Refused),
         ("search_bookmarks", json!({ "words": "Ferngale" }), Refused),
+        // The folder trees: names of folders, never health; a change refused before it reads anything.
+        ("folders", json!({ "store": "notes" }), Answers),
+        ("change_folder", json!({ "store": "nowhere", "act": "make", "name": "x" }), Refused),
+        ("move_note", json!({ "note": "none-such.md", "folder": "" }), Refused),
         // Sioul's own documentation: never the person's data.
         ("docs", json!({}), Answers),
         ("docs", json!({ "search": "health" }), Answers),
@@ -6096,8 +6100,8 @@ fn an_agent_keeps_the_folder_trees() {
     let _ = home();
     let mut server = server();
     let inbox = drop_box("folders");
-    std::fs::write(inbox.join("bill.pdf"), b"%PDF bill").unwrap();
-    let added = call(&mut server, "add_letter", json!({ "file": inbox.join("bill.pdf").display().to_string(), "sender": "Water", "date": "2027-05-06", "folder": "Water" }));
+    std::fs::write(inbox.join("tree-bill.pdf"), b"%PDF a bill filed in the folder trees' test").unwrap();
+    let added = call(&mut server, "add_letter", json!({ "file": inbox.join("tree-bill.pdf").display().to_string(), "sender": "Water", "date": "2027-05-06", "folder": "Water" }));
     assert_ne!(added["isError"], true, "{added}");
     let letter = added["structuredContent"]["letter"].as_str().unwrap_or_else(|| panic!("{added}")).to_string();
     let folder_of = |server: &mut Server| {
