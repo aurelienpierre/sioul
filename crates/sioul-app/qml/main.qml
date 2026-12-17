@@ -3562,10 +3562,18 @@ SioulWindow {
             // exchange run too.
             readonly property var restSharedSteps: [() => sioul.status = sioul.startSharing(grabber.folder + "/shared", "quiet harbour at dawn", "quiet harbour at dawn"), () => console.info("sioul-sharing: " + sioul.status)].concat(grabber.restSteps)
             // "idle" (crates/sioul-app/tests/idle.rs): the Porch shown and left
-            // alone, a minute for the start's work to end, then a minute
+            // alone, a minute for the start's work to end, the minute's work
+            // run once more and half a minute for it (its first run does once
+            // what a profile never had done: the reminders already due told
+            // and marked, the series and the clients' files brought up to
+            // date; the clock's first turn fell inside the measured minute or
+            // not, 4 to 47 writes, 17 December 2026), then a minute
             // measured between "sioul-idle: begin" and "sioul-idle: end" (the
             // store's counts, SIOUL_STORE_COUNTS, read in between), then the window closed.
             readonly property var idleSteps: [() => grabber.interval = 60000, () => {
+                    sioul.refreshMode()
+                    grabber.interval = 30000
+                }, () => {
                     console.info("sioul-idle: begin")
                     grabber.interval = 60000
                 }, () => {

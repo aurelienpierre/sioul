@@ -757,7 +757,6 @@ sioul-core/src/quiet.rs	save	1	crate::filelock::save_state_merged(path, &self.re
 sioul-core/src/refused.rs	save	1	crate::filelock::replace(path, text.as_bytes())
 
 # sioul-core/src/reminders.rs: the reminders told (one mark each, and the mark of the first run): no item.
-sioul-core/src/reminders.rs	claim	1	crate::files::OpenOptions::new()
 sioul-core/src/reminders.rs	forget_old	1	crate::files::remove_file(entry.path())
 sioul-core/src/reminders.rs	settle_waits	1	crate::files::write(&mark, "The waits ended before this Sioul first gathered reminders here: marked told, not told.\n")
 # sioul-core/src/reminders.rs: the watcher's own lock and the window's (`state/remind.lock`, `state/window.lock`: state, this device's own): no item.
@@ -1317,6 +1316,7 @@ sioul-core/src/filelock.rs	saved	2	files::write(path, text)
 
 # sioul-core/src/sealed/files.rs: the door through paths, the system's own call for a path that is not sealed (as std::fs), the store's for one that is; a calendar's item reaches it only through vdir's doors.
 sioul-core/src/sealed/files.rs	write	1	std::fs::write(&p, contents.as_ref())
+sioul-core/src/sealed/files.rs	write_new	1	std::fs::OpenOptions::new()
 sioul-core/src/sealed/files.rs	write_whole	1	std::fs::OpenOptions::new()
 sioul-core/src/sealed/files.rs	remove_file	1	std::fs::remove_file(&p)
 sioul-core/src/sealed/files.rs	rename	1	remove_dir_all(from)
