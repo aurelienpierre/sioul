@@ -731,6 +731,9 @@ Item {
         // the button counts it.
         function test_more_criteria_opens_its_list_and_narrows_the_mailbox() {
             const page = made()
+            // Wide enough that the head's filters stay on its line (narrower, they go to the sheet).
+            page.width = 2200
+            tryVerify(() => !find(page, "viewHeadFilters").parent.objectName.startsWith("sheet") && find(find(page, "mailMore"), "filter:more").enabled)
             const more = find(page, "mailMore")
             mouseClick(find(more, "filter:more"))
             tryCompare(more, "unfolded", true)

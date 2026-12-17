@@ -117,6 +117,7 @@ pub fn mailbox(s: &Session, args: &Args) -> Result<Answer, String> {
     let world = mailbox::World::load(&s.config, sioul_core::attention::Now::of(&mode));
     let windows = u32::try_from(((stamp - since).max(1) + mailbox::WINDOW_DAYS * 86_400 - 1) / (mailbox::WINDOW_DAYS * 86_400)).unwrap_or(u32::MAX).max(1);
     let ask = Ask {
+        marks: Vec::new(),
         // Received and sent alike unless a kind is asked (the window's All is received mail alone).
         chip: match kind.as_deref() {
             Some("spam") => Chip::Spam,
@@ -246,7 +247,7 @@ pub(super) fn spam_addresses(s: &Session) -> BTreeSet<String> {
     let (_, _, mode, _, _, _) = super::records::moment_read(s);
     let addresses = mailbox::addresses(&s.config, &mode, &now, &s.tr, sioul_sync::mailbox::folders);
     let world = mailbox::World::load(&s.config, sioul_core::attention::Now::of(&mode));
-    let ask = Ask { chip: Chip::Spam, account: String::new(), windows: u32::MAX, query: String::new(), shown_resting: addresses.iter().map(|a| a.account.id.clone()).collect(), rows: usize::MAX, fresh: false, filter: None, topic: String::new(), threads: false, by_topic: false };
+    let ask = Ask { marks: Vec::new(), chip: Chip::Spam, account: String::new(), windows: u32::MAX, query: String::new(), shown_resting: addresses.iter().map(|a| a.account.id.clone()).collect(), rows: usize::MAX, fresh: false, filter: None, topic: String::new(), threads: false, by_topic: false };
     mailbox::page(&addresses, &world, &ask, &BTreeSet::new(), &s.tr, now.timestamp().as_second(), &sioul_core::zone::current(), mailbox::STEP_FILL).rows.into_iter().map(|r| r.uri).collect()
 }
 
