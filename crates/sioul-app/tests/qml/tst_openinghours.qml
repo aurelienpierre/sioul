@@ -346,6 +346,48 @@ Item {
             }
         }
 
+        // Hours from the State's directory (15 December 2026): both their dates in the source line, its
+        // page and the office's site beside it; another source's hours under them, followed with one
+        // press as a lookup's pick; several offices offered quietly, one press each. Within a phone's
+        // 412 points, nothing past the edge; a card with none of these shows none of them.
+        function test_the_directory_s_hours_say_their_source_and_links() {
+            const section = createTemporaryObject(sectionComponent, root, { width: 412 })
+            const directory = Object.assign({}, root.hall.open, { source: "State's directory (Service-Public.gouv.fr / DILA): changed there on 5 August 2025, checked by Sioul on 14 December 2026", page: "https://lannuaire.service-public.gouv.fr/example/ex-1", site: "https://mairie.example.org" })
+            const typed = Object.assign({}, root.hall.open, { page: "", site: "" })
+            const other = { view: Object.assign({}, directory, { lines: ["Monday: 9:00–12:00"] }), follow: { source: "service-public.gouv.fr", name: "Example town hall", hours: "Mo 09:00-12:00; PH off", reference: "ex-1", updated: "2025-08-05" } }
+            mock.section = JSON.stringify(Object.assign({}, root.hall, { open: directory, other: null, choices: [] }))
+            section.reload()
+            waitForRendering(section)
+            verify(root.named(section, "openingHoursSource").text.indexOf("5 August 2025") >= 0)
+            verify(root.named(section, "openingHoursPage").visible && root.named(section, "openingHoursSite").visible)
+            verify(!root.named(section, "openingHoursOther").visible && !root.named(section, "openingHoursChoices").visible)
+            compare(root.inside(section, 412), "", "within a phone's width")
+            // Hours typed, the directory's beside them: shown, and followed with one press.
+            mock.section = JSON.stringify(Object.assign({}, root.hall, { open: typed, other: other, choices: [] }))
+            section.reload()
+            waitForRendering(section)
+            verify(!root.named(section, "openingHoursPage").visible, "typed hours have no page")
+            verify(root.named(section, "openingHoursOther").visible)
+            verify(root.named(section, "openingHoursOtherLine").text.indexOf("Monday: 9:00–12:00") >= 0)
+            mouseClick(root.named(section, "openingHoursFollowOther"))
+            compare(mock.picked.length, 1)
+            compare(JSON.parse(mock.picked[0]).reference, "ex-1")
+            compare(root.inside(section, 412), "", "within a phone's width")
+            // Several offices: the choice, one press each, no notice.
+            const choices = [{ name: "Mairie annexe Nord", lines: ["Monday: 9:00–12:00"], reference: "n-1" }, { name: "Mairie annexe Sud", lines: [], reference: "s-1" }]
+            mock.section = JSON.stringify(Object.assign({}, root.hall, { open: null, note: "", other: null, choices: choices }))
+            section.reload()
+            waitForRendering(section)
+            verify(root.named(section, "openingHoursChoices").visible)
+            mouseClick(root.named(section, "openingHoursChoice1"))
+            compare(JSON.parse(mock.picked[1]).reference, "s-1")
+            compare(root.inside(section, 412), "", "within a phone's width")
+            // A card that can only be read: no choice offered, nothing followed.
+            mock.section = JSON.stringify(Object.assign({}, root.hall, { read_only: true, open: typed, other: other, choices: choices }))
+            section.reload()
+            verify(!root.named(section, "openingHoursChoices").visible && !root.named(section, "openingHoursFollowOther").visible)
+        }
+
         // A card that is not an office's: no lookup, the one link that says it is one. A card only
         // read: neither changed nor looked up. With no calendar of public holidays, said where to add one.
         function test_what_a_card_does_not_offer() {

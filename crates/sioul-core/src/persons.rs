@@ -30,6 +30,11 @@
 //! agents_health = false
 //! ```
 //!
+//! Format 4 (14 December 2026) adds `signature`, the person's signature as
+//! a picture (a PNG in base64, `signature::Signature`), which forms and
+//! letters place on a page: one field, carried whole by the sharing; an
+//! older Sioul keeps it as written (`other`) and shows nothing of it.
+//!
 //! Format 2 (10 December 2026) adds `agents_health`, the switch "Health
 //! reaches AI agents": a format 1 file reads with it off, as nothing to
 //! migrate is written, and an older Sioul keeps it as written (`other`), so
@@ -71,8 +76,9 @@ use std::path::{Path, PathBuf};
 /// The store's file, in Sioul's data folder.
 pub const FILE: &str = "persons.toml";
 /// The store's format: 3 since 12 December 2026 (names, phones, e-mails
-/// and places on every person, and yours in `[me]`).
-pub const FORMAT: u32 = 3;
+/// and places on every person, and yours in `[me]`), 4 since 14 December
+/// 2026 (a signature on every person).
+pub const FORMAT: u32 = 4;
 /// What `names_read` says once old texts were read on this device.
 pub const NAMES_READ: u32 = 1;
 /// What `circle_told` says once the notice that your people have a line of
@@ -196,6 +202,13 @@ pub struct Person {
     /// each a postal address in its country's fields, as their phones.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub places: BTreeMap<String, Place>,
+    /// Their signature as a picture (format 4): a PNG in base64, drawn on
+    /// the screen or taken from a scan, cropped to the ink, its ground
+    /// transparent (`signature::Signature`); "" for none. One field, so
+    /// that the sharing carries it whole. Forms and letters place it on a
+    /// page; it is no electronic signature in the legal sense.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub signature: String,
     /// What a later version writes here, kept as it is: written back
     /// unchanged, so that this device never sends another version's person as changed.
     #[serde(flatten)]
@@ -500,7 +513,13 @@ impl Person {
     /// Whether nothing of the profile is said: no name, phone, e-mail
     /// address, place nor date of birth (your `[me]` is then not written).
     pub fn is_blank(&self) -> bool {
-        self.names().is_empty() && self.phones.is_empty() && self.emails.is_empty() && self.places.is_empty() && self.born.is_none() && self.cards.is_empty() && self.other.is_empty()
+        self.names().is_empty() && self.phones.is_empty() && self.emails.is_empty() && self.places.is_empty() && self.born.is_none() && self.cards.is_empty() && self.signature.is_empty() && self.other.is_empty()
+    }
+
+    /// Their signature, read (`signature`); None when none is kept, or when
+    /// what is kept does not read as a picture.
+    pub fn signature(&self) -> Option<crate::signature::Signature> {
+        (!self.signature.trim().is_empty()).then(|| crate::signature::Signature::from_base64(&self.signature).ok()).flatten()
     }
 }
 
@@ -1103,6 +1122,9 @@ impl Persons {
             person.full_name = gone.full_name.clone();
         }
         person.born = person.born.or(gone.born);
+        if person.signature.is_empty() {
+            person.signature = gone.signature.clone();
+        }
         person.lives_with = person.lives_with.or(gone.lives_with);
         person.since = person.since.or(gone.since);
         person.agents = person.agents && gone.agents;
@@ -2154,7 +2176,7 @@ mod tests {
         store.get_mut("p-lea").unwrap().places = [("pl3".to_string(), place("school", "3 rue de l'École", "75011", "Paris", "FR"))].into();
         store.save(&path).unwrap();
         let written = std::fs::read_to_string(&path).unwrap();
-        assert!(written.contains("format = 3") && written.contains("[me]") && !written.contains("[person.me]"), "{written}");
+        assert!(written.contains(&format!("format = {FORMAT}")) && written.contains("[me]") && !written.contains("[person.me]"), "{written}");
         assert!(written.contains("[me.places.pl1]") && written.contains("[person.p-lea.places.pl3]"), "each entry a table of its own: {written}");
         let again = Persons::read(&path).unwrap();
         assert_eq!(again.persons.len(), 1, "you are not one of your people");
@@ -2299,5 +2321,51 @@ mod tests {
         assert!(store.take_out(ME).is_none() && store.take_out("nobody").is_none());
         store.a_person_again(&["Léa".to_string()]);
         assert!(!store.not_a_person("Léa"));
+    }
+
+    /// A signature (format 4): kept in your `[me]` as one field, so that a
+    /// signature alone writes `[me]`; read back as its picture; kept by an
+    /// older Sioul as written (`other`), which writes it back unchanged;
+    /// "Same as…" keeps the one the other had when this one had none; one
+    /// that does not read is no signature.
+    #[test]
+    fn a_signature_is_kept_whole_with_your_details() {
+        let dir = scratch("signature");
+        let path = dir.join(FILE);
+        let mut ink = crate::signature::Rgba::blank(20, 10);
+        ink.set(5, 5, [0, 0, 90, 255]);
+        let signature = crate::signature::Signature::from_rgba(ink).unwrap();
+        let mut store = Persons::default();
+        let mut me = store.me();
+        me.signature = signature.to_base64();
+        assert!(!me.is_blank(), "a signature alone is something said");
+        store.put(me);
+        let lea = store.put(Person { name: "Léa".into(), relation: "child".into(), ..Person::default() });
+        store.save(&path).unwrap();
+        let written = std::fs::read_to_string(&path).unwrap();
+        assert!(written.contains("format = 4") && written.contains("[me]") && written.contains(&format!("signature = \"{}\"", signature.to_base64())), "{written}");
+        let again = Persons::read(&path).unwrap();
+        assert_eq!(again.me().signature(), Some(signature.clone()));
+        assert_eq!(again.get(&lea).unwrap().signature(), None);
+        // An older Sioul: a person whose struct knows no signature keeps it among what it does not know.
+        #[derive(Serialize, Deserialize)]
+        struct Older {
+            name: String,
+            #[serde(flatten)]
+            other: toml::Table,
+        }
+        let older: Older = toml::from_str(&format!("name = \"Camille\"\nsignature = \"{}\"\n", signature.to_base64())).unwrap();
+        assert_eq!(older.other.get("signature").and_then(|v| v.as_str()), Some(signature.to_base64().as_str()));
+        let back: Person = toml::from_str(&toml::to_string(&older).unwrap()).unwrap();
+        assert_eq!(back.signature(), Some(signature.clone()));
+        // Joined: the other's signature comes when this one had none.
+        let mut store = again;
+        let lea2 = store.put(Person { name: "Léa M.".into(), relation: "child".into(), signature: signature.to_base64(), ..Person::default() });
+        assert!(store.join(&lea, &lea2));
+        assert_eq!(store.get(&lea).unwrap().signature(), Some(signature));
+        // Damaged: none.
+        let broken = Person { signature: "AAAA".into(), ..Person::default() };
+        assert_eq!(broken.signature(), None);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

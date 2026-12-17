@@ -84,7 +84,7 @@ fn what_happens_to_tasks_and_events() {
     assert_eq!(happened, ["is-made", "is-over"], "seen at this start before: no move");
     let moved = event_item(&EVENT.replace("DTSTART:20261123T090000Z\r\nDTEND:20261123T093000Z", "DTSTART:20261125T090000Z\r\nDTEND:20261125T093000Z"));
     let happened: Vec<(&str, String)> = events(&moved, Some(event.start), now, today).into_iter().map(|(e, _, o)| (e, o)).collect();
-    // Within a week, its time comes too (« Avant chaque fois », phase 14), named by that time.
+    // Within a week, its time comes too (« Avant chaque fois », phase 17), named by that time.
     assert_eq!(happened, [("is-made", "sioul:event/e-dentist".to_string()), ("moves", moved_object("sioul:event/e-dentist", at("2026-11-25T09:00"))), ("time-comes", "sioul:event/e-dentist#time-comes-20261125T090000Z".to_string())]);
     assert_eq!(base_of(&happened[1].1), "sioul:event/e-dentist");
     assert_eq!(base_of(&happened[2].1), "sioul:event/e-dentist");
@@ -307,5 +307,94 @@ fn an_agents_rule_acts_only_on_what_agents_may_see() {
     };
     assert_eq!(ran(""), ["sioul:task/t-both", "sioul:task/t-errand", "sioul:task/t-rent", "sioul:task/t-tagged"], "the person's rule: every task its condition holds for");
     assert_eq!(ran(crate::wiring::store::BY_AGENT), ["sioul:task/t-rent", "sioul:task/t-tagged"], "an agent's rule: never a closed project's task, never an errand Sioul made");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A task in the background asks for you (TODO 15p, the preset
+/// `background-asks-told`): put there, then its return time comes, then an
+/// agent's words. Each is said once, titled by the task, with Go back to it
+/// (and Ten more minutes for a return time). During do-not-disturb it waits,
+/// and is said once the moment allows it; brought back in hand meanwhile, it
+/// is never said. Going there and coming back are events of their own, and
+/// never make the task "change".
+#[test]
+fn a_task_in_the_background_asks_for_you_once() {
+    use crate::background::{Background, Held, Stretch, VERB_BACK, VERB_MORE};
+    use crate::notice::Act as Press;
+    use crate::wiring::objects::{in_background, task_happened};
+    crate::config::stand_ins_only();
+    let dir = std::env::temp_dir().join(format!("sioul-wiring-background-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut config = crate::config::Config::default();
+    for id in declare::BY_ENGINE {
+        config.presets.insert((*id).to_string(), crate::config::PresetSettings { on: Some(*id == "background-asks-told"), ..Default::default() });
+    }
+    let zoned = |t: &str| t.parse::<jiff::civil::DateTime>().unwrap().to_zoned(jiff::tz::TimeZone::UTC).unwrap();
+    // A pass at `when`, the moment open to notices or not (do-not-disturb).
+    let pass = |when: &str, free: bool, background: &Background, memory: &mut Memory| {
+        let now = zoned(when);
+        let mut engine = Engine::of(&config, "desk", &now, Rules::default(), None, crate::porch::Senders::default(), Vec::new());
+        engine.place = engine::Place { device: "desk".into(), acts: dir.join("acts"), ties: dir.join("links.toml"), topics: dir.join("topics") };
+        engine.acts = Acts::read(&dir.join("acts"));
+        engine.presets_since = 0;
+        engine.moved = engine::Moved::at(0);
+        engine.tells_here = true;
+        engine.moment = Box::new(move |_: &crate::notice::Notice| free);
+        let mut items = vec![task_item(TASK)];
+        in_background(&mut items, background, now.timestamp().as_second());
+        engine.on_items(&items, &kinds_of(&items), memory, &Translator::new("en"))
+    };
+    let mut memory = Memory::load(&dir.join("memory.json"));
+    memory.looked.insert("task".into(), at("2026-11-23T11:00"));
+    let mut background = Background::default();
+    assert!(pass("2026-11-23T11:44", true, &background, &mut memory).notices.is_empty());
+    let plain = task_item(TASK).digest();
+    // In the background at 11:45, back at noon: going there is no change of the task.
+    background.held.insert("t-forms".into(), Held { since: at("2026-11-23T11:45"), back_at: Some(at("2026-11-23T12:00")), ..Held::default() });
+    let mut marked = vec![task_item(TASK)];
+    in_background(&mut marked, &background, at("2026-11-23T11:46"));
+    assert_eq!(marked[0].digest(), plain, "where it is in the time is never a change");
+    assert!(holds(&When { conditions: vec![condition("in-background", "exists", &[])], ..When::default() }, &marked[0]));
+    let moment = Moment { now: at("2026-11-23T11:46"), today: noon().date(), zone: jiff::tz::TimeZone::UTC };
+    let before = Mark::of(&task_item(TASK), false);
+    let happened: Vec<&str> = task_happened(&marked[0], Some(&before), &moment).iter().map(|h| h.event).collect();
+    assert!(happened.contains(&"goes-in-background") && !happened.contains(&"changes") && !happened.contains(&"asks-for-you"), "{happened:?}");
+    assert!(pass("2026-11-23T11:46", true, &background, &mut memory).notices.is_empty(), "nothing said when it goes there");
+    assert_eq!(memory.next_moment(at("2026-11-23T11:50"), &jiff::tz::TimeZone::UTC), Some(at("2026-11-23T12:00")), "a pass at its return time");
+    // Noon, in do-not-disturb: it waits.
+    let held = pass("2026-11-23T12:00", false, &background, &mut memory);
+    assert!(held.notices.is_empty() && held.refused.iter().any(|r| r.why == "rules-refused-moment" && r.waits), "{:?}", held.refused);
+    // The moment allows it: said once, with its two buttons.
+    let told = pass("2026-11-23T12:03", true, &background, &mut memory);
+    assert_eq!(told.notices.len(), 1, "{:?}", told.done);
+    let notice = &told.notices[0];
+    assert_eq!((notice.title.as_str(), notice.body.as_str()), ("Send the tax forms", "Send the tax forms: 15 min have passed."));
+    let presses: Vec<&Press> = notice.actions.iter().map(|a| &a.act).collect();
+    assert_eq!(presses, [&Press::Verb(format!("{VERB_BACK}t-forms")), &Press::Verb(format!("{VERB_MORE}t-forms")), &Press::Open { address: "sioul:task/t-forms".into(), hint: String::new() }]);
+    assert!(pass("2026-11-23T12:04", true, &background, &mut memory).notices.is_empty(), "said once, never again");
+    // An agent's words, at 12:05: said once, plain and on one line, with Go back to it alone.
+    background.held.get_mut("t-forms").unwrap().asks = "Sioul needs you: 2 decisions to take".into();
+    background.held.get_mut("t-forms").unwrap().asked_by = "agent".into();
+    background.held.get_mut("t-forms").unwrap().asked_at = Some(at("2026-11-23T12:05"));
+    let asked = pass("2026-11-23T12:06", true, &background, &mut memory);
+    assert_eq!(asked.notices.iter().map(|n| (n.body.as_str(), n.actions.len())).collect::<Vec<_>>(), [("Sioul needs you: 2 decisions to take", 2)], "Go back to it, and Open");
+    // Back in hand at 12:10: an event of its own; nothing asks any more.
+    let since = background.held.remove("t-forms").unwrap().since;
+    background.stretches.insert("s1".into(), Stretch { task: "t-forms".into(), start: since, minutes: 25, ended: "hand".into(), corrected: false });
+    let mut back = vec![task_item(TASK)];
+    in_background(&mut back, &background, at("2026-11-23T12:10"));
+    let before = memory.seen.get("sioul:task/t-forms").cloned().unwrap();
+    let happened: Vec<&str> = task_happened(&back[0], Some(&before), &moment).iter().map(|h| h.event).collect();
+    assert!(happened.contains(&"back-in-hand") && !happened.contains(&"changes"), "{happened:?}");
+    assert!(pass("2026-11-23T12:10", true, &background, &mut memory).notices.is_empty());
+    // In the background again, its return time come in do-not-disturb, then back in hand before
+    // the moment allows it: the call back is never said.
+    background.held.insert("t-forms".into(), Held { since: at("2026-11-23T12:15"), back_at: Some(at("2026-11-23T12:20")), ..Held::default() });
+    assert!(pass("2026-11-23T12:16", true, &background, &mut memory).notices.is_empty());
+    assert!(pass("2026-11-23T12:20", false, &background, &mut memory).notices.is_empty());
+    let since = background.held.remove("t-forms").unwrap().since;
+    background.stretches.insert("s2".into(), Stretch { task: "t-forms".into(), start: since, minutes: 6, ended: "hand".into(), corrected: false });
+    assert!(pass("2026-11-23T12:22", true, &background, &mut memory).notices.is_empty(), "back in hand: not said");
     let _ = std::fs::remove_dir_all(&dir);
 }

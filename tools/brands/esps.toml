@@ -1,0 +1,38 @@
+# Sending services (ESPs, help desks, survey tools, gateways) recognised in a domain's
+# SPF record: Sioul's own table (GPL-3.0-or-later), 13 Dec 2026. Each service lists
+# substrings of the SPF include or redirect hosts it is known by. The mapping is by
+# host name (inferred from the names); the generator checks only that the includes
+# are in the brand's published SPF record. `kind`: esp (bulk/transactional mail),
+# desk (customer service), survey, suite (office mail), gateway (filtering relay).
+
+[esp]
+"Amazon SES" = { kind = "esp", spf = ["amazonses.com"] }
+"SendGrid" = { kind = "esp", spf = ["sendgrid.net"] }
+"Mailchimp" = { kind = "esp", spf = ["mcsv.net", "mandrillapp.com", "mcdlv.net", "rsgsv.net"] }
+"Brevo" = { kind = "esp", spf = ["sendinblue.com", "brevo.com"] }
+"Mailjet" = { kind = "esp", spf = ["mailjet.com"] }
+"Mailgun" = { kind = "esp", spf = ["mailgun.org"] }
+"SparkPost" = { kind = "esp", spf = ["sparkpostmail.com"] }
+"Postmark" = { kind = "esp", spf = ["mtasv.net"] }
+"Salesforce Marketing Cloud" = { kind = "esp", spf = ["exacttarget.com", "cust-spf.exacttarget"] }
+"Salesforce" = { kind = "suite", spf = ["salesforce.com"] }
+"Adobe Campaign" = { kind = "esp", spf = ["neolane.net", "campaign.adobe.com", "adobe.com"] }
+"Oracle Responsys" = { kind = "esp", spf = ["responsys.net", "oracle.com"] }
+"Selligent/Marigold" = { kind = "esp", spf = ["slgnt.", "selligent"] }
+"Splio" = { kind = "esp", spf = ["splio"] }
+"Dolist" = { kind = "esp", spf = ["dolist"] }
+"Actito" = { kind = "esp", spf = ["actito"] }
+"Emarsys" = { kind = "esp", spf = ["emarsys"] }
+"Cheetah/Marigold" = { kind = "esp", spf = ["cheetahmail", "chtah.", "eccmp.com"] }
+"Mapp" = { kind = "esp", spf = ["mapp.com", "ecm-cluster"] }
+"Sarbacane" = { kind = "esp", spf = ["sarbacane"] }
+"HubSpot" = { kind = "esp", spf = ["hubspotemail.net", "hubspot"] }
+"Klaviyo" = { kind = "esp", spf = ["klaviyo"] }
+"Zendesk" = { kind = "desk", spf = ["zendesk.com"] }
+"Freshdesk" = { kind = "desk", spf = ["freshdesk.com", "freshemail.io"] }
+"Qualtrics" = { kind = "survey", spf = ["qualtrics"] }
+"Microsoft 365" = { kind = "suite", spf = ["protection.outlook.com"] }
+"Google Workspace" = { kind = "suite", spf = ["_spf.google.com"] }
+"Proofpoint" = { kind = "gateway", spf = ["pphosted.com", "proofpoint"] }
+"Mimecast" = { kind = "gateway", spf = ["mimecast"] }
+"OVHcloud mail" = { kind = "suite", spf = ["mx.ovh.com", "ovh.net"] }

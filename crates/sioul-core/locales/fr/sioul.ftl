@@ -947,6 +947,8 @@ reason-dmarc-fail-list-signed = DMARC échoue sur une liste de diffusion, qui r�
 reason-dmarc-fail-list-sealed = DMARC échoue sur une liste de diffusion, qui réécrit ce qu’elle relaie ; { $by } a scellé son chemin jusqu’ici
 checks-by-sioul = Vérifié par Sioul à l’arrivée du courriel :
 checks-by-provider = Vérifié par votre fournisseur ({ $id }) :
+checks-by-sioul-late = Vérifié de nouveau par Sioul longtemps après son arrivée, en ne gardant que ce qui a réussi :
+checks-filled-by-provider = Le reste tel que votre fournisseur l’a vérifié à l’arrivée ({ $id }).
 checks-none = Aucune vérification consignée : rien ne prouve qui l’a envoyé.
 check-line = { $protocol } : { $outcome }
 check-line-domain = { $protocol } : { $outcome } ({ $domain })
@@ -1683,6 +1685,7 @@ contacts-no-book = Pas encore de carnet d’adresses : ajoutez vos contacts et
 pgp-encrypted = Chiffré
 pgp-not-opened = Chiffré, et aucune de vos clés ne l’ouvre
 pgp-signed-by = Signé par { $signer }
+pgp-signed-other = Signé avec une autre clé que celle de l’expéditeur ({ $signer })
 pgp-signed-unknown = Signé avec une clé que Sioul ne connaît pas
 pgp-signed-revoked = Signé avec une clé révoquée
 pgp-signed-not-valid = Signé avec une clé qui n’était pas valide à cette date
@@ -2288,6 +2291,12 @@ focus-already = Une séance tourne déjà, sur { $title }.
 focus-started = Concentration sur { $title } pendant { $minutes } minutes.
 focus-status = { $task } : { $elapsed } minutes jusqu’ici, encore { $left }.
 focus-none = Aucune séance en cours.
+cli-background-put = { $title } est en fond.
+cli-background-back = { $title } revient en main : le minuteur tourne dessus.
+cli-background-more = { $title } a { $minutes } min de plus en fond.
+cli-background-asked = { $title } vous demande : c’est dit une fois, quand le moment le permet.
+cli-background-left = { $title } n’est plus en fond.
+cli-background-not-there = { $title } n’est pas en fond.
 focus-stopped = { $n ->
         [one] Une minute, gardée.
        *[other] { $n } minutes, gardées.
@@ -2551,6 +2560,12 @@ agent-timer-paused = Un agent d’IA a mis en pause le minuteur sur « { $what
 agent-timer-resumed = Un agent d’IA a relancé le minuteur sur « { $what } ».
 agent-timer-extended = Un agent d’IA a donné { $minutes } min de plus au minuteur sur « { $what } ».
 agent-timer-stopped = Un agent d’IA a arrêté le minuteur sur « { $what } » : { $minutes } min notées.
+agent-background-put = Un agent d’IA a mis « { $what } » en fond.
+agent-background-back = Un agent d’IA a repris « { $what } » en main : le minuteur tourne dessus.
+agent-background-more = Un agent d’IA a donné à « { $what } » { $minutes } min de plus en fond.
+agent-background-asked = Un agent d’IA dit que « { $what } » a besoin de vous.
+agent-background-left = Un agent d’IA a sorti « { $what } » du fond.
+agent-background-changed = Un agent d’IA a changé le temps que « { $what } » a passé en fond.
 agent-routine-made = Un agent d’IA a ajouté la routine « { $title } ».
 agent-routine-changed = Un agent d’IA a changé la routine « { $title } ».
 agent-routine-taken-out = Un agent d’IA a retiré la routine « { $title } ».
@@ -2653,6 +2668,28 @@ focus-not-started = Le minuteur n’a pas démarré : { $why }
 focus-breadcrumb = La prochaine fois, commencer par…
 focus-done = Fait
 focus-keep = Garder
+# Les tâches en fond (docs/tasks.md, « In the background ») : le bouton à côté de Pause et Arrêter, son menu, et une ligne par tâche en fond.
+focus-background = En fond
+focus-background-ask = La mettre en fond : elle continue sans vos mains, et reste dans votre tête.
+focus-background-15 = Revenir dans 15 min
+focus-background-30 = Revenir dans 30 min
+focus-background-at = Choisir l’heure…
+focus-background-at-hint = L’heure du retour, comme 10:45
+focus-background-whenever = Quand je veux
+focus-background-line = Là où vous en êtes (facultatif)
+focus-background-held = En fond : { $title }, retour dans { $minutes } min
+focus-background-held-open = En fond : { $title }
+focus-background-held-due = En fond : { $title }, c’est l’heure
+focus-background-asks = { $title } : { $words }
+focus-background-touch = Touchez une ligne pour reprendre sa tâche en main.
+focus-background-not-put = Elle n’est pas passée en fond : { $why }
+focus-background-not-back = Elle n’est pas revenue en main : { $why }
+focus-background-ended = { $title } s’est arrêtée, { $minutes } min gardées.
+focus-keep-in-background = La garder en fond
+focus-background-meanwhile = Que faire en attendant ?
+focus-background-meanwhile-none = Rien de court et de léger ne tient dans le temps qui reste.
+focus-background-meanwhile-item = { $title }, { $minutes } min
+time-background-apart = { $minutes } min, et { $background } min en fond
 # Le temps qui court, dans les notifications du système : depuis quand, avec le temps choisi ou sans fin ; en pause, le temps jusqu’ici.
 focus-notification-planned = Depuis { $time }, { $minutes } min choisies
 focus-notification-open = Depuis { $time }, sans fin fixée
@@ -2852,14 +2889,75 @@ set-invoice-folder-help = Le dossier de leurs PDF ; « Factures » dans vo
 set-invoice-rate = Une heure coûte
 set-invoice-rate-help = Le tarif quand un projet ne fixe pas le sien.
 ## Réglages ▸ Agents d’IA : ce qu’un agent connecté avec `sioul mcp` peut utiliser (docs/ai.md, docs/mcp.md)
-set-ai-agents-group = Ce que les agents d’IA peuvent utiliser
-set-ai-agents-note = Un agent d’IA que vous connectez avec sioul mcp (Claude Code, Claude Desktop, tout client MCP) lit ce que vous lui ouvrez ici, et y ajoute des tâches, des évènements, des notes, des liens et des brouillons. Ce qu’il lit part chez le fournisseur de son modèle. Il n’envoie, ne supprime et ne paie jamais rien, et ne voit jamais un mot de passe, un code ni un numéro de compte entier.
+set-ai-agents-group = Agents d’IA
+set-ai-agents-note = Un agent d’IA que vous connectez avec sioul mcp (Claude Code, Claude Desktop, tout client MCP) lit et change ce que cette page lui ouvre, rien de plus. Ce qu’il lit part chez le fournisseur de son modèle. Cette page n’est qu’à vous : aucun agent ne peut la changer.
+set-ai-general = Agents d’IA
+set-ai-general-help = Désactivé, aucun agent n’atteint rien dans Sioul, quoi que disent les lignes ci-dessous. Activé, les agents atteignent ce que les lignes ouvrent.
+set-ai-reach-group = Ce que les agents atteignent
+set-ai-reach = Chaque type de chose
+set-ai-reach-help = Lecture : un agent les liste, les cherche et les lit. Lecture et écriture : il peut aussi en ajouter et les changer, chaque changement dit dans la fenêtre de Sioul avec Annuler. Désactivé : il ne les voit pas, et une liste dit seulement que des choses ont été laissées de côté. Un type que vous n’avez jamais réglé suit l’interrupteur ci-dessous.
+set-ai-reach-off = Désactivé
+set-ai-reach-read = Lecture
+set-ai-reach-write = Lecture et écriture
+set-ai-open-unsaid = Ce que vous n’avez pas encore réglé
+set-ai-open-unsaid-help = Désactivé : chaque type que vous n’avez jamais réglé, les choses d’aucun projet et chaque nouveau projet restent gardés des agents jusqu’à ce que vous les ouvriez ici. Activé : ils s’ouvrent, comme avant le 15 décembre 2026. Un profil créé depuis ce jour commence désactivé ; un profil plus ancien garde ce que ses agents atteignaient.
+set-ai-type-mail = Courriels et brouillons
+set-ai-type-tasks = Tâches, routines et rappels
+set-ai-type-agenda = Agenda
+set-ai-type-contacts = Contacts
+set-ai-type-people = Votre foyer
+set-ai-type-projects = Projets
+set-ai-type-notes = Notes
+set-ai-type-bookmarks = Signets
+set-ai-type-sites = Sites
+set-ai-type-time = Temps passé
+set-ai-type-money = Budgets et paiements
+set-ai-type-invoices = Factures et livres
+set-ai-type-clients = Clients
+set-ai-type-papers = Papiers
+set-ai-type-letters = Courriers
+set-ai-type-contracts = Contrats
+set-ai-type-supplies = Fournitures
+set-ai-type-texts = SMS
+set-ai-type-phone = Les messages des autres applications du téléphone
+set-ai-type-rules = Règles
+set-ai-type-settings = Paramètres, heures et appareils
+set-ai-type-spam = Votre filtre à indésirables
+set-ai-where-group = Projets, personnes et clients
 set-mcp-outside-projects = Ce qui n’est dans aucun projet
-set-mcp-outside-projects-help = Les autres courriels du Porche, les tâches et les notes d’aucun projet, l’agenda, les contacts, les messages et les appels du téléphone, les papiers, les lettres, les contrats et les budgets qu’aucun projet n’utilise. Ouvert sauf si vous le fermez, pour qu’un agent connecté serve tout de suite ; fermez-le si vous voulez que les agents ne voient que les projets que vous ouvrez, chacun sur sa propre page.
-set-mcp-texts = SMS et appels
-set-mcp-texts-help = Désactivé tant que vous ne l’activez pas, car les SMS portent les mots d’autres personnes et les appels disent avec qui vous parlez. Activé, un agent lit et cherche les SMS que cet ordinateur garde de votre téléphone, codes masqués, et écrit des brouillons qui attendent dans la page des SMS jusqu’à ce que vous les envoyiez vous-même ; jamais à un groupe, jamais un SMS envoyé. Il lit aussi les appels de vos téléphones : qui, quand, combien de temps. Désactivé, un appel manqué à rendre lui parvient toujours comme sa tâche. Pour ouvrir vos SMS, Sioul lit la clé de partage dans le trousseau de cet ordinateur, et seulement alors ; la clé ne parvient jamais à l’agent.
-set-mcp-spam = Les outils de votre filtre à indésirables
-set-mcp-spam-help = Un agent peut faire tourner, tester et juger votre propre filtre à indésirables : il voit l’expéditeur et le sujet des courriels qu’il liste, jamais un texte, et une étiquette qu’il donne change ce que le filtre signale sur chaque appareil. Sur les ordinateurs.
+set-mcp-outside-projects-help = Les autres courriels du Porche, les tâches et les notes d’aucun projet, l’agenda, les contacts, les messages et les appels du téléphone, les papiers, les lettres, les contrats et les budgets qu’aucun projet n’utilise, chacun selon la ligne de son type aussi. Tant que vous ne le réglez pas, il suit « Ce que vous n’avez pas encore réglé ».
+set-ai-projects = Chaque projet
+set-ai-projects-help = Gardé : un agent ne voit rien du projet, ni son nom ni ce qui lui est lié. Ouvert : il voit son nom et ce qui lui est lié (ses courriels, tâches, notes, temps, factures et lettres), autant que les types ci-dessus le permettent. Un nouveau projet s’ouvre, sauf si son formulaire dit le contraire.
+set-ai-people = Chaque personne de votre foyer
+set-ai-people-help = Gardée tant que vous ne l’ouvrez pas. Ouverte : un agent voit son nom, son lien avec vous, ses téléphones, adresses électroniques, lieux et sa date de naissance, et ce qui lui est lié, jamais ses contacts. Sa santé aussi : ses papiers de santé, et les rendez-vous de santé et de dentiste de ses agendas. Votre propre fiche est toujours ouverte.
+set-ai-clients = Chaque client
+set-ai-clients-help = Gardé : un agent ne voit rien du client, ni de ce qui lui est lié : ses contacts, ses courriels, ses rendez-vous, tâches, temps et factures.
+set-ai-kept = Gardé
+set-ai-open = Ouvert
+set-ai-open-health = Ouvert, sa santé aussi
+set-ai-clients-files = Les dossiers des clients
+set-ai-clients-files-help = Désactivé tant que vous ne l’activez pas : les dossiers de vos clients, et les factures marquées pour la santé, restent fermés aux agents.
+set-ai-clients-tied = Garder tous les clients des agents
+set-ai-clients-tied-help = Activé, tout ce qui est lié à un client est gardé des agents, quoi que dise la ligne de chaque client.
+set-ai-protect-group = Protections
+set-ai-codes = Codes à usage unique et mots de passe
+set-ai-codes-help = Désactivé : un agent voit [code hidden] là où un code était écrit, et un message qui donne un mot de passe lui parvient sans ses mots. Activé : il les lit tels qu’ils ont été écrits, pour s’en servir quand vous le demandez.
+set-ai-numbers = Numéros de compte, de carte et de sécurité sociale, et liens de connexion
+set-ai-numbers-help = Désactivé : un agent voit les quatre derniers caractères d’un numéro de compte ou de carte, aucun numéro de sécurité sociale, et [link hidden] pour un lien qui connecte, réinitialise un mot de passe ou confirme une adresse. Activé : il les lit en entier.
+set-ai-purge-trash = Supprimer définitivement un courriel de la corbeille
+set-ai-purge-trash-help = Désactivé : un agent peut mettre un message à la corbeille, où il reste jusqu’à ce que vous la vidiez. Activé : il peut aussi supprimer définitivement un message déjà dans la corbeille, quand vous le lui demandez.
+set-ai-calls = Appels
+set-ai-calls-help = Les appels de vos téléphones : qui, quand, combien de temps, répondu ou manqué. Un interrupteur à part, distinct de vos SMS ; tant que vous ne le réglez pas, il suit la ligne des SMS. Désactivé, un appel manqué à rendre parvient toujours à un agent comme sa tâche.
+set-ai-own-health = Votre propre santé
+set-ai-own-health-help = Vos médicaments, ordonnances, repas, siestes et nuits, les courses de pharmacie et de renouvellement que Sioul crée, et vos papiers de santé. Tant que vous ne le réglez pas, il suit « Ce que vous n’avez pas encore réglé ».
+set-ai-rules-on = Allumer des règles
+set-ai-rules-on-help = Une permission spéciale. Désactivé : un agent écrit ses règles éteintes, et vous les allumez dans la page Règles. Activé : quand vous le demandez, il peut allumer une règle, de Sioul ou la sienne, chaque fois dit dans la fenêtre avec Annuler.
+set-ai-autoreplies = Allumer des réponses automatiques
+set-ai-autoreplies-help = Une permission spéciale, avec « Allumer des règles » : une réponse automatique répond seule aux courriels, à d’autres personnes. Activé : quand vous le demandez, un agent peut allumer une règle qui répond seule.
+set-ai-unsubscribe = Se désabonner de listes
+set-ai-unsubscribe-help = Une permission spéciale : se désabonner envoie un message ou ouvre un lien de l’expéditeur de la liste. Activé : quand vous le demandez, un agent peut demander à la fenêtre de Sioul de vous désabonner d’une liste de diffusion ; la fenêtre le fait, dit avec Annuler.
+set-ai-limits-group = Ce qui ne change jamais
+set-ai-limits = Quoi que dise cette page, un agent n’envoie aucun courriel hors de ce que vous avez ouvert plus haut (une réponse automatique, un désabonnement), et n’écrit, ne déplace ni ne supprime jamais une réunion avec d’autres, car son serveur le dirait à chaque invité. Les brouillons attendent dans Sioul jusqu’à ce que vous les envoyiez vous-même. Aucun agent ne peut changer cette page.
 set-theme = Couleurs
 set-theme-help = Claires ou sombres, ou comme celles du système : Sioul devient alors sombre ou clair avec lui, ses icônes aussi.
 set-theme-system = Celles du système
@@ -3373,6 +3471,8 @@ project-no-title = Un projet a besoin d’un nom.
 project-gone = Ce projet n’existe plus.
 project-ai = Ouvert aux agents d’IA
 project-ai-help = Un agent que vous connectez avec sioul mcp voit alors son nom et ce qui lui est lié (ses courriels, tâches, notes, temps, factures et lettres), et peut y ajouter des tâches, des notes, des liens et des brouillons ; ce qu’il lit part chez le fournisseur de son modèle.
+project-ai-state-open = Ouvert aux agents d’IA
+project-ai-state-kept = Gardé des agents d’IA
 invoice-nothing = Aucun temps facturable n’attend d’être facturé.
 invoice-gone = Cette facture n’existe plus.
 invoice-marked-paid = Facture { $number } marquée payée.
@@ -4142,12 +4242,27 @@ air-word-moderate = dégradé
 air-word-poor = mauvais
 air-word-very-poor = très mauvais
 air-word-extremely-poor = extrêmement mauvais
-air-advice-as-usual = roulez comme d’habitude
-air-advice-easy = roulez tranquille, sur des trajets courts
-air-advice-less = roulez moins, court et tranquille
-air-line = { $band } : { $advice }.
-air-line-until = { $band } jusqu’à { $time } : { $advice }.
-air-line-from = { $band } à partir de { $time } : { $advice }.
+effort-line = Effort dehors : { $items }.
+effort-air = air { $band } { $when }
+effort-dust = poussières du désert élevées { $when }
+effort-pollen = { $pollen } élevés { $when }
+effort-pollen-alder = pollens d’aulne
+effort-pollen-birch = pollens de bouleau
+effort-pollen-grass = pollens de graminées
+effort-pollen-mugwort = pollens d’armoise
+effort-pollen-olive = pollens d’olive
+effort-pollen-ragweed = pollens d’ambroisie
+effort-when-now = maintenant
+effort-when-from = dès { $time }
+effort-when-this-morning = ce matin
+effort-when-this-afternoon = cet après-midi
+effort-when-this-evening = ce soir
+effort-when-tonight = cette nuit
+effort-when-tomorrow-morning = demain matin
+effort-when-tomorrow-afternoon = demain après-midi
+effort-when-tomorrow-evening = demain soir
+effort-when-tomorrow-night = la nuit suivante
+weather-rain-said = Probabilité de pluie : { $chance } %
 air-mostly = Surtout { $pollutant }.
 air-fine-particles = les particules fines (PM2,5)
 air-particles = les particules (PM10)
@@ -4155,9 +4270,6 @@ air-nitrogen-dioxide = le dioxyde d’azote (NO₂)
 air-ozone = l’ozone (O₃)
 air-sulphur-dioxide = le dioxyde de soufre (SO₂)
 air-credit = Qualité de l’air par Open-Meteo.com, produite à partir des informations du service Copernicus de surveillance de l’atmosphère { $year }
-air-show = Afficher la qualité de l’air
-air-privacy = Demande aussi au service de qualité de l’air d’Open-Meteo, avec les mêmes coordonnées.
-air-none = Pas encore de prévision de la qualité de l’air.
 sounds-title = Sons
 sounds-focus = Pour se concentrer
 sounds-white = Bruit blanc
@@ -4498,7 +4610,7 @@ settings-about-devices = Vos appareils : ce qu’est chacun, à quoi il sert, 
 settings-about-calls = Appels : numéros inconnus de vos contacts, numéros masqués, qui bloquer, le filtrage des appels de chaque téléphone.
 settings-about-invoices = Qui émet vos factures, leurs numéros, la TVA, la banque et les mentions légales.
 settings-about-extensions = Des programmes à part de Sioul qui apportent un agenda d’un service qu’il ne parle pas lui-même, comme l’emploi du temps d’une école.
-settings-about-ai = Ce que les agents d’IA peuvent utiliser : ce qui n’est dans aucun projet, les SMS, le filtre à indésirables.
+settings-about-ai = Ce que les agents d’IA peuvent lire et changer : chaque type de chose, chaque projet, personne et client, et les protections.
 # Paramètres ▸ Extensions (docs/extensions.md) : des programmes à part de Sioul, isolés, qui apportent un agenda.
 extensions-intro = Une extension apporte des données d’un service que Sioul ne parle pas lui-même, comme l’emploi du temps d’un élève sur la plateforme d’un établissement. Chacune tourne à part, avec seulement ce que sa liste lui donne, et écrit dans un de vos calendriers ou carnets d’adresses, que vous choisissez, ce qu’elle écrit marqué comme le sien. Sa liste ne vient que du dépôt des extensions de Sioul, par une connexion dont le certificat est vérifié, et chaque fichier doit lui correspondre : Sioul refuse tout le reste.
 extensions-reading = Lecture de la liste des extensions…
@@ -4519,6 +4631,7 @@ extension-sites = { $count ->
 extension-keeps-sign-in = Elle garde une connexion sur cet appareil, dans son trousseau ; vous vous connectez sur la page du site lui-même.
 extension-keeps-credentials = Elle garde une connexion sur cet appareil, dans son trousseau ; vous vous connectez par un formulaire présenté par Sioul, encadré par Sioul, où vous saisissez vos informations.
 extension-keeps-no-sign-in = Elle ne garde aucune connexion.
+extension-only-reads = Elle ne fait que lire : elle n’envoie jamais de changement au service, quoi que sa connexion permette.
 extension-needs-newer-sioul = Elle demande un Sioul plus récent.
 extension-never-ran = Activée ; elle n’a pas encore tourné.
 extension-ran = Dernier passage { $when }.
@@ -4540,6 +4653,7 @@ extension-update-asks = La version { $version } demande plus que celle en servic
            *[no] {" : "}
         }ces sites : { $sites }
     }. Elle attend votre accord ; la version en service continue d’ici là.
+extension-update-writes = Elle enverrait aussi des changements au service.
 extension-enable = Activer
 extension-sign-in = Se connecter…
 extension-sign-in-again = Se reconnecter…
@@ -4759,6 +4873,10 @@ extension-book-for = Le carnet d’adresses pour { $name }
 extension-book-chosen = Les contacts de { $name } vont désormais dans ce carnet d’adresses.
 extension-book-not-kept = Le carnet d’adresses choisi n’a pas pu être gardé dans vos réglages.
 extension-brings-tasks = Elle apporte des tâches : chacun de ses ensembles va dans une de vos listes de tâches, que vous choisissez, ou n’est pas apporté. Une tâche que vous avez déjà avec le même lien est gardée telle quelle et seulement marquée ; ce que vous changez sur une tâche reste à vous.
+extension-brings-invoices = Elle apporte des factures émises sur le service : elles sont gardées dans Budgets ▸ Factures, en lecture seule, à côté des vôtres, jamais numérotées ni comptées dans vos livres par Sioul.
+extension-invoices-read = { $name } : { $count } factures gardées dans Budgets ▸ Factures, lues { $when }.
+extension-invoices-next = { $name } : gardées dans Budgets ▸ Factures dès qu’une actualisation de cet appareil les écrit.
+extension-invoices-not-written = { $name } : les factures n’ont pas pu être écrites sur cet appareil ; la prochaine actualisation réessaie.
 extension-tasks-not-brought = Pas apportées. Choisissez une liste de tâches pour apporter ces tâches.
 extension-tasks-gone = La liste de tâches choisie pour lui n’existe plus, ou ne peut plus recevoir ces tâches : rien n’a été écrit. Choisissez-en une autre.
 extension-tasks-refused = Certaines de ses tâches n’ont pas pu être écrites dans { $list } ; le journal de l’extension sur cet appareil dit combien.
@@ -6559,6 +6677,9 @@ set-passwords-shown = Afficher les mots de passe pendant la saisie
 set-passwords-shown-help = Chaque champ de mot de passe, de phrase de passe ou de clé montre ce que vous tapez dès le départ, sur cet appareil ; l’œil au bout de chaque champ l’affiche ou le masque à tout moment.
 set-places-named = Afficher le nom des lieux à côté de leur icône
 set-places-named-help = Les lieux, à gauche de la fenêtre, montrent leur nom à côté de leur icône, dans une colonne plus large : certaines personnes lisent plus facilement des mots que des icônes. Sans ce réglage, leurs icônes seules, et le nom de chacun quand le pointeur s’y arrête, ou par un appui long sur un écran tactile.
+set-weather-group = Météo
+set-weather-air = Afficher la qualité de l’air, les pollens et les poussières
+set-weather-air-help = À côté de la météo, la qualité de l’air de chaque heure en icône, et une ligne quand de l’air pollué, des pollens élevés ou des poussières du désert concernent l’effort dehors. Demande aussi au service de qualité de l’air d’Open-Meteo, avec les coordonnées de la météo.
 # colour: the sites in the screen's own colours, and calmer colours (docs/colour.md).
 set-sites-colours-group = Couleurs
 set-screen-colours = Couleurs adaptées à l’écran
@@ -9179,7 +9300,7 @@ words-line-subjects-help = Une marque qu’un filtre en chemin écrit devant un 
 words-line-folders = Dossiers de courriels
 words-line-folders-help = Un dossier qui porte l’un de ces noms, quand son serveur ne dit pas à quoi il sert, est celui des envoyés, des brouillons, des indésirables, la corbeille ou les archives. Retirez un nom, et ce dossier est un dossier comme les autres.
 words-line-brands = Noms empruntés
-words-line-brands-help = Un expéditeur qui affiche l’un de ces noms hors de ses domaines est mis de côté comme l’empruntant. Un nom qui est aussi un mot courant ou un lieu ne compte que seul ou à côté des mots d’un service (« Service client Orange »), si bien que « Café de la Poste » est le nom de quelqu’un. Retirez un nom, et ses imitations vous parviennent.
+words-line-brands-help = Un expéditeur qui affiche l’un de ces noms hors de ses domaines est mis de côté comme l’empruntant. Un nom qui est aussi un mot courant ou un lieu ne compte que seul ou à côté des mots d’un service (« Service client Orange »), si bien que « Café de la Poste » est le nom de quelqu’un. Retirez un nom, et ses imitations vous parviennent. La liste contient aussi les marques de tous les pays, que Sioul rassemble depuis des sources publiques avant chaque version, et leurs noms plus longs (« Apple Inc. ») ; un message qui emprunte une marque d’un autre pays, un nom plus long, ou une marque dont Sioul n’est pas sûr est signalé et reste où il est arrivé, jamais déplacé.
 words-line-kinds = Ce qu’est un courriel
 words-line-kinds-help = Un courriel qui porte ces mots dans son objet ou ses premières lignes est reconnu comme un paiement refusé, une alerte de connexion, quelque chose qui attend sur un site, un colis, un avis de non-remise ou un renouvellement : vos règles peuvent suivre chacun de ces types (Règles, la dernière place du menu). Retirez un mot, et un tel courriel n’est plus reconnu ainsi.
 words-list-kinds-payment-refused = Un paiement refusé
@@ -9210,6 +9331,8 @@ words-line-spam = Les marques de spam de votre fournisseur
 words-line-spam-help = Une marque que votre fournisseur met au début d’un objet (« [SPAM] », « ***Potentiel-SPAM*** ») est enlevée avant que votre filtre à indésirables lise le courriel, pour qu’il n’apprenne jamais à copier votre fournisseur. Un changement compte à partir du prochain entraînement du filtre, sur tous les appareils à la fois.
 words-line-shield = Une adresse publique
 words-line-shield-help = Chaque courriel d’une adresse que vous protégez est lu d’abord : ces mots le rendent hostile (mis de côté sans que ses mots soient montrés) ou grossier, et disent de quoi il parle. Retirez un mot, et il ne pèse plus rien.
+words-line-offices = Services publics
+words-line-offices-help = Une tâche d’appel ou de sortie, un rendez-vous ou la fiche d’un organisme qui nomme l’un de ces services est cherché dans l’annuaire de l’État par son type et le code de sa commune seulement, jamais ces mots. Une rue, une place, une boutique ou un café qui porte son nom n’en est pas un. Retirez un mot, et il ne nomme plus de service public.
 words-list-codes-code = Noms d’un code
 words-list-codes-password = Un mot de passe donné
 words-list-codes-reset = Un mot de passe à réinitialiser
@@ -9231,6 +9354,10 @@ words-list-folders-archive = Archives
 words-list-brands-brands = Marques et services, et leurs domaines
 words-list-brands-everyday = Noms qui sont aussi des mots courants ou des lieux
 words-list-brands-shared = Fournisseurs de courriel partagés par des millions
+words-list-brands-marks-only = Marques dont les emprunteurs sont signalés, jamais déplacés
+words-list-brands-first-names = Noms de marques qui sont aussi des prénoms
+words-list-brands-genuine = Domaines que vous avez dits authentiques pour un nom
+words-named-brands-genuine = Un par pastille : le nom, deux-points, puis les domaines que vous avez dits à lui, séparés par des virgules (« Ma Banque : enquete.example »).
 words-named-brands-brands = Un par pastille : le nom, deux-points, puis ses domaines séparés par des virgules (« Ma Banque : mabanque.example »).
 words-list-payments-bill = Une facture
 words-list-payments-paid = Un paiement fait
@@ -9305,6 +9432,10 @@ words-list-shield-topics-support = Sujet : une question, l’assistance
 words-list-shield-topics-press = Sujet : la presse
 words-list-shield-topics-thanks = Sujet : des remerciements
 words-list-shield-topics-donation = Sujet : un don
+words-list-offices-kinds = Services publics, par type de l’annuaire
+words-named-offices-kinds = Un par puce : le type de l’annuaire (mairie, caf, cpam…), deux-points, puis les mots qui le nomment, séparés par des virgules.
+words-list-offices-streets = Rues et places, jamais un service
+words-list-offices-not-the-office = Boutiques et cafés qui portent le nom d’un service
 words-line-count = { $n ->
     [0] Aucun mot pour l’instant
     [one] Un mot, { $languages }
@@ -9615,6 +9746,24 @@ agent-supply-changed = Un agent IA a modifié l’article « { $name } ».
 agent-supply-received = Un agent IA a noté l’arrivée de { $quantity } « { $name } ».
 agent-supply-counted = Un agent IA a noté qu’il y a maintenant { $quantity } « { $name } ».
 agent-movement-apart = Un agent IA a dit que « { $who } » et « { $other } » ne sont pas le même paiement.
+agent-budget-made = Un agent d’IA a créé le budget « { $name } ».
+agent-budget-changed = Un agent d’IA a modifié le budget « { $name } ».
+agent-recurring-made = Un agent d’IA a créé le paiement régulier « { $name } ».
+agent-recurring-changed = Un agent d’IA a modifié le paiement régulier « { $name } ».
+agent-reserve-made = Un agent d’IA a créé la réserve « { $name } ».
+agent-reserve-changed = Un agent d’IA a modifié la réserve « { $name } ».
+agent-bank-account-made = Un agent d’IA a créé le compte bancaire « { $name } ».
+agent-bank-account-changed = Un agent d’IA a modifié le compte bancaire « { $name } ».
+agent-invoice-changed = Un agent d’IA a modifié le brouillon de facture { $draft } ({ $client }).
+agent-invoice-payment = Un agent d’IA a noté un paiement de { $amount } sur la facture { $number }.
+agent-invoice-paid = Un agent d’IA a noté la facture { $number } payée.
+agent-invoice-not-paid = Un agent d’IA a noté la facture { $number } non payée.
+agent-invoice-sent = Un agent d’IA a noté la facture { $number } envoyée le { $date }.
+agent-client-made = Un agent d’IA a créé le client « { $name } ».
+agent-client-changed = Un agent d’IA a modifié le client « { $name } ».
+agent-client-template-changed = Un agent d’IA a modifié le modèle des dossiers des clients ({ $part }).
+agent-clients-not-open = Les clients sont dans ce que Sioul garde scellé sur cet ordinateur, qui n’est pas ouvert aux agents pour l’instant : { $why }. Rien n’a été lu ni écrit.
+agent-settings-changed = Un agent d’IA a modifié ces réglages : { $keys }.
 agent-event-skipped = Un agent d’IA a retiré la fois du { $when } de « { $title } ».
 agent-task-changed = Un agent d’IA a modifié la tâche « { $title } ».
 agent-task-moved = Un agent d’IA a déplacé la tâche « { $title } » dans { $list }.
@@ -9639,6 +9788,10 @@ agent-agenda-show-changed = { $value ->
        *[off] Un agent d’IA a décoché « { $choice } » dans les Filtres de l’agenda sur cet appareil.
     }
 agent-device-changed = Un agent d’IA a réglé « { $field } » de l’appareil « { $device } » sur { $value }.
+agent-brand-set = Un agent d’IA a modifié la marque « { $name } » dans vos mots.
+agent-brand-removed = Un agent d’IA a retiré la marque « { $name } » de vos mots.
+agent-brand-reset = Un agent d’IA a remis la marque « { $name } » telle que Sioul la livre.
+agent-brands-reset = Un agent d’IA a remis les marques telles que Sioul les livre.
 agent-hours-set = Un agent d’IA a réglé vos { $kind ->
         [admin] heures pour vos démarches
        *[work] heures de travail
@@ -9654,6 +9807,11 @@ agent-changes-while-closed = Pendant que Sioul était fermé, un agent d’IA a 
 agent-rule-added = Un agent d’IA a ajouté une règle ; elle reste éteinte jusqu’à ce que vous l’allumiez dans Règles : { $rule }
 agent-rule-changed = Un agent d’IA a modifié une règle ; elle reste éteinte jusqu’à ce que vous l’allumiez dans Règles : { $rule }
 agent-rule-off = Un agent d’IA a éteint une règle : { $rule }
+agent-rule-on = Un agent d’IA a allumé une règle : { $rule }
+agent-unsubscribe-asked = Un agent d’IA a demandé de vous retirer de la liste { $list }.
+agent-unsubscribe-closed = Un agent d’IA a demandé de vous retirer d’une liste de diffusion, mais vous ne lui en avez pas donné la permission (Paramètres ▸ Agents d’IA, Se désabonner de listes). Rien n’a été fait.
+agent-unsubscribe-none = Un agent d’IA a demandé de vous retirer d’une liste de diffusion, mais ce courriel n’offre aucun moyen d’en sortir. Rien n’a été fait.
+agent-unsubscribe-page = Un agent d’IA a demandé de vous retirer de la liste { $list } : cette liste ne le prend que sur sa page web. Ouvrez le courriel et servez-vous de Se désabonner si vous le voulez.
 agent-budget-mail-kept = Un agent d’IA a gardé les règles de courriel du budget { $budget } dans le fichier des budgets : elles proposent toujours leurs lignes, et ne deviennent pas des règles d’elles-mêmes.
 agent-budget-mail-let-go = Un agent d’IA a laissé les règles de courriel du budget { $budget } devenir des règles : elles proposent toujours leurs lignes, et deviennent des règles à la prochaine relève du courrier.
 agent-budget-mail-rule-kept = Un agent d’IA a gardé une règle de courriel du budget { $budget } dans le fichier des budgets : elle propose toujours sa ligne, et ne devient pas une règle d’elle-même.
@@ -9670,6 +9828,12 @@ agent-task-made = Un agent d’IA a ajouté la tâche « { $title } ».
 agent-event-made = Un agent d’IA a ajouté l’événement « { $title } ».
 agent-own-time-changed = Un agent d’IA a réglé votre temps autour de la réunion « { $title } » : gardé dans votre propre fichier, jamais dans la réunion.
 agent-tied = Un agent d’IA a lié « { $from } » à « { $to } ».
+agent-external-invoice = Un agent d’IA a changé { $what } de « { $title } ».
+agent-external-note = la note
+agent-external-not-this = ce à quoi elle n’est pas reliée
+agent-external-client = le client
+agent-external-project = le projet
+agent-external-event = le rendez-vous
 agent-untied = Un agent d’IA a défait le lien entre « { $from } » et « { $to } ».
 agent-contact-made = Un agent d’IA a ajouté le contact « { $name } ».
 agent-contact-changed = Un agent d’IA a modifié le contact « { $name } ».
@@ -9918,6 +10082,9 @@ person-agents = Ouvert aux agents d’IA
 person-agents-help = Un agent que vous connectez avec sioul mcp voit alors son nom, son lien avec vous, ses téléphones, adresses électroniques, lieux et sa date de naissance, et ce qui lui est lié, jamais ses contacts ; sa santé seulement avec l’interrupteur ci-dessous. Ce qu’il lit part chez le fournisseur de son modèle.
 person-agents-health = La santé parvient aux agents d’IA
 person-agents-health-help = Ses papiers de santé, et les rendez-vous de santé et de dentiste de ses agendas, parviennent alors aux agents auxquels vous avez ouvert cette personne. Activez-le quand un agent vous aide à organiser ses soins ; il reste éteint tant que vous ne l’activez pas, et aucun agent ne peut l’activer.
+person-agents-state-kept = Gardée des agents d’IA
+person-agents-state-open = Ouverte aux agents d’IA, pas sa santé
+person-agents-state-health = Ouverte aux agents d’IA, sa santé aussi
 person-help = Une personne est celle pour qui sont les papiers et les agendas. Sa fiche reste sur vos propres appareils, scellée quand ils partagent, et n’est jamais écrite dans un contact ni envoyée à un serveur.
 person-of-card = Page de { $name }
 person-card-link = C’est une personne de vos proches…
@@ -10498,6 +10665,11 @@ cli-focus = Une séance de concentration sur une tâche : commencer, état, ar
 cli-focus-start = Commence une séance de concentration sur une tâche
 cli-focus-status = La séance en cours
 cli-focus-stop = Termine la séance ; --done marque la tâche faite ; --note garde où vous vous êtes arrêté
+cli-focus-background = Met une tâche en arrière-plan (sans tâche dite, celle en main : sa séance se termine, gardée) : elle avance sans vos mains et reste dans votre tête. --minutes : quand y revenir (Sioul vous rappelle alors, une fois) ; sans, quand vous voulez. --note garde où vous en étiez.
+cli-focus-back = Reprend en main une tâche en arrière-plan : le minuteur tourne sur elle
+cli-focus-more = Dix minutes de plus (ou --minutes) pour une tâche en arrière-plan
+cli-focus-ask = Dit qu’une tâche en arrière-plan a besoin de vous, en MOTS (simples, une ligne), dits une fois quand le moment le permet : un programme qui tourne longtemps vous rappelle quand il y a quelque chose pour vous (--by : son nom)
+cli-focus-leave = Sort une tâche de l’arrière-plan sans la reprendre en main
 cli-links = Ce à quoi une chose est liée, dans les deux sens : { "`sioul:task/<UID>`" }, { "`mid:<Message-ID>`" }, { "`sioul:note/<path>`" }…
 cli-links--chain = La chaîne des liens à partir d’elle, en plan : ce à quoi elle est liée, ce à quoi ceux-là sont liés, jusqu’à quatre pas, les chaînes les plus fortes d’abord ; les collections l’arrêtent, comptées
 cli-links--depth = Avec --chain : les pas à partir d’elle, au plus (1 à 4 ; 4 sans rien dire)
@@ -10674,6 +10846,7 @@ books-vat-line-untaxed = { $name } : { $base }, sans TVA ici.
 books-vat-credits = Avoirs sur des services avec de l’argent encore à rendre, non comptés tant qu’il n’est pas rendu : { $numbers }.
 books-vat-foreign = Factures en une autre devise, non comptées : { $numbers }.
 books-vat-files-nothing = Sioul prépare votre déclaration de TVA ; il ne dépose rien.
+books-external-not-counted = Les factures de { $sources } ne sont pas comptées ici : elles sont gardées dans Budgets ▸ Factures, en lecture seule.
 books-threshold-franchise-all = seuil de la franchise en base de TVA
 books-threshold-franchise-goods = seuil de la franchise en base de TVA pour les ventes
 books-threshold-franchise-service = seuil de la franchise en base de TVA pour les services
@@ -10772,6 +10945,8 @@ invoices-status-paid = payée
 invoices-status-credited = annulée par un avoir
 invoices-status-credit-note = avoir
 invoices-status-to-pay-back = à rembourser
+invoices-status-cancelled = annulée
+invoices-status-other = dans un autre état sur le service
 invoices-left-to-pay = { $amount } restent à payer
 invoices-left-to-pay-back = { $amount } à rembourser
 invoices-sent-on = envoyée le { $day }
@@ -11004,6 +11179,43 @@ invoices-settings-reset-yearly = depuis 1 chaque année
 invoices-settings-reset-never = jamais depuis 1 à nouveau
 invoices-settings-credit-pattern = Numérotation propre aux avoirs
 invoices-settings-next = Le prochain numéro : { $number }
+invoices-external-overlap = Des factures d’un autre service ont des numéros de la même forme que les vôtres, comme { $number }. Sioul ne donne jamais un numéro que l’une d’elles porte. Deux séries d’une même forme ne sont admises que pour une raison, comme deux modes d’émission.
+invoices-external-from = De { $source }, en lecture seule
+invoices-external-keeps = { $source } garde cette facture : ce qu’elle dit se change dans { $source }, jamais ici. Elle n’est pas comptée dans vos livres.
+invoices-external-gone-short = n’est plus sur le service
+invoices-external-client = Client
+invoices-external-project = Projet
+invoices-external-event = Rendez-vous
+invoices-external-also = Aussi relié à :
+invoices-external-found = trouvé par sa fiche
+invoices-external-with = Avec { $name } ?
+invoices-external-this-one = Celui-ci
+invoices-external-not-this-client = Pas ce client
+invoices-external-not-this-project = Pas ce projet
+invoices-external-not-this-event = Pas celui-ci
+invoices-external-a-client = un client
+invoices-external-open-pdf = Ouvrir le PDF
+invoices-external-no-pdf = Son PDF n’est pas encore gardé sur cet appareil : la prochaine actualisation le redemande.
+invoices-external-note = Votre note
+invoices-external-note-hint = Une note à vous : elle reste ici, jamais envoyée au service.
+invoices-external-note-kept = Votre note est gardée.
+invoices-external-not-this-said = Sioul ne la relie plus là.
+invoices-external-again-said = Sioul la relie de nouveau là quand il le trouve.
+invoices-external-client-tied = La facture est reliée à ce client.
+invoices-external-client-untied = La facture n’est plus reliée à ce client.
+invoices-external-no-store = Vos clients ne sont pas encore ouverts sur cet appareil.
+invoices-external-vat-e = exonérée de TVA
+invoices-external-vat-z = TVA à 0 %
+invoices-external-vat-k = livraison intracommunautaire
+invoices-external-vat-g = export hors UE
+invoices-external-vat-ae = autoliquidation
+invoices-external-conflict-other-client = { $source } facture { $billed }, mais vous avez relié cette facture à { $tied }.
+invoices-external-conflict-shared-card = Deux clients de { $source } sont sur une même fiche : « Même personne que… » sur la fiche dit à Sioul qui est qui.
+invoices-external-conflict-same-number = Le numéro { $number } est aussi celui d’une de vos propres factures.
+invoices-external-conflict-same-shape = Son numéro a la forme des vôtres : Sioul ne donne jamais un numéro qu’elle porte.
+invoices-external-conflict-gone = Elle n’est plus dans { $source }. Une facture numérotée reste ici, marquée ainsi.
+invoices-external-conflict-no-file = Son PDF n’a pas encore pu être récupéré : la prochaine actualisation le redemande à { $source }.
+invoices-external-conflict-not-factur-x = { $source } dit qu’elle porte des données Factur-X, mais son PDF n’en contient pas.
 invoices-settings-lines = Lignes imprimées
 invoices-settings-own-line = Une ligne à vous
 invoices-settings-line-own-words = Avec vos mots (vide : tel qu’écrit au-dessus)
@@ -11955,6 +12167,7 @@ rules-type-paper = Un papier
 rules-type-letter = Une lettre papier
 rules-type-contract = Un contrat
 rules-type-invoice = Une facture
+rules-type-external-invoice = Une facture d’un autre service
 rules-type-site = Un site
 rules-type-clock = L’horloge
 rules-type-none = Sioul
@@ -11984,6 +12197,7 @@ rules-event-letter-scan-arrives = est numérisée
 rules-event-contract-notice-nears = approche de son dernier jour de préavis
 rules-event-invoice-is-issued = est émise
 rules-event-invoice-is-due = arrive à échéance
+rules-event-external-invoice-is-updated = arrive ou change sur son service
 rules-event-site-offers-file = propose un fichier
 rules-event-site-notifies = envoie une notification
 rules-event-clock-moment-begins = un moment de votre journée commence
@@ -12157,6 +12371,8 @@ rules-param-words = Ce que dit la notification
 rules-level-now = Comme le permet Ce qui vous joint
 rules-level-quiet = Jamais dit : gardé dans ce que cette règle a fait
 rules-once-tie = Le lien lui-même : la même paire sur chaque appareil, faite une fois.
+rules-refused-external-gone = Cette facture n’est plus gardée sur cet appareil.
+rules-refused-no-clients = Les fichiers des clients ne sont pas encore ouverts sur cet appareil.
 rules-once-topic = Un mot sur le courriel, écrit une fois ; jamais par-dessus le vôtre.
 rules-once-paper = Chaque fichier gardé une fois, d’après la règle, le courriel et le contenu du fichier ; un fichier déjà gardé reçoit le lien.
 rules-once-server = Marqué sur le serveur avant d’être fait, comme le font les filtres.
@@ -12332,6 +12548,7 @@ rules-section-paper = Papiers
 rules-section-letter = Lettres papier
 rules-section-contract = Contrats
 rules-section-invoice = Factures
+rules-section-external-invoice = Factures d’un autre service
 rules-section-bookmark = Signets
 rules-section-project = Projets
 rules-section-site = Sites
@@ -12490,6 +12707,10 @@ rule-preset-name-invoice-due-told = L’échéance d’une facture impayée, dit
 rule-preset-name-supplies-used = Ce qu’une tâche finie a utilisé, retiré
 rule-preset-name-letter-task-done = Une lettre traitée une fois sa tâche faite
 rule-preset-name-resupply-task = Une fourniture qui s’épuise, rachetée
+rule-preset-name-external-invoice-client = Une facture d’un autre service, reliée à son client
+rule-preset-name-external-invoice-project = Une facture d’un autre service, reliée à son projet
+rule-preset-name-external-invoice-event = Une facture d’un autre service, reliée à son rendez-vous
+rule-preset-name-external-invoice-billing = L’adresse et les identifiants d’un client, remplis par le service
 rules-presets-fold = Partir d’un préréglage · { $n }
 rules-presets-fold-under = Préréglages sous « { $name } » · { $n }
 rules-presets-col-name = Préréglage
@@ -12837,6 +13058,7 @@ rule-heading-letter-scan-arrives = Quand le scan d’une lettre arrive
 rule-heading-contract-notice-nears = Quand le préavis d’un contrat approche
 rule-heading-invoice-is-issued = Quand une facture est émise
 rule-heading-invoice-is-due = Quand une facture arrive à échéance
+rule-heading-external-invoice-is-updated = Quand une facture d’un autre service y arrive ou y change
 rule-heading-site-offers-file = Quand un site propose un fichier
 rule-heading-site-notifies = Quand un site vous notifie
 rule-heading-clock-moment-begins = Quand un moment de la journée commence
@@ -12883,6 +13105,10 @@ rule-do-movement-plan-plain = { $same ->
     }
 rule-do-supply-take-out = retirer de vos stocks ce qu’elle a utilisé
 rule-do-movement-same = dire que c’est le même que celui prévu dans le budget { $budget }
+rule-do-external-invoice-tie-to-client = la relier au client que prouve la fiche de son client sur le service
+rule-do-external-invoice-fill-client-billing = remplir l’adresse et les identifiants de son client avec ce que dit le service, là où ils sont vides
+rule-do-external-invoice-tie-to-project = la relier au seul projet ouvert de son client
+rule-do-external-invoice-tie-to-event = la relier au rendez-vous de son client aux jours qu’elle facture
 rule-do-movement-place = le placer dans le budget { $budget }
 rule-do-supply-came-in = dire ce que la tâche de réassort a apporté
 rule-do-supply-resupply = créer la tâche pour en racheter
@@ -13007,6 +13233,10 @@ rule-preset-money-mail-planned = Quand un courriel parle d’un paiement, d’un
 rule-preset-money-mail-joined = Quand un courriel parle d’un paiement déjà compté dans vos budgets, il lui est joint sans question.
 rule-preset-supplies-used = Quand une tâche est faite, les fournitures qu’elle prévoyait sont retirées de votre stock.
 rule-preset-resupply-task = Quand un stock devient bas, une tâche pour en racheter est créée, une seule fois.
+rule-preset-external-invoice-client = Quand une facture d’un autre service arrive ou change, elle est reliée au client que prouve la fiche de son client sur le service, jamais au seul nom.
+rule-preset-external-invoice-project = Quand une facture d’un autre service arrive ou change, elle est reliée au projet de son client quand le client a exactement un projet ouvert.
+rule-preset-external-invoice-event = Quand une facture d’un autre service arrive ou change, elle est reliée au rendez-vous de son client aux jours qu’elle facture, quand il y en a exactement un.
+rule-preset-external-invoice-billing = Quand une facture d’un autre service arrive ou change, l’adresse et les identifiants de son client sont remplis avec ce que dit le service, seulement là où ils sont vides et n’ont jamais été remplis : ce que vous effacez ou changez reste.
 rule-preset-repeating-task-next-turn = Quand une tâche qui se répète est faite, elle revient à son prochain tour.
 rule-preset-bigger-task-closes = Quand la dernière étape d’une tâche plus grande est faite, la tâche plus grande l’est aussi.
 rule-preset-wait-over-told = Quand une tâche est faite, ce qui l’attend démarre son délai, et vous êtes prévenu quand l’attente est finie.
@@ -13067,6 +13297,9 @@ rules-tell-body-item = { $event ->
         [task-last-step-done] Une tâche a sa dernière étape faite : { $title }
         [task-turn-skipped] Une tâche a un tour sauté : { $title }
         [task-is-deleted] Une tâche a été supprimée : { $title }
+        [task-goes-in-background] Une tâche est passée en fond : { $title }
+        [task-asks-for-you] Une tâche en fond vous demande : { $title }
+        [task-back-in-hand] Une tâche est revenue en main : { $title }
         [event-is-made] Un événement a été créé : { $title }
         [event-moves] Un événement a changé d’heure : { $title }
         [event-starts-soon] Un événement commence bientôt : { $title }
@@ -13081,6 +13314,10 @@ rules-tell-body-item = { $event ->
         [contact-is-made] Un contact a été ajouté : { $title }
         [contact-changes] Un contact a changé : { $title }
         [contact-birthday-nears] Un anniversaire dans la semaine : { $title }
+        [task-names-office] Une tâche nomme un service public : { $title }
+        [event-names-office] Un événement nomme un service public : { $title }
+        [contact-names-office] Une fiche nomme un service public : { $title }
+        [contact-hours-due] Les horaires d’un service public sont à revérifier : { $title }
         [contact-is-deleted] Un contact a été supprimé : { $title }
         [paper-is-made] Un papier a été gardé : { $title }
         [paper-renewal-nears] Un papier est bientôt à renouveler : { $title }
@@ -13899,6 +14136,23 @@ rules-event-task-is-set-aside = est mise de côté
 rules-event-task-last-step-done = a sa dernière étape faite
 rules-event-task-turn-skipped = a un tour sauté
 rules-event-task-is-deleted = est supprimée
+rules-event-task-goes-in-background = passe en fond
+rules-event-task-asks-for-you = vous demande
+rules-event-task-back-in-hand = revient en main
+rule-heading-task-goes-in-background = Quand une tâche passe en fond
+rule-heading-task-asks-for-you = Quand une tâche en fond vous demande
+rule-heading-task-back-in-hand = Quand une tâche revient en main
+rules-field-task-in-background = elle est en fond
+rule-if-task-in-background = { $test ->
+        [missing] pas en fond
+       *[exists] en fond
+    }
+rule-preset-name-background-asks-told = Une tâche en fond vous rappelle
+rule-preset-background-asks-told = Quand une tâche mise en fond vous demande (l’heure choisie pour y revenir est venue, ou un agent ou un programme dit qu’elle a besoin de vous), Sioul le dit une fois, quand le mode Ne pas déranger le permet, avec « Y retourner », et « Encore 10 min » pour une heure choisie.
+# Une tâche en fond vous demande (le préréglage des règles) : son titre et les minutes qu’on lui a données ; les deux boutons de la notification.
+background-called-back = { $title } : { $minutes } min sont passées.
+background-back = Y retourner
+background-more = Encore 10 min
 rules-event-event-is-cancelled = est annulé
 rules-event-event-changes = change
 rules-event-event-is-deleted = est supprimé
@@ -14167,6 +14421,8 @@ rules-field-invoice-project = son projet
 rules-field-invoice-total = son total
 rules-field-invoice-series = sa série
 rules-field-invoice-document = facture ou avoir
+rules-field-external-invoice-source = d’où elle vient
+rules-field-external-invoice-document = facture ou avoir
 rules-choice-direction-in = argent qui entre
 rules-choice-direction-out = argent qui sort
 rules-choice-direction-between = entre vos comptes
@@ -14185,6 +14441,26 @@ rules-choice-status-to-pay-back = à rembourser
 rules-choice-document-invoice = une facture
 rules-choice-document-credit-note = un avoir
 rules-action-movement-same = dire que c’est le même qu’un mouvement prévu dans un budget
+rules-action-external-invoice-tie-to-client = la relier à son client, par la fiche de son client sur le service
+rules-action-external-invoice-tie-to-project = la relier au seul projet ouvert de son client
+rules-action-external-invoice-tie-to-event = la relier au rendez-vous de son client à ses jours
+rules-action-external-invoice-fill-client-billing = remplir l’adresse et les identifiants vides de son client depuis son service
+rule-act-external-client = { $wrote ->
+        [no] Une facture d’un autre service était déjà avec son client.
+       *[yes] Une facture d’un autre service reliée à son client.
+    }
+rule-act-external-project = { $wrote ->
+        [no] Une facture d’un autre service était déjà dans son projet.
+       *[yes] Une facture d’un autre service reliée au projet de son client.
+    }
+rule-act-external-event = { $wrote ->
+        [no] Une facture d’un autre service était déjà avec son rendez-vous.
+       *[yes] Une facture d’un autre service reliée au rendez-vous de son client.
+    }
+rule-act-billing-filled = { $wrote ->
+        [no] Une facture d’un autre service : l’adresse et les identifiants de son client n’avaient plus rien à remplir.
+       *[yes] Une facture d’un autre service : l’adresse et les identifiants de son client remplis depuis le service.
+    }
 rules-action-movement-place = le placer dans un budget
 rules-action-supply-came-in = dire ce que la tâche de réassort a apporté
 rules-action-supply-resupply = créer la tâche pour en racheter
@@ -14630,6 +14906,21 @@ letter-part-punch-mark = repère de perforation
 letter-unprinted-table = tableaux
 letter-unprinted-picture = images
 letter-unprinted-footnote = notes de bas de page
+
+# Ce qu’un agent d’IA a changé des SMS, des appels, des messages du téléphone, des notes, des signets et des sites (étape 8 du plan du 12 décembre 2026), dit avec Annuler.
+agent-text-marked = Un agent d’IA a marqué un SMS de { $who }.
+agent-text-draft-changed = Un agent d’IA a changé son brouillon de SMS à { $who }. Il n’est pas envoyé.
+agent-call-marked = Un agent d’IA a marqué un appel avec { $who }.
+agent-phone-message-marked = Un agent d’IA a marqué un message de { $app }.
+agent-note-changed = Un agent d’IA a changé la note « { $title } ».
+agent-note-renamed = Un agent d’IA a renommé la note « { $title } » : { $path }.
+agent-bookmark-made = Un agent d’IA a ajouté le signet « { $title } ».
+agent-bookmark-changed = Un agent d’IA a changé le signet « { $title } ».
+agent-capture-kept = Un agent d’IA a gardé la capture du { $day } de « { $title } ».
+agent-capture-let-go = Un agent d’IA a laissé partir la capture du { $day } de « { $title } » : elle s’en ira quand une plus récente viendra.
+agent-site-made = Un agent d’IA a ajouté le site « { $site } ».
+agent-site-changed = Un agent d’IA a changé le site « { $site } ».
+
 letter-remark-attachment-missing = Le fichier joint { $file } n’est plus à côté de la lettre : joignez-le de nouveau.
 letter-remark-attachment-unread = Le fichier joint { $file } ne s’ouvre ni comme un PDF ni comme une image : il est laissé de côté.
 letter-remark-attachment-size = Dans { $file }, { $count ->
@@ -14660,6 +14951,72 @@ letter-attached-turn-180 = tournée tête en bas
 letter-attached-turn-270 = tournée d’un quart vers la gauche
 letter-attached-missing = N’est plus à côté de la lettre
 letter-attached-unread = Ne s’ouvre ni comme un PDF ni comme une image
+
+# Formulaires PDF et signatures (docs/pdf-forms.md).
+pdf-form-copy-name = { $name } – rempli
+agent-form-filled = Un agent d’IA a rempli le formulaire « { $file } » : sa copie est « { $copy } », à côté.
+pdf-form-fill = Remplir le formulaire…
+new-form = Un formulaire PDF à remplir…
+pdf-form-title = Remplir « { $name } »
+pdf-form-section-fields = Ses champs
+pdf-form-at-most = { $count ->
+    [one] un caractère au plus
+   *[other] { $count } caractères au plus
+}
+pdf-form-read-only-mark = en lecture seule
+pdf-form-section-signature = Signature
+pdf-form-no-signature-kept = Aucune signature n’est encore gardée : dessinez la vôtre, ou prenez-la d’un scan, dans vos coordonnées (Contacts, votre page, Modifier).
+pdf-form-sign = Signer ce formulaire
+pdf-form-sign-in-field = Dans le champ « { $name } »
+pdf-form-sign-at-place = À un endroit d’une page
+pdf-form-page = Page
+pdf-form-width = Largeur (mm)
+pdf-form-section-copy = La copie
+pdf-form-flatten = Aplatir la copie : ses champs dessinés dans ses pages, plus rien à remplir
+pdf-form-copy-beside = La copie va à côté de l’original, sous le nom « { $name } ». L’original reste tel quel.
+pdf-form-save-as = Enregistrer sous…
+pdf-form-save = Enregistrer une copie remplie
+pdf-form-saved = Enregistrée sous le nom « { $name } ».
+pdf-form-your-signature = Votre signature
+pdf-form-kind-text = Un texte
+pdf-form-kind-date = Une date
+pdf-form-kind-password = Un texte masqué
+pdf-form-kind-check = Une case à cocher
+pdf-form-kind-radio = Un choix parmi plusieurs
+pdf-form-kind-choice = Une liste où choisir
+pdf-form-kind-list = Une liste
+pdf-form-kind-signature = Un endroit où signer
+pdf-form-kind-button = Un bouton
+pdf-form-kind-file = Un fichier à joindre
+pdf-form-xfa-both = Ce formulaire est aussi un formulaire XFA : Sioul remplit ses champs, et la copie perd sa partie XFA, pour que chaque lecteur montre les mêmes valeurs.
+pdf-form-xfa-only = Ce formulaire est un formulaire XFA : Sioul ne peut pas le remplir. Ouvrez-le dans Adobe Acrobat Reader, ou imprimez-le et remplissez-le à la main.
+pdf-form-not-pdf = Ce fichier ne se lit pas comme un PDF ({ $detail }).
+pdf-form-password = Ce PDF demande un mot de passe pour s’ouvrir : Sioul ne peut pas le remplir.
+pdf-form-nothing = Rien à enregistrer : remplissez un champ, signez, ou aplatissez la copie.
+pdf-form-no-field = Le formulaire n’a pas de champ « { $field } ».
+pdf-form-read-only = Le champ « { $field } » est en lecture seule.
+pdf-form-not-a-choice = « { $given } » n’est aucun des choix de « { $field } » : { $choices }.
+pdf-form-too-long = Le champ « { $field } » prend { $most } caractères au plus.
+pdf-form-wrong-value = Le champ « { $field } » ne prend pas une valeur de ce type.
+pdf-form-signed = Le champ « { $field } » porte déjà une signature numérique.
+pdf-form-no-page = Le formulaire n’a pas de page { $page }.
+pdf-form-bad-place = Cet endroit est hors de sa page.
+pdf-form-not-written = La copie n’a pas pu être écrite ({ $detail }).
+pdf-form-no-signature = Aucune signature n’est gardée pour cette personne : dessinez-la, ou prenez-la d’un scan, sur sa page.
+pdf-form-choose-where = Choisissez où va la copie : Enregistrer sous…
+pdf-form-not-over-original = La copie ne va jamais sur l’original : choisissez un autre nom.
+signature-no-ink = Aucune encre n’a été trouvée sur cette image : dessinez de nouveau la signature, ou choisissez un autre scan.
+signature-not-read = Cette image ne se lit pas ({ $detail }).
+signature-draw-title = Dessiner votre signature
+signature-draw-help = Signez sur la ligne, du doigt, au stylet ou à la souris.
+signature-not-legal = Une image de la signature, pour les formulaires et les lettres que vous imprimez ou envoyez. Ce n’est pas une signature électronique au sens juridique.
+signature-clear = Effacer
+signature-use = Utiliser cette signature
+person-section-signature = Signature
+signature-draw = Dessiner…
+signature-from-scan = D’un scan ou d’une photo…
+signature-take-out = Retirer
+signature-pictures = Images
 ## Les usurpations (forged.rs, porch.rs, view.rs, sioul forged ; docs/porch.md, « Forged mail »)
 lane-forged = Usurpations
 lane-about-forged = Pas de qui ils disent venir : leur domaine dit ne pas les avoir envoyés, ou ils prennent le nom d’une marque, d’un service public, de votre hébergeur de courriel ou de votre propre domaine depuis ailleurs. Rien n’est supprimé, et rien d’ici n’est jamais annoncé.
@@ -14735,6 +15092,7 @@ forged-moved-by-itself = { $n ->
 forged-undo-not-here = Certains courriels déplacés ne sont pas encore sur cet appareil : synchronisez, puis réessayez.
 forged-words-unread = Les usurpations qui viennent d’arriver restent là où elles sont, marquées : ce que vous avez dit sur vos autres appareils n’a pas pu être lu. Les relèves suivantes réessaient pendant deux jours ; elles se rangent aussi dès que vous dites que c’en est une.
 mailbox-forged = usurpé
+mail-borrowed-name = Il prend le nom { $brand } mais vient de { $domain }.
 forged-genuine-done = De retour dans la boîte de réception. Les courriels de { $domain } passent désormais pour { $brand }, sur chaque appareil.
 forged-genuine-back = « { $subject } » est de retour dans la boîte de réception.
 forged-genuine-said = Dit authentique, sur tous vos appareils.
@@ -14791,6 +15149,72 @@ for-you-opens-clear = N’ouvrir rien
 agent-for-you-busy = Un agent d’IA a dit que vos moments pour vous comptent comme occupés dans une disponibilité partagée.
 agent-for-you-not-busy = Un agent d’IA a dit que vos moments pour vous ne comptent plus comme occupés dans une disponibilité partagée.
 task-step-by-step = La faire pas à pas
+
+# Horaires des services publics, cherchés tout seuls (phase 16, publicservices.rs, wiring/offices.rs).
+rules-event-task-names-office = nomme un service public
+rules-event-event-names-office = nomme un service public
+rules-event-contact-names-office = nomme un service public
+rules-event-contact-hours-due = a des horaires de l’annuaire de l’État, avec quelque chose de prévu dans la semaine
+rules-field-task-office = un service public qu’elle nomme
+rules-field-event-office = un service public qu’il nomme
+rules-field-contact-office = un service public qu’elle nomme
+rule-if-task-office = { $test ->
+        [missing] qui ne nomme aucun service public
+       *[exists] qui nomme un service public
+    }
+rule-if-event-office = { $test ->
+        [missing] qui ne nomme aucun service public
+       *[exists] qui nomme un service public
+    }
+rule-if-contact-office = { $test ->
+        [missing] qui ne nomme aucun service public
+       *[exists] qui nomme un service public
+    }
+rules-action-contact-look-up-hours = chercher ses horaires dans l’annuaire de l’État
+rules-action-contact-office-card = créer la fiche de son service public
+rule-do-contact-look-up-hours = { $same ->
+        [no] chercher les horaires de sa fiche dans l’annuaire de l’État
+       *[yes] chercher ses horaires dans l’annuaire de l’État
+    }
+rule-do-contact-office-card = créer la fiche du service public qu’il nomme, avec ses horaires, et l’y relier
+rule-preset-name-office-card-for-task = Un service public nommé par une tâche, sa fiche créée
+rule-preset-name-office-card-for-event = Un service public nommé par un événement, sa fiche créée
+rule-preset-name-office-hours-on-card = Les horaires d’un service public sur sa fiche
+rule-preset-name-office-hours-refreshed = Les horaires d’un service public revérifiés
+rule-preset-office-card-for-task = Quand un appel ou une sortie nomme un service public en France (une mairie, la CAF, un centre des impôts) sans être relié à une fiche, l’annuaire de l’État est interrogé sur ce service, en n’envoyant que son type et le code de sa commune ; une seule réponse devient sa fiche dans votre carnet habituel, avec ses horaires, et la tâche les suit.
+rule-preset-office-card-for-event = Quand un événement nomme un service public en France sans être relié à une fiche, l’annuaire de l’État est interrogé sur ce service, en n’envoyant que son type et le code de sa commune ; une seule réponse devient sa fiche dans votre carnet habituel, avec ses horaires, reliée à l’événement.
+rule-preset-office-hours-on-card = Quand la fiche d’un organisme nomme un service public en France, ses horaires sont demandés à l’annuaire de l’État, en n’envoyant que son type et le code de sa commune ; une seule réponse s’écrit, avec sa source et ses dates. Des horaires que vous avez tapés ne sont jamais remplacés : d’autres s’affichent à côté.
+rule-preset-office-hours-refreshed = Tant que quelque chose de relié à un service public est prévu dans la semaine, ses horaires de l’annuaire de l’État sont revérifiés une fois par jour ; la fiche n’est réécrite que s’ils ont changé.
+rule-act-hours-found = { $wrote ->
+        [no] { $Subject } : ses horaires dans l’annuaire de l’État sont les mêmes.
+       *[yes] { $Subject } : horaires trouvés dans l’annuaire de l’État (seuls son type et le code de sa commune ont été envoyés).
+    }
+rule-act-office-card = { $Subject } : la fiche de son service public est créée, avec ses horaires de l’annuaire de l’État (seuls son type et le code de sa commune ont été envoyés).
+rule-act-office-tied = { $wrote ->
+        [no] { $Subject } était déjà relié à la fiche de son service public.
+       *[yes] { $Subject } : relié à la fiche de son service public.
+    }
+rules-refused-hours-asking = L’annuaire de l’État est interrogé.
+rules-refused-hours-none = L’annuaire de l’État n’a pas ce service à cet endroit.
+rules-refused-hours-several = L’annuaire de l’État a plusieurs services de ce type à cet endroit : la fiche propose le choix.
+rules-refused-no-commune = Aucune commune n’est connue pour la demande : aucune ville n’est nommée, et votre domicile n’est pas dans la page Vous.
+rules-refused-has-card = Il est déjà relié à une fiche.
+rules-refused-not-office = Ce n’est pas la fiche d’un organisme, ou elle n’est pas en France.
+rules-refused-no-book = Aucun carnet d’adresses ne peut recevoir une nouvelle fiche.
+rules-kept-public-hours = Son interrupteur est dans Contacts ⚙, sous « Horaires des services publics », un seul pour les quatre.
+rules-open-public-hours = Ouvrir Contacts ⚙
+set-public-hours-group = Horaires des services publics (France)
+set-contacts-public-hours = Chercher seul les horaires des services publics
+set-contacts-public-hours-help = Quand une fiche, un rendez-vous, un appel ou une sortie nomme un service public en France (une mairie, la CAF, la CPAM, un centre des impôts…), Sioul demande ses horaires à l’annuaire de l’État en n’envoyant que le type de service et le code de la commune, jamais vos mots ni un nom ; pour « la CAF » sans ville, le code de votre commune. Chaque recherche est dite, avec sa source.
+public-hours-first = Sioul a demandé les horaires d’un service public à l’annuaire de l’État, en n’envoyant que son type et le code de sa commune. Pour l’arrêter : Contacts ⚙, « Horaires des services publics ».
+hours-source-directory-dated = Annuaire de l’État (Service-Public.gouv.fr / DILA) : modifié là-bas le { $updated }, vérifié par Sioul le { $date }
+hours-source-short-directory = Service-Public, { $updated }
+hours-other-directory = L’annuaire de l’État dit autrement : { $hours }
+hours-follow-other = Suivre plutôt celles-ci
+hours-see-page = Voir sa page
+hours-own-site = Son site
+hours-which-office = Lequel ? L’annuaire de l’État en a plusieurs :
+hours-closures-said = Les fermetures d’un jour (ponts, événements) sont annoncées par l’accueil lui-même.
 
 ## Les fiches de tâche allégées (docs/tasks.md, « La fiche d’une tâche ») : les barres, les étiquettes, « + Détail », « Temporiser… ».
 task-minutes-short = { $minutes } min
@@ -14891,9 +15315,11 @@ task-links-more = { $n ->
     }
 notes-saved = Notes enregistrées : { $what }.
 notes-saved-over = Notes enregistrées : { $what }. Une autre version était là ; Annuler la ramène.
+notes-kept-empty = Notes gardées : un champ vide ne les remplace jamais.
 task-categories-taken = Catégories retirées : { $what }.
 card-notes-read = Revenir à la lecture
 card-notes-edit = Modifier les notes
+date-format-hint = AAAA-MM-JJ
 project-cannot-delete = Un projet se ferme ou s’archive depuis son menu (⋯) ; il ne se supprime pas.
 budget-delete-where = Un budget se retire depuis son formulaire (Modifier).
 ui-actions-cannot-delete = Ceci ne peut pas être supprimé ici.

@@ -326,14 +326,14 @@ mod tests {
         let shown = |acts: &[Act], judged: &[(&str, &str, Band)], role: Option<crate::folders::Role>| {
             let name = match role { Some(crate::folders::Role::Sent) => "Sent", Some(crate::folders::Role::Junk) => "Junk", _ => "INBOX" };
             let folder = crate::folders::folder(name, Some("."), role);
-            crate::view::folder(&account, &folder, vec![row.clone()], &[], &[], words, crate::view::FOLDER_PAGE, "", &tr, None, &Default::default(), Some(&lookup(acts, judged))).items.remove(0).topic
+            crate::view::folder(&account, &folder, vec![row.clone()], &[], &[], words, crate::view::FOLDER_PAGE, "", &tr, None, &Default::default(), Some(&lookup(acts, judged)), &|_| None).items.remove(0).topic
         };
         let given = shown(&[tagged(1, "m@choir.example", Some("tax"))], &[], None);
         assert_eq!((given.topic.as_str(), given.topic_id.as_str(), given.topic_why), ("Impôts", "tax", "yours"));
         assert_eq!(shown(&always, &[], None).topic_why, "sender");
         assert!(shown(&[], &[("m@choir.example", "tax", Band::Maybe)], None).topic.is_empty(), "a doubt is no topic in a folder");
         assert!(shown(&always, &[], Some(crate::folders::Role::Sent)).topic.is_empty() && shown(&always, &[], Some(crate::folders::Role::Junk)).topic.is_empty());
-        let json = serde_json::to_value(crate::view::folder(&account, &crate::folders::folder("INBOX", Some("."), None), vec![row.clone()], &[], &[], words, 60, "", &tr, None, &Default::default(), Some(&lookup(&always, &[])))).unwrap();
+        let json = serde_json::to_value(crate::view::folder(&account, &crate::folders::folder("INBOX", Some("."), None), vec![row.clone()], &[], &[], words, 60, "", &tr, None, &Default::default(), Some(&lookup(&always, &[])), &|_| None)).unwrap();
         assert_eq!(json["items"][0]["topic_id"], "choir", "flattened into the row, as the mailbox's: {json}");
     }
 

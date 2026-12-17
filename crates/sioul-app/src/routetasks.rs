@@ -256,14 +256,15 @@ pub(crate) fn save(shared: &Arc<Shared>, sent: &str) -> String {
         Ok(sent) => sent,
         Err(e) => return fail(e.to_string()),
     };
-    let Some(root) = load_config().records_root() else { return fail(tr().text("error-no-store", None)) };
+    let config = load_config();
+    let Some(root) = config.records_root() else { return fail(tr().text("error-no-store", None)) };
     let file = projects::file_in(&root);
     let mut project = sent.project.trim().to_string();
     if project.is_empty() {
         if sent.new_project.trim().is_empty() {
             return fail(tr().text("routetasks-project-needed", None));
         }
-        project = match projects::save_project(&file, "", &projects::ProjectEdit { title: sent.new_project.trim().to_string(), ..projects::ProjectEdit::default() }) {
+        project = match projects::save_project(&file, "", &projects::ProjectEdit { title: sent.new_project.trim().to_string(), ai: Some(sioul_core::agents::opens_unsaid(&config.mcp)), ..projects::ProjectEdit::default() }) {
             Ok(id) => id,
             Err(e) => return fail(e),
         };

@@ -28,6 +28,18 @@ pub fn set_keep(door: &dyn Door, bookmark: &str, capture: &str, keep: bool) -> R
     Ok(found.record)
 }
 
+/// An agent's word on keeping a capture (step 8 of the plan of 12 December
+/// 2026): its record written alone, nothing removed now, so that Undo puts
+/// back the capture whole; one let go goes when a newer capture comes, as
+/// every capture beyond the last ones does. Returns the record and the
+/// path of its file in the store, which Undo names.
+pub fn mark_keep(door: &dyn Door, bookmark: &str, capture: &str, keep: bool) -> Result<(Record, String), Error> {
+    let mut found = find(door, bookmark, capture)?;
+    found.record.keep = keep;
+    write_record(door, &found.folder, &found.record)?;
+    Ok((found.record, format!("{}/capture.toml", found.folder)))
+}
+
 /// A capture removed, its files with it.
 pub fn remove(door: &dyn Door, bookmark: &str, capture: &str) -> Result<(), Error> {
     let found = find(door, bookmark, capture)?;

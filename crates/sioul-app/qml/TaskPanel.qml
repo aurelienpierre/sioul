@@ -577,8 +577,10 @@ Panel {
         }
         const edit = Object.assign({}, panel.detail.edit, { notes: text })
         // The notes the writing began from: changed meanwhile elsewhere, the backend keeps
-        // their ticks on what was typed, or says another version was there, with Undo.
-        panel.sioul.saveTaskApart(panel.uid, JSON.stringify(Object.assign({}, edit, { read: panel.readEdit || panel.detail.edit, notes_undo: true, notes_base: notesBlock.started })))
+        // their ticks on what was typed, or says another version was there, with Undo. Emptied,
+        // they are written empty only when the person emptied them (`cleared`): an empty field
+        // never writes over notes (16 December 2026).
+        panel.sioul.saveTaskApart(panel.uid, JSON.stringify(Object.assign({}, edit, { read: panel.readEdit || panel.detail.edit, notes_undo: true, notes_base: notesBlock.started, notes_cleared: notesBlock.cleared })))
         panel.detail = Object.assign({}, panel.detail, { edit: edit })
         panel.readEdit = edit
     }
@@ -3668,8 +3670,16 @@ Panel {
                     whenForm.open()
                 }
 
+                // Its date asked and its hour on one line where the window has room (a computer's,
+                // 16 December 2026), however narrow the card: as wide as that line, never past the
+                // window, kept inside it (`margins`). A phone's narrower window wraps the hour under
+                // the day, as one.
+                readonly property real dayLine: 120 + 10 + dueField.implicitWidth + 4 + dueHourRow.implicitWidth
+                readonly property real room: (panel.Window.width > 0 ? panel.Window.width : panel.width) - 2 * panel.pad
+
                 objectName: "taskWhenEditor"
-                width: Math.min(380, panel.width - 2 * panel.pad)
+                width: Math.min(Math.max(380, whenForm.dayLine + 2 * whenForm.padding + 2), whenForm.room)
+                margins: panel.pad
                 padding: 10
 
                 GridLayout {
@@ -3705,6 +3715,8 @@ Panel {
                             }
                         }
                         Row {
+                            id: dueHourRow
+
                             spacing: 4
 
                             ClockField {

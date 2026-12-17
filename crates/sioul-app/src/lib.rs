@@ -88,6 +88,7 @@
 //! - [`ledger`]: the Budgets page's Movements and From mail tabs and the declaration: the ledger by its filters, each act with Undo, every money mail and what became of it, the receipts register.
 //! - [`contracts`]: contracts and subscriptions.
 //! - [`papers`]: the papers wallet.
+//! - [`pdfforms`]: PDF forms filled in the window, and a signature drawn or taken from a scan.
 //!
 //! ## Pauses, do-not-disturb and health
 //!
@@ -190,6 +191,7 @@ mod foryou;
 mod homecard;
 mod invoices;
 mod hours;
+mod nowkept;
 // A device joining the others through your Nextcloud's sign-in (docs/database.md).
 mod join;
 mod kept;
@@ -208,6 +210,7 @@ mod nfc;
 mod notesview;
 mod notices;
 mod offices;
+mod publichours;
 mod ledger;
 mod leave;
 mod letters;
@@ -218,6 +221,7 @@ mod map;
 mod outlook;
 mod outside;
 mod papers;
+mod pdfforms;
 mod persons;
 mod payments;
 // What the person waits for at the start, measured: the first page's views and the jobs' runs (`sioul-perf` lines).

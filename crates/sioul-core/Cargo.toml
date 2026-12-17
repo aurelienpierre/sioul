@@ -74,6 +74,13 @@ hypher = { version = "0.1.8", default-features = false, features = ["alloc", "fr
 # The Factur-X XML (invoice/cii.rs), written element by element in the
 # order the CII schema fixes: MIT, pure Rust, no default features.
 quick-xml = "0.42"
+# PDF forms (pdfform/, docs/pdf-forms.md): a form's fields read and filled,
+# the copy written as an update at the end of the original, a signature
+# drawn on a page. lopdf reads what forms use (object and cross-reference
+# streams, a damaged table rebuilt, encryption that needs no password to
+# open) and bounds decompression (0.44 on). Pure Rust, MIT, so the phone
+# builds it too; without its default features (rayon, chrono's clock).
+lopdf = { version = "0.47", default-features = false }
 # The EPC payment QR code (invoice/epc.rs): Nayuki's reference encoder,
 # error correction and version fixed as EPC069-12 asks; MIT, no dependency.
 qrcodegen = "1.8"

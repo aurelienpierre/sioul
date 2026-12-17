@@ -23,7 +23,7 @@ import java.util.List;
 /**
  * Sioul's full card on the home screen (HomeCard draws it; docs/android.md,
  * "The card on the home screen"), from what Rust wrote (crates/sioul-app/src/
- * homecard.rs). Today first: the date, the air when it asks for an easy ride,
+ * homecard.rs). Today first: the date, the line for effort when something is high,
  * the weather now and the next four hours
  * on its row (the farthest left out first when they do not fit, never
  * wrapped), the next morning, afternoon, evening and night, the next seven days, and
@@ -233,7 +233,7 @@ final class HomeCardToday
             if (hour != null) {
                 soon(hour.optLong("until"), now);
                 this.now = Cell.of(hour.optJSONObject("now"));
-                // The air over this hour and the next four, when it asks for an easy ride; "" otherwise (a card an older Sioul wrote has none).
+                // The line for effort over this hour's cells, when something is high; "" otherwise (a card an older Sioul wrote has none).
                 texts[WEATHER_LINE] = hour.optString("air");
                 add(hours, hour.optJSONArray("next"), HOURS_SHOWN);
                 add(parts, hour.optJSONArray("parts"), 4);

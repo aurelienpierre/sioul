@@ -252,8 +252,15 @@ pub(crate) fn setup(config: &Config) -> serde_json::Value {
         "battery": battery,
         "line": tr().text(if config.dnd.background && running { "dnd-steps-on" } else { "dnd-steps-off" }, None),
         "battery_line": tr().text(if battery { "dnd-steps-battery-ok" } else { "dnd-steps-battery" }, None),
-        "code_fetch": config.dnd.code_fetch,
+        "code_fetch": code_fetch(config),
     })
+}
+
+/// This phone's faster fetch for codes after an unlock: as another device
+/// said it in this phone's line (an agent's word, `device_said::code_fetch_of`),
+/// else as its own `[dnd] code_fetch` says.
+fn code_fetch(config: &Config) -> bool {
+    sioul_core::device_said::code_fetch_of(config, &crate::notices::here_id())
 }
 
 // ---------------------------------------------------------------- a step
@@ -478,7 +485,7 @@ const EXCHANGE_AT_MOST: std::time::Duration = std::time::Duration::from_secs(60)
 /// (`codes_now`: the phone in hand, codes at once now); else it waits on
 /// the Porch, as a round at night or in a pause comes with the phone put
 /// away (the review of phone-sorts, B1).
-fn mail_round(exchanged: std::sync::mpsc::Receiver<bool>, codes: bool) {
+fn mail_round(exchanged: std::sync::mpsc::Receiver<bool>, codes: bool) -> u64 {
     crate::mailnote::hold();
     // The accounts fetched beside the exchange; what follows a fetch (your rules first)
     // waits for the exchange, which brings what other devices did and undid (`Exchanged`).
@@ -492,7 +499,8 @@ fn mail_round(exchanged: std::sync::mpsc::Receiver<bool>, codes: bool) {
     done.say(read);
     // The logbook of claims written by your rules' pass: sent now, not at the next step, so
     // that the others hear this phone's claims and acknowledgements within its quarter of an hour.
-    if fetching.join().is_ok_and(|fetched| fetched.claims_written) {
+    let fetched = fetching.join().unwrap_or(Fetched { claims_written: false, bytes: 0 });
+    if fetched.claims_written {
         crate::share::claims_now();
     }
     crate::mailnote::close_now();
@@ -503,7 +511,9 @@ fn mail_round(exchanged: std::sync::mpsc::Receiver<bool>, codes: bool) {
     // work; within what the step's wake lock leaves (`DRAFTS_AT_MOST` in all), the rest left for
     // the next step; a draft with files attached left to the window's rounds.
     let until = std::time::Instant::now() + DRAFTS_AT_MOST;
-    for account in load_config().accounts.iter().filter(|a| a.syncs() && sioul_sync::draftserver::has_work(a, false)) {
+    let refused = sioul_sync::hostclock::logins_refused();
+    let config = load_config();
+    for account in fetched_here(&config.accounts, &refused).filter(|a| sioul_sync::draftserver::has_work(a, false)) {
         let left = until.saturating_duration_since(std::time::Instant::now());
         if left.is_zero() {
             break;
@@ -514,6 +524,7 @@ fn mail_round(exchanged: std::sync::mpsc::Receiver<bool>, codes: bool) {
             eprintln!("sioul: steps: {}: the drafts on the server: {e:?}", account.id);
         }
     }
+    fetched.bytes
 }
 
 /// The longest a background step gives the drafts' rounds, every account
@@ -578,9 +589,17 @@ fn exchange_read(exchanged: &Option<Result<sioul_sync::share::Outcome, String>>)
 fn fetch_mail(config: &Config, exchanged: &Exchanged, codes: bool) -> Fetched {
     let any = std::sync::atomic::AtomicBool::new(false);
     let written = std::sync::atomic::AtomicBool::new(false);
+    let bytes = std::sync::atomic::AtomicU64::new(0);
+    // An account whose password a server refused on this device: neither its keyring entry
+    // read nor its server asked until the password is given again (`fetched_here`); another
+    // device sorts it meanwhile.
+    let refused = sioul_sync::hostclock::logins_refused();
+    for account in config.accounts.iter().filter(|a| a.syncs() && sioul_sync::hostclock::refuses(a, &refused)) {
+        crate::sorting::fetched(&SORTING, &account.id, false);
+    }
     std::thread::scope(|scope| {
-        for account in config.accounts.iter().filter(|a| a.syncs()) {
-            let (any, written) = (&any, &written);
+        for account in fetched_here(&config.accounts, &refused) {
+            let (any, written, bytes) = (&any, &written, &bytes);
             sioul_core::thread_names::spawn_scoped(scope, "steps-mail", move || {
                 let Ok(password) = sioul_sync::secret::password(account) else {
                     // No password on this phone: another device sorts this account (`sorting`).
@@ -592,6 +611,8 @@ fn fetch_mail(config: &Config, exchanged: &Exchanged, codes: bool) -> Fetched {
                 match fetched {
                     Ok(report) => {
                         let mut came = !report.new.is_empty();
+                        // The messages' bytes, as stored: about what came over the network for them.
+                        bytes.fetch_add(report.new.iter().filter_map(|path| crate::files::metadata(path).ok()).map(|m| m.len()).sum(), Ordering::Relaxed);
                         // A code among it: its notice at once, as the window's fetch tells it
                         // (`backend::notify_codes`), only with the phone in hand (`codes`): a
                         // round at night or in a pause, the phone put away, never wakes you for a
@@ -639,13 +660,26 @@ fn fetch_mail(config: &Config, exchanged: &Exchanged, codes: bool) -> Fetched {
     if any {
         crate::homecard::mail_came();
     }
-    Fetched { claims_written: written.into_inner() }
+    Fetched { claims_written: written.into_inner(), bytes: bytes.into_inner() }
+}
+
+/// The accounts a background round fetches: those fetched in the background
+/// (`Account::syncs`), but one whose password a server refused on this
+/// device (`refused`: `hostclock::logins_refused`). Nothing would reach that
+/// server anyway (`hostclock`), but each round read its keyring entry and
+/// said the same refusal in the log again, at every step, all night (a
+/// phone's log, 16 December 2026). The account's card says it once and
+/// offers to give the password again; given, its refusal is lifted and the
+/// next round fetches it.
+fn fetched_here<'a>(accounts: &'a [sioul_core::config::Account], refused: &'a [(String, String)]) -> impl Iterator<Item = &'a sioul_core::config::Account> + 'a {
+    accounts.iter().filter(move |a| a.syncs() && !sioul_sync::hostclock::refuses(a, refused))
 }
 
 /// What a step's fetch did (`fetch_mail`): whether this phone's page of the
-/// logbook of claims was written.
+/// logbook of claims was written; the new messages' bytes.
 struct Fetched {
     claims_written: bool,
+    bytes: u64,
 }
 
 /// The files another device wrote that the sync app just put in the sharing
@@ -773,6 +807,35 @@ fn keeps_close_of(entries: &[sioul_sync::devices::Entry], own: &str, now: i64, a
 /// or {skip} for a folder's step with nothing new (the alarm left as it is).
 /// `reason`: `alarm`, `folder:<names>` ("/" between them), `messages`,
 /// `heard`, `calls`, `start`, `restart`.
+/// This app's bytes received and sent over every network since the phone
+/// started, as Android counts them (`TrafficStats`, Java's « learn-net »):
+/// both of Sioul's processes, the window's too. None where Android does not
+/// say (a computer, an old phone).
+fn uid_bytes() -> Option<crate::share::Bytes> {
+    let said = java("learn-net", "{}");
+    Some((said.get("rx")?.as_u64()?, said.get("tx")?.as_u64()?))
+}
+
+/// A step's network in one line of the log, cheap to read the morning after
+/// (16 December 2026: 300 MB in a night, and nothing said where it went):
+/// « sioul-perf: step net: all 2513408/12034; sharing 140233/3021; sealed
+/// 0/0; mail 12034/0; other 2361141/9013 », bytes received/sent. `all`,
+/// Android's count over the step (none: unknown, and no « other »); each
+/// part's own count; « other », what is left of `all`.
+fn net_line(all: Option<crate::share::Bytes>, parts: &[(&str, crate::share::Bytes)]) -> String {
+    let said = |(received, sent): crate::share::Bytes| format!("{received}/{sent}");
+    let mut line = String::from("sioul-perf: step net: ");
+    let mut pieces: Vec<String> = Vec::new();
+    pieces.push(format!("all {}", all.map_or_else(|| "?".to_string(), said)));
+    pieces.extend(parts.iter().map(|(name, bytes)| format!("{name} {}", said(*bytes))));
+    if let Some(all) = all {
+        let counted = parts.iter().fold((0u64, 0u64), |sum, (_, bytes)| (sum.0 + bytes.0, sum.1 + bytes.1));
+        pieces.push(format!("other {}", said((all.0.saturating_sub(counted.0), all.1.saturating_sub(counted.1)))));
+    }
+    line.push_str(&pieces.join("; "));
+    line
+}
+
 fn step(reason: &str) -> serde_json::Value {
     let config = load_config();
     let Some((own, vault)) = crate::share::vault() else { return serde_json::json!({ "stop": true }) };
@@ -802,6 +865,8 @@ fn step(reason: &str) -> serde_json::Value {
     let (asleep, paused) = crate::everywhere::rest_now();
     let asleep = asleep && !paused;
     let in_use = keeps_close(asleep);
+    // This app's bytes over the network as Android counts them, before the step's work (« step net »).
+    let net_before = uid_bytes();
     // 3, begun now: mail at its rhythm, fetched beside the exchange, so that the
     // step's network comes in one burst; then what waited and may come now
     // ("The Porch opens"), at the mail's rhythm. Waited for before the answer.
@@ -816,7 +881,7 @@ fn step(reason: &str) -> serde_json::Value {
     let (tells_mail, tells) = tellable(&config);
     // The phone unlocked lately, the faster fetch turned on here (`[dnd] code_fetch`, off unless you turn
     // it on): for ten minutes while it stays in use, a code may be on its way (`code_expected`).
-    let unlocked = if config.dnd.code_fetch { unlocked_at() } else { 0 };
+    let unlocked = if code_fetch(&config) { unlocked_at() } else { 0 };
     let expecting = code_expected(unlocked, started, unlocked > 0 && phone_in_use());
     let (exchanged_said, exchanged) = std::sync::mpsc::channel::<bool>();
     let every = mail_every(asleep, tells, sioul_sync::filters::owes());
@@ -853,7 +918,7 @@ fn step(reason: &str) -> serde_json::Value {
     // At the unlock, a code's round is not kept waiting for the sync app.
     let fetch_first = reason != "folder" && reason != "heard" && reason != "messages" && reason != "unlocked" && !pressed && (in_use || !asleep);
     rounds_wait();
-    let exchanged = crate::share::exchange_here(fetch_first);
+    let (exchanged, mut sharing_bytes) = crate::share::exchange_here_counted(fetch_first);
     // Notes, papers and letters as plain files on your server, where the sharing runs, when due (`plainsync`).
     let plain = crate::spawn_named("steps", crate::plainsync::background_step);
     // The exchange done: the mail round may tell what it fetched, what another device told now known,
@@ -891,7 +956,9 @@ fn step(reason: &str) -> serde_json::Value {
     if crate::texts::phone_step() || replied {
         news = true;
         rounds_wait();
-        rearm_after(crate::share::exchange_here(false));
+        let (again, bytes) = crate::share::exchange_here_counted(false);
+        sharing_bytes = (sharing_bytes.0 + bytes.0, sharing_bytes.1 + bytes.1);
+        rearm_after(again);
     }
     // The others' sealed notes and papers this phone waits for, fetched
     // from the server by their names beside the mail (`share::fetch_wanted_here`;
@@ -918,11 +985,14 @@ fn step(reason: &str) -> serde_json::Value {
     // The notification's words shown now, before mail ends, which may take a while.
     java("note", &note().to_string());
     // 3. Mail, done: every account fetched and its batch told (no wait after it).
-    if let Some(mail) = mail
-        && mail.join().is_err()
-    {
-        eprintln!("sioul: steps: mail stopped short");
-    }
+    let mail_bytes = match mail.map(std::thread::JoinHandle::join) {
+        Some(Ok(bytes)) => bytes,
+        Some(Err(_)) => {
+            eprintln!("sioul: steps: mail stopped short");
+            0
+        }
+        None => 0,
+    };
     // 6, done: the availabilities' calendars looked at, their mirrors sent.
     if let Some(calendars) = calendars
         && calendars.join().is_err()
@@ -951,6 +1021,13 @@ fn step(reason: &str) -> serde_json::Value {
     while !(wanted.is_finished() && look.is_finished() && extensions.is_finished() && plain.is_finished()) && std::time::Instant::now() < until {
         std::thread::sleep(std::time::Duration::from_millis(100));
     }
+    // The step's network, by part, in one line (docs/android.md, "Its cost"): what Android
+    // counted for the app over the step, and what each part counted of its own; the rest
+    // is the others (calendars, plain files, extensions, texts) and the window's process.
+    // The sealed files still on their way are counted at a later step, by Android.
+    let sealed_bytes = if wanted.is_finished() { wanted.join().unwrap_or_default() } else { crate::share::Bytes::default() };
+    let all = net_before.zip(uid_bytes()).map(|(before, after)| (after.0.saturating_sub(before.0), after.1.saturating_sub(before.1)));
+    eprintln!("{}", net_line(all, &[("sharing", sharing_bytes), ("sealed", sealed_bytes), ("mail", (mail_bytes, 0))]));
     // Whether the phone keeps close, read again now that this step's pull brought
     // the others' entries: someone back at a computer, a dose marked there, seen
     // from this step on, not one slow step later (review of battery part C, F1).
@@ -990,7 +1067,7 @@ fn step(reason: &str) -> serde_json::Value {
         "through": note["through"],
         "stop": false,
         // Java asks a step at the unlock only while the faster fetch is on (`StepService.unlockedStep`).
-        "code_fetch": config.dnd.code_fetch,
+        "code_fetch": code_fetch(&config),
     })
 }
 
@@ -1579,7 +1656,7 @@ mod tests {
         // The step reads them again after its pull, for its next (read from the source).
         let source = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/steps.rs")).unwrap();
         let body = source.split("\nfn step(reason: &str)").nth(1).and_then(|rest| rest.split("\n}\n").next()).unwrap();
-        let (pull, again, next) = (body.find("exchange_here(fetch_first)").unwrap(), body.find("let close = keeps_close(asleep);").unwrap(), body.find("next_step(close, asleep, quiet)").unwrap());
+        let (pull, again, next) = (body.find("exchange_here_counted(fetch_first)").unwrap(), body.find("let close = keeps_close(asleep);").unwrap(), body.find("next_step(close, asleep, quiet)").unwrap());
         assert!(pull < again && again < next, "the next step from what this step's pull brought");
     }
 
@@ -1760,7 +1837,7 @@ mod tests {
         // outside the mail round; the batch held until the exchange.
         let source = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/steps.rs")).unwrap();
         let step = source.split("fn step(reason: &str)").nth(1).unwrap();
-        let exchange = step.find("crate::share::exchange_here(fetch_first)").unwrap();
+        let exchange = step.find("crate::share::exchange_here_counted(fetch_first)").unwrap();
         assert!(step.find("crate::notices::withdraw_if_settled();").is_some_and(|at| at > exchange), "withdrawn after the exchange, each step");
         assert!(step.find("drop(exchanged_said);").is_some_and(|at| at > exchange), "the round told after the exchange");
         let round = source.split("fn mail_round(").nth(1).unwrap().split("\n}\n").next().unwrap();
@@ -1876,7 +1953,7 @@ mod tests {
     fn the_step_renews_the_sorting_before_its_exchange() {
         let source = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/steps.rs")).unwrap();
         let body = source.split("\nfn step(reason: &str)").nth(1).and_then(|rest| rest.split("\n}\n").next()).unwrap();
-        let (off, closed, renewed, exchange) = (body.find("if !config.dnd.background {").unwrap(), body.find("crate::sorting::close();").unwrap(), body.find("crate::sorting::renew(&SORTING, 0);").unwrap(), body.find("exchange_here(fetch_first)").unwrap());
+        let (off, closed, renewed, exchange) = (body.find("if !config.dnd.background {").unwrap(), body.find("crate::sorting::close();").unwrap(), body.find("crate::sorting::renew(&SORTING, 0);").unwrap(), body.find("exchange_here_counted(fetch_first)").unwrap());
         assert!(off < closed && closed < renewed && renewed < exchange, "given back when off; renewed before the exchange");
         let switch = source.split("pub(crate) fn set_background(").nth(1).unwrap().split("\n}\n").next().unwrap();
         assert!(switch.contains("if !on {") && switch.contains("crate::spawn_named(\"sorting\", crate::sorting::close)"), "given back off the window's thread");
@@ -1963,5 +2040,49 @@ mod tests {
         assert_eq!(java("running", "{}"), serde_json::Value::Null);
         next(Some(1));
         assert!(!in_service());
+    }
+
+    /// 16 December 2026 (a phone's log: the same Gmail refusal said at every
+    /// step all night): an account whose password a server refused on this
+    /// device is left out of the background rounds, its keyring entry not
+    /// read; another account, or the same login at another server, still
+    /// fetched; once the refusal is lifted (a password given), fetched again.
+    #[test]
+    fn a_refused_password_is_not_tried_at_each_round() {
+        use sioul_core::config::{Account, Security};
+        let gmail = Account::imap("gmail", "someone@example.com", "imap.gmail.com", 993, Security::Tls, None);
+        let home = Account::imap("home", "someone@example.org", "mail.example.org", 993, Security::Tls, None);
+        let accounts = vec![gmail.clone(), home.clone()];
+        let ids = |refused: &[(String, String)]| fetched_here(&accounts, refused).map(|a| a.id.clone()).collect::<Vec<String>>();
+        assert_eq!(ids(&[]), ["gmail", "home"]);
+        let refused = vec![("imap.gmail.com:993".to_string(), "someone@example.com".to_string())];
+        assert_eq!(ids(&refused), ["home"], "the refused login left out");
+        let elsewhere = vec![("mail.example.net:993".to_string(), "someone@example.com".to_string())];
+        assert_eq!(ids(&elsewhere), ["gmail", "home"], "a refusal at another server is not this one's");
+        // The background round reads which logins are refused before any keyring entry.
+        let source = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/steps.rs")).unwrap();
+        let fetch = source.split("\nfn fetch_mail(").nth(1).and_then(|rest| rest.split("\n}\n").next()).unwrap();
+        let (listed, keyring) = (fetch.find("logins_refused()").unwrap(), fetch.find("secret::password(account)").unwrap());
+        assert!(listed < keyring && fetch.contains("fetched_here(&config.accounts, &refused)"));
+        let round = source.split("\nfn mail_round(").nth(1).and_then(|rest| rest.split("\n}\n").next()).unwrap();
+        assert!(round.contains("fetched_here(&config.accounts, &refused)"), "the drafts' rounds too");
+    }
+
+    /// The step's network said in one line (16 December 2026): Android's
+    /// count, each part's, and what is left; without Android's count, no
+    /// « other » and « all ? ».
+    #[test]
+    fn the_steps_network_is_said_by_part() {
+        let parts = [("sharing", (140_000, 3_000)), ("sealed", (2_000_000, 0)), ("mail", (12_000, 0))];
+        assert_eq!(net_line(Some((2_500_000, 10_000)), &parts), "sioul-perf: step net: all 2500000/10000; sharing 140000/3000; sealed 2000000/0; mail 12000/0; other 348000/7000");
+        assert_eq!(net_line(None, &parts), "sioul-perf: step net: all ?; sharing 140000/3000; sealed 2000000/0; mail 12000/0");
+        // Parts that counted more than Android (a count read before the step began): never below nothing.
+        assert!(net_line(Some((1_000, 0)), &parts).ends_with("other 0/0"));
+        assert_eq!(uid_bytes(), None, "no count off Android");
+        // Said at each step, after the parts are done or waited for.
+        let source = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/steps.rs")).unwrap();
+        let step = source.split("\nfn step(reason: &str)").nth(1).and_then(|rest| rest.split("\n}\n").next()).unwrap();
+        let (before, line, mail) = (step.find("let net_before = uid_bytes();").unwrap(), step.find("net_line(all,").unwrap(), step.find("let mail_bytes =").unwrap());
+        assert!(before < mail && mail < line);
     }
 }

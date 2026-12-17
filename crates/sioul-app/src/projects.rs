@@ -212,6 +212,8 @@ pub(crate) fn save(qt: &QtThread, shared: &Arc<Shared>, id: &str, edit: &str) ->
             return Err(tr().text("project-no-title", None));
         }
         let store = store()?;
+        // A new project its form said nothing of takes the profile's default (rule 5 of 15 December 2026).
+        let edit = if id.is_empty() && edit.ai.is_none() { ProjectEdit { ai: Some(sioul_core::agents::opens_unsaid(&load_config().mcp)), ..edit } } else { edit };
         projects::save_project(&store.file(), id, &edit)
     });
     work::refresh(qt, shared);

@@ -103,11 +103,14 @@ impl Item {
     }
 
     /// Its content as a rule reads it, as a short digest: the same on every
-    /// device for the same object, whatever the bytes of its file.
+    /// device for the same object, whatever the bytes of its file. Where a
+    /// task is in the time (`IN_TIME`) is left out: a task put in the
+    /// background or back in hand has its own events, never "changes".
     pub fn digest(&self) -> String {
         let mut hasher = Sha256::new();
         hasher.update(self.title.as_bytes());
-        for (key, values) in &self.fields {
+        // What is read from its other fields (`DERIVED`) changes nothing of its own.
+        for (key, values) in self.fields.iter().filter(|(k, _)| !DERIVED.contains(*k) && !IN_TIME.contains(*k)) {
             hasher.update([0]);
             hasher.update(key.as_bytes());
             for v in values {
@@ -115,13 +118,68 @@ impl Item {
                 hasher.update(v.as_bytes());
             }
         }
-        for (key, value) in &self.memo {
+        for (key, value) in self.memo.iter().filter(|(k, _)| !DERIVED.contains(*k) && !IN_TIME.contains(*k)) {
             hasher.update([2]);
             hasher.update(key.as_bytes());
             hasher.update([3]);
             hasher.update(value.as_bytes());
         }
         hasher.finalize().iter().take(8).map(|b| format!("{b:02x}")).collect()
+    }
+}
+
+/// The public service an object names (phase 16, `publicservices`): its
+/// field, the directory's type ("mairie"), and its memo, what was spotted
+/// whole (`publicservices::Spotted::memo`), "" for none.
+pub const OFFICE: &str = "office";
+
+/// A card's memo "yes" while its hours from the State's directory are worth a
+/// refresh: something tied to it is planned within a week (phase 16).
+pub const HOURS_DUE: &str = "hours-due";
+
+/// What a reader works out from an object's other fields: never part of its
+/// digest, so that a newer Sioul reading more of the same object never makes
+/// it "change".
+pub const DERIVED: &[&str] = &[OFFICE, HOURS_DUE];
+
+/// What an item says of where a task is in the time (`in_background`), kept
+/// out of its digest: the field "in the background", and the memos of when
+/// it went there, when it comes back, when it last asked for you and in which
+/// words, how long it was given, and when it last came back in hand.
+pub const IN_TIME: &[&str] = &["in-background", "background", "back-at", "asked", "asks", "away", "back"];
+
+/// The tasks in the background (`sioul_core::background`, TODO 15p) marked
+/// among `items`: the field "in-background", and the memos its three events
+/// read (`task_happened`): "background" (when it went there), "back-at" (its
+/// return time: a moment a pass must not miss, `Memory::next_moment`),
+/// "asked" (when it last asked for you, by `now`), "asks" (someone's words,
+/// when they asked last), "away" (the minutes it was given); and "back", the
+/// start of its last stretch that ended back in hand. The background is the
+/// task's own place in the time, read here as a letter's task is.
+pub fn in_background(items: &mut [Item], background: &crate::background::Background, now: i64) {
+    let mut back: BTreeMap<&str, i64> = BTreeMap::new();
+    for stretch in background.stretches.values().filter(|s| s.ended == "hand") {
+        let latest = back.entry(stretch.task.as_str()).or_insert(stretch.start);
+        *latest = (*latest).max(stretch.start);
+    }
+    for item in items.iter_mut().filter(|i| i.kind == "task") {
+        let uid = crate::links::id_of(&item.address);
+        if let Some(at) = back.get(uid.as_str()) {
+            item.memo.insert("back", at.to_string());
+        }
+        let Some(held) = background.held.get(&uid) else { continue };
+        item.fields.insert("in-background", vec!["yes".to_string()]);
+        item.memo.insert("background", held.since.to_string());
+        if let Some(at) = held.back_at {
+            item.memo.insert("back-at", at.to_string());
+            item.memo.insert("away", ((at - held.since).max(0) / 60).to_string());
+        }
+        if let Some(asked) = held.asked(now) {
+            item.memo.insert("asked", asked.to_string());
+            if held.asked_by_someone(now) && !held.asks.is_empty() {
+                item.memo.insert("asks", held.asks.clone());
+            }
+        }
     }
 }
 
@@ -280,7 +338,51 @@ pub fn tasks_here() -> Vec<Item> {
     let tasks: Vec<Task> = tasks.into_iter().filter(|t| !health.contains(&t.uid)).collect();
     let mut items = steps_counted(&tasks);
     made_for_letters(&mut items, &super::filed::letters_tasks());
+    let words = office_words();
+    for item in items.iter_mut().filter(|i| i.kind == "task") {
+        tasks_office(item, &words);
+    }
+    in_background(&mut items, &crate::background::read(), crate::zone::now().timestamp().as_second());
     items
+}
+
+/// The words of public services in use (`[offices]` of the country's pack and your changes).
+pub fn office_words() -> crate::words::OfficeWords {
+    let config = crate::config::Config::load(&crate::config::default_path()).unwrap_or_default();
+    crate::words::Words::of(&config).offices.clone()
+}
+
+/// What an object names of a public service, marked: its field and its memo
+/// (`OFFICE`), an empty memo for none, so that "it names a public service"
+/// is told apart from a memory kept before phase 16 (`names_office`).
+pub fn mark_office(item: &mut Item, spotted: Option<crate::publicservices::Spotted>) {
+    match spotted {
+        Some(spotted) => {
+            item.fields.insert(OFFICE, vec![spotted.kind.clone()]);
+            item.memo.insert(OFFICE, spotted.memo());
+        }
+        None => {
+            item.fields.remove(OFFICE);
+            item.memo.insert(OFFICE, String::new());
+        }
+    }
+}
+
+/// A task's public service (decided 15 December 2026, point 13): read in its
+/// title, then its place, for a call, an outing, or a task of no kind with a
+/// place; never a task done in writing or online.
+pub fn tasks_office(item: &mut Item, words: &crate::words::OfficeWords) {
+    let kind = item.field("type").first().cloned().unwrap_or_default();
+    let place = item.field("place").first().cloned().unwrap_or_default();
+    let spotted = crate::publicservices::task_read(&kind, &place).then(|| crate::publicservices::spot_in(words, &[item.title.as_str(), place.as_str()])).flatten();
+    mark_office(item, spotted);
+}
+
+/// An appointment's public service: read in its place, then its title.
+pub fn events_office(item: &mut Item, words: &crate::words::OfficeWords) {
+    let place = item.field("place").first().cloned().unwrap_or_default();
+    let spotted = crate::publicservices::spot_in(words, &[place.as_str(), item.title.as_str()]);
+    mark_office(item, spotted);
 }
 
 /// The tasks made for a letter, by UID (`filed::tasks_of_letters`), marked
@@ -361,13 +463,21 @@ pub fn steps_counted(tasks: &[Task]) -> Vec<Item> {
 pub fn events_here() -> Vec<Item> {
     let calendars: Vec<(PathBuf, String)> = crate::vdir::collections(crate::vdir::Kind::Calendars).into_iter().map(|c| (c.dir.clone(), format!("{}/{}", c.account, c.id))).collect();
     let health = errands(&crate::tasks::all(&crate::zone::current()), &recorded_errands());
+    let words = office_words();
     crate::agenda::event_refs()
         .iter()
         .filter(|e| e.task.is_empty() && !e.uid.is_empty() && !errand_event(e, &health))
         .map(|event| {
             let dir = Path::new(&event.key).parent().map(Path::to_path_buf).unwrap_or_default();
             let calendar = calendars.iter().find(|(d, _)| *d == dir).map(|(_, id)| id.clone()).unwrap_or_default();
-            of_event(event, &calendar)
+            let mut item = of_event(event, &calendar);
+            // A meeting with guests is never written by a rule: its office is not looked for.
+            if item.guests {
+                mark_office(&mut item, None);
+            } else {
+                events_office(&mut item, &words);
+            }
+            item
         })
         .collect()
 }
@@ -398,9 +508,60 @@ fn short_digest(bytes: &[u8]) -> String {
     Sha256::digest(bytes).iter().take(8).map(|b| format!("{b:02x}")).collect()
 }
 
-/// Every card of every address book this device has.
+/// Every card of every address book this device has, each organisation's
+/// card with the public service it names (`OFFICE`), and those whose hours
+/// come from the State's directory marked while something tied to them is
+/// planned within a week (`HOURS_DUE`).
 pub fn contacts_here() -> Vec<Item> {
-    crate::contacts::all().iter().filter(|c| !c.uid.is_empty()).map(of_contact).collect()
+    let contacts = crate::contacts::all();
+    let words = office_words();
+    let from_directory = |c: &crate::contacts::Contact| c.hours.open.as_ref().is_some_and(|h| h.from_directory() && !h.reference.trim().is_empty());
+    let soon = if contacts.iter().any(from_directory) { planned_soon(crate::zone::now().date(), &crate::zone::current()) } else { Vec::new() };
+    contacts
+        .iter()
+        .filter(|c| !c.uid.is_empty())
+        .map(|c| {
+            let mut item = of_contact(c);
+            contacts_office(&mut item, c, &words);
+            let due = from_directory(c) && soon.iter().any(|uri| crate::contacts::names_card(uri, &c.uid));
+            item.memo.insert(HOURS_DUE, if due { "yes" } else { "" }.to_string());
+            item
+        })
+        .collect()
+}
+
+/// An organisation's card's public service: read in its organisation, then
+/// its name. A person's card never (its name is never sent anywhere).
+pub fn contacts_office(item: &mut Item, contact: &crate::contacts::Contact, words: &crate::words::OfficeWords) {
+    let spotted = (contact.card == "org").then(|| crate::publicservices::spot_in(words, &[contact.org.as_str(), contact.name.as_str()])).flatten();
+    mark_office(item, spotted);
+}
+
+/// The cards (by their addresses as tasks and appointments name them) that
+/// something planned from `today` to `SOON_DAYS` later involves: an open task
+/// whose date asked or start falls then, an appointment that starts then;
+/// through its contacts or its ties in `links.toml`.
+pub fn planned_soon(today: Date, zone: &jiff::tz::TimeZone) -> Vec<String> {
+    let last = today.checked_add(jiff::Span::new().days(crate::publicservices::SOON_DAYS)).unwrap_or(today);
+    let within = |day: &str| day.get(..10).and_then(|d| d.parse::<Date>().ok()).is_some_and(|d| d >= today && d <= last);
+    let ties = crate::links::LocalLinks::load(&crate::links::LocalLinks::default_path());
+    let tied = |address: &str| -> Vec<String> {
+        ties.links.iter().filter_map(|e| if e.from == address { Some(e.to.clone()) } else if e.to == address { Some(e.from.clone()) } else { None }).filter(|o| crate::links::kind_of(o) == crate::links::Kind::Contact).collect()
+    };
+    let mut out: Vec<String> = Vec::new();
+    for task in crate::tasks::all(zone).iter().filter(|t| matches!(t.status, Status::NeedsAction | Status::InProcess) && (within(&t.due) || within(&t.start))) {
+        out.extend(task.contacts.iter().map(|c| c.uri.clone()));
+        out.extend(tied(&crate::links::task_uri(&task.uid)));
+    }
+    let from = today.to_zoned(zone.clone()).map_or(0, |z| z.timestamp().as_second());
+    let until = last.to_zoned(zone.clone()).map_or(0, |z| z.timestamp().as_second()) + 24 * 3600;
+    for event in crate::agenda::event_refs().iter().filter(|e| e.start >= from && e.start < until) {
+        out.extend(event.contacts.iter().cloned());
+        out.extend(tied(&crate::links::event_uri(&event.uid)));
+    }
+    out.sort();
+    out.dedup();
+    out
 }
 
 /// Every task and event this device has.
@@ -571,6 +732,26 @@ fn lifecycle(item: &Item, before: Option<&Mark>, moment: &Moment) -> Vec<Happeni
     out
 }
 
+/// A public service named (phase 16): first, when the object is made
+/// naming one (when it was made); anew, when what it names is not what this
+/// device saw it name. A memory kept before phase 16, which never said, raises
+/// nothing: an upgrade looks nothing up for what was there.
+fn names_office(item: &Item, before: Option<&Mark>, moment: &Moment) -> Option<Happening> {
+    let now = item.memo.get(OFFICE).filter(|m| !m.is_empty())?;
+    let at = match before {
+        Some(before) => {
+            let was = before.memo.get(OFFICE)?;
+            if was == now {
+                return None;
+            }
+            moment.now
+        }
+        None if item.created > 0 => item.created,
+        None => return None,
+    };
+    Some(Happening::of("names-office", at, moment_object(&item.address, "names-office", &short_digest(now.as_bytes()))))
+}
+
 fn memo_of<'m>(before: Option<&'m Mark>, key: &str) -> Option<&'m str> {
     before.and_then(|b| b.memo.get(key)).map(String::as_str)
 }
@@ -579,6 +760,7 @@ fn memo_of<'m>(before: Option<&'m Mark>, key: &str) -> Option<&'m str> {
 /// moved later), set aside, its last step done.
 pub fn task_happened(item: &Item, before: Option<&Mark>, moment: &Moment) -> Vec<Happening> {
     let mut out = lifecycle(item, before, moment);
+    out.extend(names_office(item, before, moment));
     if let Some(done) = item.done {
         out.push(Happening::of("is-done", done, item.address.clone()));
     }
@@ -606,6 +788,18 @@ pub fn task_happened(item: &Item, before: Option<&Mark>, moment: &Moment) -> Vec
     if item.cancelled && memo_of(before, "status").is_some_and(|s| s != "Cancelled") {
         out.push(Happening::of("is-set-aside", change_stamp(item.modified, moment.now), moment_object(&item.address, "is-set-aside", &item.digest())));
     }
+    // In the background (TODO 15p): put there, asking for you (its return time come, or someone's
+    // words), back in hand; each moment an object of its own, named from when it was, alike on every
+    // device. A task first seen here is in the background already: no "goes", no "back".
+    if let Some(since) = item.memo.get("background").map(String::as_str).filter(|since| before.is_some() && memo_of(before, "background") != Some(*since)) {
+        out.push(Happening::of("goes-in-background", moment.now, moment_object(&item.address, "goes-in-background", since)));
+    }
+    if let Some(asked) = item.memo.get("asked").map(String::as_str).filter(|asked| memo_of(before, "asked") != Some(*asked)) {
+        out.push(Happening::of("asks-for-you", asked.parse().unwrap_or(moment.now), moment_object(&item.address, "asks-for-you", asked)));
+    }
+    if let Some(back) = item.memo.get("back").map(String::as_str).filter(|back| before.is_some() && memo_of(before, "back") != Some(*back)) {
+        out.push(Happening::of("back-in-hand", moment.now, moment_object(&item.address, "back-in-hand", back)));
+    }
     // Its last step done: a state, read from what the task is now on every device, whatever this device saw
     // before (review of bindings-1, M1): the task open, its steps all closed, the last of them closed a step
     // done (`steps_done_at`: steps all set aside, or a step set aside after the last one done, are no last step
@@ -626,6 +820,7 @@ pub fn task_happened(item: &Item, before: Option<&Mark>, moment: &Moment) -> Vec
 /// first time, so it never moves, starts soon nor is over here.
 pub fn event_happened(item: &Item, before: Option<&Mark>, moment: &Moment) -> Vec<Happening> {
     let mut out = lifecycle(item, before, moment);
+    out.extend(names_office(item, before, moment));
     let once = !item.recurring && !item.cancelled && item.start > 0;
     let was = memo_of(before, "start").and_then(|s| s.parse::<i64>().ok());
     // Moved: stamped with its file's own stamp of that change, the same on every device (`change_stamp`).
@@ -641,7 +836,7 @@ pub fn event_happened(item: &Item, before: Option<&Mark>, moment: &Moment) -> Ve
     if item.cancelled && memo_of(before, "cancelled") == Some("no") {
         out.push(Happening::of("is-cancelled", moment.now, moment_object(&item.address, "is-cancelled", &item.digest())));
     }
-    // Each time of it to come within `COMING` (« Avant chaque fois », phase 14): named by
+    // Each time of it to come within `COMING` (« Avant chaque fois », phase 17): named by
     // that time (its RECURRENCE-ID's form, `agenda::Turn::rid`), stamped with its start,
     // the same on every device; a time cancelled, never.
     for (rid, start) in times_coming(item, moment) {
@@ -705,6 +900,12 @@ pub fn next_birthday(birthday: &str, today: Date) -> Option<Date> {
 /// A card: added (first seen, or made), changed, its birthday within a week.
 pub fn contact_happened(item: &Item, before: Option<&Mark>, moment: &Moment) -> Vec<Happening> {
     let mut out = lifecycle(item, before, moment);
+    out.extend(names_office(item, before, moment));
+    // Its hours from the State's directory worth a refresh: once a day while it lasts (`declare::LASTING`).
+    if item.memo.get(HOURS_DUE).is_some_and(|v| v == "yes") {
+        let at = moment.today.to_zoned(moment.zone.clone()).map_or(moment.now, |z| z.timestamp().as_second());
+        out.push(Happening::of("hours-due", at, moment_object(&item.address, "hours-due", &moment.today.to_string())));
+    }
     if let Some(day) = item.memo.get("birthday").and_then(|b| next_birthday(b, moment.today))
         && let Ok(from) = day.checked_sub(jiff::Span::new().days(BIRTHDAY_DAYS))
         && from <= moment.today
@@ -866,7 +1067,8 @@ impl Memory {
             .values()
             .filter_map(|m| match m.kind.as_str() {
                 "event" => m.memo.get("start").and_then(|s| s.parse::<i64>().ok()).map(|s| s - SOON),
-                "task" => day(m, "due", 0),
+                // A task's date asked; in the background, its return time (TODO 15p).
+                "task" => [day(m, "due", 0), m.memo.get("back-at").and_then(|at| at.parse::<i64>().ok())].into_iter().flatten().filter(|at| *at > now).min(),
                 // A paper's renewal starts, the day after it ends; a letter's date asked is a week
                 // away; a contract's last notice day is two weeks away (`filed`).
                 "paper" => [day(m, "renew-from", 0), day(m, "until", 1)].into_iter().flatten().filter(|at| *at > now).min(),
