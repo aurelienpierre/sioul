@@ -797,6 +797,30 @@ pub fn write<P: AsRef<Path>, C: AsRef<[u8]>>(path: P, contents: C) -> io::Result
     })
 }
 
+/// A new file written whole with `contents`, refused (`AlreadyExists`) when
+/// one is there, as `OpenOptions::create_new` then a write, across processes:
+/// in a store one write, never an empty file sealed first and its content
+/// sealed again (a mark of a reminder told was two writes each, idle minute
+/// of 17 December 2026).
+pub fn write_new<P: AsRef<Path>, C: AsRef<[u8]>>(path: P, contents: C) -> io::Result<()> {
+    let path = path.as_ref();
+    again(path, |routed| match routed {
+        Route::Plain(p) => plain_write(&[&p], || std::fs::OpenOptions::new().write(true).create_new(true).open(&p).and_then(|mut file| file.write_all(contents.as_ref()))),
+        Route::Sealed(store, logical) => {
+            settle_under(&store, Some(&logical));
+            let mut how = how_for(&logical);
+            how.expect = Expect::Absent;
+            match store.write(&logical, contents.as_ref(), how) {
+                Ok(_) => Ok(()),
+                Err(Error::Changed { .. }) => Err(io::Error::new(io::ErrorKind::AlreadyExists, format!("{}: exists", path.display()))),
+                Err(e) => Err(io_error(e)),
+            }
+        }
+        Route::Top(..) => Err(io::Error::new(io::ErrorKind::IsADirectory, format!("{}: a folder", path.display()))),
+        Route::Closed => Err(closed()),
+    })
+}
+
 /// The file written whole and said to exist nowhere else (no server, no other
 /// device yet): in a store, two copies at once. Elsewhere, `write`.
 pub fn write_only_here<P: AsRef<Path>, C: AsRef<[u8]>>(path: P, contents: C) -> io::Result<()> {

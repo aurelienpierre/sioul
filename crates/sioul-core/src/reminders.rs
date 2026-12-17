@@ -55,7 +55,6 @@ use jiff::civil::Date;
 use jiff::tz::TimeZone;
 use jiff::{Span, Zoned};
 use serde::Serialize;
-use std::io::Write;
 use std::path::{Path, PathBuf};
 
 /// Sioul's own property for an event's reminder: absent, as usual; `NONE`,
@@ -1158,16 +1157,17 @@ fn fnv(text: &str) -> u64 {
 }
 
 /// Marks a reminder told: true for whoever marks it first, the window or
-/// `sioul remind`, so it is told once whichever runs.
+/// `sioul remind`, so it is told once whichever runs. One write, the first
+/// time only: a mark already there is never written again, however often
+/// the minute asks (`files::write_new`; until 17 December 2026 each mark was
+/// sealed twice, empty then with its key).
 pub fn claim(dir: &Path, key: &str) -> bool {
-    let _ = crate::files::create_dir_all(dir);
-    match crate::files::OpenOptions::new().write(true).create_new(true).open(dir.join(format!("{:016x}", fnv(key)))) {
-        Ok(mut file) => {
-            let _ = file.write_all(key.as_bytes());
-            true
-        }
-        Err(_) => false,
+    let path = told_path(dir, key);
+    if path.present() {
+        return false;
     }
+    let _ = crate::files::create_dir_all(dir);
+    crate::files::write_new(path, key.as_bytes()).is_ok()
 }
 
 /// Whether a reminder was told already.
@@ -1935,6 +1935,44 @@ mod tests {
         assert!(claim(&dir, "short:Rent"));
         assert_eq!(due_now(&dir), 0, "claimed once posted");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A reminder due is marked told with one write, the first time, however
+    /// many minutes ask again: the window's round (`due`, then `claim` by
+    /// its teller, and again once over), a phone's (`to_tell`), the watcher's.
+    /// On a sealed profile the mark keeps a single version, never an empty
+    /// one sealed first (idle minute of 17 December 2026: 23 writes of the
+    /// reminders told in one minute).
+    #[test]
+    fn a_reminder_due_is_marked_told_with_one_write() {
+        let base = std::env::temp_dir().join(format!("sioul-reminders-once-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let store = std::sync::Arc::new(crate::sealed::Store::create(&crate::sealed::Folders::under(&base), &crate::sealed::RootKey::test(), crate::sealed::Options::default()).unwrap());
+        let mounted = crate::sealed::files::mount(store.clone());
+        let dir = base.join("state").join("reminded");
+        let rent = Reminder { key: "short:Rent".into(), kind: Kind::Money, at: 0, until: i64::MAX, title: String::new(), body: String::new(), target: "sioul:budget/".into(), work: false, starts: None, names: None, event: None };
+        let gas = Reminder { key: "short:Gas".into(), ..rent.clone() };
+        let mark = |key: &str| crate::sealed::LogicalPath::new(&format!("state/reminded/{}", told_path(&dir, key).file_name().unwrap().to_string_lossy())).unwrap();
+        let holds = Holds::usual(Wait::Nothing);
+        // The window's round, five minutes in a row: told the first, nothing after.
+        let mut told = 0;
+        for minute in 0..5 {
+            for r in due(vec![rent.clone()], &dir, 10 + minute * 60, &holds) {
+                told += usize::from(claim(&dir, &r.key));
+                assert!(!claim(&dir, &r.key), "marked once: the second claim of a round writes nothing");
+            }
+        }
+        assert_eq!(told, 1, "told once in five rounds");
+        let versions = store.versions(&mark("short:Rent")).unwrap();
+        assert_eq!(versions.len(), 1, "one write of the mark: {versions:?}");
+        assert_eq!(store.read(&mark("short:Rent")).unwrap().unwrap().bytes, b"short:Rent", "the mark holds its key");
+        // A phone's round (`to_tell`), five minutes in a row: the same.
+        let rounds: Vec<usize> = (0..5).map(|minute| to_tell(vec![gas.clone(), rent.clone()], &dir, 10 + minute * 60, &holds).len()).collect();
+        assert_eq!(rounds, [1, 0, 0, 0, 0], "the new one told once, the one told before never");
+        assert_eq!(store.versions(&mark("short:Gas")).unwrap().len(), 1, "one write of the mark");
+        assert_eq!(store.versions(&mark("short:Rent")).unwrap().len(), 1, "nothing written again");
+        drop(mounted);
+        let _ = std::fs::remove_dir_all(&base);
     }
 
     /// Reminders of each kind, due at `at` for an event (or a date) at `starts`.
