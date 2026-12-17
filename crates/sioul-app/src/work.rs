@@ -1269,6 +1269,9 @@ fn replan_now(qt: &QtThread, shared: &Arc<Shared>) {
         // Supplies (docs/supplies.md): the finished tasks applied in this device's own file, only
         // what is missing; the tasks to resupply made, once, where they go.
         crate::supplies::upkeep(&qt, &shared, &desk.loaded.tasks);
+        // A turn left out of its own day by a tight day, still open once that day is over, is
+        // skipped (TODO 15g, the person's answer to Q2): as « Pas aujourd'hui » skips it, with Undo.
+        skip_yielded_turns(&qt, &shared, &desk.plan, &desk.loaded.tasks, now.date());
         // The plan's time for busy tasks with a date asked and no time of their own, as this
         // window's plan lays it (`availability::plan_spans`), for the busy tasks' shared record
         // (`mirrors::plan_seen`); then your availabilities: their mirrors from the freshest view,
@@ -2956,6 +2959,53 @@ pub(crate) fn not_now(qt: &QtThread, shared: &Arc<Shared>, uid: &str) {
 }
 
 /// "Not today": a task and its stream put off until tomorrow (`Today::put_off`).
+/// The turns a tight day left out on this device (`plan::Planned::yields_on`), by UID: the day
+/// each was left out. This device's own (state), never shared: each device skips what its own
+/// plan left out, and a turn skipped elsewhere has moved on by the time this one looks.
+#[derive(Debug, Default, PartialEq, Eq, Serialize, serde::Deserialize)]
+struct Yields {
+    #[serde(default)]
+    turns: BTreeMap<String, Date>,
+}
+
+fn yields_path() -> PathBuf {
+    sioul_core::config::state_dir().join("tight-yields.toml")
+}
+
+/// What a tight day left out, once its day is over (TODO 15g; tasks-model/tight-day-scenarios.md,
+/// the person's answer to Q2 of 16 December 2026): a turn that says it can be skipped, still open, its turn
+/// still the one left out (its day on or before the day it was left out), is skipped as « Pas
+/// aujourd'hui » skips it (`put_off`): its next turn comes, said with Undo, the rules hear « a turn
+/// is skipped ». The plan writes nothing; this upkeep keeps today's list for tomorrow, written only
+/// when it changes.
+fn skip_yielded_turns(qt: &QtThread, shared: &Arc<Shared>, plan: &Plan, tasks: &[Task], today: Date) {
+    let kept: Yields = crate::files::read_to_string(yields_path()).ok().and_then(|t| toml::from_str(&t).ok()).unwrap_or_default();
+    for uid in yields_over(&kept, tasks, today) {
+        put_off(qt, shared, &uid, true);
+    }
+    let now = Yields { turns: plan.items.iter().filter(|(_, p)| p.yields_on == Some(today)).map(|(uid, _)| (uid.clone(), today)).collect() };
+    if now != kept {
+        keep_yields(&now);
+    }
+}
+
+/// The turns left out on a day now over, still open and still that turn, that say they can be skipped.
+fn yields_over(kept: &Yields, all: &[Task], today: Date) -> Vec<String> {
+    kept.turns
+        .iter()
+        .filter(|(_, day)| **day < today)
+        .filter(|(uid, day)| all.iter().any(|t| &t.uid == *uid && t.status.is_open() && t.tight == tasks::Tight::Skips && tasks::turn_day(t).is_some_and(|d| d <= **day)))
+        .map(|(uid, _)| uid.clone())
+        .collect()
+}
+
+fn keep_yields(yields: &Yields) {
+    let path = yields_path();
+    if let Ok(text) = toml::to_string(yields) {
+        let _ = sioul_core::filelock::replace(&path, text.as_bytes());
+    }
+}
+
 pub(crate) fn not_today(qt: &QtThread, shared: &Arc<Shared>, uid: &str) {
     put_off(qt, shared, uid, true);
 }
@@ -4819,6 +4869,28 @@ mod tests {
         let first = read_loaded(&shared);
         assert!(shared.told.lock().unwrap().is_empty(), "taken by the update");
         assert!(shared.kept.lock().unwrap().loaded().is_some_and(|kept| Arc::ptr_eq(&kept, &first)), "the reading given is the kept one");
+    }
+
+    /// A turn a tight day left out (TODO 15g, the person's answer to Q2): skipped once its day is
+    /// over, only while it is open, still that turn, and says it can be skipped; a turn
+    /// left out today waits for tomorrow.
+    #[test]
+    fn a_turn_left_out_is_skipped_once_its_day_is_over() {
+        let today: Date = "2026-03-03".parse().unwrap();
+        let yesterday: Date = "2026-03-02".parse().unwrap();
+        let turn = |uid: &str, start: &str| Task { uid: uid.into(), repeat: "daily".into(), start: start.into(), tight: tasks::Tight::Skips, ..Task::default() };
+        let all = vec![
+            turn("left", "2026-03-02"),
+            turn("today", "2026-03-03"),
+            Task { status: Status::Completed, ..turn("done", "2026-03-02") },
+            turn("moved", "2026-03-03"),
+            Task { tight: tasks::Tight::Waits, ..turn("waits", "2026-03-02") },
+        ];
+        let kept = Yields { turns: [("left", yesterday), ("today", today), ("done", yesterday), ("moved", yesterday), ("waits", yesterday), ("gone", yesterday)].into_iter().map(|(u, d)| (u.to_string(), d)).collect() };
+        assert_eq!(yields_over(&kept, &all, today), ["left"]);
+        // As kept on this device: read back as written.
+        let text = toml::to_string(&kept).unwrap();
+        assert_eq!(toml::from_str::<Yields>(&text).unwrap(), kept);
     }
 
     /// The person filter's people (16 December 2026): each with a bare
