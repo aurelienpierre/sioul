@@ -241,6 +241,7 @@
     <file>sioul/22/package-x-generic.svg</file>
     <file>sioul/22/password-copy.svg</file>
     <file>sioul/22/pin.svg</file>
+    <file>sioul/22/raindrop-symbolic.svg</file>
     <file>sioul/22/run-build.svg</file>
     <file>sioul/22/security-high.svg</file>
     <file>sioul/22/security-low.svg</file>
@@ -636,6 +637,7 @@
     <file>sioul-dark/22/package-x-generic.svg</file>
     <file>sioul-dark/22/password-copy.svg</file>
     <file>sioul-dark/22/pin.svg</file>
+    <file>sioul-dark/22/raindrop-symbolic.svg</file>
     <file>sioul-dark/22/run-build.svg</file>
     <file>sioul-dark/22/security-high.svg</file>
     <file>sioul-dark/22/security-low.svg</file>

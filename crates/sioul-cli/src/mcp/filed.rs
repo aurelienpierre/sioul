@@ -41,13 +41,12 @@ use std::path::PathBuf;
 /// The longest text of a letter given whole in its record, as a note's is cut.
 const TEXT_LONGEST: usize = 60_000;
 
-/// A record as every answer goes out (`protocol` masks each one): what a
-/// field given back is compared with, so that a masked text given back
-/// changes nothing. The one place this module masks: with the protections
-/// of Settings ▸ AI agents (step 9 of the plan), this becomes
-/// `mask::json_as(value, mask::of(s))`, as `protocol` then masks answers.
-fn as_shown(_s: &Session, record: &Map<String, Value>) -> Map<String, Value> {
-    match super::mask::json(Value::Object(record.clone())) {
+/// A record as every answer goes out (`protocol` masks each one, by what
+/// the person opened on Settings ▸ AI agents): what a field given back is
+/// compared with, so that a masked text given back changes nothing. The one
+/// place this module masks.
+fn as_shown(s: &Session, record: &Map<String, Value>) -> Map<String, Value> {
+    match super::mask::json_as(Value::Object(record.clone()), super::mask::of(s)) {
         Value::Object(map) => map,
         _ => Map::new(),
     }

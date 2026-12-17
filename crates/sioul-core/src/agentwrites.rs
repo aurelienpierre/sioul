@@ -80,12 +80,50 @@ impl Said {
     /// its own writer, entry by entry, under its lock: another meeting's entry
     /// changed since stops nothing (third review of the organizer's door, R9).
     pub fn put_back(&self) -> bool {
+        // A client's record lives in the store (`clients::record::undo_path`): put back through its door.
+        let client = |f: &FileChange| crate::clients::record::undone_record(&f.path);
+        let clients: Vec<&FileChange> = self.files.iter().filter(|f| client(f).is_some()).collect();
+        if !clients.is_empty() {
+            let Ok(door) = crate::clients::door::opened() else { return false };
+            let as_left = clients.iter().all(|f| client(f).is_some_and(|path| door.read_text(&path).ok().map(|now| now.map(|(text, _)| text)) == Some(f.after.clone())));
+            if !as_left {
+                return false;
+            }
+            for f in &clients {
+                let path = client(f).unwrap_or_default();
+                if !crate::clients::record::put_back(door.as_ref(), &path, f.before.as_deref(), f.after.as_deref()).unwrap_or(false) {
+                    return false;
+                }
+            }
+            if clients.len() == self.files.len() {
+                return true;
+            }
+            return Said { at: self.at, line: self.line.clone(), files: self.files.iter().filter(|f| client(f).is_none()).cloned().collect() }.put_back();
+        }
         let store = |f: &FileChange| crate::meeting_lines::is_store(&f.path);
-        if self.files.iter().any(|f| if store(f) { !crate::meeting_lines::as_left(&f.path, f.before.as_deref(), f.after.as_deref()) } else { !f.as_left() }) {
+        // A file of the bookmarks' store (`bookmarks::UNDO_MARK`): through its door, which must be open.
+        let in_bookmarks = |f: &FileChange| crate::bookmarks::store_path(&f.path).is_some();
+        let door = if self.files.iter().any(in_bookmarks) {
+            match crate::bookmarks::opened() {
+                Ok(door) => Some(door),
+                Err(_) => return false,
+            }
+        } else {
+            None
+        };
+        // As the agent left it: a bookmarks' file read through its door; any other file by
+        // its text, or by its digest when it is no text (`FileChange::as_left`).
+        let as_left = |f: &FileChange| -> bool {
+            match (crate::bookmarks::store_path(&f.path), door.as_ref()) {
+                (Some(path), Some(door)) => crate::bookmarks::text_now(door.as_ref(), path).ok().flatten() == f.after,
+                _ => f.as_left(),
+            }
+        };
+        if self.files.iter().any(|f| if store(f) { !crate::meeting_lines::as_left(&f.path, f.before.as_deref(), f.after.as_deref()) } else { !as_left(f) }) {
             return false;
         }
         // An event among them through the one rule first (`agenda::guard`): one refused, none put back.
-        if self.files.iter().filter(|f| !store(f)).any(|f| crate::agenda::guard(&f.path, f.before.as_deref().map_or(crate::agenda::Change::Delete, crate::agenda::Change::Write)).is_err()) {
+        if self.files.iter().filter(|f| !store(f) && !in_bookmarks(f)).any(|f| crate::agenda::guard(&f.path, f.before.as_deref().map_or(crate::agenda::Change::Delete, crate::agenda::Change::Write)).is_err()) {
             return false;
         }
         // The store first: changed meanwhile between the look and its lock, nothing else is put back.
@@ -95,6 +133,16 @@ impl Said {
             }
         }
         for f in self.files.iter().filter(|f| !store(f)) {
+            if let (Some(path), Some(door)) = (crate::bookmarks::store_path(&f.path), door.as_ref()) {
+                let done = match &f.before {
+                    Some(text) => door.write(path, text.as_bytes(), crate::clients::door::Expect::Any).map(drop),
+                    None => door.remove(path).map(drop),
+                };
+                if done.is_err() {
+                    return false;
+                }
+                continue;
+            }
             let done = match &f.before {
                 // The configuration through its one writer, which checks it and says the
                 // kinds of what changed (a theme an agent set and Undo took back: `Looks`).

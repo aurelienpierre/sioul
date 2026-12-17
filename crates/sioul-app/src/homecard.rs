@@ -177,10 +177,10 @@ struct WeatherHour {
     next: Vec<Slot>,
     /// The next morning, afternoon, evening and night, in order.
     parts: Vec<Slot>,
-    /// The air over this hour and the next four, said when it asks for an
-    /// easy ride (moderate and beyond): "Moderate air until 13:00: ride easy,
-    /// on short trips."; "" otherwise, and without the air quality. Java
-    /// shows it on the line above the weather; an older Java skips it.
+    /// The line for effort outdoors over this hour's cells, said only when
+    /// something is high (the air from moderate on, a pollen, desert dust):
+    /// "Outdoor effort: moderate air now."; "" otherwise, and without the air
+    /// quality. Java shows it on the line above the weather; an older Java skips it.
     air: String,
 }
 
@@ -644,7 +644,7 @@ fn today_lines(m: &Moment, weather: &WeatherInput, end: i64) -> TodayLines {
         .filter_map(|h| {
             let at = Timestamp::from_second(h.at).ok()?.to_zoned(zone.clone());
             let view = forecast::card(kept, weather.air.as_ref(), &at, m.tr)?;
-            let air = view.air.filter(|a| a.matters).map(|a| a.line).unwrap_or_default();
+            let air = view.air.map(|a| a.effort).unwrap_or_default();
             Some(WeatherHour { from: h.at * 1000, until: (h.at + 3600) * 1000, now: view.now?, next: view.hours, parts: view.parts, air })
         })
         .collect();
@@ -3061,9 +3061,10 @@ mod tests {
         assert_eq!(plain.today, card.today);
     }
 
-    /// The air, from moderate on, on the line above the weather: each hour
-    /// says the air over itself and the next four; good or fair, nothing; the
-    /// air quality off (no air forecast read), nothing either.
+    /// The line for effort on the line above the weather: each hour says
+    /// what is high over its own cells (the air from moderate on, a pollen);
+    /// nothing high, nothing; the air quality off (no air forecast read),
+    /// nothing either.
     #[test]
     fn the_air_is_said_above_the_weather_when_it_matters() {
         let now = at("2026-10-08T09:20[Europe/Paris]");
@@ -3075,6 +3076,8 @@ mod tests {
         let forecast = forecast_at(&now);
         // Moderate at 09:00 and 10:00, good from 11:00.
         let eleven = at("2026-10-08T11:00[Europe/Paris]").timestamp().as_second();
+        // Birch pollen high at 13:00 alone.
+        let thirteen = at("2026-10-08T13:00[Europe/Paris]").timestamp().as_second();
         let air = AirForecast {
             fetched: now.timestamp().as_second() - 60,
             hours: forecast
@@ -3082,7 +3085,7 @@ mod tests {
                 .iter()
                 .map(|h| {
                     let index = if h.at < eleven { 45.0 } else { 15.0 };
-                    sioul_core::air::AirHour { at: h.at, index, pm2_5: Some(20.0), pm10: None, nitrogen_dioxide: None, ozone: None, sulphur_dioxide: None, index_pm2_5: Some(index), index_pm10: None, index_nitrogen_dioxide: None, index_ozone: None, index_sulphur_dioxide: None }
+                    sioul_core::air::AirHour { at: h.at, index, pm2_5: Some(20.0), index_pm2_5: Some(index), birch_pollen: Some(if h.at == thirteen { 90.0 } else { 0.0 }), ..Default::default() }
                 })
                 .collect(),
         };
@@ -3093,14 +3096,15 @@ mod tests {
         let ms = |text: &str| at(text).timestamp().as_millisecond();
         let weather = card(Some(air));
         let hour = |text: &str| weather.hours.iter().find(|h| h.from <= ms(text) && ms(text) < h.until).unwrap().clone();
-        assert_eq!(hour("2026-10-08T09:20[Europe/Paris]").air, "Moderate air until 11:00: ride easy, on short trips.");
-        assert_eq!(hour("2026-10-08T10:30[Europe/Paris]").air, "Moderate air until 11:00: ride easy, on short trips.");
-        assert_eq!(hour("2026-10-08T11:30[Europe/Paris]").air, "", "good air: nothing said");
-        // Each hour's cells carry the air's word too.
-        assert_eq!(hour("2026-10-08T09:20[Europe/Paris]").next.iter().map(|s| s.air.as_str()).collect::<Vec<_>>(), ["moderate", "good", "good", "good"]);
+        assert_eq!(hour("2026-10-08T09:20[Europe/Paris]").air, "Outdoor effort: moderate air now, high birch pollen from 13:00.");
+        assert_eq!(hour("2026-10-08T10:30[Europe/Paris]").air, "Outdoor effort: moderate air now, high birch pollen from 13:00.");
+        assert_eq!(hour("2026-10-08T11:30[Europe/Paris]").air, "Outdoor effort: high birch pollen from 13:00.");
+        assert_eq!(hour("2026-10-08T14:30[Europe/Paris]").air, "", "good air, the pollen past: nothing said");
+        // Each hour's cells carry the air's band too.
+        assert_eq!(hour("2026-10-08T09:20[Europe/Paris]").next.iter().map(|s| s.air_band.as_str()).collect::<Vec<_>>(), ["moderate", "good", "good", "good"]);
         // Written for Java as "air" on each hour.
         let json = serde_json::to_value(&weather).unwrap();
-        assert_eq!(json["hours"][0]["air"], "Moderate air until 11:00: ride easy, on short trips.");
+        assert_eq!(json["hours"][0]["air"], "Outdoor effort: moderate air now, high birch pollen from 13:00.");
         // No air forecast (the air quality off): nothing said, no word.
         let without = card(None);
         assert!(without.hours.iter().all(|h| h.air.is_empty() && h.next.iter().all(|s| s.air.is_empty())));

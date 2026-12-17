@@ -221,7 +221,7 @@ When someone else's change made the conflict, the Porch says it once, at your ne
 ### What stays private, and what is handed over {#private-and-handed-over}
 
 - **Your people stay on your own devices.** They are never written into a contact card, so other apps and your contacts' server never see them.
-- **Each person is closed to AI agents** until you turn on **Open to AI agents** on their page.
+- **Each person is closed to AI agents** until you open them, on their row in **Settings ▸ AI agents**.
 - **What another adult shares of their time stays with you.** It only says "Sam is busy then" when you choose who takes a child's event.
 - **At 16 and at 18**, one line on a child's page says what passes to them. **What Sioul keeps about Léa…** makes one PDF of their papers, agendas and letters, with the papers' files, for you to hand to them.
 - **Sioul watches nobody.**
