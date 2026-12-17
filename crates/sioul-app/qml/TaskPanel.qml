@@ -1573,6 +1573,8 @@ Panel {
 
                                 required property var modelData
 
+                                theme: panel.theme
+                                wordsWidth: panel.width - 3 * panel.pad - 40
                                 objectName: "taskLineTemplate:" + templateChip.modelData.uid
                                 plain: true
                                 word: panel.sioul.textWith("task-line-template", "title", templateChip.modelData.title)
@@ -1648,6 +1650,8 @@ Panel {
                                 required property var modelData
                                 required property int index
 
+                                theme: panel.theme
+                                wordsWidth: panel.width - 3 * panel.pad - 40
                                 objectName: categoryPill.index === 0 ? "taskCategory" : "taskCategory:" + categoryPill.index
                                 enabled: panel.canEdit && panel.keeps("categories")
                                 word: categoryPill.modelData === "" ? panel.sioul.text("task-pill-category-empty") : categoryPill.modelData
