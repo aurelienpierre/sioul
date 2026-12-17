@@ -47,6 +47,17 @@ Item {
     property int stops: 0
 
     Component {
+        id: sortComponent
+
+        App.SortDrop {
+            sioul: mock
+            theme: look
+            options: [{ id: "date", text: "Par date" }, { id: "topic", text: "Par catégorie" }]
+            chosen: "date"
+        }
+    }
+
+    Component {
         id: headComponent
 
         App.ViewHead {
@@ -156,6 +167,19 @@ Item {
             waitForRendering(head)
             wait(50)
             return head
+        }
+
+        // The sort's box as wide as its widest order, measured without a binding loop (17
+        // December 2026: a TextMetrics written inside the binding said "Binding loop detected
+        // for property widest" again and again in the log).
+        function test_the_sort_measures_its_widest_order_without_a_loop() {
+            failOnWarning(/Binding loop/)
+            const sort = createTemporaryObject(sortComponent, root)
+            verify(sort !== null)
+            const before = sort.widest
+            verify(before > 0, "the widest order measured")
+            sort.options = sort.options.concat([{ id: "long", text: "Par catégorie, la plus longue des façons de ranger" }])
+            verify(sort.widest > before, "a longer order widens the box")
         }
 
         function test_the_actions_sit_at_the_right_of_the_tabs() {
