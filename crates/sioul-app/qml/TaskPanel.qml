@@ -1211,59 +1211,6 @@ Panel {
 
     padding: 0
 
-    // A pill: what files the task, or its time; its word, faint while nothing is said,
-    // and its menu's arrow. Drawn 30 points high, its touch area half-way to the next.
-    component Pill: Button {
-        id: pill
-
-        // Its value in words; faint: nothing said yet.
-        property string word: ""
-        property bool faint: false
-        // Its menu or editor is open under it.
-        property bool chosen: false
-        // A pill with no arrow (« + »).
-        property bool plain: false
-
-        implicitHeight: 36
-        // The line keeps the keyboard: a pill never takes the focus from it.
-        focusPolicy: Qt.NoFocus
-        topInset: 3
-        bottomInset: 3
-        leftPadding: 11
-        rightPadding: pill.plain ? 11 : 8
-        topPadding: 3
-        bottomPadding: 3
-        flat: true
-        text: pill.word
-        font.pixelSize: 14
-        Accessible.name: pill.word
-
-        background: Rectangle {
-            radius: height / 2
-            color: pill.chosen ? panel.theme.chosenTint : pill.down ? panel.theme.pressed : pill.hovered ? panel.theme.hover : panel.theme.surface
-            border.color: pill.chosen ? panel.theme.accent : pill.visualFocus ? panel.theme.focusEdge : panel.theme.edge
-            border.width: pill.chosen || pill.visualFocus ? 2 : 1
-        }
-        contentItem: RowLayout {
-            spacing: 4
-
-            Label {
-                Layout.maximumWidth: Math.max(60, panel.width - 3 * panel.pad - 40)
-                text: pill.word
-                textFormat: Text.PlainText
-                elide: Text.ElideRight
-                font: pill.font
-                color: pill.faint || !pill.enabled ? panel.theme.muted : panel.theme.text
-            }
-            Caret {
-                visible: !pill.plain
-                text: "▾"
-                font: pill.font
-                color: pill.faint || !pill.enabled ? panel.theme.muted : panel.theme.text
-            }
-        }
-    }
-
     // A detail's heading, as each detail shown under the description.
     component DetailHead: Label {
         Layout.fillWidth: true
@@ -1599,6 +1546,8 @@ Panel {
 
                                 required property var modelData
 
+                                theme: panel.theme
+                                wordsWidth: panel.width - 3 * panel.pad - 40
                                 objectName: "taskLineChip:" + chip.modelData.kind
                                 plain: true
                                 word: panel.chipWords(chip.modelData) + "  ✕"
@@ -1640,6 +1589,8 @@ Panel {
                         // The list it is saved in (who can see it): hidden when there is one only.
                         Pill {
                             id: listPill
+                            theme: panel.theme
+                            wordsWidth: panel.width - 3 * panel.pad - 40
 
                             objectName: "taskList"
                             readonly property var shown: panel.detail && panel.detail.lists ? panel.detail.lists.find(l => l.id === panel.detail.list) : null
@@ -1656,6 +1607,8 @@ Panel {
                         // hours and its list; a task's with none of its own shows what its tags say, faintly.
                         Pill {
                             id: areaPill
+                            theme: panel.theme
+                            wordsWidth: panel.width - 3 * panel.pad - 40
 
                             objectName: "taskArea"
                             enabled: panel.canEdit
@@ -1672,6 +1625,8 @@ Panel {
                         // length's menu offers « Corvée » and « Soin de soi » there instead.
                         Pill {
                             id: meaningPill
+                            theme: panel.theme
+                            wordsWidth: panel.width - 3 * panel.pad - 40
 
                             objectName: "taskMeaning"
                             visible: !panel.theme.compact || panel.meaningNow() !== ""
@@ -1711,6 +1666,8 @@ Panel {
                         // Its length, planned: lengths and nothing else (the time spent is the title's grey label).
                         Pill {
                             id: lengthPill
+                            theme: panel.theme
+                            wordsWidth: panel.width - 3 * panel.pad - 40
 
                             objectName: "taskLength"
                             enabled: panel.canEdit && panel.keeps("estimate")
@@ -1724,6 +1681,8 @@ Panel {
                         // its editor holds the three, and « Not negotiable » (a date gives it its sense).
                         Pill {
                             id: whenPill
+                            theme: panel.theme
+                            wordsWidth: panel.width - 3 * panel.pad - 40
 
                             objectName: "taskWhen"
                             readonly property var e: panel.edit
@@ -1737,6 +1696,8 @@ Panel {
                         // « + »: a detail added (« + Detail » on a new task).
                         Pill {
                             id: addPill
+                            theme: panel.theme
+                            wordsWidth: panel.width - 3 * panel.pad - 40
 
                             objectName: "taskAddDetail"
                             plain: true

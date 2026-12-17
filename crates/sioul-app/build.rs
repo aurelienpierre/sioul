@@ -123,6 +123,7 @@ fn main() {
         "qml/TasksPage.qml",
         "qml/TaskRow.qml",
         "qml/TaskPanel.qml",
+        "qml/Pill.qml",
         "qml/TaskTimeline.qml",
         "qml/ThingSearch.qml",
         "qml/BatchBar.qml",
