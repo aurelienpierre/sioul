@@ -453,7 +453,7 @@ mod tests {
         put("", 1, "Orders <commande@shop.post.example>", "noa@home.example", "S");
         put("", 2, "Unread <x@unread.example>", "noa@home.example", "");
         put(".Banque", 3, "Bank <info@bank.example>", "noa@home.example", "");
-        put(".Sent", 4, "Noa <noa@home.example>", "Iris <iris@client.example>, cc@other.example", "S");
+        put(".Sent", 4, "Noa <noa@home.example>", "Iris <iris@client.example>, cc@other.example, ami@freenet.de", "S");
         put(".Junk", 5, "Ads <ads@spam.example>", "noa@home.example", "S");
         put(".Junk", 6, "Club <news@club.example>", "noa@home.example", &format!("S{}", crate::maildir::NOT_JUNK));
         put("", 7, "Shop <deals@deals.example>", "noa@home.example", "S");
@@ -478,6 +478,11 @@ mod tests {
         assert_eq!(of("billing@energy.example"), Some(Dealing::Site));
         assert_eq!(of("x@unread.example"), None, "unread in the inbox: no dealing");
         assert_eq!(of("deals@deals.example"), None, "read, but your newest word is Spam");
+        // A mailbox provider only the brand data's list names (MISP's, merged into `brands.shared`):
+        // the address you wrote to, yes; a stranger at the same provider, never (15 December 2026).
+        assert_eq!(of("ami@freenet.de"), Some(Dealing::Sent));
+        assert_eq!(of("stranger@freenet.de"), None, "a provider millions share: never the whole domain");
+        assert!(shared(&crate::words::Words::of(&config), "stranger@freenet.de"));
         let _ = std::fs::remove_dir_all(&base);
         let _ = std::fs::remove_file(crate::folders::saved_path(&id));
         let _ = std::fs::remove_file(&log);

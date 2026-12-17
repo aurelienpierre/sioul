@@ -434,6 +434,18 @@ Item {
             compare(mock.asked, ["list timetable mentioned place:local/github", "list timetable assigned "], "the one already chosen asks nothing; Not brought goes back as \"\"")
         }
 
+        // An extension's invoices: where they are kept and how many, in a line of its own, a warning in warm words.
+        function test_its_invoices_say_where_they_are_kept() {
+            const tab = make([offer({ installed: true, enabled: true, signedIn: true, brings: "It brings invoices issued at the service.", invoicesLine: "Invoices: 42 invoices kept in Budgets ▸ Invoices, read today.", invoicesWarn: false })])
+            const line = find(tab, "extensionInvoicesLine:timetable")
+            verify(line.visible)
+            compare(line.text, "Invoices: 42 invoices kept in Budgets ▸ Invoices, read today.")
+            verify(line.color !== testTheme.warm)
+            mock.extensions = view([offer({ installed: true, enabled: true })])
+            waitForRendering(tab)
+            verify(!find(tab, "extensionInvoicesLine:timetable").visible, "one that brings none says nothing of them")
+        }
+
         function test_remove_says_its_contacts_stay() {
             const tab = make([offer({ installed: true, enabled: true, sets: [{ id: "clients", name: "Clients", line: "", warn: false, place: "cloud/clients" }] })])
             find(tab, "extensionRemove:timetable").clicked()

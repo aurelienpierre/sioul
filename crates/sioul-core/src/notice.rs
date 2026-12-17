@@ -613,6 +613,9 @@ mod tests {
         use Class::{Actionable, Informative};
         let expected = [
             (Row::Codes, Some(Actionable)),
+            // A security alert and a purchase by mail are to know (question 42 of the mail rows).
+            (Row::SecurityAlerts, Some(Informative)),
+            (Row::Purchases, Some(Informative)),
             (Row::Doses, Some(Actionable)),
             (Row::Wake, Some(Actionable)),
             (Row::Alarms, Some(Actionable)),

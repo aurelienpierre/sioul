@@ -247,6 +247,7 @@
     <file>sioul/22/package-x-generic.svg</file>
     <file>sioul/22/password-copy.svg</file>
     <file>sioul/22/pin.svg</file>
+    <file>sioul/22/raindrop-symbolic.svg</file>
     <file>sioul/22/run-build.svg</file>
     <file>sioul/22/security-high.svg</file>
     <file>sioul/22/security-low.svg</file>
@@ -653,6 +654,7 @@
     <file>sioul-dark/22/package-x-generic.svg</file>
     <file>sioul-dark/22/password-copy.svg</file>
     <file>sioul-dark/22/pin.svg</file>
+    <file>sioul-dark/22/raindrop-symbolic.svg</file>
     <file>sioul-dark/22/run-build.svg</file>
     <file>sioul-dark/22/security-high.svg</file>
     <file>sioul-dark/22/security-low.svg</file>
@@ -812,5 +814,37 @@
     <file>sioul-dark/48/weather-storm-day-symbolic.svg</file>
     <file>sioul-dark/48/weather-storm-night-symbolic.svg</file>
     <file>sioul-dark/index.theme</file>
+    <file>sioul/16/sioul-trust-0.svg</file>
+    <file>sioul/16/sioul-trust-1.svg</file>
+    <file>sioul/16/sioul-trust-2.svg</file>
+    <file>sioul/16/sioul-trust-3.svg</file>
+    <file>sioul/16/sioul-trust-failed.svg</file>
+    <file>sioul/16/view-private.svg</file>
+    <file>sioul/22/sioul-trust-0.svg</file>
+    <file>sioul/22/sioul-trust-1.svg</file>
+    <file>sioul/22/sioul-trust-2.svg</file>
+    <file>sioul/22/sioul-trust-3.svg</file>
+    <file>sioul/22/sioul-trust-failed.svg</file>
+    <file>sioul/32/sioul-trust-0.svg</file>
+    <file>sioul/32/sioul-trust-1.svg</file>
+    <file>sioul/32/sioul-trust-2.svg</file>
+    <file>sioul/32/sioul-trust-3.svg</file>
+    <file>sioul/32/sioul-trust-failed.svg</file>
+    <file>sioul-dark/16/sioul-trust-0.svg</file>
+    <file>sioul-dark/16/sioul-trust-1.svg</file>
+    <file>sioul-dark/16/sioul-trust-2.svg</file>
+    <file>sioul-dark/16/sioul-trust-3.svg</file>
+    <file>sioul-dark/16/sioul-trust-failed.svg</file>
+    <file>sioul-dark/16/view-private.svg</file>
+    <file>sioul-dark/22/sioul-trust-0.svg</file>
+    <file>sioul-dark/22/sioul-trust-1.svg</file>
+    <file>sioul-dark/22/sioul-trust-2.svg</file>
+    <file>sioul-dark/22/sioul-trust-3.svg</file>
+    <file>sioul-dark/22/sioul-trust-failed.svg</file>
+    <file>sioul-dark/32/sioul-trust-0.svg</file>
+    <file>sioul-dark/32/sioul-trust-1.svg</file>
+    <file>sioul-dark/32/sioul-trust-2.svg</file>
+    <file>sioul-dark/32/sioul-trust-3.svg</file>
+    <file>sioul-dark/32/sioul-trust-failed.svg</file>
 </qresource>
 </RCC>

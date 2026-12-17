@@ -41,6 +41,9 @@ Item {
     function draftView(required) {
         return { id: "20261117-090000-abcdef", revision: mock.revision, read_only: mock.readOnly, read_only_words: mock.readOnly ? "invoice-draft-newer" : "", kind: "invoice", title: "Draft invoice", copy_of: "", project: "The new site", client: { ref: "sioul:contact/lumen", name: "Studio Lumen", first: "Studio Lumen", kind: "business", kind_words: "A business", country: "FR", country_name: "France", email: "billing@example.org", address: "", profile: "p1", contact: "lumen" }, issue_day: "17 November 2026", period_from: "2026-11-17", period_to: "2026-11-17", period_default: true, terms_days: 30, end_of_month: false, due: "17 December 2026", order: "", language: "en", currency: "EUR", lines: mock.otherLines || root.lines, set_aside: "", notes: [], legal: ["VAT not applicable, art. 293 B of the French tax code"], corrects: "", deposits: [], totals: [{ label: "Total", amount: "€142.50" }, { label: "Amount due", amount: "€142.50", last: true }], required: required, said: ["This invoice’s PDF will carry no Factur-X data yet."], preview: "<p>Draft invoice</p>", choices: { units: [{ code: "HUR", label: "Hours" }, { code: "C62", label: "Units" }], categories: [{ code: "S", label: "VAT at a rate" }, { code: "E", label: "Exempt from VAT" }], rates: [], activities: [], languages: [{ id: "en", label: "English" }, { id: "fr", label: "French" }], kinds: [{ id: "business", label: "A business" }, { id: "consumer", label: "A person" }, { id: "public", label: "A public body" }] } }
     }
+    // An external invoice (an extension's, issued at a service): read only, its source on its row.
+    readonly property var externalRow: ({ key: "sioul:external-invoice/ledger/0123456789abcdef0123456789abcdef", external: "sioul:external-invoice/ledger/0123456789abcdef0123456789abcdef", source: "Ledger", draft: "", number: "F-2026-0042", kind: "invoice", title: "Invoice No. F-2026-0042", client: "Marie Exemple", project: "", day: "2026-11-20", date: "Fri 20 Nov", year: "2026", total: "€120", status: "unpaid", status_words: "not paid yet", left: "", sent: "", outside: false, gone: false, from: "From Ledger, read only", copy_of: "", read_only: true })
+    readonly property var externalShown: ({ address: "sioul:external-invoice/ledger/0123456789abcdef0123456789abcdef", source: "Ledger", title: "Invoice No. F-2026-0042", from: "From Ledger, read only", keeps: "Ledger keeps this invoice.", number: "F-2026-0042", label: "Massages", customer: "Marie Exemple", date: "20 November 2026", due: "20 December 2026", total: "€120", before_tax: "€100", tax: "€20", status: "unpaid", status_words: "not paid yet", left_words: "", gone: false, has_file: true, lines: [{ label: "Massage", description: "One hour", quantity: "2", unit_price: "€50", amount: "€100", vat: "20%" }], client: { tie: "found", items: [{ address: "c-marie", name: "Marie Exemple" }] }, contact: "card-marie", project: { tie: "offered", items: [{ address: "sioul:project/massages", name: "Massages" }, { address: "sioul:project/workshops", name: "Workshops" }] }, event: { tie: "none", items: [] }, others: [], conflicts: ["Its number has the shape of yours: Sioul never gives a number it holds."], note: "" })
     readonly property var shownInvoice: ({ number: "2026-013", kind: "invoice", title: "Invoice No. 2026-013", client: "Silkworks Studio", project: "", date: "12 October 2026", due: "11 November 2026", total: "€600", currency: "EUR", status: "partly-paid", status_words: "partly paid", left: 200.5, left_text: "200.50", left_words: "€200.50 left to pay", sent: "", corrects: "", credit_notes: [], deducted_by: [], payments: [{ id: "hand:2026-013/x", words: "€399.50 received on 20 October 2026, by transfer", bank: false }], lines: [{ description: "Illustrations", amount: "€500", time: "" }, { description: "Printing", amount: "€100", time: "" }], outside: ["This invoice’s file was changed outside Sioul since it was issued."], older: false, acts: { paid: true, paid_back: false, credit: true, final: false, mail: true } })
 
     QtObject {
@@ -60,6 +63,9 @@ Item {
         property bool changeGone: false
         property var issuedWith: []
         property var otherLines: null
+        // An external invoice among the rows; the acts asked of its card.
+        property bool withExternal: false
+        property var externalActs: []
 
         property string status: ""
         // What was put on the clipboard.
@@ -102,7 +108,7 @@ Item {
         }
         function invoices(asked) {
             mock.asked = mock.asked.concat([JSON.parse(asked)])
-            return JSON.stringify({ rows: root.rows, clients: ["Fernhill Library", "Silkworks Studio", "Studio Lumen"], years: ["2026", "2025"], statuses: [{ id: "draft", label: "draft" }, { id: "unpaid", label: "not paid yet" }, { id: "partly-paid", label: "partly paid" }], said: ["2026-012 has no record on this device."], declares: true })
+            return JSON.stringify({ rows: mock.withExternal ? root.rows.concat([root.externalRow]) : root.rows, clients: ["Fernhill Library", "Silkworks Studio", "Studio Lumen"], years: ["2026", "2025"], statuses: [{ id: "draft", label: "draft" }, { id: "unpaid", label: "not paid yet" }, { id: "partly-paid", label: "partly paid" }], said: ["2026-012 has no record on this device."], declares: true })
         }
         function invoiceDraft(id) {
             return JSON.stringify(root.draftView(mock.required))
@@ -161,6 +167,16 @@ Item {
         }
         function invoiceShown(number) {
             return JSON.stringify(root.shownInvoice)
+        }
+        function externalInvoiceShown(address) {
+            return JSON.stringify(root.externalShown)
+        }
+        function externalInvoiceFile(address) {
+            return JSON.stringify({ pdf: "/stand-in/Invoices/F-2026-0042 Marie Exemple.pdf" })
+        }
+        function externalInvoiceAct(address, act) {
+            mock.externalActs = mock.externalActs.concat([{ address: address, act: JSON.parse(act) }])
+            return ""
         }
         function payInvoice(number, paying) {
             mock.paid = mock.paid.concat([{ number: number, paying: JSON.parse(paying) }])
@@ -283,6 +299,8 @@ Item {
             mock.changeGone = false
             mock.issuedWith = []
             mock.otherLines = null
+            mock.withExternal = false
+            mock.externalActs = []
         }
 
         function editorOf(tab) {
@@ -325,6 +343,41 @@ Item {
             compare(head.moreActions[0].objectName, "invoicesDeclaration", "in ⋮")
             head.moreActions[0].trigger()
             compare(asked, "asked:", "For the declaration: the page shows it")
+        }
+
+        // An external invoice: its source on its row and Sioul's calm words, never
+        // "late"; its card read only, its client found by proof with "Not this
+        // client", its projects offered with "This one", your note, its PDF
+        // opened; an address from a link opens it too.
+        function test_an_external_invoice_is_shown_calmly_with_its_ties() {
+            mock.withExternal = true
+            const tab = createTemporaryObject(tabComponent, root, { width: 900, height: 700 })
+            tryVerify(() => named(tab, "invoiceRow").length === 4, 5000)
+            const said = texts(tab).join("\n")
+            verify(said.indexOf("Ledger") >= 0 && said.indexOf("not paid yet") >= 0, said)
+            verify(said.toLowerCase().indexOf("late") < 0 && said.toLowerCase().indexOf("overdue") < 0)
+            tab.openRow(root.externalRow)
+            const pane = named(tab, "externalInvoicePane")[0]
+            tryVerify(() => pane.visible, 3000)
+            verify(!named(tab, "invoicesList")[0].visible && !named(tab, "invoicePane")[0].visible)
+            const words = texts(pane).join("\n")
+            verify(words.indexOf("From Ledger, read only") >= 0 && words.indexOf("invoices-external-found") >= 0, words)
+            verify(words.indexOf("Its number has the shape of yours") >= 0, "a conflict said on the card")
+            compare(shown(pane, "externalNotThis").length, 3, "the client found, and each project offered")
+            shown(pane, "externalNotThis")[0].clicked()
+            compare(JSON.stringify(mock.externalActs[0].act), JSON.stringify({ act: "not", value: "sioul:client/c-marie" }))
+            shown(pane, "externalThisOne")[0].clicked()
+            compare(JSON.stringify(mock.externalActs[1].act), JSON.stringify({ act: "tie", value: "sioul:project/massages" }))
+            const note = named(pane, "externalNote")[0]
+            note.text = "Gift card."
+            note.editingFinished()
+            compare(JSON.stringify(mock.externalActs[2].act), JSON.stringify({ act: "note", value: "Gift card." }))
+            named(pane, "externalOpenFile")[0].clicked()
+            compare(mock.status, "invoice-written:/stand-in/Invoices/F-2026-0042 Marie Exemple.pdf")
+            named(pane, "externalBack")[0].clicked()
+            verify(named(tab, "invoicesList")[0].visible && tab.external === null)
+            tab.openInvoice("sioul:external-invoice/ledger/0123456789abcdef0123456789abcdef")
+            verify(tab.external !== null && pane.visible, "an address from another card's link opens its card")
         }
 
         // New: a blank draft, opened in the editor; Back keeps it and gives the list.

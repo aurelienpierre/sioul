@@ -3,7 +3,7 @@
 # Your own changes go in config.toml under [words], never here: a newer Sioul's words still reach you.
 
 country = "FR"
-checked = "2026-12-12"
+checked = "2026-12-15"
 
 
 # Other apps' notifications that hand a code over or ask for an approval now (appnotes.rs): never held.
@@ -102,3 +102,31 @@ Fortuneo = ["fortuneo.fr"]
 Monabanq = ["monabanq.com"]
 # Web hosts, whose fakes ask for the password of the mailbox that receives every reset link.
 o2switch = ["o2switch.fr", "o2switch.net"]
+
+# Public services whose hours the State's directory gives (publicservices.rs, docs/tasks.md "Public
+# services' hours"). Only their type and a commune's code are ever sent, never these words.
+
+[offices]
+# A street or a square named after an office is no office: "rue de la Mairie".
+streets = ["rue", "place", "avenue", "boulevard", "bd", "chemin", "impasse", "allee", "quai", "cours", "route", "square", "passage", "parvis", "esplanade", "rond point", "ruelle", "sentier", "voie", "residence", "arret"]
+# A shop or a café named after an office is no office: "Café de la Mairie", "Pharmacie de la Mairie".
+not_the_office = ["cafe", "bar", "brasserie", "restaurant", "pharmacie", "boulangerie", "tabac", "hotel", "garage", "auto ecole", "salon", "pizzeria", "epicerie", "parking", "station", "ecole", "college", "groupe scolaire", "boucherie", "fleuriste", "agence"]
+# The words between an office and its town: "la mairie d'Exempleville", "à Lyon".
+town_before = ["de", "d", "du", "des", "a", "au", "sur"]
+
+# Each type of the directory (its code), then the words that name it: whole words, read folded.
+[offices.kinds]
+mairie = ["mairie", "hotel de ville"]
+caf = ["caf", "caisse d allocations familiales"]
+cpam = ["cpam", "caisse primaire d assurance maladie", "assurance maladie", "securite sociale"]
+france_travail = ["france travail", "pole emploi"]
+sous_pref = ["sous prefecture"]
+prefecture = ["prefecture"]
+sip = ["sip", "centre des finances publiques", "centre des impots", "service des impots des particuliers", "impots"]
+sie = ["sie", "service des impots des entreprises"]
+france_services = ["france services", "maison france services"]
+ccas = ["ccas", "centre communal d action sociale"]
+msa = ["msa", "mutualite sociale agricole"]
+urssaf = ["urssaf"]
+carsat = ["carsat"]
+maison_handicapees = ["mdph", "maison departementale des personnes handicapees"]

@@ -219,7 +219,7 @@ static TELLING: Mutex<()> = Mutex::new(());
 /// nobody at the computer; gone once its line is seen on any device or its
 /// half hour is over (`rules::codes_to_tell`). At the window's minute and
 /// after each exchange; nothing on a phone, nothing while the part is off here.
-pub(crate) fn tell_codes() {
+pub(crate) fn tell_codes(hours: &crate::hours::Hours) {
     if cfg!(target_os = "android") {
         return;
     }
@@ -230,7 +230,7 @@ pub(crate) fn tell_codes() {
     let Ok(_one) = TELLING.try_lock() else { return };
     let now = jiff::Timestamp::now().as_millisecond();
     tell_codes_in(&root, &here_id(), &state_dir().join(CODES_TOLD), now, &mut |notice, settled| {
-        crate::tell::tell_as(notice, crate::tell::own(sioul_core::attention::Kind::Codes), Some(settled));
+        crate::tell::tell_as(hours, notice, crate::tell::own(hours, sioul_core::attention::Kind::Codes), Some(settled));
     });
 }
 
@@ -299,7 +299,7 @@ fn column_at(clock: &Clock, at_ms: i64, now: &Zoned) -> String {
 /// The Porch's "From your phone" (PhoneMessagesSection.qml): {lines, links:
 /// {tel, sms}}; nothing on a phone (its notifications are there), nothing
 /// while the part is off here.
-pub(crate) fn view() -> String {
+pub(crate) fn view(hours: &crate::hours::Hours) -> String {
     // The notices of texts not read yet, whether or not the phone's notifications come here.
     let empty = || json!({ "lines": [], "texts": crate::texts::readable(), "notices": crate::texts::notices() }).to_string();
     let root = rules::folder();
@@ -319,7 +319,7 @@ pub(crate) fn view() -> String {
         None => all,
     };
     let notice_of = notices_of(&all);
-    let lines: Vec<Value> = porch_lines(&config, &all, &now).iter().map(|line| row_of(line, &notice_of)).collect();
+    let lines: Vec<Value> = porch_lines(hours, &config, &all, &now).iter().map(|line| row_of(line, &notice_of)).collect();
     let (tel, sms) = crate::calls::link_apps();
     // texts: Text back opens the conversation in Sioul when texts are read on this computer.
     json!({ "lines": lines, "links": { "tel": tel, "sms": sms }, "texts": crate::texts::readable(), "notices": crate::texts::notices() }).to_string()
@@ -359,11 +359,11 @@ fn line_persons(senders: &Senders, line: &Line) -> Vec<String> {
     }
 }
 
-fn porch_lines(config: &Config, all: &[Line], now: &Zoned) -> Vec<rules::PorchLine> {
+fn porch_lines(hours: &crate::hours::Hours, config: &Config, all: &[Line], now: &Zoned) -> Vec<rules::PorchLine> {
     let here = here_id();
     let senders = Senders::load(config);
     let attention = sioul_core::attention::Attention::of(config);
-    let moment = crate::hours::attention_now();
+    let moment = crate::hours::attention_now(hours);
     let people = People::load(&People::default_path());
     let clock = Clock::load(config, now);
     let region = senders.region();
@@ -506,12 +506,12 @@ fn set_answers(package: &str, on: bool) -> Result<(), String> {
 /// "reply" {phone, verb ("reply", "read"), notice, app, line, words, again}
 /// (a reply from this computer, `replies::ask`: {key, said}), "take-back" {key}.
 /// Answers its JSON, and whether what travels changed (to share now).
-pub(crate) fn call(verb: &str, json: &str) -> (String, bool) {
+pub(crate) fn call(hours: &crate::hours::Hours, verb: &str, json: &str) -> (String, bool) {
     let asked: Value = serde_json::from_str(json).unwrap_or_default();
     let text = |key: &str| asked[key].as_str().unwrap_or_default().trim().to_string();
     let answer = |said: String, shared: bool, at: i64| (json!({ "said": said, "shared": shared, "at": at }).to_string(), shared);
     match verb {
-        "view" => (view(), false),
+        "view" => (view(hours), false),
         // On your blocked list, as a number: nothing of theirs leaves the phone again.
         "block" => {
             let number = text("number");
@@ -547,7 +547,7 @@ pub(crate) fn call(verb: &str, json: &str) -> (String, bool) {
         }
         "part" => {
             let on = asked["on"].as_bool().unwrap_or(false);
-            let problem = crate::share::set_part(rules::PART, on);
+            let problem = crate::share::set_part(hours, rules::PART, on);
             let mut tab = setup();
             tab["said"] = json!(problem);
             (tab.to_string(), problem.is_empty())
@@ -629,7 +629,7 @@ mod tests {
             return;
         }
         // No line; the texts' notices only where texts are read here (none in a test).
-        assert_eq!(view(), json!({ "lines": [], "texts": crate::texts::readable(), "notices": crate::texts::notices() }).to_string());
+        assert_eq!(view(&crate::hours::Hours::default()), json!({ "lines": [], "texts": crate::texts::readable(), "notices": crate::texts::notices() }).to_string());
         assert!(history(&["+33199001234".to_string()]).is_empty());
         let posted = Posted { package: "foundation.e.message".into(), sms_app: true, ..Posted::default() };
         assert!(!note("{}", &posted, &Kind::Untouched, None, false, false, &Decision::through(sioul_core::appnotes::Why::Allowed)));

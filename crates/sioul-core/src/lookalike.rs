@@ -86,11 +86,7 @@ pub fn impersonation(brands: &crate::words::BrandWords, name: Option<&str>, doma
     let raw = words(name);
     let words: Vec<String> = raw.iter().map(|w| skeleton(w)).collect();
     let service: Vec<String> = brands.service_words.iter().map(|w| skeleton(w)).collect();
-    let everyday: Vec<String> = brands.everyday.iter().map(|b| crate::words::folded(b)).collect();
-    let claims = |brand: &str, domains: &[String]| {
-        let fillers = fillers_for(brands, brand, domains, &service, &words);
-        if everyday.contains(&crate::words::folded(brand)) { borrows(&raw, &words, brand, domains, &service, &fillers) } else { names(&words, brand, &fillers) }
-    };
+    let claims = |brand: &str, domains: &[String]| claims_brand(brands, brand, domains, &raw, &words, &service);
     let brand = brands
         .brands
         .iter()
@@ -148,6 +144,47 @@ pub fn own_address_claimed(name: Option<&str>, from: Option<&str>, own_addresses
             lower.contains(mine.as_str()) || (one_word && local.chars().count() >= 6 && compact(name) == local)
         })
         .map(|mine| Impersonation { brand: mine, domain, claim: Claim::Name })
+}
+
+/// The known identity whose own domain `domain` is, by its name: a brand's
+/// or a public service's (`brands`), else the domain of one of your
+/// addresses (your provider's, your own: `own_addresses`). A check that
+/// fails on such a domain usurps that identity (the owner's decision of 16
+/// December 2026, question 28), while a failure on anyone else's domain is
+/// only "not confirmed": servers set up wrongly, forwards and lists cause it
+/// too. None for any other domain.
+pub fn identity_of(brands: &crate::words::BrandWords, domain: Option<&str>, own_addresses: &[String]) -> Option<String> {
+    let domain = domain?.trim().trim_end_matches('.').to_ascii_lowercase();
+    if domain.is_empty() {
+        return None;
+    }
+    if let Some((brand, _)) = brands.brands.iter().find(|(_, domains)| inside(&domain, domains)) {
+        return Some(brand.clone());
+    }
+    own_addresses.iter().filter_map(|a| a.trim().rsplit_once('@').map(|(_, d)| d.to_ascii_lowercase())).find(|d| inside(&domain, std::slice::from_ref(d)))
+}
+
+/// Whether a name (`raw`: its words as written; `words`: their skeletons)
+/// claims `brand`, whose domains are `domains`: a brand whose name is also an
+/// everyday word or a place (`BrandWords::everyday`) only alone or beside the
+/// words of a service (`borrows`); a brand whose name is also a first name
+/// people sign with (`BrandWords::first_names`: "Alan", "Lydia") only beside
+/// those words or a label of its domains, never alone, since a stranger who
+/// signs "Lydia" is a person (review 2, SF5); any other brand anywhere in the
+/// name (`names`).
+fn claims_brand(brands: &crate::words::BrandWords, brand: &str, domains: &[String], raw: &[String], words: &[String], service: &[String]) -> bool {
+    let fillers = fillers_for(brands, brand, domains, service, words);
+    let named = crate::words::folded(brand);
+    let is = |list: &[String]| list.iter().any(|b| crate::words::folded(b) == named);
+    if is(&brands.first_names) {
+        let wanted = words_of_brand(brand);
+        let alone = words == wanted.as_slice() || (words.len() == 1 && words[0] == wanted.concat());
+        !alone && borrows(raw, words, brand, domains, service, &fillers)
+    } else if is(&brands.everyday) {
+        borrows(raw, words, brand, domains, service, &fillers)
+    } else {
+        names(words, brand, &fillers)
+    }
 }
 
 /// Whether `domain` is one of `domains` or below one.
@@ -247,14 +284,10 @@ pub fn subject_claim(brands: &crate::words::BrandWords, subject: &str, domain: &
     let raw = words(&tag);
     let words: Vec<String> = raw.iter().map(|w| skeleton(w)).collect();
     let service: Vec<String> = brands.service_words.iter().map(|w| skeleton(w)).collect();
-    let everyday: Vec<String> = brands.everyday.iter().map(|b| crate::words::folded(b)).collect();
     brands
         .brands
         .iter()
-        .filter(|(brand, domains)| {
-            let fillers = fillers_for(brands, brand, domains, &service, &words);
-            if everyday.contains(&crate::words::folded(brand)) { borrows(&raw, &words, brand, domains, &service, &fillers) } else { names(&words, brand, &fillers) }
-        })
+        .filter(|(brand, domains)| claims_brand(brands, brand, domains, &raw, &words, &service))
         .find(|(_, domains)| !inside(domain, domains))
         .map(|(brand, _)| brand.clone())
 }
@@ -391,8 +424,9 @@ mod tests {
         assert!(impersonation(Some("Banque Exemple"), Some("phish.example"), &[]).is_none());
         assert!(super::impersonation(&yours.brands, Some("Banque Exemple Sécurité"), Some("phish.example"), &[]).is_some());
         assert!(super::impersonation(&yours.brands, Some("Banque Exemple"), Some("mail.banque-exemple.example"), &[]).is_none());
-        // Without France's names, its public bodies are no brands.
-        assert!(super::impersonation(&yours.brands, Some("Assurance Maladie"), Some("remboursement.example"), &[]).is_none());
+        // Without France among your countries, its public bodies are still read, to mark
+        // (the owner's word of 15 December 2026: "use all available data").
+        assert!(super::impersonation(&yours.brands, Some("Assurance Maladie"), Some("remboursement.example"), &[]).is_some());
     }
 
     #[test]
@@ -600,6 +634,115 @@ mod tests {
         let words = crate::words::Words::of(&mine);
         assert!(!words.brands.brands.iter().any(|(n, _)| crate::words::folded(n) == "janedoe"), "{:?}", words.brands.brands.iter().map(|(n, _)| n).collect::<Vec<_>>());
         assert_eq!(super::claimed(&words.brands, Some("GitHub"), "[janedoe/project] Run failed: build", Some("notifications.github.example"), &[], false), None);
+    }
+
+    /// The brand data's brands (docs/words.md, "Brands"; tools/brands/):
+    /// a fake from elsewhere claims them, their own domains are genuine.
+    #[test]
+    fn the_brand_data_s_brands_are_claimed() {
+        for (name, from) in [("Temu", "deals.example"), ("Doctolib", "rappel.example"), ("Mondial Relay", "colis.example"), ("Bank of America", "secure.example")] {
+            assert!(impersonation(Some(name), Some(from), &[]).is_some(), "{name}");
+        }
+        assert_eq!(impersonation(Some("Temu"), Some("mail.temu.com"), &[]), None);
+        assert_eq!(impersonation(Some("Doctolib"), Some("doctolib.fr"), &[]), None);
+    }
+
+    /// A brand's own top-level domain is the brand's: mail from a name under
+    /// ".leclerc" is Leclerc's own. The first list generated for the brand
+    /// data dropped such domains, and a retailer's genuine mail from its own
+    /// top-level domain was taken for a borrowed name (13 December 2026).
+    #[test]
+    fn a_brand_top_level_domain_is_the_brand_s() {
+        for from in ["serviceclients.leclerc", "news.e.leclerc", "leclerc.fr"] {
+            assert_eq!(impersonation(Some("E.Leclerc"), Some(from), &[]), None, "{from}");
+        }
+        for from in ["promo-leclerc.example", "leclerc.example", "e-leclerc.shop.example"] {
+            assert!(impersonation(Some("E.Leclerc"), Some(from), &[]).is_some(), "{from}");
+        }
+    }
+
+    /// A brand's own mail never claims another of its names: packs and brand
+    /// data merge brand by brand, each name holding all of its brand's
+    /// domains. "RED by SFR" from its own domain claimed SFR when they merged
+    /// name by name (review 2, SF4).
+    #[test]
+    fn every_brand_s_own_domains_are_genuine() {
+        let builtin = crate::words::Words::builtin();
+        for (name, domains) in &builtin.brands.brands {
+            for domain in domains {
+                assert_eq!(impersonation(Some(name), Some(domain), &[]), None, "{name} from {domain}");
+            }
+        }
+        for (name, from) in [("RED by SFR", "red-by-sfr.fr"), ("La Banque Postale", "laposte.fr"), ("Banque Postale", "colissimo.fr"), ("Microsoft 365", "live.com"), ("Sosh", "orange.fr")] {
+            assert_eq!(impersonation(Some(name), Some(from), &[]), None, "{name} from {from}");
+        }
+        assert!(impersonation(Some("RED by SFR"), Some("red-promo.example"), &[]).is_some());
+    }
+
+    /// A first name people sign with that is also a brand ("Lydia", "Alan")
+    /// claims nothing standing alone: a stranger who signs so is a person,
+    /// caught each time otherwise, and "It is genuine" never vouches for a
+    /// provider millions share. Beside the words of a service, or written
+    /// with the brand's domain, it still claims (review 2, SF5).
+    #[test]
+    fn a_first_name_alone_is_a_person() {
+        for (name, from) in [("Lydia", "gmail.example"), ("LYDIA", "mail.example"), ("Alan", "outlook.example"), ("Lydia Martin", "school.example")] {
+            assert_eq!(impersonation(Some(name), Some(from), &[]), None, "{name}");
+        }
+        for name in ["Lydia Support", "Service client Lydia", "LydiaSupport", "Alan.com", "Alan Support"] {
+            assert!(impersonation(Some(name), Some("phish.example"), &[]).is_some(), "{name}");
+        }
+        let builtin = crate::words::Words::builtin();
+        assert_eq!(super::subject_claim(&builtin.brands, "Lydia: on se voit demain ?", "gmail.example"), None);
+        // Yours to change: a first name of yours, and one taken back.
+        let config: crate::config::Config = toml::from_str("[words]\nlanguages = [\"fr\"]\ncountries = [\"FR\"]\n[words.brands.brands]\nadd = { Camille = [\"camille-banque.example\"] }\n[words.brands.first_names]\nadd = [\"Camille\"]\nremove = [\"Lydia\"]\n").unwrap();
+        let yours = crate::words::Words::of(&config);
+        assert_eq!(super::impersonation(&yours.brands, Some("Camille"), Some("gmail.example"), &[]), None);
+        assert!(super::impersonation(&yours.brands, Some("Camille Support"), Some("gmail.example"), &[]).is_some());
+        assert!(super::impersonation(&yours.brands, Some("Lydia"), Some("gmail.example"), &[]).is_some(), "an everyday name again: alone, it claims");
+    }
+
+    /// The common-word guard holds for the brand data's names: an everyday
+    /// word ("Free", "Visa", "Action", "Orange") claims alone or beside the
+    /// words of a service only; and a brand's other names (Wikidata's,
+    /// `brands::Brand::names`) are never matched, only its `claim_names`.
+    #[test]
+    fn the_common_word_guard_holds_for_the_brand_data() {
+        for name in ["Free", "Service client Free", "Visa Support", "Action Service client", "Orange", "Leclerc"] {
+            assert!(impersonation(Some(name), Some("phish.example"), &[]).is_some(), "{name}");
+        }
+        for name in ["Free Software Foundation", "Action contre la Faim", "Visa pour l'Image", "Orange County Library", "Leclerc Drive Bakery", "Jean Leclerc"] {
+            assert_eq!(impersonation(Some(name), Some("their-own.example"), &[]), None, "{name}");
+        }
+        let data = crate::brands::shipped();
+        let poste = data.claiming("La Poste").unwrap();
+        assert!(poste.names.values().flatten().any(|n| n == "Efiposte"), "a name of Wikidata's, kept");
+        assert!(data.claiming("Efiposte").is_none());
+        for name in ["Efiposte", "Caisse nationale d'épargne", "Quiestlemoinscher.com"] {
+            assert_eq!(impersonation(Some(name), Some("phish.example"), &[]), None, "{name}: never every alias");
+        }
+    }
+
+    /// The false positives the review found, with the brand data merged in
+    /// (review of dde0aba0, S3; brand data of 13 December 2026):
+    /// none comes back with the larger list. A brand's other domain written
+    /// as its name, a headline's "Brand : topic", a later mention, a name
+    /// that claims no one; and ZoomInfo's notice from its second domain,
+    /// read where its country is.
+    #[test]
+    fn the_review_s_false_positives_stay_away_with_the_brand_data() {
+        for (name, from) in [("Vente-privee.com", "veepee.fr"), ("impots.gouv.fr", "dgfip.finances.gouv.fr"), ("Amazon.fr", "marketplace.amazon.fr"), ("Ma Banque", "phish.example"), ("Doctolib", "doctolib.fr")] {
+            assert_eq!(impersonation(Some(name), Some(from), &[]), None, "{name} from {from}");
+        }
+        let builtin = crate::words::Words::builtin();
+        let brands = &builtin.brands;
+        for (subject, from) in [("Doctolib : rappel", "doctolib.fr"), ("Apple : ce qu'il faut retenir de la keynote", "newsletter.example"), ("EDF : votre facture", "edf-oa.fr"), ("Votre crédit chez AMAZON", "shop.example"), ("Temu : les soldes", "presse.example")] {
+            assert_eq!(super::subject_claim(brands, subject, from), None, "{subject}");
+        }
+        let us: crate::config::Config = toml::from_str("[words]\nlanguages = [\"en\"]\ncountries = [\"US\"]\n").unwrap();
+        let us = crate::words::Words::of(&us);
+        assert_eq!(super::impersonation(&us.brands, Some("ZoomInfo Notification"), Some("zoominfo-notifications.com"), &[]), None);
+        assert!(super::impersonation(&us.brands, Some("ZoomInfo Notification"), Some("phish.example"), &[]).is_some());
     }
 
     #[test]

@@ -19,16 +19,17 @@ const EVERY: std::time::Duration = std::time::Duration::from_secs(12 * 3600);
 
 /// Started once, at the window's start; a phone does not offer (its
 /// configuration's languages come from your computers).
-pub(crate) fn start(qt: &QtThread) {
+pub(crate) fn start(hours: &crate::hours::Hours, qt: &QtThread) {
     if cfg!(target_os = "android") || crate::backend::offline() {
         return;
     }
     let qt = qt.clone();
+    let hours_kept = hours.clone();
     crate::spawn_named("languages", move || {
         // After the first fetches of the window's start.
         std::thread::sleep(std::time::Duration::from_secs(120));
         loop {
-            look(&qt);
+            look(&hours_kept, &qt);
             std::thread::sleep(EVERY);
         }
     });
@@ -39,7 +40,7 @@ fn names(code: &str) -> (String, String) {
     (tr().text(&format!("words-language-{code}"), None), tr().text(&format!("words-language-{code}-in"), None))
 }
 
-fn look(qt: &QtThread) {
+fn look(hours: &crate::hours::Hours, qt: &QtThread) {
     let config = load_config();
     let lists = languages::lists();
     let found = languages::found_in(languages::mail_texts(&config, languages::LAST), &lists);
@@ -59,7 +60,7 @@ fn look(qt: &QtThread) {
         Err(e) => eprintln!("Sioul: the languages of your mail: {e}"),
     }
     // Offered during work or admin hours alone, as Sioul's other notices of admin.
-    let mode = crate::hours::mode_now();
+    let mode = crate::hours::mode_now(hours);
     if !matches!(mode.time, sioul_core::areas::Time::Work | sioul_core::areas::Time::Admin | sioul_core::areas::Time::Any | sioul_core::areas::Time::Several(_)) || mode.paused() {
         return;
     }
@@ -78,7 +79,7 @@ fn look(qt: &QtThread) {
         }
         true
     });
-    crate::tell::tell_with(notice, sioul_core::notice::told(None), None, Some(claim), true);
+    crate::tell::tell_with(hours, notice, sioul_core::notice::told(None), None, Some(claim), true);
 }
 
 /// "Read German too", pressed on the offer's notice (`tell`): that

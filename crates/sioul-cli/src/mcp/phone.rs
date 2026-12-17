@@ -25,11 +25,13 @@ use super::mask;
 use super::tools::{Answer, Args};
 use crate::{Session, one_line};
 use jiff::{Timestamp, Zoned};
-use serde_json::json;
+use serde_json::{Map, Value, json};
+use sioul_core::agentwrites::FileChange;
 use sioul_core::consent::Consent;
 use sioul_core::links::{self, Loaded};
+use sioul_core::notices::{self, Mark};
 use sioul_core::{calls, phonemsgs, phones};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// A moment in milliseconds, as the logs keep them, in the person's time zone.
 fn instant_ms(ms: i64) -> String {
@@ -74,29 +76,56 @@ fn folded(text: &str) -> String {
     sioul_core::text::fold(text).into_iter().collect()
 }
 
+/// The phone's messages an agent may read: those since `from_ms` the phone
+/// let through already (one it held until later is not given before the
+/// person may see it, and counted), less those kept from agents (all of them
+/// while things outside projects are closed; a kept contact's), counted.
+struct MessageShelf {
+    open: Vec<phonemsgs::Line>,
+    waiting: usize,
+    closed: usize,
+    any: bool,
+    loaded: Loaded,
+}
+
+impl MessageShelf {
+    fn read(s: &Session, from_ms: i64) -> MessageShelf {
+        let now_ms = now_ms();
+        let loaded = Loaded::read(&s.config);
+        let consent = access::of(s, &loaded);
+        let kept = Kept::of(s, &loaded, &consent);
+        let all = phonemsgs::read_logs(&phonemsgs::folder(), now_ms);
+        let any = !all.is_empty();
+        let in_scope: Vec<phonemsgs::Line> = all.into_iter().filter(|l| l.at >= from_ms).collect();
+        // Held by the phone until later: not given before the person may see it.
+        let waiting = in_scope.iter().filter(|l| l.shows > now_ms).count();
+        let ready: Vec<phonemsgs::Line> = in_scope.into_iter().filter(|l| l.shows <= now_ms).collect();
+        // Kept from agents: everything while things outside projects are closed; a kept contact's.
+        let (open, closed): (Vec<phonemsgs::Line>, Vec<phonemsgs::Line>) = ready.into_iter().partition(|l| consent.outside && !kept.holds(&l.name, &l.key));
+        MessageShelf { open, waiting, closed: closed.len(), any, loaded }
+    }
+}
+
+/// A message's words as the agent is shown them, masked: a code is not
+/// found by its digits; none when a code came or its app sends who and when only.
+fn message_words(looked: &sioul_core::words::Words, l: &phonemsgs::Line, masked: mask::Mask) -> String {
+    if l.code || l.withheld { String::new() } else { mask::message_as(looked, "", &l.text, masked).1 }
+}
+
 pub fn phone_messages(s: &Session, args: &Args) -> Result<Answer, String> {
     let query = args.text("query")?.unwrap_or_default();
     let since = args.date("since")?;
     let limit = args.number("limit", 50, 1, 500)? as usize;
-    let now_ms = sioul_core::zone::now().timestamp().as_millisecond();
     let from_ms = since.and_then(|d| d.to_zoned(sioul_core::zone::current()).ok()).map_or(i64::MIN, |z| z.timestamp().as_millisecond());
-    let loaded = Loaded::read(&s.config);
-    let consent = access::of(s, &loaded);
-    let kept = Kept::of(s, &loaded, &consent);
-    let all = phonemsgs::read_logs(&phonemsgs::folder(), now_ms);
-    let in_scope: Vec<&phonemsgs::Line> = all.iter().filter(|l| l.at >= from_ms).collect();
-    // Held by the phone until later: not given before the person may see it.
-    let waiting = in_scope.iter().filter(|l| l.shows > now_ms).count();
-    let ready: Vec<&phonemsgs::Line> = in_scope.into_iter().filter(|l| l.shows <= now_ms).collect();
-    // Kept from agents: everything while things outside projects are closed; a kept contact's.
-    let (open, closed): (Vec<&phonemsgs::Line>, Vec<&phonemsgs::Line>) = ready.into_iter().partition(|l| consent.outside && !kept.holds(&l.name, &l.key));
-    let closed = closed.len();
+    let shelf = MessageShelf::read(s, from_ms);
+    let (loaded, waiting, closed) = (&shelf.loaded, shelf.waiting, shelf.closed);
     let looked = sioul_core::words::Words::of(&s.config);
     let words: Vec<String> = query.split_whitespace().map(folded).collect();
-    // The words as the agent is shown them, masked: a code is not found by its digits.
-    let shown_text = |l: &phonemsgs::Line| if l.code || l.withheld { String::new() } else { mask::message(&looked, "", &l.text).1 };
-    let mut found: Vec<&phonemsgs::Line> = open
-        .into_iter()
+    let shown_text = |l: &phonemsgs::Line| message_words(&looked, l, mask::of(s));
+    let states = words_said(&BTreeMap::new(), &shelf.open.iter().map(|l| (l.id.clone(), notices::phone_id(&l.device, &l.id))).collect::<BTreeMap<String, String>>());
+    let mut found: Vec<&phonemsgs::Line> = shelf
+        .open
+        .iter()
         .filter(|l| {
             let haystack = folded(&format!("{} {} {} {}", l.name, l.title, if l.label.is_empty() { &l.app } else { &l.label }, shown_text(l)));
             words.iter().all(|w| haystack.contains(w.as_str()))
@@ -111,7 +140,7 @@ pub fn phone_messages(s: &Session, args: &Args) -> Result<Answer, String> {
         let who = if !l.name.is_empty() {
             l.name.clone()
         } else {
-            known_name(s, &loaded, &l.key).unwrap_or_else(|| calls::shown_number(&l.key, sioul_core::reach::region(&s.config)))
+            known_name(s, loaded, &l.key).unwrap_or_else(|| calls::shown_number(&l.key, sioul_core::reach::region(&s.config)))
         };
         let place = if l.group && !l.title.is_empty() { format!(" in “{}”", l.title) } else { String::new() };
         let words = if l.code {
@@ -128,13 +157,14 @@ pub fn phone_messages(s: &Session, args: &Args) -> Result<Answer, String> {
         out.push(json!({
             "at": instant_ms(l.at), "app": app, "kind": l.kind, "from": who, "conversation": l.title, "group": l.group, "text": if l.code || l.withheld { None } else { Some(shown_text(l)) },
             "picture": l.picture, "code_came": l.code, "withheld": l.withheld, "phone": l.device,
+            "fields": phone_record(l, shown_text(l), &states, mask::of(s)),
         }));
     }
     // Their words, each on one line, inside a frame made for this answer: whatever they say, they cannot end it.
     let lines: Vec<String> = lines.iter().map(|l| if l.starts_with("    ") { format!("    {}", one_line(l.trim_start())) } else { one_line(l) }).collect();
     let mut text = if lines.is_empty() { Vec::new() } else { super::read::framed("The phone's messages, as their senders wrote them,", &lines.join("\n")) };
     if out.is_empty() {
-        text.push(if all.is_empty() { "No message from a phone here: the phone shares them once its part “Messages from your phone” is on.".into() } else { "No message from a phone matches.".into() });
+        text.push(if !shelf.any { "No message from a phone here: the phone shares them once its part “Messages from your phone” is on.".into() } else { "No message from a phone matches.".into() });
     } else if total > limit {
         text.push(format!("… {} more", total - limit));
     }
@@ -167,33 +197,60 @@ fn call_what(o: &calls::Object, threshold: u32) -> String {
     }
 }
 
+/// The phones' calls an agent may read, as objects (`calls::objects`): its
+/// history's lines, and what its screening declined or let ring, never a
+/// blocked caller's, as the person's lists say now; since `from_ms`; those
+/// kept from agents (the calls' gate closed, things outside projects closed,
+/// a kept contact's) left out and counted.
+struct CallShelf {
+    open: Vec<calls::Object>,
+    closed: usize,
+    any: bool,
+    loaded: Loaded,
+}
+
+impl CallShelf {
+    fn read(s: &Session, from_ms: i64) -> CallShelf {
+        let loaded = Loaded::read(&s.config);
+        let consent = access::of(s, &loaded);
+        let kept = Kept::of(s, &loaded, &consent);
+        let senders = sioul_core::porch::Senders::load(&s.config);
+        let blocked = |key: &str| senders.judge_number(key).who == sioul_core::reach::Who::Blocked;
+        let all = calls::objects(&calls::folder(), &blocked, now_ms());
+        let any = !all.is_empty();
+        let (open, closed): (Vec<calls::Object>, Vec<calls::Object>) = all.into_iter().filter(|o| o.at >= from_ms).partition(|o| consent.outside && consent.calls && !kept.holds(&screened_name(o), &o.key));
+        CallShelf { open, closed: closed.len(), any, loaded }
+    }
+}
+
+/// The phone's contacts' name for a call's number, as its screening noted it.
+fn screened_name(o: &calls::Object) -> String {
+    o.screened.as_ref().map(|h| h.name.clone()).unwrap_or_default()
+}
+
+/// Whom a call was with: the address books' name, the phone's contacts', its number, or "a hidden number".
+fn call_with(s: &Session, loaded: &Loaded, o: &calls::Object) -> String {
+    let region = sioul_core::reach::region(&s.config);
+    if o.hidden {
+        "a hidden number".to_string()
+    } else {
+        known_name(s, loaded, &o.key).or_else(|| Some(screened_name(o)).filter(|n| !n.is_empty())).unwrap_or_else(|| calls::shown_number(&o.key, region))
+    }
+}
+
 pub fn calls(s: &Session, args: &Args) -> Result<Answer, String> {
     let since = args.date("since")?;
     let limit = args.number("limit", 50, 1, 500)? as usize;
-    let now_ms = sioul_core::zone::now().timestamp().as_millisecond();
     let from_ms = since.and_then(|d| d.to_zoned(sioul_core::zone::current()).ok()).map_or(i64::MIN, |z| z.timestamp().as_millisecond());
-    let loaded = Loaded::read(&s.config);
-    let consent = access::of(s, &loaded);
-    let kept = Kept::of(s, &loaded, &consent);
+    let shelf = CallShelf::read(s, from_ms);
+    let (open, closed, loaded) = (&shelf.open, shelf.closed, &shelf.loaded);
     let region = sioul_core::reach::region(&s.config);
     let threshold = calls::threshold(&s.config);
-    // Every phone's calls as objects: its history's lines, and what its screening declined or let
-    // ring; never a blocked caller's, as the person's lists say now.
-    let senders = sioul_core::porch::Senders::load(&s.config);
-    let blocked = |key: &str| senders.judge_number(key).who == sioul_core::reach::Who::Blocked;
-    let all = calls::objects(&calls::folder(), &blocked, now_ms);
-    let in_scope: Vec<&calls::Object> = all.iter().filter(|o| o.at >= from_ms).collect();
-    let name_of = |o: &calls::Object| o.screened.as_ref().map(|h| h.name.clone()).unwrap_or_default();
-    let (open, closed): (Vec<&calls::Object>, Vec<&calls::Object>) = in_scope.into_iter().partition(|o| consent.outside && consent.calls && !kept.holds(&name_of(o), &o.key));
-    let closed = closed.len();
+    let states = words_said(&call_pairs(open), &BTreeMap::new());
     let mut lines = Vec::new();
     let mut out = Vec::new();
     for o in open.iter().rev().take(limit) {
-        let who = if o.hidden {
-            "a hidden number".to_string()
-        } else {
-            known_name(s, &loaded, &o.key).or_else(|| Some(name_of(o)).filter(|n| !n.is_empty())).unwrap_or_else(|| calls::shown_number(&o.key, region))
-        };
+        let who = call_with(s, loaded, o);
         let number = if o.hidden { String::new() } else { calls::shown_number(&o.key, region) };
         let what = call_what(o, threshold);
         let shown = if number.is_empty() || number == who { who.clone() } else { format!("{who} ({number})") };
@@ -205,10 +262,11 @@ pub fn calls(s: &Session, args: &Args) -> Result<Answer, String> {
             "answered": o.answered, "seconds": o.seconds, "what": what, "kind": o.kind,
             "screened": screened.is_some(), "rang": screened.map(|h| h.rang), "row": screened.map(|h| h.who.clone()), "time": screened.map(|h| h.column.clone()), "verified": screened.map(|h| h.verified.clone()),
             "phone": o.phone,
+            "fields": call_record(o, &who, &states, mask::of(s)),
         }));
     }
     if out.is_empty() {
-        lines.push(if all.is_empty() { "No call here: a phone of the person's shares its calls once its part “Calls” is on.".into() } else { "No call then.".into() });
+        lines.push(if !shelf.any { "No call here: a phone of the person's shares its calls once its part “Calls” is on.".into() } else { "No call then.".into() });
     } else if open.len() > limit {
         lines.push(format!("… {} more", open.len() - limit));
     }
@@ -217,18 +275,13 @@ pub fn calls(s: &Session, args: &Args) -> Result<Answer, String> {
     Ok(Answer { text, data: json!({ "calls": out, "total": open.len(), "kept_from_agents": closed }) })
 }
 
-// Texts (docs/texts.md): read, searched, and drafted, behind `[mcp] texts`.
-
-/// The tools that read or draft texts, which `[mcp] texts` keeps from agents unless it is true.
-pub const TEXTS: [&str; 3] = ["texts", "search_texts", "draft_text"];
-
-/// The tools behind the texts' switch: the texts' and the calls' (decided 27
-/// November 2026; `Consent::calls` keeps the calls' addresses from `links`,
-/// `link` and `find` the same way).
-pub const BEHIND_TEXTS: [&str; 4] = ["texts", "search_texts", "draft_text", "calls"];
+// Texts (docs/texts.md): read, searched, and drafted, behind their row of
+// Settings ▸ AI agents (`reach`); the calls behind their own switch
+// (`Consent::calls` keeps the calls' addresses from `links`, `link` and `find`
+// the same way).
 
 /// What opens the texts sealed at rest on this computer: the sharing key,
-/// read from the keyring now, while `[mcp] texts` is true, and only for this.
+/// read from the keyring now, while the texts' row is read, and only for this.
 /// It never reaches the agent. Tests use a key of their own, never a keyring.
 fn sealer() -> Result<sioul_sync::textseal::TextSeal, String> {
     #[cfg(test)]
@@ -274,6 +327,16 @@ struct Shelf {
     kept: usize,
     any: bool,
     loaded: Loaded,
+    /// Every device's marks on conversations: read up to, archived, hidden.
+    marks: sioul_core::texts::Marks,
+    /// Each text's address (`sioul:text/<fingerprint>`), by `<phone>/<row>`:
+    /// made from the text as its phone wrote it, before its words are masked.
+    addresses: BTreeMap<String, String>,
+}
+
+/// A text's key among the shelf's: its phone and its row, as `texts::Message::id` names it.
+fn text_key(t: &sioul_core::texts::Text) -> String {
+    format!("{}/{}", t.device, t.id)
 }
 
 impl Shelf {
@@ -284,21 +347,48 @@ impl Shelf {
         let consent = access::of(s, &loaded);
         let kept_people = Kept::of(s, &loaded, &consent);
         let looked = sioul_core::words::Words::of(&s.config);
-        let masked = |body: &str| if body.is_empty() { String::new() } else { mask::message(&looked, "", body).1 };
+        let masked = |body: &str| if body.is_empty() { String::new() } else { mask::message_as(&looked, "", body, mask::of(s)).1 };
+        // The provider's columns, each text in them masked as the words are (its `body` column among them).
+        let masked_columns = |columns: &BTreeMap<String, Value>| -> BTreeMap<String, Value> {
+            columns
+                .iter()
+                .map(|(name, value)| {
+                    let shown = match value {
+                        Value::String(text) => Value::String(masked(text)),
+                        other => other.clone(),
+                    };
+                    (name.clone(), shown)
+                })
+                .collect()
+        };
         let region = sioul_core::reach::region(&s.config);
-        let all = texts::one_each(texts::read_logs(&root, seal), region);
+        let marks = texts::Marks::read_all(&root, seal);
+        // A conversation deleted in Sioul: its texts until then are gone from Sioul, for agents too, as in the window.
+        let all: Vec<texts::Text> = texts::one_each(texts::read_logs(&root, seal), region).into_iter().filter(|t| !marks.hides(t)).collect();
         let any = !all.is_empty();
         let open = |with: &[String]| consent.outside && !with.iter().any(|k| kept_people.holds("", k));
         let (open_texts, closed): (Vec<texts::Text>, Vec<texts::Text>) = all.into_iter().partition(|t| open(&t.with));
+        let addresses: BTreeMap<String, String> = open_texts.iter().map(|t| (text_key(t), text_address(t, region))).collect();
         let texts: Vec<texts::Text> = open_texts
             .into_iter()
             .map(|t| {
-                let parts = t.parts.iter().map(|p| texts::Part { text: masked(&p.text), ..p.clone() }).collect();
-                texts::Text { body: masked(&t.body), parts, fields: Default::default(), addrs: Vec::new(), ..t }
+                let parts = t.parts.iter().map(|p| texts::Part { text: masked(&p.text), fields: masked_columns(&p.fields), ..p.clone() }).collect();
+                let addrs = t.addrs.iter().map(&masked_columns).collect();
+                texts::Text { body: masked(&t.body), parts, fields: masked_columns(&t.fields), addrs, ..t }
             })
             .collect();
         let requests = texts::read_requests(&root, seal).into_iter().filter(|r| open(&[phones::key(&r.to, region)])).map(|r| texts::Request { body: masked(&r.body), ..r }).collect();
-        Shelf { texts, requests, outcomes: texts::read_outcomes(&root, seal), kept: closed.len(), any, loaded }
+        Shelf { texts, requests, outcomes: texts::read_outcomes(&root, seal), kept: closed.len(), any, loaded, marks, addresses }
+    }
+
+    /// A text's address, as made before its words were masked.
+    fn address(&self, t: &sioul_core::texts::Text) -> String {
+        self.addresses.get(&text_key(t)).cloned().unwrap_or_default()
+    }
+
+    /// The moment of a conversation's newest text: what its archive covers.
+    fn newest(&self, conversation: &str) -> i64 {
+        self.texts.iter().filter(|t| sioul_core::texts::conversation_id(&t.with) == conversation).map(|t| t.at).max().unwrap_or(0)
     }
 }
 
@@ -383,6 +473,18 @@ pub fn texts(s: &Session, args: &Args) -> Result<Answer, String> {
                 lines.insert(0, format!("(the {limit} newest of {})", all.len()));
             }
             let drafts: Vec<sioul_core::textdraft::TextDraft> = sioul_core::textdraft::all(&seal).into_iter().filter(|d| d.conversation == id).collect();
+            // Each text's whole record beside its message (step 8 of the plan of 12 December 2026); a text written here has none yet.
+            let states = words_said(&BTreeMap::new(), &BTreeMap::new());
+            let shown: Vec<Value> = shown
+                .iter()
+                .map(|m| {
+                    let mut message = serde_json::to_value(m).unwrap_or(Value::Null);
+                    let record = shelf.texts.iter().find(|t| text_key(t) == m.id).map(|t| Value::Object(text_record(t, &shelf, &states, mask::of(s))));
+                    message["fields"] = record.unwrap_or(Value::Null);
+                    message
+                })
+                .collect();
+            let draft_records: Vec<Value> = drafts.iter().map(|d| Value::Object(draft_record(s, d))).collect();
             // A long text whose last parts have not reached the phone (docs/texts.md, "Parts still on their way"): not readable yet.
             let waiting: Vec<(i64, &texts::Arriving)> = texts::arriving_now(&shelf.outcomes, now.timestamp().as_millisecond()).into_iter().filter(|(_, a)| a.from == id).collect();
             for (said, a) in &waiting {
@@ -390,7 +492,7 @@ pub fn texts(s: &Session, args: &Args) -> Result<Answer, String> {
                 after.push(format!("(A long text from this conversation is on its way to the phone: {} of its {} parts had come {}{sent}. Nobody can read it, on the phone or here, before its last part comes.)", a.parts, a.count, texts::at_words(*said, &now, &s.tr)));
             }
             let on_the_way: Vec<serde_json::Value> = waiting.iter().map(|(said, a)| json!({ "parts": a.parts, "count": a.count, "sent": a.sent, "said_at": said })).collect();
-            data = json!({ "conversation": talk, "messages": shown, "on_the_way": on_the_way, "drafts_waiting": drafts.len(), "kept_from_agents": shelf.kept });
+            data = json!({ "conversation": talk, "messages": shown, "on_the_way": on_the_way, "drafts_waiting": drafts.len(), "drafts": draft_records, "kept_from_agents": shelf.kept });
             if !drafts.is_empty() {
                 lines.push(format!("({} draft{} written by an agent wait{} in the Texts page for the person.)", drafts.len(), if drafts.len() == 1 { "" } else { "s" }, if drafts.len() == 1 { "s" } else { "" }));
             }
@@ -522,4 +624,328 @@ pub fn draft_text(s: &Session, args: &Args) -> Result<Answer, String> {
         draft.conversation
     );
     Ok(Answer { text, data: json!({ "id": draft.id, "conversation": draft.conversation, "to": who, "sent": false }) })
+}
+
+// ---------------------------------------------------------------- every field (step 8 of the plan of 12 December 2026)
+//
+// Each text, draft, call and phone's message read whole (`fields`), and
+// written where Sioul keeps something of it: a text's conversation read or
+// archived, a draft's number and words, the Porch's word on a text, a call
+// or a phone's message. Never the phone's own records, and nothing sent.
+
+/// Now, in milliseconds.
+fn now_ms() -> i64 {
+    sioul_core::zone::now().timestamp().as_millisecond()
+}
+
+/// This computer's name in the sharing: its own logs of words and marks are written under it.
+fn here() -> String {
+    sioul_sync::share::Here::load(&sioul_core::config::state_dir()).id
+}
+
+/// A text's address: its fingerprint's (`texts::Print`), the same on every
+/// phone; made from the text as its phone wrote it, never its masked words.
+fn text_address(t: &sioul_core::texts::Text, region: Option<&phones::Region>) -> String {
+    links::text_uri(&sioul_core::texts::Print::of(t).key(region))
+}
+
+/// The Porch's words said on every device, the older Seen logs' read as
+/// their notices (`calls`, `messages`: a call's or a phone message's own id
+/// → its notice).
+fn words_said(calls: &BTreeMap<String, String>, messages: &BTreeMap<String, String>) -> notices::States {
+    notices::Logs::here(&here()).states(&|kind, raw| match kind {
+        notices::Kind::Call => calls.get(raw).cloned(),
+        notices::Kind::Phone => messages.get(raw).cloned(),
+        _ => None,
+    })
+}
+
+/// A word of the Porch's an agent writes (`mark`): dismissed, read or done.
+/// New is no word (the Porch shows what nobody said a word of); a call has no read state.
+fn mark_asked(value: &Value, readable: bool) -> Result<Mark, String> {
+    let word = value.as_str().unwrap_or_default();
+    match Mark::parse(word) {
+        Some(Mark::New) => Err("“mark” new is no word to write: the Porch shows what nobody said a word of, and Undo in Sioul's window takes a word back.".into()),
+        Some(Mark::Read) if !readable => Err("“mark”: a call has no read state; dismissed or done.".into()),
+        Some(mark) => Ok(mark),
+        None => Err(format!("“mark” is dismissed, read or done; not “{}”.", one_line(word))),
+    }
+}
+
+/// A word of the Porch's said of notices (`ids`), as its buttons say it:
+/// one line in this computer's log of words and, for a call or a phone's
+/// message, the same in the older Seen log beside (`seen`: its folder and
+/// their own ids), for a Sioul that knows only Seen. Each file as it was
+/// before and after, for Undo.
+fn say_word(ids: &[String], mark: Mark, seen: Option<(&std::path::Path, &[String])>) -> Result<Vec<FileChange>, String> {
+    let here = here();
+    let folder = notices::folder();
+    let log = notices::own_file(&folder, &here);
+    let before = crate::files::read_to_string(&log).ok();
+    let at = notices::say(&folder, &here, ids, mark, now_ms())?;
+    let mut files = vec![FileChange::of(&log, before)];
+    if let Some((root, sources)) = seen {
+        let older = calls::own_file(root, calls::SEEN_LOG, &here);
+        let before = crate::files::read_to_string(&older).ok();
+        notices::say_seen(root, &here, sources, mark, at)?;
+        files.push(FileChange::of(&older, before));
+    }
+    files.retain(|f| f.before != f.after);
+    Ok(files)
+}
+
+/// A call's notices, as the Calls list names them (`notices::call_id`): its
+/// history's line's, and its screening's; each with the call's own id there.
+fn call_notices(o: &calls::Object) -> Vec<(String, String)> {
+    let who = if o.hidden { "hidden".to_string() } else { o.key.clone() };
+    let mut out = Vec::new();
+    if o.kind != "declined" && o.kind != "rang" {
+        let source = format!("{}-{who}-{}", o.at, if o.out { "out" } else { "in" });
+        out.push((notices::call_id(&o.phone, &source), source));
+    }
+    if let Some(held) = &o.screened {
+        let source = held.id();
+        out.push((notices::call_id(&o.phone, &source), source));
+    }
+    out
+}
+
+/// The calls' own ids → their notices, for the older Seen logs (`words_said`).
+fn call_pairs(open: &[calls::Object]) -> BTreeMap<String, String> {
+    open.iter().flat_map(call_notices).map(|(notice, source)| (source, notice)).collect()
+}
+
+/// A call's whole record, as agents read it (`calls`' `fields`, update_call):
+/// what its screening noted, its history's line over it, whom it was with,
+/// and the Porch's word on it.
+fn call_record(o: &calls::Object, with: &str, states: &notices::States, masked: mask::Mask) -> Map<String, Value> {
+    let mut value = serde_json::to_value(o.screened.clone().unwrap_or_default()).unwrap_or(Value::Null);
+    if let (Value::Object(record), Ok(Value::Object(object))) = (&mut value, serde_json::to_value(o)) {
+        record.extend(object);
+    }
+    let said = call_notices(o).iter().map(|(notice, _)| states.of(notice, notices::State::default())).filter(|state| state.mark.settled()).max_by_key(|state| state.at);
+    let mark = said.map_or(Mark::New, |state| state.mark);
+    super::shared::record("call", value, vec![("screened", json!(o.screened.is_some())), ("with", json!(with)), ("mark", json!(mark.as_str()))], masked)
+}
+
+/// A phone's message's whole record (`phone_messages`' `fields`,
+/// update_phone_message): what the phone heard, its words as `text`
+/// gives them (masked; none for a code or an app that sends who and when
+/// only), and the Porch's word on it.
+fn phone_record(l: &phonemsgs::Line, text: String, states: &notices::States, masked: mask::Mask) -> Map<String, Value> {
+    let shown = phonemsgs::Line { text, ..l.clone() };
+    let mark = states.of(&notices::phone_id(&l.device, &l.id), notices::State::default()).mark;
+    super::shared::record("phone-message", serde_json::to_value(&shown).unwrap_or(Value::Null), vec![("phone", json!(l.device)), ("mark", json!(mark.as_str()))], masked)
+}
+
+/// A text's whole record (`texts`' `fields` of each message, update_text):
+/// the phone's row, its words masked, and what Sioul keeps of it: its
+/// conversation read up to it or archived, the Porch's word on it.
+fn text_record(t: &sioul_core::texts::Text, shelf: &Shelf, states: &notices::States, masked: mask::Mask) -> Map<String, Value> {
+    use sioul_core::texts;
+    let conversation = texts::conversation_id(&t.with);
+    let read = t.direction != "in" || shelf.marks.read.get(&conversation).is_some_and(|upto| t.at <= *upto);
+    let archived = shelf.marks.archived(&conversation, shelf.newest(&conversation).max(t.at));
+    let derived = if read { notices::State::derived(Mark::Read) } else { notices::State::default() };
+    let mark = states.of(&notices::text_id(&t.device, &t.thread, &t.id), derived).mark;
+    let facts = vec![
+        ("address", json!(shelf.address(t))),
+        ("conversation", json!(conversation)),
+        ("sent", json!(t.sent)),
+        ("phone", json!(t.device)),
+        ("read", json!(read)),
+        ("archived", json!(archived)),
+        ("mark", json!(mark.as_str())),
+    ];
+    super::shared::record("text", serde_json::to_value(t).unwrap_or(Value::Null), facts, masked)
+}
+
+/// A draft's whole record (`texts`' `drafts`, update_text_draft), its words masked as any text.
+fn draft_record(s: &Session, d: &sioul_core::textdraft::TextDraft) -> Map<String, Value> {
+    let shown = sioul_core::textdraft::TextDraft { body: super::items::masked_notes(s, &d.body), ..d.clone() };
+    super::shared::record("text-draft", serde_json::to_value(&shown).unwrap_or(Value::Null), Vec::new(), mask::of(s))
+}
+
+/// Why a draft cannot be written, as `texts::refusal` says it, in a sentence.
+fn draft_refused(why: &str, to: &str) -> String {
+    match why {
+        "empty" => "“body” is needed: the words of the text.".to_string(),
+        "too-long" => format!("A text drafted here holds at most {} characters.", sioul_core::texts::WRITE_MAX),
+        "short-number" => format!("“{}” is no number a text can go to from a computer (a short number is refused).", one_line(to)),
+        other => format!("This text cannot be drafted: {other}."),
+    }
+}
+
+/// The `fields` given, required: what a tool of these changes.
+fn fields_needed(args: &Args, what: &str) -> Result<Map<String, Value>, String> {
+    super::fields::given(args)?.ok_or_else(|| format!("“fields” is needed: what changes of the {what}, as its record's `fields` give them."))
+}
+
+/// What the agent is told once a change is said in the window, or that nothing changed.
+fn said(line: Option<String>) -> String {
+    super::settings::told(line)
+}
+
+pub fn update_text(s: &Session, args: &Args) -> Result<Answer, String> {
+    use sioul_core::texts;
+    let wanted = args.needed_line("text")?;
+    let given = fields_needed(args, "text")?;
+    let seal = sealer()?;
+    let shelf = Shelf::read(s, &seal);
+    let region = sioul_core::reach::region(&s.config);
+    let Some(text) = shelf.texts.iter().find(|t| shelf.address(t) == wanted) else {
+        return Err(if shelf.kept > 0 { access::kept("This text, if it is one,") } else { format!("No text at “{}”: `texts` gives each text's address, in the `fields` of each message of a conversation.", one_line(&wanted)) });
+    };
+    let states = words_said(&BTreeMap::new(), &BTreeMap::new());
+    let record = text_record(text, &shelf, &states, mask::of(s));
+    let changes = super::fields::changed("text", &record, &given)?;
+    // Each value read before anything is written.
+    let read = match changes.get("read") {
+        None => false,
+        Some(Value::Bool(true)) => true,
+        Some(Value::Bool(false)) => return Err("“read” is written true only: a read mark covers every text before it on every device, and Undo in Sioul's window alone takes one back.".into()),
+        Some(_) => return Err("“read” is true or false.".into()),
+    };
+    let archived = match changes.get("archived") {
+        None => None,
+        Some(Value::Bool(archive)) => Some(*archive),
+        Some(_) => return Err("“archived” is true or false.".into()),
+    };
+    let mark = changes.get("mark").map(|value| mark_asked(value, true)).transpose()?;
+    if changes.is_empty() {
+        return Ok(Answer { text: said(None), data: json!({ "text": wanted, "changed": false, "fields": record }) });
+    }
+    let here = here();
+    let root = texts::folder();
+    let conversation = texts::conversation_id(&text.with);
+    let marks_file = texts::own_file(&root, texts::MARKS, &here);
+    let before = crate::files::read_to_string(&marks_file).ok();
+    let now = now_ms();
+    // Read up to it, as opening its conversation in the Texts page marks it: a word Read says it too.
+    if read || mark == Some(Mark::Read) {
+        texts::write_mark(&root, &here, &texts::TextMark { at: now, conversation: conversation.clone(), read: text.at, ..texts::TextMark::default() }, &seal)?;
+    }
+    if let Some(archive) = archived {
+        let newest = shelf.newest(&conversation).max(text.at);
+        texts::write_mark(&root, &here, &texts::TextMark { at: now, conversation: conversation.clone(), archived: if archive { newest.max(1) } else { 0 }, restored: !archive, ..texts::TextMark::default() }, &seal)?;
+    }
+    let mut files = vec![FileChange::of(&marks_file, before)];
+    if let Some(mark) = mark {
+        files.extend(say_word(&[notices::text_id(&text.device, &text.thread, &text.id)], mark, None)?);
+    }
+    files.retain(|f| f.before != f.after);
+    let who = text.with.iter().map(|k| known_name(s, &shelf.loaded, k).unwrap_or_else(|| calls::shown_number(k, region))).collect::<Vec<_>>().join(", ");
+    let line = (!files.is_empty()).then(|| s.say("agent-text-marked", &[("who", one_line(&who))]));
+    if let Some(line) = &line {
+        super::items::say_in_window(line.clone(), files);
+    }
+    let after = Shelf::read(s, &seal);
+    let record = after.texts.iter().find(|t| after.address(t) == wanted).map(|t| Value::Object(text_record(t, &after, &words_said(&BTreeMap::new(), &BTreeMap::new()), mask::of(s)))).unwrap_or(Value::Null);
+    Ok(Answer { text: said(line.clone()), data: json!({ "text": wanted, "changed": line.is_some(), "fields": record }) })
+}
+
+pub fn update_text_draft(s: &Session, args: &Args) -> Result<Answer, String> {
+    use sioul_core::{textdraft, texts};
+    let id = args.needed_line("draft")?;
+    let given = fields_needed(args, "draft")?;
+    let seal = sealer()?;
+    let region = sioul_core::reach::region(&s.config);
+    let loaded = Loaded::read(&s.config);
+    let consent = access::of(s, &loaded);
+    let kept = Kept::of(s, &loaded, &consent);
+    let open = |key: &str| consent.outside && !kept.holds("", key);
+    let Some(draft) = textdraft::all(&seal).into_iter().find(|d| d.id == id) else {
+        return Err(format!("No draft “{}” waits in the Texts page: `texts` gives a conversation's drafts, each with its id.", one_line(&id)));
+    };
+    if !open(&phones::key(&draft.to, region)) {
+        return Err(access::kept("This draft's conversation"));
+    }
+    let record = draft_record(s, &draft);
+    let changes = super::fields::changed("text-draft", &record, &given)?;
+    let to = match changes.get("to") {
+        None => draft.to.clone(),
+        Some(Value::String(to)) => to.trim().to_string(),
+        Some(_) => return Err("“to” is one number, as text.".into()),
+    };
+    let body = match changes.get("body") {
+        None => draft.body.clone(),
+        Some(Value::String(body)) => body.clone(),
+        Some(_) => return Err("“body” is text.".into()),
+    };
+    if changes.is_empty() {
+        return Ok(Answer { text: said(None), data: json!({ "draft": id, "changed": false, "fields": record, "sent": false }) });
+    }
+    if to.contains([',', ';']) {
+        return Err("A draft goes to one person: Sioul does not send texts to a group from a computer.".into());
+    }
+    if let Some(why) = texts::refusal(&to, &body, region) {
+        return Err(draft_refused(why, &to));
+    }
+    let key = phones::key(&to, region);
+    if !open(&key) {
+        return Err(access::kept("This conversation"));
+    }
+    let file = textdraft::path();
+    let before = crate::files::read_to_string(&file).ok();
+    let changed = textdraft::TextDraft { to, conversation: texts::conversation_id(std::slice::from_ref(&key)), body, ..draft.clone() };
+    textdraft::remove_in(&file, &draft.id, &seal)?;
+    textdraft::add_in(&file, &changed, &seal)?;
+    let who = known_name(s, &loaded, &key).unwrap_or_else(|| calls::shown_number(&key, region));
+    let line = s.say("agent-text-draft-changed", &[("who", one_line(&who))]);
+    super::items::say_in_window(line.clone(), vec![FileChange::of(&file, before)]);
+    Ok(Answer { text: format!("{}\n(Not sent: the person reads it in the Texts page, then sends it or discards it.)", said(Some(line))), data: json!({ "draft": id, "changed": true, "fields": draft_record(s, &changed), "sent": false }) })
+}
+
+pub fn update_call(s: &Session, args: &Args) -> Result<Answer, String> {
+    let wanted = args.needed_line("call")?;
+    let given = fields_needed(args, "call")?;
+    let shelf = CallShelf::read(s, i64::MIN);
+    let Some(o) = shelf.open.iter().find(|o| o.address == wanted) else {
+        return Err(if shelf.closed > 0 { access::kept("This call, if it is one,") } else { format!("No call at “{}”: `calls` gives each call's address.", one_line(&wanted)) });
+    };
+    let states = words_said(&call_pairs(&shelf.open), &BTreeMap::new());
+    let who = call_with(s, &shelf.loaded, o);
+    let record = call_record(o, &who, &states, mask::of(s));
+    let changes = super::fields::changed("call", &record, &given)?;
+    let Some(value) = changes.get("mark") else {
+        return Ok(Answer { text: said(None), data: json!({ "call": wanted, "changed": false, "fields": record }) });
+    };
+    let mark = mark_asked(value, false)?;
+    let notices: Vec<(String, String)> = call_notices(o);
+    let ids: Vec<String> = notices.iter().map(|(notice, _)| notice.clone()).collect();
+    let sources: Vec<String> = notices.iter().map(|(_, source)| source.clone()).collect();
+    let files = say_word(&ids, mark, Some((calls::folder().as_path(), sources.as_slice())))?;
+    let line = (!files.is_empty()).then(|| s.say("agent-call-marked", &[("who", one_line(&who))]));
+    if let Some(line) = &line {
+        super::items::say_in_window(line.clone(), files);
+    }
+    let after = CallShelf::read(s, i64::MIN);
+    let record = after.open.iter().find(|o| o.address == wanted).map(|o| Value::Object(call_record(o, &who, &words_said(&call_pairs(&after.open), &BTreeMap::new()), mask::of(s)))).unwrap_or(Value::Null);
+    Ok(Answer { text: said(line.clone()), data: json!({ "call": wanted, "changed": line.is_some(), "fields": record }) })
+}
+
+pub fn update_phone_message(s: &Session, args: &Args) -> Result<Answer, String> {
+    let wanted = args.needed_line("message")?;
+    let given = fields_needed(args, "message")?;
+    let shelf = MessageShelf::read(s, i64::MIN);
+    let Some(l) = shelf.open.iter().find(|l| l.id == wanted) else {
+        return Err(if shelf.closed > 0 || shelf.waiting > 0 { access::kept("This message, if it is one,") } else { format!("No message “{}” from a phone: `phone_messages` gives each its id, in its `fields`.", one_line(&wanted)) });
+    };
+    let looked = sioul_core::words::Words::of(&s.config);
+    let pairs: BTreeMap<String, String> = shelf.open.iter().map(|l| (l.id.clone(), notices::phone_id(&l.device, &l.id))).collect();
+    let states = words_said(&BTreeMap::new(), &pairs);
+    let record = phone_record(l, message_words(&looked, l, mask::of(s)), &states, mask::of(s));
+    let changes = super::fields::changed("phone-message", &record, &given)?;
+    let Some(value) = changes.get("mark") else {
+        return Ok(Answer { text: said(None), data: json!({ "message": wanted, "changed": false, "fields": record }) });
+    };
+    let mark = mark_asked(value, true)?;
+    let files = say_word(&[notices::phone_id(&l.device, &l.id)], mark, Some((phonemsgs::folder().as_path(), std::slice::from_ref(&l.id))))?;
+    let app = if l.label.is_empty() { l.app.clone() } else { l.label.clone() };
+    let line = (!files.is_empty()).then(|| s.say("agent-phone-message-marked", &[("app", one_line(&app))]));
+    if let Some(line) = &line {
+        super::items::say_in_window(line.clone(), files);
+    }
+    let record = phone_record(l, message_words(&looked, l, mask::of(s)), &words_said(&BTreeMap::new(), &pairs), mask::of(s));
+    Ok(Answer { text: said(line.clone()), data: json!({ "message": wanted, "changed": line.is_some(), "fields": record }) })
 }

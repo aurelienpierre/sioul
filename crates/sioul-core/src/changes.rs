@@ -197,6 +197,9 @@ pub fn config_kinds(key: &str) -> &'static [Kind] {
 /// notes by their names and folders; a file no kind names is `Settings`,
 /// never nothing.
 pub fn kinds_of_file(path: &Path, now: Option<&str>, back: Option<&str>) -> Vec<Kind> {
+    if crate::clients::record::undone_record(path).is_some() {
+        return vec![Kind::Clients];
+    }
     if path.starts_with(crate::vdir::Kind::Calendars.root()) {
         return vec![Kind::Calendars];
     }

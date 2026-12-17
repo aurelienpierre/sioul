@@ -151,14 +151,51 @@ impl Verifier {
 
     /// The message with Sioul's results on top; unchanged if it cannot be read,
     /// is already stamped, or the checks do not finish in time (a later pass retries).
+    /// Checked long after it arrived (`trust::checked_late`), only what passed is
+    /// written (`trust::late_stamp`): the owner's rule of 16 December 2026, keys
+    /// rotate and servers move, so a failure found late is no forgery.
     pub async fn stamp(&self, raw: &[u8]) -> Vec<u8> {
+        self.stamp_with(raw, now(), &Answers::default()).await
+    }
+
+    /// `stamp`, as checked at `now` (Unix seconds), the DNS's answers looked for in `answers` first.
+    pub async fn stamp_with(&self, raw: &[u8], now: i64, answers: &Answers) -> Vec<u8> {
         if self.stamped(raw) {
             return raw.to_vec();
         }
-        match timeout(CHECKS, self.results(raw, true)).await {
-            Ok(Some(header)) => [header.as_bytes(), raw].concat(),
+        match timeout(CHECKS, self.results_with(raw, true, answers)).await {
+            Ok(Some(header)) => [self.as_of(raw, &header, now).as_bytes(), raw].concat(),
             _ => raw.to_vec(),
         }
+    }
+
+    /// The stamp `header` of `raw` (unstamped), as checked at `now`: as it is
+    /// within `trust::ARRIVAL_WINDOW` of its arrival, its passes alone after.
+    fn as_of(&self, raw: &[u8], header: &str, now: i64) -> String {
+        if trust::checked_late(&RawHeaders::parse(raw), now) { trust::late_stamp(header) } else { header.to_string() }
+    }
+
+    /// A stored message checked again at `now` (`verify --again`, your
+    /// provider's subject tag): its stamps taken off, the new one on top. Within
+    /// `trust::ARRIVAL_WINDOW` of its arrival, the new one replaces them. Later,
+    /// the new one keeps its passes alone (`trust::late_stamp`) and the stamp
+    /// made on arrival stays below it, so that a late check raises what the
+    /// arrival said and never lowers it (`trust::read_auth_results`). The
+    /// message written again, and the new results as checked (before the late
+    /// rule); none when the checks could not be made.
+    pub async fn restamp_with(&self, raw: &[u8], now: i64, answers: &Answers) -> Option<(Vec<u8>, String)> {
+        let (stamps, start) = trust::own_stamps(raw, &self.id);
+        let message = &raw[start..];
+        let header = timeout(CHECKS, self.results_with(message, true, answers)).await.ok()??;
+        let late = trust::checked_late(&RawHeaders::parse(message), now);
+        if !late {
+            return Some(([header.as_bytes(), message].concat(), header));
+        }
+        let arrival = stamps.iter().find(|stamp| !String::from_utf8_lossy(stamp).contains(trust::LATE_COMMENT));
+        let mut out = trust::late_stamp(&header).into_bytes();
+        out.extend_from_slice(arrival.copied().unwrap_or_default());
+        out.extend_from_slice(message);
+        Some((out, header))
     }
 
     /// Whether the message already carries Sioul's results.
@@ -251,21 +288,11 @@ impl Verifier {
         }
         Some(said_after_tags(&results.to_header(), &marked, dmarc_after, tags))
     }
+}
 
-    /// The message without Sioul's results, to check it again: they are the first header.
-    pub fn unstamp(&self, raw: &[u8]) -> Vec<u8> {
-        if !raw.starts_with(format!("Authentication-Results: {}", self.id).as_bytes()) {
-            return raw.to_vec();
-        }
-        let mut end = 0;
-        for line in raw.split_inclusive(|b| *b == b'\n') {
-            if end > 0 && !line.starts_with(b" ") && !line.starts_with(b"\t") {
-                break;
-            }
-            end += line.len();
-        }
-        raw[end..].to_vec()
-    }
+/// The time of a check: now, Unix seconds.
+fn now() -> i64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| i64::try_from(d.as_secs()).unwrap_or(i64::MAX))
 }
 
 /// For each signature, in order, whether it passed only `after` (with the
@@ -305,39 +332,91 @@ fn said_after_tags(header: &str, marked: &[bool], dmarc: bool, tags: usize) -> S
 }
 
 /// Checks every message of a Maildir that Sioul has not checked yet (with
-/// `again`, every message, its earlier results replaced), and writes the
-/// results on top of it, in place. Returns how many were checked.
-pub fn verify_folder(root: &Path, again: bool) -> usize {
-    let Some(verifier) = Verifier::new() else { return 0 };
-    let Ok(runtime) = tokio::runtime::Builder::new_current_thread().enable_all().build() else { return 0 };
+/// `again`, every message, checked again: `Verifier::restamp_with`), and
+/// writes the results on top of it, in place (`write_in_place`). Checked
+/// long after it arrived, a message gets its passes alone
+/// (`trust::late_stamp`), and the stamp it got on arrival stays. Returns the
+/// files written: the folder's index forgets their lines (`mailcache::forget`).
+pub fn verify_folder(root: &Path, again: bool) -> Vec<PathBuf> {
+    let Some(verifier) = Verifier::new() else { return Vec::new() };
+    let Ok(runtime) = tokio::runtime::Builder::new_current_thread().enable_all().build() else { return Vec::new() };
     runtime.block_on(async {
-        let mut checked = 0;
+        let mut checked = Vec::new();
         for sub in ["new", "cur"] {
             let Ok(entries) = crate::files::read_dir(root.join(sub)) else { continue };
             for path in entries.filter_map(Result::ok).map(|e| e.path()).filter(|p| p.present_file()) {
                 let Ok(raw) = crate::files::read(&path) else { continue };
-                let raw = if again { verifier.unstamp(&raw) } else { raw };
-                if verifier.stamped(&raw) {
+                let stamped = if again {
+                    let Some((stamped, _)) = verifier.restamp_with(&raw, now(), &Answers::default()).await else { continue };
+                    stamped
+                } else if verifier.stamped(&raw) {
+                    continue;
+                } else {
+                    verifier.stamp(&raw).await
+                };
+                if stamped == raw {
                     continue;
                 }
-                let stamped = verifier.stamp(&raw).await;
-                if stamped.len() == raw.len() {
-                    continue;
-                }
-                // Written beside, then moved over: the file keeps its name, so its flags and origin stay.
-                let temporary = root.join("tmp").join(path.file_name().unwrap_or_default());
-                let written = crate::files::create_dir_all(root.join("tmp")).and_then(|()| write_private(&temporary, &stamped));
-                let modified = crate::files::metadata(&path).and_then(|m| m.modified()).ok();
-                if written.is_ok() && crate::files::rename(&temporary, &path).is_ok() {
-                    if let (Some(time), Ok(file)) = (modified, crate::files::File::options().write(true).open(&path)) {
-                        let _ = file.set_modified(time);
-                    }
-                    checked += 1;
+                if write_in_place(root, &path, &stamped) {
+                    checked.push(path);
                 }
             }
         }
         checked
     })
+}
+
+/// Stamps an earlier Sioul wrote late, softened (`trust::soften_legacy`), in
+/// one Maildir folder `root`: before 16 December 2026 a check made long after
+/// a message arrived (a first sync of old mail, a message moved and fetched
+/// again, `verify --again`) wrote its failures, and a key gone since or a
+/// server moved made old mail read as forged. No DNS is asked: the stamp
+/// keeps its passes. `own_id`: this installation's (`trust::own_stamp_id`).
+/// Returns the files written again, in place.
+pub fn soften_late(root: &Path, own_id: &str) -> Vec<PathBuf> {
+    let mut written = Vec::new();
+    for sub in ["new", "cur"] {
+        let Ok(entries) = crate::files::read_dir(root.join(sub)) else { continue };
+        for path in entries.filter_map(Result::ok).map(|e| e.path()).filter(|p| p.present_file()) {
+            let Ok(raw) = crate::files::read(&path) else { continue };
+            // Sioul stores each message under its time of storing, its checks made then (`maildir::store`).
+            let fetched = path.file_name().and_then(|n| n.to_str()).and_then(|n| n.split('.').next()).and_then(|n| n.parse::<i64>().ok());
+            let Some(softened) = trust::soften_legacy(&raw, own_id, fetched) else { continue };
+            if write_in_place(root, &path, &softened) {
+                written.push(path);
+            }
+        }
+    }
+    written
+}
+
+/// `soften_late` once on this device for each of `folders` (`account/folder`,
+/// its directory): `$XDG_STATE_HOME/sioul/verify/late-stamps.toml` names each
+/// folder done. Returns the files written again, with their folder's key.
+pub fn soften_late_once(folders: &[(String, PathBuf)]) -> Vec<(String, PathBuf)> {
+    let Some(own_id) = trust::own_stamp_id() else { return Vec::new() };
+    let path = sioul_core::config::state_dir().join("verify").join("late-stamps.toml");
+    let mut done: Done = crate::files::read_to_string(&path).ok().and_then(|t| toml::from_str(&t).ok()).unwrap_or_default();
+    let mut written = Vec::new();
+    let waiting: Vec<&(String, PathBuf)> = folders.iter().filter(|(key, _)| !done.folders.contains(key)).collect();
+    if waiting.is_empty() {
+        return written;
+    }
+    for (key, root) in waiting {
+        written.extend(soften_late(root, &own_id).into_iter().map(|f| (key.clone(), f)));
+        done.folders.push(key.clone());
+    }
+    if let Ok(text) = toml::to_string(&done) {
+        let _ = crate::files::create_dir_all(path.parent().unwrap_or(Path::new("."))).and_then(|()| sioul_core::filelock::replace(&path, text.as_bytes()));
+    }
+    written
+}
+
+/// The folders a pass made once on this device has done, by their key (`account/folder`).
+#[derive(serde::Serialize, serde::Deserialize, Default)]
+struct Done {
+    #[serde(default)]
+    folders: Vec<String>,
 }
 
 /// Whether a stored message is one to check again for your provider's
@@ -379,12 +458,10 @@ pub fn recheck_tagged(root: &Path) -> (Vec<PathBuf>, bool) {
                     }
                     asked = true;
                 }
-                let unstamped = verifier.unstamp(&raw);
-                let Ok(Some(header)) = timeout(CHECKS, verifier.results(&unstamped, true)).await else { continue };
+                let Some((stamped, header)) = verifier.restamp_with(&raw, now(), &Answers::default()).await else { continue };
                 if !header.contains("(after your provider's") {
                     continue;
                 }
-                let stamped = [header.as_bytes(), &unstamped[..]].concat();
                 if write_in_place(root, &path, &stamped) {
                     written.push(path);
                 }
@@ -400,11 +477,6 @@ pub fn recheck_tagged(root: &Path) -> (Vec<PathBuf>, bool) {
 /// once its pass got answers from the DNS; offline, it waits for the next
 /// time. Returns the files written again, with their folder's key.
 pub fn recheck_tagged_once(folders: &[(String, PathBuf)]) -> Vec<(String, PathBuf)> {
-    #[derive(serde::Serialize, serde::Deserialize, Default)]
-    struct Done {
-        #[serde(default)]
-        folders: Vec<String>,
-    }
     let path = sioul_core::config::state_dir().join("verify").join("subject-tags.toml");
     let mut done: Done = crate::files::read_to_string(&path).ok().and_then(|t| toml::from_str(&t).ok()).unwrap_or_default();
     let mut written = Vec::new();
@@ -677,6 +749,80 @@ mod tests {
             let card = sioul_core::card::Card::from_bytes(&[stamp.as_bytes(), report.as_bytes()].concat()).unwrap();
             assert_eq!(card.subject, "Proof of posting", "{kind}");
         }
+    }
+
+    /// What the stamps on top of a stored message say, judged as the Porch judges a sender.
+    fn judged_raw(raw: &[u8], id: &str) -> sioul_core::trust::Trust {
+        let results = sioul_core::trust::read_auth_results(&RawHeaders::parse(raw), &[id.to_string()]);
+        sioul_core::trust::judge_sender(results.as_ref(), None, Some("notif.post.example")).0
+    }
+
+    /// Question 29 of the mail rows' design (16 December 2026): a message
+    /// checked a year after it came, its key gone and its server out of its
+    /// domain's SPF, keeps its passes alone and is never forged; the same
+    /// checks the day it came find it forged, checking it again late keeps
+    /// that, and a late check that passes raises it.
+    #[tokio::test]
+    async fn a_late_check_never_forges_old_mail() {
+        use sioul_core::trust::{LATE_COMMENT, Trust, own_stamps};
+        sioul_core::config::stand_ins_only();
+        let verifier = Verifier::new().expect("a verifier");
+        let id = verifier.id.clone();
+        let message = delivered(&signed_notice("Your letter was posted.", false), "", false);
+        let arrived = sioul_core::trust::arrived_at(&RawHeaders::parse(&message)).expect("its provider's line");
+        let year = 365 * 86_400;
+        let gone = stand_in_dns("v=spf1 -all");
+        gone.txt.insert("s1._domainkey.notif.post.example.".into(), Txt::Error(mail_auth::Error::Dns(DnsError::RecordNotFound(mail_auth::hickory_resolver::proto::op::ResponseCode::NXDomain))), Instant::now());
+        // A year on: its passes alone, said late.
+        let late = verifier.stamp_with(&message, arrived + year, &gone).await;
+        let stamp = String::from_utf8_lossy(&late[..late.len() - message.len()]).to_string();
+        assert!(stamp.contains(LATE_COMMENT) && !stamp.contains("fail") && !stamp.contains("permerror"), "{stamp}");
+        assert_eq!(judged_raw(&late, &id), Trust::Unverified, "old mail is never forged: {stamp}");
+        assert!(verifier.stamped(&late), "stamped: not checked again at each start");
+        // The day it came, the same answers: forged, as it should be.
+        let arrival = verifier.stamp_with(&message, arrived + 3600, &gone).await;
+        assert!(String::from_utf8_lossy(&arrival).contains("dmarc=fail"));
+        assert_eq!(judged_raw(&arrival, &id), Trust::Forged);
+        // Checked again a year on, the key still gone: the arrival's failure stays, below.
+        let (again, _) = verifier.restamp_with(&arrival, arrived + year, &gone).await.expect("checked");
+        assert!(again.ends_with(&arrival), "the arrival stamp stays below the late one");
+        assert_eq!(own_stamps(&again, &id).0.len(), 2);
+        assert_eq!(judged_raw(&again, &id), Trust::Forged, "a failure at arrival stays a failure");
+        // Checked again a year on, the key back: a pass raises it.
+        let (raised, header) = verifier.restamp_with(&again, arrived + year, &stand_in_dns("v=spf1 -all")).await.expect("checked");
+        assert!(header.contains("dkim=pass") && header.contains("dmarc=pass"), "{header}");
+        assert_eq!(own_stamps(&raised, &id).0.len(), 2, "one late stamp, the arrival's below: {}", String::from_utf8_lossy(&raised));
+        assert_eq!(judged_raw(&raised, &id), Trust::Verified);
+        // Within the window, a check made again replaces the stamps.
+        let (fresh, _) = verifier.restamp_with(&raised, arrived + 7200, &gone).await.expect("checked");
+        assert_eq!(own_stamps(&fresh, &id).0.len(), 1);
+        assert!(fresh.ends_with(&message));
+        assert_eq!(judged_raw(&fresh, &id), Trust::Forged);
+    }
+
+    /// Stamps an earlier Sioul wrote late, softened once per folder, in place.
+    #[test]
+    fn stamps_written_late_before_are_softened_in_place_once() {
+        sioul_core::config::stand_ins_only();
+        let verifier = Verifier::new().expect("a verifier");
+        let message = delivered(&signed_notice("Your letter was posted.", false), "", false);
+        let arrived = sioul_core::trust::arrived_at(&RawHeaders::parse(&message)).unwrap();
+        let stamp = format!("Authentication-Results: {};\r\n\tdkim=permerror header.d=notif.post.example;\r\n\tspf=fail smtp.mailfrom=notif.post.example;\r\n\tdmarc=fail header.from=notif.post.example policy.dmarc=reject\r\n", verifier.id);
+        let raw = [stamp.as_bytes(), &message[..]].concat();
+        let root = sioul_core::config::data_dir().join(format!("soften-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("cur")).unwrap();
+        // Fetched a year after it came (a first sync of old mail), and the day it came.
+        let old = root.join("cur").join(format!("{}.U7-1.sioul{}2,S", arrived + 365 * 86_400, sioul_core::maildir::INFO));
+        let fresh = root.join("cur").join(format!("{}.U7-2.sioul{}2,S", arrived + 60, sioul_core::maildir::INFO));
+        std::fs::write(&old, &raw).unwrap();
+        std::fs::write(&fresh, &raw).unwrap();
+        let written = super::soften_late(&root, &verifier.id);
+        assert_eq!(written, vec![old.clone()]);
+        assert_ne!(judged_raw(&std::fs::read(&old).unwrap(), &verifier.id), sioul_core::trust::Trust::Forged);
+        assert_eq!(std::fs::read(&fresh).unwrap(), raw, "checked as it came: its failures stay");
+        assert!(super::soften_late(&root, &verifier.id).is_empty(), "nothing left to soften");
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     /// Stored mail checked again once for its provider's tag (the migration):

@@ -192,14 +192,15 @@ pub(crate) fn written(outcome: &sioul_sync::share::Outcome) -> bool {
 /// window's thread (docs/store.md, "Threads"). Asked elsewhere (an exchange,
 /// a receiver holding its broadcast), it is made at once, as before, under
 /// the same lock.
-pub(crate) fn schedule() {
+pub(crate) fn schedule(hours: &crate::hours::Hours) {
     if !cfg!(target_os = "android") {
         return;
     }
     if sioul_core::sealed::on_window_thread() {
-        schedule_off_window(schedule_now);
+        let hours = hours.clone();
+        schedule_off_window(move || schedule_now(&hours));
     } else {
-        schedule_now();
+        schedule_now(hours);
     }
 }
 
@@ -211,7 +212,7 @@ static AGAIN: AtomicBool = AtomicBool::new(false);
 static RUNNING: AtomicBool = AtomicBool::new(false);
 
 /// `make` on a thread of its own, coalesced: asked again while it runs, it runs once more after.
-fn schedule_off_window(make: fn()) {
+fn schedule_off_window(make: impl Fn() + Send + std::panic::RefUnwindSafe + 'static) {
     AGAIN.store(true, Ordering::SeqCst);
     if RUNNING.swap(true, Ordering::SeqCst) {
         return;
@@ -220,7 +221,7 @@ fn schedule_off_window(make: fn()) {
         loop {
             while AGAIN.swap(false, Ordering::SeqCst) {
                 // A panic on bad data leaves the next makings free to run.
-                let _ = std::panic::catch_unwind(make);
+                let _ = std::panic::catch_unwind(&make);
             }
             RUNNING.store(false, Ordering::SeqCst);
             // Asked between the two lines above: once more, unless another thread took it.
@@ -232,17 +233,17 @@ fn schedule_off_window(make: fn()) {
 }
 
 /// The wakings made and handed now, on the calling thread.
-fn schedule_now() {
+fn schedule_now(hours: &crate::hours::Hours) {
     let _making = MAKING.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let Some(needs) = read_needs(&Health::default_path()) else { return };
-    hand(decided(&needs, &crate::health::days(), &Zoned::now()).to_string());
+    hand(decided(hours, &needs, &crate::health::days(), &Zoned::now()).to_string());
 }
 
 /// The wakings as this device hands them, each rung here or shown silently
 /// as the devices' entries say now (`sioul_sync::ringer`), and what this
 /// device rings as the one chosen said in its entry (`devices::claim_rings`).
 /// Sharing off: every waking rings here, as before.
-fn decided(needs: &Needs, days: &Days, now: &Zoned) -> serde_json::Value {
+fn decided(hours: &crate::hours::Hours, needs: &Needs, days: &Days, now: &Zoned) -> serde_json::Value {
     let Some((id, entries)) = crate::devices::entries() else { return coming(needs, days, now, tr()) };
     let mut me = crate::devices::here().own;
     me.id = id;
@@ -253,7 +254,7 @@ fn decided(needs: &Needs, days: &Days, now: &Zoned) -> serde_json::Value {
         .iter()
         .filter_map(|a| jiff::Timestamp::from_second(a.at).ok().map(|at| (a.at, at.to_zoned(zone.clone()).date())))
         .collect();
-    crate::devices::claim_rings(sioul_sync::ringer::claims(&me, &entries, &alarms, stamp));
+    crate::devices::claim_rings(hours, sioul_sync::ringer::claims(&me, &entries, &alarms, stamp));
     let config = crate::backend::load_config();
     let ringer = |at: i64, on: Date| match sioul_sync::ringer::verdict(&me, &entries, at, on, stamp) {
         sioul_sync::ringer::Verdict::Ring => None,
@@ -270,16 +271,16 @@ fn decided(needs: &Needs, days: &Days, now: &Zoned) -> serde_json::Value {
 /// has it (Sioul's own may lag minutes behind a change of zone). Blocks: never
 /// on Android's main thread; an exchange already running is waited for
 /// `BUSY_MOST` at most, then the wakings are made from what is on the disk.
-fn next(zone: &str, fetch: bool) -> String {
+fn next(hours: &crate::hours::Hours, zone: &str, fetch: bool) -> String {
     crate::stagewatch::start();
     let _waking = sioul_core::stages::enter("waking");
-    let _ = crate::share::exchange_here_within(fetch, Some(BUSY_MOST));
+    let _ = crate::share::exchange_here_within(hours, fetch, Some(BUSY_MOST));
     let zone = TimeZone::get(zone).unwrap_or_else(|_| TimeZone::system());
     let stage = sioul_core::stages::enter("the night read");
     let Some(needs) = read_needs(&Health::default_path()) else { return unknown() };
     drop(stage);
     let _making = sioul_core::stages::enter("the wakings made");
-    let json = decided(&needs, &crate::health::days(), &Zoned::now().with_time_zone(zone)).to_string();
+    let json = decided(hours, &needs, &crate::health::days(), &Zoned::now().with_time_zone(zone)).to_string();
     if let Ok(mut given) = GIVEN.lock() {
         *given = json.clone();
     }
@@ -290,13 +291,16 @@ fn next(zone: &str, fetch: bool) -> String {
 /// that Java keeps the wakings it has. Given back to `sioul_string_free`.
 ///
 /// # Safety
+/// `hours` is null or the handle `sioul_hours_new` gave this process.
 /// `zone` is null, or a zero-terminated text valid for the call.
 // SAFETY: no other symbol of the program has this name.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn sioul_wake_next(zone: *const c_char, fetch: bool) -> *mut c_char {
+pub unsafe extern "C" fn sioul_wake_next(hours: *const std::ffi::c_void, zone: *const c_char, fetch: bool) -> *mut c_char {
+    // SAFETY: `hours` is null or the handle `sioul_hours_new` gave this process, alive while it runs (Java's `SioulApp` keeps it).
+    let hours = unsafe { crate::hours::handed(hours) };
     // SAFETY: `zone` is null or a C string valid for the call, as this function's contract says.
     let zone = unsafe { crate::alarms::key_of(zone) };
-    let answer = std::panic::catch_unwind(|| next(&zone, fetch)).unwrap_or_else(|_| unknown());
+    let answer = std::panic::catch_unwind(|| next(&hours, &zone, fetch)).unwrap_or_else(|_| unknown());
     crate::alarms::handed(answer)
 }
 

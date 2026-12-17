@@ -85,7 +85,7 @@ fn edit_of(contact: &Contact) -> ContactEdit {
 
 /// The lines a card's fields are read from, or that Sioul writes itself:
 /// every other line is given as it is (`other_lines`).
-const READ_LINES: &[&str] = &["BEGIN", "END", "VERSION", "PRODID", "REV", "UID", "FN", "N", "EMAIL", "TEL", "ORG", "TITLE", "ADR", "BDAY", "NOTE", "URL", "CATEGORIES", "PHOTO", "KIND", "X-ABSHOWAS", opening::OPEN, opening::PHONE, opening::NOTE];
+const READ_LINES: &[&str] = &["BEGIN", "END", "VERSION", "PRODID", "REV", "UID", "FN", "N", "EMAIL", "TEL", "ORG", "TITLE", "ADR", "BDAY", "NOTE", "URL", "CATEGORIES", "PHOTO", "KIND", "X-ABSHOWAS", opening::OPEN, opening::PHONE, opening::NOTE, opening::OTHER];
 
 /// The card's other lines as written (another program's, vCard 4.0's
 /// GENDER or RELATED…), its picture's left out: kept byte for byte by every write.
@@ -122,7 +122,7 @@ fn record(s: &Session, store: &Persons, card: &Card) -> Map<String, Value> {
         };
         record.insert(field.name, value);
     }
-    match super::mask::json(Value::Object(record)) {
+    match super::mask::json_as(Value::Object(record), super::mask::of(s)) {
         Value::Object(map) => map,
         _ => Map::new(),
     }
@@ -175,13 +175,26 @@ fn hours_asked(was: Option<&Value>, value: &Value) -> Result<CardHours, String> 
         if !checked.is_empty() && checked.parse::<jiff::civil::Date>().is_err() {
             return Err(format!("“hours.{name}.checked” is the day they were checked, as 2026-11-20, or \"\"; not “{}”.", one_line(&checked)));
         }
-        Ok(Some(Hours { value, source: one_line(hours.source.trim()).trim().to_string(), checked, holidays_open: hours.holidays_open }).filter(|h| !h.value.is_empty()))
+        // The source's own day and its reference of the record (15 December 2026): a day, and letters, digits and hyphens.
+        let updated = hours.updated.trim().to_string();
+        if !updated.is_empty() && updated.parse::<jiff::civil::Date>().is_err() {
+            return Err(format!("“hours.{name}.updated” is the day the source last changed them, as 2025-08-05, or \"\"; not “{}”.", one_line(&updated)));
+        }
+        let reference = hours.reference.trim().to_string();
+        if !reference.is_empty() && sioul_core::hourslookup::reference_of(&reference).is_none() {
+            return Err(format!("“hours.{name}.reference” is the source's reference of its record (letters, digits and hyphens, as the directory's id), or \"\"; not “{}”.", one_line(&reference)));
+        }
+        let page = hours.page.trim().to_string();
+        if !page.is_empty() && !opening::web_page(&page) {
+            return Err(format!("“hours.{name}.page” is the record's page on its source's site, an https address on one line, or \"\"; not “{}”.", one_line(&page)));
+        }
+        Ok(Some(Hours { value, source: one_line(hours.source.trim()).trim().to_string(), checked, holidays_open: hours.holidays_open, updated, reference, page }).filter(|h| !h.value.is_empty()))
     };
     let note = one_line(given.note.trim()).trim().to_string();
     if note.chars().count() > opening::MOST_NOTE {
         return Err(format!("“hours.note” holds at most {} characters.", opening::MOST_NOTE));
     }
-    Ok(CardHours { open: set(given.open, "open")?, phone: set(given.phone, "phone")?, note, extra: given.extra }.folded())
+    Ok(CardHours { open: set(given.open, "open")?, phone: set(given.phone, "phone")?, note, other: set(given.other, "other")?, extra: given.extra }.folded())
 }
 
 /// What a card's `fields` ask (`given`, over `record` as the agent read it,
@@ -256,6 +269,118 @@ fn with_hours_and_mark(text: String, asked: &Asked) -> String {
 /// A labelled value on one line of the answer's text: an address's lines joined.
 fn labelled(value: &Labeled) -> String {
     value.value.replace('\n', ", ")
+}
+
+/// `look_up_hours` (decided 15 December 2026, point 16): an office's hours
+/// looked up in the State's directory at the agent's request, as a press of
+/// "Look up" would, whatever the automatic switch says: for a card (an
+/// organisation's, never a person's; one kept from agents refused, never
+/// named), or for a type of service and a town (or the person's own commune).
+/// Only a type of service and a commune's code are sent, or the reference of
+/// a record the card holds; OpenStreetMap only when `map` is asked, for a
+/// card, under its turn. Today's answer in this device's book serves; a new
+/// one is kept there, as the rules' own lookups are. Nothing is written on a
+/// card: `update_contact` writes the hours an agent chooses, with their
+/// source, their days and the reference.
+pub fn look_up_hours(s: &Session, args: &Args) -> Result<Answer, String> {
+    use sioul_core::publicservices::{self, Book, Home, Lookup, Question};
+    let today = sioul_core::zone::now().date();
+    let all = sioul_core::communes::all();
+    let home = Home::at(&Persons::default_path());
+    let words = sioul_core::words::Words::of(&s.config).offices.clone();
+    let mut card: Option<Card> = None;
+    let question = match args.line("contact")? {
+        Some(wanted) => {
+            let loaded = Loaded::read(&s.config);
+            let consent = access::of(s, &loaded);
+            let found = find(&loaded, &consent, &wanted)?;
+            let question = {
+                let c = &found.contact;
+                if c.card != "org" && c.hours.is_empty() {
+                    return Err("look_up_hours looks up an organisation's card alone, never a person's: update_contact sets “kind” to “org” on an office's card.".into());
+                }
+                let reference = c.hours.open.as_ref().filter(|h| h.from_directory()).map(|h| h.reference.clone()).unwrap_or_default();
+                let spotted = publicservices::spot_in(&words, &[c.org.as_str(), c.name.as_str()]);
+                let places: Vec<&str> = c.addresses.iter().map(|a| a.value.as_str()).collect();
+                publicservices::question_for(spotted.as_ref(), &reference, &places, home.as_ref(), &all)
+            };
+            card = Some(found);
+            question
+        }
+        None => {
+            let said = args.needed_line("kind")?;
+            // The directory's own type ("caf"), or words that name one ("la CAF").
+            let code = said.trim();
+            let is_code = !code.is_empty() && code.chars().all(|c| c.is_ascii_lowercase() || c == '_');
+            let kind = if is_code {
+                code.to_string()
+            } else {
+                publicservices::spot(&words, &said).map(|spotted| spotted.kind).ok_or_else(|| format!("“kind” is the directory's type of service (mairie, caf, cpam, france_travail, prefecture, sip…), or words that name one in the country's words; not “{}”.", one_line(&said)))?
+            };
+            let town = args.line("town")?.unwrap_or_default();
+            let postcode = args.line("postcode")?.unwrap_or_default();
+            let communes: Vec<&sioul_core::communes::Commune> = match (town.trim().is_empty(), postcode.trim().is_empty()) {
+                (true, true) => home.as_ref().and_then(|h| h.commune(&all)).into_iter().collect(),
+                (_, false) => sioul_core::communes::of_postcode(&all, postcode.trim(), Some(town.trim()).filter(|t| !t.is_empty())),
+                (false, true) => sioul_core::communes::named(&all, town.trim(), None, home.as_ref().and_then(|h| h.commune(&all)).map(|c| c.department())),
+            };
+            match communes.as_slice() {
+                [one] => Question::serving(&kind, &one.code),
+                [] => return Err("No commune of that name or postal code: give “town” as the commune is named, or its “postcode”; with neither, the person's own commune (the You page's home).".into()),
+                _ => return Err(format!("Several communes bear that name ({}): give its “postcode” too.", communes.iter().map(|c| format!("{} {}", c.postcodes.first().cloned().unwrap_or_default(), c.name)).collect::<Vec<_>>().join("; "))),
+            }
+        }
+    };
+    let question = question.ok_or("No commune to ask for: the card names no town Sioul knows, has no postal code, and the person's home is not on the You page. Give “kind” and “town” instead.")?;
+    let path = Book::path();
+    let mut found = match publicservices::look(&path, &question, today, 0, false) {
+        Lookup::Found(found) => found,
+        Lookup::Waiting => {
+            let found = sioul_sync::hours::ask(&question).map_err(|e| format!("The State's directory did not answer: {e}"))?;
+            // Kept in this device's book, as the rules' own lookups are: a cache of the directory's answers.
+            sioul_core::filelock::with_lock_or_unlocked(&path, || {
+                let mut book = Book::load(&path);
+                book.answered(&question, found.clone(), today);
+                let _ = book.save(&path);
+            });
+            found
+        }
+    };
+    let mut failed = Vec::new();
+    if args.flag("map")? {
+        match card.as_ref().and_then(|c| sioul_core::hourslookup::Asked::of(&c.contact, true)) {
+            Some(asked) => match sioul_sync::hours::map(&asked, &s.tr.text("qt-locale", None).replace('_', "-")) {
+                Ok(more) => found.extend(more),
+                Err(e) => failed.push(format!("OpenStreetMap did not answer: {e}")),
+            },
+            None => failed.push("OpenStreetMap is asked for a card alone (“contact”).".to_string()),
+        }
+    }
+    let mut lines = vec![format!("Sent to the State's directory: {} (a type of service and a commune's code, or a record's reference; nothing else).", question.sent())];
+    if found.is_empty() {
+        lines.push("    Nothing found.".into());
+    }
+    for f in &found {
+        let source = if f.source == opening::DIRECTORY { "State's directory (Service-Public.gouv.fr / DILA)" } else { "OpenStreetMap" };
+        let hours = if f.hours.is_empty() { "no hours it gives Sioul can count".to_string() } else { f.hours.clone() };
+        let mut line = format!("    {}: {hours}; {source}", f.name);
+        if !f.updated.is_empty() {
+            line.push_str(&format!(", changed there on {}", f.updated));
+        }
+        if !f.reference.is_empty() {
+            line.push_str(&format!(", reference {}", f.reference));
+        }
+        if !f.note.is_empty() {
+            line.push_str(&format!("; it says: {}", f.note));
+        }
+        lines.push(line);
+    }
+    lines.extend(failed.iter().cloned());
+    lines.push("Nothing is written: update_contact writes the hours chosen in “hours” (open, or other beside hours the person typed), with source, checked, updated and reference.".into());
+    Ok(Answer {
+        text: lines.iter().map(|l| one_line(l)).collect::<Vec<_>>().join("\n"),
+        data: json!({ "sent": question.sent(), "question": question, "found": found, "failed": failed, "contact": card.as_ref().map(|c| links::contact_uri(&c.contact.uid)) }),
+    })
 }
 
 pub fn get_contact(s: &Session, args: &Args) -> Result<Answer, String> {

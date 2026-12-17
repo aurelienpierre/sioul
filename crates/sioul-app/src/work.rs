@@ -274,7 +274,7 @@ fn settings(weather: Weather, situation: &sioul_core::quiet::Situation, loaded: 
         pins,
         needs: &needs,
         days: crate::health::days(),
-        hour_blocks: crate::hours::blocks(&now),
+        hour_blocks: crate::hours::blocks(&shared.hours, &now),
         weather,
         situation,
         projects: &loaded.projects,
@@ -326,7 +326,7 @@ fn assignee_choices(tasks: &[Task], lists_off: &BTreeSet<String>, household: &si
 /// The tasks made on the page, each with the line its row says while the
 /// hours hide it: when it comes back, from the hours of the coming week
 /// (`quiet::back_for`); none made, nothing read.
-fn fresh_lines(tasks: &[Task], quiet: Option<&sioul_core::quiet::QuietTasks>) -> BTreeMap<String, String> {
+fn fresh_lines(hours: &crate::hours::Hours, tasks: &[Task], quiet: Option<&sioul_core::quiet::QuietTasks>) -> BTreeMap<String, String> {
     let fresh: Vec<String> = FRESH.lock().map(|f| f.iter().cloned().collect()).unwrap_or_default();
     if fresh.is_empty() {
         return BTreeMap::new();
@@ -338,7 +338,7 @@ fn fresh_lines(tasks: &[Task], quiet: Option<&sioul_core::quiet::QuietTasks>) ->
             let config = load_config();
             let overrides = sioul_core::quiet::Overrides::load(&sioul_core::quiet::Overrides::default_path());
             let horizon = now.checked_add(jiff::Span::new().days(7)).unwrap_or_else(|_| now.clone());
-            sioul_core::quiet::frames(&config.week_hours(), &sioul_core::vacations::DaysOff::of(&config), &overrides, &crate::hours::blocks(&now), &config.porch_windows(), &now, &horizon, &[], 400)
+            sioul_core::quiet::frames(&config.week_hours(), &sioul_core::vacations::DaysOff::of(&config), &overrides, &crate::hours::blocks(hours, &now), &config.porch_windows(), &now, &horizon, &[], 400)
         }
         _ => Vec::new(),
     };
@@ -362,12 +362,12 @@ fn fresh_lines(tasks: &[Task], quiet: Option<&sioul_core::quiet::QuietTasks>) ->
 
 /// The moment, for the task pages: quiet or not, offices open or not (each
 /// task's office by its card's hours, when it has some).
-pub(crate) fn situation(loaded: &Loaded) -> sioul_core::quiet::Situation {
+pub(crate) fn situation(hours: &crate::hours::Hours, loaded: &Loaded) -> sioul_core::quiet::Situation {
     let overrides = sioul_core::quiet::Overrides::load(&sioul_core::quiet::Overrides::default_path());
     let now = sioul_core::zone::now();
     let cards = sioul_core::opening::Cards::of(&loaded.contacts);
     // On this device: the task pages keep what comes forward on it (`Situation::on`).
-    sioul_core::quiet::Situation::now(&load_config(), &overrides, &crate::hours::blocks(&now), &now, tr(), &loaded.projects, &cards).on(&crate::dispatch::lines())
+    sioul_core::quiet::Situation::now(&load_config(), &overrides, &crate::hours::blocks(hours, &now), &now, tr(), &loaded.projects, &cards).on(&crate::dispatch::lines())
 }
 
 /// The plan, and what it needs, from what was read.
@@ -401,7 +401,7 @@ impl Desk {
         let sessions = timelog::sessions();
         let spent = timelog::spent_now(&sessions, &loaded.tasks);
         let stopped = sessions.iter().filter(|s| !s.note.is_empty()).map(|s| (s.task.clone(), s.note.clone())).collect();
-        let situation = situation(&loaded);
+        let situation = situation(&shared.hours, &loaded);
         // The plan's one read of the calendars (`read`), kept as read; the plan leaves out what waits for Undo.
         let midnight = date.to_zoned(now.time_zone().clone()).map_or(0, |z| z.timestamp().as_second());
         let read = Arc::new(sioul_core::agenda::occurrences(midnight, midnight + sioul_core::plan::HORIZON_DAYS * 86_400));
@@ -633,7 +633,7 @@ fn today_laid_out(desk: &Desk, shared: &Shared) -> sioul_core::dayview::DayView 
     let (removed, skipped) = crate::mail::hidden_pim(shared);
     let events: Vec<sioul_core::agenda::Occurrence> = pim::without_waiting(desk.read.iter().filter(|o| o.end > midnight && o.start < next_midnight).cloned().collect(), &removed, &skipped);
     let two = sioul_core::dayview::today(&now, &events, &desk.plan, &desk.loaded.tasks, desk.filter.quiet.as_ref(), &desk.settings);
-    dressed_today(two, &desk.loaded.tasks, crate::capacity::dress)
+    dressed_today(two, &desk.loaded.tasks, |day, tasks| crate::capacity::dress(&shared.hours, day, tasks))
 }
 
 /// Today's two layouts dressed: the slots in force written from the one laid
@@ -1166,7 +1166,7 @@ fn replan_now(qt: &QtThread, shared: &Arc<Shared>) {
         // The one agenda filter of every view (several agendas): a list it leaves out now is in no view here.
         let agendas = crate::agenda::filter_now();
         // Now and the day are yours alone: theirs, asked, show in the full views only.
-        let page_filter = Filter { project: state.project.clone(), quiet: desk.filter.quiet.clone(), fresh: fresh_lines(&desk.loaded.tasks, desk.filter.quiet.as_ref()), lists_off: agendas.hidden(), others: Others::Left, ..state.filter.clone() };
+        let page_filter = Filter { project: state.project.clone(), quiet: desk.filter.quiet.clone(), fresh: fresh_lines(&shared.hours, &desk.loaded.tasks, desk.filter.quiet.as_ref()), lists_off: agendas.hidden(), others: Others::Left, ..state.filter.clone() };
         let cx = desk.context_with(&page_filter);
         // The full views show every task, work, admin and leisure, whatever the hour, as the
         // unified mailbox does: the hours shape Now alone (8 November 2026). What you said
@@ -1204,7 +1204,7 @@ fn replan_now(qt: &QtThread, shared: &Arc<Shared>) {
             first_step: first.0,
             first_step_task: first.1,
             budget: desk.next_budget(),
-            free: crate::pauses::offers(&desk.loaded.tasks, desk.filter.quiet.as_ref(), crate::hours::mode_now().free()),
+            free: crate::pauses::offers(&desk.loaded.tasks, desk.filter.quiet.as_ref(), crate::hours::mode_now(&shared.hours).free()),
             agendas: agendas.shown(true),
             agendas_full: agendas.shown_as(true, true),
             steady: load_config().planning.steady(),
@@ -1269,6 +1269,9 @@ fn replan_now(qt: &QtThread, shared: &Arc<Shared>) {
         // Supplies (docs/supplies.md): the finished tasks applied in this device's own file, only
         // what is missing; the tasks to resupply made, once, where they go.
         crate::supplies::upkeep(&qt, &shared, &desk.loaded.tasks);
+        // A turn left out of its own day by a tight day, still open once that day is over, is
+        // skipped (TODO 15g, the person's answer to Q2): as « Pas aujourd'hui » skips it, with Undo.
+        skip_yielded_turns(&qt, &shared, &desk.plan, &desk.loaded.tasks, now.date());
         // The plan's time for busy tasks with a date asked and no time of their own, as this
         // window's plan lays it (`availability::plan_spans`), for the busy tasks' shared record
         // (`mirrors::plan_seen`); then your availabilities: their mirrors from the freshest view,
@@ -1293,7 +1296,7 @@ fn replan_now(qt: &QtThread, shared: &Arc<Shared>) {
             show_work(&qt, &shared);
         }
         // The phone's home screen card: the next step as each coming time will have it (homecard.rs).
-        crate::homecard::plan_seen(&desk.loaded, &desk.plan, &desk.today, &desk.spent, &desk.stopped);
+        crate::homecard::plan_seen(&shared.hours, &desk.loaded, &desk.plan, &desk.today, &desk.spent, &desk.stopped);
         let upkept_in = blocks_in + upkeeping.elapsed();
         // Published: the agenda draws from it (a re-plan asked meanwhile sets it again).
         due.published();
@@ -1426,7 +1429,7 @@ pub(crate) fn closing(shared: &Shared) -> Closed {
     let today = Today::load(&Today::default_path(), date);
     let sessions = timelog::sessions();
     let spent = timelog::spent_now(&sessions, &loaded.tasks);
-    let mut situation = situation(&loaded);
+    let mut situation = situation(&shared.hours, &loaded);
     // The calendars read once for both plans, what waits for Undo left out (`Desk::new`).
     let midnight = date.to_zoned(now.time_zone().clone()).map_or(0, |z| z.timestamp().as_second());
     let (removed, skipped) = mail::hidden_pim(shared);
@@ -2956,6 +2959,53 @@ pub(crate) fn not_now(qt: &QtThread, shared: &Arc<Shared>, uid: &str) {
 }
 
 /// "Not today": a task and its stream put off until tomorrow (`Today::put_off`).
+/// The turns a tight day left out on this device (`plan::Planned::yields_on`), by UID: the day
+/// each was left out. This device's own (state), never shared: each device skips what its own
+/// plan left out, and a turn skipped elsewhere has moved on by the time this one looks.
+#[derive(Debug, Default, PartialEq, Eq, Serialize, serde::Deserialize)]
+struct Yields {
+    #[serde(default)]
+    turns: BTreeMap<String, Date>,
+}
+
+fn yields_path() -> PathBuf {
+    sioul_core::config::state_dir().join("tight-yields.toml")
+}
+
+/// What a tight day left out, once its day is over (TODO 15g; tasks-model/tight-day-scenarios.md,
+/// the person's answer to Q2 of 16 December 2026): a turn that says it can be skipped, still open, its turn
+/// still the one left out (its day on or before the day it was left out), is skipped as « Pas
+/// aujourd'hui » skips it (`put_off`): its next turn comes, said with Undo, the rules hear « a turn
+/// is skipped ». The plan writes nothing; this upkeep keeps today's list for tomorrow, written only
+/// when it changes.
+fn skip_yielded_turns(qt: &QtThread, shared: &Arc<Shared>, plan: &Plan, tasks: &[Task], today: Date) {
+    let kept: Yields = crate::files::read_to_string(yields_path()).ok().and_then(|t| toml::from_str(&t).ok()).unwrap_or_default();
+    for uid in yields_over(&kept, tasks, today) {
+        put_off(qt, shared, &uid, true);
+    }
+    let now = Yields { turns: plan.items.iter().filter(|(_, p)| p.yields_on == Some(today)).map(|(uid, _)| (uid.clone(), today)).collect() };
+    if now != kept {
+        keep_yields(&now);
+    }
+}
+
+/// The turns left out on a day now over, still open and still that turn, that say they can be skipped.
+fn yields_over(kept: &Yields, all: &[Task], today: Date) -> Vec<String> {
+    kept.turns
+        .iter()
+        .filter(|(_, day)| **day < today)
+        .filter(|(uid, day)| all.iter().any(|t| &t.uid == *uid && t.status.is_open() && t.tight == tasks::Tight::Skips && tasks::turn_day(t).is_some_and(|d| d <= **day)))
+        .map(|(uid, _)| uid.clone())
+        .collect()
+}
+
+fn keep_yields(yields: &Yields) {
+    let path = yields_path();
+    if let Ok(text) = toml::to_string(yields) {
+        let _ = sioul_core::filelock::replace(&path, text.as_bytes());
+    }
+}
+
 pub(crate) fn not_today(qt: &QtThread, shared: &Arc<Shared>, uid: &str) {
     put_off(qt, shared, uid, true);
 }
@@ -3106,6 +3156,7 @@ pub(crate) fn search(shared: &Shared, query: &str, except: &str) -> String {
 
 #[derive(Serialize)]
 struct FocusShown {
+    /// The task in hand; "" when none is and only tasks in the background show.
     task: String,
     title: String,
     start: i64,
@@ -3114,22 +3165,106 @@ struct FocusShown {
     paused: i64,
     /// "Where you stopped" last time, to start from.
     stopped: String,
+    /// One line per task in the background, oldest first (docs/tasks.md, "In the background").
+    background: Vec<HeldShown>,
+    /// A task a Start just ended, offered to be kept in the background (the design's point B).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    ended: Option<EndedShown>,
 }
 
-/// What the focus window shows of `running`, as JSON ("" when nothing runs):
-/// its task's title among `tasks` ("" for one not read here yet), and where
-/// you stopped: the line `left` at a pause of this very session first, else
-/// the last session's (`last`).
-fn focus_view(running: Option<&Running>, tasks: &[Task], left: Option<sioul_core::stopped::Stopped>, last: &BTreeMap<String, String>) -> String {
-    let Some(running) = running else { return String::new() };
+/// A task in the background, as the timer shows it: its line, which a touch
+/// takes back in hand.
+#[derive(Serialize)]
+struct HeldShown {
+    task: String,
+    title: String,
+    /// "In the background: Sioul, back in 11 min", its time come, or someone's words.
+    line: String,
+    /// Its return time came, or someone asks for it: the line stands out.
+    asks: bool,
+    /// When it comes back, Unix seconds; 0 for "when I want".
+    back_at: i64,
+}
+
+/// The session a Start ended a moment ago, on another task.
+#[derive(Serialize)]
+struct EndedShown {
+    task: String,
+    /// "Sioul stopped, 40 min kept."
+    line: String,
+}
+
+/// How long after a Start the session it ended is offered to be kept in the
+/// background ("Keep it in the background"), seconds.
+const ENDED_OFFERED: i64 = 3 * 60;
+
+/// The tasks in the background as the timer shows them, those whose task
+/// closed left out (`background::Background::now_held`).
+fn held_shown(tasks: &[Task], background: &sioul_core::background::Background, now: i64) -> Vec<HeldShown> {
+    let closed = sioul_core::background::closed_of(tasks, now);
+    background
+        .now_held(&closed)
+        .into_iter()
+        .map(|(uid, held)| {
+            let title = tasks.iter().find(|t| t.uid == uid).map(|t| t.title.clone()).unwrap_or_default();
+            HeldShown { task: uid.to_string(), line: sioul_core::background::line(&title, held, now, tr()), asks: held.asked(now).is_some(), back_at: held.back_at.unwrap_or(0), title }
+        })
+        .collect()
+}
+
+/// The session a Start ended a moment ago (point B): the newest session of
+/// another task, not done, that ended within a minute or two of the start of
+/// the one running, which began within `ENDED_OFFERED`; none when that task
+/// is in the background already. Read from the sessions alone: the same on
+/// every device, whatever process started it.
+fn just_ended(running: &Running, sessions: &[timelog::Session], tasks: &[Task], background: &sioul_core::background::Background, now: i64) -> Option<EndedShown> {
+    if now - running.start > ENDED_OFFERED {
+        return None;
+    }
+    let ended = sessions
+        .iter()
+        .filter(|s| !s.task.is_empty() && s.task != running.task && !s.done && !background.held.contains_key(&s.task))
+        .filter(|s| (running.start - 120..=running.start + 60).contains(&(s.start + i64::from(s.minutes) * 60)))
+        .max_by_key(|s| s.start)?;
+    let title = tasks.iter().find(|t| t.uid == ended.task).map(|t| t.title.clone()).unwrap_or_default();
+    Some(EndedShown { task: ended.task.clone(), line: say("focus-background-ended", &[("title", title), ("minutes", ended.minutes.to_string())]) })
+}
+
+/// What the focus window shows of `running` and the tasks in the background,
+/// as JSON ("" when nothing runs and nothing is in the background): the task
+/// in hand's title among `tasks` ("" for one not read here yet), where you
+/// stopped (the line `left` at a pause of this very session first, else the
+/// last session's, `last`), one line per task in the background, and a
+/// session a Start just ended (`ended`).
+fn focus_view(running: Option<&Running>, tasks: &[Task], left: Option<sioul_core::stopped::Stopped>, last: &BTreeMap<String, String>, background: Vec<HeldShown>, ended: Option<EndedShown>) -> String {
+    let Some(running) = running else {
+        if background.is_empty() {
+            return String::new();
+        }
+        return crate::backend::json(&FocusShown { task: String::new(), title: String::new(), start: 0, planned: 0, paused_at: None, paused: 0, stopped: String::new(), background, ended: None });
+    };
     let title = tasks.iter().find(|t| t.uid == running.task).map(|t| t.title.clone()).unwrap_or_default();
     let left = left.filter(|s| s.task == running.task && s.at >= running.start).map(|s| s.text);
     let stopped = left.or_else(|| last.get(&running.task).cloned()).unwrap_or_default();
-    crate::backend::json(&FocusShown { stopped, task: running.task.clone(), title, start: running.start, planned: running.planned, paused_at: running.paused_at, paused: running.paused })
+    crate::backend::json(&FocusShown { stopped, task: running.task.clone(), title, start: running.start, planned: running.planned, paused_at: running.paused_at, paused: running.paused, background, ended })
+}
+
+/// The focus window from the time folder `dir` and the tasks read: the
+/// session running, the tasks in the background, a session a Start just ended.
+fn focus_from(dir: &Path, stopped: &Path, tasks: &[Task], last: &BTreeMap<String, String>, sessions: Option<&[timelog::Session]>) -> String {
+    let now = Timestamp::now().as_second();
+    let running = timelog::running_in(dir);
+    let background = sioul_core::background::read_in(dir);
+    // The sessions are read only in the minutes after a start (`ENDED_OFFERED`).
+    let ended = running.as_ref().filter(|r| now - r.start <= ENDED_OFFERED).and_then(|r| match sessions {
+        Some(sessions) => just_ended(r, sessions, tasks, &background, now),
+        None => just_ended(r, &timelog::sessions_in(dir), tasks, &background, now),
+    });
+    focus_view(running.as_ref(), tasks, sioul_core::stopped::Stopped::load(stopped), last, held_shown(tasks, &background, now), ended)
 }
 
 fn focus_json(desk: &Desk) -> String {
-    focus_view(timelog::running().as_ref(), &desk.loaded.tasks, sioul_core::stopped::Stopped::load(&sioul_core::stopped::Stopped::default_path()), &desk.stopped)
+    focus_from(&timelog::folder(), &sioul_core::stopped::Stopped::default_path(), &desk.loaded.tasks, &desk.stopped, Some(desk.sessions.as_slice()))
 }
 
 /// The focus window's session as the files hold it now, from the tasks and
@@ -3139,14 +3274,23 @@ fn focus_now(shared: &Shared) -> String {
     focus_now_in(shared, &timelog::folder(), &sioul_core::stopped::Stopped::default_path())
 }
 
-/// `focus_now`, the session kept in `dir`, the line left at its pause in `stopped`.
+/// `focus_now`, the session kept in `dir`, the line left at its pause in
+/// `stopped`. A task in the background done or given up meanwhile leaves it
+/// here (`background::tidy_in`), its stretch ended when it closed, once the
+/// tasks are read.
 fn focus_now_in(shared: &Shared, dir: &Path, stopped: &Path) -> String {
     let known = loaded_known(shared);
     let tasks = known.as_ref().map_or(&[][..], |l| &l.tasks[..]);
+    if !tasks.is_empty() {
+        let now = Timestamp::now().as_second();
+        if let Err(e) = sioul_core::background::tidy_in(dir, &sioul_core::background::closed_of(tasks, now), now) {
+            eprintln!("sioul: the tasks in the background: {e}");
+        }
+    }
     let plan = plan_shown();
     let none = BTreeMap::new();
     let last = plan.as_ref().map_or(&none, |p| &p.desk.stopped);
-    focus_view(timelog::running_in(dir).as_ref(), tasks, sioul_core::stopped::Stopped::load(stopped), last)
+    focus_from(dir, stopped, tasks, last, None)
 }
 
 /// A new answer about the time running (`focus_said`): its number, the
@@ -3212,14 +3356,20 @@ pub(crate) fn focus_start(qt: &QtThread, shared: &Arc<Shared>, uid: &str, minute
     // (review B10): while it runs, you are busy (`busy::timer`).
     let busy = sioul_core::availability::busy_for_timer(&loaded(shared).tasks, uid);
     let running = Running { task: uid.to_string(), start: now, planned: u32::try_from(minutes.max(0)).unwrap_or(25), busy, ..Running::default() };
-    if let Err(e) = timelog::start(&running, now) {
+    // A task in the background comes back in hand, its stretch there kept, with the minutes asked now.
+    let started = if sioul_core::background::read().held.contains_key(uid) {
+        sioul_core::background::bring_back_in(&timelog::folder(), &sioul_core::stopped::Stopped::default_path(), uid, now, busy).and_then(|_| timelog::change_running(|r| r.planned = running.planned).map(drop))
+    } else {
+        timelog::start(&running, now).map(drop)
+    };
+    if let Err(e) = started {
         let line = say("focus-not-started", &[("why", e)]);
         tell(qt, shared, line.clone());
         return line;
     }
     focus_said(qt, shared);
     // A busy task is busy while its timer runs: the phone's calls' table again.
-    crate::calls::timer_changed();
+    crate::calls::timer_changed(&shared.hours);
     // Started, it is in the "Started" column; a task that cannot be changed (a list shared
     // read only) is timed all the same, and left as it is.
     if find(shared, uid).is_ok_and(|t| t.status == Status::NeedsAction && !t.read_only)
@@ -3229,6 +3379,88 @@ pub(crate) fn focus_start(qt: &QtThread, shared: &Arc<Shared>, uid: &str, minute
     }
     show_work(qt, shared);
     String::new()
+}
+
+/// When to come back from the background: `minutes` from now, else `at`
+/// (a time of day, "10:45", today, or tomorrow when it is past), else none,
+/// "when I want".
+fn back_at_of(minutes: i32, at: &str, now: &Zoned) -> Option<i64> {
+    if minutes > 0 {
+        return Some(now.timestamp().as_second() + i64::from(minutes) * 60);
+    }
+    let time: jiff::civil::Time = at.trim().parse().ok()?;
+    let today = now.date().to_datetime(time).to_zoned(now.time_zone().clone()).ok()?;
+    let when = if today.timestamp() > now.timestamp() { today } else { today.checked_add(jiff::Span::new().days(1)).ok()? };
+    Some(when.timestamp().as_second())
+}
+
+/// Puts a task in the background (the button « En fond » of the timer, its
+/// menu): `uid`, else the task in hand, whose session ends then, kept with
+/// `line`. `minutes` or `at` say when to come back (you are called back
+/// then, once: the rules' preset background-asks-told); neither, when you
+/// want. Shown at once (`focus_said`). Returns what went wrong, also said in
+/// the status line; "" when it went there.
+pub(crate) fn focus_background(qt: &QtThread, shared: &Arc<Shared>, uid: &str, minutes: i32, at: &str, line: &str) -> String {
+    let now = sioul_core::zone::now();
+    let running = timelog::running();
+    let uid = if uid.trim().is_empty() { running.as_ref().map(|r| r.task.clone()).unwrap_or_default() } else { uid.to_string() };
+    let put = sioul_core::background::put_in(&timelog::folder(), &sioul_core::stopped::Stopped::default_path(), &uid, now.timestamp().as_second(), back_at_of(minutes, at, &now), line);
+    focus_said(qt, shared);
+    if let Err(e) = put {
+        let said = say("focus-background-not-put", &[("why", e)]);
+        tell(qt, shared, said.clone());
+        return said;
+    }
+    // Its hands free: busy, the pauses and the calls' table read the task in hand alone.
+    crate::calls::timer_changed(&shared.hours);
+    show_work(qt, shared);
+    String::new()
+}
+
+/// Takes a task back in hand from the background (a touch on its line, the
+/// notice's « Y retourner »): its stretch there kept, the timer started on
+/// it, as a second Start ends and keeps the one running. Returns what went
+/// wrong, also said; "".
+pub(crate) fn focus_back(qt: &QtThread, shared: &Arc<Shared>, uid: &str) -> String {
+    let now = Timestamp::now().as_second();
+    let busy = sioul_core::availability::busy_for_timer(&loaded(shared).tasks, uid);
+    let back = sioul_core::background::bring_back_in(&timelog::folder(), &sioul_core::stopped::Stopped::default_path(), uid, now, busy);
+    focus_said(qt, shared);
+    if let Err(e) = back {
+        let said = say("focus-background-not-back", &[("why", e)]);
+        tell(qt, shared, said.clone());
+        return said;
+    }
+    crate::calls::timer_changed(&shared.hours);
+    show_work(qt, shared);
+    String::new()
+}
+
+/// « Encore 10 min »: the task in the background called back once more, `minutes` from now.
+pub(crate) fn focus_more(qt: &QtThread, shared: &Arc<Shared>, uid: &str, minutes: i32) {
+    let minutes = u32::try_from(minutes).ok().filter(|m| *m > 0).unwrap_or(sioul_core::background::MORE_MINUTES);
+    if let Err(e) = sioul_core::background::more_in(&timelog::folder(), uid, Timestamp::now().as_second(), minutes) {
+        tell(qt, shared, e);
+    }
+    focus_said(qt, shared);
+    show_work(qt, shared);
+}
+
+/// « Que faire en attendant ? » (point G), asked by a touch: up to three
+/// tasks free now in the plan last made, each short enough to be done whole
+/// in `minutes` and light for the mind (`background::meanwhile`), as JSON
+/// [{uid, title, line}]; never pushed, never laid by the plan for it.
+pub(crate) fn focus_meanwhile(minutes: i32) -> String {
+    let Some(plan) = plan_shown() else { return "[]".into() };
+    let desk = &plan.desk;
+    let left = u32::try_from(minutes).unwrap_or(0);
+    let busy: BTreeSet<String> = sioul_core::background::read().held.into_keys().chain(timelog::running().map(|r| r.task)).collect();
+    let ready = desk.plan.ready.iter().filter(|uid| !busy.contains(*uid)).filter_map(|uid| desk.loaded.tasks.iter().find(|t| &t.uid == uid)).filter(|t| desk.offices.open_for(t));
+    let picked: Vec<serde_json::Value> = sioul_core::background::meanwhile(ready, left)
+        .into_iter()
+        .map(|t| serde_json::json!({ "uid": t.uid, "title": t.title, "line": say("focus-background-meanwhile-item", &[("title", t.title.clone()), ("minutes", t.estimate.to_string())]) }))
+        .collect();
+    serde_json::Value::Array(picked).to_string()
 }
 
 /// Pauses the session, or goes on.
@@ -3268,7 +3500,7 @@ pub(crate) fn focus_stop(qt: &QtThread, shared: &Arc<Shared>, done: bool, note: 
             return e;
         }
     };
-    crate::calls::timer_changed();
+    crate::calls::timer_changed(&shared.hours);
     let mut args = tr().counted(session.minutes as usize);
     args.set("minutes", session.minutes.to_string());
     let kept = tr().text("focus-stopped", Some(&args));
@@ -3289,7 +3521,7 @@ pub(crate) fn focus_stop(qt: &QtThread, shared: &Arc<Shared>, done: bool, note: 
     mail::offer_back_quietly(qt, shared, kept.clone(), move |qt, shared| match timelog::unstop_in(&timelog::folder(), &back_session, &back_running) {
         Ok(true) => {
             focus_said(qt, shared);
-            crate::calls::timer_changed();
+            crate::calls::timer_changed(&shared.hours);
             show_work(qt, shared);
             String::new()
         }
@@ -4676,6 +4908,28 @@ mod tests {
         assert!(shared.kept.lock().unwrap().loaded().is_some_and(|kept| Arc::ptr_eq(&kept, &first)), "the reading given is the kept one");
     }
 
+    /// A turn a tight day left out (TODO 15g, the person's answer to Q2): skipped once its day is
+    /// over, only while it is open, still that turn, and says it can be skipped; a turn
+    /// left out today waits for tomorrow.
+    #[test]
+    fn a_turn_left_out_is_skipped_once_its_day_is_over() {
+        let today: Date = "2026-03-03".parse().unwrap();
+        let yesterday: Date = "2026-03-02".parse().unwrap();
+        let turn = |uid: &str, start: &str| Task { uid: uid.into(), repeat: "daily".into(), start: start.into(), tight: tasks::Tight::Skips, ..Task::default() };
+        let all = vec![
+            turn("left", "2026-03-02"),
+            turn("today", "2026-03-03"),
+            Task { status: Status::Completed, ..turn("done", "2026-03-02") },
+            turn("moved", "2026-03-03"),
+            Task { tight: tasks::Tight::Waits, ..turn("waits", "2026-03-02") },
+        ];
+        let kept = Yields { turns: [("left", yesterday), ("today", today), ("done", yesterday), ("moved", yesterday), ("waits", yesterday), ("gone", yesterday)].into_iter().map(|(u, d)| (u.to_string(), d)).collect() };
+        assert_eq!(yields_over(&kept, &all, today), ["left"]);
+        // As kept on this device: read back as written.
+        let text = toml::to_string(&kept).unwrap();
+        assert_eq!(toml::from_str::<Yields>(&text).unwrap(), kept);
+    }
+
     /// The person filter's people (16 December 2026): each with a bare
     /// count, named as the household names them (their card, or their
     /// address), else as the task does; you never, « Me » says you.
@@ -5688,16 +5942,16 @@ mod tests {
         let running = Running { task: "shoes".into(), start, planned: 2, ..Running::default() };
         let last = BTreeMap::from([("shoes".to_string(), "the left one is done".to_string())]);
         let line = |text: &str, task: &str, at: i64| Some(sioul_core::stopped::Stopped { text: text.into(), task: task.into(), at });
-        let shown = |left| serde_json::from_str::<serde_json::Value>(&focus_view(Some(&running), std::slice::from_ref(&task), left, &last)).unwrap();
+        let shown = |left| serde_json::from_str::<serde_json::Value>(&focus_view(Some(&running), std::slice::from_ref(&task), left, &last, Vec::new(), None)).unwrap();
         let now = shown(None);
         assert_eq!((now["task"].as_str(), now["title"].as_str(), now["start"].as_i64(), now["planned"].as_u64(), now["paused_at"].is_null()), (Some("shoes"), Some("Polish the shoes"), Some(start), Some(2), true));
         assert_eq!(now["stopped"], "the left one is done", "the last session's line");
         assert_eq!(shown(line("the laces", "shoes", start + 60))["stopped"], "the laces", "this session's own line first");
         assert_eq!(shown(line("the laces", "shoes", start - 60))["stopped"], "the left one is done", "a line of an earlier session");
         assert_eq!(shown(line("the bank", "bank", start + 60))["stopped"], "the left one is done", "a line about another task");
-        let unknown = serde_json::from_str::<serde_json::Value>(&focus_view(Some(&running), &[], None, &BTreeMap::new())).unwrap();
+        let unknown = serde_json::from_str::<serde_json::Value>(&focus_view(Some(&running), &[], None, &BTreeMap::new(), Vec::new(), None)).unwrap();
         assert_eq!((unknown["title"].as_str(), unknown["stopped"].as_str()), (Some(""), Some("")), "a task not read here yet still shows its time");
-        assert_eq!(focus_view(None, std::slice::from_ref(&task), None, &last), "");
+        assert_eq!(focus_view(None, std::slice::from_ref(&task), None, &last, Vec::new(), None), "");
     }
 
     /// Regression (14 December 2026: Start pressed three times on a phone, 6 s
@@ -5717,7 +5971,7 @@ mod tests {
             let end = source[from..].find("\n}\n").map_or(source.len(), |e| from + e);
             &source[from..end]
         };
-        for head in ["pub(crate) fn focus_start(", "pub(crate) fn focus_pause(", "pub(crate) fn focus_extend(", "pub(crate) fn focus_stop("] {
+        for head in ["pub(crate) fn focus_start(", "pub(crate) fn focus_pause(", "pub(crate) fn focus_extend(", "pub(crate) fn focus_stop(", "pub(crate) fn focus_background(", "pub(crate) fn focus_back(", "pub(crate) fn focus_more("] {
             let body = body(head);
             let said = body.find("focus_said(qt, shared)").unwrap_or_else(|| panic!("{head} shows nothing at once"));
             let replanned = body.find("show_work(qt, shared)").unwrap_or(usize::MAX);
@@ -5747,7 +6001,7 @@ mod tests {
         let undo = body.find("mail::offer_back_quietly(").expect("said with Undo");
         let back = &body[undo..];
         assert!(back.contains("timelog::unstop_in("), "Undo runs the session on");
-        assert!(back.contains("focus_said(qt, shared)") && back.contains("crate::calls::timer_changed()"), "the undone session shows at once, here and on the notification");
+        assert!(back.contains("focus_said(qt, shared)") && back.contains("crate::calls::timer_changed(&shared.hours)"), "the undone session shows at once, here and on the notification");
         let note = include_str!("timenote.rs");
         assert!(note.contains("timelog::Press::Stop => drop(crate::work::focus_stop(qt, shared, false, \"\"))"), "the notification's Stop goes the same way");
         let card = include_str!("../qml/TaskPanel.qml");
@@ -5780,6 +6034,79 @@ mod tests {
         assert!(timelog::press_in(&dir, &stopped, timelog::Press::Stop, start + 400).unwrap());
         assert_eq!(focus_now_in(&shared, &dir, &stopped), "");
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// The timer with tasks in the background (TODO 15p): a morning, Sioul
+    /// put in the background with a return time while the shoes are taken in
+    /// hand. The task in hand and, under it, one line per task in the
+    /// background; nothing in hand, the lines alone; a Start that ended
+    /// another task's session offers to keep it in the background, a few
+    /// minutes only; a task done while in the background is no longer shown,
+    /// and leaves the file once the tasks are read.
+    #[test]
+    fn the_timer_shows_the_task_in_hand_and_one_line_per_task_in_the_background() {
+        use sioul_core::background;
+        let dir = std::env::temp_dir().join(format!("sioul-focus-background-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let stopped = dir.join("stopped.toml");
+        let shared = Shared::default();
+        let mut loaded = Loaded::default();
+        loaded.tasks = vec![Task { uid: "sioul".into(), title: "Sioul".into(), ..Task::default() }, Task { uid: "shoes".into(), title: "Shine the shoes".into(), ..Task::default() }];
+        *shared.loaded_last.lock().unwrap() = Some(Arc::new(loaded));
+        let now = Timestamp::now().as_second();
+        timelog::start_in(&dir, &stopped, &Running { task: "sioul".into(), start: now - 40 * 60, ..Running::default() }, now - 40 * 60).unwrap();
+        background::put_in(&dir, &stopped, "sioul", now - 4 * 60, Some(now + 11 * 60), "the build runs").unwrap();
+        let shown: serde_json::Value = serde_json::from_str(&focus_now_in(&shared, &dir, &stopped)).unwrap();
+        assert_eq!((shown["task"].as_str(), shown["background"][0]["task"].as_str()), (Some(""), Some("sioul")), "nothing in hand, the line alone: {shown}");
+        assert_eq!(shown["background"][0]["line"].as_str(), Some(say("focus-background-held", &[("title", "Sioul".into()), ("minutes", "11".into())]).as_str()));
+        timelog::start_in(&dir, &stopped, &Running { task: "shoes".into(), start: now, planned: 15, ..Running::default() }, now).unwrap();
+        let shown: serde_json::Value = serde_json::from_str(&focus_now_in(&shared, &dir, &stopped)).unwrap();
+        assert_eq!((shown["title"].as_str(), shown["background"].as_array().map(Vec::len)), (Some("Shine the shoes"), Some(1)), "{shown}");
+        assert!(shown["ended"].is_null(), "Sioul went in the background, not ended by the Start");
+        // A Start on Sioul again from the shoes: the shoes' session ended, offered to stay in the background.
+        background::bring_back_in(&dir, &stopped, "sioul", now + 60, false).unwrap();
+        let ended = just_ended(&timelog::running_in(&dir).unwrap(), &timelog::sessions_in(&dir), &[Task { uid: "shoes".into(), title: "Shine the shoes".into(), ..Task::default() }], &background::read_in(&dir), now + 90).expect("offered");
+        assert_eq!(ended.task, "shoes");
+        assert!(just_ended(&timelog::running_in(&dir).unwrap(), &timelog::sessions_in(&dir), &[], &background::read_in(&dir), now + 60 + ENDED_OFFERED + 1).is_none(), "a few minutes only");
+        // Done while in the background: not shown, and gone from the file once the tasks are read.
+        background::put_in(&dir, &stopped, "shoes", now + 120, None, "").unwrap();
+        let mut done = Loaded::default();
+        done.tasks = vec![Task { uid: "sioul".into(), title: "Sioul".into(), ..Task::default() }, Task { uid: "shoes".into(), title: "Shine the shoes".into(), status: Status::Completed, completed: Some(now + 150), ..Task::default() }];
+        *shared.loaded_last.lock().unwrap() = Some(Arc::new(done));
+        let shown: serde_json::Value = serde_json::from_str(&focus_now_in(&shared, &dir, &stopped)).unwrap();
+        assert_eq!(shown["background"].as_array().map(Vec::len), Some(0), "{shown}");
+        assert!(background::read_in(&dir).held.is_empty() && background::read_in(&dir).stretches.values().any(|s| s.task == "shoes" && s.ended == "done"));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// Busy, the pauses to move, the spam filter's training and health ask
+    /// whether a timer runs (`timelog::running`): the task in hand alone
+    /// (TODO 15p). A task in the background never makes the person busy,
+    /// never holds a pause, never stops a training: none of them reads it.
+    #[test]
+    fn only_the_task_in_hand_counts_for_busy_pauses_spam_and_health() {
+        let readers = [
+            ("busy.rs", include_str!("../../sioul-core/src/busy.rs")),
+            ("pauses.rs", include_str!("pauses.rs")),
+            ("spam.rs", include_str!("spam.rs")),
+            ("health.rs", include_str!("health.rs")),
+            ("sioul-cli spam/by_itself.rs", include_str!("../../sioul-cli/src/spam/by_itself.rs")),
+        ];
+        for (name, source) in readers {
+            assert!(source.contains("timelog::running()"), "{name} asks whether a timer runs");
+            assert!(!source.contains("background::"), "{name} reads the tasks in the background");
+        }
+    }
+
+    /// When to come back: minutes from now, else a time of day (tomorrow when past), else when you want.
+    #[test]
+    fn the_time_to_come_back() {
+        let now: Zoned = "2026-12-15T10:00[Europe/Paris]".parse().unwrap();
+        let at = |t: &str| t.parse::<Zoned>().unwrap().timestamp().as_second();
+        assert_eq!(back_at_of(15, "", &now), Some(at("2026-12-15T10:15[Europe/Paris]")));
+        assert_eq!(back_at_of(0, "10:45", &now), Some(at("2026-12-15T10:45[Europe/Paris]")));
+        assert_eq!(back_at_of(0, "09:30", &now), Some(at("2026-12-16T09:30[Europe/Paris]")), "past: tomorrow");
+        assert_eq!((back_at_of(0, "", &now), back_at_of(0, "soon", &now)), (None, None));
     }
 
     /// The order of the answers about the time running (review S2): an

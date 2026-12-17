@@ -27,7 +27,7 @@
 //!   Sioul can (`apply`), and says what stays.
 
 use crate::backend::qobject::Sioul;
-use crate::backend::{QtThread, Shared, load_config, mode_json, say, tr};
+use crate::backend::{QtThread, Shared, load_config, say, tr};
 use crate::dnd::{Ask, Report, Which};
 use cxx_qt::Threading;
 use cxx_qt_lib::QString;
@@ -94,16 +94,16 @@ fn switch_here(here: &str) -> Switch {
 /// Health's nights, naps and meals: as the window has them; in the background
 /// service's process, without the day's events (only the meals move for them,
 /// and reading every calendar at each step would cost a phone's battery).
-fn blocks(now: &Zoned) -> sioul_core::quiet::Blocks {
-    if crate::steps::in_service() { sioul_core::quiet::Blocks::read(now, &[]) } else { crate::hours::blocks(now) }
+fn blocks(hours: &crate::hours::Hours, now: &Zoned) -> sioul_core::quiet::Blocks {
+    if crate::steps::in_service() { sioul_core::quiet::Blocks::read(now, &[]) } else { crate::hours::blocks(hours, now) }
 }
 
 /// Asleep (the night from winding down, a nap), and paused, now: for the
 /// background service's rhythm, whatever the settings of do-not-disturb.
-pub(crate) fn rest_now() -> (bool, bool) {
+pub(crate) fn rest_now(hours: &crate::hours::Hours) -> (bool, bool) {
     let now = sioul_core::zone::now();
     let paused = Overrides::load(&Overrides::default_path()).paused_from().is_some();
-    (blocks(&now).at(now.timestamp().as_second(), &["sleep", "nap"]).is_some(), paused)
+    (blocks(hours, &now).at(now.timestamp().as_second(), &["sleep", "nap"]).is_some(), paused)
 }
 
 /// What is read for one look: the settings, the pauses, the switch, why it
@@ -115,18 +115,20 @@ struct Look {
     state: Now,
     mode: sioul_core::quiet::Mode,
     now: Zoned,
+    /// The hours' handle it was read with: what its next change reads again.
+    hours: crate::hours::Hours,
 }
 
 impl Look {
-    fn now() -> Look {
+    fn now(hours: &crate::hours::Hours) -> Look {
         let config = load_config();
         let now = sioul_core::zone::now();
         let overrides = Overrides::load(&Overrides::default_path());
         let switch = switch_here(&here_id());
-        let blocks = blocks(&now);
+        let blocks = blocks(hours, &now);
         let state = rules::now(&config.dnd, &sources(&overrides, &blocks, &now).with_switch(&switch), switch.latest().as_ref(), now.timestamp().as_second());
         let mode = sioul_core::quiet::mode(&config.week_hours(), &sioul_core::vacations::DaysOff::of(&config), &overrides, &blocks, &now);
-        Look { config, overrides, switch, state, mode, now }
+        Look { config, overrides, switch, state, mode, now, hours: hours.clone() }
     }
 
     /// What each mode of Sioul's asks of the system now; none: off. Whom it
@@ -205,7 +207,7 @@ impl Look {
     /// Expecting a call (Unix seconds).
     fn next_change(&self) -> Option<i64> {
         let stamp = self.now.timestamp().as_second();
-        let night = if self.config.dnd.sleep { blocks(&self.now).kept.iter().filter(|k| (k.kind == "sleep" || k.kind == "nap") && k.start > stamp).map(|k| k.start).min() } else { None };
+        let night = if self.config.dnd.sleep { blocks(&self.hours, &self.now).kept.iter().filter(|k| (k.kind == "sleep" || k.kind == "nap") && k.start > stamp).map(|k| k.start).min() } else { None };
         let busy = if self.config.dnd.focus { sioul_core::busy::next_start(stamp) } else { None };
         let time = if self.state.gates() { self.mode.until.as_ref().map(|u| u.timestamp().as_second()) } else { None };
         let through = crate::calls::through_now(&self.switch).filter(|t| t.holds(stamp * 1000) && t.until > 0).map(|t| (t.until + 999) / 1000);
@@ -232,8 +234,8 @@ fn phone_does() -> sioul_core::attention::Phone {
 }
 
 /// Why do-not-disturb holds now, on every device alike.
-pub(crate) fn now() -> Now {
-    Look::now().state
+pub(crate) fn now(hours: &crate::hours::Hours) -> Now {
+    Look::now(hours).state
 }
 
 /// One file as a reading kept was read from: when it was last changed, its
@@ -283,7 +285,7 @@ pub(crate) fn files_cleared() {
 /// again whenever one of its files changed or its end passed, never kept by
 /// time alone, so that a press brought from another device counts at once
 /// (review of part 3, F4).
-pub(crate) fn reachable() -> Option<rules::Reach> {
+pub(crate) fn reachable(hours: &crate::hours::Hours) -> Option<rules::Reach> {
     let inputs = reach_inputs();
     let stamp = jiff::Timestamp::now().as_second();
     if let Ok(kept) = REACHABLE_KEPT.lock()
@@ -293,7 +295,7 @@ pub(crate) fn reachable() -> Option<rules::Reach> {
     {
         return reach.clone();
     }
-    let reach = now().reachable;
+    let reach = now(hours).reachable;
     if let Ok(mut kept) = REACHABLE_KEPT.lock() {
         *kept = Some((inputs, reach.clone()));
     }
@@ -320,7 +322,7 @@ pub(crate) fn latest_press() -> i64 {
 /// to move; doses, codes asked for, events' reminders and Health's notices
 /// come, and Always through). Read again at most every five seconds: asked
 /// at every notification.
-pub(crate) fn holds_others() -> bool {
+pub(crate) fn holds_others(hours: &crate::hours::Hours) -> bool {
     static KEPT: Mutex<Option<(Instant, bool)>> = Mutex::new(None);
     if let Ok(kept) = KEPT.lock()
         && let Some((at, holds)) = *kept
@@ -328,7 +330,7 @@ pub(crate) fn holds_others() -> bool {
     {
         return holds;
     }
-    let holds = now().gates();
+    let holds = now(hours).gates();
     if let Ok(mut kept) = KEPT.lock() {
         *kept = Some((Instant::now(), holds));
     }
@@ -348,8 +350,8 @@ pub(crate) struct Gated {
 /// of the matrix of what reaches you): when it ends, when that is known
 /// (none: until turned off), and which of the two holds (the listener's
 /// line in the phone's log: "dnd (busy)"); none otherwise.
-pub(crate) fn gated() -> Option<Gated> {
-    gated_of(&now())
+pub(crate) fn gated(hours: &crate::hours::Hours) -> Option<Gated> {
+    gated_of(&now(hours))
 }
 
 /// The same, of a reading already made (`now`).
@@ -372,20 +374,20 @@ static BUSY: Mutex<()> = Mutex::new(());
 /// Called at the start, each minute, at once on a press, and after an
 /// exchange brought a change. Never in the background service's process
 /// (Android), which asks the window's process instead (`steps`).
-pub(crate) fn apply() {
+pub(crate) fn apply(hours: &crate::hours::Hours) {
     AGAIN.store(true, Ordering::SeqCst);
     while AGAIN.load(Ordering::SeqCst) {
         let Some(busy) = crate::backend::one_at_a_time(&BUSY) else { return };
         if !AGAIN.swap(false, Ordering::SeqCst) {
             return;
         }
-        apply_once();
+        apply_once(hours);
         drop(busy);
     }
 }
 
-fn apply_once() {
-    let look = Look::now();
+fn apply_once(hours: &crate::hours::Hours) {
+    let look = Look::now(hours);
     let mut reports: Vec<(Which, Report)> = Vec::new();
     for (which, ask) in look.asks() {
         match ask {
@@ -430,20 +432,20 @@ fn apply_once() {
     // The background service's notification says the state now, within a second: told once
     // this device's table is written (its words read it; before, they would say a state
     // between two), before the card and the calls' table, which may take longer.
-    crate::steps::tell_note();
-    crate::homecard::dnd_seen(moment());
+    crate::steps::tell_note(hours);
+    crate::homecard::dnd_seen(hours, moment(hours));
     // On a phone, Android's alarm comes back at the next end, Sioul closed or not.
     crate::steps::next(look.next_change());
     // Starred people both ways on this phone, every five minutes at most (`stars::here`): the list may change.
     let starred = crate::stars::here(false);
     // People kept on the list whose stars went at once, here or on a server (H3): told once.
-    crate::stars::tell_kept();
+    crate::stars::tell_kept(hours);
     // The calls' table follows the pauses, the times and the switch at once (`calls::refresh`:
     // written again only when what it is made of changed, or every ten minutes).
-    crate::calls::refresh(starred);
+    crate::calls::refresh(hours, starred);
     // The first time a busy stretch turns do-not-disturb on here, one notice says why (review B8).
     if look.state.has(Why::Busy) {
-        first_busy_notice();
+        first_busy_notice(hours);
     }
 }
 
@@ -456,7 +458,7 @@ const BUSY_TOLD: &str = "busy-turns-dnd-on";
 /// Moments, where "While busy" is (review B8): once, marked once posted
 /// (one that waits, held by the very do-not-disturb it explains, comes when
 /// it ends). A phone's notices are Java's: none there.
-fn first_busy_notice() {
+fn first_busy_notice(hours: &crate::hours::Hours) {
     if cfg!(target_os = "android") || crate::mirrors::said_once(BUSY_TOLD) {
         return;
     }
@@ -466,15 +468,15 @@ fn first_busy_notice() {
         crate::mirrors::mark_said_once(BUSY_TOLD);
         true
     });
-    crate::tell::tell_with(notice, sioul_core::notice::told(None), None, Some(claim), true);
+    crate::tell::tell_with(hours, notice, sioul_core::notice::told(None), None, Some(claim), true);
 }
 
 /// What this device asks of its system now, in a few words, and the status
 /// line: the background service pokes the window's process when either
 /// changed since it last did (`steps`).
-pub(crate) fn wanted() -> (String, String) {
-    let look = Look::now();
-    (look.signature(), moment_of(&look)["line"].as_str().unwrap_or_default().to_string())
+pub(crate) fn wanted(hours: &crate::hours::Hours) -> (String, String) {
+    let look = Look::now(hours);
+    (look.signature(), moment_of(hours, &look)["line"].as_str().unwrap_or_default().to_string())
 }
 
 /// This device's own table changed (its kind and name always set), under
@@ -509,7 +511,7 @@ pub(crate) fn toggle(mut sioul: Pin<&mut Sioul>, on: bool, minutes: i32) {
     let now = sioul_core::zone::now();
     let until = match minutes {
         m if m > 0 => Some(now.timestamp().as_second() + i64::from(m) * 60),
-        -1 => crate::hours::mode_at(&now).until.map(|u| u.timestamp().as_second()),
+        -1 => crate::hours::mode_at(&sioul.shared().hours, &now).until.map(|u| u.timestamp().as_second()),
         _ => None,
     };
     if let Err(e) = press(on, until.filter(|_| on)) {
@@ -517,9 +519,10 @@ pub(crate) fn toggle(mut sioul: Pin<&mut Sioul>, on: bool, minutes: i32) {
         return;
     }
     let (qt, shared) = (sioul.qt_thread(), sioul.shared());
+    let hours_kept = sioul.shared().hours.clone();
     crate::spawn_named("everywhere", move || {
-        apply();
-        let _ = qt.queue(|mut sioul| sioul.as_mut().set_mode(QString::from(&mode_json())));
+        apply(&hours_kept);
+        crate::nowkept::ask(&qt, &shared);
         crate::share::exchange(&qt, &shared);
     });
 }
@@ -533,9 +536,9 @@ pub(crate) fn press(on: bool, until: Option<i64>) -> Result<(), String> {
 
 /// When the night begins next (by day) and when the night you are in ends
 /// (at night), as Health knows them (Unix seconds): for Reachable's ends.
-fn night_and_waking(now: &Zoned) -> (Option<i64>, Option<i64>) {
+fn night_and_waking(hours: &crate::hours::Hours, now: &Zoned) -> (Option<i64>, Option<i64>) {
     let stamp = now.timestamp().as_second();
-    let blocks = blocks(now);
+    let blocks = blocks(hours, now);
     let waking = blocks.at(stamp, &["sleep"]).map(|k| k.end);
     let night = blocks.kept.iter().filter(|k| k.kind == "sleep" && k.start > stamp).map(|k| k.start).min();
     (night, waking)
@@ -544,10 +547,10 @@ fn night_and_waking(now: &Zoned) -> (Option<i64>, Option<i64>) {
 /// The ends Reachable may be pressed for now (Unix seconds; 0 none): the end
 /// of the hours you are in, the night's start (or waking, at night), and
 /// whether it is night.
-fn reachable_ends(now: &Zoned) -> (i64, i64, bool) {
+fn reachable_ends(hours: &crate::hours::Hours, now: &Zoned) -> (i64, i64, bool) {
     let stamp = now.timestamp().as_second();
-    let (night, waking) = night_and_waking(now);
-    let mode = crate::hours::mode_at(now);
+    let (night, waking) = night_and_waking(hours, now);
+    let mode = crate::hours::mode_at(hours, now);
     // The hours' end, never past the night's start: Reachable's latest end (F2).
     let hours = mode.until.as_ref().map(|u| u.timestamp().as_second()).filter(|u| *u > stamp && waking.is_none()).map(|u| night.map_or(u, |night| u.min(night)));
     (hours.unwrap_or(0), waking.or(night).unwrap_or(0), waking.is_some())
@@ -559,9 +562,9 @@ fn reachable_ends(now: &Zoned) -> (i64, i64, bool) {
 /// follows them), and never later than the night's start, or midnight with
 /// no night known; at night, an hour on; with no hours known, an hour on. It
 /// never stays on through an evening or a night it was not ticked in.
-pub(crate) fn realtime_ends(now: &Zoned) -> i64 {
+pub(crate) fn realtime_ends(hours: &crate::hours::Hours, now: &Zoned) -> i64 {
     let stamp = now.timestamp().as_second();
-    let (hours, night, at_night) = reachable_ends(now);
+    let (hours, night, at_night) = reachable_ends(hours, now);
     realtime_end(stamp, hours, night, at_night, sioul_core::notice::Moment::end_of_day(now))
 }
 
@@ -578,8 +581,8 @@ fn realtime_end(stamp: i64, hours: i64, night: i64, at_night: bool, day_end: i64
 /// The hours Real time was ticked in, as a word: what now is for (work,
 /// admin, leisure, a meal, sleep…), whatever its end; when it changes, those
 /// hours are over (`backend::follow_realtime`).
-pub(crate) fn realtime_hours(now: &Zoned) -> String {
-    let mode = crate::hours::mode_at(now);
+pub(crate) fn realtime_hours(hours: &crate::hours::Hours, now: &Zoned) -> String {
+    let mode = crate::hours::mode_at(hours, now);
     format!("{:?}{}", mode.time, if mode.paused() { ":paused" } else if mode.free() { ":free" } else { "" })
 }
 
@@ -598,7 +601,7 @@ pub(crate) fn choose(mut sioul: Pin<&mut Sioul>, state: &str, length: &str) {
         Some(rules::State::Reachable) => {
             // Never during a pause (decision 9), by the pause itself, whatever do-not-disturb's
             // settings say of pauses (review of part 3, F6): the pause's button ends it.
-            if Look::now().mode.paused() {
+            if Look::now(&sioul.shared().hours).mode.paused() {
                 sioul.as_mut().set_status(QString::from(&tr().text("reach-not-in-pause", None)));
                 return;
             }
@@ -608,8 +611,8 @@ pub(crate) fn choose(mut sioul: Pin<&mut Sioul>, state: &str, length: &str) {
                 "off" => rules::Length::Off,
                 minutes => rules::Length::Minutes(minutes.parse().unwrap_or(60)),
             };
-            let (night, waking) = night_and_waking(&now);
-            let hours = reachable_ends(&now).0;
+            let (night, waking) = night_and_waking(&sioul.shared().hours, &now);
+            let hours = reachable_ends(&sioul.shared().hours, &now).0;
             match rules::reachable_until(length, stamp, (hours > 0).then_some(hours), night, waking) {
                 Some((until, open)) => (rules::State::Reachable, Some(until), open),
                 None => {
@@ -621,7 +624,7 @@ pub(crate) fn choose(mut sioul: Pin<&mut Sioul>, state: &str, length: &str) {
         Some(rules::State::Dnd) => {
             let until = match length.parse::<i64>().unwrap_or(0) {
                 m if m > 0 => Some(stamp + m * 60),
-                -1 => crate::hours::mode_at(&now).until.map(|u| u.timestamp().as_second()),
+                -1 => crate::hours::mode_at(&sioul.shared().hours, &now).until.map(|u| u.timestamp().as_second()),
                 _ => None,
             };
             (rules::State::Dnd, until, false)
@@ -633,9 +636,10 @@ pub(crate) fn choose(mut sioul: Pin<&mut Sioul>, state: &str, length: &str) {
         return;
     }
     let (qt, shared) = (sioul.qt_thread(), sioul.shared());
+    let hours_kept = sioul.shared().hours.clone();
     crate::spawn_named("everywhere", move || {
-        apply();
-        let _ = qt.queue(|mut sioul| sioul.as_mut().set_mode(QString::from(&mode_json())));
+        apply(&hours_kept);
+        crate::nowkept::ask(&qt, &shared);
         crate::backend::follow_reachable(&qt, &shared);
         crate::share::exchange(&qt, &shared);
     });
@@ -739,13 +743,13 @@ fn through_newer(last: i64, pressed: i64) -> bool {
 /// persistent notification, through DndReceiver, in Sioul's own process):
 /// pressed, applied, said in the notification and sent at once. `pressed`,
 /// when the receiver heard it (Unix milliseconds).
-pub(crate) fn through_pressed(on: bool, minutes: Option<i64>, pressed: i64) {
+pub(crate) fn through_pressed(hours: &crate::hours::Hours, on: bool, minutes: Option<i64>, pressed: i64) {
     if let Err(e) = through_here(on, minutes, pressed) {
         eprintln!("sioul: do-not-disturb: {e}");
         return;
     }
-    apply();
-    told();
+    apply(hours);
+    told(hours);
 }
 
 
@@ -779,15 +783,15 @@ static HEARING: Mutex<()> = Mutex::new(());
 /// (`rules::heard`), applied, shown and sent at once; nothing when it agrees,
 /// which is what Sioul's own changes look like when they come back
 /// (docs/do-not-disturb.md, "Both ways"). Whether it pressed. Any thread.
-pub(crate) fn heard_from_system(system_on: bool) -> bool {
+pub(crate) fn heard_from_system(hours: &crate::hours::Hours, system_on: bool) -> bool {
     let _one = HEARING.lock().unwrap_or_else(PoisonError::into_inner);
-    let Some(on) = rules::heard(now().on(), system_on) else { return false };
+    let Some(on) = rules::heard(now(hours).on(), system_on) else { return false };
     if let Err(e) = press_via(on, None, rules::VIA_SYSTEM) {
         eprintln!("sioul: do-not-disturb: {e}");
         return false;
     }
-    apply();
-    told();
+    apply(hours);
+    told(hours);
     true
 }
 
@@ -801,8 +805,10 @@ pub(crate) fn started(qt: &QtThread, shared: &Arc<Shared>) {
     let mut window = WINDOW.lock().unwrap_or_else(PoisonError::into_inner);
     if window.is_none() {
         *window = Some((qt.clone(), Arc::clone(shared)));
-        crate::dnd::listen(Arc::new(|on| {
-            crate::spawn_named("everywhere", move || heard_from_system(on));
+        let hours = shared.hours.clone();
+        crate::dnd::listen(Arc::new(move |on| {
+            let hours = hours.clone();
+            crate::spawn_named("everywhere", move || heard_from_system(&hours, on));
         }));
     }
 }
@@ -810,14 +816,14 @@ pub(crate) fn started(qt: &QtThread, shared: &Arc<Shared>) {
 /// A press made outside the window (a system's change heard, the phone's
 /// tile): the window's status line at once and the other devices told;
 /// without the window (a phone's receiver), the background service sends it.
-fn told() {
+fn told(hours: &crate::hours::Hours) {
     let window = WINDOW.lock().ok().and_then(|window| window.clone());
     match window {
         Some((qt, shared)) => {
-            let _ = qt.queue(|mut sioul| sioul.as_mut().set_mode(QString::from(&mode_json())));
+            crate::nowkept::ask(&qt, &shared);
             crate::share::exchange(&qt, &shared);
         }
-        None => crate::steps::send_now(),
+        None => crate::steps::send_now(hours),
     }
 }
 
@@ -836,30 +842,30 @@ pub(crate) fn closing() {
 
 /// The switch pressed from the phone's quick settings (Sioul's tile): on
 /// until turned off, or off, as it is not now; applied and sent at once.
-pub(crate) fn toggle_here() {
-    if let Err(e) = press(!now().on(), None) {
+pub(crate) fn toggle_here(hours: &crate::hours::Hours) {
+    if let Err(e) = press(!now(hours).on(), None) {
         eprintln!("sioul: do-not-disturb: {e}");
         return;
     }
-    apply();
-    told();
+    apply(hours);
+    told(hours);
 }
 
 /// "Silence this device again": each of Sioul's modes that holds here left
 /// and entered afresh, the person's earlier "off" in the system set aside. A
 /// switch "on" taken from this device's own system becomes the switch's own,
 /// so that Sioul's mode silences the device whatever the system does.
-pub(crate) fn again() {
-    if Look::now().switch.latest().is_some_and(|p| p.on && p.via == rules::VIA_SYSTEM)
+pub(crate) fn again(hours: &crate::hours::Hours) {
+    if Look::now(hours).switch.latest().is_some_and(|p| p.on && p.via == rules::VIA_SYSTEM)
         && let Err(e) = press(true, None)
     {
         eprintln!("sioul: do-not-disturb: {e}");
     }
-    for ask in Look::now().asks().into_iter().filter_map(|(_, ask)| ask) {
+    for ask in Look::now(hours).asks().into_iter().filter_map(|(_, ask)| ask) {
         crate::dnd::again(&ask);
     }
-    apply();
-    told();
+    apply(hours);
+    told(hours);
 }
 
 // ---------------------------------------------------------------- saying
@@ -893,18 +899,18 @@ fn when(stamp: i64, now: &Zoned) -> String {
 /// service's notification say it: {on, why, global, manual, until, until_at
 /// (0: until switched off), line, why_line, details, everywhere, here,
 /// button, end_time, end_at}.
-pub(crate) fn moment() -> serde_json::Value {
-    moment_of(&Look::now())
+pub(crate) fn moment(hours: &crate::hours::Hours) -> serde_json::Value {
+    moment_of(hours, &Look::now(hours))
 }
 
-fn moment_of(look: &Look) -> serde_json::Value {
+fn moment_of(hours: &crate::hours::Hours, look: &Look) -> serde_json::Value {
     let state = &look.state;
     let now = &look.now;
     let stamp = now.timestamp().as_second();
     // The end of what now is for, for "Until 17:00" in the switch's menu (the window's alone).
-    let end = if crate::steps::in_service() { None } else { crate::hours::mode_at(now).until.map(|u| u.timestamp().as_second()).filter(|u| *u > stamp && *u - stamp < 24 * 3600) };
+    let end = if crate::steps::in_service() { None } else { crate::hours::mode_at(hours, now).until.map(|u| u.timestamp().as_second()).filter(|u| *u > stamp && *u - stamp < 24 * 3600) };
     // The three states (part 3): which holds, Reachable's end and words, and the ends it may be pressed for.
-    let (hours_end, night_end, at_night) = if crate::steps::in_service() { (0, 0, false) } else { reachable_ends(now) };
+    let (hours_end, night_end, at_night) = if crate::steps::in_service() { (0, 0, false) } else { reachable_ends(hours, now) };
     let reach = state.reachable.as_ref().map(|r| {
         let until = r.until.map(|u| when(u, now)).unwrap_or_default();
         let line = match (r.open, until.is_empty()) {
@@ -1120,16 +1126,17 @@ fn stars_of(people: &People, answer: &serde_json::Value, tr: &sioul_core::i18n::
 /// An action of the tab: the list changed, a contact opened, a permission
 /// asked… (`verb`, its JSON). Answers the tab again, with a line said, and
 /// whether something to share changed (the list, this device's setting).
-pub(crate) fn change(verb: &str, json: &str) -> (String, bool) {
+pub(crate) fn change(hours: &crate::hours::Hours, verb: &str, json: &str) -> (String, bool) {
     let changes = matches!(verb, "add-safe" | "add-contact" | "add" | "edit" | "remove" | "gnome" | "stars");
-    let answer = change_here(verb, json);
+    let answer = change_here(hours, verb, json);
     if verb == "gnome" {
-        crate::spawn_named("everywhere", apply);
+        let hours_kept = hours.clone();
+        crate::spawn_named("everywhere", move || apply(&hours_kept));
     }
     (answer, changes)
 }
 
-fn change_here(verb: &str, json: &str) -> String {
+fn change_here(hours: &crate::hours::Hours, verb: &str, json: &str) -> String {
     let asked: serde_json::Value = serde_json::from_str(json).unwrap_or_default();
     let config = load_config();
     let region = region(&config);
@@ -1225,7 +1232,8 @@ fn change_here(verb: &str, json: &str) -> String {
         }
         // "Silence this device again" (the switch's menu): the person's earlier "off" in the system set aside.
         "again" => {
-            crate::spawn_named("everywhere", again);
+            let hours_kept = hours.clone();
+            crate::spawn_named("everywhere", move || again(&hours_kept));
             String::new()
         }
         // On a phone: a person's contact (to star it), Android's form to add one, the permission.
@@ -1250,9 +1258,18 @@ fn change_here(verb: &str, json: &str) -> String {
         // This phone kept in step in the background, or not (its own setting).
         "background" => crate::steps::set_background(asked["on"] == true).err().unwrap_or_default(),
         // The faster fetch for codes after an unlock, or not (this phone's own setting, off unless turned on).
-        "code_fetch" => sioul_core::settings::apply(&crate::backend::config_path(), &config, "dnd.code_fetch", &sioul_core::config::SettingValue::Bool(asked["on"] == true)).err().unwrap_or_default(),
+        // Its line too, when another device (an agent) said it there: the switch is the phone's word again.
+        "code_fetch" => {
+            let path = crate::backend::config_path();
+            let on = asked["on"] == true;
+            let here = crate::notices::here_id();
+            sioul_core::settings::apply(&path, &config, "dnd.code_fetch", &sioul_core::config::SettingValue::Bool(on))
+                .and_then(|()| if config.devices.get(&here).is_some_and(|said| said.code_fetch.is_some()) { sioul_core::device_said::set_code_fetch(&path, &here, Some(on)) } else { Ok(()) })
+                .err()
+                .unwrap_or_default()
+        }
         // Starred people both ways, on every device (`stars::turn`: on a phone, Android asked first).
-        "stars" => crate::stars::turn(asked["on"] == true).err().unwrap_or_default(),
+        "stars" => crate::stars::turn(hours, asked["on"] == true).err().unwrap_or_default(),
         // GNOME's consent, the same one the pauses use.
         "gnome" => sioul_core::settings::apply(&crate::backend::config_path(), &config, "pause.gnome", &sioul_core::config::SettingValue::Bool(asked["on"] == true)).err().unwrap_or_default(),
         _ => String::new(),
@@ -1323,7 +1340,7 @@ mod tests {
             let state = rules::now(&config.dnd, &sources, press.as_ref(), 100);
             let now = Zoned::now();
             let mode = sioul_core::quiet::mode(&config.week_hours(), &sioul_core::vacations::DaysOff::of(&config), &Overrides::default(), &sioul_core::quiet::Blocks::default(), &now);
-            Look { config, overrides: Overrides::default(), switch: Switch::default(), state, mode, now }
+            Look { config, overrides: Overrides::default(), switch: Switch::default(), state, mode, now, hours: crate::hours::Hours::default() }
         };
         let off = look(false, false).signature();
         assert_eq!(off, "Paused:-,FreeTime:-,Global:-");
@@ -1351,26 +1368,26 @@ mod tests {
             let sources = rules::sources_at(&overrides, &sioul_core::quiet::Blocks::default(), &now);
             let state = rules::now(&config.dnd, &sources, press.as_ref(), stamp);
             let mode = sioul_core::quiet::mode(&config.week_hours(), &sioul_core::vacations::DaysOff::of(&config), &overrides, &sioul_core::quiet::Blocks::default(), &now);
-            Look { config, overrides, switch: Switch::default(), state, mode, now }
+            Look { config, overrides, switch: Switch::default(), state, mode, now, hours: crate::hours::Hours::default() }
         };
         let at = jiff::Timestamp::now().as_millisecond();
         let reach = rules::Press { at: at - 1_000, on: false, until: at + 3_600_000, from: "x".into(), via: String::new(), state: rules::State::Reachable, open: false, held_off: 0, gone: false };
-        let said = moment_of(&look(Some(reach.clone()), false));
+        let said = moment_of(&crate::hours::Hours::default(), &look(Some(reach.clone()), false));
         assert_eq!((said["state"].as_str(), said["paused"].as_bool()), (Some("reachable"), Some(false)), "{said}");
         let line = said["reachable"]["line"].as_str().unwrap_or_default();
         assert!(!line.is_empty() && !line.starts_with("reach-"), "{said}");
         assert_eq!(said["reachable"]["until_at"], (at + 3_600_000) / 1000);
-        let open = moment_of(&look(Some(rules::Press { open: true, ..reach.clone() }), false));
+        let open = moment_of(&crate::hours::Hours::default(), &look(Some(rules::Press { open: true, ..reach.clone() }), false));
         assert_eq!(open["reachable"]["open"], true);
         assert_ne!(open["reachable"]["line"], said["reachable"]["line"], "until you turn it off: said so");
         let dnd = rules::Press { state: rules::State::Dnd, on: true, until: 0, ..reach.clone() };
-        assert_eq!(moment_of(&look(Some(dnd), false))["state"], "dnd");
-        assert_eq!(moment_of(&look(None, false))["state"], "usual");
+        assert_eq!(moment_of(&crate::hours::Hours::default(), &look(Some(dnd), false))["state"], "dnd");
+        assert_eq!(moment_of(&crate::hours::Hours::default(), &look(None, false))["state"], "usual");
         // Past its end: as usual.
         let over = rules::Press { until: at - 500, ..reach.clone() };
-        assert_eq!(moment_of(&look(Some(over), false))["state"], "usual");
+        assert_eq!(moment_of(&crate::hours::Hours::default(), &look(Some(over), false))["state"], "usual");
         // During a pause: no Reachable, and the moment says paused (the menu offers none of its lengths).
-        let paused = moment_of(&look(Some(reach), true));
+        let paused = moment_of(&crate::hours::Hours::default(), &look(Some(reach), true));
         assert!(paused["reachable"].is_null() && paused["paused"] == true, "{paused}");
     }
 
@@ -1405,10 +1422,10 @@ mod tests {
         switch_saved(&[("phone-1", device(ms - 3 * DAY, rules::State::Dnd, 0, 0)), ("old-laptop", device(ms - 2 * DAY, rules::State::Usual, 0, ms - 3 * DAY))]);
         let mut config = Config::default();
         config.dnd.focus = true;
-        assert!(!now().on(), "the window: the Do not disturb it ended does not come back");
+        assert!(!now(&crate::hours::Hours::default()).on(), "the window: the Do not disturb it ended does not come back");
         assert!(!sioul_core::attention::dnd_from_files(&config, ms / 1000), "the files' reading too");
         switch_saved(&[("old-laptop", device(ms - 60_000, rules::State::Dnd, 0, 0))]);
-        assert!(!now().on() && !sioul_core::attention::dnd_from_files(&config, ms / 1000), "a gone device's Do not disturb holds nowhere");
+        assert!(!now(&crate::hours::Hours::default()).on() && !sioul_core::attention::dnd_from_files(&config, ms / 1000), "a gone device's Do not disturb holds nowhere");
         // A busy task's timer since an hour; Reachable for an hour ten minutes ago; a pause from five to two minutes ago.
         let _ = std::fs::remove_file(rules::gone_path());
         let running = sioul_core::timelog::Running { task: String::new(), start: ms / 1000 - 3600, planned: 120, paused_at: None, paused: 0, busy: true };
@@ -1418,7 +1435,7 @@ mod tests {
         let overrides = Overrides { paused_since: Some(ms / 1000 - 300), paused_ended: Some(ms / 1000 - 120), ..Overrides::default() };
         overrides.save(&Overrides::default_path()).unwrap();
         assert!(sioul_core::attention::dnd_from_files(&config, ms / 1000), "the pause ended Reachable: the session holds again there too");
-        assert!(now().reachable.is_none());
+        assert!(now(&crate::hours::Hours::default()).reachable.is_none());
         sioul_core::timelog::keep_running_in(&sioul_core::timelog::folder(), None).unwrap();
         files_cleared();
     }
@@ -1471,9 +1488,9 @@ mod tests {
         files_cleared();
         let ms = jiff::Timestamp::now().as_millisecond();
         switch_saved(&[("laptop-1", device(ms - 5_000, rules::State::Reachable, ms + 3_600_000, 0))]);
-        assert!(reachable().is_some());
+        assert!(reachable(&crate::hours::Hours::default()).is_some());
         switch_saved(&[("laptop-1", device(ms - 1_000, rules::State::Usual, 0, ms - 5_000))]);
-        assert!(reachable().is_none(), "As usual came: read at once");
+        assert!(reachable(&crate::hours::Hours::default()).is_none(), "As usual came: read at once");
         files_cleared();
     }
 
@@ -1491,8 +1508,8 @@ mod tests {
         let state = rules::now(&config.dnd, &rules::sources_at(&overrides, &sioul_core::quiet::Blocks::default(), &now), None, stamp);
         assert!(!state.has(Why::Paused));
         let mode = sioul_core::quiet::mode(&config.week_hours(), &sioul_core::vacations::DaysOff::of(&config), &overrides, &sioul_core::quiet::Blocks::default(), &now);
-        let look = Look { config, overrides, switch: Switch::default(), state, mode, now };
-        assert_eq!(moment_of(&look)["paused"], true);
+        let look = Look { config, overrides, switch: Switch::default(), state, mode, now, hours: crate::hours::Hours::default() };
+        assert_eq!(moment_of(&crate::hours::Hours::default(), &look)["paused"], true);
     }
 
     #[test]

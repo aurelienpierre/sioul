@@ -35,6 +35,32 @@ impl FileChange {
     pub fn of(path: &Path, before: Option<String>) -> FileChange {
         FileChange { path: path.to_path_buf(), before, after: crate::files::read_to_string(path).ok() }
     }
+
+    /// A file an agent made that is no text (a filled PDF, 14 December
+    /// 2026): none before; after, its SHA-256 behind `DIGEST`, so that Undo
+    /// takes it away only while its bytes are those the agent left.
+    pub fn made(path: &Path) -> FileChange {
+        FileChange { path: path.to_path_buf(), before: None, after: digest(path).map(|d| format!("{DIGEST}{d}")) }
+    }
+
+    /// Whether the file is still as the agent left it: its text, or its digest.
+    fn as_left(&self) -> bool {
+        match self.after.as_deref().and_then(|a| a.strip_prefix(DIGEST)) {
+            Some(wanted) => digest(&self.path).as_deref() == Some(wanted),
+            None => crate::files::read_to_string(&self.path).ok() == self.after,
+        }
+    }
+}
+
+/// What a change's `after` starts with for a file that is no text, its
+/// SHA-256 following: a text never starts with a NUL.
+pub const DIGEST: &str = "\u{0}sha256:";
+
+/// A file's SHA-256, in hexadecimal; None when it cannot be read.
+fn digest(path: &Path) -> Option<String> {
+    use sha2::Digest as _;
+    let bytes = crate::files::read(path).ok()?;
+    Some(sha2::Sha256::digest(&bytes).iter().map(|b| format!("{b:02x}")).collect())
 }
 
 /// One change: when (ms), the line the window says, the files.
@@ -54,12 +80,50 @@ impl Said {
     /// its own writer, entry by entry, under its lock: another meeting's entry
     /// changed since stops nothing (third review of the organizer's door, R9).
     pub fn put_back(&self) -> bool {
+        // A client's record lives in the store (`clients::record::undo_path`): put back through its door.
+        let client = |f: &FileChange| crate::clients::record::undone_record(&f.path);
+        let clients: Vec<&FileChange> = self.files.iter().filter(|f| client(f).is_some()).collect();
+        if !clients.is_empty() {
+            let Ok(door) = crate::clients::door::opened() else { return false };
+            let as_left = clients.iter().all(|f| client(f).is_some_and(|path| door.read_text(&path).ok().map(|now| now.map(|(text, _)| text)) == Some(f.after.clone())));
+            if !as_left {
+                return false;
+            }
+            for f in &clients {
+                let path = client(f).unwrap_or_default();
+                if !crate::clients::record::put_back(door.as_ref(), &path, f.before.as_deref(), f.after.as_deref()).unwrap_or(false) {
+                    return false;
+                }
+            }
+            if clients.len() == self.files.len() {
+                return true;
+            }
+            return Said { at: self.at, line: self.line.clone(), files: self.files.iter().filter(|f| client(f).is_none()).cloned().collect() }.put_back();
+        }
         let store = |f: &FileChange| crate::meeting_lines::is_store(&f.path);
-        if self.files.iter().any(|f| if store(f) { !crate::meeting_lines::as_left(&f.path, f.before.as_deref(), f.after.as_deref()) } else { crate::files::read_to_string(&f.path).ok() != f.after }) {
+        // A file of the bookmarks' store (`bookmarks::UNDO_MARK`): through its door, which must be open.
+        let in_bookmarks = |f: &FileChange| crate::bookmarks::store_path(&f.path).is_some();
+        let door = if self.files.iter().any(in_bookmarks) {
+            match crate::bookmarks::opened() {
+                Ok(door) => Some(door),
+                Err(_) => return false,
+            }
+        } else {
+            None
+        };
+        // As the agent left it: a bookmarks' file read through its door; any other file by
+        // its text, or by its digest when it is no text (`FileChange::as_left`).
+        let as_left = |f: &FileChange| -> bool {
+            match (crate::bookmarks::store_path(&f.path), door.as_ref()) {
+                (Some(path), Some(door)) => crate::bookmarks::text_now(door.as_ref(), path).ok().flatten() == f.after,
+                _ => f.as_left(),
+            }
+        };
+        if self.files.iter().any(|f| if store(f) { !crate::meeting_lines::as_left(&f.path, f.before.as_deref(), f.after.as_deref()) } else { !as_left(f) }) {
             return false;
         }
         // An event among them through the one rule first (`agenda::guard`): one refused, none put back.
-        if self.files.iter().filter(|f| !store(f)).any(|f| crate::agenda::guard(&f.path, f.before.as_deref().map_or(crate::agenda::Change::Delete, crate::agenda::Change::Write)).is_err()) {
+        if self.files.iter().filter(|f| !store(f) && !in_bookmarks(f)).any(|f| crate::agenda::guard(&f.path, f.before.as_deref().map_or(crate::agenda::Change::Delete, crate::agenda::Change::Write)).is_err()) {
             return false;
         }
         // The store first: changed meanwhile between the look and its lock, nothing else is put back.
@@ -69,6 +133,16 @@ impl Said {
             }
         }
         for f in self.files.iter().filter(|f| !store(f)) {
+            if let (Some(path), Some(door)) = (crate::bookmarks::store_path(&f.path), door.as_ref()) {
+                let done = match &f.before {
+                    Some(text) => door.write(path, text.as_bytes(), crate::clients::door::Expect::Any).map(drop),
+                    None => door.remove(path).map(drop),
+                };
+                if done.is_err() {
+                    return false;
+                }
+                continue;
+            }
             let done = match &f.before {
                 // The configuration through its one writer, which checks it and says the
                 // kinds of what changed (a theme an agent set and Undo took back: `Looks`).
@@ -195,6 +269,28 @@ mod tests {
         assert!(said.put_back());
         assert_eq!(std::fs::read_to_string(&edited).unwrap(), "before");
         assert!(!made.exists(), "one it made: gone");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A file that is no text an agent made (a filled PDF): taken away by
+    /// Undo only while its bytes are those the agent left, by their digest.
+    #[test]
+    fn a_file_that_is_no_text_is_put_back_by_its_digest() {
+        let dir = std::env::temp_dir().join(format!("sioul-agentwrites-pdf-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let made = dir.join("Form – filled.pdf");
+        let bytes = b"%PDF-1.7\n%\xbb\xad\xc0\xde\n".to_vec();
+        std::fs::write(&made, &bytes).unwrap();
+        let change = FileChange::made(&made);
+        assert!(change.before.is_none() && change.after.as_deref().is_some_and(|a| a.starts_with(DIGEST) && a.len() == DIGEST.len() + 64), "{change:?}");
+        let said = Said { at: 1, line: "An agent filled a form.".into(), files: vec![change] };
+        std::fs::write(&made, b"%PDF-1.7\nchanged by the person").unwrap();
+        assert!(!said.put_back(), "changed since: kept");
+        assert!(made.exists());
+        std::fs::write(&made, &bytes).unwrap();
+        assert!(said.put_back());
+        assert!(!made.exists(), "as the agent left it: gone");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

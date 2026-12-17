@@ -116,10 +116,12 @@ pub struct Project {
     #[serde(default)]
     pub area: Option<String>,
     /// Open to AI agents (`ai = true`): an agent connected with `sioul mcp`
-    /// reads its things and writes into it (`consent`, docs/ai.md). A project
-    /// made since 0.5.2 is written open unless its form says otherwise
-    /// (`save_project`); absent still reads closed, so that a file written
-    /// before, or by an older Sioul, opens nothing it did not open.
+    /// reads its things and writes into it (`consent`, docs/ai.md). A new
+    /// project is written open only when its maker says so, with the
+    /// profile's default (`agents::opens_unsaid`, rule 5 of 15 December
+    /// 2026; `save_project` keeps closed one said nothing of); absent reads
+    /// closed, so that a file written before, or by an older Sioul, opens
+    /// nothing it did not open.
     #[serde(default)]
     pub ai: bool,
     /// Its models of task (`[[project.model]]`): what a task made of a
@@ -819,7 +821,10 @@ pub fn save_project(file: &Path, id: &str, edit: &ProjectEdit) -> Result<String,
         put_text(project, "record", record.as_deref());
         // A new project opens to agents unless its form says otherwise (since
         // 0.5.2); one written before keeps what its file says.
-        if let Some(open) = edit.ai.or(new.then_some(true)) {
+        // A new project its form or its maker said nothing of stays closed (the owner's rule 5 of
+        // 15 December 2026): whoever makes one (the window, an agent, a route) says the profile's
+        // default (`agents::opens_unsaid`), never this file's writer.
+        if let Some(open) = edit.ai.or(new.then_some(false)) {
             write_ai(project, open);
         }
         // Its stamps: as given, else a new project made now, and changed now when the save changed it.
@@ -2153,8 +2158,9 @@ mod tests {
         assert!(!dir.join(FILE).exists());
         assert!(text.starts_with("# My cases") && !text.contains("[[project") && text.matches("[[case]]").count() == 2 && text.contains("[[case.route]]"), "{text}");
         let store = ProjectStore::load(&dir).unwrap();
-        // The lease, made now, opens to agents as every new project does (since 0.5.2).
-        assert_eq!(store.projects.iter().map(|p| (p.id.as_str(), p.ai, p.routes.len())).collect::<Vec<_>>(), [("taxes", true, 1), ("lease", true, 1)]);
+        // The lease, made now, stays closed to agents as every new project does (agents' access is
+        // conservative by default, the owner's rule 5 of 15 December 2026); taxes, opened, stays open.
+        assert_eq!(store.projects.iter().map(|p| (p.id.as_str(), p.ai, p.routes.len())).collect::<Vec<_>>(), [("taxes", true, 1), ("lease", false, 1)]);
         remove_project(&old, "lease").unwrap();
         assert!(ProjectStore::load(&dir).unwrap().get("lease").is_none());
         assert!(remove_project(&old, "lease").is_err());
@@ -2344,11 +2350,13 @@ mod tests {
         // Closed writes nothing: absent is closed.
         assert!(!std::fs::read_to_string(&path).unwrap().contains("ai ="));
         assert!(set_ai(&path, "nowhere", true).is_err());
-        // A project made now opens unless its form says otherwise.
+        // A project made now opens only as its maker says (the profile's default, rule 5 of 15
+        // December 2026); said nothing of, it stays closed.
         let made = save_project(&path, "", &ProjectEdit { title: "Garden".into(), ..ProjectEdit::default() }).unwrap();
+        let open = save_project(&path, "", &ProjectEdit { title: "Choir".into(), ai: Some(true), ..ProjectEdit::default() }).unwrap();
         let shut = save_project(&path, "", &ProjectEdit { title: "Diary".into(), ai: Some(false), ..ProjectEdit::default() }).unwrap();
         let store = ProjectStore::load(&dir).unwrap();
-        assert!(store.get(&made).unwrap().ai && !store.get(&shut).unwrap().ai && !store.get("taxes").unwrap().ai);
+        assert!(!store.get(&made).unwrap().ai && store.get(&open).unwrap().ai && !store.get(&shut).unwrap().ai && !store.get("taxes").unwrap().ai);
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

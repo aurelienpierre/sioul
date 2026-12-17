@@ -3261,8 +3261,23 @@ fn store(dir: &Path, kind: Kind, state: &mut State, url: &str, (href, etag, data
         // every event's writer lets it (`agenda::may_change`): never into a meeting
         // with others, whose server would tell every guest, nor a calendar you only
         // read; there, yours is set aside as any item changed on both sides.
-        merged = if kind == Kind::Calendars { std::str::from_utf8(&mine).ok().and_then(|mine| sioul_core::checklist::merge_calendar(mine, data)) } else { None };
-        merged = merged.filter(|merged| sioul_core::agenda::may_change(data, state.read_only, &sioul_core::agenda::own_addresses(), sioul_core::agenda::Change::Write(merged)).is_ok());
+        // Merged from the version both last agreed on, when this device kept it before its change
+        // (`vdir::synced_base`): a box unticked here stays unticked; where both changed the same
+        // thing, the newer wins and the other side's version is kept among the earlier versions.
+        let base = vdir::synced_base(&state.items[i].hash);
+        let three = if kind == Kind::Calendars { std::str::from_utf8(&mine).ok().and_then(|mine| sioul_core::checklist::merge_calendar_from(base.as_deref(), mine, data)) } else { None };
+        let three = three.filter(|(merged, _)| sioul_core::agenda::may_change(data, state.read_only, &sioul_core::agenda::own_addresses(), sioul_core::agenda::Change::Write(merged)).is_ok());
+        if let Some((_, lost)) = &three {
+            match lost {
+                sioul_core::checklist::Lost::Mine => report.conflicts.push(set_aside(&path, &mine)?),
+                // Yours won where both changed: the server's kept quietly, nothing of yours to put back.
+                sioul_core::checklist::Lost::Theirs => {
+                    set_aside(&path, data.as_bytes())?;
+                }
+                sioul_core::checklist::Lost::Nothing => {}
+            }
+        }
+        merged = three.map(|(merged, _)| merged);
         if merged.is_none() {
             report.conflicts.push(set_aside(&path, &mine)?);
             // A meeting you organize: what each guest still needs to hear, from the server's
@@ -4792,6 +4807,53 @@ mod tests {
         let report = sync_one(&client, "ticks", &home, "errands").unwrap();
         assert_eq!(report.conflicts.len(), 1, "{report:?}");
         assert!(std::fs::read_to_string(&report.conflicts[0]).unwrap().contains("Doctor at two"));
+    }
+
+    /// Regression (16 December 2026: a box unticked here came back ticked, the
+    /// merge keeping "the stronger mark" without a base): the version last
+    /// synced, kept by the write here (`vdir::write_item`, `keep_base`), is the
+    /// merge's base. A box unticked here while another was ticked there: both
+    /// kept, the unticked one unticked. The same box changed both ways: the
+    /// newer wins, the other version kept among the earlier versions.
+    #[test]
+    fn a_box_unticked_here_stays_unticked() {
+        home();
+        let (dav, home) = Dav::start(&["errands"]);
+        let task = |marks: [char; 3], stamp: &str| {
+            format!(
+                "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Sioul//tests//EN\r\nBEGIN:VTODO\r\nUID:trip\r\nDTSTAMP:{stamp}\r\nLAST-MODIFIED:{stamp}\r\nSUMMARY:Trip\r\nDESCRIPTION:Bring:\\n- [{}] Passport\\n- [{}] Tickets\\n- [{}] Charger\r\nEND:VTODO\r\nEND:VCALENDAR\r\n",
+                marks[0], marks[1], marks[2]
+            )
+        };
+        dav.put("errands", "trip.ics", &task(['x', ' ', ' '], "20261216T080000Z"));
+        let client = client();
+        sync_one(&client, "unticks", &home, "errands").unwrap();
+        let file = folder("unticks", "errands").join("trip.ics");
+        let unfolded = |text: &str| sioul_core::lines::unfold(text).join("\n");
+        // Here, Passport unticked (through the one door, which keeps the base); there, Tickets ticked.
+        vdir::write_item(&file, &task([' ', ' ', ' '], "20261216T090000Z")).unwrap();
+        dav.put("errands", "trip.ics", &task(['x', 'x', ' '], "20261216T085000Z"));
+        let report = sync_one(&client, "unticks", &home, "errands").unwrap();
+        assert!(report.conflicts.is_empty(), "{report:?}");
+        let here = unfolded(&std::fs::read_to_string(&file).unwrap());
+        assert!(here.contains("- [ ] Passport\\n- [x] Tickets\\n- [ ] Charger"), "unticked stays unticked: {here}");
+        let report = sync_one(&client, "unticks", &home, "errands").unwrap();
+        assert_eq!(report.sent, 1, "{report:?}");
+        assert!(unfolded(&dav.items("errands")["trip.ics"]).contains("- [ ] Passport\\n- [x] Tickets"));
+        // The same box: done here (newer), skipped there: the newer wins, the server's kept aside.
+        vdir::write_item(&file, &task(['x', 'x', ' '], "20261216T110000Z")).unwrap();
+        dav.put("errands", "trip.ics", &task(['-', 'x', ' '], "20261216T100000Z"));
+        let report = sync_one(&client, "unticks", &home, "errands").unwrap();
+        assert!(report.conflicts.is_empty(), "yours won: nothing to say {report:?}");
+        assert!(unfolded(&std::fs::read_to_string(&file).unwrap()).contains("- [x] Passport\\n- [x] Tickets"));
+        sync_one(&client, "unticks", &home, "errands").unwrap();
+        // Older here: the server's wins, yours set aside and said.
+        vdir::write_item(&file, &task([' ', 'x', ' '], "20261216T120000Z")).unwrap();
+        dav.put("errands", "trip.ics", &task(['-', 'x', ' '], "20261216T130000Z"));
+        let report = sync_one(&client, "unticks", &home, "errands").unwrap();
+        assert_eq!(report.conflicts.len(), 1, "{report:?}");
+        assert!(unfolded(&std::fs::read_to_string(&file).unwrap()).contains("- [-] Passport"));
+        assert!(unfolded(&std::fs::read_to_string(&report.conflicts[0]).unwrap()).contains("- [ ] Passport"));
     }
 
     /// A meeting you organize (decision 7 of the event card, 5 November

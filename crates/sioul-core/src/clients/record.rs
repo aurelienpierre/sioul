@@ -680,6 +680,56 @@ pub fn change_billing(door: &dyn Door, id: &str, change: &super::ProfileChange, 
     self::change(door, &client.id, &Change { billing: Some(change.clone()), ..Change::default() })
 }
 
+/// What names a client's record in the window's Undo of an agent's change
+/// (`agentwrites::FileChange::path`): the record lives in the store, never
+/// at a path of the disk, so its logical path follows this mark.
+pub const UNDO_MARK: &str = "sioul-store:";
+
+/// The record of client `id` as the window's Undo names it (`UNDO_MARK`).
+pub fn undo_path(id: &str) -> std::path::PathBuf {
+    std::path::PathBuf::from(format!("{UNDO_MARK}{}", record_path(id)))
+}
+
+/// The logical path an Undo's path names, when it names a client's record.
+pub fn undone_record(path: &std::path::Path) -> Option<String> {
+    let text = path.to_str()?.strip_prefix(UNDO_MARK)?;
+    (text.starts_with(ROOT) && text.ends_with("/client.toml") && checked_record(text)).then(|| text.to_string())
+}
+
+/// Whether a logical path is a client's record, `data/clients/<id>/client.toml`, its id a valid one.
+fn checked_record(path: &str) -> bool {
+    path.strip_prefix(&format!("{ROOT}/")).and_then(|rest| rest.strip_suffix("/client.toml")).is_some_and(super::address::valid_id)
+}
+
+/// The record of client `id` as text, for an Undo: None while there is none.
+pub fn record_text(door: &dyn Door, id: &str) -> Result<Option<String>, Error> {
+    Ok(door.read_text(&record_path(id))?.map(|(text, _)| text))
+}
+
+/// A client's record as it was before an agent's change, put back through
+/// the door while it is still as the change left it (`after`): written
+/// again as `before`, or taken out when there was none. Whether it was.
+pub fn put_back(door: &dyn Door, path: &str, before: Option<&str>, after: Option<&str>) -> Result<bool, Error> {
+    if !checked_record(path) {
+        return Err(Error::Refused("path"));
+    }
+    let now = door.read_text(path)?;
+    if now.as_ref().map(|(text, _)| text.as_str()) != after {
+        return Ok(false);
+    }
+    match (before, now) {
+        (Some(text), Some((_, generation))) => door.write(path, text.as_bytes(), Expect::Generation(generation))?,
+        (Some(text), None) => door.write(path, text.as_bytes(), Expect::Absent)?,
+        (None, Some(_)) => {
+            door.remove(path)?;
+            0
+        }
+        (None, None) => 0,
+    };
+    crate::changes::said(crate::changes::Kind::Clients);
+    Ok(true)
+}
+
 /// Client `id` archived on `day` (out of the lists since then), or brought back (None).
 pub fn archive(door: &dyn Door, id: &str, day: Option<Date>) -> Result<Client, Error> {
     change(door, id, &Change { archived: Some(day), ..Change::default() })
@@ -744,6 +794,30 @@ mod tests {
         assert_eq!((now.cards.len(), now.billing.address.city.as_str(), now.kept_from_agents, now.archived.map(|d| d.to_string())), (2, "Lyon", true, Some("2026-11-24".into())));
         assert_eq!(change(&door, "absent0", &Change { name: Some("x".into()), ..Change::default() }), Err(Error::NotFound));
         assert_eq!(change(&door, "../x", &Change::default()), Err(Error::Refused("id")));
+    }
+
+    /// An agent's change of a client is put back by the window's Undo
+    /// through the door, while the record is as the change left it; a
+    /// client an agent made is taken out; another change since stops it;
+    /// a path that is no client's record is refused.
+    #[test]
+    fn an_agent_s_change_of_a_client_is_put_back() {
+        let door = Memory::new();
+        let made = make(&door, "Studio Lumen", &[], Billing::default()).unwrap();
+        let path = record_path(&made.id);
+        assert_eq!(undone_record(&undo_path(&made.id)).as_deref(), Some(path.as_str()));
+        assert_eq!(undone_record(std::path::Path::new("/srv/x/client.toml")), None);
+        let before = record_text(&door, &made.id).unwrap();
+        change(&door, &made.id, &Change { name: Some("Studio Lumen SARL".into()), ..Change::default() }).unwrap();
+        let after = record_text(&door, &made.id).unwrap();
+        assert!(put_back(&door, &path, before.as_deref(), after.as_deref()).unwrap());
+        assert_eq!(record_text(&door, &made.id).unwrap(), before);
+        change(&door, &made.id, &Change { name: Some("Elsewhere".into()), ..Change::default() }).unwrap();
+        assert!(!put_back(&door, &path, before.as_deref(), after.as_deref()).unwrap(), "changed since: left as it is");
+        let now = record_text(&door, &made.id).unwrap();
+        assert!(put_back(&door, &path, None, now.as_deref()).unwrap(), "made by the agent: taken out");
+        assert_eq!(read(&door, &made.id).unwrap(), None);
+        assert_eq!(put_back(&door, "data/clients/../x/client.toml", None, None), Err(Error::Refused("path")));
     }
 
     /// A damaged record is counted, never taken for an empty list.

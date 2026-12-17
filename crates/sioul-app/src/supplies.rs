@@ -228,7 +228,7 @@ pub(crate) fn page(shared: &Shared) -> String {
     let latest = supplies::latest(&moves.lines);
     let plans = supplies::planned(&loaded.tasks);
     let projects = projects();
-    let now = sioul_core::areafilter::hours_say(&crate::hours::mode_now());
+    let now = sioul_core::areafilter::hours_say(&crate::hours::mode_now(&shared.hours));
     let mut calm = Vec::new();
     let mut all = Vec::new();
     let mut archived = Vec::new();

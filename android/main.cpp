@@ -54,17 +54,21 @@ extern "C" bool sioul_android_init(void *vm, void *context);
 extern "C" void sioul_android_account_chosen(const char *name, const char *kind);
 // At a dose's alarm (crates/sioul-app/src/alarms.rs): JSON texts, given back
 // to sioul_string_free.
-extern "C" char *sioul_alarm_decide(const char *key);
-extern "C" char *sioul_alarm_taken(const char *key);
+extern "C" char *sioul_alarm_decide(const void *hours, const char *key);
+extern "C" char *sioul_alarm_taken(const void *hours, const char *key);
 // The phone's zone changed or its clock was set (crates/sioul-app/src/alarms.rs): the doses handed again.
-extern "C" void sioul_dose_zone(const char *zone);
+extern "C" void sioul_dose_zone(const void *hours, const char *zone);
 // A button of the time running (crates/sioul-app/src/timenote.rs): the note
 // shown next, as JSON, also given back to sioul_string_free.
-extern "C" char *sioul_time_action(const char *action);
+extern "C" char *sioul_time_action(const void *hours, const char *action);
 // The alarm at waking's coming rings (crates/sioul-app/src/wake.rs), in the
 // phone's zone, as JSON; also given back to sioul_string_free.
-extern "C" char *sioul_wake_next(const char *zone, bool fetch);
+extern "C" char *sioul_wake_next(const void *hours, const char *zone, bool fetch);
 extern "C" void sioul_string_free(char *text);
+// What the hours keep, one handle per process (crates/sioul-app/src/hours.rs):
+// made by SioulApp.java once, handed to each call below, given back with it.
+extern "C" void *sioul_hours_new();
+extern "C" void sioul_hours_free(void *hours);
 // Something shared to Sioul, or the files copied for it (crates/sioul-app/src/outside.rs).
 extern "C" void sioul_handed();
 extern "C" void sioul_keyboard(bool attached);
@@ -80,23 +84,23 @@ extern "C" char *sioul_site_fill(const char *verb, const char *json);
 extern "C" void sioul_site_fill_free(char *text);
 // At an event's reminder, and the coming ones in the phone's zone
 // (crates/sioul-app/src/eventalarms.rs): JSON, given back to sioul_string_free.
-extern "C" char *sioul_event_decide(const char *key);
-extern "C" char *sioul_event_coming(const char *zone);
+extern "C" char *sioul_event_decide(const void *hours, const char *key);
+extern "C" char *sioul_event_coming(const void *hours, const char *zone);
 // Do-not-disturb on every device and the phone in the background
 // (crates/sioul-app/src/steps.rs, everywhere.rs): a step of the background
 // service, its process said, do-not-disturb applied in Sioul's own process;
 // JSON answers given back to sioul_string_free.
-extern "C" char *sioul_steps_step(const char *reason);
+extern "C" char *sioul_steps_step(const void *hours, const char *reason);
 extern "C" void sioul_steps_in_service();
-extern "C" char *sioul_steps_note();
-extern "C" char *sioul_dnd_apply();
-extern "C" char *sioul_dnd_heard(const char *json);
-extern "C" char *sioul_dnd_toggle();
-extern "C" char *sioul_dnd_through(const char *json);
+extern "C" char *sioul_steps_note(const void *hours);
+extern "C" char *sioul_dnd_apply(const void *hours);
+extern "C" char *sioul_dnd_heard(const void *hours, const char *json);
+extern "C" char *sioul_dnd_toggle(const void *hours);
+extern "C" char *sioul_dnd_through(const void *hours, const char *json);
 // Other apps' notifications (crates/sioul-app/src/appnotes.rs): one decided,
 // and what is held worked out again; JSON, given back to sioul_string_free.
-extern "C" char *sioul_appnotes_decide(const char *json);
-extern "C" char *sioul_appnotes_review(const char *json);
+extern "C" char *sioul_appnotes_decide(const void *hours, const char *json);
+extern "C" char *sioul_appnotes_review(const void *hours, const char *json);
 // The channels of other apps Sioul makes silent itself (the same file): a
 // verb and its JSON; JSON, given back to sioul_string_free.
 extern "C" char *sioul_appnotes_channels(const char *verb, const char *json);
@@ -1038,6 +1042,23 @@ extern "C" void sioul_android_lean_window()
     }
 }
 
+// The hours' handle of this process (SioulApp.java): made once, kept by
+// Java, handed back to each call that reads the hours; never kept here.
+static const void *handle(jlong hours)
+{
+    return reinterpret_cast<const void *>(static_cast<intptr_t>(hours));
+}
+
+extern "C" JNIEXPORT jlong JNICALL Java_com_aurelienpierre_sioul_SioulApp_nativeHoursNew(JNIEnv *, jclass)
+{
+    return static_cast<jlong>(reinterpret_cast<intptr_t>(sioul_hours_new()));
+}
+
+extern "C" JNIEXPORT void JNICALL Java_com_aurelienpierre_sioul_SioulApp_nativeHoursFree(JNIEnv *, jclass, jlong hours)
+{
+    sioul_hours_free(reinterpret_cast<void *>(static_cast<intptr_t>(hours)));
+}
+
 // DoseAlarms.java's side here: Sioul started without its window, then Rust's
 // answers at a dose's alarm, on a thread of Java's (each may take half a
 // minute: never Android's main thread).
@@ -1046,36 +1067,36 @@ extern "C" JNIEXPORT void JNICALL Java_com_aurelienpierre_sioul_DoseAlarms_nativ
     initialize(env, context);
 }
 
-extern "C" JNIEXPORT jstring JNICALL Java_com_aurelienpierre_sioul_DoseAlarms_nativeDecide(JNIEnv *env, jclass, jstring key)
+extern "C" JNIEXPORT jstring JNICALL Java_com_aurelienpierre_sioul_DoseAlarms_nativeDecide(JNIEnv *env, jclass, jlong hours, jstring key)
 {
-    return answered(env, sioul_alarm_decide(utf8(env, key).constData()));
+    return answered(env, sioul_alarm_decide(handle(hours), utf8(env, key).constData()));
 }
 
-extern "C" JNIEXPORT jstring JNICALL Java_com_aurelienpierre_sioul_DoseAlarms_nativeTaken(JNIEnv *env, jclass, jstring key)
+extern "C" JNIEXPORT jstring JNICALL Java_com_aurelienpierre_sioul_DoseAlarms_nativeTaken(JNIEnv *env, jclass, jlong hours, jstring key)
 {
-    return answered(env, sioul_alarm_taken(utf8(env, key).constData()));
+    return answered(env, sioul_alarm_taken(handle(hours), utf8(env, key).constData()));
 }
 
-extern "C" JNIEXPORT void JNICALL Java_com_aurelienpierre_sioul_DoseAlarms_nativeZone(JNIEnv *env, jclass, jstring zone)
+extern "C" JNIEXPORT void JNICALL Java_com_aurelienpierre_sioul_DoseAlarms_nativeZone(JNIEnv *env, jclass, jlong hours, jstring zone)
 {
-    sioul_dose_zone(utf8(env, zone).constData());
+    sioul_dose_zone(handle(hours), utf8(env, zone).constData());
 }
 
 // TimeReceiver.java's side: a button of the time running, after DoseAlarms
 // loaded and started Sioul's library; on a thread of Java's (it waits for the
 // sharing: never Android's main thread).
-extern "C" JNIEXPORT jstring JNICALL Java_com_aurelienpierre_sioul_TimeNote_nativeAction(JNIEnv *env, jclass, jstring action)
+extern "C" JNIEXPORT jstring JNICALL Java_com_aurelienpierre_sioul_TimeNote_nativeAction(JNIEnv *env, jclass, jlong hours, jstring action)
 {
-    return answered(env, sioul_time_action(utf8(env, action).constData()));
+    return answered(env, sioul_time_action(handle(hours), utf8(env, action).constData()));
 }
 
 // WakeAlarms.java's side: the alarm at waking's coming rings, asked at a
 // ring, before one, after a restart or a change of time or zone, once
 // DoseAlarms loaded and started Sioul's library; Rust reads what your other
 // devices wrote first, on a thread of Java's (never Android's main thread).
-extern "C" JNIEXPORT jstring JNICALL Java_com_aurelienpierre_sioul_WakeAlarms_nativeNext(JNIEnv *env, jclass, jstring zone, jboolean fetch)
+extern "C" JNIEXPORT jstring JNICALL Java_com_aurelienpierre_sioul_WakeAlarms_nativeNext(JNIEnv *env, jclass, jlong hours, jstring zone, jboolean fetch)
 {
-    return answered(env, sioul_wake_next(utf8(env, zone).constData(), fetch == JNI_TRUE));
+    return answered(env, sioul_wake_next(handle(hours), utf8(env, zone).constData(), fetch == JNI_TRUE));
 }
 
 // Reminders before events (crates/sioul-app/src/eventalarms.rs,
@@ -1185,14 +1206,14 @@ extern "C" bool sioul_android_take_reminder_opened(char *buffer, int size)
 // coming list asked again (a restart, a change of time or zone, once a day),
 // once DoseAlarms loaded and started Sioul's library; on a thread of Java's
 // (Rust reads the calendars: never Android's main thread).
-extern "C" JNIEXPORT jstring JNICALL Java_com_aurelienpierre_sioul_EventAlarms_nativeDecide(JNIEnv *env, jclass, jstring key)
+extern "C" JNIEXPORT jstring JNICALL Java_com_aurelienpierre_sioul_EventAlarms_nativeDecide(JNIEnv *env, jclass, jlong hours, jstring key)
 {
-    return answered(env, sioul_event_decide(utf8(env, key).constData()));
+    return answered(env, sioul_event_decide(handle(hours), utf8(env, key).constData()));
 }
 
-extern "C" JNIEXPORT jstring JNICALL Java_com_aurelienpierre_sioul_EventAlarms_nativeComing(JNIEnv *env, jclass, jstring zone)
+extern "C" JNIEXPORT jstring JNICALL Java_com_aurelienpierre_sioul_EventAlarms_nativeComing(JNIEnv *env, jclass, jlong hours, jstring zone)
 {
-    return answered(env, sioul_event_coming(utf8(env, zone).constData()));
+    return answered(env, sioul_event_coming(handle(hours), utf8(env, zone).constData()));
 }
 
 // Do-not-disturb on every device and the phone in the background
@@ -1235,41 +1256,41 @@ extern "C" JNIEXPORT void JNICALL Java_com_aurelienpierre_sioul_StepService_nati
     sioul_steps_in_service();
 }
 
-extern "C" JNIEXPORT jstring JNICALL Java_com_aurelienpierre_sioul_StepService_nativeStep(JNIEnv *env, jclass, jstring reason)
+extern "C" JNIEXPORT jstring JNICALL Java_com_aurelienpierre_sioul_StepService_nativeStep(JNIEnv *env, jclass, jlong hours, jstring reason)
 {
-    return answered(env, sioul_steps_step(utf8(env, reason).constData()));
+    return answered(env, sioul_steps_step(handle(hours), utf8(env, reason).constData()));
 }
 
 // The card's words now, without a step (a press of its calls' buttons shown at once).
-extern "C" JNIEXPORT jstring JNICALL Java_com_aurelienpierre_sioul_StepService_nativeNote(JNIEnv *env, jclass)
+extern "C" JNIEXPORT jstring JNICALL Java_com_aurelienpierre_sioul_StepService_nativeNote(JNIEnv *env, jclass, jlong hours)
 {
-    return answered(env, sioul_steps_note());
+    return answered(env, sioul_steps_note(handle(hours)));
 }
 
 // Do-not-disturb applied in Sioul's own process (DndReceiver.java), window or
 // not, on a thread of Java's.
-extern "C" JNIEXPORT jstring JNICALL Java_com_aurelienpierre_sioul_DndReceiver_nativeApply(JNIEnv *env, jclass)
+extern "C" JNIEXPORT jstring JNICALL Java_com_aurelienpierre_sioul_DndReceiver_nativeApply(JNIEnv *env, jclass, jlong hours)
 {
-    return answered(env, sioul_dnd_apply());
+    return answered(env, sioul_dnd_apply(handle(hours)));
 }
 
 // The phone's own do-not-disturb heard as it changed ({on}), and Sioul's tile
 // pressed (DndReceiver.java, both ways): in Sioul's own process, window or not.
-extern "C" JNIEXPORT jstring JNICALL Java_com_aurelienpierre_sioul_DndReceiver_nativeHeard(JNIEnv *env, jclass, jstring json)
+extern "C" JNIEXPORT jstring JNICALL Java_com_aurelienpierre_sioul_DndReceiver_nativeHeard(JNIEnv *env, jclass, jlong hours, jstring json)
 {
-    return answered(env, sioul_dnd_heard(utf8(env, json).constData()));
+    return answered(env, sioul_dnd_heard(handle(hours), utf8(env, json).constData()));
 }
 
-extern "C" JNIEXPORT jstring JNICALL Java_com_aurelienpierre_sioul_DndReceiver_nativeToggle(JNIEnv *env, jclass)
+extern "C" JNIEXPORT jstring JNICALL Java_com_aurelienpierre_sioul_DndReceiver_nativeToggle(JNIEnv *env, jclass, jlong hours)
 {
-    return answered(env, sioul_dnd_toggle());
+    return answered(env, sioul_dnd_toggle(handle(hours)));
 }
 
 // "Let everything through" pressed on the persistent notification (StepService's
 // buttons, DndReceiver.java): {on, minutes}; in Sioul's own process, window or not.
-extern "C" JNIEXPORT jstring JNICALL Java_com_aurelienpierre_sioul_DndReceiver_nativeThrough(JNIEnv *env, jclass, jstring json)
+extern "C" JNIEXPORT jstring JNICALL Java_com_aurelienpierre_sioul_DndReceiver_nativeThrough(JNIEnv *env, jclass, jlong hours, jstring json)
 {
-    return answered(env, sioul_dnd_through(utf8(env, json).constData()));
+    return answered(env, sioul_dnd_through(handle(hours), utf8(env, json).constData()));
 }
 
 // Other apps' notifications (crates/sioul-app/src/appnotes.rs, AppNotes.java):
@@ -1297,14 +1318,14 @@ extern "C" char *sioul_android_appnotes(const char *verb, const char *json)
 // Sioul's library there: a notification decided, and what is held worked out
 // again, on the listener's thread (never Android's main thread). What a
 // notification says passes here in memory, to Rust, and nowhere else.
-extern "C" JNIEXPORT jstring JNICALL Java_com_aurelienpierre_sioul_AppNotes_nativeDecide(JNIEnv *env, jclass, jstring json)
+extern "C" JNIEXPORT jstring JNICALL Java_com_aurelienpierre_sioul_AppNotes_nativeDecide(JNIEnv *env, jclass, jlong hours, jstring json)
 {
-    return answered(env, sioul_appnotes_decide(utf8(env, json).constData()));
+    return answered(env, sioul_appnotes_decide(handle(hours), utf8(env, json).constData()));
 }
 
-extern "C" JNIEXPORT jstring JNICALL Java_com_aurelienpierre_sioul_AppNotes_nativeReview(JNIEnv *env, jclass, jstring json)
+extern "C" JNIEXPORT jstring JNICALL Java_com_aurelienpierre_sioul_AppNotes_nativeReview(JNIEnv *env, jclass, jlong hours, jstring json)
 {
-    return answered(env, sioul_appnotes_review(utf8(env, json).constData()));
+    return answered(env, sioul_appnotes_review(handle(hours), utf8(env, json).constData()));
 }
 
 // The channels Sioul makes silent itself, on the listener's thread: what to

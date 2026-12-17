@@ -1273,6 +1273,16 @@ Item {
                                 asynchronous: true
                             }
                         }
+                        // A PDF form: filled in its own card, its copy saved beside it (docs/pdf-forms.md).
+                        Button {
+                            objectName: "noteFillForm"
+                            visible: page.kind === "pdf" && !!page.window && typeof page.window.hasForm === "function" && page.window.hasForm(page.note.url || "")
+                            flat: true
+                            icon.name: "document-edit"
+                            icon.color: page.theme.text
+                            text: page.sioul.text("pdf-form-fill")
+                            onClicked: page.window.fillForm(page.note.url)
+                        }
                         Loader {
                             active: page.kind === "pdf"
                             visible: active

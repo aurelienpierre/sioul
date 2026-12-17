@@ -5,6 +5,8 @@
 //!
 //! - [`engine`]: an extension's file run in a sandbox, given only what its
 //!   manifest grants, ended calmly at any limit;
+//! - [`files`]: an invoice's file fetched by Sioul's host itself, under rules
+//!   of its own (the manifest's hosts, redirects by hand, a PDF of 10 MiB);
 //! - **what an extension may ask**, done for it ([`Real`]): a web request
 //!   (`https`, the hosts its manifest names, public addresses only, no
 //!   redirect followed, its answer's status, 4 MiB once unpacked, 30
@@ -17,6 +19,7 @@
 //!   each run ([`checked_file`]).
 
 pub mod engine;
+pub mod files;
 
 use engine::{Limits, Outcome, Services, WebAnswer, WebRequest};
 use sioul_core::extensions::manifest::{self, Manifest, Offer};
@@ -138,7 +141,8 @@ impl Services for Real {
         if body.len() as u64 > most {
             return Err(self.failed("size", format!("an answer of more than {most} bytes")));
         }
-        Ok(WebAnswer { status, headers, body: String::from_utf8_lossy(&body).into_owned() })
+        // The bytes as they came: the engine hands them as text, and in base64 to an ask that wants them.
+        Ok(WebAnswer { status, headers, body })
     }
 
     // Kept as bytes (UTF-8 as it is): 2,400 bytes fit every system's keyring,
@@ -216,9 +220,16 @@ pub enum Call<'a> {
     /// the shared settings (`brought`): what Sioul writes, so that the
     /// extension may ask its service only those. It still hands every set, so
     /// that each one's line shows with its chooser. A Sioul before it sends
-    /// no such key, which an extension reads as "all of them".
-    Refresh { memo: Option<&'a str>, brought: &'a [String] },
+    /// no such key, which an extension reads as "all of them". `wanted_files`:
+    /// the invoices whose files Sioul could not fetch or keep last time, by
+    /// the service's ids (`reply::MOST_WANTED` at most), so that the
+    /// extension hands fresh addresses for them; sent only when there are
+    /// some (a Sioul before it never sends the key).
+    Refresh { memo: Option<&'a str>, brought: &'a [String], wanted_files: &'a [String] },
 }
+
+/// The longest id of an invoice whose file a refresh asks again (`Call::Refresh::wanted_files`).
+const WANTED_ID_BYTES: usize = 128;
 
 /// A call of the interface, as JSON, in Sioul's language now.
 pub fn call_text(call: Call<'_>, french: bool) -> String {
@@ -233,7 +244,15 @@ pub fn call_text(call: Call<'_>, french: bool) -> String {
             }
             object
         }
-        Call::Refresh { memo, brought } => serde_json::json!({ "interface": sioul_core::extensions::INTERFACE, "call": "refresh", "lang": lang, "memo": memo, "brought": brought }),
+        Call::Refresh { memo, brought, wanted_files } => {
+            let mut object = serde_json::json!({ "interface": sioul_core::extensions::INTERFACE, "call": "refresh", "lang": lang, "memo": memo, "brought": brought });
+            // Short ids alone, `MOST_WANTED` at most: with a memo at its bound the call still fits (`Limits::call`).
+            let wanted: Vec<&String> = wanted_files.iter().filter(|id| !id.is_empty() && id.len() <= WANTED_ID_BYTES && !id.contains(['"', '\\'])).take(sioul_core::extensions::reply::MOST_WANTED).collect();
+            if !wanted.is_empty() {
+                object["wanted_files"] = serde_json::json!(wanted);
+            }
+            object
+        }
     };
     text.to_string()
 }
@@ -257,7 +276,9 @@ pub fn run(offer: &Offer, call: Call<'_>, french: bool, services: Real) -> (Outc
     let may_sign_in = matches!(call, Call::SignIn { .. });
     let (id, text) = (services.id.clone(), call_text(call, french));
     let grants = offer.grants();
-    caught(&id, || engine::call(&file, &grants, &text, services, &Limits::default(), may_sign_in))
+    // The service's pace, from the manifest alone.
+    let limits = Limits { pace: offer.pace.map(|p| (p.requests, Duration::from_secs(u64::from(p.seconds)))), ..Limits::default() };
+    caught(&id, || engine::call(&file, &grants, &text, services, &limits, may_sign_in))
 }
 
 /// A call run, a panic of Sioul's side of it caught (`run`): said as a stop
