@@ -1242,11 +1242,14 @@ Panel {
                 anchors.rightMargin: panel.pad - 4
                 spacing: 6
 
-                // « ‹ Tasks »: the card it came from, else closed. Its word goes first where the width is short.
+                // « ‹ Doctor »: the card it came from, only then (the cards' one frame; « ‹ Tâches »
+                // went with the event card's step 1, ✕ closes); a new task's line keeps its way back.
+                // Its word goes first where the width is short.
                 ToolButton {
                     id: back
 
                     objectName: "barBack"
+                    visible: panel.making || panel.backTitle !== ""
                     Layout.fillWidth: true
                     Layout.minimumWidth: 36
                     flat: true
@@ -1279,6 +1282,31 @@ Panel {
                         color: back.down ? panel.theme.pressed : back.hovered ? panel.theme.hover : "transparent"
                         border.color: back.visualFocus ? panel.theme.focus : "transparent"
                     }
+                }
+                // The type's mark, as every card's bar has it, where no « ‹ » stands.
+                RowLayout {
+                    objectName: "cardType"
+                    visible: !back.visible
+                    spacing: 6
+                    Accessible.role: Accessible.StaticText
+                    Accessible.name: panel.sioul.text("chain-kind-task")
+
+                    Icon {
+                        iconName: panel.theme.kindIcons["task"] || "view-task"
+                        size: 16
+                        opacity: 0.7
+                    }
+                    Label {
+                        visible: !panel.theme.compact
+                        text: panel.sioul.text("chain-kind-task")
+                        textFormat: Text.PlainText
+                        font.pixelSize: 13
+                        color: panel.theme.muted
+                    }
+                }
+                Item {
+                    visible: !back.visible
+                    Layout.fillWidth: true
                 }
                 RowLayout {
                     id: acts
@@ -1372,6 +1400,14 @@ Panel {
                         enabled: panel.canEdit && !panel.busy
                         onClicked: panel.sioul.setTaskStatus(panel.uid, "needs-action")
                     }
+                }
+                // ✕ last, at the same place on every card: it closes this one.
+                CardClose {
+                    visible: !panel.making
+                    Layout.alignment: Qt.AlignVCenter
+                    sioul: panel.sioul
+                    theme: panel.theme
+                    onClicked: panel.backAsked()
                 }
             }
             Rectangle {
