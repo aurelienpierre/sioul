@@ -726,6 +726,27 @@ Item {
             compare(keys(), before)
         }
 
+        // « Plus de critères… » opens its list of criteria in the head, never the search by
+        // conditions (17 December 2026); a criterion ticked asks the mailbox again with it, and
+        // the button counts it.
+        function test_more_criteria_opens_its_list_and_narrows_the_mailbox() {
+            const page = made()
+            const more = find(page, "mailMore")
+            mouseClick(find(more, "filter:more"))
+            tryCompare(more, "unfolded", true)
+            verify(!page.searchOpen, "the search by conditions stays closed")
+            const flagged = all(page.Overlay.overlay, i => i.objectName === "mailMark:flagged" && i.visible)[0]
+            verify(flagged && !flagged.checked)
+            const asked = mock.mailboxAsked.length
+            mouseClick(flagged)
+            verify(mock.mailboxAsked.length > asked, "the mailbox asked again")
+            compare(lastAsk().marks, ["flagged"])
+            compare(more.setCount, 1)
+            mouseClick(flagged)
+            compare(lastAsk().marks, [])
+            more.fold()
+        }
+
         // A tick in Domaine flips its box at once, before the list's new page comes; the
         // list asked once. A folder chosen asks for that folder alone.
         function test_a_tick_flips_at_once_and_a_folder_asks_for_itself() {

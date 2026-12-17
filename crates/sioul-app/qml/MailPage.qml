@@ -130,6 +130,15 @@ Item {
     property string boxChip: "all"
     // The topic shown (TopicFilter.qml), by id; "" for all: a way to look, never a place.
     property string boxTopic: ""
+    // « Plus de critères… »: the marks every message shown must have ("flagged",
+    // "attachments", "answered"; `mailbox::Ask::marks`), none by default.
+    property var boxMarks: []
+    function toggleMark(mark, on) {
+        const kept = page.boxMarks.filter(m => m !== mark)
+        page.boxMarks = on ? kept.concat([mark]) : kept
+        if (page.boxShown)
+            page.askBoxAgain()
+    }
     // How many topics there are: the filter shows once there is one, read again after each act.
     property int topicsCount: 0
     // The mailbox's own list, not a search's.
@@ -419,7 +428,7 @@ Item {
     // The mailbox as chosen, asked of Rust (`open_mailbox`): `fresh` when the
     // list holds nothing, every page then new to it.
     function boxAsk(fresh) {
-        return JSON.stringify({ chip: page.boxChip, query: page.query, rows: page.boxWanted, fresh: fresh === true, topic: page.boxTopic, threads: page.listThreads.mailbox === true, by_topic: page.byTopic && page.listThreads.mailbox !== true })
+        return JSON.stringify({ chip: page.boxChip, query: page.query, rows: page.boxWanted, fresh: fresh === true, topic: page.boxTopic, threads: page.listThreads.mailbox === true, by_topic: page.byTopic && page.listThreads.mailbox !== true, marks: page.boxMarks })
     }
 
     // Asked anew (another chip, order, search or filter): its first page asked for, the rows
@@ -1745,11 +1754,26 @@ Item {
                     }
                 }
                 // The search by conditions: who sent it, to whom, when, what it says or carries.
+                // Its own criteria in its list (17 December 2026: it opened the search by
+                // conditions, a mode of its own, instead of narrowing the list).
                 MoreCriteria {
                     objectName: "mailMore"
                     sioul: page.sioul
                     theme: page.theme
-                    onWanted: page.openSearch()
+                    setCount: page.boxMarks.length
+
+                    Repeater {
+                        model: [{ id: "flagged", key: "mail-more-flagged" }, { id: "attachments", key: "mail-more-attachments" }, { id: "answered", key: "mail-more-answered" }]
+
+                        CheckBox {
+                            required property var modelData
+
+                            objectName: "mailMark:" + modelData.id
+                            text: page.sioul.text(modelData.key)
+                            checked: page.boxMarks.indexOf(modelData.id) >= 0
+                            onToggled: page.toggleMark(modelData.id, checked)
+                        }
+                    }
                 }
             }
             Label {
