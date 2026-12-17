@@ -878,7 +878,7 @@ mod tests {
         let mut seen = bob.clone();
         seen.card.path = Some(PathBuf::from("/mail/home/cur/1759400000.U1-3.sioul:2,S"));
         assert!(waited(&[seen.clone()], &ledger, false, crate::words::Words::builtin_ref(), |_| true).is_empty());
-        assert_eq!(gone_by(&[seen], &ledger, false), [key(&bob)]);
+        assert_eq!(gone_by(&[seen], &ledger, false, crate::words::Words::builtin_ref()), [key(&bob)]);
     }
 
     /// Each letter a notice names opens its own message (the notifications'
@@ -966,7 +966,7 @@ mod tests {
         ledger.told_message(&message_key(&home), 100);
         ledger.wait(&key(&work), 100);
         assert!(waited(&[home.clone(), work.clone()], &ledger, false, crate::words::Words::builtin_ref(), |_| true).is_empty());
-        assert_eq!(gone_by(&[work.clone()], &ledger, false), [key(&work)]);
+        assert_eq!(gone_by(&[work.clone()], &ledger, false, crate::words::Words::builtin_ref()), [key(&work)]);
         // Fetched again later at a third address: never told.
         let third = message("other", "Ana <ana@example.org>", "", "Dinner", "dinner-1@example.org", &senders, usual);
         assert!(sort(&[third], &ledger, false, crate::words::Words::builtin_ref(), |_| Fate::Now).now.is_empty());
