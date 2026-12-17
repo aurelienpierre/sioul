@@ -5,8 +5,9 @@
 //! the window starts on a demo profile (tools/demo/make-demo.py, SIOUL_DEMO:
 //! nothing fetched nor sent), sealed at its start under the tests' key, offscreen,
 //! with the step list "idle" (main.qml: the Porch shown, a minute for the
-//! start's work to end, then a minute between "sioul-idle: begin" and
-//! "sioul-idle: end"), and the store's counts (`SIOUL_STORE_COUNTS`: each
+//! start's work to end, the minute's work run once more and half a minute
+//! for it, then a minute between "sioul-idle: begin" and "sioul-idle: end"),
+//! and the store's counts (`SIOUL_STORE_COUNTS`: each
 //! second's calls by kind) are summed over that minute and held to bounds.
 //!
 //! Why: at rest the window re-listed and re-asked the same folders and files
@@ -196,7 +197,7 @@ fn an_idle_minute_costs_few_calls_of_what_sioul_keeps() {
         .stderr(log);
     let began = Instant::now();
     let mut child = window.spawn().expect("the window started");
-    // A minute to settle, a minute measured, the start and the close: six minutes at most.
+    // A minute to settle, the minute's work once and half a minute, a minute measured, the start and the close: six minutes at most.
     let ended = loop {
         match child.try_wait() {
             Ok(Some(status)) => break Some(status),
