@@ -386,8 +386,14 @@ The guard of these types is `crates/sioul-cli/src/mcp/tests/fields_kept.rs`; wha
 | `starts` | read only | Computed. |
 | `names` | read only | Computed. |
 | `event` | read only | Computed. |
+| `source` | read only | Who asked for it: own, preset, rule, program. |
+| `how` | read only | How it comes: show, tell, stay, ring. |
 | `about` | read only | Its thing's address. |
-| `told` | read and written | Its mark of told (`reminders::claim`). |
+| `told` | read and written | The reminders' log (`remindlog`), for every device: true told, false again. |
+| `state` | read and written | The reminders' log: told, done, later, again; waiting, due and over computed. |
+| `later_until` | read and written | The reminders' log: when a reminder put off comes again. |
+| `held_in` | read only | Follows from who asked for it. |
+| `preset` | read only | Follows from what it is about. |
 
 #### A project's fields
 

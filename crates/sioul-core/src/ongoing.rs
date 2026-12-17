@@ -698,7 +698,9 @@ mod tests {
     /// here too; 10 December `answering_as` (who is you among a meeting's
     /// guests, TODO 5at), empty here, and `categories` (an event's CATEGORIES,
     /// shown on its card and rows), none here; 14 December `for_you` (an
-    /// event that counts as time for you, docs/areas.md), false here; every
+    /// event that counts as time for you, docs/areas.md), false here; 17
+    /// December a reminder's `source` and `how` (the reminders model), each
+    /// event's preset and told, or another program's and staying; every
     /// value recorded is as it was.
     #[test]
     fn the_plan_the_warning_and_the_reminders_read_the_events_as_they_are() {

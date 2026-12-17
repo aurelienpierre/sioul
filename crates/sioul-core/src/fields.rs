@@ -982,7 +982,7 @@ mod tests {
         check("link", serde_json::to_value(crate::links::Edge { from: "sioul:task/a".into(), to: "sioul:task/b".into(), how: "link".into() }).unwrap());
         let reminder = crate::reminders::Reminder { key: "k".into(), kind: crate::reminders::Kind::Asked, at: 1, until: 2, title: "T".into(), body: "B".into(), target: "sioul:task/a".into(), work: true, starts: Some(3), names: Some("sioul:task/b".into()), event: Some("sioul:event/c".into()), ..Default::default() };
         check("reminder", serde_json::to_value(reminder).unwrap());
-        assert_eq!(writable("reminder"), ["told"], "a reminder is computed: only its mark of told is written");
+        assert_eq!(writable("reminder"), ["told", "state", "later_until"], "a reminder is computed: only what was said of it is written");
         assert!(writable("timer").is_empty(), "the timer's own tool sets it");
         assert!(!writable("project").contains(&"ai".to_string()), "agents never change their own access");
         for kind in ["project", "calendar", "time", "routine", "link"] {
