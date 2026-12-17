@@ -69,7 +69,9 @@ SioulMenu {
         // "When this happens, do that" (docs/rules.md): its new card, wherever you are.
         { kind: "rule", words: "new-rule", icon: "run-build" },
         // One line on where you stopped, for when you are back.
-        { kind: "stopped", words: "new-stopped", icon: "bookmarks-organize" }
+        { kind: "stopped", words: "new-stopped", icon: "bookmarks-organize" },
+        // A PDF form to fill, its copy saved beside it (docs/pdf-forms.md).
+        { kind: "form", words: "new-form", icon: "document-edit" }
     ]
 
     // The menu laid out for a page: its types (`hoisted`), a phone or not.

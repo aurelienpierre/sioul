@@ -178,7 +178,7 @@ fn senders(search: &Search, config: &Config) -> Option<Senders> {
 }
 
 /// Looks through the mail kept here, on every core. None when a newer search came first.
-fn scan(search: &Search, generation: u64, hidden: &BTreeSet<PathBuf>) -> Option<(Vec<Hit>, usize)> {
+fn scan(hours: &crate::hours::Hours, search: &Search, generation: u64, hidden: &BTreeSet<PathBuf>) -> Option<(Vec<Hit>, usize)> {
     let config = load_config();
     let judge = senders(search, &config);
     let mut candidates: Vec<(PathBuf, Arc<(String, Folder)>)> = Vec::new();
@@ -252,6 +252,29 @@ fn scan(search: &Search, generation: u64, hidden: &BTreeSet<PathBuf>) -> Option<
         .collect();
     let all = merged(light);
     let total = all.len();
+    // Usurped mail, as the mailbox's rows judge it (`World::usurped`): found, never with a
+    // verified shield. Read once a search; your Sent folders' ids once a borrowed name asks.
+    let world_once: std::cell::OnceCell<sioul_core::mailbox::World> = std::cell::OnceCell::new();
+    let world = || {
+        world_once.get_or_init(|| {
+            let now = sioul_core::zone::now();
+            sioul_core::mailbox::World::load(&config, crate::hours::attention_at(hours, &crate::hours::mode_at(hours, &now), &now))
+        })
+    };
+    let sent_ids: std::cell::OnceCell<BTreeSet<String>> = std::cell::OnceCell::new();
+    let sent = || {
+        sent_ids.get_or_init(|| {
+            let mut ids = BTreeSet::new();
+            for account in config.accounts.iter().filter(|a| a.syncs()) {
+                let Some((_, folders)) = titles.get(&account.id) else { continue };
+                let root = account.maildir_path();
+                for folder in folders.iter().filter(|f| f.role == Role::Sent) {
+                    ids.extend(sioul_core::mailcache::folder(&account.id, &root, &folder.local).into_iter().filter_map(|(_, line)| line.message_id.as_deref().map(sioul_core::mailindex::bare_id).filter(|id| !id.is_empty())));
+                }
+            }
+            ids
+        })
+    };
     let hits = all
         .into_iter()
         .take(SHOWN)
@@ -262,6 +285,14 @@ fn scan(search: &Search, generation: u64, hidden: &BTreeSet<PathBuf>) -> Option<
             let folder = folders.iter().find(|f| f.name == hit.folder)?;
             let ids = trusted.get(&hit.account).map(Vec::as_slice).unwrap_or_default();
             hit.row.item = view::mail_item(&card, folder.role, false, &maildir::flags_of(&path), ids, &own, &looked, tr());
+            if !matches!(folder.role, Role::Sent | Role::Drafts) {
+                let card = sioul_core::card::Card { account: Some(hit.account.clone()), ..card.clone() };
+                let world = world();
+                let wanted = maildir::flags_of(&path).contains(maildir::NOT_JUNK) || sioul_core::spam::labels::said_ham_in(&world.said, &card);
+                if let Some(reason) = world.usurped(&card, ids, wanted, folder.role == Role::Forged, sent) {
+                    hit.row.item.usurped(&reason, folder.role == Role::Forged, tr());
+                }
+            }
             hit.ids = sioul_core::threads::ids_of(&card);
             hit.row.place = say("search-place", &[("folder", folder_title(folder, folders)), ("account", account.clone())]);
             Some(hit)
@@ -278,7 +309,7 @@ fn with_faces(shared: &Shared, mut rows: Vec<Row>) -> Vec<Row> {
     for row in &mut rows {
         let asks = crate::faces::asks(&row.item.spam, row.item.trust_level, false, row.role);
         let item = &mut row.item;
-        item.face = crate::faces::row_picture(shared, &faces, &item.address, asks, &item.key, item.trust_level);
+        item.face = crate::faces::row_picture(shared, &faces, &item.address, asks, &item.key, item.trust_level, item.borrowed);
         item.undelivered = undelivered.get(&item.uri).cloned().unwrap_or_default();
     }
     rows
@@ -317,6 +348,11 @@ fn empty_item(path: &Path) -> view::MailItem {
         spam: String::new(),
         topic: view::RowTopic::default(),
         hostile: false,
+        borrowed: false,
+        standing: "legitimate",
+        origin: "",
+        unconfirmed: String::new(),
+        waits: false,
     }
 }
 
@@ -530,7 +566,7 @@ pub(crate) fn search(qt: &QtThread, shared: &Arc<Shared>, text: &str, now: bool)
     let (qt, shared) = (qt.clone(), Arc::clone(shared));
     crate::spawn_named("mailsearch", move || {
         let hidden = crate::mail::hidden_files(&shared);
-        if let Some((hits, total)) = scan(&search, generation, &hidden) {
+        if let Some((hits, total)) = scan(&shared.hours, &search, generation, &hidden) {
             with_state(|s| {
                 if s.generation == generation {
                     s.local = hits;
@@ -573,7 +609,7 @@ pub(crate) fn changed(qt: &QtThread, shared: &Arc<Shared>) {
         // Files move in batches: the rescan waits for them to settle.
         std::thread::sleep(Duration::from_millis(400));
         let hidden = crate::mail::hidden_files(&shared);
-        if let Some((hits, total)) = scan(&search, generation, &hidden) {
+        if let Some((hits, total)) = scan(&shared.hours, &search, generation, &hidden) {
             with_state(|s| {
                 if s.generation == generation {
                     s.local = hits;

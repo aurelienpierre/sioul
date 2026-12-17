@@ -989,8 +989,8 @@ msgstr "**Vos proches restent sur vos propres appareils.** Ils ne sont jamais é
 
 #. item
 #: docs/guide/going-further.md:224
-msgid "**Each person is closed to AI agents** until you turn on **Open to AI agents** on their page."
-msgstr "**Chaque personne est fermée aux agents d’IA** tant que vous n’activez pas **Ouvert aux agents d’IA** sur sa page."
+msgid "**Each person is closed to AI agents** until you open them, on their row in **Settings ▸ AI agents**."
+msgstr "**Chaque personne est fermée aux agents d’IA** tant que vous ne l’ouvrez pas, sur sa ligne dans **Paramètres ▸ Agents d’IA**."
 
 #. item
 #: docs/guide/going-further.md:225

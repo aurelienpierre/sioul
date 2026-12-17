@@ -253,7 +253,7 @@ Item {
 
     // Sections after the phone's, the sites', the money's and the letters'.
     function isLate(key) {
-        return ["filed", "screener", "low", "review", "set-aside", "forged", "hostile"].indexOf(key) >= 0
+        return ["filed", "screener", "low", "junk", "forged", "hostile"].indexOf(key) >= 0
     }
     // Notes or papers gone many at once here and held, not said yet
     // (`share::withheld`): read when the Porch shows and at each minute.
@@ -506,6 +506,21 @@ Item {
         const section = page.laneSectionOf(key)
         if (section !== null)
             section.unfold()
+    }
+
+    // Who's tooltip on a mail row: its address, then how far its origin is proven (the mail rows' design).
+    function whoTip(item) {
+        const origin = item.standing === "usurped" ? "" : item.unconfirmed ? page.sioul.text("trust-unconfirmed") + ". " + page.sioul.textWith("trust-unconfirmed-why", "domain", item.unconfirmed) : item.origin ? page.sioul.text("trust-origin-" + item.origin) : ""
+        return [item.address || "", origin].filter(t => t !== "").join("\n")
+    }
+
+    // A row's state chosen in its menu: "It is forged", Spam, "It is genuine" or Not spam, each with its Undo.
+    function setStanding(item, state) {
+        const now = item.standing || "legitimate"
+        if (now === state)
+            return
+        const action = state === "usurped" ? "forged" : state === "spam" ? "spam" : now === "usurped" ? "genuine" : "not-spam"
+        page.sioul.act(item.key, action, "")
     }
 
     function trustIcon(level) {
@@ -1775,24 +1790,6 @@ Item {
             count: lane.shown.length
             onHelpAsked: page.showHelp(lane.modelData)
 
-            // The review queue, opened: your word on all of it at once, ten seconds to undo.
-            Flow {
-                visible: lane.modelData.key === "review"
-                Layout.fillWidth: true
-                Layout.leftMargin: 8
-                spacing: 6
-
-                Button {
-                    flat: true
-                    text: page.sioul.text("ui-not-spam-all")
-                    onClicked: page.sioul.actMany(JSON.stringify(lane.shown.map(item => item.key)), "not-spam")
-                }
-                Button {
-                    flat: true
-                    text: page.sioul.text("ui-spam-all")
-                    onClicked: page.sioul.actMany(JSON.stringify(lane.shown.map(item => item.key)), "spam")
-                }
-            }
             Repeater {
                 model: lane.folded ? [] : lane.shown
 
@@ -1808,13 +1805,22 @@ Item {
                     compact: page.narrowRows
                     notice: message.modelData.notice
                     highlighted: page.sameMessage(page.openKey, message.modelData.key)
-                    iconName: page.trustIcon(message.modelData.trust_level)
-                    iconTip: message.modelData.checks || ""
                     veiled: message.modelData.hidden === true
+                    // The mail rows' design (16 December 2026): no shield; the Porch shows no pictures, so a
+                    // usurped row's name and a spam row's subject are struck through; what can wait is muted;
+                    // who's column as the mailbox's; the marks as icons; how far its origin is proven in who's tooltip.
+                    mailColumns: true
+                    struckWho: message.modelData.standing === "usurped"
+                    struckWhat: message.modelData.standing === "spam"
+                    quiet: message.modelData.waits === true || message.modelData.standing === "usurped" || message.modelData.standing === "spam"
+                    whoTip: page.whoTip(message.modelData)
+                    marks: page.theme.rows.marks ? [message.modelData.answered ? { icon: "mail-replied", tip: page.sioul.text("mail-row-answered") } : null,
+                                                    message.modelData.attachments.length > 0 ? { icon: "mail-attachment", tip: page.sioul.text("mail-row-attachment") } : null,
+                                                    message.modelData.flagged ? { icon: "mail-flag", tip: page.sioul.text("mail-row-flagged-tip") } : null].filter(m => m !== null) : []
                     // In words, quiet: an account ranked more important (no orange mark); a
-                    // public address's topic, a rude tone; your own filter's word ("maybe spam"), never why.
+                    // public address's topic, a rude tone; your own filter's doubt ("maybe spam"), never why.
                     chips: [message.modelData.important ? page.sioul.text("priority-above") : "", message.modelData.topic, message.modelData.tone === "rude" ? page.sioul.text("tone-rude") : "",
-                            message.modelData.spam_word || "", message.modelData.attachments.length > 0 ? page.sioul.text("notice-attached") : ""].filter(t => !!t)
+                            message.modelData.spam_word || ""].filter(t => !!t)
                     note: message.modelData.summary || ""
                     source: page.sourceOf(message.modelData)
                     // Mail like this one, from now on: a rule made from it (docs/rules.md), the
@@ -1823,6 +1829,8 @@ Item {
                     // (`wiring::engine::held`), whatever the lane: a stranger's, a public address's,
                     // set aside, hostile, a filter's catch, unproven, in a junk or trash folder. A
                     // row that does not say it is offered nothing.
+                    // What the message is, first in its menu: legitimate, usurped, spam (no button on the row).
+                    lead: page.kept ? [] : ["legitimate", "usurped", "spam"].map(s => ({ id: "state:" + s, text: page.sioul.text("standing-" + s), icon: s === "usurped" ? "view-private" : s === "spam" ? "mail-mark-junk" : "mail-mark-notjunk" }))
                     more: message.modelData.held !== false || page.kept ? [] : [{ id: "rule", text: page.sioul.text("mail-rule-like-this"), icon: "" }]
                     onOpened: page.openRow(message.modelData)
                     onReadPressed: page.say("read", page.mailRow(message.modelData))
@@ -1830,30 +1838,8 @@ Item {
                     onChosen: id => {
                         if (id === "rule")
                             page.window.ruleFromMail(message.modelData.key)
-                    }
-
-                    // In the review queue: your word, Spam or Not spam, ten seconds to undo.
-                    Flow {
-                        visible: !!message.modelData.review
-                        // By the message's file, which the last view may hold under an older name: once fresh.
-                        enabled: !page.kept
-                        Layout.fillWidth: true
-                        spacing: 4
-
-                        Button {
-                            flat: true
-                            font.pixelSize: 13
-                            text: page.sioul.text("ui-not-spam")
-                            Accessible.name: message.modelData.subject + ", " + text
-                            onClicked: page.sioul.act(message.modelData.key, "not-spam", "")
-                        }
-                        Button {
-                            flat: true
-                            font.pixelSize: 13
-                            text: page.sioul.text("ui-spam")
-                            Accessible.name: message.modelData.subject + ", " + text
-                            onClicked: page.sioul.act(message.modelData.key, "spam", "")
-                        }
+                        else if (id.indexOf("state:") === 0)
+                            page.setStanding(message.modelData, id.slice("state:".length))
                     }
                 }
             }

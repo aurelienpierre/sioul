@@ -20,7 +20,7 @@ use serde_json::{Map, Value, json};
 use sioul_core::fields;
 
 /// The types this file guards (`fields::table`), beside `tests/fields.rs`'s.
-pub(super) const GUARDED: &[&str] = &["time", "timer", "routine", "reminder", "project", "calendar", "link"];
+pub(super) const GUARDED: &[&str] = &["time", "timer", "background", "background-stretch", "routine", "reminder", "project", "calendar", "link"];
 
 /// A record read through MCP: every field the table gives agents in it, and no other.
 fn complete(fields: &Value, kind: &str) -> Map<String, Value> {
@@ -65,7 +65,7 @@ fn the_kept_records_writing_tools_take_every_field_they_write() {
     for kind in GUARDED {
         assert!(fields::table(kind).is_some(), "{kind} has a table");
     }
-    for (tool, kind) in [("add_time", "time"), ("update_time", "time"), ("add_routine", "routine"), ("update_routine", "routine"), ("update_reminder", "reminder"), ("add_project", "project"), ("update_project", "project"), ("update_calendar", "calendar"), ("link", "link")] {
+    for (tool, kind) in [("timer", "background"), ("add_time", "time"), ("update_time", "time"), ("add_routine", "routine"), ("update_routine", "routine"), ("update_reminder", "reminder"), ("add_project", "project"), ("update_project", "project"), ("update_calendar", "calendar"), ("link", "link")] {
         let schema = (super::super::tools::find(tool).unwrap_or_else(|| panic!("no tool {tool}")).schema)();
         let properties = schema["properties"]["fields"]["properties"].as_object().unwrap_or_else(|| panic!("{tool}: {schema}"));
         for name in fields::writable(kind) {
@@ -207,6 +207,97 @@ fn the_timer_is_worked_and_read_through_mcp() {
         let _ = sioul_core::timelog::remove_in(&sioul_core::timelog::folder(), &[stretch.key()]);
     }
     call(&mut server, "delete_task", json!({ "task": uid }));
+}
+
+/// The tasks in the background through `timer` and `time` (TODO 15p): the
+/// task in hand put in the background, its session noted and the timer
+/// free; read whole through `time`'s `background`, every field of the table;
+/// every field written through `fields` and read back; ten more minutes; an
+/// agent's words, cut to one line; back in hand, the timer started on it and
+/// its stretch read whole through `background_stretches`, every field written
+/// through `stretch_fields`; never a session, never added to the time noted.
+/// Undo of the return puts the background back. Asking for a task not in the
+/// background is refused.
+#[test]
+fn every_field_of_the_background_is_read_and_written_through_mcp() {
+    let _home = home_lock();
+    home();
+    let mut server = server();
+    let uid = task(&mut server, "Zz kept, wait for the build", json!({}));
+    let read = |server: &mut super::super::protocol::Server| call(server, "time", json!({}))["structuredContent"].clone();
+    if !read(&mut server)["running"].is_null() {
+        call(&mut server, "timer", json!({ "action": "stop" }));
+    }
+    assert_eq!(call(&mut server, "timer", json!({ "action": "start", "task": uid, "minutes": 0 }))["isError"], false);
+    let put = call(&mut server, "timer", json!({ "action": "background", "minutes": 15, "note": "the build runs" }));
+    assert_eq!(put["isError"], false, "{put}");
+    let now = read(&mut server);
+    assert!(now["running"].is_null(), "nothing in hand: {now}");
+    let entry = now["background"].as_array().unwrap().iter().find(|b| b["task"] == uid.as_str()).map(|b| complete(b, "background")).expect("in the background");
+    assert_eq!((entry["line"].as_str(), entry["title"].as_str()), (Some("the build runs"), Some("Zz kept, wait for the build")), "{entry:?}");
+    let since = entry["since"].as_i64().unwrap();
+    assert!(entry["back_at"].as_i64().is_some_and(|at| (at - since - 15 * 60).abs() <= 2), "{entry:?}");
+    assert!(sioul_core::timelog::sessions().iter().any(|s| s.task == uid), "the time in hand noted");
+    // Every field written through `fields`, and read back.
+    let mut written = Map::new();
+    written.insert("since".into(), json!(since - 60));
+    written.insert("back_at".into(), json!(since + 1800));
+    written.insert("line".into(), json!("the second test runs"));
+    written.insert("planned".into(), json!(12));
+    written.insert("asks".into(), json!("Two tests failed"));
+    written.insert("asked_by".into(), json!("agent"));
+    written.insert("asked_at".into(), json!(since + 30));
+    every_writable_field_in("background", &written, &[]);
+    let changed = call(&mut server, "timer", json!({ "action": "background", "task": uid, "fields": Value::Object(written.clone()) }));
+    assert_eq!(changed["isError"], false, "{changed}");
+    let entry = read(&mut server)["background"].as_array().unwrap().iter().find(|b| b["task"] == uid.as_str()).map(|b| complete(b, "background")).unwrap();
+    reads_as_written(&entry, &written, "a task in the background");
+    // Ten more minutes, then an agent's words on one line.
+    assert_eq!(call(&mut server, "timer", json!({ "action": "more", "task": uid }))["isError"], false);
+    let asked = call(&mut server, "timer", json!({ "action": "ask", "task": uid, "words": "Sioul needs you:\n2 decisions to take" }));
+    assert_eq!(asked["isError"], false, "{asked}");
+    let entry = &asked["structuredContent"]["background"];
+    assert_eq!((entry["asks"].as_str(), entry["asked_by"].as_str()), (Some("Sioul needs you: 2 decisions to take"), Some("agent")), "{entry}");
+    let other = task(&mut server, "Zz kept, never in the background", json!({}));
+    let refused = call(&mut server, "timer", json!({ "action": "ask", "task": other, "words": "Come" }));
+    assert!(refused["isError"] == true && text(&refused).contains("not in the background"), "{refused}");
+    // Back in hand: the timer on it, its stretch kept apart from the time noted.
+    let back = call(&mut server, "timer", json!({ "action": "back", "task": uid }));
+    assert_eq!(back["isError"], false, "{back}");
+    let now = read(&mut server);
+    assert_eq!(now["running"]["task"].as_str(), Some(uid.as_str()));
+    assert!(now["background"].as_array().unwrap().iter().all(|b| b["task"] != uid.as_str()));
+    let stretch = now["background_stretches"].as_array().unwrap().iter().find(|b| b["task"] == uid.as_str()).map(|b| complete(b, "background-stretch")).expect("its stretch");
+    assert_eq!(stretch["ended"].as_str(), Some("hand"));
+    assert!(sioul_core::timelog::sessions().iter().filter(|s| s.task == uid).all(|s| s.start != stretch["start"].as_i64().unwrap()), "never a session");
+    // Every field of the stretch written through `stretch_fields`, and read back.
+    let id = stretch["id"].as_str().unwrap().to_string();
+    let mut corrected = Map::new();
+    corrected.insert("task".into(), json!(uid));
+    corrected.insert("start".into(), json!(since - 120));
+    corrected.insert("minutes".into(), json!(20));
+    corrected.insert("ended".into(), json!("left"));
+    corrected.insert("corrected".into(), json!(true));
+    every_writable_field_in("background-stretch", &corrected, &[]);
+    let fixed = call(&mut server, "timer", json!({ "action": "stretch", "stretch": id, "stretch_fields": Value::Object(corrected.clone()) }));
+    assert_eq!(fixed["isError"], false, "{fixed}");
+    reads_as_written(&complete(&fixed["structuredContent"]["stretch"], "background-stretch"), &corrected, "a stretch in the background");
+    // Undo of the stretch's change, then of the return: in the background again, nothing in hand.
+    assert!(said_about("changed the time “Zz kept, wait for the build” spent in the background").put_back(), "Undo");
+    assert!(said_about("took “Zz kept, wait for the build” back in hand").put_back(), "Undo");
+    let now = read(&mut server);
+    assert!(now["background"].as_array().unwrap().iter().any(|b| b["task"] == uid.as_str()) && now["running"].is_null(), "{now}");
+    assert_eq!(call(&mut server, "timer", json!({ "action": "leave", "task": uid }))["isError"], false);
+    for stretch in sioul_core::timelog::sessions().into_iter().filter(|s| s.task == uid) {
+        let _ = sioul_core::timelog::remove_in(&sioul_core::timelog::folder(), &[stretch.key()]);
+    }
+    let _ = sioul_core::background::change_in(&sioul_core::timelog::folder(), |bg| {
+        bg.stretches.retain(|_, s| s.task != uid);
+        Ok(())
+    });
+    for done in [uid, other] {
+        call(&mut server, "delete_task", json!({ "task": done }));
+    }
 }
 
 /// Every field of a routine: refused through MCP outside the sealed store,

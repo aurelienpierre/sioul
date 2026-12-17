@@ -475,9 +475,9 @@ fn notice_of(about: &str, place: Place, placed: &Placed, program: bool, verdict:
 }
 
 /// A notice told, and what it opens kept for its click.
-fn tell_notice(notice: Notice, opens: String) {
+fn tell_notice(hours: &crate::hours::Hours, notice: Notice, opens: String) {
     OPENED.lock().unwrap_or_else(PoisonError::into_inner).get_or_insert_with(HashMap::new).insert(notice.about.clone(), opens);
-    let _ = crate::tell::tell(notice);
+    let _ = crate::tell::tell(hours, notice);
 }
 
 /// The file came whole and is answered (JSON in: `Ended`): checked by the
@@ -516,7 +516,7 @@ pub(crate) fn done(qt: &QtThread, shared: &Arc<Shared>, asked: &str) {
             let _ = crate::files::remove_dir_all(&hold);
             let line = decision.said(decision.line);
             crate::backend::tell(&qt, &shared, line.clone());
-            tell_notice(Notice::new(&about, Kind::Minor, say("download-not-kept", &[("file", shown)]), line), String::new());
+            tell_notice(&shared.hours, Notice::new(&about, Kind::Minor, say("download-not-kept", &[("file", shown)]), line), String::new());
             over(hold.display().to_string(), "", String::new());
             return;
         }
@@ -535,7 +535,7 @@ pub(crate) fn done(qt: &QtThread, shared: &Arc<Shared>, asked: &str) {
         let program = rules::is_program(&name, &asked.mime);
         let (notice, opens, line) = notice_of(&about, place, &placed, program, &verdict);
         crate::backend::tell(&qt, &shared, line);
-        tell_notice(notice, opens);
+        tell_notice(&shared.hours, notice, opens);
         over(hold.display().to_string(), place.id(), placed.id.clone());
         // The site's rules ("a site offers a file": keep it as a paper, preset G.3) act on it where
         // it is now, with the antivirus's answer above: never scanned twice.
@@ -574,7 +574,7 @@ pub(crate) fn failed(qt: &QtThread, shared: &Shared, asked: &str) {
     let line = say(failed_why(asked.reason), &[("file", shown.clone())]);
     crate::backend::tell(qt, shared, line.clone());
     if let Some(hold) = hold {
-        tell_notice(Notice::new(notice_address(&hold), Kind::Minor, say("download-not-kept", &[("file", shown)]), line), String::new());
+        tell_notice(&shared.hours, Notice::new(notice_address(&hold), Kind::Minor, say("download-not-kept", &[("file", shown)]), line), String::new());
     }
 }
 
@@ -881,7 +881,7 @@ mod tests {
         let (notice, opens, _) = notice_of(&about, Place::Notes, &note, false, &Verdict::Clean);
         assert_eq!((notice.about.as_str(), opens.as_str(), notice.actions.len()), (about.as_str(), "sioul:note/notes/x.ods", 1));
         assert_eq!(notice.kind, Kind::Minor);
-        tell_notice(notice, opens);
+        tell_notice(&crate::hours::Hours::default(), notice, opens);
         assert_eq!(opened(&about), "sioul:note/notes/x.ods", "a click opens the note");
         assert_eq!(opened("sioul:download/other"), "");
     }

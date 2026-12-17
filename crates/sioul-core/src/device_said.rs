@@ -78,6 +78,15 @@ pub struct Said {
     /// shared call screening, as before.
     #[serde(default, deserialize_with = "calls", skip_serializing_if = "Option::is_none")]
     pub calls: Option<crate::calls_line::Said>,
+    /// A phone's faster fetch for codes after an unlock (`[dnd] code_fetch`,
+    /// Settings ▸ Devices, the phone's card), as another device said it for
+    /// that phone: an agent on a computer, for one (the standing rule of 12
+    /// December 2026). Unsaid, the phone's own `[dnd] code_fetch`, which no
+    /// other device reads; said, it wins there, and the phone's own switch
+    /// writes both (`code_fetch_of`). A Sioul that does not read it keeps
+    /// it in the file, as any field of the line.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub code_fetch: Option<bool>,
 }
 
 /// The key of `Said::changed` in `[device."<id>"]`.
@@ -165,7 +174,27 @@ fn read(value: &toml::Value) -> BTreeMap<String, Said> {
     let word = |line: &toml::Table, field: &str| line.get(field).and_then(toml::Value::as_str).map(str::to_string);
     let cells = |line: &toml::Table| line.get("at").map(cells_of).unwrap_or_default();
     let changed = |line: &toml::Table| line.get(CHANGED).and_then(toml::Value::as_integer);
-    devices.iter().filter_map(|(id, line)| line.as_table().map(|line| (id.clone(), Said { name: word(line, "name"), area: word(line, "area"), number: word(line, "number"), at: cells(line), changed: changed(line), calls: line.get(crate::calls_line::KEY).and_then(crate::calls_line::read) }))).collect()
+    devices
+        .iter()
+        .filter_map(|(id, line)| line.as_table().map(|line| (id.clone(), Said { name: word(line, "name"), area: word(line, "area"), number: word(line, "number"), at: cells(line), changed: changed(line), calls: line.get(crate::calls_line::KEY).and_then(crate::calls_line::read), code_fetch: line.get(CODE_FETCH).and_then(toml::Value::as_bool) })))
+        .collect()
+}
+
+/// The key of `Said::code_fetch` in `[device."<id>"]`.
+pub const CODE_FETCH: &str = "code_fetch";
+
+/// Whether the device `id` fetches mail every two minutes after an unlock,
+/// for a code on its way: as its line says (another device's word, an
+/// agent's), else as its own `[dnd] code_fetch` says (its own switch).
+pub fn code_fetch_of(config: &Config, id: &str) -> bool {
+    config.devices.get(id).and_then(|said| said.code_fetch).unwrap_or(config.dnd.code_fetch)
+}
+
+/// The faster fetch for codes of the phone `id`, said for it in its line
+/// (`Said::code_fetch`): on, off, or `None` to leave it to the phone's own
+/// switch again. Written in place, the line's other fields and comments kept.
+pub fn set_code_fetch(path: &Path, id: &str, on: Option<bool>) -> Result<(), String> {
+    set_value(path, id, CODE_FETCH, on.map(toml_edit::Value::from))
 }
 
 /// The longest name a device is given, in characters: a line of a card.
@@ -300,6 +329,11 @@ pub fn set_cell(path: &Path, id: &str, time: Time, areas: Option<Area>) -> Resul
 /// changed and written under the file's lock, which the sharing takes too.
 /// A line that is not a table (nothing reads it: `lenient`) gives way to one.
 fn set(path: &Path, id: &str, field: &str, value: Option<String>) -> Result<(), String> {
+    set_value(path, id, field, value.map(toml_edit::Value::from))
+}
+
+/// `set` for a value of any kind (a word, a switch).
+fn set_value(path: &Path, id: &str, field: &str, value: Option<toml_edit::Value>) -> Result<(), String> {
     let id = id.trim();
     if id.is_empty() || id.chars().any(char::is_control) {
         return Err("a device's id is needed".to_string());
@@ -325,9 +359,9 @@ fn set(path: &Path, id: &str, field: &str, value: Option<String>) -> Result<(), 
                 let table = devices.get_mut(id).and_then(toml_edit::Item::as_table_like_mut).ok_or_else(|| format!("{id}: not a table"))?;
                 // A field already there keeps its place and the comment above it.
                 match table.get_mut(field) {
-                    Some(slot) => *slot = toml_edit::value(text),
+                    Some(slot) => *slot = toml_edit::Item::Value(text),
                     None => {
-                        table.insert(field, toml_edit::value(text));
+                        table.insert(field, toml_edit::Item::Value(text));
                     }
                 }
             }
@@ -341,7 +375,7 @@ fn set(path: &Path, id: &str, field: &str, value: Option<String>) -> Result<(), 
             }
         }
         // What it is for said: when, for the keeper of the notices; a name or a number is no change of it.
-        stamp(devices, id, !matches!(field, "name" | "number"));
+        stamp(devices, id, !matches!(field, "name" | "number" | CODE_FETCH));
         if devices.is_empty() {
             doc.remove("device");
         }
@@ -704,6 +738,39 @@ mod tests {
         crate::calls_line::set_profile(&path, PHONE, crate::calls_line::Profile::Personal, &start).unwrap();
         crate::calls_line::clear(&path, PHONE).unwrap();
         assert_eq!(number_of(&Config::load(&path).unwrap(), PHONE), Some("+33199001234"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A phone's faster fetch for codes said in its line by another device
+    /// (an agent on a computer, the standing rule of 12 December 2026):
+    /// unsaid, the phone's own `[dnd] code_fetch`; said, it wins there, on
+    /// and off; taken out, the phone's own again. Written in place, with
+    /// the line's other fields kept and no stamp of what it is for; a value
+    /// that is no switch is passed over; 0.0.12 reads the file and keeps it.
+    #[test]
+    fn a_phone_s_faster_code_fetch_is_said_in_its_line() {
+        let dir = scratch("code-fetch");
+        let path = dir.join("config.toml");
+        std::fs::write(&path, "language = \"en\"\n\n[dnd]\ncode_fetch = true\n").unwrap();
+        let read = || Config::load(&path).unwrap();
+        assert!(code_fetch_of(&read(), PHONE), "unsaid: the phone's own switch");
+        set_name(&path, PHONE, "Pocket").unwrap();
+        set_code_fetch(&path, PHONE, Some(false)).unwrap();
+        assert!(!code_fetch_of(&read(), PHONE), "said off for the phone: off there, whatever its own switch");
+        assert!(code_fetch_of(&read(), DESK), "another device's own switch stays its own");
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(text.contains("code_fetch = false") && text.contains("name = \"Pocket\"") && !text.contains(CHANGED), "in place, no stamp of what it is for: {text}");
+        set_code_fetch(&path, PHONE, Some(true)).unwrap();
+        assert_eq!(read().devices.get(PHONE).and_then(|s| s.code_fetch), Some(true));
+        let older: older::Config = toml::from_str(&std::fs::read_to_string(&path).unwrap()).expect("0.0.12 reads the settings");
+        assert_eq!(older::name_of(&older, PHONE), Some("Pocket"));
+        older::set_area(&path, PHONE, "admin").unwrap();
+        assert_eq!(read().devices.get(PHONE).and_then(|s| s.code_fetch), Some(true), "kept through an older writer");
+        set_code_fetch(&path, PHONE, None).unwrap();
+        assert_eq!(read().devices.get(PHONE).and_then(|s| s.code_fetch), None, "taken out: the phone's own switch again");
+        assert!(code_fetch_of(&read(), PHONE));
+        std::fs::write(&path, "[dnd]\ncode_fetch = false\n\n[device.\"7b1c9e04-52a8-4c0d-8f0e-93c1b2a4d5e6\"]\ncode_fetch = \"yes\"\nname = \"Pocket\"\n").unwrap();
+        assert_eq!((code_fetch_of(&read(), PHONE), name_of(&read(), PHONE)), (false, Some("Pocket")), "no switch: passed over, the rest read");
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

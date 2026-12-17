@@ -167,6 +167,16 @@ Each attachment then shows its name and a line saying what it is ("PDF, pages 3,
 
 Planned: an attachment chosen among your Papers from the editor (an agent can already), and its place in the list changed other than in the header as text; a form filled inside Sioul and attached flattened; a letter received added from a phone; your address taken from your profile; your signature's picture, and signing a letter's PDF with your OpenPGP key; your own envelopes, measured with a printed test sheet; a letter to several recipients, one copy each; checking that an address exists; an AI that reads a letter line by line; a check that a letter is genuine (the office's domain, its bank details); an address where a helper could send scans by mail; searching the text of every letter at once; reading scans on Android.
 
+## PDF forms {#pdf-forms}
+
+Many forms come as PDFs that can be filled on a screen: a CERFA, a request from a health insurer, a school's registration. **Fill the form…** opens one: on a PDF of your notes, on a paper whose file is a form, or from **New ▸ A PDF form to fill…** for any file (a form a mail brought: save it first).
+
+- **Its fields** come in the order of the pages, each by the words the form gives it: a text to type (on several lines, or in boxes of one letter each), a date to pick, a box to tick, a choice among buttons, a list. A field the form keeps read-only is shown, not changed; a required one is marked with "*". On a computer the pages show beside the fields.
+- **Your signature**: tick **Sign this form**, then choose where: in the form's own place to sign when it has one, or **At a place of a page**, where you drag it on a sketch of the page that outlines its fields. Your signature is the one kept in your details ([Contacts](contacts.md#household)); someone else's, when theirs is kept.
+- **The copy**: **Save a filled copy** writes it beside the original, as “Form – filled.pdf”; the original stays as it is, and a copy already there is never written over. **Save as…** puts it where you choose. **Flatten the copy** draws the fields into the pages, so that nothing is left to fill. Saved, its name is said, with **Open**. Sioul sends nothing: you send it, print it or keep it.
+- **An XFA form**, a kind only Adobe Acrobat Reader draws, is said as such: Sioul cannot fill it. Open it in Acrobat Reader, or print it and fill it by hand.
+- **An AI agent** can read a form's fields and fill it for you, your signature included when you ask, with the same copy beside the original and **Undo** ([Using an AI agent](ai-agent.md#what-an-agent-can-prepare)).
+
 ## Going further {#going-further}
 
 ### How a letter is understood {#how-a-letter-is-understood}
@@ -200,6 +210,8 @@ A letter you write lands in the window of an envelope you may not own yet, sent 
 A letter with papers is still one letter. Its attachments are copies kept beside it, so that what left can be seen again as it left, on every device. A page of another size than your paper is said, and what becomes of it is yours to choose: resized whole, the whole letter's paper changed, or kept as it is. Scans keep their true size when they state it, so that a card prints at a card's size, and share pages when you ask, because paper and ink cost. A picture is turned upright once, when it is added, and the turn shows where you can undo it. A form's filled fields live beside its pages, not in them, so a copy of its pages alone would print the form empty: Sioul says so rather than print it blank (finding 100).
 
 What leaves is a record. A sent letter keeps the address it left with and is never drawn again; a draft follows a change of your address until then. Sioul posts nothing itself: every service that prints and posts a letter for you receives the letter and its recipient's address, and asks for an account with it.
+
+A form is filled once and sent; the form itself stays. So Sioul writes the copy after the original's own bytes, as PDF's own updates do, and never over the original: a form you fill again starts from its blank, and a digital signature the form already carried stays valid for what it signed. Your signature is a picture of it, nothing more: a picture placed on a page proves no more than a scan of a signed sheet, so Sioul never calls it an electronic signature.
 
 More in [what the research says](../dev/research.md), findings 55 to 60, 94 and 100.
 

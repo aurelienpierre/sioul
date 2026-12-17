@@ -13,7 +13,8 @@
 //! window (`sioul_core::agentmail`), which does it as it does the person's
 //! own act, through its own path, said with Undo for ten seconds first;
 //! while the window is closed, at its next start. Never an unsubscribe (an
-//! agent's Spam leaves no list: unsubscribing is sending); never a message
+//! agent's Spam leaves no list: unsubscribing is a special permission of the
+//! person's, `agents::Protection::Unsubscribe`, asked by the tool `unsubscribe` alone); never a message
 //! gone for good while that door is closed (`gates::gone_for_good`). Only a
 //! copy kept on this computer is changed: no server is asked to find one.
 //!
@@ -134,7 +135,7 @@ fn record_of(s: &Session, path: &Path, t: &Triaged, store: Option<&ProjectStore>
     }
     let body = if hostile || locked { String::new() } else { card.full_text().unwrap_or_default() };
     let (body, total) = read::head(&body);
-    let (subject, text) = if hostile { (s.tr.text("hostile-subject", None), String::new()) } else { mask::message(&words, &card.subject, &body) };
+    let (subject, text) = if hostile { (s.tr.text("hostile-subject", None), String::new()) } else { mask::message_as(&words, &card.subject, &body, mask::of(s)) };
     let reading = if hostile { None } else { reading::read(path) };
     let html = if with_html && !hostile && !locked {
         reading.as_ref().and_then(|r| r.html.as_ref()).map(|h| match &h.quoted {
@@ -202,7 +203,7 @@ fn record_of(s: &Session, path: &Path, t: &Triaged, store: Option<&ProjectStore>
     let raw = |name: &str| if hostile { String::new() } else { card.headers.first(name).map(str::trim).unwrap_or_default().to_string() };
     record.insert("in_reply_to".into(), json!(raw("In-Reply-To")));
     record.insert("references".into(), json!(raw("References").split_whitespace().map(str::to_string).collect::<Vec<String>>()));
-    let header_lines: Vec<[String; 2]> = values.iter().map(|(name, value)| [one_line(name), one_line(&carried.hide(value))]).collect();
+    let header_lines: Vec<[String; 2]> = values.iter().map(|(name, value)| [one_line(name), one_line(&carried.hide_as(value, mask::of(s)))]).collect();
     record.insert("headers".into(), json!(header_lines));
     let attachments: Vec<Value> = reading
         .as_ref()
@@ -210,7 +211,7 @@ fn record_of(s: &Session, path: &Path, t: &Triaged, store: Option<&ProjectStore>
         .unwrap_or_default();
     record.insert("attachments".into(), json!(attachments));
     record.insert("text".into(), if hostile || locked { Value::Null } else { json!(read::given(&text, total)) });
-    record.insert("html".into(), json!(html.map(|h| cut(&super::tools::text_lines(&carried.hide(&h))))));
+    record.insert("html".into(), json!(html.map(|h| cut(&super::tools::text_lines(&carried.hide_as(&h, mask::of(s)))))));
     record.insert("encrypted".into(), json!(locked));
     record.insert("hostile".into(), json!(hostile));
     record.insert("server".into(), json!(false));
@@ -292,7 +293,7 @@ fn attachment(s: &Session, path: &Path, t: &Triaged, index: u32) -> Result<(Vec<
     let words = Words::of(&s.config);
     let body = t.card.full_text().unwrap_or_default();
     let content = String::from_utf8_lossy(&bytes).to_string();
-    let masked = cut(&super::tools::text_lines(&mask::carried(&words, &t.card.subject, &[body.as_str(), t.card.excerpt.as_str(), content.as_str()]).hide(&content)));
+    let masked = cut(&super::tools::text_lines(&mask::carried(&words, &t.card.subject, &[body.as_str(), t.card.excerpt.as_str(), content.as_str()]).hide_as(&content, mask::of(s))));
     let mut lines = vec![format!("Attached: {} ({}).", one_line(&listed.name), one_line(&listed.mime))];
     lines.extend(read::framed("Its text, as its sender wrote it,", &masked));
     Ok((lines, json!({ "about": about, "text": masked, "base64": Value::Null, "given": true })))
@@ -470,6 +471,31 @@ pub fn delete_message(s: &Session, args: &Args) -> Result<Answer, String> {
         return Err(format!("This message is in the trash already: deleting it now would be for good, which agents do not do while {} is off. The person deletes it from the trash in Sioul's window, or opens that switch.", gates::PURGE_TRASH));
     }
     ask_window(s, &path, &t, &place, vec![Act::of("trash", "")], true)
+}
+
+/// Takes the person off the mailing list a message came from (`unsubscribe`;
+/// the owner's rule 4 of 15 December 2026: a special permission the person
+/// gives, `agents::Protection::Unsubscribe`, closed until then): asked of
+/// Sioul's window (`agentmail::Ask::Unsubscribe`), which asks the switch
+/// again and does it as its Unsubscribe button does, said with Undo first.
+/// The message is one agents may write (mail read and written, its projects
+/// open), and names a way out (`List-Unsubscribe`).
+pub fn unsubscribe(s: &Session, args: &Args) -> Result<Answer, String> {
+    use sioul_core::agents::{Access, Protection};
+    if !Access::of(&s.config).opens(Protection::Unsubscribe) {
+        return Err(super::reach::closed(Protection::Unsubscribe));
+    }
+    let (path, t, _, place) = found(s, &args.needed("message")?)?;
+    if t.card.headers.first("List-Unsubscribe").is_none_or(|way| way.trim().is_empty()) {
+        return Err("This message names no way to leave a list (no List-Unsubscribe): nothing was asked. The person can block its sender in Sioul's window.".into());
+    }
+    let list = sioul_core::unsubscribe::list_of(&t.card);
+    let name = one_line(&mask::text_as(&list.name, mask::of(s)));
+    let line = s.say("agent-unsubscribe-asked", &[("list", name.clone())]);
+    let ask = Ask::Unsubscribe { account: place.account.id.clone(), file: path.to_path_buf(), uri: place.uri.clone() };
+    agentmail::note(&Asked { at: sioul_core::zone::now().timestamp().as_millisecond(), line: line.clone(), ask })?;
+    let text = format!("Asked of Sioul's window: leave the list “{name}”. It does it as its own Unsubscribe button does, said with Undo for ten seconds first; a list that takes it only on its web page is said to the person. Nothing else changes.");
+    Ok(Answer { text, data: json!({ "uri": place.uri, "list": name, "said": line, "done_by": "window" }) })
 }
 
 /// The `fields` argument of update_message: every field it writes, described.

@@ -32,6 +32,10 @@ final class TimeNote
     static final String PAUSE = "com.aurelienpierre.sioul.action.TIME_PAUSE";
     static final String RESUME = "com.aurelienpierre.sioul.action.TIME_RESUME";
     static final String STOP = "com.aurelienpierre.sioul.action.TIME_STOP";
+    /** « En fond »: the task in hand put in the background (docs/tasks.md, "In the background"). */
+    static final String BACKGROUND = "com.aurelienpierre.sioul.action.TIME_BACKGROUND";
+    /** « Y retourner »: with nothing in hand, the oldest task in the background taken back in hand. */
+    static final String BACK = "com.aurelienpierre.sioul.action.TIME_BACK";
 
     private static final String CHANNEL = "time";
     /** The one note, by its number alone: the doses' reminders are known by their key and 1. */
@@ -42,14 +46,18 @@ final class TimeNote
     private TimeNote() {}
 
     /** A button's action ("pause", "resume", "stop") done by Rust: the note it then showed, "" when none is left. */
-    static native String nativeAction(String action);
+    static native String nativeAction(long hours, String action);
 
     /**
      * What the card shows, read from Rust's JSON (timenote.rs's Note): its
      * task, its line, running or paused, where the chronometer counts from,
-     * and its two buttons in their order, each an action CardPress takes and
-     * its word: running, Pause and Stop; paused, Go on (« Reprendre ») and
-     * Stop. Plain data, so that the JVM checks it (TimeCardCheck).
+     * and its buttons in their order, each an action CardPress takes and its
+     * word: running, Pause, Stop and « En fond »; paused, Go on (« Reprendre »),
+     * Stop and « En fond ». The tasks in the background are on the same card,
+     * a line each at the end of its text; with nothing in hand (`hand`
+     * false), their lines alone and « Y retourner ». A note of an older Rust
+     * says no `hand`: a task in hand, its two buttons. Plain data, so that the
+     * JVM checks it (TimeCardCheck).
      */
     static final class Card
     {
@@ -69,8 +77,23 @@ final class TimeNote
             paused = note.optBoolean("paused");
             since = paused ? 0 : note.optLong("since");
             channel = note.optString("channel", "Focus timer");
-            actions = new String[] { paused ? RESUME : PAUSE, STOP };
-            labels = new String[] { note.optString("pause"), note.optString("stop") };
+            String background = note.optString("background");
+            if (!note.optBoolean("hand", true)) {
+                actions = new String[] { BACK };
+                labels = new String[] { background };
+            } else if (background.isEmpty()) {
+                actions = new String[] { paused ? RESUME : PAUSE, STOP };
+                labels = new String[] { note.optString("pause"), note.optString("stop") };
+            } else {
+                actions = new String[] { paused ? RESUME : PAUSE, STOP, BACKGROUND };
+                labels = new String[] { note.optString("pause"), note.optString("stop"), background };
+            }
+        }
+
+        /** Whether its text holds more than one line (the tasks in the background): shown whole when the card opens. */
+        boolean lines()
+        {
+            return text.indexOf('\n') >= 0;
         }
 
         /** Whether a chronometer counts in it: running, never paused. */
@@ -124,6 +147,9 @@ final class TimeNote
             .setContentIntent(open(context));
         for (int i = 0; i < card.actions.length; i++)
             built.addAction(button(context, card.actions[i], card.labels[i]));
+        // The tasks in the background, a line each under the time running: the whole text when the card opens.
+        if (card.lines())
+            built.setStyle(new Notification.BigTextStyle().bigText(card.text));
         // Running, a chronometer from the start, the time paused left out; paused, none.
         if (card.counts())
             built.setWhen(card.since).setShowWhen(true).setUsesChronometer(true);

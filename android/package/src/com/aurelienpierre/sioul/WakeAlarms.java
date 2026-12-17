@@ -117,7 +117,7 @@ final class WakeAlarms
     private WakeAlarms() {}
 
     /** The coming wakings (wake.rs, `sioul_wake_next`), in the phone's `zone`; JSON, or {"unknown": true}. */
-    static native String nativeNext(String zone, boolean fetch);
+    static native String nativeNext(long hours, String zone, boolean fetch);
 
     // ---------------------------------------------------------------- the list
 
@@ -215,7 +215,7 @@ final class WakeAlarms
         String answer = null;
         try {
             DoseAlarms.load(context);
-            answer = nativeNext(ZoneId.systemDefault().getId(), fetch);
+            answer = nativeNext(SioulApp.hours(context), ZoneId.systemDefault().getId(), fetch);
         } catch (Throwable e) {
             // Sioul's library that does not load, among others.
             Log.e(DoseAlarms.TAG, "Waking: Sioul did not answer (" + why + "); the list kept goes on.", e);

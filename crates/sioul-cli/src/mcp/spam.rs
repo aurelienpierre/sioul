@@ -18,7 +18,7 @@
 //! Senders and subjects are listed as `search_mail` lists them: masked
 //! (codes, sign-in links, account numbers), hostile mail to a shielded
 //! address by "someone at" its domain, nothing from a blocked sender.
-//! `[mcp] spam = false` keeps all of them from agents (`protocol`).
+//! The spam filter's row of Settings ▸ AI agents keeps all of them from agents (`reach`).
 
 use super::tools::{Answer, Args, Tool, object};
 use crate::Session;

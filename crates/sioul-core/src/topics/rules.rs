@@ -110,8 +110,8 @@ pub fn topic_of(topics: &[Topic], said: &Said, facts: &Facts, presets: Option<&s
     }
     let presets = presets?;
     let started = |(p, by): (usize, super::presets::By)| presets.topic_for(topics, p).filter(|&t| !never(t)).map(|topic| Tagged { topic, why: Why::Preset(by) });
-    // A sender's own rules first; the subject's words last, only for mail they leave unnamed.
-    presets.find(facts.verified_domain, facts.list_id, facts.is_list).and_then(started).or_else(|| {
+    // A sender's own rules first; the subject's words next, before "any list" (`Matcher::take`).
+    presets.take(facts.verified_domain, facts.list_id, facts.is_list, facts.subject).and_then(started).or_else(|| {
         let p = presets.find_subject(facts.verified_domain, facts.subject?)?;
         started((p, super::presets::By::Subject))
     })
@@ -326,14 +326,14 @@ mod tests {
         let shown = |acts: &[Act], judged: &[(&str, &str, Band)], role: Option<crate::folders::Role>| {
             let name = match role { Some(crate::folders::Role::Sent) => "Sent", Some(crate::folders::Role::Junk) => "Junk", _ => "INBOX" };
             let folder = crate::folders::folder(name, Some("."), role);
-            crate::view::folder(&account, &folder, vec![row.clone()], &[], &[], words, crate::view::FOLDER_PAGE, "", &tr, None, &Default::default(), Some(&lookup(acts, judged))).items.remove(0).topic
+            crate::view::folder(&account, &folder, vec![row.clone()], &[], &[], words, crate::view::FOLDER_PAGE, "", &tr, None, &Default::default(), Some(&lookup(acts, judged)), &|_| None).items.remove(0).topic
         };
         let given = shown(&[tagged(1, "m@choir.example", Some("tax"))], &[], None);
         assert_eq!((given.topic.as_str(), given.topic_id.as_str(), given.topic_why), ("Impôts", "tax", "yours"));
         assert_eq!(shown(&always, &[], None).topic_why, "sender");
         assert!(shown(&[], &[("m@choir.example", "tax", Band::Maybe)], None).topic.is_empty(), "a doubt is no topic in a folder");
         assert!(shown(&always, &[], Some(crate::folders::Role::Sent)).topic.is_empty() && shown(&always, &[], Some(crate::folders::Role::Junk)).topic.is_empty());
-        let json = serde_json::to_value(crate::view::folder(&account, &crate::folders::folder("INBOX", Some("."), None), vec![row.clone()], &[], &[], words, 60, "", &tr, None, &Default::default(), Some(&lookup(&always, &[])))).unwrap();
+        let json = serde_json::to_value(crate::view::folder(&account, &crate::folders::folder("INBOX", Some("."), None), vec![row.clone()], &[], &[], words, 60, "", &tr, None, &Default::default(), Some(&lookup(&always, &[])), &|_| None)).unwrap();
         assert_eq!(json["items"][0]["topic_id"], "choir", "flattened into the row, as the mailbox's: {json}");
     }
 
@@ -404,6 +404,12 @@ mod tests {
         }
         assert_eq!(shipped.find_subject(Some("x.example"), "Réinitialisation de votre mot de passe"), Some(sign_in));
         assert_eq!(shipped.presets[shipped.find_subject(Some("x.example"), "Votre colis est en route").unwrap()].id, "orders");
+        // A purchase sent through a mailing platform takes its subject's preset before "any list"
+        // (the owner's rule of 16 December 2026); a plain newsletter still takes "any list".
+        let (p, by) = shipped.take(Some("shop.example"), Some("news.shop.example"), true, Some("Votre colis est en route")).unwrap();
+        assert_eq!((shipped.presets[p].id.as_str(), by), ("orders", By::Subject));
+        assert_eq!(shipped.take(Some("shop.example"), Some("news.shop.example"), true, Some("Our December news")).map(|(_, by)| by), Some(By::List));
+        assert_eq!(shipped.take(None, Some("news.shop.example"), true, Some("Votre colis est en route")), None, "nothing takes an unproven sender's mail");
     }
 
     #[test]

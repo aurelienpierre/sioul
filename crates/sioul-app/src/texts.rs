@@ -3033,7 +3033,7 @@ fn set_cap(value: &str) -> Result<(), String> {
 /// question for the permissions), "info" (Sioul's app info), "part" {on},
 /// "cap" {value}; and "access…", what Android withholds here (`access::call`).
 /// Its JSON, and whether what travels changed (to share now).
-pub(crate) fn call(verb: &str, json: &str) -> (String, bool) {
+pub(crate) fn call(hours: &crate::hours::Hours, verb: &str, json: &str) -> (String, bool) {
     let asked: Value = serde_json::from_str(json).unwrap_or_default();
     let text = |key: &str| asked[key].as_str().unwrap_or_default().to_string();
     let (answer, shared) = match verb {
@@ -3136,7 +3136,7 @@ pub(crate) fn call(verb: &str, json: &str) -> (String, bool) {
             (setup(), false)
         }
         "part" => {
-            let problem = crate::share::set_part(rules::PART, asked["on"].as_bool().unwrap_or(false));
+            let problem = crate::share::set_part(hours, rules::PART, asked["on"].as_bool().unwrap_or(false));
             let mut tab = setup();
             tab["said"] = json!(problem);
             (tab, problem.is_empty())
@@ -3484,7 +3484,7 @@ mod tests {
             return;
         }
         assert!(!phone_step());
-        let (answer, shared) = call("send", r#"{"to":"01 99 00 12 34","body":"Bonjour"}"#);
+        let (answer, shared) = call(&crate::hours::Hours::default(), "send", r#"{"to":"01 99 00 12 34","body":"Bonjour"}"#);
         assert!(!shared, "{answer}");
     }
 

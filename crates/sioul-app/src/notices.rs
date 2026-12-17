@@ -175,10 +175,10 @@ pub(crate) fn call(qt: &QtThread, shared: &Arc<Shared>, verb: &str, json: &str) 
     let row: Asked = serde_json::from_value(asked.clone()).unwrap_or_default();
     let now = jiff::Timestamp::now().as_millisecond();
     if verb == "view" {
-        return (view().to_string(), false);
+        return (view(&shared.hours).to_string(), false);
     }
     if verb == "agenda" {
-        return (agenda_rows(json, &sioul_core::zone::now()).to_string(), false);
+        return (agenda_rows(&shared.hours, json, &sioul_core::zone::now()).to_string(), false);
     }
     if verb == "undo" {
         let mark = asked["mark"].as_str().and_then(Mark::parse).unwrap_or(Mark::Dismissed);
@@ -259,9 +259,9 @@ fn settled(states: &States, ids: &[String]) -> bool {
 /// letters}, each a list of rows ({notice, ids, targets} and what its kind
 /// shows), without those settled on any device. The phone's come from
 /// their own views (`calls::view`, `phonemsgs::view`).
-pub(crate) fn view() -> Value {
+pub(crate) fn view(hours: &crate::hours::Hours) -> Value {
     let states = states(&|_, _| None);
-    let ((sites, every_site), (money, every_movement), letters) = (sites(), money(&sioul_core::zone::now()), letters());
+    let ((sites, every_site), (money, every_movement), letters) = (sites(hours), money(hours, &sioul_core::zone::now()), letters());
     // Once a day: the words of these kinds forgotten once a week old and their notices
     // gone, whatever the hour shows (a work movement dismissed stays dismissed in the evening).
     let current: Vec<String> = every_site.into_iter().chain(every_movement).chain(letters.iter().flat_map(|(_, ids)| ids.iter().cloned())).collect();
@@ -274,10 +274,10 @@ pub(crate) fn view() -> Value {
 /// per site, its lines under it, newest last; in quiet time, only your own
 /// sites' (`sites::waiting`'s rule). With every site's notices' ids, whatever
 /// the hour shows: what their words are kept for (`forget`).
-fn sites() -> (Vec<(Value, Vec<String>)>, Vec<String>) {
+fn sites(hours: &crate::hours::Hours) -> (Vec<(Value, Vec<String>)>, Vec<String>) {
     use sioul_core::sites::Notices;
     let notices = Notices::load(&Notices::default_path());
-    let mode = crate::backend::mode_now();
+    let mode = crate::backend::mode_now(hours);
     let all = sioul_core::sites::sites(&load_config());
     let ids_of = |site: &sioul_core::sites::Site| -> Vec<String> { notices.of(&site.id).iter().map(|n| rules::site_id(&site.id, n.at, &format!("{}\u{1f}{}", n.title, n.text))).collect() };
     let every: Vec<String> = all.iter().flat_map(ids_of).collect();
@@ -318,10 +318,10 @@ const MONEY_DAYS: u32 = 14;
 /// turnover and each DES to make (`books::porch_items`), work's, quiet, until
 /// said done or dismissed. With every movement's notice, whatever the hour
 /// shows: what their words are kept for (`forget`).
-fn money(now: &jiff::Zoned) -> (Vec<(Value, Vec<String>)>, Vec<String>) {
-    let mode = crate::backend::mode_now();
+fn money(hours: &crate::hours::Hours, now: &jiff::Zoned) -> (Vec<(Value, Vec<String>)>, Vec<String>) {
+    let mode = crate::backend::mode_now(hours);
     let tr = tr();
-    let mut rows = invoices_twice(now);
+    let mut rows = invoices_twice(hours, now);
     rows.extend(shortfall());
     let coming = sioul_core::due::coming(now.date(), MONEY_DAYS);
     let items = crate::books::porch_items(&crate::books::loaded(now.date()), now.date());
@@ -354,12 +354,12 @@ fn money(now: &jiff::Zoned) -> (Vec<(Value, Vec<String>)>, Vec<String>) {
 /// area is in view now (the property is made when the agenda changes, not
 /// at each minute) and while no word settled it on any device: Dismiss,
 /// or Done once Keep both or Move answered it.
-fn agenda_rows(overlaps: &str, now: &jiff::Zoned) -> Value {
+fn agenda_rows(hours: &crate::hours::Hours, overlaps: &str, now: &jiff::Zoned) -> Value {
     let rows: Vec<Value> = serde_json::from_str(overlaps).unwrap_or_default();
     if rows.is_empty() {
         return json!([]);
     }
-    let mode = crate::backend::mode_now();
+    let mode = crate::backend::mode_now(hours);
     let calendars = sioul_core::vdir::collections(sioul_core::vdir::Kind::Calendars);
     let work = |key: &str| std::path::Path::new(key).parent().and_then(|dir| calendars.iter().find(|c| c.dir == dir)).is_some_and(|c| sioul_core::agendas::marks_of(c).work);
     let (shown, current) = agenda_rows_in(rows, now, &|area| mode.brings(area), &states(&|_, _| None), &work, tr());
@@ -451,9 +451,9 @@ fn shortfall() -> Vec<(Value, Vec<String>)> {
 /// Invoice numbers two devices gave at once (`invoice::twice_in`: a sync
 /// app's conflicted copy of a record): one calm row for them all, in work's
 /// hours, until it is dismissed or none is left (the second review, G9).
-fn invoices_twice(now: &jiff::Zoned) -> Vec<(Value, Vec<String>)> {
+fn invoices_twice(hours: &crate::hours::Hours, now: &jiff::Zoned) -> Vec<(Value, Vec<String>)> {
     let twice = sioul_core::invoice::twice_in(&sioul_core::invoice::folder());
-    let mode = crate::backend::mode_now();
+    let mode = crate::backend::mode_now(hours);
     if twice.is_empty() || !mode.brings(sioul_core::areas::Area::WORK) {
         return Vec::new();
     }

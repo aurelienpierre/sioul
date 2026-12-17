@@ -160,7 +160,7 @@ public final class StepService extends Service
     private long saidAt;
 
     /** One step, on the worker thread: {next (seconds), folder, own, line, title, channel, stop}. */
-    static native String nativeStep(String reason);
+    static native String nativeStep(long hours, String reason);
 
     /** Tells Rust it runs in the service's process: it never touches Android's modes from here. */
     static native void nativeService();
@@ -169,7 +169,7 @@ public final class StepService extends Service
      * The card's words now, without a step (Rust's `steps::note`): {at,
      * title, text, calls, through}, "" when Rust could not say them.
      */
-    static native String nativeNote();
+    static native String nativeNote(long hours);
 
     // ---------------------------------------------------------------- Sioul's processes ended
 
@@ -954,7 +954,7 @@ public final class StepService extends Service
             try {
                 DoseAlarms.load(app);
                 nativeService();
-                String json = nativeNote();
+                String json = nativeNote(SioulApp.hours(app));
                 if (json != null && !json.isEmpty())
                     words(json);
             } catch (Throwable e) {
@@ -1115,7 +1115,7 @@ public final class StepService extends Service
             nativeService();
             Texts.watch(getApplicationContext());
             // A folder's step names the files written, for Rust to leave out one its pull brought already.
-            JSONObject answer = new JSONObject(nativeStep("folder".equals(reason) ? "folder:" + names : reason));
+            JSONObject answer = new JSONObject(nativeStep(SioulApp.hours(getApplicationContext()), "folder".equals(reason) ? "folder:" + names : reason));
             // Nothing new: the alarm stays as it was.
             if (answer.optBoolean("skip"))
                 return;

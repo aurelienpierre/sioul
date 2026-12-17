@@ -78,6 +78,10 @@ pub enum Kind {
     /// does one thing when pressed, never by itself; pressing it saves `true`
     /// under its key (the projects' file renamed: `projects::rename_file`).
     Action,
+    /// A few choices as buttons side by side, the one `value` names lit,
+    /// none when it names none (a preset that set several settings at once,
+    /// one of them changed since: « Sobre », « Détaillé »).
+    Segments,
     /// Round buttons in a grid: `rows` down, `choices` across, one per row;
     /// `value` lists each row's as "row:column"; saved a row at a time
     /// (`<key>.<row>`): what Sioul's own spam filter does with each verdict.
@@ -269,6 +273,117 @@ fn before_event(b: &mut Builder<'_>, config: &Config) {
     }
     let s = b.push("reminders.before_event", "reminders-before", Kind::Choice, SettingValue::Int(i64::from(lead)));
     s.choices = leads.iter().map(|m| Choice { value: SettingValue::Int(i64::from(*m)), label: if *m == 0 { tr.text("set-reminders-before-none", None) } else { crate::reminders::lead_text(tr, *m) } }).collect();
+}
+
+/// Settings ▸ AI agents (`agents`, docs/mcp.md "What reaches agents"), in
+/// the owner's order of 14 December 2026: the general switch (once this
+/// Sioul has one, `agents::general_switch`); a row per type of thing, off,
+/// read, or read and write, a grid (`mcp.reach`); where: things in no
+/// project, each project, each person of the household, each client, and the
+/// mail of work accounts; the protections, each a switch said in calm words;
+/// then what never changes. Each switch has this page as its one place: a
+/// project's, a person's and a client's are no longer on their pages.
+fn agents_rows(b: &mut Builder<'_>, config: &Config) {
+    use crate::agents::{self, Protection, Reach};
+    let tr = b.tr;
+    let choices = |words: &[(&str, &str)]| -> Vec<Choice> { words.iter().map(|(value, id)| Choice { value: SettingValue::Text((*value).to_string()), label: tr.text(id, None) }).collect() };
+    b.group = tr.text("set-ai-agents-group", None);
+    b.note(tr.text("set-ai-agents-note", None), Vec::new());
+    if let Some(on) = agents::general_switch(config) {
+        b.push(agents::GENERAL_KEY, "ai-general", Kind::Bool, SettingValue::Bool(on));
+    }
+    // A row per type: as the person set it, the general switch aside.
+    b.group = tr.text("set-ai-reach-group", None);
+    let cells = agents::TYPES.iter().map(|t| format!("{}:{}", t.id, agents::reach_in(&config.mcp, t.id).id())).collect();
+    let s = b.push("mcp.reach", "ai-reach", Kind::Radios, SettingValue::Texts(cells));
+    s.rows = agents::TYPES.iter().map(|t| Choice { value: SettingValue::Text(t.id.to_string()), label: tr.text(&format!("set-ai-type-{}", t.id), None) }).collect();
+    s.choices = Reach::ALL.iter().map(|r| Choice { value: SettingValue::Text(r.id().to_string()), label: tr.text(&format!("set-ai-reach-{}", r.id()), None) }).collect();
+    // What the person has not set: kept on a new profile, open on one from before (rule 5 of 15 December 2026).
+    b.push("mcp.open_unsaid", "ai-open-unsaid", Kind::Bool, SettingValue::Bool(agents::opens_unsaid(&config.mcp)));
+    // Where: things in no project, then each project, person and client, each open or kept.
+    b.group = tr.text("set-ai-where-group", None);
+    b.push("mcp.outside_projects", "mcp-outside-projects", Kind::Bool, SettingValue::Bool(config.mcp.outside_projects()));
+    // Each project but those put away: its switch, `project.<id>.ai`, a row of the grid "project".
+    let projects: Vec<crate::projects::Project> = config.records_root().and_then(|root| crate::projects::ProjectStore::load(&root).ok()).map(|store| store.projects).unwrap_or_default();
+    let projects: Vec<&crate::projects::Project> = projects.iter().filter(|p| p.state() != crate::projects::State::Archived).collect();
+    if !projects.is_empty() {
+        let cells = projects.iter().map(|p| format!("{}.ai:{}", p.id, if p.ai { "open" } else { "closed" })).collect();
+        let s = b.push("project", "ai-projects", Kind::Radios, SettingValue::Texts(cells));
+        s.rows = projects.iter().map(|p| Choice { value: SettingValue::Text(format!("{}.ai", p.id)), label: if p.title.trim().is_empty() { p.id.clone() } else { p.title.clone() } }).collect();
+        s.choices = choices(&[("closed", "set-ai-kept"), ("open", "set-ai-open")]);
+    }
+    // Each person of the household (you are always open): kept, open, or open with their health.
+    let persons = crate::persons::Persons::load(&crate::persons::Persons::default_path());
+    if !persons.persons.is_empty() {
+        let state = |p: &crate::persons::Person| if !p.agents { "closed" } else if p.agents_health { "health" } else { "open" };
+        let cells = persons.persons.iter().map(|p| format!("{}:{}", p.id, state(p))).collect();
+        let s = b.push("person", "ai-people", Kind::Radios, SettingValue::Texts(cells));
+        s.rows = persons.persons.iter().map(|p| Choice { value: SettingValue::Text(p.id.clone()), label: if p.name.trim().is_empty() { p.id.clone() } else { p.name.clone() } }).collect();
+        s.choices = choices(&[("closed", "set-ai-kept"), ("open", "set-ai-open"), ("health", "set-ai-open-health")]);
+    }
+    // Each client, once there are some on this device (their store open): kept or open; then what holds for them all.
+    let clients = crate::clients::door::opening().door().ok().and_then(|door| crate::clients::record::list(door.as_ref()).ok()).map(|read| read.items).unwrap_or_default();
+    if !clients.is_empty() {
+        let cells = clients.iter().map(|c| format!("{}:{}", c.id, if c.kept_from_agents { "closed" } else { "open" })).collect();
+        let s = b.push("client", "ai-clients", Kind::Radios, SettingValue::Texts(cells));
+        s.rows = clients.iter().map(|c| Choice { value: SettingValue::Text(c.id.clone()), label: [c.name.trim(), c.billing.name.trim(), c.id.as_str()].into_iter().find(|n| !n.is_empty()).unwrap_or_default().to_string() }).collect();
+        s.choices = choices(&[("closed", "set-ai-kept"), ("open", "set-ai-open")]);
+        b.push("clients.protect.agents_files", "ai-clients-files", Kind::Bool, SettingValue::Bool(config.clients.protect.agents_files));
+        b.push("clients.protect.keep_tied", "ai-clients-tied", Kind::Bool, SettingValue::Bool(config.clients.protect.keep_tied));
+    }
+    // Shown when there is one: the mail of work and school Microsoft accounts, closed unless opened.
+    if config.every_account().any(|a| a.is_microsoft_work()) {
+        b.push("mcp.work_accounts", "mcp-work-accounts", Kind::Bool, SettingValue::Bool(config.mcp.work_accounts));
+    }
+    // The protections, the person's own list, each closed but your own health; then what never changes.
+    b.group = tr.text("set-ai-protect-group", None);
+    b.push(Protection::Codes.key(), "ai-codes", Kind::Bool, SettingValue::Bool(config.mcp.show_codes));
+    b.push(Protection::Numbers.key(), "ai-numbers", Kind::Bool, SettingValue::Bool(config.mcp.show_numbers));
+    b.push(Protection::PurgeTrash.key(), "ai-purge-trash", Kind::Bool, SettingValue::Bool(config.mcp.purge_trash));
+    b.push(Protection::Calls.key(), "ai-calls", Kind::Bool, SettingValue::Bool(config.mcp.calls.unwrap_or_else(|| agents::reach_in(&config.mcp, "texts").reads())));
+    if let Some(open) = agents::own_health_switch() {
+        b.push(Protection::OwnHealth.key(), "ai-own-health", Kind::Bool, SettingValue::Bool(open));
+    }
+    // The special permissions (rule 4 of 15 December 2026), each closed until opened.
+    b.push(Protection::RulesOn.key(), "ai-rules-on", Kind::Bool, SettingValue::Bool(config.mcp.rules_on));
+    b.push(Protection::Autoreplies.key(), "ai-autoreplies", Kind::Bool, SettingValue::Bool(config.mcp.autoreplies));
+    b.push(Protection::Unsubscribe.key(), "ai-unsubscribe", Kind::Bool, SettingValue::Bool(config.mcp.unsubscribe));
+    b.group = tr.text("set-ai-limits-group", None);
+    b.note(tr.text("set-ai-limits", None), Vec::new());
+}
+
+/// A person's row of Settings ▸ AI agents, written into the persons' store
+/// at `path`: "closed" (kept from agents), "open", or "health" (open, their
+/// health too). You are always open: your row is no switch.
+fn person_to_agents(path: &Path, id: &str, value: &SettingValue) -> Result<(), String> {
+    let (open, health) = match value {
+        SettingValue::Text(word) if word == "closed" => (false, false),
+        SettingValue::Text(word) if word == "open" => (true, false),
+        SettingValue::Text(word) if word == "health" => (true, true),
+        _ => return Err(format!("person.{id}: closed, open or health expected")),
+    };
+    if id == crate::persons::ME {
+        return Err(format!("person.{id}: you are always open to agents"));
+    }
+    crate::persons::change(path, |store| match store.get_mut(id) {
+        Some(person) => {
+            person.agents = open;
+            person.agents_health = health;
+            Ok(())
+        }
+        None => Err(format!("person.{id}: no such person")),
+    })?
+}
+
+/// A client's row of Settings ▸ AI agents, written through the clients'
+/// `door`: "closed" (its mark "Kept from AI agents"), or "open".
+fn client_to_agents(door: &dyn crate::clients::door::Door, id: &str, value: &SettingValue) -> Result<(), String> {
+    let kept = match value {
+        SettingValue::Text(word) if word == "closed" => true,
+        SettingValue::Text(word) if word == "open" => false,
+        _ => return Err(format!("client.{id}: closed or open expected")),
+    };
+    crate::clients::record::change(door, id, &crate::clients::record::Change { kept_from_agents: Some(kept), ..Default::default() }).map(|_| ()).map_err(|e| e.to_string())
 }
 
 /// The weeks of history a setting offers, and how each reads.
@@ -822,6 +937,10 @@ pub fn for_view(view: &str, config: &Config, tr: &Translator, lists: &[(String, 
             {
                 b.note(tr.text("map-search-waiting", None), Vec::new());
             }
+            // Public services' hours (France, decided 15 December 2026): the one switch of the rules' presets
+            // H.1 to H.4, under its heading, its sentence saying what is sent and where.
+            b.group = tr.text("set-public-hours-group", None);
+            b.push(crate::wiring::declare::PUBLIC_HOURS_SWITCH, "contacts-public-hours", Kind::Bool, SettingValue::Bool(config.contacts.public_hours()));
             b.group = tr.text("set-contacts-more-group", None);
             b.push("map.geocode", "map-geocode", Kind::Bool, SettingValue::Bool(config.map.geocode));
             b.push("map.tiles", "map-tiles", Kind::Text, SettingValue::Text(config.map.tiles.clone().unwrap_or_default()));
@@ -847,6 +966,13 @@ pub fn for_view(view: &str, config: &Config, tr: &Translator, lists: &[(String, 
             // Mail's and the Notes page's "Aa" copies gone, its keys as they were).
             b.group = tr.text("ui-reading", None);
             reading(&mut b, config);
+            // How the lists' rows look, this device's own (the mail rows' design, 16 December 2026).
+            b.group = tr.text("set-rows-group", None);
+            rows(&mut b, config, tr);
+            // The air beside the weather of the status line, on every page: its one place
+            // (docs/weather.md); the place itself is chosen at the weather.
+            b.group = tr.text("set-weather-group", None);
+            b.push("weather.air_quality", "weather-air", Kind::Bool, SettingValue::Bool(config.weather.air()));
             // The sites' colours are the Sites page's own, behind its ⚙ (only it reads them).
             // What this device is for what follows you (`device_kind`, docs/android.md,
             // "Tablets"), this device's own: its one place is this device's card in Settings ▸
@@ -1016,20 +1142,10 @@ pub fn for_view(view: &str, config: &Config, tr: &Translator, lists: &[(String, 
             b.push("invoice.folder", "invoice-folder", Kind::Folder, SettingValue::Text(invoice.folder.clone()));
             let s = b.push("invoice.rate", "invoice-rate", Kind::Float, SettingValue::Float(invoice.rate));
             Builder::range(s, 0.0, 2000.0, 5.0, "/h");
-            // AI agents connected with `sioul mcp` (docs/ai.md, docs/mcp.md): what they may read and
-            // write. Things in no project, then each project, closed until opened (`consent`).
+            // AI agents connected with `sioul mcp` (docs/ai.md, docs/mcp.md): Settings ▸ AI agents,
+            // the one page of what reaches them (`agents`, `agents_rows`).
             b.section = "ai".into();
-            b.group = tr.text("set-ai-agents-group", None);
-            b.note(tr.text("set-ai-agents-note", None), Vec::new());
-            b.push("mcp.outside_projects", "mcp-outside-projects", Kind::Bool, SettingValue::Bool(config.mcp.outside_projects));
-            b.push("mcp.texts", "mcp-texts", Kind::Bool, SettingValue::Bool(config.mcp.texts));
-            b.push("mcp.spam", "mcp-spam", Kind::Bool, SettingValue::Bool(config.mcp.spam));
-            // Shown when there is one: the mail of work and school Microsoft accounts, closed unless opened.
-            if config.every_account().any(|a| a.is_microsoft_work()) {
-                b.push("mcp.work_accounts", "mcp-work-accounts", Kind::Bool, SettingValue::Bool(config.mcp.work_accounts));
-            }
-            // Each project opens to agents on its own page, alone (its switch; its form asks it
-            // once, when the project is made): `project.<id>.ai`, written by `apply` as before.
+            agents_rows(&mut b, config);
         }
         _ => {}
     }
@@ -1048,7 +1164,7 @@ pub const WORD_LINES: &[(&str, &str, &[&str])] = &[
     ("mail", "replies", &["replies.reply", "replies.forward", "quotes.openings", "quotes.wrote"]),
     ("mail", "subjects", &["subjects.tags"]),
     ("mail", "folders", &["folders.sent", "folders.drafts", "folders.junk", "folders.trash", "folders.archive"]),
-    ("mail", "brands", &["brands.brands", "brands.everyday", "brands.shared"]),
+    ("mail", "brands", &["brands.brands", "brands.everyday", "brands.first_names", "brands.marks_only", "brands.genuine", "brands.shared"]),
     ("mail", "kinds", &["kinds.payment_refused", "kinds.sign_in_notice", "kinds.site_waits", "kinds.parcel", "kinds.bounce", "kinds.renewal"]),
     ("money", "payments", &["payments.bill", "payments.paid", "payments.received", "payments.order", "payments.refund", "payments.not_payments"]),
     ("money", "bank", &["bank.filler", "accounts.between"]),
@@ -1128,6 +1244,7 @@ pub const WORD_LINES: &[(&str, &str, &[&str])] = &[
         ],
     ),
     ("tasks", "spam", &["spam.provider_tags"]),
+    ("tasks", "offices", &["offices.kinds", "offices.streets", "offices.not_the_office"]),
     ("tasks", "shield", &["shield.threats", "shield.insults", "shield.rude", "shield.topics.work", "shield.topics.support", "shield.topics.press", "shield.topics.thanks", "shield.topics.donation"]),
 ];
 
@@ -1156,7 +1273,7 @@ fn named_entries(path: &str, chips: &[String]) -> Result<Vec<(String, Vec<String
             continue;
         }
         let words = match (words.is_empty(), path) {
-            (true, "brands.brands") => return Err(format!("{name}: write its domains after a colon (\"{name}: example.org\")")),
+            (true, "brands.brands" | "brands.genuine") => return Err(format!("{name}: write its domains after a colon (\"{name}: example.org\")")),
             (true, _) => vec![crate::words::folded(&name)],
             (false, _) => words,
         };
@@ -1166,7 +1283,7 @@ fn named_entries(path: &str, chips: &[String]) -> Result<Vec<(String, Vec<String
 }
 
 /// A named list of a tree of lists (the packs alone, or with your changes).
-pub(crate) fn names_at(tree: &crate::words::Node, path: &str) -> Vec<(String, Vec<String>)> {
+pub fn names_at(tree: &crate::words::Node, path: &str) -> Vec<(String, Vec<String>)> {
     match tree.get(path) {
         Some(crate::words::Node::Table(entries)) => entries
             .iter()
@@ -1297,6 +1414,23 @@ fn reading(b: &mut Builder, config: &Config) {
     Builder::range(s, 10.0, 30.0, 1.0, "px");
     let s = b.push("reading.spacing", "reading-spacing", Kind::Float, SettingValue::Float(config.reading.spacing));
     Builder::range(s, 1.0, 2.4, 0.1, "×");
+}
+
+/// The lists' rows (`config::Rows`): two presets as buttons, then the five
+/// settings they set; the opacity only while the pictures show.
+fn rows(b: &mut Builder, config: &Config, tr: &Translator) {
+    let rows = &config.rows;
+    let s = b.push("rows.preset", "rows-preset", Kind::Segments, SettingValue::Text(rows.preset().into()));
+    s.choices = [("sober", "set-rows-sober"), ("detailed", "set-rows-detailed")].iter().map(|(v, l)| Choice { value: SettingValue::Text(v.to_string()), label: tr.text(l, None) }).collect();
+    let s = b.push("rows.pictures", "rows-pictures", Kind::Choice, SettingValue::Text(rows.pictures().into()));
+    s.choices = crate::config::Rows::PICTURES.iter().map(|v| Choice { value: SettingValue::Text(v.to_string()), label: tr.text(&format!("set-rows-pictures-{v}"), None) }).collect();
+    if rows.pictures() != "hidden" {
+        let s = b.push("rows.opacity", "rows-opacity", Kind::Float, SettingValue::Float(rows.opacity()));
+        Builder::range(s, 0.6, 1.0, 0.1, "%");
+    }
+    b.push("rows.colour_coding", "rows-colour-coding", Kind::Bool, SettingValue::Bool(rows.colour_coding));
+    b.push("rows.marks", "rows-marks", Kind::Bool, SettingValue::Bool(rows.marks));
+    b.push("rows.category_icon", "rows-category-icon", Kind::Bool, SettingValue::Bool(rows.category_icon));
 }
 
 /// An account's own history setting, before the global one fills it in (`Config::load`).
@@ -1546,6 +1680,40 @@ pub fn apply(config_path: &Path, config: &Config, key: &str, value: &SettingValu
             let tr = crate::i18n::Translator::new(config.language.as_deref().unwrap_or("en"));
             set_value(config_path, key, &SettingValue::Text(crate::mapsearch::checked(text, &tr)?))
         }
+        // A preset of the lists' rows: its five settings at once, nothing stored for it (`config::Rows`).
+        "rows.preset" => {
+            let SettingValue::Text(name) = value else { return Err(format!("{key}: sober or detailed expected")) };
+            let rows = match name.trim() {
+                "sober" => crate::config::Rows::sober(),
+                "detailed" => crate::config::Rows::detailed(),
+                other => return Err(format!("{other}: sober or detailed expected")),
+            };
+            set_value(config_path, "rows.pictures", &SettingValue::Text(rows.pictures.clone()))?;
+            set_value(config_path, "rows.opacity", &SettingValue::Float(rows.opacity))?;
+            set_value(config_path, "rows.colour_coding", &SettingValue::Bool(rows.colour_coding))?;
+            set_value(config_path, "rows.marks", &SettingValue::Bool(rows.marks))?;
+            set_value(config_path, "rows.category_icon", &SettingValue::Bool(rows.category_icon))
+        }
+        "rows.pictures" => {
+            let SettingValue::Text(way) = value else { return Err(format!("{key}: colour, grey or hidden expected")) };
+            let way = way.trim();
+            if !crate::config::Rows::PICTURES.contains(&way) {
+                return Err(format!("{way}: colour, grey or hidden expected"));
+            }
+            set_value(config_path, key, &SettingValue::Text(way.to_string()))
+        }
+        // The pictures' opacity, brought into 0.6 to 1.0 by steps of 0.1 (a hand-written 0.45 is 0.6).
+        "rows.opacity" => {
+            let number = match value {
+                SettingValue::Float(f) => *f,
+                SettingValue::Int(i) => *i as f64,
+                SettingValue::Text(t) => t.trim().trim_end_matches('%').trim().parse::<f64>().map_err(|_| format!("{key}: a number between 0.6 and 1 expected"))?,
+                _ => return Err(format!("{key}: a number between 0.6 and 1 expected")),
+            };
+            let number = if number > 1.0 { number / 100.0 } else { number };
+            let rows = crate::config::Rows { opacity: number, ..crate::config::Rows::default() };
+            set_value(config_path, key, &SettingValue::Float(rows.opacity()))
+        }
         // The time zone this device shows: a name of the time zone database, or "" for its own.
         "agenda.time_zone" => {
             let SettingValue::Text(name) = value else { return Err(format!("{key}: a time zone expected")) };
@@ -1660,12 +1828,48 @@ pub fn apply(config_path: &Path, config: &Config, key: &str, value: &SettingValu
             let root = config.records_root().ok_or_else(|| format!("{key}: no notes folder"))?;
             crate::projects::rename_file(&root).map(|_| ())
         }
-        // A project opened to AI agents, or closed: `ai` on its entry in the projects' file (docs/ai.md).
+        // A project opened to AI agents, or closed: `ai` on its entry in the projects' file (docs/ai.md);
+        // its switch, or its row of Settings ▸ AI agents ("open", "closed").
         _ if key.strip_prefix("project.").and_then(|rest| rest.strip_suffix(".ai")).is_some_and(|id| !id.is_empty()) => {
             let id = key.strip_prefix("project.").and_then(|rest| rest.strip_suffix(".ai")).unwrap_or_default();
-            let SettingValue::Bool(open) = value else { return Err(format!("{key}: on or off expected")) };
+            let open = match value {
+                SettingValue::Bool(open) => *open,
+                SettingValue::Text(word) if word == "open" || word == "closed" => word == "open",
+                _ => return Err(format!("{key}: open or closed expected")),
+            };
             let root = config.records_root().ok_or_else(|| format!("{key}: no notes folder"))?;
-            crate::projects::set_ai(&crate::projects::file_in(&root), id, *open)
+            crate::projects::set_ai(&crate::projects::file_in(&root), id, open)
+        }
+        // Settings ▸ AI agents (`agents`): a type's row, in `[mcp.reach]`; the texts' and the spam
+        // filter's older switch beside it, on only while read and written, so that an older Sioul,
+        // which knows on or off alone, is never looser than the page (`agents::legacy_key`).
+        _ if key.starts_with("mcp.reach.") => {
+            let id = &key["mcp.reach.".len()..];
+            let kind = crate::agents::type_of(id).ok_or_else(|| format!("{key}: no such type of thing"))?;
+            let reach = match value {
+                SettingValue::Text(word) => crate::agents::Reach::parse(word),
+                _ => None,
+            }
+            .ok_or_else(|| format!("{key}: off, read or write expected"))?;
+            let reach = if !kind.writable && reach == crate::agents::Reach::Write { crate::agents::Reach::Read } else { reach };
+            crate::config::set_toml_literal(config_path, key, &format!("\"{}\"", reach.id()))?;
+            match crate::agents::legacy_key(id) {
+                Some(older) => set_value(config_path, older, &SettingValue::Bool(reach.writes())),
+                None => Ok(()),
+            }
+        }
+        // A person of the household on Settings ▸ AI agents: kept, open, or open with their health
+        // (`agents` and `agents_health` in the persons' store; you are always open).
+        _ if key.strip_prefix("person.").is_some_and(|id| !id.is_empty() && !id.contains('.')) => person_to_agents(&crate::persons::Persons::default_path(), &key["person.".len()..], value),
+        // A client on Settings ▸ AI agents: kept from agents, or open (its mark in its record).
+        _ if key.strip_prefix("client.").is_some_and(|id| !id.is_empty() && !id.contains('.')) => {
+            let door = crate::clients::door::opening().door().map_err(|e| e.to_string())?;
+            client_to_agents(door.as_ref(), &key["client.".len()..], value)
+        }
+        // What holds for every client's things (`[clients.protect]`), on Settings ▸ AI agents.
+        "clients.protect.agents_files" | "clients.protect.keep_tied" => {
+            let SettingValue::Bool(on) = value else { return Err(format!("{key}: on or off expected")) };
+            crate::config::set_toml_literal(config_path, key, if *on { "true" } else { "false" })
         }
         _ if key.starts_with("project.") && key.ends_with(".routes") => {
             let id = key.trim_start_matches("project.").trim_end_matches(".routes");
@@ -1936,8 +2140,8 @@ mod tests {
         // The Porch: its letters and its own sorting; every lane said once, none with another page's settings.
         let porch = for_view("porch", &config, &tr, &[], None);
         let notes = porch.iter().filter(|s| s.kind == Kind::Note).count();
-        // The order, then public, what you sent yourself, people, filed, screener, less important, the review queue, set aside, forged, hostile.
-        assert_eq!(notes, 1 + 10, "{porch:?}");
+        // The order, then public, what you sent yourself, people, filed, screener, less important, spam (the review queue and set aside, one section), forged, hostile.
+        assert_eq!(notes, 1 + 9, "{porch:?}");
         // The letters' folder is on the Letters page, with the letters.
         assert_eq!(keys("porch"), vec!["porch.calls", "porch.voicemail_seconds", "known"]);
         assert_eq!(porch.iter().find(|s| s.key == "known").map(|s| s.group.as_str()), Some(tr.text("lane-people", None).as_str()), "under the people's lane");
@@ -1952,15 +2156,18 @@ mod tests {
         // Sioul as a whole: language and looks, your folder, hours, what reaches you, reminders, pauses, invoices;
         // the words tab apart (`the_words_tab`).
         // (The projects' file's renaming shows only for a notes folder holding its first name: `the_projects_file_is_renamed_on_demand`.)
-        let parameters: Vec<String> = keys("parameters").into_iter().filter(|k| !k.starts_with("words.") && k != "projects.rename").collect();
+        // (The rows of Settings ▸ AI agents for each project, person and client, and what holds for every client, show only
+        // when there are some on this computer: `the_agents_page_in_its_order`.)
+        let parameters: Vec<String> = keys("parameters").into_iter().filter(|k| !k.starts_with("words.") && k != "projects.rename" && !["project", "person", "client"].contains(&k.as_str()) && !k.starts_with("clients.protect.")).collect();
         assert_eq!(
             parameters,
             vec![
                 // colour: "screen_colours" and "calmer_colours" are the Sites page's (below).
-                "language", "theme", "places_named", "passwords_shown", "reading.family", "reading.size", "reading.spacing", "device_kind", "plain.carry", "plain.account", "agenda.time_zone", "window", "window.admin", "for_you", "needs", "time_off", "reminders.mail", "reminders.mail_newsletters", "reminders.gather", "notices.informative_minutes", "reminders.gathered", "free_time.nothing",
+                "language", "theme", "places_named", "passwords_shown", "reading.family", "reading.size", "reading.spacing", "rows.preset", "rows.pictures", "rows.opacity", "rows.colour_coding", "rows.marks", "rows.category_icon",
+                "weather.air_quality", "device_kind", "plain.carry", "plain.account", "agenda.time_zone", "window", "window.admin", "for_you", "needs", "time_off", "reminders.mail", "reminders.mail_newsletters", "reminders.gather", "notices.informative_minutes", "reminders.gathered", "free_time.nothing",
                 "dnd.button", "dnd.focus", "dnd.pauses", "dnd.sleep", "reminders.asked_days", "reminders_closed",
                 "free_time.moves", "free_time.latest_after", "free_time.movement", "pause.helps", "pause.grounding", "pause.breathing", "pause.pace", "pause.after", "pause.country", "invoice",
-                "invoice.folder", "invoice.rate", "mcp.outside_projects", "mcp.texts", "mcp.spam"
+                "invoice.folder", "invoice.rate", "mcp.reach", "mcp.open_unsaid", "mcp.outside_projects", "mcp.show_codes", "mcp.show_numbers", "mcp.purge_trash", "mcp.calls", "mcp.rules_on", "mcp.autoreplies", "mcp.unsubscribe"
             ]
         );
         // Notes, papers and letters on your server: the Sharing tab's, the folders there once an account is chosen.
@@ -2001,12 +2208,12 @@ mod tests {
         // reads, once in Porch ⚙, Mail ⚙ and Notes' "Aa", is Settings ▸ Display's alone).
         let mut seen: std::collections::BTreeMap<String, &str> = std::collections::BTreeMap::new();
         let look: Vec<String> = for_view("parameters", &config, &tr, &[], None).into_iter().filter(|s| s.section == "look").map(|s| s.key).collect();
-        assert_eq!(look, ["language", "theme", "places_named", "passwords_shown", "reading.family", "reading.size", "reading.spacing"], "what this device is: its card in Devices alone");
+        assert_eq!(look, ["language", "theme", "places_named", "passwords_shown", "reading.family", "reading.size", "reading.spacing", "rows.preset", "rows.pictures", "rows.opacity", "rows.colour_coding", "rows.marks", "rows.category_icon", "weather.air_quality"], "what this device is: its card in Devices alone");
         assert!(for_view("reading", &config, &tr, &[], None).is_empty(), "no reading panel of its own");
         // Who is on which list; when each list reaches you is the matrix's (What reaches you ▸ By person).
         assert_eq!(keys("senders"), vec!["safe", "restricted", "blocked"]);
         // The address books' own block first (wave D), whatever this computer holds.
-        assert_eq!(keys("contacts"), vec!["addressbooks", "contacts.book", "contacts.batches", "map.search", "map.geocode", "map.tiles", "contacts.region", "looks.group"]);
+        assert_eq!(keys("contacts"), vec!["addressbooks", "contacts.book", "contacts.batches", "map.search", "contacts.public_hours", "map.geocode", "map.tiles", "contacts.region", "looks.group"]);
         // The sites' colours, which only the Sites page reads; Bitwarden is Accounts' card alone.
         assert_eq!(keys("sites"), vec!["screen_colours", "calmer_colours"]);
         // Bitwarden, Accounts' card: its account, its server, the lock after a time (the
@@ -2031,6 +2238,21 @@ mod tests {
         }
         for view in ["notes", "mail", "account:a", "tasks", "porch", "parameters", "sites", "bitwarden", "money", "contacts", "agenda", "letters", "papers", "supplies", "bookmarks"] {
             assert!(for_view(view, &config, &tr, &[], None).iter().all(|s| !s.label.starts_with("set-") && !s.help.starts_with("set-")), "{view}: a sentence is missing");
+        }
+    }
+
+    /// The air beside the weather has its one place in Settings ▸ Display,
+    /// under Weather: on unless set off, as the file says.
+    #[test]
+    fn the_air_quality_switch_is_in_settings_look() {
+        let tr = Translator::new("en");
+        for (file, on) in [("", true), ("[weather]\nair_quality = false\n", false), ("[weather]\nair_quality = true\n", true)] {
+            let config: Config = toml::from_str(file).unwrap();
+            let rows = for_view("parameters", &config, &tr, &[], None);
+            let row = rows.iter().find(|s| s.key == "weather.air_quality").expect("in Settings");
+            assert_eq!((row.kind, row.section.as_str(), row.group.as_str(), &row.value), (Kind::Bool, "look", "Weather", &SettingValue::Bool(on)), "{file}");
+            assert_eq!(row.label, "Show the air quality, pollen and desert dust");
+            assert_eq!(page_of("weather.air_quality", &config, &tr), None, "Settings, no page's ⚙");
         }
     }
 
@@ -2355,6 +2577,95 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// Settings ▸ AI agents (`agents_rows`), in the owner's order of 14
+    /// December 2026: what agents are, a grid of every type (off, read, read
+    /// and write), where (things in no project, each project but those put
+    /// away), the protections, all closed, and what never changes. Each row
+    /// saves as the window saves it: a type in `[mcp.reach]` with the texts'
+    /// and the spam filter's older switches beside it, never looser for an
+    /// older Sioul; a project's switch; a protection; a person of the
+    /// household and a client in their own stores. Refused: a type or a word
+    /// Sioul does not know, your own row, a person or a client not there.
+    #[test]
+    fn the_agents_page_in_its_order() {
+        use crate::agents::Reach;
+        let dir = std::env::temp_dir().join(format!("sioul-agents-page-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let notes = dir.join("notes");
+        std::fs::create_dir_all(&notes).unwrap();
+        let path = dir.join("config.toml");
+        std::fs::write(&path, format!("case_store = \"{}\"\n", notes.display().to_string().replace('\\', "/"))).unwrap();
+        std::fs::write(notes.join(crate::projects::FILE), "[[project]]\nid = \"taxes\"\ntitle = \"Taxes\"\nai = true\n\n[[project]]\nid = \"flat\"\ntitle = \"The flat\"\n\n[[project]]\nid = \"old\"\ntitle = \"Old\"\nstatus = \"closed\"\narchived = true\n").unwrap();
+        let config = Config::load(&path).unwrap();
+        let tr = Translator::new("en");
+        let rows: Vec<Setting> = for_view("parameters", &config, &tr, &[], None).into_iter().filter(|s| s.section == "ai").collect();
+        let mut groups: Vec<String> = Vec::new();
+        for row in &rows {
+            if groups.last() != Some(&row.group) {
+                groups.push(row.group.clone());
+            }
+        }
+        assert_eq!(groups, ["set-ai-agents-group", "set-ai-reach-group", "set-ai-where-group", "set-ai-protect-group", "set-ai-limits-group"].map(|id| tr.text(id, None)));
+        let keys: Vec<&str> = rows.iter().filter(|s| s.kind != Kind::Note).map(|s| s.key.as_str()).filter(|k| *k != "person" && *k != "client" && !k.starts_with("clients.protect.")).collect();
+        assert_eq!(keys, ["mcp.reach", "mcp.open_unsaid", "mcp.outside_projects", "project", "mcp.show_codes", "mcp.show_numbers", "mcp.purge_trash", "mcp.calls", "mcp.rules_on", "mcp.autoreplies", "mcp.unsubscribe"]);
+        for row in &rows {
+            assert!(!row.label.starts_with("set-") && !row.help.starts_with("set-") && row.rows.iter().chain(&row.choices).all(|c| !c.label.starts_with("set-")), "{row:?}");
+        }
+        let grid = rows.iter().find(|s| s.key == "mcp.reach").unwrap();
+        assert_eq!(grid.rows.len(), crate::agents::TYPES.len());
+        assert_eq!(grid.choices.iter().map(|c| c.value.clone()).collect::<Vec<_>>(), ["off", "read", "write"].map(|w| SettingValue::Text(w.into())));
+        let SettingValue::Texts(cells) = &grid.value else { panic!("{grid:?}") };
+        // A new profile (rule 5 of 15 December 2026): every type kept until opened, what is unsaid kept too.
+        assert!(cells.iter().all(|c| c.ends_with(":off")) && cells.contains(&"mail:off".to_string()) && cells.contains(&"spam:off".to_string()), "{cells:?}");
+        assert_eq!(rows.iter().find(|s| s.key == "mcp.open_unsaid").unwrap().value, SettingValue::Bool(false));
+        assert_eq!(rows.iter().find(|s| s.key == "mcp.outside_projects").unwrap().value, SettingValue::Bool(false));
+        let projects = rows.iter().find(|s| s.key == "project").unwrap();
+        assert_eq!(projects.rows.iter().map(|r| r.label.as_str()).collect::<Vec<_>>(), ["Taxes", "The flat"], "the one put away is left out");
+        assert_eq!(projects.value, SettingValue::Texts(vec!["taxes.ai:open".into(), "flat.ai:closed".into()]));
+        for key in ["mcp.show_codes", "mcp.show_numbers", "mcp.purge_trash", "mcp.calls", "mcp.rules_on", "mcp.autoreplies", "mcp.unsubscribe"] {
+            assert_eq!(rows.iter().find(|s| s.key == key).unwrap().value, SettingValue::Bool(false), "{key} closed by default");
+        }
+        // Each row saved as the window saves it (`change`: the grid's row by `<key>.<row>`).
+        for (key, word) in [("mcp.reach.mail", "read"), ("mcp.reach.texts", "read"), ("mcp.reach.phone", "write"), ("mcp.reach.spam", "read")] {
+            change(&path, key, Some(&grid.value), &SettingValue::Text(word.into())).unwrap();
+        }
+        change(&path, "project.flat.ai", Some(&projects.value), &SettingValue::Text("open".into())).unwrap();
+        change(&path, "mcp.show_codes", None, &SettingValue::Bool(true)).unwrap();
+        let written = Config::load(&path).unwrap();
+        assert_eq!((written.mcp.reach.get("mail"), written.mcp.reach.get("phone")), (Some(&Reach::Read), Some(&Reach::Write)), "the phone's messages written by their marks");
+        assert_eq!((crate::agents::reach_in(&written.mcp, "texts"), crate::agents::reach_in(&written.mcp, "spam")), (Reach::Read, Reach::Read));
+        assert!(!written.mcp.texts && written.mcp.spam == Some(false), "an older Sioul, on or off alone: off, never looser than the page");
+        change(&path, "mcp.reach.texts", None, &SettingValue::Text("write".into())).unwrap();
+        assert!(Config::load(&path).unwrap().mcp.texts, "read and written: on for an older Sioul too");
+        assert!(written.mcp.show_codes && crate::projects::ProjectStore::load(&notes).unwrap().get("flat").unwrap().ai);
+        assert!(apply(&path, &written, "mcp.reach.nothing", &SettingValue::Text("read".into())).is_err());
+        assert!(apply(&path, &written, "mcp.reach.mail", &SettingValue::Text("all".into())).is_err());
+        assert!(apply(&path, &written, "project.flat.ai", &SettingValue::Text("maybe".into())).is_err());
+        // A person of the household: kept, open, open with their health; you are always open.
+        let persons = dir.join("persons.toml");
+        std::fs::write(&persons, "[person.p1]\nname = \"Léa\"\nrelation = \"child\"\n").unwrap();
+        let person = |p: &Path| crate::persons::Persons::read(p).unwrap().persons.into_iter().find(|p| p.id == "p1").map(|p| (p.agents, p.agents_health)).unwrap();
+        person_to_agents(&persons, "p1", &SettingValue::Text("health".into())).unwrap();
+        assert_eq!(person(&persons), (true, true));
+        person_to_agents(&persons, "p1", &SettingValue::Text("open".into())).unwrap();
+        assert_eq!(person(&persons), (true, false));
+        person_to_agents(&persons, "p1", &SettingValue::Text("closed".into())).unwrap();
+        assert_eq!(person(&persons), (false, false));
+        for (id, word) in [(crate::persons::ME, "open"), ("p1", "yes"), ("nobody", "open")] {
+            assert!(person_to_agents(&persons, id, &SettingValue::Text(word.into())).is_err(), "{id} {word}");
+        }
+        // A client: kept from agents, or open, in its record.
+        let door = crate::clients::door::Memory::new();
+        let made = crate::clients::record::make(&door, "Noa", &[], crate::clients::record::Billing::default()).unwrap();
+        let kept = || crate::clients::record::list(&door).unwrap().items.into_iter().find(|c| c.id == made.id).unwrap().kept_from_agents;
+        client_to_agents(&door, &made.id, &SettingValue::Text("closed".into())).unwrap();
+        assert!(kept());
+        client_to_agents(&door, &made.id, &SettingValue::Text("open".into())).unwrap();
+        assert!(!kept());
+        assert!(client_to_agents(&door, &made.id, &SettingValue::Bool(true)).is_err() && client_to_agents(&door, "nobody", &SettingValue::Text("open".into())).is_err());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     #[test]
     fn the_projects_file_is_renamed_on_demand() {
         let dir = std::env::temp_dir().join(format!("sioul-rename-setting-{}", std::process::id()));
@@ -2383,6 +2694,45 @@ mod tests {
         let both = row().unwrap();
         assert!(both.kind == Kind::Note && both.label.contains("sioul-projects.toml"), "{both:?}");
         assert!(apply(&path, &config, "projects.rename", &SettingValue::Bool(true)).is_err());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The lists' rows (the mail rows' design, 16 December 2026): « Sobre »
+    /// by default, its button lit; « Détaillé » sets the five at once and
+    /// lights its own; one setting changed by hand lights neither; the
+    /// opacity holds 0.6 to 1.0 by 0.1 and brings a written value back into
+    /// it; hidden pictures need no opacity; words in both languages.
+    #[test]
+    fn the_lists_rows_settings() {
+        let dir = std::env::temp_dir().join(format!("sioul-rows-settings-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("config.toml");
+        std::fs::write(&path, "language = \"fr\"\n").unwrap();
+        let read = || Config::load(&path).unwrap();
+        let tr = Translator::new("fr");
+        let shown = |config: &Config| for_view("parameters", config, &tr, &[], None).into_iter().filter(|s| s.key.starts_with("rows.")).collect::<Vec<_>>();
+        let first = shown(&read());
+        assert_eq!(first.iter().map(|s| s.key.as_str()).collect::<Vec<_>>(), ["rows.preset", "rows.pictures", "rows.opacity", "rows.colour_coding", "rows.marks", "rows.category_icon"]);
+        assert!(first.iter().all(|s| !s.label.starts_with("set-") && !s.help.starts_with("set-") && s.group == tr.text("set-rows-group", None)), "{first:?}");
+        assert_eq!(first[0].value, SettingValue::Text("sober".into()));
+        assert_eq!(first.iter().find(|s| s.key == "rows.colour_coding").unwrap().label, "Codage couleur", "the owner's word of 16 December 2026");
+        apply(&path, &read(), "rows.preset", &SettingValue::Text("detailed".into())).unwrap();
+        let detailed = read().rows;
+        assert_eq!((detailed.pictures(), detailed.opacity(), detailed.colour_coding, detailed.marks, detailed.category_icon, detailed.preset()), ("colour", 1.0, true, true, true, "detailed"));
+        apply(&path, &read(), "rows.marks", &SettingValue::Bool(false)).unwrap();
+        assert_eq!(read().rows.preset(), "", "set by hand: neither lit");
+        apply(&path, &read(), "rows.opacity", &SettingValue::Float(0.45)).unwrap();
+        assert_eq!(read().rows.opacity(), 0.6);
+        apply(&path, &read(), "rows.opacity", &SettingValue::Text("70 %".into())).unwrap();
+        assert_eq!(read().rows.opacity(), 0.7);
+        assert!(apply(&path, &read(), "rows.pictures", &SettingValue::Text("sepia".into())).is_err());
+        apply(&path, &read(), "rows.pictures", &SettingValue::Text("hidden".into())).unwrap();
+        assert!(shown(&read()).iter().all(|s| s.key != "rows.opacity"), "hidden pictures: no opacity");
+        apply(&path, &read(), "rows.preset", &SettingValue::Text("sober".into())).unwrap();
+        assert_eq!(read().rows, crate::config::Rows::sober());
+        let en = for_view("parameters", &read(), &Translator::new("en"), &[], None);
+        assert!(en.iter().filter(|s| s.key.starts_with("rows.")).all(|s| !s.label.starts_with("set-") && !s.help.starts_with("set-")));
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

@@ -156,6 +156,11 @@ QtObject {
         return available < 720 ? available : Math.round(Math.min(Math.max(520, available * 0.42), 760, available - 240))
     }
 
+    // The lists' rows, as Settings ▸ Display ▸ Rows of the lists sets them on this device
+    // (`config::Rows`, main.qml gives them): the pictures "colour", "grey" or "hidden",
+    // their opacity (0.6 to 1), the address's colour coding, the mail marks, the category's icon.
+    property var rows: ({ pictures: "grey", opacity: 0.8, colour_coding: false, marks: true, category_icon: false })
+
     // Long text (notes, mail, a task's notes): the family, size and spacing chosen in Settings ▸ Display (`reading.*`).
     property string readingFamily: ""
     property int readingSize: 16

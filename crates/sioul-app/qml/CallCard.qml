@@ -19,6 +19,8 @@ import QtQuick.Controls.Basic
 import QtQuick.Layouts
 
 CardFrame {
+    // The type's word on the bar (the cards' one frame, 16 December 2026).
+    typeKind: "call"
     id: card
 
     objectName: "callCard"

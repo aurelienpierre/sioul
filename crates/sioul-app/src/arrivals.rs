@@ -53,15 +53,15 @@ fn can_scan() -> bool {
 /// What What reaches you says of a rule's notice now, on this device: its
 /// row, the rule's own, its sender's (`Notice::as_rule`; design of 11
 /// December 2026, §7.3).
-fn matrix(config: &sioul_core::config::Config, notice: &Notice) -> sioul_core::attention::Output {
-    notice.as_rule(&sioul_core::attention::Attention::of(config), &crate::hours::attention_here()).unwrap_or_else(|| sioul_core::notice::told(None))
+fn matrix(hours: &crate::hours::Hours, config: &sioul_core::config::Config, notice: &Notice) -> sioul_core::attention::Output {
+    notice.as_rule(&sioul_core::attention::Attention::of(config), &crate::hours::attention_here(hours)).unwrap_or_else(|| sioul_core::notice::told(None))
 }
 
 /// What the phone's notices say of a rule's notice now.
-fn decision(config: &sioul_core::config::Config, notice: &Notice) -> sioul_core::notice::Decision {
+fn decision(hours: &crate::hours::Hours, config: &sioul_core::config::Config, notice: &Notice) -> sioul_core::notice::Decision {
     let now = sioul_core::zone::now();
     let moment = sioul_core::notice::moment_from_files(config, &now, true);
-    sioul_core::notice::decide(notice, &matrix(config, notice), moment, config.notices.minutes(), now.timestamp().as_second())
+    sioul_core::notice::decide(notice, &matrix(hours, config, notice), moment, config.notices.minutes(), now.timestamp().as_second())
 }
 
 /// Whether a rule's notice may come now: as What reaches you says on every
@@ -69,8 +69,8 @@ fn decision(config: &sioul_core::config::Config, notice: &Notice) -> sioul_core:
 /// do-not-disturb); else it stays pending and is told at a later pass, the
 /// first moment allowed. A computer's window holds a pause and a
 /// do-not-disturb itself.
-fn moment(config: &sioul_core::config::Config, notice: &Notice) -> bool {
-    matrix(config, notice).told && (!cfg!(target_os = "android") || !matches!(decision(config, notice), sioul_core::notice::Decision::Wait(_)))
+fn moment(hours: &crate::hours::Hours, config: &sioul_core::config::Config, notice: &Notice) -> bool {
+    matrix(hours, config, notice).told && (!cfg!(target_os = "android") || !matches!(decision(hours, config, notice), sioul_core::notice::Decision::Wait(_)))
 }
 
 /// The last time the window looked for a rule's notice held for its moment.
@@ -108,7 +108,7 @@ pub(crate) fn in_window(qt: &QtThread, shared: &Arc<Shared>, files: &[PathBuf], 
     let uids: BTreeSet<String> = crate::work::loaded_known(shared).map(|l| l.tasks.iter().map(|t| t.uid.clone()).collect()).unwrap_or_default();
     let known = |uid: &str| uids.contains(uid);
     let device = device();
-    let allows = |notice: &Notice| moment(&config, notice);
+    let allows = |notice: &Notice| moment(&shared.hours, &config, notice);
     let here = Here { config: &config, device: &device, tells_here: keeps_notices(), known: &known, scan: &scan, can_scan: can_scan(), moment: &allows, tr: tr() };
     let out = arrival::arrived(&here, files, first);
     crate::routetasks::said(qt, shared, &out.route_tasks);
@@ -125,19 +125,19 @@ pub(crate) fn in_window(qt: &QtThread, shared: &Arc<Shared>, files: &[PathBuf], 
 /// when this phone keeps the notices and the moment lets it come; nothing
 /// said otherwise (the window, when it opens, reads what was made, and the
 /// rules' history holds each act with its Undo).
-pub(crate) fn in_background(files: &[PathBuf], first: bool) {
+pub(crate) fn in_background(hours: &crate::hours::Hours, files: &[PathBuf], first: bool) {
     if files.is_empty() {
         return;
     }
     let config = load_config();
     let device = device();
-    let allows = |notice: &Notice| moment(&config, notice);
+    let allows = |notice: &Notice| moment(hours, &config, notice);
     let here = Here { config: &config, device: &device, tells_here: keeps_notices(), known: &|_| false, scan: &scan, can_scan: can_scan(), moment: &allows, tr: tr() };
     let out = arrival::arrived(&here, files, first);
     for problem in out.route_tasks.problems.iter().chain(&out.rules.problems) {
         eprintln!("sioul: arrivals: {problem}");
     }
-    post_on_phone(&config, &out.rules);
+    post_on_phone(hours, &config, &out.rules);
     if !first {
         crate::extensions::woken_by_mail(None, &config, files);
     }
@@ -146,9 +146,9 @@ pub(crate) fn in_background(files: &[PathBuf], first: bool) {
 /// A rule's notices on a phone: posted (Notices.java) as the moment lets a
 /// notice to know come; one the moment made wait was not made at all (the
 /// engine's `moment`: a pending line, told at a later step).
-fn post_on_phone(config: &sioul_core::config::Config, out: &Outcome) {
+fn post_on_phone(hours: &crate::hours::Hours, config: &sioul_core::config::Config, out: &Outcome) {
     for notice in &out.notices {
-        if let sioul_core::notice::Decision::Post(_) = decision(config, notice) {
+        if let sioul_core::notice::Decision::Post(_) = decision(hours, config, notice) {
             crate::eventalarms::day_note(&notice.key(), notice);
         }
     }
@@ -159,11 +159,11 @@ fn post_on_phone(config: &sioul_core::config::Config, out: &Outcome) {
 /// (a notice whose moment came), the papers kept unchecked read where an
 /// antivirus can be asked (never on a phone). Nothing when there is no rule,
 /// nothing to take back, and no paper to read.
-pub(crate) fn settle_in_background() {
+pub(crate) fn settle_in_background(hours: &crate::hours::Hours) {
     let config = load_config();
     // The notices of rules about calls that waited for their moment.
-    crate::calls::retell();
-    let Some(engine) = engine_here(&config) else { return };
+    crate::calls::retell(hours);
+    let Some(engine) = engine_here(hours, &config) else { return };
     let mut out = engine.settle(tr());
     // Your rules about tasks and events, as the phone has them now.
     if items_rules(&engine) && sioul_core::wiring::items::worth_a_pass(&sioul_core::wiring::items::Memory::path(), sioul_core::zone::now().timestamp().as_second()) {
@@ -171,10 +171,12 @@ pub(crate) fn settle_in_background() {
         out.notices.extend(more.notices);
         out.problems.extend(more.problems);
     }
+    // Public services' hours the presets wait for: asked at this step, written at the next one.
+    let _ = crate::publichours::step(&config);
     for problem in &out.problems {
         eprintln!("sioul: rules: {problem}");
     }
-    post_on_phone(&config, &out);
+    post_on_phone(hours, &config, &out);
 }
 
 /// Whether a rule about what you keep runs here (tasks, appointments, notes, contacts: yours, or a preset the engine runs).
@@ -217,8 +219,8 @@ pub(crate) fn items_tick(qt: &QtThread, shared: &Arc<Shared>) {
         // A letter's scan kept as a paper passes the antivirus first, as an attachment does.
         engine.scan = Box::new(scan);
         engine.can_scan = can_scan();
-        let moment_config = config.clone();
-        engine.moment = Box::new(move |notice: &Notice| moment(&moment_config, notice));
+        let (moment_config, moment_hours) = (config.clone(), shared.hours.clone());
+        engine.moment = Box::new(move |notice: &Notice| moment(&moment_hours, &moment_config, notice));
         engine.reread = Box::new(with_texts);
         // This device's own lists and calendars read as the sharing last exchanged them (review of bindings-1, M3).
         engine.local_pull = crate::share::local_pull();
@@ -227,6 +229,11 @@ pub(crate) fn items_tick(qt: &QtThread, shared: &Arc<Shared>) {
         let out = engine.on_items_here(tr());
         if !out.is_empty() {
             said(&qt, &shared, &out, &device);
+        }
+        // Public services' hours: what the rules' presets wait for, asked now (this thread is not the window's).
+        let stepped = crate::publichours::step(&config);
+        if let Some(line) = crate::publichours::first_line(&stepped) {
+            crate::backend::tell(&qt, &shared, line);
         }
         if let Ok(mut busy) = ITEMS.lock() {
             *busy = false;
@@ -258,7 +265,7 @@ pub(crate) fn settle(qt: &QtThread, shared: &Arc<Shared>) {
     let (qt, shared) = (qt.clone(), Arc::clone(shared));
     crate::spawn_named("arrivals", move || {
         let config = load_config();
-        let Some(engine) = engine_here(&config) else { return };
+        let Some(engine) = engine_here(&shared.hours, &config) else { return };
         let out = engine.settle(tr());
         said(&qt, &shared, &out, &engine.place.device);
     });
@@ -267,7 +274,7 @@ pub(crate) fn settle(qt: &QtThread, shared: &Arc<Shared>) {
 /// The engine on this device, when it has something to settle: a rule;
 /// an act an Undo elsewhere took back, still to take back here, even once
 /// no rule is left; a paper kept unchecked, where an antivirus can be asked.
-fn engine_here(config: &sioul_core::config::Config) -> Option<Engine<'static>> {
+fn engine_here(hours: &crate::hours::Hours, config: &sioul_core::config::Config) -> Option<Engine<'static>> {
     let device = device();
     let rules = sioul_core::wiring::store::Rules::load(&sioul_core::wiring::store::path()).unwrap_or_default();
     let record = sioul_core::wiring::acts::Acts::read(&sioul_core::wiring::acts::folder());
@@ -284,7 +291,8 @@ fn engine_here(config: &sioul_core::config::Config) -> Option<Engine<'static>> {
     engine.scan = Box::new(scan);
     engine.can_scan = can_scan;
     let config = config.clone();
-    engine.moment = Box::new(move |notice: &Notice| moment(&config, notice));
+    let hours_kept = hours.clone();
+    engine.moment = Box::new(move |notice: &Notice| moment(&hours_kept, &config, notice));
     engine.reread = Box::new(with_texts);
     // This device's own lists and calendars read as the sharing last exchanged them (review of bindings-1, M3).
     engine.local_pull = crate::share::local_pull();
@@ -326,10 +334,10 @@ fn said(qt: &QtThread, shared: &Arc<Shared>, rules: &Outcome, device: &str) {
         eprintln!("sioul: rules: {problem}");
     }
     if cfg!(target_os = "android") {
-        post_on_phone(&load_config(), rules);
+        post_on_phone(&shared.hours, &load_config(), rules);
     } else {
         for notice in &rules.notices {
-            crate::tell::tell(notice.clone());
+            crate::tell::tell(&shared.hours, notice.clone());
         }
     }
     let mut lines: Vec<String> = Vec::new();
@@ -337,7 +345,7 @@ fn said(qt: &QtThread, shared: &Arc<Shared>, rules: &Outcome, device: &str) {
         lines.push(crate::backend::say("rules-paper-taken-out", &[("title", title.clone())]));
     }
     if let Ok(mut told) = SAID.lock() {
-        for refused in &rules.refused {
+        for refused in rules.refused.iter().filter(|r| !sioul_core::wiring::dispatch::quiet(r.why)) {
             if told.insert((refused.rule.clone(), refused.why.to_string())) {
                 lines.push(tr().text(refused.why, None));
             }

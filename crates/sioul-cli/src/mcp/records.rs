@@ -130,7 +130,7 @@ pub fn persons(s: &Session, _args: &Args) -> Result<Answer, String> {
         let sites: Vec<String> = persons::sites_for(&loaded.local, &person.id).iter().map(|id| links::site_uri(id)).collect();
         lines.push(format!("{} ({relation})  <{}>", person.name, persons::uri(&person.id)));
         // Every field of theirs (`profile`'s `fields`): their date of birth, household, cards…, a card kept from agents left out.
-        let fields = super::profile::person_record(&consent, &store, person).0;
+        let fields = super::profile::person_record(&consent, &store, person, super::mask::of(s)).0;
         out.push(json!({ "uri": persons::uri(&person.id), "name": person.name, "relation": relation, "papers": papers, "letters": letters_for, "agendas": places, "budgets": budgets, "sites": sites, "fields": fields }));
     }
     if out.is_empty() && closed == 0 {
@@ -323,6 +323,20 @@ pub fn time(s: &Session, args: &Args) -> Result<Answer, String> {
         .collect();
     // The timer running now, every field of it, when its task reaches the agent (`timer` sets it).
     let running = super::timenoted::timer_shown(&consent, &loaded).map_or(Value::Null, Value::Object);
+    // The tasks in the background now, and the stretches they spent there in the range (TODO 15p):
+    // apart from the sessions, never added to their minutes.
+    let zone = sioul_core::zone::current();
+    let instant = |day: Date| day.to_zoned(zone.clone()).map_or(0, |z| z.timestamp().as_second());
+    let background = super::timenoted::background_shown(&consent, &loaded);
+    let background_stretches = super::timenoted::background_stretches_shown(&consent, &loaded, instant(from), to.tomorrow().map_or(i64::MAX, instant));
+    for held in &background {
+        let back = held["back_at"].as_i64().map_or_else(String::new, |at| format!(", back at {}", local_time(at)));
+        lines.push(format!("  In the background now: {} (since {}){back}", held["title"].as_str().unwrap_or_default(), held["when"].as_str().unwrap_or_default()));
+    }
+    let away: u32 = background_stretches.iter().filter_map(|s| s["minutes"].as_u64()).map(|m| u32::try_from(m).unwrap_or(0)).sum();
+    if away > 0 {
+        lines.push(format!("  In the background, apart from the time above: {}", timereport::duration(away)));
+    }
     if shown.is_empty() {
         lines.push("  Nothing noted then.".into());
     } else {
@@ -337,7 +351,7 @@ pub fn time(s: &Session, args: &Args) -> Result<Answer, String> {
     }
     lines.extend(access::left_out(closed));
     lines.extend(access::health_doubt(&consent));
-    Ok(Answer { text: rows(&lines), data: json!({ "from": from.to_string(), "to": to.to_string(), "projects": projects, "sessions": sessions, "running": running, "kept_from_agents": closed }) })
+    Ok(Answer { text: rows(&lines), data: json!({ "from": from.to_string(), "to": to.to_string(), "projects": projects, "sessions": sessions, "running": running, "background": background, "background_stretches": background_stretches, "kept_from_agents": closed }) })
 }
 
 pub fn invoices(s: &Session, _args: &Args) -> Result<Answer, String> {
@@ -347,8 +361,8 @@ pub fn invoices(s: &Session, _args: &Args) -> Result<Answer, String> {
     let drafts = invoice::drafts_in(&folder);
     // Drafts first, then invoices, newest first; each project's as the person opened it.
     let every: Vec<&invoice::Invoice> = drafts.iter().chain(all.iter().rev()).filter(|i| !i.unreadable).collect();
-    // One naming a client whose file holds a health mark never reaches an agent (`Invoice::health`), whatever its project.
-    let shown: Vec<&&invoice::Invoice> = every.iter().filter(|i| !i.health && consent.allows_projects([i.project.as_str()])).collect();
+    // One naming a client whose file holds a health mark reaches an agent only while agents may read clients' files (`[clients.protect] agents_files`).
+    let shown: Vec<&&invoice::Invoice> = every.iter().filter(|i| super::invoices::shows(s, &consent, i)).collect();
     let closed = every.len() - shown.len();
     let mut lines = Vec::new();
     let mut out = Vec::new();
@@ -696,4 +710,9 @@ pub fn now(s: &Session, _args: &Args) -> Result<Answer, String> {
     // Every state the card can set, read here (the standing rule of 12 December 2026).
     data["card"] = card;
     Ok(Answer { text: rows(&lines), data })
+}
+
+/// Unix seconds as the person's local time, "2026-10-05T09:00".
+fn local_time(seconds: i64) -> String {
+    jiff::Timestamp::from_second(seconds).map(|t| t.to_zoned(sioul_core::zone::current()).strftime("%Y-%m-%dT%H:%M").to_string()).unwrap_or_default()
 }

@@ -6,8 +6,8 @@
 // for, by three switches (AreaSwitches.qml: work, your admin, personal, your
 // own time; nothing ticked, none, whatever its client, docs/areas.md); where
 // it stands (open, waiting, closed, archived); for a new one,
-// whether AI agents may read it and add to it (closed until opened,
-// docs/ai.md), changed afterwards on its page alone. Where things stand, said
+// whether AI agents may read it and add to it (open unless turned off,
+// docs/ai.md), changed afterwards in Settings ▸ AI agents alone. Where things stand, said
 // by hand and all optional (B48): what should be true when it is done, its
 // main note or file (typed, or chosen among the notes), and while it waits,
 // what for and when to look at it again.
@@ -41,6 +41,17 @@ SafeDialog {
 
     // `page` is the project's page, or null for a new one; a new one made by
     // Add… starts with `fill`'s title and its tie (`work::add_fill`).
+    // Whether a new project starts open to agents: the row "What you have not set yet"
+    // (`mcp.open_unsaid`) of Settings ▸ AI agents; kept when it cannot be read.
+    function newProjectsOpen() {
+        try {
+            const row = JSON.parse(dialog.sioul.settings("parameters")).find(r => r.key === "mcp.open_unsaid")
+            return row !== undefined && row.value === true
+        } catch (e) {
+            return false
+        }
+    }
+
     function edit(id, page, fill) {
         dialog.projectId = id
         dialog.tie = id === "" && fill ? fill.tie || "" : ""
@@ -56,8 +67,9 @@ SafeDialog {
         waitingFor.text = page ? page.waiting_for || "" : ""
         lookAgain.date = page ? page.look_again || "" : ""
         record.text = page ? page.record || "" : ""
-        // A new project opens to agents unless the switch is turned off (since 0.5.2).
-        openToAi.checked = page ? page.ai === true : true
+        // A new project opens to agents as "What you have not set yet" says on Settings ▸ AI
+        // agents (rule 5 of 15 December 2026): kept on a profile made since then, open on an older one.
+        openToAi.checked = page ? page.ai === true : dialog.newProjectsOpen()
         dialog.open()
         title.forceActiveFocus()
     }
@@ -289,9 +301,9 @@ SafeDialog {
                 color: dialog.theme.muted
             }
         }
-        // Closed to AI agents until opened; what opening means, in one sentence. Asked once, as
-        // the project is made: then changed on its page alone (its one place, 24 November 2026);
-        // Change… keeps what the page says.
+        // Open to AI agents unless turned off; what opening means, in one sentence. Asked once, as
+        // the project is made: then changed in Settings ▸ AI agents alone (its one place, the
+        // owner's plan of 14 December 2026); Change… keeps what the file says.
         Switch {
             id: openToAi
 
