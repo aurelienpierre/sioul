@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright © 2026 Aurélien Pierre
 
-//! Phase 14: « Avant chaque fois » (docs/rules.md, "Phase 14"). The bins'
+//! Phase 17: « Avant chaque fois » (docs/rules.md, "Phase 17"). The bins'
 //! case: two collections of one agenda on the same Tuesday give one turn of
 //! the template « Put the bins out », named after both, from 19:00 the day
 //! before, by the collection; once across passes and devices; Undo takes it

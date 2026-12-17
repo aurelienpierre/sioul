@@ -1,0 +1,29 @@
+# Seeds of the brand data for brands of every country (tools/brands/generate.py):
+# Sioul's own list (GPL-3.0-or-later), first written 13 December 2026. As
+# seeds/FR.toml: names as written, domains as hints that public DNS must show
+# sending mail. These are worldwide: hosts, streaming, software and platforms
+# whose fakes reach people in any country.
+
+[tech]
+"OVHcloud|OVH" = ["ovh.com", "ovhcloud.com", "ovh.net"]
+"o2switch" = ["o2switch.fr", "o2switch.net"]
+"Gandi" = ["gandi.net"]
+"Infomaniak" = ["infomaniak.com", "infomaniak.ch"]
+"Ionos|1&1" = ["ionos.fr", "ionos.com", "1and1.fr"]
+"Canal+|Canal Plus" = ["canalplus.com", "canal-plus.com", "canalplus.fr"]
+"Deezer" = ["deezer.com"]
+"Disney+|Disney Plus" = ["disneyplus.com", "disney.com"]
+"Netflix" = ["netflix.com"]
+"Spotify" = ["spotify.com"]
+"Microsoft|Office 365|Microsoft 365|OneDrive|Outlook" = ["microsoft.com", "outlook.com", "office.com", "office365.com", "microsoftonline.com", "onedrive.com", "live.com"]
+"Google|Gmail" = ["google.com", "gmail.com", "youtube.com"]
+"Apple|iCloud" = ["apple.com", "icloud.com", "itunes.com"]
+"PayPal" = ["paypal.com", "paypal.fr"]
+"Facebook|Meta" = ["facebook.com", "facebookmail.com", "meta.com"]
+"Instagram" = ["instagram.com", "mail.instagram.com"]
+"WhatsApp" = ["whatsapp.com"]
+"LinkedIn" = ["linkedin.com"]
+"DocuSign" = ["docusign.com", "docusign.net"]
+"Dropbox" = ["dropbox.com", "dropboxmail.com"]
+"WeTransfer" = ["wetransfer.com"]
+"Adobe" = ["adobe.com"]

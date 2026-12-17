@@ -1836,22 +1836,12 @@ fn set_aside(card: &Card, ctx: &Context, trust: Trust, sender: Sender, protected
     // in another mail app), here or on another device: no forged verdict comes
     // over it (review of dde0aba0, B2; design: your own word > blocked > forged).
     let wanted = crate::spam::labels::said_ham(card);
-    if trust == Trust::Forged && !wanted {
-        return Some((Lane::Forged, Reason::Forged));
+    if let Some(reason) = usurped(card, trust, sender.knows, wanted, ctx.words(), ctx.own_domains, ctx.own_addresses) {
+        return Some((Lane::Forged, reason));
     }
-    // Your own mail, proven yours: never taken for spam or for a borrowed name.
+    // Your own mail, proven yours: never taken for spam.
     if ctx.from_yourself(card, trust) {
         return None;
-    }
-    let borrowed = (!sender.knows && !wanted)
-        .then(|| {
-            lookalike::claimed(&ctx.words().brands, card.from_name.as_deref(), &card.subject, card.sender_domain(), ctx.own_domains, card.is_list)
-                // A list echoes your own messages under your address: never taken for a claim there.
-                .or_else(|| (!card.is_list).then(|| lookalike::own_address_claimed(card.from_name.as_deref(), card.from_address.as_deref(), ctx.own_addresses)).flatten())
-        })
-        .flatten();
-    if let Some(fake) = borrowed {
-        return Some((Lane::Forged, Reason::Impersonation { brand: fake.brand, domain: fake.domain }));
     }
     // Someone you know, a code, a project's, said not spam by you: never spam, whoever says it.
     if protected {
@@ -1859,6 +1849,45 @@ fn set_aside(card: &Card, ctx: &Context, trust: Trust, sender: Sender, protected
     }
     let spam = trust::read_spam_verdict(&card.headers).filter(|s| s.flagged)?;
     provider_sets_aside(card, trust, spam, &crate::spam::vouched::current())
+}
+
+/// Not from who it claims to be: the one verdict on usurped mail
+/// (docs/porch.md, "Forged mail"), which the Porch's Forged lane
+/// (`set_aside`) and the mailbox's rows (`mailbox::World::usurped`: out of
+/// All and Unread, no dot, never a verified shield) both ask. Forged when
+/// its domain disowns it (`trust`, DMARC), unless you said it is wanted
+/// (`wanted`: "It is genuine", Not spam, `$NotJunk`). Else, for a sender
+/// you do not know (`knows`, as `Context::sender` judges it: never for mail
+/// nothing authenticates), a borrowed name: a brand's, a public service's,
+/// your mail host's, one of your domains (`own_domains`;
+/// `lookalike::claimed`) or one of your addresses (`own_addresses`;
+/// `lookalike::own_address_claimed`), whatever its servers' checks say: a
+/// forger signs with its own domain. Your own mail, proven yours, borrows
+/// nothing. A borrowed name in a reply to one of your messages is cleared
+/// after (`reply_clears`).
+pub fn usurped(card: &Card, trust: Trust, knows: bool, wanted: bool, words: &crate::words::Words, own_domains: &[String], own_addresses: &[String]) -> Option<Reason> {
+    if wanted {
+        return None;
+    }
+    if trust == Trust::Forged {
+        return Some(Reason::Forged);
+    }
+    let yours = trust == Trust::Verified && card.from_address.as_deref().is_some_and(|from| own_addresses.iter().any(|own| own.eq_ignore_ascii_case(from.trim())));
+    if knows || yours {
+        return None;
+    }
+    lookalike::claimed(&words.brands, card.from_name.as_deref(), &card.subject, card.sender_domain(), own_domains, card.is_list)
+        // A list echoes your own messages under your address: never taken for a claim there.
+        .or_else(|| (!card.is_list).then(|| lookalike::own_address_claimed(card.from_name.as_deref(), card.from_address.as_deref(), own_addresses)).flatten())
+        .map(|fake| Reason::Impersonation { brand: fake.brand, domain: fake.domain })
+}
+
+/// Whether a `usurped` verdict falls for a reply to one of your messages
+/// (`replies_are_not_borrowed`): a borrowed name only, never a domain that
+/// disowns its message. `sent`: the ids kept in your Sent folders, bare
+/// (`sent_ids`).
+pub fn reply_clears(reason: &Reason, card: &Card, sent: &std::collections::BTreeSet<String>) -> bool {
+    matches!(reason, Reason::Impersonation { .. }) && crate::forged::replies_to_yours(card, sent)
 }
 
 /// Your provider's spam verdict (`spam`), which sets a stranger's mail aside,
@@ -2558,12 +2587,11 @@ pub fn replies_are_not_borrowed(judged: &mut [Triaged], sent: impl FnOnce() -> s
     let mut sent = Some(sent);
     let mut ids: Option<std::collections::BTreeSet<String>> = None;
     for t in judged.iter_mut() {
-        let borrowed = t.lane == Lane::Forged && t.trust != Trust::Forged && t.reasons.iter().any(|r| matches!(r, Reason::Impersonation { .. }));
-        if !borrowed {
+        let Some(borrowed) = t.reasons.iter().find(|r| matches!(r, Reason::Impersonation { .. })).filter(|_| t.lane == Lane::Forged && t.trust != Trust::Forged) else {
             continue;
-        }
+        };
         let ids = ids.get_or_insert_with(|| sent.take().map(|f| f()).unwrap_or_default());
-        if crate::forged::replies_to_yours(&t.card, ids) {
+        if reply_clears(borrowed, &t.card, ids) {
             t.lane = Lane::Screener;
             t.reasons.retain(|r| !matches!(r, Reason::Impersonation { .. }));
         }

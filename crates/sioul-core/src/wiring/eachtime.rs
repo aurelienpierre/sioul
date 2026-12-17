@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright © 2026 Aurélien Pierre
 
-//! « Avant chaque fois » (phase 14; docs/rules.md, "Phase 14"; TODO 15at.6
+//! « Avant chaque fois » (phase 17; docs/rules.md, "Phase 17"; TODO 15at.6
 //! and the bins' design): when a time of an appointment comes, a week ahead
 //! (`event/time-comes`), the rule calls the template it names for that time,
 //! as a task of its own (`task/call-template`):

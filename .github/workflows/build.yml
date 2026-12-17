@@ -124,6 +124,11 @@ jobs:
       - name: Word packs
         run: python3 tools/check-word-packs.py --self-test && python3 tools/check-word-packs.py
 
+      # The brand data's generator, and the file it made: its shape, its size,
+      # its sources (tools/brands/README.md).
+      - name: Brand data
+        run: python3 tools/brands/test_generate.py
+
       # Every Rust file of every crate maps to a module (the scope's map).
       - name: The map of the tests
         run: python3 tools/affected-tests.py --check

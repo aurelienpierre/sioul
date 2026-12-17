@@ -39,7 +39,7 @@ Item {
             language: "", currency: "", currency_default: "EUR", pattern: "", pattern_default: "{YYYY}-{N:3}", pattern_problem: "", reset: "yearly", credit_pattern: "", next: "2026-015",
             lines: [{ id: "penalties", text: "Late payment: { $rate }.", own: "", subject: "PMT", off: false, preset: true }], insurance: "", capital: "",
             declares: true, activities: ["services-bic"], activity_choices: [{ id: "services-bic", name: "Services (BIC)" }, { id: "bnc", name: "Liberal profession (BNC)" }], declare: "", periods: [{ id: "quarter", name: "Each quarter" }, { id: "month", name: "Each month" }],
-            vl: false, started: "", vat_period: "", debits: false, contributions: [], platform: "", unread: []
+            vl: false, started: "", vat_period: "", debits: false, contributions: [], platform: "", unread: [], external_overlap: mock.overlap
         }
     }
 
@@ -49,6 +49,8 @@ Item {
         property bool asked: true
         property var saved: []
         property var taxRows: []
+        // A service's numbers of the same shape as yours, said under the next number.
+        property string overlap: ""
 
         function text(key) {
             return key
@@ -105,6 +107,20 @@ Item {
             mock.asked = true
             mock.saved = []
             mock.taxRows = []
+            mock.overlap = ""
+        }
+
+        // A service's numbers of the same shape as yours (an extension's external invoices): said, once, under the next number.
+        function test_an_overlapping_service_series_is_said() {
+            mock.asked = false
+            let block = createTemporaryObject(blockComponent, root, { width: 700 })
+            tryVerify(() => named(block, "externalOverlap").length === 1, 3000)
+            compare(named(block, "externalOverlap")[0].text, "", "none: nothing said")
+            block.destroy()
+            mock.overlap = "Invoices from another service have numbers of the same shape as yours, such as 2026-004."
+            block = createTemporaryObject(blockComponent, root, { width: 700 })
+            tryVerify(() => named(block, "externalOverlap").length === 1, 3000)
+            compare(named(block, "externalOverlap")[0].text, mock.overlap)
         }
 
         // A VAT scheme's first day is a day, picked or typed in a date field;

@@ -822,6 +822,10 @@ pub fn for_view(view: &str, config: &Config, tr: &Translator, lists: &[(String, 
             {
                 b.note(tr.text("map-search-waiting", None), Vec::new());
             }
+            // Public services' hours (France, decided 15 December 2026): the one switch of the rules' presets
+            // H.1 to H.4, under its heading, its sentence saying what is sent and where.
+            b.group = tr.text("set-public-hours-group", None);
+            b.push(crate::wiring::declare::PUBLIC_HOURS_SWITCH, "contacts-public-hours", Kind::Bool, SettingValue::Bool(config.contacts.public_hours()));
             b.group = tr.text("set-contacts-more-group", None);
             b.push("map.geocode", "map-geocode", Kind::Bool, SettingValue::Bool(config.map.geocode));
             b.push("map.tiles", "map-tiles", Kind::Text, SettingValue::Text(config.map.tiles.clone().unwrap_or_default()));
@@ -1048,7 +1052,7 @@ pub const WORD_LINES: &[(&str, &str, &[&str])] = &[
     ("mail", "replies", &["replies.reply", "replies.forward", "quotes.openings", "quotes.wrote"]),
     ("mail", "subjects", &["subjects.tags"]),
     ("mail", "folders", &["folders.sent", "folders.drafts", "folders.junk", "folders.trash", "folders.archive"]),
-    ("mail", "brands", &["brands.brands", "brands.everyday", "brands.shared"]),
+    ("mail", "brands", &["brands.brands", "brands.everyday", "brands.first_names", "brands.marks_only", "brands.genuine", "brands.shared"]),
     ("mail", "kinds", &["kinds.payment_refused", "kinds.sign_in_notice", "kinds.site_waits", "kinds.parcel", "kinds.bounce", "kinds.renewal"]),
     ("money", "payments", &["payments.bill", "payments.paid", "payments.received", "payments.order", "payments.refund", "payments.not_payments"]),
     ("money", "bank", &["bank.filler", "accounts.between"]),
@@ -1128,6 +1132,7 @@ pub const WORD_LINES: &[(&str, &str, &[&str])] = &[
         ],
     ),
     ("tasks", "spam", &["spam.provider_tags"]),
+    ("tasks", "offices", &["offices.kinds", "offices.streets", "offices.not_the_office"]),
     ("tasks", "shield", &["shield.threats", "shield.insults", "shield.rude", "shield.topics.work", "shield.topics.support", "shield.topics.press", "shield.topics.thanks", "shield.topics.donation"]),
 ];
 
@@ -1156,7 +1161,7 @@ fn named_entries(path: &str, chips: &[String]) -> Result<Vec<(String, Vec<String
             continue;
         }
         let words = match (words.is_empty(), path) {
-            (true, "brands.brands") => return Err(format!("{name}: write its domains after a colon (\"{name}: example.org\")")),
+            (true, "brands.brands" | "brands.genuine") => return Err(format!("{name}: write its domains after a colon (\"{name}: example.org\")")),
             (true, _) => vec![crate::words::folded(&name)],
             (false, _) => words,
         };
@@ -1166,7 +1171,7 @@ fn named_entries(path: &str, chips: &[String]) -> Result<Vec<(String, Vec<String
 }
 
 /// A named list of a tree of lists (the packs alone, or with your changes).
-pub(crate) fn names_at(tree: &crate::words::Node, path: &str) -> Vec<(String, Vec<String>)> {
+pub fn names_at(tree: &crate::words::Node, path: &str) -> Vec<(String, Vec<String>)> {
     match tree.get(path) {
         Some(crate::words::Node::Table(entries)) => entries
             .iter()
@@ -2006,7 +2011,7 @@ mod tests {
         // Who is on which list; when each list reaches you is the matrix's (What reaches you ▸ By person).
         assert_eq!(keys("senders"), vec!["safe", "restricted", "blocked"]);
         // The address books' own block first (wave D), whatever this computer holds.
-        assert_eq!(keys("contacts"), vec!["addressbooks", "contacts.book", "contacts.batches", "map.search", "map.geocode", "map.tiles", "contacts.region", "looks.group"]);
+        assert_eq!(keys("contacts"), vec!["addressbooks", "contacts.book", "contacts.batches", "map.search", "contacts.public_hours", "map.geocode", "map.tiles", "contacts.region", "looks.group"]);
         // The sites' colours, which only the Sites page reads; Bitwarden is Accounts' card alone.
         assert_eq!(keys("sites"), vec!["screen_colours", "calmer_colours"]);
         // Bitwarden, Accounts' card: its account, its server, the lock after a time (the

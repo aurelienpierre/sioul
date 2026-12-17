@@ -1219,7 +1219,8 @@ pub fn issue(dir: &Path, id: &str, s: &InvoiceSettings, day: Date, numbering: &N
         // What an issue stopped halfway left, finished or set aside first: it never blocks a number.
         set_aside = super::kept::tidy(dir, tr);
         let journal = Journal::load(dir);
-        let records = super::records_in(dir);
+        // Sioul's own records, and the numbers external invoices hold: never given again.
+        let records = super::numbers_taken(dir);
         let (number, n) = series::next(&pattern, day, &journal, &records, &numbering.claimed);
         invoice.number = number.clone();
         invoice.series = pattern.sequence(day);

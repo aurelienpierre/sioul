@@ -842,8 +842,8 @@ fn unreadable_lines_are_said() {
 }
 
 const READING: &[&str] = &[
-    "porch", "search_mail", "mailbox", "read_message", "get_draft", "list_tasks", "get_task", "agenda", "get_event", "search_contacts", "get_contact", "budgets", "movements", "get_movement", "money_mail", "search_notes", "read_note", "list_projects", "get_project", "list_rules", "links", "find", "phone_messages", "papers", "persons", "profile", "contracts",
-    "letters", "get_paper", "get_letter", "get_contract", "supplies", "get_supply", "time", "invoices", "books", "reminders", "routines", "now", "weather", "docs", "check_address",
+    "porch", "search_mail", "mailbox", "read_message", "get_draft", "list_tasks", "get_task", "agenda", "get_event", "search_contacts", "get_contact", "look_up_hours", "budgets", "movements", "get_movement", "money_mail", "search_notes", "read_note", "list_projects", "get_project", "list_rules", "links", "find", "phone_messages", "papers", "persons", "profile", "contracts",
+    "letters", "get_paper", "get_letter", "get_contract", "supplies", "get_supply", "time", "invoices", "external_invoices", "books", "reminders", "routines", "now", "weather", "docs", "check_address", "pdf_form",
 ];
 /// The command line and the agents run on a computer only: what they say
 /// names "this computer", never "this device" (docs/i18n.md; decided 3
@@ -894,7 +894,7 @@ fn the_agents_texts_say_this_computer() {
     }
 }
 
-const WRITING: &[&str] = &["edit_config", "hours", "meal_now", "say_now", "agenda_settings", "devices", "edit_rule", "preview_rule", "add_task", "draft_invoice", "add_steps", "complete_task", "call_template", "put_off", "add_event", "update_event", "delete_event", "update_task", "move_step", "check_item", "set_checklist", "convert_item", "delete_task", "task_to_event", "attach_to_event", "detach_from_event", "event_to_task", "add_note", "draft_reply", "draft_message", "update_message", "delete_message", "update_draft", "delete_draft", "link", "unlink", "add_paper", "update_paper", "add_letter", "update_letter", "draft_letter", "update_letter_draft", "render_letter", "add_contract", "update_contract", "add_supply", "update_supply", "supply_stock", "add_movement", "update_movement", "delete_movement", "same_movement", "set_project_state", "add_time", "update_time", "delete_time", "timer", "add_routine", "update_routine", "delete_routine", "update_reminder", "update_calendar", "add_calendar", "add_project", "update_project", "update_profile", "add_contact", "update_contact"];
+const WRITING: &[&str] = &["edit_config", "hours", "meal_now", "say_now", "agenda_settings", "devices", "edit_rule", "preview_rule", "add_task", "draft_invoice", "add_steps", "complete_task", "call_template", "put_off", "add_event", "update_event", "delete_event", "update_task", "move_step", "check_item", "set_checklist", "convert_item", "delete_task", "task_to_event", "attach_to_event", "detach_from_event", "event_to_task", "add_note", "draft_reply", "draft_message", "update_message", "delete_message", "update_draft", "delete_draft", "link", "unlink", "add_paper", "update_paper", "add_letter", "update_letter", "draft_letter", "update_letter_draft", "render_letter", "add_contract", "update_contract", "add_supply", "update_supply", "supply_stock", "add_movement", "update_movement", "delete_movement", "same_movement", "update_external_invoice", "set_project_state", "add_time", "update_time", "delete_time", "timer", "add_routine", "update_routine", "delete_routine", "update_reminder", "update_calendar", "add_calendar", "add_project", "update_project", "update_profile", "add_contact", "update_contact", "fill_pdf_form", "brands"];
 /// The bookmarks', read-only, listed after the general ones.
 const BOOKMARKS: &[&str] = &["bookmarks", "read_bookmark", "search_bookmarks"];
 /// The spam filter's, listed after the others; those that write, and the one that reads your servers.
@@ -917,7 +917,7 @@ fn the_tools_listed() {
         }
         let hints = &tool["annotations"];
         // Only the corpus's download, a message read or answered that is not on this device (your mail servers, read-only), and a message's change asked of the window (its server, after its Undo), reach beyond this computer.
-        assert_eq!((hints["destructiveHint"].as_bool(), hints["openWorldHint"].as_bool()), (Some(name.starts_with("delete_")), Some(matches!(name, "spam_fetch" | "read_message" | "draft_reply" | "update_message" | "delete_message"))), "{name}");
+        assert_eq!((hints["destructiveHint"].as_bool(), hints["openWorldHint"].as_bool()), (Some(name.starts_with("delete_")), Some(matches!(name, "spam_fetch" | "read_message" | "draft_reply" | "update_message" | "delete_message" | "look_up_hours"))), "{name}");
         let writes = WRITING.contains(&name) || SPAM_WRITING.contains(&name);
         assert_eq!(hints["readOnlyHint"].as_bool(), Some(!writes), "{name}");
         assert!(!tool["title"].as_str().unwrap().is_empty());
@@ -2239,6 +2239,98 @@ fn the_profile_tools_read_and_change_details() {
     std::fs::write(&path, was).unwrap();
 }
 
+/// PDF forms for agents (docs/mcp.md, "PDF forms"): a form of the notes
+/// folder read (its fields, kinds, dates, choices, places); the person's
+/// signature given through `update_profile` and read back through
+/// `profile`; the form filled, signed and written beside the original under
+/// a free name, the original untouched, said in the window with Undo, which
+/// takes the copy away; a value that does not fit, a name taken, a path
+/// out of the notes folder (on every system's forms) and a closed project's
+/// folder refused before anything is written.
+#[test]
+fn an_agent_reads_fills_and_signs_a_pdf_form() {
+    let _home = home_lock();
+    let home = home();
+    let _persons = persons_lock();
+    let mut server = server();
+    let path = sioul_core::persons::Persons::default_path();
+    let was = std::fs::read(&path).unwrap();
+    let forms = home.root.join("store/forms");
+    std::fs::create_dir_all(&forms).unwrap();
+    let blank = sioul_core::pdfform::sample::form();
+    std::fs::write(forms.join("cerfa.pdf"), &blank).unwrap();
+    let read = call(&mut server, "pdf_form", json!({ "file": "sioul:note/forms/cerfa.pdf" }));
+    assert_eq!(read["isError"], false, "{read}");
+    assert_eq!(read["structuredContent"]["fields"].as_array().unwrap().len(), 10, "{read}");
+    assert_eq!(read["structuredContent"]["xfa"], "none");
+    assert!(text(&read).contains("- identity.birth (date") && text(&read).contains("written dd/mm/yyyy") && text(&read).contains("choices: FR (France), BE (Belgique)"), "{}", text(&read));
+    // No signature yet: said, nothing written.
+    let unsigned = call(&mut server, "fill_pdf_form", json!({ "file": "forms/cerfa.pdf", "signature": { "field": "signature" } }));
+    assert!(unsigned["isError"] == true && text(&unsigned).contains("No signature is kept"), "{unsigned}");
+    // The person's signature, a drawing in base64; read back, its picture only when asked.
+    let mut ink = sioul_core::signature::Rgba::blank(120, 40);
+    for x in 10..110 {
+        ink.set(x, 20, [10, 20, 90, 255]);
+    }
+    let drawn = sioul_core::signature::Signature::from_rgba(ink).unwrap();
+    let set = call(&mut server, "update_profile", json!({ "person": "sioul:person/me", "signature": drawn.to_base64() }));
+    assert_eq!(set["isError"], false, "{set}");
+    let me = call(&mut server, "profile", json!({ "person": "sioul:person/me" }));
+    assert_eq!(me["structuredContent"]["persons"][0]["signature"], json!({ "kept": true, "width": drawn.width, "height": drawn.height }), "{me}");
+    let with = call(&mut server, "profile", json!({ "person": "sioul:person/me", "with_signature": true }));
+    assert_eq!(with["structuredContent"]["persons"][0]["signature"]["png_base64"].as_str(), Some(drawn.to_base64().as_str()));
+    let bad = call(&mut server, "update_profile", json!({ "person": "sioul:person/me", "signature": "not a picture" }));
+    assert_eq!(bad["isError"], true, "{bad}");
+    // Filled and signed: the copy beside the original, the original untouched.
+    let values = json!({ "identity.name": "Alix Exemplaire", "identity.birth": "2026-12-14", "agree": true, "civility": "Madame", "colours": ["Rouge", "Vert"], "ssn": 1234567890123u64 });
+    let filled = call(&mut server, "fill_pdf_form", json!({ "file": "sioul:note/forms/cerfa.pdf", "values": values, "signature": { "field": "signature" } }));
+    assert_eq!(filled["isError"], false, "{filled}");
+    let copy = forms.join("cerfa – filled.pdf");
+    assert_eq!(filled["structuredContent"]["copy_address"].as_str(), Some(sioul_core::notes::uri_of("forms/cerfa – filled.pdf").as_str()), "{filled}");
+    assert!(text(&filled).contains("no electronic signature in the legal sense"), "{}", text(&filled));
+    let form = sioul_core::pdfform::read(&std::fs::read(&copy).unwrap()).unwrap();
+    let value = |name: &str| form.fields.iter().find(|f| f.name == name).map(|f| f.value.clone()).unwrap_or_default();
+    assert_eq!((value("identity.name"), value("identity.birth"), value("agree"), value("civility"), value("ssn")), ("Alix Exemplaire".into(), "14/12/2026".into(), "Oui".into(), "Madame".into(), "1234567890123".into()));
+    assert_eq!(std::fs::read(forms.join("cerfa.pdf")).unwrap(), blank, "the original untouched");
+    let said = sioul_core::agentwrites::since(0).0.into_iter().rev().find(|s| s.line.contains("cerfa")).expect("said in the window");
+    assert!(said.line.contains("cerfa – filled.pdf"), "{}", said.line);
+    // Again: a free name; flattened, nothing left to fill.
+    let flat = call(&mut server, "fill_pdf_form", json!({ "file": "forms/cerfa.pdf", "values": { "identity.name": "Alix" }, "flatten": true }));
+    assert_eq!(flat["isError"], false, "{flat}");
+    let second = forms.join("cerfa – filled 2.pdf");
+    assert!(sioul_core::pdfform::read(&std::fs::read(&second).unwrap()).unwrap().fields.is_empty());
+    // Refused, nothing written: a value that does not fit, a name taken, ways out of the folder, a closed project's folder.
+    let before = std::fs::read_dir(&forms).unwrap().count();
+    for (arguments, said) in [
+        (json!({ "file": "forms/cerfa.pdf", "values": { "ssn": "12345678901234" } }), "at most 13"),
+        (json!({ "file": "forms/cerfa.pdf", "values": { "locked": "x" } }), "read-only"),
+        (json!({ "file": "forms/cerfa.pdf", "values": { "nobody": "x" } }), "no field"),
+        (json!({ "file": "forms/cerfa.pdf", "values": { "identity.name": "x" }, "save_as": "cerfa.pdf" }), "never writes over"),
+        (json!({ "file": "forms/cerfa.pdf", "values": { "identity.name": "x" }, "save_as": "../out.pdf" }), "file's name alone"),
+        (json!({ "file": "/etc/hosts" }), "not a file of the notes folder"),
+        (json!({ "file": "C:\\Windows\\win.ini" }), "not a file of the notes folder"),
+        (json!({ "file": "\\\\server\\share\\x.pdf" }), "not a file of the notes folder"),
+        (json!({ "file": "forms/../../outside.pdf" }), "not a file of the notes folder"),
+        (json!({ "file": "forms/letters.md", "values": { "x": "y" } }), "No file is at"),
+        (json!({ "file": "forms/cerfa.pdf", "signature": { "page": 9, "x": 10, "y": 10 } }), "no page 9"),
+    ] {
+        let refused = call(&mut server, "fill_pdf_form", arguments.clone());
+        assert!(refused["isError"] == true && text(&refused).contains(said), "{arguments}: {refused}");
+    }
+    assert_eq!(std::fs::read_dir(&forms).unwrap().count(), before, "nothing written");
+    std::fs::write(home.root.join("store/taxes/form.pdf"), &blank).unwrap();
+    for (tool, arguments) in [("pdf_form", json!({ "file": "taxes/form.pdf" })), ("fill_pdf_form", json!({ "file": "taxes/form.pdf", "values": { "identity.name": "x" } }))] {
+        let kept = call(&mut server, tool, arguments);
+        assert!(kept["isError"] == true && text(&kept).contains("kept from agents"), "{tool}: {kept}");
+    }
+    // Undo takes the first copy away, as the agent left it.
+    assert!(said.put_back());
+    assert!(!copy.exists() && second.exists());
+    let _ = std::fs::remove_file(home.root.join("store/taxes/form.pdf"));
+    let _ = std::fs::remove_dir_all(&forms);
+    std::fs::write(&path, was).unwrap();
+}
+
 #[test]
 fn a_persons_health_reaches_agents_by_their_own_switch() {
     let _home = home_lock();
@@ -2629,6 +2721,9 @@ fn health_never_reaches_an_agent() {
         ("edit_config", json!({ "action": "list" }), Answers),
         ("edit_config", json!({ "action": "read" }), Answers),
         ("hours", json!({ "action": "list" }), Answers),
+        ("brands", json!({ "action": "list", "name": "docusign" }), Answers),
+        // A change needs the default profile's sealed store, which this home has not.
+        ("brands", json!({ "action": "set", "name": "Studio Exemple", "domains": ["studio.example"] }), Refused),
         // No meal goes on in this home (its meal is hours away): nothing to end, and never its name.
         ("meal_now", json!({ "action": "end" }), Refused),
         // « C'est trop » asked without the person's word: refused, nothing written.
@@ -2665,6 +2760,7 @@ fn health_never_reaches_an_agent() {
         ("agenda", json!({ "from": last_week.to_string(), "days": 8 }), Answers),
         ("search_contacts", json!({ "query": "Thistlewick" }), Answers),
         ("get_contact", json!({ "contact": "sioul:contact/none-such" }), Refused),
+        ("look_up_hours", json!({ "contact": "sioul:contact/none-such" }), Refused),
         ("add_contact", json!({ "fields": { "emails": [] } }), Refused),
         ("update_contact", json!({ "contact": "sioul:contact/none-such", "fields": { "notes": "x" } }), Refused),
         ("budgets", json!({}), Answers),
@@ -2711,8 +2807,12 @@ fn health_never_reaches_an_agent() {
         ("update_letter_draft", json!({ "letter": "sioul:letter/none-such", "subject": "x" }), Refused),
         ("render_letter", json!({ "letter": "sioul:letter/none-such" }), Refused),
         ("check_address", json!({ "address": "Water Board\n1 rue A\n69001 Lyon" }), Answers),
+        ("pdf_form", json!({ "file": "/etc/hosts" }), Refused),
+        ("fill_pdf_form", json!({ "file": "../outside.pdf", "values": { "name": "x" } }), Refused),
         ("time", json!({}), Answers),
         ("invoices", json!({}), Answers),
+        ("external_invoices", json!({}), Answers),
+        ("update_external_invoice", json!({ "address": "sioul:external-invoice/none-such/0123456789abcdef0123456789abcdef", "fields": { "note": "x" } }), Refused),
         ("books", json!({}), Answers),
         ("draft_invoice", json!({ "client": "North Studio", "lines": [{ "description": "Workshop", "price": 100 }] }), Answers),
         ("reminders", json!({ "days": 30 }), Answers),
@@ -5669,6 +5769,86 @@ fn an_agent_changes_the_hours_a_day_at_a_time() {
     let _ = std::fs::remove_file(path);
 }
 
+/// The brands forged mail borrows through `brands` (the rule of 12 December
+/// 2026: every field readable and writable): listed with every field as
+/// Sioul uses them (names, domains, everyday, moves, where each comes from,
+/// the brand data's facts), with the person's own changes and own domains;
+/// a change refused outside the sealed store, nothing written; then, on a
+/// configuration of this test's own, a brand of the data given a domain and
+/// made to mark only, a brand of the person's added, one taken away, one
+/// put back as shipped, each written as the Words tab writes it and said in
+/// the window with Undo, which puts the file back.
+#[test]
+fn an_agent_reads_and_changes_the_brands() {
+    use super::brands::{Change, written};
+    let _home = home_lock();
+    let home = home();
+    let mut server = server();
+    // A worldwide brand of the data, read whatever the home's country.
+    let listed = call(&mut server, "brands", json!({ "action": "list", "name": "docusign" }));
+    assert_eq!(listed["isError"], false, "{listed}");
+    let data = &listed["structuredContent"];
+    let docusign = data["brands"].as_array().unwrap().iter().find(|b| b["name"] == "DocuSign").unwrap_or_else(|| panic!("{data}"));
+    assert_eq!((docusign["everyday"].as_bool(), docusign["moves"].as_bool(), docusign["from"].as_str()), (Some(false), Some(true), Some("brand data")), "{docusign}");
+    assert!(docusign["domains"].as_array().unwrap().iter().any(|d| d == "docusign.net"), "{docusign}");
+    assert_eq!(docusign["brand_data"]["confidence"], "high");
+    assert!(docusign["brand_data"]["domains"][0]["sources"].is_array(), "the data's facts for each domain");
+    assert!(data["own_domains"].is_array() && data["brand_data"]["sources"]["wikidata"]["licence"] == "CC0-1.0", "{data}");
+    let all = call(&mut server, "brands", json!({ "action": "list", "limit": 1000 }));
+    let brands = all["structuredContent"]["brands"].as_array().unwrap().clone();
+    assert!(brands.iter().any(|b| b["name"] == "Amazon" && b["from"] == "packs" && b["moves"] == true));
+    assert!(brands.iter().any(|b| b["moves"] == false), "a brand the data is not sure of only marks");
+    // An alias of the data's (15 December 2026): from the brand data, guarded as an everyday name, marking only, the brand's facts naming it.
+    let alias = brands.iter().find(|b| b["name"] == "Apple Inc.").unwrap_or_else(|| panic!("{} brands", brands.len()));
+    assert_eq!((alias["from"].as_str(), alias["everyday"].as_bool(), alias["moves"].as_bool()), (Some("brand data"), Some(true), Some(false)), "{alias}");
+    assert!(alias["brand_data"]["alias_names"].as_array().is_some_and(|names| names.iter().any(|n| n == "Apple Inc.")), "{alias}");
+    let before = std::fs::read(&home.config).unwrap();
+    for (arguments, said) in [
+        (json!({ "action": "set", "name": "Studio Exemple", "domains": ["studio.example"] }), "no sealed store"),
+        (json!({ "action": "remove" }), "needs the brand's"),
+        (json!({ "action": "rename", "name": "Temu" }), "action is list, set, remove or reset"),
+    ] {
+        let refused = call(&mut server, "brands", arguments.clone());
+        assert_eq!(refused["isError"], true, "{arguments}: {refused}");
+        assert!(text(&refused).contains(said), "{arguments}: {}", text(&refused));
+    }
+    assert_eq!(std::fs::read(&home.config).unwrap(), before, "a refused change leaves the profile as it was");
+
+    // On a configuration of this test's own, as the tool writes once the store is there.
+    let path = home.root.join(format!("config/sioul/config-brands-{}.toml", std::process::id()));
+    let start = "language = \"en\"\n\n[words]\nlanguages = [\"fr\", \"en\"]\ncountries = [\"FR\"]\n";
+    std::fs::write(&path, start).unwrap();
+    let words = || sioul_core::words::Words::of(&sioul_core::config::Config::load(&path).unwrap());
+    let mut domains = words().brands.brands.iter().find(|(n, _)| n == "Leclerc").unwrap().1.clone();
+    domains.push("leclerc-voyages.example".into());
+    let line = format!("An AI agent changed the brand “Leclerc” ({}).", std::process::id());
+    let said = written(&path, &Change::Set { name: "Leclerc".into(), domains: Some(domains), everyday: None, moves: Some(false), first_name: None, genuine: None }, line.clone()).unwrap();
+    assert_eq!(said.as_deref(), Some(line.as_str()));
+    assert!(words().brands.marks_only.iter().any(|n| n == "Leclerc"));
+    assert!(words().brands.brands.iter().any(|(n, d)| n == "Leclerc" && d.contains(&"leclerc-voyages.example".to_string())));
+    let (journal, _) = sioul_core::agentwrites::since(0);
+    let entry = journal.into_iter().find(|s| s.line == line).expect("said in the window");
+    assert!(entry.put_back(), "Undo puts it back");
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), start);
+    // A brand of the person's, one taken away, then back as shipped; a set that changes nothing says so.
+    written(&path, &Change::Set { name: "Studio Exemple".into(), domains: Some(vec!["studio.example".into()]), everyday: Some(true), moves: None, first_name: None, genuine: None }, "added".into()).unwrap();
+    written(&path, &Change::Remove { name: "Temu".into() }, "removed".into()).unwrap();
+    let now = words();
+    assert!(now.brands.brands.iter().any(|(n, _)| n == "Studio Exemple") && !now.brands.brands.iter().any(|(n, _)| n == "Temu"));
+    assert_eq!(written(&path, &Change::Set { name: "Studio Exemple".into(), domains: Some(vec!["studio.example".into()]), everyday: Some(true), moves: None, first_name: None, genuine: None }, "again".into()).unwrap(), None);
+    assert!(written(&path, &Change::Set { name: "Studio Exemple".into(), domains: Some(vec!["gmail.com".into()]), everyday: None, moves: None, first_name: None, genuine: None }, "shared".into()).unwrap_err().contains("millions share"));
+    // What the person said genuine, through `set`'s `genuine`: kept apart from the brand's own domains, listed with it.
+    written(&path, &Change::Set { name: "Temu".into(), domains: None, everyday: None, moves: None, first_name: None, genuine: Some(vec!["partner.example".into()]) }, "genuine".into()).unwrap();
+    let now = words();
+    assert_eq!(now.brands.genuine, vec![("Temu".to_string(), vec!["partner.example".to_string()])]);
+    assert!(std::fs::read_to_string(&path).unwrap().contains("[words.brands.genuine]"));
+    written(&path, &Change::Set { name: "Temu".into(), domains: None, everyday: None, moves: None, first_name: None, genuine: Some(Vec::new()) }, "genuine taken back".into()).unwrap();
+    assert!(words().brands.genuine.is_empty());
+    written(&path, &Change::Reset { name: None }, "reset".into()).unwrap();
+    assert!(!std::fs::read_to_string(&path).unwrap().contains("brands"));
+    let _ = std::fs::remove_file(path);
+}
+
 /// Times for you through `hours` (docs/areas.md, "Time for you"): listed
 /// with every field and the rule agents keep; added, changed and removed by
 /// id as Settings ▸ Hours writes them, said with Undo; one day changed as
@@ -6700,6 +6880,47 @@ fn a_template_is_called_and_rests_again_through_mcp() {
     for gone in [uid, plain_uid] {
         let _ = call(&mut server, "delete_task", json!({ "task": gone }));
     }
+}
+
+/// `look_up_hours` (decided 15 December 2026, point 16): a type of service
+/// and a town become a type and a commune's code, found on the device; the
+/// answer of the device's book serves (no call to the State's directory in
+/// tests); a card kept from agents is refused without its name; words that
+/// name no type of service are refused, saying the types.
+#[test]
+fn an_agent_looks_a_public_service_s_hours_up() {
+    use sioul_core::publicservices::{Book, Question};
+    let _home = home_lock();
+    home();
+    let mut server = server();
+    let today = sioul_core::zone::now().date();
+    let question = Question::serving("mairie", "38185").unwrap();
+    let path = Book::path();
+    let mut book = Book::load(&path);
+    let office = sioul_core::hourslookup::Found {
+        source: sioul_core::opening::DIRECTORY.into(),
+        name: "Mairie - Exemple".into(),
+        hours: "Mo-Fr 08:00-17:00; PH off".into(),
+        updated: "2026-05-05".into(),
+        reference: "ex-record-3".into(),
+        page: "https://lannuaire.service-public.gouv.fr/example/ex-record-3".into(),
+        ..Default::default()
+    };
+    book.answered(&question, vec![office], today);
+    book.save(&path).unwrap();
+    let answer = call(&mut server, "look_up_hours", json!({ "kind": "mairie", "town": "Grenoble" }));
+    assert_eq!(answer["isError"], false, "{answer}");
+    let data = &answer["structuredContent"];
+    assert_eq!(data["sent"].as_str(), Some("mairie, 38185"), "{data}");
+    assert_eq!((data["found"][0]["name"].as_str(), data["found"][0]["updated"].as_str(), data["found"][0]["reference"].as_str()), (Some("Mairie - Exemple"), Some("2026-05-05"), Some("ex-record-3")), "{data}");
+    assert!(text(&answer).contains("Nothing is written") && text(&answer).contains("changed there on 2026-05-05"), "{}", text(&answer));
+    // A card kept from agents: refused, never named.
+    let kept = call(&mut server, "look_up_hours", json!({ "contact": "sioul:contact/zeugma-ltd" }));
+    assert!(kept["isError"] == true && !text(&kept).to_lowercase().contains("zeugma"), "{kept}");
+    // Words that name no public service.
+    let unknown = call(&mut server, "look_up_hours", json!({ "kind": "a bakery", "town": "Grenoble" }));
+    assert!(unknown["isError"] == true && text(&unknown).contains("caf"), "{unknown}");
+    let _ = std::fs::remove_file(&path);
 }
 
 /// A task assigned to others alone is found by its UID or the words of its

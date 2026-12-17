@@ -354,6 +354,21 @@ fn verb(qt: &QtThread, word: &str) {
     if let Some(code) = word.strip_prefix("read-language:") {
         crate::languages::read_also(qt, code);
     }
+    // A task in the background that asked for you (the rules' preset background-asks-told):
+    // « Y retourner » takes it back in hand, « Encore 10 min » calls you back once more then.
+    let (back, more) = (word.strip_prefix(sioul_core::background::VERB_BACK), word.strip_prefix(sioul_core::background::VERB_MORE));
+    let Some(uid) = back.or(more).map(str::to_string) else { return };
+    let (qt_then, back) = (qt.clone(), back.is_some());
+    let _ = qt.queue(move |sioul| {
+        let shared = sioul.shared();
+        crate::spawn_named("background", move || {
+            if back {
+                drop(crate::work::focus_back(&qt_then, &shared, &uid));
+            } else {
+                crate::work::focus_more(&qt_then, &shared, &uid, i32::try_from(sioul_core::background::MORE_MINUTES).unwrap_or(10));
+            }
+        });
+    });
 }
 
 #[cfg(test)]
