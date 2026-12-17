@@ -15484,7 +15484,7 @@ set-emoji-help = Dans toute la fenêtre, au prochain démarrage de Sioul.
 set-emoji-colour = En couleur
 set-emoji-mono = En noir et blanc
 set-rows-no-emoji = Retirer les émojis des lignes
-set-rows-no-emoji-help = De l’objet et de l’expéditeur des lignes de courriels ; le message les garde.
+set-rows-no-emoji-help = De l’objet et de l’expéditeur des lignes de courriels ; le message les garde.
 
 # The mail rows (MailPage.qml, Reader.qml; the mail rows' design, 16 December 2026).
 trust-origin-unknown = Origine non vérifiable
