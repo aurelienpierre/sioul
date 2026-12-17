@@ -1459,7 +1459,7 @@ fn an_agent_changes_every_setting_but_the_person_s_own_switches() {
     }
     // A value of the wrong kind, out of the range the window holds it to, or a TOML literal that is none,
     // refused before anything is written (mcp-ux, 3: the ranges outlive the allow-list, `sections::RANGES`).
-    for (key, body) in [("reading.size", "\"big\""), ("mail.threads", "\"yes\""), ("language", "not toml"), ("language", "12"), ("language", "\"klingon\""), ("reading.size", "200"), ("agenda.between", "\"5\""), ("reading.family", "\"a\\nb\""), ("theme", "dark"), ("planning.pace", "\"fast\""), ("rows.opacity", "2"), ("rows.pictures", "\"sepia\"")] {
+    for (key, body) in [("reading.size", "\"big\""), ("mail.threads", "\"yes\""), ("language", "not toml"), ("language", "12"), ("language", "\"klingon\""), ("reading.size", "200"), ("agenda.between", "\"5\""), ("reading.family", "\"a\\nb\""), ("theme", "dark"), ("planning.pace", "\"fast\""), ("rows.opacity", "2"), ("rows.pictures", "\"sepia\""), ("reading.emoji", "\"sepia\""), ("reading.emoji", "true"), ("rows.no_emoji", "\"yes\"")] {
         let refused = call(&mut server, "edit_config", json!({ "action": "set", "file": "config.toml", "key": key, "body": body }));
         assert_eq!(refused["isError"], true, "{refused}");
         assert!(text(&refused).contains("Nothing was changed") || text(&refused).contains("nothing was changed"), "{key} = {body}: {}", text(&refused));

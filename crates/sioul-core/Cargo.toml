@@ -41,6 +41,11 @@ psl = "2"
 # Texts (texts.rs): a message's fingerprint, each text once across phones.
 # Already built for every target through sioul-sync (the same version):
 # nothing new is compiled.
+# Emoji taken out of the mail rows (emoji.rs): Unicode's emoji properties and
+# graphemes, already built for every target (rustybuzz, stringprep,
+# convert_case): nothing new but the emoji table.
+unicode-properties = "0.1"
+unicode-segmentation = "1"
 sha1 = "0.10"
 sha2 = "0.10"
 # Factur-X invoices (einvoice.rs): the XML a PDF carries, Flate-compressed.

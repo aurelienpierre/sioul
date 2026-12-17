@@ -1,6 +1,8 @@
 <!DOCTYPE RCC><RCC version="1.0">
-<!-- Sioul Symbols, for the symbols the system's fonts may lack (cpp/warmup.cpp): made by tools/make-symbols-font.py. -->
+<!-- Sioul Symbols, for the symbols the system's fonts may lack (cpp/warmup.cpp): made by tools/make-symbols-font.py.
+     Noto Emoji, Google's emoji in black and white (OFL-1.1, LICENSE-NotoEmoji), when Settings ▸ Display asks for them (cpp/warmup.cpp). -->
 <qresource prefix="/sioul/fonts">
     <file>SioulSymbols.ttf</file>
+    <file>NotoEmoji-Regular.ttf</file>
 </qresource>
 </RCC>

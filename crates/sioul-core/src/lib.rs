@@ -293,6 +293,8 @@ pub mod thread_names;
 pub mod stages;
 pub mod duplicates;
 pub mod einvoice;
+// Emoji taken out of the mail rows' subjects and names, on request (Settings ▸ Display).
+pub mod emoji;
 pub mod everywhere;
 pub mod exceptions;
 pub mod extensions;

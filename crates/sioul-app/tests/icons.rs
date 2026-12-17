@@ -77,6 +77,14 @@ fn main() {
             wrong.push(format!("{set} lacks \"{name}\" (named at {at}): tools/bundle-icons.py copies it from Breeze, if Breeze draws it"));
         }
     }
+    // Emoji follow Settings ▸ Display: in colour, nothing changed at start (the system's font);
+    // in black and white, the bundled Noto Emoji; in colour again, Qt's own choice.
+    for (reading, always, wanted) in [(r#"{"emoji":"colour"}"#, false, &[][..]), (r#"{"emoji":"mono"}"#, false, &["Noto Emoji"][..]), (r#"{"emoji":"colour"}"#, true, &[][..])] {
+        let families = sioul_app::emoji_font(reading, always);
+        if families != wanted {
+            wrong.push(format!("emoji asked {reading}: the window's emoji fonts are {families:?}, not {wanted:?} (cpp/warmup.cpp, fonts/NotoEmoji-Regular.ttf)"));
+        }
+    }
     wrong.extend(bundle_draws(crate_dir));
     wrong.extend(tinted_colour_icons(crate_dir));
     wrong.extend(symbols_lacking(crate_dir));
