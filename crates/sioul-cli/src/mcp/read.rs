@@ -203,7 +203,7 @@ pub fn porch(s: &Session, args: &Args) -> Result<Answer, String> {
     for lane in &shown.lanes {
         lines.push(String::new());
         lines.push(lane.title.clone());
-        let with_reason = matches!(lane.key.as_str(), "screener" | "set-aside" | "forged");
+        let with_reason = matches!(lane.key.as_str(), "screener" | sioul_core::view::JUNK | "forged");
         let mut rows = Vec::new();
         for item in lane.items.iter().take(limit) {
             let (subject, preview) = masked_item(&looked, item, by_key.get(&item.key).copied(), mask::of(s));

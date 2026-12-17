@@ -306,11 +306,11 @@ pub(crate) fn with_face(reading: &str, shared: &Shared) -> String {
 fn with_face_of(reading: &str, kept: impl FnOnce(&str) -> String) -> String {
     let Ok(mut value) = serde_json::from_str::<serde_json::Value>(reading) else { return reading.to_string() };
     let address = value.get("from_address").and_then(|a| a.as_str()).unwrap_or_default().to_string();
-    // A borrowed identity (its banner's claim), or usurped by its place or your word; a
-    // domain's DMARC failure alone, Sioul's verdict, keeps the picture.
+    // Usurped or spam, whoever said it: its sign takes the picture's place (decided 16 December
+    // 2026). A domain's failed check alone is « Non confirmé », never usurped, and keeps it.
     let claims = value.pointer("/forged/claims").and_then(|c| c.as_str()).is_some_and(|c| !c.is_empty());
-    let placed = value.pointer("/standing/now").and_then(|n| n.as_str()) == Some("usurped") && matches!(value.pointer("/standing/by").and_then(|b| b.as_str()), Some("folder" | "you"));
-    let usurped = claims || placed;
+    let signed = matches!(value.pointer("/standing/now").and_then(|n| n.as_str()), Some("usurped" | "spam"));
+    let usurped = claims || signed;
     match value.as_object_mut() {
         Some(fields) if !address.is_empty() => {
             fields.insert("face".into(), serde_json::Value::String(if usurped { String::new() } else { kept(&address) }));
@@ -430,7 +430,7 @@ mod tests {
         assert_eq!(row_picture(&shared, &faces, address, true, "/mail/cur/1", "forged", true), "");
         assert!(shared.faces_wanted.lock().unwrap().is_empty(), "nothing asked of the web either");
         assert_eq!(row_picture(&shared, &faces, address, false, "", "verified", false), kept);
-        // Its own domain disowning it (DMARC), no name borrowed: the picture kept stays,
+        // A domain's failed check alone (« Non confirmé », not usurped): the picture kept stays,
         // nothing asked of the web (a badly configured server, an old key).
         assert_eq!(row_picture(&shared, &faces, address, asks("", "forged", false, Role::Inbox), "/mail/cur/2", "forged", false), kept);
         assert!(shared.faces_wanted.lock().unwrap().is_empty());
@@ -438,7 +438,8 @@ mod tests {
         assert_eq!(face(serde_json::json!({ "from_address": address, "standing": { "now": "usurped", "by": "sioul" }, "forged": { "claims": "PayPal" } })), "", "a borrowed name");
         assert_eq!(face(serde_json::json!({ "from_address": address, "standing": { "now": "usurped", "by": "folder" }, "forged": null })), "", "in the folder for usurped mail");
         assert_eq!(face(serde_json::json!({ "from_address": address, "standing": { "now": "usurped", "by": "you" }, "forged": null })), "", "your word");
-        assert_eq!(face(serde_json::json!({ "from_address": address, "standing": { "now": "usurped", "by": "sioul" }, "forged": { "claims": "" } })), kept, "its domain's DMARC failure alone");
+        assert_eq!(face(serde_json::json!({ "from_address": address, "standing": { "now": "usurped", "by": "sioul" }, "forged": { "claims": "" } })), "", "a known identity's domain disowning it");
+        assert_eq!(face(serde_json::json!({ "from_address": address, "standing": { "now": "spam", "by": "folder" }, "forged": null })), "", "spam: its sign");
         assert_eq!(face(serde_json::json!({ "from_address": address, "standing": { "now": "legitimate", "by": "nobody" }, "forged": null })), kept);
     }
 

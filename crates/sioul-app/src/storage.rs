@@ -38,8 +38,8 @@ pub(crate) fn begin() {
 /// once moved); then the copies, checks, the dated copy and the paths
 /// named, nothing held; then the switch with every exchange held. Returns
 /// the sentence for the status line, or what went wrong in one sentence.
-pub(crate) fn move_now(papers: &str, letters: &str, carry: bool) -> Result<String, String> {
-    let done = moved_now(papers, letters, carry);
+pub(crate) fn move_now(hours: &crate::hours::Hours, papers: &str, letters: &str, carry: bool) -> Result<String, String> {
+    let done = moved_now(hours, papers, letters, carry);
     if let Ok(mut said) = SAID.lock() {
         said.clone_from(done.as_ref().err().unwrap_or(&String::new()));
     }
@@ -47,7 +47,7 @@ pub(crate) fn move_now(papers: &str, letters: &str, carry: bool) -> Result<Strin
     done
 }
 
-fn moved_now(papers: &str, letters: &str, carry: bool) -> Result<String, String> {
+fn moved_now(hours: &crate::hours::Hours, papers: &str, letters: &str, carry: bool) -> Result<String, String> {
     let config = load_config();
     if config.storage.is_moved() {
         return Ok(tr().text("storage-moved-already", None));
@@ -71,12 +71,12 @@ fn moved_now(papers: &str, letters: &str, carry: bool) -> Result<String, String>
     let now = jiff::Timestamp::now().as_second();
     let moved = storage::move_now(&folders, now, crate::share::hold_exchanges).map_err(said)?;
     if carry && !crate::share::carries_lists() {
-        let problem = crate::share::carry_lists();
+        let problem = crate::share::carry_lists(hours);
         if !problem.is_empty() {
             return Err(problem);
         }
     }
-    crate::devices::storage_now();
+    crate::devices::storage_now(hours);
     for kind in [sioul_core::changes::Kind::Papers, sioul_core::changes::Kind::Letters] {
         sioul_core::changes::said(kind);
     }
@@ -296,12 +296,12 @@ struct View {
 
 /// `View`, as JSON. Reads the sharing folder's entries and lists the notes
 /// folder: never on the window's thread (`backend::storage_move_now`).
-pub(crate) fn view_json() -> String {
+pub(crate) fn view_json(hours: &crate::hours::Hours) -> String {
     // The dated copies swept in their time with no sharing too (no exchange then: review S19).
     tidy();
     // The state file written again from a closed journal whose copies are all there (`Storage::recover`).
     if Storage::recover(&sioul_core::config::state_dir()).unwrap_or(false) {
-        crate::devices::storage_now();
+        crate::devices::storage_now(hours);
     }
     let config = load_config();
     let stand = crate::share::storage_stand();
@@ -316,7 +316,7 @@ pub(crate) fn view_json() -> String {
             _ => PathBuf::new(),
         };
         if storage::start_moved(&Folders::here(&notes, &config.papers_folder(), &config.letters_folder()), jiff::Timestamp::now().as_second()).unwrap_or(false) {
-            crate::devices::storage_now();
+            crate::devices::storage_now(hours);
         }
     }
     let config = load_config();

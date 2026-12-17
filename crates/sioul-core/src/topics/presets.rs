@@ -247,6 +247,21 @@ impl Matcher {
         (is_list || list_id.is_some()).then_some(self.any_list).flatten().map(|p| (p, By::List))
     }
 
+    /// The preset that takes a message, by the order of words: its sender's
+    /// own rules (`find`: its domain, its List-Id, its site), then its
+    /// subject's words (`find_subject`), and only then "any list". A
+    /// purchase or a sign-in notice sent through a mailing platform is not a
+    /// newsletter (the owner's rule of 16 December 2026).
+    pub fn take(&self, domain: Option<&str>, list_id: Option<&str>, is_list: bool, subject: Option<&str>) -> Option<(usize, By)> {
+        let found = self.find(domain, list_id, is_list);
+        let by_subject = || subject.and_then(|s| self.find_subject(domain, s)).map(|p| (p, By::Subject));
+        match found {
+            Some((_, By::List)) => by_subject().or(found),
+            Some(_) => found,
+            None => by_subject(),
+        }
+    }
+
     /// The preset whose subject words a message's subject holds, for a
     /// proven sender only (`domain`, verified: forged mail takes no topic);
     /// the earliest preset in the file when several match.
@@ -305,6 +320,20 @@ fn glob(pattern: &str, text: &str) -> bool {
 /// A preset's name in a language, else English.
 pub fn name_in(preset: &Preset, language: &str) -> String {
     crate::presets::words(&preset.name, language.split(['-', '_']).next().unwrap_or("en"))
+}
+
+/// A category started from a preset and still named as that preset is
+/// named in one of its languages takes its name in `language`: the name was
+/// written once, in the language of the day it started, and showed in
+/// English in a French window (question 20 of 16 December 2026). A name you
+/// gave it stays as you wrote it.
+pub fn localize(topics: &mut [super::Topic], presets: &TopicPresets, language: &str) {
+    for topic in topics.iter_mut() {
+        let Some(preset) = topic.preset.as_deref().and_then(|id| presets.topics.iter().find(|p| p.id == id)) else { continue };
+        if preset.name.values().any(|n| *n == topic.name) {
+            topic.name = name_in(preset, language);
+        }
+    }
 }
 
 /// The topic a preset starts: its id, its name in your language, its area, its agents' switch.
@@ -390,7 +419,7 @@ pub fn judge(matcher: &Matcher, card: &crate::card::Card, trusted: &[String]) ->
         let id = inside.trim().to_lowercase();
         (!id.is_empty()).then_some(id)
     });
-    matcher.find(domain, list.as_deref(), card.is_list).or_else(|| matcher.find_subject(domain, &card.subject).map(|p| (p, By::Subject)))
+    matcher.take(domain, list.as_deref(), card.is_list, Some(&card.subject))
 }
 
 /// Day one (see the module): the presets that take at least `DAY_ONE` of
@@ -487,6 +516,13 @@ mod tests {
         let config = crate::config::Config::load(&path).unwrap();
         assert_eq!(config.topics.iter().map(|t| (t.id.as_str(), t.name.as_str())).collect::<Vec<_>>(), vec![("taxes", "Mes impôts"), ("bank", "Banque")]);
         assert_eq!(config.topics_day_one.as_deref(), Some("2026-11-05"));
+        // Shown in the window's language, whatever the day's (question 20 of 16 December 2026); your own name stays.
+        let mut topics = vec![
+            super::super::Topic { id: "orders".into(), name: "Orders and deliveries".into(), preset: Some("orders".into()), ..super::super::Topic::default() },
+            super::super::Topic { id: "mine".into(), name: "Mes colis".into(), preset: Some("orders".into()), ..super::super::Topic::default() },
+        ];
+        localize(&mut topics, &built_in(), "fr");
+        assert_eq!((topics[0].name.as_str(), topics[1].name.as_str()), ("Commandes et livraisons", "Mes colis"));
         let _ = std::fs::remove_dir_all(root);
     }
 }

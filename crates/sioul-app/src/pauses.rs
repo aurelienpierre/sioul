@@ -44,9 +44,9 @@ fn save(sioul: &mut Pin<&mut Sioul>, overrides: &Overrides) -> bool {
 }
 
 /// Today as the evening's rules read it: hours, events, meals, the night.
-fn today(now: &Zoned) -> Day {
+fn today(hours: &crate::hours::Hours, now: &Zoned) -> Day {
     let midnight = now.date().to_zoned(now.time_zone().clone()).map_or(0, |z| z.timestamp().as_second());
-    Day::of(&load_config(), crate::hours::blocks(now), &sioul_core::agenda::occurrences(midnight, midnight + 26 * 3600))
+    Day::of(&load_config(), crate::hours::blocks(hours, now), &sioul_core::agenda::occurrences(midnight, midnight + 26 * 3600))
 }
 
 /// "17:00", on the clock.
@@ -69,30 +69,31 @@ fn shown_again(sioul: Pin<&mut Sioul>) {
     show(&qt, &shared);
     crate::work::show_work(&qt, &shared);
     crate::share::exchange(&qt, &shared);
-    crate::spawn_named("pauses", apply);
+    let hours_kept = shared.hours.clone();
+    crate::spawn_named("pauses", move || apply(&hours_kept));
 }
 
 /// The system's do-not-disturb as the pauses are now, on this device: the one
 /// shared do-not-disturb state decides it (`everywhere`, docs/do-not-disturb.md),
 /// the pauses among its reasons, read from `quiet.toml` as here: the pause's
 /// own mode while paused, Free time's while not.
-pub(crate) fn apply() {
-    crate::everywhere::apply();
+pub(crate) fn apply(hours: &crate::hours::Hours) {
+    crate::everywhere::apply(hours);
 }
 
 /// Free time gone past the night's start ended by itself (sleep comes
 /// first): said in the file, so that every device agrees, nothing said.
-fn settle(now: &Zoned) {
+fn settle(hours: &crate::hours::Hours, now: &Zoned) {
     let path = Overrides::default_path();
     let mut overrides = Overrides::load(&path);
     let Some(since) = overrides.free_from() else { return };
-    let blocks = crate::hours::blocks(now);
+    let blocks = crate::hours::blocks(hours, now);
     let end = pause::free_until(since, &blocks, now.time_zone());
     if now.timestamp().as_second() < end {
         return;
     }
     let Ok(at) = jiff::Timestamp::from_second(end).map(|t| t.to_zoned(now.time_zone().clone())) else { return };
-    let day = today(&at);
+    let day = today(hours, &at);
     pause::end_free(&mut overrides, &day.evening(), &at, load_config().free_time.moves);
     if let Err(e) = overrides.save(&path) {
         eprintln!("{e}");
@@ -107,8 +108,8 @@ pub(crate) fn tick(qt: &QtThread, shared: &Arc<Shared>) {
     crate::everywhere::started(qt, shared);
     let (qt, shared) = (qt.clone(), Arc::clone(shared));
     crate::spawn_named("pauses-tick", move || {
-        settle(&sioul_core::zone::now());
-        apply();
+        settle(&shared.hours, &sioul_core::zone::now());
+        apply(&shared.hours);
         // Reachable begun or ended (here, on another device, by its end): the Porch and the mail's pace follow.
         crate::backend::follow_reachable(&qt, &shared);
         // Mail's Real time past the end of the hours it was ticked in: off.
@@ -141,14 +142,14 @@ pub(crate) fn moment(config: &sioul_core::config::Config, overrides: &Overrides,
 pub(crate) fn set_free(mut sioul: Pin<&mut Sioul>, on: bool) -> QString {
     let now = sioul_core::zone::now();
     // A free time that ended by itself (the night came) is said ended first.
-    settle(&now);
+    settle(&sioul.shared().hours, &now);
     let mut overrides = load();
     if on {
         // What you say last replaces what you said before (`statements::say_free`); while a
         // meal you started goes on, Free time begins after it, and says so.
         let previous = overrides.clone();
         let config = load_config();
-        let blocks = crate::hours::blocks(&now);
+        let blocks = crate::hours::blocks(&sioul.shared().hours, &now);
         let after_meal = match statements::say_free(&mut overrides, &blocks, &now, moment_with(&config, &blocks, &now)) {
             Ok(after_meal) => after_meal,
             Err(_) => return QString::from("false"),
@@ -171,7 +172,7 @@ pub(crate) fn set_free(mut sioul: Pin<&mut Sioul>, on: bool) -> QString {
         return QString::from(if stopped { "true" } else { "false" });
     }
     let config = load_config();
-    let day = today(&now);
+    let day = today(&sioul.shared().hours, &now);
     let moved = pause::end_free(&mut overrides, &day.evening(), &now, config.free_time.moves);
     if !save(&mut sioul, &overrides) {
         return QString::default();
@@ -226,8 +227,8 @@ fn time_shared(config: &sioul_core::config::Config) -> bool {
 /// (`statements::offers`, each length with its end), the end of « Je mange »
 /// for the meal a press starts (`meal`: `meal_moment`'s), and whether what you
 /// say here holds on every device.
-pub(crate) fn now_json(config: &sioul_core::config::Config, overrides: &Overrides, mode: &sioul_core::quiet::Mode, meal: &serde_json::Value, now: &Zoned) -> serde_json::Value {
-    let blocks = crate::hours::blocks(now);
+pub(crate) fn now_json(hours: &crate::hours::Hours, config: &sioul_core::config::Config, overrides: &Overrides, mode: &sioul_core::quiet::Mode, meal: &serde_json::Value, now: &Zoned) -> serde_json::Value {
+    let blocks = crate::hours::blocks(hours, now);
     let moment = moment_with(config, &blocks, now);
     let offered = statements::offers(overrides, &blocks, now, &moment);
     let line = statements::line(tr(), mode, &blocks, now, &meal_name);
@@ -284,11 +285,11 @@ pub(crate) fn dnd_short(dnd: &serde_json::Value) -> String {
 pub(crate) fn say_work(mut sioul: Pin<&mut Sioul>, length: &str) -> QString {
     let Some(length) = statements::WorkFor::parse(length) else { return QString::from(&refused(statements::NotNow::NotOffered)) };
     let now = sioul_core::zone::now();
-    settle(&now);
+    settle(&sioul.shared().hours, &now);
     let previous = load();
     let mut overrides = previous.clone();
     let config = load_config();
-    let day = today(&now);
+    let day = today(&sioul.shared().hours, &now);
     let moved = match statements::say_work(&mut overrides, length, &day.evening(), config.free_time.moves, &now, moment_with(&config, &day.blocks, &now)) {
         Ok(moved) => moved,
         Err(why) => return QString::from(&refused(why)),
@@ -296,7 +297,7 @@ pub(crate) fn say_work(mut sioul: Pin<&mut Sioul>, length: &str) -> QString {
     if !save(&mut sioul, &overrides) {
         return QString::default();
     }
-    let until = crate::hours::mode_at(&now).until.map(|u| sioul_core::quiet::until_text(tr(), &u, &now)).unwrap_or_default();
+    let until = crate::hours::mode_at(&sioul.shared().hours, &now).until.map(|u| sioul_core::quiet::until_text(tr(), &u, &now)).unwrap_or_default();
     let mut line = say("work-said", &[("time", until)]);
     if let Some(end) = moved {
         line = format!("{line} {}", say("free-back-moved", &[("time", hm(end, &now))]));

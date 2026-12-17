@@ -232,6 +232,43 @@ impl<K: Clone + Send + 'static, T: Clone + Send + 'static> OffWindow<K, T> {
     }
 }
 
+impl<K: Clone + Send + 'static, T: Clone + Send + 'static> OffWindow<K, T> {
+    /// `get` for a value owned by a handle (`Arc`) rather than a static: the
+    /// same answers, the thread that makes it again holding the handle.
+    pub fn get_owned(self: &std::sync::Arc<Self>, fresh: impl Fn(&K) -> bool, make: impl FnOnce() -> (K, T) + Send + 'static) -> Option<T> {
+        let kept = self.kept.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone();
+        if let Some((key, value)) = kept.as_ref()
+            && fresh(key)
+        {
+            return Some(value.clone());
+        }
+        if !on_window_thread() {
+            let (key, value) = make();
+            *self.kept.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some((key, value.clone()));
+            return Some(value);
+        }
+        if !self.making.swap(true, Ordering::AcqRel) {
+            let this = std::sync::Arc::clone(self);
+            let spawned = std::thread::Builder::new().name("off-window".to_string()).spawn(move || {
+                // Made again at a next ask, whatever happens here: a `make` that panics never stops it for good.
+                struct Done<K, T>(std::sync::Arc<OffWindow<K, T>>);
+                impl<K, T> Drop for Done<K, T> {
+                    fn drop(&mut self) {
+                        self.0.making.store(false, Ordering::Release);
+                    }
+                }
+                let done = Done(this);
+                let made = make();
+                *done.0.kept.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(made);
+            });
+            if spawned.is_err() {
+                self.making.store(false, Ordering::Release);
+            }
+        }
+        kept.map(|(_, value)| value)
+    }
+}
+
 impl<K: Clone + Send + 'static, T: Clone + Send + 'static> Default for OffWindow<K, T> {
     fn default() -> OffWindow<K, T> {
         OffWindow::new()

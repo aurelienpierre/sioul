@@ -121,8 +121,10 @@
         android:smallScreens="true" />
     <!-- Mail, notes, health readings and passwords stay on the phone: no cloud
          backup (res/xml/sioul_data_extraction_rules.xml). -->
+    <!-- SioulApp: Qt's application object, holding the hours' handle of each
+         process (crates/sioul-app/src/hours.rs, android/main.cpp). -->
     <application
-        android:name="org.qtproject.qt.android.bindings.QtApplication"
+        android:name="com.aurelienpierre.sioul.SioulApp"
         android:hardwareAccelerated="true"
         android:label="Sioul"
         android:icon="@mipmap/ic_launcher"

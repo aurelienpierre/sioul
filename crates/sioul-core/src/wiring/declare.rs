@@ -205,6 +205,9 @@ pub enum Writes {
     Setting,
     /// Health's records: no rule may.
     Health,
+    /// A mark Sioul keeps on a message's row (what it asks of you,
+    /// `wiring::asks`): in the record of acts, never on its server.
+    Mark,
 }
 
 /// Why the engine never does what an action writes, whatever a rule says
@@ -215,7 +218,7 @@ pub fn forbidden(writes: Writes) -> Option<&'static str> {
         Writes::Pay => Some("rules-refused-pays"),
         Writes::Setting => Some("rules-refused-setting"),
         Writes::Health => Some("rules-refused-health"),
-        Writes::Tie | Writes::Task | Writes::Topic | Writes::Notice | Writes::MailMark | Writes::MailFolder | Writes::Trash | Writes::Reply | Writes::Event | Writes::Movement | Writes::Paper | Writes::Supply | Writes::Call | Writes::Letter | Writes::Mode | Writes::Note | Writes::Card | Writes::Contract | Writes::Client | Writes::Bookmark => None,
+        Writes::Tie | Writes::Task | Writes::Topic | Writes::Notice | Writes::MailMark | Writes::MailFolder | Writes::Trash | Writes::Reply | Writes::Event | Writes::Movement | Writes::Paper | Writes::Supply | Writes::Call | Writes::Letter | Writes::Mode | Writes::Note | Writes::Card | Writes::Contract | Writes::Client | Writes::Bookmark | Writes::Mark => None,
     }
 }
 
@@ -676,6 +679,21 @@ const MESSAGE: TypeDecl = TypeDecl {
             run: Some(super::dispatch::run_tie_to_sent),
             back: Some(super::dispatch::back_message_tie),
             records: &["sent"],
+        },
+        // What it asks of you, one mark on its row before its hour (`wiring::asks`): an invitation an
+        // answer, a bill or a refused payment a check, a code its use, by what Sioul recognises in it.
+        ActionDecl {
+            id: "mark-asks",
+            group: "self",
+            params: &[],
+            writes: Writes::Mark,
+            undo: true,
+            once: "rules-once-mark",
+            refuses: &[],
+            phase: 2,
+            run: Some(super::dispatch::run_mark_asks),
+            back: Some(super::dispatch::back_mark),
+            records: &[super::asks::ACT],
         },
         // Leaving a list sends a request or a message: never a rule's (a press of yours, as today).
         ActionDecl { id: "leave-list", writes: Writes::Send, once: "rules-once-server", refuses: &["rules-refused-sends"], ..LATER },
@@ -1852,7 +1870,7 @@ pub fn after(then_kind: &str, action: &str) -> &'static [&'static str] {
         // States kept on every device (`EVERYWHERE`): a series' pauses each day, do-not-disturb while a moment lasts.
         ("event", "pause") => &["clock/day-comes"],
         ("none", "do-not-disturb") => &["clock/moment-begins"],
-        ("message", "keep-attachments" | "tie-to-site" | "join-code" | "tie-to-sent") => &["message/arrives"],
+        ("message", "keep-attachments" | "tie-to-site" | "join-code" | "tie-to-sent" | "mark-asks") => &["message/arrives"],
         // What is done on the server at each fetch: to what arrives in an inbox.
         ("message", action) if AT_FETCH_ACTIONS.contains(&action) => &["message/arrives"],
         ("message", _) => &["message"],
@@ -2438,6 +2456,11 @@ const PRESETS: &[PresetDecl] = &[
     PresetDecl { conditions: &[("kind", "is", &["sign-in-notice"])], ..preset("sign-in-joins-code", "A.18", ("message", "arrives"), ("message", "join-code"), 2) },
     PresetDecl { conditions: &[("kind", "is", &["site-waits"])], ..preset("site-notice-folds", "I.6", ("message", "arrives"), ("message", "tie-to-site"), 2) },
     PresetDecl { conditions: &[("kind", "is", &["bounce"])], ..preset("bounce-said", "A.19", ("message", "arrives"), ("message", "tie-to-sent"), 2) },
+    // What a message asks of you, one mark on its row (the mail rows' design, 16 December 2026, question 8).
+    PresetDecl { conditions: &[("kind", "is", &["invitation"])], ..preset("invitation-asks", "A.21", ("message", "arrives"), ("message", "mark-asks"), 2) },
+    PresetDecl { conditions: &[("kind", "is", &["bill"])], ..preset("bill-asks", "A.21", ("message", "arrives"), ("message", "mark-asks"), 2) },
+    PresetDecl { conditions: &[("kind", "is", &["payment-refused"])], ..preset("payment-refused-asks", "A.21", ("message", "arrives"), ("message", "mark-asks"), 2) },
+    PresetDecl { conditions: &[("kind", "is", CODES)], ..preset("code-asks", "A.21", ("message", "arrives"), ("message", "mark-asks"), 2) },
     preset("bank-line-joined", "F.3", ("movement", "appears"), ("movement", "join"), 5),
     preset("budget-presets-counted", "F.4", ("movement", "day-comes"), ("movement", "plan"), 5),
     PresetDecl { with: &[("level", "now")], ..preset("contract-notice-told", "F.6", ("contract", "notice-nears"), ("none", "tell"), 4) },
@@ -2532,6 +2555,10 @@ pub const BY_ENGINE: &[&str] = &[
     "sign-in-joins-code",
     "site-notice-folds",
     "bounce-said",
+    "invitation-asks",
+    "bill-asks",
+    "payment-refused-asks",
+    "code-asks",
     "paper-renewal-told",
     "contract-notice-told",
     "site-file-kept",
@@ -2910,6 +2937,7 @@ mod tests {
                 ("message", "tie-to-site"),
                 ("message", "join-code"),
                 ("message", "tie-to-sent"),
+                ("message", "mark-asks"),
                 ("task", "make"),
                 ("task", "mark-done"),
                 ("task", "call-back"),

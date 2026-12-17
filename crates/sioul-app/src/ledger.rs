@@ -84,9 +84,9 @@ fn way_of(text: &str) -> Option<Way> {
 }
 
 /// The areas the page's filter shows now (`payments::budget_filter`), and the filter's button.
-fn page_areas() -> (sioul_core::areas::Area, sioul_core::areafilter::Shown) {
+fn page_areas(hours: &crate::hours::Hours) -> (sioul_core::areas::Area, sioul_core::areafilter::Shown) {
     let now = sioul_core::zone::now();
-    crate::payments::budget_filter(&crate::hours::mode_at(&now), now.timestamp().as_second())
+    crate::payments::budget_filter(&crate::hours::mode_at(hours, &now), now.timestamp().as_second())
 }
 
 /// Each filter in use, in words, for its × (design §4: "Work · money in · October").
@@ -163,7 +163,7 @@ fn row(ledger: &sioul_core::budget::Ledger, m: &movements::Movement, today: jiff
 /// The ledger's page `asked` (design §4), as JSON: {rows, page, more, total,
 /// chips, filter, accounts, budgets, declares}. It opens on the latest
 /// movements: up to today, unless the filters ask for a later day.
-pub(crate) fn movements(asked: &str) -> String {
+pub(crate) fn movements(hours: &crate::hours::Hours, asked: &str) -> String {
     let (config, root) = match folder() {
         Ok(found) => found,
         Err(e) => return problem(e),
@@ -171,7 +171,7 @@ pub(crate) fn movements(asked: &str) -> String {
     let asked: Asked = serde_json::from_str(asked).unwrap_or_default();
     let today = sioul_core::zone::now().date();
     let books = movements::books(&root, &sioul_core::words::Words::of(&config), today);
-    let (areas, filter) = page_areas();
+    let (areas, filter) = page_areas(hours);
     let query = moneylist::Query {
         from: day_of(&asked.from),
         // The latest movements first: up to today, unless a later day is asked;
@@ -430,9 +430,10 @@ fn mail_row(ledger: &sioul_core::budget::Ledger, r: &moneyindex::MailRow, today:
 /// waiting, chips, filter, accounts, budgets, addresses}. A first look
 /// opens a few hundred messages at once and says how many wait; the rest
 /// are read after it, and the page given again.
-pub(crate) fn ask_mail(qt: &QtThread, asked: String) {
+pub(crate) fn ask_mail(hours: &crate::hours::Hours, qt: &QtThread, asked: String) {
     let generation = ASKED.fetch_add(1, Ordering::Relaxed) + 1;
     let qt = qt.clone();
+    let hours_kept = hours.clone();
     crate::spawn_named("ledger", move || {
         let give = |page: String| {
             let _ = qt.queue(move |mut sioul| {
@@ -441,16 +442,16 @@ pub(crate) fn ask_mail(qt: &QtThread, asked: String) {
                 }
             });
         };
-        let (page, waiting) = mail_page(&asked, FIRST_FILL);
+        let (page, waiting) = mail_page(&hours_kept, &asked, FIRST_FILL);
         give(page);
         if waiting > 0 && ASKED.load(Ordering::Relaxed) == generation {
-            give(mail_page(&asked, usize::MAX).0);
+            give(mail_page(&hours_kept, &asked, usize::MAX).0);
         }
     });
 }
 
 /// The page and how many messages still wait to be looked at.
-fn mail_page(asked_text: &str, fill: usize) -> (String, usize) {
+fn mail_page(hours: &crate::hours::Hours, asked_text: &str, fill: usize) -> (String, usize) {
     let (config, root) = match folder() {
         Ok(found) => found,
         Err(e) => return (j!({ "asked": asked_text, "problem": e }).to_string(), 0),
@@ -460,7 +461,7 @@ fn mail_page(asked_text: &str, fill: usize) -> (String, usize) {
     let books = movements::books(&root, &sioul_core::words::Words::of(&config), today);
     let store = Store::load(&root).unwrap_or_default();
     let ignored = sioul_core::state::MoneyState::load(&sioul_core::state::MoneyState::default_path()).ignored;
-    let (areas, filter) = page_areas();
+    let (areas, filter) = page_areas(hours);
     let query = moneyindex::MailQuery {
         from: day_of(&asked.from),
         to: day_of(&asked.to),

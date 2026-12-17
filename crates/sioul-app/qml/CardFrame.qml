@@ -31,6 +31,9 @@ Panel {
 
     // The kind's mark: an icon's name, or a colour dot when there is none.
     property string iconName: ""
+    // The type's word on the bar (`chain-kind-<kind>`: « Événement », « Appel », « SMS »…), the
+    // cards' one frame (16 December 2026): what tells two open cards apart. "" for none.
+    property string typeKind: ""
     property color dot: "transparent"
     property string title: ""
     property bool struck: false
@@ -62,6 +65,9 @@ Panel {
     // Named by its title: the card takes the focus as it opens, and a screen reader said an
     // empty panel (accessibility pass 1).
     Accessible.name: frame.title
+    // No surface, no border, no rounded corner (the cards' design, 16 December 2026): the card
+    // stands on the window's ground, which the card's place draws with its line (CardHost.qml).
+    background: Item {}
 
     ColumnLayout {
         anchors.fill: parent
@@ -70,9 +76,10 @@ Panel {
         // The card you came from, one level deep: a link, reached by Tab and followed by Enter or
         // Space too (it was words a screen reader could not reach; accessibility pass 1). A light
         // card's own actions beside it, at its top.
+        // The bar (the cards' one frame, 16 December 2026): « ‹ » back to the card it came from,
+        // the type's mark, a light card's actions, and ✕ last, at the same place on every card.
         RowLayout {
-            // Never from what it holds: hidden, it would hide them, and their size with them.
-            visible: frame.backShown || frame.light
+            objectName: "cardBar"
             Layout.fillWidth: true
             spacing: 8
 
@@ -90,6 +97,31 @@ Panel {
                 elide: Text.ElideRight
                 onActivated: frame.host.back()
             }
+            RowLayout {
+                objectName: "cardType"
+                visible: frame.typeKind !== "" && !frame.backShown
+                spacing: 6
+                Accessible.role: Accessible.StaticText
+                Accessible.name: frame.typeKind !== "" ? frame.sioul.text("chain-kind-" + frame.typeKind) : ""
+
+                Icon {
+                    iconName: frame.theme.kindIcons[frame.typeKind] || frame.iconName || "view-calendar"
+                    size: 16
+                    opacity: 0.7
+                }
+                Label {
+                    objectName: "cardTypeWord"
+                    visible: !frame.host.window.compact
+                    text: frame.typeKind !== "" ? frame.sioul.text("chain-kind-" + frame.typeKind) : ""
+                    textFormat: Text.PlainText
+                    font.pixelSize: 13
+                    color: frame.theme.muted
+                }
+            }
+            Item {
+                visible: !frame.backShown && !frame.light
+                Layout.fillWidth: true
+            }
             // A light card's own actions, at its right, wrapping when they need more than a line.
             Item {
                 id: topSlot
@@ -97,6 +129,12 @@ Panel {
                 visible: frame.light
                 Layout.fillWidth: true
                 Layout.preferredHeight: frame.light ? actionsRow.implicitHeight : 0
+            }
+            CardClose {
+                Layout.alignment: Qt.AlignTop
+                sioul: frame.sioul
+                theme: frame.theme
+                onClicked: frame.host.close()
             }
         }
         RowLayout {
@@ -143,12 +181,6 @@ Panel {
                 icon.name: "document-edit"
                 icon.color: frame.theme.text
                 onClicked: frame.editAsked()
-            }
-            CardClose {
-                Layout.alignment: Qt.AlignTop
-                sioul: frame.sioul
-                theme: frame.theme
-                onClicked: frame.host.close()
             }
         }
         FontMetrics {

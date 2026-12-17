@@ -1,0 +1,5 @@
+<svg version="1.1" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg">
+    <clipPath id="fill"><rect x="0" y="5.917" width="16" height="10.083"/></clipPath>
+    <path d="M8 1.5L13.5 3.5V7.5C13.5 11 11 13.5 8 14.75C5 13.5 2.5 11 2.5 7.5V3.5Z" fill="#e6e2da" clip-path="url(#fill)"/>
+    <path d="M8 1.5L13.5 3.5V7.5C13.5 11 11 13.5 8 14.75C5 13.5 2.5 11 2.5 7.5V3.5Z" fill="none" stroke="#e6e2da" stroke-width="1.000" stroke-linejoin="round"/>
+</svg>

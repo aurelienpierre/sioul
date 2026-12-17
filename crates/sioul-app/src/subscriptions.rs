@@ -124,7 +124,7 @@ fn after(qt: &QtThread, shared: &Arc<Shared>, round: &Round) {
     if holidays_changed {
         crate::series::keep_paused(qt, shared, "holidays");
         crate::work::show_work(qt, shared);
-        crate::homecard::now();
+        crate::homecard::now(&shared.hours);
     }
 }
 
@@ -313,7 +313,7 @@ pub(crate) fn set_field(qt: &QtThread, shared: &Arc<Shared>, id: &str, field: &s
         // What counts as your days off, when holidays begin, or whether its events hold your time, changed: the series, the plan, the hours.
         "days_off" | "after_class" | "holidays" | "engagements" => {
             crate::work::show_work(qt, shared);
-            crate::homecard::now();
+            crate::homecard::now(&shared.hours);
             String::new()
         }
         _ => String::new(),

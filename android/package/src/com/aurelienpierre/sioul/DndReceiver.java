@@ -70,16 +70,16 @@ public final class DndReceiver extends BroadcastReceiver
     private static final Object DECIDING = new Object();
 
     /** Do-not-disturb as the reasons say now, applied here (Rust); its answer, "" when none. */
-    static native String nativeApply();
+    static native String nativeApply(long hours);
 
     /** A change of the phone's own do-not-disturb, heard as it happened: {on}. A press when it disagrees (Rust). */
-    static native String nativeHeard(String json);
+    static native String nativeHeard(long hours, String json);
 
     /** Sioul's switch pressed on its tile: on, or off, as it is not now (Rust). */
-    static native String nativeToggle();
+    static native String nativeToggle(long hours);
 
     /** "Let everything through" pressed: {on, minutes}; the persistent notification's words now (Rust). */
-    static native String nativeThrough(String json);
+    static native String nativeThrough(long hours, String json);
 
     @Override
     public void onReceive(Context context, Intent intent)
@@ -95,19 +95,19 @@ public final class DndReceiver extends BroadcastReceiver
             PauseMode.noteSeen(app);
             later(goAsync(), "applied", () -> {
                 DoseAlarms.load(app);
-                nativeApply();
+                nativeApply(SioulApp.hours(app));
             });
             return;
         case APPLY:
             later(goAsync(), "applied", () -> {
                 DoseAlarms.load(app);
-                nativeApply();
+                nativeApply(SioulApp.hours(app));
             });
             return;
         case TOGGLE:
             later(goAsync(), "pressed", () -> {
                 DoseAlarms.load(app);
-                nativeToggle();
+                nativeToggle(SioulApp.hours(app));
             });
             return;
         case THROUGH: {
@@ -142,7 +142,7 @@ public final class DndReceiver extends BroadcastReceiver
     {
         Log.i(DoseAlarms.TAG, "Let everything through: " + (on ? (minutes > 0 ? "for " + minutes + " min." : "until stopped.") : "stopped."));
         DoseAlarms.load(app);
-        nativeThrough("{\"on\":" + on + ",\"minutes\":" + minutes + ",\"at\":" + at + "}");
+        nativeThrough(SioulApp.hours(app), "{\"on\":" + on + ",\"minutes\":" + minutes + ",\"at\":" + at + "}");
     }
 
     /** A change of the phone's own do-not-disturb: decided, looked at again once Sioul's own change settled, pressed (Rust). */
@@ -165,7 +165,7 @@ public final class DndReceiver extends BroadcastReceiver
                 return;
             Log.i(DoseAlarms.TAG, "Do not disturb: the phone's own turned " + said + ", heard.");
             DoseAlarms.load(app);
-            nativeHeard("{\"on\":" + "on".equals(said) + "}");
+            nativeHeard(SioulApp.hours(app), "{\"on\":" + "on".equals(said) + "}");
         });
     }
 

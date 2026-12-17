@@ -280,7 +280,7 @@ pub(crate) struct MailboxPages {
 pub(crate) fn mailbox_pages(config: &Config, ask: &sioul_core::mailbox::Ask, hidden: &BTreeSet<PathBuf>, waiting: &BTreeMap<PathBuf, sioul_core::spam::labels::Label>, shared: &Shared) -> MailboxPages {
     let started = std::time::Instant::now();
     let now = sioul_core::zone::now();
-    let mode = crate::hours::mode_at(&now);
+    let mode = crate::hours::mode_at(&shared.hours, &now);
     let (filter, shown) = mailbox_filter(&mode, now.timestamp().as_second());
     // A topic kept that is no longer one of yours (removed here, on another device, by an
     // agent): never applied, forgotten where it was kept, and said once (0c, 13 December
@@ -289,7 +289,7 @@ pub(crate) fn mailbox_pages(config: &Config, ask: &sioul_core::mailbox::Ask, hid
     let topic = if topic_dropped.is_empty() { ask.topic.clone() } else { String::new() };
     // No horizon in the window's list: everything kept, read back as far as the rows asked for need.
     let ask = sioul_core::mailbox::Ask { filter: Some(filter), windows: 0, topic, ..ask.clone() };
-    let mut page = mailbox_page(config, &ask, hidden, waiting, &mode, &now);
+    let mut page = mailbox_page(&shared.hours, config, &ask, hidden, waiting, &mode, &now);
     // Each row's picture; asked of the web only for mail neither spam, forged nor hostile.
     let faces = crate::faces::faces(shared);
     for row in &mut page.rows {
@@ -326,9 +326,9 @@ fn forget_topic_in(path: &Path, topic: &str) {
     }
 }
 
-fn mailbox_page(config: &Config, ask: &sioul_core::mailbox::Ask, hidden: &BTreeSet<PathBuf>, waiting: &BTreeMap<PathBuf, sioul_core::spam::labels::Label>, mode: &sioul_core::quiet::Mode, now: &jiff::Zoned) -> sioul_core::mailbox::Page {
+fn mailbox_page(hours: &crate::hours::Hours, config: &Config, ask: &sioul_core::mailbox::Ask, hidden: &BTreeSet<PathBuf>, waiting: &BTreeMap<PathBuf, sioul_core::spam::labels::Label>, mode: &sioul_core::quiet::Mode, now: &jiff::Zoned) -> sioul_core::mailbox::Page {
     let addresses = sioul_core::mailbox::addresses(config, mode, now, tr(), mailbox::folders);
-    let mut world = sioul_core::mailbox::World::load(config, crate::hours::attention_at(mode, now));
+    let mut world = sioul_core::mailbox::World::load(config, crate::hours::attention_at(hours, mode, now));
     world.waiting = waiting.clone();
     sioul_core::mailbox::page(&addresses, &world, ask, hidden, tr(), now.timestamp().as_second(), &sioul_core::zone::current(), sioul_core::mailbox::STEP_FILL)
 }
@@ -401,6 +401,25 @@ struct RowOut<'a> {
     /// Sent and not delivered: the delivery report's address, which its mark opens.
     #[serde(skip_serializing_if = "str::is_empty")]
     undelivered: &'a str,
+    /// Usurped or spam (`mailbox::Row::standing`): its sign, or its struck name or subject; legitimate left out.
+    #[serde(skip_serializing_if = "is_legitimate")]
+    standing: &'a str,
+    /// How far its origin is proven, for who's tooltip (`trust::Origin`).
+    #[serde(skip_serializing_if = "str::is_empty")]
+    origin: &'a str,
+    /// The domain whose check failed on arrival: « Non confirmé » in who's tooltip.
+    #[serde(skip_serializing_if = "str::is_empty")]
+    unconfirmed: &'a str,
+    /// It can wait: muted, never a dot.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    waits: bool,
+    /// What it asks of you, as the rules marked it: "answer", "check", "use".
+    #[serde(skip_serializing_if = "str::is_empty")]
+    asks: &'a str,
+}
+
+fn is_legitimate(standing: &&str) -> bool {
+    standing.is_empty() || *standing == "legitimate"
 }
 
 fn is_one(n: &usize) -> bool {
@@ -527,6 +546,11 @@ fn page_texts(page: &sioul_core::mailbox::Page, ask: &sioul_core::mailbox::Ask, 
                     thread: &r.thread,
                     size: r.size,
                     member: r.member,
+                    standing: r.standing,
+                    origin: r.origin,
+                    unconfirmed: &r.unconfirmed,
+                    waits: r.waits,
+                    asks: &r.asks,
                 })
                 .collect();
             json(&PageOut {
@@ -884,7 +908,7 @@ pub(crate) fn views(shared: &Shared) -> MailViews {
         let topics = (!config.topics.is_empty()).then(|| sioul_core::topics::rules::Lookup::load(&config));
         // What the mailbox's rows read beside a message (usurped mail, a shielded address's hostile mail): once a look.
         let now = sioul_core::zone::now();
-        let world = sioul_core::mailbox::World::load(&config, crate::hours::attention_at(&crate::hours::mode_at(&now), &now));
+        let world = sioul_core::mailbox::World::load(&config, crate::hours::attention_at(&shared.hours, &crate::hours::mode_at(&shared.hours, &now), &now));
         // Usurped mail shows in its folder opened directly, never with a verified shield
         // (`World::usurped`, as the Porch and the mailbox judge it; your Sent folders read once, when asked).
         let sent_ids: std::cell::OnceCell<BTreeSet<String>> = std::cell::OnceCell::new();
@@ -920,7 +944,7 @@ pub(crate) fn views(shared: &Shared) -> MailViews {
         Some(json(&listed))
     });
     let rows: Vec<DraftRow> = Draft::all().iter().filter(|d| !drafts.contains(&d.id)).map(draft_row).collect();
-    let mode = crate::backend::mode_now();
+    let mode = crate::backend::mode_now(&shared.hours);
     let asked = shared.open_mailbox.lock().ok().and_then(|o| o.clone());
     let mailbox = asked.map(|ask| {
         let (files, said) = mailbox_waiting(&files, &waiting);
@@ -2092,7 +2116,7 @@ pub(crate) fn opened(qt: &QtThread, shared: &Arc<Shared>, key: &str) -> bool {
     if maildir::flags_of(&file).contains('S') {
         return false;
     }
-    if read_here_only(&account, &crate::hours::mode_now()) {
+    if read_here_only(&account, &crate::hours::mode_now(&shared.hours)) {
         mark_read_here(&file);
         show_mail(qt, shared);
         return true;
@@ -3302,6 +3326,11 @@ mod tests {
             face: String::new(),
             undelivered: String::new(),
             borrowed: false,
+            standing: "legitimate",
+            origin: "unknown",
+            unconfirmed: String::new(),
+            waits: false,
+            asks: String::new(),
         };
         let marks = vec![Mark { account: "work".into(), letter: "N".into(), tint: 0, title: "noa@work.example.org".into() }, Mark { account: "home".into(), letter: "H".into(), tint: 1, title: "noa@home.example.org".into() }];
         let (ask, shown) = (sioul_core::mailbox::Ask::default(), sioul_core::areafilter::Shown { work: true, admin: false, leisure: false, label: "Work".into(), own: false, device: String::new() });
@@ -3316,6 +3345,12 @@ mod tests {
         let first = &pages[0]["rows"][0];
         assert_eq!((first["key"].as_str(), first["unread"].as_bool(), first.get("read"), first.get("flagged"), first.get("keys"), first["marks"].as_str()), (Some("work/cur/1777000000.U7-0.sioul:2,S"), Some(true), None, None, None, Some("0")));
         assert_eq!((pages[0]["rows"][1]["keys"].as_str(), pages[0]["rows"][1]["marks"].as_str()), (Some("work/cur/1777000001.U7-1.sioul:2,S\nhome/cur/1777000001.U7-1.sioul:2,S"), Some("0,1")));
+        // The mail rows' fields (16 December 2026): only what a row has crosses; a usurped row says so.
+        assert!(first.get("standing").is_none() && first.get("waits").is_none() && first.get("asks").is_none(), "{first}");
+        let marked = Row { standing: "usurped", unconfirmed: "letters.example".into(), waits: true, asks: "check".into(), ..row(7, &["work"]) };
+        let crossed: serde_json::Value = serde_json::from_str(&texts_of(&page_of(vec![marked], false))[0]).unwrap();
+        let one = &crossed["rows"][0];
+        assert_eq!((one["standing"].as_str(), one["unconfirmed"].as_str(), one["waits"].as_bool(), one["asks"].as_str(), one["origin"].as_str()), (Some("usurped"), Some("letters.example"), Some(true), Some("check"), Some("unknown")));
         // Published only when changed: the same pages, nothing; a new message at the top, every page.
         let mut held = Vec::new();
         assert_eq!(changed_pages(&mut held, &texts).len(), 3, "new to the window: every page");

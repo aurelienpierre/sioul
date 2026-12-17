@@ -455,6 +455,69 @@ pub fn judge_sender(results: Option<&AuthResults>, list: Option<&Excuse>, sender
     }
 }
 
+/// How far a message's origin is proven: the confidence ladder of the
+/// mail rows' design (the owner's decisions of 16 December 2026, questions
+/// 30 to 33). It says what is proven, never whether the content is honest:
+/// a forger signs with its own domain. Off the rows; the open message, the
+/// sender's tooltip and « Pourquoi il est ici » say it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, serde::Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Origin {
+    /// Nothing could be checked, which is no failure: the domain publishes
+    /// nothing, the check could not run, or the key is gone (late checks
+    /// keep their passes alone: `read_auth_results`).
+    Unknown,
+    /// The server that delivered it is one the From domain allows (SPF passes
+    /// for an aligned domain): weak, lost in a forward.
+    Server,
+    /// The From domain signed it (an aligned DKIM signature passes).
+    Domain,
+    /// Signed with a key kept for the From address (`pgp::Checked::author`):
+    /// known only once the message is opened and its signature checked.
+    Author,
+}
+
+impl Origin {
+    /// "unknown", "server", "domain", "author".
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Origin::Unknown => "unknown",
+            Origin::Server => "server",
+            Origin::Domain => "domain",
+            Origin::Author => "author",
+        }
+    }
+
+    /// Read from its word; none for any other.
+    pub fn read(text: &str) -> Option<Origin> {
+        match text.trim() {
+            "unknown" => Some(Origin::Unknown),
+            "server" => Some(Origin::Server),
+            "domain" => Some(Origin::Domain),
+            "author" => Some(Origin::Author),
+            _ => None,
+        }
+    }
+}
+
+/// How far the origin of a message from `sender_domain` is proven by the
+/// results its account trusts (`read_auth_results`): an aligned DKIM pass is
+/// the domain; an aligned SPF pass, or a DMARC pass that names neither (SPF
+/// carries many), is the server; anything else is unknown. DMARC is no step
+/// of its own: it asks for one of the two. The author's step comes from
+/// OpenPGP (`Origin::Author`), never from these headers.
+pub fn origin(results: Option<&AuthResults>, sender_domain: Option<&str>) -> Origin {
+    let Some(r) = results else { return Origin::Unknown };
+    let checked = r.dmarc_domain.as_deref().filter(|d| !d.is_empty());
+    let Some(from) = sender_domain.filter(|d| !d.is_empty()).or(checked) else { return Origin::Unknown };
+    if r.dkim_passed.iter().any(|d| aligned(from, d)) {
+        return Origin::Domain;
+    }
+    let spf = r.spf == Some(Outcome::Pass) && r.spf_domain.as_deref().is_some_and(|d| aligned(from, d));
+    let dmarc = r.dmarc == Some(Outcome::Pass) && checked.is_none_or(|d| aligned(from, d));
+    if spf || dmarc { Origin::Server } else { Origin::Unknown }
+}
+
 /// Whether a message is authenticated, as the results its account trusts
 /// record it (`read_auth_results`: Sioul's own stamp, else your provider's).
 /// It is not when SPF and DKIM both failed, unless DMARC passed, or ARC passed
@@ -1193,6 +1256,26 @@ mod tests {
 
     fn headers(text: &str) -> RawHeaders {
         RawHeaders::parse(text.as_bytes())
+    }
+
+    /// The confidence ladder (questions 30 to 33 of 16 December 2026): an
+    /// aligned SPF pass alone is the server, with or without DMARC; an aligned
+    /// DKIM pass the domain; a DMARC pass carried by SPF alone stays the
+    /// server; a signature of another domain, temperror and permerror prove
+    /// nothing; no results at all, nothing either.
+    #[test]
+    fn the_ladder_says_what_is_proven() {
+        let ladder = |text: &str, from: &str| origin(read_auth_results(&headers(&format!("Authentication-Results: mx.example.net; {text}\r\n\r\n")), &["mx.example.net".to_string()]).as_ref(), Some(from));
+        assert_eq!(ladder("spf=pass smtp.mailfrom=bounce.shop.example", "shop.example"), Origin::Server);
+        assert_eq!(ladder("spf=pass smtp.mailfrom=shop.example; dmarc=pass header.from=shop.example", "shop.example"), Origin::Server, "DMARC carried by SPF alone");
+        assert_eq!(ladder("spf=pass smtp.mailfrom=mailer.example; dkim=pass header.d=shop.example; dmarc=pass header.from=shop.example", "shop.example"), Origin::Domain);
+        assert_eq!(ladder("dkim=pass header.d=mailer.example; spf=pass smtp.mailfrom=mailer.example", "shop.example"), Origin::Unknown, "another domain's proofs say nothing of this one");
+        assert_eq!(ladder("dkim=temperror header.d=shop.example; spf=permerror smtp.mailfrom=shop.example", "shop.example"), Origin::Unknown);
+        assert_eq!(origin(None, Some("shop.example")), Origin::Unknown);
+        assert!(Origin::Unknown < Origin::Server && Origin::Server < Origin::Domain && Origin::Domain < Origin::Author);
+        for o in [Origin::Unknown, Origin::Server, Origin::Domain, Origin::Author] {
+            assert_eq!(Origin::read(o.as_str()), Some(o));
+        }
     }
 
     /// Question 29 of the mail rows' design (16 December 2026): a message

@@ -1137,7 +1137,8 @@ pub fn plan(filters: &[Filter], account: &str, message: &Message) -> Plan {
 /// asked for, which must reach you where you look for it.
 pub fn untouched(judged: &crate::porch::Triaged) -> bool {
     use crate::porch::Lane;
-    matches!(judged.lane, Lane::SetAside | Lane::Forged | Lane::Hostile | Lane::Review | Lane::RightNow)
+    // A domain that disowns its message stays untouched in its lane too (« Non confirmé », 16 December 2026).
+    matches!(judged.lane, Lane::SetAside | Lane::Forged | Lane::Hostile | Lane::Review | Lane::RightNow) || judged.trust == crate::trust::Trust::Forged
 }
 
 /// The facts beside a message the Porch judged: who its sender is to you,

@@ -50,6 +50,17 @@ StyleItemDelegate {
     property var chips: []
     // Its words kept from view (hostile mail): what in italics, muted.
     property bool veiled: false
+    // A mail row (the mail rows' design, 16 December 2026; the Porch shows no pictures): who struck
+    // through when usurped, what when unwanted; both muted when it can wait; who's column as
+    // wide as the mailbox's (140 to 220 points), so that subjects line up; its marks as small
+    // icons before when, [{icon, tip}].
+    property bool struckWho: false
+    property bool struckWhat: false
+    property bool quiet: false
+    property bool mailColumns: false
+    property var marks: []
+    // What resting on who says (its address, how far its origin is proven).
+    property string whoTip: ""
     // A quiet line under it, when its kind has one to say (a code's warning).
     property string note: ""
     // The kind's main action, beside it ("" none: a click is its Open).
@@ -60,6 +71,8 @@ StyleItemDelegate {
     property string mainIcon: ""
     // The kind's other actions, in the row's menu: [{id, text, icon}].
     property var more: []
+    // What comes first in the menu, before Mark read (a message's three states): [{id, text, icon}].
+    property var lead: []
     // What it is, for something new tied to it (AddMenu.qml) and a tie to
     // something that exists: {uri, kind, key, title, name, address, known};
     // null: neither offered. `window` opens what is made.
@@ -143,13 +156,21 @@ StyleItemDelegate {
 
                 Layout.fillWidth: row.compact
                 // Filling a phone's line, it never widens the row past the screen: elided.
-                Layout.preferredWidth: row.compact ? 0 : -1
-                Layout.maximumWidth: row.compact ? Number.POSITIVE_INFINITY : Math.max(120, row.availableWidth * 0.32)
+                Layout.preferredWidth: row.compact ? 0 : row.mailColumns ? Math.round(Math.min(220, Math.max(140, row.availableWidth * 0.24))) : -1
+                Layout.maximumWidth: row.compact ? Number.POSITIVE_INFINITY : row.mailColumns ? 220 : Math.max(120, row.availableWidth * 0.32)
                 text: row.notice.who || ""
                 textFormat: Text.PlainText
                 font.weight: Font.DemiBold
+                font.strikeout: row.struckWho
                 elide: Text.ElideRight
-                color: row.theme.text
+                color: row.quiet ? row.theme.muted : row.theme.text
+                ToolTip.visible: whoHover.hovered && row.whoTip !== ""
+                ToolTip.text: row.theme.plain(row.whoTip)
+                ToolTip.delay: 400
+
+                HoverHandler {
+                    id: whoHover
+                }
             }
             Label {
                 visible: !row.compact
@@ -160,7 +181,20 @@ StyleItemDelegate {
                 textFormat: Text.PlainText
                 elide: Text.ElideRight
                 font.italic: row.veiled
-                color: row.veiled ? row.theme.muted : row.theme.text
+                font.strikeout: row.struckWhat
+                color: row.veiled || row.quiet ? row.theme.muted : row.theme.text
+            }
+            // A mail row's marks: answered, an attachment, followed.
+            Repeater {
+                model: row.compact ? [] : row.marks
+
+                delegate: Icon {
+                    required property var modelData
+
+                    iconName: modelData.icon
+                    size: 14
+                    tip: modelData.tip
+                }
             }
             Repeater {
                 model: row.compact ? [] : row.chips
@@ -308,7 +342,8 @@ StyleItemDelegate {
                 textFormat: Text.PlainText
                 elide: Text.ElideRight
                 font.italic: row.veiled
-                color: row.veiled ? row.theme.muted : row.theme.text
+                font.strikeout: row.struckWhat
+                color: row.veiled || row.quiet ? row.theme.muted : row.theme.text
             }
             Button {
                 visible: row.mainText !== ""
@@ -386,7 +421,22 @@ StyleItemDelegate {
                     icon.color: row.theme.text
                     onTriggered: row.chosen(modelData.id)
                 }
-                onObjectAdded: (index, object) => menu.insertItem(2 + index, object)
+                onObjectAdded: (index, object) => menu.insertItem(2 + row.lead.length + index, object)
+                onObjectRemoved: (index, object) => menu.removeItem(object)
+            }
+            Instantiator {
+                model: row.lead
+
+                delegate: MenuItem {
+                    required property var modelData
+
+                    objectName: "act:" + modelData.id
+                    text: row.theme.plain(modelData.text)
+                    icon.name: modelData.icon || ""
+                    icon.color: row.theme.text
+                    onTriggered: row.chosen(modelData.id)
+                }
+                onObjectAdded: (index, object) => menu.insertItem(index, object)
                 onObjectRemoved: (index, object) => menu.removeItem(object)
             }
         }

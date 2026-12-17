@@ -282,6 +282,8 @@ Item {
 
         // The card's control of legitimate, usurped or spam opened: its three entries and its sentence.
         function standingMenu(shown) {
+            // The card's control is the full head's « État » (the cards' design, 16 December 2026).
+            shown.fullHead = true
             const control = find(shown, "readerStanding")
             if (control === null || !control.visible)
                 return { items: [], note: "" }
@@ -306,7 +308,7 @@ Item {
 
         // What ⋮ may hold: what acts on the message itself, the row's own acts folded into it
         // on a phone, mail like it to come; never something new made of it, Add…'s alone.
-        readonly property var moreMay: ["act:reply", "act:reply-all", "act:forward", "act:add", "act:link", "act:archive", "act:trash", "act:junk", "act:unsubscribe",
+        readonly property var moreMay: ["act:state-legitimate", "act:state-usurped", "act:state-spam", "act:reply", "act:reply-all", "act:forward", "act:add", "act:link", "act:archive", "act:trash", "act:junk", "act:unsubscribe",
             "act:read", "act:flag", "act:move", "act:rule", "act:contact", "act:sheet", "act:source"]
 
         // Each act in one place: ⋮ acts on the message, Add… makes something new, nothing
@@ -437,7 +439,7 @@ Item {
                 compare(find(shown, gone), null, gone + ": the card's control does it")
             const control = find(shown, "readerStanding")
             compare(control.text, "standing-usurped")
-            compare(control.icon.name, "security-low")
+            compare(control.icon.name, "view-private", "the hat and glasses (16 December 2026)")
             let opened = standingMenu(shown)
             verify(opened.note.indexOf("standing-by-sioul") >= 0 && opened.note.indexOf("standing-note-usurped-folder") >= 0, opened.note)
             mock.acted = []
@@ -592,6 +594,38 @@ Item {
             return shown
         }
 
+        // The message's card (the cards' design, 16 December 2026): its bar says its type; its
+        // minimal head has neither « À », the category nor the state's control; one press on the
+        // sender's line opens the full head (the address that received it, the category, the
+        // state, the checks), closed again at the next message; the states first in ⋮; the site
+        // a quiet link, never for a usurped message.
+        function test_the_message_s_minimal_and_full_head() {
+            const shown = readerShown(900, { received_at: "noa@work.example.org" })
+            verify(find(shown, "cardType") !== null && find(shown, "cardType").visible)
+            compare(find(shown, "cardTypeWord").text, "chain-kind-mail")
+            verify(!shown.fullHead)
+            for (const name of ["readerSecondLine", "readerTopic", "readerReceivedAt"])
+                verify(!find(shown, name).visible, name + ": the full head's")
+            find(shown, "readerHeadToggle").clicked()
+            verify(shown.fullHead)
+            tryVerify(() => find(shown, "readerReceivedAt").visible && find(shown, "readerTopic").visible)
+            verify(find(shown, "readerStanding").visible, "« État » in the full head")
+            shown.key = ""
+            shown.key = root.messageKey
+            verify(!shown.fullHead, "closed again at the next message")
+            tryVerify(() => shown.reading !== null)
+            find(shown, "readerMore").clicked()
+            let first = null
+            tryVerify(() => (first = all(root.Overlay.overlay, i => i.objectName === "act:state-legitimate" && i.visible)[0] || null) !== null)
+            verify(first.checked, "the current state ticked")
+            compare(first.menu.itemAt(0).objectName, "act:state-legitimate", "first in ⋮")
+            closeMenu(first.menu)
+            verify(!find(shown, "readerQuietLine").visible, "no site: no quiet line")
+            const usurped = readerShown(900, { standing: standing("usurped", "sioul", { legitimate: "genuine", usurped: "", spam: "spam" }, "") })
+            verify(!usurped.siteOffered && find(usurped, "readerSign").visible && find(usurped, "readerSign").kind === "usurped")
+            verify(!find(usurped, "readerFace").visible, "its sign in the portrait's place")
+        }
+
         // The reader's acts each in one place (13 December 2026, "the three dots menu has
         // redundant options with the 'Add...' menu"): ⋮ acts on the message (mark, flag, move,
         // its sender's contact and sheet, its source) and holds "For future mail like this
@@ -670,7 +704,7 @@ Item {
             let opened = standingMenu(junk)
             compare(opened.items.filter(i => i.checked).map(i => i.objectName), ["standing:spam"], "one state ticked")
             verify(opened.items[1].icon.name !== opened.items[2].icon.name, "usurped has an icon of its own")
-            compare(opened.items[1].icon.name, "security-low")
+            compare(opened.items[1].icon.name, "view-private")
             mock.acted = []
             let closed = 0
             junk.closeRequested.connect(() => closed++)

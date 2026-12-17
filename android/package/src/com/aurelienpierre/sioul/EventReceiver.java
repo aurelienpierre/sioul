@@ -70,7 +70,7 @@ public final class EventReceiver extends BroadcastReceiver
             String answer = null;
             try {
                 DoseAlarms.load(app);
-                answer = EventAlarms.nativeDecide(key);
+                answer = EventAlarms.nativeDecide(SioulApp.hours(app), key);
             } catch (Throwable e) {
                 // Sioul's library that does not load, among others: said all the same.
                 Log.e(DoseAlarms.TAG, "Events: no answer about " + key, e);
