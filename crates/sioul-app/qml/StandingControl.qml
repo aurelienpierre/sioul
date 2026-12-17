@@ -30,7 +30,7 @@ Button {
 
     // Its icon: usurped has its own, the shield every list shows forged senders with, never spam's.
     function iconOf(state) {
-        return state === "usurped" ? "security-low" : state === "spam" ? "mail-mark-junk" : "mail-mark-notjunk"
+        return state === "usurped" ? "view-private" : state === "spam" ? "mail-mark-junk" : "mail-mark-notjunk"
     }
 
     function wordOf(state) {

@@ -21,7 +21,8 @@ use std::sync::Mutex;
 static BUSY: Mutex<()> = Mutex::new(());
 
 /// What is due, told; off the window's thread.
-pub(crate) fn tick() {
+pub(crate) fn tick(hours: &crate::hours::Hours) {
+    let hours_kept = hours.clone();
     crate::spawn_named("remind", move || {
         let Some(_busy) = crate::backend::one_at_a_time(&BUSY) else { return };
         let now = sioul_core::zone::now();
@@ -29,8 +30,8 @@ pub(crate) fn tick() {
         // notifications): asleep, as usual, nothing but what you chose to happen then.
         let (mut all, holds) = reminders::gather(&load_config(), tr(), &now);
         // The phone's card says the dates, waits, payments and papers due (homecard.rs).
-        crate::homecard::reminders_seen(&all);
-        let holds = crate::hours::with_layers(holds);
+        crate::homecard::reminders_seen(&hours_kept, &all);
+        let holds = crate::hours::with_layers(&hours_kept, holds);
         // Android tells through its own notifications and alarm clock
         // (eventalarms.rs), whatever the device is: the system's way.
         let android = cfg!(target_os = "android");
@@ -64,7 +65,7 @@ pub(crate) fn tick() {
                 crate::eventalarms::show(&reminders::Reminder { title, body: String::new(), ..waits[0].clone() });
             } else {
                 // About the first of them: a click opens its task.
-                told_now(reminders::Reminder { title, body: String::new(), ..waits[0].clone() }, waits.iter().map(|r| r.key.clone()).collect());
+                told_now(&hours_kept, reminders::Reminder { title, body: String::new(), ..waits[0].clone() }, waits.iter().map(|r| r.key.clone()).collect());
             }
         }
         for reminder in told {
@@ -73,12 +74,12 @@ pub(crate) fn tick() {
                 continue;
             }
             let key = reminder.key.clone();
-            told_now(reminder, vec![key]);
+            told_now(&hours_kept, reminder, vec![key]);
         }
         // On Android, the coming events' ones (those just told left out) given
         // to its alarm clock when they changed: they come with Sioul away too.
         if android {
-            crate::eventalarms::schedule_from(&events, &holds, &now);
+            crate::eventalarms::schedule_from(&hours_kept, &events, &holds, &now);
         }
     });
 }
@@ -94,7 +95,7 @@ pub(crate) fn tick() {
 /// pause, a do-not-disturb) is offered again at the next minute; once no
 /// longer worth telling (the end of its day, its event begun), marked so
 /// without a word.
-fn told_now(reminder: reminders::Reminder, keys: Vec<String>) {
+fn told_now(hours: &crate::hours::Hours, reminder: reminders::Reminder, keys: Vec<String>) {
     let row = reminders::row_of(reminder.kind);
     let ends = Some(reminder.until);
     let mut notice = reminder.notice(&tr().text("reminder-open", None));
@@ -103,7 +104,7 @@ fn told_now(reminder: reminders::Reminder, keys: Vec<String>) {
         let keys = keys.clone();
         Box::new(move || fated(&keys, ends, crate::tell::Fate::Posted))
     };
-    if crate::tell::tell_with(notice, sioul_core::notice::told(Some(row)), None, Some(claimed), false) == crate::tell::Fate::Over {
+    if crate::tell::tell_with(hours, notice, sioul_core::notice::told(Some(row)), None, Some(claimed), false) == crate::tell::Fate::Over {
         fated(&keys, ends, crate::tell::Fate::Over);
     }
 }
@@ -131,14 +132,14 @@ pub(crate) fn fated(keys: &[String], ends: Option<i64>, fate: crate::tell::Fate)
 
 /// An event's alarms a previous run showed (`tell::start`), by their
 /// address: told again while their time lasts.
-pub(crate) fn retell(abouts: &[String]) {
+pub(crate) fn retell(hours: &crate::hours::Hours, abouts: &[String]) {
     let now = sioul_core::zone::now();
     let (all, _) = reminders::gather(&load_config(), tr(), &now);
     let stamp = now.timestamp().as_second();
     for reminder in all.into_iter().filter(|r| r.kind == Kind::Alarm && r.at <= stamp && r.until > stamp) {
         let notice = reminder.notice(&tr().text("reminder-open", None));
         if abouts.contains(&notice.about) {
-            crate::tell::tell_as(notice, sioul_core::notice::told(Some(sioul_core::attention::Kind::Alarms)), None);
+            crate::tell::tell_as(hours, notice, sioul_core::notice::told(Some(sioul_core::attention::Kind::Alarms)), None);
         }
     }
 }

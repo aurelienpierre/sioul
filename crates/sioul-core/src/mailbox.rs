@@ -108,6 +108,9 @@ pub enum Chip {
     /// What you received and what you sent alike: an agent's (`mailbox`
     /// without a kind), never the window's.
     Every,
+    /// Usurped mail alone (« Usurpations », decided 16 December 2026): out
+    /// of All and Unread, found here, in its folders and by a search.
+    Forged,
 }
 
 impl Chip {
@@ -117,6 +120,7 @@ impl Chip {
             "sent" => Chip::Sent,
             "spam" => Chip::Spam,
             "every" => Chip::Every,
+            "forged" => Chip::Forged,
             _ => Chip::All,
         }
     }
@@ -339,6 +343,9 @@ pub struct World {
     /// The messages you sent that a delivery report says were not delivered,
     /// each with the report's address (`view::undelivered`).
     pub undelivered: BTreeMap<String, String>,
+    /// What each message asks of you, by its address, as the rules marked it
+    /// (`wiring::asks`): "answer", "check", "use".
+    pub asks: BTreeMap<String, String>,
 }
 
 impl World {
@@ -367,6 +374,7 @@ impl World {
             topic_presets: crate::topics::presets::Matcher::current(),
             topic_judged: crate::topics::judging::Judgments::load(&crate::topics::judging::table_path()),
             undelivered: crate::view::undelivered(&crate::links::LocalLinks::load(&crate::links::LocalLinks::default_path())),
+            asks: crate::wiring::asks::load(config),
         }
     }
 }
@@ -449,6 +457,26 @@ pub struct Row {
     /// Usurped by a borrowed name or by its folder (`view::MailItem::borrowed`): no picture.
     #[serde(skip)]
     pub borrowed: bool,
+    /// Its state: "legitimate", "usurped", "spam" (`standing::Standing`):
+    /// usurped and spam rows carry their sign in the picture's place, or, the
+    /// pictures hidden, a struck name or subject (the owner's word of 16
+    /// December 2026).
+    pub standing: &'static str,
+    /// How far its origin is proven (`trust::Origin`): "unknown", "server",
+    /// "domain"; "" for your own mail and usurped mail. Never drawn on the
+    /// row: its words end the sender's tooltip.
+    pub origin: &'static str,
+    /// The domain whose check failed when it arrived (`porch::unconfirmed`),
+    /// « Non confirmé » in its tooltip and its open head; "" for most, and
+    /// once you said it is wanted.
+    pub unconfirmed: String,
+    /// It can wait (`view::waits`, or an address ranked below the others):
+    /// muted ink, never a dot.
+    pub waits: bool,
+    /// What it asks of you, one mark at most, set by the rules
+    /// (`wiring::asks`, presets you can turn off): "answer", "check", "use";
+    /// "" for none.
+    pub asks: String,
 }
 
 /// An address's mark: its first letter in its tint.
@@ -522,6 +550,8 @@ struct Listed<'a> {
     /// The chip shows it: it may head a conversation. Not so: one of your own
     /// messages, listed by conversation to sit among the others (`Ask::threads`).
     head: bool,
+    /// You said it is wanted: no « Non confirmé » then.
+    said_ham: bool,
     /// Usurped (`World::usurped`): its reason.
     usurped: Option<crate::porch::Reason>,
 }
@@ -1020,8 +1050,24 @@ fn page_of_windows(addresses: &[Address], world: &World, ask: &Ask, hidden: &BTr
             })
             .flatten();
         let flag_word = provider_mark.or(flag_word);
-        // Usurped, or in the folder for forged mail: its quiet word, whatever else is said of it.
-        let flag_word = if usurped.is_some() || copies.iter().any(|c| c.role == Role::Forged) { Some(tr.text("mailbox-forged", None)) } else { flag_word };
+        // Usurped, or in the folder for forged mail: its quiet word, whatever else is said of it: the
+        // reason with the words that exist (the mail rows' design, 16 December 2026), "says it is Exemple;
+        // comes from web.example", "bank.example says it did not send it", else "forged".
+        let flag_word = match &usurped {
+            Some(crate::porch::Reason::Impersonation { brand, domain }) => {
+                let mut args = i18n::args();
+                args.set("brand", brand.clone());
+                args.set("domain", domain.clone());
+                Some(tr.text("forged-says-it-is", Some(&args)))
+            }
+            Some(crate::porch::Reason::Forged) if !copies.iter().any(|c| c.role == Role::Forged) => {
+                let mut args = i18n::args();
+                args.set("domain", card.sender_domain().unwrap_or_default().to_string());
+                Some(tr.text("forged-disowned", Some(&args)))
+            }
+            _ if usurped.is_some() || copies.iter().any(|c| c.role == Role::Forged) => Some(tr.text("mailbox-forged", None)),
+            _ => flag_word,
+        };
         let sent_kind = copies.iter().any(sent_copy);
         let received_kind = copies.iter().zip(&spam_words).any(|(c, s)| received_copy(c) && s.is_none());
         let spam = (!sent_kind && !received_kind).then(|| spam_words.iter().flatten().next().cloned()).flatten();
@@ -1070,6 +1116,7 @@ fn page_of_windows(addresses: &[Address], world: &World, ask: &Ask, hidden: &BTr
             Chip::Unread => spam.is_none() && unread_here && usurped.is_none(),
             Chip::Sent => sent_kind,
             Chip::Spam => spam.is_some() || (received_kind && usurped.is_some()),
+            Chip::Forged => received_kind && usurped.is_some(),
         };
         // By conversation, your own mail sits among the rest, whatever the chip (but spam's).
         let own_member = ask.threads && !shown && sent_kind && spam.is_none() && ask.chip != Chip::Spam;
@@ -1085,7 +1132,7 @@ fn page_of_windows(addresses: &[Address], world: &World, ask: &Ask, hidden: &BTr
         }
         let head = shown && topic_kept;
         let sent = copies.iter().map(|c| c.sent).min().unwrap_or(first.sent);
-        listed.push(Listed { uri, card, held, kinds, spam, flag: flag_word, sent_kind, received_kind, unread_here, read, acting, from_own, stranger, sent, topic, copies, head, usurped });
+        listed.push(Listed { uri, card, held, kinds, spam, flag: flag_word, sent_kind, received_kind, unread_here, read, acting, from_own, stranger, sent, topic, copies, head, said_ham, usurped });
     }
     // Newest first; a page of rows a window at most, "Earlier messages" showing more.
     listed.sort_by(|a, b| b.sent.cmp(&a.sent).then_with(|| a.copies[0].path.as_os_str().cmp(b.copies[0].path.as_os_str())));
@@ -1101,15 +1148,25 @@ fn page_of_windows(addresses: &[Address], world: &World, ask: &Ask, hidden: &BTr
     let mut rows = Vec::with_capacity(listed.len());
     // Each row's moment, for its conversation's day.
     let mut moments: Vec<i64> = Vec::with_capacity(listed.len());
-    for (Listed { uri, card, held, kinds, spam, flag, sent_kind, received_kind, unread_here, read, acting, from_own, stranger, sent, topic, copies, head: _, usurped }, thread, size, member) in listed {
+    for (Listed { uri, card, held, kinds, spam, flag, sent_kind, received_kind, unread_here, read, acting, from_own, stranger, sent, topic, copies, head: _, said_ham, usurped }, thread, size, member) in listed {
         let first = &copies[0];
         let address = &addresses[first.address];
         let outgoing = !received_kind && sent_kind;
         let mut item = crate::view::mail_item(&card, if outgoing { Role::Sent } else { first.role }, false, &first.flags, &address.trusted, &world.own_domains, &world.words, tr);
+        // An invitation in a list's mail keeps its ink: the index's line keeps no parts, its calendar is said apart.
+        if copies.iter().any(|c| c.line.invitation.is_some()) {
+            item.waits = false;
+        }
         // Usurped: never a verified shield (`MailItem::usurped`).
         if let Some(reason) = &usurped {
             item.usurped(reason, copies.iter().any(|c| c.role == Role::Forged), tr);
         }
+        let kinds_spam = kinds == ["spam"];
+        let said_ham_row = said_ham;
+        let uri_for_asks = uri.clone();
+        // It can wait (`view::waits`, or an address ranked below): muted, never a dot (16 December 2026).
+        let low = address.account.priority == crate::config::Priority::Below && !crate::view::recognised(&card, item.trust_level == "verified", copies.iter().any(|c| c.line.invitation.is_some()), &world.words);
+        let waits = !kinds_spam && item.standing != "usurped" && (item.waits || low);
         let mut who = item.who.clone();
         if received_kind && sent_kind && from_own {
             let mut args = i18n::args();
@@ -1120,14 +1177,22 @@ fn page_of_windows(addresses: &[Address], world: &World, ask: &Ask, hidden: &BTr
         let shielded = copies.iter().any(|c| addresses[c.address].account.shield);
         let hostile = shielded && received_kind && stranger && !from_own && copies.iter().find(|c| addresses[c.address].account.shield).is_some_and(|c| hostile(&addresses[c.address].account.id, &c.path, world));
         // The dot: received, not read, and the matrix shows it now (decision 12).
-        let dot = unread_here && spam.is_none() && !forged && !hostile && {
+        let dot = unread_here && spam.is_none() && !forged && !hostile && !waits && {
             let results = trust::read_auth_results(&card.headers, &address.trusted);
             let excused = card.is_list.then(|| trust::list_excused(results.as_ref(), &card.headers, &trust::sealers(&address.trusted, &world.own_domains))).flatten();
             let unproven = !matches!(trust::judge_sender(results.as_ref(), excused.as_ref(), card.sender_domain()).0, Trust::Verified);
             // Forged mail is a stranger's, never one of your people's.
             let judged = if unproven { crate::porch::Judged::stranger() } else { card.from_address.as_deref().map_or_else(crate::porch::Judged::stranger, |a| world.senders.judge(a)) };
             let always = !unproven && card.from_address.as_deref().is_some_and(|a| world.always.admits_address(a));
-            world.attention.mail_from(judged.who, judged.circle, always, from_own, Some(area_of(&address.account)), &world.now).shown
+            // A proven sender's security alert or purchase: its own row, as new mail's notification reads it (question 42).
+            let lane = if from_own {
+                crate::attention::Lane::Own
+            } else if unproven {
+                crate::attention::Lane::Usual
+            } else {
+                crate::attention::mail_lane(&crate::wiring::message::kinds_in(&card, None, false, &world.words))
+            };
+            world.attention.mail_from(judged.who, judged.circle, always, lane, Some(area_of(&address.account)), &world.now).shown
         };
         let at = jiff::Timestamp::from_second(first.sent).map(|t| t.to_zoned(zone.clone())).unwrap_or_else(|_| jiff::Timestamp::UNIX_EPOCH.to_zoned(zone.clone()));
         let mut subject = item.subject.clone();
@@ -1179,6 +1244,11 @@ fn page_of_windows(addresses: &[Address], world: &World, ask: &Ask, hidden: &BTr
             face: String::new(),
             undelivered,
             borrowed: item.borrowed,
+            standing: if kinds_spam { "spam" } else { item.standing },
+            origin: item.origin,
+            unconfirmed: if said_ham_row { String::new() } else { item.unconfirmed.clone() },
+            waits,
+            asks: world.asks.get(&uri_for_asks).cloned().unwrap_or_default(),
         });
     }
     // A conversation's head carries the dot when any message of it waits to be read.
@@ -1350,6 +1420,7 @@ mod tests {
             topic_presets: std::sync::Arc::default(),
             topic_judged: crate::topics::judging::Judgments::default(),
             undelivered: BTreeMap::new(),
+            asks: BTreeMap::new(),
         }
     }
 
@@ -1600,7 +1671,8 @@ mod tests {
         }
         let spam = stand.page(&world, &Ask { chip: Chip::Spam, ..Ask::default() }, &BTreeSet::new());
         let row = row(&spam, "Votre compte");
-        assert_eq!((row.flag.as_str(), row.spam.as_str(), row.kinds.clone(), row.trust_level, row.unread, row.borrowed), ("forged", "", vec!["received"], "forged", false, true));
+        // Its word says why (the mail rows' design, 16 December 2026): the name it borrows, where it comes from.
+        assert_eq!((row.flag.as_str(), row.spam.as_str(), row.kinds.clone(), row.trust_level, row.unread, row.borrowed, row.standing), ("says it is PayPal; comes from web.example", "", vec!["received"], "forged", false, true, "usurped"));
     }
 
     /// A stranger borrowing a brand's name, its own domain's DKIM and DMARC
@@ -1629,12 +1701,20 @@ mod tests {
         let spam = stand.page(&world, &Ask { chip: Chip::Spam, ..Ask::default() }, &BTreeSet::new());
         assert_eq!(subjects(&spam), ["Votre compte"]);
         let usurped = row(&spam, "Votre compte");
-        assert_eq!((usurped.trust_level, usurped.trust.as_str(), usurped.flag.as_str(), usurped.unread), ("forged", "forged", "forged", false));
+        assert_eq!((usurped.trust_level, usurped.trust.as_str(), usurped.flag.as_str(), usurped.unread), ("forged", "forged", "says it is PayPal; comes from web.example", false));
         assert!(usurped.checks.starts_with("It uses the name PayPal but comes from web.example.\n"), "{}", usurped.checks);
         assert!(usurped.borrowed, "a borrowed name: no picture");
         assert!(!row(&stand.page(&world, &Ask::default(), &BTreeSet::new()), "Genuine").borrowed);
         let every = stand.page(&world, &Ask { chip: Chip::Every, ..Ask::default() }, &BTreeSet::new());
         assert_eq!(row(&every, "Votre compte").trust_level, "forged", "an agent's Every keeps it, marked");
+        // « Usurpations » (16 December 2026): usurped mail alone, its state said, no confidence mark.
+        let forged = stand.page(&world, &Ask { chip: Chip::Forged, ..Ask::default() }, &BTreeSet::new());
+        assert_eq!(subjects(&forged), ["Votre compte"]);
+        let usurped = row(&forged, "Votre compte");
+        assert_eq!((usurped.standing, usurped.origin, usurped.unconfirmed.as_str(), usurped.waits), ("usurped", "", "", false));
+        let genuine = row(&every, "Genuine");
+        assert_eq!((genuine.standing, genuine.origin), ("legitimate", "domain"));
+        assert_eq!(Chip::parse("forged"), Chip::Forged);
         // The one verdict: the Porch's, for the same message and the same words.
         let mut card = maildir::read_one(&fake).unwrap();
         card.account = Some(stand.addresses[0].account.id.clone());
@@ -1644,6 +1724,77 @@ mod tests {
         let ctx = crate::porch::Context { projects: None, known: &world.known, senders: &world.senders, trusted_ids: &stand.addresses[0].trusted, now: None, priority: crate::config::Priority::Average, own_domains: &world.own_domains, shielded: false, assessments: None, words: Some(&*world.words), own_addresses: &world.own_addresses, spam: None };
         let porch = crate::porch::triage(card, &ctx);
         assert_eq!((porch.lane, porch.reasons.last().cloned()), (crate::porch::Lane::Forged, verdict));
+    }
+
+    /// The fade (questions 38 and 39 of 16 December 2026): a newsletter in
+    /// which nothing else is recognised can wait, never with a dot; a
+    /// receipt, a sign-in notice or a code under the same bulk headers, from
+    /// a proven sender, keeps its full ink; the same receipt from a sender
+    /// nothing proves stays faded; an automatic sender without a list's
+    /// headers is never faded. What a message asks is the rules' mark.
+    #[test]
+    fn what_can_wait_and_what_never_does() {
+        let stand = Stand::new("fade");
+        let at = NOW - 3600;
+        let bulk = |domain: &str, signed: bool| {
+            let auth = if signed { format!("Authentication-Results: mx.example.org; spf=pass smtp.mailfrom={domain}; dkim=pass header.d={domain}; dmarc=pass header.from={domain}\r\n") } else { String::new() };
+            format!("{auth}List-Unsubscribe: <mailto:leave@{domain}>\r\nPrecedence: bulk\r\n")
+        };
+        stand.put(0, "INBOX", 1, "news@shop.example", "Shop <news@shop.example>", "noa@work.example.org", "Our December news", at, at, "", &bulk("shop.example", true), "Hello.");
+        stand.put(0, "INBOX", 2, "receipt@shop.example", "Shop <orders@shop.example>", "noa@work.example.org", "Your receipt for your payment", at - 60, at - 60, "", &bulk("shop.example", true), "Thank you.");
+        stand.put(0, "INBOX", 3, "signin@bank.example", "Bank <alerts@bank.example>", "noa@work.example.org", "New sign-in to your account", at - 120, at - 120, "", &bulk("bank.example", true), "Was it you?");
+        stand.put(0, "INBOX", 4, "bait@nowhere.example", "Shop <orders@nowhere.example>", "noa@work.example.org", "Your receipt for your payment", at - 180, at - 180, "", &bulk("nowhere.example", false), "Click.");
+        stand.put(0, "INBOX", 5, "noreply@shop.example", "Shop <no-reply@shop.example>", "noa@work.example.org", "Your account was updated", at - 240, at - 240, "", "", "Hello.");
+        let mut world = World { words: crate::words::Words::builtin(), ..world_at(crate::areas::Time::Work, "", "") };
+        world.asks.insert("mid:receipt@shop.example".into(), "check".into());
+        let all = stand.page(&world, &Ask::default(), &BTreeSet::new());
+        let news = row(&all, "Our December news");
+        assert!(news.waits && !news.unread, "a newsletter can wait, never a dot");
+        assert!(!row(&all, "Your receipt for your payment").waits, "a receipt under bulk headers keeps its ink");
+        assert!(!row(&all, "New sign-in to your account").waits, "a sign-in notice too");
+        let bait = all.rows.iter().find(|r| r.uri == "mid:bait@nowhere.example").unwrap();
+        assert!(bait.waits, "only a proven sender's words lift the fade");
+        assert!(!row(&all, "Your account was updated").waits, "an automatic sender without a list's headers is not faded");
+        assert_eq!(row(&all, "Your receipt for your payment").asks, "check");
+        assert!(all.rows.iter().filter(|r| r.uri != "mid:receipt@shop.example").all(|r| r.asks.is_empty()), "one mark, the rules'");
+    }
+
+    /// Question 29 of the mail rows' design (16 December 2026): a check of
+    /// Sioul's made long after a message arrived keeps its passes alone
+    /// (`trust::late_stamp`), so old mail whose key is gone stays in All,
+    /// never marked forged; a failure found on arrival stays, under Spam; a
+    /// late check that passes raises it.
+    #[test]
+    fn a_late_check_never_makes_old_mail_usurped() {
+        let mut stand = Stand::new("late-checks");
+        let own = "sioul-0123456789ab.invalid";
+        stand.addresses[0].trusted.insert(0, own.into());
+        // The page shows what the stamps say; when they were made is the stamps' own word.
+        let at = NOW - 3600;
+        let late = format!("Authentication-Results: {own} {};\r\n\tnone\r\n", crate::trust::LATE_COMMENT);
+        let provider = "Authentication-Results: mx.example.org; spf=pass smtp.mailfrom=letters.example; dkim=pass header.d=letters.example; dmarc=pass header.from=letters.example policy.dmarc=reject\r\n";
+        let arrival_failed = format!("Authentication-Results: {own};\r\n\tspf=fail smtp.mailfrom=letters.example;\r\n\tdmarc=fail header.from=letters.example policy.dmarc=reject\r\n");
+        let late_passed = format!("Authentication-Results: {own} {};\r\n\tdkim=pass header.d=letters.example;\r\n\tdmarc=pass header.from=letters.example\r\n", crate::trust::LATE_COMMENT);
+        let from = "Letters <news@letters.example>";
+        stand.put(0, "INBOX", 1, "old@letters.example", from, "noa@work.example.org", "Old, the provider vouched", at, at, "", &format!("{late}{provider}"), "Hello.");
+        stand.put(0, "INBOX", 2, "older@letters.example", from, "noa@work.example.org", "Old, nothing proves", at - 60, at - 60, "", &late, "Hello.");
+        stand.put(0, "INBOX", 3, "forged@letters.example", from, "noa@work.example.org", "Failed on arrival", at - 120, at - 120, "", &format!("{late}{arrival_failed}"), "Hello.");
+        stand.put(0, "INBOX", 4, "raised@letters.example", from, "noa@work.example.org", "Passed later", at - 180, at - 180, "", &format!("{late_passed}{arrival_failed}"), "Hello.");
+        let world = World { words: crate::words::Words::builtin(), ..world_at(crate::areas::Time::Work, "", "") };
+        let all = stand.page(&world, &Ask::default(), &BTreeSet::new());
+        // A failure found on arrival on a domain that is no known identity's: « Non confirmé », in All
+        // with its picture, no dot (questions 26 and 28 of 16 December 2026).
+        assert_eq!(subjects(&all), ["Old, the provider vouched", "Old, nothing proves", "Failed on arrival", "Passed later"]);
+        for subject in ["Old, the provider vouched", "Old, nothing proves", "Passed later"] {
+            let row = row(&all, subject);
+            assert!(row.trust_level != "forged" && row.flag.is_empty() && row.unconfirmed.is_empty(), "{subject}: {} {}", row.trust_level, row.flag);
+        }
+        assert_eq!(row(&all, "Old, the provider vouched").trust_level, "verified");
+        assert_eq!(row(&all, "Passed later").trust_level, "verified");
+        let failed = row(&all, "Failed on arrival");
+        assert_eq!((failed.unconfirmed.as_str(), failed.standing, failed.borrowed, failed.unread), ("letters.example", "legitimate", false, false));
+        let spam = stand.page(&world, &Ask { chip: Chip::Spam, ..Ask::default() }, &BTreeSet::new());
+        assert!(spam.rows.is_empty(), "{:?}", subjects(&spam));
     }
 
     /// Proven mail from someone you deal with (part 2 of 4 November 2026):
@@ -1782,13 +1933,14 @@ mod tests {
         stand.put(0, "INBOX", 4, "alert@example.org", "Noa <noa@work.example.org>", "noa@work.example.org", "Backup failed", NOW - 4 * hour, NOW - 4 * hour, "S", "Auto-Submitted: auto-generated\r\n", "Disk full.");
         stand.put(0, "Sent", 5, "across@example.org", "Noa <noa@work.example.org>", "Noa <noa@home.example.org>", "To my other address", NOW - 5 * hour, NOW - 5 * hour, "S", none, "…");
         stand.put(1, "INBOX", 6, "across@example.org", "Noa <noa@work.example.org>", "Noa <noa@home.example.org>", "To my other address", NOW - 5 * hour, NOW - 5 * hour + 5, "", none, "…");
-        let world = world_at(crate::areas::Time::Any, "", "");
+        // Your own domain is a known identity's: a check failing on it is usurped (question 28 of 16 December 2026).
+        let world = World { own_addresses: vec!["noa@work.example.org".into(), "noa@home.example.org".into()], ..world_at(crate::areas::Time::Any, "", "") };
         let page = |chip: Chip| stand.page(&world, &Ask { chip, ..Ask::default() }, &BTreeSet::new());
         let spam = page(Chip::Spam);
         assert_eq!(subjects(&spam), ["I hacked your account", "Your account is suspended"], "its Junk copy keeps its spam word; the disowned one is usurped");
         assert!(!row(&spam, "I hacked your account").spam.is_empty());
         let disowned = row(&spam, "Your account is suspended");
-        assert!(disowned.trust_level == "forged" && !disowned.borrowed, "no name borrowed: its picture stays (a badly configured server, an old key)");
+        assert!(disowned.trust_level == "forged" && disowned.borrowed && disowned.standing == "usurped", "your own domain disowning it: usurped, its sign in the picture's place");
         let all = page(Chip::All);
         assert_eq!(subjects(&all), ["Your mailbox is full", "Contact form: a question", "Backup failed"]);
         assert!(all.rows.iter().all(|r| r.kinds == ["received"]), "{:?}", all.rows.iter().map(|r| (&r.subject, &r.kinds)).collect::<Vec<_>>());

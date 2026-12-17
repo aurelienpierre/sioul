@@ -56,7 +56,8 @@ fn record_of(s: &Session, draft: &Draft) -> Map<String, Value> {
     let words = Words::of(&s.config);
     let answered = answered_text(draft);
     let carried = mask::carried(&words, &draft.subject, &[draft.body.as_str(), answered.as_str()]);
-    let shown = Draft { subject: carried.hide(&draft.subject), body: carried.hide(&draft.body), ..draft.clone() };
+    let masked = mask::of(s);
+    let shown = Draft { subject: carried.hide_as(&draft.subject, masked), body: carried.hide_as(&draft.body, masked), ..draft.clone() };
     let mut record = match serde_json::to_value(&shown) {
         Ok(Value::Object(map)) => map,
         _ => Map::new(),

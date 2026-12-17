@@ -109,7 +109,7 @@ fn make(root: &Path) -> PathBuf {
     std::fs::write(
         &config,
         format!(
-            "language = \"en\"\ncase_store = \"{}\"\n\n[[account]]\nid = \"home\"\nkind = \"imap\"\naddress = \"jane@example.org\"\nhost = \"imap.example.org\"\nmaildir = \"{}\"\ntrusted_authserv_ids = [\"mx.example.org\"]\n\n[[account]]\nid = \"public\"\nkind = \"imap\"\naddress = \"contact@public.example\"\nhost = \"imap.public.example\"\nmaildir = \"{}\"\nshield = true\n\n[[site]]\nid = \"chatter\"\nname = \"Chatter\"\nurl = \"https://chat.example\"\n\n[mcp]\noutside_projects = true\n",
+            "language = \"en\"\ncase_store = \"{}\"\n\n[[account]]\nid = \"home\"\nkind = \"imap\"\naddress = \"jane@example.org\"\nhost = \"imap.example.org\"\nmaildir = \"{}\"\ntrusted_authserv_ids = [\"mx.example.org\"]\n\n[[account]]\nid = \"public\"\nkind = \"imap\"\naddress = \"contact@public.example\"\nhost = \"imap.public.example\"\nmaildir = \"{}\"\nshield = true\n\n[[site]]\nid = \"chatter\"\nname = \"Chatter\"\nurl = \"https://chat.example\"\n\n[mcp]\nopen_unsaid = true\noutside_projects = true\n",
             store.display().to_string().replace('\\', "\\\\"),
             mail.display().to_string().replace('\\', "\\\\"),
             public.display().to_string().replace('\\', "\\\\"),
@@ -619,7 +619,7 @@ pub(crate) fn home_lock() -> std::sync::MutexGuard<'static, ()> {
 /// test that forgets it fails here.
 #[test]
 fn every_test_that_writes_the_shared_home_holds_its_lock() {
-    const TOOLS: [&str; 46] = [
+    const TOOLS: [&str; 58] = [
         "add_task", "update_task", "delete_task", "complete_task", "call_template", "put_off", "task_to_event", "event_to_task", "convert_item", "move_step", "add_steps", "set_checklist", "check_item", "link", "unlink",
         "add_letter", "update_letter", "add_paper", "update_paper", "draft_letter", "update_letter_draft", "render_letter", "set_project_state", "edit_config", "update_profile",
         // The records Sioul keeps (step 4 of the plan of 12 December 2026): time, the timer, routines, reminders' marks, calendars, projects.
@@ -628,11 +628,15 @@ fn every_test_that_writes_the_shared_home_holds_its_lock() {
         "add_contract", "update_contract", "add_supply", "update_supply", "supply_stock",
         // Mail (step 7 of the plan of 12 December 2026): a draft written, a message's or a draft's change asked of the window.
         "update_message", "delete_message", "update_draft", "delete_draft",
+        // Money's records, invoices, clients (step 6 of the plan of 12 December 2026).
+        "update_money_record", "add_money_record", "update_invoice", "invoice_paid", "update_client", "add_client", "client_template",
+        // What the phones share, notes (step 8 of the plan of 12 December 2026).
+        "update_text", "update_text_draft", "update_call", "update_phone_message", "update_note",
     ];
     const FILES: [&str; 3] = ["sioul-cases.toml", "sioul-projects.toml", "persons.toml"];
     let src = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src/mcp");
     let mut unlocked = Vec::new();
-    for file in [src.join("tests.rs"), src.join("tests/fields.rs"), src.join("tests/fields_kept.rs"), src.join("tests/fields_filed.rs"), src.join("tests/fields_mail.rs")] {
+    for file in [src.join("tests.rs"), src.join("tests/fields.rs"), src.join("tests/fields_kept.rs"), src.join("tests/fields_filed.rs"), src.join("tests/fields_mail.rs"), src.join("tests/fields_money.rs"), src.join("tests/fields_shared.rs")] {
         let text = std::fs::read_to_string(&file).unwrap();
         for test in text.split("#[test]\n").skip(1) {
             let name = test.split("fn ").nth(1).and_then(|rest| rest.split('(').next()).unwrap_or_default();
@@ -843,7 +847,7 @@ fn unreadable_lines_are_said() {
 
 const READING: &[&str] = &[
     "porch", "search_mail", "mailbox", "read_message", "get_draft", "list_tasks", "get_task", "agenda", "get_event", "search_contacts", "get_contact", "look_up_hours", "budgets", "movements", "get_movement", "money_mail", "search_notes", "read_note", "list_projects", "get_project", "list_rules", "links", "find", "phone_messages", "papers", "persons", "profile", "contracts",
-    "letters", "get_paper", "get_letter", "get_contract", "supplies", "get_supply", "time", "invoices", "external_invoices", "books", "reminders", "routines", "now", "weather", "docs", "check_address", "pdf_form",
+    "letters", "get_paper", "get_letter", "get_contract", "supplies", "get_supply", "time", "invoices", "external_invoices", "books", "get_invoice", "money_records", "clients", "reminders", "routines", "now", "weather", "docs", "check_address", "pdf_form",
 ];
 /// The command line and the agents run on a computer only: what they say
 /// names "this computer", never "this device" (docs/i18n.md; decided 3
@@ -894,9 +898,13 @@ fn the_agents_texts_say_this_computer() {
     }
 }
 
-const WRITING: &[&str] = &["edit_config", "hours", "meal_now", "say_now", "agenda_settings", "devices", "edit_rule", "preview_rule", "add_task", "draft_invoice", "add_steps", "complete_task", "call_template", "put_off", "add_event", "update_event", "delete_event", "update_task", "move_step", "check_item", "set_checklist", "convert_item", "delete_task", "task_to_event", "attach_to_event", "detach_from_event", "event_to_task", "add_note", "draft_reply", "draft_message", "update_message", "delete_message", "update_draft", "delete_draft", "link", "unlink", "add_paper", "update_paper", "add_letter", "update_letter", "draft_letter", "update_letter_draft", "render_letter", "add_contract", "update_contract", "add_supply", "update_supply", "supply_stock", "add_movement", "update_movement", "delete_movement", "same_movement", "update_external_invoice", "set_project_state", "add_time", "update_time", "delete_time", "timer", "add_routine", "update_routine", "delete_routine", "update_reminder", "update_calendar", "add_calendar", "add_project", "update_project", "update_profile", "add_contact", "update_contact", "fill_pdf_form", "brands"];
-/// The bookmarks', read-only, listed after the general ones.
-const BOOKMARKS: &[&str] = &["bookmarks", "read_bookmark", "search_bookmarks"];
+const WRITING: &[&str] = &["edit_config", "hours", "meal_now", "say_now", "agenda_settings", "devices", "edit_rule", "preview_rule", "add_task", "draft_invoice", "add_steps", "complete_task", "call_template", "put_off", "add_event", "update_event", "delete_event", "update_task", "move_step", "check_item", "set_checklist", "convert_item", "delete_task", "task_to_event", "attach_to_event", "detach_from_event", "event_to_task", "add_note", "draft_reply", "draft_message", "update_message", "delete_message", "update_draft", "delete_draft", "link", "unlink", "add_paper", "update_paper", "add_letter", "update_letter", "draft_letter", "update_letter_draft", "render_letter", "add_contract", "update_contract", "add_supply", "update_supply", "supply_stock", "add_movement", "update_movement", "delete_movement", "same_movement", "update_money_record", "add_money_record", "update_invoice", "invoice_paid", "update_client", "add_client", "client_template", "update_external_invoice", "set_project_state", "add_time", "update_time", "delete_time", "timer", "add_routine", "update_routine", "delete_routine", "update_reminder", "update_calendar", "add_calendar", "add_project", "update_project", "update_profile", "add_contact", "update_contact", "fill_pdf_form", "brands"];
+/// The bookmarks', listed after the general ones; those that write them (step 8 of the plan of 12 December 2026).
+const BOOKMARKS: &[&str] = &["bookmarks", "read_bookmark", "search_bookmarks", "add_bookmark", "update_bookmark", "update_capture"];
+const BOOKMARKS_WRITING: &[&str] = &["add_bookmark", "update_bookmark", "update_capture"];
+/// Every field of what the phones share, of notes and of sites (step 8), listed last; those behind the texts' and the calls' gates are not listed here, where both are closed.
+const SHARED: &[&str] = &["update_phone_message", "update_note", "sites", "add_site", "update_site"];
+const SHARED_WRITING: &[&str] = &["update_phone_message", "update_note", "add_site", "update_site"];
 /// The spam filter's, listed after the others; those that write, and the one that reads your servers.
 const SPAM: &[&str] = &["spam_status", "spam_eval", "spam_dry_run", "spam_review", "spam_job", "spam_label", "spam_fetch", "spam_train"];
 const SPAM_WRITING: &[&str] = &["spam_label", "spam_fetch", "spam_train"];
@@ -906,7 +914,7 @@ fn the_tools_listed() {
     let mut server = server();
     let tools = ask(&mut server, "tools/list", json!({}))["result"]["tools"].as_array().unwrap().clone();
     let names: Vec<&str> = tools.iter().map(|t| t["name"].as_str().unwrap()).collect();
-    assert_eq!(names, READING.iter().chain(WRITING).chain(BOOKMARKS).chain(SPAM).copied().collect::<Vec<_>>());
+    assert_eq!(names, READING.iter().chain(WRITING).chain(BOOKMARKS).chain(SPAM).chain(SHARED).copied().collect::<Vec<_>>());
     for tool in &tools {
         let name = tool["name"].as_str().unwrap();
         let description = tool["description"].as_str().unwrap();
@@ -918,7 +926,7 @@ fn the_tools_listed() {
         let hints = &tool["annotations"];
         // Only the corpus's download, a message read or answered that is not on this device (your mail servers, read-only), and a message's change asked of the window (its server, after its Undo), reach beyond this computer.
         assert_eq!((hints["destructiveHint"].as_bool(), hints["openWorldHint"].as_bool()), (Some(name.starts_with("delete_")), Some(matches!(name, "spam_fetch" | "read_message" | "draft_reply" | "update_message" | "delete_message" | "look_up_hours"))), "{name}");
-        let writes = WRITING.contains(&name) || SPAM_WRITING.contains(&name);
+        let writes = WRITING.contains(&name) || SPAM_WRITING.contains(&name) || BOOKMARKS_WRITING.contains(&name) || SHARED_WRITING.contains(&name);
         assert_eq!(hints["readOnlyHint"].as_bool(), Some(!writes), "{name}");
         assert!(!tool["title"].as_str().unwrap().is_empty());
         if writes {
@@ -939,7 +947,8 @@ fn the_tools_listed() {
 /// Rules through MCP (review of 8 December 2026, B4 to B7): what an agent
 /// writes is saved off, marked as an agent's, held by a condition to
 /// projects open to agents, and never changes what reaches the person; an
-/// agent never turns a rule on, never changes the person's own; a rule kept
+/// agent turns no rule on while "Turn rules on" is closed (the default),
+/// never changes the person's own; a rule kept
 /// from agents (a closed project named in its conditions or its "then") is
 /// never listed and answers as one that does not exist; each change is said
 /// in the window with Undo. One test: the rules' file is the home's. It holds
@@ -1193,7 +1202,9 @@ fn a_budget_s_mail_rules_in_the_file_are_read_and_kept_through_mcp() {
 /// `preset:<id>` with their switch, the letters' preset G.4 on by default;
 /// an agent turns a preset the engine runs off and on again when the person
 /// asks, written as the Rules page writes it and said in the window with
-/// Undo; never on one that sends mail, never one its module keeps; previewed
+/// Undo; on only with the person's special permission "Turn rules on" (an
+/// agent's own rule too), one that replies to mail by itself with "Turn
+/// automatic replies on" as well (rule 4 of 15 December 2026); never one its module keeps; previewed
 /// by its id. With things outside projects closed to agents, none is listed
 /// nor switched. Each profile its own: the shared home's settings unwritten.
 #[test]
@@ -1207,7 +1218,8 @@ fn presets_are_listed_switched_and_previewed_for_agents() {
     assert_eq!(listed["isError"], false, "{listed}");
     let presets = listed["structuredContent"]["presets"].as_array().unwrap().clone();
     let letter = presets.iter().find(|p| p["id"] == "preset:letter-task-done").expect("listed");
-    assert_eq!((letter["on"].as_bool(), letter["runs"].as_str(), letter["agent_may_switch"].as_bool()), (Some(true), Some("engine"), Some(true)), "{letter}");
+    // Turning a rule on is a special permission, closed by default (rule 4 of 15 December 2026).
+    assert_eq!((letter["on"].as_bool(), letter["runs"].as_str(), letter["agent_may_switch"].as_bool()), (Some(true), Some("engine"), Some(false)), "{letter}");
     assert!(letter["sentence"].as_str().unwrap().contains("dealt with"), "{letter}");
     assert!(text(&listed).contains("on preset:letter-task-done (Sioul's own)"), "{listed}");
     let one = call(&mut server, "list_rules", json!({"id": "preset:letter-task-done"}));
@@ -1222,12 +1234,38 @@ fn presets_are_listed_switched_and_previewed_for_agents() {
     assert_eq!(said.files[0].path, own, "Undo puts the settings back");
     let again = call(&mut server, "edit_rule", json!({"action": "set_on", "id": "preset:letter-task-done", "on": false}));
     assert_eq!(again["structuredContent"]["changed"], false, "{again}");
+    // On again: only once the person opened "Turn rules on".
+    let closed_on = call(&mut server, "edit_rule", json!({"action": "set_on", "id": "preset:letter-task-done", "on": true}));
+    assert_eq!(closed_on["isError"], true, "{closed_on}");
+    assert!(text(&closed_on).contains("Turn rules on"), "{closed_on}");
+    assert!(!sioul_core::wiring::call::preset_on(&sioul_core::config::Config::load(&own).unwrap(), "letter-task-done"), "nothing changed");
+    sioul_core::config::set_toml_literal(&own, "mcp.rules_on", "true").unwrap();
+    let mut server = Server::new(&own, "en");
     let on = call(&mut server, "edit_rule", json!({"action": "set_on", "id": "preset:letter-task-done", "on": true}));
     assert_eq!(on["isError"], false, "{on}");
     assert!(sioul_core::wiring::call::preset_on(&sioul_core::config::Config::load(&own).unwrap(), "letter-task-done"));
-    // Never one that sends mail turned on, never one its module keeps, never one that does not exist.
+    // One that replies to mail by itself: "Turn automatic replies on" too.
     let sends = call(&mut server, "edit_rule", json!({"action": "set_on", "id": "preset:away-reply", "on": true}));
     assert_eq!(sends["isError"], true, "{sends}");
+    assert!(text(&sends).contains("Turn automatic replies on"), "{sends}");
+    sioul_core::config::set_toml_literal(&own, "mcp.autoreplies", "true").unwrap();
+    let mut server = Server::new(&own, "en");
+    let replies = call(&mut server, "edit_rule", json!({"action": "set_on", "id": "preset:away-reply", "on": true}));
+    assert_eq!(replies["isError"], false, "{replies}");
+    assert!(sioul_core::wiring::call::preset_on(&sioul_core::config::Config::load(&own).unwrap(), "away-reply"));
+    // An agent's own rule, written off, turned on once rules may be (said in the window with Undo).
+    let _ = std::fs::remove_file(sioul_core::wiring::store::path());
+    let held = json!({"type": "task", "event": "is-made", "if": [{"field": "project", "test": "is", "value": ["housing"]}]});
+    let added = call(&mut server, "edit_rule", json!({"action": "add", "rule": {"when": held, "then": {"type": "none", "action": "tell", "with": {"level": "quiet"}}}}));
+    let id = added["structuredContent"]["id"].as_str().expect("added").to_string();
+    let (_, journal) = sioul_core::agentwrites::since(u64::MAX);
+    let turned = call(&mut server, "edit_rule", json!({"action": "set_on", "id": id.clone(), "on": true}));
+    assert_eq!((turned["isError"].as_bool(), turned["structuredContent"]["on"].as_bool()), (Some(false), Some(true)), "{turned}");
+    assert!(sioul_core::wiring::store::Rules::load(&sioul_core::wiring::store::path()).unwrap().get(&id).unwrap().on);
+    let (said, _) = sioul_core::agentwrites::since(journal);
+    assert!(said.iter().any(|s| s.line.starts_with("An AI agent turned a rule on")), "said in the window");
+    let _ = std::fs::remove_file(sioul_core::wiring::store::path());
+    // Never one its module keeps, never one that does not exist.
     let kept = call(&mut server, "edit_rule", json!({"action": "set_on", "id": "preset:letter-read", "on": false}));
     assert_eq!(kept["isError"], true, "{kept}");
     let unknown = call(&mut server, "edit_rule", json!({"action": "set_on", "id": "preset:no-such", "on": false}));
@@ -1375,60 +1413,52 @@ fn config_editor_refuses_to_write_an_unsealed_profile() {
     let mut server = server();
     let listed = call(&mut server, "edit_config", json!({ "action": "list" }));
     assert!(text(&listed).contains("config.toml"), "{}", text(&listed));
-    assert!(listed["structuredContent"]["keys"].as_array().unwrap().iter().any(|key| key == "language"));
-    assert!(!listed["structuredContent"]["keys"].as_array().unwrap().iter().any(|key| key.as_str().unwrap().starts_with("mcp.")));
-    assert!(listed["structuredContent"]["why"]["language"].is_string(), "{listed}");
+    let sections = listed["structuredContent"]["sections"].as_array().unwrap();
+    assert!(sections.iter().any(|s| s["section"] == "reading" && s["holds_access_switches"] == false), "{listed}");
+    assert!(sections.iter().any(|s| s["section"] == "mcp" && s["holds_access_switches"] == true), "{listed}");
 
     let refused = call(&mut server, "edit_config", json!({ "action": "set", "file": "config.toml", "key": "mcp.texts", "body": "true" }));
     assert_eq!(refused["isError"], true, "{refused}");
-    assert!(text(&refused).contains("MCP access and consent settings cannot be changed"), "{}", text(&refused));
+    assert!(text(&refused).contains("own switches for agents"), "{}", text(&refused));
     let unknown = call(&mut server, "edit_config", json!({ "action": "set", "file": "config.toml", "key": "not_a_real_setting", "body": "true" }));
     assert_eq!(unknown["isError"], true, "{unknown}");
-    assert!(text(&unknown).contains("not a setting an agent may change"), "{}", text(&unknown));
+    assert!(text(&unknown).contains("no setting of Sioul's"), "{}", text(&unknown));
     let supported = call(&mut server, "edit_config", json!({ "action": "set", "file": "config.toml", "key": "language", "body": "\"fr\"" }));
     assert_eq!(supported["isError"], true, "{supported}");
     assert!(text(&supported).contains("no sealed store"), "{}", text(&supported));
     assert_eq!(std::fs::read(&path).unwrap(), before, "a refused change must leave the profile untouched");
 }
 
-/// The settings an agent may change are an allow-list (review of 8
-/// December 2026, B1): `list` offers none that reaches a server, a secret, a
-/// path, the sharing, a format, what reaches the person, a pause or consent,
-/// and `set` refuses them before anything else is looked at.
+/// Every setting is an agent's to read and change (the standing rule of 12
+/// December 2026, step 6 of the plan: the allow-list of twelve keys of the
+/// review of 8 December is gone), but the person's own switches for agents:
+/// `list` says each section, and in a section each key with its type and
+/// whether an agent writes it; `set` refuses a switch, and a value of the
+/// wrong kind, before anything is looked at or written.
 #[test]
-fn an_agent_changes_only_the_settings_meant_for_agents() {
+fn an_agent_changes_every_setting_but_the_person_s_own_switches() {
     let _home = home_lock();
     let mut server = server();
-    let listed = call(&mut server, "edit_config", json!({ "action": "list" }));
-    let keys: Vec<String> = listed["structuredContent"]["keys"].as_array().unwrap().iter().map(|k| k.as_str().unwrap().to_string()).collect();
-    for kept in ["bitwarden.server", "plain.carry", "plain.account", "case_store", "notes_folder", "known_senders", "blocked_senders", "share_projects", "history_weeks", "format", "pause", "pause.doses", "pause.helps", "reminders.doses_in_sleep", "reading", "spam", "bitwarden", "device_kind", "extensions", "dnd", "reach", "quiet", "screening", "attention", "notify", "calls"] {
-        assert!(!keys.iter().any(|k| k == kept), "{kept} is not offered to agents: {keys:?}");
-        let refused = call(&mut server, "edit_config", json!({ "action": "set", "file": "config.toml", "key": kept, "body": "\"x\"" }));
+    for section in ["bitwarden", "plain", "pause", "reminders", "spam", "dnd", "invoice", "account", "site", "words"] {
+        let listed = call(&mut server, "edit_config", json!({ "action": "list", "section": section }));
+        let keys = listed["structuredContent"]["keys"].as_array().cloned().unwrap_or_default();
+        assert!(!keys.is_empty() && keys.iter().all(|k| k["access"] == "read and written"), "{section}: every key written by agents: {listed}");
+    }
+    let listed = call(&mut server, "edit_config", json!({ "action": "list", "section": "mcp" }));
+    let keys = listed["structuredContent"]["keys"].as_array().unwrap();
+    assert!(keys.iter().any(|k| k["key"] == "mcp.outside_projects") && keys.iter().all(|k| k["access"].as_str().unwrap().starts_with("read only")), "{listed}");
+    for (key, value) in [("mcp.outside_projects", json!(false)), ("mcp.spam", json!(false)), ("mcp.work_accounts", json!(true)), ("clients.protect.keep_tied", json!(false)), ("clients.protect.agents_files", json!(true))] {
+        let refused = call(&mut server, "edit_config", json!({ "action": "set", "key": key, "value": value }));
         assert_eq!(refused["isError"], true, "{refused}");
-        assert!(text(&refused).contains("not a setting an agent may change"), "{kept}: {}", text(&refused));
+        assert!(text(&refused).contains("own switches for agents") && text(&refused).contains("Nothing was changed"), "{key}: {}", text(&refused));
     }
-    // Each key of the list a leaf Sioul declares, none of a kind kept from agents.
-    let catalogue: Value = serde_json::from_str(sioul_core::config::KEY_CATALOG_JSON).unwrap();
-    let declared: Vec<&str> = catalogue["fields"].as_array().unwrap().iter().filter_map(|f| f["path"].as_str()).collect();
-    let refused_prefixes = ["mcp", "bitwarden", "plain", "extensions", "case_store", "notes_folder", "known_senders", "blocked_senders", "share_", "format", "pause", "attention", "reach", "dnd", "screening", "quiet", "reminders", "notify", "calls", "device", "account", "site", "invoice", "github", "storage", "health", "free_time", "time_off", "routine", "map", "weather", "words", "porch"];
-    // Opened one by one under the standing rule of 12 December 2026 (every
-    // field to agents): the air quality's switch reaches no one new, Open-Meteo
-    // having the weather's place already (14 December 2026).
-    let opened = ["weather.air_quality"];
-    for (key, _, why) in super::write::AGENT_EDITABLE {
-        assert!(declared.iter().any(|d| super::write::path_declares(d, key)), "{key} is declared by Sioul's catalogue");
-        assert!(!declared.iter().any(|d| d.starts_with(&format!("{key}."))), "{key} is a leaf, not a table");
-        assert!(opened.contains(key) || !refused_prefixes.iter().any(|p| key.starts_with(p)), "{key} is of a kind kept from agents");
-        assert!(why.ends_with('.') && why.len() > 10, "{key} says why it is safe");
-        assert!(keys.iter().any(|k| k == key), "{key} is listed");
-    }
-    // A value of the wrong kind, or out of its range, is refused before anything is looked at or written (mcp-ux, 3).
-    for (key, body) in [("language", "12"), ("language", "\"klingon\""), ("reading.size", "200"), ("agenda.between", "\"5\""), ("mail.threads", "\"yes\""), ("reading.family", "\"a\\nb\""), ("theme", "dark")] {
+    // A value of the wrong kind, out of the range the window holds it to, or a TOML literal that is none,
+    // refused before anything is written (mcp-ux, 3: the ranges outlive the allow-list, `sections::RANGES`).
+    for (key, body) in [("reading.size", "\"big\""), ("mail.threads", "\"yes\""), ("language", "not toml"), ("language", "12"), ("language", "\"klingon\""), ("reading.size", "200"), ("agenda.between", "\"5\""), ("reading.family", "\"a\\nb\""), ("theme", "dark"), ("planning.pace", "\"fast\""), ("rows.opacity", "2"), ("rows.pictures", "\"sepia\"")] {
         let refused = call(&mut server, "edit_config", json!({ "action": "set", "file": "config.toml", "key": key, "body": body }));
         assert_eq!(refused["isError"], true, "{refused}");
-        assert!(text(&refused).contains(&format!("“{key}” takes")), "{key} = {body}: {}", text(&refused));
+        assert!(text(&refused).contains("Nothing was changed") || text(&refused).contains("nothing was changed"), "{key} = {body}: {}", text(&refused));
     }
-    assert_eq!(listed["structuredContent"]["takes"]["reading.size"], "a whole number from 8 to 40");
 }
 
 /// The weather and the air through MCP (14 December 2026; the standing rule
@@ -1461,7 +1491,27 @@ fn an_agent_reads_the_weather_and_the_air() {
     let kept_air = AirForecast {
         fetched: now - 60,
         hours: (0..30)
-            .map(|i| AirHour { at: first + i * 3600, index: index(i), pm2_5: Some(18.0), pm10: Some(20.0), nitrogen_dioxide: Some(12.0), ozone: Some(40.0), sulphur_dioxide: Some(1.0), index_pm2_5: Some(index(i)), index_pm10: Some(13.0), index_nitrogen_dioxide: Some(21.0), index_ozone: Some(13.0), index_sulphur_dioxide: Some(1.0) })
+            .map(|i| AirHour {
+                at: first + i * 3600,
+                index: index(i),
+                pm2_5: Some(18.0),
+                pm10: Some(20.0),
+                nitrogen_dioxide: Some(12.0),
+                ozone: Some(40.0),
+                sulphur_dioxide: Some(1.0),
+                index_pm2_5: Some(index(i)),
+                index_pm10: Some(13.0),
+                index_nitrogen_dioxide: Some(21.0),
+                index_ozone: Some(13.0),
+                index_sulphur_dioxide: Some(1.0),
+                dust: Some(2.0),
+                alder_pollen: Some(0.0),
+                birch_pollen: Some(0.0),
+                grass_pollen: Some(3.0),
+                mugwort_pollen: Some(0.0),
+                olive_pollen: Some(0.0),
+                ragweed_pollen: Some(0.0),
+            })
             .collect(),
     };
     std::fs::write(weather::cache_in(&state), serde_json::to_string(&forecast).unwrap()).unwrap();
@@ -1473,7 +1523,7 @@ fn an_agent_reads_the_weather_and_the_air() {
     assert_eq!((data["place"].as_str(), data["latitude"].as_f64(), data["air_quality"].as_bool()), (Some("Geneva, Geneva, Switzerland"), Some(46.2), Some(true)));
     // Every field of an hour of the air, its band and what sets it beside.
     let hour = &data["air"]["hours"][0];
-    for field in ["at", "time", "index", "band", "main", "pm2_5", "pm10", "nitrogen_dioxide", "ozone", "sulphur_dioxide", "index_pm2_5", "index_pm10", "index_nitrogen_dioxide", "index_ozone", "index_sulphur_dioxide"] {
+    for field in ["at", "time", "index", "band", "main", "pm2_5", "pm10", "nitrogen_dioxide", "ozone", "sulphur_dioxide", "index_pm2_5", "index_pm10", "index_nitrogen_dioxide", "index_ozone", "index_sulphur_dioxide", "dust", "alder_pollen", "birch_pollen", "grass_pollen", "mugwort_pollen", "olive_pollen", "ragweed_pollen"] {
         assert!(!hour[field].is_null(), "{field}: {hour}");
     }
     assert_eq!((hour["band"].as_str(), hour["main"].as_str(), hour["pm2_5"].as_f64(), hour["index"].as_f64()), (Some("moderate"), Some("pm2_5"), Some(18.0), Some(45.0)));
@@ -1482,25 +1532,25 @@ fn an_agent_reads_the_weather_and_the_air() {
     for field in ["at", "time", "temperature", "rain", "code", "day"] {
         assert!(!data["forecast"]["hours"][0][field].is_null(), "{field}: {}", data["forecast"]);
     }
-    // The window's words: each hour's air, and the line over the hour under way and the next four.
-    let until = jiff::Timestamp::from_second(first + 2 * 3600).unwrap().to_zoned(sioul_core::zone::current()).strftime("%H:%M").to_string();
-    let line = format!("Moderate air until {until}: ride easy, on short trips.");
-    assert_eq!(data["view"]["air"]["line"].as_str(), Some(line.as_str()), "{read}");
+    assert_eq!((hour["dust"].as_f64(), hour["grass_pollen"].as_f64()), (Some(2.0), Some(3.0)));
+    // The window's words: each hour's air, and the line for effort over the rows.
+    let line = "Outdoor effort: moderate air now.";
+    assert_eq!(data["view"]["air"]["effort"].as_str(), Some(line), "{read}");
     assert_eq!((data["view"]["air"]["band"].as_str(), data["view"]["air"]["matters"].as_bool()), (Some("moderate"), Some(true)));
-    assert_eq!(data["view"]["now"]["air"], "moderate");
-    assert!(text(&read).contains(&format!("Air: {line} Mostly fine particles (PM2.5).")), "{}", text(&read));
+    assert_eq!((data["view"]["now"]["air"].as_str(), data["view"]["now"]["air_band"].as_str()), (Some("Moderate air"), Some("moderate")));
+    assert!(text(&read).contains(&format!("Air: Moderate air. {line} Mostly fine particles (PM2.5).")), "{}", text(&read));
     // The switch: listed, read (unset: on), refused with a wrong value, written as the window writes it.
-    let listed = call(&mut server, "edit_config", json!({ "action": "list" }));
-    assert!(listed["structuredContent"]["keys"].as_array().unwrap().iter().any(|k| k == "weather.air_quality"), "{listed}");
-    let values = call(&mut server, "edit_config", json!({ "action": "read" }));
-    assert!(values["structuredContent"]["values"]["weather.air_quality"].is_null(), "{values}");
+    let listed = call(&mut server, "edit_config", json!({ "action": "list", "section": "weather" }));
+    assert!(listed["structuredContent"]["keys"].as_array().unwrap().iter().any(|k| k["key"] == "weather.air_quality" && k["access"] == "read and written"), "{listed}");
+    let values = call(&mut server, "edit_config", json!({ "action": "read", "key": "weather.air_quality" }));
+    assert!(values["structuredContent"]["values"].is_null(), "{values}");
     let wrong = call(&mut server, "edit_config", json!({ "action": "set", "file": "config.toml", "key": "weather.air_quality", "body": "\"no\"" }));
     assert_eq!(wrong["isError"], true, "{wrong}");
-    assert!(text(&wrong).contains("“weather.air_quality” takes"), "{}", text(&wrong));
+    assert!(text(&wrong).contains("would not read") && text(&wrong).contains("Nothing was changed"), "{}", text(&wrong));
     super::write::set_and_say(&path, "weather.air_quality", "false", format!("An AI agent turned the air quality off ({}).", std::process::id())).unwrap();
     let mut server = Server::new(&path, "en");
-    let values = call(&mut server, "edit_config", json!({ "action": "read" }));
-    assert_eq!(values["structuredContent"]["values"]["weather.air_quality"], false, "{values}");
+    let values = call(&mut server, "edit_config", json!({ "action": "read", "key": "weather.air_quality" }));
+    assert_eq!(values["structuredContent"]["values"], false, "{values}");
     // Off: the air neither read nor said, the weather as before.
     let off = call(&mut server, "weather", json!({}));
     let data = &off["structuredContent"];
@@ -1544,17 +1594,16 @@ fn every_tool_schema_declares_what_it_requires() {
     assert!(rule["properties"]["then"]["properties"]["with"].is_object(), "{rule}");
 }
 
-/// `edit_config read` gives the values of the settings an agent may change,
-/// parsed, and nothing else of config.toml (review of 8 December 2026, B2):
-/// no bank detail, no site (a health portal among them), no account, no
-/// words of the person's own; the file needs no sealed store to be read so.
+/// `edit_config read` gives every value of config.toml as written (the
+/// standing rule of 12 December 2026: every field readable), a section's or
+/// a key's, masked as every answer is: an IBAN by its last four, never whole.
 #[test]
-fn reading_the_settings_gives_only_what_agents_may_change() {
+fn reading_the_settings_gives_every_value_masked_as_any_answer() {
     let _home = home_lock();
     let home = home();
     let path = home.root.join("config/sioul/config-read.toml");
     let source = format!(
-        "theme = \"dark\"\n{}\n[reading]\nsize = 19\n\n[pause]\nhelps = [\"Quillaine breathing words\"]\ngrounding = \"Quillaine grounding words\"\n\n[invoice]\nname = \"Quillaine Studio\"\n\n[[invoice.bank]]\nholder = \"Quillaine\"\niban = \"FR7630006000011234567890189\"\n\n[[site]]\nid = \"doctor\"\nurl = \"https://portal.ferngale-health.example\"\ncategories = [\"Santé\"]\n",
+        "theme = \"dark\"\n{}\n[reading]\nsize = 19\n\n[pause]\nhelps = [\"Quillaine breathing words\"]\n\n[invoice]\nname = \"Quillaine Studio\"\n\n[[invoice.bank]]\nholder = \"Quillaine\"\niban = \"FR7630006000011234567890189\"\n",
         std::fs::read_to_string(&home.config).unwrap()
     );
     std::fs::write(&path, source).unwrap();
@@ -1562,14 +1611,17 @@ fn reading_the_settings_gives_only_what_agents_may_change() {
     let read = call(&mut server, "edit_config", json!({ "action": "read" }));
     assert_eq!(read["isError"], false, "{read}");
     let values = &read["structuredContent"]["values"];
-    assert_eq!(values["language"], "en", "{read}");
-    assert_eq!(values["theme"], "dark", "{read}");
-    assert_eq!(values["reading.size"], 19, "{read}");
-    assert!(values["agenda.between"].is_null(), "unset: null");
+    assert_eq!((values["language"].clone(), values["theme"].clone(), values["reading"]["size"].clone()), (json!("en"), json!("dark"), json!(19)), "{read}");
+    assert_eq!(values["pause"]["helps"], json!(["Quillaine breathing words"]), "{read}");
+    assert_eq!(values["mcp"]["outside_projects"], true, "the person's switches are read: {read}");
     let all = read.to_string();
-    for kept in ["FR76", "3000 6000", "Quillaine", "ferngale", "Santé", "jane@example.org", "imap.example.org", "outside_projects", "case_store", "maildir"] {
-        assert!(!all.contains(kept), "{kept} never reaches an agent: {all}");
-    }
+    assert!(!all.contains("FR7630006000011234567890189") && !all.contains("3000 6000 0112"), "an IBAN masked: {all}");
+    let one = call(&mut server, "edit_config", json!({ "action": "read", "key": "reading.size" }));
+    assert_eq!(one["structuredContent"]["values"], 19, "{one}");
+    let unset = call(&mut server, "edit_config", json!({ "action": "read", "key": "agenda.between" }));
+    assert!(unset["structuredContent"]["values"].is_null() && text(&unset).contains("unset"), "{unset}");
+    let section = call(&mut server, "edit_config", json!({ "action": "read", "section": "invoice" }));
+    assert_eq!(section["structuredContent"]["values"]["name"], "Quillaine Studio", "{section}");
     let _ = std::fs::remove_file(path);
 }
 
@@ -1595,8 +1647,10 @@ fn a_setting_an_agent_changed_is_said_with_undo() {
 }
 
 /// The switch of a rule of Sioul's that follows a task (phase 12) is read and
-/// written through `edit_config`, as every setting meant for agents: the
-/// value read, set with Undo, and the engine's preset following it.
+/// written through `edit_config`, its section listing it: read as it is,
+/// turned off as any setting, and turned on only with the person's special
+/// permission "Turn rules on" (rule 4 of 15 December 2026), said with Undo,
+/// the engine's preset following it.
 #[test]
 fn an_agent_reads_and_turns_a_following_preset() {
     let _home = home_lock();
@@ -1604,16 +1658,25 @@ fn an_agent_reads_and_turns_a_following_preset() {
     let path = home.root.join("config/sioul/config-presets.toml");
     std::fs::write(&path, format!("{}\n[presets.bigger-task-closes]\non = false\n", std::fs::read_to_string(&home.config).unwrap())).unwrap();
     let mut server = Server::new(&path, "en");
-    let read = call(&mut server, "edit_config", json!({ "action": "read" }));
-    assert_eq!(read["structuredContent"]["values"]["presets.bigger-task-closes.on"], false, "{read}");
-    let listed = call(&mut server, "edit_config", json!({ "action": "list" }));
-    assert!(listed["structuredContent"]["keys"].as_array().unwrap().iter().any(|k| k == "presets.bigger-task-closes.on"), "{listed}");
-    let line = format!("An AI agent set “presets.bigger-task-closes.on” to true ({}).", std::process::id());
-    super::write::set_and_say(&path, "presets.bigger-task-closes.on", "true", line.clone()).unwrap();
+    let read = call(&mut server, "edit_config", json!({ "action": "read", "key": "presets.bigger-task-closes.on" }));
+    assert_eq!(read["structuredContent"]["values"], false, "{read}");
+    let listed = call(&mut server, "edit_config", json!({ "action": "list", "section": "presets" }));
+    assert!(listed["structuredContent"]["keys"].as_array().unwrap().iter().any(|k| k["key"] == "presets.<key>.on"), "{listed}");
+    let closed = call(&mut server, "edit_config", json!({ "action": "set", "key": "presets.bigger-task-closes.on", "value": true }));
+    assert_eq!(closed["isError"], true, "{closed}");
+    assert!(text(&closed).contains("Turn rules on"), "{closed}");
+    let config: sioul_core::config::Config = toml::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    assert!(!sioul_core::composed::closes_bigger(&config), "nothing changed");
+    sioul_core::config::set_toml_literal(&path, "mcp.rules_on", "true").unwrap();
+    let (_, journal) = sioul_core::agentwrites::since(u64::MAX);
+    // Written as edit_config writes into the sealed store, on this test's own configuration (it keeps no sealed store).
+    let s = crate::Session { config: sioul_core::config::Config::load(&path).unwrap(), config_path: path.clone(), tr: sioul_core::i18n::Translator::new("en") };
+    let ask = json!({ "key": "presets.bigger-task-closes.on", "value": true });
+    super::sections::set_in(&s, &path, &super::tools::Args::of(ask.as_object().unwrap())).expect("on with the special permission");
     let config: sioul_core::config::Config = toml::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
     assert!(sioul_core::composed::closes_bigger(&config), "on again");
-    let (said, _) = sioul_core::agentwrites::since(0);
-    assert!(said.into_iter().find(|s| s.line == line).expect("said in the window").put_back(), "Undo");
+    let (said, _) = sioul_core::agentwrites::since(journal);
+    assert!(said.into_iter().last().expect("said in the window").put_back(), "Undo");
     let config: sioul_core::config::Config = toml::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
     assert!(!sioul_core::composed::closes_bigger(&config), "off as it was");
     let _ = std::fs::remove_file(path);
@@ -1621,69 +1684,62 @@ fn an_agent_reads_and_turns_a_following_preset() {
 
 /// Each mail account's fields for forged mail are read and changed through
 /// `edit_config` (the standing rule of 12 December 2026; review of the
-/// second build, SF8): listed by the account's id, read from config.toml, a
-/// value of the wrong kind, a folder the server lacks or one with another
-/// purpose refused before anything is written; written in the account's own
-/// table, said in the window with Undo. Nothing else of an account reaches
-/// the agent.
+/// second build, SF8), as every key of an account is since step 6: listed
+/// in the section account, read by the account's id, a value of the wrong
+/// kind, a folder the server lacks or one with another purpose refused
+/// before anything is written; written in the account's own table by its
+/// server name, said in the window with Undo.
 #[test]
 fn an_account_s_forged_mail_fields_are_read_and_written() {
+    use super::sections;
     let _home = home_lock();
     let home = home();
     let mut server = server();
-    let listed = call(&mut server, "edit_config", json!({ "action": "list" }));
-    let keys: Vec<String> = listed["structuredContent"]["keys"].as_array().unwrap().iter().map(|k| k.as_str().unwrap().to_string()).collect();
-    for key in ["account.home.forged_folder", "account.home.forged_move", "account.home.mark_phishing", "account.public.forged_move"] {
-        assert!(keys.iter().any(|k| k == key), "{key}: {keys:?}");
-        assert!(listed["structuredContent"]["why"][key].is_string(), "{listed}");
+    let listed = call(&mut server, "edit_config", json!({ "action": "list", "section": "account" }));
+    let keys = listed["structuredContent"]["keys"].as_array().unwrap();
+    for key in ["account[].forged_folder", "account[].forged_move", "account[].mark_phishing"] {
+        assert!(keys.iter().any(|k| k["key"] == key && k["access"] == "read and written"), "{key}: {listed}");
     }
-    assert!(text(&listed).contains("\n- account.home.forged_move: true or false. "), "{}", text(&listed));
-    // Read: the fields as written, unset as null, nothing else of the account.
+    assert!(text(&listed).contains("\n- account[].forged_folder (") && text(&listed).contains("a text in quotes, on one line"), "{}", text(&listed));
+    // Read: the fields as written, unset as null.
     let path = home.root.join("config/sioul/config-forged.toml");
     let source = std::fs::read_to_string(&home.config).unwrap().replacen("[[account]]\nid = \"home\"\n", "[[account]]\nid = \"home\"\nforged_folder = \"INBOX.Usurpations\"\nforged_move = true\n", 1);
     assert!(source.contains("forged_move = true"), "{source}");
     std::fs::write(&path, source).unwrap();
     let mut reading = Server::new(&path, "en");
-    let read = call(&mut reading, "edit_config", json!({ "action": "read" }));
-    assert_eq!(read["isError"], false, "{read}");
-    let values = &read["structuredContent"]["values"];
-    assert_eq!((values["account.home.forged_folder"].as_str(), values["account.home.forged_move"].as_bool()), (Some("INBOX.Usurpations"), Some(true)), "{read}");
-    assert!(values["account.home.mark_phishing"].is_null() && values["account.public.forged_folder"].is_null(), "unset: null");
-    for kept in ["jane@example.org", "imap.example.org", "maildir", "trusted_authserv_ids"] {
-        assert!(!read.to_string().contains(kept), "{kept} never reaches an agent: {read}");
-    }
-    let _ = std::fs::remove_file(&path);
+    let value = |server: &mut Server, key: &str| call(server, "edit_config", json!({ "action": "read", "key": key }))["structuredContent"]["values"].clone();
+    assert_eq!((value(&mut reading, "account.home.forged_folder"), value(&mut reading, "account.home.forged_move")), (json!("INBOX.Usurpations"), json!(true)));
+    assert!(value(&mut reading, "account.home.mark_phishing").is_null() && value(&mut reading, "account.public.forged_folder").is_null(), "unset: null");
     // Set: checked before anything is looked at or written.
     let before = std::fs::read(&home.config).unwrap();
     for (key, body, said) in [
-        ("account.home.forged_move", "\"yes\"", "takes true or false"),
-        ("account.home.forged_folder", "12", "takes a text in quotes"),
+        ("account.home.forged_move", "\"yes\"", "would not read"),
+        ("account.home.forged_folder", "12", "would not read"),
+        ("account.home.forged_folder", "\"a\\nb\"", "takes a text in quotes"),
         ("account.home.forged_folder", "\"Nowhere\"", "is not on the server"),
         ("account.home.forged_folder", "\"INBOX\"", "already has a purpose"),
-        ("account.nobody.forged_move", "true", "not a setting an agent may change"),
-        ("account.home.address", "\"x@example.org\"", "not a setting an agent may change"),
+        ("account.nobody.forged_move", "true", "no entry “nobody”"),
     ] {
         let refused = call(&mut server, "edit_config", json!({ "action": "set", "file": "config.toml", "key": key, "body": body }));
         assert_eq!(refused["isError"], true, "{refused}");
-        assert!(text(&refused).contains(said), "{key} = {body}: {}", text(&refused));
+        assert!(text(&refused).contains(said) && text(&refused).to_lowercase().contains("nothing was changed"), "{key} = {body}: {}", text(&refused));
     }
     let fits = call(&mut server, "edit_config", json!({ "action": "set", "file": "config.toml", "key": "account.home.forged_move", "body": "true" }));
     assert!(text(&fits).contains("no sealed store"), "it fits, and waits for the sealed store: {}", text(&fits));
     assert_eq!(std::fs::read(&home.config).unwrap(), before, "nothing written");
-    // Written in the account's own table, said with Undo.
+    // Written in the account's own table, said with Undo (on a configuration of the test's own: this home keeps no sealed store).
     let said_path = home.root.join("config/sioul/config-forged-said.toml");
-    let written = "[[account]]\nid = \"said\"\nkind = \"imap\"\naddress = \"noa@example.org\"\nhost = \"imap.example.org\"\n\n[[account]]\nid = \"other\"\nkind = \"imap\"\naddress = \"lou@example.org\"\nhost = \"imap.example.org\"\n";
+    let written = "[[account]]\nid = \"said\"\nkind = \"imap\"\naddress = \"noa@example.org\"\nhost = \"imap.example.org\"\n\n[[account]]\nid = \"other\"\nkind = \"imap\"\naddress = \"lou@example.org\"\nhost = \"imap.example.org\"\n\n[mcp]\nopen_unsaid = true\n";
     std::fs::write(&said_path, written).unwrap();
-    let config: sioul_core::config::Config = toml::from_str(written).unwrap();
-    let line = format!("An AI agent set “account.said.forged_move” to true ({}).", std::process::id());
-    super::write::set_account_and_say(&said_path, &config.accounts[0], "forged_move", &sioul_core::config::SettingValue::Bool(true), line.clone()).unwrap();
+    let s = crate::Session { config: sioul_core::config::Config::load(&said_path).unwrap(), config_path: said_path.clone(), tr: sioul_core::i18n::Translator::new("en") };
+    let ask = json!({ "key": "account.said.forged_move", "value": true });
+    sections::set_in(&s, &said_path, &super::tools::Args::of(ask.as_object().unwrap())).unwrap();
     let after: sioul_core::config::Config = toml::from_str(&std::fs::read_to_string(&said_path).unwrap()).unwrap();
     assert_eq!((after.accounts[0].forged_move, after.accounts[1].forged_move), (true, false), "its own table alone");
-    let (journal, _) = sioul_core::agentwrites::since(0);
-    let change = journal.into_iter().find(|c| c.line == line).expect("said in the window");
-    assert!(change.put_back(), "Undo puts it back");
+    assert!(said_about("“account.said.forged_move”").put_back(), "Undo puts it back");
     assert_eq!(std::fs::read_to_string(&said_path).unwrap(), written);
     let _ = std::fs::remove_file(said_path);
+    let _ = std::fs::remove_file(path);
 }
 
 /// A message without a Message-ID is read by its address
@@ -1933,9 +1989,9 @@ fn where_things_stand_is_read_and_written_by_agents() {
     call(&mut server, "update_project", json!({ "project": "garden", "area": ["personal", "work"] }));
     assert_eq!(call(&mut server, "list_projects", json!({ "id": "garden" }))["structuredContent"]["area"], "work+personal");
     // The plan's pace is a setting an agent may change.
-    let listed = call(&mut server, "edit_config", json!({ "action": "list" }));
-    assert!(listed["structuredContent"]["keys"].as_array().unwrap().iter().any(|k| k == "planning.pace"), "{listed}");
-    assert_eq!(listed["structuredContent"]["takes"]["planning.pace"], "one of \"adaptive\", \"steady\"");
+    let listed = call(&mut server, "edit_config", json!({ "action": "list", "section": "planning" }));
+    let pace = listed["structuredContent"]["keys"].as_array().unwrap().iter().find(|k| k["key"] == "planning.pace").cloned().unwrap_or_else(|| panic!("{listed}"));
+    assert_eq!((pace["access"].as_str(), pace["takes"].as_str()), (Some("read and written"), Some("one of \"adaptive\", \"steady\"")), "{listed}");
     let _ = std::fs::remove_dir_all(&store);
     let _ = std::fs::remove_file(&config);
 }
@@ -2512,13 +2568,20 @@ fn the_mailbox_for_agents() {
     assert!(!listed.contains(&"mid:junk@ads.example".to_string()) && !listed.contains(&"mid:blocked@bad.example".to_string()), "no spam, no blocked sender: {listed:?}");
     assert_eq!(all["structuredContent"]["blocked"], 1);
     assert!(listed.iter().any(|u| u.starts_with("sioul:mail/box-a/")), "a message without an id, by its digest: {listed:?}");
-    assert_eq!(messages(&all).into_iter().find(|m| m["uri"] == "mid:unread@example.org").unwrap()["unread"], true);
+    let unread = messages(&all).into_iter().find(|m| m["uri"] == "mid:unread@example.org").unwrap();
+    assert_eq!(unread["unread"], true);
+    // The mail rows' fields (16 December 2026), on every message.
+    assert_eq!((unread["standing"].as_str(), unread["waits"].as_bool(), unread["asks"].as_str(), unread["unconfirmed"].as_str(), unread["flagged"].as_bool()), (Some("legitimate"), Some(false), Some(""), Some(""), Some(false)), "{unread}");
+    assert!(messages(&all).iter().all(|m| m.get("origin").is_some() && m.get("standing").is_some()), "{all}");
     assert!(!listed.contains(&"mid:routed@example.org".to_string()) && !all.to_string().contains("Quillon"), "a closed project's route on its text: {listed:?}");
     // Never a file's path, in the data or the text.
     let said = all.to_string();
     assert!(!said.contains(&a.display().to_string()) && !said.contains("\"key\""), "no path: {said}");
     // Kinds, unread, one address.
-    assert_eq!(uris(&call(&mut server, "mailbox", json!({ "kind": "spam" }))), ["mid:junk@ads.example"]);
+    let spam = call(&mut server, "mailbox", json!({ "kind": "spam" }));
+    assert_eq!(uris(&spam), ["mid:junk@ads.example"]);
+    assert_eq!(messages(&spam)[0]["standing"], "spam");
+    assert!(uris(&call(&mut server, "mailbox", json!({ "kind": "forged" }))).is_empty(), "nothing usurped here");
     assert_eq!(uris(&call(&mut server, "mailbox", json!({ "kind": "sent" }))), ["mid:sent@example.org"]);
     assert_eq!(uris(&call(&mut server, "mailbox", json!({ "unread": true }))), ["mid:unread@example.org"]);
     assert_eq!(uris(&call(&mut server, "mailbox", json!({ "account": "box-b" }))), ["mid:both@lists.example", "mid:tie-a@example.org", "mid:tie-b@example.org"]);
@@ -2793,6 +2856,15 @@ fn health_never_reaches_an_agent() {
         ("texts", json!({}), Answers),
         ("search_texts", json!({ "query": "Ferngale" }), Answers),
         ("draft_text", json!({ "to": "not a number", "body": "Hello." }), Refused),
+        // Every field (step 8 of the plan of 12 December 2026): asked of nothing that is there, refused; a note kept from agents, kept.
+        ("update_text", json!({ "text": "sioul:text/none-such", "fields": { "read": true } }), Refused),
+        ("update_text_draft", json!({ "draft": "none-such", "fields": { "body": "Hello." } }), Refused),
+        ("update_call", json!({ "call": "sioul:call/none-such", "fields": { "mark": "done" } }), Refused),
+        ("update_phone_message", json!({ "message": "none-such", "fields": { "mark": "done" } }), Refused),
+        ("update_note", json!({ "note": "notes/errand-note.md", "fields": { "body": "Other words." } }), Kept),
+        ("sites", json!({}), Answers),
+        ("add_site", json!({ "name": "Nowhere", "url": "http://nowhere.example" }), Refused),
+        ("update_site", json!({ "site": "sioul:site/none-such", "fields": { "muted": true } }), Refused),
         ("papers", json!({}), Answers),
         ("persons", json!({}), Answers),
         ("profile", json!({}), Answers),
@@ -2867,6 +2939,18 @@ fn health_never_reaches_an_agent() {
         ("delete_movement", json!({ "movement": "sioul:movement/line:none-such" }), Refused),
         ("same_movement", json!({ "movement": "sioul:movement/line:none-such", "other": "sioul:movement/line:none-either" }), Refused),
         ("set_project_state", json!({ "project": "none-such", "state": "closed" }), Refused),
+        // Money's records, invoices and clients, every field (step 6 of the plan of 12 December 2026).
+        ("money_records", json!({}), Answers),
+        ("update_money_record", json!({ "kind": "budget", "id": "none-such", "fields": { "title": "Nothing" } }), Refused),
+        ("add_money_record", json!({ "kind": "budget", "fields": { "title": "" } }), Refused),
+        ("get_invoice", json!({ "invoice": "2026-097" }), Kept),
+        ("update_invoice", json!({ "invoice": "2026-097", "fields": { "order": "PO-1" } }), Kept),
+        ("invoice_paid", json!({ "invoice": "2026-097", "action": "sent" }), Kept),
+        // Clients live in the sealed store, which this home does not keep: refused, saying so (read whole in tests/fields_money.rs).
+        ("clients", json!({}), Refused),
+        ("update_client", json!({ "client": "none-such", "fields": { "name": "Nothing" } }), Refused),
+        ("add_client", json!({ "fields": { "name": "Nobody" } }), Refused),
+        ("client_template", json!({ "action": "list" }), Answers),
         // The records Sioul keeps in its own files, every field (step 4 of the plan of 12 December 2026).
         ("get_project", json!({ "project": "housing" }), Answers),
         ("routines", json!({}), Answers),
@@ -2900,6 +2984,9 @@ fn health_never_reaches_an_agent() {
         ("bookmarks", json!({}), Refused),
         ("read_bookmark", json!({ "bookmark": "sioul:bookmark/aaaaaaaaaaaaaaaa" }), Refused),
         ("search_bookmarks", json!({ "words": "Ferngale" }), Refused),
+        ("add_bookmark", json!({ "address": "https://example.org/page" }), Refused),
+        ("update_bookmark", json!({ "bookmark": "sioul:bookmark/aaaaaaaaaaaaaaaa", "fields": { "note": "x" } }), Refused),
+        ("update_capture", json!({ "bookmark": "sioul:bookmark/aaaaaaaaaaaaaaaa", "capture": "last", "fields": { "keep": true } }), Refused),
         // Sioul's own documentation: never the person's data.
         ("docs", json!({}), Answers),
         ("docs", json!({ "search": "health" }), Answers),
@@ -2969,7 +3056,7 @@ fn health_never_reaches_an_agent() {
     }
     // Counted among what was left out, never named: the errands and their steps.
     let list = call(&mut server, "list_tasks", json!({ "view": "list" }));
-    assert!(list["structuredContent"]["kept_from_agents"].as_u64().unwrap() >= 6 && text(&list).contains("health kept from agents"), "{list}");
+    assert!(list["structuredContent"]["kept_from_agents"].as_u64().unwrap() >= 6 && text(&list).contains("or are health"), "{list}");
     assert!(text(&list).contains("Find the rent receipt") && text(&list).contains("Saturday errands"), "the rest still comes");
     let now = call(&mut server, "list_tasks", json!({ "view": "now" }));
     let cards = |field: &str| now["structuredContent"][field].as_array().cloned().unwrap_or_default();
@@ -3516,11 +3603,11 @@ fn the_phone_messages_and_calls() {
     for query in ["Lune", "7314"] {
         assert_eq!(call(&mut server, "phone_messages", json!({ "query": query }))["structuredContent"]["total"], 0, "{query}");
     }
-    // The calls follow the texts' switch (decided 27 November 2026): off, neither listed nor called.
+    // The calls have their own switch (Settings ▸ AI agents, “Calls”), following the texts' row until set: off, neither listed nor called.
     let listed = ask(&mut server, "tools/list", json!({}))["result"]["tools"].as_array().unwrap().clone();
     assert!(!listed.iter().any(|t| t["name"] == "calls"));
     let refused = ask(&mut server, "tools/call", json!({ "name": "calls", "arguments": {} }));
-    assert!(refused["error"]["message"].as_str().unwrap().contains("texts and calls"), "{refused}");
+    assert!(refused["error"]["message"].as_str().unwrap().contains("Settings ▸ AI agents, “Calls”"), "{refused}");
     let home = home();
     let open = home.root.join("config/sioul/calls-open.toml");
     write_config_with(&open, &std::fs::read_to_string(&home.config).unwrap(), "mcp.texts", "true");
@@ -3535,7 +3622,7 @@ fn the_phone_messages_and_calls() {
     assert_eq!(tied["structuredContent"]["kind"], "call", "{tied}");
     // Switch off: its address is followed nowhere, nor tied by an agent.
     let followed = call(&mut server, "links", json!({ "uri": address }));
-    assert!(followed["isError"] == true && text(&followed).contains("texts and calls"), "{followed}");
+    assert!(followed["isError"] == true && text(&followed).contains("Settings ▸ AI agents, “Calls”"), "{followed}");
     let tie = call(&mut server, "link", json!({ "from": "sioul:task/saturday", "to": address }));
     assert_eq!(tie["isError"], true, "{tie}");
     // The moment now, read-only and cheap: what now is for and what reaches the person.
@@ -3556,7 +3643,7 @@ fn texts_only_when_allowed_and_never_sent() {
     let listed = ask(&mut server, "tools/list", json!({}))["result"]["tools"].as_array().unwrap().clone();
     assert!(!listed.iter().any(|t| t["name"] == "texts" || t["name"] == "draft_text"));
     let refused = ask(&mut server, "tools/call", json!({ "name": "texts", "arguments": {} }));
-    assert!(refused["error"]["message"].as_str().unwrap().contains("[mcp] texts = true"), "{refused}");
+    assert!(refused["error"]["message"].as_str().unwrap().contains("“Texts” is kept from agents") && refused["error"]["message"].as_str().unwrap().contains("Settings ▸ AI agents"), "{refused}");
     // Allowed.
     let path = home.root.join("config/sioul/texts-on.toml");
     let config = std::fs::read_to_string(&home.config).unwrap();
@@ -3665,10 +3752,15 @@ fn texts_are_objects_agents_find_follow_and_tie() {
     // Switch off: no text found, followed or tied.
     let mut closed = self::server();
     assert!(!call(&mut closed, "find", json!({ "query": "market" }))["structuredContent"]["found"].as_array().unwrap().iter().any(|r| r["kind"] == "text"));
-    for (tool, arguments) in [("links", json!({ "uri": address })), ("link", json!({ "from": other, "to": address }))] {
-        let refused = call(&mut closed, tool, arguments);
-        assert!(refused["isError"] == true && text(&refused).contains("[mcp] texts = true"), "{tool}: {refused}");
-    }
+    let refused = call(&mut closed, "links", json!({ "uri": address }));
+    assert!(refused["isError"] == true && text(&refused).contains("[mcp] texts = true"), "links: {refused}");
+    // `link` writes at both ends: a text's end is refused before the tool runs while the texts' row
+    // is not read and written (`reach::refusal`, the conservative default), nothing tied.
+    let refused = ask(&mut closed, "tools/call", json!({ "name": "link", "arguments": { "from": other, "to": address } }));
+    let said = refused["error"]["message"].as_str().unwrap_or_default();
+    assert!(refused["result"].is_null() && said.contains("“Texts” is kept from agents"), "link: {refused}");
+    let after = call(&mut server, "links", json!({ "uri": other }));
+    assert_eq!(after["structuredContent"]["related"].as_array().unwrap().iter().filter(|r| r["uri"] == address.as_str()).count(), 1, "tied once, by the open server: {after}");
 }
 
 /// A text that reached the phone 3 h 45 after it was written: given in the
@@ -4709,9 +4801,9 @@ fn the_spam_tools_can_be_kept_from_agents() {
     let mut server = Server::new(&off, "en");
     let tools = ask(&mut server, "tools/list", json!({}))["result"]["tools"].as_array().unwrap().clone();
     let names: Vec<&str> = tools.iter().map(|t| t["name"].as_str().unwrap()).collect();
-    assert_eq!(names, READING.iter().chain(WRITING).chain(BOOKMARKS).copied().collect::<Vec<_>>());
+    assert_eq!(names, READING.iter().chain(WRITING).chain(BOOKMARKS).chain(SHARED).copied().collect::<Vec<_>>());
     let refused = ask(&mut server, "tools/call", json!({ "name": "spam_status", "arguments": {} }));
-    assert!(refused["error"]["message"].as_str().unwrap().contains("[mcp] spam = false"), "{refused}");
+    assert!(refused["error"]["message"].as_str().unwrap().contains("“Your spam filter” is kept from agents"), "{refused}");
     // On by default.
     assert!(ask(&mut self::server(), "tools/list", json!({}))["result"]["tools"].as_array().unwrap().iter().any(|t| t["name"] == "spam_label"));
 }
@@ -6138,9 +6230,14 @@ fn an_agent_sets_what_a_device_is_for_and_what_a_phone_lets_ring() {
 fn settings_keys_in_the_text_and_resources_as_mcp_asks() {
     let _home = home_lock();
     let mut server = server();
+    // Since every key opened to agents (step 6), the list goes by section: a section's keys, each with
+    // its type, whether an agent writes it, what it takes when the window holds it to a range, and its words.
     let listed = call(&mut server, "edit_config", json!({ "action": "list" }));
-    assert!(text(&listed).contains("\n- reading.size: a whole number from 8 to 40. The size of long text."), "{}", text(&listed));
-    assert!(text(&listed).contains("- language: one of \"en\", \"fr\"."), "{}", text(&listed));
+    assert!(text(&listed).contains("\n- reading: 4 keys"), "{}", text(&listed));
+    let reading = call(&mut server, "edit_config", json!({ "action": "list", "section": "reading" }));
+    assert!(text(&reading).contains("\n- reading.size (") && text(&reading).contains("; read and written; a whole number from 8 to 40): "), "{}", text(&reading));
+    let language = call(&mut server, "edit_config", json!({ "action": "list", "section": "language" }));
+    assert!(text(&language).contains("- language (") && text(&language).contains("one of \"en\", \"fr\")"), "{}", text(&language));
     let init = ask(&mut server, "initialize", json!({ "protocolVersion": PROTOCOL_VERSION }));
     assert!(init["result"]["capabilities"]["resources"].is_object(), "{init}");
     for params in [json!({}), json!({ "cursor": "anything" })] {
@@ -6481,17 +6578,18 @@ fn an_agent_attaches_pdf_pages_and_pictures_to_a_draft() {
 }
 
 /// Things outside projects reach agents while `[mcp] outside_projects` is
-/// true, and by default: a budget no project uses, a paper, a letter and a
-/// task in no project are each shown, none counted as kept. A configuration
-/// that says nothing of it opens them (since 0.5.2); one that closes them
-/// keeps them.
+/// true: a budget no project uses, a paper, a letter and a task in no
+/// project are each shown, none counted as kept. A configuration that says
+/// nothing of it follows what is unsaid: open on a profile from before 15
+/// December 2026 (`open_unsaid`, this home), as since 0.5.2; one that closes
+/// them keeps them.
 #[test]
 fn things_outside_projects_reach_agents_when_open() {
     let _home = home_lock();
     let home = home();
     let source = std::fs::read_to_string(&home.config).unwrap();
     let silent = home.root.join("config/sioul/outside-default.toml");
-    std::fs::write(&silent, source.replace("[mcp]\noutside_projects = true\n", "")).unwrap();
+    std::fs::write(&silent, source.replace("outside_projects = true\n", "")).unwrap();
     assert!(!std::fs::read_to_string(&silent).unwrap().contains("outside_projects"));
     let closed = home.root.join("config/sioul/outside-shut.toml");
     write_config_with(&closed, &source, "mcp.outside_projects", "false");
@@ -6953,11 +7051,18 @@ fn a_task_assigned_to_others_is_found_by_its_words() {
 
 // Every field of a task and an event, read and written through MCP: the guard of the standing rule of 12 December 2026.
 mod fields;
+// Money, clients, rules and the settings, every field (step 6 of the plan).
+mod fields_money;
+// The same for what the phones share, the notes, the sites and the devices (step 8 of the plan of 12 December 2026).
+mod fields_shared;
 mod fields_kept;
 // Every field of a paper, a letter, a contract and a supply (step 5 of the plan).
 mod fields_filed;
 // Mail's every field, read through MCP, its changes asked of the window (step 7 of the plan of 12 December 2026).
 mod fields_mail;
+
+// Settings ▸ AI agents through the agents' server: types, calls, protections, the handshake, and no tool that changes the page.
+mod agents_page;
 // The card « Maintenant » read in `now` and said through `say_now` (the redesign of « now »).
 mod now_said;
 // The scenarios of a life (tests/life/), played through MCP's tools (docs/building.md, "Scenarios of a life").

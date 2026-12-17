@@ -132,6 +132,11 @@ impl Device {
         // of these tests: said to this engine alone, never through the shared
         // state folder, which tests running at the same time read and write.
         engine.presets_since = 0;
+        // The marks of what a message asks (16 December 2026) off here: these tests count the acts of
+        // other rules; `a_message_s_mark_is_made_once_and_undone` turns one on.
+        for id in ["invitation-asks", "bill-asks", "payment-refused-asks", "code-asks"] {
+            engine.config.presets.insert(id.into(), crate::config::PresetSettings { on: Some(false), ..Default::default() });
+        }
         engine.moved = crate::wiring::engine::Moved::at(0);
         engine.workdays = crate::routetasks::Workdays::new(&[], crate::vacations::DaysOff::default());
         let list = self.list.clone();
@@ -1008,6 +1013,14 @@ fn a_refused_payment_is_recognised_as_billers_write_it() {
     assert!(!kinds(answer).contains(&"payment-refused"), "an answer in a conversation is a person writing about it");
     let bank = raw_in(&desk, "", 6, "10:05", &bulk(6, GENUINE, "", "Connexion à votre Espace Client depuis un nouvel appareil", "Si ce n'est pas vous, contactez-nous.").replace("Precedence: bulk\r\nList-Unsubscribe: <mailto:leave@shop.example.org>\r\n", ""));
     assert!(kinds(bank).contains(&"sign-in-notice"));
+    // Under a newsletter's headers, from a proven sender (the owner's rule of 16 December 2026): a sign-in
+    // notice, a site's notice and a receipt are recognised; the same receipt from a sender nothing proves is not.
+    let alert = raw_in(&desk, "", 7, "10:06", &bulk(7, GENUINE, "", "New sign-in to your account", "Was it you?"));
+    assert!(kinds(alert).contains(&"sign-in-notice"));
+    let receipt = raw_in(&desk, "", 8, "10:07", &bulk(8, GENUINE, "", "Your receipt for your payment", "Thank you."));
+    assert!(kinds(receipt).contains(&"payment-made"));
+    let bait = raw_in(&desk, "", 9, "10:08", &bulk(9, FORGED, "", "Your receipt for your payment", "Click."));
+    assert!(!kinds(bait).contains(&"payment-made"), "never from a sender nothing proves");
     let _ = std::fs::remove_dir_all(&base);
 }
 
@@ -1387,3 +1400,34 @@ fn a_wait_with_a_delay_keeps_a_rule_from_closing_the_task() {
     assert!(engine.open_steps_or_waits("t-books", &waiting), "painted today: two days to wait still");
     let _ = std::fs::remove_dir_all(&base);
 }
+
+/// What a message asks of you (the mail rows' design, 16 December 2026): a
+/// bill's preset marks it "check", once on every device, as the act itself;
+/// Undo takes the mark away for good; switched off, the preset marks nothing.
+#[test]
+fn a_message_s_mark_is_made_once_and_undone() {
+    crate::config::stand_ins_only();
+    let base = scratch("asks");
+    let desk = Device::new(&base, "desk");
+    let tr = Translator::new("en");
+    let mut engine = desk.engine(&[], Scanned::Clean);
+    engine.config.presets.insert("bill-asks".into(), crate::config::PresetSettings { on: Some(true), ..Default::default() });
+    let bill = desk.store(1, "Shop <shop@shop.example.org>", GENUINE, "Your bill for November", "2026-11-22", &[]);
+    let judged = engine.judge(std::slice::from_ref(&bill));
+    let out = engine.on_arrival(&judged, false, &tr);
+    let marked: Vec<&Done> = out.done.iter().filter(|d| d.act.act == super::asks::ACT).collect();
+    assert_eq!(marked.len(), 1, "{out:?}");
+    assert_eq!((marked[0].act.rule.as_str(), marked[0].act.result.as_str()), ("preset:bill-asks", "check"));
+    let acts = Acts::read(&desk.acts);
+    assert_eq!(super::asks::of(&acts, |_| true).get("mid:sale-1@shop.example.org").map(String::as_str), Some("check"));
+    // Once: a second pass marks nothing more.
+    let mut again = desk.engine(&[], Scanned::Clean);
+    again.config.presets.insert("bill-asks".into(), crate::config::PresetSettings { on: Some(true), ..Default::default() });
+    assert!(again.on_arrival(&again.judge(std::slice::from_ref(&bill)), false, &tr).done.iter().all(|d| d.act.act != super::asks::ACT));
+    // Undo: the mark goes.
+    let find = |_: &str| Some(desk.list.clone());
+    undo(&marked[0].act, &desk.place(), Some(&desk.places()), &find, 0).unwrap();
+    assert!(super::asks::of(&Acts::read(&desk.acts), |_| true).is_empty());
+    let _ = std::fs::remove_dir_all(&base);
+}
+

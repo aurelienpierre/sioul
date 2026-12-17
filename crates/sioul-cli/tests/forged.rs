@@ -156,7 +156,8 @@ fn a_dry_run_says_what_would_move_and_changes_nothing() {
     let out = said(&scan);
     assert!(scan.status.success(), "{out}");
     assert!(out.contains("one forged message to move"), "the borrowed identity alone: {out}");
-    assert!(out.contains("One more is forged but stays where it is, marked"), "the domain's check alone: {out}");
+    // A domain's check alone, on a domain that is no known identity's, is « Non confirmé », never forged (16 December 2026).
+    assert!(!out.contains("One more is forged"), "the domain's check alone: {out}");
     assert!(out.contains("says it is Exemple; comes from web.example") && out.contains("INBOX"), "{out}");
     assert!(out.contains("With --move, these would go into “INBOX.Usurpations”."), "{out}");
     assert!(!out.contains("atelier.example") && !out.contains("friend.example"), "{out}");

@@ -177,10 +177,10 @@ struct WeatherHour {
     next: Vec<Slot>,
     /// The next morning, afternoon, evening and night, in order.
     parts: Vec<Slot>,
-    /// The air over this hour and the next four, said when it asks for an
-    /// easy ride (moderate and beyond): "Moderate air until 13:00: ride easy,
-    /// on short trips."; "" otherwise, and without the air quality. Java
-    /// shows it on the line above the weather; an older Java skips it.
+    /// The line for effort outdoors over this hour's cells, said only when
+    /// something is high (the air from moderate on, a pollen, desert dust):
+    /// "Outdoor effort: moderate air now."; "" otherwise, and without the air
+    /// quality. Java shows it on the line above the weather; an older Java skips it.
     air: String,
 }
 
@@ -644,7 +644,7 @@ fn today_lines(m: &Moment, weather: &WeatherInput, end: i64) -> TodayLines {
         .filter_map(|h| {
             let at = Timestamp::from_second(h.at).ok()?.to_zoned(zone.clone());
             let view = forecast::card(kept, weather.air.as_ref(), &at, m.tr)?;
-            let air = view.air.filter(|a| a.matters).map(|a| a.line).unwrap_or_default();
+            let air = view.air.map(|a| a.effort).unwrap_or_default();
             Some(WeatherHour { from: h.at * 1000, until: (h.at + 3600) * 1000, now: view.now?, next: view.hours, parts: view.parts, air })
         })
         .collect();
@@ -870,7 +870,8 @@ fn porch_at(m: &Moment, input: &PorchInput, mode: &Mode, at: &Zoned) -> PorchMad
     moment.nothing = mode.free() && pause::nothing_now(m.overrides, &m.config.free_time);
     let always = sioul_core::everywhere::People::load(&sioul_core::everywhere::People::default_path());
     let area_of = |t: &Triaged| t.card.account.as_deref().and_then(|id| m.config.account(id)).and_then(sioul_core::mailbox::said_area);
-    let mail: Vec<Triaged> = input.items.iter().filter(|t| attention.mail(t, &input.senders, &always, area_of(t), &moment).shown).cloned().collect();
+    let words = sioul_core::words::Words::of(m.config);
+    let mail: Vec<Triaged> = input.items.iter().filter(|t| attention.mail(t, &input.senders, &always, area_of(t), &words, &moment).shown).cloned().collect();
     let shown = view::porch(&mail, m.config, input.store.as_ref(), m.tr, at, mode.quiet);
     if !shown.open {
         return PorchMade::said(match window::next_opening(&m.config.porch_windows(), at) {
@@ -885,7 +886,7 @@ fn porch_at(m: &Moment, input: &PorchInput, mode: &Mode, at: &Zoned) -> PorchMad
     let mut listed: Vec<(i64, Mail)> = shown
         .lanes
         .iter()
-        .filter(|l| !l.folded && !matches!(l.key.as_str(), "set-aside" | "forged" | "review" | "hostile"))
+        .filter(|l| !l.folded && !matches!(l.key.as_str(), sioul_core::view::JUNK | "forged" | "hostile"))
         .flat_map(|l| l.items.iter())
         // Dismissed or settled on any device: gone from the card as from the Porch; read, listed as a mail card lists it, not bold.
         .filter(|i| !i.hidden && !i.spam && !matches!(input.states.of(&i.notice.id, sioul_core::notices::State::default()).mark, sioul_core::notices::Mark::Dismissed | sioul_core::notices::Mark::Done))
@@ -1425,21 +1426,21 @@ static WRITTEN: Mutex<Option<Written>> = Mutex::new(None);
 
 /// The Porch's messages the window just gathered, before the hours sort
 /// them (`backend::compute`): the card follows.
-pub(crate) fn porch_seen(items: &[Triaged], senders: &Senders, store: Option<&ProjectStore>) {
+pub(crate) fn porch_seen(hours: &crate::hours::Hours, items: &[Triaged], senders: &Senders, store: Option<&ProjectStore>) {
     if !on() {
         return;
     }
     *PORCH.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(Arc::new(PorchInput { items: items.to_vec(), senders: senders.clone(), store: store.cloned(), states: crate::notices::states(&|_, _| None) }));
-    soon(false);
+    soon(hours, false);
 }
 
 /// The plan the window just made (`work::show_work`): the card follows.
-pub(crate) fn plan_seen(loaded: &Arc<Loaded>, plan: &Plan, today: &Today, spent: &BTreeMap<String, u32>, stopped: &BTreeMap<String, String>) {
+pub(crate) fn plan_seen(hours: &crate::hours::Hours, loaded: &Arc<Loaded>, plan: &Plan, today: &Today, spent: &BTreeMap<String, u32>, stopped: &BTreeMap<String, String>) {
     if !on() {
         return;
     }
     *PLAN.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(Arc::new(PlanInput { loaded: Arc::clone(loaded), plan: plan.clone(), today: today.clone(), spent: spent.clone(), stopped: stopped.clone() }));
-    soon(false);
+    soon(hours, false);
 }
 
 /// The events as last read for the card, and what the window hides of them.
@@ -1453,13 +1454,13 @@ static AGENDA_AGAIN: AtomicBool = AtomicBool::new(true);
 /// The agenda read again by the window (`pim::show_pim`: a sync, an event
 /// made, moved, removed or undone), with what it hides meanwhile: the card
 /// reads the calendars again, and follows.
-pub(crate) fn agenda_seen(removed: &BTreeSet<PathBuf>, skipped: &BTreeSet<(PathBuf, i64)>) {
+pub(crate) fn agenda_seen(hours: &crate::hours::Hours, removed: &BTreeSet<PathBuf>, skipped: &BTreeSet<(PathBuf, i64)>) {
     if !on() {
         return;
     }
     *HIDDEN.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some((removed.clone(), skipped.clone()));
     AGENDA_AGAIN.store(true, Ordering::SeqCst);
-    soon(false);
+    soon(hours, false);
 }
 
 /// The events of today and the month to come, read from the calendars once,
@@ -1520,7 +1521,7 @@ static REMINDED: Mutex<Option<Arc<Vec<Reminder>>>> = Mutex::new(None);
 
 /// The reminders the window just gathered, told or not (`reminders::gather`):
 /// the card follows when those it may say changed.
-pub(crate) fn reminders_seen(all: &[Reminder]) {
+pub(crate) fn reminders_seen(hours: &crate::hours::Hours, all: &[Reminder]) {
     if !on() {
         return;
     }
@@ -1532,13 +1533,13 @@ pub(crate) fn reminders_seen(all: &[Reminder]) {
     }
     *seen = Some(Arc::new(kept));
     drop(seen);
-    soon(false);
+    soon(hours, false);
 }
 
 /// A forecast fetched, or the place changed (`backend::update_weather`): the card follows.
-pub(crate) fn weather_seen() {
+pub(crate) fn weather_seen(hours: &crate::hours::Hours) {
     if on() {
-        soon(false);
+        soon(hours, false);
     }
 }
 
@@ -1554,21 +1555,21 @@ fn weather_input() -> WeatherInput {
 
 /// The window's minute: the card written again when its first frame ended,
 /// or five minutes went by (its age said afresh).
-pub(crate) fn tick() {
+pub(crate) fn tick(hours: &crate::hours::Hours) {
     if !on() {
         return;
     }
     let now = Timestamp::now().as_second();
     let due = WRITTEN.lock().unwrap_or_else(std::sync::PoisonError::into_inner).as_ref().is_none_or(|w| now >= w.first_ends || now - w.made >= REWRITE_EVERY);
     if due {
-        soon(false);
+        soon(hours, false);
     }
 }
 
 /// Sioul put away, or a setting of the card changed: written now, and drawn.
-pub(crate) fn now() {
+pub(crate) fn now(hours: &crate::hours::Hours) {
     if on() {
-        soon(true);
+        soon(hours, true);
     }
 }
 
@@ -1581,7 +1582,7 @@ static DND: Mutex<Option<serde_json::Value>> = Mutex::new(None);
 /// a process. The same as last time: nothing. With the window's Porch and
 /// plan, the card is made again; without (a receiver alone), the card on disk
 /// gets its do-not-disturb lines alone, the rest as Sioul last saw it.
-pub(crate) fn dnd_seen(moment: serde_json::Value) {
+pub(crate) fn dnd_seen(hours: &crate::hours::Hours, moment: serde_json::Value) {
     if !on() {
         return;
     }
@@ -1594,7 +1595,7 @@ pub(crate) fn dnd_seen(moment: serde_json::Value) {
     }
     let window = PORCH.lock().unwrap_or_else(std::sync::PoisonError::into_inner).is_some() && PLAN.lock().unwrap_or_else(std::sync::PoisonError::into_inner).is_some();
     if window {
-        soon(true);
+        soon(hours, true);
         return;
     }
     let _writing = WRITING.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -1640,7 +1641,7 @@ static RUNNING: AtomicBool = AtomicBool::new(false);
 static TELL: AtomicBool = AtomicBool::new(false);
 
 /// The card made on a thread of its own, several asks in a row making it once.
-fn soon(tell: bool) {
+fn soon(hours: &crate::hours::Hours, tell: bool) {
     if tell {
         TELL.store(true, Ordering::SeqCst);
     }
@@ -1648,12 +1649,13 @@ fn soon(tell: bool) {
     if RUNNING.swap(true, Ordering::SeqCst) {
         return;
     }
-    crate::spawn_named("homecard", || {
+    let hours_kept = hours.clone();
+    crate::spawn_named("homecard", move || {
         loop {
             while AGAIN.swap(false, Ordering::SeqCst) {
                 let tell = TELL.swap(false, Ordering::SeqCst);
                 // A panic on bad data leaves the next card free to be made.
-                let _ = std::panic::catch_unwind(|| refresh(tell));
+                let _ = std::panic::catch_unwind(|| refresh(&hours_kept, tell));
             }
             RUNNING.store(false, Ordering::SeqCst);
             if !AGAIN.load(Ordering::SeqCst) || RUNNING.swap(true, Ordering::SeqCst) {
@@ -1668,7 +1670,7 @@ fn soon(tell: bool) {
 /// plan in this process: a card made without them would lose its mail and
 /// its step until Sioul comes back (put away at once after it opened, its
 /// pages wait); the card written before stays, its age said.
-fn refresh(tell: bool) {
+fn refresh(hours: &crate::hours::Hours, tell: bool) {
     let porch = PORCH.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone();
     let plan = PLAN.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone();
     let (Some(porch), Some(plan)) = (porch, plan) else { return };
@@ -1678,7 +1680,7 @@ fn refresh(tell: bool) {
     let here = now.with_time_zone(sioul_core::zone::current());
     let config = load_config();
     let overrides = Overrides::load(&Overrides::default_path());
-    let blocks = crate::hours::blocks(&here);
+    let blocks = crate::hours::blocks(hours, &here);
     let details = details();
     let doses = if details { crate::health::card_doses(&now) } else { Vec::new() };
     let dnd = DND.lock().unwrap_or_else(std::sync::PoisonError::into_inner).as_ref().and_then(Dnd::of);
@@ -1733,7 +1735,7 @@ pub(crate) fn doses_changed() {
 /// made again from the Porch as it is now, the rest (its lines, the step, the
 /// doses, the agenda) as Sioul last saw it. In the window's process the
 /// window's own Porch follows (`porch_seen`): nothing here. No card yet, nothing.
-pub(crate) fn mail_came() {
+pub(crate) fn mail_came(hours: &crate::hours::Hours) {
     if !on() || PORCH.lock().unwrap_or_else(std::sync::PoisonError::into_inner).is_some() {
         return;
     }
@@ -1748,7 +1750,7 @@ pub(crate) fn mail_came() {
     let items = porch::gather(&config.mail_sources(), store.as_ref(), &known, &senders, &state, now.timestamp().as_second());
     let input = PorchInput { items, senders, store, states: crate::notices::states(&|_, _| None) };
     let overrides = Overrides::load(&Overrides::default_path());
-    let blocks = crate::hours::blocks(&now);
+    let blocks = crate::hours::blocks(hours, &now);
     let moment = Moment { now: &now, config: &config, overrides: &overrides, blocks: &blocks, tr: tr(), details: details(), dnd: None };
     let _writing = WRITING.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let Some(mut card) = crate::files::read_to_string(path()).ok().and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok()).filter(serde_json::Value::is_object) else { return };
@@ -2267,6 +2269,7 @@ mod tests {
         forged.priority = Priority::Above;
         let mut doubtful = sent_at("Offers <deals@shop.example>", "Big sale", stamp("2026-10-05T09:55[Europe/Paris]"), false);
         doubtful.lane = Lane::Review;
+        doubtful.priority = Priority::Above;
         input.items = vec![
             sent_at("Marie Dupont <marie@example.org>", "Dinner on Saturday", stamp("2026-10-04T18:30[Europe/Paris]"), true),
             club,
@@ -3059,9 +3062,10 @@ mod tests {
         assert_eq!(plain.today, card.today);
     }
 
-    /// The air, from moderate on, on the line above the weather: each hour
-    /// says the air over itself and the next four; good or fair, nothing; the
-    /// air quality off (no air forecast read), nothing either.
+    /// The line for effort on the line above the weather: each hour says
+    /// what is high over its own cells (the air from moderate on, a pollen);
+    /// nothing high, nothing; the air quality off (no air forecast read),
+    /// nothing either.
     #[test]
     fn the_air_is_said_above_the_weather_when_it_matters() {
         let now = at("2026-10-08T09:20[Europe/Paris]");
@@ -3073,6 +3077,8 @@ mod tests {
         let forecast = forecast_at(&now);
         // Moderate at 09:00 and 10:00, good from 11:00.
         let eleven = at("2026-10-08T11:00[Europe/Paris]").timestamp().as_second();
+        // Birch pollen high at 13:00 alone.
+        let thirteen = at("2026-10-08T13:00[Europe/Paris]").timestamp().as_second();
         let air = AirForecast {
             fetched: now.timestamp().as_second() - 60,
             hours: forecast
@@ -3080,7 +3086,7 @@ mod tests {
                 .iter()
                 .map(|h| {
                     let index = if h.at < eleven { 45.0 } else { 15.0 };
-                    sioul_core::air::AirHour { at: h.at, index, pm2_5: Some(20.0), pm10: None, nitrogen_dioxide: None, ozone: None, sulphur_dioxide: None, index_pm2_5: Some(index), index_pm10: None, index_nitrogen_dioxide: None, index_ozone: None, index_sulphur_dioxide: None }
+                    sioul_core::air::AirHour { at: h.at, index, pm2_5: Some(20.0), index_pm2_5: Some(index), birch_pollen: Some(if h.at == thirteen { 90.0 } else { 0.0 }), ..Default::default() }
                 })
                 .collect(),
         };
@@ -3091,14 +3097,15 @@ mod tests {
         let ms = |text: &str| at(text).timestamp().as_millisecond();
         let weather = card(Some(air));
         let hour = |text: &str| weather.hours.iter().find(|h| h.from <= ms(text) && ms(text) < h.until).unwrap().clone();
-        assert_eq!(hour("2026-10-08T09:20[Europe/Paris]").air, "Moderate air until 11:00: ride easy, on short trips.");
-        assert_eq!(hour("2026-10-08T10:30[Europe/Paris]").air, "Moderate air until 11:00: ride easy, on short trips.");
-        assert_eq!(hour("2026-10-08T11:30[Europe/Paris]").air, "", "good air: nothing said");
-        // Each hour's cells carry the air's word too.
-        assert_eq!(hour("2026-10-08T09:20[Europe/Paris]").next.iter().map(|s| s.air.as_str()).collect::<Vec<_>>(), ["moderate", "good", "good", "good"]);
+        assert_eq!(hour("2026-10-08T09:20[Europe/Paris]").air, "Outdoor effort: moderate air now, high birch pollen from 13:00.");
+        assert_eq!(hour("2026-10-08T10:30[Europe/Paris]").air, "Outdoor effort: moderate air now, high birch pollen from 13:00.");
+        assert_eq!(hour("2026-10-08T11:30[Europe/Paris]").air, "Outdoor effort: high birch pollen from 13:00.");
+        assert_eq!(hour("2026-10-08T14:30[Europe/Paris]").air, "", "good air, the pollen past: nothing said");
+        // Each hour's cells carry the air's band too.
+        assert_eq!(hour("2026-10-08T09:20[Europe/Paris]").next.iter().map(|s| s.air_band.as_str()).collect::<Vec<_>>(), ["moderate", "good", "good", "good"]);
         // Written for Java as "air" on each hour.
         let json = serde_json::to_value(&weather).unwrap();
-        assert_eq!(json["hours"][0]["air"], "Moderate air until 11:00: ride easy, on short trips.");
+        assert_eq!(json["hours"][0]["air"], "Outdoor effort: moderate air now, high birch pollen from 13:00.");
         // No air forecast (the air quality off): nothing said, no word.
         let without = card(None);
         assert!(without.hours.iter().all(|h| h.air.is_empty() && h.next.iter().all(|s| s.air.is_empty())));

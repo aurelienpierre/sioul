@@ -110,8 +110,8 @@ pub fn topic_of(topics: &[Topic], said: &Said, facts: &Facts, presets: Option<&s
     }
     let presets = presets?;
     let started = |(p, by): (usize, super::presets::By)| presets.topic_for(topics, p).filter(|&t| !never(t)).map(|topic| Tagged { topic, why: Why::Preset(by) });
-    // A sender's own rules first; the subject's words last, only for mail they leave unnamed.
-    presets.find(facts.verified_domain, facts.list_id, facts.is_list).and_then(started).or_else(|| {
+    // A sender's own rules first; the subject's words next, before "any list" (`Matcher::take`).
+    presets.take(facts.verified_domain, facts.list_id, facts.is_list, facts.subject).and_then(started).or_else(|| {
         let p = presets.find_subject(facts.verified_domain, facts.subject?)?;
         started((p, super::presets::By::Subject))
     })
@@ -404,6 +404,12 @@ mod tests {
         }
         assert_eq!(shipped.find_subject(Some("x.example"), "Réinitialisation de votre mot de passe"), Some(sign_in));
         assert_eq!(shipped.presets[shipped.find_subject(Some("x.example"), "Votre colis est en route").unwrap()].id, "orders");
+        // A purchase sent through a mailing platform takes its subject's preset before "any list"
+        // (the owner's rule of 16 December 2026); a plain newsletter still takes "any list".
+        let (p, by) = shipped.take(Some("shop.example"), Some("news.shop.example"), true, Some("Votre colis est en route")).unwrap();
+        assert_eq!((shipped.presets[p].id.as_str(), by), ("orders", By::Subject));
+        assert_eq!(shipped.take(Some("shop.example"), Some("news.shop.example"), true, Some("Our December news")).map(|(_, by)| by), Some(By::List));
+        assert_eq!(shipped.take(None, Some("news.shop.example"), true, Some("Votre colis est en route")), None, "nothing takes an unproven sender's mail");
     }
 
     #[test]

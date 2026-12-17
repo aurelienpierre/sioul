@@ -59,7 +59,7 @@ public final class TimeReceiver extends BroadcastReceiver
     {
         try {
             DoseAlarms.load(app);
-            String note = TimeNote.nativeAction(action);
+            String note = TimeNote.nativeAction(SioulApp.hours(app), action);
             Log.i(DoseAlarms.TAG, "Time: " + action + (note == null || note.isEmpty() ? ", no session left." : ", done."));
         } catch (Throwable e) {
             // Sioul's library that does not load, among others: the note stays as it was.

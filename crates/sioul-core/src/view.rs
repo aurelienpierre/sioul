@@ -136,6 +136,19 @@ pub struct ItemView {
     /// Its notice (`notices`): its id the same on every device, its state
     /// (Read once its `\Seen` is set, here or on its server), its section.
     pub notice: crate::notices::Notice,
+    /// The mail rows' fields (16 December 2026), as the mailbox's rows have
+    /// them (`mailbox::Row`): usurped (the Forged lane) or spam (set aside),
+    /// its name or subject struck through on the Porch, which shows no pictures.
+    pub standing: &'static str,
+    /// How far its origin is proven (`trust::Origin`); "" when usurped.
+    pub origin: &'static str,
+    /// The domain whose check failed on arrival (« Non confirmé »); "" for most.
+    pub unconfirmed: String,
+    /// It can wait (`waits`): muted ink.
+    pub waits: bool,
+    /// Answered, flagged, as its file says.
+    pub answered: bool,
+    pub flagged: bool,
 }
 
 /// The Porch as the window shows it. `opened_anyway` is your "open it anyway"
@@ -269,6 +282,10 @@ fn from_yourself(t: &Triaged) -> bool {
     t.lane == Lane::People && t.reasons.contains(&Reason::FromYourself)
 }
 
+/// The key of the Porch's one section « Indésirables » (docs/porch.md):
+/// the `SetAside` and `Review` lanes shown together.
+pub const JUNK: &str = "junk";
+
 /// A lane of the Porch, empty or not: what it holds and how mail lands there.
 pub struct LaneInfo {
     /// `people`, `project:<id>`, `public:<account>`.
@@ -289,12 +306,15 @@ impl LaneInfo {
     /// Whether a message is shown in this lane: its own lane's; People's
     /// split in two, what you sent yourself apart.
     pub fn holds(&self, t: &Triaged) -> bool {
-        t.lane == self.lane
-            && match self.key.as_str() {
-                "yourself" => from_yourself(t),
-                "people" => !from_yourself(t),
-                _ => true,
-            }
+        match self.key.as_str() {
+            // One section for what a filter keeps out: the provider's spam
+            // and blocked senders (`SetAside`), and what your own filter
+            // caught (`Review`); the two lanes stay apart in the triage.
+            JUNK => matches!(t.lane, Lane::SetAside | Lane::Review),
+            "yourself" => t.lane == self.lane && from_yourself(t),
+            "people" => t.lane == self.lane && !from_yourself(t),
+            _ => t.lane == self.lane,
+        }
     }
 }
 
@@ -308,8 +328,8 @@ pub const RULES_ELSEWHERE: &[&str] = &["rule-where-shield", "rule-where-rank", "
 /// Every lane mail can land in, in the order the Porch shows them (the
 /// Porch's own sections come between: docs/porch.md): projects, public
 /// addresses, what you sent yourself, people; then filed mail, the
-/// screener, less important mail, what waits for your review, what is set
-/// aside, hostile mail when an address is shielded.
+/// screener, less important mail, what a filter keeps out (one section,
+/// « Indésirables »), forged mail, hostile mail when an address is shielded.
 pub fn lanes(config: &Config, store: Option<&ProjectStore>, tr: &Translator) -> Vec<LaneInfo> {
     let say = |id: &str, pairs: &[(&str, String)]| {
         let mut args = i18n::args();
@@ -347,33 +367,26 @@ pub fn lanes(config: &Config, store: Option<&ProjectStore>, tr: &Translator) -> 
     lanes.push(lane("screener", tr.text("lane-screener", None), Lane::Screener, false, tr.text("lane-about-screener", None), vec![tr.text("rule-screener", None)]));
     let below: Vec<String> = config.accounts.iter().filter(|a| a.priority == Priority::Below).map(|a| address_of(&a.id)).collect();
     lanes.push(lane("low", tr.text("lane-low", None), Lane::Low, true, tr.text("lane-about-low", None), if below.is_empty() { vec![tr.text("rule-low-none", None)] } else { vec![say("rule-low", &[("addresses", below.join(", "))]), tr.text("rule-where-rank", None)] }));
-    // What your own spam filter flagged or moved, as you chose for each of
-    // its verdicts: folded, never counted, never notified.
-    lanes.push(lane("review", tr.text("lane-review", None), Lane::Review, true, tr.text("lane-about-review", None), {
+    // What a filter keeps out, in one section folded at first, never
+    // counted, never notified: your provider's spam and your blocked
+    // senders (`SetAside`), and what your own spam filter flagged or moved
+    // (`Review`), as you chose for each of its verdicts. No button: what a
+    // filter says counts until you say otherwise in the row's menu.
+    lanes.push(lane(JUNK, tr.text("lane-junk", None), Lane::Review, true, tr.text("lane-about-junk", None), {
         let (spam, unsure) = config.spam.thresholds();
         let actions = config.spam.actions();
-        let mut rules: Vec<String> = crate::spam::Class::ALL
-            .iter()
-            .map(|class| {
-                let p = match class {
-                    crate::spam::Class::Spam => spam,
-                    crate::spam::Class::Unsure | crate::spam::Class::Ham => unsure,
-                };
-                let named = say(&format!("rule-review-class-{}", class.as_str()), &[("p", i18n::percent(p))]);
-                say(&format!("rule-review-{}", actions.of(*class).as_str()), &[("class", named)])
-            })
-            .collect();
-        rules.extend(["rule-review-protected", "rule-review-buttons", "rule-review-where"].iter().map(|id| tr.text(id, None)));
+        let mut rules: Vec<String> = ["rule-spam", "rule-blocked"].iter().map(|id| tr.text(id, None)).collect();
+        rules.extend(crate::spam::Class::ALL.iter().map(|class| {
+            let p = match class {
+                crate::spam::Class::Spam => spam,
+                crate::spam::Class::Unsure | crate::spam::Class::Ham => unsure,
+            };
+            let named = say(&format!("rule-review-class-{}", class.as_str()), &[("p", i18n::percent(p))]);
+            say(&format!("rule-review-{}", actions.of(*class).as_str()), &[("class", named)])
+        }));
+        rules.extend(["rule-review-protected", "rule-review-buttons", "rule-review-where", "rule-where-blocked"].iter().map(|id| tr.text(id, None)));
         rules
     }));
-    lanes.push(lane(
-        "set-aside",
-        tr.text("lane-set-aside", None),
-        Lane::SetAside,
-        true,
-        tr.text("lane-about-set-aside", None),
-        ["rule-spam", "rule-blocked", "rule-where-blocked"].iter().map(|id| tr.text(id, None)).collect(),
-    ));
     lanes.push(lane(
         "forged",
         tr.text("lane-forged", None),
@@ -570,6 +583,19 @@ fn item_view(t: &Triaged, store: Option<&ProjectStore>, tr: &Translator, config:
         held: crate::wiring::engine::held(t),
         summary: t.assessment.as_ref().map(|a| a.summary.clone()).unwrap_or_default(),
         notice: crate::notices::Notice::default(),
+        // What your own filter only doubts keeps its word and its ink: the
+        // row to look at among the struck ones (docs/porch.md).
+        standing: match t.lane {
+            Lane::Forged => "usurped",
+            Lane::SetAside => "spam",
+            Lane::Review if t.reasons.contains(&Reason::MovedToJunk) || !matches!(learned, Some((crate::spam::Class::Unsure | crate::spam::Class::Ham, _))) => "spam",
+            _ => "legitimate",
+        },
+        origin: if t.lane == Lane::Forged { "" } else { trust::origin(t.checks.as_ref(), t.card.sender_domain()).as_str() },
+        unconfirmed: if t.lane == Lane::Forged { String::new() } else { porch::unconfirmed(&t.card, t.trust, false, false).unwrap_or_default() },
+        waits: !matches!(t.lane, Lane::Forged | Lane::SetAside | Lane::Hostile) && waits(&t.card, t.trust == Trust::Verified, t.card.shape.parts.iter().any(|(name, mime)| crate::rules::attachment_kind(name, mime) == "calendar"), words),
+        answered: t.card.path.as_deref().is_some_and(|p| maildir::flags_of(p).contains('R')),
+        flagged: t.card.path.as_deref().is_some_and(|p| maildir::flags_of(p).contains('F')),
     };
     // Hostile mail keeps its words to itself: a sender's name can insult too.
     if t.lane == Lane::Hostile {
@@ -599,7 +625,8 @@ fn item_view(t: &Triaged, store: Option<&ProjectStore>, tr: &Translator, config:
 pub fn checks(results: Option<&AuthResults>, tr: &Translator) -> String {
     let Some(r) = results else { return tr.text("checks-none", None) };
     let by = if r.authserv_id.starts_with("sioul-") {
-        tr.text("checks-by-sioul", None)
+        // Made long after the message arrived: only what passed was kept (`trust::late_stamp`).
+        tr.text(if r.late { "checks-by-sioul-late" } else { "checks-by-sioul" }, None)
     } else {
         let mut args = i18n::args();
         args.set("id", r.authserv_id.clone());
@@ -640,7 +667,13 @@ pub fn checks(results: Option<&AuthResults>, tr: &Translator) -> String {
     if lines.is_empty() {
         return tr.text("checks-none", None);
     }
-    std::iter::once(by).chain(lines).collect::<Vec<_>>().join("\n")
+    // What Sioul's own checks left unsaid, as your provider checked it on arrival (`trust::read_auth_results`).
+    let filled = r.filled_by.as_ref().map(|id| {
+        let mut args = i18n::args();
+        args.set("id", id.clone());
+        tr.text("checks-filled-by-provider", Some(&args))
+    });
+    std::iter::once(by).chain(lines).chain(filled).collect::<Vec<_>>().join("\n")
 }
 
 fn outcome_id(outcome: Outcome) -> &'static str {
@@ -1470,6 +1503,9 @@ pub struct MessageView {
     pub forged: Option<ForgedView>,
     /// Legitimate, usurped or spam, and what each choice does (`standing_view`); the window fills it.
     pub standing: StandingView,
+    /// The address of the person's that received it (its account's), whoever it was written to:
+    /// the full head's « À » (the cards' design, 16 December 2026); the window fills it.
+    pub received_at: String,
 }
 
 /// A message's state, legitimate, usurped or spam, as the card's one control
@@ -1720,6 +1756,7 @@ pub fn message_from(
             && !triaged.reasons.iter().any(|r| r.is_spam() || matches!(r, Reason::Impersonation { .. } | Reason::NotAuthenticated)),
         forged: None,
         standing: StandingView::default(),
+        received_at: String::new(),
     })
 }
 
@@ -1747,6 +1784,9 @@ pub struct ProtectionView {
     pub fine: bool,
     /// Encrypted to your security key and not opened yet: "Open with your security key" is offered.
     pub security_key: bool,
+    /// A good signature by a key kept for the sender's address (`pgp::Checked::author`): the
+    /// confidence ladder's top step, « Auteur confirmé (clé OpenPGP) » (`trust::Origin::Author`).
+    pub author: bool,
 }
 
 fn protection_line(p: &crate::pgp::PgpView, tr: &Translator) -> ProtectionView {
@@ -1772,8 +1812,9 @@ fn protection_line(p: &crate::pgp::PgpView, tr: &Translator) -> ProtectionView {
     for signature in &p.signatures {
         let mut args = i18n::args();
         if signature.good {
+            // By a key that does not speak for the sender: it proves its signer, not who sent it.
             args.set("signer", signature.signer.clone());
-            parts.push(tr.text("pgp-signed-by", Some(&args)));
+            parts.push(tr.text(if signature.author { "pgp-signed-by" } else { "pgp-signed-other" }, Some(&args)));
         } else if signature.problem == "unknown key" {
             parts.push(tr.text("pgp-signed-unknown", None));
         } else if signature.problem == "revoked key" {
@@ -1787,7 +1828,7 @@ fn protection_line(p: &crate::pgp::PgpView, tr: &Translator) -> ProtectionView {
             parts.push(tr.text("pgp-signature-bad", None));
         }
     }
-    ProtectionView { encrypted: p.encrypted, line: parts.join(" · "), fine, security_key: waits && !p.key_elsewhere }
+    ProtectionView { encrypted: p.encrypted, line: parts.join(" · "), fine, security_key: waits && !p.key_elsewhere, author: p.signatures.iter().any(|s| s.good && s.author) }
 }
 
 /// An account in the mail page's left column.
@@ -1954,20 +1995,58 @@ pub struct MailItem {
     /// configured servers and old keys are not usurpers.
     #[serde(skip)]
     pub borrowed: bool,
+    /// Its state (`standing::Standing`): "legitimate", "usurped", "spam"
+    /// (the rows' first place: their sign in the picture's place).
+    pub standing: &'static str,
+    /// How far its origin is proven (`trust::Origin`): "unknown", "server",
+    /// "domain", "author"; "" for your own mail and for usurped mail, which
+    /// carries no confidence mark.
+    pub origin: &'static str,
+    /// The domain whose check failed when it arrived (`porch::unconfirmed`):
+    /// « Non confirmé », said in its tooltip and its open head, never on the
+    /// row; "" for most.
+    pub unconfirmed: String,
+    /// It can wait (`waits`): who and the subject in muted ink, never a dot.
+    pub waits: bool,
+}
+
+/// It can wait (the fade; the owner's decisions of 16 December 2026,
+/// questions 38 and 39): a list's message in which Sioul recognises nothing
+/// but the newsletter itself (`wiring::message::kinds_in`). Whatever its
+/// headers, a code, a password, a sign-in notice, a refused or made
+/// payment, an order, a bill, a refund, a parcel, an invitation keeps its
+/// full ink, read from a proven sender's words where only they count
+/// (`proven`); an automatic sender's message without a list's headers is
+/// never faded. `invitation`: a calendar comes with it (an index's line
+/// keeps no parts).
+pub fn waits(card: &Card, proven: bool, invitation: bool, words: &crate::words::Words) -> bool {
+    card.is_list && !recognised(card, proven, invitation, words)
+}
+
+/// Whether Sioul recognises in a message anything but a newsletter (`waits`):
+/// a code, an invitation, a payment, a sign-in notice, a parcel…
+pub fn recognised(card: &Card, proven: bool, invitation: bool, words: &crate::words::Words) -> bool {
+    invitation || card.code == Some(true) || crate::wiring::message::kinds_in(card, None, !proven, words).iter().any(|k| *k != "newsletter")
 }
 
 impl MailItem {
     /// Usurped (`porch::usurped`; decided 16 December 2026): its shield
     /// is never verified, whatever its servers' checks say, since a forger
     /// signs with its own domain. Its word is "forged", and a borrowed
-    /// name's claim leads its tip, before each check. A borrowed name, or
-    /// the folder for usurped mail (`placed`), also takes its picture away
-    /// (`borrowed`).
+    /// name's claim leads its tip, before each check. Usurped, whatever
+    /// says so (a borrowed name, a known identity's domain disowning it, the
+    /// folder for usurped mail), its picture gives way to the sign
+    /// (`borrowed`; decided 16 December 2026). A domain's failed check alone
+    /// is never usurped there: « Non confirmé » keeps its picture
+    /// (`porch::unconfirmed`). `placed` is kept for the callers' word.
     pub fn usurped(&mut self, reason: &Reason, placed: bool, tr: &Translator) {
         if self.trust_level == "own" {
             return;
         }
-        self.borrowed = placed || matches!(reason, Reason::Impersonation { .. });
+        let _ = placed;
+        self.borrowed = true;
+        // No confidence mark beside a borrowed name, nor « Non confirmé »: « Usurpé » says it all.
+        (self.standing, self.origin, self.unconfirmed, self.waits) = ("usurped", "", String::new(), false);
         if let Reason::Impersonation { brand, domain } = reason {
             let mut args = i18n::args();
             args.set("brand", brand.clone());
@@ -2161,8 +2240,8 @@ pub fn sender_trust(card: &Card, trusted_ids: &[String], own_domains: &[String],
 
 pub fn mail_item(card: &Card, role: Role, own: bool, flags: &str, trusted_ids: &[String], own_domains: &[String], words: &crate::words::Words, tr: &Translator) -> MailItem {
     let outgoing = matches!(role, Role::Sent | Role::Drafts);
-    let (trust_level, trust, checks) = if outgoing || own {
-        ("own", String::new(), String::new())
+    let (trust_level, trust, checks, origin, unconfirmed, waits) = if outgoing || own {
+        ("own", String::new(), String::new(), "", String::new(), false)
     } else {
         let (judged, results) = sender_trust(card, trusted_ids, own_domains, words);
         let level = match judged {
@@ -2170,7 +2249,11 @@ pub fn mail_item(card: &Card, role: Role, own: bool, flags: &str, trusted_ids: &
             Trust::Unverified => "unverified",
             Trust::Forged => "forged",
         };
-        (level, tr.trust(judged), self::checks(results.as_ref(), tr))
+        let origin = trust::origin(results.as_ref(), card.sender_domain()).as_str();
+        // A known identity's domain failing is usurped instead, by whoever judges it (`usurped`).
+        let unconfirmed = crate::porch::unconfirmed(card, judged, false, false).unwrap_or_default();
+        let invitation = card.shape.parts.iter().any(|(name, mime)| crate::rules::attachment_kind(name, mime) == "calendar");
+        (level, tr.trust(judged), self::checks(results.as_ref(), tr), origin, unconfirmed, self::waits(card, judged == Trust::Verified, invitation, words))
     };
     let who = if outgoing || own {
         let mut args = i18n::args();
@@ -2208,6 +2291,15 @@ pub fn mail_item(card: &Card, role: Role, own: bool, flags: &str, trusted_ids: &
         topic: RowTopic::default(),
         hostile: false,
         borrowed: false,
+        // A message in Junk is spam, in the folder for usurped mail usurped (`standing::of`), until said.
+        standing: match role {
+            Role::Junk => "spam",
+            Role::Forged => "usurped",
+            _ => "legitimate",
+        },
+        origin: if role == Role::Forged { "" } else { origin },
+        unconfirmed,
+        waits: waits && !matches!(role, Role::Junk | Role::Forged),
     }
 }
 
@@ -2546,7 +2638,7 @@ mod tests {
         let row = |key: &str, unread: bool| MailItem {
             key: key.into(), who: String::new(), address: String::new(), subject: key.into(), date: String::new(),
             unread, flagged: false, answered: false, attachments: false, trust_level: "own", trust: String::new(),
-            checks: String::new(), thread: String::new(), size: 1, member: false, face: String::new(), uri: String::new(), undelivered: String::new(), spam: String::new(), topic: RowTopic::default(), hostile: false, borrowed: false,
+            checks: String::new(), thread: String::new(), size: 1, member: false, face: String::new(), uri: String::new(), undelivered: String::new(), spam: String::new(), topic: RowTopic::default(), hostile: false, borrowed: false, standing: "legitimate", origin: "unknown", unconfirmed: String::new(), waits: false,
         };
         let ids = |own: &str, parent: &str| {
             let mut v = vec![own.to_string()];
@@ -2883,6 +2975,40 @@ host = "imap.example.com"
         // Nothing said of it: nothing offered.
         let plain = item_view(&triaged(Lane::Screener, vec![Reason::FirstMessage]), None, &tr, &Config::default(), crate::words::Words::builtin_ref(), "");
         assert_eq!((plain.spam, plain.review, plain.spam_word.as_str()), (false, false, ""));
+        // The mail rows' fields (16 December 2026): set aside is spam, its filter's doubt is no sign.
+        assert_eq!((aside.standing, maybe.standing, plain.standing, plain.origin, plain.waits), ("spam", "legitimate", "legitimate", "unknown", false));
+        // Your own filter's verdict is a state too (17 December 2026): moved
+        // or flagged as spam is struck; a doubt keeps its word and its ink.
+        let flagged = item_view(&triaged(Lane::Review, vec![Reason::LearnedSpam { p: 0.97 }]), None, &tr, &Config::default(), crate::words::Words::builtin_ref(), "");
+        assert_eq!((moved.standing, flagged.standing, wanted.standing), ("spam", "spam", "legitimate"));
+    }
+
+    /// The Porch's one section « Indésirables » (decided 16 December 2026):
+    /// the provider's spam, blocked senders and what your own filter caught,
+    /// together, folded at first, never counted; forged mail keeps its own
+    /// section; how mail lands there said once, both filters' rules.
+    #[test]
+    fn the_porch_s_junk_is_one_section() {
+        for (language, title) in [("en", "Spam"), ("fr", "Indésirables")] {
+            let tr = Translator::new(language);
+            let lanes = lanes(&Config::default(), None, &tr);
+            let keys: Vec<&str> = lanes.iter().map(|l| l.key.as_str()).collect();
+            assert!(keys.contains(&JUNK) && !keys.contains(&"review") && !keys.contains(&"set-aside"), "{keys:?}");
+            let junk = lanes.iter().find(|l| l.key == JUNK).unwrap();
+            assert_eq!((junk.title.as_str(), junk.folded, junk.counted), (title, true, false));
+            for id in ["rule-spam", "rule-blocked", "rule-review-protected", "rule-where-blocked"] {
+                assert!(junk.rules.contains(&tr.text(id, None)), "{id}");
+            }
+        }
+        let tr = Translator::new("en");
+        let card = Card::from_bytes(b"From: Desk <desk@quick-parcels.test>\r\nSubject: Your parcel\r\n\r\nPay 1.99 EUR.\r\n").unwrap();
+        let triaged = |lane: Lane| Triaged { card: card.clone(), lane, trust: Trust::Unverified, code: None, reasons: Vec::new(), priority: Priority::Average, checks: None, assessment: None };
+        let lanes = lanes(&Config::default(), None, &tr);
+        let held_by = |t: &Triaged| lanes.iter().filter(|l| l.holds(t)).map(|l| l.key.as_str()).collect::<Vec<_>>();
+        assert_eq!(held_by(&triaged(Lane::SetAside)), [JUNK]);
+        assert_eq!(held_by(&triaged(Lane::Review)), [JUNK]);
+        assert_eq!(held_by(&triaged(Lane::Forged)), ["forged"]);
+        assert_eq!(held_by(&triaged(Lane::Screener)), ["screener"]);
     }
 
     /// Usurped mail never shows a verified shield (decided 16 December 2026):
@@ -2900,6 +3026,7 @@ host = "imap.example.com"
         let t = Triaged { card: card.clone(), lane: Lane::Forged, trust: Trust::Verified, code: None, reasons: vec![Reason::Trust(trust::Proof::NoResults), claim.clone()], priority: Priority::Average, checks: None, assessment: None };
         let porch = item_view(&t, None, &tr, &Config::default(), crate::words::Words::builtin_ref(), "");
         assert_eq!((porch.trust_level, porch.trust.as_str()), ("forged", "forged"), "the Porch's Forged lane");
+        assert_eq!((porch.standing, porch.origin), ("usurped", ""), "its name struck through on the Porch, no confidence mark");
         let screened = item_view(&Triaged { lane: Lane::Screener, reasons: vec![Reason::FirstMessage], ..t.clone() }, None, &tr, &Config::default(), crate::words::Words::builtin_ref(), "");
         assert_eq!(screened.trust_level, "verified", "out of that lane, its servers' word");
         let trusted = ["mx.example.org".to_string()];
@@ -2910,12 +3037,10 @@ host = "imap.example.com"
         assert_eq!((row.trust_level, row.trust.as_str()), ("forged", "forged"));
         assert_eq!(row.checks, format!("It uses the name PayPal but comes from web.example.\n{checked}"));
         assert!(row.borrowed, "a borrowed name: no picture");
-        // Its own domain disowning it, no name borrowed: forged, its picture kept; in the folder for usurped mail, none.
+        // A known identity's own domain disowning it (only such a failure is usurped): no picture either.
         let mut disowned = mail_item(&card, Role::Inbox, false, "", &trusted, &[], crate::words::Words::builtin_ref(), &tr);
         disowned.usurped(&Reason::Forged, false, &tr);
-        assert_eq!((disowned.trust_level, disowned.borrowed), ("forged", false));
-        disowned.usurped(&Reason::Forged, true, &tr);
-        assert!(disowned.borrowed);
+        assert_eq!((disowned.trust_level, disowned.borrowed), ("forged", true));
         let mut own = mail_item(&card, Role::Sent, false, "", &trusted, &[], crate::words::Words::builtin_ref(), &tr);
         own.usurped(&claim, false, &tr);
         assert_eq!(own.trust_level, "own");
@@ -3015,6 +3140,38 @@ kind = "admin"
         assert!(view.open && view.status.is_empty(), "leisure hours alone: open, and not said opened anyway");
     }
 
+    /// A good signature by a key that does not speak for the sender says so,
+    /// and names its signer: it proves who signed, never who sent it.
+    #[test]
+    fn a_signature_by_another_key_confirms_no_sender() {
+        let tr = Translator::new("en");
+        let view = |author: bool| {
+            let checked = crate::pgp::Checked { good: true, signer: "Alice <alice@example.org>".into(), fingerprint: String::new(), problem: String::new(), author };
+            protection_line(&crate::pgp::PgpView { signatures: vec![checked], ..Default::default() }, &tr)
+        };
+        let line = |author: bool| view(author).line;
+        // The ladder's top step only for the sender's own key (16 December 2026).
+        assert!(view(true).author && !view(false).author);
+        let mut args = i18n::args();
+        args.set("signer", "Alice <alice@example.org>");
+        assert_eq!(line(true), tr.text("pgp-signed-by", Some(&args)));
+        assert_eq!(line(false), tr.text("pgp-signed-other", Some(&args)));
+        assert_ne!(line(false), line(true));
+    }
+
+    /// Who checked, in the shield's words: Sioul late, and your provider for what it left unsaid.
+    #[test]
+    fn the_checks_say_a_late_stamp_and_what_the_provider_filled() {
+        let tr = Translator::new("en");
+        let r = AuthResults { authserv_id: "sioul-0123456789ab.invalid".into(), late: true, filled_by: Some("mx.example.net".into()), dmarc: Some(Outcome::Pass), ..AuthResults::default() };
+        let said = checks(Some(&r), &tr);
+        let mut args = i18n::args();
+        args.set("id", "mx.example.net");
+        assert!(said.starts_with(&tr.text("checks-by-sioul-late", None)) && said.ends_with(&tr.text("checks-filled-by-provider", Some(&args))), "{said}");
+        let arrival = checks(Some(&AuthResults { late: false, filled_by: None, ..r }), &tr);
+        assert!(arrival.starts_with(&tr.text("checks-by-sioul", None)) && !arrival.contains(&tr.text("checks-filled-by-provider", Some(&args))), "{arrival}");
+    }
+
     /// TODO §4 (10 November 2026): a signature by a key revoked, or not
     /// valid when it signed, is said so; only a signature that does not
     /// check reads "does not match the text".
@@ -3022,7 +3179,7 @@ kind = "admin"
     fn a_signature_says_what_was_wrong() {
         let tr = Translator::new("en");
         let line = |problem: &str| {
-            let checked = crate::pgp::Checked { good: false, signer: String::new(), fingerprint: String::new(), problem: problem.into() };
+            let checked = crate::pgp::Checked { good: false, signer: String::new(), fingerprint: String::new(), problem: problem.into(), author: false };
             protection_line(&crate::pgp::PgpView { signatures: vec![checked], ..Default::default() }, &tr)
         };
         for (problem, said) in [("revoked key", "pgp-signed-revoked"), ("key not valid then", "pgp-signed-not-valid"), ("bad signature", "pgp-signature-bad")] {

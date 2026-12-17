@@ -951,7 +951,7 @@ pub(crate) fn replace(qt: &QtThread, shared: &Arc<Shared>, id: &str, yes: bool) 
         return String::new();
     }
     let replaced = crate::health::replaced_now(&id);
-    crate::devices::replace(replaced);
+    crate::devices::replace(&shared.hours, replaced);
     let problem = crate::health::device_forget(&id);
     crate::share::exchange(qt, shared);
     problem

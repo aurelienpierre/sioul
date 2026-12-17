@@ -280,7 +280,7 @@ pub(crate) struct MailboxPages {
 pub(crate) fn mailbox_pages(config: &Config, ask: &sioul_core::mailbox::Ask, hidden: &BTreeSet<PathBuf>, waiting: &BTreeMap<PathBuf, sioul_core::spam::labels::Label>, shared: &Shared) -> MailboxPages {
     let started = std::time::Instant::now();
     let now = sioul_core::zone::now();
-    let mode = crate::hours::mode_at(&now);
+    let mode = crate::hours::mode_at(&shared.hours, &now);
     let (filter, shown) = mailbox_filter(&mode, now.timestamp().as_second());
     // A topic kept that is no longer one of yours (removed here, on another device, by an
     // agent): never applied, forgotten where it was kept, and said once (0c, 13 December
@@ -289,7 +289,7 @@ pub(crate) fn mailbox_pages(config: &Config, ask: &sioul_core::mailbox::Ask, hid
     let topic = if topic_dropped.is_empty() { ask.topic.clone() } else { String::new() };
     // No horizon in the window's list: everything kept, read back as far as the rows asked for need.
     let ask = sioul_core::mailbox::Ask { filter: Some(filter), windows: 0, topic, ..ask.clone() };
-    let mut page = mailbox_page(config, &ask, hidden, waiting, &mode, &now);
+    let mut page = mailbox_page(&shared.hours, config, &ask, hidden, waiting, &mode, &now);
     // Each row's picture; asked of the web only for mail neither spam, forged nor hostile.
     let faces = crate::faces::faces(shared);
     for row in &mut page.rows {
@@ -326,9 +326,9 @@ fn forget_topic_in(path: &Path, topic: &str) {
     }
 }
 
-fn mailbox_page(config: &Config, ask: &sioul_core::mailbox::Ask, hidden: &BTreeSet<PathBuf>, waiting: &BTreeMap<PathBuf, sioul_core::spam::labels::Label>, mode: &sioul_core::quiet::Mode, now: &jiff::Zoned) -> sioul_core::mailbox::Page {
+fn mailbox_page(hours: &crate::hours::Hours, config: &Config, ask: &sioul_core::mailbox::Ask, hidden: &BTreeSet<PathBuf>, waiting: &BTreeMap<PathBuf, sioul_core::spam::labels::Label>, mode: &sioul_core::quiet::Mode, now: &jiff::Zoned) -> sioul_core::mailbox::Page {
     let addresses = sioul_core::mailbox::addresses(config, mode, now, tr(), mailbox::folders);
-    let mut world = sioul_core::mailbox::World::load(config, crate::hours::attention_at(mode, now));
+    let mut world = sioul_core::mailbox::World::load(config, crate::hours::attention_at(hours, mode, now));
     world.waiting = waiting.clone();
     sioul_core::mailbox::page(&addresses, &world, ask, hidden, tr(), now.timestamp().as_second(), &sioul_core::zone::current(), sioul_core::mailbox::STEP_FILL)
 }
@@ -401,6 +401,25 @@ struct RowOut<'a> {
     /// Sent and not delivered: the delivery report's address, which its mark opens.
     #[serde(skip_serializing_if = "str::is_empty")]
     undelivered: &'a str,
+    /// Usurped or spam (`mailbox::Row::standing`): its sign, or its struck name or subject; legitimate left out.
+    #[serde(skip_serializing_if = "is_legitimate")]
+    standing: &'a str,
+    /// How far its origin is proven, for who's tooltip (`trust::Origin`).
+    #[serde(skip_serializing_if = "str::is_empty")]
+    origin: &'a str,
+    /// The domain whose check failed on arrival: « Non confirmé » in who's tooltip.
+    #[serde(skip_serializing_if = "str::is_empty")]
+    unconfirmed: &'a str,
+    /// It can wait: muted, never a dot.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    waits: bool,
+    /// What it asks of you, as the rules marked it: "answer", "check", "use".
+    #[serde(skip_serializing_if = "str::is_empty")]
+    asks: &'a str,
+}
+
+fn is_legitimate(standing: &&str) -> bool {
+    standing.is_empty() || *standing == "legitimate"
 }
 
 fn is_one(n: &usize) -> bool {
@@ -527,6 +546,11 @@ fn page_texts(page: &sioul_core::mailbox::Page, ask: &sioul_core::mailbox::Ask, 
                     thread: &r.thread,
                     size: r.size,
                     member: r.member,
+                    standing: r.standing,
+                    origin: r.origin,
+                    unconfirmed: &r.unconfirmed,
+                    waits: r.waits,
+                    asks: &r.asks,
                 })
                 .collect();
             json(&PageOut {
@@ -884,7 +908,7 @@ pub(crate) fn views(shared: &Shared) -> MailViews {
         let topics = (!config.topics.is_empty()).then(|| sioul_core::topics::rules::Lookup::load(&config));
         // What the mailbox's rows read beside a message (usurped mail, a shielded address's hostile mail): once a look.
         let now = sioul_core::zone::now();
-        let world = sioul_core::mailbox::World::load(&config, crate::hours::attention_at(&crate::hours::mode_at(&now), &now));
+        let world = sioul_core::mailbox::World::load(&config, crate::hours::attention_at(&shared.hours, &crate::hours::mode_at(&shared.hours, &now), &now));
         // Usurped mail shows in its folder opened directly, never with a verified shield
         // (`World::usurped`, as the Porch and the mailbox judge it; your Sent folders read once, when asked).
         let sent_ids: std::cell::OnceCell<BTreeSet<String>> = std::cell::OnceCell::new();
@@ -920,7 +944,7 @@ pub(crate) fn views(shared: &Shared) -> MailViews {
         Some(json(&listed))
     });
     let rows: Vec<DraftRow> = Draft::all().iter().filter(|d| !drafts.contains(&d.id)).map(draft_row).collect();
-    let mode = crate::backend::mode_now();
+    let mode = crate::backend::mode_now(&shared.hours);
     let asked = shared.open_mailbox.lock().ok().and_then(|o| o.clone());
     let mailbox = asked.map(|ask| {
         let (files, said) = mailbox_waiting(&files, &waiting);
@@ -1305,6 +1329,9 @@ pub(crate) fn forged_folder(qt: &QtThread, shared: &Arc<Shared>, id: String, nam
 /// good only when the ask says the person opened that door to agents.
 pub(crate) fn agent_asked(qt: &QtThread, shared: &Arc<Shared>, asked: sioul_core::agentmail::Asked) {
     let line = asked.line.clone();
+    if let sioul_core::agentmail::Ask::Unsubscribe { file, .. } = &asked.ask {
+        return agent_unsubscribe(qt, shared, file);
+    }
     let (works, topic) = match agent_works(&load_config(), &asked.ask) {
         Ok(planned) => planned,
         Err(problem) => return tell(qt, shared, problem),
@@ -1333,6 +1360,8 @@ fn agent_works(config: &Config, ask: &sioul_core::agentmail::Ask) -> Result<(Vec
     use sioul_core::agentmail::Ask;
     let (account, file, uri, acts, gone_for_good) = match ask {
         Ask::Discard { draft } => return Ok((vec![Work::Discard { draft: draft.clone() }], None)),
+        // Taken by `agent_unsubscribe`, never here.
+        Ask::Unsubscribe { .. } => return Ok((Vec::new(), None)),
         Ask::Message { account, file, uri, acts, gone_for_good } => (account, file, uri, acts, *gone_for_good),
     };
     let gone = || tr().text("mail-message-gone", None);
@@ -1387,6 +1416,40 @@ fn agent_works(config: &Config, ask: &sioul_core::agentmail::Ask) -> Result<(Vec
     moves.truncate(1);
     marks.extend(moves);
     Ok((marks, topic))
+}
+
+/// An agent's ask to take the person off a mailing list
+/// (`agentmail::Ask::Unsubscribe`): only while the person's special
+/// permission "Unsubscribe from lists" is open (asked again here, whatever
+/// the agents' server said: rule 4 of 15 December 2026), then exactly as the
+/// Reader's "Unsubscribe" does it (`unsubscribe`): the message judged as the
+/// Reader judges it, one click (RFC 8058) or a message to the list waiting
+/// ten seconds with Undo, said in the window. A list that takes it only on
+/// its web page is said to the person, never opened for an agent. Its files
+/// are read off the window's thread (the owner's standing rule of 15
+/// December 2026: every I/O on its own thread); the message is found on this
+/// computer where the agent found it (renamed by a mark meanwhile, as
+/// `maildir::locate` finds it), never asked of a server: one gone since is
+/// said gone.
+fn agent_unsubscribe(qt: &QtThread, shared: &Arc<Shared>, file: &Path) {
+    let (qt, shared, file) = (qt.clone(), Arc::clone(shared), file.to_path_buf());
+    crate::spawn_named("agent-unsubscribe", move || {
+        let config = load_config();
+        if !sioul_core::agents::Access::of(&config).opens(sioul_core::agents::Protection::Unsubscribe) {
+            return tell(&qt, &shared, tr().text("agent-unsubscribe-closed", None));
+        }
+        let Some((config, senders, triaged)) = maildir::locate(&file).and_then(|here| crate::backend::judged_for_unsubscribe(&here)) else {
+            return tell(&qt, &shared, tr().text("mail-message-gone", None));
+        };
+        let Some((offer, _)) = unsubscribe_offer(&config, &senders, &triaged) else {
+            return tell(&qt, &shared, tr().text("agent-unsubscribe-none", None));
+        };
+        if matches!(offer.way, Ok(unsubscribe::Way::Page { .. })) {
+            return tell(&qt, &shared, say("agent-unsubscribe-page", &[("list", offer.list.name.clone())]));
+        }
+        // The Reader's own path: what cannot be done said, a request already waiting not asked twice.
+        let _ = unsubscribe(&qt, &shared, &config, &senders, Some(triaged));
+    });
 }
 
 /// What saying Spam of `files` also leaves (docs/client.md, "Unsubscribing"),
@@ -1604,6 +1667,34 @@ fn brought_back(config: &Config, dealings: Arc<sioul_core::spam::vouched::Dealin
     files.iter().filter(|file| bringing.takes(account, file, &dealings)).cloned().collect()
 }
 
+/// Every folder of every address that syncs, by its key (`account/folder`),
+/// with its directory: what the passes made once on this device walk.
+fn synced_folders(config: &Config) -> Vec<(String, PathBuf)> {
+    let mut folders = Vec::new();
+    for account in config.accounts.iter().filter(|a| a.syncs()) {
+        let root = account.maildir_path();
+        for local in sioul_core::mailcache::folders(&root) {
+            folders.push((format!("{}/{local}", account.id), root.join(&local)));
+        }
+    }
+    folders
+}
+
+/// The index lines of files written again in place (`written`, each with its
+/// folder's key), forgotten: they are read again at the next look.
+fn forget_lines(written: &[(String, PathBuf)]) {
+    let mut by_folder: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    for (key, path) in written {
+        let unique = path.file_name().map(|n| maildir::unique_part(&n.to_string_lossy()).to_string()).unwrap_or_default();
+        by_folder.entry(key.clone()).or_default().push(unique);
+    }
+    for (key, uniques) in &by_folder {
+        if let Some((account, local)) = key.split_once('/') {
+            sioul_core::mailcache::forget(account, local, uniques);
+        }
+    }
+}
+
 /// Mail stored before Sioul knew your provider's subject tags (part 2 of 4
 /// November 2026), checked again once on this device, in the background
 /// (`verify::recheck_tagged_once`): every folder of every address that
@@ -1613,29 +1704,25 @@ fn brought_back(config: &Config, dealings: Arc<sioul_core::spam::vouched::Dealin
 /// back as on arrival (`bring_back`). How many were written again.
 pub(crate) fn recheck_tagged(qt: &QtThread, shared: &Arc<Shared>, config: &Config) -> usize {
     let accounts: Vec<&Account> = config.accounts.iter().filter(|a| a.syncs()).collect();
-    let mut folders = Vec::new();
-    for account in &accounts {
-        let root = account.maildir_path();
-        for local in sioul_core::mailcache::folders(&root) {
-            folders.push((format!("{}/{local}", account.id), root.join(&local)));
-        }
-    }
-    let written = sioul_sync::verify::recheck_tagged_once(&folders);
+    let written = sioul_sync::verify::recheck_tagged_once(&synced_folders(config));
     // Each folder's index forgets them: their lines are read again, Subjects restored.
-    let mut by_folder: BTreeMap<String, Vec<String>> = BTreeMap::new();
-    for (key, path) in &written {
-        let unique = path.file_name().map(|n| maildir::unique_part(&n.to_string_lossy()).to_string()).unwrap_or_default();
-        by_folder.entry(key.clone()).or_default().push(unique);
-    }
-    for (key, uniques) in &by_folder {
-        if let Some((account, local)) = key.split_once('/') {
-            sioul_core::mailcache::forget(account, local, uniques);
-        }
-    }
+    forget_lines(&written);
     for account in accounts {
         let files: Vec<PathBuf> = written.iter().filter(|(key, _)| key.split_once('/').is_some_and(|(id, _)| id == account.id)).map(|(_, path)| path.clone()).collect();
         bring_back(qt, shared, account, &files);
     }
+    written.len()
+}
+
+/// Stamps an earlier Sioul wrote long after the message arrived, softened
+/// once on this device (`verify::soften_late_once`, the owner's rule of 16
+/// December 2026): their failures said something of today's keys and
+/// servers, not of the message, and turned old mail into forgeries. Every
+/// folder of every address that syncs; the index lines of the files written
+/// again forgotten. No DNS asked. How many were written again.
+pub(crate) fn soften_late(config: &Config) -> usize {
+    let written = sioul_sync::verify::soften_late_once(&synced_folders(config));
+    forget_lines(&written);
     written.len()
 }
 
@@ -2029,7 +2116,7 @@ pub(crate) fn opened(qt: &QtThread, shared: &Arc<Shared>, key: &str) -> bool {
     if maildir::flags_of(&file).contains('S') {
         return false;
     }
-    if read_here_only(&account, &crate::hours::mode_now()) {
+    if read_here_only(&account, &crate::hours::mode_now(&shared.hours)) {
         mark_read_here(&file);
         show_mail(qt, shared);
         return true;
@@ -2650,7 +2737,7 @@ pub(crate) fn undo(qt: &QtThread, shared: &Arc<Shared>) -> Option<String> {
             let path = sioul_core::quiet::Overrides::default_path();
             // Not saved (its lock refused, the file there not read), its sentence says so, never "Undone".
             let saved = sioul_core::quiet::Overrides::load(&path).put_back(previous, after).save(&path);
-            let _ = qt.queue(|mut sioul| sioul.as_mut().set_mode(QString::from(&crate::backend::mode_json())));
+            crate::nowkept::ask(qt, shared);
             show(qt, shared);
             crate::work::show_work(qt, shared);
             (crate::backend::state_saved(&path, saved, tr().text("undo-done", None)), None)
@@ -3239,6 +3326,11 @@ mod tests {
             face: String::new(),
             undelivered: String::new(),
             borrowed: false,
+            standing: "legitimate",
+            origin: "unknown",
+            unconfirmed: String::new(),
+            waits: false,
+            asks: String::new(),
         };
         let marks = vec![Mark { account: "work".into(), letter: "N".into(), tint: 0, title: "noa@work.example.org".into() }, Mark { account: "home".into(), letter: "H".into(), tint: 1, title: "noa@home.example.org".into() }];
         let (ask, shown) = (sioul_core::mailbox::Ask::default(), sioul_core::areafilter::Shown { work: true, admin: false, leisure: false, label: "Work".into(), own: false, device: String::new() });
@@ -3253,6 +3345,12 @@ mod tests {
         let first = &pages[0]["rows"][0];
         assert_eq!((first["key"].as_str(), first["unread"].as_bool(), first.get("read"), first.get("flagged"), first.get("keys"), first["marks"].as_str()), (Some("work/cur/1777000000.U7-0.sioul:2,S"), Some(true), None, None, None, Some("0")));
         assert_eq!((pages[0]["rows"][1]["keys"].as_str(), pages[0]["rows"][1]["marks"].as_str()), (Some("work/cur/1777000001.U7-1.sioul:2,S\nhome/cur/1777000001.U7-1.sioul:2,S"), Some("0,1")));
+        // The mail rows' fields (16 December 2026): only what a row has crosses; a usurped row says so.
+        assert!(first.get("standing").is_none() && first.get("waits").is_none() && first.get("asks").is_none(), "{first}");
+        let marked = Row { standing: "usurped", unconfirmed: "letters.example".into(), waits: true, asks: "check".into(), ..row(7, &["work"]) };
+        let crossed: serde_json::Value = serde_json::from_str(&texts_of(&page_of(vec![marked], false))[0]).unwrap();
+        let one = &crossed["rows"][0];
+        assert_eq!((one["standing"].as_str(), one["unconfirmed"].as_str(), one["waits"].as_bool(), one["asks"].as_str(), one["origin"].as_str()), (Some("usurped"), Some("letters.example"), Some(true), Some("check"), Some("unknown")));
         // Published only when changed: the same pages, nothing; a new message at the top, every page.
         let mut held = Vec::new();
         assert_eq!(changed_pages(&mut held, &texts).len(), 3, "new to the window: every page");

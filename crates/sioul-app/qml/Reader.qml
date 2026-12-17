@@ -25,6 +25,28 @@ import QtQuick.Layouts
 Panel {
     id: reader
 
+    // How far its ground reaches past its edges, to meet the page's (the cards' design, 16 December
+    // 2026: no margin, no border, no rounded corner; a one-point line where it meets the list).
+    property real bleed: 0
+
+    background: Item {
+        Rectangle {
+            anchors.fill: parent
+            anchors.topMargin: -reader.bleed
+            anchors.bottomMargin: -reader.bleed
+            anchors.rightMargin: -reader.bleed
+            color: reader.theme.background
+        }
+        Rectangle {
+            objectName: "cardLine"
+            visible: !reader.theme.compact
+            y: -reader.bleed
+            width: 1
+            height: parent.height + 2 * reader.bleed
+            color: reader.theme.line
+        }
+    }
+
     // Sioul's backend (backend.rs): its words in your language and what it does.
     required property var sioul
     // The main window (main.qml), which opens what is asked of it. Drafts, tasks and
@@ -106,6 +128,16 @@ Panel {
         readerTopics.openAt(from, JSON.stringify([reader.item && reader.item.keys ? reader.item.keys.split("\n") : [reader.key]]), reader.key, reader.sureTopic)
     }
     // What the shield says: the check's word, then what each check found (`view::checks`).
+    // The full head (the cards' design, accepted 16 December 2026): a press on the sender's line
+    // opens it, a second folds it; every message opens with its minimal head (subject, sender's
+    // line, the quiet line), the full head closing again at the next message.
+    property bool fullHead: false
+    // The quiet line's site: none for a usurped message nor after a failed check (it would vouch for it).
+    readonly property bool siteOffered: reader.announces !== null && reader.signKind !== "usurped" && !(reader.item && reader.item.unconfirmed)
+    // What the message is now (`view::StandingView`): "legitimate", "usurped", "spam"; "" until read.
+    readonly property string standingNow: reader.reading && reader.reading.standing && reader.reading.standing.now ? reader.reading.standing.now : ""
+    // Its sign in the picture's place on the sender's line: usurped, or spam.
+    readonly property string signKind: reader.standingNow === "usurped" || reader.standingNow === "spam" ? reader.standingNow : ""
     readonly property string shieldWords: [reader.item && reader.item.trust ? reader.item.trust : "", reader.reading ? reader.reading.checks || "" : ""].filter(w => w !== "").join("\n")
     // The invitation the message carries, if any.
     property var invite: null
@@ -167,10 +199,11 @@ Panel {
     // Archive and Delete stay in the row. On a computer each stays one press away:
     // a row too narrow wraps them onto a second line.
     readonly property ActionFolds folds: ActionFolds {
-        folding: reader.theme.touch
+        // One bar, one line, on a computer too (the cards' design, 16 December 2026): what has no room waits in ⋮.
+        folding: true
         actions: [replyButton, replyAllButton, forwardButton, addButton, linkButton, archiveButton, trashButton, unsubscribeButton]
         // Less ⋮, the two gaps around the space between the two groups, and the card's ✕ beside the row.
-        room: reader.availableWidth - moreButton.implicitWidth - 2 * actionRow.spacing - readerClose.implicitWidth - readerTop.spacing
+        room: reader.availableWidth - moreButton.implicitWidth - 2 * actionRow.spacing - readerClose.implicitWidth - readerTop.spacing - typeMark.implicitWidth - readerTop.spacing
         spacing: actionRow.spacing
     }
 
@@ -306,6 +339,7 @@ Panel {
 
     onKeyChanged: {
         keyBand.reset()
+        reader.fullHead = false
         reader.revealed = false
         reader.reasonsShown = false
         reader.attachmentsShown = false
@@ -404,7 +438,34 @@ Panel {
             id: readerTop
 
             Layout.fillWidth: true
+            Layout.minimumHeight: 48 - reader.topPadding
             spacing: 4
+
+            // The type's mark, first on the bar (the cards' design, 16 December 2026): what tells a
+            // message from a task when both are open. Its word goes first when the card is narrow.
+            RowLayout {
+                id: typeMark
+
+                objectName: "cardType"
+                Layout.alignment: Qt.AlignVCenter
+                spacing: 6
+                Accessible.role: Accessible.StaticText
+                Accessible.name: reader.sioul.text("chain-kind-mail")
+
+                Icon {
+                    iconName: reader.theme.kindIcons.mail
+                    size: 16
+                    opacity: 0.7
+                }
+                Label {
+                    objectName: "cardTypeWord"
+                    visible: !reader.theme.compact && reader.width >= 560
+                    text: reader.sioul.text("chain-kind-mail")
+                    textFormat: Text.PlainText
+                    font.pixelSize: 13
+                    color: reader.theme.muted
+                }
+            }
 
             Item {
                 // A message not here has nothing to do with it (review of 1017fa4, L6).
@@ -616,6 +677,30 @@ Panel {
             // Whether a rule can start from the message: the engine's own judgement, once per opening.
             onAboutToShow: reader.ruleOffered = reader.reading !== null && reader.sioul.ruleOffered(reader.key)
 
+            // What the message is comes first (the cards' design, 16 December 2026): Légitime,
+            // Usurpé, Indésirable, the current one ticked, as a row's menu has them; the full
+            // head's « État » holds the same control. Its button on the card is gone.
+            Instantiator {
+                id: stateItems
+
+                model: reader.reading !== null && reader.reading.standing && reader.reading.standing.now ? ["legitimate", "usurped", "spam"] : []
+
+                delegate: MenuItem {
+                    required property string modelData
+
+                    objectName: "act:state-" + modelData
+                    text: reader.sioul.text("standing-" + modelData)
+                    icon.name: modelData === "usurped" ? "view-private" : modelData === "spam" ? "mail-mark-junk" : "mail-mark-notjunk"
+                    checkable: true
+                    checked: reader.standingNow === modelData
+                    onTriggered: {
+                        checked = Qt.binding(() => reader.standingNow === modelData)
+                        reader.choose(modelData)
+                    }
+                }
+                onObjectAdded: (index, item) => more.insertItem(index, item)
+                onObjectRemoved: (index, item) => more.removeItem(item)
+            }
             // First, with their words, the actions the row has no room for (each named by its act).
             Instantiator {
                 model: reader.folds.folded
@@ -634,7 +719,7 @@ Panel {
                     Accessible.description: modelData === unsubscribeButton && unsubscribeButton.offer !== null ? unsubscribeButton.offer.tip : ""
                     onTriggered: modelData.clicked()
                 }
-                onObjectAdded: (index, item) => more.insertItem(index, item)
+                onObjectAdded: (index, item) => more.insertItem(stateItems.count + index, item)
                 onObjectRemoved: (index, item) => more.removeItem(item)
             }
             MenuItem {
@@ -818,30 +903,20 @@ Panel {
                     color: reader.theme.muted
                 }
 
-                // A secure mailbox's notice: the mailbox itself, one click away.
-                Button {
-                    visible: reader.announces !== null
-                    text: reader.theme.plain(reader.announces ? reader.sioul.textWith("site-open", "site", reader.announces.name) : "")
-                    icon.name: "internet-web-browser"
-                    icon.color: reader.theme.accentText
-                    highlighted: true
-                    onClicked: reader.window.openSite(reader.announces.id)
-                }
 
                 // Who wrote to whom, apart from the text; nothing to say of a message not here.
-                Rectangle {
+                // The box around the head is gone (the cards' design, 16 December 2026): the card's
+                // own ground, the subject as its title, the sender's line, the quiet line.
+                Item {
                     objectName: "readerHeader"
                     visible: !reader.missing && !reader.waiting
                     Layout.fillWidth: true
-                    implicitHeight: headerColumn.implicitHeight + 24
-                    color: reader.theme.background
-                    radius: reader.theme.radius
+                    implicitHeight: headerColumn.implicitHeight
 
                     ColumnLayout {
                         id: headerColumn
 
                         anchors.fill: parent
-                        anchors.margins: 12
                         spacing: 4
 
                         // The subject first, the line the eye finds first: the largest of the card,
@@ -867,21 +942,30 @@ Panel {
                             Layout.fillWidth: true
                             spacing: 8
 
-                            // Who wrote, by their picture (`faces`), else their initials.
+                            // One press anywhere on the line opens the full head, a second folds it.
+                            TapHandler {
+                                onTapped: reader.fullHead = !reader.fullHead
+                            }
+
+                            // Who wrote, by their picture (`faces`), else their initials, as the rows'
+                            // settings draw them (in colour, in black and white, hidden); usurped or
+                            // unwanted, its sign in the picture's place (the mail rows' design, 16 December 2026).
                             Face {
                                 objectName: "readerFace"
+                                visible: reader.theme.rows.pictures !== "hidden" && reader.signKind === ""
                                 theme: reader.theme
                                 size: 32
+                                grey: reader.theme.rows.pictures === "grey"
+                                opacity: reader.theme.rows.opacity
                                 source: reader.reading && reader.reading.face ? reader.reading.face : ""
                                 name: reader.reading ? reader.reading.from_name || reader.reading.from_address.split("@")[0] : ""
                             }
-                            // The sender's check, by the shield alone: its word ("verified", "not
-                            // verified") first in its tip and its accessible name, then each check.
-                            Icon {
-                                objectName: "readerShield"
-                                visible: reader.item === null || reader.item.trust_level !== "own"
-                                iconName: reader.item ? reader.trustIcon(reader.item.trust_level) : "security-medium"
-                                tip: reader.shieldWords
+                            RowSign {
+                                objectName: "readerSign"
+                                visible: reader.signKind !== ""
+                                theme: reader.theme
+                                size: 24
+                                kind: reader.signKind
                             }
                             // What the message says of itself is plain text: a "<" opens no tag.
                             // Selectable, and copied by its menu (PersonText.qml). A name that only
@@ -898,6 +982,37 @@ Panel {
                                 text: reader.sender.name || reader.sender.address
                                 font.pixelSize: 16
                                 font.weight: Font.DemiBold
+                            }
+                            // How far its origin is proven, after the name: the confidence ladder's shield,
+                            // one muted ink, never green; struck with « Non confirmé » after a failed check;
+                            // none when usurped; a lock when encrypted (TrustShield.qml).
+                            TrustShield {
+                                objectName: "readerShield"
+                                visible: reader.item !== null && reader.item.trust_level !== "own" && !shieldUsurped && (origin !== "" || unconfirmed !== "")
+                                readonly property bool shieldUsurped: reader.signKind === "usurped"
+                                sioul: reader.sioul
+                                theme: reader.theme
+                                origin: reader.reading && reader.reading.protection && reader.reading.protection.author ? "author" : reader.item && reader.item.origin ? reader.item.origin : ""
+                                unconfirmed: reader.item && reader.item.unconfirmed ? reader.item.unconfirmed : ""
+                                encrypted: reader.reading !== null && reader.reading.protection !== null && reader.reading.protection !== undefined && reader.reading.protection.encrypted === true
+                                usurped: shieldUsurped
+                            }
+                            // Its state after the shield: what is ordinary is a mark alone, what is not carries its word.
+                            Icon {
+                                objectName: "readerStateMark"
+                                visible: reader.standingNow === "legitimate"
+                                iconName: "mail-mark-notjunk"
+                                size: 14
+                                opacity: 0.6
+                                tip: reader.sioul.text("standing-legitimate")
+                            }
+                            Label {
+                                objectName: "readerStateWord"
+                                visible: reader.standingNow === "usurped" || reader.standingNow === "spam"
+                                text: reader.standingNow !== "" ? reader.sioul.text("standing-" + reader.standingNow) : ""
+                                textFormat: Text.PlainText
+                                font.pixelSize: 13
+                                color: reader.standingNow === "usurped" ? reader.theme.warm : reader.theme.muted
                             }
                             Icon {
                                 visible: reader.flagged
@@ -916,6 +1031,75 @@ Panel {
                                 color: reader.theme.muted
                                 font.pixelSize: 13
                             }
+                            // The full head, by the keyboard too (Tab, then Enter or Space); never a letter key.
+                            ToolButton {
+                                objectName: "readerHeadToggle"
+                                text: reader.fullHead ? "▴" : "▾"
+                                flat: true
+                                padding: 2
+                                Accessible.name: reader.sioul.text(reader.fullHead ? "reader-head-fold" : "reader-head-full")
+                                ToolTip.visible: hovered
+                                ToolTip.text: Accessible.name
+                                ToolTip.delay: 400
+                                onClicked: reader.fullHead = !reader.fullHead
+                            }
+                        }
+                        // The quiet line (the cards' design, 16 December 2026): the site as a flat link, then
+                        // the pictures' count and their two links, in the place of a filled button, a sentence
+                        // and two buttons. No line for a message with neither.
+                        Flow {
+                            objectName: "readerQuietLine"
+                            visible: reader.siteOffered
+                            Layout.fillWidth: true
+                            spacing: 8
+
+                            Button {
+                                objectName: "readerSiteLink"
+                                flat: true
+                                padding: 2
+                                font.pixelSize: 13
+                                palette.buttonText: reader.theme.accent
+                                icon.name: "internet-web-browser"
+                                icon.width: 14
+                                icon.height: 14
+                                text: reader.theme.plain(reader.announces ? reader.sioul.textWith("site-open", "site", reader.announces.name) : "")
+                                onClicked: reader.window.openSite(reader.announces.id)
+                            }
+                        }
+                        // The full head: how far its origin is proven in words, under the sender.
+                        TrustShield {
+                            objectName: "readerShieldWords"
+                            visible: reader.fullHead && reader.item !== null && reader.item.trust_level !== "own" && reader.signKind !== "usurped" && (origin !== "" || unconfirmed !== "")
+                            Layout.leftMargin: senderName.x
+                            sioul: reader.sioul
+                            theme: reader.theme
+                            words: true
+                            origin: reader.reading && reader.reading.protection && reader.reading.protection.author ? "author" : reader.item && reader.item.origin ? reader.item.origin : ""
+                            unconfirmed: reader.item && reader.item.unconfirmed ? reader.item.unconfirmed : ""
+                            encrypted: reader.reading !== null && reader.reading.protection !== null && reader.reading.protection !== undefined && reader.reading.protection.encrypted === true
+                        }
+                        // The full head: the address of yours that received it, whoever it was written to.
+                        RowLayout {
+                            objectName: "readerReceivedAt"
+                            visible: reader.fullHead && reader.reading !== null && !!reader.reading.received_at
+                            Layout.fillWidth: true
+                            Layout.leftMargin: senderName.x
+                            spacing: 8
+
+                            Label {
+                                text: reader.sioul.text("reader-received-at")
+                                textFormat: Text.PlainText
+                                font.pixelSize: 13
+                                color: reader.theme.muted
+                            }
+                            Label {
+                                Layout.fillWidth: true
+                                text: reader.reading ? reader.reading.received_at || "" : ""
+                                textFormat: Text.PlainText
+                                elide: Text.ElideRight
+                                font.pixelSize: 13
+                                color: reader.theme.text
+                            }
                         }
                         // Under the name: the address, in the colour of its check (the shield says
                         // the check itself, in its tip and to a screen reader); on a computer with
@@ -924,7 +1108,8 @@ Panel {
                             id: secondLine
 
                             objectName: "readerSecondLine"
-                            visible: reader.sender.name !== "" || (reader.wideHeader && reader.toPeople.length + reader.ccPeople.length > 0)
+                            // The full head alone: « À <your name> » is no information (the owner's message of 16 December 2026).
+                            visible: reader.fullHead && (reader.sender.name !== "" || (reader.wideHeader && reader.toPeople.length + reader.ccPeople.length > 0))
                             Layout.fillWidth: true
                             Layout.leftMargin: senderName.x
                             spacing: 12
@@ -938,7 +1123,8 @@ Panel {
                                 name: reader.sender.name
                                 address: reader.sender.address
                                 text: reader.sender.address
-                                color: reader.item ? reader.trustColor(reader.item.trust_level) : reader.theme.muted
+                                // Never in the colour of its check (16 December 2026): the shield says how far it is proven.
+                                color: reader.theme.muted
                                 // The size it had before CopyText gave labels' 15.
                                 font.pixelSize: 13
                             }
@@ -1011,7 +1197,8 @@ Panel {
                         // Its topic, quietly, and why; a small control to give one, change it or take it off.
                         RowLayout {
                             objectName: "readerTopic"
-                            visible: reader.key !== "" && !reader.missing
+                            // The category, its reason and the state's control: the full head's.
+                            visible: reader.fullHead && reader.key !== "" && !reader.missing
                             Layout.fillWidth: true
                             spacing: 6
 
@@ -1097,9 +1284,11 @@ Panel {
                                 theme: reader.theme
                             }
                         }
-                        // Encrypted or signed with OpenPGP, and what came of it.
+                        // Encrypted or signed with OpenPGP, and what came of it: the full head's, but for
+                        // a message waiting for your security key, whose button must stay one press away.
                         RowLayout {
-                            visible: reader.reading !== null && !!reader.reading.protection
+                            objectName: "readerProtection"
+                            visible: reader.reading !== null && !!reader.reading.protection && (reader.fullHead || reader.reading.protection.security_key)
                             Layout.fillWidth: true
                             spacing: 6
 
@@ -1139,7 +1328,7 @@ Panel {
                         // A phone, or a computer's narrow window: to whom and when, a row each.
                         GridLayout {
                             objectName: "readerRows"
-                            visible: !reader.wideHeader
+                            visible: reader.fullHead && !reader.wideHeader
                             Layout.fillWidth: true
                             Layout.topMargin: 4
                             columns: 2
@@ -1216,7 +1405,8 @@ Panel {
                     id: reasonsFold
 
                     objectName: "reasonsFold"
-                    visible: reader.item !== null && !!reader.item.reasons
+                    // « Pourquoi il est ici, et les vérifications »: the full head's.
+                    visible: reader.fullHead && reader.item !== null && !!reader.item.reasons
                     Layout.fillWidth: true
                     theme: reader.theme
                     title: reader.sioul.text("ui-reasons")
@@ -1466,7 +1656,7 @@ Panel {
 
                         Icon {
                             iconName: "image-x-generic"
-                            size: 16
+                            size: 14
                         }
                         Label {
                             objectName: "readerImagesSaid"

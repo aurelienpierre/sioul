@@ -77,6 +77,22 @@ Sioul ships KDE's Breeze icons (`breeze-icons` 6.32.0, the icons of KDE Plasma) 
 - **Weight**: 7,035 icons, 15.9 MB as files, 5.9 MB compressed as Qt's resources keep them (zlib, measured by the tool on each run). Each package grows by about that much: the program's binary on Linux, Windows and macOS, the `.so` inside the Android package (whose zip compresses it again, little, as it is already compressed).
 - **The search**: the index is made at build time (`crates/sioul-core/build.rs`, from `crates/sioul-core/data/breeze-icons.tsv`): each icon's name, the words of its name, and its Breeze folder (actions, places, status, apps…). A search matches icons whose words begin with every word typed; the exact name comes first, then icons in one colour, shorter names first. French words go through a small file of synonyms (`crates/sioul-core/data/icon-words-fr.tsv`: "facture" finds the financial icons, "colis" the package), searched without accents. Seven thousand short entries: a search is a scan of a static table, instant on a phone.
 
+## The lists' rows: five settings and two presets
+
+Settings ▸ Display ▸ « Lignes des listes » (`config::Rows`, `settings::rows`; the mail rows' design, accepted 16 December 2026), this device's own (`CONFIG_LOCAL`), read by Courriels' rows, the Porch's mail rows and the open message's sender line:
+
+| Setting | Values | « Sobre », the default | « Détaillé » |
+|---|---|---|---|
+| `rows.pictures`, « Portraits et icônes de sites » | `colour`, `grey`, `hidden` | `grey` | `colour` |
+| `rows.opacity`, « Opacité des portraits » | 0.6 to 1.0 by 0.1 (a written value brought into it) | 0.8 | 1.0 |
+| `rows.colour_coding`, « Codage couleur » | on, off | off | on |
+| `rows.marks`, « Marques des courriels » | on, off | on | on |
+| `rows.category_icon`, « Icône de la catégorie » | on, off | off | on |
+
+« Sobre » and « Détaillé » (`rows.preset`, a `Kind::Segments` row: two buttons) write the five at once; nothing stores which, and a button is lit while the five equal its bundle (`Rows::preset`). In black and white every initials' disc takes the theme's one neutral tint and a picture loses its colours (`Face.qml` `grey`, a `MultiEffect` only on a picture shown grey); the opacity is the face's. No setting takes away the dot, the faded ink, the row's word, the hour, nor the signs of usurped and unwanted mail (`RowSign.qml`), which keep their full strength; with the pictures hidden, those two are said by a struck sender (usurped) or a struck subject (spam) instead. « Codage couleur » tells which address received a message in the unified mailbox. At 60 % the initials keep a contrast of 3:1 on their disc in both themes; at 80 %, 5.0:1 dark and 6.1:1 light (the design's own figures).
+
+The confidence shield of an open message (`TrustShield.qml`) is drawn in the window's two icon themes as `sioul-trust-0` to `sioul-trust-3` and `sioul-trust-failed`, at 16, 22 and 32 points, in the theme's text and muted inks (`tools/make-trust-shields.py`): a shield that fills from its foot, never green, never a tick.
+
 ## Long text: line height and paragraphs
 
 Long text read in place (a message's body and its quoted history, a note's preview, a task's or an event's notes as shown, the day review) follows the reading settings of Settings ▸ Display (`reading.family`, `reading.size`, `reading.spacing`), tightened for reading through `Theme.qml`:

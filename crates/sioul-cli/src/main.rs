@@ -684,19 +684,19 @@ fn print_closed_porch(s: &Session, now: &Zoned) {
 fn print_open_porch(s: &Session, triaged: &[Triaged], store: Option<&ProjectStore>) {
     println!("{}\n", plain_lines(&s.tr.summary(&porch::summarise(triaged), store)));
     for project in store.map_or(&[][..], |st| &st.projects[..]) {
-        print_lane(s, &project.title, triaged, &Lane::Project(project.id.clone()), false, store);
+        print_lane(s, &project.title, triaged, &[Lane::Project(project.id.clone())], false, store);
     }
-    print_lane(s, &s.tr.text("lane-people", None), triaged, &Lane::People, false, store);
-    print_lane(s, &s.tr.text("lane-screener", None), triaged, &Lane::Screener, true, store);
-    print_lane(s, &s.tr.text("lane-filed", None), triaged, &Lane::Filed, false, store);
-    print_lane(s, &s.tr.text("lane-low", None), triaged, &Lane::Low, false, store);
-    print_lane(s, &s.tr.text("lane-review", None), triaged, &Lane::Review, true, store);
-    print_lane(s, &s.tr.text("lane-set-aside", None), triaged, &Lane::SetAside, true, store);
-    print_lane(s, &s.tr.text("lane-forged", None), triaged, &Lane::Forged, true, store);
+    print_lane(s, &s.tr.text("lane-people", None), triaged, &[Lane::People], false, store);
+    print_lane(s, &s.tr.text("lane-screener", None), triaged, &[Lane::Screener], true, store);
+    print_lane(s, &s.tr.text("lane-filed", None), triaged, &[Lane::Filed], false, store);
+    print_lane(s, &s.tr.text("lane-low", None), triaged, &[Lane::Low], false, store);
+    // One section for what a filter keeps out, as on the window's Porch.
+    print_lane(s, &s.tr.text("lane-junk", None), triaged, &[Lane::Review, Lane::SetAside], true, store);
+    print_lane(s, &s.tr.text("lane-forged", None), triaged, &[Lane::Forged], true, store);
 }
 
-fn print_lane(s: &Session, title: &str, triaged: &[Triaged], lane: &Lane, with_reason: bool, store: Option<&ProjectStore>) {
-    let items: Vec<&Triaged> = triaged.iter().filter(|t| &t.lane == lane).collect();
+fn print_lane(s: &Session, title: &str, triaged: &[Triaged], lanes: &[Lane], with_reason: bool, store: Option<&ProjectStore>) {
+    let items: Vec<&Triaged> = triaged.iter().filter(|t| lanes.contains(&t.lane)).collect();
     if items.is_empty() {
         return;
     }
@@ -995,8 +995,13 @@ fn block_command(s: &Session, entry: Option<&str>) -> Result<(), String> {
 
 fn verify_command(s: &Session, again: bool) -> Result<(), String> {
     for source in s.config.mail_sources() {
-        let checked = sioul_sync::verify::verify_folder(&source.folder, again);
-        let mut args = s.tr.counted(checked);
+        let written = sioul_sync::verify::verify_folder(&source.folder, again);
+        // The window's index reads them again, with their checks (`mailcache::forget`).
+        if let Some(account) = source.account.as_deref() {
+            let uniques: Vec<String> = written.iter().filter_map(|p| p.file_name()).map(|n| sioul_core::maildir::unique_part(&n.to_string_lossy()).to_string()).collect();
+            sioul_core::mailcache::forget(account, "", &uniques);
+        }
+        let mut args = s.tr.counted(written.len());
         args.set("account", source.account.unwrap_or_default());
         println!("{}", s.tr.text("verify-done", Some(&args)));
     }

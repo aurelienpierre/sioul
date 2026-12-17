@@ -201,7 +201,7 @@ fn carried_on_phone(said: Option<bool>, guessed: bool) -> bool {
 /// What you say of the notes folder on a phone: a sync app carries it, or
 /// none does (`Here::notes_carried`). Carried: notes and papers stop
 /// travelling through the sharing here. Returns what went wrong, else "".
-pub(crate) fn set_notes_carried(carried: bool) -> String {
+pub(crate) fn set_notes_carried(hours: &crate::hours::Hours, carried: bool) -> String {
     let problem = between_exchanges(|| {
         let _writing = HERE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         // Read as it is, never through `here()`, which takes this lock to mend it.
@@ -222,7 +222,7 @@ pub(crate) fn set_notes_carried(carried: bool) -> String {
     });
     // Notes and papers may no longer travel from here: the entry says so now (the review of phase 1, R2).
     if problem.is_empty() {
-        crate::devices::parts_now();
+        crate::devices::parts_now(hours);
     }
     problem
 }
@@ -735,7 +735,7 @@ pub(crate) fn status(folder: &str) -> String {
 /// meetings from travelling, while some is set and this device shares its
 /// time (re-check of 857c39e, §3.2). With sharing off: this device alone;
 /// a folder set whose key the keyring no longer holds, said so.
-pub(crate) fn devices() -> String {
+pub(crate) fn devices(hours: &crate::hours::Hours) -> String {
     #[derive(Serialize)]
     struct Devices {
         /// Sharing is on here.
@@ -775,7 +775,7 @@ pub(crate) fn devices() -> String {
     }
     // Each device's five cells, and now on this one: as the rule reads them (`dispatch::known`, `hours::mode_at`).
     let now = sioul_core::zone::now();
-    let mut grid = sioul_sync::device_grid::grid(&mut rows, &config.devices, &crate::dispatch::known(), &crate::hours::mode_at(&now), &now, tr());
+    let mut grid = sioul_sync::device_grid::grid(&mut rows, &config.devices, &crate::dispatch::known(), &crate::hours::mode_at(hours, &now), &now, tr());
     // Settings that do not travel from here: what this device tells may come twice.
     grid.twice = sioul_sync::device_grid::settings_apart(vault.is_some(), here.shares("settings", &config), tr());
     // Every device of the table, and a device whose line says what it lets ring but that the table
@@ -886,7 +886,7 @@ fn held_words(config: &sioul_core::config::Config, screening: bool) -> String {
 /// cell pressed (a first change that rings where a moment did not) or
 /// replaced a table of your own (a profile, "Screen as every phone does":
 /// L15).
-pub(crate) fn say_of_device_said(id: &str, field: &str, value: &str) -> (String, Option<String>) {
+pub(crate) fn say_of_device_said(hours: &crate::hours::Hours, id: &str, field: &str, value: &str) -> (String, Option<String>) {
     let path = crate::backend::config_path();
     let mut undo: Option<String> = None;
     let written = match (field, field.strip_prefix("at.")) {
@@ -904,13 +904,15 @@ pub(crate) fn say_of_device_said(id: &str, field: &str, value: &str) -> (String,
     // What a phone lets ring: that phone's table again, at once when it is this one.
     if written.is_ok() && field.starts_with("calls.") {
         if id == here().id {
-            crate::spawn_named("share", || crate::calls::refresh(true));
+            let hours_kept = hours.clone();
+            crate::spawn_named("share", move || crate::calls::refresh(&hours_kept, true));
         }
         return (String::new(), undo);
     }
     // This device's own line said here: its entry says its cells now, for the keeper of the notices.
     if written.is_ok() && !matches!(field, "name" | "number") && id == here().id {
-        crate::spawn_named("share", crate::devices::cells_now);
+        let hours_kept = hours.clone();
+        crate::spawn_named("share", move || crate::devices::cells_now(&hours_kept));
     }
     (written.err().unwrap_or_default(), None)
 }
@@ -1041,18 +1043,18 @@ pub(crate) fn medicines_held_here() -> bool {
 /// held come from another device are taken out here in Sioul, marked
 /// (`health::take_out_in_sioul`): the file, read as none, is trusted as
 /// none, its last read following (the A5 check, L4).
-pub(crate) fn take_out_medicines(file: &str) -> String {
+pub(crate) fn take_out_medicines(hours: &crate::hours::Hours, file: &str) -> String {
     if file != "data/health.toml" {
         return format!("{file}?");
     }
     let here = here();
     let held = share::medicines_held(&memory_path(), &here.id, file);
     if !held.is_empty() {
-        crate::health::mark_removed(&held);
+        crate::health::mark_removed(hours, &held);
     }
     let there = share::medicines_held_there(&memory_path(), &here.id, file);
     if !there.is_empty() {
-        crate::health::take_out_in_sioul(&there);
+        crate::health::take_out_in_sioul(hours, &there);
     }
     quietly(|| share::release_medicines(&memory_path(), &here.id, file).err().unwrap_or_default())
 }
@@ -1483,8 +1485,8 @@ pub(crate) fn start(folder: &str, passphrase: &str, again: &str) -> String {
 }
 
 /// Projects and money shared from this device, or not; "" when kept, else why not.
-pub(crate) fn set_projects(on: bool) -> String {
-    set_part("projects", on)
+pub(crate) fn set_projects(hours: &crate::hours::Hours, on: bool) -> String {
+    set_part(hours, "projects", on)
 }
 
 /// The folders of the notes that never travel (`Config::share_never`), from
@@ -1536,7 +1538,7 @@ fn never_refused(folder: &str, notes: Option<&Path>, before: &[String]) -> Optio
 /// A part shared from this device, or not (`share::PARTS`): this device's own
 /// choice, never shared. Notes and papers are refused while a sync app
 /// carries the notes folder. "" when kept, else why not.
-pub(crate) fn set_part(part: &str, on: bool) -> String {
+pub(crate) fn set_part(hours: &crate::hours::Hours, part: &str, on: bool) -> String {
     let Some(part) = share::PARTS.iter().find(|p| **p == part) else { return format!("{part}?") };
     if on && let Some(why) = refused(part, &load_config(), &here()) {
         return why;
@@ -1551,7 +1553,7 @@ pub(crate) fn set_part(part: &str, on: bool) -> String {
     });
     // This device's entry says what it shares now, for the others to show it (Settings ▸ Devices).
     if problem.is_empty() {
-        crate::devices::parts_now();
+        crate::devices::parts_now(hours);
     }
     problem
 }
@@ -1796,11 +1798,11 @@ pub(crate) fn put_back_said(file: &str, stamp: &str) -> String {
 }
 
 /// Stops sharing here: the key forgotten, the folder left as it is for the others.
-pub(crate) fn stop() -> String {
+pub(crate) fn stop(hours: &crate::hours::Hours) -> String {
     // Between two exchanges: one running never writes its memory back after.
     between_exchanges(|| {
         // The others count this device no more: said while its key is still known.
-        crate::devices::left();
+        crate::devices::left(hours);
         if let Ok(mut held) = KEY.lock() {
             *held = None;
         }
@@ -2176,7 +2178,7 @@ const PARTS: [&str; 3] = ["health", "notices", crate::projects::INVOICES];
 /// its new time and a gone one at none (the A3 dose model; the chain check
 /// of e3505f7: the close's exchange handed nothing); the wakings with them,
 /// or alone when only a day's change came (`wake::written`).
-fn exchanged(outcome: &share::Outcome, began_ms: i64) {
+fn exchanged(hours: &crate::hours::Hours, outcome: &share::Outcome, began_ms: i64) {
     // Something changed, here or brought by the sync app: a computer's pulls back to a minute (`remote::due`).
     if outcome.sent > 0 || outcome.received > 0 {
         stir();
@@ -2187,7 +2189,7 @@ fn exchanged(outcome: &share::Outcome, began_ms: i64) {
         let mut whole = WHOLE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         *whole = Some(whole.unwrap_or(0).max(began_ms / 1000));
     }
-    crate::devices::exported(outcome);
+    crate::devices::exported(hours, outcome);
     // What the others say of legs that are a step's time, kept for the window and `sioul mcp` (part 7).
     let _ = legs_as_steps();
     supplies_by_rules();
@@ -2195,11 +2197,11 @@ fn exchanged(outcome: &share::Outcome, began_ms: i64) {
     // The old files of Sioul's lists out of the notes folder once every device moved; the dated copies after their days.
     crate::storage::tidy();
     if crate::alarms::health_written(outcome) {
-        crate::alarms::schedule();
+        crate::alarms::schedule(hours);
     } else if crate::wake::written(outcome) {
         // A day's change from another device (a waking moved, an alarm on or off for one night
         // or one nap): the wakings handed again here too, not only from the window (`wake::written`).
-        crate::wake::schedule();
+        crate::wake::schedule(hours);
     }
 }
 
@@ -2257,14 +2259,14 @@ pub(crate) fn carries_lists() -> bool {
 
 /// The part that carries Sioul's lists switched on here, as you said in the
 /// window of the move; its entry says it.
-pub(crate) fn carry_lists() -> String {
+pub(crate) fn carry_lists(hours: &crate::hours::Hours) -> String {
     let problem = {
         let _writing = HERE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         let mut here = share::Here::load(&state_dir());
         here.parts.insert("projects".into(), true);
         here.save(&state_dir()).err().unwrap_or_default()
     };
-    crate::devices::parts_now();
+    crate::devices::parts_now(hours);
     problem
 }
 
@@ -2285,12 +2287,12 @@ pub(crate) fn local_pull() -> sioul_core::moves::Pull {
 /// (an exchange, waiting for one running), then its claims say it closed and
 /// how far it wrote, so the others know it marks nothing until it is back
 /// (docs/health.md, "Knowing").
-pub(crate) fn closing() {
+pub(crate) fn closing(hours: &crate::hours::Hours) {
     // Over, unless a phone's Sioul is back already (put away a moment).
     let ended = || !cfg!(target_os = "android") || crate::backend::AWAY.load(std::sync::atomic::Ordering::SeqCst);
     let here = here();
     let Some((folder, key)) = sealed(here.folder_path()) else {
-        crate::devices::window_closed(ended);
+        crate::devices::window_closed(hours, ended);
         return;
     };
     let memory = memory_path();
@@ -2307,7 +2309,7 @@ pub(crate) fn closing() {
         let sharing = share::Sharing { folder: &folder, computer: &here.id, key: &key, memory: &memory, files: false, hurry: None };
         let began = jiff::Timestamp::now().as_millisecond();
         if let Ok(outcome) = share::exchange(&sharing, &stores, began) {
-            exchanged(&outcome, began);
+            exchanged(hours, &outcome, began);
         }
     }
     {
@@ -2328,7 +2330,7 @@ pub(crate) fn closing() {
         }
     }
     // The last step of the session, after its final export: down (docs/database.md, "Devices").
-    crate::devices::window_closed(ended);
+    crate::devices::window_closed(hours, ended);
     // Sioul keeping the folder itself: that last word goes up, off the window's
     // thread; a computer quitting waits a few seconds for it, a phone none
     // (its background step sends it).
@@ -2771,16 +2773,16 @@ pub(crate) fn nudge_tick(qt: &QtThread, shared: &Arc<Shared>) {
 /// what the other devices wrote is waited for first (`news`): Sioul's own
 /// pull alone while it works, else the sync app asked and given twenty
 /// seconds. None when sharing is off. Waits for an exchange running.
-pub(crate) fn exchange_here(fetch_first: bool) -> Option<Result<share::Outcome, String>> {
-    exchange_here_within(fetch_first, None)
+pub(crate) fn exchange_here(hours: &crate::hours::Hours, fetch_first: bool) -> Option<Result<share::Outcome, String>> {
+    exchange_here_within(hours, fetch_first, None)
 }
 
 /// `exchange_here`, and the bytes its looks through the server read and
 /// sent where Sioul keeps the folder itself (`Bytes`), for a phone's step's
 /// account of its network (`steps`, « step net »).
-pub(crate) fn exchange_here_counted(fetch_first: bool) -> (Option<Result<share::Outcome, String>>, Bytes) {
+pub(crate) fn exchange_here_counted(hours: &crate::hours::Hours, fetch_first: bool) -> (Option<Result<share::Outcome, String>>, Bytes) {
     let mut bytes = Bytes::default();
-    let outcome = exchange_counting(fetch_first, None, &mut bytes);
+    let outcome = exchange_counting(hours, fetch_first, None, &mut bytes);
     (outcome, bytes)
 }
 
@@ -2791,12 +2793,12 @@ pub(crate) fn exchange_here_counted(fetch_first: bool) -> (Option<Result<share::
 /// hours, most likely for the exchange running, then computed hours after
 /// its answer could matter, with a core at full use. Each step is said in
 /// the log once it lasts (`sioul_core::stages`, `stagewatch`).
-pub(crate) fn exchange_here_within(fetch_first: bool, busy_most: Option<std::time::Duration>) -> Option<Result<share::Outcome, String>> {
-    exchange_counting(fetch_first, busy_most, &mut Bytes::default())
+pub(crate) fn exchange_here_within(hours: &crate::hours::Hours, fetch_first: bool, busy_most: Option<std::time::Duration>) -> Option<Result<share::Outcome, String>> {
+    exchange_counting(hours, fetch_first, busy_most, &mut Bytes::default())
 }
 
 /// `exchange_here_within`, the bytes of its looks through the server added to `bytes`.
-fn exchange_counting(fetch_first: bool, busy_most: Option<std::time::Duration>, bytes: &mut Bytes) -> Option<Result<share::Outcome, String>> {
+fn exchange_counting(hours: &crate::hours::Hours, fetch_first: bool, busy_most: Option<std::time::Duration>, bytes: &mut Bytes) -> Option<Result<share::Outcome, String>> {
     let mut count = |more: Bytes| {
         bytes.0 += more.0;
         bytes.1 += more.1;
@@ -2807,7 +2809,7 @@ fn exchange_counting(fetch_first: bool, busy_most: Option<std::time::Duration>, 
     let Some((folder, key)) = sealed(here.folder_path()) else { return None };
     // A phone's calls copied into its own log first (the background step's, a dose's alarm's).
     let stage = sioul_core::stages::enter("calls");
-    crate::calls::before_exchange();
+    crate::calls::before_exchange(hours);
     drop(stage);
     let stage = sioul_core::stages::enter("phone messages");
     crate::phonemsgs::before_exchange();
@@ -2843,7 +2845,8 @@ fn exchange_counting(fetch_first: bool, busy_most: Option<std::time::Duration>, 
     // an alarm's pull is its own (`alarm_news`, below).
     let fetching = (fetch_first && !mirror && waits != News::Alarm).then(|| {
         let here = here.clone();
-        crate::spawn_named("share", move || fetch_from_server(&here, true))
+        let hours_kept = hours.clone();
+        crate::spawn_named("share", move || fetch_from_server(&hours_kept, &here, true))
     });
     // A background step that asks the sync app nothing (you asleep and nobody
     // at another device, a file the sync app just wrote) still reads the
@@ -2852,7 +2855,7 @@ fn exchange_counting(fetch_first: bool, busy_most: Option<std::time::Duration>, 
         if mirror {
             count(mirror_step(&here, true, false));
         } else {
-            fetch_from_server(&here, false);
+            fetch_from_server(hours, &here, false);
         }
     }
     // The sync app asked to bring the others' news, and given twenty seconds;
@@ -2924,7 +2927,7 @@ fn exchange_counting(fetch_first: bool, busy_most: Option<std::time::Duration>, 
     let outcome = share::exchange(&sharing, &stores, began);
     if let Ok(outcome) = &outcome {
         let _after = sioul_core::stages::enter("after the exchange");
-        exchanged(outcome, began);
+        exchanged(hours, outcome, began);
         // Your words on forged mail, settled by what every device said last (third review, 2).
         if brought_words(outcome) {
             crate::spam::settle_vouches();
@@ -3037,7 +3040,7 @@ fn exchange_now(qt: &QtThread, shared: &Arc<Shared>) {
         if mirror {
             mirror_step(&here(), true, false);
         } else {
-            fetch_from_server(&here(), false);
+            fetch_from_server(&shared.hours, &here(), false);
         }
         // A metered or slow connection: full rounds wait (`share::set_frugal`);
         // a bulk import of texts going on (in the background service), too (`share::set_importing`).
@@ -3066,7 +3069,7 @@ fn exchange_now(qt: &QtThread, shared: &Arc<Shared>) {
         let here = here();
         let Some((folder, key)) = sealed(here.folder_path()) else { return };
         // A phone's calls copied into its own log first, so that they go now (`calls`).
-        crate::calls::before_exchange();
+        crate::calls::before_exchange(&shared.hours);
         crate::phonemsgs::before_exchange();
         // replies: the phone's step (decide, claim, hand to the listener, its words said), the trims.
         crate::replies::before_exchange();
@@ -3094,7 +3097,7 @@ fn exchange_now(qt: &QtThread, shared: &Arc<Shared>) {
         let (written, accounts, problems, sent) = match answer {
             Ok(outcome) => {
                 // What it read and wrote, said in this device's entry (docs/database.md, "Devices"); the doses handed.
-                exchanged(&outcome, now.as_millisecond());
+                exchanged(&shared.hours, &outcome, now.as_millisecond());
                 // Your words on forged mail, settled by what every device said last (third review, 2).
                 if brought_words(&outcome) {
                     crate::spam::settle_vouches();
@@ -3136,7 +3139,8 @@ fn exchange_now(qt: &QtThread, shared: &Arc<Shared>) {
                 }
                 // Do-not-disturb pressed, a pause, a focus session or its settings from another device: applied here now.
                 if ["state/do-not-disturb.toml", "state/quiet.toml", "data/time/running.toml", "config/config.toml"].iter().any(|f| outcome.written.contains(*f)) {
-                    crate::spawn_named("share", crate::everywhere::apply);
+                    let hours_kept = shared.hours.clone();
+                    crate::spawn_named("share", move || crate::everywhere::apply(&hours_kept));
                 }
                 (!outcome.written.is_empty(), outcome.written.contains("config/config.toml"), outcome.problems, outcome.sent)
             }
@@ -3150,7 +3154,8 @@ fn exchange_now(qt: &QtThread, shared: &Arc<Shared>) {
         }
         drop(busy);
         // A code your phone let through, come with this exchange: told here at once (a computer's).
-        crate::spawn_named("share", crate::phonemsgs::tell_codes);
+        let hours_kept = shared.hours.clone();
+        crate::spawn_named("share", move || crate::phonemsgs::tell_codes(&hours_kept));
         // What was marked here goes up now, not at the sync app's next look:
         // Sioul keeping the folder itself sends it, its entry with it; beside
         // a sync app, Sioul sends this device's files too, then the sync app
@@ -3662,7 +3667,7 @@ pub(crate) fn send_again(qt: &QtThread, shared: &Arc<Shared>) {
             },
             (None, Some(_)) => {
                 send_to_server(&here, true);
-                fetch_from_server(&here, true);
+                fetch_from_server(&shared.hours, &here, true);
             }
             _ => {}
         }
@@ -4057,7 +4062,7 @@ fn backup_words(said: &str) -> String {
 /// this device stands). Looked for at once when asked, else every six hours.
 /// Never on the window's thread; the switch off, not a request. Each look and
 /// each pull said in a phone's log.
-fn fetch_from_server(here: &share::Here, urgent: bool) {
+fn fetch_from_server(hours: &crate::hours::Hours, here: &share::Here, urgent: bool) {
     let Some(folder) = attached(here) else { return };
     if mirrored().is_some() {
         return;
@@ -4091,7 +4096,7 @@ fn fetch_from_server(here: &share::Here, urgent: bool) {
         return;
     }
     let phone = cfg!(target_os = "android");
-    let asleep = phone && crate::everywhere::rest_now() == (true, false);
+    let asleep = phone && crate::everywhere::rest_now(hours) == (true, false);
     let pace = if phone {
         sioul_sync::remote::Pace {
             phone,
@@ -4503,8 +4508,8 @@ pub(crate) fn set_backup_place(place: &str) -> String {
 
 /// `say_of_device_said`'s problem alone, for the tests.
 #[cfg(test)]
-fn say_of_device(id: &str, field: &str, value: &str) -> String {
-    say_of_device_said(id, field, value).0
+fn say_of_device(hours: &crate::hours::Hours, id: &str, field: &str, value: &str) -> String {
+    say_of_device_said(hours, id, field, value).0
 }
 
 #[cfg(test)]
@@ -4550,8 +4555,8 @@ mod tests {
         let source = |file: &str| std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(file)).unwrap();
         let wake = source("src/wake.rs");
         let next = wake.split("\nfn next(").nth(1).and_then(|rest| rest.split("\n}\n").next()).expect("wake::next");
-        assert!(next.contains("exchange_here_within(fetch, Some(BUSY_MOST))"), "the waking's exchange is bounded");
-        assert!(!next.contains("exchange_here(fetch)"));
+        assert!(next.contains("exchange_here_within(hours, fetch, Some(BUSY_MOST))"), "the waking's exchange is bounded");
+        assert!(!next.contains("exchange_here(hours, fetch)"));
         let share = source("src/share.rs");
         let here = share.split("\nfn exchange_counting(").nth(1).and_then(|rest| rest.split("\n}\n").next()).expect("exchange_here_within");
         assert!(here.contains("crate::stagewatch::start();") && here.contains("busy_within(busy_most)"));
@@ -4692,7 +4697,7 @@ mod tests {
         let config = dir.join("config.toml");
         std::fs::write(&config, "theme = \"dark\"\n").unwrap();
         crate::backend::TEST_CONFIG.with(|own| *own.borrow_mut() = Some(config.clone()));
-        let own_row = || serde_json::from_str::<serde_json::Value>(&devices()).unwrap()["rows"][0].clone();
+        let own_row = || serde_json::from_str::<serde_json::Value>(&devices(&crate::hours::Hours::default())).unwrap()["rows"][0].clone();
         let row = own_row();
         let id = row["id"].as_str().unwrap().to_string();
         assert!(row["here"] == true && !id.is_empty());
@@ -4701,34 +4706,34 @@ mod tests {
         assert_eq!((row["area"].as_str(), row["area_words"].as_str()), (Some(""), Some(tr().text("devices-for-all", None).as_str())));
         assert_eq!(row["form"].as_str(), Some(crate::devicekind::kind().word()));
         // Your word, written and shown at once.
-        assert_eq!(say_of_device(&id, "name", "Work desk"), "");
-        assert_eq!(say_of_device(&id, "area", "work+leisure"), "");
+        assert_eq!(say_of_device(&crate::hours::Hours::default(), &id, "name", "Work desk"), "");
+        assert_eq!(say_of_device(&crate::hours::Hours::default(), &id, "area", "work+leisure"), "");
         let row = own_row();
         assert_eq!((row["name"].as_str(), row["given"].as_str(), row["area"].as_str()), (Some("Work desk"), Some("Work desk"), Some("work+leisure")));
         assert_ne!(row["system"], row["name"]);
         let text = std::fs::read_to_string(&config).unwrap();
         assert!(text.contains("theme = \"dark\"") && text.contains("name = \"Work desk\"") && text.contains("area = \"work+leisure\""), "the settings hold it, the rest kept");
         // Refused: said, nothing written.
-        assert!(!say_of_device(&id, "area", "elsewhere").is_empty());
-        assert!(!say_of_device(&id, "colour", "red").is_empty());
+        assert!(!say_of_device(&crate::hours::Hours::default(), &id, "area", "elsewhere").is_empty());
+        assert!(!say_of_device(&crate::hours::Hours::default(), &id, "colour", "red").is_empty());
         assert_eq!(std::fs::read_to_string(&config).unwrap(), text);
         // A phone's number: kept as Sioul keys it, shown as the region writes it; words that
         // are no whole number refused in words, nothing written; "" takes it back.
         assert_eq!(row["number"], "", "none said, none given by Android on a computer");
         std::fs::write(&config, std::fs::read_to_string(&config).unwrap().replace("theme = \"dark\"\n", "theme = \"dark\"\n\n[contacts]\nregion = \"FR\"\n")).unwrap();
-        assert_eq!(say_of_device(&id, "number", " 01 99 00 12 34 "), "");
+        assert_eq!(say_of_device(&crate::hours::Hours::default(), &id, "number", " 01 99 00 12 34 "), "");
         let row = own_row();
         assert_eq!((row["number"].as_str(), row["number_given"].as_str(), row["number_android"].as_str(), row["number_words"].as_str()), (Some("+33199001234"), Some("+33199001234"), Some(""), Some("01 99 00 12 34")));
         let text = std::fs::read_to_string(&config).unwrap();
         assert!(text.contains("number = \"+33199001234\"") && text.contains("name = \"Work desk\""), "{text}");
-        let refused = say_of_device(&id, "number", "1-555-SIOUL");
+        let refused = say_of_device(&crate::hours::Hours::default(), &id, "number", "1-555-SIOUL");
         assert!(refused.contains("1-555-SIOUL") && refused != "devices-number-refused", "{refused}");
         assert_eq!(std::fs::read_to_string(&config).unwrap(), text);
-        assert_eq!(say_of_device(&id, "number", ""), "");
+        assert_eq!(say_of_device(&crate::hours::Hours::default(), &id, "number", ""), "");
         assert_eq!(own_row()["number"], "");
         // Taken back: its system's name, everything.
-        assert_eq!(say_of_device(&id, "name", ""), "");
-        assert_eq!(say_of_device(&id, "area", ""), "");
+        assert_eq!(say_of_device(&crate::hours::Hours::default(), &id, "name", ""), "");
+        assert_eq!(say_of_device(&crate::hours::Hours::default(), &id, "area", ""), "");
         let row = own_row();
         assert!(row["given"] == "" && row["name"] == row["system"] && row["area"] == "");
         assert!(!std::fs::read_to_string(&config).unwrap().contains("device"));
@@ -4754,7 +4759,7 @@ mod tests {
         let config = dir.join("config.toml");
         std::fs::write(&config, "theme = \"dark\"\n\n[[window]]\nday = \"mon\"\nstart = \"09:00\"\nend = \"17:00\"\n\n[[window]]\nday = \"tue\"\nkind = \"admin\"\nstart = \"18:00\"\nend = \"19:00\"\n").unwrap();
         crate::backend::TEST_CONFIG.with(|own| *own.borrow_mut() = Some(config.clone()));
-        let view = || serde_json::from_str::<serde_json::Value>(&devices()).unwrap();
+        let view = || serde_json::from_str::<serde_json::Value>(&devices(&crate::hours::Hours::default())).unwrap();
         let shown = view();
         let id = shown["rows"][0]["id"].as_str().unwrap().to_string();
         assert_eq!(shown["grid"]["times"].as_array().map(Vec::len), Some(3), "{shown}");
@@ -4765,8 +4770,8 @@ mod tests {
         assert_eq!(shown["grid"]["unheld"], "", "nothing said of any device: nothing to say");
         assert!(shown["grid"]["never"].as_str().is_some_and(|never| !never.is_empty()));
         // A cell said: written, shown at once, marked.
-        assert_eq!(say_of_device(&id, "at.work", "work+leisure"), "");
-        assert_eq!(say_of_device(&id, "at.leisure", "none"), "");
+        assert_eq!(say_of_device(&crate::hours::Hours::default(), &id, "at.work", "work+leisure"), "");
+        assert_eq!(say_of_device(&crate::hours::Hours::default(), &id, "at.leisure", "none"), "");
         let text = std::fs::read_to_string(&config).unwrap();
         assert!(text.contains("work = \"work+leisure\"") && text.contains("leisure = \"none\"") && text.contains("theme = \"dark\""), "{text}");
         let shown = view();
@@ -4775,17 +4780,17 @@ mod tests {
         assert_eq!((cell(2)["areas"].as_str(), cell(2)["own"].as_bool(), cell(2)["label"].as_str()), (Some(""), Some(true), Some(tr().text("devices-cell-nothing", None).as_str())));
         assert_eq!(cell(1)["own"], false);
         // Refused in words, nothing written.
-        assert!(!say_of_device(&id, "at.weekend", "work").is_empty() && !say_of_device(&id, "at.work", "often").is_empty() && !say_of_device(&id, "at.work+admin", "work").is_empty());
+        assert!(!say_of_device(&crate::hours::Hours::default(), &id, "at.weekend", "work").is_empty() && !say_of_device(&crate::hours::Hours::default(), &id, "at.work", "often").is_empty() && !say_of_device(&crate::hours::Hours::default(), &id, "at.work+admin", "work").is_empty());
         assert_eq!(std::fs::read_to_string(&config).unwrap(), text);
         // As its areas say again: the cells go, and their table with them.
-        assert_eq!(say_of_device(&id, "at.work", ""), "");
-        assert_eq!(say_of_device(&id, "at.leisure", ""), "");
+        assert_eq!(say_of_device(&crate::hours::Hours::default(), &id, "at.work", ""), "");
+        assert_eq!(say_of_device(&crate::hours::Hours::default(), &id, "at.leisure", ""), "");
         assert!(!std::fs::read_to_string(&config).unwrap().contains("device"));
         // This device alone, said to be for work: the rest is for no device, and that is said.
-        assert_eq!(say_of_device(&id, "area", "work"), "");
+        assert_eq!(say_of_device(&crate::hours::Hours::default(), &id, "area", "work"), "");
         let shown = view();
         assert!(shown["grid"]["unheld"].as_str().is_some_and(|unheld| !unheld.is_empty()), "{shown}");
-        assert_eq!(say_of_device(&id, "area", ""), "");
+        assert_eq!(say_of_device(&crate::hours::Hours::default(), &id, "area", ""), "");
         crate::backend::TEST_CONFIG.with(|own| *own.borrow_mut() = None);
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -4902,13 +4907,13 @@ mod tests {
                 }
             }
             // Joined, as a phone that shares already is.
-            assert!(exchange_here(false).is_some_and(|o| o.is_ok()));
+            assert!(exchange_here(&crate::hours::Hours::default(), false).is_some_and(|o| o.is_ok()));
             std::fs::write(&set_up, "").unwrap();
             println!("set up: run it again with the same folders to measure");
             return;
         }
         let started = std::time::Instant::now();
-        let outcome = exchange_here(false);
+        let outcome = exchange_here(&crate::hours::Hours::default(), false);
         let took = started.elapsed();
         assert!(outcome.is_some_and(|o| o.is_ok()));
         let pending = (0..150).filter(|n| std::fs::read(history.join(format!("c{n}.eml")).join("2026-10-18T10-00-00.000Z")).is_ok_and(|b| b == clear.as_bytes())).count();
@@ -5003,7 +5008,7 @@ mod tests {
         assert!(gives_sorting_back(false), "a computer quitting");
         assert!(!gives_sorting_back(true), "a phone's window put away: its service keeps it");
         let source = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/share.rs")).unwrap();
-        let closing = source.split("pub(crate) fn closing()").nth(1).unwrap().split("\n}\n").next().unwrap();
+        let closing = source.split("pub(crate) fn closing(hours: &crate::hours::Hours)").nth(1).unwrap().split("\n}\n").next().unwrap();
         assert!(closing.contains("sioul_sync::sorting::close("), "Sioul closing gives the sorting back");
     }
 

@@ -110,11 +110,24 @@ pub fn projects_of(judged: &Triaged, unproven: bool, store: Option<&ProjectStore
 /// a parcel, a delivery report, a renewal (`words::KindWords`, the words of
 /// Settings ▸ Words); money received, paid, an order, a bill, a refund (`payments`).
 pub fn kinds_of(judged: &Triaged, words: &Words) -> Vec<&'static str> {
+    let unproven = judged.trust == crate::trust::Trust::Forged || judged.reasons.contains(&crate::porch::Reason::NotAuthenticated);
+    kinds_in(&judged.card, judged.code.clone(), unproven, words)
+}
+
+/// What Sioul recognises in a message, as `kinds_of`, for a card read
+/// without the Porch's verdict (the mailbox's rows, `mailbox::waits`):
+/// `code` the code the Porch found, if it looked; `unproven` when nothing
+/// proves its sender (a forgery, or no check that holds). A list's mail
+/// from a sender something proves, not an answer, is read for a refused
+/// payment, a sign-in notice, something waiting on a site and, by its kind
+/// alone, a payment (`payments::kind_of_list`): billers and banks send
+/// these through mailing platforms, and they must never be taken for a
+/// newsletter (the owner's rule of 16 December 2026).
+pub fn kinds_in(card: &Card, code: Option<crate::codes::OneTimeCode>, unproven: bool, words: &Words) -> Vec<&'static str> {
     use crate::codes::CodeKind;
     use crate::payments::PaymentKind;
-    let card = &judged.card;
     let mut out = Vec::new();
-    if let Some(code) = judged.code.clone().or_else(|| crate::codes::detect_message(&words.codes, card)) {
+    if let Some(code) = code.or_else(|| crate::codes::detect_message(&words.codes, card)) {
         out.push(match code.kind {
             CodeKind::Code => "code",
             CodeKind::Password => "password",
@@ -137,15 +150,16 @@ pub fn kinds_of(judged: &Triaged, words: &Words) -> Vec<&'static str> {
     let kinds = &words.kinds;
     // A refused payment: billers send it through mailing platforms, so a list's mail too, but only from a
     // sender something proves, and never an answer in a conversation (a person writing about it).
-    let unproven = judged.trust == crate::trust::Trust::Forged || judged.reasons.contains(&crate::porch::Reason::NotAuthenticated);
     let reply = card.headers.has("In-Reply-To") || words.replies.reply.iter().any(|p| card.subject.trim_start().to_lowercase().starts_with(&p.to_lowercase()));
     if !unproven && !reply && near(&kinds.payment_refused) {
         out.push("payment-refused");
     }
-    if !card.is_list && out.iter().all(|k| !matches!(*k, "code" | "password" | "password-reset" | "sign-in-link")) && near(&kinds.sign_in_notice) {
+    // A list's mail counts as a proven sender's own, never an answer (as a refused payment).
+    let plain = !card.is_list || (!unproven && !reply);
+    if plain && out.iter().all(|k| !matches!(*k, "code" | "password" | "password-reset" | "sign-in-link")) && near(&kinds.sign_in_notice) {
         out.push("sign-in-notice");
     }
-    if !card.is_list && near(&kinds.site_waits) {
+    if plain && near(&kinds.site_waits) {
         out.push("site-waits");
     }
     if near(&kinds.parcel) {
@@ -163,8 +177,9 @@ pub fn kinds_of(judged: &Triaged, words: &Words) -> Vec<&'static str> {
     if near(&kinds.renewal) {
         out.push("renewal");
     }
-    if let Some(payment) = crate::payments::detect(words, card) {
-        out.push(match payment.kind {
+    let payment = crate::payments::detect(words, card).map(|p| p.kind).or_else(|| (card.is_list && !unproven && !reply).then(|| crate::payments::kind_of_list(words, card)).flatten());
+    if let Some(kind) = payment {
+        out.push(match kind {
             PaymentKind::Received => "payment-received",
             PaymentKind::Paid => "payment-made",
             PaymentKind::Order => "order",

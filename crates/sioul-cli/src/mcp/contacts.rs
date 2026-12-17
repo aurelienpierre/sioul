@@ -121,7 +121,7 @@ fn record(s: &Session, store: &Persons, card: &Card) -> Map<String, Value> {
         };
         record.insert(field.name, value);
     }
-    match super::mask::json(Value::Object(record)) {
+    match super::mask::json_as(Value::Object(record), super::mask::of(s)) {
         Value::Object(map) => map,
         _ => Map::new(),
     }

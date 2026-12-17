@@ -243,12 +243,17 @@ An extension brings data from a service Sioul does not speak to itself, such as 
 
 ## AI agents {#ai-agents}
 
-What an AI agent you connect with `sioul mcp` may use. The tab says first what holds for all of them: what an agent reads goes to the provider of its model; it never sends mail or texts, makes payments or issues invoices, and never sees a password, a code or a whole account number. At your request, it may change or delete an event, task or financial record; the window says so and lets you undo it.
+What an AI agent you connect with `sioul mcp` may read and change, on one page. It says first what holds for all of them: what an agent reads goes to the provider of its model, and no agent can change this page. At your request, an agent may change or delete what its rows let it write; the window says each change and lets you undo it. Then, in this order:
 
-- **Things in no project**: the Porch's other mail, the tasks and notes of no project, the agenda, contacts, the phone's messages, papers, contracts, and the budgets no project uses. Closed unless you open it; while closed, agents see only the projects you open, each on its page ([Projects](projects.md)), with nothing to set here for them.
-- **Texts and calls**: off unless you turn it on, as texts carry other people's words and calls say whom you speak with. A missed call you are to return still reaches an agent as its task.
-- **The spam filter's tools**: an agent may run, test and judge your own spam filter, on computers. On unless you turn it off.
-- **Work and school Microsoft accounts**, shown when you have one: their mail stays closed to agents unless you open it here.
+- **What agents reach**: a row for each type of thing (mail and drafts, tasks, the agenda, contacts, your household, projects, notes, bookmarks, sites, time spent, budgets and payments, invoices and books, clients, papers, letters, contracts, supplies, texts, other apps' messages on the phone, rules, settings, your spam filter), each **Off**, **Read**, or **Read and write**, then **What you have not set yet**, which every type you never set follows: off on a new profile, so that nothing reaches an agent before you open it; on for a profile from before 15 December 2026, as Sioul was then. Your texts stay off until you open them, as they carry other people's words. Off, an agent does not see that type at all; a list only says that some things were left out.
+- **Projects, people and clients**: **Things in no project** (the Porch's other mail, the tasks and notes of no project, the agenda, contacts, the phone's messages, papers, contracts, and the budgets no project uses), as **What you have not set yet** says until you set it; then each project, **Kept** or **Open**; each person of your household, **Kept**, **Open**, or **Open, their health too**; each client, once you have some, with what holds for all your clients' files; and the mail of work and school Microsoft accounts, shown when you have one, closed unless you open it. This is each switch's one place: a project's page and a person's page say whether agents reach them, and those words lead here.
+- **Protections**, each its own switch, each said in a sentence:
+  - **One-time codes and passwords**: masked until you turn it on.
+  - **Account, card and social security numbers, and sign-in links**: masked until you turn it on.
+  - **Delete mail from the trash for good**: off until you turn it on; a message an agent puts in the trash stays there until you empty it.
+  - **Calls**: a switch of their own, apart from your texts; until you set it, it follows the texts' row. A missed call you are to return still reaches an agent as its task.
+- **Special permissions**, each off until you turn it on: **Turn rules on** (an agent may turn a rule on when you ask), **Turn automatic replies on** (with the one before, a rule that answers mail by itself), **Unsubscribe from lists** (the window does it as its **Unsubscribe** button does, with **Undo**).
+- **What never changes**: whatever the page says, an agent sends no mail but what you opened as a special permission, and never writes, moves nor deletes a meeting with others, since its server would tell every guest.
 
 See [Using an AI agent](ai-agent.md#choosing-what-an-agent-sees).
 

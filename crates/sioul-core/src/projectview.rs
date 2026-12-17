@@ -260,7 +260,7 @@ pub fn mail_of(mail: &MailIndex, threads: &Threads<'_>, project: &Project, tied:
             seeds.insert(id.clone());
         }
     }
-    let shown = threads.through(&seeds, |id, message| by_hand.contains(&links::mail_uri(id)) || admit(id, &message.path).is_some_and(|a| !a.refused()));
+    let shown = threads.through(&seeds, |id, message| by_hand.contains(&links::mail_uri(id)) || admit(id, &message.path).is_some_and(|a| !a.refused() && a != crate::porch::Admission::Disowned));
     shown
         .into_iter()
         .map(|id| {

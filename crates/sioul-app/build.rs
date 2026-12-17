@@ -150,6 +150,9 @@ fn main() {
         "qml/LeaveSpam.qml",
         "qml/ForgedBanner.qml",
         "qml/StandingControl.qml",
+        "qml/RowSign.qml",
+        "qml/WholeTip.qml",
+        "qml/TrustShield.qml",
         "qml/UsurpedFolder.qml",
         "qml/MailFilters.qml",
         "qml/AttentionGrid.qml",
@@ -229,6 +232,8 @@ fn main() {
         "qml/ConfirmDialog.qml",
         "qml/HealthPage.qml",
         "qml/WeatherApplet.qml",
+        // The air's level beside each hour of the weather.
+        "qml/AirLevel.qml",
         "qml/SoundsApplet.qml",
         "qml/NoisePlayer.qml",
         "qml/WebAuthDialog.qml",

@@ -5,9 +5,10 @@
 //! (`[weather]`), as the window last fetched them: read-only, and nothing is
 //! asked of Open-Meteo here. Every field kept is given: the forecast's hours
 //! and days, the air's hours with each pollutant's concentration and own
-//! index, and the window's words (the hours and parts of days, the air's
-//! word beside each, the air's line for cycling). Whether the air is asked
-//! for is `[weather] air_quality`, which `edit_config` reads and writes.
+//! index, the desert dust and the six pollens, and the window's words (the hours and parts of days, the air's
+//! named beside each, the line for effort outdoors). Whether the air, the
+//! pollens and the dust are asked for is `[weather] air_quality`, which
+//! `edit_config` reads and writes.
 //! The weather is no one's thing, as the moment now is not: no project or
 //! person's switch keeps it from agents.
 
@@ -73,7 +74,10 @@ pub(super) fn weather(s: &Session, _args: &Args) -> Result<Answer, String> {
     }
     match view.as_ref().and_then(|v| v.air.as_ref()) {
         _ if !air_on => lines.push("The air quality is off ([weather] air_quality = false): neither asked for nor shown.".into()),
-        Some(said) => lines.push(format!("Air: {}{}", said.line, if said.mostly.is_empty() { String::new() } else { format!(" {}", said.mostly) })),
+        Some(said) => {
+            let effort = if said.effort.is_empty() { "Nothing high for effort outdoors." } else { said.effort.as_str() };
+            lines.push(format!("Air: {}. {effort}{}", said.short, if said.mostly.is_empty() { String::new() } else { format!(" {}", said.mostly) }));
+        }
         None => lines.push("No air quality forecast kept yet.".into()),
     }
     let data = json!({

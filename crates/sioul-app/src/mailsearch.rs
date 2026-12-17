@@ -178,7 +178,7 @@ fn senders(search: &Search, config: &Config) -> Option<Senders> {
 }
 
 /// Looks through the mail kept here, on every core. None when a newer search came first.
-fn scan(search: &Search, generation: u64, hidden: &BTreeSet<PathBuf>) -> Option<(Vec<Hit>, usize)> {
+fn scan(hours: &crate::hours::Hours, search: &Search, generation: u64, hidden: &BTreeSet<PathBuf>) -> Option<(Vec<Hit>, usize)> {
     let config = load_config();
     let judge = senders(search, &config);
     let mut candidates: Vec<(PathBuf, Arc<(String, Folder)>)> = Vec::new();
@@ -258,7 +258,7 @@ fn scan(search: &Search, generation: u64, hidden: &BTreeSet<PathBuf>) -> Option<
     let world = || {
         world_once.get_or_init(|| {
             let now = sioul_core::zone::now();
-            sioul_core::mailbox::World::load(&config, crate::hours::attention_at(&crate::hours::mode_at(&now), &now))
+            sioul_core::mailbox::World::load(&config, crate::hours::attention_at(hours, &crate::hours::mode_at(hours, &now), &now))
         })
     };
     let sent_ids: std::cell::OnceCell<BTreeSet<String>> = std::cell::OnceCell::new();
@@ -349,6 +349,10 @@ fn empty_item(path: &Path) -> view::MailItem {
         topic: view::RowTopic::default(),
         hostile: false,
         borrowed: false,
+        standing: "legitimate",
+        origin: "",
+        unconfirmed: String::new(),
+        waits: false,
     }
 }
 
@@ -562,7 +566,7 @@ pub(crate) fn search(qt: &QtThread, shared: &Arc<Shared>, text: &str, now: bool)
     let (qt, shared) = (qt.clone(), Arc::clone(shared));
     crate::spawn_named("mailsearch", move || {
         let hidden = crate::mail::hidden_files(&shared);
-        if let Some((hits, total)) = scan(&search, generation, &hidden) {
+        if let Some((hits, total)) = scan(&shared.hours, &search, generation, &hidden) {
             with_state(|s| {
                 if s.generation == generation {
                     s.local = hits;
@@ -605,7 +609,7 @@ pub(crate) fn changed(qt: &QtThread, shared: &Arc<Shared>) {
         // Files move in batches: the rescan waits for them to settle.
         std::thread::sleep(Duration::from_millis(400));
         let hidden = crate::mail::hidden_files(&shared);
-        if let Some((hits, total)) = scan(&search, generation, &hidden) {
+        if let Some((hits, total)) = scan(&shared.hours, &search, generation, &hidden) {
             with_state(|s| {
                 if s.generation == generation {
                     s.local = hits;

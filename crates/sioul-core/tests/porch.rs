@@ -116,10 +116,16 @@ fn codes_sent_with_bulk_headers_come_at_once() {
     // A newsletter's articles about passwords, resets and sign-in links: filed, no code.
     let news = find("Weekly Byte");
     assert_eq!((news.lane.clone(), news.code.clone(), news.reasons.last()), (Lane::Filed, None, Some(&Reason::Newsletter)));
-    // A code failing DMARC under a policy that rejects it: forged, whatever its list headers say.
+    // A code failing DMARC under a policy that rejects it, on a domain that is no known identity's:
+    // « Non confirmé » (16 December 2026), never at once, whatever its list headers say.
     let forged = find("Your verification code");
-    assert_eq!((forged.lane.clone(), forged.trust), (Lane::Forged, Trust::Forged));
-    assert_eq!(forged.reasons.last(), Some(&Reason::Forged));
+    assert_eq!(forged.trust, Trust::Forged);
+    assert!(forged.lane != Lane::RightNow && forged.lane != Lane::Forged, "{:?}", forged.lane);
+    // On your own domain (a known identity): usurped, set aside.
+    let own = vec!["you@bank.example".to_string()];
+    let yours = Context { own_addresses: &own, ..ctx };
+    let usurped = porch::triage(forged.card.clone(), &yours);
+    assert_eq!((usurped.lane.clone(), usurped.reasons.last()), (Lane::Forged, Some(&Reason::Forged)));
     // A code from a sender nothing verifies: at once, with its warning.
     let unverified = find("one-time code");
     assert_eq!((unverified.lane.clone(), kind("one-time code")), (Lane::RightNow, Some((CodeKind::Code, Some("309118".to_string())))));
@@ -165,7 +171,9 @@ fn a_forged_code_is_said_never_shown() {
     let known = KnownSenders::default();
     let ids = vec!["mx.example.net".to_string()];
     let senders = porch::Senders::default();
-    let ctx = Context { projects: None, known: &known, senders: &senders, trusted_ids: &ids, now: None, priority: Default::default(), own_domains: &[], shielded: false, assessments: None, words: None, own_addresses: &[], spam: None };
+    // Its domain is a known identity's (your own here): a failed check usurps it (question 28 of 16 December 2026).
+    let own = vec!["you@service.example".to_string()];
+    let ctx = Context { projects: None, known: &known, senders: &senders, trusted_ids: &ids, now: None, priority: Default::default(), own_domains: &[], shielded: false, assessments: None, words: None, own_addresses: &own, spam: None };
     let message = |dmarc: &str, body: &str| {
         let raw = format!(
             "From: Service <codes@service.example>\r\nTo: you@example.org\r\nSubject: Votre code\r\nMessage-ID: <code-{dmarc}@service.example>\r\n\
@@ -187,6 +195,11 @@ fn a_forged_code_is_said_never_shown() {
     assert!(sioul_core::view::codes(std::slice::from_ref(&forged), &tr).is_empty(), "never among the codes shown");
     // Forged, no code: nothing said.
     assert!(sioul_core::view::set_aside_codes(&[message("fail", "Bonjour, voici la facture.")], &tr).is_empty());
+    // The same failure on a domain that is no known identity's: « Non confirmé », never at once, never said.
+    let unconfirmed = porch::triage(forged.card.clone(), &Context { own_addresses: &[], ..ctx });
+    assert!(unconfirmed.lane != Lane::Forged && unconfirmed.lane != Lane::RightNow, "{:?}", unconfirmed.lane);
+    assert!(sioul_core::view::set_aside_codes(std::slice::from_ref(&unconfirmed), &tr).is_empty() && sioul_core::view::codes(std::slice::from_ref(&unconfirmed), &tr).is_empty());
+    assert!(sioul_core::mailnote::never(&unconfirmed, false, sioul_core::words::Words::builtin_ref()), "never told");
     // Passing: told whole, among the codes.
     let proven = message("pass", "Votre code de vérification : 551204. Il expire dans 10 minutes.");
     assert_eq!(proven.lane, Lane::RightNow);
