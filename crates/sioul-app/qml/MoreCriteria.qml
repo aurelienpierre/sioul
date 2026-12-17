@@ -23,8 +23,6 @@ import QtQuick.Layouts
 Item {
     id: more
 
-    // The filters' icons (FilterIcons.qml).
-    readonly property FilterIcons icons: FilterIcons {}
 
     required property var sioul
     required property var theme
@@ -58,7 +56,8 @@ Item {
         objectName: "filter:more"
         anchors.fill: parent
         theme: more.theme
-        iconName: more.icons.of("more")
+        // The filters' icon (FilterIcons.qml, "more"), named here for the icons' test and tools/bundle-icons.py.
+        iconName: "view-filter"
         chosen: more.isSet
         text: more.said
         Accessible.name: more.said
