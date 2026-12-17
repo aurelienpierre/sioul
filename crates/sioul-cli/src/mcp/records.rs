@@ -545,7 +545,7 @@ pub fn reminders(s: &Session, args: &Args) -> Result<Answer, String> {
     let days = args.number("days", 14, 1, 92)?;
     let now = sioul_core::zone::now();
     let stamp = now.timestamp().as_second();
-    let (all, _) = reminders::gather(&s.config, &s.tr, &now);
+    let (all, _) = reminders::gather_listed(&s.config, &s.tr, &now);
     let (consent, _) = consent(s);
     let coming: Vec<reminders::Reminder> = all.into_iter().filter(|r| r.until > stamp && r.at < stamp + days * 86_400).collect();
     let shown = reminders_shown(s, &coming);

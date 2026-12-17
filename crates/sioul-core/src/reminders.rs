@@ -2233,6 +2233,26 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// Work hours are over through the model (design §14, step 4): today's
+    /// instance at the end of the last hours, worth telling ten minutes, about
+    /// the work day, of its preset; listed with the others, never due at the
+    /// reminders' minute (its module tells it); none on a day without hours.
+    #[test]
+    fn work_hours_over_is_a_reminder_its_module_tells() {
+        let config = config();
+        let tr = Translator::new("en");
+        // Thursday 17 December 2026, 17:05.
+        let now = at("2026-12-17T17:05");
+        let r = work_over(&config, &tr, &now).expect("a work day");
+        assert_eq!((r.key.as_str(), r.at, r.until - r.at, r.target.as_str(), r.preset()), ("work-over:2026-12-17", at("2026-12-17T17:00").timestamp().as_second(), WORK_OVER_GRACE, "sioul:day/work:2026-12-17", Some("work-hours-over")));
+        assert_eq!(r.title, tr.text("review-notice-title", None));
+        assert!(r.kind.by_module());
+        let dir = std::env::temp_dir().join(format!("sioul-work-over-{}", std::process::id()));
+        assert!(due(vec![r.clone()], &dir, &crate::remindlog::Said::default(), now.timestamp().as_second(), &Holds::usual(Wait::Nothing)).is_empty(), "its module tells it");
+        assert!(work_over(&config, &tr, &at("2026-12-19T17:05")).is_none(), "Saturday: no hours");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     #[test]
     fn each_money_warning_is_a_notice_of_its_own() {
         let warning = |key: &str| Reminder { key: key.into(), kind: Kind::Money, at: 1, until: 2, title: String::new(), body: String::new(), target: "sioul:budget/".into(), work: false, starts: None, names: None, event: None, ..Default::default() };

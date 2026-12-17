@@ -54,7 +54,8 @@ pub struct Preset {
     pub old: Option<&'static str>,
     /// Where its switch lives until it moves to the reminders' list: "" here;
     /// "rules" while the rules' engine tells it (a paper's renewal, a
-    /// contract's notice); "money" for the budgets' watch.
+    /// contract's notice); "money" for the budgets' watch; "attention" for
+    /// one whose switch is its row of what reaches you (work hours over).
     pub elsewhere: &'static str,
 }
 
@@ -72,6 +73,8 @@ pub const PRESETS: &[Preset] = &[
     Preset { elsewhere: "money", ..preset("money-watch", "budget", Lead::None, 0, None) },
     Preset { elsewhere: "rules", ..preset("paper-renewal", "paper", Lead::None, 0, None) },
     Preset { elsewhere: "rules", ..preset("contract-notice", "contract", Lead::None, 0, None) },
+    // Told by its own module with « Close the work day »; its switch is its row of what reaches you.
+    Preset { elsewhere: "attention", ..preset("work-hours-over", "day", Lead::None, 0, None) },
 ];
 
 /// A preset by its id.

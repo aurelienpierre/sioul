@@ -144,7 +144,7 @@ pub fn update_reminder(s: &Session, args: &Args) -> Result<Answer, String> {
     let given = super::fields::given(args)?.ok_or_else(|| "update_reminder needs “fields”: {\"state\": \"done\"}, {\"told\": true}, {\"later_until\": \"2026-10-05T09:00\"}.".to_string())?;
     let now = sioul_core::zone::now();
     let stamp = now.timestamp().as_second();
-    let (all, _) = reminders::gather(&s.config, &s.tr, &now);
+    let (all, _) = reminders::gather_listed(&s.config, &s.tr, &now);
     let shown = super::records::reminders_shown(s, &all);
     let Some((reminder, about)) = shown.into_iter().find(|(r, _)| r.key == key) else {
         return Err(format!("No reminder “{}” an agent may see now: reminders gives their keys. Nothing was changed.", one_line(&key)));

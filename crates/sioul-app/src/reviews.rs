@@ -32,10 +32,7 @@ fn work_end(config: &sioul_core::config::Config, now: &Zoned) -> Option<Zoned> {
 /// `date`'s last hours of work or admin end then, in `zone`; none on a day
 /// without them, or in time off.
 fn work_end_on(config: &sioul_core::config::Config, date: Date, zone: &jiff::tz::TimeZone) -> Option<Zoned> {
-    if sioul_core::vacations::DaysOff::of(&config).on(date).is_some() {
-        return None;
-    }
-    sioul_core::window::hours_on(&config.week_hours(), date, zone).map(|(_, closing)| closing)
+    sioul_core::reminders::work_end_on(config, date, zone)
 }
 
 /// The night going on or coming next, as Health keeps it: (winding down from, bed at).
@@ -320,11 +317,27 @@ fn told_path() -> std::path::PathBuf {
     sioul_core::config::state_dir().join("review-told.toml")
 }
 
+/// Whether the end-of-work notice of `date` was told, done or put off: the
+/// reminders' log every device reads decides once a word was said of it
+/// (`reminders::work_over_key`, design §14 step 4: an agent's done holds on
+/// every device); else this device's older mark (`review-told.toml`).
 fn told(date: Date) -> bool {
+    let said = crate::remind::log().read();
+    let key = sioul_core::reminders::work_over_key(date);
+    if said.of(&key).is_some() {
+        return said.quiet(&key, jiff::Timestamp::now().as_millisecond());
+    }
     crate::files::read_to_string(told_path()).ok().and_then(|t| t.parse::<toml::Table>().ok()).and_then(|t| t.get("work").and_then(|v| v.as_str()).map(str::to_string)).is_some_and(|d| d == date.to_string())
 }
 
+/// The end-of-work notice of `date` told: in the reminders' log for every
+/// device, and in this device's older mark, which a Sioul without the log reads.
 fn mark_told(date: Date) {
+    let key = sioul_core::reminders::work_over_key(date);
+    let now = jiff::Timestamp::now().as_millisecond();
+    if let Err(e) = crate::remind::log().say(&[key], sioul_core::remindlog::Word::Told, None, sioul_core::remindlog::By::Device, Some(now + 86_400_000), now) {
+        eprintln!("sioul: the end of work told: {e}");
+    }
     let _ = crate::files::create_dir_all(sioul_core::config::state_dir());
     if let Err(e) = crate::files::write(told_path(), format!("work = \"{date}\"\n")) {
         eprintln!("{}: {e}", told_path().display());
@@ -598,6 +611,27 @@ pub(crate) fn night_open(bed: i64, now: &Zoned) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The end of work's notice reads the reminders' log every device
+    /// shares (design §14, step 4): done by an agent on any device, it is not
+    /// told here; said again, it may come; nothing said, this device's older
+    /// mark decides as before.
+    #[test]
+    fn the_end_of_work_told_holds_through_the_reminders_log() {
+        use sioul_core::remindlog::{By, Word};
+        sioul_core::config::stand_ins_only();
+        // A day no other test marks.
+        let date: Date = "2031-03-04".parse().unwrap();
+        let key = sioul_core::reminders::work_over_key(date);
+        let other = sioul_core::remindlog::Log::new(&sioul_core::notices::folder(), "0b5e11a2-0000-4000-8000-0000000000aa");
+        let now = jiff::Timestamp::now().as_millisecond();
+        assert!(!told(date), "nothing said");
+        other.say(std::slice::from_ref(&key), Word::Done, None, By::Agent, None, now).unwrap();
+        assert!(told(date), "done on another device");
+        other.say(std::slice::from_ref(&key), Word::Again, None, By::Agent, None, now + 1).unwrap();
+        assert!(!told(date), "said again");
+        let _ = std::fs::remove_file(other.own_file());
+    }
 
     /// An event of another person's agenda going on now is no meeting of
     /// yours: neither the end of work's notice nor Health's notices wait for
