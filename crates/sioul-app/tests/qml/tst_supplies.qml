@@ -303,9 +303,17 @@ Item {
             waitForRendering(page)
             const tape = find(page, "supplyArchived:tape")
             verify(tape !== null && tape.visible, "unfolded, its card one press away")
+            // The head's search and Catégorie narrow « Tout »; « Maintenant » has no tools (a door).
+            page.query = "cat"
+            verify(labels(page, []).indexOf("Cat food") >= 0)
+            page.query = "nothing like it"
+            compare(page.groups.length, 0)
+            page.query = ""
+            page.tab = "now"
+            verify(!find(page, "viewHeadToolsLine").visible, "a door: no tools' line")
         }
 
-        // Nothing kept yet: one sentence saying what the page is for, and New supply; no tabs.
+        // Nothing kept yet: one sentence saying what the page is for; no tabs; « Nouveau » makes one.
         function test_an_empty_page_says_what_it_is_for() {
             mock.keeps = false
             page.reload()
@@ -313,7 +321,7 @@ Item {
             const shown = labels(page, [])
             verify(shown.indexOf("supplies-help") >= 0, shown.join(" | "))
             verify(!find(page, "suppliesTabs").visible)
-            verify(find(page, "suppliesNew").enabled)
+            verify(find(page, "suppliesNew") === null, "no « Nouvelle fourniture »: « Nouveau » makes one")
         }
 
         // A new supply: its fields, its first count, made at Save, its card then shown.

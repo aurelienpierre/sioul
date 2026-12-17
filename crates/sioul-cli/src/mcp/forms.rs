@@ -277,6 +277,12 @@ fn copy_of(s: &Session, named: &Named, save_as: Option<String>) -> Result<(PathB
 
 pub fn fill_pdf_form(s: &Session, args: &Args) -> Result<Answer, String> {
     let named = named(s, &args.needed("file")?)?;
+    // The copy goes beside the form, into the form's place: never where the
+    // person made agents read only, whatever way the call came (`reach::File`).
+    let place = super::reach::file_type(&named.address);
+    if let Some(why) = super::reach::type_refusal(place, true, &sioul_core::agents::Access::of(&s.config)) {
+        return Err(why);
+    }
     let values: Vec<(String, Given)> = match args.raw("values") {
         None => Vec::new(),
         Some(Value::Object(map)) => map.iter().map(|(name, value)| given_of(name, value).map(|g| (name.clone(), g))).collect::<Result<_, _>>()?,

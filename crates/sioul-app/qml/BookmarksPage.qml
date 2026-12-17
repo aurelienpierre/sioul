@@ -31,7 +31,11 @@ Item {
     // The folder chosen in the tree ("" for every bookmark), the words and category filtering.
     readonly property string folder: folderTree.selected
     property string words: ""
-    property string category: ""
+    // The categories ticked in the head's Catégorie; none: every bookmark.
+    property var categories: []
+    // The order: "name" (the usual), "made", "changed"; reversed or not; kept on this device.
+    property string sortBy: "name"
+    property bool reversed: false
     // The bookmark whose page is open in Sioul's view; null for the list.
     property var viewing: null
     property string line: ""
@@ -39,11 +43,30 @@ Item {
     readonly property var rows: page.shown.bookmarks.filter(b => {
         if (page.folder !== "" && b.folder !== page.folder && !b.folder.startsWith(page.folder + "/"))
             return false
-        if (page.category !== "" && !b.categories.includes(page.category))
+        if (page.categories.length > 0 && !page.categories.some(c => b.categories.includes(c)))
             return false
         const w = page.words.trim().toLowerCase()
         return w === "" || (b.title + " " + b.address + " " + b.file + " " + b.note).toLowerCase().includes(w)
+    }).sort((a, b) => {
+        // A date the bookmark lacks puts it last.
+        const by = page.sortBy === "name" ? a.title.localeCompare(b.title) : (b[page.sortBy] || "").localeCompare(a[page.sortBy] || "")
+        return page.reversed ? -by : by
     })
+
+    function keepDisplay() {
+        page.sioul.setViewDisplay("bookmarks", JSON.stringify({ categories: page.categories, sort: page.sortBy === "name" ? "" : page.sortBy, reverse: page.reversed }))
+    }
+
+    Connections {
+        target: page.sioul
+
+        function onViewDisplaysChanged() {
+            const kept = JSON.parse(page.sioul.viewDisplay("bookmarks") || "{}")
+            page.categories = kept.categories || []
+            page.sortBy = kept.sort || "name"
+            page.reversed = kept.reverse === true
+        }
+    }
 
     // The calls to Rust waiting for their answers, by ticket: each made on
     // the bookmarks' own thread, never the window's (review of the bookmarks, B1).
@@ -54,6 +77,87 @@ Item {
         const ticket = page.sioul.bookmarksCall(action, JSON.stringify(args))
         if (then)
             page.waiting[ticket] = then
+    }
+
+    // A bookmark's drag: its title at the pointer, let go once on the line under it.
+    function followDrag(at) {
+        bookmarkGhost.x = at.x
+        bookmarkGhost.y = at.y
+    }
+    function dropBookmark() {
+        if (!bookmarkGhost.Drag.active)
+            return
+        // Tree lines made anew under a still pointer (a folded folder opened) learn of the drag first.
+        bookmarkGhost.x += 1
+        bookmarkGhost.x -= 1
+        bookmarkGhost.Drag.drop()
+        bookmarkGhost.Drag.active = false
+    }
+
+    // What follows the pointer while a bookmark is dragged: its title; the drag's source.
+    Label {
+        id: bookmarkGhost
+
+        property string bookmarkId: ""
+
+        objectName: "bookmarkDragGhost"
+        visible: bookmarkGhost.Drag.active
+        z: 10
+        padding: 4
+        textFormat: Text.PlainText
+        elide: Text.ElideRight
+        width: Math.min(implicitWidth, 240)
+        color: page.theme.text
+        background: Rectangle {
+            radius: page.theme.radius
+            color: page.theme.surface
+            border.width: 1
+            border.color: page.theme.accent
+        }
+        Drag.keys: ["sioul-bookmark"]
+        Drag.hotSpot.x: 8
+        Drag.hotSpot.y: 8
+    }
+
+    // A bookmark put in a folder (a drop on the tree's line): its folder changed as its card
+    // changes it, on the bookmarks' own thread; one change, said with its Undo there.
+    function fileInto(id, folder) {
+        if (id === "")
+            return
+        page.call("change", { id: id, asked: JSON.stringify({ folder: folder }) }, problem => {
+            if (problem === "")
+                page.reload()
+        })
+    }
+
+    // An act of the folder tree (FolderTree.qml): a new folder, a rename or a move asked
+    // in the one dialog; a delete at once when the folder is empty, asked once otherwise.
+    function folderAct(act, path) {
+        if (act === "make")
+            folderAsk.ask("make", "", path)
+        else if (act === "rename")
+            folderAsk.ask("rename", path)
+        else if (act === "move")
+            folderAsk.ask("move", path, path.indexOf("/") > 0 ? path.slice(0, path.lastIndexOf("/")) : "")
+        else {
+            const inside = (page.shown.bookmarks || []).filter(b => b.folder === path || b.folder.startsWith(path + "/")).length
+            if (inside === 0)
+                page.removeFolder(path, false)
+            else {
+                folderDelete.path = path
+                folderDelete.sentence = page.sioul.textWith("bookmarks-folder-delete-ask", "name", path.split("/").pop())
+                folderDelete.open()
+            }
+        }
+    }
+
+    function removeFolder(path, withBookmarks) {
+        page.call("folder", { action: "remove", path: path, to: "", with: withBookmarks }, problem => {
+            page.line = problem
+            if (problem === "" && (folderTree.selected === path || folderTree.selected.startsWith(path + "/")))
+                folderTree.choose("")
+            page.reload()
+        })
     }
 
     // The page's data again; `then()` once it came.
@@ -103,12 +207,17 @@ Item {
 
     // The add form, opened (the demo's pictures); from Add… (`fill`, `work::add_fill`),
     // its title and its tie, the address typed by you.
-    function startAdd(fill) {
+    // « Un signet vers le web » or « … vers un fichier… » (NewMenu.qml, `kind`: "web" or
+    // "file"): the form without a choice to make; for a file, its chooser first.
+    function startAdd(fill, kind) {
         addForm.begin(page.folder)
+        addForm.file = kind === "file"
         if (fill) {
             titleField.text = fill.title || ""
             addForm.tie = fill.tie || ""
         }
+        if (addForm.file)
+            fileChooser.open()
     }
 
     function closeView() {
@@ -119,10 +228,39 @@ Item {
     }
 
     onVisibleChanged: if (visible) page.reload()
-    Component.onCompleted: page.reload()
+    Component.onCompleted: {
+        page.reload()
+        page.sioul.reloadViewDisplays()
+    }
+
+    // The border between the folders and the list (16 December 2026), which drags (CardEdge.qml):
+    // the folders between 160 and 400 points, kept on this device per size of the window.
+    CardEdge {
+        id: bookmarksTreeEdge
+
+        objectName: "treeEdge"
+        visible: bookmarksColumns.visible && folderTree.visible && !page.window.compact
+        x: bookmarksColumns.x + folderTree.x + folderTree.width + bookmarksColumns.spacing / 2 - width / 2
+        y: bookmarksColumns.y
+        height: bookmarksColumns.height
+        sioul: page.sioul
+        theme: page.theme
+        side: "right"
+        lined: true
+        keyBase: "pane-width.bookmarks.tree"
+        least: 160
+        most: 400
+        naturalWidth: 240
+        areaWidth: page.width
+        windowWidth: page.Window.window ? page.Window.window.width : page.width
+        name: page.sioul.text("column-width")
+        help: page.sioul.text("column-width-help")
+    }
 
     // The list.
     RowLayout {
+        id: bookmarksColumns
+
         visible: page.viewing === null
         anchors.fill: parent
         anchors.margins: page.theme.gap
@@ -134,11 +272,10 @@ Item {
             id: folderTree
 
             objectName: "bookmarkFolders"
-            Layout.preferredWidth: 220
+            Layout.preferredWidth: bookmarksTreeEdge.columnWidth
             Layout.fillHeight: true
             sioul: page.sioul
             theme: page.theme
-            title: page.sioul.text("bookmarks-folders")
             all: page.sioul.text("bookmarks-all")
             allIcon: "bookmarks-organize"
             folders: page.shown.folders
@@ -146,32 +283,13 @@ Item {
             folderOf: b => b.folder
             keptAs: "bookmarks-folder"
             ready: page.shown.store === "open"
-
-            Button {
-                enabled: page.shown.store === "open"
-                text: page.sioul.text("bookmarks-folder-new")
-                icon.name: "folder-new"
-                onClicked: folderAsk.ask("add", page.folder)
-            }
-            Button {
-                visible: page.folder !== ""
-                flat: true
-                text: page.sioul.text("bookmarks-folder-rename")
-                onClicked: folderAsk.ask("rename", page.folder)
-            }
-            Button {
-                visible: page.folder !== ""
-                flat: true
-                text: page.sioul.text("bookmarks-folder-remove")
-                onClicked: {
-                    page.call("folder", { action: "remove", path: page.folder, to: "", with: false }, problem => {
-                        page.line = problem
-                        if (problem === "")
-                            folderTree.choose("")
-                        page.reload()
-                    })
-                }
-            }
+            makes: page.shown.store === "open"
+            onAsked: (act, path) => page.folderAct(act, path)
+            // A folder dragged onto another: as « Déplacer vers… » there.
+            onMoved: (path, into) => folderAsk.acted("move", path, "", into)
+            // A bookmark dragged from the list onto a folder: its folder changed, as its card does.
+            takes: ["sioul-bookmark"]
+            onTook: (into, source) => page.fileInto(source.bookmarkId, into)
         }
 
         // The bookmarks of the folder chosen.
@@ -180,52 +298,66 @@ Item {
             Layout.fillHeight: true
             spacing: 8
 
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 8
+            // The one head (ViewHead.qml): Chercher, Catégorie, the order; ⋮ (Exporter…) and ⚙.
+            // No title (the rail names the page), no « Ajouter » (« Nouveau ▸ Un signet »).
+            ViewHead {
+                id: head
 
-                Label {
-                    Layout.fillWidth: true
-                    text: page.sioul.text("ui-bookmarks")
-                    font.pixelSize: 22
-                    elide: Text.ElideRight
-                    color: page.theme.text
+                objectName: "bookmarksHead"
+                Layout.fillWidth: true
+                sioul: page.sioul
+                theme: page.theme
+                searchText: page.words
+                filtersSet: page.categories.length > 0 ? 1 : 0
+                onSearched: words => page.words = words
+                onNewAsked: page.window.showNewMenu(head.toolsLine)
+                onShowAll: {
+                    page.categories = []
+                    page.keepDisplay()
                 }
-                Button {
-                    objectName: "bookmarkAdd"
-                    enabled: page.shown.store === "open"
-                    text: page.sioul.text("bookmarks-add")
-                    icon.name: "list-add"
-                    onClicked: addForm.begin(page.folder)
-                }
-                Button {
-                    enabled: page.shown.store === "open" && page.shown.bookmarks.length > 0
-                    flat: true
-                    text: page.sioul.text("bookmarks-export")
-                    onClicked: exportFolder.open()
-                }
+                moreActions: [
+                    Action {
+                        text: page.sioul.text("bookmarks-export")
+                        enabled: page.shown.store === "open" && page.shown.bookmarks.length > 0
+                        onTriggered: exportFolder.open()
+                    }
+                ]
                 // Its categories' icons and colours (`looks.bookmark`, docs/looks.md).
-                SettingsButton {
+                settings: SettingsButton {
                     sioul: page.sioul
                     theme: page.theme
                     view: "bookmarks"
                 }
-            }
-            RowLayout {
-                visible: page.shown.bookmarks.length > 0
-                Layout.fillWidth: true
-                spacing: 8
-
-                TextField {
-                    objectName: "bookmarkWords"
-                    Layout.fillWidth: true
-                    placeholderText: page.sioul.text("bookmarks-filter-words")
-                    onTextChanged: page.words = text
+                sort: SortDrop {
+                    sioul: page.sioul
+                    theme: page.theme
+                    options: [{ id: "name", text: page.sioul.text("view-sort-name") }, { id: "made", text: page.sioul.text("view-sort-created") }, { id: "changed", text: page.sioul.text("view-sort-changed") }]
+                    chosen: page.sortBy
+                    reverse: page.reversed
+                    onPicked: id => {
+                        page.sortBy = id
+                        page.keepDisplay()
+                    }
+                    onReversed: on => {
+                        page.reversed = on
+                        page.keepDisplay()
+                    }
                 }
-                ComboBox {
+
+                FilterDrop {
                     visible: (page.shown.categories || []).length > 0
-                    model: [page.sioul.text("bookmarks-filter-any")].concat((page.shown.categories || []).map(c => page.theme.plain(c)))
-                    onActivated: index => page.category = index === 0 ? "" : page.shown.categories[index - 1]
+                    sioul: page.sioul
+                    theme: page.theme
+                    kind: "category"
+                    name: page.sioul.text("view-filter-category")
+                    options: (page.shown.categories || []).map(c => ({ id: c, text: c }))
+                    // None ticked by you: every one shows, the usual state.
+                    chosen: page.categories.length > 0 ? page.categories : (page.shown.categories || [])
+                    usual: page.shown.categories || []
+                    onPicked: ids => {
+                        page.categories = ids.length === (page.shown.categories || []).length ? [] : ids
+                        page.keepDisplay()
+                    }
                 }
             }
             // What goes here, and what goes in Papers and Letters: said while nothing is kept, and in the add form.
@@ -266,6 +398,29 @@ Item {
                         anchors.fill: parent
                         hoverEnabled: true
                         onClicked: page.openCard(row.modelData.id)
+
+                        // Dragged onto a folder of the tree (FolderTree.qml's `takes`): its title follows the pointer.
+                        DragHandler {
+                            id: rowDrag
+
+                            objectName: "bookmarkRowDrag"
+                            enabled: !(page.window && page.window.compact)
+                            target: null
+                            onActiveChanged: {
+                                if (rowDrag.active) {
+                                    bookmarkGhost.bookmarkId = row.modelData.id
+                                    bookmarkGhost.text = row.modelData.title
+                                    page.followDrag(area.mapToItem(page, rowDrag.centroid.position.x, rowDrag.centroid.position.y))
+                                    bookmarkGhost.Drag.active = true
+                                } else {
+                                    page.dropBookmark()
+                                }
+                            }
+                            onCentroidChanged: {
+                                if (rowDrag.active)
+                                    page.followDrag(area.mapToItem(page, rowDrag.centroid.position.x, rowDrag.centroid.position.y))
+                            }
+                        }
                     }
                     RowLayout {
                         anchors.fill: parent
@@ -435,22 +590,6 @@ Item {
                 wrapMode: Text.Wrap
                 color: page.theme.muted
             }
-            RowLayout {
-                spacing: 8
-
-                RadioButton {
-                    objectName: "bookmarkAddAddress"
-                    checked: !addForm.file
-                    text: page.sioul.text("bookmarks-add-address")
-                    onToggled: addForm.file = !checked
-                }
-                RadioButton {
-                    objectName: "bookmarkAddFile"
-                    checked: addForm.file
-                    text: page.sioul.text("bookmarks-add-file")
-                    onToggled: addForm.file = checked
-                }
-            }
             TextField {
                 id: addressField
 
@@ -528,64 +667,38 @@ Item {
         }
     }
 
-    // A folder made or renamed, asked in one field.
-    SafeDialog {
+    // A folder made, renamed or moved (TreeDialog.qml, the one dialog of every tree).
+    TreeDialog {
         id: folderAsk
 
-        property string action: "add"
-        property string from: ""
-
-        function ask(action, from) {
-            folderAsk.action = action
-            folderAsk.from = from
-            folderName.text = action === "rename" ? from : (from === "" ? "" : from + "/")
-            folderAsk.open()
-            folderName.forceActiveFocus()
-        }
-
-        function done() {
-            const action = folderAsk.action
-            const to = folderName.text
-            page.call("folder", { action: action, path: action === "rename" ? folderAsk.from : to, to: to, with: false }, problem => {
-                page.line = problem
-                if (problem === "" && action === "rename")
-                    folderTree.choose(to)
+        sioul: page.sioul
+        theme: page.theme
+        places: folderTree.places
+        onActed: (mode, path, name, into) => {
+            const to = mode === "rename" ? (path.indexOf("/") > 0 ? path.slice(0, path.lastIndexOf("/") + 1) : "") + name : mode === "move" ? (into === "" ? "" : into + "/") + path.split("/").pop() : (into === "" ? "" : into + "/") + name
+            page.call("folder", { action: mode === "make" ? "add" : "rename", path: mode === "make" ? to : path, to: to, with: false }, problem => {
+                folderAsk.problem = problem
+                if (problem !== "")
+                    return
+                folderAsk.close()
+                if (mode !== "make" && (folderTree.selected === path || folderTree.selected.startsWith(path + "/")))
+                    folderTree.choose(to + folderTree.selected.slice(path.length))
                 page.reload()
             })
-            folderAsk.close()
-        }
-
-        parent: Overlay.overlay
-        anchors.centerIn: parent
-        modal: true
-        title: page.sioul.text(folderAsk.action === "rename" ? "bookmarks-folder-rename" : "bookmarks-folder-new")
-
-        contentItem: ColumnLayout {
-            spacing: 8
-
-            TextField {
-                id: folderName
-
-                Layout.preferredWidth: 320
-                placeholderText: page.sioul.text("bookmarks-field-folder-hint")
-                onAccepted: folderAsk.done()
-            }
-            RowLayout {
-                Item {
-                    Layout.fillWidth: true
-                }
-                Button {
-                    text: page.sioul.text("ui-cancel")
-                    onClicked: folderAsk.close()
-                }
-                Button {
-                    text: page.sioul.text("ui-save")
-                    enabled: folderName.text.trim() !== ""
-                    onClicked: folderAsk.done()
-                }
-            }
         }
     }
+    // A folder holding bookmarks deleted only once asked: what goes with it.
+    ConfirmDialog {
+        id: folderDelete
+
+        property string path: ""
+
+        sioul: page.sioul
+        theme: page.theme
+        action: page.sioul.text("tree-delete").replace("…", "")
+        onConfirmed: page.removeFolder(folderDelete.path, true)
+    }
+
 
     FileDialog {
         id: fileChooser

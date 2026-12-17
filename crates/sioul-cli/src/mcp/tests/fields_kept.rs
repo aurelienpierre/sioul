@@ -479,6 +479,7 @@ fn every_field_of_a_project_is_read_and_written_through_mcp() {
     assert_eq!(id, "community-garden");
     let read = complete(&call(&mut server, "get_project", json!({ "project": id }))["structuredContent"]["fields"], "project");
     assert_eq!((read["title"].as_str(), read["ai"].as_bool(), read["files"].clone(), read["models"][0]["id"].as_str()), (Some("Community garden"), Some(true), json!(["garden/"]), Some("order-seeds")), "{read:?}");
+    assert!(read["created"].as_str().is_some_and(|c| c.parse::<jiff::Timestamp>().is_ok()), "a new project says when it was made: {read:?}");
     assert!(said_about("added the project “Community garden”").files.iter().any(|f| f.path.ends_with("sioul-projects.toml")), "said with Undo");
     // Every field written, at once.
     let mut changed = json!({
@@ -494,6 +495,9 @@ fn every_field_of_a_project_is_read_and_written_through_mcp() {
         "waiting_for": "The council's answer",
         "look_again": "2027-03-01",
         "record": "garden/plan.md",
+        // When it was made and last changed (the views redesign's sorts): as given, an import's dates.
+        "created": "2024-03-01",
+        "changed": "2025-01-02T10:00:00Z",
         "files": ["garden/plan.md", "seeds/"],
         "models": [{ "id": "order-seeds", "name": "Order the seeds", "list": "", "prefix": "Seeds:", "business_days": 2, "estimate": 15, "supplies": [] }],
     });

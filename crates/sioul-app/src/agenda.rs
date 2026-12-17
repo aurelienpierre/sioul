@@ -90,6 +90,10 @@ struct Shown {
     /// (`areafilter::Shown`; `step_areas`), every one unless you said otherwise.
     #[serde(skip_serializing_if = "Option::is_none")]
     steps_areas: Option<sioul_core::areafilter::Shown>,
+    /// The grids searched (Jour, Semaine, Mois) and nothing of the period holds
+    /// the words: the page offers « Chercher dans toutes les dates ».
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    found_none: bool,
 }
 
 fn no_more(more: &[u32]) -> bool {
@@ -1281,7 +1285,10 @@ fn made(shared: &Shared) -> (String, std::time::Duration) {
         .into_iter()
         // What comes: an event over is the past, shown only when you go back to it.
         .filter(|o| !state.upcoming || o.end.max(o.start) > stamp)
+        // The grids' search (Jour, Semaine, Mois): the events holding every word; What comes is a door, never searched.
+        .filter(|o| mode == Mode::Comes || words_found(&state.words, o))
         .partition(|o| o.start < to);
+    let found_none = mode != Mode::Comes && !state.words.trim().is_empty() && occurrences.is_empty();
     // The days asked end at this midnight: what starts from it on is past them.
     let days_end = state.from.checked_add(jiff::Span::new().days(state.days)).map_or(to, |d| midnight(d, &zone));
     let mut dated_next: Option<jiff::civil::Date> = None;
@@ -1468,6 +1475,7 @@ fn made(shared: &Shared) -> (String, std::time::Duration) {
         _ => String::new(),
     };
     let shown = Shown {
+        found_none,
         version: 3,
         from: state.from.to_string(),
         count: state.days,
@@ -1964,6 +1972,28 @@ fn run(shared: &Shared) -> Run {
     Run { generation, overlaps, days }
 }
 
+/// Whether an event holds every word searched (its title, place, notes or
+/// categories, case aside); no word: every event.
+pub(crate) fn words_found(words: &str, o: &Occurrence) -> bool {
+    let words: Vec<String> = words.split_whitespace().map(str::to_lowercase).collect();
+    if words.is_empty() {
+        return true;
+    }
+    let said = [o.summary.as_str(), o.location.as_str(), o.notes.as_str()].into_iter().chain(o.categories.iter().map(String::as_str)).collect::<Vec<_>>().join(" ").to_lowercase();
+    words.iter().all(|w| said.contains(w.as_str()))
+}
+
+/// The words searched in the grids, kept for the next making of the days, and the days made again.
+pub(crate) fn search_days(qt: &QtThread, shared: &Arc<Shared>, words: &str) {
+    if let Ok(mut state) = shared.pim.lock() {
+        if state.words == words.trim() {
+            return;
+        }
+        state.words = words.trim().to_string();
+    }
+    asked(qt, shared);
+}
+
 /// Makes the overlaps of the next two weeks at every run, for the Porch, and
 /// the agenda's days once they are wanted (`days_wanted`), on a thread, then
 /// shows them: whenever the plan or a calendar changes.
@@ -2052,6 +2082,19 @@ pub(crate) mod tests {
         let replan = &replan[..replan.find("\n}\n").unwrap()];
         assert!(replan.contains("if !published {\n            crate::agenda::show_agenda(&qt, shared);"), "not published: the agenda asked");
         assert!(replan.contains("due.published();\n        crate::agenda::show_agenda(&qt, &shared);"), "published: the agenda asked");
+    }
+
+    /// The grids' search: every word held, in the title, the place, the notes or a
+    /// category, case aside; no word, every event.
+    #[test]
+    fn the_grids_search_keeps_the_events_holding_every_word() {
+        let event = Occurrence { summary: "Choir rehearsal".into(), location: "Salle Exemple".into(), notes: "bring the scores".into(), categories: vec!["Music".into()], ..Occurrence::default() };
+        assert!(words_found("", &event));
+        assert!(words_found("  ", &event));
+        assert!(words_found("choir", &event));
+        assert!(words_found("REHEARSAL exemple", &event), "case aside, title and place");
+        assert!(words_found("scores music", &event), "notes and categories");
+        assert!(!words_found("choir dentist", &event), "every word, not one");
     }
 
     /// The Day and the Week draw no task done or given up (the person's word of

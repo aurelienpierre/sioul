@@ -20,8 +20,17 @@ Item {
     required property var window
 
     property var shown: ({ store: false, problem: "", kinds: [], families: [], choices: [], chips: [] })
-    // The person whose papers are shown (a chip), "" everyone's.
+    // The person whose papers are shown, "" everyone's.
     property string forId: ""
+    // Words typed in the head's search: the papers whose title or holder hold them all.
+    property string query: ""
+
+    function matches(paper) {
+        const fold = text => (text || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+        const words = fold(page.query).split(/\s+/).filter(w => w !== "")
+        const text = fold((paper.title || "") + " " + (paper.holder || "") + " " + (paper.kind || ""))
+        return words.every(w => text.indexOf(w) >= 0)
+    }
 
     // A paper added, renewed or taken out: the page keeps its place (ListPlace.qml).
     ListPlace {
@@ -111,67 +120,40 @@ Item {
             room: scroll.availableWidth
             spacing: 8
 
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 8
+            // The one head (ViewHead.qml): Chercher, Personne; ⚙ at the right. No title (the
+            // rail names the page), no sentence, no "new" button (« Nouveau » makes a paper).
+            ViewHead {
+                id: head
 
-                Label {
-                    Layout.fillWidth: true
-                    text: page.sioul.text("ui-papers")
-                    font.pixelSize: 22
-                    color: page.theme.text
-                }
-                Button {
-                    enabled: page.shown.store
-                    text: page.sioul.text("papers-add")
-                    icon.name: "list-add"
-                    onClicked: page.startNew()
-                }
+                objectName: "papersHead"
+                Layout.fillWidth: true
+                sioul: page.sioul
+                theme: page.theme
+                searchText: page.query
+                filtersSet: page.forId !== "" ? 1 : 0
+                onSearched: words => page.query = words
+                onNewAsked: page.window.showNewMenu(head.toolsLine)
+                onShowAll: page.forId = ""
                 // The papers' folder, this device's own (`papers.folder`).
-                SettingsButton {
+                settings: SettingsButton {
                     sioul: page.sioul
                     theme: page.theme
                     view: "papers"
                 }
-            }
-            Label {
-                Layout.fillWidth: true
-                text: page.sioul.text("papers-help")
-                wrapMode: Text.Wrap
-                font.pixelSize: 13
-                color: page.theme.muted
-            }
-            // Whose papers: everyone's, or one person's (docs/persons.md).
-            Flow {
-                objectName: "papersFor"
-                visible: (page.shown.chips || []).length > 1
-                Layout.fillWidth: true
-                spacing: 6
 
-                Repeater {
-                    model: [{ id: "", name: page.sioul.text("papers-everyone") }].concat(page.shown.chips || [])
-
-                    delegate: Button {
-                        id: forChip
-
-                        required property var modelData
-
-                        implicitWidth: Math.min(implicitContentWidth + leftPadding + rightPadding, 220)
-                        objectName: "papersFor:" + forChip.modelData.name
-                        // The one shown: a firmer border and its name in bold, never the style's filled button.
-                        readonly property bool chosen: page.forId === forChip.modelData.id
-
-                        flat: true
-                        text: page.theme.plain(forChip.modelData.name)
-                        font.pixelSize: 13
-                        font.weight: forChip.chosen ? Font.DemiBold : Font.Normal
-                        background: Rectangle {
-                            radius: height / 2
-                            color: forChip.chosen || forChip.hovered ? page.theme.surface : "transparent"
-                            border.color: forChip.visualFocus ? page.theme.focus : forChip.chosen ? page.theme.accent : page.theme.line
-                        }
-                        onClicked: page.forId = forChip.modelData.id
-                    }
+                // Whose papers: everyone's, or one person's (docs/persons.md).
+                FilterDrop {
+                    objectName: "papersFor"
+                    visible: (page.shown.chips || []).length > 1
+                    sioul: page.sioul
+                    theme: page.theme
+                    kind: "person"
+                    name: page.sioul.text("view-filter-person")
+                    multi: false
+                    options: [{ id: "", text: page.sioul.text("papers-everyone") }].concat((page.shown.chips || []).map(c => ({ id: c.id, text: c.name })))
+                    chosen: [page.forId]
+                    usual: [""]
+                    onPicked: ids => page.forId = ids[0] || ""
                 }
             }
             Label {
@@ -200,7 +182,7 @@ Item {
                     required property var modelData
                     readonly property string placeKey: "family:" + family.modelData.label
                     // Its papers for the person chosen, or everyone's.
-                    readonly property var papers: family.modelData.papers.filter(p => page.forId === "" || (p.persons || []).indexOf(page.forId) >= 0)
+                    readonly property var papers: family.modelData.papers.filter(p => (page.forId === "" || (p.persons || []).indexOf(page.forId) >= 0) && page.matches(p))
 
                     visible: family.papers.length > 0
                     Layout.fillWidth: true

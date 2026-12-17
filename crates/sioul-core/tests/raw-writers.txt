@@ -39,6 +39,8 @@ sioul-cli/src/mcp/forms.rs	fill_pdf_form	1	crate::files::write(&copy, &filled)
 
 # sioul-core/src/agendaview.rs: the agenda's Show choices on this device, set one by one for agents (state, the window's agenda-view.toml): no item.
 sioul-core/src/agendaview.rs	set_in	1	crate::filelock::replace(path, written.as_bytes())
+# sioul-core/src/viewdisplay.rs: what each full view's head shows on this device, set one view at a time by the window and by agents (state, view-display.toml): no item.
+sioul-core/src/viewdisplay.rs	set_in	1	crate::filelock::replace(path, written.as_bytes())
 
 # sioul-core/src/faces.rs: the site a sender's message links to, kept for its domain, in the pictures' cache (cache): no item.
 sioul-core/src/faces.rs	note_site	1	crate::files::write(site_mark(folder, domain), site.unwrap_or_default().as_bytes())
@@ -617,6 +619,9 @@ sioul-core/src/letters.rs	save_text	1	crate::files::write(folder.join(format!("{
 sioul-core/src/letters.rs	write	1	crate::files::write_whole(&path, &temporary, doc.to_string())
 # sioul-core/src/letters.rs: a letter's scan moved to its state's and its folder's place, with its source and signature beside it (the letters' folder): no item.
 sioul-core/src/letters.rs	move_file	1	crate::files::rename(from, to)
+# sioul-core/src/letters.rs: a folder of the person's own moved or renamed whole, its letters with it; an emptied folder taken out (the letters' folder): no item.
+sioul-core/src/letters.rs	move_folder	1	crate::files::rename(&old, &new)
+sioul-core/src/letters.rs	prune	1	let _ = crate::files::remove_dir(dir);
 # sioul-core/src/letter/written.rs: a written letter's source and PDF side by side in the letters' folder, and its signature taken out when it goes back to draft: no item.
 sioul-core/src/letter/written.rs	write_both	1	crate::files::write(&md, &source)
 sioul-core/src/letter/written.rs	write_both	1	crate::files::write(&pdf, &rendered.pdf)
@@ -687,6 +692,9 @@ sioul-core/src/notes.rs	untrash	1	crate::files::rename(root.join(&from), &to)
 sioul-core/src/notes.rs	rename	1	crate::files::rename(vault.root.join(path), vault.root.join(&new_path))
 sioul-core/src/notes.rs	rename_folder	1	crate::files::rename(vault.root.join(&path), vault.root.join(&new_path))
 sioul-core/src/notes.rs	remove_folder	1	crate::files::remove_dir(&full)
+# sioul-core/src/notes.rs: a folder or a note moved into another folder, from the tree (the notes folder): no item.
+sioul-core/src/notes.rs	move_folder	1	crate::files::rename(vault.root.join(&path), vault.root.join(&new_path))
+sioul-core/src/notes.rs	move_note	1	crate::files::rename(vault.root.join(&note.path), vault.root.join(&new_path))
 # sioul-core/src/notes.rs: a note's checklist ticked while it is read, and its Undo, written whole over the note's own file (the notes folder): no item.
 sioul-core/src/notes.rs	write_whole	1	crate::files::write_whole(&target, &temporary, text)
 sioul-core/src/notes.rs	tick	1	write_whole(root, path, &after)
@@ -752,7 +760,6 @@ sioul-core/src/quiet.rs	save	1	crate::filelock::save_state_merged(path, &self.re
 sioul-core/src/refused.rs	save	1	crate::filelock::replace(path, text.as_bytes())
 
 # sioul-core/src/reminders.rs: the reminders told (one mark each, and the mark of the first run): no item.
-sioul-core/src/reminders.rs	claim	1	crate::files::OpenOptions::new()
 sioul-core/src/reminders.rs	forget_old	1	crate::files::remove_file(entry.path())
 sioul-core/src/reminders.rs	settle_waits	1	crate::files::write(&mark, "The waits ended before this Sioul first gathered reminders here: marked told, not told.\n")
 # sioul-core/src/reminders.rs: the watcher's own lock and the window's (`state/remind.lock`, `state/window.lock`: state, this device's own): no item.
@@ -1068,6 +1075,7 @@ sioul-sync/src/lease.rs	write	1	crate::share::write_atomically(&path, sealed(pad
 # sioul-sync/src/mailbox.rs: mail folders and their moves: no item.
 sioul-sync/src/mailbox.rs	delete_folder	1	crate::files::remove_dir_all(dir)
 sioul-sync/src/mailbox.rs	forget_folder	1	crate::files::remove_file(entry.path())
+sioul-sync/src/mailbox.rs	follow_renamed	1	let _ = crate::files::rename(&here, &there);
 sioul-sync/src/mailbox.rs	save	1	crate::files::write(&path, text)
 sioul-sync/src/mailbox.rs	reconcile	1	crate::files::remove_file(&path)
 sioul-sync/src/mailbox.rs	finish	1	crate::files::remove_file(&file)
@@ -1311,6 +1319,7 @@ sioul-core/src/filelock.rs	saved	2	files::write(path, text)
 
 # sioul-core/src/sealed/files.rs: the door through paths, the system's own call for a path that is not sealed (as std::fs), the store's for one that is; a calendar's item reaches it only through vdir's doors.
 sioul-core/src/sealed/files.rs	write	1	std::fs::write(&p, contents.as_ref())
+sioul-core/src/sealed/files.rs	write_new	1	std::fs::OpenOptions::new()
 sioul-core/src/sealed/files.rs	write_whole	1	std::fs::OpenOptions::new()
 sioul-core/src/sealed/files.rs	remove_file	1	std::fs::remove_file(&p)
 sioul-core/src/sealed/files.rs	rename	1	remove_dir_all(from)

@@ -84,8 +84,8 @@ msgstr "La page Temps"
 
 #. paragraph
 #: docs/guide/time.md:28
-msgid "**Week**, **Month** or **Year**, the tabs at the top of the page, for **All projects** or one; **Today** and the arrows ◂ ▸ move through time:"
-msgstr "**Semaine**, **Mois** ou **Année**, les onglets en haut de la page, pour **Tous les projets** ou un seul ; **Aujourd’hui** et les flèches ◂ ▸ font avancer ou reculer dans le temps :"
+msgid "**Week**, **Month** or **Year**, the tabs at the top of the page; on the same line where it fits, **Today** and the arrows ◂ ▸, which move through time, the period's name, **Project** (**All projects** or one), **Areas**, and **Export…** at its end:"
+msgstr "**Semaine**, **Mois** ou **Année**, les onglets en haut de la page ; sur la même ligne quand elle le permet, **Aujourd’hui** et les flèches ◂ ▸, qui font avancer ou reculer dans le temps, le nom de la période, **Projet** (**Tous les projets** ou un seul), **Domaine**, et **Exporter…** à sa fin :"
 
 #. item
 #: docs/guide/time.md:30
@@ -109,8 +109,8 @@ msgstr "puis chaque plage de temps, de la plus récente à la plus ancienne."
 
 #. paragraph
 #: docs/guide/time.md:35
-msgid "On a narrow screen, such as a phone's, the period's name and the choice of project go under the arrows, **Note time** shows as its icon alone, and each stretch takes two lines."
-msgstr "Sur un écran étroit, comme celui d’un téléphone, le nom de la période et le choix du projet passent sous les flèches, **Noter du temps** ne montre que son icône, et chaque plage de temps tient sur deux lignes."
+msgid "On a narrow window the tabs and the rest take two lines; on a phone, **Project** and **Areas** fold behind **Filters**, and each stretch takes two lines."
+msgstr "Dans une fenêtre étroite, les onglets et le reste tiennent sur deux lignes ; sur un téléphone, **Projet** et **Domaine** se replient derrière **Filtres**, et chaque plage de temps tient sur deux lignes."
 
 #. heading
 #: docs/guide/time.md:37
@@ -129,8 +129,8 @@ msgstr "**En fond** : les minutes qu’une tâche passe [en fond](tasks.md#in-
 
 #. item
 #: docs/guide/time.md:41
-msgid "**Note time**, on this page, on a project's page, or with **New ▾ ▸ Time spent**: a meeting, a call, work done away from the timer. **Task** (or *No task*), **For** (a project; *The task's own project* unless you choose one), **When**, **From** and **To** (the form opens on the half hour just gone, and says how long that makes), **What it was**, and **Not to bill**, which shows once **For** names a client's project. Time is noted for a project or a task, one of the two at least. An end before the beginning is read as past midnight."
-msgstr "**Noter du temps**, sur cette page, sur la page d’un projet, ou avec **Nouveau ▾ ▸ Du temps passé** : une réunion, un appel, un travail fait loin du minuteur. **Tâche** (ou *Pas de tâche*), **Pour** (un projet ; *Le projet de la tâche* tant que vous n’en choisissez pas un), **Quand**, **De** et **À** (le formulaire s’ouvre sur la demi-heure qui vient de passer, et dit la durée que cela fait), **Ce que c’était**, et **Ne pas facturer**, qui s’affiche une fois que **Pour** nomme le projet d’un client. Le temps se note pour un projet ou pour une tâche, l’un des deux au moins. Une fin placée avant le début se lit comme après minuit."
+msgid "**Note time**, on a project's page, or with **New ▾ ▸ Time spent** (on this page, its first line): a meeting, a call, work done away from the timer. **Task** (or *No task*), **For** (a project; *The task's own project* unless you choose one), **When**, **From** and **To** (the form opens on the half hour just gone, and says how long that makes), **What it was**, and **Not to bill**, which shows once **For** names a client's project. Time is noted for a project or a task, one of the two at least. An end before the beginning is read as past midnight."
+msgstr "**Noter du temps**, sur la page d’un projet, ou avec **Nouveau ▾ ▸ Du temps passé** (sur cette page, sa première ligne) : une réunion, un appel, un travail fait loin du minuteur. **Tâche** (ou *Pas de tâche*), **Pour** (un projet ; *Le projet de la tâche* tant que vous n’en choisissez pas un), **Quand**, **De** et **À** (le formulaire s’ouvre sur la demi-heure qui vient de passer, et dit la durée que cela fait), **Ce que c’était**, et **Ne pas facturer**, qui s’affiche une fois que **Pour** nomme le projet d’un client. Le temps se note pour un projet ou pour une tâche, l’un des deux au moins. Une fin placée avant le début se lit comme après minuit."
 
 #. paragraph
 #: docs/guide/time.md:43
@@ -209,8 +209,8 @@ msgstr "Un tableur du temps facturable"
 
 #. paragraph
 #: docs/guide/time.md:70
-msgid "The export button, at the top right of the Time page: **Billable time, as a spreadsheet (CSV)…**, for one project, and a stretch of time (this week, last week, this month, last month, all time, or from one day to another). One line per task, with its hours, the hourly rate and the amount, then the total. In French, the file uses `;` and a decimal comma, as French spreadsheets read them. A task title that came from someone's mail is written as plain text: a spreadsheet never runs it as a formula."
-msgstr "Le bouton d’export, en haut à droite de la page Temps : **Le temps facturable, en tableur (CSV)…**, pour un projet et une période (cette semaine, la semaine dernière, ce mois-ci, le mois dernier, depuis toujours, ou d’un jour à un autre). Une ligne par tâche, avec ses heures, le taux horaire et le montant, puis le total. En français, le fichier utilise `;` et la virgule décimale, comme les tableurs français les lisent. Un titre de tâche venu d’un courriel de quelqu’un est écrit comme du simple texte : un tableur ne l’exécute jamais comme une formule."
+msgid "**Export…**, at the right end of the Time page's head: the billable time, as a spreadsheet (CSV), for one project, and a stretch of time (this week, last week, this month, last month, all time, or from one day to another). One line per task, with its hours, the hourly rate and the amount, then the total. In French, the file uses `;` and a decimal comma, as French spreadsheets read them. A task title that came from someone's mail is written as plain text: a spreadsheet never runs it as a formula."
+msgstr "**Exporter…**, au bout à droite de l’en-tête de la page Temps : le temps facturable, en tableur (CSV), pour un projet et une période (cette semaine, la semaine dernière, ce mois-ci, le mois dernier, depuis toujours, ou d’un jour à un autre). Une ligne par tâche, avec ses heures, le taux horaire et le montant, puis le total. En français, le fichier utilise `;` et la virgule décimale, comme les tableurs français les lisent. Un titre de tâche venu d’un courriel de quelqu’un est écrit comme du simple texte : un tableur ne l’exécute jamais comme une formule."
 
 #. heading
 #: docs/guide/time.md:72
@@ -1428,3 +1428,15 @@ msgstr "**Combien de temps prennent les choses, en chiffres** : y = ln(temps p
 
 #~ msgid "`sioul focus start <task> [--minutes 25]`, `sioul focus status` and `sioul focus stop [--done] [--note \"…\"]` run the focus timer from a terminal; its minutes count as the window's do."
 #~ msgstr "`sioul focus start <task> [--minutes 25]`, `sioul focus status` et `sioul focus stop [--done] [--note \"…\"]` mènent le minuteur de concentration depuis un terminal ; ses minutes comptent comme celles de la fenêtre."
+
+#~ msgid "**Week**, **Month** or **Year**, the tabs at the top of the page, for **All projects** or one; **Today** and the arrows ◂ ▸ move through time:"
+#~ msgstr "**Semaine**, **Mois** ou **Année**, les onglets en haut de la page, pour **Tous les projets** ou un seul ; **Aujourd’hui** et les flèches ◂ ▸ font avancer ou reculer dans le temps :"
+
+#~ msgid "On a narrow screen, such as a phone's, the period's name and the choice of project go under the arrows, **Note time** shows as its icon alone, and each stretch takes two lines."
+#~ msgstr "Sur un écran étroit, comme celui d’un téléphone, le nom de la période et le choix du projet passent sous les flèches, **Noter du temps** ne montre que son icône, et chaque plage de temps tient sur deux lignes."
+
+#~ msgid "**Note time**, on this page, on a project's page, or with **New ▾ ▸ Time spent**: a meeting, a call, work done away from the timer. **Task** (or *No task*), **For** (a project; *The task's own project* unless you choose one), **When**, **From** and **To** (the form opens on the half hour just gone, and says how long that makes), **What it was**, and **Not to bill**, which shows once **For** names a client's project. Time is noted for a project or a task, one of the two at least. An end before the beginning is read as past midnight."
+#~ msgstr "**Noter du temps**, sur cette page, sur la page d’un projet, ou avec **Nouveau ▾ ▸ Du temps passé** : une réunion, un appel, un travail fait loin du minuteur. **Tâche** (ou *Pas de tâche*), **Pour** (un projet ; *Le projet de la tâche* tant que vous n’en choisissez pas un), **Quand**, **De** et **À** (le formulaire s’ouvre sur la demi-heure qui vient de passer, et dit la durée que cela fait), **Ce que c’était**, et **Ne pas facturer**, qui s’affiche une fois que **Pour** nomme le projet d’un client. Le temps se note pour un projet ou pour une tâche, l’un des deux au moins. Une fin placée avant le début se lit comme après minuit."
+
+#~ msgid "The export button, at the top right of the Time page: **Billable time, as a spreadsheet (CSV)…**, for one project, and a stretch of time (this week, last week, this month, last month, all time, or from one day to another). One line per task, with its hours, the hourly rate and the amount, then the total. In French, the file uses `;` and a decimal comma, as French spreadsheets read them. A task title that came from someone's mail is written as plain text: a spreadsheet never runs it as a formula."
+#~ msgstr "Le bouton d’export, en haut à droite de la page Temps : **Le temps facturable, en tableur (CSV)…**, pour un projet et une période (cette semaine, la semaine dernière, ce mois-ci, le mois dernier, depuis toujours, ou d’un jour à un autre). Une ligne par tâche, avec ses heures, le taux horaire et le montant, puis le total. En français, le fichier utilise `;` et la virgule décimale, comme les tableurs français les lisent. Un titre de tâche venu d’un courriel de quelqu’un est écrit comme du simple texte : un tableur ne l’exécute jamais comme une formule."

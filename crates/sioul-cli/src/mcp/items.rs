@@ -432,7 +432,7 @@ fn own_time_of_meeting(s: &Session, args: &Args, found: &Found, record: &serde_j
     let zone = sioul_core::zone::current();
     let file = agenda::edit_of_text(&found.text, &zone).ok_or("This event's file does not read.")?;
     // As the person's own file holds it, else as an older Sioul wrote it into the meeting.
-    let mut own = sioul_core::own_time::current().events.get(&found.uid).cloned().unwrap_or_else(|| sioul_core::own_time::Own { before: file.margins.before, after: file.margins.after, demands: file.demands, remind: file.remind.clone(), for_you: false });
+    let mut own = sioul_core::own_time::current().events.get(&found.uid).cloned().unwrap_or_else(|| sioul_core::own_time::Own { before: file.margins.before, after: file.margins.after, demands: file.demands, remind: file.remind.clone(), for_you: false, ..sioul_core::own_time::Own::default() });
     let first = own.clone();
     let remind_of = |remind: &str| -> Result<String, String> {
         let remind = remind.trim();

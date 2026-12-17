@@ -92,6 +92,8 @@ pub(super) const RANGES: &[(&str, Takes)] = &[
     // The lists' rows (Settings ▸ Display, 16 December 2026), as the window holds them.
     ("rows.pictures", Takes::OneOf(&["colour", "grey", "hidden"])),
     ("rows.opacity", Takes::Number(0.6, 1.0)),
+    // Emoji in colour or black and white (17 December 2026); `rows.no_emoji` is a switch, its type says all.
+    ("reading.emoji", Takes::OneOf(&["colour", "mono"])),
 ];
 
 impl Takes {

@@ -73,14 +73,14 @@ ScrollView {
                 visible: overview.view !== null && !!overview.view.filter && !overview.window.compact
                 active: !overview.window.compact
 
-                sourceComponent: AreaFilter {
+                sourceComponent: AreaDrop {
                     objectName: "budgetAreas"
+                    view: "budgets"
                     sioul: overview.sioul
                     theme: overview.theme
                     shown: overview.view ? overview.view.filter : null
-                    help: overview.sioul.text("budgets-filter-help")
                     onTicked: areas => overview.sioul.tickBudgetAreas(areas)
-                    onAsHours: overview.sioul.budgetAreasAsHours()
+                    onHoursKept: overview.sioul.budgetAreasAsHours()
                 }
             }
             // New budget, in words: here on a computer; on a phone, the same button
@@ -102,15 +102,15 @@ ScrollView {
             Layout.fillWidth: true
             spacing: 8
 
-            AreaFilter {
+            AreaDrop {
                 objectName: "budgetAreasPhone"
+                view: "budgets"
                 visible: overview.view !== null && !!overview.view.filter
                 sioul: overview.sioul
                 theme: overview.theme
                 shown: overview.view ? overview.view.filter : null
-                help: overview.sioul.text("budgets-filter-help")
                 onTicked: areas => overview.sioul.tickBudgetAreas(areas)
-                onAsHours: overview.sioul.budgetAreasAsHours()
+                onHoursKept: overview.sioul.budgetAreasAsHours()
             }
         }
         Label {

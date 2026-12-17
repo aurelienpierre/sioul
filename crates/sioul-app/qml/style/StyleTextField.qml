@@ -30,8 +30,18 @@ T.TextField {
                              contentHeight + topPadding + bottomPadding,
                              placeholder.implicitHeight + topPadding + bottomPadding)
 
-    padding: 6
-    leftPadding: padding + 4
+    // A field as tall as its words and a little air (16 December 2026: "the text
+    // entries have quite a lot of internal padding and appear way too big"): 32 points drawn,
+    // under a button's 40. On a touch screen the field stays 44 points to the finger: its
+    // drawing keeps 32 and the rest is room around it (`topInset`, `bottomInset`), never padding.
+    readonly property bool touchScreen: control.sioulTheme !== undefined && control.sioulTheme.touch === true
+    topInset: control.touchScreen ? 6 : 0
+    bottomInset: control.touchScreen ? 6 : 0
+    padding: 4
+    topPadding: control.topInset + 4
+    bottomPadding: control.bottomInset + 4
+    leftPadding: 8
+    rightPadding: 8
 
     color: control.palette.text
     selectionColor: control.palette.highlight
@@ -79,7 +89,7 @@ T.TextField {
         readonly property bool highContrast: hints.accessibility ? hints.accessibility.contrastPreference === Qt.HighContrast : false
 
         implicitWidth: 200
-        implicitHeight: 40
+        implicitHeight: 32
         border.width: control.activeFocus ? 2 : 1
         color: control.palette.base
         border.color: {

@@ -204,10 +204,9 @@ Item {
             tryVerify(() => !loader.item.opened)
             compare(mock.saved.length, 1, "the reply kept as a draft")
             mock.saved = []
-            findChild(page, "lettersAdd").clicked()
-            tryVerify(() => page.addForm.opened)
-            findChild(page.addForm.contentItem, "lettersAddWrite").clicked()
-            tryVerify(() => loader.item.opened && !page.addForm.opened)
+            // « Nouveau ▸ Une lettre à écrire » (NewMenu.qml) calls this: a new letter, no question first.
+            page.writeLetter("")
+            tryVerify(() => loader.item.opened)
             compare(loader.item.fields.to_name || "", "")
             loader.item.close()
             tryVerify(() => !loader.item.opened)
@@ -235,50 +234,24 @@ Item {
             compare(shown.filter(t => t.startsWith("letters-linked-here")).length, 0, "gone says it, not linked as well")
         }
 
-        // "Add a letter…" asks first which one, calmly: a letter received (its
-        // scan) or a letter to write, each a line and what it does, said to a
-        // screen reader too. The first answer holds the focus, Tab moves to
-        // the next, Return chooses, Escape closes. A phone offers to write one
-        // and says why a letter received is added on a computer.
-        function test_add_asks_which_letter_first() {
+        // The one head (ViewHead.qml): no title, no line on where scans go, no « Ajouter une
+        // lettre… » and no question (« Nouveau » has the two ways); scans linked and the
+        // folder in ⋮, ⚙ last.
+        function test_the_head_has_no_add_button_and_no_question() {
             page.reload()
             waitForRendering(page)
-            const add = findChild(page, "lettersAdd")
-            verify(add.visible)
-            compare(add.text, "letters-add-letter")
-            add.clicked()
-            const dialog = page.addForm
-            tryVerify(() => dialog.opened)
-            compare(dialog.title, "letters-add-which")
-            const received = findChild(dialog.contentItem, "lettersAddReceived")
-            const write = findChild(dialog.contentItem, "lettersAddWrite")
-            verify(received.enabled && write.enabled)
-            tryVerify(() => received.activeFocus, 1000, "the first answer holds the focus")
-            compare([received.Accessible.name, received.Accessible.description], ["letters-add-received", "letters-add-received-about"])
-            compare([write.Accessible.name, write.Accessible.description], ["letters-add-write", "letters-add-write-about"])
-            keyClick(Qt.Key_Tab)
-            tryVerify(() => write.activeFocus, 1000, "Tab moves to the other answer")
-            keyClick(Qt.Key_Escape)
-            tryVerify(() => !dialog.opened)
-            // Return chooses the answer that holds the focus: the editor opens, the card closes.
-            add.clicked()
-            tryVerify(() => dialog.opened)
-            write.forceActiveFocus()
-            keyClick(Qt.Key_Return)
-            const loader = findChild(page, "letterEditorLoader")
-            tryVerify(() => loader.item !== null && loader.item.opened && !dialog.opened)
-            loader.item.close()
-            tryVerify(() => !loader.item.opened)
-            // A phone: a letter received is shown, not offered, with why; to write one holds the focus.
-            page.place = false
-            add.clicked()
-            tryVerify(() => dialog.opened)
-            verify(!received.enabled && received.visible)
-            compare(received.Accessible.description, "letters-add-received-phone")
-            tryVerify(() => write.activeFocus, 1000, "the answer a phone offers holds the focus")
-            findChild(dialog.contentItem, "lettersAddCancel").clicked()
-            tryVerify(() => !dialog.opened)
-            page.place = true
+            verify(findChild(page, "lettersHead") !== null)
+            verify(findChild(page, "lettersAdd") === null, "no « Ajouter une lettre… »")
+            verify(page.addForm === undefined, "no question first")
+            compare(labels(page, []).filter(t => t === "ui-letters" || t.startsWith("letters-place")).length, 0, "no title, no line on where scans go")
+            const head = findChild(page, "lettersHead")
+            compare(head.moreActions.length, 2)
+            compare(head.moreActions[0].text, "letters-link")
+            compare(head.moreActions[1].text, "letters-open-folder", "the folder set: opened from ⋮")
+            // A 1-point border between the folders and the list, which drags (CardEdge.qml).
+            const edge = findChild(page, "treeEdge")
+            verify(edge !== null && edge.lined)
+            compare(edge.keyBase, "pane-width.letters.tree")
         }
     }
 }

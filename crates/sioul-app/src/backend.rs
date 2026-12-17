@@ -949,6 +949,11 @@ pub mod qobject {
         #[qinvokable]
         fn show_days(self: Pin<&mut Sioul>, from: &QString, days: i32, upcoming: bool, comes: bool);
 
+        /// Words searched in the Agenda's Jour, Semaine and Mois: the grid draws the
+        /// events holding them all, made again off the window's thread; "" for every one.
+        #[qinvokable]
+        fn search_days(self: Pin<&mut Sioul>, words: &QString);
+
         /// The calendars a new event can go into, as JSON.
         #[qinvokable]
         fn calendars(self: &Sioul) -> QString;
@@ -1879,6 +1884,13 @@ pub mod qobject {
         #[qinvokable]
         fn delete_folder(self: Pin<&mut Sioul>, account: &QString, folder: &QString);
 
+        /// A folder of an address renamed (`moving` false: `value` its new
+        /// name) or moved into another (`moving` true: `value` that folder's
+        /// server name, "" for the first level) on its server, its copy here
+        /// and the settings naming it following; the status line says how it went.
+        #[qinvokable]
+        fn rename_mail_folder(self: Pin<&mut Sioul>, account: &QString, folder: &QString, value: &QString, moving: bool);
+
         /// A noise or a sound of nature made here ("pink", "waves"), as a file URL:
         /// minutes of it, looping, made the first time; where it cannot be made as it plays.
         #[qinvokable]
@@ -2292,6 +2304,12 @@ pub mod qobject {
         #[qinvokable]
         fn remove_folder(self: Pin<&mut Sioul>, path: &QString) -> QString;
 
+        /// A folder of notes (`folder` true) or a note moved into another
+        /// folder (`into`, "" for the first level), what names it following,
+        /// on a thread of its own; said in the status line.
+        #[qinvokable]
+        fn move_in_notes(self: Pin<&mut Sioul>, path: &QString, into: &QString, folder: bool);
+
         /// A project taken out of the list; returns what went wrong, else "".
         #[qinvokable]
         fn remove_project(self: Pin<&mut Sioul>, id: &QString) -> QString;
@@ -2349,6 +2367,22 @@ pub mod qobject {
         #[qinvokable]
         fn set_view_text(self: Pin<&mut Sioul>, name: &QString, value: &QString);
 
+        /// What a full view's head shows on this device (`viewdisplay`,
+        /// viewdisplays.rs), as JSON with every field; the view's usual state
+        /// until the file is read (`reload_view_displays`).
+        #[qinvokable]
+        fn view_display(self: &Sioul, view: &QString) -> QString;
+
+        /// A full view's head changed (its filters, its sort): held at once,
+        /// written off the window's thread.
+        #[qinvokable]
+        fn set_view_display(self: Pin<&mut Sioul>, view: &QString, display: &QString);
+
+        /// Every view's display read again, off the window's thread (an agent
+        /// may have set one); `view_displays_changed` once read.
+        #[qinvokable]
+        fn reload_view_displays(self: Pin<&mut Sioul>);
+
 
         /// A movement added by hand, once or recurring (JSON); returns what went wrong, else "".
         #[qinvokable]
@@ -2386,6 +2420,18 @@ pub mod qobject {
         /// A folder of the person's own made for letters under a state's folder; returns what went wrong, else "".
         #[qinvokable]
         fn letter_new_folder(self: Pin<&mut Sioul>, state: &QString, folder: &QString) -> QString;
+
+        /// A folder of the person's own among the letters of a state renamed
+        /// or moved (`from` and `to` as `a/b`), its letters with it, on a
+        /// thread of its own; said in the status line.
+        #[qinvokable]
+        fn letter_move_folder(self: Pin<&mut Sioul>, state: &QString, from: &QString, to: &QString);
+
+        /// A folder of the person's own among the letters of a state taken
+        /// out, its letters kept at the state's own level, on a thread of
+        /// its own; said in the status line.
+        #[qinvokable]
+        fn letter_delete_folder(self: Pin<&mut Sioul>, state: &QString, folder: &QString);
 
         /// A written letter's source as the editor's form shows it (`writing::fields`): JSON.
         #[qinvokable]
@@ -4134,6 +4180,10 @@ pub mod qobject {
         #[qsignal]
         fn topics_changed(self: Pin<&mut Sioul>);
 
+        /// What the full views' heads show was read again (viewdisplays.rs).
+        #[qsignal]
+        fn view_displays_changed(self: Pin<&mut Sioul>);
+
         /// What an agenda is changed (its role, its person, its area; your
         /// availability's share; a calendar made, renamed or removed): Agenda ⚙
         /// and a person's page read it again.
@@ -4673,6 +4723,8 @@ pub(crate) struct Shared {
     /// When the plan was last made again on the clock (Unix seconds), and for which day.
     pub(crate) planned_at: std::sync::atomic::AtomicI64,
     pub(crate) planned_day: std::sync::atomic::AtomicI64,
+    /// What the full views' heads show, held for the window (viewdisplays.rs).
+    pub(crate) view_displays: crate::viewdisplays::Displays,
     /// One computation at a time for each set of pages (`coalesced`).
     views_job: Job,
     pub(crate) mail_job: Job,
@@ -5255,11 +5307,12 @@ pub(crate) fn tag_looks_json() -> String {
 pub(crate) fn reading_json() -> String {
     let config = load_config();
     let reading = config.reading;
+    let emoji = reading.emoji();
     // colour: and the sites' colours, as the Sites page's ⚙ has them (SitesPage.qml, docs/colour.md).
     // The lists' rows (Settings ▸ Display ▸ Rows of the lists, `config::Rows`): every list reads them.
     let rows = &config.rows;
     let rows = serde_json::json!({ "pictures": rows.pictures(), "opacity": rows.opacity(), "colour_coding": rows.colour_coding, "marks": rows.marks, "category_icon": rows.category_icon });
-    serde_json::json!({ "family": reading.family, "size": reading.size, "spacing": reading.spacing, "theme": config.theme.unwrap_or_default(), "places_named": config.places_named, "screen_colours": config.screen_colours.unwrap_or(true), "calmer_colours": config.calmer_colours.unwrap_or_default(), "rows": rows }).to_string()
+    serde_json::json!({ "family": reading.family, "size": reading.size, "spacing": reading.spacing, "theme": config.theme.unwrap_or_default(), "places_named": config.places_named, "screen_colours": config.screen_colours.unwrap_or(true), "calmer_colours": config.calmer_colours.unwrap_or_default(), "emoji": emoji, "rows": rows }).to_string()
 }
 
 /// What the Porch and the budgets read: the configuration and its lists.
@@ -6983,7 +7036,10 @@ impl qobject::Sioul {
         // started at their end (below, `migrate_at_start`).
         // The invitations Sioul sends itself, and its servers' word on those they send (outbox.rs).
         crate::outbox::start(&self.qt_thread(), &self.shared());
-        self.as_mut().set_reading(QString::from(&reading_json()));
+        let reading = reading_json();
+        // Emoji in black and white from the start, when Settings ▸ Display says so (cpp/warmup.cpp).
+        crate::emoji_font(&reading, false);
+        self.as_mut().set_reading(QString::from(&reading));
         notes_folder_now(&self.qt_thread(), &self.shared());
         storage_move_now(&self.shared().hours, &self.qt_thread());
         self.as_mut().set_device_kind(QString::from(crate::devicekind::kind().word()));
@@ -8284,6 +8340,10 @@ impl qobject::Sioul {
         crate::agenda::asked(&self.qt_thread(), &shared);
     }
 
+    fn search_days(self: Pin<&mut Self>, words: &QString) {
+        crate::agenda::search_days(&self.qt_thread(), &self.shared(), &words.to_string());
+    }
+
     fn calendars(&self) -> QString {
         QString::from(&pim::calendars())
     }
@@ -9309,6 +9369,10 @@ impl qobject::Sioul {
         });
     }
 
+    fn rename_mail_folder(self: Pin<&mut Self>, account: &QString, folder: &QString, value: &QString, moving: bool) {
+        mail::rename_folder(&self.qt_thread(), &self.shared(), &account.to_string(), &folder.to_string(), &value.to_string(), moving);
+    }
+
     fn delete_folder(self: Pin<&mut Self>, account: &QString, folder: &QString) {
         let (id, folder) = (account.to_string(), folder.to_string());
         let (qt, shared) = (self.qt_thread(), self.shared());
@@ -9346,6 +9410,10 @@ impl qobject::Sioul {
 
     fn remove_folder(self: Pin<&mut Self>, path: &QString) -> QString {
         QString::from(&work::remove_folder(&self.qt_thread(), &self.shared(), &path.to_string()))
+    }
+
+    fn move_in_notes(self: Pin<&mut Self>, path: &QString, into: &QString, folder: bool) {
+        work::move_in_notes(&self.qt_thread(), &self.shared(), &path.to_string(), &into.to_string(), folder);
     }
 
     fn remove_project(self: Pin<&mut Self>, id: &QString) -> QString {
@@ -9391,6 +9459,14 @@ impl qobject::Sioul {
 
     fn letter_new_folder(self: Pin<&mut Self>, state: &QString, folder: &QString) -> QString {
         QString::from(&crate::letters::new_folder(&state.to_string(), &folder.to_string()))
+    }
+
+    fn letter_move_folder(self: Pin<&mut Self>, state: &QString, from: &QString, to: &QString) {
+        crate::letters::move_folder(&self.qt_thread(), &self.shared(), &state.to_string(), &from.to_string(), &to.to_string());
+    }
+
+    fn letter_delete_folder(self: Pin<&mut Self>, state: &QString, folder: &QString) {
+        crate::letters::delete_folder(&self.qt_thread(), &self.shared(), &state.to_string(), &folder.to_string());
     }
 
     fn letter_fields(&self, source: &QString) -> QString {
@@ -10407,6 +10483,18 @@ impl qobject::Sioul {
 
     fn set_view_text(self: Pin<&mut Self>, name: &QString, value: &QString) {
         work::set_view_text(&self.shared(), &name.to_string(), &value.to_string());
+    }
+
+    fn view_display(&self, view: &QString) -> QString {
+        QString::from(&crate::viewdisplays::shown(&self.shared(), &view.to_string()))
+    }
+
+    fn set_view_display(self: Pin<&mut Self>, view: &QString, display: &QString) {
+        crate::viewdisplays::keep(&self.qt_thread(), &self.shared(), &view.to_string(), &display.to_string());
+    }
+
+    fn reload_view_displays(self: Pin<&mut Self>) {
+        crate::viewdisplays::reload(&self.qt_thread(), &self.shared());
     }
 
     fn add_movement(mut self: Pin<&mut Self>, edit: &QString) -> QString {

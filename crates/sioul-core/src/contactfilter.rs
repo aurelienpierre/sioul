@@ -67,6 +67,13 @@ pub struct Filter {
     /// written to disk (review F23: the last name looked for is no one's business).
     #[serde(default, skip_serializing)]
     pub name: String,
+    /// The list's order: "" or "name", by name; "changed", the card changed
+    /// last first (REV), cards that say no date last.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub sort: String,
+    /// The order reversed (by name: Z to A; by change: the oldest first, the undated still last).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub reverse: bool,
 }
 
 impl Filter {
@@ -130,9 +137,22 @@ impl Filter {
             && self.title.keeps(contacts::has_title(contact))
     }
 
-    /// The cards that stay, in their order.
+    /// The cards that stay, in the order chosen (`sort`, `reverse`): by name
+    /// as the cards come (sorted by name), or by their last change.
     pub fn apply<'a>(&self, all: &'a [Contact]) -> Vec<&'a Contact> {
-        contacts::search(all, &self.name).into_iter().filter(|c| self.keeps(c)).collect()
+        let mut kept: Vec<&Contact> = contacts::search(all, &self.name).into_iter().filter(|c| self.keeps(c)).collect();
+        if self.sort == "changed" {
+            let (mut dated, undated): (Vec<&Contact>, Vec<&Contact>) = kept.into_iter().partition(|c| !contacts::changed_key(&c.changed).is_empty());
+            dated.sort_by_key(|c| std::cmp::Reverse(contacts::changed_key(&c.changed)));
+            if self.reverse {
+                dated.reverse();
+            }
+            dated.extend(undated);
+            kept = dated;
+        } else if self.reverse {
+            kept.reverse();
+        }
+        kept
     }
 }
 
@@ -158,6 +178,27 @@ mod tests {
 
     fn names(filter: &Filter, all: &[Contact]) -> Vec<String> {
         filter.apply(all).into_iter().map(|c| c.name.clone()).collect()
+    }
+
+    /// By name as the cards come, reversed Z to A; by their last change (REV, in
+    /// either of its forms), the newest first, a card without REV last, reversed
+    /// the oldest first with the undated still last; kept on this device as chosen.
+    #[test]
+    fn the_order_by_name_or_by_last_change() {
+        let stamped = |name: &str, rev: &str| Contact { changed: rev.into(), ..card(name, "local/home", &[], false, false, false, "") };
+        let all = [stamped("Ada", "20261001T120000Z"), stamped("Bea", ""), stamped("Cleo", "2026-12-03T08:00:00Z"), stamped("Dan", "20250101T000000Z")];
+        let by = |sort: &str, reverse: bool| names(&Filter { sort: sort.into(), reverse, ..Filter::default() }, &all);
+        assert_eq!(by("", false), ["Ada", "Bea", "Cleo", "Dan"]);
+        assert_eq!(by("name", true), ["Dan", "Cleo", "Bea", "Ada"]);
+        assert_eq!(by("changed", false), ["Cleo", "Ada", "Dan", "Bea"], "newest first, the undated last");
+        assert_eq!(by("changed", true), ["Dan", "Ada", "Cleo", "Bea"], "oldest first, the undated still last");
+        assert_eq!(crate::contacts::changed_key("2026-12-03T08:00:00Z"), crate::contacts::changed_key("20261203T080000Z"));
+        let dir = std::env::temp_dir().join(format!("sioul-contactfilter-order-{}", std::process::id()));
+        let path = dir.join("contacts-view.toml");
+        let kept = Filter { sort: "changed".into(), reverse: true, ..Filter::default() };
+        kept.save(&path).unwrap();
+        assert_eq!(Filter::load(&path), kept, "the order kept on this device");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// Each filter alone, then combined: one book or several, a group or

@@ -30,7 +30,16 @@ Item {
     // A narrow screen (a phone): a supply's numbers under its name.
     readonly property bool narrow: page.width < 560
     // The supplies of the tab shown, by category.
-    readonly property var groups: page.tab === "now" ? page.shown.calm : page.shown.all
+    // In « Tout »: the words searched and the categories ticked in the head; none ticked: every one.
+    property string query: ""
+    property var categories: []
+    readonly property var groups: page.tab === "now" ? page.shown.calm : page.shown.all.filter(g => page.categories.length === 0 || page.categories.indexOf(g.category) >= 0).map(g => Object.assign({}, g, { supplies: g.supplies.filter(r => page.named(r)) })).filter(g => g.supplies.length > 0)
+
+    function named(row) {
+        const fold = text => (text || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+        const words = fold(page.query).split(/\s+/).filter(w => w !== "")
+        return words.every(w => fold(row.name).indexOf(w) >= 0)
+    }
     // The supply's card, made the first time.
     property alias card: supplyCard
 
@@ -110,26 +119,35 @@ Item {
             room: scroll.availableWidth
             spacing: 8
 
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 8
+            // The one head (ViewHead.qml): the tabs, « Lire un code », ⚙ at their right; in
+            // « Tout » the search and Catégorie. « Maintenant » is a door: no tools. No title
+            // (the rail names the page), no « Nouvelle fourniture » (« Nouveau » makes one).
+            ViewHead {
+                id: head
 
-                Label {
-                    Layout.fillWidth: true
-                    text: page.sioul.text("ui-supplies")
-                    font.pixelSize: 22
-                    elide: Text.ElideRight
-                    color: page.theme.text
+                objectName: "suppliesHead"
+                Layout.fillWidth: true
+                sioul: page.sioul
+                theme: page.theme
+                tools: page.tab === "all" && page.shown.keeps
+                searchText: page.query
+                filtersSet: page.categories.length > 0 ? 1 : 0
+                onSearched: words => page.query = words
+                onNewAsked: page.window.showNewMenu(head.toolsLine)
+                onShowAll: page.categories = []
+                tabs: Tabs {
+                    id: suppliesTabs
+
+                    objectName: "suppliesTabs"
+                    visible: page.shown.keeps
+                    theme: page.theme
+                    name: page.sioul.text("ui-supplies")
+                    model: [{ id: "now", text: page.sioul.text("supplies-tab-now") }, { id: "all", text: page.sioul.text("supplies-tab-all") }]
+                    current: page.tab
+                    onChosen: id => page.tab = id
                 }
-                Button {
-                    objectName: "suppliesNew"
-                    enabled: page.shown.store
-                    text: page.sioul.text("supplies-new")
-                    icon.name: "list-add"
-                    onClicked: page.startNew()
-                }
-                // A product found or made from its barcode or QR code.
-                Button {
+                // A product found or made from its barcode or QR code: the page's one action in words.
+                actions: Button {
                     objectName: "suppliesReadCode"
                     enabled: page.shown.store
                     text: page.sioul.text("supplies-code-read")
@@ -140,10 +158,22 @@ Item {
                     onClicked: page.readCode(false)
                 }
                 // Where the tasks to resupply go (`supplies.list`).
-                SettingsButton {
+                settings: SettingsButton {
                     sioul: page.sioul
                     theme: page.theme
                     view: "supplies"
+                }
+
+                FilterDrop {
+                    visible: (page.shown.all || []).length > 1
+                    sioul: page.sioul
+                    theme: page.theme
+                    kind: "category"
+                    name: page.sioul.text("view-filter-category")
+                    options: (page.shown.all || []).map(g => ({ id: g.category, text: g.category }))
+                    chosen: page.categories.length > 0 ? page.categories : (page.shown.all || []).map(g => g.category)
+                    usual: (page.shown.all || []).map(g => g.category)
+                    onPicked: ids => page.categories = ids.length === (page.shown.all || []).length ? [] : ids
                 }
             }
             // What the page is for, while nothing is kept yet.
@@ -153,18 +183,6 @@ Item {
                 text: page.shown.store ? page.sioul.text("supplies-help") : page.sioul.text("error-no-store")
                 wrapMode: Text.Wrap
                 color: page.theme.muted
-            }
-            Tabs {
-                id: suppliesTabs
-
-                objectName: "suppliesTabs"
-                visible: page.shown.keeps
-                Layout.fillWidth: true
-                theme: page.theme
-                name: page.sioul.text("ui-supplies")
-                model: [{ id: "now", text: page.sioul.text("supplies-tab-now") }, { id: "all", text: page.sioul.text("supplies-tab-all") }]
-                current: page.tab
-                onChosen: id => page.tab = id
             }
             Label {
                 visible: page.shown.problem !== ""

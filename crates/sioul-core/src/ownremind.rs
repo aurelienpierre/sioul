@@ -166,9 +166,15 @@ impl Own {
 /// Whether a further reminder's whole line (`X-SIOUL-ALSO-REMIND;…:…`) reads
 /// as one this Sioul tells: one that does not is kept on its thing untouched.
 pub fn understood(line: &str) -> bool {
-    let Some((head, value)) = line.split_once(':') else { return false };
+    from_line(line).is_some()
+}
+
+/// A further reminder from its whole line (`X-SIOUL-ALSO-REMIND;…:…`); none
+/// for one this Sioul does not tell.
+pub fn from_line(line: &str) -> Option<Own> {
+    let (head, value) = line.split_once(':')?;
     let param = |key: &str| head.split(';').skip(1).find_map(|p| p.split_once('=').filter(|(k, _)| k.trim().eq_ignore_ascii_case(key)).map(|(_, v)| v.trim().to_string()));
-    Own::read(value, param("HOW").as_deref(), param("AT").as_deref()).is_some()
+    Own::read(value, param("HOW").as_deref(), param("AT").as_deref())
 }
 
 /// Minutes as an ISO 8601 duration: "PT15M", "PT1H", "PT1H30M", "P1D".

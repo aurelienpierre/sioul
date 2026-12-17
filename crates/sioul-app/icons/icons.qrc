@@ -10,6 +10,7 @@
     <file>sioul/16/audio-volume-medium.svg</file>
     <file>sioul/16/audio-volume-muted.svg</file>
     <file>sioul/16/audio-x-generic.svg</file>
+    <file>sioul/16/bookmark-new.svg</file>
     <file>sioul/16/bookmarks-organize.svg</file>
     <file>sioul/16/call-start.svg</file>
     <file>sioul/16/camera-video.svg</file>
@@ -32,6 +33,7 @@
     <file>sioul/16/document-open-recent.svg</file>
     <file>sioul/16/document-open.svg</file>
     <file>sioul/16/document-save.svg</file>
+    <file>sioul/16/document-scan.svg</file>
     <file>sioul/16/document-send.svg</file>
     <file>sioul/16/document-sign.svg</file>
     <file>sioul/16/drive-harddisk.svg</file>
@@ -100,13 +102,15 @@
     <file>sioul/16/settings-configure.svg</file>
     <file>sioul/16/sidebar-collapse-left.svg</file>
     <file>sioul/16/sidebar-expand-left.svg</file>
+    <file>sioul/16/sioul-areas.svg</file>
     <file>sioul/16/sioul-supplies.svg</file>
-    <file>sioul/16/sioul-too-much.svg</file>
     <file>sioul/16/sioul-texts.svg</file>
+    <file>sioul/16/sioul-too-much.svg</file>
     <file>sioul/16/sioul-web.svg</file>
     <file>sioul/16/smiley-add.svg</file>
     <file>sioul/16/system-search.svg</file>
     <file>sioul/16/system-users.svg</file>
+    <file>sioul/16/tag.svg</file>
     <file>sioul/16/task-complete.svg</file>
     <file>sioul/16/task-new.svg</file>
     <file>sioul/16/taxes-finances.svg</file>
@@ -154,6 +158,7 @@
     <file>sioul/22/audio-volume-medium.svg</file>
     <file>sioul/22/audio-volume-muted.svg</file>
     <file>sioul/22/audio-x-generic.svg</file>
+    <file>sioul/22/bookmark-new.svg</file>
     <file>sioul/22/bookmarks-organize.svg</file>
     <file>sioul/22/call-start.svg</file>
     <file>sioul/22/camera-video.svg</file>
@@ -176,6 +181,7 @@
     <file>sioul/22/document-open-recent.svg</file>
     <file>sioul/22/document-open.svg</file>
     <file>sioul/22/document-save.svg</file>
+    <file>sioul/22/document-scan.svg</file>
     <file>sioul/22/document-send.svg</file>
     <file>sioul/22/document-sign.svg</file>
     <file>sioul/22/drive-harddisk.svg</file>
@@ -249,14 +255,16 @@
     <file>sioul/22/settings-configure.svg</file>
     <file>sioul/22/sidebar-collapse-left.svg</file>
     <file>sioul/22/sidebar-expand-left.svg</file>
+    <file>sioul/22/sioul-areas.svg</file>
     <file>sioul/22/sioul-supplies.svg</file>
-    <file>sioul/22/sioul-too-much.svg</file>
     <file>sioul/22/sioul-texts.svg</file>
+    <file>sioul/22/sioul-too-much.svg</file>
     <file>sioul/22/sioul-web.svg</file>
     <file>sioul/22/smiley-add.svg</file>
     <file>sioul/22/system-search.svg</file>
     <file>sioul/22/system-suspend.svg</file>
     <file>sioul/22/system-users.svg</file>
+    <file>sioul/22/tag.svg</file>
     <file>sioul/22/task-complete.svg</file>
     <file>sioul/22/task-new.svg</file>
     <file>sioul/22/taxes-finances.svg</file>
@@ -300,6 +308,7 @@
     <file>sioul/32/appointment-new.svg</file>
     <file>sioul/32/archive-insert.svg</file>
     <file>sioul/32/audio-x-generic.svg</file>
+    <file>sioul/32/bookmark-new.svg</file>
     <file>sioul/32/call-start.svg</file>
     <file>sioul/32/dialog-cancel.svg</file>
     <file>sioul/32/dialog-ok-apply.svg</file>
@@ -350,13 +359,15 @@
     <file>sioul/32/overflow-menu.svg</file>
     <file>sioul/32/package-x-generic.svg</file>
     <file>sioul/32/settings-configure.svg</file>
+    <file>sioul/32/sioul-areas.svg</file>
     <file>sioul/32/sioul-supplies.svg</file>
-    <file>sioul/32/sioul-too-much.svg</file>
     <file>sioul/32/sioul-texts.svg</file>
+    <file>sioul/32/sioul-too-much.svg</file>
     <file>sioul/32/sioul-web.svg</file>
     <file>sioul/32/system-search.svg</file>
     <file>sioul/32/system-suspend.svg</file>
     <file>sioul/32/system-users.svg</file>
+    <file>sioul/32/tag.svg</file>
     <file>sioul/32/taxes-finances.svg</file>
     <file>sioul/32/text-x-generic.svg</file>
     <file>sioul/32/user-trash.svg</file>
@@ -406,6 +417,7 @@
     <file>sioul-dark/16/audio-volume-medium.svg</file>
     <file>sioul-dark/16/audio-volume-muted.svg</file>
     <file>sioul-dark/16/audio-x-generic.svg</file>
+    <file>sioul-dark/16/bookmark-new.svg</file>
     <file>sioul-dark/16/bookmarks-organize.svg</file>
     <file>sioul-dark/16/call-start.svg</file>
     <file>sioul-dark/16/camera-video.svg</file>
@@ -428,6 +440,7 @@
     <file>sioul-dark/16/document-open-recent.svg</file>
     <file>sioul-dark/16/document-open.svg</file>
     <file>sioul-dark/16/document-save.svg</file>
+    <file>sioul-dark/16/document-scan.svg</file>
     <file>sioul-dark/16/document-send.svg</file>
     <file>sioul-dark/16/document-sign.svg</file>
     <file>sioul-dark/16/drive-harddisk.svg</file>
@@ -496,13 +509,15 @@
     <file>sioul-dark/16/settings-configure.svg</file>
     <file>sioul-dark/16/sidebar-collapse-left.svg</file>
     <file>sioul-dark/16/sidebar-expand-left.svg</file>
+    <file>sioul-dark/16/sioul-areas.svg</file>
     <file>sioul-dark/16/sioul-supplies.svg</file>
-    <file>sioul-dark/16/sioul-too-much.svg</file>
     <file>sioul-dark/16/sioul-texts.svg</file>
+    <file>sioul-dark/16/sioul-too-much.svg</file>
     <file>sioul-dark/16/sioul-web.svg</file>
     <file>sioul-dark/16/smiley-add.svg</file>
     <file>sioul-dark/16/system-search.svg</file>
     <file>sioul-dark/16/system-users.svg</file>
+    <file>sioul-dark/16/tag.svg</file>
     <file>sioul-dark/16/task-complete.svg</file>
     <file>sioul-dark/16/task-new.svg</file>
     <file>sioul-dark/16/taxes-finances.svg</file>
@@ -550,6 +565,7 @@
     <file>sioul-dark/22/audio-volume-medium.svg</file>
     <file>sioul-dark/22/audio-volume-muted.svg</file>
     <file>sioul-dark/22/audio-x-generic.svg</file>
+    <file>sioul-dark/22/bookmark-new.svg</file>
     <file>sioul-dark/22/bookmarks-organize.svg</file>
     <file>sioul-dark/22/call-start.svg</file>
     <file>sioul-dark/22/camera-video.svg</file>
@@ -572,6 +588,7 @@
     <file>sioul-dark/22/document-open-recent.svg</file>
     <file>sioul-dark/22/document-open.svg</file>
     <file>sioul-dark/22/document-save.svg</file>
+    <file>sioul-dark/22/document-scan.svg</file>
     <file>sioul-dark/22/document-send.svg</file>
     <file>sioul-dark/22/document-sign.svg</file>
     <file>sioul-dark/22/drive-harddisk.svg</file>
@@ -645,14 +662,16 @@
     <file>sioul-dark/22/settings-configure.svg</file>
     <file>sioul-dark/22/sidebar-collapse-left.svg</file>
     <file>sioul-dark/22/sidebar-expand-left.svg</file>
+    <file>sioul-dark/22/sioul-areas.svg</file>
     <file>sioul-dark/22/sioul-supplies.svg</file>
-    <file>sioul-dark/22/sioul-too-much.svg</file>
     <file>sioul-dark/22/sioul-texts.svg</file>
+    <file>sioul-dark/22/sioul-too-much.svg</file>
     <file>sioul-dark/22/sioul-web.svg</file>
     <file>sioul-dark/22/smiley-add.svg</file>
     <file>sioul-dark/22/system-search.svg</file>
     <file>sioul-dark/22/system-suspend.svg</file>
     <file>sioul-dark/22/system-users.svg</file>
+    <file>sioul-dark/22/tag.svg</file>
     <file>sioul-dark/22/task-complete.svg</file>
     <file>sioul-dark/22/task-new.svg</file>
     <file>sioul-dark/22/taxes-finances.svg</file>
@@ -696,6 +715,7 @@
     <file>sioul-dark/32/appointment-new.svg</file>
     <file>sioul-dark/32/archive-insert.svg</file>
     <file>sioul-dark/32/audio-x-generic.svg</file>
+    <file>sioul-dark/32/bookmark-new.svg</file>
     <file>sioul-dark/32/call-start.svg</file>
     <file>sioul-dark/32/dialog-cancel.svg</file>
     <file>sioul-dark/32/dialog-ok-apply.svg</file>
@@ -746,13 +766,15 @@
     <file>sioul-dark/32/overflow-menu.svg</file>
     <file>sioul-dark/32/package-x-generic.svg</file>
     <file>sioul-dark/32/settings-configure.svg</file>
+    <file>sioul-dark/32/sioul-areas.svg</file>
     <file>sioul-dark/32/sioul-supplies.svg</file>
-    <file>sioul-dark/32/sioul-too-much.svg</file>
     <file>sioul-dark/32/sioul-texts.svg</file>
+    <file>sioul-dark/32/sioul-too-much.svg</file>
     <file>sioul-dark/32/sioul-web.svg</file>
     <file>sioul-dark/32/system-search.svg</file>
     <file>sioul-dark/32/system-suspend.svg</file>
     <file>sioul-dark/32/system-users.svg</file>
+    <file>sioul-dark/32/tag.svg</file>
     <file>sioul-dark/32/taxes-finances.svg</file>
     <file>sioul-dark/32/text-x-generic.svg</file>
     <file>sioul-dark/32/user-trash.svg</file>

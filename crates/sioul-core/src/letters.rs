@@ -839,6 +839,117 @@ impl Letters {
         Ok(folder)
     }
 
+    /// A folder of the person's own, `a/b`, as a path on this computer under
+    /// its state's folder.
+    fn folder_dir(&self, state: State, folder: &str) -> PathBuf {
+        let mut dir = self.docs.folder.join(state.id());
+        for part in folder.split('/').filter(|p| !p.is_empty()) {
+            dir.push(part);
+        }
+        dir
+    }
+
+    /// A folder of the person's own renamed or moved inside its state's
+    /// folder (`from` and `to` as `a/b`; "Bank" to "Money/Bank" moves it,
+    /// "Bank" to "Banque" renames it), with everything it holds: the whole
+    /// folder moves on the disk at once, so a letter's scan, its source,
+    /// its signatures and its attachments stay together; each letter filed
+    /// in it is named anew in the list (`file`, `markdown`). A scan linked
+    /// from elsewhere is not in it. Refused for a name that cannot be a
+    /// folder, a folder that is not there, a place taken, or into itself.
+    /// Returns the ids of the letters that moved. Run under the list's lock
+    /// (`try_change_at`), the list saved by it.
+    pub fn move_folder(&mut self, state: State, from: &str, to: &str) -> Result<Vec<String>, String> {
+        let (from, to) = (folder_path(from)?, folder_path(to)?);
+        if from.is_empty() || to.is_empty() {
+            return Err("A folder needs a name.".into());
+        }
+        if from == to {
+            return Ok(Vec::new());
+        }
+        if to.starts_with(&format!("{from}/")) {
+            return Err(format!("“{from}” cannot go inside itself."));
+        }
+        let (old, new) = (self.folder_dir(state, &from), self.folder_dir(state, &to));
+        if !crate::files::is_dir(&old) {
+            return Err(format!("No folder “{from}” among the letters {}.", state.id()));
+        }
+        if new.present() {
+            return Err(format!("“{to}” is taken."));
+        }
+        if let Some(parent) = new.parent() {
+            crate::files::create_dir_all(parent).map_err(|e| format!("{}: {e}", parent.display()))?;
+        }
+        crate::files::rename(&old, &new).map_err(|e| format!("{from}: {e}"))?;
+        let mut moved = Vec::new();
+        let docs = &self.docs;
+        let follow = |name: &str| -> Option<String> {
+            let rest = docs.path_of(name).strip_prefix(&old).ok()?.to_path_buf();
+            Some(docs.named(&new.join(rest)))
+        };
+        for letter in self.list.iter_mut().filter(|l| !l.linked && !l.file.is_empty()) {
+            if let Some(file) = follow(&letter.file) {
+                letter.file = file;
+                if let Some(markdown) = (!letter.markdown.is_empty()).then(|| follow(&letter.markdown)).flatten() {
+                    letter.markdown = markdown;
+                }
+                moved.push(letter.id.clone());
+            }
+        }
+        Ok(moved)
+    }
+
+    /// A folder of the person's own taken out. Its letters are never lost:
+    /// each goes up to its state's own level (« Sans dossier »), under its
+    /// year, as `file_into` files it; then the folder goes, with the empty
+    /// folders inside it. A file in it that is no letter of the list (put
+    /// there by hand) keeps the folder: it stays, and the answer says how
+    /// many such files kept it. Returns the ids of the letters taken out of
+    /// it and the files left. Run under the list's lock (`try_change_at`).
+    pub fn delete_folder(&mut self, state: State, folder: &str) -> Result<(Vec<String>, usize), String> {
+        let folder = folder_path(folder)?;
+        if folder.is_empty() {
+            return Err("A folder needs a name.".into());
+        }
+        let dir = self.folder_dir(state, &folder);
+        if !crate::files::is_dir(&dir) {
+            return Err(format!("No folder “{folder}” among the letters {}.", state.id()));
+        }
+        let mut out = Vec::new();
+        let mut list = std::mem::take(&mut self.list);
+        let mut failed = None;
+        for letter in list.iter_mut().filter(|l| !l.linked && l.state == state) {
+            let inside = self.folder_of(letter);
+            if inside == folder || inside.starts_with(&format!("{folder}/")) {
+                match self.file_into(letter, state, "") {
+                    Ok(()) => out.push(letter.id.clone()),
+                    Err(e) => failed = Some(e),
+                }
+            }
+        }
+        self.list = list;
+        if let Some(e) = failed {
+            return Err(e);
+        }
+        fn prune(dir: &Path) -> usize {
+            let Ok(entries) = crate::files::read_dir(dir) else { return 0 };
+            let mut left = 0;
+            for entry in entries.filter_map(Result::ok) {
+                if crate::files::is_dir(entry.path()) {
+                    left += prune(&entry.path());
+                } else {
+                    left += 1;
+                }
+            }
+            if left == 0 {
+                let _ = crate::files::remove_dir(dir);
+            }
+            left
+        }
+        let left = prune(&dir);
+        Ok((out, left))
+    }
+
     /// The scans still in the layout before the states (`<year>/…` right in
     /// the letters' folder) filed under their state's folder, their names
     /// and places below kept; one another device moved already (gone from
@@ -1277,6 +1388,71 @@ mod tests {
         // Removed in a file manager: gone from its state's folders.
         std::fs::remove_dir_all(root.join("letters/received/Health")).unwrap();
         assert_eq!(with.folders_in(State::Received), ["Bank"]);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// A folder renamed, then moved into another, with its letters: the
+    /// whole folder moves (the scan, its source, a file put there by hand),
+    /// each letter's `file` and `markdown` named anew, a linked scan and a
+    /// letter of another folder untouched; refused into itself, onto a
+    /// folder that exists, or from a folder that is not there.
+    #[test]
+    fn a_folder_of_letters_is_renamed_and_moved_with_its_letters() {
+        let root = std::env::temp_dir().join(format!("sioul-letters-move-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("letters/sent/Bank/2027")).unwrap();
+        std::fs::create_dir_all(root.join("letters/sent/Water/2027")).unwrap();
+        std::fs::write(root.join("letters/sent/Bank/2027/a.pdf"), b"%PDF-a").unwrap();
+        std::fs::write(root.join("letters/sent/Bank/2027/a.md"), "a").unwrap();
+        std::fs::write(root.join("letters/sent/Bank/by hand.txt"), "kept").unwrap();
+        std::fs::write(root.join("letters/sent/Water/2027/w.pdf"), b"%PDF-w").unwrap();
+        let mut letters = Letters::load(&root).unwrap();
+        letters.list.push(Letter { id: "a".into(), file: "letters/sent/Bank/2027/a.pdf".into(), markdown: "letters/sent/Bank/2027/a.md".into(), state: State::Sent, ..Letter::default() });
+        letters.list.push(Letter { id: "w".into(), file: "letters/sent/Water/2027/w.pdf".into(), state: State::Sent, ..Letter::default() });
+        letters.list.push(Letter { id: "l".into(), file: "/elsewhere/l.pdf".into(), linked: true, state: State::Sent, ..Letter::default() });
+        assert_eq!(letters.move_folder(State::Sent, "Bank", "Banque").unwrap(), ["a"]);
+        let a = letters.get("a").unwrap().clone();
+        assert_eq!((a.file.as_str(), a.markdown.as_str()), ("letters/sent/Banque/2027/a.pdf", "letters/sent/Banque/2027/a.md"));
+        assert_eq!(std::fs::read(root.join(&a.file)).unwrap(), b"%PDF-a");
+        assert!(root.join("letters/sent/Banque/by hand.txt").exists() && !root.join("letters/sent/Bank").exists(), "the whole folder moved");
+        assert_eq!(letters.folder_of(&a), "Banque");
+        // Moved inside another folder.
+        assert_eq!(letters.move_folder(State::Sent, "Banque", "Money/Banque").unwrap(), ["a"]);
+        assert_eq!(letters.folder_of(letters.get("a").unwrap()), "Money/Banque");
+        assert_eq!(letters.get("w").unwrap().file, "letters/sent/Water/2027/w.pdf", "another folder's letter stays");
+        assert_eq!(letters.get("l").unwrap().file, "/elsewhere/l.pdf", "a linked scan stays");
+        assert!(letters.move_folder(State::Sent, "Money", "Money/Inside").is_err(), "into itself");
+        assert!(letters.move_folder(State::Sent, "Money", "Water").is_err(), "taken");
+        assert!(letters.move_folder(State::Received, "Money", "Other").is_err(), "no such folder in that state");
+        assert!(letters.move_folder(State::Sent, "Money", "../out").is_err() && letters.move_folder(State::Sent, "Money", "2025").is_err());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// A folder deleted: its letters, inside it and in the folders below,
+    /// go up to their state's own level, never lost; the emptied folders go;
+    /// a file put there by hand keeps the folder, counted; an empty folder
+    /// simply goes.
+    #[test]
+    fn a_folder_of_letters_deleted_keeps_its_letters() {
+        let root = std::env::temp_dir().join(format!("sioul-letters-delete-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("letters/received/Bank/Loans/2026")).unwrap();
+        std::fs::write(root.join("letters/received/Bank/Loans/2026/x.pdf"), b"%PDF-x").unwrap();
+        std::fs::create_dir_all(root.join("letters/received/Empty/Inside")).unwrap();
+        std::fs::create_dir_all(root.join("letters/received/Kept")).unwrap();
+        std::fs::write(root.join("letters/received/Kept/by hand.txt"), "mine").unwrap();
+        let mut letters = Letters::load(&root).unwrap();
+        letters.list.push(Letter { id: "x".into(), file: "letters/received/Bank/Loans/2026/x.pdf".into(), received: Some(day("2026-02-03")), state: State::Received, ..Letter::default() });
+        assert_eq!(letters.delete_folder(State::Received, "Bank").unwrap(), (vec!["x".to_string()], 0));
+        let x = letters.get("x").unwrap().clone();
+        assert_eq!((x.file.as_str(), letters.folder_of(&x).as_str()), ("letters/received/2026/x.pdf", ""));
+        assert_eq!(std::fs::read(root.join(&x.file)).unwrap(), b"%PDF-x");
+        assert!(!root.join("letters/received/Bank").exists(), "the emptied folders went");
+        assert_eq!(letters.delete_folder(State::Received, "Empty").unwrap(), (Vec::new(), 0));
+        assert!(!root.join("letters/received/Empty").exists());
+        assert_eq!(letters.delete_folder(State::Received, "Kept").unwrap(), (Vec::new(), 1));
+        assert!(root.join("letters/received/Kept/by hand.txt").exists(), "a file of no letter is never removed");
+        assert!(letters.delete_folder(State::Received, "None").is_err());
         let _ = std::fs::remove_dir_all(&root);
     }
 

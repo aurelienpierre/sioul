@@ -52,6 +52,13 @@ Item {
         function text(key) {
             return key
         }
+        function textCounted(key, n) {
+            return key + ":" + n
+        }
+        function viewDisplay(view) {
+            return "{}"
+        }
+        function setViewDisplay(view, json) {}
         function textWith(key, name, value) {
             return key + ":" + value
         }
@@ -184,7 +191,7 @@ Item {
         }
 
         // The rows by day, newest first, fees inside their row; no sum until
-        // a question has one; a filter in use said in words, its × forgets it.
+        // a question has one; the filters set counted in the head, « Tout montrer » forgets them.
         function test_the_ledger_by_day_with_its_filters_as_words() {
             const tab = createTemporaryObject(tabComponent, root, { width: 900, height: 700 })
             tryVerify(() => named(tab, "movementRow").length === 2, 5000)
@@ -196,11 +203,15 @@ Item {
             tab.ask({ way: "in", from: "2026-10-01" })
             tryVerify(() => named(tab, "movementsTotal")[0].visible, 2000)
             compare(named(tab, "movementsTotal")[0].text, "Money in: €1,220 paid, €1,184.10 arrived.")
-            const chip = named(tab, "movementsChip")[0]
-            compare(chip.text, "Money in  ×")
-            chip.clicked()
-            compare(mock.asked[mock.asked.length - 1].way, "", "the × forgets its filter")
-            verify(named(tab, "movementsDeclaration")[0].visible, "a work budget declares")
+            // No chip: « Plus de critères » says how many it holds; « Tout montrer » forgets them.
+            const head = named(tab, "movementsHead")[0]
+            compare(named(tab, "movementsFilters")[0].setCount, tab.shown.chips.length)
+            verify(head.filtersSet > 0 && head.offersShowAll)
+            head.showAll()
+            compare(mock.asked[mock.asked.length - 1].way, "", "« Tout montrer » forgets every filter")
+            compare(named(tab, "movementsChip").length, 0, "no chips under the head")
+            compare(head.moreActions.length, 1, "a work budget declares: in ⋮")
+            compare(head.moreActions[0].objectName, "movementsDeclaration")
         }
 
         // A row opens its pane, every field said; Back gives the list again.
@@ -259,7 +270,7 @@ Item {
         function test_the_declaration_and_its_register() {
             const tab = createTemporaryObject(tabComponent, root, { width: 900, height: 700 })
             tryVerify(() => named(tab, "movementRow").length === 2, 5000)
-            named(tab, "movementsDeclaration")[0].clicked()
+            named(tab, "movementsHead")[0].moreActions[0].trigger()
             tryVerify(() => named(tab, "declarationView")[0].visible, 2000)
             compare(named(tab, "declarationSentence").length, 2)
             compare(named(tab, "receiptRow").length, 2)

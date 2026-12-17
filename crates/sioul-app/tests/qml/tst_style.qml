@@ -587,12 +587,17 @@ Item {
             verify(Qt.colorEqual(field.background.border.color, light.edge), "and the edge")
             compare(field.background.border.width, 1)
             compare(field.implicitWidth, basicField.implicitWidth)
-            compare(field.implicitHeight, basicField.implicitHeight)
+            // Slimmer than Basic's (16 December 2026): 32 points drawn, under a button's 40, its
+            // words whole; on a touch screen 44 to the finger, the drawing still 32.
+            compare(field.implicitHeight, 32)
+            verify(field.implicitHeight < basicField.implicitHeight && field.implicitHeight <= basicButton.implicitHeight)
+            verify(field.contentHeight + field.topPadding + field.bottomPadding <= field.implicitHeight, "no word clipped")
             verify(area.background.visible, "a text area one types in: drawn")
             verify(Qt.colorEqual(area.background.color, light.field), "its fill")
             verify(Qt.colorEqual(area.background.border.color, light.edge), "its edge")
             compare(area.implicitWidth, basicArea.implicitWidth)
-            compare(area.implicitHeight, basicArea.implicitHeight)
+            verify(area.implicitHeight <= basicArea.implicitHeight, "a text area no taller than Basic's")
+            compare(area.topPadding, 4)
             verify(!readOnlyArea.background.visible, "a read-only one: bare words")
             for (const ticked of [box, radio]) {
                 verify(Qt.colorEqual(ticked.indicator.color, light.field), ticked.text + ": the field's fill")

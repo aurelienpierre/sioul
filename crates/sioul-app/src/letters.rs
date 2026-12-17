@@ -777,6 +777,61 @@ pub(crate) fn new_folder(state: &str, folder: &str) -> String {
     }
 }
 
+/// A folder of the person's own renamed or moved inside its state's folder
+/// (`Letters::move_folder`), its letters with it, under the list's lock;
+/// the sentence the status line says, or what went wrong.
+pub(crate) fn move_folder_now(places: &Places, state: &str, from: &str, to: &str) -> Result<String, String> {
+    let state = sioul_core::letters::State::of(state).ok_or_else(|| format!("{state}: no such state of letters"))?;
+    Letters::try_change_at(places, |letters| letters.move_folder(state, from, to))?;
+    let leaf = |path: &str| path.rsplit('/').next().unwrap_or(path).to_string();
+    let renamed = from.rsplit_once('/').map(|(p, _)| p) == to.rsplit_once('/').map(|(p, _)| p);
+    Ok(if renamed {
+        say("tree-folder-renamed", &[("from", leaf(from)), ("to", leaf(to))])
+    } else {
+        say("tree-folder-moved", &[("name", leaf(from))])
+    })
+}
+
+/// A folder of the person's own taken out (`Letters::delete_folder`): its
+/// letters up to their state's own level, never lost; the sentence the
+/// status line says, or what went wrong.
+pub(crate) fn delete_folder_now(places: &Places, state: &str, folder: &str) -> Result<String, String> {
+    let state = sioul_core::letters::State::of(state).ok_or_else(|| format!("{state}: no such state of letters"))?;
+    let (out, left) = Letters::try_change_at(places, |letters| letters.delete_folder(state, folder))?;
+    let name = folder.rsplit('/').next().unwrap_or(folder).to_string();
+    Ok(if left > 0 {
+        say("letters-folder-kept", &[("name", name)])
+    } else if out.is_empty() {
+        say("tree-folder-deleted", &[("name", name)])
+    } else {
+        say("letters-folder-emptied", &[("name", name)])
+    })
+}
+
+/// `move_folder_now` on a thread of its own, said in the status line.
+pub(crate) fn move_folder(qt: &QtThread, shared: &Arc<Shared>, state: &str, from: &str, to: &str) {
+    let (qt, shared, state, from, to) = (qt.clone(), shared.clone(), state.to_string(), from.to_string(), to.to_string());
+    crate::spawn_named("letters", move || {
+        let said = match load_config().places() {
+            Some(places) => move_folder_now(&places, &state, &from, &to).unwrap_or_else(|e| e),
+            None => tr().text("papers-no-store", None),
+        };
+        crate::backend::tell(&qt, &shared, said);
+    });
+}
+
+/// `delete_folder_now` on a thread of its own, said in the status line.
+pub(crate) fn delete_folder(qt: &QtThread, shared: &Arc<Shared>, state: &str, folder: &str) {
+    let (qt, shared, state, folder) = (qt.clone(), shared.clone(), state.to_string(), folder.to_string());
+    crate::spawn_named("letters", move || {
+        let said = match load_config().places() {
+            Some(places) => delete_folder_now(&places, &state, &folder).unwrap_or_else(|e| e),
+            None => tr().text("papers-no-store", None),
+        };
+        crate::backend::tell(&qt, &shared, said);
+    });
+}
+
 /// Its tags, as typed ("car, home"): each once, the letter's own set (docs/looks.md).
 pub(crate) fn set_tags(id: &str, text: &str) -> String {
     with_letter(id, |_, letter| {
@@ -912,6 +967,49 @@ mod tests {
         let mut shown = super::View::default();
         super::fill(&mut shown, &Places::under(&root), None);
         assert!(shown.filed[0].letters[0].gone);
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    /// The tree's acts on a folder of letters, as the window asks them: a
+    /// rename and a move said in the status line's words, the list saved
+    /// with the letter's new place, then the folder deleted, its letter kept
+    /// at the state's own level with its scan; an unknown state refused.
+    #[test]
+    fn a_folder_of_letters_is_renamed_moved_and_deleted_from_the_tree() {
+        use sioul_core::letters::{Letter, Letters, State};
+        sioul_core::config::stand_ins_only();
+        let base = sioul_core::config::data_dir().join(format!("letters-tree-acts-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let root = base.join("Notes");
+        std::fs::create_dir_all(&root).unwrap();
+        let places = Places::under(&root);
+        let letters = Letters::load_at(&places).unwrap();
+        letters.make_folder(State::Received, "Bank").unwrap();
+        std::fs::create_dir_all(&letters.docs.folder).unwrap();
+        let scan = letters.docs.folder.join("scan.pdf");
+        std::fs::write(&scan, b"%PDF stand-in").unwrap();
+        Letters::change_at(&places, |letters| {
+            let mut letter = Letter { id: "b1".into(), file: letters.docs.named(&scan), received: Some(jiff::civil::date(2026, 5, 6)), ..Letter::default() };
+            letters.file_into(&mut letter, State::Received, "Bank").unwrap();
+            letters.put(letter);
+        })
+        .unwrap();
+        let renamed = super::move_folder_now(&places, "received", "Bank", "Banque").unwrap();
+        assert_eq!(renamed, crate::backend::say("tree-folder-renamed", &[("from", "Bank".into()), ("to", "Banque".into())]));
+        let folder = |places: &Places| {
+            let letters = Letters::load_at(places).unwrap();
+            letters.folder_of(letters.get("b1").unwrap())
+        };
+        assert_eq!(folder(&places), "Banque", "the list was saved with the letter's new place");
+        let moved = super::move_folder_now(&places, "received", "Banque", "Money/Banque").unwrap();
+        assert_eq!(moved, crate::backend::say("tree-folder-moved", &[("name", "Banque".into())]));
+        assert_eq!(folder(&places), "Money/Banque");
+        assert!(super::move_folder_now(&places, "nowhere", "Money", "Other").is_err());
+        let deleted = super::delete_folder_now(&places, "received", "Money").unwrap();
+        assert_eq!(deleted, crate::backend::say("letters-folder-emptied", &[("name", "Money".into())]));
+        assert_eq!(folder(&places), "", "its letter stays, with no folder");
+        let letters = Letters::load_at(&places).unwrap();
+        assert!(letters.file_path(letters.get("b1").unwrap()).exists(), "its scan is where the list says");
         let _ = std::fs::remove_dir_all(&base);
     }
 

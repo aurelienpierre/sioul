@@ -55,7 +55,6 @@ use jiff::civil::Date;
 use jiff::tz::TimeZone;
 use jiff::{Span, Zoned};
 use serde::Serialize;
-use std::io::Write;
 use std::path::{Path, PathBuf};
 
 /// Sioul's own property for an event's reminder: absent, as usual; `NONE`,
@@ -1471,16 +1470,17 @@ fn fnv(text: &str) -> u64 {
 }
 
 /// Marks a reminder told: true for whoever marks it first, the window or
-/// `sioul remind`, so it is told once whichever runs.
+/// `sioul remind`, so it is told once whichever runs. One write, the first
+/// time only: a mark already there is never written again, however often
+/// the minute asks (`files::write_new`; until 17 December 2026 each mark was
+/// sealed twice, empty then with its key).
 pub fn claim(dir: &Path, key: &str) -> bool {
-    let _ = crate::files::create_dir_all(dir);
-    match crate::files::OpenOptions::new().write(true).create_new(true).open(dir.join(format!("{:016x}", fnv(key)))) {
-        Ok(mut file) => {
-            let _ = file.write_all(key.as_bytes());
-            true
-        }
-        Err(_) => false,
+    let path = told_path(dir, key);
+    if path.present() {
+        return false;
     }
+    let _ = crate::files::create_dir_all(dir);
+    crate::files::write_new(path, key.as_bytes()).is_ok()
 }
 
 /// Whether a reminder was told already.
@@ -1675,20 +1675,26 @@ pub fn quiet(dir: &Path, said: &crate::remindlog::Said, key: &str, now: i64) -> 
 /// put off meanwhile, here or elsewhere. `ends` is the end of its relevance
 /// (Unix seconds), for the log to forget it.
 pub fn mark_told(dir: &Path, log: &crate::remindlog::Log, key: &str, ends: Option<i64>, now: i64) -> bool {
-    let said = log.read();
-    let now_ms = now.saturating_mul(1000);
-    let first = match said.of(key) {
-        Some(_) if said.quiet(key, now_ms) => return false,
-        Some(_) => {
-            claim(dir, key);
-            true
+    // Read, tested and said under this device's log's lock: the window and `sioul remind`
+    // never both take one the log lets come once more (the format review's M2). The lock
+    // refused: not now, it comes again at the next minute.
+    let marked: Result<bool, crate::filelock::LockRefused> = crate::filelock::with_lock(&log.own_file(), || {
+        let said = log.read();
+        let now_ms = now.saturating_mul(1000);
+        let first = match said.of(key) {
+            Some(_) if said.quiet(key, now_ms) => return Ok(false),
+            Some(_) => {
+                claim(dir, key);
+                true
+            }
+            None => claim(dir, key),
+        };
+        if first && let Err(e) = log.say(&[key.to_string()], crate::remindlog::Word::Told, None, crate::remindlog::By::Device, ends.map(|e| e.saturating_mul(1000)), now_ms) {
+            eprintln!("sioul: a reminder told: {e}");
         }
-        None => claim(dir, key),
-    };
-    if first && let Err(e) = log.say(&[key.to_string()], crate::remindlog::Word::Told, None, crate::remindlog::By::Device, ends.map(|e| e.saturating_mul(1000)), now_ms) {
-        eprintln!("sioul: a reminder told: {e}");
-    }
-    first
+        Ok(first)
+    });
+    marked.unwrap_or(false)
 }
 
 /// What is due now: those ready, not quiet (`quiet`). A teller marks each
@@ -2480,6 +2486,44 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// A reminder due is marked told with one write, the first time, however
+    /// many minutes ask again: the window's round (`due`, then `claim` by
+    /// its teller, and again once over), a phone's (`to_tell`), the watcher's.
+    /// On a sealed profile the mark keeps a single version, never an empty
+    /// one sealed first (idle minute of 17 December 2026: 23 writes of the
+    /// reminders told in one minute).
+    #[test]
+    fn a_reminder_due_is_marked_told_with_one_write() {
+        let base = std::env::temp_dir().join(format!("sioul-reminders-once-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let store = std::sync::Arc::new(crate::sealed::Store::create(&crate::sealed::Folders::under(&base), &crate::sealed::RootKey::test(), crate::sealed::Options::default()).unwrap());
+        let mounted = crate::sealed::files::mount(store.clone());
+        let dir = base.join("state").join("reminded");
+        let rent = Reminder { key: "short:Rent".into(), kind: Kind::Money, at: 0, until: i64::MAX, title: String::new(), body: String::new(), target: "sioul:budget/".into(), work: false, starts: None, names: None, event: None, ..Default::default() };
+        let gas = Reminder { key: "short:Gas".into(), ..rent.clone() };
+        let mark = |key: &str| crate::sealed::LogicalPath::new(&format!("state/reminded/{}", told_path(&dir, key).file_name().unwrap().to_string_lossy())).unwrap();
+        let holds = Holds::usual(Wait::Nothing);
+        // The window's round, five minutes in a row: told the first, nothing after.
+        let mut told = 0;
+        for minute in 0..5 {
+            for r in due(vec![rent.clone()], &dir, &crate::remindlog::Said::default(), 10 + minute * 60, &holds) {
+                told += usize::from(claim(&dir, &r.key));
+                assert!(!claim(&dir, &r.key), "marked once: the second claim of a round writes nothing");
+            }
+        }
+        assert_eq!(told, 1, "told once in five rounds");
+        let versions = store.versions(&mark("short:Rent")).unwrap();
+        assert_eq!(versions.len(), 1, "one write of the mark: {versions:?}");
+        assert_eq!(store.read(&mark("short:Rent")).unwrap().unwrap().bytes, b"short:Rent", "the mark holds its key");
+        // A phone's round (`to_tell`), five minutes in a row: the same.
+        let rounds: Vec<usize> = (0..5).map(|minute| to_tell(vec![gas.clone(), rent.clone()], &dir, &test_log(&base), 10 + minute * 60, &holds).len()).collect();
+        assert_eq!(rounds, [1, 0, 0, 0, 0], "the new one told once, the one told before never");
+        assert_eq!(store.versions(&mark("short:Gas")).unwrap().len(), 1, "one write of the mark");
+        assert_eq!(store.versions(&mark("short:Rent")).unwrap().len(), 1, "nothing written again");
+        drop(mounted);
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
     /// Reminders of each kind, due at `at` for an event (or a date) at `starts`.
     fn each_kind(at: i64, starts: i64) -> Vec<Reminder> {
         [Kind::Before, Kind::Alarm, Kind::Event, Kind::Asked, Kind::Wait, Kind::Payment, Kind::Paper, Kind::Contract, Kind::Money]
@@ -2682,6 +2726,48 @@ mod tests {
         assert_eq!((before.how, before.source), (How::Ring, Source::Own), "HOW=RING on its line");
         let theirs = Occurrence { other_person: true, ..ev.clone() };
         assert!(super::all(&config(), &tr, &now, &[theirs], &[], None, &[], &[], None, |_| true).iter().all(|r| r.kind != Kind::Own), "another person's: none");
+    }
+
+    /// A meeting with others keeps « Sonner » and your further reminders in
+    /// your own file (the format review's H1): set aside from its file before
+    /// it goes to its server, read back from there, and told.
+    #[test]
+    fn a_meeting_s_own_reminders_are_kept_in_your_own_file_and_told() {
+        use crate::ownremind::{Own, When};
+        let tr = Translator::new("en");
+        let now = at("2026-10-12T08:00");
+        let text = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Sioul//Sioul//EN\r\nBEGIN:VEVENT\r\nUID:dentist\r\nDTSTAMP:20261001T080000Z\r\nDTSTART:20261014T070000Z\r\nDTEND:20261014T080000Z\r\nSUMMARY:Dentist\r\nORGANIZER:mailto:me@example.org\r\nATTENDEE:mailto:desk@example.org\r\nX-SIOUL-REMIND;HOW=RING:30\r\nX-SIOUL-ALSO-REMIND;HOW=TELL;AT=1900:P1D\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
+        let (guests, aside) = crate::organizer::set_aside(text);
+        assert!(!guests.contains("X-SIOUL-ALSO-REMIND") && !guests.contains("HOW=RING"), "nothing of yours goes to the server: {guests}");
+        let own = aside.own.expect("set aside into your own file");
+        assert_eq!((own.remind.as_str(), own.remind_rings, own.also.clone()), ("30", true, vec!["X-SIOUL-ALSO-REMIND;HOW=TELL;AT=1900:P1D".to_string()]));
+        let stored: crate::own_time::OwnTime = toml::from_str(&toml::to_string(&crate::own_time::OwnTime { events: [("dentist".to_string(), own)].into() }).unwrap()).unwrap();
+        let mut meeting = vec![Occurrence { with_others: true, ..event("dentist", "2026-10-14T09:00", vec![]) }];
+        crate::own_time::apply(&mut meeting, &stored);
+        assert_eq!((meeting[0].remind_rings, meeting[0].also.clone()), (true, vec![Own { when: When::DaysBefore { days: 1, at: 19 * 60 }, how: How::Tell }]));
+        let all = all(&config(), &tr, &now, &meeting, &[], None, &[], &[], None, |_| true);
+        assert!(all.iter().any(|r| r.kind == Kind::Own && r.at == at("2026-10-13T19:00").timestamp().as_second()), "the day before at 19:00 comes");
+        assert!(all.iter().any(|r| r.kind == Kind::Before && r.how == How::Ring), "the usual one rings");
+    }
+
+    /// Once a later's moment came, the window and the watcher of one device
+    /// both asking at once tell it once (the format review's M2).
+    #[test]
+    fn a_reminder_let_come_again_is_told_once_by_one_teller() {
+        let dir = std::env::temp_dir().join(format!("sioul-reminders-one-teller-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let now = at("2026-12-17T10:00").timestamp().as_second();
+        let log = test_log(&dir);
+        for round in 0..20 {
+            let key = format!("asked:t{round}:2026-12-18");
+            log.say(std::slice::from_ref(&key), crate::remindlog::Word::Later, Some((now - 60) * 1000), crate::remindlog::By::Person, None, (now - 600) * 1000).unwrap();
+            let told: usize = std::thread::scope(|scope| {
+                let tellers: Vec<_> = (0..2).map(|_| scope.spawn(|| mark_told(&dir, &test_log(&dir), &key, Some(now + 3600), now))).collect();
+                tellers.into_iter().map(|t| usize::from(t.join().unwrap())).sum()
+            });
+            assert!(told <= 1, "round {round}: told {told} times");
+        }
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// A task's own reminders count from its date asked, and its other

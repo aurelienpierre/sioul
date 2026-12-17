@@ -171,11 +171,17 @@ pub struct Ask {
     /// whatever folder or address holds them; `rows` counts conversations.
     #[serde(default)]
     pub threads: bool,
+    /// By category (the head's « Par catégorie », the views redesign): the
+    /// messages grouped by their topic, by its name, those without one last,
+    /// the newest first in each; each group's name is its rows' heading
+    /// (`Row::day`), their day said before their hour. Not with `threads`.
+    #[serde(default)]
+    pub by_topic: bool,
 }
 
 impl Default for Ask {
     fn default() -> Ask {
-        Ask { chip: Chip::All, account: String::new(), windows: 1, query: String::new(), shown_resting: Vec::new(), rows: PAGE, fresh: false, filter: None, topic: String::new(), threads: false }
+        Ask { chip: Chip::All, account: String::new(), windows: 1, query: String::new(), shown_resting: Vec::new(), rows: PAGE, fresh: false, filter: None, topic: String::new(), threads: false, by_topic: false }
     }
 }
 
@@ -346,6 +352,8 @@ pub struct World {
     /// What each message asks of you, by its address, as the rules marked it
     /// (`wiring::asks`): "answer", "check", "use".
     pub asks: BTreeMap<String, String>,
+    /// Emoji taken out of the rows' subjects and names (`config::Rows::no_emoji`, `emoji::strip`).
+    pub no_emoji: bool,
 }
 
 impl World {
@@ -375,6 +383,7 @@ impl World {
             topic_judged: crate::topics::judging::Judgments::load(&crate::topics::judging::table_path()),
             undelivered: crate::view::undelivered(&crate::links::LocalLinks::load(&crate::links::LocalLinks::default_path())),
             asks: crate::wiring::asks::load(config),
+            no_emoji: config.rows.no_emoji,
         }
     }
 }
@@ -991,7 +1000,7 @@ fn page_of_windows(addresses: &[Address], world: &World, ask: &Ask, hidden: &BTr
         let handled = || card.message_id.as_deref().map(crate::mailindex::bare_id).is_some_and(|id| labels::handled(&world.backs, &address.account.id, &id));
         let kept_proven = |c: &Copy| c.role == Role::Junk && world.proven != crate::spam::vouched::Proven::Nothing && !said_ham && !said_anything && !handled() && vouched();
         // Forged mail moved into its folder is still mail you received, with its word (review of dde0aba0,
-        // B1); being usurped, it shows under Spam, never in All (decided 16 December 2026; `usurped`).
+        // B1); being usurped, it shows under « Usurpations », never in All (decided 16 December 2026; `usurped`).
         let received_copy = |c: &Copy| (matches!(c.role, Role::Inbox | Role::Other | Role::Archive | Role::All | Role::Forged) || (c.role == Role::Junk && (said_ham || kept_proven(c)))) && !sent_copy(c);
         let spam_word = |c: &Copy| -> Option<String> {
             if said_ham {
@@ -1109,13 +1118,14 @@ fn page_of_windows(addresses: &[Address], world: &World, ask: &Ask, hidden: &BTr
             first.flags.contains('S')
         };
         let unread_here = received_kind && !read;
-        // Usurped mail leaves All and Unread for Spam's view (« Indésirables »); an agent's Every keeps it, marked.
+        // Usurped mail leaves All and Unread for its own view (« Usurpations »), never under Spam's
+        // unless a filter also judged it spam; an agent's Every keeps it, marked.
         let shown = match ask.chip {
             Chip::All => spam.is_none() && received_kind && usurped.is_none(),
             Chip::Every => spam.is_none(),
             Chip::Unread => spam.is_none() && unread_here && usurped.is_none(),
             Chip::Sent => sent_kind,
-            Chip::Spam => spam.is_some() || (received_kind && usurped.is_some()),
+            Chip::Spam => spam.is_some(),
             Chip::Forged => received_kind && usurped.is_some(),
         };
         // By conversation, your own mail sits among the rest, whatever the chip (but spam's).
@@ -1136,6 +1146,17 @@ fn page_of_windows(addresses: &[Address], world: &World, ask: &Ask, hidden: &BTr
     }
     // Newest first; a page of rows a window at most, "Earlier messages" showing more.
     listed.sort_by(|a, b| b.sent.cmp(&a.sent).then_with(|| a.copies[0].path.as_os_str().cmp(b.copies[0].path.as_os_str())));
+    // By category: grouped by their topic's name, those without one last, each group newest first.
+    let by_topic = ask.by_topic && !ask.threads;
+    if by_topic {
+        let name = |l: &Listed| l.topic.as_ref().map(|t| world.topics[t.topic].name.to_lowercase());
+        listed.sort_by(|a, b| match (name(a), name(b)) {
+            (Some(x), Some(y)) => x.cmp(&y),
+            (Some(_), None) => std::cmp::Ordering::Less,
+            (None, Some(_)) => std::cmp::Ordering::Greater,
+            (None, None) => std::cmp::Ordering::Equal,
+        });
+    }
     // By conversation: each one under its newest message the chip shows, the
     // rest oldest first; `rows` counts conversations. Else each message alone.
     let (listed, more) = if ask.threads {
@@ -1198,6 +1219,9 @@ fn page_of_windows(addresses: &[Address], world: &World, ask: &Ask, hidden: &BTr
         let mut subject = item.subject.clone();
         if hostile {
             (who, subject) = hostile_words(&card, tr);
+        } else if world.no_emoji {
+            // The row alone: the message and its card keep them (Settings ▸ Display).
+            (who, subject) = (crate::emoji::strip(&who), crate::emoji::strip(&subject));
         }
         // Sent and not delivered: the report tied to it (`World::undelivered`).
         let undelivered = world.undelivered.get(&uri).cloned().unwrap_or_default();
@@ -1212,8 +1236,9 @@ fn page_of_windows(addresses: &[Address], world: &World, ask: &Ask, hidden: &BTr
             who,
             address: if hostile { String::new() } else { item.address.clone() },
             subject,
-            day: day_title(tr, &at, today),
-            time: at.strftime("%H:%M").to_string(),
+            // By category, the group's name heads the rows, and each says its day before its hour.
+            day: if by_topic { topic.as_ref().map(|t| world.topics[t.topic].name.clone()).unwrap_or_else(|| tr.text("mailbox-no-topic", None)) } else { day_title(tr, &at, today) },
+            time: if by_topic { format!("{} {}", day_title(tr, &at, today), at.strftime("%H:%M")) } else { at.strftime("%H:%M").to_string() },
             unread: dot,
             read,
             // As read: the copies it acts on.
@@ -1421,6 +1446,7 @@ mod tests {
             topic_judged: crate::topics::judging::Judgments::default(),
             undelivered: BTreeMap::new(),
             asks: BTreeMap::new(),
+            no_emoji: false,
         }
     }
 
@@ -1480,6 +1506,21 @@ mod tests {
         assert_eq!(subjects(&work), ["Dated ahead", "On both lists", "From yesterday"]);
     }
 
+    /// Emoji out of the rows on request (Settings ▸ Display, 17 December
+    /// 2026): the subject and the sender's name lose them, the text around
+    /// them stays; kept by default.
+    #[test]
+    fn rows_lose_their_emoji_on_request() {
+        let stand = Stand::new("emoji");
+        stand.put(0, "INBOX", 1, "party@example.org", "Ana 🎈 <ana@example.org>", "noa@work.example.org", "🎉 Party on Friday 🇫🇷", NOW - 3600, NOW - 3600, "S", "", "Come.");
+        let kept = stand.page(&world_at(crate::areas::Time::Work, "", ""), &Ask::default(), &BTreeSet::new());
+        assert_eq!((kept.rows[0].subject.as_str(), kept.rows[0].who.as_str()), ("🎉 Party on Friday 🇫🇷", "Ana 🎈"));
+        let mut world = world_at(crate::areas::Time::Work, "", "");
+        world.no_emoji = true;
+        let plain = stand.page(&world, &Ask::default(), &BTreeSet::new());
+        assert_eq!((plain.rows[0].subject.as_str(), plain.rows[0].who.as_str()), ("Party on Friday", "Ana"));
+    }
+
     /// Each row's topic and why: a folder's seed, your word, its
     /// conversation, your rule for its sender; a topic's mail alone under its filter.
     #[test]
@@ -1513,6 +1554,16 @@ mod tests {
         assert_eq!(topic("Nothing of it"), ("", "", "", ""));
         let choir = stand.page(&world, &Ask { topic: "choir".into(), ..Ask::default() }, &BTreeSet::new());
         assert_eq!(subjects(&choir), ["Concert", "Re: Rehearsal", "Rehearsal"]);
+        // By category (« Par catégorie »): grouped by the topic's name, those without one
+        // last, newest first in each; the group's name heads the rows, the day before the hour.
+        let grouped = stand.page(&world, &Ask { by_topic: true, ..Ask::default() }, &BTreeSet::new());
+        assert_eq!(subjects(&grouped), ["Concert", "Re: Rehearsal", "Rehearsal", "A paper kept", "Nothing of it"]);
+        let none = Translator::new("en").text("mailbox-no-topic", None);
+        assert_eq!(grouped.rows.iter().map(|r| r.day.as_str()).collect::<Vec<_>>(), ["Chorale", "Chorale", "Chorale", "Papiers", none.as_str()]);
+        let flat = stand.page(&world, &Ask::default(), &BTreeSet::new());
+        assert!(row(&grouped, "Concert").time.starts_with(&row(&flat, "Concert").day) && row(&grouped, "Concert").time.ends_with(&row(&flat, "Concert").time), "the day before the hour: {}", row(&grouped, "Concert").time);
+        let threads = stand.page(&world, &Ask { by_topic: true, threads: true, ..Ask::default() }, &BTreeSet::new());
+        assert_ne!(threads.rows[0].day, "Chorale", "by conversation wins: days head the rows");
         // The model's word last: a doubt about the plain message, a sure guess the folder overrules.
         use crate::topics::table::Band;
         world.topic_judged.topics.insert("plain@example.org".into(), ("papers".into(), Band::Maybe));
@@ -1652,10 +1703,11 @@ mod tests {
     }
 
     /// Mail in the folder for forged mail is usurped by its place: never in
-    /// All nor Unread, under Spam with its quiet word "forged", no dot, its
-    /// shield forged (decided 16 December 2026, over review of dde0aba0, B1).
+    /// All, Unread nor Spam, under « Usurpations » with its quiet word, no dot,
+    /// its shield forged (decided 16 December 2026, over review of dde0aba0,
+    /// B1; its own view since the views' one head).
     #[test]
-    fn forged_mail_in_its_folder_shows_under_spam_with_its_word() {
+    fn forged_mail_in_its_folder_shows_under_forged_with_its_word() {
         let mut stand = Stand::new("forged");
         let forged = crate::folders::with_forged(vec![folder("Usurpations", Some("/"), None)], Some("Usurpations")).remove(0);
         for sub in ["tmp", "new", "cur"] {
@@ -1665,12 +1717,12 @@ mod tests {
         let at = NOW - 3600;
         stand.put(0, "Usurpations", 1, "fake@web.example", "PayPal <service@web.example>", "noa@work.example.org", "Votre compte", at, at, "", "", "Renouvelez.");
         let world = World { words: crate::words::Words::builtin(), ..world_at(crate::areas::Time::Work, "", "ana@example.org") };
-        for chip in [Chip::All, Chip::Unread] {
+        for chip in [Chip::All, Chip::Unread, Chip::Spam] {
             let page = stand.page(&world, &Ask { chip, ..Ask::default() }, &BTreeSet::new());
             assert!(!page.rows.iter().any(|r| r.subject == "Votre compte"), "{chip:?}: {:?}", subjects(&page));
         }
-        let spam = stand.page(&world, &Ask { chip: Chip::Spam, ..Ask::default() }, &BTreeSet::new());
-        let row = row(&spam, "Votre compte");
+        let forged = stand.page(&world, &Ask { chip: Chip::Forged, ..Ask::default() }, &BTreeSet::new());
+        let row = row(&forged, "Votre compte");
         // Its word says why (the mail rows' design, 16 December 2026): the name it borrows, where it comes from.
         assert_eq!((row.flag.as_str(), row.spam.as_str(), row.kinds.clone(), row.trust_level, row.unread, row.borrowed, row.standing), ("says it is PayPal; comes from web.example", "", vec!["received"], "forged", false, true, "usurped"));
     }
@@ -1699,8 +1751,9 @@ mod tests {
             assert!(row(&page, "Genuine").unread, "and its dot");
         }
         let spam = stand.page(&world, &Ask { chip: Chip::Spam, ..Ask::default() }, &BTreeSet::new());
-        assert_eq!(subjects(&spam), ["Votre compte"]);
-        let usurped = row(&spam, "Votre compte");
+        assert!(subjects(&spam).is_empty(), "usurped mail has its own view, not Spam's: {:?}", subjects(&spam));
+        let forged = stand.page(&world, &Ask { chip: Chip::Forged, ..Ask::default() }, &BTreeSet::new());
+        let usurped = row(&forged, "Votre compte");
         assert_eq!((usurped.trust_level, usurped.trust.as_str(), usurped.flag.as_str(), usurped.unread), ("forged", "forged", "says it is PayPal; comes from web.example", false));
         assert!(usurped.checks.starts_with("It uses the name PayPal but comes from web.example.\n"), "{}", usurped.checks);
         assert!(usurped.borrowed, "a borrowed name: no picture");
@@ -1708,7 +1761,6 @@ mod tests {
         let every = stand.page(&world, &Ask { chip: Chip::Every, ..Ask::default() }, &BTreeSet::new());
         assert_eq!(row(&every, "Votre compte").trust_level, "forged", "an agent's Every keeps it, marked");
         // « Usurpations » (16 December 2026): usurped mail alone, its state said, no confidence mark.
-        let forged = stand.page(&world, &Ask { chip: Chip::Forged, ..Ask::default() }, &BTreeSet::new());
         assert_eq!(subjects(&forged), ["Votre compte"]);
         let usurped = row(&forged, "Votre compte");
         assert_eq!((usurped.standing, usurped.origin, usurped.unconfirmed.as_str(), usurped.waits), ("usurped", "", "", false));
@@ -1924,7 +1976,7 @@ mod tests {
         let hour = 3600;
         let none = "Authentication-Results: mx.example.org; spf=none smtp.mailfrom=work.example.org; dkim=none\r\n";
         let lenient = "Authentication-Results: mx.example.org; spf=fail smtp.mailfrom=work.example.org; dkim=none; dmarc=fail policy.dmarc=none header.from=work.example.org\r\n";
-        // Its domain disowns it under a policy: usurped, under Spam (decided 16 December 2026).
+        // Its domain disowns it under a policy: usurped, under « Usurpations » (decided 16 December 2026).
         let disowned = "Authentication-Results: mx.example.org; spf=fail smtp.mailfrom=work.example.org; dkim=none; dmarc=fail header.from=work.example.org\r\n";
         stand.put(0, "Junk", 1, "hacked@example.org", "Noa <noa@work.example.org>", "noa@work.example.org", "I hacked your account", NOW - hour, NOW - hour, "S", none, "Pay.");
         stand.put(0, "INBOX", 2, "lenient@example.org", "Noa <noa@work.example.org>", "noa@work.example.org", "Your mailbox is full", NOW - 2 * hour, NOW - 2 * hour, "S", lenient, "Click.");
@@ -1937,9 +1989,10 @@ mod tests {
         let world = World { own_addresses: vec!["noa@work.example.org".into(), "noa@home.example.org".into()], ..world_at(crate::areas::Time::Any, "", "") };
         let page = |chip: Chip| stand.page(&world, &Ask { chip, ..Ask::default() }, &BTreeSet::new());
         let spam = page(Chip::Spam);
-        assert_eq!(subjects(&spam), ["I hacked your account", "Your account is suspended"], "its Junk copy keeps its spam word; the disowned one is usurped");
+        assert_eq!(subjects(&spam), ["I hacked your account"], "its Junk copy keeps its spam word; the disowned one is usurped, in its own view");
         assert!(!row(&spam, "I hacked your account").spam.is_empty());
-        let disowned = row(&spam, "Your account is suspended");
+        let forged = page(Chip::Forged);
+        let disowned = row(&forged, "Your account is suspended");
         assert!(disowned.trust_level == "forged" && disowned.borrowed && disowned.standing == "usurped", "your own domain disowning it: usurped, its sign in the picture's place");
         let all = page(Chip::All);
         assert_eq!(subjects(&all), ["Your mailbox is full", "Contact form: a question", "Backup failed"]);

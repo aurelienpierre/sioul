@@ -16,7 +16,7 @@ and 32 pixels; one it draws at other sizes only is taken at the size nearest
 22. Breeze is LGPL-3.0-or-later
 (https://invent.kde.org/frameworks/breeze-icons): its licence goes along.
 
-Sioul's own icons, drawn for it and kept in the same folders (`OWN`), are
+Sioul's own icons, drawn for it and kept in the same folders (`own`: every sioul-*.svg), are
 never removed: they stay, and icons.qrc lists them. Nothing else in the folder
 is touched; a Breeze icon no longer used goes, as icons.qrc listed it.
 
@@ -49,8 +49,18 @@ SOURCES = (
 )
 THEMES = {"sioul": Path("/usr/share/icons/breeze"), "sioul-dark": Path("/usr/share/icons/breeze-dark")}
 SIZES = ["16", "22", "32"]
-# Sioul's own icons, not Breeze's: kept as they are, in each theme and size they are in.
-OWN = {"sioul-web.svg", "sioul-texts.svg", "sioul-supplies.svg"} | {f"sioul-trust-{g}.svg" for g in ("0", "1", "2", "3", "failed")}
+# Sioul's own icons, not Breeze's: every file named sioul-*.svg, kept as it is,
+# in each theme and size it is in (a list by name forgot sioul-too-much, which a
+# run then removed: 16 December 2026).
+def own(name):
+    return name.startswith("sioul-") and name.endswith(".svg")
+
+# The Breeze the bundled icons come from. A run with another Breeze adds the icons
+# newly used and drops those no longer used, but never rewrites one already
+# bundled: a newer Breeze redrew some 100 of them (16 December 2026). To move to
+# another Breeze on purpose: --breeze VERSION, with that version installed, and
+# this line changed in the same commit.
+BREEZE = "6.32.0"
 
 THEME_QML = APP / "qml" / "Theme.qml"
 # The list of colour icons in Theme.qml, which this script writes: not names in use.
@@ -72,6 +82,12 @@ for source in SOURCES:
 # bundled goes, and only that. The folder itself is never emptied.
 QRC = OUT / "icons.qrc"
 before = set(re.findall(r"<file>([^<]+)</file>", QRC.read_text(encoding="utf-8"))) if QRC.exists() else set()
+# --breeze VERSION: the Breeze installed, said by the person running this; a version other
+# than BREEZE refreshes every bundled icon from it, which is then the version to pin.
+asked = sys.argv[sys.argv.index("--breeze") + 1] if "--breeze" in sys.argv[:-1] else BREEZE
+refresh = asked != BREEZE
+if refresh:
+    print(f"bundle-icons: refreshing every bundled Breeze icon from Breeze {asked} (pinned: {BREEZE}); change BREEZE in this script in the same commit.")
 for theme, base in THEMES.items():
     if not base.is_dir():
         sys.exit(f"{base}: Breeze is needed to bundle its icons (dnf install breeze-icon-theme)")
@@ -80,11 +96,11 @@ written = set()
 for theme, base in THEMES.items():
     sizes = set()
     # Sioul's own first: listed, never written over.
-    for own in sorted((OUT / theme).glob("*/*.svg")) if (OUT / theme).is_dir() else []:
-        if own.name in OWN:
-            written.add(own)
-            files.append(own.relative_to(OUT))
-            sizes.add(own.parent.name)
+    for mine in sorted((OUT / theme).glob("*/*.svg")) if (OUT / theme).is_dir() else []:
+        if own(mine.name):
+            written.add(mine)
+            files.append(mine.relative_to(OUT))
+            sizes.add(mine.parent.name)
     for name in sorted(names):
         found = [p for size in SIZES for p in sorted(base.glob(f"*/{size}/{name}.svg"))]
         # Breeze draws some icons at 48 pixels only: the weather's, some applications' (the browser).
@@ -101,8 +117,10 @@ for theme, base in THEMES.items():
                 continue
             written.add(target)
             target.parent.mkdir(parents=True, exist_ok=True)
-            # Breeze links some icons to others: the file itself is copied.
-            shutil.copyfile(path.resolve(), target)
+            # Breeze links some icons to others: the file itself is copied. One already
+            # bundled stays as it is, unless the run moves to another Breeze on purpose.
+            if refresh or not target.exists():
+                shutil.copyfile(path.resolve(), target)
             files.append(target.relative_to(OUT))
             sizes.add(size)
     directories = sorted(sizes, key=int)
@@ -122,7 +140,7 @@ else:
 now = {f.as_posix() for f in files}
 for old in sorted(before - now):
     path = OUT / old
-    if Path(old).name in OWN or Path(old).name == "index.theme" or not path.is_file() or path.parent.parent.parent != OUT:
+    if own(Path(old).name) or Path(old).name == "index.theme" or not path.is_file() or path.parent.parent.parent != OUT:
         continue
     path.unlink()
     if not any(path.parent.iterdir()):

@@ -56,6 +56,7 @@ Source: "..\..\NOTICES.md"; DestDir: "{app}\licenses"; Flags: ignoreversion
 Source: "..\..\crates\sioul-core\data\fonts\LICENSE-Liberation"; DestDir: "{app}\licenses"; Flags: ignoreversion
 Source: "..\..\crates\sioul-core\data\LICENSE-iso-codes"; DestDir: "{app}\licenses"; Flags: ignoreversion
 Source: "..\..\crates\sioul-app\fonts\LICENSE-DejaVu"; DestDir: "{app}\licenses"; Flags: ignoreversion
+Source: "..\..\crates\sioul-app\fonts\LICENSE-NotoEmoji"; DestDir: "{app}\licenses"; Flags: ignoreversion
 Source: "..\..\third_party\zxing-cpp\LICENSE-zxing-cpp"; DestDir: "{app}\licenses"; Flags: ignoreversion
 Source: "..\..\crates\sioul-app\icons\COPYING-ICONS"; DestDir: "{app}\licenses"; Flags: ignoreversion
 

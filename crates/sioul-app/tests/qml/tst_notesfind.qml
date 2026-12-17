@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright © 2026 Aurélien Pierre
 
-// The Notes page's left column (NotesPage.qml): the line of two choices
+// The Notes page's left column (NotesPage.qml): its head (ViewHead.qml), the two choices
 // under the search, Show (By folder, Last changed, Created) and Type (Every
 // type, Text, Sound, PDF, Other), and what each lists; the search, the
 // names found at once, the texts after a pause, the line that holds the
@@ -109,7 +109,13 @@ Item {
             "note-search-looking": "Still looking in the notes' texts…",
             "note-search-none": "No note holds these words.",
             "note-search-names-only": "PDFs and sounds are found by their name only.",
-            "note-none-open": "A note opens here."
+            "note-none-open": "A note opens here.",
+            "view-filter-type": "Type",
+            "view-filter-all": "All",
+            "view-show-all": "Show all",
+            "ui-search": "Search",
+            "ui-filters": "Filters",
+            "folder-new": "New folder…"
         })
         // crates/sioul-core/locales/fr/sioul.ftl, as written there.
         readonly property var frenchWords: ({
@@ -137,13 +143,22 @@ Item {
             "note-search-looking": "Recherche dans le texte des notes…",
             "note-search-none": "Aucune note ne contient ces mots.",
             "note-search-names-only": "Les PDF et les sons sont trouvés par leur nom seulement.",
-            "note-none-open": "Une note s’ouvre ici."
+            "note-none-open": "Une note s’ouvre ici.",
+            "view-filter-type": "Type",
+            "view-filter-all": "Tout",
+            "view-show-all": "Tout montrer",
+            "ui-search": "Chercher",
+            "ui-filters": "Filtres",
+            "folder-new": "Nouveau dossier…"
         })
         function text(key) {
             return (mock.french ? mock.frenchWords : mock.english)[key] || key
         }
         function textWith(key, name, value) {
             return mock.text(key) + ": " + value
+        }
+        function textArgs(key, args) {
+            return mock.text(key) + " " + args
         }
         function textCounted(key, n) {
             return mock.text(key) + (n > 0 ? " (" + n + ")" : "")
@@ -294,13 +309,16 @@ Item {
         function rows() {
             return named(page, "noteList").model.map(r => r.type === "note" ? "note:" + r.note.path : r.type + ":" + (r.type === "heading" ? r.title : r.path || r.title))
         }
+        // A choice in the head: the order (SortDrop.qml) or the type (FilterDrop.qml), by its rank.
         function choose(name, index) {
-            const box = named(page, name)
-            box.currentIndex = index
-            box.activated(index)
+            const drop = named(page, name)
+            if (name === "noteShow")
+                drop.picked(["folder", "changed", "created"][index])
+            else
+                drop.picked([["all", "text", "sound", "pdf", "other"][index]])
         }
         function type(words) {
-            const field = named(page, "noteSearch")
+            const field = named(named(page, "notesHead"), "viewSearch")
             field.text = words
             field.textEdited()
         }
@@ -327,8 +345,8 @@ Item {
 
         // The page as it starts: by folder, every type; what changed lately, then the folders, folded.
         function test_the_page_starts_by_folder_of_every_type() {
-            compare(named(page, "noteShow").displayText, "By folder")
-            compare(named(page, "noteType").displayText, "Every type")
+            compare(named(page, "noteShow").said, "By folder")
+            compare(named(page, "noteType").said, "Type", "at rest: its name")
             compare(rows().slice(0, 3), ["recent:Changed lately", "heading:Every note", "folder:Admin"])
             verify(rows().indexOf("folder:Empty folder") >= 0, "an empty folder, there to be filled")
             verify(!rows().some(r => r.startsWith("folder:Admin/")), "folded")
@@ -368,7 +386,7 @@ Item {
         function test_a_type_narrows_every_list_and_the_search() {
             choose("noteType", 2)
             tryVerify(() => page.typed === "sound")
-            compare(named(page, "noteType").displayText, "Sound")
+            compare(named(page, "noteType").said, "Sound")
             // The view takes the rows once the answer's bindings settled (ListPlace.qml).
             tryVerify(() => rows().filter(r => r.startsWith("folder:")).join() === "folder:memos", 1000, rows().join())
             choose("noteShow", 1)
@@ -423,14 +441,33 @@ Item {
             tryVerify(() => named(page, "noteNoneFound").visible, 1000, "nothing found: said")
         }
 
-        // A box keeps one width whatever is chosen in it: the line does not move.
-        function test_a_box_keeps_its_width() {
-            const box = named(page, "noteShow")
-            const before = box.implicitWidth
-            choose("noteShow", 2)
-            tryVerify(() => page.showing === "created")
-            compare(box.implicitWidth, before)
-            compare(box.contentItem.text, "Created")
+        // The head is the views' one (ViewHead.qml): the order says its value, Type its name at
+        // rest and its value in the selected look once set, « Tout montrer » puts every type
+        // back; no « new » button nor memo icon (« Nouveau » makes both).
+        function test_the_head_is_the_views_one_head() {
+            const head = named(page, "notesHead")
+            verify(head !== null)
+            const type = named(page, "noteType")
+            compare(type.said, "Type")
+            verify(!type.isSet)
+            choose("noteType", 2)
+            tryVerify(() => page.typed === "sound")
+            compare(type.said, "Sound")
+            verify(type.isSet, "set: the selected look")
+            compare(head.filtersSet, 1)
+            head.showAll()
+            tryVerify(() => page.typed === "all")
+            compare(named(page, "noteShow").said, "By folder")
+            const words = []
+            const walk = item => {
+                if (item.text !== undefined && typeof item.text === "string")
+                    words.push(item.text)
+                for (const kid of item.children || [])
+                    walk(kid)
+            }
+            walk(head)
+            verify(words.indexOf("New note") < 0, "no « new » button")
+            verify(named(head, "viewRecording") !== null && !named(head, "viewRecording").visible, "the memo's line waits in the tools' place")
         }
 
         // Show and Type stay as they were left when the page is made again (a restart).
@@ -439,8 +476,8 @@ Item {
             choose("noteType", 1)
             tryVerify(() => page.showing === "created" && page.typed === "text")
             makeAgain()
-            compare(named(page, "noteShow").displayText, "Created")
-            compare(named(page, "noteType").displayText, "Text")
+            compare(named(page, "noteShow").said, "Created")
+            compare(named(page, "noteType").said, "Text")
             compare(rows()[0], "heading:After today")
         }
 
@@ -464,36 +501,25 @@ Item {
             }, 2000, "the row at the top stays where it was")
         }
 
-        // In French, the line of choices fits the phone's 412 points, its names
-        // shown; beside an open note in a window 1280 wide, it stays in its column.
+        // In French, the head stays within the list's column at 412 points (folded to
+        // Chercher and « Filtres ») and beside an open note in a window 1280 wide.
         function test_in_french_the_choices_stay_in_the_column() {
             mock.french = true
             makeAgain()
-            const line = named(page, "noteChoices")
-            const column = line.parent
+            const head = named(page, "notesHead")
+            const column = head.parent
             // 884: beside the places' names in a window 1100 wide, a note open, the column at its narrowest.
             for (const width of [412, 1280, 884]) {
                 root.width = width
                 fakeWindow.compact = width < 700
-                // On a phone, the two choices are folded behind Filters (PageHead.qml): unfolded first.
-                if (fakeWindow.compact && !named(page, "noteChoices").visible)
-                    mouseClick(named(page, "noteFilters"))
                 if (width > 700)
                     page.open("Projects/Fernhill Library.md")
                 waitForRendering(page)
-                for (const box of [named(page, "noteShow"), named(page, "noteType")]) {
-                    verify(box.visible, box.objectName + " shown")
-                    verify(rightOf(box) <= rightOf(column) + 0.5, box.objectName + " ends at " + rightOf(box) + ", past its column at " + rightOf(column) + " (" + width + ")")
-                    const words = box.contentItem
-                    verify(words.width - words.leftPadding - words.rightPadding >= words.contentWidth - 0.5 || words.truncated, box.objectName + "'s words whole, or ended with an ellipsis (" + width + ")")
-                }
-                verify(named(page, "noteShowName").visible && named(page, "noteTypeName").visible, "Voir and Type said, at every width (" + width + ")")
-                for (const name of [named(page, "noteShowName"), named(page, "noteTypeName")])
-                    verify(rightOf(name) <= rightOf(column) + 0.5, name.objectName + " within its column (" + width + ")")
-                if (width === 412) {
-                    for (const box of [named(page, "noteShow"), named(page, "noteType")])
-                        verify(box.width >= box.implicitWidth - 0.5, box.objectName + " whole: " + box.width + " for " + box.implicitWidth)
-                }
+                verify(rightOf(head) <= rightOf(column) + 0.5, "the head ends at " + rightOf(head) + ", past its column at " + rightOf(column) + " (" + width + ")")
+                const field = named(head, "viewSearch")
+                verify(field.visible && rightOf(field) <= rightOf(column) + 0.5, "Chercher within the column (" + width + ")")
+                if (head.folded)
+                    verify(named(head, "viewFilters").visible && rightOf(named(head, "viewFilters")) <= rightOf(column) + 0.5, "Filtres within the column (" + width + ")")
             }
             // The dated list's headings and rows, in French, within the column.
             root.width = 412
