@@ -2625,9 +2625,9 @@ mod tests {
         let own: Vec<&Reminder> = all.iter().filter(|r| r.kind == Kind::Own).collect();
         let key = |id: &str| format!("own:dentist:{}:{id}", ev.start);
         assert_eq!(own.iter().map(|r| (r.key.clone(), r.at, r.how, r.source)).collect::<Vec<_>>(), vec![
-            (key("PT1H"), at("2026-10-14T08:00").timestamp().as_second(), How::Tell, Source::Own),
             (key("P1D@1900"), at("2026-10-13T19:00").timestamp().as_second(), How::Ring, Source::Own),
-        ], "the one at its start itself is none");
+            (key("PT1H"), at("2026-10-14T08:00").timestamp().as_second(), How::Tell, Source::Own),
+        ], "in their time's order; the one at its start itself is none");
         assert!(own.iter().all(|r| r.until == ev.start && r.held_in() == HeldIn::Object && r.preset().is_none()));
         let before = all.iter().find(|r| r.kind == Kind::Before).expect("the usual one");
         assert_eq!((before.how, before.source), (How::Ring, Source::Own), "HOW=RING on its line");

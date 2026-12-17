@@ -700,8 +700,9 @@ mod tests {
     /// shown on its card and rows), none here; 14 December `for_you` (an
     /// event that counts as time for you, docs/areas.md), false here; 17
     /// December a reminder's `source` and `how` (the reminders model), each
-    /// event's preset and told, or another program's and staying; every
-    /// value recorded is as it was.
+    /// event's preset and told, or another program's and staying; the same
+    /// day each occurrence's `remind_rings` and `also` (your own reminders
+    /// on it), none here; every value recorded is as it was.
     #[test]
     fn the_plan_the_warning_and_the_reminders_read_the_events_as_they_are() {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/ongoing-unchanged.txt");
