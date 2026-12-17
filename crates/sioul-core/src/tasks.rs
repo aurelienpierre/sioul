@@ -1782,7 +1782,8 @@ impl TaskEdit {
             supplies: task.supplies.clone(),
             // No mark: none to keep (`None`), so that a task without one reads back as written.
             errand: Some(task.errand.clone()).filter(|e| !e.is_empty()),
-            also_remind: Some(task.also_remind.clone()),
+            // None: none to keep, so that a task without one reads back as written.
+            also_remind: Some(task.also_remind.clone()).filter(|list| !list.is_empty()),
         }
     }
 
@@ -2380,6 +2381,10 @@ fn apply_with(text: &str, edit: &TaskEdit, zone: &TimeZone, now: &Zoned, used: O
     // Its own reminders left out of the edit stay as the file has them.
     if edit.also_remind.is_none() {
         edit.also_remind = old.also_remind.clone();
+    }
+    // None to take off when the file has none: nothing changes.
+    if edit.also_remind.as_ref().is_some_and(Vec::is_empty) && old.also_remind.is_none() {
+        edit.also_remind = None;
     }
     if old == edit && used.is_none() {
         return Ok(text.to_string());

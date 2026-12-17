@@ -220,6 +220,7 @@ pub(super) fn task_record(s: &Session, loaded: &Loaded, consent: &Consent, task:
     record.insert("wait_at_most".into(), json!(edit.wait_at_most));
     record.insert("wait_at_end".into(), json!(edit.wait_at_end));
     record.insert("errand".into(), json!(edit.errand));
+    record.insert("also_remind".into(), json!(edit.also_remind.clone().unwrap_or_default()));
     record.insert("sort_order".into(), json!(task.sort_order));
     let (at, minutes) = super::items::planned_of(s, task);
     record.insert("at".into(), json!(at));
