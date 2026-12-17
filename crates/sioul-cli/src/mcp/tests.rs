@@ -894,7 +894,7 @@ fn the_agents_texts_say_this_computer() {
     }
 }
 
-const WRITING: &[&str] = &["edit_config", "hours", "meal_now", "say_now", "agenda_settings", "devices", "edit_rule", "preview_rule", "add_task", "draft_invoice", "add_steps", "complete_task", "put_off", "add_event", "update_event", "delete_event", "update_task", "move_step", "check_item", "set_checklist", "convert_item", "delete_task", "task_to_event", "attach_to_event", "detach_from_event", "event_to_task", "add_note", "draft_reply", "draft_message", "update_message", "delete_message", "update_draft", "delete_draft", "link", "unlink", "add_paper", "update_paper", "add_letter", "update_letter", "draft_letter", "update_letter_draft", "render_letter", "add_contract", "update_contract", "add_supply", "update_supply", "supply_stock", "add_movement", "update_movement", "delete_movement", "same_movement", "update_external_invoice", "set_project_state", "add_time", "update_time", "delete_time", "timer", "add_routine", "update_routine", "delete_routine", "update_reminder", "update_calendar", "add_calendar", "add_project", "update_project", "update_profile", "add_contact", "update_contact", "fill_pdf_form"];
+const WRITING: &[&str] = &["edit_config", "hours", "meal_now", "say_now", "agenda_settings", "devices", "edit_rule", "preview_rule", "add_task", "draft_invoice", "add_steps", "complete_task", "put_off", "add_event", "update_event", "delete_event", "update_task", "move_step", "check_item", "set_checklist", "convert_item", "delete_task", "task_to_event", "attach_to_event", "detach_from_event", "event_to_task", "add_note", "draft_reply", "draft_message", "update_message", "delete_message", "update_draft", "delete_draft", "link", "unlink", "add_paper", "update_paper", "add_letter", "update_letter", "draft_letter", "update_letter_draft", "render_letter", "add_contract", "update_contract", "add_supply", "update_supply", "supply_stock", "add_movement", "update_movement", "delete_movement", "same_movement", "update_external_invoice", "set_project_state", "add_time", "update_time", "delete_time", "timer", "add_routine", "update_routine", "delete_routine", "update_reminder", "update_calendar", "add_calendar", "add_project", "update_project", "update_profile", "add_contact", "update_contact", "fill_pdf_form", "brands"];
 /// The bookmarks', read-only, listed after the general ones.
 const BOOKMARKS: &[&str] = &["bookmarks", "read_bookmark", "search_bookmarks"];
 /// The spam filter's, listed after the others; those that write, and the one that reads your servers.
@@ -2721,6 +2721,9 @@ fn health_never_reaches_an_agent() {
         ("edit_config", json!({ "action": "list" }), Answers),
         ("edit_config", json!({ "action": "read" }), Answers),
         ("hours", json!({ "action": "list" }), Answers),
+        ("brands", json!({ "action": "list", "name": "docusign" }), Answers),
+        // A change needs the default profile's sealed store, which this home has not.
+        ("brands", json!({ "action": "set", "name": "Studio Exemple", "domains": ["studio.example"] }), Refused),
         // No meal goes on in this home (its meal is hours away): nothing to end, and never its name.
         ("meal_now", json!({ "action": "end" }), Refused),
         // « C'est trop » asked without the person's word: refused, nothing written.
@@ -5762,6 +5765,86 @@ fn an_agent_changes_the_hours_a_day_at_a_time() {
     let entry = journal.into_iter().find(|s| s.line == line).expect("said in the window");
     assert!(entry.put_back(), "Undo puts it back");
     assert!(std::fs::read_to_string(&path).unwrap().contains("start = \"09:00\""));
+    let _ = std::fs::remove_file(path);
+}
+
+/// The brands forged mail borrows through `brands` (the rule of 12 December
+/// 2026: every field readable and writable): listed with every field as
+/// Sioul uses them (names, domains, everyday, moves, where each comes from,
+/// the brand data's facts), with the person's own changes and own domains;
+/// a change refused outside the sealed store, nothing written; then, on a
+/// configuration of this test's own, a brand of the data given a domain and
+/// made to mark only, a brand of the person's added, one taken away, one
+/// put back as shipped, each written as the Words tab writes it and said in
+/// the window with Undo, which puts the file back.
+#[test]
+fn an_agent_reads_and_changes_the_brands() {
+    use super::brands::{Change, written};
+    let _home = home_lock();
+    let home = home();
+    let mut server = server();
+    // A worldwide brand of the data, read whatever the home's country.
+    let listed = call(&mut server, "brands", json!({ "action": "list", "name": "docusign" }));
+    assert_eq!(listed["isError"], false, "{listed}");
+    let data = &listed["structuredContent"];
+    let docusign = data["brands"].as_array().unwrap().iter().find(|b| b["name"] == "DocuSign").unwrap_or_else(|| panic!("{data}"));
+    assert_eq!((docusign["everyday"].as_bool(), docusign["moves"].as_bool(), docusign["from"].as_str()), (Some(false), Some(true), Some("brand data")), "{docusign}");
+    assert!(docusign["domains"].as_array().unwrap().iter().any(|d| d == "docusign.net"), "{docusign}");
+    assert_eq!(docusign["brand_data"]["confidence"], "high");
+    assert!(docusign["brand_data"]["domains"][0]["sources"].is_array(), "the data's facts for each domain");
+    assert!(data["own_domains"].is_array() && data["brand_data"]["sources"]["wikidata"]["licence"] == "CC0-1.0", "{data}");
+    let all = call(&mut server, "brands", json!({ "action": "list", "limit": 1000 }));
+    let brands = all["structuredContent"]["brands"].as_array().unwrap().clone();
+    assert!(brands.iter().any(|b| b["name"] == "Amazon" && b["from"] == "packs" && b["moves"] == true));
+    assert!(brands.iter().any(|b| b["moves"] == false), "a brand the data is not sure of only marks");
+    // An alias of the data's (15 December 2026): from the brand data, guarded as an everyday name, marking only, the brand's facts naming it.
+    let alias = brands.iter().find(|b| b["name"] == "Apple Inc.").unwrap_or_else(|| panic!("{} brands", brands.len()));
+    assert_eq!((alias["from"].as_str(), alias["everyday"].as_bool(), alias["moves"].as_bool()), (Some("brand data"), Some(true), Some(false)), "{alias}");
+    assert!(alias["brand_data"]["alias_names"].as_array().is_some_and(|names| names.iter().any(|n| n == "Apple Inc.")), "{alias}");
+    let before = std::fs::read(&home.config).unwrap();
+    for (arguments, said) in [
+        (json!({ "action": "set", "name": "Studio Exemple", "domains": ["studio.example"] }), "no sealed store"),
+        (json!({ "action": "remove" }), "needs the brand's"),
+        (json!({ "action": "rename", "name": "Temu" }), "action is list, set, remove or reset"),
+    ] {
+        let refused = call(&mut server, "brands", arguments.clone());
+        assert_eq!(refused["isError"], true, "{arguments}: {refused}");
+        assert!(text(&refused).contains(said), "{arguments}: {}", text(&refused));
+    }
+    assert_eq!(std::fs::read(&home.config).unwrap(), before, "a refused change leaves the profile as it was");
+
+    // On a configuration of this test's own, as the tool writes once the store is there.
+    let path = home.root.join(format!("config/sioul/config-brands-{}.toml", std::process::id()));
+    let start = "language = \"en\"\n\n[words]\nlanguages = [\"fr\", \"en\"]\ncountries = [\"FR\"]\n";
+    std::fs::write(&path, start).unwrap();
+    let words = || sioul_core::words::Words::of(&sioul_core::config::Config::load(&path).unwrap());
+    let mut domains = words().brands.brands.iter().find(|(n, _)| n == "Leclerc").unwrap().1.clone();
+    domains.push("leclerc-voyages.example".into());
+    let line = format!("An AI agent changed the brand “Leclerc” ({}).", std::process::id());
+    let said = written(&path, &Change::Set { name: "Leclerc".into(), domains: Some(domains), everyday: None, moves: Some(false), first_name: None, genuine: None }, line.clone()).unwrap();
+    assert_eq!(said.as_deref(), Some(line.as_str()));
+    assert!(words().brands.marks_only.iter().any(|n| n == "Leclerc"));
+    assert!(words().brands.brands.iter().any(|(n, d)| n == "Leclerc" && d.contains(&"leclerc-voyages.example".to_string())));
+    let (journal, _) = sioul_core::agentwrites::since(0);
+    let entry = journal.into_iter().find(|s| s.line == line).expect("said in the window");
+    assert!(entry.put_back(), "Undo puts it back");
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), start);
+    // A brand of the person's, one taken away, then back as shipped; a set that changes nothing says so.
+    written(&path, &Change::Set { name: "Studio Exemple".into(), domains: Some(vec!["studio.example".into()]), everyday: Some(true), moves: None, first_name: None, genuine: None }, "added".into()).unwrap();
+    written(&path, &Change::Remove { name: "Temu".into() }, "removed".into()).unwrap();
+    let now = words();
+    assert!(now.brands.brands.iter().any(|(n, _)| n == "Studio Exemple") && !now.brands.brands.iter().any(|(n, _)| n == "Temu"));
+    assert_eq!(written(&path, &Change::Set { name: "Studio Exemple".into(), domains: Some(vec!["studio.example".into()]), everyday: Some(true), moves: None, first_name: None, genuine: None }, "again".into()).unwrap(), None);
+    assert!(written(&path, &Change::Set { name: "Studio Exemple".into(), domains: Some(vec!["gmail.com".into()]), everyday: None, moves: None, first_name: None, genuine: None }, "shared".into()).unwrap_err().contains("millions share"));
+    // What the person said genuine, through `set`'s `genuine`: kept apart from the brand's own domains, listed with it.
+    written(&path, &Change::Set { name: "Temu".into(), domains: None, everyday: None, moves: None, first_name: None, genuine: Some(vec!["partner.example".into()]) }, "genuine".into()).unwrap();
+    let now = words();
+    assert_eq!(now.brands.genuine, vec![("Temu".to_string(), vec!["partner.example".to_string()])]);
+    assert!(std::fs::read_to_string(&path).unwrap().contains("[words.brands.genuine]"));
+    written(&path, &Change::Set { name: "Temu".into(), domains: None, everyday: None, moves: None, first_name: None, genuine: Some(Vec::new()) }, "genuine taken back".into()).unwrap();
+    assert!(words().brands.genuine.is_empty());
+    written(&path, &Change::Reset { name: None }, "reset".into()).unwrap();
+    assert!(!std::fs::read_to_string(&path).unwrap().contains("brands"));
     let _ = std::fs::remove_file(path);
 }
 

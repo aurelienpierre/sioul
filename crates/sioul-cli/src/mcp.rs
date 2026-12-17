@@ -46,6 +46,7 @@
 //! servers (the training corpus, read-only) or trains; none moves mail.
 
 mod access;
+mod brands;
 // external: the invoices an extension brought from a service, read whole, the person's own fields written.
 mod external;
 // contacts: every field of a contact card, read and written, as the window writes a card.

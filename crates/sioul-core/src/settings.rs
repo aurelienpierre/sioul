@@ -1052,7 +1052,7 @@ pub const WORD_LINES: &[(&str, &str, &[&str])] = &[
     ("mail", "replies", &["replies.reply", "replies.forward", "quotes.openings", "quotes.wrote"]),
     ("mail", "subjects", &["subjects.tags"]),
     ("mail", "folders", &["folders.sent", "folders.drafts", "folders.junk", "folders.trash", "folders.archive"]),
-    ("mail", "brands", &["brands.brands", "brands.everyday", "brands.shared"]),
+    ("mail", "brands", &["brands.brands", "brands.everyday", "brands.first_names", "brands.marks_only", "brands.genuine", "brands.shared"]),
     ("mail", "kinds", &["kinds.payment_refused", "kinds.sign_in_notice", "kinds.site_waits", "kinds.parcel", "kinds.bounce", "kinds.renewal"]),
     ("money", "payments", &["payments.bill", "payments.paid", "payments.received", "payments.order", "payments.refund", "payments.not_payments"]),
     ("money", "bank", &["bank.filler", "accounts.between"]),
@@ -1161,7 +1161,7 @@ fn named_entries(path: &str, chips: &[String]) -> Result<Vec<(String, Vec<String
             continue;
         }
         let words = match (words.is_empty(), path) {
-            (true, "brands.brands") => return Err(format!("{name}: write its domains after a colon (\"{name}: example.org\")")),
+            (true, "brands.brands" | "brands.genuine") => return Err(format!("{name}: write its domains after a colon (\"{name}: example.org\")")),
             (true, _) => vec![crate::words::folded(&name)],
             (false, _) => words,
         };
@@ -1171,7 +1171,7 @@ fn named_entries(path: &str, chips: &[String]) -> Result<Vec<(String, Vec<String
 }
 
 /// A named list of a tree of lists (the packs alone, or with your changes).
-pub(crate) fn names_at(tree: &crate::words::Node, path: &str) -> Vec<(String, Vec<String>)> {
+pub fn names_at(tree: &crate::words::Node, path: &str) -> Vec<(String, Vec<String>)> {
     match tree.get(path) {
         Some(crate::words::Node::Table(entries)) => entries
             .iter()
