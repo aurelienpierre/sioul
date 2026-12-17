@@ -27,6 +27,15 @@
 // - Keys, none of them a letter: ↑ ↓ Home End move, → opens or goes in,
 //   ← folds or goes up, Enter chooses (the last line: a new folder), F2
 //   renames, Delete asks to delete, Menu or Shift+F10 opens the line's menu.
+// - Drag and drop (design "Folder trees", "Drag and drop"): a folder of the
+//   person's own, dragged onto another line, goes inside it (`moved(path,
+//   into)`; onto a source, to its first level), never into itself nor into
+//   a folder it holds, nor onto the virtual line, and only where `movesTo`
+//   allows (Letters: inside its state). The things of the page dropped on a
+//   line (their drag's keys in `takes`) go into it (`took(into, source)`).
+//   The line under the drag has the accent's frame; a folded line under a
+//   drag that stays opens. Nothing is dragged from one tree to another
+//   (each tree's own key), nor on a phone. Every drop has its menu line.
 // - On a phone (`folds`), the tree folds behind one button that says where
 //   you are, folded again once a line is chosen. What a page puts inside
 //   comes under the lines, folded with them.
@@ -92,6 +101,13 @@ ColumnLayout {
         const parts = tree.selected === "" ? [""] : tree.selected.split("/").map((_, i, names) => names.slice(0, i + 1).join("/"))
         return parts.map(path => (every.find(r => r.path === path) || { title: path.split("/").pop() }).title).join(" › ")
     }
+    // Where a folder may be dropped, beyond the tree's own rule (not itself, not inside itself, not
+    // where it is, not the virtual line): Letters keeps a folder in its state.
+    property var movesTo: (path, into) => true
+    // The keys of the page's own things a line takes when dropped on it ([] for none).
+    property var takes: []
+    // A folder's drag, kept apart from every other tree's.
+    readonly property string dragKey: "sioul-folder-tree:" + (tree.keptAs !== "" ? tree.keptAs : tree.objectName)
     // What a page puts inside: under the lines.
     default property alias below: belowSlot.data
 
@@ -99,6 +115,18 @@ ColumnLayout {
     signal chosen(string path)
     // An act of a line's menu, or of the last line: "make" (inside `path`), "rename", "move", "delete".
     signal asked(string act, string path)
+    // A folder dropped on a line: `into` is a folder, a source, or "" (the first level).
+    signal moved(string path, string into)
+    // A thing of the page dropped on a line (`takes`): its drag's source.
+    signal took(string into, var source)
+
+    // Whether the folder `path` may go into the line `into` (a drop, as « Déplacer vers… » offers it).
+    function canMove(path, into) {
+        if (!tree.own(path) || path === into || into.startsWith(path + "/") || (into === "" && tree.all !== ""))
+            return false
+        const parent = path.indexOf("/") > 0 ? path.slice(0, path.lastIndexOf("/")) : ""
+        return parent !== into && tree.movesTo(path, into) === true
+    }
 
     function exists(path) {
         return nodes.rows({ all: tree.all, tops: tree.tops, folders: tree.folders, items: tree.items, folderOf: tree.folderOf }).some(r => r.path === path)
@@ -315,6 +343,46 @@ ColumnLayout {
             fold.checked = Qt.binding(() => tree.unfolded)
         }
     }
+    // The ghost at the pointer, and the drop where it is let go, once.
+    function follow(at) {
+        ghost.x = at.x
+        ghost.y = at.y
+    }
+    function drop() {
+        if (!ghost.Drag.active)
+            return
+        // Lines made anew under a still pointer (a folded line opened) learn of the drag first.
+        ghost.x += 1
+        ghost.x -= 1
+        ghost.Drag.drop()
+        ghost.Drag.active = false
+    }
+
+    // What follows the pointer while a folder is dragged: its name, the drag's source.
+    Label {
+        id: ghost
+
+        property string path: ""
+
+        objectName: "folderDragGhost"
+        parent: tree
+        visible: ghost.Drag.active
+        z: 10
+        padding: 4
+        text: ghost.path.split("/").pop()
+        textFormat: Text.PlainText
+        color: tree.theme.text
+        background: Rectangle {
+            radius: tree.theme.radius
+            color: tree.theme.surface
+            border.width: 1
+            border.color: tree.theme.accent
+        }
+        Drag.keys: [tree.dragKey]
+        Drag.hotSpot.x: 8
+        Drag.hotSpot.y: 8
+    }
+
     Flickable {
         id: flick
 
@@ -334,6 +402,28 @@ ColumnLayout {
         ScrollBar.vertical: TreeScrollBar {
             theme: tree.theme
             policy: flick.interactive ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff
+        }
+
+        // The pointer watched over the lines without taking it: it moves a folder's drag and
+        // lets it go, whatever lines are made anew meanwhile.
+        Item {
+            parent: flick
+            anchors.fill: parent
+            z: 5
+
+            PointHandler {
+                id: pointer
+
+                acceptedButtons: Qt.LeftButton
+                onPointChanged: {
+                    if (ghost.Drag.active)
+                        tree.follow(flick.mapToItem(tree, pointer.point.position.x, pointer.point.position.y))
+                }
+                onActiveChanged: {
+                    if (!pointer.active)
+                        tree.drop()
+                }
+            }
         }
 
         // A right click on the room under the lines: a new folder, for whoever tries it.
@@ -384,13 +474,64 @@ ColumnLayout {
                         onTapped: tree.openMenu(line.modelData.path, line)
                     }
 
+                    // A folder of the person's own dragged by its line (never on a phone).
+                    DragHandler {
+                        id: lineDrag
+
+                        objectName: "folderLineDrag"
+                        enabled: !tree.folds && tree.own(line.modelData.path)
+                        target: null
+                        // It starts the drag; the pointer's watcher (`pointer`) follows it and drops it,
+                        // since a folded line opening under the drag makes the lines anew.
+                        onActiveChanged: {
+                            if (lineDrag.active) {
+                                ghost.path = line.modelData.path
+                                tree.follow(line.mapToItem(tree, lineDrag.centroid.position.x, lineDrag.centroid.position.y))
+                                ghost.Drag.active = true
+                            } else {
+                                tree.drop()
+                            }
+                        }
+                    }
+
+                    // A folder or a thing of the page dropped here goes inside; the virtual line takes none.
+                    DropArea {
+                        id: lineDrop
+
+                        objectName: "folderDrop"
+                        anchors.fill: parent
+                        enabled: !line.virtual
+                        keys: [tree.dragKey].concat(tree.takes)
+                        onEntered: drag => {
+                            const folder = drag.keys.indexOf(tree.dragKey) >= 0
+                            drag.accepted = folder ? tree.canMove(drag.source.path, line.modelData.path) : true
+                        }
+                        onDropped: drop => {
+                            if (drop.keys.indexOf(tree.dragKey) >= 0) {
+                                if (tree.canMove(drop.source.path, line.modelData.path))
+                                    tree.moved(drop.source.path, line.modelData.path)
+                            } else {
+                                tree.took(line.modelData.path, drop.source)
+                            }
+                            drop.accept()
+                        }
+                    }
+                    // A folded line under a drag that stays opens.
+                    Timer {
+                        objectName: "folderDropOpen"
+                        interval: 700
+                        running: lineDrop.containsDrag && line.modelData.children && !line.modelData.open
+                        onTriggered: tree.toggle(line.modelData.path)
+                    }
+
                     background: Item {
                         Rectangle {
                             anchors.fill: parent
                             radius: tree.theme.radius
                             color: line.chosenLine ? Qt.rgba(tree.theme.accent.r, tree.theme.accent.g, tree.theme.accent.b, tree.theme.dark ? 0.24 : 0.16) : line.hovered ? tree.theme.hover : "transparent"
-                            border.width: line.visualFocus || (flick.activeFocus && tree.current === line.modelData.path) ? 2 : 0
-                            border.color: tree.theme.focus
+                            // The line under a drag: the accent's frame of 2 points (Mail's).
+                            border.width: lineDrop.containsDrag || line.visualFocus || (flick.activeFocus && tree.current === line.modelData.path) ? 2 : 0
+                            border.color: lineDrop.containsDrag ? tree.theme.accent : tree.theme.focus
 
                             // The line chosen, by a shape as well as by a colour (the rail's).
                             Rectangle {

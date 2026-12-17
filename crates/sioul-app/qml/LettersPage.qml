@@ -255,7 +255,13 @@ Item {
         makes: !page.compact && page.place
         newPlace: letterTree.selected.split("/")[0] || "received"
         own: path => path.indexOf("/") > 0
+        // A folder dragged stays in its state, as « Déplacer vers… » keeps it.
+        movesTo: (path, into) => path.split("/")[0] === into.split("/")[0]
         onAsked: (act, path) => page.folderAct(act, path)
+        onMoved: (path, into) => {
+            folderDialog.letterState = path.split("/")[0]
+            folderDialog.acted("move", path, "", into)
+        }
     }
 
     // The border between the folders and the list (16 December 2026), which drags (CardEdge.qml):

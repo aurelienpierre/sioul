@@ -234,6 +234,8 @@ Item {
             ready: page.shown.store === "open"
             makes: page.shown.store === "open"
             onAsked: (act, path) => page.folderAct(act, path)
+            // A folder dragged onto another: as « Déplacer vers… » there.
+            onMoved: (path, into) => folderAsk.acted("move", path, "", into)
         }
 
         // The bookmarks of the folder chosen.

@@ -80,6 +80,10 @@ Item {
         function lettersFolder() {
             return "/stand-in/letters"
         }
+        property var moves: []
+        function letterMoveFolder(state, from, to) {
+            mock.moves = mock.moves.concat([state + ":" + from + ">" + to])
+        }
         function text(key) {
             return key
         }
@@ -164,6 +168,18 @@ Item {
             mock.texts = {}
             mock.read = true
             narrow.active = false
+        }
+
+        // A folder dropped on another line of its state goes inside it, as « Déplacer vers… »
+        // does; onto its state, to the state's first level; never into another state.
+        function test_a_folder_dropped_moves_inside_its_state() {
+            const page = made(wide)
+            const tree = findChild(page, "letterTree")
+            mock.moves = []
+            verify(!tree.canMove("received/Bank", "sent/Town hall") && !tree.canMove("received/Bank", "sent"))
+            tree.moved("received/Bank", "received/Health")
+            tree.moved("received/Health/Insurer", "received")
+            compare(mock.moves, ["received:Bank>Health/Bank", "received:Health/Insurer>Insurer"])
         }
 
         // The states in their order and words, open at first, each folder under its own state,

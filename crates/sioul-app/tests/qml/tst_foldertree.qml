@@ -83,6 +83,18 @@ Item {
         }
     }
 
+    // A thing of a page being dragged (a bookmark's row).
+    Component {
+        id: thingMaker
+
+        Item {
+            objectName: "aBookmark"
+            width: 10
+            height: 10
+            Drag.keys: ["sioul-bookmark"]
+        }
+    }
+
     Component {
         id: dialogMaker
 
@@ -289,6 +301,57 @@ Item {
             again.choose("received/Health/Insurer")
             again.toggle("received/Health")
             verify(again.rows.some(r => r.path === "received/Health/Insurer"), "the way to the line chosen stays open")
+        }
+
+        // Drag and drop: a folder of one's own dropped on another line goes inside it (onto a
+        // source, its first level), never into itself, a folder it holds, where it is, or the
+        // virtual line; the page's own rule holds too (Letters: inside its state). The line
+        // under the drag takes the accent's frame; a thing of the page dropped on a line goes in.
+        function test_a_folder_dragged_onto_a_line_goes_inside() {
+            const tree = made({ all: "every", folders: ["Recipes", "Recipes/Bread", "Garden"], takes: ["sioul-bookmark"] })
+            verify(tree.canMove("Recipes", "Garden"))
+            verify(!tree.canMove("Recipes", "Recipes") && !tree.canMove("Recipes", "Recipes/Bread"), "never into itself")
+            verify(!tree.canMove("Recipes/Bread", "Recipes"), "already there")
+            verify(!tree.canMove("Recipes", ""), "the virtual line takes no folder")
+            verify(!tree.canMove("", "Garden"), "the virtual line is no folder")
+            const moves = []
+            tree.moved.connect((path, into) => moves.push(path + ">" + into))
+            const from = line(tree, "Garden")
+            const to = line(tree, "Recipes")
+            tryVerify(() => to.mapToItem(tree, 0, 0).y > from.mapToItem(tree, 0, 0).y, 2000, "the lines laid out")
+            const a = from.mapToItem(tree, from.width / 2, from.height / 2)
+            const b = to.mapToItem(tree, to.width / 2, to.height / 2)
+            mousePress(tree, a.x, a.y)
+            for (let i = 1; i <= 10; i++)
+                mouseMove(tree, a.x, a.y + (b.y - a.y) * i / 10, 20, Qt.LeftButton)
+            tryVerify(() => findChild(tree, "folderDragGhost").visible, 2000, "its name follows the pointer")
+            const frame = findChild(to, "folderDrop")
+            tryVerify(() => frame.containsDrag, 2000, "the line under the drag knows it")
+            tryVerify(() => findChild(tree, "folderNode:Recipes/Bread") !== null, 3000, "a folded line under a drag that stays opens")
+            // The lines made anew, laid out under the still pointer.
+            tryVerify(() => line(tree, "Recipes/Bread").mapToItem(tree, 0, 0).y > line(tree, "Recipes").mapToItem(tree, 0, 0).y, 2000)
+            mouseMove(tree, b.x, b.y + 1, 20, Qt.LeftButton)
+            tryVerify(() => findChild(line(tree, "Recipes"), "folderDrop").containsDrag, 2000, "the new line knows the drag")
+            mouseRelease(tree, b.x, b.y)
+            compare(moves, ["Garden>Recipes"])
+            verify(!findChild(tree, "folderDragGhost").visible)
+            // Letters: a folder stays in its state.
+            const letters = made({ tops: root.states, folders: ["received/Bills", "received/Health", "sent/Town hall"], movesTo: (path, into) => path.split("/")[0] === into.split("/")[0] })
+            verify(letters.canMove("received/Bills", "received/Health"))
+
+            verify(!letters.canMove("received/Bills", "sent/Town hall") && !letters.canMove("received/Bills", "sent"), "never into another state")
+            verify(!letters.canMove("received", "sent"), "a state is no folder of one's own")
+            // A thing of the page dropped on a line.
+            const took = []
+            tree.took.connect((into, source) => took.push(into + ":" + source.objectName))
+            const thing = createTemporaryObject(thingMaker, tree)
+            const g = line(tree, "Garden").mapToItem(tree, 20, 10)
+            thing.x = g.x
+            thing.y = g.y
+            thing.Drag.active = true
+            thing.Drag.drop()
+            thing.Drag.active = false
+            compare(took, ["Garden:aBookmark"])
         }
 
         // The one dialog: « Déplacer vers… » offers the first level and every place but the
