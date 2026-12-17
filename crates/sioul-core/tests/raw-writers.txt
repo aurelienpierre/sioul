@@ -1218,8 +1218,6 @@ sioul-sync/src/share_journal.rs	settle	1	crate::files::remove_file(&self.path)
 sioul-sync/src/share_journal.rs	settle	1	write_synced(&self.path, &text)
 
 # sioul-sync/src/verify.rs: the sharing folder's checks: no item.
-sioul-sync/src/verify.rs	verify_folder	1	crate::files::rename(&temporary, &path)
-sioul-sync/src/verify.rs	verify_folder	1	crate::files::File::options()
 sioul-sync/src/verify.rs	write_private	1	crate::files::OpenOptions::new()
 
 # sioul-core/src/config.rs: what a phone's Notes page offered once, its notes in Documents (state): no item.
@@ -1235,8 +1233,9 @@ sioul-core/src/mailcache.rs	forget	1	write_whole(&index, &header, &lines)
 sioul-core/src/replies.rs	save	1	crate::files::remove_file(&path)
 sioul-core/src/replies.rs	save	1	crate::filelock::replace(&path, text.as_bytes())
 
-# sioul-sync/src/verify.rs: stored mail's own stamp checked again once, and its folders' state: no calendar item.
+# sioul-sync/src/verify.rs: stored mail's own stamp checked again once (and late stamps softened once), and its folders' state: no calendar item.
 sioul-sync/src/verify.rs	recheck_tagged_once	1	sioul_core::filelock::replace(&path, text.as_bytes())
+sioul-sync/src/verify.rs	soften_late_once	1	sioul_core::filelock::replace(&path, text.as_bytes())
 sioul-sync/src/verify.rs	write_in_place	1	crate::files::rename(&temporary, path)
 sioul-sync/src/verify.rs	write_in_place	1	crate::files::File::options()
 sioul-sync/src/verify.rs	write_in_place	1	crate::files::remove_file(&temporary)

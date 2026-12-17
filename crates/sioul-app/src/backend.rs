@@ -7052,11 +7052,23 @@ impl qobject::Sioul {
         let (qt, shared) = (qt.clone(), Arc::clone(&shared));
         crate::spawn_named("backend", move || {
             let config = load_config();
-            let checked: usize = config.mail_sources().iter().map(|s| sioul_sync::verify::verify_folder(&s.folder, false)).sum();
+            // Stamps an earlier Sioul wrote long after the message arrived, softened once
+            // (16 December 2026; `mail::soften_late`): before any new check reads them.
+            let softened = crate::mail::soften_late(&config);
+            let mut checked = 0;
+            for source in config.mail_sources() {
+                let written = sioul_sync::verify::verify_folder(&source.folder, false);
+                // Its index reads them again, with their checks (`mailcache::forget`).
+                if let Some(account) = source.account.as_deref() {
+                    let uniques: Vec<String> = written.iter().filter_map(|p| p.file_name()).map(|n| sioul_core::maildir::unique_part(&n.to_string_lossy()).to_string()).collect();
+                    sioul_core::mailcache::forget(account, "", &uniques);
+                }
+                checked += written.len();
+            }
             // Mail stored before Sioul knew your provider's subject tags, checked again once
             // on this device (part 2 of 4 November 2026; `mail::recheck_tagged`).
             let rewritten = crate::mail::recheck_tagged(&qt, &shared, &config);
-            if checked + rewritten > 0 {
+            if softened + checked + rewritten > 0 {
                 show(&qt, &shared);
             }
         });
