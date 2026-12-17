@@ -409,7 +409,10 @@ fn every_field_of_a_reminder_is_read_and_its_mark_written_through_mcp() {
     assert_eq!((read["state"].as_str(), read["later_until"].as_str()), (Some("later"), Some(later.as_str())), "{read:?}");
     assert!(call(&mut server, "update_reminder", json!({ "reminder": key, "fields": { "state": "later", "later_until": "" } }))["isError"] == true, "later needs its moment");
     assert!(call(&mut server, "update_reminder", json!({ "reminder": key, "fields": { "state": "over" } }))["isError"] == true, "over is its thing's");
-    let again = call(&mut server, "update_reminder", json!({ "reminder": key, "fields": { "told": false } }));
+    // Put off, it is not told: `told: false` changes nothing; `state: "again"` takes the words back.
+    let same = call(&mut server, "update_reminder", json!({ "reminder": key, "fields": { "told": false } }));
+    assert_eq!(same["structuredContent"]["changed"], false, "{same}");
+    let again = call(&mut server, "update_reminder", json!({ "reminder": key, "fields": { "state": "again" } }));
     assert_eq!(again["structuredContent"]["state"], "waiting", "{again}");
     call(&mut server, "delete_event", json!({ "event": about }));
 }

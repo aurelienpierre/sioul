@@ -2355,7 +2355,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "update_reminder",
         title: "Say a reminder told, done or later",
-        description: "Only when the person asked for it: says what holds of a reminder, for every device: `fields.state` \"told\" (it does not come, as once a device said it), \"done\" (it needs no more attention), \"later\" with `fields.later_until` (a local moment: it comes again then), \"again\" (the words taken back: it comes when its time is there); `fields.told` true or false says told or again. Every other field of a reminder is computed from what it is about: change that thing (a task's date asked, an event's reminder), and the reminder follows. Said in Sioul's window with Undo.",
+        description: "Only when the person asked for it: changes what holds of a reminder, for every device: `fields.state` \"told\" (it does not come, as once a device said it), \"done\" (it needs no more attention), \"later\" with `fields.later_until` (a local moment: it comes again then), \"again\" (the words taken back: it comes when its time is there); `fields.told` true or false says told or again. Every other field of a reminder is computed from what it is about: change that thing (a task's date asked, an event's reminder), and the reminder follows. Said in Sioul's window with Undo.",
         writes: true,
         idempotent: true,
         open_world: false,
