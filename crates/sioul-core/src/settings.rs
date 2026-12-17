@@ -1428,6 +1428,10 @@ fn rows(b: &mut Builder, config: &Config, tr: &Translator) {
         let s = b.push("rows.opacity", "rows-opacity", Kind::Float, SettingValue::Float(rows.opacity()));
         Builder::range(s, 0.6, 1.0, 0.1, "%");
     }
+    // Emoji in the whole window, in colour or black and white, and out of the mail rows (17 December 2026).
+    let s = b.push("reading.emoji", "emoji", Kind::Choice, SettingValue::Text(config.reading.emoji().into()));
+    s.choices = crate::config::Reading::EMOJI.iter().map(|v| Choice { value: SettingValue::Text(v.to_string()), label: tr.text(&format!("set-emoji-{v}"), None) }).collect();
+    b.push("rows.no_emoji", "rows-no-emoji", Kind::Bool, SettingValue::Bool(rows.no_emoji));
     b.push("rows.colour_coding", "rows-colour-coding", Kind::Bool, SettingValue::Bool(rows.colour_coding));
     b.push("rows.marks", "rows-marks", Kind::Bool, SettingValue::Bool(rows.marks));
     b.push("rows.category_icon", "rows-category-icon", Kind::Bool, SettingValue::Bool(rows.category_icon));
@@ -1699,6 +1703,14 @@ pub fn apply(config_path: &Path, config: &Config, key: &str, value: &SettingValu
             let way = way.trim();
             if !crate::config::Rows::PICTURES.contains(&way) {
                 return Err(format!("{way}: colour, grey or hidden expected"));
+            }
+            set_value(config_path, key, &SettingValue::Text(way.to_string()))
+        }
+        "reading.emoji" => {
+            let SettingValue::Text(way) = value else { return Err(format!("{key}: colour or mono expected")) };
+            let way = way.trim();
+            if !crate::config::Reading::EMOJI.contains(&way) {
+                return Err(format!("{way}: colour or mono expected"));
             }
             set_value(config_path, key, &SettingValue::Text(way.to_string()))
         }
@@ -2163,7 +2175,7 @@ mod tests {
             parameters,
             vec![
                 // colour: "screen_colours" and "calmer_colours" are the Sites page's (below).
-                "language", "theme", "places_named", "passwords_shown", "reading.family", "reading.size", "reading.spacing", "rows.preset", "rows.pictures", "rows.opacity", "rows.colour_coding", "rows.marks", "rows.category_icon",
+                "language", "theme", "places_named", "passwords_shown", "reading.family", "reading.size", "reading.spacing", "rows.preset", "rows.pictures", "rows.opacity", "reading.emoji", "rows.no_emoji", "rows.colour_coding", "rows.marks", "rows.category_icon",
                 "weather.air_quality", "device_kind", "plain.carry", "plain.account", "agenda.time_zone", "window", "window.admin", "for_you", "needs", "time_off", "reminders.mail", "reminders.mail_newsletters", "reminders.gather", "notices.informative_minutes", "reminders.gathered", "free_time.nothing",
                 "dnd.button", "dnd.focus", "dnd.pauses", "dnd.sleep", "reminders.asked_days", "reminders_closed",
                 "free_time.moves", "free_time.latest_after", "free_time.movement", "pause.helps", "pause.grounding", "pause.breathing", "pause.pace", "pause.after", "pause.country", "invoice",
@@ -2208,7 +2220,7 @@ mod tests {
         // reads, once in Porch ⚙, Mail ⚙ and Notes' "Aa", is Settings ▸ Display's alone).
         let mut seen: std::collections::BTreeMap<String, &str> = std::collections::BTreeMap::new();
         let look: Vec<String> = for_view("parameters", &config, &tr, &[], None).into_iter().filter(|s| s.section == "look").map(|s| s.key).collect();
-        assert_eq!(look, ["language", "theme", "places_named", "passwords_shown", "reading.family", "reading.size", "reading.spacing", "rows.preset", "rows.pictures", "rows.opacity", "rows.colour_coding", "rows.marks", "rows.category_icon", "weather.air_quality"], "what this device is: its card in Devices alone");
+        assert_eq!(look, ["language", "theme", "places_named", "passwords_shown", "reading.family", "reading.size", "reading.spacing", "rows.preset", "rows.pictures", "rows.opacity", "reading.emoji", "rows.no_emoji", "rows.colour_coding", "rows.marks", "rows.category_icon", "weather.air_quality"], "what this device is: its card in Devices alone");
         assert!(for_view("reading", &config, &tr, &[], None).is_empty(), "no reading panel of its own");
         // Who is on which list; when each list reaches you is the matrix's (What reaches you ▸ By person).
         assert_eq!(keys("senders"), vec!["safe", "restricted", "blocked"]);
@@ -2711,9 +2723,9 @@ mod tests {
         std::fs::write(&path, "language = \"fr\"\n").unwrap();
         let read = || Config::load(&path).unwrap();
         let tr = Translator::new("fr");
-        let shown = |config: &Config| for_view("parameters", config, &tr, &[], None).into_iter().filter(|s| s.key.starts_with("rows.")).collect::<Vec<_>>();
+        let shown = |config: &Config| for_view("parameters", config, &tr, &[], None).into_iter().filter(|s| s.key.starts_with("rows.") || s.key == "reading.emoji").collect::<Vec<_>>();
         let first = shown(&read());
-        assert_eq!(first.iter().map(|s| s.key.as_str()).collect::<Vec<_>>(), ["rows.preset", "rows.pictures", "rows.opacity", "rows.colour_coding", "rows.marks", "rows.category_icon"]);
+        assert_eq!(first.iter().map(|s| s.key.as_str()).collect::<Vec<_>>(), ["rows.preset", "rows.pictures", "rows.opacity", "reading.emoji", "rows.no_emoji", "rows.colour_coding", "rows.marks", "rows.category_icon"]);
         assert!(first.iter().all(|s| !s.label.starts_with("set-") && !s.help.starts_with("set-") && s.group == tr.text("set-rows-group", None)), "{first:?}");
         assert_eq!(first[0].value, SettingValue::Text("sober".into()));
         assert_eq!(first.iter().find(|s| s.key == "rows.colour_coding").unwrap().label, "Codage couleur", "the owner's word of 16 December 2026");
@@ -2729,6 +2741,18 @@ mod tests {
         assert!(apply(&path, &read(), "rows.pictures", &SettingValue::Text("sepia".into())).is_err());
         apply(&path, &read(), "rows.pictures", &SettingValue::Text("hidden".into())).unwrap();
         assert!(shown(&read()).iter().all(|s| s.key != "rows.opacity"), "hidden pictures: no opacity");
+        // Emoji: in colour and kept by default; black and white and out of the rows on request,
+        // outside the presets; a way of drawing them other than the two refused.
+        assert_eq!((read().reading.emoji(), read().rows.no_emoji), ("colour", false));
+        apply(&path, &read(), "reading.emoji", &SettingValue::Text(" mono ".into())).unwrap();
+        apply(&path, &read(), "rows.no_emoji", &SettingValue::Bool(true)).unwrap();
+        assert_eq!((read().reading.emoji(), read().rows.no_emoji), ("mono", true));
+        assert_eq!(shown(&read()).iter().find(|s| s.key == "reading.emoji").unwrap().value, SettingValue::Text("mono".into()));
+        assert!(apply(&path, &read(), "reading.emoji", &SettingValue::Text("sepia".into())).is_err());
+        assert!(apply(&path, &read(), "reading.emoji", &SettingValue::Bool(true)).is_err());
+        assert_eq!(read().reading.emoji(), "mono", "a refused value leaves the setting as it was");
+        apply(&path, &read(), "rows.no_emoji", &SettingValue::Bool(false)).unwrap();
+        apply(&path, &read(), "reading.emoji", &SettingValue::Text("colour".into())).unwrap();
         apply(&path, &read(), "rows.preset", &SettingValue::Text("sober".into())).unwrap();
         assert_eq!(read().rows, crate::config::Rows::sober());
         let en = for_view("parameters", &read(), &Translator::new("en"), &[], None);

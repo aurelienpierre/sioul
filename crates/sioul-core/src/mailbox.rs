@@ -352,6 +352,8 @@ pub struct World {
     /// What each message asks of you, by its address, as the rules marked it
     /// (`wiring::asks`): "answer", "check", "use".
     pub asks: BTreeMap<String, String>,
+    /// Emoji taken out of the rows' subjects and names (`config::Rows::no_emoji`, `emoji::strip`).
+    pub no_emoji: bool,
 }
 
 impl World {
@@ -381,6 +383,7 @@ impl World {
             topic_judged: crate::topics::judging::Judgments::load(&crate::topics::judging::table_path()),
             undelivered: crate::view::undelivered(&crate::links::LocalLinks::load(&crate::links::LocalLinks::default_path())),
             asks: crate::wiring::asks::load(config),
+            no_emoji: config.rows.no_emoji,
         }
     }
 }
@@ -1216,6 +1219,9 @@ fn page_of_windows(addresses: &[Address], world: &World, ask: &Ask, hidden: &BTr
         let mut subject = item.subject.clone();
         if hostile {
             (who, subject) = hostile_words(&card, tr);
+        } else if world.no_emoji {
+            // The row alone: the message and its card keep them (Settings ▸ Display).
+            (who, subject) = (crate::emoji::strip(&who), crate::emoji::strip(&subject));
         }
         // Sent and not delivered: the report tied to it (`World::undelivered`).
         let undelivered = world.undelivered.get(&uri).cloned().unwrap_or_default();
@@ -1440,6 +1446,7 @@ mod tests {
             topic_judged: crate::topics::judging::Judgments::default(),
             undelivered: BTreeMap::new(),
             asks: BTreeMap::new(),
+            no_emoji: false,
         }
     }
 
@@ -1497,6 +1504,21 @@ mod tests {
         // One address alone: what it holds, the list to both included.
         let work = stand.page(&world_at(crate::areas::Time::Work, "", ""), &Ask { account: stand.addresses[0].account.id.clone(), ..Ask::default() }, &BTreeSet::new());
         assert_eq!(subjects(&work), ["Dated ahead", "On both lists", "From yesterday"]);
+    }
+
+    /// Emoji out of the rows on request (Settings ▸ Display, 17 December
+    /// 2026): the subject and the sender's name lose them, the text around
+    /// them stays; kept by default.
+    #[test]
+    fn rows_lose_their_emoji_on_request() {
+        let stand = Stand::new("emoji");
+        stand.put(0, "INBOX", 1, "party@example.org", "Ana 🎈 <ana@example.org>", "noa@work.example.org", "🎉 Party on Friday 🇫🇷", NOW - 3600, NOW - 3600, "S", "", "Come.");
+        let kept = stand.page(&world_at(crate::areas::Time::Work, "", ""), &Ask::default(), &BTreeSet::new());
+        assert_eq!((kept.rows[0].subject.as_str(), kept.rows[0].who.as_str()), ("🎉 Party on Friday 🇫🇷", "Ana 🎈"));
+        let mut world = world_at(crate::areas::Time::Work, "", "");
+        world.no_emoji = true;
+        let plain = stand.page(&world, &Ask::default(), &BTreeSet::new());
+        assert_eq!((plain.rows[0].subject.as_str(), plain.rows[0].who.as_str()), ("Party on Friday", "Ana"));
     }
 
     /// Each row's topic and why: a folder's seed, your word, its

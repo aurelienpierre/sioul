@@ -5003,6 +5003,8 @@ dependencies = [
  "toml",
  "toml_edit",
  "unic-langid",
+ "unicode-properties",
+ "unicode-segmentation",
  "windows-sys 0.61.2",
  "yaml-rust2",
  "zeroize",
