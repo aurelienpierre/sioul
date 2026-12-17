@@ -1437,6 +1437,16 @@ pub const TOOLS: &[Tool] = &[
         run: write::complete_task,
     },
     Tool {
+        name: "call_template",
+        title: "Call a template for a day",
+        description: "Only when the person asked for it: opens a turn of a template (a task that comes back when wanted, `rhythm` \"when-wanted\": it rests out of the plan and the lists until called), as the new-task line calls it: its start set to `day` (today unsaid), so that the plan lays it then. A template called already keeps its turn: nothing changes. Done (complete_task), it rests again, its turn kept. Said in Sioul's window with Undo.",
+        writes: true,
+        idempotent: true,
+        open_world: false,
+        schema: || object(json!({ "task": { "type": "string", "description": "Its UID (best), or words of its title that match it alone." }, "day": { "type": "string", "description": "The day its turn is for, YYYY-MM-DD; today unsaid." } }), &["task"]),
+        run: write::call_template,
+    },
+    Tool {
         name: "put_off",
         title: "Put a task off: later today, or tomorrow",
         description: "As the task card's Put off… says it. `until` \"later\" (Not now, the default): the task comes back after the day's other steps, offered again later today; \"tomorrow\" (Not today): it and the tasks tied to it (what they wait for, the steps of the same task) wait until tomorrow, refused for a task that is not negotiable, as on the card; \"now\" takes it out of both, offered again now. A task with steps: its open steps with it. This changes only today's own choices (today.toml), never the task, its file or its dates; a new day starts clean. `list_tasks` with `view` \"now\" gives both lists back: `later` and `aside`.",

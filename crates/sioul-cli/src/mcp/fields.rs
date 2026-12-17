@@ -268,6 +268,10 @@ pub(super) struct TaskAsked {
     pub meaning_on: Option<Option<(jiff::civil::Date, tasks::Meaning)>>,
     /// The version chosen for one turn (`long_on`, `tasks::set_long_on`): Some(None) takes it off.
     pub long_on: Option<Option<(jiff::civil::Date, bool)>>,
+    /// The tie's window (`appointment_from`, `appointment_by`; `pairs::set_window`):
+    /// each edge's words as asked, "" unsaid; None when not asked.
+    pub window_from: Option<String>,
+    pub window_by: Option<String>,
 }
 
 /// A turn's choice as MCP gives it (`meaning_on`, `long_on`): `[day, value]`, or null.
@@ -432,6 +436,16 @@ pub(super) fn task_fields(s: &Session, loaded: &Loaded, consent: &Consent, recor
                 let day: Option<jiff::civil::Date> = if value.is_null() { None } else { Some(value.as_str().and_then(|d| d.trim().parse().ok()).ok_or_else(|| format!("“optional_on” is a day, YYYY-MM-DD, or null; not {}.", one_line(&value.to_string())))?) };
                 if record.is_some() || day.is_some() {
                     asked.optional_on = Some(day);
+                }
+            }
+            // The tie's window, each edge's words (`tiewindow`): checked here, written once the task is.
+            "appointment_from" | "appointment_by" => {
+                let words = if value.is_null() { String::new() } else { value.as_str().map(str::trim).map(str::to_string).ok_or_else(|| format!("“{key}” is START, END, or a day and an hour as -P1D@1900, or \"\"; not {}.", one_line(&value.to_string())))? };
+                sioul_core::tiewindow::Window::of_words(&words, "")?;
+                if key == "appointment_from" {
+                    asked.window_from = Some(words);
+                } else {
+                    asked.window_by = Some(words);
                 }
             }
             "waits_for" | "wait_gaps" | "wait_months" | "wait_at_most" | "wait_at_end" => {}

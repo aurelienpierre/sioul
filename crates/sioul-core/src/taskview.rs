@@ -126,7 +126,14 @@ pub enum Others {
 }
 
 impl Filter {
+    /// What the views show: never a template at rest (« Quand je veux », TODO 15z),
+    /// which only Search and the new-task line find (`wants_resting_too`).
     pub fn wants(&self, task: &Task) -> bool {
+        !task.resting() && self.wants_resting_too(task)
+    }
+
+    /// `wants`, a template at rest included: what Search finds.
+    pub fn wants_resting_too(&self, task: &Task) -> bool {
         (self.kind.is_empty() || task.kind == self.kind)
             && (self.category.is_empty() || task.categories.iter().any(|c| c.eq_ignore_ascii_case(&self.category)))
             && match self.assignee.as_str() {
@@ -244,6 +251,10 @@ fn in_order<'c>(cx: &'c Context) -> Vec<&'c Task> {
     let mut theirs: Vec<&Task> = cx.tasks.iter().filter(|t| t.not_yours && t.status.is_open()).collect();
     theirs.sort_by(|a, b| (a.created, &a.title).cmp(&(b.created, &b.title)));
     ordered.extend(theirs.into_iter().filter(|t| seen.insert(t.uid.as_str())));
+    // Then the templates at rest (TODO 15z), which only a search shows (`Filter::wants`).
+    let mut resting: Vec<&Task> = cx.tasks.iter().filter(|t| t.resting()).collect();
+    resting.sort_by(|a, b| a.title.to_lowercase().cmp(&b.title.to_lowercase()));
+    ordered.extend(resting.into_iter().filter(|t| seen.insert(t.uid.as_str())));
     ordered
 }
 
@@ -1074,7 +1085,9 @@ pub fn list(cx: &Context, by: &str, done: bool, query: &str, folded: Fold) -> Li
     let fortnight = cx.today.checked_sub(Span::new().days(14)).unwrap_or(cx.today).to_zoned(crate::zone::current()).map_or(0, |z| z.timestamp().as_second());
     // What an appointment over set aside, with the done ones, however old: the way back that
     // needs no card, the appointment deleted since (review of 4d7bab4, later 8).
-    let shown = |t: &Task| (t.status.is_open() || (done && t.status == Status::Completed && t.completed.is_some_and(|c| c >= fortnight)) || (done && set_aside(t))) && matches(t) && cx.filter.wants(t);
+    // A search finds a template at rest too (TODO 15z); the lists never show it.
+    let searching = !query.trim().is_empty();
+    let shown = |t: &Task| (t.status.is_open() || (done && t.status == Status::Completed && t.completed.is_some_and(|c| c >= fortnight)) || (done && set_aside(t))) && matches(t) && if searching { cx.filter.wants_resting_too(t) } else { cx.filter.wants(t) };
     // Open tasks in the plan's order, then done and set aside ones, newest first.
     // Theirs after the plan's (`in_order`): shown when the filter asks for them.
     let mut ordered: Vec<&Task> = in_order(cx);
@@ -1561,6 +1574,9 @@ fn short_minutes(cx: &Context, minutes: u32) -> String {
 /// alone (TODO 15k: the sum of every turn says nothing of this one); ""
 /// when nothing was spent. Longer than planned reads the same: no remark.
 pub fn spent_said(cx: &Context, task: &Task, steps: &[&Task], sessions: &[crate::timelog::Session]) -> String {
+    if task.template() {
+        return template_said(cx, task, steps, sessions);
+    }
     let (zone, _) = moment(cx);
     let comes_back = !task.repeat.is_empty();
     let on_today = |start: i64| Timestamp::from_second(start).is_ok_and(|t| t.to_zoned(zone.clone()).date() == cx.today);
@@ -1572,6 +1588,43 @@ pub fn spent_said(cx: &Context, task: &Task, steps: &[&Task], sessions: &[crate:
     let mut args = cx.tr.counted(minutes as usize);
     args.set("time", short_minutes(cx, minutes));
     cx.tr.text(if comes_back { "task-spent-today" } else { "task-spent-said" }, Some(&args))
+}
+
+/// A template's line after its title (TODO 15z, task-templates design part 2):
+/// its usual length, from its own turns (the median of the minutes of each day
+/// it was done, the last ten), and the last time it was done: « 35 min
+/// d'habitude, la dernière fois samedi ». No streak, no count, no goal; ""
+/// when it was never done.
+fn template_said(cx: &Context, task: &Task, steps: &[&Task], sessions: &[crate::timelog::Session]) -> String {
+    let (zone, _) = moment(cx);
+    let ours = |uid: &str| uid == task.uid || steps.iter().any(|s| s.uid == uid);
+    let mut by_day: BTreeMap<Date, u32> = BTreeMap::new();
+    for session in sessions.iter().filter(|s| ours(&s.task)) {
+        if let Ok(at) = Timestamp::from_second(session.start) {
+            *by_day.entry(at.to_zoned(zone.clone()).date()).or_insert(0) += session.minutes;
+        }
+    }
+    let mut last: Vec<u32> = by_day.values().rev().take(10).copied().collect();
+    last.sort_unstable();
+    let usual = last.get(last.len() / 2).copied().filter(|m| *m > 0);
+    let last_day = task.turn.and_then(|t| t.day.or_else(|| Timestamp::from_second(t.at).ok().map(|at| at.to_zoned(zone.clone()).date()))).or_else(|| by_day.keys().next_back().copied());
+    let day = last_day.map(|d| relative_day(cx, d));
+    match (usual, day) {
+        (Some(minutes), Some(day)) => cx.say("task-template-usual-last", &[("time", short_minutes(cx, minutes)), ("day", day)]),
+        (Some(minutes), None) => cx.say("task-template-usual", &[("time", short_minutes(cx, minutes))]),
+        (None, Some(day)) => cx.say("task-template-last", &[("day", day)]),
+        (None, None) => String::new(),
+    }
+}
+
+/// "today", "yesterday", "Saturday" within a week, else "Saturday 5 December".
+fn relative_day(cx: &Context, day: Date) -> String {
+    match days_between(day, cx.today) {
+        0 => cx.tr.text("task-template-today", None),
+        1 => cx.tr.text("task-template-yesterday", None),
+        2..=6 => cx.tr.text(&format!("weekday-{}", day.weekday().to_monday_one_offset()), None),
+        _ => cx.tr.day(day),
+    }
 }
 
 pub fn detail(cx: &Context, task: &Task, sessions: &[crate::timelog::Session], related: &[Related]) -> DetailView {
@@ -2123,6 +2176,39 @@ mod tests {
         let fr = Translator::new("fr");
         let cx = Context { tr: &fr, offices: Offices::always(), ..cx };
         assert_eq!(gap_words(&cx, crate::tasks::Gap::minutes(30).bounded(45, GapEnd::Ring)), "30 min après elle, au plus 45 min, sonne à la fin");
+    }
+
+    /// A template at rest is in no list, found by a search (TODO 15z).
+    #[test]
+    fn a_template_at_rest_is_found_by_a_search_only() {
+        let today: Date = "2026-12-15".parse().unwrap();
+        let tasks = vec![Task { rhythm: crate::tasks::Rhythm::WhenWanted, ..task("piano", "Piano") }, task("mail", "Answer the mail")];
+        let plan = plan(&tasks, today, &Settings::default(), &BTreeMap::new(), &BTreeSet::new());
+        let tr = Translator::new("en");
+        let cx = Context { filter: &Filter::default(), offices: Offices::always(), tasks: &tasks, plan: &plan, today, tr: &tr, projects: &[], spent: &BTreeMap::new(), stopped: &BTreeMap::new(), outings: &BTreeMap::new() };
+        let uids = |query: &str| list(&cx, "list", false, query, Fold::Open).groups.iter().flat_map(|g| g.rows.iter().map(|r| r.uid.clone())).collect::<Vec<_>>();
+        assert_eq!(uids(""), ["mail"]);
+        assert_eq!(uids("piano"), ["piano"]);
+    }
+
+    /// A template's line after its title (TODO 15z): its usual length from its
+    /// turns and the last time; nothing when never done.
+    #[test]
+    fn a_template_says_its_usual_length_and_its_last_time() {
+        use crate::timelog::Session;
+        let today: Date = "2026-12-16".parse().unwrap();
+        let at = |day: &str| jiff::civil::date(day[..4].parse().unwrap(), day[5..7].parse().unwrap(), day[8..10].parse().unwrap()).at(18, 0, 0, 0).to_zoned(crate::zone::current()).unwrap().timestamp().as_second();
+        let session = |day: &str, minutes: u32| Session { task: "piano".into(), start: at(day), minutes, ..Session::default() };
+        let turn = crate::tasks::Turn { how: crate::tasks::TurnEnd::Done, at: at("2026-12-12"), day: Some("2026-12-12".parse().unwrap()) };
+        let piano = Task { rhythm: crate::tasks::Rhythm::WhenWanted, turn: Some(turn), ..task("piano", "Piano") };
+        let tasks = vec![piano.clone()];
+        let plan = plan(&tasks, today, &Settings::default(), &BTreeMap::new(), &BTreeSet::new());
+        let tr = Translator::new("en");
+        let cx = Context { filter: &Filter::default(), offices: Offices::always(), tasks: &tasks, plan: &plan, today, tr: &tr, projects: &[], spent: &BTreeMap::new(), stopped: &BTreeMap::new(), outings: &BTreeMap::new() };
+        let sessions = vec![session("2026-12-01", 30), session("2026-12-05", 40), session("2026-12-05", 5), session("2026-12-12", 35)];
+        assert_eq!(spent_said(&cx, &piano, &[], &sessions), "35 min usually, last time Saturday");
+        let never = Task { turn: None, ..piano.clone() };
+        assert_eq!(spent_said(&cx, &never, &[], &[]), "");
     }
 
     /// The card's two pills read today (TODO 15g): a task that comes back

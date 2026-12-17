@@ -221,7 +221,8 @@ fn every_field_of_a_task_is_read_and_written_through_mcp() {
     // with it is health, kept from agents until the person opens their health); who takes a
     // child's task, in a child's list (`a_child_s_task_says_who_takes_it`).
     // What it used, for a task done, is written apart too: tests/fields_filed.rs, with the supplies.
-    let apart = ["done_on", "errand", "holder", "supplies_used"];
+    // The tie's window, for a task tied to an appointment: `a_task_s_window_is_read_and_written_through_mcp`.
+    let apart = ["done_on", "errand", "holder", "supplies_used", "appointment_from", "appointment_by"];
     for name in fields::writable("task") {
         assert!(changed.contains_key(&name) || apart.contains(&name.as_str()), "the guard's sample leaves out {name}: set it here, so that it is written and read back");
     }
@@ -263,6 +264,47 @@ fn every_field_of_a_task_is_read_and_written_through_mcp() {
         let _ = std::fs::remove_file(gone);
     }
     let _ = std::fs::remove_file(book.dir.join("alex-fields.vcf"));
+}
+
+/// The tie's window (`appointment_from`, `appointment_by`; TODO 15at.4 and
+/// the bins' design): written through `update_task` on a task tied to an
+/// appointment, read back, its start and date asked written from the
+/// appointment's time; refused on a task tied to nothing, an edge that does
+/// not read, and on a new task; taken off with "".
+#[test]
+fn a_task_s_window_is_read_and_written_through_mcp() {
+    let _home = super::home_lock();
+    home();
+    let mut server = server();
+    let added = call(&mut server, "add_event", json!({ "title": "Zz window, collection", "start": "2099-11-24T04:00", "end": "2099-11-24T05:00" }));
+    let uri = added["structuredContent"]["uri"].as_str().unwrap().to_string();
+    let out = call(&mut server, "add_task", json!({ "title": "Zz window, put the bins out" }));
+    let uid = out["structuredContent"]["uid"].as_str().unwrap().to_string();
+    let loose = call(&mut server, "add_task", json!({ "title": "Zz window, tied to nothing" }))["structuredContent"]["uid"].as_str().unwrap().to_string();
+    assert_eq!(call(&mut server, "attach_to_event", json!({ "task": uid, "event": uri }))["isError"], false);
+    let first = record(&call(&mut server, "get_task", json!({ "task": uid })), "task");
+    assert_eq!((first["appointment_from"].as_str(), first["appointment_by"].as_str()), (Some(""), Some("")), "{first:?}");
+    let changed = call(&mut server, "update_task", json!({ "task": uid, "fields": { "appointment_from": "-P1D@1900", "appointment_by": "START" } }));
+    assert_eq!(changed["isError"], false, "{changed}");
+    let second = record(&call(&mut server, "get_task", json!({ "task": uid })), "task");
+    assert_eq!((second["appointment_from"].as_str(), second["appointment_by"].as_str()), (Some("-P1D@1900"), Some("START")), "{second:?}");
+    assert_eq!((second["start"].as_str(), second["due"].as_str()), (Some("2099-11-23T19:00"), Some("2099-11-24T04:00")), "{second:?}");
+    assert!(std::fs::read_to_string(task_file(&uid)).unwrap().contains("X-SIOUL-ANCHOR;FROM=-P1D@1900;BY=START:BEFORE"));
+    // The whole record given back changes nothing.
+    let same = call(&mut server, "update_task", json!({ "task": uid, "fields": second }));
+    assert_eq!(same["structuredContent"]["changed"], false, "{same}");
+    // Refused: an edge that does not read, a task tied to nothing, a new task.
+    assert_eq!(call(&mut server, "update_task", json!({ "task": uid, "fields": { "appointment_by": "tomorrow" } }))["isError"], true);
+    assert_eq!(call(&mut server, "update_task", json!({ "task": loose, "fields": { "appointment_from": "-P1D@1900" } }))["isError"], true);
+    assert_eq!(call(&mut server, "add_task", json!({ "title": "Zz window, new", "fields": { "appointment_by": "START" } }))["isError"], true);
+    // Taken off: its start goes, its date asked is the appointment's start again.
+    let off = call(&mut server, "update_task", json!({ "task": uid, "fields": { "appointment_from": "", "appointment_by": "" } }));
+    assert_eq!(off["isError"], false, "{off}");
+    let third = record(&call(&mut server, "get_task", json!({ "task": uid })), "task");
+    assert_eq!((third["appointment_from"].as_str(), third["start"].as_str(), third["due"].as_str()), (Some(""), Some(""), Some("2099-11-24T04:00")), "{third:?}");
+    for gone in [task_file(&uid), task_file(&loose)] {
+        let _ = std::fs::remove_file(gone);
+    }
 }
 
 /// Every field of an event (the standing rule of 12 December 2026): a

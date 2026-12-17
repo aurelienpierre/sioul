@@ -74,7 +74,7 @@ fn stamp(e: &Engine, c: &Call) -> jiff::Zoned {
 
 /// A task's file by its UID, in any list this device has, named by its UID
 /// or not (`Engine::task_path`).
-fn task_here(e: &Engine, uid: &str) -> Option<(Collection, std::path::PathBuf)> {
+pub(crate) fn task_here(e: &Engine, uid: &str) -> Option<(Collection, std::path::PathBuf)> {
     e.task_path(uid)
 }
 
@@ -296,7 +296,7 @@ pub fn back_task_moved(act: &Act, u: &Undoing) -> Result<bool, String> {
 // ---------------------------------------------------------------- what follows an appointment (phase 12)
 
 /// Every task of the lists this device has, as its writers read them.
-fn every_task(e: &Engine) -> Vec<Task> {
+pub(crate) fn every_task(e: &Engine) -> Vec<Task> {
     (e.all_lists)().iter().flat_map(|l| l.items().into_iter().filter_map(|p| crate::tasks::read(&p, l, &e.zone)).collect::<Vec<_>>()).collect()
 }
 

@@ -441,6 +441,12 @@ Item {
             blank.area_from = "preset"
             return JSON.stringify(blank)
         }
+        // The templates the line offers (TODO 15z): "Piano" for "pi…" or nothing typed.
+        property bool hasTemplates: false
+        function templates(typed) {
+            const t = typed.trim().toLowerCase()
+            return JSON.stringify(mock.hasTemplates && (t === "" || "piano".startsWith(t)) && t.length !== 1 ? [{ uid: "t-piano", title: "Piano" }] : [])
+        }
         // A typed line read as the core reads it (`capture`), for the words these tests type:
         // "tomorrow" a day to start, "~20m" a length, "#client" the project, "#word" a category.
         function capture(line) {
@@ -1542,6 +1548,37 @@ Item {
             compare([made[0].edit.title, made[0].list].join(" | "), "Prepare the board meeting | dav/home")
         }
 
+        // A template (« Quand je veux », TODO 15z): the empty line offers it, a typed beginning of
+        // its title too; Enter, or its pill, calls it for today instead of making a new task.
+        function test_the_line_calls_a_template() {
+            const host = makeHost()
+            mock.hasTemplates = true
+            mock.calls = []
+            compare(host.startNewTask(null), "")
+            wait(20)
+            const panel = host.taskPanel
+            const title = root.find(panel, "taskTitle")
+            const offers = root.find(panel, "taskLineTemplates")
+            verify(offers !== null && offers.visible, "the empty line offers the template used most")
+            title.text = "Pia"
+            wait(10)
+            verify(root.find(panel, "taskLineTemplate:t-piano") !== null, "a beginning of its title")
+            title.accepted()
+            compare(JSON.stringify(mock.calls.filter(c => c.what === "setTaskTurn").map(c => [c.uid, c.turn])), JSON.stringify([["t-piano", "call"]]))
+            compare(mock.calls.filter(c => c.what === "saveTask" && c.uid === "").length, 0, "no new task made")
+            verify(!panel.making)
+            // Another title: a new task, as before.
+            mock.calls = []
+            compare(host.startNewTask(null), "")
+            wait(20)
+            title.text = "Polish the shoes"
+            wait(10)
+            verify(!root.find(panel, "taskLineTemplates").visible)
+            title.accepted()
+            compare(mock.calls.filter(c => c.what === "saveTask" && c.uid === "").length, 1)
+            mock.hasTemplates = false
+        }
+
         // Regression (review of the light cards, 2): the line cut words out of the title with no
         // way back, read a title Sioul gave (a message's subject), replaced the project a task was
         // made from with a "#word", and kept what deleted words had set. Each understood item now
@@ -1884,6 +1921,13 @@ Item {
             every.value = 0
             every.valueModified()
             compare(saved().pop().repeat, "", "0: it no longer comes back")
+            // « quand je veux »: a template (TODO 15z), its number hidden, its pill saying so.
+            mock.calls = []
+            unit.currentIndex = 4
+            unit.activated(4)
+            compare(saved().pop().rhythm, "when-wanted")
+            verify(!every.visible, "no number for a template")
+            compare(root.find(panel, "taskWhen").word, "repeat-when-wanted")
             editor.close()
             // The one-line entry's chip says it the same way (`capture::Comes`).
             compare(panel.chipWords({ kind: "repeat", text: "tous les 3 jours", value: "daily 3 since-done" }), "repeat-since-done")

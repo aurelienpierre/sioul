@@ -443,7 +443,13 @@ In a task's form, **Its appointment…** finds an event by a few words of its ti
 - When that time has passed and the task is not done, the task stays open and reads "Was before: …". Nothing marks it, nothing counts it, and it never moves by itself. One button, **Next one: Thu 12 Nov**, moves it. A time cancelled, or gone since the series was timed otherwise, is said the same way: the task keeps its date, **Next one** is offered, and nothing is deleted.
 - Tied to an event of one time, a task also takes that event's start as its date, its hour with it. A task tied before this keeps the date it has.
 - A list on Google Tasks keeps no tie, so its form offers none.
-- There is no "each time": a task tied to one time of a series stays with that time until you move it.
+- A task tied to one time of a series stays with that time until you move it.
+- **From when, by when.** A tied task can say from when it can be done and by when, each from the event: "from 19:00 the day before, by its start", or "from its end, by 10:00 that day". Its start and its date asked are written from it, and move with the event. An AI agent you connect reads and writes it as `appointment_from` and `appointment_by`.
+- **Each time.** For something to do before (or after) every time of a repeating event, such as the bins before each collection, make a rule on the Rules page: when an event of that agenda has a time within a week, call a template. Each time gets a task of its own, made from the template, tied to that time, with its window. With **one task per day**, the events of the same day share one task, each named in its list. Two devices make it once.
+
+#### Why it works this way {#why-each-time}
+
+A repeating task beside a repeating event would copy the event's rhythm and drift from it at the first holiday. A task of its own per time follows its own time, can get things of its own ("this time: …"), and is gone with that time, while the template keeps what is the same each time.
 
 ### Tasks given to others {#tasks-given-to-others}
 
@@ -471,6 +477,7 @@ Some things must be done before a time, however the day goes: before leaving hom
 
 Watering the plants, the bins, the laundry: a task that comes back is one task with many turns. Ticked done, it comes back at its next turn, open again.
 
+- **When you want: a template.** Piano, ironing, the laundry: a task you do now and then, never on a schedule. In the editor of its date, choose **when I want** as its unit. It rests out of your plan and your lists; in the new-task line, type the beginning of its title and Enter calls it for today (with nothing typed, the line offers the five you do most). Done, it rests again. Its card says how long it usually takes and the last time: "35 min usually, last time Saturday".
 - **How often, and from when.** In the editor of its date, **Comes back** takes a number and a unit: every day, every 14 days, every 2 weeks, every month, every year; 0, it does not come back. Beside it, **Counted** says from when: **On fixed dates** (the bins on Tuesdays, the rent on the 5th) or **Since the last time** (the sheets, the sourdough: done two days late, the next turn comes 14 days after that). The pill of the date says it in words: "Every 14 days, since the last time".
 
 - **On its day of the month.** A task asked for the 31st comes on the 28th in February, and on the 31st again in March: each turn is counted from the day the series began, never from the turn before. A task on 29 February comes on the 28th, and on the 29th again in a leap year. Change its dates or how it comes back, and the series starts again from the day you give.

@@ -1269,6 +1269,11 @@ fn replan_now(qt: &QtThread, shared: &Arc<Shared>) {
         // Supplies (docs/supplies.md): the finished tasks applied in this device's own file, only
         // what is missing; the tasks to resupply made, once, where they go.
         crate::supplies::upkeep(&qt, &shared, &desk.loaded.tasks);
+        // How often each template was done, for the new-task line's offers (TODO 15z).
+        let uses = template_uses(&desk.loaded.tasks);
+        if let Ok(mut kept) = shared.template_uses.lock() {
+            *kept = uses;
+        }
         // A turn left out of its own day by a tight day, still open once that day is over, is
         // skipped (TODO 15g, the person's answer to Q2): as « Pas aujourd'hui » skips it, with Undo.
         skip_yielded_turns(&qt, &shared, &desk.plan, &desk.loaded.tasks, now.date());
@@ -2893,9 +2898,49 @@ pub(crate) fn turn_said(qt: &QtThread, shared: &Arc<Shared>, uid: &str, what: &s
             };
             change(qt, shared, uid, |text| tasks::set_long_on(text, today, long, &now))?;
         }
+        // A template called for today (TODO 15z), from the new-task line: its turn opens.
+        "call" => {
+            let title = find(shared, uid)?.title;
+            change(qt, shared, uid, |text| tasks::call_template(text, today, &sioul_core::zone::current(), &now))?;
+            return Ok(say("task-template-called", &[("title", title)]));
+        }
         _ => return Err(format!("no turn's choice “{what}”")),
     }
     Ok(String::new())
+}
+
+/// The templates the new-task line offers (TODO 15z): those at rest whose
+/// title starts with what is typed (folded: capitals and accents aside), at
+/// least two letters; with nothing typed, the five used most
+/// (`Shared::template_uses`). Read from what is loaded: no file. As JSON:
+/// [{uid, title}].
+pub(crate) fn templates_offered(shared: &Shared, typed: &str) -> String {
+    let fold = |t: &str| sioul_core::text::fold(t.trim()).into_iter().collect::<String>();
+    let typed = fold(typed);
+    if typed.chars().count() == 1 {
+        return "[]".into();
+    }
+    let all = loaded(shared);
+    let uses = shared.template_uses.lock().map(|u| u.clone()).unwrap_or_default();
+    let mut found: Vec<&Task> = all.tasks.iter().filter(|t| t.resting() && (typed.is_empty() || fold(&t.title).starts_with(&typed))).collect();
+    found.sort_by(|a, b| uses.get(&b.uid).unwrap_or(&0).cmp(uses.get(&a.uid).unwrap_or(&0)).then_with(|| a.title.to_lowercase().cmp(&b.title.to_lowercase())));
+    let offered: Vec<serde_json::Value> = found.into_iter().take(5).map(|t| serde_json::json!({ "uid": t.uid, "title": t.title })).collect();
+    crate::backend::json(&offered)
+}
+
+/// How many turns each template has had, from the turns' record: what the new-task line
+/// orders its offers by. Read on the plan's thread, only when a template exists.
+fn template_uses(tasks: &[Task]) -> BTreeMap<String, usize> {
+    let mut uses = BTreeMap::new();
+    if !tasks.iter().any(Task::template) {
+        return uses;
+    }
+    for turn in sioul_core::turns::all_in(&sioul_core::turns::folder()) {
+        if tasks.iter().any(|t| t.uid == turn.task && t.template()) {
+            *uses.entry(turn.task).or_insert(0) += 1;
+        }
+    }
+    uses
 }
 
 /// Waits for `other`, or no longer. Without a gap, DEPENDS-ON in the task
@@ -3079,7 +3124,8 @@ fn put_off(qt: &QtThread, shared: &Arc<Shared>, uid: &str, until_tomorrow: bool)
 /// (`turns::keep`), and its steps opened again for the next turn
 /// (`turns::steps_reopened`, TODO 15r). `before` holds the tasks as they were.
 fn next_turn(qt: &QtThread, shared: &Arc<Shared>, before: &[Task], uid: &str) {
-    let Some(was) = before.iter().find(|t| t.uid == uid && !t.repeat.is_empty()) else { return };
+    // A task that comes back, or a template (TODO 15z): its turn kept, its steps open again.
+    let Some(was) = before.iter().find(|t| t.uid == uid && (!t.repeat.is_empty() || t.template())) else { return };
     let zone = sioul_core::zone::current();
     let Ok(text) = crate::files::read_to_string(&was.key) else { return };
     if let Err(e) = sioul_core::turns::keep(was, &text, &zone) {
