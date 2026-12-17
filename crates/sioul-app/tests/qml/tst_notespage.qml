@@ -153,6 +153,12 @@ Item {
         function text(key) {
             return mock.words[key] || key
         }
+        function textCounted(key, n) {
+            return mock.text(key) + (n > 0 ? " (" + n + ")" : "")
+        }
+        function textArgs(key, args) {
+            return mock.text(key)
+        }
         function textWith(key, name, value) {
             return mock.text(key) + ": " + value
         }

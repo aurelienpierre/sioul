@@ -198,6 +198,15 @@ fn written(file: &std::path::Path, id: &str, asked: &Asked) -> Result<String, St
     if let Some(routes) = &asked.routes {
         projects::set_routes(file, &id, routes)?;
     }
+    // A `changed` given is the last word: the files', models' and routes' writes stamped now.
+    if let Some(edit) = asked.edit.as_ref().filter(|e| e.changed.as_deref().is_some_and(|c| !c.trim().is_empty())) {
+        if asked.files.is_some() || asked.models.is_some() || asked.routes.is_some() {
+            let now = sioul_core::projects::ProjectStore::load(file.parent().unwrap_or(file)).ok().and_then(|store| store.get(&id).cloned());
+            if let Some(project) = now {
+                projects::save_project(file, &id, &projects::ProjectEdit { changed: edit.changed.clone(), ..projects::ProjectEdit::of(&project) })?;
+            }
+        }
+    }
     Ok(id)
 }
 

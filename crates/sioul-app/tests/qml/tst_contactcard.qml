@@ -113,6 +113,10 @@ Item {
             const book = mock.books.find(b => b.place === place)
             return JSON.stringify(Object.assign({}, card, { place: place, book: book ? book.name : card.book }))
         }
+        // The filters the head sent back, each whole (`setContactsFilter`).
+        property var filters: []
+        function setContactsFilter(filter) { mock.filters = mock.filters.concat([JSON.parse(filter)]) }
+        function searchContacts(words) {}
         function contactHours(key) { return key === root.office.key ? JSON.stringify(root.hours) : "" }
         function clientProfile(ref) { return JSON.stringify({ exists: false, summary: "" }) }
         function personOf(key) { return "null" }
@@ -216,6 +220,7 @@ Item {
             mock.saved = []
             mock.copied = []
             mock.status = ""
+            mock.filters = []
         }
 
         // The page with a card open, laid out.
@@ -251,68 +256,90 @@ Item {
             verify(x >= 0 && x + item.width <= root.width + 0.5, item.objectName + ": " + x + " + " + item.width + " within " + root.width)
         }
 
-        // A card open in a computer's window narrower than 860 points (24 November 2026:
-        // the list's ⋮ and ⚙ ended under the card, every list action out of reach): the
-        // search, ⚙ and each list action stay inside the list's column, each with its
-        // word, the actions on a line of their own under the search when they do not fit
-        // beside it; none in ⋮ (a computer folds nothing).
+        // The views' one head (ViewHead.qml) beside a card, on a computer and on a tablet
+        // (24 November 2026: the list's ⋮ and ⚙ ended under the card): it stays inside the
+        // list's column, folded to Chercher and « Filtres » there; no « new » button
+        // (« Nouveau » makes a contact).
         function test_a_computer_s_list_head_beside_a_card() {
-            // This file's theme is a phone's: a computer's for this case.
+            for (const touch of [false, true]) {
+                shell.compact = false
+                testTheme.touch = touch
+                testTheme.compact = false
+                const page = createTemporaryObject(pageComponent, root, { width: 800, height: 700 })
+                page.open(root.jeanne.key)
+                waitForRendering(page)
+                const head = shown(page, "contactsHead")
+                verify(head !== undefined, "the list's head")
+                const column = head.parent
+                const right = column.mapToItem(root, column.width, 0).x
+                verify(head.mapToItem(root, head.width, 0).x <= right + 0.5, "the head within its column")
+                verify(head.folded, "folded beside the card")
+                for (const name of ["viewSearch", "viewFilters", "viewMore", "contactsTabs"]) {
+                    const item = shown(head, name)
+                    verify(item !== undefined, name + " shown (touch " + touch + ")")
+                    verify(item.mapToItem(root, item.width, 0).x <= right + 0.5, name + " within the column: " + item.mapToItem(root, item.width, 0).x + " > " + right)
+                }
+                verify(shown(page, "contactsNew") === undefined, "no « new » button")
+            }
+        }
+
+        // Alone on a computer: the tabs Liste and Carte with ⋮ and ⚙ at their right; then
+        // Chercher, Groupe (Carnets with one book: nothing to choose), « Plus de critères… »
+        // and the order, each change sent back whole, the words kept.
+        function test_the_head_s_filters_go_back_whole() {
             shell.compact = false
             testTheme.touch = false
             testTheme.compact = false
-            const page = createTemporaryObject(pageComponent, root, { width: 800, height: 700 })
-            page.open(root.jeanne.key)
+            mock.books = [root.contactsBook, root.teamBook]
+            const page = createTemporaryObject(pageComponent, root, { width: 1400, height: 800 })
             waitForRendering(page)
             const head = shown(page, "contactsHead")
-            verify(head !== undefined, "the list's head")
-            const right = head.mapToItem(root, head.width, 0).x
-            const column = head.parent
-            verify(right <= column.mapToItem(root, column.width, 0).x + 0.5, "the head within its column")
-            for (const name of ["contactsSettings", "contactsNew"]) {
-                const item = shown(page, name)
-                verify(item !== undefined, name + " shown")
-                const edge = item.mapToItem(root, item.width, 0).x
-                verify(edge <= right + 0.5, name + " within the column: " + edge + " > " + right)
-            }
-            const plus = shown(page, "contactsNew")
-            compare(plus.display, AbstractButton.TextBesideIcon, "New contact in words on a computer")
-            verify(shown(page, "contactsMore") === undefined, "nothing in ⋮ on a computer")
-            verify(plus.mapToItem(root, 0, 0).y > shown(page, "contactsSettings").mapToItem(root, 0, 0).y + 1, "the actions on their own line, under the search")
-            shell.compact = true
-            testTheme.touch = true
-            testTheme.compact = true
+            verify(!head.folded, "the line has room")
+            verify(shown(head, "contactsSettings") !== undefined && shown(head, "viewMore") !== undefined)
+            const books = shown(head, "contactFiltersBooks")
+            verify(books !== undefined && !books.isSet, "two books: Carnets, at rest")
+            books.picked(["cloud/team"])
+            compare(mock.filters.pop().books, ["cloud/team"])
+            books.picked(["cloud/contacts", "cloud/team"])
+            compare(mock.filters.pop().books, [], "every book ticked: none named")
+            const group = shown(head, "contactFiltersGroup")
+            group.picked(["\u0001none"])
+            let sent = mock.filters.pop()
+            verify(sent.ungrouped === true && sent.group === "", JSON.stringify(sent))
+            head.searchText = "mar"
+            shown(head, "contactsSort").picked("changed")
+            sent = mock.filters.pop()
+            compare(sent.sort, "changed")
+            compare(sent.name, "mar", "the words searched kept")
+            const more = shown(head, "contactFiltersMore")
+            compare(more.said, "ui-search-more")
+            more.unfold()
+            const wants = root.all(more.fields, c => c.objectName === "contactFiltersWant")
+            verify(wants.length === 4, "has or lacks: four")
+            wants[3].activated(2)
+            compare(mock.filters.pop().title, "lacks")
+            more.fold()
+            // The tabs: the map, then the list again.
+            const tabs = shown(head, "contactsTabs")
+            tabs.chosen("map")
+            verify(page.mapShown)
+            tabs.chosen("list")
+            verify(!page.mapShown)
+            // ⋮ ▸ Sélectionner: each row a box.
+            head.selectAsked()
+            verify(page.selecting)
         }
 
-        // A tablet beside a card (touch, a computer's layout): "+", ⋮ and ⚙ beside a narrower
-        // search, all inside the list's column.
-        function test_a_tablet_s_list_head_beside_a_card() {
-            shell.compact = false
-            testTheme.compact = false
-            const page = createTemporaryObject(pageComponent, root, { width: 800, height: 700 })
-            page.open(root.jeanne.key)
-            waitForRendering(page)
-            const head = shown(page, "contactsHead")
-            const column = head.parent
-            const right = column.mapToItem(root, column.width, 0).x
-            for (const name of ["contactsSettings", "contactsNew", "contactsMore"]) {
-                const item = shown(page, name)
-                verify(item !== undefined, name + " shown")
-                verify(item.mapToItem(root, item.width, 0).x <= right + 0.5, name + " within the column: " + item.mapToItem(root, item.width, 0).x + " > " + right)
-            }
-        }
-
-        // On a phone: "+" for New contact stays on the row, one tap; the others in ⋮ with their words.
+        // On a phone: Chercher, « Filtres », « + » (the main « Nouveau ») and ⋮, inside the screen.
         function test_a_phone_s_list_head() {
             const page = createTemporaryObject(pageComponent, root)
             waitForRendering(page)
-            const plus = shown(page, "contactsNew")
-            verify(plus !== undefined, "+ on the row")
-            compare(plus.display, AbstractButton.IconOnly, "+ alone, as the rules allow")
-            compare(plus.iconName, "list-add")
-            verify(shown(page, "contactsMore") !== undefined, "the others in ⋮")
-            within(shown(page, "contactsSettings"))
-            within(shown(page, "contactsMore"))
+            const head = shown(page, "contactsHead")
+            verify(head.folded)
+            for (const name of ["viewSearch", "viewFilters", "viewNew", "viewMore"]) {
+                verify(shown(head, name) !== undefined, name + " shown")
+                within(shown(head, name))
+            }
         }
 
         // Delete on the links toolbar at the card's bottom (the light cards), Edit at its top,

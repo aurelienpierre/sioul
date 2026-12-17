@@ -285,6 +285,8 @@ SioulWindow {
     readonly property var agendaPage: agendaPageLoader.item
     readonly property var contactsPage: contactsPageLoader.item
     readonly property var notesPage: notesPageLoader.item
+    // A voice memo records (NotesPage.qml), whatever page shows: the rail's Notes line says so.
+    readonly property bool memoRecording: window.notesPage !== null && window.notesPage.recording === true
     readonly property var projectsPage: projectsPageLoader.item
     readonly property var timePage: timePageLoader.item
     readonly property var budgetsPage: budgetsPageLoader.item
@@ -644,9 +646,31 @@ SioulWindow {
         } else if (kind === "contact") {
             window.page = 5
             contactsPage.startNew()
-        } else if (kind === "note") {
+        } else if (kind === "note" || kind === "note-written") {
             window.page = 6
             notesPage.startNew()
+        } else if (kind === "memo") {
+            // A voice memo, from any page: Notes shows, and the recording starts at once.
+            window.page = 6
+            notesPage.startMemo()
+        } else if (kind === "bookmark" || kind === "bookmark-web" || kind === "bookmark-file") {
+            window.page = 18
+            if (window.bookmarksPage)
+                bookmarksPage.startAdd(null, kind === "bookmark-file" ? "file" : "web")
+        } else if (kind === "budget") {
+            window.page = 9
+            budgetsPage.startBudget({})
+        } else if (kind === "invoice") {
+            // A blank draft, its client chosen in the editor (InvoicesTab.qml).
+            const draft = JSON.parse(sioul.newInvoiceDraft(JSON.stringify({ client: "" })) || "{}")
+            if (draft.draft)
+                window.openInvoiceDraft(draft.draft)
+            else if (draft.error)
+                sioul.status = draft.error
+        } else if (kind === "supply") {
+            window.page = 17
+            if (window.suppliesPage)
+                suppliesPage.startNew({})
         } else if (kind === "project") {
             window.page = 7
             projectsPage.startNew()
@@ -659,12 +683,21 @@ SioulWindow {
         } else if (kind === "paper") {
             window.page = 13
             papersPage.startNew()
-        } else if (kind === "letter") {
-            // Paper letters have their page: asked there first, a letter received (its scan) or a letter to write.
+        } else if (kind === "letter" || kind === "letter-write") {
+            // Paper letters have their page: a letter to write opens the letters' editor there.
             window.page = 15
             Qt.callLater(() => {
                 if (window.lettersPage)
-                    window.lettersPage.addLetter()
+                    window.lettersPage.writeLetter("")
+            })
+        } else if (kind === "letter-received") {
+            // Its scan or its photo, chosen and read; a phone reads no scan: said, nothing opens.
+            window.page = 15
+            Qt.callLater(() => {
+                if (window.lettersPage && !window.lettersPage.place)
+                    sioul.status = sioul.text("letters-add-received-phone")
+                else if (window.lettersPage)
+                    window.lettersPage.addScan()
             })
         } else if (kind === "rule") {
             // A new rule's card over the page where you are: what happens first (docs/rules.md).
@@ -946,10 +979,27 @@ SioulWindow {
         linkPicker.item.show(source, kind || "")
     }
 
-    // Something new, of any kind, under the New button.
-    function showNewMenu() {
+    // The types of the page shown, its own first (« Nouveau » hoists them, NewMenu.qml):
+    // Budgets, the tab's type and then its two others.
+    function pageTypes() {
+        const own = { 1: ["task"], 2: ["mail"], 4: ["event"], 5: ["contact"], 6: ["note"], 7: ["project"], 8: ["time"], 13: ["paper"], 15: ["letter"], 17: ["supply"], 18: ["bookmark"], 19: ["rule"] }
+        if (window.page === 9) {
+            const tab = window.budgetsPage ? window.budgetsPage.tab : 0
+            const first = tab === 1 ? "budget" : tab === 4 ? "invoice" : "movement"
+            return [first].concat(["movement", "budget", "invoice"].filter(k => k !== first))
+        }
+        return own[window.page] || []
+    }
+
+    // Something new, of any kind, under the New button (or the « + » of a page's line).
+    function showNewMenu(from) {
         if (newMenu.item === null)
             newMenu.setSource("NewMenu.qml", { sioul: sioul, window: window })
+        newMenu.item.prepare(window.pageTypes(), window.compact)
+        if (from) {
+            newMenu.item.popup(from, 0, from.height)
+            return
+        }
         // Under New where it shows; the drawer put away, at the page's top left.
         const under = (window.railShown || window.placesOpen) && places.shown !== null
         newMenu.item.popup(under ? places.shown.addButton : pages, under ? 0 : theme.gap, under ? places.shown.addButton.height : theme.gap)
@@ -4582,10 +4632,10 @@ SioulWindow {
                 () => {},
                 () => {},
                 () => grabber.save("contacts-filters"),
-                // On a phone, the filters unfolded by their button, then folded again.
+                // On a phone, the head's « Filtres » sheet open, then closed again.
                 () => {
                     if (window.phoneGrab)
-                        grabber.named(contactsPage, "contactFilters").unfolded = true
+                        grabber.named(contactsPage, "contactsHead").openSheet()
                 },
                 () => {},
                 () => {
@@ -4593,7 +4643,7 @@ SioulWindow {
                         grabber.save("contacts-filters-open")
                 },
                 () => {
-                    grabber.named(contactsPage, "contactFilters").unfolded = false
+                    grabber.named(contactsPage, "contactsHead").filtersSheet.close()
                 },
                 () => {
                     contactsPage.selecting = true
@@ -8587,8 +8637,9 @@ SioulWindow {
                 readonly property Places shown: placesContent.item as Places
 
                 z: 2
-                // With names, as wide as "Refresh everything" needs at its size.
-                width: places.named ? 216 : 56
+                // With names, as wide as "Refresh everything" needs at its size, or as
+                // its edge was dragged (railEdge); a phone's drawer keeps 216.
+                width: places.named ? (window.compact ? 216 : railEdge.columnWidth) : 56
                 height: parent.height
                 x: !window.compact || window.placesOpen ? 0 : -width - 1
                 color: theme.surface
@@ -8608,6 +8659,34 @@ SioulWindow {
                     width: 1
                     height: parent.height
                     color: theme.line
+                }
+                // Its right edge drags (CardEdge.qml, as every column's): 160 to 320 points
+                // with names; dragged under 120, the icons alone, the same as the title
+                // bar's switch (`places_named`); dragged out again, the names.
+                CardEdge {
+                    id: railEdge
+
+                    objectName: "railEdge"
+                    anchors.right: parent.right
+                    anchors.rightMargin: -railEdge.width / 2
+                    height: parent.height
+                    z: 3
+                    visible: !window.compact
+                    sioul: sioul
+                    theme: theme
+                    side: "right"
+                    keyBase: "pane-width.rail"
+                    least: 160
+                    most: 320
+                    foldBelow: 120
+                    naturalWidth: 216
+                    folded: !window.placesNamed
+                    areaWidth: window.width
+                    windowWidth: window.width
+                    name: sioul.text("ui-places")
+                    help: sioul.text("rail-width-help")
+                    onFold: sioul.setSetting("places_named", "false")
+                    onUnfold: sioul.setSetting("places_named", "true")
                 }
 
                 // Not made before they show (placesMade).

@@ -13,6 +13,12 @@
 // `Accessible.name`, or by its value, and the keys that open a combo box open
 // it (Space, Return, Enter, Down, Alt+Down).
 //
+// A filter's drop-down carries an icon before its words (`iconName`), the
+// same icon for the same filter on every page (FilterIcons.qml), quiet at rest
+// and in the text's colour once the filter is set; set (`chosen`), the box
+// takes the selected look: the accent's tint, its 2-point frame, strong
+// words (docs/qt-quick.md, rule 5).
+//
 //     DropDown {
 //         theme: page.theme
 //         text: page.theme.plain(chosen.name)
@@ -29,6 +35,10 @@ T.Button {
 
     // The window's colours, sizes and fonts (Theme.qml).
     required property var theme
+    // The icon before its words, by name ("" for none).
+    property string iconName: ""
+    // A filter set away from its page's usual state: the selected look.
+    property bool chosen: false
 
     // Basic's ComboBox's sizes: its box 140 by 40, its words 12 points in, the ⇕ 6 from the edge.
     implicitWidth: Math.max(implicitBackgroundWidth + leftInset + rightInset,
@@ -36,8 +46,8 @@ T.Button {
     implicitHeight: Math.max(implicitBackgroundHeight + topInset + bottomInset,
                              implicitContentHeight + topPadding + bottomPadding)
 
-    padding: 6
-    leftPadding: 12
+    padding: 4
+    leftPadding: 10
     rightPadding: padding + arrows.width + spacing
     spacing: 6
     Accessible.role: Accessible.ComboBox
@@ -50,13 +60,40 @@ T.Button {
         }
     }
 
-    contentItem: T.Label {
-        text: control.text
-        textFormat: Text.PlainText
-        elide: Text.ElideRight
-        verticalAlignment: Text.AlignVCenter
-        font: control.font
-        color: control.enabled ? control.palette.text : control.theme.muted
+    contentItem: Item {
+        implicitWidth: (glyph.visible ? glyph.width + control.spacing : 0) + words.implicitWidth
+        implicitHeight: Math.max(glyph.visible ? glyph.height : 0, words.implicitHeight)
+
+        Icon {
+            id: glyph
+
+            objectName: "dropDownIcon"
+            visible: control.iconName !== ""
+            iconName: control.iconName
+            size: 16
+            width: 16
+            height: 16
+            anchors.verticalCenter: parent.verticalCenter
+            // Quiet at rest, the text's colour once set.
+            opacity: control.chosen ? 1 : 0.7
+        }
+        T.Label {
+            id: words
+
+            objectName: "dropDownText"
+
+            x: glyph.visible ? glyph.width + control.spacing : 0
+            width: parent.width - x
+            height: parent.height
+            text: control.text
+            textFormat: Text.PlainText
+            elide: Text.ElideRight
+            verticalAlignment: Text.AlignVCenter
+            font.family: control.font.family
+            font.pixelSize: control.font.pixelSize
+            font.bold: control.chosen
+            color: control.enabled ? control.palette.text : control.theme.muted
+        }
     }
 
     // Basic's ComboBox's own ⇕, in its place and colour.
@@ -73,9 +110,10 @@ T.Button {
 
     background: Rectangle {
         implicitWidth: 140
-        implicitHeight: 40
-        color: control.down ? control.palette.mid : control.theme.field
-        border.color: control.activeFocus ? control.theme.focusEdge : control.enabled ? control.theme.edge : Color.blend(control.theme.edge, control.theme.background, 0.6)
-        border.width: control.activeFocus ? 2 : 1
+        // A field's height (StyleTextField.qml): the head's search and its drop-downs alike.
+        implicitHeight: 32
+        color: control.down ? control.palette.mid : control.chosen ? control.theme.chosenTint : control.theme.field
+        border.color: control.activeFocus ? control.theme.focusEdge : control.chosen ? control.theme.accent : control.enabled ? control.theme.edge : Color.blend(control.theme.edge, control.theme.background, 0.6)
+        border.width: control.activeFocus || control.chosen ? 2 : 1
     }
 }

@@ -104,6 +104,8 @@ pub const GATES: &[(&str, Gate)] = &[
     ("say_now", Gate::Type(&["settings"])),
     ("agenda_settings", Gate::Type(&["settings", "agenda"])),
     ("devices", Gate::Type(&["settings"])),
+    // What each view's head shows on this device (viewdisplay): a setting of the window.
+    ("view_display", Gate::Type(&["settings"])),
     ("edit_rule", Gate::Type(&["rules"])),
     ("preview_rule", Gate::Type(&["rules"])),
     ("add_task", Gate::Type(&["tasks"])),
@@ -184,6 +186,11 @@ pub const GATES: &[(&str, Gate)] = &[
     ("add_bookmark", Gate::Type(&["bookmarks"])),
     ("update_bookmark", Gate::Type(&["bookmarks"])),
     ("update_capture", Gate::Type(&["bookmarks"])),
+    // The folder trees of notes, letters and mail (one tool for the three): each of the three
+    // read to list them, read and written to change them; a note moved, the notes' row.
+    ("folders", Gate::Type(&["notes", "letters", "mail"])),
+    ("change_folder", Gate::Type(&["notes", "letters", "mail"])),
+    ("move_note", Gate::Type(&["notes"])),
     ("spam_status", Gate::Type(&["spam"])),
     ("spam_eval", Gate::Type(&["spam"])),
     ("spam_dry_run", Gate::Type(&["spam"])),
@@ -225,7 +232,7 @@ pub fn gate(tool: &str) -> Option<Gate> {
 }
 
 /// The tools that write and also read, by their `action`: the actions that only read.
-const READING: &[(&str, &[&str])] = &[("edit_config", &["list", "read"]), ("brands", &["list"]), ("hours", &["list"]), ("agenda_settings", &["list"]), ("devices", &["list"]), ("client_template", &["list"])];
+const READING: &[(&str, &[&str])] = &[("edit_config", &["list", "read"]), ("brands", &["list"]), ("hours", &["list"]), ("agenda_settings", &["list"]), ("devices", &["list"]), ("view_display", &["list"]), ("client_template", &["list"])];
 
 /// A tool marked as writing that changes nothing the person keeps: a rule's
 /// preview, which only reads what the rule would do.

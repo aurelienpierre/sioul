@@ -290,7 +290,8 @@ pub(crate) fn budget_filter(mode: &sioul_core::quiet::Mode, now: i64) -> (sioul_
 
 fn budget_filter_in(path: &std::path::Path, mode: &sioul_core::quiet::Mode, now: i64) -> (sioul_core::areas::Area, sioul_core::areafilter::Shown) {
     let mut kept = kept_view(path);
-    let said = sioul_core::areafilter::hours_say(mode);
+    // A full list: every area unless you tick others, at any hour (docs/areas.md).
+    let said = sioul_core::areafilter::full_list_says(sioul_core::areafilter::follows_hours(path, "budgets"), mode);
     if kept.areas.settle(said, now) {
         write_view(path, &kept);
     }
@@ -305,7 +306,8 @@ pub(crate) fn tick_areas(areas: &str, mode: &sioul_core::quiet::Mode, now: i64) 
 fn tick_areas_in(path: &std::path::Path, areas: &str, mode: &sioul_core::quiet::Mode, now: i64) {
     let mut view = kept_view(path);
     let ticked = sioul_core::areas::Area::parse(areas).unwrap_or_default();
-    view.areas.tick(ticked, sioul_core::areafilter::hours_say(mode), mode.until.as_ref().map(|z| z.timestamp().as_second()), now);
+    let said = sioul_core::areafilter::full_list_says(sioul_core::areafilter::follows_hours(path, "budgets"), mode);
+    view.areas.keep(ticked, said, mode, now);
     write_view(path, &view);
 }
 
@@ -327,35 +329,32 @@ mod tests {
         Mode { quiet: time != Time::Work, time, week: Week { work_hours: true, admin_hours: true, ..Week::default() }, reason: Reason::Working, until: None, back: None, label: String::new(), here: sioul_core::areas::Here::default() }
     }
 
-    /// The budgets' filter (docs/areas.md, "A page's filter by area"): as
-    /// the hours say by default, leisure at meals and at night, so the page is
-    /// never empty; your ticks hold while the hours say the same, then are
-    /// forgotten; "As the hours say" forgets them at once; each device keeps
-    /// its own, in its view file.
+    /// The budgets' filter (docs/areas.md, "A full list never follows the
+    /// hours"): every area by default, at work, at meals and at night; your
+    /// ticks held for good, in this device's view file; "Selon vos heures"
+    /// giving the hours' areas back, leisure at night.
     #[test]
-    fn the_budgets_filter_follows_the_hours_until_you_tick() {
+    fn the_budgets_filter_shows_every_area_until_you_tick() {
         let dir = std::env::temp_dir().join(format!("sioul-budgets-view-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let path = dir.join("sioul").join("budgets-view.toml");
         let now = 1_800_000_000;
         let (shown, filter) = budget_filter_in(&path, &mode(Time::Work), now);
-        assert_eq!((shown, filter.own), (Area::WORK, false), "at work, work's budgets");
-        assert_eq!(budget_filter_in(&path, &mode(Time::Sleep), now).0, Area::LEISURE, "at night, leisure's: never nothing");
-        assert_eq!(budget_filter_in(&path, &mode(Time::Meals), now).0, Area::LEISURE);
-        // Leisure ticked too at work: held while the hours say work, written in the view file.
+        assert_eq!((shown, filter.own), (Area::ALL, false), "every area");
+        assert_eq!(budget_filter_in(&path, &mode(Time::Sleep), now).0, Area::ALL, "at night too");
+        // Leisure ticked at work: held, a week later too, written in the view file.
         tick_areas_in(&path, "work+leisure", &mode(Time::Work), now);
-        let (shown, filter) = budget_filter_in(&path, &mode(Time::Work), now + 60);
+        let (shown, filter) = budget_filter_in(&path, &mode(Time::Admin), now + 7 * 86_400);
         assert_eq!((shown, filter.own), (Area { leisure: true, ..Area::WORK }, true));
         assert!(std::fs::read_to_string(&path).unwrap().contains("ticked = \"work+leisure\""));
-        // The hours change: theirs again, and the ticks forgotten for good.
-        assert_eq!(budget_filter_in(&path, &mode(Time::Admin), now + 120).0, Area::ADMIN);
-        assert_eq!(budget_filter_in(&path, &mode(Time::Work), now + 180), (Area::WORK, sioul_core::areafilter::shown(&Default::default(), Area::WORK, now, crate::backend::tr())));
-        // "As the hours say".
-        tick_areas_in(&path, "admin", &mode(Time::Work), now);
+        // "As the hours say" forgets them; "Selon vos heures" ticked follows the hours.
         let mut view = kept_view(&path);
         view.areas.as_hours();
         write_view(&path, &view);
+        assert_eq!(budget_filter_in(&path, &mode(Time::Work), now).0, Area::ALL);
+        sioul_core::viewdisplay::set_field_in(&path.with_file_name("view-display.toml"), "budgets", "hours", "yes").unwrap();
         assert_eq!(budget_filter_in(&path, &mode(Time::Work), now).0, Area::WORK);
+        assert_eq!(budget_filter_in(&path, &mode(Time::Sleep), now).0, Area::LEISURE, "at night, leisure's: never nothing");
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

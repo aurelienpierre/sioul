@@ -214,7 +214,7 @@ Item {
         }
         // Something a person can act on is shown: never a page with nothing on it.
         function somethingShown() {
-            return ["noteSearch", "notesSettings", "folderNeededChoose", "noteTitle"].some(name => shows(name))
+            return ["viewSearch", "viewMore", "folderNeededChoose", "noteTitle"].some(name => shows(name))
         }
 
         function made(notes) {
@@ -271,7 +271,7 @@ Item {
         // Notes listed: the search, the head and its ⚙, and the notes.
         function test_with_notes_the_list_its_head_and_its_settings() {
             made(mock.listed([mock.plan]))
-            verify(shows("noteSearch") && shows("notesSettings"), "the search and the ⚙")
+            verify(shows("viewSearch") && shows("viewMore"), "the search and ⋮ (⚙ is its line on a phone)")
             verify(!page.barSettings, "the ⚙ in the page's head, not in the bar")
             tryVerify(() => named(page, "noteList").count > 0, 2000, "the notes listed")
             verify(!shows("noteFolderEmpty") && !shows("noteReading"))
@@ -280,7 +280,7 @@ Item {
         // The folder not read yet (a large folder on a phone): the head, and a line saying it is read.
         function test_not_read_yet_the_head_and_a_line_saying_so() {
             made("")
-            verify(shows("noteSearch") && shows("notesSettings"))
+            verify(shows("viewSearch") && shows("viewMore"))
             tryVerify(() => shows("noteReading"), 2000, "said that the folder is being read")
             // Read: the line goes.
             mock.notes = mock.listed([mock.plan])
@@ -290,7 +290,7 @@ Item {
         // A folder read and holding no note: said, with its path, under the head.
         function test_an_empty_folder_says_so_with_its_path() {
             made(mock.listed([]))
-            verify(shows("noteSearch") && shows("notesSettings"))
+            verify(shows("viewSearch") && shows("viewMore"))
             tryVerify(() => shows("noteFolderEmpty"), 2000)
             compare(named(page, "noteFolderEmpty").text, "note-folder-empty /storage/emulated/0/Documents")
         }
@@ -342,7 +342,7 @@ Item {
                 mock.notesFolder = JSON.stringify(state)
                 made("")
                 verify(shows("folderNeededChoose"), state.state + ": the folder asked for")
-                verify(!shows("noteSearch"), state.state + ": not an empty list")
+                verify(!shows("viewSearch"), state.state + ": not an empty list")
                 verify(page.barSettings, state.state + ": the ⚙ in the window's bar")
                 verify(!shows("folderNeededSettings"), state.state + ": not twice")
                 // The bar's ⚙ (main.qml: `shownPage.openSettings(true, "")`) opens the page's panel, its head hidden.
@@ -367,9 +367,9 @@ Item {
             page.open(mock.plan.path)
             tryVerify(() => shows("noteTitle") && shows("notePanel"))
             verify(page.canGoBack, "Back in the bar")
-            verify(!shows("noteSearch"), "the list gives the note its room")
+            verify(!shows("viewSearch"), "the list gives the note its room")
             page.back()
-            tryVerify(() => shows("noteSearch") && shows("notesSettings"), 2000, "back to the list and its ⚙")
+            tryVerify(() => shows("viewSearch") && shows("viewMore"), 2000, "back to the list and its ⚙")
             verify(!page.canGoBack)
         }
 
@@ -409,7 +409,7 @@ Item {
             made(mock.listed([mock.plan]))
             page.open("admin/gone.md")
             verify(page.note === null && !page.canGoBack)
-            verify(shows("noteSearch") && shows("notesSettings"))
+            verify(shows("viewSearch") && shows("viewMore"))
         }
 
         // Whatever the state, at a phone's width something is shown.

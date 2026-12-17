@@ -327,7 +327,9 @@ Item {
         // On a computer, the box and the ⚙ as before, and no messages app's button.
         function test_on_a_computer_the_page_writes() {
             verify(findChild(page, "textsDraft").visible)
-            verify(findChild(page, "textsSettings").visible)
+            // ⚙ at the head's right, or « Réglages de cette page » in ⋮ when the head folds (ViewHead.qml).
+            const head = findChild(page, "textsHead")
+            verify(findChild(page, "textsSettings").visible || (head.folded && findChild(page, "viewMore").visible))
             const reply = findChild(page, "textsReplyInApp")
             verify(reply === null || !reply.visible)
         }

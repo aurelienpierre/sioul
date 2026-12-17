@@ -132,6 +132,8 @@ fn row(i: &Invoice, all: &[Invoice], outside: bool) -> Value {
         "day": day,
         "date": short(&day),
         "year": day.get(..4).unwrap_or(""),
+        // The day it is due, for the order by due day; "" for a draft and an invoice without one.
+        "due": if i.number.is_empty() { "" } else { i.due.get(..10).unwrap_or("") },
         "total": money_in(i.totals.due, &i.currency),
         "status": status,
         "status_words": tr().text(&format!("invoices-status-{status}"), None),
@@ -150,6 +152,44 @@ struct Asked {
     client: String,
     year: String,
     status: String,
+    /// Words searched: in the number, the title, the client or the project, case aside.
+    text: String,
+    /// The order: "" or "date" (the newest first), "number", "due" (the nearest first).
+    sort: String,
+    reverse: bool,
+}
+
+/// The rows `asked` keeps, in its order: the drafts first, as made (the newest
+/// first); then the invoices by day (as given), by number (the highest first)
+/// or by the day they are due (the nearest first, those without one last);
+/// reversed on demand, the undated still last.
+fn shown_rows(rows: Vec<Value>, asked: &Asked) -> Vec<Value> {
+    let words: Vec<String> = asked.text.split_whitespace().map(str::to_lowercase).collect();
+    let field = |r: &Value, k: &str| r[k].as_str().unwrap_or("").to_string();
+    let kept: Vec<Value> = rows
+        .into_iter()
+        .filter(|r| (asked.client.is_empty() || r["client"] == asked.client.as_str()) && (asked.year.is_empty() || r["year"] == asked.year.as_str()) && (asked.status.is_empty() || r["status"] == asked.status.as_str()))
+        .filter(|r| {
+            let said = ["number", "title", "client", "project"].iter().map(|k| field(r, k)).collect::<Vec<_>>().join(" ").to_lowercase();
+            words.iter().all(|w| said.contains(w.as_str()))
+        })
+        .collect();
+    let (drafts, mut issued): (Vec<Value>, Vec<Value>) = kept.into_iter().partition(|r| !field(r, "draft").is_empty());
+    let mut undated = Vec::new();
+    match asked.sort.as_str() {
+        "number" => issued.sort_by(|a, b| invoice::natural(&field(b, "number"), &field(a, "number"))),
+        "due" => {
+            let (dated, none): (Vec<Value>, Vec<Value>) = issued.into_iter().partition(|r| !field(r, "due").is_empty());
+            issued = dated;
+            undated = none;
+            issued.sort_by_key(|r| field(r, "due"));
+        }
+        _ => {}
+    }
+    if asked.reverse {
+        issued.reverse();
+    }
+    drafts.into_iter().chain(issued).chain(undated).collect()
 }
 
 /// Money ▸ Invoices: every draft (the newest first), then every invoice by
@@ -182,7 +222,7 @@ pub(crate) fn list(asked: &str) -> String {
     years.sort_by(|a, b| b.cmp(a));
     years.dedup();
     let statuses: Vec<Value> = STATUSES.iter().filter(|s| rows.iter().any(|r| r["status"] == **s)).map(|s| json!({ "id": s, "label": tr().text(&format!("invoices-status-{s}"), None) })).collect();
-    let shown: Vec<Value> = rows.into_iter().filter(|r| (asked.client.is_empty() || r["client"] == asked.client.as_str()) && (asked.year.is_empty() || r["year"] == asked.year.as_str()) && (asked.status.is_empty() || r["status"] == asked.status.as_str())).collect();
+    let shown = shown_rows(rows, &asked);
     let mut said = missing_words(invoice::series::missing(&journal, &all));
     said.extend(invoice::twice_in(&folder).into_iter().map(|t| say("invoice-cli-twice", &[("number", t.number), ("first", t.clients.0), ("second", t.clients.1), ("file", t.copy.display().to_string())])));
     said.extend(invoice::lives::Lives::load(&folder).newer.iter().chain(invoice::series::Journal::newer(&folder).iter()).chain(invoice::newer_in(&folder).iter()).map(|p| say("invoice-cli-newer", &[("file", p.display().to_string())])));
@@ -1913,6 +1953,25 @@ mod tests {
         let draft = Invoice { draft: "20261117-093012-abcdef".into(), ..Invoice::default() };
         assert_eq!(draft_day(&draft), "2026-11-17");
         assert_eq!(row(&draft, &all, false)["key"].as_str(), Some("draft:20261117-093012-abcdef"));
+    }
+
+    /// Searched, filtered and ordered: the drafts first; by day as given, by number the
+    /// highest first, by due day the nearest first and those without one last; reversed
+    /// with the undated still last; words found in the number, the title, the client or
+    /// the project, case aside.
+    #[test]
+    fn the_list_is_searched_and_ordered() {
+        let r = |number: &str, client: &str, due: &str| json!({ "draft": "", "number": number, "title": format!("Invoice No. {number}"), "client": client, "project": "", "year": "2026", "status": "unpaid", "due": due });
+        let draft = json!({ "draft": "20261201-x", "number": "", "title": "Draft invoice", "client": "Lumen", "project": "", "year": "2026", "status": "draft", "due": "" });
+        let rows = || vec![draft.clone(), r("2026-009", "Lumen", "2026-12-20"), r("2026-010", "Atelier Nord", ""), r("2026-002", "Lumen", "2026-11-30")];
+        let numbers = |asked: Asked| shown_rows(rows(), &asked).iter().map(|v| v["number"].as_str().unwrap_or("draft").to_string()).collect::<Vec<_>>();
+        assert_eq!(numbers(Asked::default()), ["", "2026-009", "2026-010", "2026-002"], "as given, the drafts first");
+        assert_eq!(numbers(Asked { sort: "number".into(), ..Asked::default() }), ["", "2026-010", "2026-009", "2026-002"]);
+        assert_eq!(numbers(Asked { sort: "due".into(), ..Asked::default() }), ["", "2026-002", "2026-009", "2026-010"], "the nearest first, the undated last");
+        assert_eq!(numbers(Asked { sort: "due".into(), reverse: true, ..Asked::default() }), ["", "2026-009", "2026-002", "2026-010"], "reversed, the undated still last");
+        assert_eq!(numbers(Asked { text: "lumen 009".into(), ..Asked::default() }), ["2026-009"]);
+        assert_eq!(numbers(Asked { text: "NORD".into(), ..Asked::default() }), ["2026-010"], "case aside");
+        assert_eq!(numbers(Asked { client: "Lumen".into(), sort: "number".into(), ..Asked::default() }), ["", "2026-009", "2026-002"]);
     }
 
     /// The numbers with no record here are said as runs, never a line each.

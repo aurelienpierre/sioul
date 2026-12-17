@@ -189,6 +189,11 @@ pub struct ProjectRow {
     pub waiting: bool,
     /// The day to look at it again has come (`Project::look_again`).
     pub look_now: bool,
+    /// When it was made and last changed (`Project::created`, `changed`), as
+    /// written; "" when its record says none: the list's « Par création » and
+    /// « Par modification » put those last.
+    pub created: String,
+    pub changed: String,
 }
 
 /// Every project, for the list, each with what its record says it is for
@@ -213,6 +218,8 @@ pub fn rows(loaded: &Loaded, entries: &[Entry], projects: &[Project], plan: Opti
                 ai: c.ai,
                 waiting: waits_now(c, loaded.tasks.iter().filter(|t| t.status.is_open() && t.projects.iter().any(|x| x == &c.id)), plan),
                 look_now: c.is_current() && c.look_again_on().is_some_and(|day| day <= today),
+                created: c.created.clone().unwrap_or_default(),
+                changed: c.changed.clone().unwrap_or_default(),
             }
         })
         .collect();

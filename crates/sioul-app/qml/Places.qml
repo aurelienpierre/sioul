@@ -153,6 +153,22 @@ Item {
                         if (placeButton.activeFocus)
                             placesList.reveal(placeButton)
                     }
+
+                    // A voice memo still recording while another page shows (NotesPage.qml):
+                    // a warm dot on the Notes line, on every page.
+                    Rectangle {
+                        objectName: "memoDot"
+                        visible: placeButton.modelData.page === 6 && column.window.memoRecording === true
+                        width: 8
+                        height: 8
+                        radius: 4
+                        color: column.theme.warm
+                        anchors.right: parent.right
+                        anchors.rightMargin: column.named ? 10 : 4
+                        anchors.top: column.named ? undefined : parent.top
+                        anchors.topMargin: 4
+                        anchors.verticalCenter: column.named ? parent.verticalCenter : undefined
+                    }
                 }
             }
         }

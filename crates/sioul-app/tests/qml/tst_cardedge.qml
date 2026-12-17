@@ -89,6 +89,50 @@ Item {
         }
     }
 
+
+    // A column at the edge's left (a tree of folders, the rail): dragged right it widens.
+    Component {
+        id: columnComponent
+
+        Item {
+            id: page
+
+            property alias edge: columnEdge
+            property alias column: column
+            property int folds: 0
+            property int unfolds: 0
+
+            width: shell.width
+            height: 600
+
+            Rectangle {
+                id: column
+
+                height: parent.height
+                width: columnEdge.folded ? columnEdge.foldedWidth : columnEdge.columnWidth
+                color: "white"
+            }
+            App.CardEdge {
+                id: columnEdge
+
+                x: column.width - 2
+                height: parent.height
+                sioul: mock
+                theme: theme
+                side: "right"
+                keyBase: "pane-width.notes.tree"
+                least: 160
+                most: 400
+                foldBelow: 120
+                areaWidth: page.width
+                windowWidth: shell.width
+                naturalWidth: 240
+                onFold: { page.folds += 1; columnEdge.folded = true }
+                onUnfold: { page.unfolds += 1; columnEdge.folded = false }
+            }
+        }
+    }
+
     function find(item, name) {
         if (item.objectName === name)
             return item
@@ -124,7 +168,9 @@ Item {
             const edge = area.edge
             compare(edge.cardWidth, 560, "the card's own width")
             compare(edge.sizeClass, "large")
-            verify(root.find(edge, "cardEdgeGrip").visible, "a grip shows")
+            // No grip at rest; focused, a 2-point line in the accent over the whole height.
+            verify(root.find(edge, "cardEdgeGrip").visible === edge.activeFocus, "the line only under the pointer or the focus")
+            compare(root.find(edge, "cardEdgeGrip").width, 2)
             const x = edge.x + 5
             mousePress(area, x, 300)
             for (let i = 1; i <= 5; i++)
@@ -219,6 +265,49 @@ Item {
             compare(area.card.width, 400)
             verify(!area.edge.visible)
             verify(!area.edge.activeFocusOnTab)
+        }
+
+        function test_a_column_at_the_left_widens_to_the_right_and_keeps_its_own_key() {
+            const page = createTemporaryObject(columnComponent, root)
+            waitForRendering(page)
+            compare(page.edge.columnWidth, 240)
+            const y = page.height / 2
+            mousePress(page.edge, 5, y)
+            mouseMove(page.edge, 45, y)
+            mouseRelease(page.edge, 45, y)
+            compare(page.edge.columnWidth, 280)
+            compare(mock.numbers["pane-width.notes.tree.large"], 280)
+            verify(mock.numbers["card-width.large"] === undefined, "a column's width is never the card's")
+            page.edge.forceActiveFocus()
+            keyClick(Qt.Key_Right)
+            compare(page.edge.columnWidth, 304)
+            keyClick(Qt.Key_Left, Qt.ShiftModifier)
+            compare(page.edge.columnWidth, 208)
+            for (let i = 0; i < 10; ++i)
+                keyClick(Qt.Key_Left, Qt.ShiftModifier)
+            compare(page.edge.columnWidth, 160, "a column of folders stays 160 wide at least")
+        }
+
+        function test_the_rail_folds_to_its_icons_and_comes_back() {
+            const page = createTemporaryObject(columnComponent, root)
+            waitForRendering(page)
+            const y = page.height / 2
+            mousePress(page.edge, 5, y)
+            mouseMove(page.edge, -200, y)
+            mouseRelease(page.edge, -200, y)
+            compare(page.folds, 1)
+            verify(page.edge.folded)
+            compare(page.column.width, 56)
+            mousePress(page.edge, 5, y)
+            mouseMove(page.edge, 30, y)
+            mouseRelease(page.edge, 30, y)
+            verify(page.edge.folded, "a small drag out keeps the icons")
+            mousePress(page.edge, 5, y)
+            mouseMove(page.edge, 200, y)
+            mouseRelease(page.edge, 200, y)
+            compare(page.unfolds, 1)
+            verify(!page.edge.folded)
+            verify(page.edge.columnWidth >= 160)
         }
     }
 }

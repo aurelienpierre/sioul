@@ -87,6 +87,19 @@ Item {
         function text(key) {
             return key
         }
+        function textCounted(key, n) {
+            return key + ":" + n
+        }
+        // What this device keeps of a view's head (`viewdisplay`).
+        property var kept: ({})
+        function viewDisplay(view) {
+            return JSON.stringify(mock.kept[view] || {})
+        }
+        function setViewDisplay(view, json) {
+            const next = Object.assign({}, mock.kept)
+            next[view] = JSON.parse(json)
+            mock.kept = next
+        }
         function textWith(key, name, value) {
             return key + ":" + value
         }
@@ -308,10 +321,27 @@ Item {
             tab.ask({ status: "unpaid" })
             compare(mock.asked[mock.asked.length - 1].status, "unpaid")
             tab.ask({ client: "Fernhill Library", year: "2026" })
-            compare(JSON.stringify(mock.asked[mock.asked.length - 1]), JSON.stringify({ client: "Fernhill Library", year: "2026", status: "unpaid" }))
+            const last = () => mock.asked[mock.asked.length - 1]
+            compare([last().client, last().year, last().status], ["Fernhill Library", "2026", "unpaid"])
+            // The head (ViewHead.qml): the filters say their values; « Tout montrer » clears them.
+            const head = named(tab, "invoicesHead")[0]
+            compare(named(tab, "invoicesClientFilter")[0].said, "Fernhill Library")
+            compare(head.filtersSet, 3)
+            head.showAll()
+            compare([last().client, last().year, last().status], ["", "", ""])
+            // The words searched and the order, the order kept on this device.
+            head.searchText = "lumen"
+            head.searched("lumen")
+            tryVerify(() => last().text === "lumen", 2000)
+            named(tab, "invoicesSort")[0].picked("due")
+            compare(last().sort, "due")
+            compare(mock.kept.invoices.sort, "due")
+            named(tab, "invoicesSort")[0].reversed(true)
+            verify(last().reverse === true && mock.kept.invoices.reverse === true)
             let asked = ""
             tab.declarationAsked.connect(anchor => asked = "asked:" + anchor)
-            named(tab, "invoicesDeclaration")[0].clicked()
+            compare(head.moreActions[0].objectName, "invoicesDeclaration", "in ⋮")
+            head.moreActions[0].trigger()
             compare(asked, "asked:", "For the declaration: the page shows it")
         }
 
@@ -354,7 +384,8 @@ Item {
         function test_new_opens_the_editor() {
             const tab = createTemporaryObject(tabComponent, root, { width: 900, height: 700 })
             tryVerify(() => named(tab, "invoiceRow").length === 3, 5000)
-            named(tab, "invoicesNew")[0].clicked()
+            compare(named(tab, "invoicesNew").length, 0, "no « Nouvelle facture »: « Nouveau ▸ Une facture » makes one")
+            tab.startNew()
             compare(mock.made.length, 1)
             compare(tab.draftId, "20261117-090000-abcdef")
             const editor = editorOf(tab)

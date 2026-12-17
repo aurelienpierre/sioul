@@ -893,6 +893,37 @@ pub(crate) fn forget_folder_state(account: &Account, name: &str) -> Result<(), S
     Ok(())
 }
 
+/// Where a folder's sync stopped, moved to its new name once the server
+/// renamed it (`mailbox::rename_folder`): its UIDVALIDITY with it, so a
+/// server that gave the folder a new one is read whole again, as for any.
+pub(crate) fn rename_folder_state(account: &Account, from: &str, to: &str) -> Result<(), SyncError> {
+    let state_path = state_dir().join("sync").join(format!("{}.toml", account.id));
+    let _lock = lock(&state_path.with_extension("lock"))?;
+    let mut state = SyncState::load(&state_path);
+    if let Some(kept) = state.folders.remove(from) {
+        state.folders.insert(to.to_string(), kept);
+        state.save(&state_path)?;
+    }
+    Ok(())
+}
+
+/// Where a folder's sync stopped, by its server name, as kept: its
+/// UIDVALIDITY and the last UID fetched (tests of a rename).
+#[cfg(test)]
+pub(crate) fn folder_state_of(account: &Account, name: &str) -> Option<(u32, u32)> {
+    let state_path = state_dir().join("sync").join(format!("{}.toml", account.id));
+    SyncState::load(&state_path).folders.get(name).map(|f| (f.uidvalidity, f.last_uid))
+}
+
+/// Where a folder's sync stopped, set (tests of a rename).
+#[cfg(test)]
+pub(crate) fn set_folder_state(account: &Account, name: &str, uidvalidity: u32, last_uid: u32) {
+    let state_path = state_dir().join("sync").join(format!("{}.toml", account.id));
+    let mut state = SyncState::load(&state_path);
+    state.folders.insert(name.to_string(), FolderState { uidvalidity, last_uid, ..FolderState::default() });
+    state.save(&state_path).unwrap();
+}
+
 impl SyncState {
     fn load(path: &Path) -> SyncState {
         crate::files::read_to_string(path).ok().and_then(|text| toml::from_str(&text).ok()).unwrap_or_default()

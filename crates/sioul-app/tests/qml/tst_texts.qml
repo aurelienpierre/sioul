@@ -219,8 +219,9 @@ Item {
             wait(50)
             compare(mock.asked.filter(a => a[0] === "archive")[0][1].id, "+33199001234")
             compare(page.openId, "", "closed once archived")
+            // État in the head (ViewHead.qml): the archived conversations, one choice away.
             const view = findChild(page, "textsArchivedView")
-            mouseClick(view)
+            view.picked(["archived"])
             wait(50)
             verify(page.archivedView)
             const asked = mock.asked.filter(a => a[0] === "view")

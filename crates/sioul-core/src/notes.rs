@@ -309,6 +309,107 @@ pub fn rename_folder(vault: &Vault, path: &str, name: &str) -> Result<(String, V
     Ok((new_path, moved))
 }
 
+/// Notes moved by Sioul, each from and to (paths in the vault), their files
+/// in place already: the text notes that name them follow (`[[folder/note]]`,
+/// `sioul:note/` addresses, Markdown links by relative path), and a moved
+/// note's own relative links to the notes that stayed are written from its
+/// new folder. A short `[[note]]` names a note wherever it is and stays.
+/// Returns the notes changed, at their new paths.
+fn follow_moves(vault: &Vault, moves: &[(String, String)]) -> Result<Vec<String>, String> {
+    let mut changed = Vec::new();
+    for other in vault.notes.iter().filter(|n| n.kind == NoteKind::Text) {
+        let here = moves.iter().find(|(from, _)| *from == other.path).map_or(other.path.clone(), |(_, to)| to.clone());
+        let (was_in, now_in) = (other.folder(), here.rsplit_once('/').map_or("", |(folder, _)| folder));
+        let Ok(text) = crate::files::read_to_string(vault.root.join(&here)) else { continue };
+        let mut next = text.clone();
+        let link = |folder: &str, target: &str| [format!("]({})", encode_path(&relative(folder, target))), format!("](<{}>)", relative(folder, target))];
+        for (from, to) in moves {
+            for (old, new) in [
+                (format!("[[{}]]", text_stem(from)), format!("[[{}]]", text_stem(to))),
+                (format!("[[{}|", text_stem(from)), format!("[[{}|", text_stem(to))),
+                (format!("[[{}#", text_stem(from)), format!("[[{}#", text_stem(to))),
+                (uri_of(from), uri_of(to)),
+            ] {
+                next = next.replace(&old, &new);
+            }
+            for (old, new) in link(was_in, from).into_iter().zip(link(now_in, to)) {
+                next = next.replace(&old, &new);
+            }
+        }
+        if was_in != now_in {
+            for stayed in vault.notes.iter().filter(|n| !moves.iter().any(|(from, _)| *from == n.path)) {
+                for (old, new) in link(was_in, &stayed.path).into_iter().zip(link(now_in, &stayed.path)) {
+                    next = next.replace(&old, &new);
+                }
+            }
+        }
+        if next != text {
+            write(&vault.root, &here, &next).map_err(|e| format!("{here}: {e}"))?;
+            changed.push(here);
+        }
+    }
+    Ok(changed)
+}
+
+/// A folder moved into another (`parent`, "" for the first level), with
+/// everything it holds; the notes naming its notes follow (`follow_moves`).
+/// Refused into itself or one of its own folders, onto a name taken there.
+/// Returns its new path and each note moved, from and to.
+pub fn move_folder(vault: &Vault, path: &str, parent: &str) -> Result<(String, Vec<(String, String)>), String> {
+    let path = normalize(path).filter(|p| !p.is_empty()).ok_or_else(|| format!("{path}: outside the notes"))?;
+    let parent = if parent.trim().is_empty() { String::new() } else { normalize(parent).ok_or_else(|| format!("{parent}: outside the notes"))? };
+    let name = path.rsplit('/').next().unwrap_or(&path).to_string();
+    let new_path = if parent.is_empty() { name } else { format!("{parent}/{name}") };
+    if new_path == path {
+        return Ok((new_path, Vec::new()));
+    }
+    if parent == path || parent.starts_with(&format!("{path}/")) {
+        return Err(format!("{path}: cannot go inside itself"));
+    }
+    if !crate::files::is_dir(vault.root.join(&path)) {
+        return Err(format!("{path}: no such folder"));
+    }
+    if !parent.is_empty() && !crate::files::is_dir(vault.root.join(&parent)) {
+        return Err(format!("{parent}: no such folder"));
+    }
+    if vault.root.join(&new_path).present() {
+        return Err(format!("{new_path}: taken"));
+    }
+    crate::files::rename(vault.root.join(&path), vault.root.join(&new_path)).map_err(|e| format!("{path}: {e}"))?;
+    Births::moved(&vault.root.join(&path), &vault.root.join(&new_path));
+    crate::changes::said(crate::changes::Kind::Notes);
+    let prefix = format!("{path}/");
+    let moved: Vec<(String, String)> = vault.notes.iter().filter_map(|n| n.path.strip_prefix(&prefix).map(|rest| (n.path.clone(), format!("{new_path}/{rest}")))).collect();
+    follow_moves(vault, &moved)?;
+    Ok((new_path, moved))
+}
+
+/// A note (or a picture, a PDF, a sound) moved into another folder (`folder`,
+/// "" for the notes' own), its name kept; the notes naming it follow, and
+/// its own relative links are written from its new folder (`follow_moves`).
+/// Refused into a folder that is not there, onto a name taken there.
+/// Returns its new path and the notes changed.
+pub fn move_note(vault: &Vault, path: &str, folder: &str) -> Result<(String, Vec<String>), String> {
+    let note = vault.note(path).ok_or_else(|| format!("{path}: no such note"))?;
+    let folder = if folder.trim().is_empty() { String::new() } else { normalize(folder).ok_or_else(|| format!("{folder}: outside the notes"))? };
+    if !folder.is_empty() && !crate::files::is_dir(vault.root.join(&folder)) {
+        return Err(format!("{folder}: no such folder"));
+    }
+    let name = note.path.rsplit('/').next().unwrap_or(&note.path).to_string();
+    let new_path = if folder.is_empty() { name } else { format!("{folder}/{name}") };
+    if new_path == note.path {
+        return Ok((new_path, Vec::new()));
+    }
+    if vault.root.join(&new_path).present() {
+        return Err(format!("{new_path}: taken"));
+    }
+    crate::files::rename(vault.root.join(&note.path), vault.root.join(&new_path)).map_err(|e| format!("{path}: {e}"))?;
+    Births::moved(&vault.root.join(&note.path), &vault.root.join(&new_path));
+    crate::changes::said(crate::changes::Kind::Notes);
+    let changed = follow_moves(vault, &[(note.path.clone(), new_path.clone())])?;
+    Ok((new_path, changed))
+}
+
 /// An empty folder taken out; one holding anything stays, with why.
 pub fn remove_folder(root: &Path, path: &str) -> Result<(), String> {
     let path = normalize(path).filter(|p| !p.is_empty()).ok_or_else(|| format!("{path}: outside the notes"))?;
@@ -2111,6 +2212,44 @@ mod tests {
         assert!(index.contains("[[papers/lease]]") && index.contains(&uri_of("papers/lease.md")), "{index}");
         assert!(remove_folder(&root, "papers").is_err(), "it holds a note");
         remove_folder(&root, "papers/letters").unwrap();
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// A folder moved into another, then back to the first level, and a note
+    /// moved alone: the notes naming them by path, by address and by a
+    /// relative Markdown link follow; a moved note's own relative link to a
+    /// note that stayed still leads to it; a short `[[name]]` stays; refused
+    /// into itself, into a folder that is not there, onto a name taken.
+    #[test]
+    fn folders_and_notes_move_with_their_links() {
+        let root = std::env::temp_dir().join(format!("sioul-moves-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("admin")).unwrap();
+        std::fs::create_dir_all(root.join("archive")).unwrap();
+        std::fs::write(root.join("admin/lease.md"), "# Lease\nSee [index](../index.md).\n").unwrap();
+        std::fs::write(root.join("index.md"), "[[admin/lease]], [[lease]], sioul:note/admin/lease.md, [l](admin/lease.md).\n").unwrap();
+        let vault = Vault::open(&root);
+        let (new, moved) = move_folder(&vault, "admin", "archive").unwrap();
+        assert_eq!((new.as_str(), moved), ("archive/admin", vec![("admin/lease.md".to_string(), "archive/admin/lease.md".to_string())]));
+        let index = std::fs::read_to_string(root.join("index.md")).unwrap();
+        assert!(index.contains("[[archive/admin/lease]]") && index.contains("[[lease]]") && index.contains(&uri_of("archive/admin/lease.md")) && index.contains("](archive/admin/lease.md)"), "{index}");
+        let lease = std::fs::read_to_string(root.join("archive/admin/lease.md")).unwrap();
+        assert!(lease.contains("](../../index.md)"), "its own link still leads to the index: {lease}");
+        assert!(move_folder(&Vault::open(&root), "archive", "archive/admin").is_err(), "into itself");
+        assert!(move_folder(&Vault::open(&root), "archive/admin", "nowhere").is_err(), "no such folder");
+        // Back to the first level.
+        let (new, _) = move_folder(&Vault::open(&root), "archive/admin", "").unwrap();
+        assert_eq!(new, "admin");
+        assert!(std::fs::read_to_string(root.join("admin/lease.md")).unwrap().contains("](../index.md)"));
+        // A note alone.
+        let (new, changed) = move_note(&Vault::open(&root), "admin/lease.md", "archive").unwrap();
+        assert_eq!(new, "archive/lease.md");
+        assert!(changed.contains(&"index.md".to_string()), "{changed:?}");
+        let index = std::fs::read_to_string(root.join("index.md")).unwrap();
+        assert!(index.contains("[[archive/lease]]") && index.contains("](archive/lease.md)"), "{index}");
+        std::fs::write(root.join("lease.md"), "# Another\n").unwrap();
+        assert!(move_note(&Vault::open(&root), "archive/lease.md", "").is_err(), "taken");
+        assert!(move_note(&Vault::open(&root), "archive/lease.md", "nowhere").is_err(), "no such folder");
         let _ = std::fs::remove_dir_all(&root);
     }
 

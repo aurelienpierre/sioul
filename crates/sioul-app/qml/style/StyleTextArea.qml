@@ -32,8 +32,10 @@ T.TextArea {
                              implicitBackgroundHeight + topInset + bottomInset,
                              placeholder.implicitHeight + topPadding + bottomPadding)
 
-    padding: 6
-    leftPadding: padding + 4
+    // As a text field's (StyleTextField.qml): a little air, never a cushion.
+    padding: 4
+    leftPadding: 8
+    rightPadding: 8
 
     color: control.palette.text
     placeholderTextColor: control.palette.placeholderText

@@ -3592,6 +3592,43 @@ pub(crate) fn remove_folder(qt: &QtThread, shared: &Arc<Shared>, path: &str) -> 
     }
 }
 
+/// A folder of notes moved into another (`parent`, "" for the first level),
+/// or a note moved into a folder, from the tree, on a thread of its own:
+/// what names its notes follows (`notes::move_folder`, `notes::move_note`),
+/// the tasks and ties naming them too (`retarget_note`), the plain files'
+/// server told (`plainsync`); said in the status line.
+pub(crate) fn move_in_notes(qt: &QtThread, shared: &Arc<Shared>, path: &str, into: &str, folder: bool) {
+    let (qt, shared, path, into) = (qt.clone(), Arc::clone(shared), path.to_string(), into.to_string());
+    crate::spawn_named("notes", move || {
+        let said = match moved_in_notes(&qt, &shared, &path, &into, folder) {
+            Ok(said) => said,
+            Err(e) => e,
+        };
+        tell(&qt, &shared, said);
+    });
+}
+
+/// `move_in_notes`' work: the sentence it says, or what went wrong.
+pub(crate) fn moved_in_notes(qt: &QtThread, shared: &Arc<Shared>, path: &str, into: &str, folder: bool) -> Result<String, String> {
+    let loaded = loaded(shared);
+    let vault = loaded.vault.as_deref().ok_or_else(|| tr().text("error-no-store", None))?;
+    let moved: Vec<(String, String)> = if folder {
+        let (new_path, moved) = notes::with_lock(|| notes::move_folder(vault, path, into))?;
+        crate::plainsync::moved(&vault.root.join(path), &vault.root.join(&new_path));
+        moved
+    } else {
+        let (new_path, _) = notes::with_lock(|| notes::move_note(vault, path, into))?;
+        crate::plainsync::moved(&vault.root.join(path), &vault.root.join(&new_path));
+        vec![(path.to_string(), new_path)]
+    };
+    for (from, to) in &moved {
+        retarget_note(qt, shared, &loaded, from, to);
+    }
+    links_changed(qt, shared);
+    let name = path.trim_end_matches('/').rsplit('/').next().unwrap_or(path).to_string();
+    Ok(if folder { say("tree-folder-moved", &[("name", name)]) } else { say("note-moved", &[("title", notes::text_stem(&name).to_string())]) })
+}
+
 /// How a page was left: a column folded, a section open.
 pub(crate) fn view_flag(shared: &Shared, name: &str) -> bool {
     shared.work.lock().ok().and_then(|state| state.flags.get(name).copied()).unwrap_or(false)

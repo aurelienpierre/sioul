@@ -42,10 +42,10 @@ Your notes are plain Markdown files in a folder of yours, on this device, which 
 
 Search comes first: **Search the notes** finds a note by its title, its folder or its tags as you type, then, after a short pause, by the words inside it. Every word you type counts, wherever it is in the note, capitals and accents aside. The notes found by their title come first, then those found by their text, the latest changed first, each with the line that holds your words. While Sioul is still looking in the texts, the list says so. Only text notes are searched inside: a PDF or a sound is found by its name, and the list says so when it could have matched one.
 
-Under the search, one line holds two choices, which Sioul keeps on this device as you leave them:
+The search, two drop-downs and ⋮ and ⚙ make the page's one line, as on every page; beside an open note, or on a phone, the drop-downs fold behind **Filters**. Sioul keeps both on this device as you leave them:
 
-- **Show**: **By folder**, as the page starts: the notes **changed lately** (the last ten, folded under their heading until you open it), then every note in its folder, folded until opened. **Last changed**: one list, the latest first, under Today, This week, This month, Earlier this year, then each year before. **Created**: the same, by the day each note was made, those whose day is not known last, under **Not known**.
-- **Type**: **Every type**, **Text**, **Sound**, **PDF**, or **Other** (pictures and office documents). It narrows the folders, the dated lists and what the search finds alike; a folder with nothing of that type in it is not shown.
+- **The order**: **By folder**, as the page starts: the notes **changed lately** (the last ten, folded under their heading until you open it), then every note in its folder, folded until opened. **Last changed**: one list, the latest first, under Today, This week, This month, Earlier this year, then each year before. **Created**: the same, by the day each note was made, those whose day is not known last, under **Not known**.
+- **Type**: **Every type**, **Text**, **Sound**, **PDF**, or **Other** (pictures and office documents); set, it says its value, and **Show all** brings every type back. It narrows the folders, the dated lists and what the search finds alike; a folder with nothing of that type in it is not shown.
 
 No filing is asked of you.
 
@@ -70,13 +70,13 @@ A line such as `- [ ] Ask for the certificate`, not ticked, is listed beside the
 
 ## New notes
 
-**New note**, or **New ▾ ▸ A note**, asks for its title. Every new note goes into one folder of your notes, set in the Notes page's ⚙, under the notes folder: **New notes go into** (`notes` unless you change it). So do the notes you make from elsewhere:
+**New ▾ ▸ A note ▸ A written note** asks for its title (on the Notes page, the first line of **New**, so Ctrl+N then Enter). Every new note goes into one folder of your notes, set in the Notes page's ⚙, under the notes folder: **New notes go into** (`notes` unless you change it). So do the notes you make from elsewhere:
 
 - from a message: titled with its subject, starting with who wrote it and its first lines quoted, the message tied to it;
 - from an event: dated, its guests listed, tied both ways, then **Send to the guests**;
 - from a task, tied to it.
 
-To make a note somewhere else, right-click its folder (on a touch screen, press it long): **New note here…**. The same menu has **New folder inside…**, **Rename the folder…** and **Take out this empty folder**. **New folder**, the button beside **New note**, makes a folder at the top of your notes.
+To make a note somewhere else, right-click its folder (on a touch screen, press it long): **New note here…**. The same menu has **New folder inside…**, **Rename the folder…** and **Take out this empty folder**. **New folder…**, in the page's ⋮, makes a folder at the top of your notes.
 
 ## Pictures, PDFs and sounds
 
@@ -88,7 +88,7 @@ A PDF's pages fill the width; Ctrl and the wheel, or two fingers, make them larg
 
 `![[scan.png]]` shows the picture inside a note.
 
-**Record an audio memo** starts recording; the same button, which then reads **Stop** with the time recorded, ends it. The memo goes into a `memos` folder, inside the folder where new notes go, and opens as a note. The microphone is open only while it records.
+**New ▾ ▸ A note ▸ An audio memo** starts recording, from any page; while it records, the line of the Notes page's head says **Audio memo**, with **Stop** and the time recorded, which ends it (Enter does too). The memo goes into a `memos` folder, inside the folder where new notes go, and opens as a note. The microphone is open only while it records.
 
 ## Renaming and deleting
 

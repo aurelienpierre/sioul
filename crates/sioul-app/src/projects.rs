@@ -94,7 +94,8 @@ pub(crate) fn filter(mode: &sioul_core::quiet::Mode, now: i64) -> (sioul_core::a
 
 fn filter_in(path: &std::path::Path, mode: &sioul_core::quiet::Mode, now: i64) -> (sioul_core::areas::Area, sioul_core::areafilter::Shown) {
     let mut kept = kept_view(path);
-    let said = sioul_core::areafilter::hours_say(mode);
+    // A full list: every area unless you tick others, at any hour (docs/areas.md).
+    let said = sioul_core::areafilter::full_list_says(sioul_core::areafilter::follows_hours(path, "projects"), mode);
     if kept.areas.settle(said, now) {
         write_view(path, &kept);
     }
@@ -110,7 +111,8 @@ pub(crate) fn tick_areas(areas: &str, mode: &sioul_core::quiet::Mode, now: i64) 
 fn tick_areas_in(path: &std::path::Path, areas: &str, mode: &sioul_core::quiet::Mode, now: i64) {
     let mut view = kept_view(path);
     let ticked = sioul_core::areas::Area::parse(areas).unwrap_or_default();
-    view.areas.tick(ticked, sioul_core::areafilter::hours_say(mode), mode.until.as_ref().map(|z| z.timestamp().as_second()), now);
+    let said = sioul_core::areafilter::full_list_says(sioul_core::areafilter::follows_hours(path, "projects"), mode);
+    view.areas.keep(ticked, said, mode, now);
     write_view(path, &view);
 }
 
@@ -993,14 +995,14 @@ mod tests {
     }
 
     /// The projects' filter, the Projects and Time pages' (docs/areas.md, "A
-    /// page's filter by area"): as the hours say on this device by default,
-    /// nothing at night but leisure's, any area one tick away, your ticks held
-    /// while the hours say the same and kept in this device's view file, "As
-    /// the hours say" back at once; a project listed when its area meets the
-    /// ticks, one that shows for no area (unsaid, no client, no open task)
-    /// whatever the ticks, every row given with whether it shows.
+    /// full list never follows the hours"): every area by default, at any
+    /// hour; your ticks held for good and kept in this device's view file,
+    /// "Selon vos heures" giving the hours' areas back; a project listed when
+    /// its area meets the ticks, one that shows for no area (unsaid, no
+    /// client, no open task) whatever the ticks, every row given with whether
+    /// it shows.
     #[test]
-    fn the_projects_filter_follows_the_hours_until_you_tick() {
+    fn the_projects_filter_shows_every_area_until_you_tick() {
         use sioul_core::areas::{Area, Here, Time, Week};
         use sioul_core::quiet::{Mode, Reason};
         let mode = |time: Time| Mode { quiet: time != Time::Work, time, week: Week { work_hours: true, admin_hours: true, ..Week::default() }, reason: Reason::Working, until: None, back: None, label: String::new(), here: Here::default() };
@@ -1008,26 +1010,25 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         let path = dir.join("sioul").join("projects-view.toml");
         let now = 1_800_000_000;
-        assert_eq!(filter_in(&path, &mode(Time::Work), now).0, Area::WORK, "at work, work's projects");
-        assert_eq!(filter_in(&path, &mode(Time::Admin), now).0, Area::ADMIN);
-        assert_eq!(filter_in(&path, &mode(Time::Leisure), now).0, Area::LEISURE, "in the evening, leisure's");
+        for time in [Time::Work, Time::Admin, Time::Leisure, Time::Sleep] {
+            assert_eq!(filter_in(&path, &mode(time), now).0, Area::ALL, "every area at {time:?}");
+        }
         assert!(!path.exists(), "nothing written while nothing is ticked");
-        // Everything ticked in the evening, to manage them: held while the hours say leisure, kept here.
-        tick_areas_in(&path, "work+admin+leisure", &mode(Time::Leisure), now);
-        let (shown, filter) = filter_in(&path, &mode(Time::Leisure), now + 60);
-        assert_eq!((shown, filter.own), (Area::ALL, true));
-        assert!(std::fs::read_to_string(&path).unwrap().contains("ticked = \"work+admin+leisure\""));
-        // The hours change: theirs again, and the ticks forgotten for good.
-        assert_eq!(filter_in(&path, &mode(Time::Work), now + 120).0, Area::WORK);
-        assert_eq!(filter_in(&path, &mode(Time::Leisure), now + 180).0, Area::LEISURE);
-        // "As the hours say".
+        // Work ticked in the evening: held at any hour, a week later too.
         tick_areas_in(&path, "work", &mode(Time::Leisure), now);
-        let mut view = kept_view(&path);
-        view.areas.as_hours();
-        write_view(&path, &view);
+        let (shown, filter) = filter_in(&path, &mode(Time::Leisure), now + 60);
+        assert_eq!((shown, filter.own), (Area::WORK, true));
+        assert!(std::fs::read_to_string(&path).unwrap().contains("ticked = \"work\""));
+        assert_eq!(filter_in(&path, &mode(Time::Sleep), now + 7 * 86_400).0, Area::WORK, "never brought back by the hours");
+        // Every area ticked again: the usual state, nothing kept.
+        tick_areas_in(&path, "work+admin+leisure", &mode(Time::Work), now);
+        assert!(!std::fs::read_to_string(&path).unwrap().contains("ticked"));
+        // "Selon vos heures" ticked in Domaine: the hours' areas.
+        sioul_core::viewdisplay::set_field_in(&path.with_file_name("view-display.toml"), "projects", "hours", "yes").unwrap();
+        assert_eq!(filter_in(&path, &mode(Time::Work), now).0, Area::WORK, "at work, work's projects");
         assert_eq!(filter_in(&path, &mode(Time::Leisure), now).0, Area::LEISURE);
         // The rows: each with whether it shows, in their order.
-        let row = |id: &str, area: &str| projectview::ProjectRow { id: id.into(), title: id.into(), for_client: false, status: String::new(), state: "open".into(), client: String::new(), open_tasks: 0, unbilled: String::new(), area: area.into(), ai: false, waiting: false, look_now: false };
+        let row = |id: &str, area: &str| projectview::ProjectRow { id: id.into(), title: id.into(), for_client: false, status: String::new(), state: "open".into(), client: String::new(), open_tasks: 0, unbilled: String::new(), area: area.into(), ai: false, waiting: false, look_now: false, created: String::new(), changed: String::new() };
         let rows = || vec![row("lumen", "work"), row("garden", "admin+leisure"), row("choir", "leisure"), row("old", "")];
         let shown = |ticked: Area| listed(rows(), ticked).into_iter().map(|l| (l.row.id, l.shown)).collect::<Vec<_>>();
         let at = |ids: &[(&str, bool)]| ids.iter().map(|(id, on)| (id.to_string(), *on)).collect::<Vec<_>>();

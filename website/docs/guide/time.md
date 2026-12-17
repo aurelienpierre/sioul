@@ -25,20 +25,20 @@ Sioul notes the time you spend, while you work or afterwards by hand, and keeps 
 
 ## The Time page {#the-time-page}
 
-**Week**, **Month** or **Year**, the tabs at the top of the page, for **All projects** or one; **Today** and the arrows ◂ ▸ move through time:
+**Week**, **Month** or **Year**, the tabs at the top of the page; on the same line where it fits, **Today** and the arrows ◂ ▸, which move through time, the period's name, **Project** (**All projects** or one), **Areas**, and **Export…** at its end:
 
 - a bar per day (per month, over a year), stacked by project; point at a bar to read its day and its time;
 - **Done in this period, by area**: for the tasks done in the period, the time spent on them beside what you first estimated, one line for work, your admin and leisure each, so that you see where your guesses are off (each task counts once: a leisure task in a personal project counts as leisure). The table shows once a task done in the period has an estimate and time noted; an area with no such task has no line;
 - each project's hours, and what is left to bill, in hours and in money at its rate, the money counted line by line as its invoice will count it, so that the two agree to the cent;
 - then each stretch of time, newest first.
 
-On a narrow screen, such as a phone's, the period's name and the choice of project go under the arrows, **Note time** shows as its icon alone, and each stretch takes two lines.
+On a narrow window the tabs and the rest take two lines; on a phone, **Project** and **Areas** fold behind **Filters**, and each stretch takes two lines.
 
 ## Where time comes from {#where-time-comes-from}
 
 - **The focus timer**: the minutes of a [focus session](tasks.md#starting-and-stopping) count for its task, and for the task's project. Any task, whatever it is for and whatever the hour: your admin and leisure count as work does, with or without a project.
 - **In the background**: the minutes a task spends [in the background](tasks.md#in-the-background) are kept apart, never added to its own minutes and never billed: a minute belongs to the task in hand. A stretch left there without a return time counts three hours at most.
-- **Note time**, on this page, on a project's page, or with **New ▾ ▸ Time spent**: a meeting, a call, work done away from the timer. **Task** (or *No task*), **For** (a project; *The task's own project* unless you choose one), **When**, **From** and **To** (the form opens on the half hour just gone, and says how long that makes), **What it was**, and **Not to bill**, which shows once **For** names a client's project. Time is noted for a project or a task, one of the two at least. An end before the beginning is read as past midnight.
+- **Note time**, on a project's page, or with **New ▾ ▸ Time spent** (on this page, its first line): a meeting, a call, work done away from the timer. **Task** (or *No task*), **For** (a project; *The task's own project* unless you choose one), **When**, **From** and **To** (the form opens on the half hour just gone, and says how long that makes), **What it was**, and **Not to bill**, which shows once **For** names a client's project. Time is noted for a project or a task, one of the two at least. An end before the beginning is read as past midnight.
 
 While a focus session runs, on Linux and on Android, a notification shows it: its task, since when, and **Pause** (**Go on** once paused) and **Stop**, which do what the focus window's buttons do. On a Linux desktop it stays among the desktop's notifications while Sioul is open (in KDE Plasma, under the bell once its popup goes), and goes when Sioul quits. On Android, a chronometer counts in it, and its buttons work with Sioul in the background or closed: each press changes it at once, and Sioul's own window shows the same when you open it. Paused or stopped elsewhere, in the focus window or on another device, it follows. On Windows and macOS, the focus window alone shows the time running, for now.
 
@@ -67,7 +67,7 @@ Timing your admin and leisure is up to you, and it teaches the plan as work's do
 
 ## A spreadsheet of billable time {#a-spreadsheet-of-billable-time}
 
-The export button, at the top right of the Time page: **Billable time, as a spreadsheet (CSV)…**, for one project, and a stretch of time (this week, last week, this month, last month, all time, or from one day to another). One line per task, with its hours, the hourly rate and the amount, then the total. In French, the file uses `;` and a decimal comma, as French spreadsheets read them. A task title that came from someone's mail is written as plain text: a spreadsheet never runs it as a formula.
+**Export…**, at the right end of the Time page's head: the billable time, as a spreadsheet (CSV), for one project, and a stretch of time (this week, last week, this month, last month, all time, or from one day to another). One line per task, with its hours, the hourly rate and the amount, then the total. In French, the file uses `;` and a decimal comma, as French spreadsheets read them. A task title that came from someone's mail is written as plain text: a spreadsheet never runs it as a formula.
 
 ## Invoices {#invoices}
 

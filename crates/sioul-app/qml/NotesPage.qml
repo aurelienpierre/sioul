@@ -4,8 +4,9 @@
 // Notes: your folder of Markdown files, read as Obsidian reads a vault.
 // Search first, folders folded: no filing asked. The search finds a note by
 // its title, path and tags at once, and by its text after a pause in typing
-// (notesview.rs). One line under it chooses what the list shows (by folder,
-// last changed, created) and of which type, kept on this device. A note
+// (notesview.rs). The views' one head (ViewHead.qml) chooses the order (by
+// folder, last changed, created) and the type, kept on this device; while a
+// voice memo records, its line takes the tools' place. A note
 // opens read, its links followed with a click, wherever they lead (another
 // note, a task, a message), its checklist's boxes ticked with a tap; editing
 // is one switch away. On the side: its
@@ -91,6 +92,21 @@ Item {
                 }
             }
             page.readDocuments()
+        }
+    }
+
+    // The order and the type asked, before Rust's answer: two chosen in a row both count.
+    property string askedShow: ""
+    property string askedType: ""
+    function setView(show, kind) {
+        page.askedShow = show
+        page.askedType = kind
+        page.sioul.setNotesView(show, kind)
+    }
+    onNotesTextChanged: {
+        if (page.showing === page.askedShow && page.typed === page.askedType) {
+            page.askedShow = ""
+            page.askedType = ""
         }
     }
 
@@ -422,7 +438,7 @@ Item {
 
     // Words searched, as if typed and left a moment, for the window's images.
     function grabSearch(words) {
-        searchField.text = words
+        notesHead.searchText = words
         page.query = words
         page.sioul.searchNotes(words)
         page.sioul.searchNoteTexts()
@@ -444,6 +460,24 @@ Item {
     function startNew() {
         newNote.now().open()
     }
+
+    // « Un mémo vocal » (NewMenu.qml), from any page: the recording starts at once.
+    function startMemo() {
+        if (!memo.item)
+            memo.active = true
+    }
+
+    // The memo recording, stopped: kept, and opened as a note (as its line's Stop does).
+    function stopMemo() {
+        if (memo.item && memo.item.started)
+            memo.item.stop()
+        else if (memo.item)
+            memo.active = false
+    }
+
+    // A memo records (the rail's Notes line carries a warm dot while it does, on every page).
+    readonly property bool recording: memo.item !== null
+    readonly property int recordingSeconds: memo.item ? memo.item.seconds : 0
 
     function openFirst() {
         const groups = page.shown.groups || []
@@ -757,81 +791,39 @@ Item {
                 }
             }
 
-            // The search on a line of its own: beside an open note the column is
-            // narrow, and the buttons left it no width. The names answer as you
-            // type; the texts after a pause (`textPause`).
-            TextField {
-                id: searchField
-
-                objectName: "noteSearch"
-                Layout.fillWidth: true
-                placeholderText: page.sioul.text("note-search")
-                onTextEdited: {
-                    page.query = text
-                    page.sioul.searchNotes(text)
-                    textPause.restart()
-                }
-            }
-            Timer {
-                id: textPause
-
-                interval: 300
-                onTriggered: page.sioul.searchNoteTexts()
-            }
-            // The page's head (PageHead.qml): New, a folder, a memo at the left; what the
-            // list shows and of which type after them, on a line of their own when the
-            // column is narrow; the ⚙ last at the right; on a phone, the two folded
-            // behind "Filters".
-            PageHead {
+            // The one head (ViewHead.qml): Chercher, Type, the order, then ⋮ and ⚙. No « new »
+            // button (« Nouveau » makes a written note or a voice memo); while a memo records,
+            // the recording takes the tools' line's place, Stop holding the focus. The names
+            // answer as you type; the texts after a pause (`textPause`). Narrow beside an open
+            // note, or on a phone, the line folds to Chercher and « Filtres ».
+            ViewHead {
                 id: notesHead
 
+                objectName: "notesHead"
                 Layout.fillWidth: true
                 sioul: page.sioul
                 theme: page.theme
-                foldsFilters: page.window.compact === true
-                offersFilters: !page.shown.missing
-                filtersSet: (page.showing !== "folder" ? 1 : 0) + (page.typed !== "all" ? 1 : 0)
-                filtersName: "noteFilters"
-                navigation: [
-                    Button {
-                        text: page.sioul.text("note-new")
-                        icon.name: "document-new"
-                        icon.color: page.theme.text
-                        onClicked: newNote.now().open()
-                    },
-                    ToolButton {
-                        visible: !page.shown.missing
-                        icon.name: "folder-new"
-                        icon.color: page.theme.text
-                        Accessible.name: page.sioul.text("note-folder-new")
-                        ToolTip.visible: hovered
-                        ToolTip.text: page.sioul.text("note-folder-new")
-                        ToolTip.delay: 400
-                        onClicked: folderName.now().ask(page.sioul.text("note-folder-new"), "", name => page.sioul.makeFolder("", name), page.sioul.text("note-folder-make"))
-                    },
-                    // One click starts a memo, one stops it; it opens as a note.
-                    // As wide as what it shows: a button's background asks for 100 pixels.
-                    Button {
-                        visible: !page.shown.missing
-                        implicitWidth: implicitContentWidth + leftPadding + rightPadding
-                        text: memo.item ? page.sioul.textWith("note-memo-stop", "time", Math.floor(memo.item.seconds / 60) + ":" + String(memo.item.seconds % 60).padStart(2, "0")) : ""
-                        icon.name: "media-record"
-                        icon.color: memo.item ? page.theme.warm : page.theme.text
-                        display: memo.item ? AbstractButton.TextBesideIcon : AbstractButton.IconOnly
-                        Accessible.name: page.sioul.text("note-memo")
-                        ToolTip.visible: hovered && !memo.item
-                        ToolTip.text: page.sioul.text("note-memo")
-                        ToolTip.delay: 400
-                        onClicked: {
-                            // Stopped before it started (the system still asking for the
-                            // microphone): nothing to keep, the recorder goes.
-                            if (memo.item && memo.item.started)
-                                memo.item.stop()
-                            else if (memo.item)
-                                memo.active = false
-                            else
-                                memo.active = true
-                        }
+                tools: !page.shown.missing
+                searchText: page.query
+                filtersSet: page.typed !== "all" ? 1 : 0
+                offersShowAll: page.typed !== "all"
+                recording: page.recording
+                recordingSeconds: page.recordingSeconds
+                onSearched: words => {
+                    page.query = words
+                    page.sioul.searchNotes(words)
+                    textPause.restart()
+                }
+                onShowAll: page.setView(page.askedShow || page.showing, "all")
+                onNewAsked: page.window.showNewMenu(notesHead.toolsLine)
+                onStopRecording: page.stopMemo()
+                // Until the shared tree carries its last line « Nouveau dossier… ».
+                moreActions: [
+                    Action {
+                        objectName: "noteFolderNew"
+                        text: page.sioul.text("folder-new")
+                        enabled: !page.shown.missing
+                        onTriggered: folderName.now().ask(page.sioul.text("note-folder-new"), "", name => page.sioul.makeFolder("", name), page.sioul.text("note-folder-make"))
                     }
                 ]
                 settings: SettingsButton {
@@ -842,132 +834,34 @@ Item {
                     theme: page.theme
                     view: "notes"
                 }
-
-                // What the list shows, and of which type, each with its name: one line
-                // under the buttons when the column has room for both, else each on its
-                // own line, its name beside it; each choice kept on this device as it was
-                // left (notesview.rs).
-                GridLayout {
-                    id: choices
-
-                    readonly property bool oneLine: choices.width >= showName.implicitWidth + typeName.implicitWidth + showBox.implicitWidth + typeBox.implicitWidth + 5 * choices.columnSpacing + 4
-
-                    objectName: "noteChoices"
-                    visible: !page.shown.missing && !notesHead.filtersFolded
-                    width: notesHead.row.width
-                    columns: choices.oneLine ? 6 : 2
-                    columnSpacing: 6
-                    rowSpacing: 6
-
-                    Label {
-                        id: showName
-
-                        objectName: "noteShowName"
-                        text: page.sioul.text("note-show")
-                        textFormat: Text.PlainText
-                        color: page.theme.muted
-                    }
-                    PlainComboBox {
-                        id: showBox
-
-                        objectName: "noteShow"
-                        Layout.fillWidth: true
-                        Layout.maximumWidth: showBox.implicitWidth
-                        // One width whatever is chosen, its widest choice's; squeezed by a narrow
-                        // column, its words end in "…" rather than being cut.
-                        implicitWidth: Math.ceil(Math.max(...showBox.model.map(c => showBoxMetrics.advanceWidth(c.text)))) + 13 + showBox.leftPadding + showBox.rightPadding
-                        spacing: 4
-                        textRole: "text"
-                        valueRole: "value"
-                        contentItem: Label {
-                            leftPadding: 12
-                            rightPadding: 1
-                            text: showBox.displayText
-                            textFormat: Text.PlainText
-                            elide: Text.ElideRight
-                            verticalAlignment: Text.AlignVCenter
-                            font: showBox.font
-                            color: showBox.palette.text
-                        }
-
-                        FontMetrics {
-                            id: showBoxMetrics
-
-                            font: showBox.font
-                        }
-                        model: [{ value: "folder", text: page.sioul.text("note-show-folder") }, { value: "changed", text: page.sioul.text("note-show-changed") }, { value: "created", text: page.sioul.text("note-show-created") }]
-                        currentIndex: Math.max(0, showBox.indexOfValue(page.showing))
-                        Accessible.name: page.sioul.text("note-show")
-                        // Each box says its own choice: two chosen in a row both count, before Rust's answer.
-                        onActivated: index => page.sioul.setNotesView(showBox.model[index].value, typeBox.model[Math.max(0, typeBox.currentIndex)].value)
-
-                        // Rust's answer, or the page made again: the box follows what is kept.
-                        Connections {
-                            target: page
-
-                            function onShowingChanged() {
-                                showBox.currentIndex = Math.max(0, showBox.indexOfValue(page.showing))
-                            }
-                        }
-                    }
-                    Item {
-                        visible: choices.oneLine
-                        implicitWidth: 4
-                    }
-                    Label {
-                        id: typeName
-
-                        objectName: "noteTypeName"
-                        text: page.sioul.text("note-type")
-                        textFormat: Text.PlainText
-                        color: page.theme.muted
-                    }
-                    PlainComboBox {
-                        id: typeBox
-
-                        objectName: "noteType"
-                        Layout.fillWidth: true
-                        Layout.maximumWidth: typeBox.implicitWidth
-                        // One width whatever is chosen, its widest choice's; squeezed by a narrow
-                        // column, its words end in "…" rather than being cut.
-                        implicitWidth: Math.ceil(Math.max(...typeBox.model.map(c => typeBoxMetrics.advanceWidth(c.text)))) + 13 + typeBox.leftPadding + typeBox.rightPadding
-                        spacing: 4
-                        textRole: "text"
-                        valueRole: "value"
-                        contentItem: Label {
-                            leftPadding: 12
-                            rightPadding: 1
-                            text: typeBox.displayText
-                            textFormat: Text.PlainText
-                            elide: Text.ElideRight
-                            verticalAlignment: Text.AlignVCenter
-                            font: typeBox.font
-                            color: typeBox.palette.text
-                        }
-
-                        FontMetrics {
-                            id: typeBoxMetrics
-
-                            font: typeBox.font
-                        }
-                        model: [{ value: "all", text: page.sioul.text("note-type-all") }, { value: "text", text: page.sioul.text("note-type-text") }, { value: "sound", text: page.sioul.text("note-type-sound") }, { value: "pdf", text: page.sioul.text("note-type-pdf") }, { value: "other", text: page.sioul.text("note-type-other") }]
-                        currentIndex: Math.max(0, typeBox.indexOfValue(page.typed))
-                        Accessible.name: page.sioul.text("note-type")
-                        onActivated: index => page.sioul.setNotesView(showBox.model[Math.max(0, showBox.currentIndex)].value, typeBox.model[index].value)
-
-                        Connections {
-                            target: page
-
-                            function onTypedChanged() {
-                                typeBox.currentIndex = Math.max(0, typeBox.indexOfValue(page.typed))
-                            }
-                        }
-                    }
-                    Item {
-                        visible: choices.oneLine
-                        Layout.fillWidth: true
-                    }
+                sort: SortDrop {
+                    objectName: "noteShow"
+                    sioul: page.sioul
+                    theme: page.theme
+                    offersReverse: false
+                    options: [{ id: "folder", text: page.sioul.text("note-show-folder") }, { id: "changed", text: page.sioul.text("note-show-changed") }, { id: "created", text: page.sioul.text("note-show-created") }]
+                    chosen: page.showing
+                    onPicked: id => page.setView(id, page.askedType || page.typed)
                 }
+
+                FilterDrop {
+                    objectName: "noteType"
+                    sioul: page.sioul
+                    theme: page.theme
+                    kind: "type"
+                    name: page.sioul.text("view-filter-type")
+                    multi: false
+                    options: [{ id: "all", text: page.sioul.text("note-type-all") }, { id: "text", text: page.sioul.text("note-type-text") }, { id: "sound", text: page.sioul.text("note-type-sound") }, { id: "pdf", text: page.sioul.text("note-type-pdf") }, { id: "other", text: page.sioul.text("note-type-other") }]
+                    chosen: [page.typed]
+                    usual: ["all"]
+                    onPicked: ids => page.setView(page.askedShow || page.showing, ids[0])
+                }
+            }
+            Timer {
+                id: textPause
+
+                interval: 300
+                onTriggered: page.sioul.searchNoteTexts()
             }
             // A note added, renamed, moved or deleted, a folder folded, the texts' answer
             // after the names': the list keeps its place (ListPlace.qml); a search, another

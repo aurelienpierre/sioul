@@ -385,6 +385,29 @@ Item {
     // Inside another page (Tasks ▸ The day): Agenda ⚙ is the Agenda's own, not shown here.
     property bool embedded: false
     readonly property bool searching: page.mode === "search"
+    // A grid of hours or days: Jour, Semaine, Mois.
+    readonly property bool grid: !page.embedded && (page.mode === "day" || page.mode === "week" || page.mode === "month")
+    // The words the grids are searched by ("" for every event), Rust's to apply (`agenda::search_days`).
+    property string gridWords: ""
+    // The grid shown holds no event for the words: one line offers « Liste » with them.
+    readonly property bool gridFoundNothing: page.grid && page.gridWords !== "" && page.shown.found_none === true
+
+    // Words searched in a grid: Rust draws the events holding them, off the window's thread.
+    function searchGrid(words) {
+        page.gridWords = words.trim()
+        if (typeof page.sioul.searchDays === "function")
+            page.sioul.searchDays(page.gridWords)
+    }
+
+    // « Chercher dans toutes les dates »: « Liste » (today's search) opened with the same words.
+    function searchEveryDate() {
+        const words = page.gridWords
+        page.mode = "search"
+        Qt.callLater(() => {
+            if (searchLoader.item)
+                searchLoader.item.words = words
+        })
+    }
     // The Search tab's search, once made (main.qml's pictures).
     readonly property var searchItem: searchLoader.item
     // The Search tab, made the first time it is shown.
@@ -916,6 +939,43 @@ Item {
                     elide: Text.ElideRight
                     color: page.theme.text
                 }
+                // The grids' short search (the views' one head): the events holding the words,
+                // in place; the same words as « Liste » would take.
+                TextField {
+                    id: gridSearch
+
+                    objectName: "agendaGridSearch"
+                    visible: !page.narrow && page.grid && !page.embedded
+                    Layout.preferredWidth: 160
+                    Layout.minimumWidth: 100
+                    placeholderText: page.sioul.text("ui-search")
+                    leftPadding: 32
+                    Accessible.name: page.sioul.text("ui-search")
+                    onTextEdited: gridWords.restart()
+                    Keys.onEscapePressed: event => {
+                        if (gridSearch.text !== "") {
+                            gridSearch.text = ""
+                            page.searchGrid("")
+                            event.accepted = true
+                        } else {
+                            event.accepted = false
+                        }
+                    }
+
+                    Icon {
+                        x: 10
+                        anchors.verticalCenter: parent.verticalCenter
+                        iconName: "system-search"
+                        size: 16
+                        opacity: 0.7
+                    }
+                    Timer {
+                        id: gridWords
+
+                        interval: 300
+                        onTriggered: page.searchGrid(gridSearch.text)
+                    }
+                }
                 // Which agendas every view draws (several agendas): the one filter, on a phone on the title's line.
                 AgendaFilter {
                     id: filterButton
@@ -1042,6 +1102,14 @@ Item {
                     theme: page.theme
                     view: "agenda"
                 }
+            }
+            // The words found nothing in the period shown: « Liste » with the same words, every date.
+            Button {
+                objectName: "agendaSearchEveryDate"
+                visible: page.gridFoundNothing
+                flat: true
+                text: page.sioul.text("agenda-search-every-date")
+                onClicked: page.searchEveryDate()
             }
             // On a phone, the steps' filter on a line of its own: its words never squeeze the title.
             AreaFilter {
