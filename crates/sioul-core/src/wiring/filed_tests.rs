@@ -593,10 +593,10 @@ fn a_preset_turned_on_again_acts_from_then() {
     assert!(!crate::wiring::engine::turned_on(&path, &with(false), &phases, 700).contains_key("paper-renewal-told"), "off");
     let again = crate::wiring::engine::turned_on(&path, &with(true), &phases, 800);
     assert_eq!(again.get("paper-renewal-told"), Some(&800), "on again: from then");
-    let moved = crate::wiring::engine::Moved { phases: phases.clone(), on: again };
+    let moved = crate::wiring::engine::Moved { phases: phases.clone(), on: again, back: None };
     assert_eq!(moved.since("paper-renewal-told"), Some(800));
     assert_eq!(moved.since("contract-notice-told"), Some(100), "on, never touched: from the move");
-    assert_eq!(crate::wiring::engine::Moved { phases, on: Default::default() }.since("paper-renewal-told"), None, "off: the engine never tells it");
+    assert_eq!(crate::wiring::engine::Moved { phases, on: Default::default(), back: None }.since("paper-renewal-told"), None, "off: the engine never tells it");
     let _ = std::fs::remove_dir_all(&dir);
 }
 
