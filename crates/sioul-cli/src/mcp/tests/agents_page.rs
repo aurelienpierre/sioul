@@ -331,3 +331,60 @@ fn the_projects_summary_follows_the_types_rows() {
     assert!(!one.to_string().contains("Zeugma Ltd") && !one.to_string().contains("zeugma\""), "{one}");
     std::fs::write(&file, kept).unwrap();
 }
+
+/// PDF forms follow the row of the place their file is in (`reach::File`):
+/// with the notes read only, a form of the notes folder is read but never
+/// filled, and no copy is left beside it; a paper's form follows the
+/// papers' row, whatever the notes' says; with the notes off, the form is
+/// not read either; with every place read only, `fill_pdf_form` is not
+/// listed. Where the place is written, the filled copy is written as before.
+#[test]
+fn a_pdf_form_is_filled_only_where_its_place_is_written() {
+    let _home = home_lock();
+    let home = home();
+    let forms = home.root.join("store/forms-gate");
+    std::fs::create_dir_all(&forms).unwrap();
+    std::fs::write(forms.join("cerfa.pdf"), sioul_core::pdfform::sample::form()).unwrap();
+    let only_the_form = |forms: &std::path::Path| std::fs::read_dir(forms).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect::<Vec<_>>() == ["cerfa.pdf"];
+    let fill = json!({ "file": "sioul:note/forms-gate/cerfa.pdf", "values": { "identity.name": "Alix" } });
+
+    // The notes read only: read, never filled, nothing written.
+    let mut notes_read = Server::new(&with("forms-notes-read", &[("mcp.reach.notes", "\"read\"")]), "en");
+    let read = call(&mut notes_read, "pdf_form", json!({ "file": "sioul:note/forms-gate/cerfa.pdf" }));
+    assert_eq!(read["isError"], false, "{read}");
+    for file in ["sioul:note/forms-gate/cerfa.pdf", "forms-gate/cerfa.pdf"] {
+        let why = refused(&mut notes_read, "fill_pdf_form", json!({ "file": file, "values": { "identity.name": "Alix" } }));
+        assert!(why.contains("“Notes” is read only for agents"), "{file}: {why}");
+    }
+    assert!(only_the_form(&forms), "no copy left behind");
+
+    // A paper's form follows the papers' row: refused before anything is looked up.
+    let mut papers_read = Server::new(&with("forms-papers-read", &[("mcp.reach.papers", "\"read\"")]), "en");
+    let why = refused(&mut papers_read, "fill_pdf_form", json!({ "file": "sioul:paper/any", "values": { "identity.name": "Alix" } }));
+    assert!(why.contains("“Papers” is read only for agents"), "{why}");
+    // The notes still written there: the copy is written.
+    let filled = call(&mut papers_read, "fill_pdf_form", fill.clone());
+    assert_eq!(filled["isError"], false, "{filled}");
+    let copy = forms.join("cerfa – filled.pdf");
+    assert!(copy.exists(), "the copy written where the notes are written");
+    std::fs::remove_file(&copy).unwrap();
+
+    // The notes off: the form is not even read.
+    let mut notes_off = Server::new(&with("forms-notes-off", &[("mcp.reach.notes", "\"off\"")]), "en");
+    let why = refused(&mut notes_off, "pdf_form", json!({ "file": "forms-gate/cerfa.pdf" }));
+    assert!(why.contains("“Notes” is kept from agents"), "{why}");
+
+    // Every place read only: reading listed, filling neither listed nor answered.
+    let mut all_read = Server::new(&with("forms-all-read", &[("mcp.reach.notes", "\"read\""), ("mcp.reach.papers", "\"read\""), ("mcp.reach.letters", "\"read\"")]), "en");
+    let listed = names(&mut all_read);
+    assert!(listed.iter().any(|n| n == "pdf_form") && !listed.iter().any(|n| n == "fill_pdf_form"), "{listed:?}");
+    assert!(refused(&mut all_read, "fill_pdf_form", fill.clone()).contains("read only for agents"));
+    assert!(only_the_form(&forms), "no copy left behind");
+
+    // As by default: filled, the copy beside the form.
+    let mut usual = server();
+    let filled = call(&mut usual, "fill_pdf_form", fill);
+    assert_eq!(filled["isError"], false, "{filled}");
+    assert!(copy.exists(), "the copy written");
+    let _ = std::fs::remove_dir_all(&forms);
+}
