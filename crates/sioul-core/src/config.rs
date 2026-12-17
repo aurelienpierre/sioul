@@ -563,9 +563,22 @@ pub struct Reading {
     /// Line height, as a multiple of the font's.
     #[serde(default = "Reading::default_spacing")]
     pub spacing: f64,
+    /// How emoji are drawn in the whole window: "colour" (the system's
+    /// colour font) or "mono" (the bundled Noto Emoji, in black and white);
+    /// read once at start (`Reading::emoji`).
+    #[serde(default)]
+    pub emoji: String,
 }
 
 impl Reading {
+    /// The emoji's two ways.
+    pub const EMOJI: [&'static str; 2] = ["colour", "mono"];
+
+    /// How emoji are drawn, one of `EMOJI`: anything else reads as "colour".
+    pub fn emoji(&self) -> &'static str {
+        Reading::EMOJI.iter().copied().find(|e| *e == self.emoji.trim()).unwrap_or("colour")
+    }
+
     fn default_size() -> u32 {
         16
     }
@@ -600,6 +613,10 @@ pub struct Rows {
     /// The category's icon before the subject, its name in a tooltip.
     #[serde(default)]
     pub category_icon: bool,
+    /// Emoji taken out of the mail rows' subjects and names (`emoji::strip`);
+    /// the message and its card keep them. Outside the presets.
+    #[serde(default)]
+    pub no_emoji: bool,
 }
 
 impl Rows {
@@ -620,12 +637,12 @@ impl Rows {
 
     /// « Sobre »: black and white at 80 %, no colour coding, the marks, no category icon.
     pub fn sober() -> Rows {
-        Rows { pictures: "grey".into(), opacity: 0.8, colour_coding: false, marks: true, category_icon: false }
+        Rows { pictures: "grey".into(), opacity: 0.8, colour_coding: false, marks: true, category_icon: false, no_emoji: false }
     }
 
     /// « Détaillé »: in colour at 100 %, colour coding, the marks, the category's icon.
     pub fn detailed() -> Rows {
-        Rows { pictures: "colour".into(), opacity: 1.0, colour_coding: true, marks: true, category_icon: true }
+        Rows { pictures: "colour".into(), opacity: 1.0, colour_coding: true, marks: true, category_icon: true, no_emoji: false }
     }
 
     /// The pictures' way as one of `PICTURES`: an unknown word reads as the default.
@@ -660,7 +677,7 @@ impl Default for Rows {
 
 impl Default for Reading {
     fn default() -> Reading {
-        Reading { family: String::new(), size: Reading::default_size(), spacing: Reading::default_spacing() }
+        Reading { family: String::new(), size: Reading::default_size(), spacing: Reading::default_spacing(), emoji: String::new() }
     }
 }
 

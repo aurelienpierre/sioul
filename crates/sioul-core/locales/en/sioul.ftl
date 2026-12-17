@@ -15062,6 +15062,12 @@ set-rows-marks = Mail marks
 set-rows-marks-help = Answered, attachment, followed, to do.
 set-rows-category-icon = Category icon
 set-rows-category-icon-help = Before the subject; its name comes as a tooltip.
+set-emoji = Emoji
+set-emoji-help = In the whole window, from Sioul's next start.
+set-emoji-colour = In colour
+set-emoji-mono = In black and white
+set-rows-no-emoji = Remove emoji from the rows
+set-rows-no-emoji-help = From the subject and the sender of mail rows; the message keeps them.
 
 # The mail rows (MailPage.qml, Reader.qml; the mail rows' design, 16 December 2026).
 trust-origin-unknown = Origin cannot be checked

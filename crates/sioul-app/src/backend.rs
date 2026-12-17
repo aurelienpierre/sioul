@@ -5307,11 +5307,12 @@ pub(crate) fn tag_looks_json() -> String {
 pub(crate) fn reading_json() -> String {
     let config = load_config();
     let reading = config.reading;
+    let emoji = reading.emoji();
     // colour: and the sites' colours, as the Sites page's ⚙ has them (SitesPage.qml, docs/colour.md).
     // The lists' rows (Settings ▸ Display ▸ Rows of the lists, `config::Rows`): every list reads them.
     let rows = &config.rows;
     let rows = serde_json::json!({ "pictures": rows.pictures(), "opacity": rows.opacity(), "colour_coding": rows.colour_coding, "marks": rows.marks, "category_icon": rows.category_icon });
-    serde_json::json!({ "family": reading.family, "size": reading.size, "spacing": reading.spacing, "theme": config.theme.unwrap_or_default(), "places_named": config.places_named, "screen_colours": config.screen_colours.unwrap_or(true), "calmer_colours": config.calmer_colours.unwrap_or_default(), "rows": rows }).to_string()
+    serde_json::json!({ "family": reading.family, "size": reading.size, "spacing": reading.spacing, "theme": config.theme.unwrap_or_default(), "places_named": config.places_named, "screen_colours": config.screen_colours.unwrap_or(true), "calmer_colours": config.calmer_colours.unwrap_or_default(), "emoji": emoji, "rows": rows }).to_string()
 }
 
 /// What the Porch and the budgets read: the configuration and its lists.
@@ -7035,7 +7036,10 @@ impl qobject::Sioul {
         // started at their end (below, `migrate_at_start`).
         // The invitations Sioul sends itself, and its servers' word on those they send (outbox.rs).
         crate::outbox::start(&self.qt_thread(), &self.shared());
-        self.as_mut().set_reading(QString::from(&reading_json()));
+        let reading = reading_json();
+        // Emoji in black and white from the start, when Settings ▸ Display says so (cpp/warmup.cpp).
+        crate::emoji_font(&reading, false);
+        self.as_mut().set_reading(QString::from(&reading));
         notes_folder_now(&self.qt_thread(), &self.shared());
         storage_move_now(&self.shared().hours, &self.qt_thread());
         self.as_mut().set_device_kind(QString::from(crate::devicekind::kind().word()));

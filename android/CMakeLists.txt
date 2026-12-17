@@ -131,6 +131,7 @@ foreach(notice
         crates/sioul-core/data/fonts/LICENSE-Liberation
         crates/sioul-core/data/LICENSE-iso-codes
         crates/sioul-app/fonts/LICENSE-DejaVu
+        crates/sioul-app/fonts/LICENSE-NotoEmoji
         crates/sioul-app/icons/COPYING-ICONS
         third_party/zxing-cpp/LICENSE-zxing-cpp)
     get_filename_component(notice_name "${notice}" NAME)

@@ -91,6 +91,13 @@ Settings ▸ Display ▸ « Lignes des listes » (`config::Rows`, `settings::row
 
 « Sobre » and « Détaillé » (`rows.preset`, a `Kind::Segments` row: two buttons) write the five at once; nothing stores which, and a button is lit while the five equal its bundle (`Rows::preset`). In black and white every initials' disc takes the theme's one neutral tint and a picture loses its colours (`Face.qml` `grey`, a `MultiEffect` only on a picture shown grey); the opacity is the face's. No setting takes away the dot, the faded ink, the row's word, the hour, nor the signs of usurped and unwanted mail (`RowSign.qml`), which keep their full strength; with the pictures hidden, those two are said by a struck sender (usurped) or a struck subject (spam) instead. « Codage couleur » tells which address received a message in the unified mailbox. At 60 % the initials keep a contrast of 3:1 on their disc in both themes; at 80 %, 5.0:1 dark and 6.1:1 light (the design's own figures).
 
+Two settings about emoji follow them in the same group, outside the presets (17 December 2026), this device's own too:
+
+- `reading.emoji`, « Émojis » (`Reading::emoji`): `colour`, the default, leaves Qt's choice (the system's colour font); `mono` makes the bundled **Noto Emoji** (`crates/sioul-app/fonts/NotoEmoji-Regular.ttf`, OFL 1.1, `LICENSE-NotoEmoji`, NOTICES.md) the window's emoji font, through `QFontDatabase::setApplicationEmojiFontFamilies` (Qt 6.9 and later; `cpp/warmup.cpp` `sioul_emoji_font`, `sioul_app::emoji_font`). Read once at start, when the window first reads its settings (`backend.rs`, `reading_json`): text Qt has already laid out keeps its font, so the help line says « au prochain démarrage ». The font is added only when asked for, so that the colour way stays as it was.
+- `rows.no_emoji`, « Retirer les émojis des lignes »: the mailbox's rows (`mailbox::World::no_emoji`) lose the emoji of their subject and sender's name (`emoji::strip`, by grapheme: a character of `Emoji_Presentation`, one followed by U+FE0F, keycaps, flags, skin tones, tag sequences and every sequence joined by U+200D; a character that is an emoji only in text presentation, ©, ™, a digit, stays; the spaces left behind made one, the ends trimmed). The message, its card and the search keep them.
+
+Both are read and written by MCP's `edit_config` (`reading.emoji` held to `colour` or `mono`, `sections::RANGES`).
+
 The confidence shield of an open message (`TrustShield.qml`) is drawn in the window's two icon themes as `sioul-trust-0` to `sioul-trust-3` and `sioul-trust-failed`, at 16, 22 and 32 points, in the theme's text and muted inks (`tools/make-trust-shields.py`): a shield that fills from its foot, never green, never a tick.
 
 ## Long text: line height and paragraphs
