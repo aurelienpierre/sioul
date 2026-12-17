@@ -45,6 +45,25 @@ pub struct Coming {
     pub address: String,
 }
 
+/// A coming payment in `tr`'s words, as the Porch's Money says it: who,
+/// what (its state and its budget), and its signed amount ("about" for an
+/// estimate). The locale's money is in euros; another currency by its code.
+pub fn words(c: &Coming, tr: &crate::i18n::Translator) -> (String, String, String) {
+    let state = tr.text(&format!("due-state-{}", c.state.id()), None);
+    let what = std::iter::once(state).chain(c.budget.clone().filter(|b| !b.is_empty())).collect::<Vec<_>>().join(" · ");
+    let money = crate::money::Money(c.amount_cents);
+    let figure = if c.currency.is_empty() || c.currency.eq_ignore_ascii_case("EUR") { tr.money(money) } else { format!("{} {}", tr.number(money), c.currency) };
+    let signed = if c.amount_cents > 0 { format!("+{figure}") } else { figure };
+    let amount = if c.about {
+        let mut args = crate::i18n::args();
+        args.set("amount", signed);
+        tr.text("due-about", Some(&args))
+    } else {
+        signed
+    };
+    (c.label.clone(), what, amount)
+}
+
 /// How far back what was not seen is still said.
 const NOT_SEEN_DAYS: i64 = 31;
 

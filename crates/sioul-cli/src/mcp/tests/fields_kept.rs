@@ -417,6 +417,44 @@ fn every_field_of_a_reminder_is_read_and_its_mark_written_through_mcp() {
     call(&mut server, "delete_event", json!({ "event": about }));
 }
 
+/// A reminder its own module keeps (design §14, step 4): a paper letter
+/// waiting with a deadline is listed with the others, shown and never told,
+/// an instance of `letter-deadline`; `update_reminder`'s "done" is the
+/// Porch's own word, said for every device, with Undo; told and later are
+/// refused, nothing written.
+#[test]
+fn a_porch_row_is_a_reminder_whose_done_is_the_porch_s_word() {
+    let _home = home_lock();
+    home();
+    let mut server = server();
+    let inbox = super::drop_box("reminder-letter");
+    std::fs::write(inbox.join("deadline.pdf"), b"%PDF deadline").unwrap();
+    let today = sioul_core::zone::now().date();
+    let deadline = today.checked_add(5.days()).unwrap();
+    let added = call(&mut server, "add_letter", json!({ "file": inbox.join("deadline.pdf").display().to_string(), "sender": "Zz kept, water board", "date": today.to_string(), "deadline": deadline.to_string(), "project": "zz-fields" }));
+    assert_ne!(added["isError"], true, "{added}");
+    let letter = added["structuredContent"]["letter"].as_str().unwrap_or_else(|| panic!("{added}")).to_string();
+    let find = |server: &mut super::super::protocol::Server| {
+        let read = call(server, "reminders", json!({ "days": 30 }));
+        read["structuredContent"]["reminders"].as_array().unwrap().iter().find(|r| r["about"] == letter.as_str()).map(|r| complete(&r["fields"], "reminder")).unwrap_or_else(|| panic!("no reminder about {letter}: {read}"))
+    };
+    let read = find(&mut server);
+    assert_eq!((read["kind"].as_str(), read["how"].as_str(), read["preset"].as_str(), read["state"].as_str(), read["title"].as_str()), (Some("letter"), Some("show"), Some("letter-deadline"), Some("due"), Some("Zz kept, water board")), "{read:?}");
+    let key = read["key"].as_str().unwrap().to_string();
+    for fields in [json!({ "told": true }), json!({ "later_until": format!("{deadline}T09:00") })] {
+        let refused = call(&mut server, "update_reminder", json!({ "reminder": key, "fields": fields }));
+        assert!(refused["isError"] == true && text(&refused).contains("Nothing was changed"), "{fields}: {refused}");
+    }
+    assert_eq!(find(&mut server)["state"].as_str(), Some("due"), "nothing written");
+    let done = call(&mut server, "update_reminder", json!({ "reminder": key, "fields": { "state": "done" } }));
+    assert_eq!((done["isError"].as_bool(), done["structuredContent"]["state"].as_str()), (Some(false), Some("done")), "{done}");
+    assert_eq!(find(&mut server)["state"].as_str(), Some("done"), "the Porch's word, read back");
+    let states = sioul_core::notices::States::read(&sioul_core::notices::folder());
+    assert_eq!(states.of(&key, sioul_core::notices::State::default()).mark, sioul_core::notices::Mark::Done, "said on the Porch, for every device");
+    assert!(said_about("Zz kept, water board").put_back(), "Undo");
+    assert_eq!(find(&mut server)["state"].as_str(), Some("due"), "taken back");
+}
+
 /// Every field of a project, on a projects' file of the test's own: added
 /// through `add_project` (open to agents, as a new project is), read whole
 /// through `get_project`, every field written changed through

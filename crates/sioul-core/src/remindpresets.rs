@@ -55,7 +55,9 @@ pub struct Preset {
     /// Where its switch lives until it moves to the reminders' list: "" here;
     /// "rules" while the rules' engine tells it (a paper's renewal, a
     /// contract's notice); "money" for the budgets' watch; "attention" for
-    /// one whose switch is its row of what reaches you (work hours over).
+    /// one whose switch is its row of what reaches you (work hours over, the
+    /// books' thresholds, a conflict said); "porch" for a row of the Porch,
+    /// shown, with no switch.
     pub elsewhere: &'static str,
 }
 
@@ -75,6 +77,14 @@ pub const PRESETS: &[Preset] = &[
     Preset { elsewhere: "rules", ..preset("contract-notice", "contract", Lead::None, 0, None) },
     // Told by its own module with « Close the work day »; its switch is its row of what reaches you.
     Preset { elsewhere: "attention", ..preset("work-hours-over", "day", Lead::None, 0, None) },
+    // Kept by their own modules and read in place (`remindkept`): a threshold told by the books (to do,
+    // it stays), its switch its row of what reaches you; a conflict and the Porch's dated rows shown,
+    // settled by the Porch's words, with no switch of their own.
+    Preset { fixed: true, elsewhere: "attention", ..preset("books-thresholds", "books", Lead::None, 0, None) },
+    Preset { how: How::Show, fixed: true, elsewhere: "attention", ..preset("conflict-said", "event", Lead::None, 0, None) },
+    Preset { how: How::Show, fixed: true, elsewhere: "porch", ..preset("payments-coming", "budget", Lead::None, 0, None) },
+    Preset { how: How::Show, fixed: true, elsewhere: "porch", ..preset("declarations", "books", Lead::None, 0, None) },
+    Preset { how: How::Show, fixed: true, elsewhere: "porch", ..preset("letter-deadline", "letter", Lead::None, 0, None) },
 ];
 
 /// A preset by its id.
@@ -170,5 +180,28 @@ mod tests {
         }
         let older: OlderConfig = toml::from_str("[reminders]\nasked_days = 3\n[reminders.date-asked]\nhow = \"ring\"\n").unwrap();
         assert_eq!(older.reminders.asked_days, 3);
+    }
+
+    /// Every kind of reminder of Sioul's own is an instance of a declared
+    /// preset (design §8: one declaration each), those kept by their modules
+    /// too; another program's alarm is none, and an older Sioul's day before
+    /// is no longer made.
+    #[test]
+    fn every_kind_of_reminder_names_a_declared_preset() {
+        use crate::reminders::{Kind, Reminder};
+        let kinds = [Kind::Before, Kind::Asked, Kind::Wait, Kind::Payment, Kind::Paper, Kind::Contract, Kind::Money, Kind::WorkOver, Kind::Threshold, Kind::Coming, Kind::Declaration, Kind::Conflict, Kind::Letter];
+        for kind in kinds {
+            let id = Reminder { kind, ..Default::default() }.preset().unwrap_or_else(|| panic!("{kind:?} names a preset"));
+            assert!(find(id).is_some(), "{id} is declared");
+        }
+        assert_eq!(Reminder { kind: Kind::Alarm, ..Default::default() }.preset(), None);
+        // The Porch's rows are shown and settled by the Porch's words: no switch to turn off.
+        for id in ["payments-coming", "declarations", "letter-deadline", "conflict-said"] {
+            let p = find(id).unwrap();
+            assert!(p.how == How::Show && p.fixed, "{id}");
+        }
+        // A threshold to do stays: its instance's own how is kept (`reminders::by_presets`).
+        let stays = Reminder { kind: Kind::Threshold, how: How::Stay, ..Default::default() };
+        assert_eq!(crate::reminders::by_presets(vec![stays], &Config::default())[0].how, How::Stay);
     }
 }

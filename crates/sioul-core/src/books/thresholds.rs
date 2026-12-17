@@ -458,6 +458,16 @@ pub fn notices(this: &[Watch], last: &[Watch], tr: &Translator, currency: &str, 
     out
 }
 
+/// The notices the books say on `today`: this year's, and last year's
+/// (what takes effect on 1 January, a crossing learned after New Year). The
+/// window tells them (`to_tell`, `again`); the reminders' model lists them
+/// (`remindkept::thresholds`).
+pub fn of_now(loaded: &super::Loaded, today: Date, tr: &Translator) -> Vec<Notice> {
+    let input = loaded.input();
+    let last_day = Date::new(today.year() - 1, 12, 31).unwrap_or(today);
+    notices(&watch(&input, today, tr), &watch_year(&input, today.year() - 1, last_day, tr), tr, &loaded.settings.currency, today)
+}
+
 /// The notices not told yet (`told`) nor settled: told once, whichever
 /// device tells them.
 pub fn to_tell(notices: Vec<Notice>, told: &BTreeSet<String>, settings: &Settings) -> Vec<Notice> {

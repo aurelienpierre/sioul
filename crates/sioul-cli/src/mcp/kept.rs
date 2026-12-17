@@ -157,6 +157,20 @@ pub fn update_reminder(s: &Session, args: &Args) -> Result<Answer, String> {
         return Ok(Answer { text: "Nothing changed: it was already so.".into(), data: json!({ "reminder": key, "changed": false }) });
     }
     let (word, later) = word_of(&changed, now.time_zone())?;
+    // Kept in place by its own module (design §14, step 4): a threshold is the books' to tell and the
+    // tax scheme's to settle; a Porch's row takes the Porch's own word, done, on every device.
+    if reminder.kind == reminders::Kind::Threshold {
+        return Err("A threshold of the books is told by the books and settled when the tax scheme changes: nothing to write here. Nothing was changed.".into());
+    }
+    if reminder.kind.on_porch() {
+        if word != Word::Done {
+            return Err("A row of the Porch takes one word here, “state”: “done”, as its Done button says it on every device. Nothing was changed.".into());
+        }
+        let changes = super::phone::say_word(std::slice::from_ref(&reminder.key), sioul_core::notices::Mark::Done, None)?;
+        let line = s.say("agent-reminder-done", &[("title", one_line(&reminder.title))]);
+        super::items::say_in_window(line.clone(), changes);
+        return Ok(Answer { text: format!("{line} Sioul's window says so, with Undo."), data: json!({ "reminder": key, "changed": true, "told": false, "state": "done" }) });
+    }
     let (mark, file) = (reminders::told_path(&dir, &reminder.key), log.own_file());
     let (mark_before, file_before) = (crate::files::read_to_string(&mark).ok(), crate::files::read_to_string(&file).ok());
     log.say(&[reminder.key.clone()], word, later, By::Agent, Some(reminder.until.saturating_mul(1000)), now.timestamp().as_millisecond())?;

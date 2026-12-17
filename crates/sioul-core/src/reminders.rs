@@ -180,6 +180,22 @@ pub enum Kind {
     /// phone's alarm), never by the reminders' minute (`Kind::by_module`).
     #[serde(rename = "work-over")]
     WorkOver,
+    /// A threshold of the books reached, crossed, or taking effect on 1
+    /// January (`books::thresholds`): told by the books' module, its memory
+    /// the invoices' life (`remindkept::thresholds`).
+    Threshold,
+    /// A payment due or expected within two weeks: a row of the Porch's
+    /// Money, shown, never told (`remindkept::coming`).
+    Coming,
+    /// A declaration of turnover or a DES to make: a row of the Porch's
+    /// Money, shown in work's hours (`remindkept::declarations`).
+    Declaration,
+    /// A conflict someone else's change made: a row of the Porch's Agenda,
+    /// said once (`remindkept::conflicts`).
+    Conflict,
+    /// A paper letter waiting with a deadline: a row of the Porch's Letters
+    /// (`remindkept::letters`).
+    Letter,
 }
 
 impl Kind {
@@ -187,7 +203,13 @@ impl Kind {
     /// alarm): it is a reminder of the model, listed and said for every
     /// device, but the reminders' minute never tells it itself.
     pub fn by_module(self) -> bool {
-        matches!(self, Kind::WorkOver)
+        matches!(self, Kind::WorkOver | Kind::Threshold | Kind::Coming | Kind::Declaration | Kind::Conflict | Kind::Letter)
+    }
+
+    /// Whether it is a row of the Porch, whose words (Dismiss, Done, on
+    /// every device: `notices`) say what was said of it.
+    pub fn on_porch(self) -> bool {
+        matches!(self, Kind::Coming | Kind::Declaration | Kind::Conflict | Kind::Letter)
     }
 }
 
@@ -296,6 +318,12 @@ pub struct Reminder {
     pub source: Source,
     /// How it reaches the person: told unless said (an event's own alarm stays).
     pub how: How,
+    /// What its own module's memory says of it, read in place (design §14,
+    /// step 4: the invoices' life for a threshold told, the Porch's words for
+    /// a row said done or dismissed): `Told` or `Done`; none for the others,
+    /// whose words are the reminders' log alone.
+    #[serde(skip)]
+    pub kept: Option<Standing>,
 }
 
 /// What waits now.
@@ -450,6 +478,11 @@ impl Reminder {
             Kind::Contract => Some("contract-notice"),
             Kind::Money => Some("money-watch"),
             Kind::WorkOver => Some("work-hours-over"),
+            Kind::Threshold => Some("books-thresholds"),
+            Kind::Coming => Some("payments-coming"),
+            Kind::Declaration => Some("declarations"),
+            Kind::Conflict => Some("conflict-said"),
+            Kind::Letter => Some("letter-deadline"),
         }
     }
 
@@ -472,12 +505,16 @@ impl Reminder {
         if now >= self.until {
             return Standing::Over;
         }
+        // Its module's memory said done (a Porch's row dismissed or done on any device): done.
+        if self.kept == Some(Standing::Done) {
+            return Standing::Done;
+        }
         let said = said.of(&self.key);
         match said.map(|s| (s.word, s.until)) {
             Some((Word::Done, _)) => Standing::Done,
             Some((Word::Later, Some(until))) if now.saturating_mul(1000) < until => Standing::Later,
             Some((Word::Told, _)) => Standing::Told,
-            None if told_here => Standing::Told,
+            None if told_here || self.kept == Some(Standing::Told) => Standing::Told,
             _ if self.at <= now => Standing::Due,
             _ => Standing::Waiting,
         }
@@ -771,6 +808,7 @@ fn event_reminders(config: &Config, tr: &Translator, now: &Zoned, events: &[Occu
                 // Its own lead, set on the event (`X-SIOUL-REMIND`), makes it the person's.
                 source: if matches!(Remind::read(&event.remind), Remind::Minutes(_)) { Source::Own } else { Source::Preset },
                 how: How::Tell,
+                kept: None,
             });
         }
         for (offset, due) in alarms {
@@ -790,6 +828,7 @@ fn event_reminders(config: &Config, tr: &Translator, now: &Zoned, events: &[Occu
                 // Another program's (or the inviter's) alarm: to do, it stays until its time is over.
                 source: Source::Program,
                 how: How::Stay,
+                kept: None,
             });
         }
         // The working day before: no longer told (13 November 2026, the notifications' decision 3):
@@ -1064,8 +1103,12 @@ pub fn by_presets(reminders: Vec<Reminder>, config: &Config) -> Vec<Reminder> {
             if r.source != Source::Preset {
                 return Some(r);
             }
-            let Some(state) = r.preset().and_then(crate::remindpresets::find).map(|p| p.state(config)) else { return Some(r) };
-            r.how = state.how;
+            let Some(preset) = r.preset().and_then(crate::remindpresets::find) else { return Some(r) };
+            let state = preset.state(config);
+            // A fixed one's how is its instance's own (an alarm stays; a threshold to do stays).
+            if !preset.fixed {
+                r.how = state.how;
+            }
             state.on.then_some(r)
         })
         .collect()
@@ -1437,10 +1480,13 @@ pub fn work_over(config: &Config, tr: &Translator, now: &Zoned) -> Option<Remind
 }
 
 /// Every reminder of now and the coming days, as `gather` makes them, and
-/// those their own modules tell (`work_over`): what the agents list.
+/// those their own modules tell or show (`work_over`, `remindkept::listed`):
+/// what the agents list.
 pub fn gather_listed(config: &Config, tr: &Translator, now: &Zoned) -> (Vec<Reminder>, Holds) {
     let (mut all, holds) = gather(config, tr, now);
     all.extend(by_presets(work_over(config, tr, now).into_iter().collect(), config));
+    // The books' thresholds, the conflicts and the Porch's dated rows, read in place (design §14, step 4).
+    all.extend(by_presets(crate::remindkept::listed(config, tr, now), config));
     all.sort_by(|a, b| (a.at, &a.key).cmp(&(b.at, &b.key)));
     (all, holds)
 }
