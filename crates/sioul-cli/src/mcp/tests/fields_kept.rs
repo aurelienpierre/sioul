@@ -383,7 +383,9 @@ fn every_field_of_a_reminder_is_read_and_its_mark_written_through_mcp() {
     assert_eq!((read["told"].as_bool(), read["about"].as_str()), (Some(false), Some(about.as_str())), "{read:?}");
     assert!(read["title"].as_str().is_some_and(|t| t.contains("Zz kept, choir rehearsal")) || read["body"].as_str().is_some_and(|t| t.contains("Zz kept, choir rehearsal")), "{read:?}");
     let key = read["key"].as_str().unwrap().to_string();
-    every_writable_field_in("reminder", &Map::from_iter([("told".to_string(), json!(true))]), &[]);
+    let later = format!("{day}T09:30");
+    every_writable_field_in("reminder", &Map::from_iter([("told".to_string(), json!(true)), ("state".to_string(), json!("done")), ("later_until".to_string(), json!(later))]), &[]);
+    assert_eq!((read["state"].as_str(), read["source"].as_str(), read["how"].as_str(), read["held_in"].as_str(), read["preset"].as_str(), read["later_until"].as_str()), (Some("waiting"), Some("preset"), Some("tell"), Some("preset"), Some("time-to-leave"), Some("")), "{read:?}");
     for (fields, said) in [(json!({ "title": "Another" }), "is read only"), (json!({ "at": 0 }), "is read only"), (json!({ "target": "x" }), "takes no field")] {
         let refused = call(&mut server, "update_reminder", json!({ "reminder": key, "fields": fields }));
         assert!(refused["isError"] == true && text(&refused).contains(said), "{fields}: {refused}");
@@ -397,6 +399,18 @@ fn every_field_of_a_reminder_is_read_and_its_mark_written_through_mcp() {
     assert_eq!(same["structuredContent"]["changed"], false, "the whole record given back changes nothing: {same}");
     assert!(said_about("as told").put_back(), "Undo");
     assert_eq!(find(&mut server)["told"].as_bool(), Some(false), "not told again");
+    // Done, then put off, then said again: each for every device, read back.
+    let done = call(&mut server, "update_reminder", json!({ "reminder": key, "fields": { "state": "done" } }));
+    assert_eq!(done["structuredContent"]["state"], "done", "{done}");
+    assert_eq!(find(&mut server)["state"].as_str(), Some("done"));
+    let put_off = call(&mut server, "update_reminder", json!({ "reminder": key, "fields": { "later_until": later } }));
+    assert_eq!(put_off["structuredContent"]["state"], "later", "{put_off}");
+    let read = find(&mut server);
+    assert_eq!((read["state"].as_str(), read["later_until"].as_str()), (Some("later"), Some(later.as_str())), "{read:?}");
+    assert!(call(&mut server, "update_reminder", json!({ "reminder": key, "fields": { "state": "later", "later_until": "" } }))["isError"] == true, "later needs its moment");
+    assert!(call(&mut server, "update_reminder", json!({ "reminder": key, "fields": { "state": "over" } }))["isError"] == true, "over is its thing's");
+    let again = call(&mut server, "update_reminder", json!({ "reminder": key, "fields": { "told": false } }));
+    assert_eq!(again["structuredContent"]["state"], "waiting", "{again}");
     call(&mut server, "delete_event", json!({ "event": about }));
 }
 

@@ -151,12 +151,13 @@ fn declined(event: &Occurrence, own: &[String]) -> bool {
 }
 
 /// What a reminder is about.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Kind {
     /// An event, the working day before: none made since 13 November 2026
     /// (the notifications' decision 3: the agenda leaves the notifications);
     /// kept for what an older Sioul's reminders say.
+    #[default]
     Event,
     /// An event, so many minutes before it and its margin.
     Before,
@@ -176,8 +177,79 @@ pub enum Kind {
     Money,
 }
 
+/// Who asked for a reminder (docs/reminders.md, "The model").
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Source {
+    /// The person, on its object (an event's own lead before it).
+    Own,
+    /// One of Sioul's automatic reminders (`Reminder::preset`).
+    #[default]
+    Preset,
+    /// One of the person's rules attached it.
+    Rule,
+    /// Another program's alarm (`VALARM`) on its object.
+    Program,
+}
+
+/// How a reminder reaches the person when it comes due.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum How {
+    /// Lines only (the Porch, a card), never a notification.
+    Show,
+    /// « Me prévenir »: a notification to know.
+    #[default]
+    Tell,
+    /// A notification to do, which stays until settled.
+    Stay,
+    /// « Sonner »: the alarm's path.
+    Ring,
+}
+
+/// Where a reminder's definition is written.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum HeldIn {
+    /// The object's own lines (`X-SIOUL-REMIND` on an event).
+    Object,
+    /// The reminders' store (`reminders.toml`).
+    Store,
+    /// The configuration of Sioul's automatic reminders.
+    Preset,
+    /// Another program's alarm on its object.
+    Program,
+}
+
+/// Where an instance stands (docs/reminders.md, "How it ends"): `waiting`,
+/// `due` and `over` computed from its object and the time; `told`, `later`
+/// and `done` the words said of it on any device (`remindlog`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Status {
+    Waiting,
+    Due,
+    Told,
+    Later,
+    Done,
+    Over,
+}
+
+impl Status {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Status::Waiting => "waiting",
+            Status::Due => "due",
+            Status::Told => "told",
+            Status::Later => "later",
+            Status::Done => "done",
+            Status::Over => "over",
+        }
+    }
+}
+
 /// One reminder.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 pub struct Reminder {
     /// Unique to the thing and its date: told once.
     pub key: String,
@@ -205,6 +277,10 @@ pub struct Reminder {
     /// phone's notification of it names, never its file (the leftovers round).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub event: Option<String>,
+    /// Who asked for it: Sioul's preset unless said.
+    pub source: Source,
+    /// How it reaches the person: told unless said (an event's own alarm stays).
+    pub how: How,
 }
 
 /// What waits now.
@@ -333,8 +409,61 @@ impl Reminder {
             Kind::Alarm => Some(self.until),
             _ => None,
         };
-        let notice = Notice::new(about.clone(), Of::Own(row_of(self.kind)), self.title.clone(), self.body.clone()).hint(hint.clone()).until(until);
+        let mut notice = Notice::new(about.clone(), Of::Own(row_of(self.kind)), self.title.clone(), self.body.clone()).hint(hint.clone()).until(until);
+        notice.reminders = vec![self.key.clone()];
         if about.is_empty() { notice } else { notice.action(open, Act::Open { address: about, hint }) }
+    }
+
+    /// The id it goes by on every device: its key, worked out from what it
+    /// is about and which time (docs/reminders.md, "The model").
+    pub fn id(&self) -> &str {
+        &self.key
+    }
+
+    /// The automatic reminder it is an instance of, by the id its settings
+    /// go by; None for another program's alarm.
+    pub fn preset(&self) -> Option<&'static str> {
+        match self.kind {
+            Kind::Event => Some("day-before"),
+            Kind::Before => Some("time-to-leave"),
+            Kind::Alarm => None,
+            Kind::Asked => Some("date-asked"),
+            Kind::Wait => Some("wait-over"),
+            Kind::Payment => Some("payment"),
+            Kind::Paper => Some("paper-renewal"),
+            Kind::Contract => Some("contract-notice"),
+            Kind::Money => Some("money-watch"),
+        }
+    }
+
+    /// Where its definition is written.
+    pub fn held_in(&self) -> HeldIn {
+        match self.source {
+            Source::Own => HeldIn::Object,
+            Source::Preset => HeldIn::Preset,
+            Source::Rule => HeldIn::Store,
+            Source::Program => HeldIn::Program,
+        }
+    }
+
+    /// Where it stands at `now` (Unix seconds), by what was said of it on
+    /// any device (`said`) and by the older mark of this device (`told_here`):
+    /// over once its time to matter passed, whatever was said; else done,
+    /// put off, told; else due or waiting.
+    pub fn status(&self, said: &crate::remindlog::Said, told_here: bool, now: i64) -> Status {
+        use crate::remindlog::Word;
+        if now >= self.until {
+            return Status::Over;
+        }
+        let said = said.of(&self.key);
+        match said.map(|s| (s.word, s.until)) {
+            Some((Word::Done, _)) => Status::Done,
+            Some((Word::Later, Some(until))) if now.saturating_mul(1000) < until => Status::Later,
+            Some((Word::Told, _)) => Status::Told,
+            None if told_here => Status::Told,
+            _ if self.at <= now => Status::Due,
+            _ => Status::Waiting,
+        }
     }
 
     /// Whether to tell it now, the matrix as usual (`Holds::usual`).
@@ -622,6 +751,9 @@ fn event_reminders(config: &Config, tr: &Translator, now: &Zoned, events: &[Occu
                 starts: Some(event.start),
                 names: None,
                 event: Some(crate::links::event_uri(&event.uid)),
+                // Its own lead, set on the event (`X-SIOUL-REMIND`), makes it the person's.
+                source: if matches!(Remind::read(&event.remind), Remind::Minutes(_)) { Source::Own } else { Source::Preset },
+                how: How::Tell,
             });
         }
         for (offset, due) in alarms {
@@ -638,6 +770,9 @@ fn event_reminders(config: &Config, tr: &Translator, now: &Zoned, events: &[Occu
                 starts: Some(event.start),
                 names: None,
                 event: Some(crate::links::event_uri(&event.uid)),
+                // Another program's (or the inviter's) alarm: to do, it stays until its time is over.
+                source: Source::Program,
+                how: How::Stay,
             });
         }
         // The working day before: no longer told (13 November 2026, the notifications' decision 3):
@@ -708,6 +843,7 @@ pub fn all(config: &Config, tr: &Translator, now: &Zoned, events: &[Occurrence],
                 starts: None,
                 names: None,
                 event: None,
+                ..Default::default()
             });
         }
         // A wait after a step done: once, when the task is free (every task
@@ -750,6 +886,7 @@ pub fn all(config: &Config, tr: &Translator, now: &Zoned, events: &[Occurrence],
                     starts: None,
                     names: Some(crate::links::task_uri(&last.uid)),
                     event: None,
+                    ..Default::default()
                 });
             }
         }
@@ -791,6 +928,7 @@ pub fn all(config: &Config, tr: &Translator, now: &Zoned, events: &[Occurrence],
                 starts: None,
                 names: None,
                 event: None,
+                ..Default::default()
             });
         }
     }
@@ -822,6 +960,7 @@ pub fn all(config: &Config, tr: &Translator, now: &Zoned, events: &[Occurrence],
             starts: None,
             names: None,
             event: None,
+            ..Default::default()
         });
     }
     // Contracts renewing each year: two weeks before the last day a notice can leave.
@@ -849,6 +988,7 @@ pub fn all(config: &Config, tr: &Translator, now: &Zoned, events: &[Occurrence],
             starts: None,
             names: None,
             event: None,
+            ..Default::default()
         });
     }
     // From the movements: a payment that did not pass, once, a week after;
@@ -865,7 +1005,7 @@ pub fn all(config: &Config, tr: &Translator, now: &Zoned, events: &[Occurrence],
             let Some(from) = m.day.checked_add(Span::new().days(7)).ok().and_then(|d| d.to_zoned(zone.clone()).ok()) else { continue };
             let Some(due) = work_from(&hours, &days_off, &from) else { continue };
             let title = tr.text(if m.way == crate::movements::Way::In { "money-missed-in" } else { "money-missed-out" }, Some(&args));
-            out.push(Reminder { key: format!("missed:{}:{}", m.label, m.day), kind: Kind::Money, at: due.timestamp().as_second(), until: from.timestamp().as_second() + 30 * 86_400, title, body: tr.text("money-missed-why", Some(&args)), target: "sioul:budget/".into(), work: false, starts: None, names: None, event: None });
+            out.push(Reminder { key: format!("missed:{}:{}", m.label, m.day), kind: Kind::Money, at: due.timestamp().as_second(), until: from.timestamp().as_second() + 30 * 86_400, title, body: tr.text("money-missed-why", Some(&args)), target: "sioul:budget/".into(), work: false, starts: None, names: None, event: None, ..Default::default() });
         }
         for short in crate::ahead::shortfalls(money.aheads) {
             let mut args = crate::i18n::args();
@@ -885,6 +1025,7 @@ pub fn all(config: &Config, tr: &Translator, now: &Zoned, events: &[Occurrence],
                 starts: None,
                 names: None,
                 event: None,
+                ..Default::default()
             });
         }
     }
@@ -1216,24 +1357,64 @@ fn settle_waits(reminders: &[Reminder], dir: &Path, now: i64) {
     let _ = crate::files::write(&mark, "The waits ended before this Sioul first gathered reminders here: marked told, not told.\n");
 }
 
-/// What is due now: those ready, not told yet, none marked. A teller marks
-/// each told (`claim`) only once it is posted, or once it is no longer worth
+/// Whether the instance `key` should not come at `now` (Unix seconds): the
+/// words said of it on any device decide once one was said (`remindlog`:
+/// told, done, put off until a moment still to come); else this device's
+/// older mark (`reminded/`), which a Sioul without the log wrote.
+pub fn quiet(dir: &Path, said: &crate::remindlog::Said, key: &str, now: i64) -> bool {
+    match said.of(key) {
+        Some(_) => said.quiet(key, now.saturating_mul(1000)),
+        None => told(dir, key),
+    }
+}
+
+/// Marks the instance `key` told, here (`reminded/`) and in the log every
+/// device reads (`log`), just before it is posted or once it is no longer
+/// worth telling: true for whoever marks it first on this device (the
+/// window or `sioul remind`), or when the log lets it come once more (its
+/// later's moment came, it was said again); false when it was told, done or
+/// put off meanwhile, here or elsewhere. `ends` is the end of its relevance
+/// (Unix seconds), for the log to forget it.
+pub fn mark_told(dir: &Path, log: &crate::remindlog::Log, key: &str, ends: Option<i64>, now: i64) -> bool {
+    let said = log.read();
+    let now_ms = now.saturating_mul(1000);
+    let first = match said.of(key) {
+        Some(_) if said.quiet(key, now_ms) => return false,
+        Some(_) => {
+            claim(dir, key);
+            true
+        }
+        None => claim(dir, key),
+    };
+    if first && let Err(e) = log.say(&[key.to_string()], crate::remindlog::Word::Told, None, crate::remindlog::By::Device, ends.map(|e| e.saturating_mul(1000)), now_ms) {
+        eprintln!("sioul: a reminder told: {e}");
+    }
+    first
+}
+
+/// What is due now: those ready, not quiet (`quiet`). A teller marks each
+/// told (`mark_told`) only once it is posted, or once it is no longer worth
 /// telling, so that one not posted (nobody at the desk, a do-not-disturb)
 /// comes again (docs/notifications.md). The waits ended before this Sioul
 /// first ran here never among them (`settle_waits`).
-pub fn due(reminders: Vec<Reminder>, dir: &Path, now: i64, holds: &Holds) -> Vec<Reminder> {
+pub fn due(reminders: Vec<Reminder>, dir: &Path, said: &crate::remindlog::Said, now: i64, holds: &Holds) -> Vec<Reminder> {
     settle_waits(&reminders, dir, now);
-    reminders.into_iter().filter(|r| r.ready_in(now, holds) && !told(dir, &r.key)).collect()
+    reminders.into_iter().filter(|r| r.ready_in(now, holds) && !quiet(dir, said, &r.key, now)).collect()
 }
 
 /// What to tell now, each marked told at once: those ready, not told yet.
-pub fn to_tell(reminders: Vec<Reminder>, dir: &Path, now: i64, holds: &Holds) -> Vec<Reminder> {
-    due(reminders, dir, now, holds).into_iter().filter(|r| claim(dir, &r.key)).collect()
+pub fn to_tell(reminders: Vec<Reminder>, dir: &Path, log: &crate::remindlog::Log, now: i64, holds: &Holds) -> Vec<Reminder> {
+    due(reminders, dir, &log.read(), now, holds).into_iter().filter(|r| mark_told(dir, log, &r.key, Some(r.until), now)).collect()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A device's log of words beside the marks of a test's folder.
+    fn test_log(dir: &Path) -> crate::remindlog::Log {
+        crate::remindlog::Log::new(&dir.join("notices"), "desk")
+    }
 
     /// The watcher stands down while a window holds its lock, and takes over
     /// once it is let go (perf, 16 December 2026: the watcher gathered every
@@ -1343,16 +1524,16 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("sioul-waits-settled-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let now = at("2026-10-26T15:00").timestamp().as_second();
-        let wait = |key: &str, at: i64| Reminder { key: key.into(), kind: Kind::Wait, at, until: at + 7 * 86_400, title: "Follow-up".into(), body: String::new(), target: crate::links::task_uri("follow"), work: false, starts: None, names: None, event: None };
+        let wait = |key: &str, at: i64| Reminder { key: key.into(), kind: Kind::Wait, at, until: at + 7 * 86_400, title: "Follow-up".into(), body: String::new(), target: crate::links::task_uri("follow"), work: false, starts: None, names: None, event: None, ..Default::default() };
         let all = vec![wait("wait:old:1", now - 3 * 86_400), wait("wait:new:1", now + 3600)];
-        assert!(to_tell(all.clone(), &dir, now, &Holds::usual(Wait::Nothing)).is_empty(), "the old one marked, not told");
+        assert!(to_tell(all.clone(), &dir, &test_log(&dir), now, &Holds::usual(Wait::Nothing)).is_empty(), "the old one marked, not told");
         assert!(dir.join(WAITS_SETTLED).exists(), "once");
-        let told = to_tell(all.clone(), &dir, now + 7200, &Holds::usual(Wait::Nothing));
+        let told = to_tell(all.clone(), &dir, &test_log(&dir), now + 7200, &Holds::usual(Wait::Nothing));
         assert_eq!(told.iter().map(|r| r.key.as_str()).collect::<Vec<_>>(), ["wait:new:1"], "the one ending after: told");
-        assert!(to_tell(all, &dir, now + 7260, &Holds::usual(Wait::Nothing)).is_empty(), "never twice");
+        assert!(to_tell(all, &dir, &test_log(&dir), now + 7260, &Holds::usual(Wait::Nothing)).is_empty(), "never twice");
         // The mark kept: a wait whose time came since is told, never settled again.
         let later = vec![wait("wait:later:1", now + 7300)];
-        assert_eq!(to_tell(later, &dir, now + 7400, &Holds::usual(Wait::Nothing)).len(), 1);
+        assert_eq!(to_tell(later, &dir, &test_log(&dir), now + 7400, &Holds::usual(Wait::Nothing)).len(), 1);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -1518,11 +1699,11 @@ mod tests {
         let tuesday = at("2026-10-06T09:05").timestamp().as_second();
         // Asleep: nothing told, nothing marked; told at waking.
         let asleep = Wait::Sleep { from: tuesday - 8 * 3600, until: tuesday + 3600 };
-        assert!(to_tell(all.clone(), &dir, tuesday, &Holds::usual(asleep)).is_empty());
-        let mut told = to_tell(all.clone(), &dir, tuesday, &Holds::usual(Wait::Nothing));
+        assert!(to_tell(all.clone(), &dir, &test_log(&dir), tuesday, &Holds::usual(asleep)).is_empty());
+        let mut told = to_tell(all.clone(), &dir, &test_log(&dir), tuesday, &Holds::usual(Wait::Nothing));
         told.retain(|r| r.kind == Kind::Asked);
         assert_eq!(told.len(), 1);
-        assert!(to_tell(all.clone(), &dir, tuesday + 60, &Holds::usual(Wait::Nothing)).iter().all(|r| r.kind != Kind::Asked), "never twice");
+        assert!(to_tell(all.clone(), &dir, &test_log(&dir), tuesday + 60, &Holds::usual(Wait::Nothing)).iter().all(|r| r.kind != Kind::Asked), "never twice");
         let wait = find("wait:").clone();
         assert!(!wait.ready(tuesday, Wait::Work) && wait.ready(tuesday, Wait::Nothing));
         let night = Wait::Sleep { from: find("payment:").at - 3600, until: find("payment:").at + 3600 };
@@ -1921,15 +2102,57 @@ mod tests {
     /// Two warnings of the money watch, both about the budgets, are two
     /// notices: neither takes the other's place; a due reminder is not
     /// marked told until a teller claims it.
+    /// The model's step 1 and 2 (docs/reminders.md): each reminder carries
+    /// its id (its key, unchanged), who asked for it, how it comes and where
+    /// it is held; its notice names it. What is said of it on one device
+    /// holds on another: an older mark of this device counts as told until
+    /// a word is said; done elsewhere, it is never marked here; put off, it
+    /// comes once more at its moment; said again, it comes.
+    #[test]
+    fn what_is_said_of_a_reminder_on_one_device_holds_on_every_device() {
+        let dir = std::env::temp_dir().join(format!("sioul-reminders-said-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let (desk, phone) = (test_log(&dir), crate::remindlog::Log::new(&dir.join("notices"), "phone"));
+        let now = at("2026-12-17T10:00").timestamp().as_second();
+        let asked = Reminder { key: "asked:t1:2026-12-18".into(), kind: Kind::Asked, at: now - 60, until: now + 86_400, target: crate::links::task_uri("t1"), ..Default::default() };
+        let alarm = Reminder { key: "alarm:e1:1:0".into(), kind: Kind::Alarm, source: Source::Program, how: How::Stay, ..asked.clone() };
+        assert_eq!((asked.id(), asked.source, asked.how, asked.held_in(), asked.preset()), ("asked:t1:2026-12-18", Source::Preset, How::Tell, HeldIn::Preset, Some("date-asked")));
+        assert_eq!((alarm.held_in(), alarm.preset()), (HeldIn::Program, None));
+        assert_eq!(asked.notice("Open").reminders, ["asked:t1:2026-12-18"], "its notice names it");
+        let holds = Holds::usual(Wait::Nothing);
+        let empty = crate::remindlog::Said::default();
+        assert_eq!(asked.status(&empty, false, now), Status::Due);
+        assert_eq!(asked.status(&empty, false, now + 86_400), Status::Over, "over beats every word");
+        // An older mark of this device reads as told by it, while nothing is said in the log.
+        assert!(claim(&dir, &asked.key));
+        assert!(due(vec![asked.clone()], &dir, &desk.read(), now, &holds).is_empty());
+        assert_eq!(asked.status(&empty, true, now), Status::Told);
+        // Put off on the phone: quiet until its moment, then due once more, and told once.
+        phone.say(std::slice::from_ref(&asked.key), crate::remindlog::Word::Later, Some((now + 600) * 1000), crate::remindlog::By::Person, None, now * 1000).unwrap();
+        assert_eq!(asked.status(&desk.read(), true, now), Status::Later);
+        assert!(due(vec![asked.clone()], &dir, &desk.read(), now + 300, &holds).is_empty(), "not yet");
+        assert_eq!(due(vec![asked.clone()], &dir, &desk.read(), now + 660, &holds).len(), 1, "its moment came");
+        assert!(mark_told(&dir, &desk, &asked.key, Some(asked.until), now + 660), "told once more");
+        assert!(due(vec![asked.clone()], &dir, &desk.read(), now + 720, &holds).is_empty(), "never twice");
+        // Done on the phone: never marked told here, whatever this device's clock.
+        phone.say(std::slice::from_ref(&alarm.key), crate::remindlog::Word::Done, None, crate::remindlog::By::Person, None, (now + 3600) * 1000).unwrap();
+        assert!(!mark_told(&dir, &desk, &alarm.key, Some(alarm.until), now), "done elsewhere");
+        assert_eq!(alarm.status(&desk.read(), false, now), Status::Done);
+        // Said again: the older mark no longer counts, it comes.
+        desk.say(std::slice::from_ref(&asked.key), crate::remindlog::Word::Again, None, crate::remindlog::By::Agent, None, (now + 800) * 1000).unwrap();
+        assert_eq!(due(vec![asked.clone()], &dir, &phone.read(), now + 900, &holds).len(), 1, "said again");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     #[test]
     fn each_money_warning_is_a_notice_of_its_own() {
-        let warning = |key: &str| Reminder { key: key.into(), kind: Kind::Money, at: 1, until: 2, title: String::new(), body: String::new(), target: "sioul:budget/".into(), work: false, starts: None, names: None, event: None };
+        let warning = |key: &str| Reminder { key: key.into(), kind: Kind::Money, at: 1, until: 2, title: String::new(), body: String::new(), target: "sioul:budget/".into(), work: false, starts: None, names: None, event: None, ..Default::default() };
         let (a, b) = (warning("missed:Water bill:2026-11-13").notice("Open"), warning("missed:Power:2026-11-13").notice("Open"));
         assert_ne!(a.key(), b.key());
         assert!(a.about.starts_with("sioul:budget/#missed"), "{}", a.about);
         let dir = std::env::temp_dir().join(format!("sioul-reminders-due-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
-        let due_now = |dir: &Path| due(vec![Reminder { at: 0, until: i64::MAX, ..warning("short:Rent") }], dir, 10, &Holds::usual(Wait::Nothing)).len();
+        let due_now = |dir: &Path| due(vec![Reminder { at: 0, until: i64::MAX, ..warning("short:Rent") }], dir, &crate::remindlog::Said::default(), 10, &Holds::usual(Wait::Nothing)).len();
         assert_eq!(due_now(&dir), 1);
         assert_eq!(due_now(&dir), 1, "not marked: due again");
         assert!(claim(&dir, "short:Rent"));
@@ -1941,7 +2164,7 @@ mod tests {
     fn each_kind(at: i64, starts: i64) -> Vec<Reminder> {
         [Kind::Before, Kind::Alarm, Kind::Event, Kind::Asked, Kind::Wait, Kind::Payment, Kind::Paper, Kind::Contract, Kind::Money]
             .into_iter()
-            .flat_map(|kind| [false, true].map(move |work| Reminder { key: format!("{kind:?}:{work}"), kind, at, until: starts + 60, title: String::new(), body: String::new(), target: String::new(), work, starts: Some(starts), names: None, event: None }))
+            .flat_map(|kind| [false, true].map(move |work| Reminder { key: format!("{kind:?}:{work}"), kind, at, until: starts + 60, title: String::new(), body: String::new(), target: String::new(), work, starts: Some(starts), names: None, event: None, ..Default::default() }))
             .collect()
     }
 
@@ -1976,7 +2199,7 @@ mod tests {
         let now = at("2026-10-07T23:30").timestamp().as_second();
         let night = Wait::Sleep { from: now - 3600, until: now + 7 * 3600 };
         let after_waking = now + 8 * 3600;
-        let train = Reminder { key: "before:train".into(), kind: Kind::Before, at: now - 60, until: after_waking, title: String::new(), body: String::new(), target: String::new(), work: false, starts: Some(after_waking), names: None, event: None };
+        let train = Reminder { key: "before:train".into(), kind: Kind::Before, at: now - 60, until: after_waking, title: String::new(), body: String::new(), target: String::new(), work: false, starts: Some(after_waking), names: None, event: None, ..Default::default() };
         let dinner = Reminder { key: "alarm:dinner".into(), kind: Kind::Alarm, starts: Some(now + 600), until: now + 600, ..train.clone() };
         let bill = Reminder { key: "payment:water".into(), kind: Kind::Payment, until: now + 86_400, starts: None, ..train.clone() };
         let mut holds = Holds::usual(night);
@@ -2022,7 +2245,7 @@ mod tests {
     fn a_task_s_reminder_comes_on_the_devices_for_its_area() {
         use crate::areas::{Area, Line, Lines};
         let now = at("2026-10-07T09:00").timestamp().as_second();
-        let asked = |uid: &str| Reminder { key: format!("asked:{uid}"), kind: Kind::Asked, at: now - 60, until: now + 86_400, title: String::new(), body: String::new(), target: format!("sioul:task/{uid}"), work: true, starts: None, names: None, event: None };
+        let asked = |uid: &str| Reminder { key: format!("asked:{uid}"), kind: Kind::Asked, at: now - 60, until: now + 86_400, title: String::new(), body: String::new(), target: format!("sioul:task/{uid}"), work: true, starts: None, names: None, event: None, ..Default::default() };
         let (passport, report) = (asked("passport"), asked("report"));
         let (desk, laptop) = (Line::for_area(Area::WORK), Line::for_area(Area::PERSONAL));
         let holds = |wait: Wait, lines: &Lines| {

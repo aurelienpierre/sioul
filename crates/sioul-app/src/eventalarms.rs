@@ -250,9 +250,10 @@ fn listed(all: &[Reminder], holds: &Holds, now: &Zoned) -> String {
     let stamp = now.timestamp().as_second();
     let rings = calendar_app().is_some();
     let dir = reminders::told_dir();
+    let said = crate::remind::log().read();
     let mut due: Vec<(i64, &Reminder)> = all
         .iter()
-        .filter(|r| told_on_android(r.kind, rings) && r.until > stamp && !reminders::told(&dir, &r.key))
+        .filter(|r| told_on_android(r.kind, rings) && r.until > stamp && !reminders::quiet(&dir, &said, &r.key, stamp))
         .map(|r| (when(r, holds, stamp), r))
         .filter(|(at, r)| *at < r.until)
         .collect();
@@ -475,15 +476,15 @@ fn decide(key: &str) -> String {
     let rings = calendar_app().is_some();
     let answer = match all.iter().find(|r| r.key == key && told_on_android(r.kind, rings)) {
         Some(r) if r.ready_in(stamp, &holds) => {
-            // Told by the window's minute already: nothing more.
-            let shown = reminders::claim(&dir, &r.key);
+            // Told by the window's minute already, or done or put off on another device: nothing more.
+            let shown = reminders::mark_told(&dir, &crate::remind::log(), &r.key, Some(r.until), stamp);
             if shown {
                 show(r);
             }
             serde_json::json!({ "shown": shown })
         }
         // Not yet due (an alarm a moment early), or held now (you sleep): asked again then.
-        Some(r) if stamp < r.until && !reminders::told(&dir, &r.key) => {
+        Some(r) if stamp < r.until && !reminders::quiet(&dir, &crate::remind::log().read(), &r.key, stamp) => {
             let again = when(r, &holds, stamp).max(stamp + 1);
             if again < r.until { serde_json::json!({ "again_at": again * 1000 }) } else { serde_json::json!({}) }
         }
@@ -754,7 +755,7 @@ mod tests {
     /// event starts, then is no more.
     #[test]
     fn an_event_s_notification_names_its_address_and_time() {
-        let reminder = Reminder { key: "before:yoga/1#x:1793520000".into(), kind: sioul_core::reminders::Kind::Before, at: 1_793_519_100, until: 1_793_520_000, title: "Yoga".into(), body: String::new(), target: "/c/yoga.ics".into(), work: false, starts: Some(1_793_520_000), names: None, event: Some(sioul_core::links::event_uri("yoga/1#x")) };
+        let reminder = Reminder { key: "before:yoga/1#x:1793520000".into(), kind: sioul_core::reminders::Kind::Before, at: 1_793_519_100, until: 1_793_520_000, title: "Yoga".into(), body: String::new(), target: "/c/yoga.ics".into(), work: false, starts: Some(1_793_520_000), names: None, event: Some(sioul_core::links::event_uri("yoga/1#x")), ..Default::default() };
         let now = 1_793_519_100;
         let note = posted(&reminder, now).unwrap();
         let said = note["about"].as_str().unwrap_or_default().to_string();
@@ -809,7 +810,7 @@ mod tests {
         let sioul = handover_json(None, 1_794_000_000).unwrap();
         assert_eq!(sioul["actions"].as_array().map(Vec::len), Some(0));
         // An event's own alarm Sioul rings: to do, until a quarter of an hour after its event began.
-        let alarm = Reminder { key: "alarm:yoga:1793520000:0".into(), kind: Of::Alarm, at: 1_793_520_000, until: 1_793_520_900, title: "Yoga".into(), body: String::new(), target: "/c/yoga.ics".into(), work: false, starts: Some(1_793_520_000), names: None, event: Some(sioul_core::links::event_uri("yoga")) };
+        let alarm = Reminder { key: "alarm:yoga:1793520000:0".into(), kind: Of::Alarm, at: 1_793_520_000, until: 1_793_520_900, title: "Yoga".into(), body: String::new(), target: "/c/yoga.ics".into(), work: false, starts: Some(1_793_520_000), names: None, event: Some(sioul_core::links::event_uri("yoga")), ..Default::default() };
         let note = posted(&alarm, 1_793_520_000).unwrap();
         assert_eq!((note["class"].as_str(), note["lasts_ms"].as_i64(), note["ends"].as_i64()), (Some("actionable"), Some(0), Some(1_793_520_900_000)));
         assert_eq!(listed_entry(&alarm, alarm.at)["ends"].as_i64(), Some(1_793_520_900_000));
@@ -899,7 +900,7 @@ mod tests {
         }
         assert_eq!(again_at(&usual(Wait::Paused), stamp + AGAIN), stamp + 2 * AGAIN, "never now");
         // A reminder's alarm: its time; due and free, at once; held (a train after waking), at waking.
-        let reminder = |at: i64, until: i64| Reminder { key: "before:train:1".into(), kind: Kind::Before, at, until, title: String::new(), body: String::new(), target: String::new(), work: false, starts: Some(until), names: None, event: None };
+        let reminder = |at: i64, until: i64| Reminder { key: "before:train:1".into(), kind: Kind::Before, at, until, title: String::new(), body: String::new(), target: String::new(), work: false, starts: Some(until), names: None, event: None, ..Default::default() };
         let night = usual(Wait::Sleep { from: stamp - 8 * 3600, until: stamp + 900 });
         assert_eq!(when(&reminder(stamp + 600, stamp + 3600), &usual(Wait::Nothing), stamp), stamp + 600);
         assert_eq!(when(&reminder(stamp - 60, stamp + 3600), &usual(Wait::Nothing), stamp), stamp + 1);

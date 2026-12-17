@@ -383,11 +383,17 @@ const REMINDER_FORM: &[FormRule] = &[
     ("starts", ReadOnly, COMPUTED, ""),
     ("names", ReadOnly, COMPUTED, ""),
     ("event", ReadOnly, COMPUTED, ""),
+    ("source", ReadOnly, "Who asked for it: own (the person, on its thing: an event's own lead), preset (one of Sioul's automatic reminders), rule, program (another program's alarm). Change it on its thing, or in the reminders' settings.", ""),
+    ("how", ReadOnly, "How it comes: show (lines only), tell (a notification to know), stay (a notification to do, until settled), ring. Set by its thing or its automatic reminder.", ""),
 ];
 
 const REMINDER_FACTS: &[Fact] = &[
     ("about", ReadOnly, "String", "What it is about, by its address (sioul:task/…, sioul:event/…, sioul:paper/…).", "Its thing's own address.", ""),
-    ("told", ReadWrite, "bool", "Told already: it does not come again.", "", "Its mark of told, as the window marks it once said (reminders::claim): true, it does not come; false, it comes when its time is there."),
+    ("told", ReadWrite, "bool", "Told already: it does not come again.", "", "Said for every device (the reminders' log): true, told, it does not come; false, the words said of it taken back, it comes when its time is there."),
+    ("state", ReadWrite, "String", "Where it stands: waiting, due, told, later (until later_until), done, over.", "", "Said for every device (the reminders' log): told, done (it needs no more attention), later (with later_until), again (the words taken back). over comes from its thing alone."),
+    ("later_until", ReadWrite, "String", "When a reminder put off comes again, local (2026-10-05T09:00); \"\" when it is not put off.", "", "Puts it off until then, for every device."),
+    ("held_in", ReadOnly, "String", "Where its definition is written: object (its thing's own lines), store, preset (the reminders' settings), program (another program's alarm).", "Follows from who asked for it.", ""),
+    ("preset", ReadOnly, "String", "The automatic reminder it is an instance of (time-to-leave, date-asked, wait-over, payment, paper-renewal, contract-notice, money-watch); \"\" for another program's alarm.", "Follows from what it is about.", ""),
 ];
 
 const PROJECT_FORM: &[FormRule] = &[
@@ -974,7 +980,7 @@ mod tests {
         check("calendar", serde_json::to_value(calendar).unwrap());
         check("link", serde_json::to_value(crate::tasks::Link { uri: "https://example.org".into(), label: "The form".into(), rel: "related".into() }).unwrap());
         check("link", serde_json::to_value(crate::links::Edge { from: "sioul:task/a".into(), to: "sioul:task/b".into(), how: "link".into() }).unwrap());
-        let reminder = crate::reminders::Reminder { key: "k".into(), kind: crate::reminders::Kind::Asked, at: 1, until: 2, title: "T".into(), body: "B".into(), target: "sioul:task/a".into(), work: true, starts: Some(3), names: Some("sioul:task/b".into()), event: Some("sioul:event/c".into()) };
+        let reminder = crate::reminders::Reminder { key: "k".into(), kind: crate::reminders::Kind::Asked, at: 1, until: 2, title: "T".into(), body: "B".into(), target: "sioul:task/a".into(), work: true, starts: Some(3), names: Some("sioul:task/b".into()), event: Some("sioul:event/c".into()), ..Default::default() };
         check("reminder", serde_json::to_value(reminder).unwrap());
         assert_eq!(writable("reminder"), ["told"], "a reminder is computed: only its mark of told is written");
         assert!(writable("timer").is_empty(), "the timer's own tool sets it");

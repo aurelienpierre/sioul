@@ -160,11 +160,15 @@ pub struct Notice {
     /// them, whose own mail must be told now for it to come
     /// (`attention::Attention::rule_notice`).
     pub sender: Option<attention::Source>,
+    /// The reminders it carries, by their ids (`reminders::Reminder::id`):
+    /// one, or the waits over in one minute it gathers; empty for every
+    /// other source (docs/reminders.md, "The boundary").
+    pub reminders: Vec<String>,
 }
 
 impl Notice {
     pub fn new(about: impl Into<String>, kind: Kind, title: impl Into<String>, body: impl Into<String>) -> Notice {
-        Notice { about: about.into(), hint: String::new(), kind, title: title.into(), body: body.into(), actions: Vec::new(), until: None, icon: String::new(), relevant: None, class_said: None, rule: String::new(), sender: None }
+        Notice { about: about.into(), hint: String::new(), kind, title: title.into(), body: body.into(), actions: Vec::new(), until: None, icon: String::new(), relevant: None, class_said: None, rule: String::new(), sender: None, reminders: Vec::new() }
     }
 
     /// A rule's notice (`rule`, `sender`).

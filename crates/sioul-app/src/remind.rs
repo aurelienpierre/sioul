@@ -49,7 +49,8 @@ pub(crate) fn tick() {
         let events: Vec<reminders::Reminder> = if android { all.iter().filter(|r| crate::eventalarms::told_on_android(r.kind, rings)).cloned().collect() } else { Vec::new() };
         // On a computer marked told only once posted (`told_now`): one that cannot come now comes again.
         let dir = reminders::told_dir();
-        let mut told = if android { reminders::to_tell(all, &dir, now.timestamp().as_second(), &holds) } else { reminders::due(all, &dir, now.timestamp().as_second(), &holds) };
+        let log = log();
+        let mut told = if android { reminders::to_tell(all, &dir, &log, now.timestamp().as_second(), &holds) } else { reminders::due(all, &dir, &log.read(), now.timestamp().as_second(), &holds) };
         // Waits over in the same minute (the start of work after a weekend):
         // one notice for them all, as new mail comes, never one each (the
         // check of ef8c0ca, low 10).
@@ -95,15 +96,36 @@ pub(crate) fn tick() {
 /// without a word.
 fn told_now(reminder: reminders::Reminder, keys: Vec<String>) {
     let row = reminders::row_of(reminder.kind);
-    let dir = reminders::told_dir();
+    let ends = Some(reminder.until);
+    let mut notice = reminder.notice(&tr().text("reminder-open", None));
+    notice.reminders.clone_from(&keys);
     let claimed: crate::tell::Claim = {
-        let (dir, keys) = (dir.clone(), keys.clone());
-        Box::new(move || keys.iter().fold(false, |any, key| reminders::claim(&dir, key) | any))
+        let keys = keys.clone();
+        Box::new(move || fated(&keys, ends, crate::tell::Fate::Posted))
     };
-    if crate::tell::tell_with(reminder.notice(&tr().text("reminder-open", None)), sioul_core::notice::told(Some(row)), None, Some(claimed), false) == crate::tell::Fate::Over {
-        for key in &keys {
-            reminders::claim(&dir, key);
+    if crate::tell::tell_with(notice, sioul_core::notice::told(Some(row)), None, Some(claimed), false) == crate::tell::Fate::Over {
+        fated(&keys, ends, crate::tell::Fate::Over);
+    }
+}
+
+/// This device's log of what was said of reminders, read by every device
+/// (`sioul_core::remindlog`), in the notices' folder the sharing carries.
+pub(crate) fn log() -> sioul_core::remindlog::Log {
+    sioul_core::remindlog::Log::new(&sioul_core::notices::folder(), &crate::notices::here_id())
+}
+
+/// The one way a notice's fate goes back to the reminders it carries
+/// (docs/reminders.md, "The boundary"): posted, or no longer worth telling,
+/// each marked told here and in the log every device reads; waiting or
+/// dropped, nothing, and it is offered again at the next minute. Whether any
+/// was marked by this call (false: told, done or put off meanwhile).
+pub(crate) fn fated(keys: &[String], ends: Option<i64>, fate: crate::tell::Fate) -> bool {
+    match fate {
+        crate::tell::Fate::Posted | crate::tell::Fate::Over => {
+            let (dir, log, now) = (reminders::told_dir(), log(), jiff::Timestamp::now().as_second());
+            keys.iter().fold(false, |any, key| reminders::mark_told(&dir, &log, key, ends, now) | any)
         }
+        crate::tell::Fate::Waits | crate::tell::Fate::Dropped => false,
     }
 }
 
@@ -520,7 +542,7 @@ mod tests {
     #[test]
     fn an_event_s_reminder_opens_its_time() {
         use sioul_core::notice::Act;
-        let event = reminders::Reminder { key: "e".into(), kind: Kind::Before, at: 1_793_519_100, until: 1_793_520_000, title: "Yoga".into(), body: String::new(), target: "/c/yoga.ics".into(), work: false, starts: Some(1_793_520_000), names: None, event: Some("sioul:event/yoga".into()) };
+        let event = reminders::Reminder { key: "e".into(), kind: Kind::Before, at: 1_793_519_100, until: 1_793_520_000, title: "Yoga".into(), body: String::new(), target: "/c/yoga.ics".into(), work: false, starts: Some(1_793_520_000), names: None, event: Some("sioul:event/yoga".into()), ..Default::default() };
         let notice = event.notice("Open");
         assert_eq!((notice.about.as_str(), notice.hint.as_str(), notice.until), ("sioul:event/yoga#1793520000", "/c/yoga.ics#1793520000", Some(1_793_520_000)));
         assert_eq!(notice.actions[0].act, Act::Open { address: "sioul:event/yoga#1793520000".into(), hint: "/c/yoga.ics#1793520000".into() });
