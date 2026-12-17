@@ -5829,8 +5829,11 @@ pub(crate) fn show(qt: &QtThread, shared: &Arc<Shared>) {
         };
         let views = compute(shared, &porch_made);
         crate::porchcopy::made(shared);
-        // The Mail page's look, after the Porch: the cards the Porch read are kept for it (`CardsKept`).
-        mail::show_mail_here(&qt, shared);
+        // The Mail page's look, after the Porch, asked of the mail job (17 December 2026): run
+        // here as well, two looks of tens of seconds each went at once on a large profile, each
+        // one's result thrown away as the other began (`mail_generation`), and the Mail page
+        // stayed empty for minutes while this job held the Porch's next look behind it.
+        mail::show_mail(&qt, shared);
         let _ = qt.queue(move |mut sioul| {
             let shared = Arc::clone(&sioul.rust().shared.0);
             // Only the newest: results queued while the window was frozen (a phone
@@ -12652,6 +12655,38 @@ mod tests {
         std::fs::write(root.join("new").join("1797000000.M1P1.here"), "Subject: x\r\n\r\n").unwrap();
         assert!(!mail_unchanged(&account, &root), "a message come: changed");
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// A long mail look never holds another job (17 December 2026: Settings and the
+    /// tasks felt stuck while the mail job took tens of seconds): a job asked while the
+    /// mail job runs gets its own thread and answers at once.
+    #[test]
+    fn another_job_answers_while_a_long_mail_job_runs() {
+        let shared = Arc::new(Shared::default());
+        let gate = Arc::new((Mutex::new(false), std::sync::Condvar::new()));
+        let (entered, mail_began) = std::sync::mpsc::channel::<()>();
+        let held = Arc::clone(&gate);
+        coalesced(&shared, "mail", |s| &s.mail_job, move |_| {
+            let _ = entered.send(());
+            let (open, opened) = &*held;
+            let mut open = open.lock().unwrap();
+            while !*open {
+                open = opened.wait(open).unwrap();
+            }
+        });
+        mail_began.recv_timeout(std::time::Duration::from_secs(60)).expect("the mail job began");
+        let (answered, answer) = std::sync::mpsc::channel::<()>();
+        coalesced(&shared, "now", |s| &s.now_job, move |_| {
+            let _ = answered.send(());
+        });
+        let got = answer.recv_timeout(std::time::Duration::from_secs(30));
+        assert!(shared.mail_job.busy(), "the mail job still runs");
+        {
+            let (open, opened) = &*gate;
+            *open.lock().unwrap() = true;
+            opened.notify_all();
+        }
+        got.expect("the other job answered while the mail job ran");
     }
 
     /// One change, one run (`coalesced`): a job asked once runs once; asked

@@ -979,10 +979,20 @@ pub(crate) fn views(shared: &Shared) -> MailViews {
         mailbox_pages(&config, &ask, &files, &said, shared)
     });
     parts.mark("the mailbox");
-    if crate::timed() {
+    // Said with SIOUL_TIMING, and whenever the look was slow: the person's own log then says
+    // which part held it (17 December 2026: the line never showed, SIOUL_TIMING being unset).
+    if crate::timed() || parts.total() >= crate::perf::SLOW {
         eprintln!("sioul-perf: mail views: {}", parts.said());
     }
     MailViews { accounts: json(&view::mail_accounts(&accounts, tr(), &mode)), folder: folder.unwrap_or_default(), mailbox, drafts: json(&rows) }
+}
+
+/// The Mail page's addresses and their folders alone (`views`' `accounts`): quick, sent
+/// before the mailbox is made.
+fn accounts_view(shared: &Shared) -> String {
+    let config = load_config();
+    let accounts: Vec<(Account, Vec<Folder>)> = config.accounts.iter().filter(|a| a.syncs()).map(|a| (a.clone(), mailbox::folders(&a.id))).collect();
+    json(&view::mail_accounts(&accounts, tr(), &crate::backend::mode_now(&shared.hours)))
 }
 
 /// The time of each part of a look, in the order they ran.
@@ -1001,6 +1011,11 @@ impl Parts {
         let now = std::time::Instant::now();
         self.said.push((name, now - self.last));
         self.last = now;
+    }
+
+    /// The time of every part together.
+    fn total(&self) -> Duration {
+        self.said.iter().map(|(_, took)| *took).sum()
     }
 
     /// "name N ms, …".
@@ -1061,6 +1076,14 @@ pub(crate) fn show_mail(qt: &QtThread, shared: &Arc<Shared>) {
 pub(crate) fn show_mail_here(qt: &QtThread, shared: &Arc<Shared>) {
     let generation = shared.mail_generation.fetch_add(1, Ordering::Relaxed) + 1;
     let started = std::time::Instant::now();
+    // Your addresses and their folders first, while the page lists none: the mailbox below can
+    // take long on a large profile, and the page said "No mail address yet" meanwhile.
+    let early = accounts_view(shared);
+    let _ = qt.queue(move |mut sioul| {
+        if sioul.mail_accounts().is_empty() || sioul.mail_accounts().to_string() == "[]" {
+            sioul.as_mut().set_mail_accounts(QString::from(&early));
+        }
+    });
     let mut views = views(shared);
     let made = (started.elapsed(), views.mailbox.as_ref().map(|m| m.made));
     // Messages wait to be read into their indexes: another look a moment
