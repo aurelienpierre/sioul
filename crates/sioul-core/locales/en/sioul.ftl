@@ -14546,3 +14546,4 @@ tree-folder-deleted = Folder “{ $name }” deleted.
 letters-folder-emptied = Folder “{ $name }” deleted; its letters stay, with no folder.
 letters-folder-kept = “{ $name }” stays: it holds files that are no letters of Sioul's. Its letters left it, with no folder.
 note-moved = “{ $title }” moved.
+tree-folder-made = Folder “{ $name }” made.

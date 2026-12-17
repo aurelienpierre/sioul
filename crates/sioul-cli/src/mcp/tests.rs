@@ -619,7 +619,7 @@ pub(crate) fn home_lock() -> std::sync::MutexGuard<'static, ()> {
 /// test that forgets it fails here.
 #[test]
 fn every_test_that_writes_the_shared_home_holds_its_lock() {
-    const TOOLS: [&str; 45] = [
+    const TOOLS: [&str; 47] = [
         "add_task", "update_task", "delete_task", "complete_task", "put_off", "task_to_event", "event_to_task", "convert_item", "move_step", "add_steps", "set_checklist", "check_item", "link", "unlink",
         "add_letter", "update_letter", "add_paper", "update_paper", "draft_letter", "update_letter_draft", "render_letter", "set_project_state", "edit_config", "update_profile",
         // The records Sioul keeps (step 4 of the plan of 12 December 2026): time, the timer, routines, reminders' marks, calendars, projects.
@@ -628,6 +628,8 @@ fn every_test_that_writes_the_shared_home_holds_its_lock() {
         "add_contract", "update_contract", "add_supply", "update_supply", "supply_stock",
         // Mail (step 7 of the plan of 12 December 2026): a draft written, a message's or a draft's change asked of the window.
         "update_message", "delete_message", "update_draft", "delete_draft",
+        // The folder trees (the views' redesign, stage 4): letters' and notes' folders, a note moved.
+        "change_folder", "move_note",
     ];
     const FILES: [&str; 3] = ["sioul-cases.toml", "sioul-projects.toml", "persons.toml"];
     let src = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src/mcp");
@@ -897,6 +899,9 @@ fn the_agents_texts_say_this_computer() {
 const WRITING: &[&str] = &["edit_config", "hours", "meal_now", "say_now", "agenda_settings", "devices", "view_display", "edit_rule", "preview_rule", "add_task", "draft_invoice", "add_steps", "complete_task", "put_off", "add_event", "update_event", "delete_event", "update_task", "move_step", "check_item", "set_checklist", "convert_item", "delete_task", "task_to_event", "attach_to_event", "detach_from_event", "event_to_task", "add_note", "draft_reply", "draft_message", "update_message", "delete_message", "update_draft", "delete_draft", "link", "unlink", "add_paper", "update_paper", "add_letter", "update_letter", "draft_letter", "update_letter_draft", "render_letter", "add_contract", "update_contract", "add_supply", "update_supply", "supply_stock", "add_movement", "update_movement", "delete_movement", "same_movement", "set_project_state", "add_time", "update_time", "delete_time", "timer", "add_routine", "update_routine", "delete_routine", "update_reminder", "update_calendar", "add_calendar", "add_project", "update_project", "update_profile", "add_contact", "update_contact"];
 /// The bookmarks', read-only, listed after the general ones.
 const BOOKMARKS: &[&str] = &["bookmarks", "read_bookmark", "search_bookmarks"];
+/// The folder trees', listed after the bookmarks'; those that write.
+const FOLDERS: &[&str] = &["folders", "change_folder", "move_note"];
+const FOLDERS_WRITING: &[&str] = &["change_folder", "move_note"];
 /// The spam filter's, listed after the others; those that write, and the one that reads your servers.
 const SPAM: &[&str] = &["spam_status", "spam_eval", "spam_dry_run", "spam_review", "spam_job", "spam_label", "spam_fetch", "spam_train"];
 const SPAM_WRITING: &[&str] = &["spam_label", "spam_fetch", "spam_train"];
@@ -906,7 +911,7 @@ fn the_tools_listed() {
     let mut server = server();
     let tools = ask(&mut server, "tools/list", json!({}))["result"]["tools"].as_array().unwrap().clone();
     let names: Vec<&str> = tools.iter().map(|t| t["name"].as_str().unwrap()).collect();
-    assert_eq!(names, READING.iter().chain(WRITING).chain(BOOKMARKS).chain(SPAM).copied().collect::<Vec<_>>());
+    assert_eq!(names, READING.iter().chain(WRITING).chain(BOOKMARKS).chain(FOLDERS).chain(SPAM).copied().collect::<Vec<_>>());
     for tool in &tools {
         let name = tool["name"].as_str().unwrap();
         let description = tool["description"].as_str().unwrap();
@@ -917,8 +922,8 @@ fn the_tools_listed() {
         }
         let hints = &tool["annotations"];
         // Only the corpus's download, a message read or answered that is not on this device (your mail servers, read-only), and a message's change asked of the window (its server, after its Undo), reach beyond this computer.
-        assert_eq!((hints["destructiveHint"].as_bool(), hints["openWorldHint"].as_bool()), (Some(name.starts_with("delete_")), Some(matches!(name, "spam_fetch" | "read_message" | "draft_reply" | "update_message" | "delete_message"))), "{name}");
-        let writes = WRITING.contains(&name) || SPAM_WRITING.contains(&name);
+        assert_eq!((hints["destructiveHint"].as_bool(), hints["openWorldHint"].as_bool()), (Some(name.starts_with("delete_")), Some(matches!(name, "spam_fetch" | "read_message" | "draft_reply" | "update_message" | "delete_message" | "change_folder"))), "{name}");
+        let writes = WRITING.contains(&name) || FOLDERS_WRITING.contains(&name) || SPAM_WRITING.contains(&name);
         assert_eq!(hints["readOnlyHint"].as_bool(), Some(!writes), "{name}");
         assert!(!tool["title"].as_str().unwrap().is_empty());
         if writes {
@@ -4609,7 +4614,7 @@ fn the_spam_tools_can_be_kept_from_agents() {
     let mut server = Server::new(&off, "en");
     let tools = ask(&mut server, "tools/list", json!({}))["result"]["tools"].as_array().unwrap().clone();
     let names: Vec<&str> = tools.iter().map(|t| t["name"].as_str().unwrap()).collect();
-    assert_eq!(names, READING.iter().chain(WRITING).chain(BOOKMARKS).copied().collect::<Vec<_>>());
+    assert_eq!(names, READING.iter().chain(WRITING).chain(BOOKMARKS).chain(FOLDERS).copied().collect::<Vec<_>>());
     let refused = ask(&mut server, "tools/call", json!({ "name": "spam_status", "arguments": {} }));
     assert!(refused["error"]["message"].as_str().unwrap().contains("[mcp] spam = false"), "{refused}");
     // On by default.
@@ -6078,6 +6083,56 @@ fn an_agent_files_letters_by_state_and_folder() {
     let tied = call(&mut server, "link", json!({ "from": address, "to": "sioul:task/receipt" }));
     assert_ne!(tied["isError"], true, "{tied}");
     let _ = said_about("Town Hall");
+}
+
+/// `folders`, `change_folder` and `move_note` (docs/mcp.md, "Folder
+/// trees"): a letters' folder renamed, made, moved inside another, then
+/// deleted with its letter kept at the state's level; a notes' folder made,
+/// a note moved into it, the folder moved, the note read at its new place;
+/// an unknown store, a missing name and a folder into itself refused.
+#[test]
+fn an_agent_keeps_the_folder_trees() {
+    let _home = home_lock();
+    let _ = home();
+    let mut server = server();
+    let inbox = drop_box("folders");
+    std::fs::write(inbox.join("bill.pdf"), b"%PDF bill").unwrap();
+    let added = call(&mut server, "add_letter", json!({ "file": inbox.join("bill.pdf").display().to_string(), "sender": "Water", "date": "2027-05-06", "folder": "Water" }));
+    assert_ne!(added["isError"], true, "{added}");
+    let letter = added["structuredContent"]["letter"].as_str().unwrap_or_else(|| panic!("{added}")).to_string();
+    let folder_of = |server: &mut Server| {
+        let listed = call(server, "letters", json!({}));
+        listed["structuredContent"]["letters"].as_array().unwrap_or_else(|| panic!("{listed}")).iter().find(|l| l["uri"] == letter.as_str()).map(|l| l["folder"].as_str().unwrap_or("").to_string()).unwrap_or_default()
+    };
+    let act = |server: &mut Server, args: Value| {
+        let done = call(server, "change_folder", args.clone());
+        assert_ne!(done["isError"], true, "{args}: {done}");
+    };
+    act(&mut server, json!({ "store": "letters", "state": "received", "act": "rename", "folder": "Water", "name": "Eau" }));
+    assert_eq!(folder_of(&mut server), "Eau");
+    act(&mut server, json!({ "store": "letters", "state": "received", "act": "make", "name": "Bills", "into": "" }));
+    act(&mut server, json!({ "store": "letters", "state": "received", "act": "move", "folder": "Eau", "into": "Bills" }));
+    assert_eq!(folder_of(&mut server), "Bills/Eau");
+    let tree = call(&mut server, "folders", json!({ "store": "letters" }));
+    let received = tree["structuredContent"]["states"][0]["folders"].clone();
+    assert_eq!(received, json!(["Bills", "Bills/Eau"]), "{tree}");
+    assert_eq!(call(&mut server, "change_folder", json!({ "store": "letters", "act": "move", "folder": "Bills", "into": "Bills/Eau" }))["isError"], true, "into itself");
+    act(&mut server, json!({ "store": "letters", "state": "received", "act": "delete", "folder": "Bills" }));
+    assert_eq!(folder_of(&mut server), "", "its letter kept, with no folder");
+    // Notes.
+    let note = call(&mut server, "add_note", json!({ "title": "Meter reading", "folder": "admin" }));
+    let path = note["structuredContent"]["path"].as_str().unwrap_or_else(|| panic!("{note}")).to_string();
+    act(&mut server, json!({ "store": "notes", "act": "make", "name": "readings", "into": "admin" }));
+    let moved = call(&mut server, "move_note", json!({ "note": path, "folder": "admin/readings" }));
+    assert_eq!(moved["structuredContent"]["path"], "admin/readings/Meter reading.md", "{moved}");
+    act(&mut server, json!({ "store": "notes", "act": "move", "folder": "admin/readings", "into": "" }));
+    let read = call(&mut server, "read_note", json!({ "note": "readings/Meter reading.md" }));
+    assert_ne!(read["isError"], true, "{read}");
+    let tree = call(&mut server, "folders", json!({ "store": "notes" }));
+    assert!(tree["structuredContent"]["folders"].as_array().unwrap_or_else(|| panic!("{tree}")).iter().any(|f| f == "readings"), "{tree}");
+    assert_eq!(call(&mut server, "change_folder", json!({ "store": "photos", "act": "make", "name": "x" }))["isError"], true);
+    assert_eq!(call(&mut server, "change_folder", json!({ "store": "notes", "act": "rename", "folder": "readings" }))["isError"], true, "a name is needed");
+    let _ = said_about("readings");
 }
 
 /// `draft_letter`, `update_letter_draft`, `render_letter`, `check_address`

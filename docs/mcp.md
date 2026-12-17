@@ -744,6 +744,15 @@ Knowledge about the world the person keeps ([bookmarks.md](bookmarks.md)): web p
 
 **No switch** (the decision of 3 December 2026): agents read every bookmark and its captures, the public web, whatever `[mcp]` says of projects. **The one exception**: a capture made after a sign-in (its page on the domain of a pinned site) is kept until the person opens it on its card, and the person may close any other capture there (Sioul knows a sign-in only by a pinned site's domain); lists count closed captures, never name them, and one asked for is refused. **The store's door alone**: bookmarks live in the sealed store, opened from the keyring as every command opens it; a locked keyring or a missing key is a plain refusal from every bookmark tool ("Sioul waits for your keyring to open…"), nothing else given; a passphrase is never asked through MCP. A page's text, a note and a file's text come between two marked lines, masked as a message is; never an archive, a DOM or a cookie.
 
+### Folder trees
+The folders of the stores that keep them in a tree, as the one folder tree of the window shows them ([qt-quick.md](qt-quick.md), "The folder tree"), listed after the bookmarks' tools, `crates/sioul-cli/src/mcp/folders.rs`. Bookmarks keep their own (`bookmarks` lists their folders).
+
+| Tool | Does |
+|---|---|
+| `folders` | Reads one tree: `notes` (the notes folder's folders, those inside a project closed to agents left out and counted), `letters` (each state's folders of the person's own, `Letters::folders_in`), `mail` (each address's folders as last listed: the server's name, the name as read, what it is for, whether a copy is kept here; addresses kept from agents left out and counted). |
+| `change_folder` | Makes, renames, moves (`into`, `""` for the first level) or deletes one folder, as its line's menu does. Notes: `notes::make_folder`, `rename_folder`, `move_folder`, an empty folder removed, a full one sent whole to `.trash`; what names the moved notes follows, Sioul's own ties too; refused when a task links to a note inside (the window's act makes the task follow, `work::retarget_note`). Letters (`state`): `Letters::make_folder`, `move_folder`, `delete_folder` (its letters kept at the state's level). Mail (`account`): `mailbox::create_folder`, `rename_folder` (IMAP RENAME, the copy here and where its sync stopped following), `delete_folder` (empty only); never a folder with a purpose; a refusal changes nothing and nothing waits to be tried later. Said in the window; the reverse act undoes it. |
+| `move_note` | One note into a folder (`notes::move_note`), its name kept; what names it follows, and its own relative links; refused when a task links to it. Said in the window. |
+
 ### The spam filter's tools
 Your own spam filter ([spam-filter.md](spam-filter.md)), run, watched and judged from outside, as `sioul spam` does it (the same reports: [spam-filter.md](spam-filter.md), "Controls from outside"). Computers only; listed after the others.
 
