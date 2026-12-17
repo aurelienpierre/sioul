@@ -11,6 +11,7 @@
 
 pragma ComponentBehavior: Bound
 
+import QtQml
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
@@ -223,6 +224,17 @@ SafeDialog {
     // Its reminder before it: "" as usual, "none", or minutes ("15"); and the choices offered.
     property string remind: ""
     property var reminds: []
+    // Whether the usual one rings (« Sonner », `HOW=RING`), and the further
+    // reminders set by hand (`ownremind::Own`, docs/reminders.md "Your own
+    // reminders"), each a chip on the same line; kept until Save.
+    property bool remindRings: false
+    property var alsoRemind: []
+    readonly property var ownSaid: JSON.parse(dialog.sioul.ownReminderChoices(JSON.stringify(dialog.alsoRemind), !allDay.checked) || "{}")
+
+    // A further reminder's how changed, or one added or taken off.
+    function setOwnHow(index, how) {
+        dialog.alsoRemind = dialog.alsoRemind.map((own, i) => i === index ? Object.assign({}, own, { how: how }) : own)
+    }
     // Busy or free (`busy`, its TRANSP): a time busy, a whole day free, unless
     // said otherwise; `busyTouched` once the switch was pressed, or when the
     // event's file says it (review B13), after which "All day" no longer moves
@@ -414,10 +426,12 @@ SafeDialog {
             dialog.geo = e.geo || ""
             dialog.remind = e.remind || ""
             dialog.reminds = JSON.parse(dialog.sioul.reminderChoices(dialog.remind) || "[]")
+            dialog.remindRings = e.remind_rings === true
+            dialog.alsoRemind = e.also_remind || []
             dialog.busy = e.busy !== undefined && e.busy !== null ? e.busy : !e.all_day
             dialog.busyTouched = e.busy !== undefined && e.busy !== null
             dialog.forYou = e.for_you === true
-            dialog.moreShown = e.notes !== "" || e.repeat !== "" || dialog.around.before > 0 || dialog.around.after > 0 || dialog.remind !== "" || ["cognitive", "emotional", "anxiety", "body", "gain"].some(n => dialog.rating(n) !== null)
+            dialog.moreShown = e.notes !== "" || e.repeat !== "" || dialog.around.before > 0 || dialog.around.after > 0 || dialog.remind !== "" || dialog.remindRings || dialog.alsoRemind.length > 0 || ["cognitive", "emotional", "anxiety", "body", "gain"].some(n => dialog.rating(n) !== null)
             // What was typed here before, closed without Save: given back, said so.
             dialog.loadedForm = JSON.stringify(dialog.form())
             const kept = dialog.keeper ? dialog.keeper.forms[key] : null
@@ -454,6 +468,8 @@ SafeDialog {
             dialog.demands = { cognitive: null, emotional: null, anxiety: null, body: null, gain: null }
             dialog.remind = ""
             dialog.reminds = JSON.parse(dialog.sioul.reminderChoices("") || "[]")
+            dialog.remindRings = false
+            dialog.alsoRemind = []
             dialog.busy = true
             dialog.busyTouched = false
             dialog.forYou = false
@@ -647,6 +663,9 @@ SafeDialog {
             margins: dialog.around,
             demands: dialog.demands,
             remind: dialog.remind,
+            // A meeting with others keeps them as its file has them (null: unsaid, kept).
+            remind_rings: dialog.withOthers ? null : dialog.remindRings,
+            also_remind: dialog.withOthers ? null : dialog.alsoRemind,
             busy: dialog.busyTouched ? dialog.busy : null,
             for_you: dialog.forYou,
             geo: dialog.geo,
@@ -1479,14 +1498,96 @@ SafeDialog {
                     wrapMode: Text.Wrap
                     color: dialog.theme.muted
                 }
-                PlainComboBox {
-                    objectName: "eventRemind"
+                // The usual one, whether it rings, then each further one as a chip (a press
+                // chooses « Me prévenir » or « Sonner », × takes it off) and « + »: one line,
+                // wrapping only when there are many.
+                Flow {
+                    objectName: "eventReminders"
                     visible: !dialog.theirs
                     Layout.fillWidth: true
-                    textRole: "label"
-                    model: dialog.reminds.map(c => ({ value: c.value, label: dialog.theme.plain(c.value === "" && !dialog.busy && (c.free || "") !== "" ? c.free : c.label) }))
-                    currentIndex: Math.max(0, dialog.reminds.findIndex(c => c.value === dialog.remind))
-                    onActivated: index => dialog.remind = dialog.reminds[index].value
+                    spacing: 6
+
+                    PlainComboBox {
+                        objectName: "eventRemind"
+                        width: Math.min(implicitWidth, parent.width)
+                        textRole: "label"
+                        model: dialog.reminds.map(c => ({ value: c.value, label: dialog.theme.plain(c.value === "" && !dialog.busy && (c.free || "") !== "" ? c.free : c.label) }))
+                        currentIndex: Math.max(0, dialog.reminds.findIndex(c => c.value === dialog.remind))
+                        onActivated: index => dialog.remind = dialog.reminds[index].value
+                    }
+                    Button {
+                        objectName: "eventRemindRings"
+                        visible: dialog.remind !== "none" && !dialog.withOthers
+                        flat: true
+                        checkable: true
+                        checked: dialog.remindRings
+                        text: dialog.sioul.text("own-remind-ring")
+                        onToggled: dialog.remindRings = checked
+                    }
+                    Repeater {
+                        model: dialog.withOthers ? [] : (dialog.ownSaid.chips || [])
+
+                        delegate: TagChip {
+                            id: ownChip
+
+                            required property var modelData
+                            required property int index
+
+                            objectName: "eventOwnReminder"
+                            theme: dialog.theme
+                            name: modelData.label
+                            removable: true
+                            removeName: dialog.sioul.text("ui-remove")
+                            onRemoveAsked: dialog.alsoRemind = dialog.alsoRemind.filter((_, i) => i !== ownChip.index)
+
+                            TapHandler {
+                                onTapped: howMenu.popup()
+                            }
+                            Menu {
+                                id: howMenu
+
+                                MenuItem {
+                                    text: dialog.sioul.text("task-waits-end-tell")
+                                    checkable: true
+                                    checked: ownChip.modelData.own.how !== "ring"
+                                    onTriggered: dialog.setOwnHow(ownChip.index, "tell")
+                                }
+                                MenuItem {
+                                    text: dialog.sioul.text("task-waits-end-ring-choice")
+                                    checkable: true
+                                    checked: ownChip.modelData.own.how === "ring"
+                                    onTriggered: dialog.setOwnHow(ownChip.index, "ring")
+                                }
+                            }
+                        }
+                    }
+                    ToolButton {
+                        objectName: "eventAddReminder"
+                        visible: !dialog.withOthers && (dialog.ownSaid.offers || []).length > 0
+                        icon.name: "list-add"
+                        Accessible.name: dialog.sioul.text("own-remind-add")
+                        ToolTip.visible: hovered
+                        ToolTip.text: dialog.sioul.text("own-remind-add")
+                        onClicked: addOwnMenu.popup()
+
+                        Menu {
+                            id: addOwnMenu
+
+                            Instantiator {
+                                model: dialog.ownSaid.offers || []
+
+                                delegate: MenuItem {
+                                    required property var modelData
+
+                                    text: modelData.label
+                                    onTriggered: dialog.alsoRemind = dialog.alsoRemind.concat([modelData.own])
+                                }
+
+                                onObjectAdded: (index, object) => addOwnMenu.insertItem(index, object)
+                                onObjectRemoved: (index, object) => addOwnMenu.removeItem(object)
+                            }
+                        }
+                    }
                 }
                 // What it costs, and what it gives back: four tiles and a row, 0 to 10
                 // each, unsaid until said (CostTiles.qml); kept until Save.

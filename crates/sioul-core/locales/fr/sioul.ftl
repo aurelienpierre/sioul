@@ -5566,6 +5566,15 @@ reminders-update-theirs = Depuis cette version, les événements de { $agendas }
 reminders-update-free = Depuis cette version, un événement qui vous laisse libre n’a pas de rappel de lui-même, sauf si vous en mettez un dans son Rappel.
 event-remind-none = Pas pour celui-ci
 event-remind-before = { $lead } avant
+own-remind-days-before = { $days ->
+        [0] le jour même à { $time }
+        [one] la veille à { $time }
+       *[other] { $days } jours avant à { $time }
+    }
+own-remind-leave = au moment de partir
+own-remind-rings = { $what } · sonne
+own-remind-add = Ajouter un rappel
+own-remind-ring = Sonner
 event-reminds = Rappel : { $when }
 event-reminds-none = Pas de rappel avant
 # Les nouveaux courriels, dits aux heures où ils peuvent venir (docs/porch.md, « Notifications »).

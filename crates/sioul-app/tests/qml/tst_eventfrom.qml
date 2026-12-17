@@ -69,6 +69,7 @@ Item {
                 guests: [{ address: "anne@example.org", name: "" }]
             })
         }
+        function ownReminderChoices(current, leave) { return JSON.stringify({ chips: JSON.parse(current).map(o => ({ label: o.when + ":" + o.how, own: o })), offers: [{ label: "own-offer", own: { when: "before", minutes: 15, how: "tell" } }] }) }
         function reminderChoices(current) {
             return "[]"
         }

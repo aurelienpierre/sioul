@@ -165,6 +165,7 @@ Item {
             return ""
         }
         // As `remind::choices` gives them: "As usual" with its words for a free event beside.
+        function ownReminderChoices(current, leave) { return JSON.stringify({ chips: JSON.parse(current).map(o => ({ label: o.when + ":" + o.how, own: o })), offers: [{ label: "own-offer", own: { when: "before", minutes: 15, how: "tell" } }] }) }
         function reminderChoices(current) { return JSON.stringify([{ value: "", label: "event-remind-usual", free: "event-remind-usual-free" }, { value: "none", label: "event-remind-none" }]) }
         function eventPairing(key) { return "null" }
         function related(uri) {
@@ -500,6 +501,7 @@ Item {
         }
         function retryTaskSave(uid) { mock.calls.push({ what: "retryTaskSave", uid: uid }) }
         function setAsideTaskSave(uid) { mock.calls.push({ what: "setAsideTaskSave", uid: uid }) }
+        function ownReminderChoices(current, leave) { return JSON.stringify({ chips: JSON.parse(current).map(o => ({ label: o.when + ":" + o.how, own: o })), offers: [{ label: "own-offer", own: { when: "before", minutes: 15, how: "tell" } }] }) }
         function taskDatesRefusal(start, due) { return mock.refuseDates ? "task-due-before-start" : "" }
         // The writes under way or failed, by UID (`taskSaves`): "" when none.
         property string taskSaves: ""
@@ -1428,6 +1430,34 @@ Item {
             busy.toggle()
             busy.toggled()
             compare(usual.model[0].label, "event-remind-usual-free", "Busy off: none as usual, said")
+            dialog.close()
+        }
+
+        // Your own reminders (reminders model, step 6): the usual one rings by its button, each
+        // further one a chip on the same line, « + » adds one, a chip's how changes; the form
+        // sends them; a meeting with others sends none (kept as its file has them).
+        function test_own_reminders_are_chips_on_the_remind_line() {
+            const dialog = createTemporaryObject(dialogComponent, root, { keeper: keeper })
+            dialog.edit("/c/dentist.ics", "")
+            const rings = root.find(dialog.contentItem, "eventRemindRings")
+            verify(rings !== null && rings.visible && !rings.checked)
+            rings.toggle()
+            rings.toggled()
+            verify(dialog.remindRings, "the usual one rings")
+            dialog.alsoRemind = [{ when: "days-before", days: 1, at: 1140, how: "tell" }]
+            compare(dialog.ownSaid.chips.length, 1)
+            const chip = root.find(dialog.contentItem, "eventOwnReminder")
+            verify(chip !== null && chip.visible, "a chip on the line")
+            compare(chip.name, "days-before:tell")
+            dialog.setOwnHow(0, "ring")
+            compare(dialog.alsoRemind[0].how, "ring")
+            verify(root.find(dialog.contentItem, "eventAddReminder").visible, "« + » while something is offered")
+            const sent = dialog.form()
+            compare(JSON.stringify([sent.remind_rings, sent.also_remind]), JSON.stringify([true, [{ when: "days-before", days: 1, at: 1140, how: "ring" }]]))
+            chip.removeAsked()
+            compare(dialog.alsoRemind.length, 0, "× takes it off")
+            dialog.withOthers = true
+            compare(JSON.stringify([dialog.form().remind_rings, dialog.form().also_remind]), "[null,null]", "a meeting with others: unsaid, kept")
             dialog.close()
         }
 

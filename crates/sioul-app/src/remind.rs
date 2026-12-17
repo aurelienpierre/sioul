@@ -201,6 +201,54 @@ fn choices_with(tr: &sioul_core::i18n::Translator, usual: u32, current: &str) ->
     serde_json::Value::Array(out)
 }
 
+/// The chips of the line « Rappel » for further reminders set by hand
+/// (`ownremind`, as JSON `current` gives them, a list of `Own`): each with
+/// its words (« 1 hour before », « the day before at 19:00 · rings »), and
+/// what « + » offers; `leave`: the thing has a time to leave (an event).
+/// As JSON: {chips: [{label, own}], offers: [{label, own}]}.
+pub(crate) fn own_choices(current: &str, leave: bool) -> String {
+    let current: Vec<sioul_core::ownremind::Own> = serde_json::from_str(current).unwrap_or_default();
+    own_choices_with(tr(), &current, leave).to_string()
+}
+
+/// `own_choices`, said by `tr`.
+fn own_choices_with(tr: &sioul_core::i18n::Translator, current: &[sioul_core::ownremind::Own], leave: bool) -> serde_json::Value {
+    use sioul_core::ownremind::{Own, When};
+    let words = |own: &Own| {
+        let mut args = sioul_core::i18n::args();
+        let when = match own.when {
+            When::Before { minutes } => {
+                args.set("lead", reminders::lead_text(tr, minutes));
+                tr.text("event-remind-before", Some(&args))
+            }
+            When::DaysBefore { days, at } => {
+                args.set("days", days);
+                args.set("time", format!("{:02}:{:02}", at / 60, at % 60));
+                tr.text("own-remind-days-before", Some(&args))
+            }
+            When::Leave => tr.text("own-remind-leave", None),
+        };
+        if own.how == reminders::How::Ring {
+            let mut ring = sioul_core::i18n::args();
+            ring.set("what", when);
+            tr.text("own-remind-rings", Some(&ring))
+        } else {
+            when
+        }
+    };
+    let tell = |when: When| Own { when, how: reminders::How::Tell };
+    let mut offers = vec![tell(When::Before { minutes: 15 }), tell(When::Before { minutes: 60 }), tell(When::DaysBefore { days: 1, at: 19 * 60 }), tell(When::DaysBefore { days: 0, at: 8 * 60 })];
+    if leave {
+        offers.push(tell(When::Leave));
+    }
+    // One of each when: one already there is not offered again.
+    offers.retain(|offer| !current.iter().any(|own| own.when == offer.when));
+    serde_json::json!({
+        "chips": current.iter().map(|own| serde_json::json!({ "label": words(own), "own": own })).collect::<Vec<_>>(),
+        "offers": offers.iter().map(|own| serde_json::json!({ "label": words(own), "own": own })).collect::<Vec<_>>(),
+    })
+}
+
 /// An event's reminder before it, as its details say it (AgendaPage.qml),
 /// the occurrence starting at `start`: {line, remind, writable, free}:
 /// "Reminder: 13:15" (with its day when another), or "No reminder before
@@ -591,5 +639,23 @@ mod tests {
         assert_eq!(other[0]["label"], "Comme d’habitude (aucun)");
         assert_eq!(other[5]["label"], "20 minutes avant");
         assert_eq!((remind_word("NONE"), remind_word("15"), remind_word("")), ("none".to_string(), "15".to_string(), String::new()));
+    }
+
+    /// The chips of « Rappel »: each further reminder in words, « · rings »
+    /// when it rings; « + » offers the usual ones not there yet, the time to
+    /// leave only for a thing that has one.
+    #[test]
+    fn the_chips_of_your_own_reminders() {
+        use sioul_core::ownremind::{Own, When};
+        let fr = sioul_core::i18n::Translator::new("fr");
+        let current = [Own { when: When::DaysBefore { days: 1, at: 19 * 60 }, how: reminders::How::Tell }, Own { when: When::Before { minutes: 60 }, how: reminders::How::Ring }];
+        let said = own_choices_with(&fr, &current, true);
+        let labels: Vec<&str> = said["chips"].as_array().unwrap().iter().map(|c| c["label"].as_str().unwrap()).collect();
+        assert_eq!(labels, ["la veille à 19:00", "1 heure avant · sonne"]);
+        assert_eq!(said["chips"][1]["own"], serde_json::json!({ "when": "before", "minutes": 60, "how": "ring" }));
+        let offered: Vec<&str> = said["offers"].as_array().unwrap().iter().map(|c| c["label"].as_str().unwrap()).collect();
+        assert_eq!(offered, ["15 minutes avant", "le jour même à 08:00", "au moment de partir"]);
+        let task = own_choices_with(&fr, &[], false);
+        assert_eq!(task["offers"].as_array().unwrap().len(), 4, "a task has no time to leave");
     }
 }

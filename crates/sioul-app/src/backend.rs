@@ -1323,6 +1323,12 @@ pub mod qobject {
         #[qinvokable]
         fn reminder_choices(self: &Sioul, current: &QString) -> QString;
 
+        /// The chips of the line « Rappel » for the further reminders set by
+        /// hand (`current`, JSON) and what « + » offers (`remind::own_choices`);
+        /// `leave`: the thing has a time to leave. As JSON.
+        #[qinvokable]
+        fn own_reminder_choices(self: &Sioul, current: &QString, leave: bool) -> QString;
+
         /// An event's own reminder changed for every time it comes ("" as
         /// usual, "none", "15"); returns what went wrong, else "".
         #[qinvokable]
@@ -8672,6 +8678,10 @@ impl qobject::Sioul {
 
     fn reminder_choices(&self, current: &QString) -> QString {
         QString::from(&crate::remind::choices(&current.to_string()))
+    }
+
+    fn own_reminder_choices(&self, current: &QString, leave: bool) -> QString {
+        QString::from(&crate::remind::own_choices(&current.to_string(), leave))
     }
 
     fn set_event_reminder(self: Pin<&mut Self>, key: &QString, value: &QString) -> QString {

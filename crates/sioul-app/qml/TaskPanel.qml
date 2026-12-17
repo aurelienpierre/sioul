@@ -37,6 +37,7 @@
 
 pragma ComponentBehavior: Bound
 
+import QtQml
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
@@ -3762,6 +3763,93 @@ Panel {
                                 onClicked: {
                                     dueHour.text = ""
                                     panel.change("due", dueField.date)
+                                }
+                            }
+                        }
+                    }
+                    // Its own reminders (docs/reminders.md, "Your own reminders"), counted from its
+                    // date asked: a chip each (a press chooses « Me prévenir » or « Sonner », × takes it
+                    // off) and « + »; only once it has a date asked.
+                    Label {
+                        visible: dueField.date !== ""
+                        text: panel.sioul.text("event-remind")
+                        color: panel.theme.muted
+                        Layout.maximumWidth: 120
+                        wrapMode: Text.Wrap
+                    }
+                    Flow {
+                        id: taskReminders
+
+                        readonly property var own: panel.edit && panel.edit.also_remind ? panel.edit.also_remind : []
+                        readonly property var said: JSON.parse(panel.sioul.ownReminderChoices(JSON.stringify(taskReminders.own), false) || "{}")
+
+                        objectName: "taskReminders"
+                        visible: dueField.date !== ""
+                        Layout.fillWidth: true
+                        spacing: 6
+
+                        Repeater {
+                            model: taskReminders.said.chips || []
+
+                            delegate: TagChip {
+                                id: taskOwnChip
+
+                                required property var modelData
+                                required property int index
+
+                                objectName: "taskOwnReminder"
+                                theme: panel.theme
+                                name: modelData.label
+                                removable: panel.canEdit
+                                removeName: panel.sioul.text("ui-remove")
+                                onRemoveAsked: panel.change("also_remind", taskReminders.own.filter((_, i) => i !== taskOwnChip.index))
+
+                                TapHandler {
+                                    enabled: panel.canEdit
+                                    onTapped: taskHowMenu.popup()
+                                }
+                                Menu {
+                                    id: taskHowMenu
+
+                                    MenuItem {
+                                        text: panel.sioul.text("task-waits-end-tell")
+                                        checkable: true
+                                        checked: taskOwnChip.modelData.own.how !== "ring"
+                                        onTriggered: panel.change("also_remind", taskReminders.own.map((own, i) => i === taskOwnChip.index ? Object.assign({}, own, { how: "tell" }) : own))
+                                    }
+                                    MenuItem {
+                                        text: panel.sioul.text("task-waits-end-ring-choice")
+                                        checkable: true
+                                        checked: taskOwnChip.modelData.own.how === "ring"
+                                        onTriggered: panel.change("also_remind", taskReminders.own.map((own, i) => i === taskOwnChip.index ? Object.assign({}, own, { how: "ring" }) : own))
+                                    }
+                                }
+                            }
+                        }
+                        ToolButton {
+                            objectName: "taskAddReminder"
+                            visible: panel.canEdit && (taskReminders.said.offers || []).length > 0
+                            icon.name: "list-add"
+                            Accessible.name: panel.sioul.text("own-remind-add")
+                            ToolTip.visible: hovered
+                            ToolTip.text: panel.sioul.text("own-remind-add")
+                            onClicked: taskAddMenu.popup()
+
+                            Menu {
+                                id: taskAddMenu
+
+                                Instantiator {
+                                    model: taskReminders.said.offers || []
+
+                                    delegate: MenuItem {
+                                        required property var modelData
+
+                                        text: modelData.label
+                                        onTriggered: panel.change("also_remind", taskReminders.own.concat([modelData.own]))
+                                    }
+
+                                    onObjectAdded: (index, object) => taskAddMenu.insertItem(index, object)
+                                    onObjectRemoved: (index, object) => taskAddMenu.removeItem(object)
                                 }
                             }
                         }

@@ -5538,6 +5538,15 @@ reminders-update-theirs = Since this version, the events of { $agendas } remind 
 reminders-update-free = Since this version, an event that leaves you free gets no reminder by itself, unless you set one in its Remind.
 event-remind-none = Not this one
 event-remind-before = { $lead } before
+own-remind-days-before = { $days ->
+        [0] the same day at { $time }
+        [one] the day before at { $time }
+       *[other] { $days } days before at { $time }
+    }
+own-remind-leave = when it is time to leave
+own-remind-rings = { $what } · rings
+own-remind-add = Add a reminder
+own-remind-ring = Ring
 event-reminds = Reminder: { $when }
 event-reminds-none = No reminder before it
 # New mail, told at the times it may come (docs/porch.md, "Notifications").
