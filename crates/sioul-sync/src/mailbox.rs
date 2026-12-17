@@ -1891,12 +1891,12 @@ mod tests {
                 std::fs::create_dir_all(root.join(&f.local).join(sub)).unwrap();
             }
         }
-        std::fs::write(root.join(&before[2].local).join("cur").join("1.x:2,S"), "Subject: taxes\r\n\r\n").unwrap();
+        std::fs::write(root.join(&before[2].local).join("cur").join("1.x"), "Subject: taxes\r\n\r\n").unwrap();
         crate::fetch::set_folder_state(&account, "Work", 5, 10);
         crate::fetch::set_folder_state(&account, "Work/Taxes", 6, 20);
         crate::fetch::set_folder_state(&account, "Work-old", 7, 30);
         follow_renamed(&account, &before, &after, "Work", "Job");
-        assert!(root.join(&after[2].local).join("cur").join("1.x:2,S").exists(), "the message is in the new folder's copy");
+        assert!(root.join(&after[2].local).join("cur").join("1.x").exists(), "the message is in the new folder's copy");
         assert!(!root.join(&before[1].local).exists() && !root.join(&before[2].local).exists());
         assert!(root.join(&before[3].local).exists(), "the sibling stays");
         assert_eq!(crate::fetch::folder_state_of(&account, "Job"), Some((5, 10)));
