@@ -90,6 +90,8 @@ pub(crate) fn watch(s: &Session, for_session: bool) -> Result<(), String> {
         }
         // What holds now, as the matrix of what reaches you says, its layers read
         // from their files: today's slots of time for you, do-not-disturb.
+        // The three dates are the reminders' again from this device's first minute (design §14, step 5).
+        sioul_core::wiring::engine::dates_back_since();
         let (all, holds) = reminders::gather(&config, &s.tr, &now);
         let stamp = now.timestamp().as_second();
         // On this device: a work date waits where work does not come (docs/areas.md, "What each device is for").

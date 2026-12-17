@@ -26,6 +26,9 @@ pub(crate) fn tick(hours: &crate::hours::Hours) {
     crate::spawn_named("remind", move || {
         let Some(_busy) = crate::backend::one_at_a_time(&BUSY) else { return };
         let now = sioul_core::zone::now();
+        // From the first minute here, a paper's renewal, a contract's notice and an invoice due are the
+        // reminders' again, not the rules' engine's (design §14, step 5): the mark that says from when.
+        sioul_core::wiring::engine::dates_back_since();
         // What holds now is the notification matrix's to say (Settings ▸ Reminders and
         // notifications): asleep, as usual, nothing but what you chose to happen then.
         let (mut all, holds) = reminders::gather(&load_config(), tr(), &now);

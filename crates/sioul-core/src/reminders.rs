@@ -196,6 +196,10 @@ pub enum Kind {
     /// A paper letter waiting with a deadline: a row of the Porch's Letters
     /// (`remindkept::letters`).
     Letter,
+    /// An invoice you issued comes due and is not paid yet (`invoices_due`):
+    /// told by the reminders again since step 5 of the model, as a paper's
+    /// renewal and a contract's notice are.
+    Invoice,
 }
 
 impl Kind {
@@ -483,6 +487,7 @@ impl Reminder {
             Kind::Declaration => Some("declarations"),
             Kind::Conflict => Some("conflict-said"),
             Kind::Letter => Some("letter-deadline"),
+            Kind::Invoice => Some("invoice-due"),
         }
     }
 
@@ -1185,7 +1190,13 @@ pub fn gather(config: &Config, tr: &Translator, now: &Zoned) -> (Vec<Reminder>, 
     let papers = store.as_deref().and_then(|root| crate::papers::Wallet::load(root).ok()).map(|w| w.papers).unwrap_or_default();
     let contracts = store.as_deref().and_then(|root| crate::contracts::Contracts::load(root).ok()).map(|c| c.list).unwrap_or_default();
     let money = books.as_ref().map(|b| Money { movements: &b.movements, aheads: &aheads });
-    let reminders = all(config, tr, now, &events, &tasks, ledger.as_ref(), &papers, &contracts, money.as_ref(), |t| situation.quiet_tasks.keeps(t));
+    let mut reminders = all(config, tr, now, &events, &tasks, ledger.as_ref(), &papers, &contracts, money.as_ref(), |t| situation.quiet_tasks.keeps(t));
+    // The invoices due (design §14, step 5), and what the rules' engine told of the three dates before
+    // they came back here, read as told.
+    reminders.extend(by_presets(invoices_due(config, tr, now, &crate::invoice::all_in(&crate::invoice::folder())), config));
+    if reminders.iter().any(|r| engine_object(r).is_some()) {
+        engine_told(&mut reminders, &crate::wiring::acts::Acts::read(&crate::wiring::acts::folder()));
+    }
     let mut holds = Holds::of(config, &situation.mode, &blocks, stamp);
     // Each task's reminder for its task's own area, on the devices for it (review of phase 2, M6).
     // An asked date names its task as written, a wait by its address (`links::task_uri`): both read.
@@ -1477,6 +1488,80 @@ pub fn work_over(config: &Config, tr: &Translator, now: &Zoned) -> Option<Remind
         work: true,
         ..Default::default()
     })
+}
+
+/// How long an invoice due is worth telling after its day: a week.
+const INVOICE_DAYS: i64 = 7;
+
+/// The invoices you issued that come due and are not paid yet (issued,
+/// sent, paid in part), each told once when work starts on its due day,
+/// worth telling a week, about the invoice: `invoice:<number>:<due>`. Not
+/// while the rules' engine tells it on this device (`engine::by_rules`,
+/// before the reminders took the three dates back); one no longer open (paid,
+/// cancelled) is over.
+pub fn invoices_due(config: &Config, tr: &Translator, now: &Zoned, invoices: &[crate::invoice::Invoice]) -> Vec<Reminder> {
+    let zone = now.time_zone().clone();
+    let hours = hours(config);
+    let days_off = crate::vacations::DaysOff::of(config);
+    let mut out = Vec::new();
+    for invoice in invoices.iter().filter(|i| !i.number.is_empty() && !i.unreadable) {
+        if !matches!(invoice.status(invoices).id(), "issued" | "sent" | "partly-paid") {
+            continue;
+        }
+        let Some(due) = invoice.due_day() else { continue };
+        if crate::wiring::engine::by_rules(config, "invoice-due-told", crate::wiring::filed::lasting_from(due)) {
+            continue;
+        }
+        let Some(at) = due.to_zoned(zone.clone()).ok().and_then(|z| work_from(&hours, &days_off, &z)) else { continue };
+        let Some(end) = due.checked_add(Span::new().days(INVOICE_DAYS + 1)).ok().and_then(|d| d.to_zoned(zone.clone()).ok()) else { continue };
+        let title = if invoice.health || invoice.client.first_line().trim().is_empty() { invoice.number.clone() } else { format!("{} · {}", invoice.number, invoice.client.first_line().trim()) };
+        let mut args = crate::i18n::args();
+        args.set("title", title);
+        args.set("date", tr.day_in(due, now.date()));
+        out.push(Reminder {
+            key: format!("invoice:{}:{due}", invoice.number),
+            kind: Kind::Invoice,
+            at: at.timestamp().as_second(),
+            until: end.timestamp().as_second(),
+            title: tr.text("invoice-due-reminder", Some(&args)),
+            target: crate::links::invoice_uri(&invoice.number),
+            work: true,
+            ..Default::default()
+        });
+    }
+    out
+}
+
+/// The rules' engine's act an instance of the three dates would be, by its
+/// rule and object (`wiring::objects::moment_object`): a paper's renewal
+/// nearing, a contract's notice nearing, an invoice due; none for the others.
+pub fn engine_object(r: &Reminder) -> Option<(&'static str, String)> {
+    let (rule, uri, event): (&str, fn(&str) -> String, &str) = match r.kind {
+        Kind::Paper => ("preset:paper-renewal-told", crate::links::paper_uri, "renewal-nears"),
+        Kind::Contract => ("preset:contract-notice-told", crate::links::contract_uri, "notice-nears"),
+        Kind::Invoice => ("preset:invoice-due-told", crate::links::invoice_uri, "is-due"),
+        _ => return None,
+    };
+    let prefix = match r.kind {
+        Kind::Paper => "paper:",
+        Kind::Contract => "contract:",
+        _ => "invoice:",
+    };
+    let (id, moment) = r.key.strip_prefix(prefix)?.rsplit_once(':')?;
+    Some((rule, crate::wiring::objects::moment_object(&uri(id), event, moment)))
+}
+
+/// What the rules' engine told of the three dates before the reminders took
+/// them back (design §14, step 5): an instance whose act the record holds
+/// (`Acts::touched`, on any device) is told, so nothing is told twice.
+pub fn engine_told(reminders: &mut [Reminder], acts: &crate::wiring::acts::Acts) {
+    for r in reminders.iter_mut() {
+        if let Some((rule, object)) = engine_object(r)
+            && acts.touched(rule, &object)
+        {
+            r.kept = Some(Standing::Told);
+        }
+    }
 }
 
 /// Every reminder of now and the coming days, as `gather` makes them, and
@@ -2424,5 +2509,70 @@ mod tests {
         let mut reachable = holds(Wait::Nothing, &Lines::of(desk, &[laptop]));
         reachable.now.reachable = true;
         assert!(passport.ready_in(now, &reachable));
+    }
+
+    /// Step 5 of the model: once the reminders took the three dates back
+    /// (`engine::dates_back_since`), the engine runs none of them and claims
+    /// none of their moments, so the reminders tell them; before, as before.
+    #[test]
+    fn the_three_dates_come_back_from_the_engine() {
+        use crate::wiring::engine::{Claims, Moved, presets_from};
+        let config = Config::default();
+        let ran = |moved: &Moved| presets_from(&config, 0, moved).into_iter().map(|r| r.preset).collect::<Vec<String>>();
+        let mut moved = Moved::at(0);
+        for id in crate::wiring::declare::MOVED_BACK {
+            assert!(ran(&moved).iter().any(|p| p == id), "{id} is the engine's before");
+            assert!(Claims::of(Some(moved.clone()), &[id], 1_000).claims(id, 500));
+        }
+        moved.back = Some(100);
+        for id in crate::wiring::declare::MOVED_BACK {
+            assert!(!ran(&moved).iter().any(|p| p == id), "{id} given back");
+            assert!(!Claims::of(Some(moved.clone()), &[id], 1_000).claims(id, 500), "{id}: the reminders' moment");
+            assert!(!crate::wiring::call::drawn(id), "{id} is no row of the Rules page");
+        }
+        assert!(ran(&moved).iter().any(|p| p == "site-file-kept") || !crate::wiring::call::preset_on(&config, "site-file-kept"), "the others run as before");
+        // Their switch is still the preset's, which an older device's engine reads.
+        let off: Config = toml::from_str("[presets.paper-renewal-told]\non = false\n").unwrap();
+        assert!(!crate::remindpresets::find("paper-renewal").unwrap().state(&off).on);
+        assert!(crate::remindpresets::find("contract-notice").unwrap().state(&off).on);
+    }
+
+    /// An invoice issued and not paid is told on its due day, when work
+    /// starts, worth a week, about the invoice; paid, it is none.
+    #[test]
+    fn an_unpaid_invoice_is_told_on_its_due_day() {
+        let tr = Translator::new("en");
+        let issued = crate::invoice::Invoice { number: "2026-040".into(), due: "2026-12-14".into(), totals: crate::invoice::Totals { due: 50_000, ..Default::default() }, ..Default::default() };
+        let list = invoices_due(&config(), &tr, &at("2026-12-10T08:00"), std::slice::from_ref(&issued));
+        assert_eq!(list.len(), 1, "{list:?}");
+        let r = &list[0];
+        assert_eq!((r.key.as_str(), r.kind, r.target.as_str(), r.preset(), r.work), ("invoice:2026-040:2026-12-14", Kind::Invoice, "sioul:invoice/2026-040", Some("invoice-due"), true));
+        // Monday 14 December 2026: when work starts, 09:00; a week after its day.
+        assert_eq!((r.at, r.until), (at("2026-12-14T09:00").timestamp().as_second(), at("2026-12-22T00:00").timestamp().as_second()));
+        assert!(r.title.starts_with("2026-040"), "{}", r.title);
+        let paid = crate::invoice::Invoice { payments: vec![crate::invoice::Payment { id: "p".into(), date: "2026-12-12".into(), amount: 50_000, ..Default::default() }], ..issued };
+        assert!(invoices_due(&config(), &tr, &at("2026-12-10T08:00"), &[paid]).is_empty(), "paid: none");
+    }
+
+    /// What the rules' engine told of the three dates before they came back
+    /// is read as told, by its act in the record on any device: nothing is
+    /// told twice; another instance stays as it was.
+    #[test]
+    fn what_the_engine_told_before_is_told() {
+        use crate::wiring::acts::{Act, Acts};
+        let paper = Reminder { key: "paper:passport-1:2027-03-01".into(), kind: Kind::Paper, ..Default::default() };
+        let contract = Reminder { key: "contract:phone:2027-01-15".into(), kind: Kind::Contract, ..Default::default() };
+        let invoice = Reminder { key: "invoice:2026-040:2026-12-14".into(), kind: Kind::Invoice, ..Default::default() };
+        assert_eq!(engine_object(&paper), Some(("preset:paper-renewal-told", "sioul:paper/passport-1#renewal-nears-2027-03-01".to_string())));
+        assert_eq!(engine_object(&contract).map(|(_, o)| o), Some(crate::wiring::objects::moment_object(&crate::links::contract_uri("phone"), "notice-nears", "2027-01-15")));
+        assert_eq!(engine_object(&invoice).map(|(_, o)| o), Some(crate::wiring::objects::moment_object(&crate::links::invoice_uri("2026-040"), "is-due", "2026-12-14")));
+        let told = |r: &Reminder| {
+            let (rule, object) = engine_object(r).unwrap();
+            Act { at: 1, rule: rule.into(), object, act: "tell".into(), ..Default::default() }
+        };
+        let acts = Acts::of(vec![told(&paper), told(&invoice)]);
+        let mut list = vec![paper, contract, invoice, Reminder { key: "asked:t:2026-12-14".into(), kind: Kind::Asked, ..Default::default() }];
+        engine_told(&mut list, &acts);
+        assert_eq!(list.iter().map(|r| r.kept).collect::<Vec<_>>(), [Some(Standing::Told), None, Some(Standing::Told), None]);
     }
 }

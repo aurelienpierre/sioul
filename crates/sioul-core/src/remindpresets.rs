@@ -50,11 +50,12 @@ pub struct Preset {
     /// Whether the person can turn it off here: an event's own alarm is
     /// another program's, removed on its event.
     pub fixed: bool,
-    /// The older key that holds its switch and lead (`[reminders] …`).
+    /// The older key that holds its switch and lead (`[reminders] …`), or
+    /// the rules' preset whose switch it keeps (`presets.<id>`: the three
+    /// dates the engine told until step 5 of the model).
     pub old: Option<&'static str>,
     /// Where its switch lives until it moves to the reminders' list: "" here;
-    /// "rules" while the rules' engine tells it (a paper's renewal, a
-    /// contract's notice); "money" for the budgets' watch; "attention" for
+    /// "money" for the budgets' watch; "attention" for
     /// one whose switch is its row of what reaches you (work hours over, the
     /// books' thresholds, a conflict said); "porch" for a row of the Porch,
     /// shown, with no switch.
@@ -73,8 +74,11 @@ pub const PRESETS: &[Preset] = &[
     preset("wait-over", "task", Lead::None, 0, Some("reminders.waits")),
     preset("payment", "budget", Lead::WorkingDays, 2, Some("reminders.payment_days")),
     Preset { elsewhere: "money", ..preset("money-watch", "budget", Lead::None, 0, None) },
-    Preset { elsewhere: "rules", ..preset("paper-renewal", "paper", Lead::None, 0, None) },
-    Preset { elsewhere: "rules", ..preset("contract-notice", "contract", Lead::None, 0, None) },
+    // Told by the rules' engine from phase 4–5, the reminders' again since step 5 of the model; their
+    // switch is still the preset's, `[presets.<id>] on`, which an older device's engine reads.
+    preset("paper-renewal", "paper", Lead::None, 0, Some("presets.paper-renewal-told")),
+    preset("contract-notice", "contract", Lead::None, 0, Some("presets.contract-notice-told")),
+    preset("invoice-due", "invoice", Lead::None, 0, Some("presets.invoice-due-told")),
     // Told by its own module with « Close the work day »; its switch is its row of what reaches you.
     Preset { elsewhere: "attention", ..preset("work-hours-over", "day", Lead::None, 0, None) },
     // Kept by their own modules and read in place (`remindkept`): a threshold told by the books (to do,
@@ -115,6 +119,7 @@ impl Preset {
             Some("reminders.asked_days") => (r.asked_days > 0, r.asked_days),
             Some("reminders.payment_days") => (r.payment_days > 0, r.payment_days),
             Some("reminders.waits") => (r.waits, 0),
+            Some(key) if key.starts_with("presets.") => (crate::wiring::call::preset_on(config, &key["presets.".len()..]), own_lead.unwrap_or(self.usual_lead)),
             _ => (self.fixed || own_on.unwrap_or(self.on), own_lead.unwrap_or(self.usual_lead)),
         };
         State { on, lead, how }

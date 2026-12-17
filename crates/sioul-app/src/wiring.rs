@@ -93,7 +93,8 @@ pub(crate) fn told_rules_in(tr: &sioul_core::i18n::Translator) -> Vec<(String, S
     let list = rules().unwrap_or_default();
     let names = words::Names::load(&config, project_store(&config).as_ref(), &list);
     // Read as the Rules page reads them: nothing written (the engine's `presets_on` notes when each began).
-    let presets: Vec<Rule> = declare::presets().into_iter().filter(|p| p.runs == "engine" && sioul_core::wiring::call::preset_on(&config, p.id)).map(|p| engine::preset_with_params(&config, &p)).collect();
+    // The three dates the reminders took back tell as reminders, on the dates' row (`call::drawn`).
+    let presets: Vec<Rule> = declare::presets().into_iter().filter(|p| p.runs == "engine" && sioul_core::wiring::call::drawn(p.id) && sioul_core::wiring::call::preset_on(&config, p.id)).map(|p| engine::preset_with_params(&config, &p)).collect();
     let tells = |r: &&Rule| r.then.kind == "none" && r.then.action == "tell";
     let yours = list.rules.iter().filter(tells).map(|r| (r.id.clone(), words::sentence(r, &names, tr)));
     // A preset by its own sentence, as the Rules page says it.
@@ -649,7 +650,8 @@ pub(crate) fn view(shared: &Shared) -> String {
     // What Sioul does by itself through the rules' engine: a row each, its switch here, its one place.
     // One a rule of yours replaced (made from it and saved on: `save` turned the preset off) is that rule's row.
     let replaced: BTreeSet<&str> = list.rules.iter().filter(|r| !r.preset.is_empty()).map(|r| r.preset.as_str()).collect();
-    for preset in declare::presets().into_iter().filter(|p| p.runs == "engine") {
+    // The three dates the reminders took back are Settings ▸ Reminders' rows (`call::drawn`).
+    for preset in declare::presets().into_iter().filter(|p| p.runs == "engine" && sioul_core::wiring::call::drawn(p.id)) {
         let on = sioul_core::wiring::call::preset_on(&config, preset.id);
         if !on && replaced.contains(preset.id) {
             continue;

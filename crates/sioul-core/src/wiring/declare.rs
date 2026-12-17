@@ -2611,6 +2611,14 @@ pub const SINCE_PHASE_FIVE: &[&str] = &["invoice-due-told", "supplies-used", "re
 /// (B.6, `blocks::closing`).
 pub const SINCE_PHASE_FOLLOWING: &[&str] = &["bigger-task-closes", "preparation-set-aside", "paired-task-follows", "time-blocks-end-done", "time-blocks-end-aside"];
 
+/// The presets the engine tells no more once the reminders took them back
+/// (design §14, step 5; the owner's answer 6A of 16 December 2026): a paper's
+/// renewal, a contract's notice, an invoice due are automatic reminders
+/// again (`remindpresets`), their switch still `[presets.<id>] on`, which an
+/// older device reads. On a device from the moment it first told them so
+/// (`engine::dates_back_since`): what the engine told before is read as told.
+pub const MOVED_BACK: &[&str] = &["paper-renewal-told", "contract-notice-told", "invoice-due-told"];
+
 /// The phases in which presets moved into the engine from a module of their own (`moved_in`).
 pub const MOVED_PHASES: &[u8] = &[4, 5, FOLLOWING];
 

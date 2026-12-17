@@ -1131,6 +1131,11 @@ pub fn for_view(view: &str, config: &Config, tr: &Translator, lists: &[(String, 
                         let s = b.push("reminders.payment_days", "reminders-payment", Kind::Int, SettingValue::Int(i64::from(config.reminders.payment_days)));
                         Builder::range(s, 0.0, 10.0, 1.0, "");
                     }
+                    // The three dates the rules' engine told until step 5 of the model: the preset's own
+                    // switch, `[presets.<id>] on`, which an older device's engine reads too.
+                    Some(key) if key.starts_with("presets.") => {
+                        b.push(&format!("{key}.on"), &format!("reminders-{}", preset.id), Kind::Bool, SettingValue::Bool(crate::wiring::call::preset_on(config, &key["presets.".len()..])));
+                    }
                     // Fixed (another program's alarm), or switched where it lives until it moves here.
                     _ => {}
                 }
@@ -2197,7 +2202,7 @@ mod tests {
                 // colour: "screen_colours" and "calmer_colours" are the Sites page's (below).
                 "language", "theme", "places_named", "passwords_shown", "reading.family", "reading.size", "reading.spacing", "rows.preset", "rows.pictures", "rows.opacity", "rows.colour_coding", "rows.marks", "rows.category_icon",
                 "weather.air_quality", "device_kind", "plain.carry", "plain.account", "agenda.time_zone", "window", "window.admin", "for_you", "needs", "time_off", "reminders.mail", "reminders.mail_newsletters", "reminders.gather", "notices.informative_minutes", "reminders.gathered", "free_time.nothing",
-                "dnd.button", "dnd.focus", "dnd.pauses", "dnd.sleep", "reminders.before_event", "reminders.asked_days", "reminders.waits", "reminders.payment_days", "reminders_closed",
+                "dnd.button", "dnd.focus", "dnd.pauses", "dnd.sleep", "reminders.before_event", "reminders.asked_days", "reminders.waits", "reminders.payment_days", "presets.paper-renewal-told.on", "presets.contract-notice-told.on", "presets.invoice-due-told.on", "reminders_closed",
                 "free_time.moves", "free_time.latest_after", "free_time.movement", "pause.helps", "pause.grounding", "pause.breathing", "pause.pace", "pause.after", "pause.country", "invoice",
                 "invoice.folder", "invoice.rate", "mcp.reach", "mcp.open_unsaid", "mcp.outside_projects", "mcp.show_codes", "mcp.show_numbers", "mcp.purge_trash", "mcp.calls", "mcp.rules_on", "mcp.autoreplies", "mcp.unsubscribe"
             ]
