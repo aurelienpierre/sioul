@@ -2689,6 +2689,7 @@ mod tests {
                 ("task", "set-aside-preparation"),
                 ("task", "skip-waiting-turns"),
                 ("task", "free-waited-turn"),
+                ("task", "call-template"),
                 ("event", "make"),
                 ("event", "move"),
                 ("event", "give-category"),
