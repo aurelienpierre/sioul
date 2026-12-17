@@ -79,6 +79,57 @@ Item {
             page.waiting[ticket] = then
     }
 
+    // A bookmark's drag: its title at the pointer, let go once on the line under it.
+    function followDrag(at) {
+        bookmarkGhost.x = at.x
+        bookmarkGhost.y = at.y
+    }
+    function dropBookmark() {
+        if (!bookmarkGhost.Drag.active)
+            return
+        // Tree lines made anew under a still pointer (a folded folder opened) learn of the drag first.
+        bookmarkGhost.x += 1
+        bookmarkGhost.x -= 1
+        bookmarkGhost.Drag.drop()
+        bookmarkGhost.Drag.active = false
+    }
+
+    // What follows the pointer while a bookmark is dragged: its title; the drag's source.
+    Label {
+        id: bookmarkGhost
+
+        property string bookmarkId: ""
+
+        objectName: "bookmarkDragGhost"
+        visible: bookmarkGhost.Drag.active
+        z: 10
+        padding: 4
+        textFormat: Text.PlainText
+        elide: Text.ElideRight
+        width: Math.min(implicitWidth, 240)
+        color: page.theme.text
+        background: Rectangle {
+            radius: page.theme.radius
+            color: page.theme.surface
+            border.width: 1
+            border.color: page.theme.accent
+        }
+        Drag.keys: ["sioul-bookmark"]
+        Drag.hotSpot.x: 8
+        Drag.hotSpot.y: 8
+    }
+
+    // A bookmark put in a folder (a drop on the tree's line): its folder changed as its card
+    // changes it, on the bookmarks' own thread; one change, said with its Undo there.
+    function fileInto(id, folder) {
+        if (id === "")
+            return
+        page.call("change", { id: id, asked: JSON.stringify({ folder: folder }) }, problem => {
+            if (problem === "")
+                page.reload()
+        })
+    }
+
     // An act of the folder tree (FolderTree.qml): a new folder, a rename or a move asked
     // in the one dialog; a delete at once when the folder is empty, asked once otherwise.
     function folderAct(act, path) {
@@ -236,6 +287,9 @@ Item {
             onAsked: (act, path) => page.folderAct(act, path)
             // A folder dragged onto another: as « Déplacer vers… » there.
             onMoved: (path, into) => folderAsk.acted("move", path, "", into)
+            // A bookmark dragged from the list onto a folder: its folder changed, as its card does.
+            takes: ["sioul-bookmark"]
+            onTook: (into, source) => page.fileInto(source.bookmarkId, into)
         }
 
         // The bookmarks of the folder chosen.
@@ -344,6 +398,29 @@ Item {
                         anchors.fill: parent
                         hoverEnabled: true
                         onClicked: page.openCard(row.modelData.id)
+
+                        // Dragged onto a folder of the tree (FolderTree.qml's `takes`): its title follows the pointer.
+                        DragHandler {
+                            id: rowDrag
+
+                            objectName: "bookmarkRowDrag"
+                            enabled: !(page.window && page.window.compact)
+                            target: null
+                            onActiveChanged: {
+                                if (rowDrag.active) {
+                                    bookmarkGhost.bookmarkId = row.modelData.id
+                                    bookmarkGhost.text = row.modelData.title
+                                    page.followDrag(area.mapToItem(page, rowDrag.centroid.position.x, rowDrag.centroid.position.y))
+                                    bookmarkGhost.Drag.active = true
+                                } else {
+                                    page.dropBookmark()
+                                }
+                            }
+                            onCentroidChanged: {
+                                if (rowDrag.active)
+                                    page.followDrag(area.mapToItem(page, rowDrag.centroid.position.x, rowDrag.centroid.position.y))
+                            }
+                        }
                     }
                     RowLayout {
                         anchors.fill: parent

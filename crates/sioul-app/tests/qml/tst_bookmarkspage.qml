@@ -62,7 +62,9 @@ Item {
             mock.texts = next
         }
         // A call to Rust, answered after it returns its ticket, as the bookmarks' thread does.
+        property var calls: []
         function bookmarksCall(action, args) {
+            mock.calls = mock.calls.concat([action + " " + args])
             mock.tickets += 1
             const ticket = mock.tickets
             const answer = action === "page"
@@ -122,6 +124,28 @@ Item {
             compare(line("").text, "bookmarks-all")
             verify(line("").highlighted, "every bookmark, at first")
             compare(page.rows.length, 5)
+        }
+
+        // A bookmark dragged from the list onto a folder's line goes into it, as its card's
+        // folder field puts it there.
+        function test_a_bookmark_dragged_onto_a_folder_goes_into_it() {
+            const row = findChild(page, "bookmarkRow:" + page.rows[0].id)
+            const to = line("Garden")
+            tryVerify(() => row.width > 0 && to.width > 0)
+            const a = row.mapToItem(page, 30, row.height / 2)
+            const b = to.mapToItem(page, to.width / 2, to.height / 2)
+            mock.calls = []
+            mousePress(page, a.x, a.y)
+            for (let i = 1; i <= 10; i++)
+                mouseMove(page, a.x + (b.x - a.x) * i / 10, a.y + (b.y - a.y) * i / 10, 20, Qt.LeftButton)
+            tryVerify(() => findChild(page, "bookmarkDragGhost").visible, 2000, "its title follows the pointer")
+            tryVerify(() => findChild(to, "folderDrop").containsDrag, 2000, "the folder's line knows it")
+            mouseRelease(page, b.x, b.y)
+            const change = mock.calls.find(c => c.startsWith("change "))
+            verify(change !== undefined, JSON.stringify(mock.calls))
+            const args = JSON.parse(change.slice(7))
+            compare([args.id, JSON.parse(args.asked).folder], [page.rows.find(r => r.id === args.id).id, "Garden"])
+            verify(!findChild(page, "bookmarkDragGhost").visible)
         }
 
         // A folder chosen: its bookmarks and those below; kept, and the page made again opens on it.
