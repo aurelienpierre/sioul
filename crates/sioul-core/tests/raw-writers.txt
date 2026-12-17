@@ -1308,6 +1308,7 @@ sioul-core/src/filelock.rs	saved	2	files::write(path, text)
 
 # sioul-core/src/sealed/files.rs: the door through paths, the system's own call for a path that is not sealed (as std::fs), the store's for one that is; a calendar's item reaches it only through vdir's doors.
 sioul-core/src/sealed/files.rs	write	1	std::fs::write(&p, contents.as_ref())
+sioul-core/src/sealed/files.rs	write_new	1	std::fs::OpenOptions::new()
 sioul-core/src/sealed/files.rs	write_whole	1	std::fs::OpenOptions::new()
 sioul-core/src/sealed/files.rs	remove_file	1	std::fs::remove_file(&p)
 sioul-core/src/sealed/files.rs	rename	1	remove_dir_all(from)
