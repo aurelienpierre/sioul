@@ -406,6 +406,17 @@ pub(super) fn task_fields(s: &Session, loaded: &Loaded, consent: &Consent, recor
         }
         match key.as_str() {
             "felt" => asked.felt = Some(read("felt", value)?),
+            // Its own reminders: each checked; one that rings, newly asked, the special permission.
+            "also_remind" => {
+                let list: Vec<sioul_core::ownremind::Own> = if value.is_null() { Vec::new() } else { read("also_remind", value)? };
+                if list.len() > 12 || list.iter().any(|own| own.bounded().is_none()) {
+                    return Err(ALSO_REMIND_SHAPE.into());
+                }
+                if rings_asked(key, value, record.map(|(r, _)| r)) && !sioul_core::agents::Access::of(&s.config).opens(sioul_core::agents::Protection::Ring) {
+                    return Err(super::reach::closed(sioul_core::agents::Protection::Ring));
+                }
+                patch.insert(key.clone(), if value.is_null() { json!([]) } else { value.clone() });
+            }
             // Merged over the holder read, as any object of a record: {"answer": "declined"} alone says it.
             "holder" => asked.holder = Some(if value.is_null() { None } else { Some(read("holder", &table::merged(shown.get("holder").unwrap_or(&Value::Null), value))?) }),
             // A new task's [] (a record read given back) says nothing: only a task done used something.
@@ -844,7 +855,10 @@ pub(super) fn event_fields(s: &Session, consent: &Consent, record: Option<&Map<S
     Ok((arguments, asked))
 }
 
-/// Whether an event's `remind_rings` or `also_remind` (`value`) asks for a
+/// What an `also_remind` holds, said when one does not read.
+const ALSO_REMIND_SHAPE: &str = "“also_remind” is a list of at most 12 reminders, each {\"when\": \"before\", \"minutes\": 1 to 44640}, {\"when\": \"days-before\", \"days\": 0 to 31, \"at\": minutes from midnight}, or {\"when\": \"leave\"}, with \"how\": tell or ring.";
+
+/// Whether an event's or a task's `remind_rings` or `also_remind` (`value`) asks for a
 /// reminder that rings that its record (`record`, none for a new event) does
 /// not hold already: taking one off, or keeping one, asks nothing.
 fn rings_asked(key: &str, value: &Value, record: Option<&Map<String, Value>>) -> bool {
@@ -894,7 +908,7 @@ fn check_event(s: &Session, next: &mut EventEdit, patch: &Map<String, Value>) ->
             "also_remind" => {
                 let list = next.also_remind.as_deref().unwrap_or_default();
                 if list.len() > 12 || list.iter().any(|own| own.bounded().is_none()) {
-                    return Err("“also_remind” is a list of at most 12 reminders, each {\"when\": \"before\", \"minutes\": 1 to 44640}, {\"when\": \"days-before\", \"days\": 0 to 31, \"at\": minutes from midnight}, or {\"when\": \"leave\"}, with \"how\": tell or ring.".into());
+                    return Err(ALSO_REMIND_SHAPE.into());
                 }
             }
             "clock" => {

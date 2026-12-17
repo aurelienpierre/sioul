@@ -145,6 +145,7 @@ const TASK_FACTS: &[Fact] = &[
     ("turn", ReadOnly, "Option<Turn>", "Its last turn: how it ended (done, skipped), the day it was for, when (X-SIOUL-TURN-ENDED).", "Written when a turn ends: complete_task, or put_off until tomorrow on a turn that skips.", ""),
     ("meaning_on", ReadWrite, "Option<(Date, Meaning)>", "Self-care or chore said for one turn (X-SIOUL-MEANING dated).", "", "As the card's pill says it for a turn: [day, \"care\" or \"chore\"], the line of any other day dropped (one turn is open at a time); null, or [day, \"\"], takes it off (tasks::set_meaning_on)."),
     ("long_on", ReadWrite, "Option<(Date, bool)>", "The version chosen for one turn, true for the long one (X-SIOUL-LENGTH dated).", "", "As the card's length pill chooses it for a turn: [day, true] for the long version, [day, false] for the short one; null takes the choice off (tasks::set_long_on)."),
+    ("alarms", ReadOnly, "Vec<i64>", "Other programs' alarms on it (VALARM), as instants in Unix seconds: told as an event's are; one Sioul wrote for other programs (X-SIOUL-ALARM) left out.", "Another program's: kept byte for byte, changed in that program.", ""),
     ("optional_on", ReadWrite, "Option<Date>", "The day it is free for: offered, never laid (X-SIOUL-OPTIONAL-ON).", "", "Written by the rules when the turn of what waited for it is skipped (turn-skipped-frees-first); written here as a day, YYYY-MM-DD, null taking it off (tasks::set_optional_on)."),
 ];
 

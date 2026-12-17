@@ -841,6 +841,14 @@ pub struct Task {
     pub long_on: Option<(Date, bool)>,
     /// The day it is free for (`OPTIONAL_ON`).
     pub optional_on: Option<Date>,
+    /// Its further reminders set by hand (`ownremind`, one
+    /// `X-SIOUL-ALSO-REMIND` line each), counted from its date asked.
+    pub also_remind: Vec<crate::ownremind::Own>,
+    /// Other programs' alarms on it (its `VALARM`s), as instants in Unix
+    /// seconds: an absolute trigger, or one counted from its date asked
+    /// (`RELATED=END`) or its start (else its date asked). An alarm Sioul
+    /// wrote for other programs (`X-SIOUL-ALARM`) is never one of them.
+    pub alarms: Vec<i64>,
     /// When it was made (CREATED, else DTSTAMP), in Unix seconds: the order among equals.
     pub created: i64,
     /// When it was last changed (LAST-MODIFIED, else DTSTAMP), in Unix seconds; 0 when unsaid.
@@ -1401,6 +1409,7 @@ pub fn task_of_text(text: &str, zone: &TimeZone) -> Option<Task> {
             ESTIMATE_LONG => task.estimate_long = minutes_of(value).map_or(0, |m| u32::try_from(m.max(0)).unwrap_or(u32::MAX)),
             LENGTH => task.long_on = on_day(line).map(|day| (day, value.trim().eq_ignore_ascii_case("LONG"))),
             OPTIONAL_ON => task.optional_on = Date::strptime("%Y%m%d", value.trim()).ok(),
+            crate::ownremind::ALSO_REMIND => task.also_remind.extend(crate::ownremind::Own::read(value, lines::param(line, "HOW").as_deref(), lines::param(line, "AT").as_deref())),
             "CREATED" => task.created = zoned(line, zone).map_or(0, |z| z.timestamp().as_second()),
             "LAST-MODIFIED" => task.modified = zoned(line, zone).map_or(0, |z| z.timestamp().as_second()),
             crate::pairs::UNTIED => task.untied.push(value.trim().to_string()),
@@ -1466,7 +1475,66 @@ pub fn task_of_text(text: &str, zone: &TimeZone) -> Option<Task> {
     if task.completed.is_some() && !has_status {
         task.status = Status::Completed;
     }
+    task.alarms = alarms_of(&source, &range, &task, zone);
     Some(task)
+}
+
+/// The day's start, or the instant, a task's moment ("2026-10-05",
+/// "2026-10-05T09:00") falls at in `zone`.
+fn instant_of(moment: &str, zone: &TimeZone) -> Option<i64> {
+    match moment.len() {
+        10 => moment.parse::<Date>().ok()?.to_zoned(zone.clone()).ok(),
+        _ => moment.parse::<DateTime>().ok()?.to_zoned(zone.clone()).ok(),
+    }
+    .map(|z| z.timestamp().as_second())
+}
+
+/// The instants of the main VTODO's alarms (RFC 5545 §3.6.6, §3.8.6.3):
+/// an absolute trigger (`VALUE=DATE-TIME`, UTC); a duration from its date
+/// asked (`RELATED=END`), else from its start, else from its date asked,
+/// as Tasks.org, Nextcloud Tasks and Thunderbird write them. An alarm
+/// marked as Sioul's own for other programs (`X-SIOUL-ALARM`) is left out;
+/// a trigger that does not read, or has nothing to count from, is none.
+fn alarms_of(source: &[String], range: &Range<usize>, task: &Task, zone: &TimeZone) -> Vec<i64> {
+    let (start, due) = (instant_of(&task.start, zone), instant_of(&task.due, zone));
+    let mut out = Vec::new();
+    let (mut depth, mut trigger, mut marked) = (0usize, None::<String>, false);
+    for line in &source[range.start + 1..range.end.saturating_sub(1)] {
+        let name = lines::name(line);
+        let value = lines::value(line).trim().to_ascii_uppercase();
+        match name.as_str() {
+            "BEGIN" => {
+                depth += 1;
+                if depth == 1 && value == "VALARM" {
+                    (trigger, marked) = (None, false);
+                }
+            }
+            "END" => {
+                if depth == 1
+                    && value == "VALARM"
+                    && !marked
+                    && let Some(line) = trigger.take()
+                {
+                    let value = lines::value(&line).trim().to_string();
+                    let absolute = lines::param(&line, "VALUE").is_some_and(|v| v.eq_ignore_ascii_case("DATE-TIME")) || value.ends_with(['Z', 'z']);
+                    let at = if absolute {
+                        zoned(&line, zone).map(|z| z.timestamp().as_second())
+                    } else {
+                        let from = if lines::param(&line, "RELATED").is_some_and(|r| r.eq_ignore_ascii_case("END")) { due } else { start.or(due) };
+                        minutes_of(&value).zip(from).and_then(|(minutes, from)| from.checked_add(minutes.checked_mul(60)?))
+                    };
+                    out.extend(at);
+                }
+                depth = depth.saturating_sub(1);
+            }
+            "TRIGGER" if depth == 1 => trigger = Some(line.clone()),
+            "X-SIOUL-ALARM" if depth == 1 => marked = true,
+            _ => {}
+        }
+    }
+    out.sort_unstable();
+    out.dedup();
+    out
 }
 
 /// What the task form gives back, and what a task is as the form shows it.
@@ -1593,6 +1661,11 @@ pub struct TaskEdit {
     /// "tell", unsaid, "ring", "quiet"; `GAP_END`), never read back either.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub wait_at_end: BTreeMap<String, GapEnd>,
+    /// Its further reminders set by hand (`ownremind`): none (left out)
+    /// keeps what the task has, so that a form or a tool that does not know
+    /// the field never takes them away; an empty list takes them off.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub also_remind: Option<Vec<crate::ownremind::Own>>,
     /// A new step's place among its bigger task's steps (`next_in_sequence`),
     /// written by `new_task` alone; a task's place changes by `set_sequence`.
     /// Never read from a task, never given to the window.
@@ -1709,6 +1782,7 @@ impl TaskEdit {
             supplies: task.supplies.clone(),
             // No mark: none to keep (`None`), so that a task without one reads back as written.
             errand: Some(task.errand.clone()).filter(|e| !e.is_empty()),
+            also_remind: Some(task.also_remind.clone()),
         }
     }
 
@@ -1760,6 +1834,7 @@ impl TaskEdit {
             supplies: crate::supplies::merged(self.supplies.iter().filter(|u| crate::supplies::is_id(u.id.trim()) && u.quantity > crate::supplies::Qty::ZERO).map(|u| crate::supplies::Use { id: u.id.trim().to_string(), quantity: u.quantity }).collect()),
             // A word it does not know leaves the mark as it is.
             errand: self.errand.as_deref().and_then(crate::health::errand_edit_of),
+            also_remind: self.also_remind.as_ref().map(|list| list.iter().filter_map(|own| own.bounded()).collect()),
             ..self.clone()
         }
     }
@@ -2041,6 +2116,7 @@ struct Changed {
     estimate_long: bool,
     supplies: bool,
     errand: bool,
+    also_remind: bool,
 }
 
 impl Changed {
@@ -2072,10 +2148,12 @@ impl Changed {
             supplies: old.supplies != new.supplies,
             // Left out, the mark stays (`TaskEdit::errand`).
             errand: new.errand.is_some() && new.errand != old.errand,
+            // Left out, they stay (`TaskEdit::also_remind`).
+            also_remind: new.also_remind.is_some() && new.also_remind != old.also_remind,
         }
     }
 
-    const ALL: Changed = Changed { title: true, notes: true, location: true, status: true, start: true, due: true, at: true, estimate: true, priority: true, categories: true, kind: true, office: true, non_negotiable: true, office_times: true, area: true, billable: true, busy: true, energy: true, margins: true, demands: true, repeat: true, meaning: true, estimate_long: true, supplies: true, errand: true };
+    const ALL: Changed = Changed { title: true, notes: true, location: true, status: true, start: true, due: true, at: true, estimate: true, priority: true, categories: true, kind: true, office: true, non_negotiable: true, office_times: true, area: true, billable: true, busy: true, energy: true, margins: true, demands: true, repeat: true, meaning: true, estimate_long: true, supplies: true, errand: true, also_remind: true };
 
     /// Whether a line of this name is written again.
     fn rewrites(&self, name: &str) -> bool {
@@ -2103,6 +2181,7 @@ impl Changed {
             SERIES_DAY => self.repeat || self.start || self.due,
             crate::supplies::PLANNED => self.supplies,
             crate::health::ERRAND => self.errand,
+            crate::ownremind::ALSO_REMIND => self.also_remind,
             _ => false,
         }
     }
@@ -2204,6 +2283,9 @@ fn field_lines(edit: &TaskEdit, changed: Changed, zone: &TimeZone, now: &Zoned) 
     if changed.errand && let Some(kind) = edit.errand.as_deref().filter(|k| !k.is_empty()) {
         out.push(crate::health::errand_line(kind));
     }
+    if changed.also_remind {
+        out.extend(edit.also_remind.iter().flatten().map(|own| own.line()));
+    }
     Ok(out)
 }
 
@@ -2295,6 +2377,10 @@ fn apply_with(text: &str, edit: &TaskEdit, zone: &TimeZone, now: &Zoned, used: O
     if edit.errand.is_none() {
         edit.errand = old.errand.clone();
     }
+    // Its own reminders left out of the edit stay as the file has them.
+    if edit.also_remind.is_none() {
+        edit.also_remind = old.also_remind.clone();
+    }
     if old == edit && used.is_none() {
         return Ok(text.to_string());
     }
@@ -2351,6 +2437,8 @@ fn apply_with(text: &str, edit: &TaskEdit, zone: &TimeZone, now: &Zoned, used: O
                 let value = lines::value(line);
                 !((changed.kind && kind_of_concept(value).is_some()) || (changed.office && value.trim() == OFFICE_CONCEPT) || (changed.non_negotiable && value.trim() == NON_NEGOTIABLE_CONCEPT))
             }
+            // A further reminder this Sioul does not understand (a newer one's) stays as it is.
+            crate::ownremind::ALSO_REMIND => !changed.also_remind || !crate::ownremind::understood(line),
             other => !changed.rewrites(other),
         }
     };
@@ -2822,6 +2910,30 @@ mod tests {
         for c in [events, both, tasks] {
             let _ = std::fs::remove_dir_all(&c.dir);
         }
+    }
+
+    /// A task's own reminders (the reminders model, step 6): written by the
+    /// form, read back; kept by a form or a tool that leaves the field out;
+    /// a line a newer Sioul wrote stays when the others are written again;
+    /// an empty list takes the rest off; other programs' alarms untouched.
+    #[test]
+    fn a_task_s_own_reminders_are_written_and_kept_when_unsaid() {
+        use crate::ownremind::{Own, When};
+        use crate::reminders::How;
+        let (zone, now) = (TimeZone::UTC, Zoned::now());
+        let eve = Own { when: When::DaysBefore { days: 1, at: 19 * 60 }, how: How::Ring };
+        let made = new_task(&TaskEdit { title: "Send the form".into(), due: "2026-10-14".into(), also_remind: Some(vec![eve]), ..TaskEdit::default() }, "own-reminders-1", &zone, &now).unwrap();
+        assert!(made.contains("X-SIOUL-ALSO-REMIND;HOW=RING;AT=1900:P1D"), "{made}");
+        let made = made.replace("END:VTODO", "X-SIOUL-ALSO-REMIND:someday\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nTRIGGER;RELATED=END:-PT1H\r\nEND:VALARM\r\nEND:VTODO");
+        let task = task_of_text(&made, &zone).unwrap();
+        assert_eq!(task.also_remind, vec![eve]);
+        let renamed = apply(&made, &TaskEdit { title: "Send the form today".into(), also_remind: None, ..TaskEdit::of(&task) }, &zone, &now).unwrap();
+        assert_eq!(task_of_text(&renamed, &zone).unwrap().also_remind, vec![eve], "left out: kept {renamed}");
+        let hour = Own { when: When::Before { minutes: 60 }, how: How::Tell };
+        let changed = apply(&renamed, &TaskEdit { also_remind: Some(vec![hour]), ..TaskEdit::of(&task_of_text(&renamed, &zone).unwrap()) }, &zone, &now).unwrap();
+        assert!(changed.contains("X-SIOUL-ALSO-REMIND;HOW=TELL:PT1H") && !changed.contains("AT=1900") && changed.contains("X-SIOUL-ALSO-REMIND:someday") && changed.contains("BEGIN:VALARM"), "{changed}");
+        let off = apply(&changed, &TaskEdit { also_remind: Some(Vec::new()), ..TaskEdit::of(&task_of_text(&changed, &zone).unwrap()) }, &zone, &now).unwrap();
+        assert!(off.matches("X-SIOUL-ALSO-REMIND").count() == 1 && off.contains("BEGIN:VALARM"), "{off}");
     }
 
     /// An errand Sioul made carries its own mark (`health::ERRAND`), so that

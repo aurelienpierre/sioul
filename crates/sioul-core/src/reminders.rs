@@ -938,6 +938,55 @@ pub fn all(config: &Config, tr: &Translator, now: &Zoned, events: &[Occurrence],
                 ..Default::default()
             });
         }
+        // Your own reminders on it (`ownremind`, the line « Rappel » of its date) and other programs'
+        // alarms on it (its `VALARM`s, told as an event's are: they stay), each at its moment,
+        // counted from its date asked: a day's start for a date alone, worth telling until its
+        // time, or its day's end.
+        let anchor = task.due_at(&zone).or_else(|| task.due_date().and_then(|d| d.to_zoned(zone.clone()).ok()).map(|z| z.timestamp().as_second()));
+        let until = task.due_at(&zone).or_else(|| task.due_date().and_then(|d| d.tomorrow().ok()).and_then(|d| d.to_zoned(zone.clone()).ok()).map(|z| z.timestamp().as_second()));
+        let date = match (task.due_date(), task.due.get(11..16)) {
+            (Some(day), Some(time)) => {
+                let mut at = crate::i18n::args();
+                at.set("date", tr.day(day));
+                at.set("time", time.to_string());
+                tr.text("task-due-at", Some(&at))
+            }
+            (Some(day), None) => tr.day(day),
+            _ => String::new(),
+        };
+        if let (Some(anchor), Some(until)) = (anchor, until) {
+            for own in &task.also_remind {
+                let Some(due) = own.moment(anchor, None, &zone).filter(|due| *due < until) else { continue };
+                out.push(Reminder {
+                    key: format!("own:{}:{}:{}", task.uid, task.due, own.id()),
+                    kind: Kind::Own,
+                    at: due,
+                    until,
+                    title: task.title.clone(),
+                    body: date.clone(),
+                    target: format!("sioul:task/{}", task.uid),
+                    work: !personal(task),
+                    source: Source::Own,
+                    how: own.how,
+                    ..Default::default()
+                });
+            }
+        }
+        for alarm in &task.alarms {
+            out.push(Reminder {
+                key: format!("alarm:{}:{}:{alarm}", task.uid, task.due),
+                kind: Kind::Alarm,
+                at: *alarm,
+                until: until.unwrap_or(*alarm).max(*alarm) + 15 * 60,
+                title: task.title.clone(),
+                body: date.clone(),
+                target: format!("sioul:task/{}", task.uid),
+                work: !personal(task),
+                source: Source::Program,
+                how: How::Stay,
+                ..Default::default()
+            });
+        }
         // A wait after a step done: once, when the task is free (every task
         // it waits for done, `Status::Completed` as the plan takes it) and the
         // longest of its waits is over, when work is there (review of 36002ea,
@@ -2633,5 +2682,28 @@ mod tests {
         assert_eq!((before.how, before.source), (How::Ring, Source::Own), "HOW=RING on its line");
         let theirs = Occurrence { other_person: true, ..ev.clone() };
         assert!(super::all(&config(), &tr, &now, &[theirs], &[], None, &[], &[], None, |_| true).iter().all(|r| r.kind != Kind::Own), "another person's: none");
+    }
+
+    /// A task's own reminders count from its date asked, and its other
+    /// programs' alarms (`VALARM`, from its date asked with `RELATED=END`,
+    /// or absolute) are told as an event's: they stay; one Sioul wrote for
+    /// other programs (`X-SIOUL-ALARM`) is never told; a task done tells nothing.
+    #[test]
+    fn a_task_s_own_reminders_and_its_alarms_are_told() {
+        let tr = Translator::new("en");
+        let now = at("2026-10-12T08:00");
+        let zone = now.time_zone().clone();
+        let text = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Other//EN\r\nBEGIN:VTODO\r\nUID:form\r\nDTSTAMP:20261001T080000Z\r\nCREATED:20261001T080000Z\r\nSUMMARY:Send the form\r\nDUE;TZID=Europe/Paris:20261014T170000\r\nX-SIOUL-ALSO-REMIND;HOW=RING;AT=1900:P1D\r\nX-SIOUL-ALSO-REMIND:PT2H\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:Form\r\nTRIGGER;RELATED=END:-PT30M\r\nEND:VALARM\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nTRIGGER;VALUE=DATE-TIME:20261013T070000Z\r\nEND:VALARM\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nX-SIOUL-ALARM:block\r\nTRIGGER:-PT5M\r\nEND:VALARM\r\nEND:VTODO\r\nEND:VCALENDAR\r\n";
+        let task = crate::tasks::task_of_text(text, &zone).unwrap();
+        let second = |t: &str| at(t).timestamp().as_second();
+        assert_eq!(task.alarms, vec![second("2026-10-13T09:00"), second("2026-10-14T16:30")], "absolute in UTC, and from its date asked; Sioul's own for other programs left out");
+        let all = all(&config(), &tr, &now, &[], std::slice::from_ref(&task), None, &[], &[], None, |_| true);
+        let own: Vec<(String, i64, How)> = all.iter().filter(|r| r.kind == Kind::Own).map(|r| (r.key.clone(), r.at, r.how)).collect();
+        assert_eq!(own, vec![(format!("own:form:{}:P1D@1900", task.due), second("2026-10-13T19:00"), How::Ring), (format!("own:form:{}:PT2H", task.due), second("2026-10-14T15:00"), How::Tell)]);
+        let alarms: Vec<(i64, How, Source)> = all.iter().filter(|r| r.kind == Kind::Alarm).map(|r| (r.at, r.how, r.source)).collect();
+        assert_eq!(alarms, vec![(second("2026-10-13T09:00"), How::Stay, Source::Program), (second("2026-10-14T16:30"), How::Stay, Source::Program)]);
+        assert!(all.iter().filter(|r| matches!(r.kind, Kind::Own | Kind::Alarm)).all(|r| r.target == "sioul:task/form"));
+        let done = crate::tasks::Task { status: crate::tasks::Status::Completed, ..task };
+        assert!(super::all(&config(), &tr, &now, &[], &[done], None, &[], &[], None, |_| true).iter().all(|r| !matches!(r.kind, Kind::Own | Kind::Alarm)), "a task done: nothing");
     }
 }

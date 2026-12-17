@@ -154,6 +154,7 @@ fn every_field_of_a_task_is_read_and_written_through_mcp() {
         assigned_to: vec![Assignee { name: String::new(), address: "sam@example.net".into(), contact: String::new() }],
         projects: vec!["zz-fields".into()],
         supplies: vec![sioul_core::supplies::Use { id: "paper".into(), quantity: sioul_core::supplies::Qty::whole(2) }],
+        also_remind: Some(vec![sioul_core::ownremind::Own { when: sioul_core::ownremind::When::DaysBefore { days: 1, at: 19 * 60 }, how: sioul_core::reminders::How::Tell }]),
         ..TaskEdit::default()
     };
     let uid = "zz-fields-task";
@@ -209,6 +210,8 @@ fn every_field_of_a_task_is_read_and_written_through_mcp() {
         "meaning_on": [tomorrow.to_string(), "care"],
         "long_on": [tomorrow.to_string(), true],
         "supplies": [{ "id": "stamps", "quantity": 1 }],
+        // Its own reminders, telling (one that rings asks the special permission).
+        "also_remind": [{ "when": "before", "minutes": 120, "how": "tell" }],
         "list": other_list_id,
     });
     changed["wait_gaps"] = Value::Object(Map::from_iter([(waited_b.clone(), json!(2880))]));

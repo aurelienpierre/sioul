@@ -115,6 +115,8 @@ The standing rule of 12 December 2026: an agent reads and writes every field of 
 | `sort_order` | read only | A step's place: move_step changes it. |
 | `supplies` | read and written | |
 | `errand` | read and written | A task with the mark is health, kept from agents until the person opens health. |
+| `also_remind` | read and written | Its own reminders, counted from its date asked (a day alone: from its start), each as an event's `also_remind`. Unsaid: kept; `[]` takes them off. One that rings, newly asked, needs `mcp.ring`. |
+| `alarms` | read only | Other programs' alarms on it (`VALARM`), as instants in Unix seconds, told as an event's are; Sioul's own for other programs (`X-SIOUL-ALARM`) left out. |
 | `uid` | read only | Sioul makes it with the task. |
 | `file` | internal | Its file on this computer: its address names it. |
 | `list` | read and written | Through the move journal, with its steps. |
