@@ -37,6 +37,7 @@ On a narrow screen, such as a phone's, the period's name and the choice of proje
 ## Where time comes from {#where-time-comes-from}
 
 - **The focus timer**: the minutes of a [focus session](tasks.md#starting-and-stopping) count for its task, and for the task's project. Any task, whatever it is for and whatever the hour: your admin and leisure count as work does, with or without a project.
+- **In the background**: the minutes a task spends [in the background](tasks.md#in-the-background) are kept apart, never added to its own minutes and never billed: a minute belongs to the task in hand. A stretch left there without a return time counts three hours at most.
 - **Note time**, on this page, on a project's page, or with **New ▾ ▸ Time spent**: a meeting, a call, work done away from the timer. **Task** (or *No task*), **For** (a project; *The task's own project* unless you choose one), **When**, **From** and **To** (the form opens on the half hour just gone, and says how long that makes), **What it was**, and **Not to bill**, which shows once **For** names a client's project. Time is noted for a project or a task, one of the two at least. An end before the beginning is read as past midnight.
 
 While a focus session runs, on Linux and on Android, a notification shows it: its task, since when, and **Pause** (**Go on** once paused) and **Stop**, which do what the focus window's buttons do. On a Linux desktop it stays among the desktop's notifications while Sioul is open (in KDE Plasma, under the bell once its popup goes), and goes when Sioul quits. On Android, a chronometer counts in it, and its buttons work with Sioul in the background or closed: each press changes it at once, and Sioul's own window shows the same when you open it. Paused or stopped elsewhere, in the focus window or on another device, it follows. On Windows and macOS, the focus window alone shows the time running, for now.
@@ -242,6 +243,17 @@ The form gives the delivery address field by field, as the billing address (stre
 
 Without a profile, an invoice takes the contact's name and first postal address, and bills the client as a business, whatever the contact holds. Only a profile that says *A person* bills a private person, whose address is then advised rather than required, since a private person may ask that it not be printed. Until it is issued, a draft follows its client's profile, or their contact card: a profile changed meanwhile counts.
 
+### Invoices made at another service {#external-invoices}
+
+If you issue some invoices at another service, such as an accounting service, an [extension](settings.md#extensions) can bring them into Budgets ▸ Invoices, beside your own. They stay that service's: Sioul shows them read only, never gives them a number, and never counts them in your books. The declaration view says so once: "Invoices from Pennylane are not counted here."
+
+- **In the list**, each one says where it comes from ("Pennylane") and where it stands in Sioul's calm words: *draft*, *not paid yet*, *partly paid*, *paid*, *cancelled* or *credit note*. One the service calls late simply reads *not paid yet*. A state the service gives that says neither paid nor waiting for payment (such as archived) reads *in another state at the service*: Sioul never guesses it is unpaid.
+- **Its card** shows its number, its days, its lines and its amounts as the service wrote them. To change one of those, change it at the service: Sioul takes the change in at its next refresh. **Open the PDF** copies its file where your invoices go and opens it. A draft has no PDF yet, because it has no final number.
+- **What it is for.** Sioul ties it to your client by proof only: the service's customer becomes a contact of yours, found by a phone number or an email address, never by a name alone. When only a name matches, the card asks: "With Marie Exemple?", and **This one** ties it. Through the client, the card also finds the client's one open project and the appointment on the day of the service. **Not this one** undoes a tie Sioul found, and that answer stays. These ties are made by three rules of Sioul's, shown on the Rules page, where you can turn each off. A fourth fills in the client's address and identifiers (such as a SIREN) from what the service says, only where they are empty and only once: what you clear or change in the client's details stays as you left it, and **Undo** in the status line empties what it filled in.
+- **What is at odds** shows as a quiet line on the card: the service bills one client while you tied it to another, its number is also one of yours, its PDF could not be fetched yet, or it is no longer at the service. A numbered invoice that leaves the service stays here, marked so, because a numbered invoice cannot vanish. A draft that leaves the service leaves Sioul too.
+- **Your own note** on the card stays in Sioul, on all your devices, and is never sent to the service.
+- **Your numbering** never gives a number the service gave. When your numbering gives numbers of the same shape as the service's, Settings ▸ Invoices says so once.
+
 ### On several devices {#on-several-computers}
 
 An invoice number must never be given twice. When you [share between your devices](sharing.md), one device numbers the invoices: another says "Invoices are numbered on …", and **Make invoices on this device** takes them over, after a minute and a half, once your other devices know. If your sharing folder cannot be written, or another device has not been heard from for a few minutes, Sioul waits rather than risk a number twice.
@@ -283,7 +295,7 @@ The detail, with what comes from research and what is a guess: [What a day holds
 
 ### From the command line {#from-the-command-line}
 
-`sioul focus start <task> [--minutes 25]`, `sioul focus status` and `sioul focus stop [--done] [--note "…"]` run the focus timer from a terminal; its minutes count as the window's do.
+`sioul focus start <task> [--minutes 25]`, `sioul focus status` and `sioul focus stop [--done] [--note "…"]` run the focus timer from a terminal; its minutes count as the window's do. `sioul focus background [<task>] [--minutes 15] [--note "…"]` puts a task in the background, `sioul focus back <task>` takes it back in hand, `sioul focus more <task>` gives it ten more minutes, `sioul focus leave <task>` takes it out; `sioul focus ask <task> "<words>" [--by <name>]` says it needs you, so that a program that runs long calls you back when it has something for you.
 
 Your invoices, from a terminal:
 

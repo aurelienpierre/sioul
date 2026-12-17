@@ -36,7 +36,7 @@ fn home() -> PathBuf {
         std::fs::create_dir_all(root.join(folder)).unwrap();
     }
     std::fs::create_dir_all(root.join("config/sioul")).unwrap();
-    std::fs::write(root.join("config/sioul/config.toml"), "language = \"en\"\n").unwrap();
+    std::fs::write(root.join("config/sioul/config.toml"), "language = \"en\"\n\n[mcp]\nopen_unsaid = true\n").unwrap();
     std::fs::create_dir_all(root.join("bin")).unwrap();
     root
 }

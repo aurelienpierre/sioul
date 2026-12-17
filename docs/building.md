@@ -300,6 +300,7 @@ What asks the network, or a person, runs by hand before each release, beside `to
 - **The site presets**: `tools/check-presets.py` ([sites.md](sites.md)).
 - **The emergency numbers and crisis lines**: each checked again at its service's own page, its `checked` changed (`crates/sioul-core/data/crisis-lines.toml`, [pauses.md](pauses.md)).
 - **The word packs**: read for tailored words by someone other than their author ([words.md](words.md)).
+- **The brand data**: `python3 tools/brands/generate.py --max-age 0`, then `python3 tools/brands/test_generate.py`, then read `git diff crates/sioul-core/data/brands.json` (a brand gone, a domain gained, a name changed) and commit it ([tools/brands/README.md](../tools/brands/README.md)). It needs the network, Python 3.11 or newer with `dnspython` and `cryptography`, and Hunspell's French and American English dictionaries; it says each of its six steps, and a failed step says why and what to try. Its downloads stay in `~/.cache/sioul-brands`, never in the repository. The file stays under 512 KiB.
 - **The website's version**: `[project.extra.release]` in `website/zensical.toml` and `website/zensical-fr.toml` takes the new version and its date, in the commit that raises the version, so that the notice above every page names it. Its tag `vX.Y.Z` then freezes the guide as it stands into `/X.Y.Z/` (the workflow `.github/workflows/pages.yml`, `website/versions.py`); main's guide stays at the root.
 
 ## Testing against a local mail server

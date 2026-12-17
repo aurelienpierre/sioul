@@ -24,6 +24,7 @@ use serde_json::{Map, Value, json};
 use sioul_core::agentwrites::FileChange;
 use sioul_core::consent::Consent;
 use sioul_core::links::{self, Loaded};
+use sioul_core::background::{self, Held};
 use sioul_core::timelog::{self, Kind, Running, Session as Stretch};
 
 /// What update_time and delete_time name a stretch by: its id, or for one an
@@ -81,6 +82,51 @@ fn timer_record(loaded: &Loaded, running: &Running) -> Map<String, Value> {
     record.insert("elapsed".into(), json!(running.elapsed(now) / 60));
     record.insert("title".into(), json!(loaded.tasks.iter().find(|t| t.uid == running.task).map(|t| t.title.clone()).unwrap_or_default()));
     whole("timer", record)
+}
+
+/// A task's title among what is read, on one line ("" unknown here).
+fn title_in(loaded: &Loaded, uid: &str) -> String {
+    one_line(&loaded.tasks.iter().find(|t| t.uid == uid).map(|t| t.title.clone()).unwrap_or_default())
+}
+
+/// A task in the background, as `time` gives it in `background` (TODO 15p):
+/// every field of it as kept (`background::Held`), its task's UID, its title,
+/// and when it went there in the person's time zone.
+pub(super) fn background_record(loaded: &Loaded, task: &str, held: &Held) -> Map<String, Value> {
+    let mut record = object_of(held);
+    record.insert("task".into(), json!(task));
+    record.insert("title".into(), json!(title_in(loaded, task)));
+    record.insert("when".into(), json!(local(held.since)));
+    whole("background", record)
+}
+
+/// A stretch a task spent in the background, as `time` gives it in
+/// `background_stretches`: every field of it as kept, its id, its task's
+/// title, when it began.
+pub(super) fn background_stretch_record(loaded: &Loaded, id: &str, stretch: &background::Stretch) -> Map<String, Value> {
+    let mut record = object_of(stretch);
+    record.insert("id".into(), json!(id));
+    record.insert("title".into(), json!(title_in(loaded, &stretch.task)));
+    record.insert("when".into(), json!(local(stretch.start)));
+    whole("background-stretch", record)
+}
+
+/// The tasks in the background whose task reaches the agent, every field of
+/// each (`time`'s `background`), oldest first.
+pub(super) fn background_shown(consent: &Consent, loaded: &Loaded) -> Vec<Value> {
+    let kept = background::read();
+    let mut held: Vec<(&String, &Held)> = kept.held.iter().filter(|(task, _)| consent.allows(&links::task_uri(task))).collect();
+    held.sort_by_key(|(_, h)| h.since);
+    held.into_iter().map(|(task, h)| Value::Object(background_record(loaded, task, h))).collect()
+}
+
+/// The stretches in the background begun between two instants (Unix
+/// seconds) whose task reaches the agent, every field of each.
+pub(super) fn background_stretches_shown(consent: &Consent, loaded: &Loaded, from: i64, to: i64) -> Vec<Value> {
+    let kept = background::read();
+    let mut stretches: Vec<(&String, &background::Stretch)> = kept.stretches.iter().filter(|(_, s)| s.start >= from && s.start < to && consent.allows(&links::task_uri(&s.task))).collect();
+    stretches.sort_by_key(|(_, s)| s.start);
+    stretches.into_iter().map(|(id, s)| Value::Object(background_stretch_record(loaded, id, s))).collect()
 }
 
 /// A stretch the agent may see, by what `time` names it (its `key`).
@@ -258,8 +304,8 @@ pub fn delete_time(s: &Session, args: &Args) -> Result<Answer, String> {
 pub fn timer(s: &Session, args: &Args) -> Result<Answer, String> {
     use sioul_core::tasks::{self, Status};
     let action = args.needed("action")?;
-    if !matches!(action.as_str(), "start" | "pause" | "resume" | "extend" | "stop") {
-        return Err("action is start, pause, resume, extend or stop.".into());
+    if !matches!(action.as_str(), "start" | "pause" | "resume" | "extend" | "stop" | "background" | "back" | "more" | "ask" | "leave" | "stretch") {
+        return Err("action is start, pause, resume, extend, stop, background, back, more, ask, leave or stretch.".into());
     }
     let loaded = Loaded::read(&s.config);
     let consent = access::of(s, &loaded);
@@ -268,6 +314,9 @@ pub fn timer(s: &Session, args: &Args) -> Result<Answer, String> {
     let running = timelog::running_in(&dir);
     let title_of = |uid: &str| one_line(&loaded.tasks.iter().find(|t| t.uid == uid).map(|t| t.title.clone()).unwrap_or_default());
     let before = snapshot(&dir);
+    if matches!(action.as_str(), "background" | "back" | "more" | "ask" | "leave" | "stretch") {
+        return in_background(s, args, &action, &loaded, &consent, now);
+    }
     if action == "start" {
         let wanted = args.needed("task")?;
         let uid = if wanted.starts_with("sioul:task/") { links::id_of(&wanted) } else { wanted.clone() };
@@ -281,7 +330,17 @@ pub fn timer(s: &Session, args: &Args) -> Result<Answer, String> {
         }
         let planned = u32::try_from(args.number("minutes", 25, 0, 600)?).unwrap_or(25);
         let busy = sioul_core::availability::busy_for_timer(&loaded.tasks, &task.uid);
-        timelog::keep_running_in(&dir, Some(&Running { task: task.uid.clone(), start: now, planned, busy, ..Running::default() }))?;
+        if background::read_in(&dir).held.contains_key(&task.uid) {
+            // In the background: back in hand, its stretch there kept (TODO 15p).
+            background::bring_back_in(&dir, &sioul_core::stopped::Stopped::default_path(), &task.uid, now, busy)?;
+            timelog::change_running_in(&dir, |r| {
+                if args.has("minutes") {
+                    r.planned = planned;
+                }
+            })?;
+        } else {
+            timelog::keep_running_in(&dir, Some(&Running { task: task.uid.clone(), start: now, planned, busy, ..Running::default() }))?;
+        }
         let mut files = changes_since(&dir, &before);
         // Started, it is in the "Started" column, as the window's Start puts it.
         if task.status == Status::NeedsAction && !task.read_only {
@@ -332,4 +391,122 @@ pub fn timer(s: &Session, args: &Args) -> Result<Answer, String> {
     let text = said(line, files);
     let shown = timelog::running_in(&dir).map_or(Value::Null, |r| Value::Object(timer_record(&loaded, &r)));
     Ok(Answer { text, data: json!({ "action": action, "changed": true, "running": shown }) })
+}
+
+/// The task the timer's background actions name: `task` (its UID or
+/// address), else the task in hand; one the agent may see and change.
+fn named_task(args: &Args, loaded: &Loaded, consent: &Consent, dir: &std::path::Path) -> Result<String, String> {
+    let uid = match args.text("task")? {
+        Some(wanted) => {
+            let uid = if wanted.starts_with("sioul:task/") { links::id_of(&wanted) } else { wanted.clone() };
+            if !loaded.tasks.iter().any(|t| t.uid == uid) && !background::read_in(dir).held.contains_key(&uid) {
+                return Err(format!("“task” names no task here: “{}”. list_tasks gives their UIDs.", one_line(&wanted)));
+            }
+            uid
+        }
+        None => timelog::running_in(dir).map(|r| r.task).filter(|t| !t.is_empty()).ok_or_else(|| "No task in hand: give “task”, its UID.".to_string())?,
+    };
+    if !consent.allows(&links::task_uri(&uid)) {
+        return Err(access::kept("This task"));
+    }
+    super::items::may_change(consent, &links::task_uri(&uid))?;
+    Ok(uid)
+}
+
+/// When to come back: `minutes` from now, or `at` (the person's time, a
+/// day and a time); none for "when I want".
+fn back_at_of(args: &Args, now: i64) -> Result<Option<i64>, String> {
+    match (args.has("minutes"), start_at(args)?) {
+        (true, Some(_)) => Err("“minutes” and “at” both say when to come back: give one.".into()),
+        (true, None) => Ok(Some(now + args.number("minutes", 0, 1, 24 * 60)? * 60)),
+        (false, Some(at)) if at <= now => Err("“at” is a time to come back, later than now.".into()),
+        (false, at) => Ok(at),
+    }
+}
+
+/// The timer's actions on the tasks in the background (TODO 15p; docs/tasks.md,
+/// "In the background"), as the window's menu and its lines do: `background`
+/// puts a task there (the task in hand unsaid: its session ends, kept), with
+/// when to come back (`minutes` or `at`; neither, "when I want"), the line
+/// left (`note`), and any field of its entry (`fields`); `back` brings it back
+/// in hand, the timer started on it; `more` gives it `minutes` more (10
+/// unsaid); `ask` says the person is needed, in `words` (plain, one line),
+/// said once by the preset background-asks-told; `leave` takes it out without
+/// taking it up; `stretch` changes a stretch it spent there (`stretch`, its
+/// id; `stretch_fields`). Each said in the window with Undo.
+fn in_background(s: &Session, args: &Args, action: &str, loaded: &Loaded, consent: &Consent, now: i64) -> Result<Answer, String> {
+    let dir = timelog::folder();
+    let stopped = sioul_core::stopped::Stopped::default_path();
+    let before = snapshot(&dir);
+    if action == "stretch" {
+        let id = args.needed("stretch")?;
+        let kept = background::read_in(&dir);
+        let Some(old) = kept.stretches.get(&id).cloned() else { return Err(format!("No stretch in the background “{}”: time gives their ids in background_stretches.", one_line(&id))) };
+        if !consent.allows(&links::task_uri(&old.task)) {
+            return Err(access::kept("This stretch"));
+        }
+        let given = match args.raw("stretch_fields") {
+            Some(Value::Object(map)) => map.clone(),
+            _ => return Err("“stretch_fields” is an object: the fields of the stretch to change, as time gives them.".into()),
+        };
+        let record = background_stretch_record(loaded, &id, &old);
+        let changed = super::fields::changed("background-stretch", &record, &given)?;
+        let new: background::Stretch = patched("background-stretch", &old, &changed)?;
+        if !new.task.is_empty() && new.task != old.task && !consent.allows(&links::task_uri(&new.task)) {
+            return Err(access::kept("This task"));
+        }
+        background::change_in(&dir, |bg| {
+            bg.stretches.insert(id.clone(), new.clone());
+            Ok(())
+        })?;
+        let text = said(s.say("agent-background-changed", &[("what", title_in(loaded, &new.task))]), changes_since(&dir, &before));
+        return Ok(Answer { text, data: json!({ "action": action, "changed": !changed.is_empty(), "stretch": background_stretch_record(loaded, &id, &new) }) });
+    }
+    let uid = named_task(args, loaded, consent, &dir)?;
+    let what = title_in(loaded, &uid);
+    let line = match action {
+        "background" => {
+            let back_at = back_at_of(args, now)?;
+            let note = args.line("note")?.unwrap_or_default();
+            background::put_in(&dir, &stopped, &uid, now, back_at, &note)?;
+            if let Some(given) = super::fields::given(args)? {
+                let held = background::read_in(&dir).held.get(&uid).cloned().unwrap_or_default();
+                let changed = super::fields::changed("background", &background_record(loaded, &uid, &held), &given)?;
+                let mut new: Held = patched("background", &held, &changed)?;
+                new.asks = background::one_line(&new.asks);
+                background::change_in(&dir, |bg| {
+                    bg.held.insert(uid.clone(), new);
+                    Ok(())
+                })?;
+            }
+            s.say("agent-background-put", &[("what", what)])
+        }
+        "back" => {
+            let busy = sioul_core::availability::busy_for_timer(&loaded.tasks, &uid);
+            background::bring_back_in(&dir, &stopped, &uid, now, busy)?;
+            s.say("agent-background-back", &[("what", what)])
+        }
+        "more" => {
+            let minutes = u32::try_from(args.number("minutes", i64::from(background::MORE_MINUTES), 1, 24 * 60)?).unwrap_or(background::MORE_MINUTES);
+            if !background::more_in(&dir, &uid, now, minutes)? {
+                return Err("This task is not in the background: timer's background puts it there.".into());
+            }
+            s.say("agent-background-more", &[("what", what), ("minutes", minutes.to_string())])
+        }
+        "ask" => {
+            let words = args.needed("words")?;
+            background::ask_in(&dir, &uid, &words, "agent", now)?;
+            s.say("agent-background-asked", &[("what", what)])
+        }
+        _ => {
+            if background::leave_in(&dir, &uid, now, "left")?.is_none() {
+                return Err("This task is not in the background: nothing was changed.".into());
+            }
+            s.say("agent-background-left", &[("what", what)])
+        }
+    };
+    let text = said(line, changes_since(&dir, &before));
+    let entry = background::read_in(&dir).held.get(&uid).map_or(Value::Null, |h| Value::Object(background_record(loaded, &uid, h)));
+    let shown = timelog::running_in(&dir).map_or(Value::Null, |r| Value::Object(timer_record(loaded, &r)));
+    Ok(Answer { text, data: json!({ "action": action, "changed": true, "task": uid, "background": entry, "running": shown }) })
 }

@@ -797,28 +797,16 @@ Item {
                         wrapMode: Text.Wrap
                         color: page.theme.text
                     }
-                    // Closed to AI agents until opened (docs/ai.md): the switch, and what it means in a sentence.
-                    Switch {
-                        id: openToAi
-
-                        visible: page.shown !== null
-                        enabled: !page.archived
-                        text: page.sioul.text("project-ai")
-                        checked: page.shown !== null && page.shown.ai === true
-                        onToggled: {
-                            page.saveRoutes("project." + page.openId + ".ai", openToAi.checked)
-                            // As the file says now, for this project and the next one opened.
-                            openToAi.checked = Qt.binding(() => page.shown !== null && page.shown.ai === true)
-                        }
-                    }
-                    Label {
+                    // Open to AI agents or kept from them (docs/ai.md): its state, in words; its switch has
+                    // one place, Settings ▸ AI agents (the owner's plan of 14 December 2026), where the
+                    // words lead, to the projects' rows (the tab itself for one put away, not among them).
+                    Link {
+                        objectName: "projectAgents"
                         visible: page.shown !== null
                         Layout.fillWidth: true
-                        text: page.sioul.text("project-ai-help")
-                        textFormat: Text.PlainText
-                        wrapMode: Text.Wrap
-                        font.pixelSize: 12
-                        color: page.theme.muted
+                        theme: page.theme
+                        text: page.shown !== null && page.shown.ai === true ? page.sioul.text("project-ai-state-open") : page.sioul.text("project-ai-state-kept")
+                        onActivated: page.sioul.reminderOpened("settings:" + (page.archived ? "ai" : "project"), "", "")
                     }
                     Label {
                         visible: page.problem !== ""

@@ -44,7 +44,7 @@ use super::dom::Dom;
 use super::extract;
 use super::mhtml;
 use super::pager::{self, Rule};
-pub use super::keep::{prune, remove, set_agents, set_keep};
+pub use super::keep::{mark_keep, prune, remove, set_agents, set_keep};
 use super::{Error, FOLDER, FORMAT};
 use crate::clients::door::{self, Door, Expect};
 use ammonia::url::Url;

@@ -30,6 +30,30 @@ pub(super) fn project_record(project: &Project) -> Map<String, Value> {
     whole("project", record)
 }
 
+/// The fields of a project that belong to another type's row: its hour's
+/// rate and its budget to money, its client to clients (the owner's rule 3
+/// of 15 December 2026: a type off is off in every project).
+const OTHER_TYPES: &[(&str, &str)] = &[("rate", "money"), ("budget", "money"), ("client", "clients")];
+
+/// A project's record as an agent may read it: every field, but those whose
+/// type's row is off (`OTHER_TYPES`), left out.
+fn shown(s: &Session, project: &Project) -> Map<String, Value> {
+    let access = sioul_core::agents::Access::of(&s.config);
+    let mut record = project_record(project);
+    record.retain(|key, _| OTHER_TYPES.iter().copied().all(|(field, id)| field != key.as_str() || access.reach(id).reads()));
+    record
+}
+
+/// Why a field asked of a project is refused by another type's row (money,
+/// clients) not read and written; none when every field given may be written.
+fn other_type_refusal(s: &Session, given: &Map<String, Value>) -> Option<String> {
+    let access = sioul_core::agents::Access::of(&s.config);
+    given.keys().find_map(|key| {
+        let (field, id) = OTHER_TYPES.iter().copied().find(|(field, _)| *field == key.as_str())?;
+        (!access.reach(id).writes()).then(|| format!("A project's “{field}” belongs to {id}, which Settings ▸ AI agents does not let agents change. Nothing was changed; tell the person what you would change."))
+    })
+}
+
 /// A project open to agents, by its id or its address.
 fn find<'a>(s: &Session, loaded: &'a Loaded, wanted: &str) -> Result<&'a Project, String> {
     let wanted = wanted.trim();
@@ -49,7 +73,7 @@ pub fn get_project(s: &Session, args: &Args) -> Result<Answer, String> {
     }
     let loaded = Loaded::read(&s.config);
     let project = find(s, &loaded, &args.needed("project")?)?;
-    let fields = project_record(project);
+    let fields = shown(s, project);
     Ok(Answer { text: format!("{} <{}>", one_line(&project.title), links::project_uri(&project.id)), data: json!({ "project": project.id, "title": project.title, "fields": fields }) })
 }
 
@@ -180,7 +204,7 @@ fn written(file: &std::path::Path, id: &str, asked: &Asked) -> Result<String, St
 /// The projects' file and the project as it reads now, for the answer.
 fn now_read(s: &Session, id: &str) -> Value {
     let loaded = Loaded::read(&s.config);
-    loaded.projects.iter().find(|p| p.id == id).map_or(Value::Null, |p| Value::Object(project_record(p)))
+    loaded.projects.iter().find(|p| p.id == id).map_or(Value::Null, |p| Value::Object(shown(s, p)))
 }
 
 /// The fields an agent may give `update_project` by name, each alone, as
@@ -227,11 +251,14 @@ pub fn update_project(s: &Session, args: &Args) -> Result<Answer, String> {
     }
     let loaded = Loaded::read(&s.config);
     let project = find(s, &loaded, &args.needed("project")?)?;
+    if let Some(why) = other_type_refusal(s, &given) {
+        return Err(why);
+    }
     let consent = access::of(s, &loaded);
     let record = project_record(project);
     let changed = super::fields::changed("project", &record, &given)?;
     if changed.is_empty() {
-        return Ok(Answer { text: super::settings::told(None), data: json!({ "project": project.id, "changed": false, "fields": record }) });
+        return Ok(Answer { text: super::settings::told(None), data: json!({ "project": project.id, "changed": false, "fields": shown(s, project) }) });
     }
     if project.state() == State::Archived && changed.keys().any(|key| key != "status") {
         return Err(format!("“{}” is archived, read-only: it is reopened first (its status, or set_project_state), when the person asks.", one_line(&project.title)));
@@ -257,11 +284,20 @@ pub fn update_project(s: &Session, args: &Args) -> Result<Answer, String> {
 pub fn add_project(s: &Session, args: &Args) -> Result<Answer, String> {
     let root = s.config.records_root().ok_or_else(|| s.tr.text("error-no-store", None))?;
     let given = super::fields::given(args)?.ok_or("add_project needs “fields”: its title at least.")?;
+    if let Some(why) = other_type_refusal(s, &given) {
+        return Err(why);
+    }
     let blank = Project::default();
     let changed = super::fields::changed("project", &project_record(&blank), &given)?;
     let loaded = Loaded::read(&s.config);
     let consent = access::of(s, &loaded);
-    let asked = asked(&blank, &changed, &|path| consent.allows_note(path))?;
+    let mut asked = asked(&blank, &changed, &|path| consent.allows_note(path))?;
+    // Its switch for agents is the person's: a project an agent makes takes the profile's
+    // default, written as such (rule 3 and 5 of 15 December 2026: kept on a new profile), never
+    // the open one `save_project` gives a new project said nothing of.
+    if let Some(edit) = asked.edit.as_mut() {
+        edit.ai = Some(sioul_core::agents::opens_unsaid(&s.config.mcp));
+    }
     let file = projects::file_in(&root);
     let before = crate::files::read_to_string(&file).ok();
     let id = written(&file, "", &asked)?;

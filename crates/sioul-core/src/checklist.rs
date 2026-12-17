@@ -421,9 +421,12 @@ fn one_line(text: &str) -> String {
 /// line ("- [ ] …"), their detail indented. Items of no group come first:
 /// after a group they would read as its own. An entry without a mark keeps
 /// the one an item of the same words has in `before` (a tick is never
-/// lost), else is to do.
+/// lost), else is to do; of several items of the same words, the first entry
+/// takes the first one's, the second the second's, never all the first's.
 pub fn written(free: &str, groups: &[Group], before: &str) -> String {
     let old = items(before);
+    // Each old item gives its mark once: two items of the same words keep theirs, in order.
+    let mut taken = vec![false; old.len()];
     let mut out = free.trim().to_string();
     let named = |g: &&Group| !one_line(g.name.trim().trim_end_matches(':')).is_empty();
     let unnamed: Vec<Entry> = groups.iter().filter(|g| !named(g)).flat_map(|g| g.items.clone()).collect();
@@ -444,7 +447,11 @@ pub fn written(free: &str, groups: &[Group], before: &str) -> String {
             .iter()
             .map(|entry| {
                 let text = one_line(&entry.text);
-                let kept = old.iter().find(|i| crate::words::folded(&i.text) == crate::words::folded(&text)).map(|i| i.mark);
+                let folded = crate::words::folded(&text);
+                let kept = old.iter().zip(taken.iter_mut()).find(|(i, taken)| !**taken && crate::words::folded(&i.text) == folded).map(|(i, taken)| {
+                    *taken = true;
+                    i.mark
+                });
                 let mark = entry.mark.or(kept).unwrap_or(Mark::Open);
                 let mut line = format!("- [{}] {text}", mark.char());
                 for detail in entry.detail.iter().map(|d| one_line(d)).filter(|d| !d.is_empty()) {
@@ -521,6 +528,11 @@ const STAMPS: &[&str] = &["DTSTAMP", "LAST-MODIFIED", "SEQUENCE"];
 /// each: stamps left out, notes unmarked. Two versions alike here hold the
 /// same things, but for their ticks.
 fn shape(lines: &[String]) -> Vec<Vec<String>> {
+    shaped(lines, true)
+}
+
+/// `shape`, the notes' words kept (`notes`) or left out (their line's name alone).
+fn shaped(lines: &[String], notes: bool) -> Vec<Vec<String>> {
     let mut open: Vec<Vec<String>> = Vec::new();
     let mut out: Vec<Vec<String>> = Vec::new();
     for line in lines {
@@ -538,7 +550,7 @@ fn shape(lines: &[String]) -> Vec<Vec<String>> {
                 let value = crate::lines::value(line);
                 let head = &line[..line.len() - value.len()];
                 if let Some(component) = open.last_mut() {
-                    component.push(format!("{head}{}", unmarked(&crate::lines::unescape(value))));
+                    component.push(if notes { format!("{head}{}", unmarked(&crate::lines::unescape(value))) } else { head.to_string() });
                 }
             }
             _ => {
@@ -582,6 +594,149 @@ pub fn merge_calendar(mine: &str, theirs: &str) -> Option<String> {
         })
         .collect();
     Some(crate::lines::fold(&out))
+}
+
+/// What a three-way merge gave up where both sides changed the same thing:
+/// the older side's change (`merge_notes`), kept by the caller as an earlier version.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Lost {
+    Nothing,
+    Mine,
+    Theirs,
+}
+
+/// The pairs of lines alike in `a` and `b`, in order: their longest common run.
+fn common(a: &[String], b: &[String]) -> Vec<(usize, usize)> {
+    let (n, m) = (a.len(), b.len());
+    let mut len = vec![vec![0u32; m + 1]; n + 1];
+    for i in (0..n).rev() {
+        for j in (0..m).rev() {
+            len[i][j] = if a[i] == b[j] { len[i + 1][j + 1] + 1 } else { len[i + 1][j].max(len[i][j + 1]) };
+        }
+    }
+    let (mut i, mut j, mut out) = (0, 0, Vec::new());
+    while i < n && j < m {
+        if a[i] == b[j] {
+            out.push((i, j));
+            i += 1;
+            j += 1;
+        } else if len[i + 1][j] >= len[i][j + 1] {
+            i += 1;
+        } else {
+            j += 1;
+        }
+    }
+    out
+}
+
+/// Notes changed on two sides since `base`, the version both last agreed on,
+/// merged line by line (16 December 2026: a merge without a base kept "the
+/// stronger mark" of each item, so a box unticked on one device came back
+/// ticked). Lines are matched by their words, marks left out; then, for a
+/// box's mark as for a run of lines, a change on one side wins over no
+/// change, the same change on both is taken once, and where both changed
+/// the same thing otherwise, the newer side wins (`mine_newer`), the other's
+/// said lost. Lines added on either side are kept.
+pub fn merge_notes(base: &str, mine: &str, theirs: &str, mine_newer: bool) -> (String, Lost) {
+    let split = |notes: &str| -> (Vec<String>, Vec<String>) { (notes.split('\n').map(str::to_string).collect(), unmarked(notes).split('\n').map(str::to_string).collect()) };
+    let ((b, kb), (m, km), (t, kt)) = (split(base), split(mine), split(theirs));
+    let (to_m, to_t) = (common(&kb, &km), common(&kb, &kt));
+    let in_m: std::collections::BTreeMap<usize, usize> = to_m.into_iter().collect();
+    let in_t: std::collections::BTreeMap<usize, usize> = to_t.into_iter().collect();
+    // Lines of the base kept on both sides, in the order of both: the anchors.
+    let mut anchors: Vec<(usize, usize, usize)> = Vec::new();
+    for (bi, mi) in &in_m {
+        if let Some(ti) = in_t.get(bi)
+            && anchors.last().is_none_or(|&(_, lm, lt)| *mi > lm && *ti > lt)
+        {
+            anchors.push((*bi, *mi, *ti));
+        }
+    }
+    anchors.push((b.len(), m.len(), t.len()));
+    let mut lost = false;
+    let mut out: Vec<String> = Vec::new();
+    let (mut b0, mut m0, mut t0) = (0, 0, 0);
+    for (bi, mi, ti) in anchors {
+        // The lines between two anchors: a change on one side wins; both changed, the newer.
+        let (lb, lm, lt) = (&b[b0..bi], &m[m0..mi], &t[t0..ti]);
+        if lm == lb {
+            out.extend_from_slice(lt);
+        } else if lt == lb {
+            out.extend_from_slice(lm);
+        } else if lm == lt {
+            out.extend_from_slice(lm);
+        } else {
+            lost = true;
+            out.extend_from_slice(if mine_newer { lm } else { lt });
+        }
+        if bi < b.len() {
+            // The anchor itself: alike but for a box's mark, merged the same way.
+            let (lb, lm, lt) = (&b[bi], &m[mi], &t[ti]);
+            out.push(if lm == lb {
+                lt.clone()
+            } else if lt == lb || lm == lt {
+                lm.clone()
+            } else {
+                lost = true;
+                if mine_newer { lm.clone() } else { lt.clone() }
+            });
+        }
+        (b0, m0, t0) = (bi + 1, mi + 1, ti + 1);
+    }
+    let lost = match (lost, mine_newer) {
+        (false, _) => Lost::Nothing,
+        (true, true) => Lost::Theirs,
+        (true, false) => Lost::Mine,
+    };
+    (out.join("\n"), lost)
+}
+
+/// `merge_calendar` with the version both sides last agreed on (`base`, the
+/// file as last synced): two versions of an item that differ only in their
+/// notes and stamps, their notes merged item by item (`merge_notes`), the
+/// newer side (its LAST-MODIFIED) winning where both changed the same thing;
+/// what it gave up said (`Lost`), for the caller to keep. Without a base, as
+/// `merge_calendar` does. None when they differ otherwise.
+pub fn merge_calendar_from(base: Option<&str>, mine: &str, theirs: &str) -> Option<(String, Lost)> {
+    let Some(base) = base else { return merge_calendar(mine, theirs).map(|merged| (merged, Lost::Nothing)) };
+    let (old, ours, others) = (crate::lines::unfold(base), crate::lines::unfold(mine), crate::lines::unfold(theirs));
+    if shaped(&ours, false) != shaped(&others, false) {
+        return None;
+    }
+    let notes = |lines: &[String]| -> Vec<String> { lines.iter().filter(|l| crate::lines::name(l) == "DESCRIPTION").map(|l| crate::lines::unescape(crate::lines::value(l))).collect() };
+    let (o, a, b) = (notes(&old), notes(&ours), notes(&others));
+    if a.len() != b.len() || o.len() != a.len() {
+        return merge_calendar(mine, theirs).map(|merged| (merged, Lost::Nothing));
+    }
+    let modified = |lines: &[String]| lines.iter().find(|l| crate::lines::name(l) == "LAST-MODIFIED").map(|l| crate::lines::value(l).trim().to_string()).unwrap_or_default();
+    let mine_newer = modified(&ours) > modified(&others);
+    let mut lost = Lost::Nothing;
+    let merged: Vec<String> = o
+        .iter()
+        .zip(a.iter().zip(&b))
+        .map(|(o, (a, b))| {
+            let (text, gave) = merge_notes(o, a, b, mine_newer);
+            if gave != Lost::Nothing {
+                lost = gave;
+            }
+            text
+        })
+        .collect();
+    let mut k = 0;
+    let out: Vec<String> = others
+        .iter()
+        .map(|line| {
+            if crate::lines::name(line) != "DESCRIPTION" {
+                return line.clone();
+            }
+            let value = crate::lines::value(line);
+            let head = &line[..line.len() - value.len()];
+            let text = &merged[k];
+            k += 1;
+            if *text == crate::lines::unescape(value) { line.clone() } else { format!("{head}{}", crate::lines::escape(text)) }
+        })
+        .collect();
+    Some((crate::lines::fold(&out), lost))
 }
 
 #[cfg(test)]
@@ -678,6 +833,23 @@ mod tests {
         assert_eq!(written("", &[], ""), "");
     }
 
+    /// Regression (16 December 2026: a list sent again by an agent, its items'
+    /// words alone, was said to have ticked an open item): the same items sent
+    /// again with no state keep every mark as it was, item by item, in their
+    /// groups; two items of the same words keep each their own.
+    #[test]
+    fn the_same_items_sent_again_keep_each_their_mark() {
+        let before = "Free words.\n\nThe row:\n- [-] 6. Plain row\n- [x] 7. Can wait\n- [ ] 8. One mark\n- [ ] 9. Column\n\nAgain:\n- [ ] Keys\n- [x] Keys\n- [ ] Keys";
+        let groups: Vec<Group> = ["The row", "Again"]
+            .iter()
+            .map(|name| Group { name: (*name).into(), items: items(before).into_iter().filter(|i| i.group == *name).map(|i| Entry { text: i.text, ..Entry::default() }).collect() })
+            .collect();
+        let again = written(&free_text(before), &groups, before);
+        assert_eq!(again, before);
+        let marks = |notes: &str| items(notes).into_iter().map(|i| (i.text, i.mark)).collect::<Vec<_>>();
+        assert_eq!(marks(&again), marks(before));
+    }
+
     #[test]
     fn an_item_taken_out_and_one_added() {
         // The blood test, and its detail, out; nothing else changes.
@@ -730,6 +902,48 @@ mod tests {
     fn todo(notes: &str, extra: &str) -> String {
         let escaped = crate::lines::escape(notes);
         crate::lines::fold(&["BEGIN:VCALENDAR".to_string(), "BEGIN:VTODO".into(), "UID:doctor".into(), "DTSTAMP:20261025T100000Z".into(), "SUMMARY:Going to the doctor".into(), format!("DESCRIPTION:{escaped}"), extra.into(), "END:VTODO".into(), "END:VCALENDAR".into()])
+    }
+
+    /// Regression (16 December 2026: a box unticked on one device came back
+    /// ticked, a merge without a base keeping "the stronger mark"): merged
+    /// from the version both sides last agreed on, a change on one side wins
+    /// over no change, both changed the same box the newer wins, and words
+    /// changed on each side are both kept.
+    #[test]
+    fn notes_merge_from_their_base_item_by_item() {
+        let base = "Bring:\n- [x] Passport\n- [ ] Tickets\n- [ ] Charger";
+        // Unticked here, another box ticked there: both.
+        let mine = "Bring:\n- [ ] Passport\n- [ ] Tickets\n- [ ] Charger";
+        let theirs = "Bring:\n- [x] Passport\n- [x] Tickets\n- [ ] Charger";
+        assert_eq!(merge_notes(base, mine, theirs, false), ("Bring:\n- [ ] Passport\n- [x] Tickets\n- [ ] Charger".to_string(), Lost::Nothing));
+        assert_eq!(merge_notes(base, theirs, mine, true).0, "Bring:\n- [ ] Passport\n- [x] Tickets\n- [ ] Charger", "whichever side");
+        // The same box ticked here, unticked there: the newer wins, the other said lost.
+        let skipped = "Bring:\n- [-] Passport\n- [ ] Tickets\n- [ ] Charger";
+        let (done, open) = (skipped.replace("[-] Passport", "[x] Passport"), skipped.replace("[-] Passport", "[ ] Passport"));
+        assert_eq!(merge_notes(skipped, &done, &open, true), (done.clone(), Lost::Theirs));
+        assert_eq!(merge_notes(skipped, &done, &open, false), (open.clone(), Lost::Mine));
+        // Words changed on each side, a box ticked, a line added: all kept, item by item.
+        let mine = "Bring:\n- [x] Passport (the new one)\n- [ ] Tickets\n- [ ] Charger";
+        let theirs = "Bring:\n- [x] Passport\n- [x] Tickets\n- [ ] Phone charger\n- [ ] Snacks";
+        assert_eq!(merge_notes(base, mine, theirs, false), ("Bring:\n- [x] Passport (the new one)\n- [x] Tickets\n- [ ] Phone charger\n- [ ] Snacks".to_string(), Lost::Nothing));
+        // The same words changed both ways: the newer's.
+        let a = base.replace("Charger", "USB charger");
+        let b = base.replace("Charger", "Laptop charger");
+        assert_eq!(merge_notes(base, &a, &b, false), (b.clone(), Lost::Mine));
+        // Unchanged on one side: the other's, whole.
+        assert_eq!(merge_notes(base, base, &a, false), (a.clone(), Lost::Nothing));
+        // A whole file: the box unticked here stays unticked, the newer stamp decides a clash.
+        let file = |notes: &str, stamp: &str| todo(notes, &format!("LAST-MODIFIED:{stamp}"));
+        let (old, here, there) = (file(base, "20261216T080000Z"), file("Bring:\n- [ ] Passport\n- [ ] Tickets\n- [ ] Charger", "20261216T090000Z"), file("Bring:\n- [x] Passport\n- [x] Tickets\n- [ ] Charger", "20261216T085000Z"));
+        let (merged, lost) = merge_calendar_from(Some(old.as_str()), &here, &there).unwrap();
+        assert_eq!(lost, Lost::Nothing);
+        let notes = |text: &str| crate::lines::unfold(text).into_iter().find(|l| crate::lines::name(l) == "DESCRIPTION").map(|l| crate::lines::unescape(crate::lines::value(&l))).unwrap();
+        assert_eq!(notes(&merged), "Bring:\n- [ ] Passport\n- [x] Tickets\n- [ ] Charger");
+        assert!(merged.contains("LAST-MODIFIED:20261216T085000Z"), "the server's lines, its notes merged");
+        // Without a base: as before, the stronger mark (no worse than before).
+        assert_eq!(notes(&merge_calendar_from(None, &here, &there).unwrap().0), "Bring:\n- [x] Passport\n- [x] Tickets\n- [ ] Charger");
+        // Another field changed: no merge, as before.
+        assert!(merge_calendar_from(Some(old.as_str()), &here, &there.replace("SUMMARY:Going to the doctor", "SUMMARY:Doctor")).is_none());
     }
 
     #[test]

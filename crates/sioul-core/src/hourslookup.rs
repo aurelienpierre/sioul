@@ -38,6 +38,14 @@ pub const MAP_ENDPOINT: &str = "https://nominatim.openstreetmap.org/search";
 /// Five answers at most from each.
 pub const MOST: usize = 5;
 
+/// The directory's type of a town hall.
+pub const TOWN_HALL: &str = "mairie";
+
+/// What a town hall is named on the map, before its town (France's usage:
+/// Nominatim found Exempleville's town hall by it, and nothing by "Mairie
+/// Exempleville" but a bus stop of that name).
+pub const TOWN_HALL_ON_THE_MAP: &str = "Hôtel de Ville";
+
 /// What is looked for: the office's name and where it is, as the person
 /// sees them before anything is sent.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -52,6 +60,11 @@ pub struct Asked {
     /// France, or none and the person's region France.
     #[serde(default)]
     pub france: bool,
+    /// A town hall, by the words of the country's pack (`town_hall_by`): the
+    /// map is asked for "Hôtel de Ville, <town>", as town halls are named
+    /// there (decided 15 December 2026, point 14).
+    #[serde(default)]
+    pub town_hall: bool,
 }
 
 /// A five-digit word at the start of a line: a French postal code, and the town after it.
@@ -79,7 +92,14 @@ impl Asked {
             return None;
         }
         let place = contact.addresses.first().map(|a| a.value.trim().to_string()).unwrap_or_default();
-        Some(Asked { name: name.to_string(), france: in_france(&place, region_france), place })
+        Some(Asked { name: name.to_string(), france: in_france(&place, region_france), place, town_hall: false })
+    }
+
+    /// The same, marked a town hall when its name names one by the country's
+    /// words of public services (`publicservices::spot`, type "mairie").
+    pub fn town_hall_by(mut self, words: &crate::words::OfficeWords) -> Asked {
+        self.town_hall = crate::publicservices::spot(words, &self.name).is_some_and(|s| s.kind == TOWN_HALL);
+        self
     }
 
     /// The words of the name the directory looks for, what says nothing left
@@ -124,11 +144,14 @@ impl Asked {
         Some(vec![("where", clause), ("select", "nom,adresse,telephone,plage_ouverture,commentaire_plage_ouverture".into()), ("limit", MOST.to_string())])
     }
 
-    /// Nominatim's question: its name and where, in one line; its tags asked
-    /// for (`extratags`), and the address in its parts (`addressdetails`).
+    /// Nominatim's question: its name and its town, never its street (decided
+    /// 15 December 2026, point 14: with the street, Nominatim found nothing),
+    /// "Hôtel de Ville, <town>" for a town hall; its tags asked for
+    /// (`extratags`), and the address in its parts (`addressdetails`).
     pub fn map_query(&self) -> Vec<(&'static str, String)> {
-        let place = self.place.lines().map(str::trim).filter(|l| !l.is_empty()).collect::<Vec<_>>().join(", ");
-        let q = if place.is_empty() { self.name.trim().to_string() } else { format!("{}, {place}", self.name.trim()) };
+        let town = code_and_town(&self.place).map(|(_, town)| town).filter(|t| !t.is_empty()).or_else(|| self.place.lines().map(str::trim).filter(|l| !l.is_empty() && !l.eq_ignore_ascii_case("france")).last().map(str::to_string)).unwrap_or_default();
+        let name = if self.town_hall && !town.is_empty() { TOWN_HALL_ON_THE_MAP.to_string() } else { self.name.trim().to_string() };
+        let q = if town.is_empty() { name } else { format!("{name}, {town}") };
         vec![("q", q), ("format", "jsonv2".into()), ("extratags", "1".into()), ("addressdetails", "1".into()), ("limit", MOST.to_string())]
     }
 }
@@ -166,6 +189,31 @@ pub struct Found {
     /// `PH`, `24/7`): the pick ticks "Open on public holidays".
     #[serde(default)]
     pub holidays_open: bool,
+    /// The directory's own reference of its record (`id`), which a refresh
+    /// asks again by; "" for the map's.
+    pub reference: String,
+    /// The day the directory last changed its record
+    /// (`date_modification_datetime`), "2025-08-05"; "" unsaid.
+    pub updated: String,
+    /// Its page on the directory's site (`url_service_public`): "See its page".
+    pub page: String,
+    /// Its own site, as the directory gives it (`site_internet`): "Its site".
+    pub site: String,
+}
+
+/// An address a card may link to: https, or http, and nothing else
+/// (never `javascript:`, a file, a mail address).
+fn web_address(text: &str) -> bool {
+    let lower = text.trim().to_ascii_lowercase();
+    (lower.starts_with("https://") || lower.starts_with("http://")) && !lower.contains(char::is_whitespace) && lower.len() < 500
+}
+
+/// A record's reference as the directory writes it (a UUID, "f4a6cd55-a127-…"):
+/// letters, digits and hyphens alone, else none, so that a reference never
+/// carries anything into the question that asks for it again.
+pub fn reference_of(text: &str) -> Option<String> {
+    let text = text.trim();
+    (!text.is_empty() && text.len() <= 64 && text.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')).then(|| text.to_string())
 }
 
 /// A JSON array the directory writes as a string, read; nothing when it is not one.
@@ -234,7 +282,23 @@ pub fn directory_answer(json: &str) -> Result<Vec<Found>, String> {
             });
             let phone = inner(record.get("telephone").unwrap_or(&serde_json::Value::Null)).first().map(|t| text_of(t, "valeur")).unwrap_or_default();
             let (windows, notes) = directory_hours(record);
-            Found { source: crate::opening::DIRECTORY.into(), name: text_of(record, "nom"), address: address.unwrap_or_default(), phone, hours: if windows.is_empty() { String::new() } else { crate::opening::written(&windows, true) }, note: notes.join("; "), holidays_open: false }
+            let site = inner(record.get("site_internet").unwrap_or(&serde_json::Value::Null)).first().map(|t| text_of(t, "valeur")).filter(|v| web_address(v)).unwrap_or_default();
+            let page = Some(text_of(record, "url_service_public")).filter(|v| web_address(v)).unwrap_or_default();
+            // Its day alone, "2025-08-05", from "2025-08-05T09:12:00+00:00".
+            let updated = text_of(record, "date_modification_datetime").get(..10).filter(|d| d.parse::<jiff::civil::Date>().is_ok()).unwrap_or_default().to_string();
+            Found {
+                source: crate::opening::DIRECTORY.into(),
+                name: text_of(record, "nom"),
+                address: address.unwrap_or_default(),
+                phone,
+                hours: if windows.is_empty() { String::new() } else { crate::opening::written(&windows, true) },
+                note: notes.join("; "),
+                holidays_open: false,
+                reference: reference_of(&text_of(record, "id")).unwrap_or_default(),
+                updated,
+                page,
+                site,
+            }
         })
         .filter(|f| !f.name.is_empty())
         .collect())
@@ -271,7 +335,7 @@ pub fn map_answer(json: &str) -> Result<Vec<Found>, String> {
             let phone = [text_of(&tags, "phone"), text_of(&tags, "contact:phone")].into_iter().find(|p| !p.is_empty()).unwrap_or_default();
             let parsed = crate::opening::parse(&text_of(&tags, "opening_hours"));
             let (hours, note) = crate::opening::tidied(&text_of(&tags, "opening_hours"));
-            Found { source: crate::opening::MAP.into(), name, address, phone, hours, note, holidays_open: parsed.holidays_said && !parsed.holidays_off }
+            Found { source: crate::opening::MAP.into(), name, address, phone, hours, note, holidays_open: parsed.holidays_said && !parsed.holidays_off, ..Found::default() }
         })
         .filter(|f| !f.name.is_empty())
         .collect())
@@ -285,7 +349,11 @@ pub fn map_answer(json: &str) -> Result<Vec<Found>, String> {
 pub fn picked(card: &crate::opening::CardHours, found: &Found, today: jiff::civil::Date) -> crate::opening::CardHours {
     let mut out = card.clone();
     if !found.hours.trim().is_empty() {
-        out.open = Some(crate::opening::Hours { value: found.hours.trim().to_string(), source: found.source.clone(), checked: today.to_string(), holidays_open: found.holidays_open });
+        out.open = Some(crate::opening::Hours { value: found.hours.trim().to_string(), source: found.source.clone(), checked: today.to_string(), holidays_open: found.holidays_open, updated: found.updated.clone(), reference: found.reference.clone(), page: found.page.clone() });
+        // Followed now: the same source's hours shown beside them have nothing more to say.
+        if out.other.as_ref().is_some_and(|o| o.source == found.source) {
+            out.other = None;
+        }
     }
     let note = found.note.trim();
     if !note.is_empty() && !out.note.contains(note) {
@@ -320,7 +388,11 @@ mod tests {
         assert!(hall.france && hall.asks_directory(), "a French postal code, the person's region France");
         let query = hall.directory_query().unwrap();
         assert_eq!(query[0], ("where", "nom LIKE \"Mairie Exempleville\" AND suggest(adresse, \"code_postal 99999\")".to_string()));
-        assert_eq!(hall.map_query()[0], ("q", "Mairie de Exempleville, 1 place de l’Exemple, 99999 Exempleville".to_string()));
+        assert_eq!(hall.map_query()[0], ("q", "Mairie de Exempleville, Exempleville".to_string()), "never the street");
+        let words = crate::words::Words::builtin().offices.clone();
+        assert_eq!(hall.clone().town_hall_by(&words).map_query()[0], ("q", "Hôtel de Ville, Exempleville".to_string()), "a town hall as the map names it");
+        let tax = Asked::of(&office("Example tax office", "", "1 rue de l’Exemple\n99999 Exempleville\nFrance", "org"), true).unwrap().town_hall_by(&words);
+        assert_eq!(tax.map_query()[0], ("q", "Example tax office, Exempleville".to_string()));
         assert!(hall.map_query().contains(&("addressdetails", "1".to_string())));
         // Its organisation, when it has one, before its name.
         assert_eq!(Asked::of(&office("Accueil", "Example tax office", "", "org"), true).unwrap().name, "Example tax office");
@@ -339,7 +411,7 @@ mod tests {
         let odd = Asked { name: "Mairie \"x\" OR 1".into(), ..Asked::default() };
         assert_eq!(odd.directory_query().unwrap()[0].1, "nom LIKE \"Mairie x OR 1\"");
         // No postal code: its address's last line; no address: the name alone.
-        let town = Asked { name: "Mairie d’Exempleville".into(), place: "Place de l’Exemple\nExempleville".into(), france: true };
+        let town = Asked { name: "Mairie d’Exempleville".into(), place: "Place de l’Exemple\nExempleville".into(), france: true, town_hall: false };
         assert_eq!(town.directory_query().unwrap()[0].1, "nom LIKE \"Mairie Exempleville\" AND adresse LIKE \"Exempleville\"");
         let bare = Asked { name: "Mairie d’Exempleville".into(), france: true, ..Asked::default() };
         assert_eq!(bare.directory_query().unwrap()[0].1, "nom LIKE \"Mairie Exempleville\"");
@@ -384,10 +456,10 @@ mod tests {
     #[test]
     fn a_pick_never_empties_what_is_there() {
         let today: jiff::civil::Date = "2026-11-20".parse().unwrap();
-        let typed = crate::opening::CardHours { open: Some(crate::opening::Hours { value: "Mo-Fr 09:00-12:00; PH off".into(), source: "typed".into(), checked: "2025-01-02".into(), holidays_open: false }), phone: Some(crate::opening::Hours { value: "Mo 14:00-16:00".into(), ..Default::default() }), note: "Closed in August".into(), extra: Vec::new() };
+        let typed = crate::opening::CardHours { open: Some(crate::opening::Hours { value: "Mo-Fr 09:00-12:00; PH off".into(), source: "typed".into(), checked: "2025-01-02".into(), ..Default::default() }), phone: Some(crate::opening::Hours { value: "Mo 14:00-16:00".into(), ..Default::default() }), note: "Closed in August".into(), ..Default::default() };
         let found = Found { source: crate::opening::DIRECTORY.into(), hours: "Mo-Fr 08:30-12:00; PH off".into(), note: "Uniquement sur rendez-vous".into(), ..Found::default() };
         let after = picked(&typed, &found, today);
-        assert_eq!(after.open.as_ref().unwrap(), &crate::opening::Hours { value: "Mo-Fr 08:30-12:00; PH off".into(), source: crate::opening::DIRECTORY.into(), checked: "2026-11-20".into(), holidays_open: false });
+        assert_eq!(after.open.as_ref().unwrap(), &crate::opening::Hours { value: "Mo-Fr 08:30-12:00; PH off".into(), source: crate::opening::DIRECTORY.into(), checked: "2026-11-20".into(), ..Default::default() });
         assert_eq!(after.phone, typed.phone, "the phone's hours stay");
         assert_eq!(after.note, "Closed in August; Uniquement sur rendez-vous");
         // A place with no hours: the card's hours stay, nothing doubled.

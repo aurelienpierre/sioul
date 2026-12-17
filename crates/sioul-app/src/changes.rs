@@ -257,7 +257,7 @@ pub(crate) fn told_as_settings(kind: Kind) -> bool {
 /// is for now, what the Porch asks), the reading's and the tags' looks for
 /// the looks, the device's kind for the devices; and the pages showing
 /// settings read them again (`config_changed`).
-fn settings_arrived(qt: &QtThread, kinds: &BTreeSet<Kind>) {
+fn settings_arrived(qt: &QtThread, shared: &Arc<Shared>, kinds: &BTreeSet<Kind>) {
     let told: Vec<Kind> = kinds.iter().copied().filter(|kind| told_as_settings(*kind)).collect();
     if told.is_empty() {
         return;
@@ -265,11 +265,14 @@ fn settings_arrived(qt: &QtThread, kinds: &BTreeSet<Kind>) {
     if told.contains(&Kind::Devices) {
         crate::devicekind::name_in_words();
     }
+    // The hours: what now is for made again off the window's thread, shown when made (`nowkept`).
+    if told.contains(&Kind::Hours) {
+        crate::nowkept::ask(qt, shared);
+    }
     let word = config_word(&told);
     let _ = qt.queue(move |mut sioul| {
         for kind in told {
             match kind {
-                Kind::Hours => sioul.as_mut().set_mode(cxx_qt_lib::QString::from(&crate::backend::mode_json())),
                 Kind::Looks => {
                     sioul.as_mut().set_reading(cxx_qt_lib::QString::from(&crate::backend::reading_json()));
                     sioul.as_mut().set_tag_looks(cxx_qt_lib::QString::from(&crate::backend::tag_looks_json()));
@@ -346,6 +349,8 @@ pub(crate) fn known_kinds_of(store: &str) -> Option<Vec<Kind>> {
         share::OWN_TIME | "data/time/" | "data/time/running.toml" => vec![Kind::Calendars],
         // The turns that ended, which the plan reads for what waits for a turn, and Now's « Done this week ».
         share::TURNS => vec![Kind::Calendars],
+        // The tasks in the background, which the plan and Now read.
+        share::BACKGROUND => vec![Kind::Calendars],
         "data/contacts/local/" => vec![Kind::Contacts],
         // Two cards said not to be the same person: the duplicates the contacts offer.
         share::APART => vec![Kind::Contacts],
@@ -607,7 +612,7 @@ pub(crate) fn arrived_came(qt: &QtThread, shared: &Arc<Shared>, came: &BTreeMap<
         crate::arrivals::settle(qt, shared);
     }
     // Settings: the time's mode, the looks, the device's kind, and the pages showing settings.
-    settings_arrived(qt, &kinds);
+    settings_arrived(qt, shared, &kinds);
 }
 
 /// What the sharing wrote here, said by kind, each once; which items it
@@ -1278,7 +1283,7 @@ mod tests {
         assert_eq!(kinds_of("data/drafts/"), [Kind::Drafts], "drafts from another device reach the mailbox");
         // Regression (the review of live-refresh-2): your own time around meetings and the time
         // spent, which the agenda and the plan read, reach them from another device.
-        for store in [sioul_sync::share::OWN_TIME, "data/time/", "data/time/running.toml"] {
+        for store in [sioul_sync::share::OWN_TIME, "data/time/", "data/time/running.toml", sioul_sync::share::BACKGROUND] {
             assert_eq!(kinds_of(store), [Kind::Calendars], "{store}");
         }
         assert_eq!(kinds_of("config/blocked-senders.txt"), [Kind::Mail], "the senders' lists: the Porch judges again");
