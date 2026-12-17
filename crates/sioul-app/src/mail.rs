@@ -2996,9 +2996,72 @@ pub(crate) fn source(key: &str) -> String {
     String::from_utf8_lossy(&raw[..cut]).into_owned()
 }
 
+/// The names an address's settings keep of its folders (those not kept here,
+/// the folder for forged mail), followed once `from` became `to` on its
+/// server (`mailbox::follow_name`): what the configuration should say now,
+/// or None when nothing names it.
+pub(crate) fn names_after_rename(account: &Account, from: &str, to: &str) -> Option<(Vec<String>, Option<String>)> {
+    let follow = |name: &str| mailbox::follow_name(name, from, to).unwrap_or_else(|| name.to_string());
+    let skipped: Vec<String> = account.skip_folders.iter().map(|f| follow(f)).collect();
+    let forged = account.forged_folder.as_deref().map(follow);
+    (skipped != account.skip_folders || forged != account.forged_folder).then_some((skipped, forged))
+}
+
+/// A folder of an address renamed (`moving` false: `value` its new name) or
+/// moved into another (`moving` true: `value` that folder's server name, ""
+/// for the first level) on its server, from the tree, on a thread of its
+/// own (`mailbox::rename_folder`); the address's settings follow its new
+/// name (`names_after_rename`). A server that cannot be reached or refuses
+/// changes nothing, said in the status line.
+pub(crate) fn rename_folder(qt: &QtThread, shared: &Arc<Shared>, account: &str, folder: &str, value: &str, moving: bool) {
+    let (qt, shared, id, folder, value) = (qt.clone(), Arc::clone(shared), account.to_string(), folder.to_string(), value.to_string());
+    crate::spawn_named("mail", move || {
+        let Some(account) = load_config().account(&id).cloned() else { return };
+        let shown = mailbox::folders(&id).into_iter().find(|f| f.name == folder).map_or_else(|| folder.clone(), |f| f.display);
+        let place = if moving { mailbox::Place::Into(&value) } else { mailbox::Place::Named(&value) };
+        let done = secret::password(&account).and_then(|p| mailbox::rename_folder(&account, &p, &folder, place));
+        let new_name = match done {
+            Ok(new_name) => new_name,
+            Err(e) => {
+                tell(&qt, &shared, e.sentence(tr(), &account.id));
+                return;
+            }
+        };
+        // The settings naming it, read and written under the configuration's lock, which the sharing takes too.
+        let path = config_path();
+        let _ = sioul_core::filelock::with_lock(&path, || {
+            let config = Config::load(&path)?;
+            let Some(account) = config.account(&id) else { return Ok(()) };
+            if let Some((skipped, forged)) = names_after_rename(account, &folder, &new_name) {
+                sioul_core::config::set_value(&path, &format!("account.{id}.skip_folders"), &sioul_core::config::SettingValue::Texts(skipped))?;
+                if let Some(forged) = forged {
+                    sioul_core::config::set_value(&path, &format!("account.{id}.forged_folder"), &sioul_core::config::SettingValue::Text(forged))?;
+                }
+            }
+            Ok::<(), String>(())
+        });
+        let said = if moving { say("tree-folder-moved", &[("name", shown)]) } else { say("tree-folder-renamed", &[("from", shown), ("to", value.clone())]) };
+        tell(&qt, &shared, said);
+        show_mail(&qt, &shared);
+    });
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A folder renamed on its server: the address's settings that name it
+    /// follow, its folders inside too (one not kept here, the folder for
+    /// forged mail), a sibling whose name only starts alike stays; nothing
+    /// to write when nothing names it.
+    #[test]
+    fn a_renamed_folder_s_names_follow_in_the_settings() {
+        let mut account = Account::imap("rename-names", "me@example.org", "imap.example.org", 993, sioul_core::config::Security::Tls, None);
+        account.skip_folders = vec!["Work/Old".into(), "Work2".into()];
+        account.forged_folder = Some("Work".into());
+        assert_eq!(names_after_rename(&account, "Work", "Job"), Some((vec!["Job/Old".to_string(), "Work2".to_string()], Some("Job".to_string()))));
+        assert_eq!(names_after_rename(&account, "Elsewhere", "Else"), None);
+    }
 
     /// 0c (13 December 2026): a topic the mailbox's filter keeps that is no
     /// longer one of yours (removed here, on another device, by an agent) is

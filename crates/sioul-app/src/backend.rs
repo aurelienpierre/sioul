@@ -1855,6 +1855,13 @@ pub mod qobject {
         #[qinvokable]
         fn delete_folder(self: Pin<&mut Sioul>, account: &QString, folder: &QString);
 
+        /// A folder of an address renamed (`moving` false: `value` its new
+        /// name) or moved into another (`moving` true: `value` that folder's
+        /// server name, "" for the first level) on its server, its copy here
+        /// and the settings naming it following; the status line says how it went.
+        #[qinvokable]
+        fn rename_mail_folder(self: Pin<&mut Sioul>, account: &QString, folder: &QString, value: &QString, moving: bool);
+
         /// A noise or a sound of nature made here ("pink", "waves"), as a file URL:
         /// minutes of it, looping, made the first time; where it cannot be made as it plays.
         #[qinvokable]
@@ -2272,6 +2279,12 @@ pub mod qobject {
         /// An empty folder of notes taken out; returns what went wrong, else "".
         #[qinvokable]
         fn remove_folder(self: Pin<&mut Sioul>, path: &QString) -> QString;
+
+        /// A folder of notes (`folder` true) or a note moved into another
+        /// folder (`into`, "" for the first level), what names it following,
+        /// on a thread of its own; said in the status line.
+        #[qinvokable]
+        fn move_in_notes(self: Pin<&mut Sioul>, path: &QString, into: &QString, folder: bool);
 
         /// A project taken out of the list; returns what went wrong, else "".
         #[qinvokable]
@@ -9212,6 +9225,10 @@ impl qobject::Sioul {
         });
     }
 
+    fn rename_mail_folder(self: Pin<&mut Self>, account: &QString, folder: &QString, value: &QString, moving: bool) {
+        mail::rename_folder(&self.qt_thread(), &self.shared(), &account.to_string(), &folder.to_string(), &value.to_string(), moving);
+    }
+
     fn delete_folder(self: Pin<&mut Self>, account: &QString, folder: &QString) {
         let (id, folder) = (account.to_string(), folder.to_string());
         let (qt, shared) = (self.qt_thread(), self.shared());
@@ -9249,6 +9266,10 @@ impl qobject::Sioul {
 
     fn remove_folder(self: Pin<&mut Self>, path: &QString) -> QString {
         QString::from(&work::remove_folder(&self.qt_thread(), &self.shared(), &path.to_string()))
+    }
+
+    fn move_in_notes(self: Pin<&mut Self>, path: &QString, into: &QString, folder: bool) {
+        work::move_in_notes(&self.qt_thread(), &self.shared(), &path.to_string(), &into.to_string(), folder);
     }
 
     fn remove_project(self: Pin<&mut Self>, id: &QString) -> QString {

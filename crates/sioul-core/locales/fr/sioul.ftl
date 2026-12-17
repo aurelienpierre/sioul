@@ -15009,3 +15009,4 @@ tree-folder-moved = Dossier « { $name } » déplacé.
 tree-folder-deleted = Dossier « { $name } » supprimé.
 letters-folder-emptied = Dossier « { $name } » supprimé ; ses lettres restent, sans dossier.
 letters-folder-kept = « { $name } » reste : il garde des fichiers qui ne sont pas des lettres de Sioul. Ses lettres l’ont quitté, sans dossier.
+note-moved = « { $title } » déplacée.
