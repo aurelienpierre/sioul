@@ -177,6 +177,7 @@ ColumnLayout {
                 visible: navigationSlot.children.length > 0
                 spacing: head.theme.labelGap
                 onImplicitWidthChanged: head.measureLater()
+                onChildrenChanged: head.fit(navigationSlot.children)
             }
             TextField {
                 id: searchField
@@ -221,7 +222,8 @@ ColumnLayout {
                 opacity: head.folded ? 0 : 1
                 clip: true
                 Layout.preferredWidth: head.folded ? 0 : filtersBox.implicitWidth
-                Layout.preferredHeight: 40
+                // The line's one height: the filters at the search's centre.
+                Layout.preferredHeight: head.theme.controlHeight
             }
             Item {
                 id: sortHolder
@@ -231,7 +233,7 @@ ColumnLayout {
                 clip: true
                 Layout.leftMargin: head.folded ? 0 : 12
                 Layout.preferredWidth: head.folded ? 0 : sortBox.implicitWidth
-                Layout.preferredHeight: 40
+                Layout.preferredHeight: head.theme.controlHeight
             }
             Button {
                 id: showAllButton
@@ -366,8 +368,12 @@ ColumnLayout {
         columns: head.folded && sheet.opened ? 1 : 64
         enabled: !head.folded || sheet.opened
         spacing: head.theme.labelGap
+        verticalItemAlignment: Grid.AlignVCenter
         onImplicitWidthChanged: head.measureLater()
-        onChildrenChanged: head.measureLater()
+        onChildrenChanged: {
+            head.fit(filtersBox.children)
+            head.measureLater()
+        }
     }
     Row {
         id: sortBox
@@ -376,6 +382,7 @@ ColumnLayout {
         parent: head.folded && sheet.opened ? sheetSort : sortHolder
         enabled: !head.folded || sheet.opened
         onImplicitWidthChanged: head.measureLater()
+        onChildrenChanged: head.fit(sortBox.children)
     }
 
     // ⋮, ⚙ and the one action in words: the top-right corner of the page, on the tabs'
@@ -394,6 +401,7 @@ ColumnLayout {
             objectName: "viewActionsSlot"
             anchors.verticalCenter: parent.verticalCenter
             spacing: head.theme.labelGap
+            onChildrenChanged: head.fit(actionsSlot.children)
         }
         ToolButton {
             id: moreButton
@@ -414,6 +422,7 @@ ColumnLayout {
             objectName: "viewSettingsSlot"
             anchors.verticalCenter: parent.verticalCenter
             visible: !head.folded
+            onChildrenChanged: head.fit(settingsSlot.children)
         }
     }
 
@@ -562,6 +571,21 @@ ColumnLayout {
         head.naturalWidth = width + Math.max(0, parts - 1) * head.theme.labelGap
     }
 
-    Component.onCompleted: head.measureLater()
+    // What sits on the head's lines at their one height (Theme.qml's `controlHeight`, `fitHead`).
+    function fit(items) {
+        if (head.theme)
+            head.theme.fitHead(items)
+    }
+
+    Component.onCompleted: {
+        head.fit(toolsRow.children)
+        head.fit([moreButton])
+        head.fit(navigationSlot.children)
+        head.fit(filtersBox.children)
+        head.fit(sortBox.children)
+        head.fit(actionsSlot.children)
+        head.fit(settingsSlot.children)
+        head.measureLater()
+    }
     onOffersShowAllChanged: head.measureLater()
 }

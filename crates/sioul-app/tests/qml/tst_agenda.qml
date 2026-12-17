@@ -281,6 +281,28 @@ Item {
             mock.texts = {}
         }
 
+        // The Week's head line (a report of 17 December 2026: its buttons far too big): Today,
+        // ◂ ▸, the search, the filters and the buttons at the theme's one height and centre.
+        function test_the_head_line_shares_one_height() {
+            const page = makePage(1200)
+            page.mode = "week"
+            wait(50)
+            const line = root.find(page, "agendaHeadLine")
+            verify(line !== null && line.visible)
+            const parts = []
+            for (let i = 0; i < line.children.length; i++) {
+                const c = line.children[i]
+                if (c.visible && (c.icon !== undefined || c.placeholderText !== undefined))
+                    parts.push(c)
+            }
+            verify(parts.length >= 4, "Today, ◂, ▸ and more: " + parts.length)
+            const centre = c => c.mapToItem(line, 0, c.height / 2).y
+            for (const c of parts) {
+                fuzzyCompare(c.height, testTheme.controlHeight, 1, (c.objectName || c.text) + "'s height")
+                fuzzyCompare(centre(c), centre(parts[0]), 1, (c.objectName || c.text) + "'s centre")
+            }
+        }
+
         function test_new_event_only_where_new_is_out_of_sight() {
             const wide = makePage()
             mock.agenda = JSON.stringify({ version: 3, from: "2099-01-05", sentence: "", can_add: true, days: [day(0)] })
