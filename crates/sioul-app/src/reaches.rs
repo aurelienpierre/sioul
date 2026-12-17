@@ -243,7 +243,7 @@ fn circle_notice(store: &sioul_core::persons::Persons, today: jiff::civil::Date)
 /// do-not-disturb, comes when it ends; one never posted comes at the next
 /// start. Never lost comes before never doubled: two devices starting
 /// before the mark travels may each say it.
-pub(crate) fn tell_circle_once() {
+pub(crate) fn tell_circle_once(hours: &crate::hours::Hours) {
     let path = sioul_core::persons::Persons::default_path();
     let today = sioul_core::zone::now().date();
     let Some(notice) = sioul_core::persons::Persons::read(&path).ok().and_then(|store| circle_notice(&store, today)) else { return };
@@ -259,7 +259,7 @@ pub(crate) fn tell_circle_once() {
         }
         return;
     }
-    crate::tell::tell_with(notice, sioul_core::notice::told(None), None, Some(Box::new(mark)), true);
+    crate::tell::tell_with(hours, notice, sioul_core::notice::told(None), None, Some(Box::new(mark)), true);
 }
 
 /// This file's words: the window's language, or a test's.
@@ -697,12 +697,12 @@ fn card_choices(reach: Reach, devices: &[Device], apps: Option<&Choices>, attent
 /// grid, each cell with the line that decides it and the exception it
 /// would start from), now_columns, circle (your people by name, for Who is
 /// in which circle), apps (on a phone: this phone's switches for other apps)}.
-pub(crate) fn view(realtime: bool) -> String {
+pub(crate) fn view(hours: &crate::hours::Hours, realtime: bool) -> String {
     let _ = realtime;
     let config = load_config();
     let attention = crate::hours::attention();
     let reach = reach();
-    let now = crate::hours::attention_now();
+    let now = crate::hours::attention_now(hours);
     let start = exceptions::start_of(&config, &attention);
     let devices = devices(&config);
     let apps = reach.phone.then(crate::appnotes::choices_here);
@@ -731,9 +731,9 @@ pub(crate) fn view(realtime: bool) -> String {
     let mut now_columns: Vec<&str> = now.times.iter().map(|c| c.id()).collect();
     now_columns.extend([(now.slot, Column::Slot), (now.dnd, Column::Dnd)].iter().filter(|(on, _)| *on).map(|(_, c)| c.id()));
     json!({
-        "now": now_sentences(&attention, &now, reach),
+        "now": now_sentences(hours, &attention, &now, reach),
         // As usual, Do not disturb or Reachable, as the status line's button says it.
-        "state": crate::everywhere::moment()["state"].as_str().unwrap_or("usual"),
+        "state": crate::everywhere::moment(hours)["state"].as_str().unwrap_or("usual"),
         "phone": reach.phone,
         "start": {
             "id": start.id(),
@@ -1088,10 +1088,10 @@ pub(crate) fn undo(kept: &exceptions::Kept) -> String {
 /// sentences; on a phone, what it holds, by app, never by conversation; the
 /// call screening in a sentence while a phone of yours screens calls, and
 /// Expecting a call (`calls::moment`); Mail every minute (Real time).
-pub(crate) fn now_card(realtime: bool) -> String {
+pub(crate) fn now_card(hours: &crate::hours::Hours, realtime: bool) -> String {
     let attention = crate::hours::attention();
-    let now = crate::hours::attention_now();
-    let mut said = now_sentences(&attention, &now, reach());
+    let now = crate::hours::attention_now(hours);
+    let mut said = now_sentences(hours, &attention, &now, reach());
     said.truncate(2);
     let held = if cfg!(target_os = "android") { crate::appnotes::porch_line() } else { String::new() };
     let calls = crate::calls::moment();
@@ -1120,8 +1120,8 @@ fn screening_line(config: &Config) -> String {
     say(id, &[("when", when)])
 }
 
-fn now_sentences(attention: &Attention, now: &Now, reach: Reach) -> Vec<String> {
-    let mode = crate::hours::mode_now();
+fn now_sentences(hours: &crate::hours::Hours, attention: &Attention, now: &Now, reach: Reach) -> Vec<String> {
+    let mode = crate::hours::mode_now(hours);
     let column = column_now(now);
     let time = small(&attention::column_label(tr(), column));
     let at = sioul_core::zone::now();
@@ -1570,7 +1570,7 @@ impl BlockUndo {
 /// or "" for their categories; "always", `value` "on" or "off"). Blocked and
 /// Always through exclude each other (Q3): choosing one takes them off the
 /// other, said. Returns {sheet: the sheet again, line: what the status line says}.
-pub(crate) fn person_change(key: &str, addresses: &str, verb: &str, value: &str) -> String {
+pub(crate) fn person_change(hours: &crate::hours::Hours, key: &str, addresses: &str, verb: &str, value: &str) -> String {
     let someone = Someone::of(key, addresses);
     let config = load_config();
     let mut said: Vec<String> = Vec::new();
@@ -1586,7 +1586,7 @@ pub(crate) fn person_change(key: &str, addresses: &str, verb: &str, value: &str)
             // on it by hand, with none of the card's lines, is taken off here.
             if value == "blocked" && was_always {
                 if let Some(id) = someone.always(&load_config()) {
-                    let _ = crate::everywhere::change("remove", &json!({ "id": id }).to_string());
+                    let _ = crate::everywhere::change(hours, "remove", &json!({ "id": id }).to_string());
                 }
                 said.push(say("attention-sheet-off-always", &[("name", someone.name())]));
             }
@@ -1606,9 +1606,9 @@ pub(crate) fn person_change(key: &str, addresses: &str, verb: &str, value: &str)
                 }
             }
             let (answer, _) = match &someone.card {
-                Some(card) => crate::everywhere::change("add-contact", &json!({ "uid": card.uid }).to_string()),
+                Some(card) => crate::everywhere::change(hours, "add-contact", &json!({ "uid": card.uid }).to_string()),
                 // A sender's addresses, or a caller's number (a call's line on the Porch).
-                None => crate::everywhere::change("add", &json!({ "id": "", "name": "", "phones": someone.phones().join("\n"), "emails": someone.emails().join("\n") }).to_string()),
+                None => crate::everywhere::change(hours, "add", &json!({ "id": "", "name": "", "phones": someone.phones().join("\n"), "emails": someone.emails().join("\n") }).to_string()),
             };
             said.push(say("attention-sheet-on-always", &[("name", someone.name())]));
             if was_blocked {
@@ -1619,7 +1619,7 @@ pub(crate) fn person_change(key: &str, addresses: &str, verb: &str, value: &str)
         }
         "always" => {
             if let Some(id) = someone.always(&config) {
-                let _ = crate::everywhere::change("remove", &json!({ "id": id }).to_string());
+                let _ = crate::everywhere::change(hours, "remove", &json!({ "id": id }).to_string());
                 said.push(say("attention-sheet-off-always", &[("name", someone.name())]));
             }
         }
@@ -1709,7 +1709,7 @@ mod tests {
         put(Some(&ann));
         let sender = "[\"ann@work.example.org\"]";
         let undo = BlockUndo::before("", sender);
-        person_change("", sender, "list", "blocked");
+        person_change(&crate::hours::Hours::default(), "", sender, "list", "blocked");
         assert_eq!(held().map(|p| p.emails), Some(vec!["ann@home.example.org".to_string()]), "the address taken off Ann, who stays");
         assert_eq!(sioul_core::porch::standings_of(&load_config(), &["ann@work.example.org".to_string()])[0].1, Some(sioul_core::porch::Standing::Blocked));
         assert_eq!(undo.taken().put_back(), "");
@@ -1719,7 +1719,7 @@ mod tests {
         std::fs::write(&card_path, "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:r8-ann\r\nFN:Ann Sample\r\nEMAIL:ann@work.example.org\r\nEND:VCARD\r\n").unwrap();
         let key = card_path.display().to_string();
         let undo = BlockUndo::before(&key, "");
-        person_change(&key, "", "list", "blocked");
+        person_change(&crate::hours::Hours::default(), &key, "", "list", "blocked");
         assert!(held().is_none_or(|p| !p.emails.contains(&"ann@work.example.org".to_string())), "no longer through by the card's address");
         assert_eq!(undo.taken().put_back(), "");
         assert!(both(held()), "Ann back: {:?}", held());

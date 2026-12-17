@@ -89,14 +89,15 @@ pub(crate) fn with_mode(shared: &Arc<Shared>, then: impl FnOnce(&Mode) + Send + 
         then(&mode);
         return;
     }
-    crate::spawn_named("now-first", move || then(&crate::hours::mode_now()));
+    let hours = shared.hours.clone();
+    crate::spawn_named("now-first", move || then(&crate::hours::mode_now(&hours)));
 }
 
 /// What now is for, made at `now` from the files (never on the window's
 /// thread): the mode on this device and the status line's JSON from it.
-pub(crate) fn make(now: &jiff::Zoned) -> Moment {
-    let mode = crate::hours::mode_at(now);
-    let json = crate::backend::mode_json_of(now, &mode);
+pub(crate) fn make(hours: &crate::hours::Hours, now: &jiff::Zoned) -> Moment {
+    let mode = crate::hours::mode_at(hours, now);
+    let json = crate::backend::mode_json_of(hours, now, &mode);
     Moment { json, mode, made: now.timestamp().as_second() }
 }
 
@@ -128,7 +129,7 @@ pub(crate) fn minute(qt: &QtThread, shared: &Arc<Shared>) {
 fn made(qt: &QtThread, shared: &Arc<Shared>) {
     let at_minute = shared.now_kept.minute.swap(false, Ordering::SeqCst);
     let now = sioul_core::zone::now();
-    let moment = make(&now);
+    let moment = make(&shared.hours, &now);
     // Mail's filter: the areas you ticked forgotten once the hours changed (a write, here, off the window's thread).
     let settled = at_minute && crate::mail::settle_mailbox_areas(&moment.mode, moment.made);
     let moment = shared.now_kept.keep(moment);
@@ -195,7 +196,7 @@ mod tests {
         sioul_core::config::stand_ins_only();
         let keeper = Keeper::default();
         let now = sioul_core::zone::now();
-        keeper.keep(make(&now));
+        keeper.keep(make(&crate::hours::Hours::default(), &now));
         let window = std::thread::spawn(move || {
             sioul_core::sealed::mark_window_thread();
             let before = sioul_core::sealed::window_reads();
@@ -224,13 +225,13 @@ mod tests {
         let stamp = jiff::Timestamp::now().as_second();
         let mut overrides = Overrides { paused_since: Some(stamp - 60), ..Overrides::default() };
         overrides.save(&Overrides::default_path()).unwrap();
-        let paused = keeper.keep(make(&sioul_core::zone::now()));
+        let paused = keeper.keep(make(&crate::hours::Hours::default(), &sioul_core::zone::now()));
         assert!(paused.mode.paused(), "the pause pressed is in the making");
         let said: serde_json::Value = serde_json::from_str(&paused.json).unwrap();
         assert_eq!(said["reason"], serde_json::to_value(sioul_core::quiet::Reason::Paused).unwrap(), "and in the JSON the window is handed");
         overrides.paused_ended = Some(stamp);
         overrides.save(&Overrides::default_path()).unwrap();
-        let back = keeper.keep(make(&sioul_core::zone::now()));
+        let back = keeper.keep(make(&crate::hours::Hours::default(), &sioul_core::zone::now()));
         assert!(!back.mode.paused(), "the pause ended is gone from the next making");
         assert!(!keeper.mode().unwrap().paused(), "and from what the window reads");
         crate::everywhere::files_cleared();

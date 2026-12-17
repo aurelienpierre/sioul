@@ -147,6 +147,7 @@ pub(crate) fn tick(shared: &Arc<Shared>) {
         return;
     }
     LOOKED.store(now, Ordering::Relaxed);
+    let hours = shared.hours.clone();
     crate::spawn_named("books", move || {
         let Some(_busy) = crate::backend::one_at_a_time(&BUSY) else { return };
         // The computer used last looks, as before; the books are the business's: while the hours
@@ -154,8 +155,8 @@ pub(crate) fn tick(shared: &Arc<Shared>) {
         // (docs/areas.md, "Which device tells").
         let keeper = crate::share::keeper("notices", sioul_sync::lease::Rule::FollowsYou, active, false).0;
         // While you are Reachable, no device keeps them back.
-        let reachable = crate::hours::reachable_at(&sioul_core::zone::now());
-        if !keeper.mine || !keeper.settled || (!reachable && crate::hours::mode_now().keeps_back(sioul_core::areas::Area::WORK)) {
+        let reachable = crate::hours::reachable_at(&hours, &sioul_core::zone::now());
+        if !keeper.mine || !keeper.settled || (!reachable && crate::hours::mode_now(&hours).keeps_back(sioul_core::areas::Area::WORK)) {
             return;
         }
         let today = sioul_core::zone::now().date();
@@ -165,11 +166,11 @@ pub(crate) fn tick(shared: &Arc<Shared>) {
         let notices = thresholds::notices(&thresholds::watch(&input, today, tr()), &thresholds::watch_year(&input, today.year() - 1, last_day, tr()), tr(), &loaded.settings.currency, today);
         if !TOLD_AGAIN.swap(true, Ordering::Relaxed) {
             for notice in thresholds::again(notices.clone(), &loaded.told, &loaded.settings) {
-                tell(notice, today, false);
+                tell(&hours, notice, today, false);
             }
         }
         for notice in thresholds::to_tell(notices, &loaded.told, &loaded.settings) {
-            tell(notice, today, true);
+            tell(&hours, notice, today, true);
         }
     });
 }
@@ -183,7 +184,7 @@ pub(crate) fn tick(shared: &Arc<Shared>) {
 /// Marked told (its key and the earlier steps') just before it is posted
 /// (`mark`; a step told again is told already); one that waits is offered
 /// again at the next look.
-fn tell(notice: thresholds::Notice, today: jiff::civil::Date, mark: bool) {
+fn tell(hours: &crate::hours::Hours, notice: thresholds::Notice, today: jiff::civil::Date, mark: bool) {
     use sioul_core::attention::Kind as Row;
     use sioul_core::notice::{Class, Kind, Notice};
     let about = sioul_core::notice::address::keyed("sioul:budget/", &notice.key);
@@ -212,7 +213,7 @@ fn tell(notice: thresholds::Notice, today: jiff::civil::Date, mark: bool) {
     } else {
         None
     };
-    let _ = crate::tell::tell_with(told, crate::tell::own(Row::Dates), settled, Some(claim), true);
+    let _ = crate::tell::tell_with(hours, told, crate::tell::own(hours, Row::Dates), settled, Some(claim), true);
 }
 
 #[cfg(test)]

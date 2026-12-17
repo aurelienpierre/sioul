@@ -240,10 +240,10 @@ public final class AppNotes extends NotificationListenerService
     private final Runnable lost = this::lost;
 
     /** Rust's answer for one notification: {"hold": milliseconds, 0 to let it come, "why", "line"}. */
-    static native String nativeDecide(String json);
+    static native String nativeDecide(long hours, String json);
 
     /** What is held, worked out again: {"snooze": [{"key", "ms"}]}, for the keys Android holds now. */
-    static native String nativeReview(String json);
+    static native String nativeReview(long hours, String json);
 
     /**
      * What Sioul says in the shade of what it holds (crates/sioul-app/src/
@@ -777,7 +777,7 @@ public final class AppNotes extends NotificationListenerService
         try {
             String said = describe(sbn, ranking).toString();
             DoseAlarms.load(getApplicationContext());
-            String answer = nativeDecide(said);
+            String answer = nativeDecide(SioulApp.hours(getApplicationContext()), said);
             if (answer == null || answer.isEmpty() || "null".equals(answer))
                 return;
             JSONObject decided = new JSONObject(answer);
@@ -1289,7 +1289,7 @@ public final class AppNotes extends NotificationListenerService
             // Whether the phone's do-not-disturb silences every text now: a text whose cell says ◑ comes then,
             // without a sound. Android ranks no held notification, so the filter and its policy say it.
             boolean silenced = silencesTexts();
-            String answer = nativeReview(new JSONObject().put("snoozed", keys).put("reason", reason).put("silenced", silenced).put("keep", lostPending).toString());
+            String answer = nativeReview(SioulApp.hours(getApplicationContext()), new JSONObject().put("snoozed", keys).put("reason", reason).put("silenced", silenced).put("keep", lostPending).toString());
             if (answer == null || answer.isEmpty() || "null".equals(answer)) {
                 Log.w(TAG, "Notes: review (" + reason + "): what is held could not be worked out again; each notification keeps the time it had.");
                 return;

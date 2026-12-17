@@ -120,9 +120,9 @@ final class DoseAlarms
     // ---------------------------------------------------------------- Sioul's library
 
     static native void nativeInit(Context context);
-    static native String nativeDecide(String key);
-    static native String nativeTaken(String key);
-    static native void nativeZone(String zone);
+    static native String nativeDecide(long hours, String key);
+    static native String nativeTaken(long hours, String key);
+    static native void nativeZone(long hours, String zone);
 
     /**
      * The phone's zone changed, or its clock was set (WakeReceiver, on its
@@ -134,7 +134,7 @@ final class DoseAlarms
     {
         try {
             load(context);
-            nativeZone(java.time.ZoneId.systemDefault().getId());
+            nativeZone(SioulApp.hours(context), java.time.ZoneId.systemDefault().getId());
         } catch (Throwable e) {
             Log.e(TAG, "Doses: not handed again after a change of zone. " + e);
         }

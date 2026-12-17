@@ -178,12 +178,12 @@ pub(crate) fn follow(qt: &QtThread, shared: &Arc<Shared>) {
     {
         *window = Some((qt.clone(), Arc::clone(shared)));
     }
-    post(Some((qt, shared)));
+    post(&shared.hours, Some((qt, shared)));
 }
 
 /// The note made again from the session on disk, and put up if it changed;
 /// one at a time, so that the one put up last is the latest. Returns it.
-fn post(window: Option<(&QtThread, &Arc<Shared>)>) -> Option<Note> {
+fn post(hours: &crate::hours::Hours, window: Option<(&QtThread, &Arc<Shared>)>) -> Option<Note> {
     // The tasks in the background, read before the note's lock is taken: a phone's press
     // without the window may read the task lists for their titles (review S1's lesson).
     let now = Timestamp::now().as_second();
@@ -197,12 +197,13 @@ fn post(window: Option<(&QtThread, &Arc<Shared>)>) -> Option<Note> {
     let note = note_of(running.as_ref(), &title, &lines, now, tr(), &sioul_core::zone::current());
     // At a time the matrix of what reaches you says "Not at all" for it (as usual, never), the
     // note is taken away until that time ends; the session runs on.
-    let note = note.filter(|_| crate::hours::comes(sioul_core::attention::Kind::Time));
+    let note = note.filter(|_| crate::hours::comes(hours, sioul_core::attention::Kind::Time));
     if shown.note.as_ref() != Some(&note) {
         put(&mut shown, note.as_ref(), window);
         shown.note = Some(note.clone());
         // Do-not-disturb while you focus follows the session at once (docs/do-not-disturb.md).
-        crate::spawn_named("timenote", crate::everywhere::apply);
+        let hours_kept = hours.clone();
+        crate::spawn_named("timenote", move || crate::everywhere::apply(&hours_kept));
     }
     note
 }
@@ -277,7 +278,7 @@ fn put(_shown: &mut Shown, note: Option<&Note>, _window: Option<(&QtThread, &Arc
 fn pressed(qt: &QtThread, shared: &Arc<Shared>, key: &str) {
     if key != "default" {
         act(key, Some((qt, shared)));
-        post(Some((qt, shared)));
+        post(&shared.hours, Some((qt, shared)));
         return;
     }
     let Some(uid) = timelog::running().map(|r| r.task).filter(|t| !t.is_empty()) else { return };
@@ -352,16 +353,19 @@ fn act_on_background(action: &str, window: Option<(&QtThread, &Arc<Shared>)>) ->
 /// never on Android's main thread.
 ///
 /// # Safety
+/// `hours` is null or the handle `sioul_hours_new` gave this process.
 /// `action` is null, or a zero-terminated text valid for the call.
 // SAFETY: no other symbol of the program has this name.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn sioul_time_action(action: *const c_char) -> *mut c_char {
+pub unsafe extern "C" fn sioul_time_action(hours: *const std::ffi::c_void, action: *const c_char) -> *mut c_char {
+    // SAFETY: `hours` is null or the handle `sioul_hours_new` gave this process, alive while it runs (Java's `SioulApp` keeps it).
+    let hours = unsafe { crate::hours::handed(hours) };
     // SAFETY: as the caller promises.
     let action = unsafe { crate::alarms::key_of(action) };
     let answer = std::panic::catch_unwind(|| {
         let window = WINDOW.lock().ok().and_then(|w| w.clone());
         let window = window.as_ref().map(|(qt, shared)| (qt, shared));
-        pressed_then_sent(|| act(&action, window), || post(window), || drop(crate::share::exchange_here(false)), crate::calls::timer_changed)
+        pressed_then_sent(|| act(&action, window), || post(&hours, window), || drop(crate::share::exchange_here(&hours, false)), || crate::calls::timer_changed(&hours))
             .map(|note| crate::backend::json(&note))
             .unwrap_or_default()
     })

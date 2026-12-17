@@ -52,7 +52,7 @@ public final class DoseReceiver extends BroadcastReceiver
                 if (alarm)
                     DoseAlarms.rang(app, key);
                 DoseAlarms.load(app);
-                answer = alarm ? DoseAlarms.nativeDecide(key) : DoseAlarms.nativeTaken(key);
+                answer = alarm ? DoseAlarms.nativeDecide(SioulApp.hours(app), key) : DoseAlarms.nativeTaken(SioulApp.hours(app), key);
             } catch (Throwable e) {
                 // Sioul's library that does not load, among others: said all the same.
                 Log.e(DoseAlarms.TAG, "Doses: no answer about " + key, e);

@@ -371,14 +371,14 @@ pub(crate) fn hand_over(addresses: &[String], calendars: &[std::path::PathBuf]) 
 /// process could open (it leaves: a click brings the older window forward),
 /// sent before it leaves: restarting Sioul shows them.
 #[cfg(any(windows, all(unix, not(target_os = "android"))))]
-pub(crate) fn to_older(calendars: &[std::path::PathBuf]) {
+pub(crate) fn to_older(hours: &crate::hours::Hours, calendars: &[std::path::PathBuf]) {
     crate::calendarfile::keep_all(calendars);
     if let Some(path) = place() {
         let _ = hand_over_at(&path, &[], &[], own_token());
     }
     let names: Vec<String> = calendars.iter().filter_map(|p| p.file_name()).map(|n| n.to_string_lossy().to_string()).collect();
     let notice = sioul_core::notice::Notice::new("", sioul_core::notice::Kind::Minor, "Sioul", say("calendar-file-older", &[("files", names.join(", "))]));
-    if crate::tell::tell(notice) == crate::tell::Fate::Posted {
+    if crate::tell::tell(hours, notice) == crate::tell::Fate::Posted {
         sioul_sync::notify::teller().flush(std::time::Duration::from_secs(5));
     }
 }
@@ -397,7 +397,7 @@ pub(crate) fn hand_over(_addresses: &[String], _calendars: &[std::path::PathBuf]
 }
 
 #[cfg(not(any(windows, all(unix, not(target_os = "android")))))]
-pub(crate) fn to_older(_calendars: &[std::path::PathBuf]) {}
+pub(crate) fn to_older(_hours: &crate::hours::Hours, _calendars: &[std::path::PathBuf]) {}
 
 /// The token a desktop gives the program it starts, on Wayland, so that the
 /// window it opens may come to the front (xdg-activation-v1: the launcher's

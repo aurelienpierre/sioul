@@ -156,10 +156,10 @@ public final class CardPressCheck
         int stepped = pressed.indexOf("service.step(\"calls\", 0);");
         expect("the calls' press is said on the card before its step", said > 0 && stepped > said);
         String sayNow = body(steps, "private void sayNow()");
-        expect("the card's words come from Rust without a step", sayNow.contains("nativeNote()") && sayNow.contains("words(json)"));
+        expect("the card's words come from Rust without a step", sayNow.contains("nativeNote(SioulApp.hours(app))") && sayNow.contains("words(json)"));
         expect("they are asked on a thread of their own", sayNow.contains("new Thread("));
         String bridge = read(root.resolve(Paths.get("android", "main.cpp")));
-        expect("main.cpp binds nativeNote to Rust's note", bridge.contains("Java_com_aurelienpierre_sioul_StepService_nativeNote") && bridge.contains("sioul_steps_note()"));
+        expect("main.cpp binds nativeNote to Rust's note", bridge.contains("Java_com_aurelienpierre_sioul_StepService_nativeNote") && bridge.contains("sioul_steps_note(handle(hours))"));
 
         System.out.println("CardPressCheck: " + (checked - failed) + " of " + checked + " held");
         if (failed > 0)

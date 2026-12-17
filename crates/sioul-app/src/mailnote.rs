@@ -101,7 +101,7 @@ pub(crate) fn hold() {
 
 /// Letters added to this process's batch (`opens`: they waited for their
 /// time), told ten seconds after the last added, a minute at most after the first.
-fn add_to_batch(letters: Vec<Letter>, window: Option<Window>, opens: bool) {
+fn add_to_batch(hours: &crate::hours::Hours, letters: Vec<Letter>, window: Option<Window>, opens: bool) {
     let start = {
         let Ok(mut batch) = BATCH.lock() else { return };
         batch.letters.extend(letters);
@@ -114,7 +114,8 @@ fn add_to_batch(letters: Vec<Letter>, window: Option<Window>, opens: bool) {
         !std::mem::replace(&mut batch.waiting, true)
     };
     if start {
-        crate::spawn_named("mailnote", close_batch);
+        let hours_kept = hours.clone();
+        crate::spawn_named("mailnote", move || close_batch(&hours_kept));
     }
 }
 
@@ -135,13 +136,13 @@ fn watched(moment: &str, now: i64) -> i64 {
 /// seen within a step, so that the mail of its first minutes is new in it,
 /// and the mail of a short closed time between two rounds waited.
 #[cfg_attr(not(target_os = "android"), allow(dead_code))]
-pub(crate) fn look() {
+pub(crate) fn look(hours: &crate::hours::Hours) {
     let config = load_config();
     if !config.reminders.mail {
         return;
     }
     let now = sioul_core::zone::now();
-    let seen = Seen::now(config, &now, &teller());
+    let seen = Seen::now(hours, config, &now, &teller());
     watched(&seen.moment(), now.timestamp().as_second());
 }
 
@@ -173,6 +174,8 @@ struct Seen {
     gathered: Option<i64>,
     /// The moment of that gathered time, a gathering, read once.
     at_gathering: std::cell::OnceCell<Option<Now>>,
+    /// The hours' handle it was judged with: what the gathered time's moment reads.
+    hours: crate::hours::Hours,
 }
 
 impl Seen {
@@ -180,11 +183,11 @@ impl Seen {
     /// entry as the folder holds it): this device's cells when it keeps
     /// them, else as `dispatch::judge` reads the keeper, with what may be
     /// claimed without a word (`sure`).
-    fn now(config: Config, now: &Zoned, (keeper, entry): &(Keeper, Option<sioul_sync::devices::Entry>)) -> Seen {
+    fn now(hours: &crate::hours::Hours, config: Config, now: &Zoned, (keeper, entry): &(Keeper, Option<sioul_sync::devices::Entry>)) -> Seen {
         // Since when it keeps them: the later of this process's word and the keeper's own claim, never earlier than a spell this process missed.
         let judged = crate::dispatch::judge(if keeper.mine { "" } else { &keeper.computer }, keeper.since.max(keeper.claimed), entry.as_ref());
-        let mode = crate::hours::hours_mode_at(now).on(&judged.lines);
-        let mut moment = crate::hours::attention_at(&mode, now);
+        let mode = crate::hours::hours_mode_at(hours, now).on(&judged.lines);
+        let mut moment = crate::hours::attention_at(hours, &mode, now);
         // Within two minutes of a gathered time, new mail at the gathered times (◎) comes with it.
         moment.gathering = mailnote::gathered_at(&config.reminders.gathered_times(), now, mailnote::GATHERING_NEW).is_some();
         // Reachable lifts the Porch's rest after a pause: new mail told (part 3).
@@ -203,6 +206,7 @@ impl Seen {
             lines: judged.lines,
             gathered,
             at_gathering: std::cell::OnceCell::new(),
+            hours: hours.clone(),
         }
     }
 
@@ -212,8 +216,8 @@ impl Seen {
         self.at_gathering
             .get_or_init(|| {
                 let at = jiff::Timestamp::from_second(self.gathered?).ok()?.to_zoned(sioul_core::zone::current());
-                let mode = crate::hours::hours_mode_at(&at).on(&self.lines);
-                Some(Now { gathering: true, ..crate::hours::attention_at(&mode, &at) })
+                let mode = crate::hours::hours_mode_at(&self.hours, &at).on(&self.lines);
+                Some(Now { gathering: true, ..crate::hours::attention_at(&self.hours, &mode, &at) })
             })
             .as_ref()
     }
@@ -312,13 +316,13 @@ impl Seen {
 /// first fetch, which brings two weeks of mail): from a process without the
 /// window (a phone's service).
 #[cfg_attr(not(target_os = "android"), allow(dead_code))]
-pub(crate) fn arrived(account: &str, new: &[PathBuf], first: bool) {
-    arrived_from(account, new, first, None);
+pub(crate) fn arrived(hours: &crate::hours::Hours, account: &str, new: &[PathBuf], first: bool) {
+    arrived_from(hours, account, new, first, None);
 }
 
 /// The same, from the window's watchers.
-pub(crate) fn arrived_in_window(window: Window, account: &str, new: &[PathBuf], first: bool) {
-    arrived_from(account, new, first, Some(window));
+pub(crate) fn arrived_in_window(hours: &crate::hours::Hours, window: Window, account: &str, new: &[PathBuf], first: bool) {
+    arrived_from(hours, account, new, first, Some(window));
 }
 
 /// What your mail filters could not act on (a folder missing, the server
@@ -326,25 +330,25 @@ pub(crate) fn arrived_in_window(window: Window, account: &str, new: &[PathBuf], 
 /// same rules, the arrivals having been held back for them
 /// (`filters::untold`). Told once only: the ledger knows what was.
 #[cfg_attr(not(target_os = "android"), allow(dead_code))]
-pub(crate) fn unfiltered(account: &str, files: &[PathBuf]) {
-    told(account, files, None, false);
+pub(crate) fn unfiltered(hours: &crate::hours::Hours, account: &str, files: &[PathBuf]) {
+    told(hours, account, files, None, false);
 }
 
 /// The same, from the window's watchers.
-pub(crate) fn unfiltered_in_window(window: Window, account: &str, files: &[PathBuf]) {
-    told(account, files, Some(window), false);
+pub(crate) fn unfiltered_in_window(hours: &crate::hours::Hours, window: Window, account: &str, files: &[PathBuf]) {
+    told(hours, account, files, Some(window), false);
 }
 
-fn arrived_from(account: &str, new: &[PathBuf], first: bool, window: Option<Window>) {
+fn arrived_from(hours: &crate::hours::Hours, account: &str, new: &[PathBuf], first: bool, window: Option<Window>) {
     if !first {
-        told(account, new, window, true);
+        told(hours, account, new, window, true);
     }
 }
 
 /// `files` judged and told by the rules of what reaches you; `hold`: what a
 /// mail filter would move out of the inbox or mark read held back, for this
 /// device's filters to act on first (`unfiltered` tells it if they cannot).
-fn told(_account: &str, files: &[PathBuf], window: Option<Window>, hold: bool) {
+fn told(hours: &crate::hours::Hours, _account: &str, files: &[PathBuf], window: Option<Window>, hold: bool) {
     if files.is_empty() {
         return;
     }
@@ -355,7 +359,7 @@ fn told(_account: &str, files: &[PathBuf], window: Option<Window>, hold: bool) {
     let now = sioul_core::zone::now();
     let stamp = now.timestamp().as_second();
     let newsletters = config.reminders.mail_newsletters;
-    let seen = Seen::now(config, &now, &teller());
+    let seen = Seen::now(hours, config, &now, &teller());
     let since = watched(&seen.moment(), stamp);
     let judged = seen.judge(files, stamp);
     // What your mail filters would move out of the inbox or mark read waits for them: told after, if they could not.
@@ -389,7 +393,7 @@ fn told(_account: &str, files: &[PathBuf], window: Option<Window>, hold: bool) {
     // announced as mail that waited.
     if !letters.is_empty() {
         let waited = mailnote::any_waited(&letters, since);
-        add_to_batch(letters, window, waited);
+        add_to_batch(hours, letters, window, waited);
     }
 }
 
@@ -398,7 +402,7 @@ fn told(_account: &str, files: &[PathBuf], window: Option<Window>, hold: bool) {
 /// is told now, in one notification, not ten seconds on, which kept the phone
 /// awake for nothing. The thread waiting for it finds it empty, and ends.
 #[cfg_attr(not(target_os = "android"), allow(dead_code))]
-pub(crate) fn close_now() {
+pub(crate) fn close_now(hours: &crate::hours::Hours) {
     let (letters, window, opens) = {
         let Ok(mut batch) = BATCH.lock() else { return };
         batch.first = None;
@@ -407,13 +411,13 @@ pub(crate) fn close_now() {
         (std::mem::take(&mut batch.letters), batch.window.take(), std::mem::take(&mut batch.opens))
     };
     if !letters.is_empty() {
-        tell_batch(letters, window, opens);
+        tell_batch(hours, letters, window, opens);
     }
 }
 
 /// Waits for the batch to close (ten seconds without another arrival, a
 /// minute at most), then tells it.
-fn close_batch() {
+fn close_batch(hours: &crate::hours::Hours) {
     loop {
         std::thread::sleep(Duration::from_secs(1));
         let ready = {
@@ -431,7 +435,7 @@ fn close_batch() {
         if let Some((letters, window, opens)) = ready {
             // Told already (`close_now`): nothing left.
             if !letters.is_empty() {
-                tell_batch(letters, window, opens);
+                tell_batch(hours, letters, window, opens);
             }
             return;
         }
@@ -442,10 +446,10 @@ fn close_batch() {
 /// nobody else meanwhile). Nothing may be told now (a pause pressed in the
 /// meantime): they keep waiting for their time. Some waited for it
 /// (`opens`): "The Porch opens: …", for them all.
-fn tell_batch(letters: Vec<Letter>, window: Option<Window>, opens: bool) {
+fn tell_batch(hours: &crate::hours::Hours, letters: Vec<Letter>, window: Option<Window>, opens: bool) {
     let now = sioul_core::zone::now();
     let stamp = now.timestamp().as_second();
-    if !Seen::now(load_config(), &now, &teller()).may {
+    if !Seen::now(hours, load_config(), &now, &teller()).may {
         return;
     }
     let mine = claim(letters, &[], stamp);
@@ -453,23 +457,24 @@ fn tell_batch(letters: Vec<Letter>, window: Option<Window>, opens: bool) {
         return;
     }
     let (title, body) = if opens { mailnote::opens(tr(), &mine) } else { mailnote::batch(tr(), &mine) };
-    show(&title, &body, mine.iter().any(|l| l.through), window.as_ref(), &mine);
+    show(hours, &title, &body, mine.iter().any(|l| l.through), window.as_ref(), &mine);
 }
 
 /// Each minute: when the moment changed (a time began, waking, a pause or a
 /// do-not-disturb over, Sioul starting), the mail that waited and may come
 /// now, told in one notification. From a process without the window.
 #[cfg_attr(not(target_os = "android"), allow(dead_code))]
-pub(crate) fn tick() {
-    tick_from(None);
+pub(crate) fn tick(hours: &crate::hours::Hours) {
+    tick_from(hours, None);
 }
 
 /// The same, from the window's minute: off its thread.
-pub(crate) fn tick_in_window(window: Window) {
-    crate::spawn_named("mailnote", move || tick_from(Some(window)));
+pub(crate) fn tick_in_window(hours: &crate::hours::Hours, window: Window) {
+    let hours_kept = hours.clone();
+    crate::spawn_named("mailnote", move || tick_from(&hours_kept, Some(window)));
 }
 
-fn tick_from(window: Option<Window>) {
+fn tick_from(hours: &crate::hours::Hours, window: Option<Window>) {
     static BUSY: Mutex<()> = Mutex::new(());
     let Some(_busy) = crate::backend::one_at_a_time(&BUSY) else { return };
     // New mail's last notification, its messages each dealt with on some device: taken away (`notices`).
@@ -481,7 +486,7 @@ fn tick_from(window: Option<Window>) {
     let now = sioul_core::zone::now();
     let stamp = now.timestamp().as_second();
     let newsletters = config.reminders.mail_newsletters;
-    let seen = Seen::now(config, &now, &teller());
+    let seen = Seen::now(hours, config, &now, &teller());
     let moment = seen.moment();
     watched(&moment, stamp);
     let changed = MOMENT.lock().is_ok_and(|mut last| last.replace(moment.clone()).as_ref() != Some(&moment));
@@ -514,7 +519,7 @@ fn tick_from(window: Option<Window>) {
     if window.is_some() {
         claim(Vec::new(), &gone, stamp);
         if !letters.is_empty() {
-            add_to_batch(letters, window, changed);
+            add_to_batch(hours, letters, window, changed);
         }
         return;
     }
@@ -523,7 +528,7 @@ fn tick_from(window: Option<Window>) {
         return;
     }
     let (title, body) = if changed { mailnote::opens(tr(), &mine) } else { mailnote::batch(tr(), &mine) };
-    show(&title, &body, mine.iter().any(|l| l.through), window.as_ref(), &mine);
+    show(hours, &title, &body, mine.iter().any(|l| l.through), window.as_ref(), &mine);
 }
 
 /// The letters still waiting in the ledger, marked told by this process
@@ -606,7 +611,7 @@ fn teller() -> (Keeper, Option<sioul_sync::devices::Entry>) {
 /// own when someone Always through is in it: `through`), each message named
 /// with its own opener (`opens`), a tap opening the first. What it told,
 /// said in this device's told log for the others.
-fn show(title: &str, body: &str, through: bool, window: Option<&Window>, mine: &[Letter]) {
+fn show(hours: &crate::hours::Hours, title: &str, body: &str, through: bool, window: Option<&Window>, mine: &[Letter]) {
     let openers = mailnote::openers(tr(), mine);
     // Its messages' notices, kept here until each is settled on any device
     // (`notices`): then it is taken away where it shows.
@@ -631,7 +636,7 @@ fn show(title: &str, body: &str, through: bool, window: Option<&Window>, mine: &
         let mut out = sioul_core::notice::told(None);
         out.pierce = through;
         // Looked at while it shows: each of its messages dismissed, read or done on any device, taken away.
-        crate::tell::tell_as(notice, out, Some(Box::new(move || crate::notices::settled_mail(&told))));
+        crate::tell::tell_as(hours, notice, out, Some(Box::new(move || crate::notices::settled_mail(&told))));
     }
 }
 

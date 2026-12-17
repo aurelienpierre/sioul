@@ -280,7 +280,7 @@ pub(crate) struct MailboxPages {
 pub(crate) fn mailbox_pages(config: &Config, ask: &sioul_core::mailbox::Ask, hidden: &BTreeSet<PathBuf>, waiting: &BTreeMap<PathBuf, sioul_core::spam::labels::Label>, shared: &Shared) -> MailboxPages {
     let started = std::time::Instant::now();
     let now = sioul_core::zone::now();
-    let mode = crate::hours::mode_at(&now);
+    let mode = crate::hours::mode_at(&shared.hours, &now);
     let (filter, shown) = mailbox_filter(&mode, now.timestamp().as_second());
     // A topic kept that is no longer one of yours (removed here, on another device, by an
     // agent): never applied, forgotten where it was kept, and said once (0c, 13 December
@@ -289,7 +289,7 @@ pub(crate) fn mailbox_pages(config: &Config, ask: &sioul_core::mailbox::Ask, hid
     let topic = if topic_dropped.is_empty() { ask.topic.clone() } else { String::new() };
     // No horizon in the window's list: everything kept, read back as far as the rows asked for need.
     let ask = sioul_core::mailbox::Ask { filter: Some(filter), windows: 0, topic, ..ask.clone() };
-    let mut page = mailbox_page(config, &ask, hidden, waiting, &mode, &now);
+    let mut page = mailbox_page(&shared.hours, config, &ask, hidden, waiting, &mode, &now);
     // Each row's picture; asked of the web only for mail neither spam, forged nor hostile.
     let faces = crate::faces::faces(shared);
     for row in &mut page.rows {
@@ -326,9 +326,9 @@ fn forget_topic_in(path: &Path, topic: &str) {
     }
 }
 
-fn mailbox_page(config: &Config, ask: &sioul_core::mailbox::Ask, hidden: &BTreeSet<PathBuf>, waiting: &BTreeMap<PathBuf, sioul_core::spam::labels::Label>, mode: &sioul_core::quiet::Mode, now: &jiff::Zoned) -> sioul_core::mailbox::Page {
+fn mailbox_page(hours: &crate::hours::Hours, config: &Config, ask: &sioul_core::mailbox::Ask, hidden: &BTreeSet<PathBuf>, waiting: &BTreeMap<PathBuf, sioul_core::spam::labels::Label>, mode: &sioul_core::quiet::Mode, now: &jiff::Zoned) -> sioul_core::mailbox::Page {
     let addresses = sioul_core::mailbox::addresses(config, mode, now, tr(), mailbox::folders);
-    let mut world = sioul_core::mailbox::World::load(config, crate::hours::attention_at(mode, now));
+    let mut world = sioul_core::mailbox::World::load(config, crate::hours::attention_at(hours, mode, now));
     world.waiting = waiting.clone();
     sioul_core::mailbox::page(&addresses, &world, ask, hidden, tr(), now.timestamp().as_second(), &sioul_core::zone::current(), sioul_core::mailbox::STEP_FILL)
 }
@@ -884,7 +884,7 @@ pub(crate) fn views(shared: &Shared) -> MailViews {
         let topics = (!config.topics.is_empty()).then(|| sioul_core::topics::rules::Lookup::load(&config));
         // What the mailbox's rows read beside a message (usurped mail, a shielded address's hostile mail): once a look.
         let now = sioul_core::zone::now();
-        let world = sioul_core::mailbox::World::load(&config, crate::hours::attention_at(&crate::hours::mode_at(&now), &now));
+        let world = sioul_core::mailbox::World::load(&config, crate::hours::attention_at(&shared.hours, &crate::hours::mode_at(&shared.hours, &now), &now));
         // Usurped mail shows in its folder opened directly, never with a verified shield
         // (`World::usurped`, as the Porch and the mailbox judge it; your Sent folders read once, when asked).
         let sent_ids: std::cell::OnceCell<BTreeSet<String>> = std::cell::OnceCell::new();
@@ -920,7 +920,7 @@ pub(crate) fn views(shared: &Shared) -> MailViews {
         Some(json(&listed))
     });
     let rows: Vec<DraftRow> = Draft::all().iter().filter(|d| !drafts.contains(&d.id)).map(draft_row).collect();
-    let mode = crate::backend::mode_now();
+    let mode = crate::backend::mode_now(&shared.hours);
     let asked = shared.open_mailbox.lock().ok().and_then(|o| o.clone());
     let mailbox = asked.map(|ask| {
         let (files, said) = mailbox_waiting(&files, &waiting);
@@ -2092,7 +2092,7 @@ pub(crate) fn opened(qt: &QtThread, shared: &Arc<Shared>, key: &str) -> bool {
     if maildir::flags_of(&file).contains('S') {
         return false;
     }
-    if read_here_only(&account, &crate::hours::mode_now()) {
+    if read_here_only(&account, &crate::hours::mode_now(&shared.hours)) {
         mark_read_here(&file);
         show_mail(qt, shared);
         return true;

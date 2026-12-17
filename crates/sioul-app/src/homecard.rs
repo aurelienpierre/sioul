@@ -1425,21 +1425,21 @@ static WRITTEN: Mutex<Option<Written>> = Mutex::new(None);
 
 /// The Porch's messages the window just gathered, before the hours sort
 /// them (`backend::compute`): the card follows.
-pub(crate) fn porch_seen(items: &[Triaged], senders: &Senders, store: Option<&ProjectStore>) {
+pub(crate) fn porch_seen(hours: &crate::hours::Hours, items: &[Triaged], senders: &Senders, store: Option<&ProjectStore>) {
     if !on() {
         return;
     }
     *PORCH.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(Arc::new(PorchInput { items: items.to_vec(), senders: senders.clone(), store: store.cloned(), states: crate::notices::states(&|_, _| None) }));
-    soon(false);
+    soon(hours, false);
 }
 
 /// The plan the window just made (`work::show_work`): the card follows.
-pub(crate) fn plan_seen(loaded: &Arc<Loaded>, plan: &Plan, today: &Today, spent: &BTreeMap<String, u32>, stopped: &BTreeMap<String, String>) {
+pub(crate) fn plan_seen(hours: &crate::hours::Hours, loaded: &Arc<Loaded>, plan: &Plan, today: &Today, spent: &BTreeMap<String, u32>, stopped: &BTreeMap<String, String>) {
     if !on() {
         return;
     }
     *PLAN.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(Arc::new(PlanInput { loaded: Arc::clone(loaded), plan: plan.clone(), today: today.clone(), spent: spent.clone(), stopped: stopped.clone() }));
-    soon(false);
+    soon(hours, false);
 }
 
 /// The events as last read for the card, and what the window hides of them.
@@ -1453,13 +1453,13 @@ static AGENDA_AGAIN: AtomicBool = AtomicBool::new(true);
 /// The agenda read again by the window (`pim::show_pim`: a sync, an event
 /// made, moved, removed or undone), with what it hides meanwhile: the card
 /// reads the calendars again, and follows.
-pub(crate) fn agenda_seen(removed: &BTreeSet<PathBuf>, skipped: &BTreeSet<(PathBuf, i64)>) {
+pub(crate) fn agenda_seen(hours: &crate::hours::Hours, removed: &BTreeSet<PathBuf>, skipped: &BTreeSet<(PathBuf, i64)>) {
     if !on() {
         return;
     }
     *HIDDEN.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some((removed.clone(), skipped.clone()));
     AGENDA_AGAIN.store(true, Ordering::SeqCst);
-    soon(false);
+    soon(hours, false);
 }
 
 /// The events of today and the month to come, read from the calendars once,
@@ -1520,7 +1520,7 @@ static REMINDED: Mutex<Option<Arc<Vec<Reminder>>>> = Mutex::new(None);
 
 /// The reminders the window just gathered, told or not (`reminders::gather`):
 /// the card follows when those it may say changed.
-pub(crate) fn reminders_seen(all: &[Reminder]) {
+pub(crate) fn reminders_seen(hours: &crate::hours::Hours, all: &[Reminder]) {
     if !on() {
         return;
     }
@@ -1532,13 +1532,13 @@ pub(crate) fn reminders_seen(all: &[Reminder]) {
     }
     *seen = Some(Arc::new(kept));
     drop(seen);
-    soon(false);
+    soon(hours, false);
 }
 
 /// A forecast fetched, or the place changed (`backend::update_weather`): the card follows.
-pub(crate) fn weather_seen() {
+pub(crate) fn weather_seen(hours: &crate::hours::Hours) {
     if on() {
-        soon(false);
+        soon(hours, false);
     }
 }
 
@@ -1554,21 +1554,21 @@ fn weather_input() -> WeatherInput {
 
 /// The window's minute: the card written again when its first frame ended,
 /// or five minutes went by (its age said afresh).
-pub(crate) fn tick() {
+pub(crate) fn tick(hours: &crate::hours::Hours) {
     if !on() {
         return;
     }
     let now = Timestamp::now().as_second();
     let due = WRITTEN.lock().unwrap_or_else(std::sync::PoisonError::into_inner).as_ref().is_none_or(|w| now >= w.first_ends || now - w.made >= REWRITE_EVERY);
     if due {
-        soon(false);
+        soon(hours, false);
     }
 }
 
 /// Sioul put away, or a setting of the card changed: written now, and drawn.
-pub(crate) fn now() {
+pub(crate) fn now(hours: &crate::hours::Hours) {
     if on() {
-        soon(true);
+        soon(hours, true);
     }
 }
 
@@ -1581,7 +1581,7 @@ static DND: Mutex<Option<serde_json::Value>> = Mutex::new(None);
 /// a process. The same as last time: nothing. With the window's Porch and
 /// plan, the card is made again; without (a receiver alone), the card on disk
 /// gets its do-not-disturb lines alone, the rest as Sioul last saw it.
-pub(crate) fn dnd_seen(moment: serde_json::Value) {
+pub(crate) fn dnd_seen(hours: &crate::hours::Hours, moment: serde_json::Value) {
     if !on() {
         return;
     }
@@ -1594,7 +1594,7 @@ pub(crate) fn dnd_seen(moment: serde_json::Value) {
     }
     let window = PORCH.lock().unwrap_or_else(std::sync::PoisonError::into_inner).is_some() && PLAN.lock().unwrap_or_else(std::sync::PoisonError::into_inner).is_some();
     if window {
-        soon(true);
+        soon(hours, true);
         return;
     }
     let _writing = WRITING.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -1640,7 +1640,7 @@ static RUNNING: AtomicBool = AtomicBool::new(false);
 static TELL: AtomicBool = AtomicBool::new(false);
 
 /// The card made on a thread of its own, several asks in a row making it once.
-fn soon(tell: bool) {
+fn soon(hours: &crate::hours::Hours, tell: bool) {
     if tell {
         TELL.store(true, Ordering::SeqCst);
     }
@@ -1648,12 +1648,13 @@ fn soon(tell: bool) {
     if RUNNING.swap(true, Ordering::SeqCst) {
         return;
     }
-    crate::spawn_named("homecard", || {
+    let hours_kept = hours.clone();
+    crate::spawn_named("homecard", move || {
         loop {
             while AGAIN.swap(false, Ordering::SeqCst) {
                 let tell = TELL.swap(false, Ordering::SeqCst);
                 // A panic on bad data leaves the next card free to be made.
-                let _ = std::panic::catch_unwind(|| refresh(tell));
+                let _ = std::panic::catch_unwind(|| refresh(&hours_kept, tell));
             }
             RUNNING.store(false, Ordering::SeqCst);
             if !AGAIN.load(Ordering::SeqCst) || RUNNING.swap(true, Ordering::SeqCst) {
@@ -1668,7 +1669,7 @@ fn soon(tell: bool) {
 /// plan in this process: a card made without them would lose its mail and
 /// its step until Sioul comes back (put away at once after it opened, its
 /// pages wait); the card written before stays, its age said.
-fn refresh(tell: bool) {
+fn refresh(hours: &crate::hours::Hours, tell: bool) {
     let porch = PORCH.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone();
     let plan = PLAN.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone();
     let (Some(porch), Some(plan)) = (porch, plan) else { return };
@@ -1678,7 +1679,7 @@ fn refresh(tell: bool) {
     let here = now.with_time_zone(sioul_core::zone::current());
     let config = load_config();
     let overrides = Overrides::load(&Overrides::default_path());
-    let blocks = crate::hours::blocks(&here);
+    let blocks = crate::hours::blocks(hours, &here);
     let details = details();
     let doses = if details { crate::health::card_doses(&now) } else { Vec::new() };
     let dnd = DND.lock().unwrap_or_else(std::sync::PoisonError::into_inner).as_ref().and_then(Dnd::of);
@@ -1733,7 +1734,7 @@ pub(crate) fn doses_changed() {
 /// made again from the Porch as it is now, the rest (its lines, the step, the
 /// doses, the agenda) as Sioul last saw it. In the window's process the
 /// window's own Porch follows (`porch_seen`): nothing here. No card yet, nothing.
-pub(crate) fn mail_came() {
+pub(crate) fn mail_came(hours: &crate::hours::Hours) {
     if !on() || PORCH.lock().unwrap_or_else(std::sync::PoisonError::into_inner).is_some() {
         return;
     }
@@ -1748,7 +1749,7 @@ pub(crate) fn mail_came() {
     let items = porch::gather(&config.mail_sources(), store.as_ref(), &known, &senders, &state, now.timestamp().as_second());
     let input = PorchInput { items, senders, store, states: crate::notices::states(&|_, _| None) };
     let overrides = Overrides::load(&Overrides::default_path());
-    let blocks = crate::hours::blocks(&now);
+    let blocks = crate::hours::blocks(hours, &now);
     let moment = Moment { now: &now, config: &config, overrides: &overrides, blocks: &blocks, tr: tr(), details: details(), dnd: None };
     let _writing = WRITING.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let Some(mut card) = crate::files::read_to_string(path()).ok().and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok()).filter(serde_json::Value::is_object) else { return };

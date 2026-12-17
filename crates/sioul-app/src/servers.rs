@@ -810,9 +810,9 @@ pub(crate) fn last_sharing(id: &str) -> serde_json::Value {
 // ---------------------------------------------------------------- your availabilities
 
 /// Whether now is an admin window: admin's hours open (docs/areas.md).
-fn admin_now() -> bool {
+fn admin_now(hours: &crate::hours::Hours) -> bool {
     use sioul_core::areas::Time;
-    match crate::hours::mode_now().time {
+    match crate::hours::mode_now(hours).time {
         Time::Admin | Time::Any => true,
         Time::Several(open) => open.admin,
         _ => false,
@@ -1123,7 +1123,7 @@ pub(crate) fn availability_upkeep(qt: &QtThread, shared: &Arc<Shared>) {
     for account in crate::mirrors::keep(&config, now) {
         crate::pim::nudge(shared, &account);
     }
-    for line in crate::mirrors::notices(&config, admin_now()) {
+    for line in crate::mirrors::notices(&config, admin_now(&shared.hours)) {
         tell(qt, shared, line);
     }
     ask_servers(qt, shared);

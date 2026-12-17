@@ -351,7 +351,7 @@ fn writers_now(qt: &QtThread, shared: &Arc<Shared>, place: &str, now: &Sharing) 
     if state.save(&path).is_err() {
         return;
     }
-    tell_groups_stopped();
+    tell_groups_stopped(&shared.hours);
     crate::pim::show_pim(qt, shared);
 }
 
@@ -364,7 +364,7 @@ fn writers_now(qt: &QtThread, shared: &Arc<Shared>, place: &str, now: &Sharing) 
 /// turn their groups on; each book marked told just before the notice that
 /// names it is posted, so one per book and change. Posted where someone is
 /// at the computer, as Sioul's informative notices are; a phone posts none.
-pub(crate) fn tell_groups_stopped() {
+pub(crate) fn tell_groups_stopped(hours: &crate::hours::Hours) {
     use sioul_core::notice::{Kind, Notice, address};
     let config = load_config();
     let books = addressbooks::groups_to_tell(&config);
@@ -383,7 +383,7 @@ pub(crate) fn tell_groups_stopped() {
         }
         true
     });
-    crate::tell::tell_with(notice, sioul_core::notice::told(None), None, Some(claim), true);
+    crate::tell::tell_with(hours, notice, sioul_core::notice::told(None), None, Some(claim), true);
 }
 
 /// The notice's title and words for these books (name, writers): one book

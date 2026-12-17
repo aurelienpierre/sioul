@@ -627,18 +627,18 @@ pub(crate) fn stop(qt: QtThread) {
 /// Never a notification. Off the window's thread: it may ask the system. On
 /// a phone the background service does it (`background_step`): the window's
 /// process ends with the window.
-pub(crate) fn by_itself(qt: QtThread) {
+pub(crate) fn by_itself(hours: &crate::hours::Hours, qt: QtThread) {
     #[cfg(not(target_os = "android"))]
-    training::by_itself(qt);
+    training::by_itself(hours, qt);
     #[cfg(target_os = "android")]
-    drop(qt);
+    drop((hours, qt));
 }
 
 /// A phone's background step (`steps::step`): training by itself, in this
 /// process (the service's), when everything allows it; nothing waits for it.
 #[cfg(target_os = "android")]
-pub(crate) fn background_step() {
-    training::on_phone();
+pub(crate) fn background_step(hours: &crate::hours::Hours) {
+    training::on_phone(hours);
 }
 
 /// What the phone says of itself for the training by itself (Android's
@@ -686,11 +686,11 @@ pub(crate) fn card() -> String {
 /// The Porch's card put away; with `again` ("Try again"), the guard's mark
 /// gone first: you asked, the next chance trains (`auto::Guard::clear`).
 /// What went wrong, else "".
-pub(crate) fn card_away(again: bool) -> String {
+pub(crate) fn card_away(hours: &crate::hours::Hours, again: bool) -> String {
     let dirs = sioul_learn::Dirs::standard();
     if again {
         sioul_learn::auto::Guard::clear(&dirs);
-        crate::devices::learns_now();
+        crate::devices::learns_now(hours);
     }
     sioul_learn::auto::Notice::put_away(&dirs).err().unwrap_or_default()
 }
@@ -708,14 +708,14 @@ pub(crate) fn learns_level() -> u32 {
 /// by itself under way here stops (a computer's job, a phone's background
 /// step: `auto::ask_stop`); turned on, the guard's mark goes (you asked).
 /// What the entry tells the others is said again either way.
-pub(crate) fn train_here_turned(on: bool) {
+pub(crate) fn train_here_turned(hours: &crate::hours::Hours, on: bool) {
     let dirs = sioul_learn::Dirs::standard();
     if on {
         sioul_learn::auto::Guard::clear(&dirs);
     } else {
         sioul_learn::auto::ask_stop(&dirs);
     }
-    crate::devices::learns_now();
+    crate::devices::learns_now(hours);
 }
 
 /// A duration in whole minutes, one at least: "5".
@@ -941,7 +941,7 @@ mod training {
             let status = super::status();
             let _ = qt.queue(move |mut sioul| sioul.as_mut().spam_changed(QString::from(&status)));
             // A new table: the Porch reads it at once, and the entry says this device learns.
-            crate::devices::learns_now();
+            crate::devices::learns_now(&shared.hours);
             crate::backend::show(&qt, &shared);
         });
         match started {
@@ -979,7 +979,7 @@ mod training {
     /// system asked only when nothing else holds a training back; the run
     /// started apart when everything allows it.
     #[cfg_attr(target_os = "android", allow(dead_code))]
-    pub(super) fn by_itself(qt: QtThread) {
+    pub(super) fn by_itself(hours: &crate::hours::Hours, qt: QtThread) {
         // One look at a time: a minute's may still be asking the system when the next comes.
         static LOOKING: AtomicBool = AtomicBool::new(false);
         if LOOKING.swap(true, Ordering::SeqCst) {
@@ -995,7 +995,7 @@ mod training {
             auto::Decision::Wait(_) => false,
         };
         // What the entry tells the others, said again when it changed (a job's table, its guard).
-        crate::devices::learns_now();
+        crate::devices::learns_now(hours);
         // While one runs, or just after it ended: the settings say it.
         let lately = facts.last_run.as_ref().is_some_and(|run| run.ended.is_none_or(|end| now - end < 120));
         if started || lately {
@@ -1059,20 +1059,21 @@ mod training {
     /// guard watched; its end kept (`auto::Run`). Never two at once, here or
     /// in the window's process (`jobs/phone.lock`).
     #[cfg_attr(not(target_os = "android"), allow(dead_code))]
-    pub(super) fn on_phone() {
+    pub(super) fn on_phone(hours: &crate::hours::Hours) {
         if PHONE.swap(true, Ordering::SeqCst) {
             return;
         }
         let config = load_config();
         let (dirs, now) = (Dirs::standard(), jiff::Timestamp::now().as_second());
         // What the entry tells the others, said again when it changed (a table that came, the switch).
-        crate::devices::learns_now();
+        crate::devices::learns_now(hours);
         let focus = sioul_core::timelog::running().is_some();
         let facts = auto::facts(&dirs, &config.spam, false, focus, now, super::phone_power);
         if !matches!(auto::decide(&facts, now), auto::Decision::Train { .. }) {
             PHONE.store(false, Ordering::SeqCst);
             return;
         }
+        let hours_kept = hours.clone();
         let started = std::thread::Builder::new().name("spam-by-itself".into()).spawn(move || {
             lower_priority(19);
             let _held = lock(&dirs, "phone.lock");
@@ -1085,7 +1086,7 @@ mod training {
             crate::steps::java("learn-awake", "{\"on\":false}");
             PHONE.store(false, Ordering::SeqCst);
             // What the entry tells the others: learning now, or no longer (the guard).
-            crate::devices::learns_now();
+            crate::devices::learns_now(&hours_kept);
         });
         if started.is_err() {
             PHONE.store(false, Ordering::SeqCst);
