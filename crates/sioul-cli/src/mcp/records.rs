@@ -559,7 +559,7 @@ pub fn reminders(s: &Session, args: &Args) -> Result<Answer, String> {
         let body = if r.body.is_empty() { String::new() } else { format!(" — {}", r.body) };
         lines.push(format!("{when} · {}{body}", r.title));
         let standing = super::kept::Standing::of(r, &said, &told, stamp);
-        let was_told = standing.status == reminders::Status::Told;
+        let was_told = standing.status == reminders::Standing::Told;
         // Every field (the standing rule of 12 December 2026): update_reminder writes what was said of it.
         let fields = super::kept::reminder_record(r, &about, &standing);
         out.push(json!({ "key": r.key, "at": instant(r.at), "until": instant(r.until), "kind": r.kind, "title": r.title, "body": r.body, "about": about, "work": r.work, "told": was_told, "state": standing.status.as_str(), "source": r.source, "how": r.how, "fields": fields }));

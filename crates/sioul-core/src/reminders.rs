@@ -175,6 +175,20 @@ pub enum Kind {
     Contract,
     /// The money watch: a payment missed, a balance short.
     Money,
+    /// Work hours are over: the end of the day's last work or admin hours
+    /// (`work_over`). Told by its own module (the window's reviews, a
+    /// phone's alarm), never by the reminders' minute (`Kind::by_module`).
+    #[serde(rename = "work-over")]
+    WorkOver,
+}
+
+impl Kind {
+    /// Whether its own module tells it (with its buttons, its lease, its
+    /// alarm): it is a reminder of the model, listed and said for every
+    /// device, but the reminders' minute never tells it itself.
+    pub fn by_module(self) -> bool {
+        matches!(self, Kind::WorkOver)
+    }
 }
 
 /// Who asked for a reminder (docs/reminders.md, "The model").
@@ -223,10 +237,11 @@ pub enum HeldIn {
 
 /// Where an instance stands (docs/reminders.md, "How it ends"): `waiting`,
 /// `due` and `over` computed from its object and the time; `told`, `later`
-/// and `done` the words said of it on any device (`remindlog`).
+/// and `done` the words said of it on any device (`remindlog`). Named
+/// apart from a task's `Status`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
-pub enum Status {
+pub enum Standing {
     Waiting,
     Due,
     Told,
@@ -235,15 +250,15 @@ pub enum Status {
     Over,
 }
 
-impl Status {
+impl Standing {
     pub fn as_str(self) -> &'static str {
         match self {
-            Status::Waiting => "waiting",
-            Status::Due => "due",
-            Status::Told => "told",
-            Status::Later => "later",
-            Status::Done => "done",
-            Status::Over => "over",
+            Standing::Waiting => "waiting",
+            Standing::Due => "due",
+            Standing::Told => "told",
+            Standing::Later => "later",
+            Standing::Done => "done",
+            Standing::Over => "over",
         }
     }
 }
@@ -378,6 +393,7 @@ pub fn row_of(kind: Kind) -> attention::Kind {
     match kind {
         Kind::Alarm => attention::Kind::Alarms,
         Kind::Before => attention::Kind::Before,
+        Kind::WorkOver => attention::Kind::WorkOver,
         // The working day before's (an older Sioul's: none made since 13 November 2026), its row taken
         // out on 28 November 2026: read as the dates'.
         _ => attention::Kind::Dates,
@@ -433,6 +449,7 @@ impl Reminder {
             Kind::Paper => Some("paper-renewal"),
             Kind::Contract => Some("contract-notice"),
             Kind::Money => Some("money-watch"),
+            Kind::WorkOver => Some("work-hours-over"),
         }
     }
 
@@ -450,19 +467,19 @@ impl Reminder {
     /// any device (`said`) and by the older mark of this device (`told_here`):
     /// over once its time to matter passed, whatever was said; else done,
     /// put off, told; else due or waiting.
-    pub fn status(&self, said: &crate::remindlog::Said, told_here: bool, now: i64) -> Status {
+    pub fn status(&self, said: &crate::remindlog::Said, told_here: bool, now: i64) -> Standing {
         use crate::remindlog::Word;
         if now >= self.until {
-            return Status::Over;
+            return Standing::Over;
         }
         let said = said.of(&self.key);
         match said.map(|s| (s.word, s.until)) {
-            Some((Word::Done, _)) => Status::Done,
-            Some((Word::Later, Some(until))) if now.saturating_mul(1000) < until => Status::Later,
-            Some((Word::Told, _)) => Status::Told,
-            None if told_here => Status::Told,
-            _ if self.at <= now => Status::Due,
-            _ => Status::Waiting,
+            Some((Word::Done, _)) => Standing::Done,
+            Some((Word::Later, Some(until))) if now.saturating_mul(1000) < until => Standing::Later,
+            Some((Word::Told, _)) => Standing::Told,
+            None if told_here => Standing::Told,
+            _ if self.at <= now => Standing::Due,
+            _ => Standing::Waiting,
         }
     }
 
@@ -1378,6 +1395,56 @@ fn settle_waits(reminders: &[Reminder], dir: &Path, now: i64) {
     let _ = crate::files::write(&mark, "The waits ended before this Sioul first gathered reminders here: marked told, not told.\n");
 }
 
+/// How long after the end of work the end-of-work notice may still come (seconds).
+pub const WORK_OVER_GRACE: i64 = 10 * 60;
+
+/// `date`'s last hours of work or admin end then, in `zone`; none on a day
+/// without them, or in time off.
+pub fn work_end_on(config: &Config, date: jiff::civil::Date, zone: &TimeZone) -> Option<Zoned> {
+    if DaysOff::of(config).on(date).is_some() {
+        return None;
+    }
+    crate::window::hours_on(&config.week_hours(), date, zone).map(|(_, closing)| closing)
+}
+
+/// The id of the end of work's reminder on `date`: `work-over:<date>`.
+pub fn work_over_key(date: jiff::civil::Date) -> String {
+    format!("work-over:{date}")
+}
+
+/// Work hours are over, today, as a reminder of the model (design §14, step
+/// 4): due at the end of the day's last work or admin hours, worth telling
+/// for its ten minutes (`WORK_OVER_GRACE`), about the work day
+/// (`sioul:day/work:<date>`). Its own module tells it, with **Close the work
+/// day** (the window's reviews, a phone's alarm), and reads what was said of
+/// it in the log (`remindlog`) beside its older mark; this lists it for the
+/// agents, whose words (done, later) hold on every device.
+pub fn work_over(config: &Config, tr: &Translator, now: &Zoned) -> Option<Reminder> {
+    let end = work_end_on(config, now.date(), now.time_zone())?;
+    let at = end.timestamp().as_second();
+    let date = now.date();
+    Some(Reminder {
+        key: work_over_key(date),
+        kind: Kind::WorkOver,
+        at,
+        until: at + WORK_OVER_GRACE,
+        title: tr.text("review-notice-title", None),
+        body: tr.text("review-notice-text", None),
+        target: crate::notice::address::work_day(&date.to_string()),
+        work: true,
+        ..Default::default()
+    })
+}
+
+/// Every reminder of now and the coming days, as `gather` makes them, and
+/// those their own modules tell (`work_over`): what the agents list.
+pub fn gather_listed(config: &Config, tr: &Translator, now: &Zoned) -> (Vec<Reminder>, Holds) {
+    let (mut all, holds) = gather(config, tr, now);
+    all.extend(by_presets(work_over(config, tr, now).into_iter().collect(), config));
+    all.sort_by(|a, b| (a.at, &a.key).cmp(&(b.at, &b.key)));
+    (all, holds)
+}
+
 /// Whether the instance `key` should not come at `now` (Unix seconds): the
 /// words said of it on any device decide once one was said (`remindlog`:
 /// told, done, put off until a moment still to come); else this device's
@@ -1420,8 +1487,8 @@ pub fn mark_told(dir: &Path, log: &crate::remindlog::Log, key: &str, ends: Optio
 /// first ran here never among them (`settle_waits`).
 pub fn due(reminders: Vec<Reminder>, dir: &Path, said: &crate::remindlog::Said, now: i64, holds: &Holds) -> Vec<Reminder> {
     settle_waits(&reminders, dir, now);
-    // Shown only (lines, never a notification): never due here.
-    reminders.into_iter().filter(|r| r.how != How::Show && r.ready_in(now, holds) && !quiet(dir, said, &r.key, now)).collect()
+    // Shown only (lines, never a notification), or told by its own module: never due here.
+    reminders.into_iter().filter(|r| r.how != How::Show && !r.kind.by_module() && r.ready_in(now, holds) && !quiet(dir, said, &r.key, now)).collect()
 }
 
 /// What to tell now, each marked told at once: those ready, not told yet.
@@ -2143,15 +2210,15 @@ mod tests {
         assert_eq!(asked.notice("Open").reminders, ["asked:t1:2026-12-18"], "its notice names it");
         let holds = Holds::usual(Wait::Nothing);
         let empty = crate::remindlog::Said::default();
-        assert_eq!(asked.status(&empty, false, now), Status::Due);
-        assert_eq!(asked.status(&empty, false, now + 86_400), Status::Over, "over beats every word");
+        assert_eq!(asked.status(&empty, false, now), Standing::Due);
+        assert_eq!(asked.status(&empty, false, now + 86_400), Standing::Over, "over beats every word");
         // An older mark of this device reads as told by it, while nothing is said in the log.
         assert!(claim(&dir, &asked.key));
         assert!(due(vec![asked.clone()], &dir, &desk.read(), now, &holds).is_empty());
-        assert_eq!(asked.status(&empty, true, now), Status::Told);
+        assert_eq!(asked.status(&empty, true, now), Standing::Told);
         // Put off on the phone: quiet until its moment, then due once more, and told once.
         phone.say(std::slice::from_ref(&asked.key), crate::remindlog::Word::Later, Some((now + 600) * 1000), crate::remindlog::By::Person, None, now * 1000).unwrap();
-        assert_eq!(asked.status(&desk.read(), true, now), Status::Later);
+        assert_eq!(asked.status(&desk.read(), true, now), Standing::Later);
         assert!(due(vec![asked.clone()], &dir, &desk.read(), now + 300, &holds).is_empty(), "not yet");
         assert_eq!(due(vec![asked.clone()], &dir, &desk.read(), now + 660, &holds).len(), 1, "its moment came");
         assert!(mark_told(&dir, &desk, &asked.key, Some(asked.until), now + 660), "told once more");
@@ -2159,7 +2226,7 @@ mod tests {
         // Done on the phone: never marked told here, whatever this device's clock.
         phone.say(std::slice::from_ref(&alarm.key), crate::remindlog::Word::Done, None, crate::remindlog::By::Person, None, (now + 3600) * 1000).unwrap();
         assert!(!mark_told(&dir, &desk, &alarm.key, Some(alarm.until), now), "done elsewhere");
-        assert_eq!(alarm.status(&desk.read(), false, now), Status::Done);
+        assert_eq!(alarm.status(&desk.read(), false, now), Standing::Done);
         // Said again: the older mark no longer counts, it comes.
         desk.say(std::slice::from_ref(&asked.key), crate::remindlog::Word::Again, None, crate::remindlog::By::Agent, None, (now + 800) * 1000).unwrap();
         assert_eq!(due(vec![asked.clone()], &dir, &phone.read(), now + 900, &holds).len(), 1, "said again");

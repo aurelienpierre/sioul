@@ -70,9 +70,9 @@ pub(super) fn patched<T: serde::Serialize + serde::de::DeserializeOwned>(kind: &
 // ---------------------------------------------------------------- reminders
 
 /// What was said of a reminder that a record shows: where it stands now
-/// (`reminders::Status`), a later's moment, whether it was told.
+/// (`reminders::Standing`), a later's moment, whether it was told.
 pub(super) struct Standing {
-    pub status: sioul_core::reminders::Status,
+    pub status: sioul_core::reminders::Standing,
     pub later: Option<i64>,
 }
 
@@ -94,10 +94,9 @@ impl Standing {
 /// the automatic reminder it is an instance of, where it stands now, a
 /// later's moment, and whether it was told.
 pub(super) fn reminder_record(reminder: &sioul_core::reminders::Reminder, about: &str, standing: &Standing) -> Map<String, Value> {
-    use sioul_core::reminders::Status;
     let mut record = object_of(reminder);
     record.insert("about".into(), json!(about));
-    record.insert("told".into(), json!(standing.status == Status::Told));
+    record.insert("told".into(), json!(standing.status == sioul_core::reminders::Standing::Told));
     record.insert("state".into(), json!(standing.status.as_str()));
     record.insert("later_until".into(), json!(standing.later.map(super::read::instant).map(|t| t.chars().take(16).collect::<String>()).unwrap_or_default()));
     record.insert("held_in".into(), json!(reminder.held_in()));
@@ -182,7 +181,7 @@ pub fn update_reminder(s: &Session, args: &Args) -> Result<Answer, String> {
     let line = s.say(said, &[("title", one_line(&reminder.title))]);
     super::items::say_in_window(line.clone(), changes);
     let after = Standing::of(reminder, &log.read(), &dir, stamp);
-    Ok(Answer { text: format!("{line} Sioul's window says so, with Undo."), data: json!({ "reminder": key, "changed": true, "told": after.status == reminders::Status::Told, "state": after.status.as_str() }) })
+    Ok(Answer { text: format!("{line} Sioul's window says so, with Undo."), data: json!({ "reminder": key, "changed": true, "told": after.status == reminders::Standing::Told, "state": after.status.as_str() }) })
 }
 
 // ---------------------------------------------------------------- ties
