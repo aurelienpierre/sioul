@@ -75,18 +75,26 @@ pub struct Consent {
     /// What is a person's kept from agents, by address (`keep_persons`): a
     /// closed person's papers and address, others' health papers.
     persons: BTreeSet<String>,
-    /// The calls and texts of the person's phones (`sioul:call/…`,
-    /// `sioul:text/…`, what rules read of texts): open to agents
-    /// only with the texts' switch (`[mcp] texts`, decided 27 November
-    /// 2026), as they tell whom the person speaks with, when and how long;
-    /// closed otherwise, ties to them left out and counted. A missed call's
-    /// task stays a task, as its project and the switch for things in no
-    /// project say.
+    /// The calls of the person's phones (`sioul:call/…`): open to agents
+    /// only with their switch (Settings ▸ AI agents, “Calls”,
+    /// `agents::Protection::Calls`; unsaid, the texts' row, as decided 27
+    /// November 2026), as they tell whom the person speaks with, when and
+    /// how long; closed otherwise, ties to them left out and counted. A
+    /// missed call's task stays a task, as its project and the switch for
+    /// things in no project say.
     pub calls: bool,
-    /// What a rule made of a call or a text (a task from a model, `how = "made"`):
-    /// kept from agents with the calls, since its tie tells of the call
-    /// (docs/rules.md, "Calls": a rule never makes calls reach agents).
-    made_of_calls: BTreeSet<String>,
+    /// The texts of the person's phones (`sioul:text/…`, what rules read of
+    /// texts): open to agents while their row is read at least
+    /// (Settings ▸ AI agents, “Texts”), closed otherwise.
+    pub texts: bool,
+    /// What a rule made of a call or a text (a task from a model, `how =
+    /// "made"`), with the kind it was made of: kept from agents with the
+    /// calls, or the texts, since its tie tells of them (docs/rules.md,
+    /// "Calls": a rule never makes calls reach agents).
+    made_of_calls: BTreeMap<String, Kind>,
+    /// The kinds of thing whose type the person keeps from agents
+    /// (Settings ▸ AI agents, a type's row off: `follow`).
+    kept_kinds: BTreeSet<Kind>,
     /// The projects each budget's own links name (`budget::Budget::links`),
     /// by the budget's id (`tie_budgets`): a budget belongs to them as to the
     /// projects whose invoices go to it (`budget_projects`, `budget_open`).
@@ -106,7 +114,17 @@ pub fn kept_accounts(config: &crate::config::Config) -> Vec<(String, std::path::
 impl Consent {
     /// Every project closed, things outside projects as `outside` says; nothing tied.
     pub fn new(projects: &[Project], outside: bool) -> Consent {
-        Consent { outside, projects: projects.iter().map(|c| (c.id.clone(), c.ai)).collect(), listed: projects.to_vec(), tied: HashMap::new(), gate: None, kept_accounts: BTreeMap::new(), kept_mail: BTreeSet::new(), health: BTreeSet::new(), health_unread: false, private: BTreeSet::new(), persons: BTreeSet::new(), made: Vec::new(), calls: false, made_of_calls: BTreeSet::new(), budget_links: HashMap::new() }
+        Consent { outside, projects: projects.iter().map(|c| (c.id.clone(), c.ai)).collect(), listed: projects.to_vec(), tied: HashMap::new(), gate: None, kept_accounts: BTreeMap::new(), kept_mail: BTreeSet::new(), health: BTreeSet::new(), health_unread: false, private: BTreeSet::new(), persons: BTreeSet::new(), made: Vec::new(), calls: false, texts: false, made_of_calls: BTreeMap::new(), kept_kinds: BTreeSet::new(), budget_links: HashMap::new() }
+    }
+
+    /// What Settings ▸ AI agents says now (`agents::Access`): the calls and
+    /// the texts by their switch and their row, and every kind of thing whose
+    /// type's row is off, kept from agents whatever its projects, counted and
+    /// never named, as what a closed project holds.
+    pub fn follow(&mut self, access: &crate::agents::Access) {
+        self.calls = access.opens(crate::agents::Protection::Calls);
+        self.texts = access.reach("texts").reads();
+        self.kept_kinds = access.kept_kinds().into_iter().collect();
     }
 
     /// Keeps the events of the agendas shared for their availability alone
@@ -395,8 +413,8 @@ impl Consent {
             let (made, mail) = match (links::kind_of(&edge.from), links::kind_of(&edge.to)) {
                 (_, Kind::Mail) => (&edge.from, &edge.to),
                 (Kind::Mail, _) => (&edge.to, &edge.from),
-                (_, Kind::Call | Kind::Text) => {
-                    consent.made_of_calls.insert(edge.from.clone());
+                (_, kind @ (Kind::Call | Kind::Text)) => {
+                    consent.made_of_calls.entry(edge.from.clone()).or_insert(kind);
                     continue;
                 }
                 _ => continue,
@@ -409,15 +427,24 @@ impl Consent {
         // What a rule made of a call, known from the task itself (its origin names the call),
         // and what a rule made of such a task, however far: kept with the calls even before the tie
         // arrives by the sharing (the task may come first, by its server).
-        let mut of_calls: BTreeSet<String> = loaded.tasks.iter().filter(|t| matches!(links::kind_of(t.origin.trim()), Kind::Call | Kind::Text)).map(|t| links::task_uri(&t.uid)).collect();
+        let mut of_calls: BTreeMap<String, Kind> = loaded
+            .tasks
+            .iter()
+            .filter_map(|t| {
+                let kind = links::kind_of(t.origin.trim());
+                matches!(kind, Kind::Call | Kind::Text).then(|| (links::task_uri(&t.uid), kind))
+            })
+            .collect();
         loop {
-            let more: Vec<String> = loaded.tasks.iter().filter(|t| of_calls.contains(t.origin.trim()) && !of_calls.contains(&links::task_uri(&t.uid))).map(|t| links::task_uri(&t.uid)).collect();
+            let more: Vec<(String, Kind)> = loaded.tasks.iter().filter(|t| !of_calls.contains_key(&links::task_uri(&t.uid))).filter_map(|t| of_calls.get(t.origin.trim()).map(|kind| (links::task_uri(&t.uid), *kind))).collect();
             if more.is_empty() {
                 break;
             }
             of_calls.extend(more);
         }
-        consent.made_of_calls.extend(of_calls);
+        for (made, kind) in of_calls {
+            consent.made_of_calls.entry(made).or_insert(kind);
+        }
         // A contact the project is for: its address, or its name or organisation.
         for project in &loaded.projects {
             let Some(client) = project.client.as_deref().map(str::trim).filter(|c| !c.is_empty()) else { continue };
@@ -532,7 +559,17 @@ impl Consent {
         if links::kind_of(uri.trim()) == Kind::Mail && self.kept_by_account(Some(uri), None) {
             return false;
         }
-        if (matches!(links::kind_of(uri.trim()), Kind::Call | Kind::Text) || self.made_of_calls.contains(uri.trim())) && !self.calls {
+        let kind = links::kind_of(uri.trim());
+        // A type the person keeps from agents (its row off on Settings ▸ AI agents).
+        if self.kept_kinds.contains(&kind) {
+            return false;
+        }
+        // The calls, and the texts, each by its own switch, with what a rule made of them.
+        let open = |kind: Kind| if kind == Kind::Text { self.texts } else { self.calls };
+        if matches!(kind, Kind::Call | Kind::Text) && !open(kind) {
+            return false;
+        }
+        if self.made_of_calls.get(uri.trim()).is_some_and(|made_of| !open(*made_of)) {
             return false;
         }
         if self.private.contains(uri.trim()) || self.persons.contains(uri.trim()) {
@@ -611,9 +648,14 @@ impl Consent {
         out
     }
 
-    /// Whether a message reaches an agent: not in an account kept from
-    /// agents, and in projects that are all open (or in none, while those are).
+    /// Whether a message reaches an agent: its type's row not off (a type
+    /// off is off in every project: the owner's rule 3 of 15 December 2026),
+    /// not in an account kept from agents, and in projects that are all open
+    /// (or in none, while those are).
     pub fn allows_mail(&self, message_id: Option<&str>, card: Option<&Card>) -> bool {
+        if self.kept_kinds.contains(&Kind::Mail) {
+            return false;
+        }
         if self.kept_by_account(message_id.or(card.and_then(|c| c.message_id.as_deref())), card) {
             return false;
         }
@@ -727,8 +769,49 @@ mod tests {
         let mut consent = Consent::of(&loaded, true, None);
         assert!(!consent.allows(&links::task_uri("t-call")) && !consent.allows(&links::task_uri("t-next")), "no tie needed: the task says it");
         assert!(consent.allows(&links::task_uri("t-other")));
+        consent.texts = true;
+        assert!(!consent.allows(&links::task_uri("t-call")), "the texts open, the calls kept: what was made of a call stays kept");
         consent.calls = true;
         assert!(consent.allows(&links::task_uri("t-call")) && consent.allows(&links::task_uri("t-next")));
+    }
+
+    /// Settings ▸ AI agents, through `follow`: the calls and the texts each
+    /// by their own switch, with what a rule made of each; a type's row off
+    /// keeps every thing of its kind, whatever its projects; on a profile
+    /// from before (`open_unsaid`), the defaults keep the texts and the calls
+    /// as before, and nothing else.
+    #[test]
+    fn the_agents_page_keeps_what_it_says() {
+        let tasks = vec![
+            Task { uid: "t-call".into(), title: "Note: Call from Noa".into(), origin: "sioul:call/phone-1:1793000000000-in".into(), ..Task::default() },
+            Task { uid: "t-text".into(), title: "Reply to Noa".into(), origin: "sioul:text/phone-1:1793000000000-in".into(), ..Task::default() },
+            Task { uid: "t-plain".into(), title: "Water the plants".into(), ..Task::default() },
+        ];
+        let loaded = Loaded { tasks, ..Loaded::default() };
+        let mcp = |text: &str| toml::from_str::<crate::config::Config>(text).unwrap().mcp;
+        let page = |text: &str| crate::agents::Access::in_settings(&mcp(text), None, None);
+        let mut consent = Consent::of(&loaded, true, None);
+        consent.follow(&page("[mcp]\nopen_unsaid = true\n"));
+        let call = "sioul:call/phone-1:1793000000000-in";
+        let text = "sioul:text/phone-1:1793000000000-in";
+        assert!(!consent.allows(call) && !consent.allows(text) && !consent.allows(&links::task_uri("t-call")) && !consent.allows(&links::task_uri("t-text")));
+        assert!(consent.allows(&links::task_uri("t-plain")) && consent.allows("sioul:note/plain.md"), "nothing else kept");
+        // The texts read, the calls kept: each by its own.
+        consent.follow(&page("[mcp]\nopen_unsaid = true\ncalls = false\n[mcp.reach]\ntexts = \"read\"\n"));
+        assert!(consent.allows(text) && consent.allows(&links::task_uri("t-text")) && !consent.allows(call) && !consent.allows(&links::task_uri("t-call")));
+        // The calls open, the texts kept.
+        consent.follow(&page("[mcp]\nopen_unsaid = true\ncalls = true\n"));
+        assert!(consent.allows(call) && consent.allows(&links::task_uri("t-call")) && !consent.allows(text));
+        // A type's row off: its things kept, whatever their projects; another type's stay.
+        consent.follow(&page("[mcp]\nopen_unsaid = true\n[mcp.reach]\ntasks = \"off\"\nnotes = \"read\"\n"));
+        assert!(!consent.allows(&links::task_uri("t-plain")) && consent.allows("sioul:note/plain.md"));
+        // Mail off is off wherever it is, its drafts with it (rule 3: project AND type): a
+        // message open by where it is, asked by its address or read whole, is kept.
+        let mut mail = Consent::new(&[project("lumen", true)], true);
+        mail.follow(&page("[mcp]\nopen_unsaid = true\n"));
+        assert!(mail.allows_mail(Some("m1@example.org"), None) && mail.allows("mid:m1@example.org"));
+        mail.follow(&page("[mcp]\nopen_unsaid = true\n[mcp.reach]\nmail = \"off\"\n"));
+        assert!(!mail.allows_mail(Some("m1@example.org"), None) && !mail.allows("mid:m1@example.org") && !mail.allows("sioul:draft/d1"));
     }
 
     /// The pharmacy and renewal errands are health, whatever their projects:
@@ -738,8 +821,8 @@ mod tests {
     fn errands_are_health_whatever_their_projects() {
         let tasks = vec![
             Task { uid: "e1".into(), title: "Fetch the box".into(), errand: "refill".into(), projects: vec!["lumen".into()], ..Task::default() },
-            Task { uid: "e2".into(), title: "Find the card".into(), relations: vec![Relation { kind: "PARENT".into(), uid: "e1".into(), gap: 0, months: 0 }], ..Task::default() },
-            Task { uid: "e3".into(), title: "Its pocket".into(), relations: vec![Relation { kind: "PARENT".into(), uid: "e2".into(), gap: 0, months: 0 }], ..Task::default() },
+            Task { uid: "e2".into(), title: "Find the card".into(), relations: vec![Relation { kind: "PARENT".into(), uid: "e1".into(), gap: 0, months: 0, ..Default::default() }], ..Task::default() },
+            Task { uid: "e3".into(), title: "Its pocket".into(), relations: vec![Relation { kind: "PARENT".into(), uid: "e2".into(), gap: 0, months: 0, ..Default::default() }], ..Task::default() },
             Task { uid: "e4".into(), title: "A box of my own".into(), ..Task::default() },
             Task { uid: "t1".into(), title: "Mock-ups".into(), projects: vec!["lumen".into()], ..Task::default() },
         ];
@@ -770,7 +853,7 @@ mod tests {
             Task { uid: "prep".into(), title: format!("Prepare: {pharmacy}"), ..Task::default() },
             Task { uid: "mine".into(), title: "Pack the bag".into(), links: vec![link("uid:b1")], ..Task::default() },
             Task { uid: "saturday".into(), title: "Saturday errands".into(), ..Task::default() },
-            Task { uid: "e5".into(), title: "Its card".into(), errand: "renew".into(), relations: vec![Relation { kind: "PARENT".into(), uid: "saturday".into(), gap: 0, months: 0 }], ..Task::default() },
+            Task { uid: "e5".into(), title: "Its card".into(), errand: "renew".into(), relations: vec![Relation { kind: "PARENT".into(), uid: "saturday".into(), gap: 0, months: 0, ..Default::default() }], ..Task::default() },
             Task { uid: "insurer".into(), title: "Send the letter to the health insurer".into(), categories: vec!["health".into()], ..Task::default() },
         ]);
         let appointment = crate::agenda::EventRef { key: "/data/calendars/local/agenda/a1.ics".into(), uid: "a1".into(), summary: "Dr Martin".into(), links: vec![link("uid:gone-errand")], ..Default::default() };
@@ -803,7 +886,7 @@ mod tests {
         let tasks = vec![
             Task { uid: "t1".into(), title: "Declare".into(), projects: vec!["taxes".into()], ..Task::default() },
             // A step of a closed project's task, without a project of its own.
-            Task { uid: "t2".into(), title: "Find the form".into(), relations: vec![Relation { kind: "PARENT".into(), uid: "t1".into(), gap: 0, months: 0 }], ..Task::default() },
+            Task { uid: "t2".into(), title: "Find the form".into(), relations: vec![Relation { kind: "PARENT".into(), uid: "t1".into(), gap: 0, months: 0, ..Default::default() }], ..Task::default() },
             Task { uid: "t3".into(), title: "Mock-ups".into(), projects: vec!["lumen".into()], ..Task::default() },
             // In both: closed, as one of them is.
             Task { uid: "t4".into(), title: "Both".into(), projects: vec!["lumen".into(), "taxes".into()], ..Task::default() },

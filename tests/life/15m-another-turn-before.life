@@ -3,7 +3,6 @@
 # another turn of washing comes before their day. On their day, they are
 # free once that day's washing is done.
 scenario: Not today on the washing two days before the sheets' day changes nothing for the sheets
-bug: 15m
 start: 2026-03-02 08:00
 
 task wash: Run the washing machine

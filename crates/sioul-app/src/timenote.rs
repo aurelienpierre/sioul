@@ -11,6 +11,12 @@
 //! own, with a chronometer (android/main.cpp, TimeNote.java): it stays while
 //! Sioul is away, and its buttons reach here without the window
 //! (`sioul_time_action`, docs/android.md).
+//!
+//! The tasks in the background (TODO 15p) are on the same card, never a
+//! second one: a line each under the time running, and a third button, « En
+//! fond », which puts the task in hand there (when you want: the window's
+//! menu chooses a time). With nothing in hand, the card holds their lines
+//! alone and « Y retourner » takes the oldest back in hand.
 
 use crate::backend::{QtThread, Shared, load_config, tr};
 use jiff::Timestamp;
@@ -40,12 +46,36 @@ struct Note {
     stop: String,
     /// Android's channel for it, named in your language.
     channel: String,
+    /// One line per task in the background, oldest first (also at the end of `text`).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    lines: Vec<String>,
+    /// A task in hand; else the card holds the tasks in the background alone.
+    hand: bool,
+    /// The last button's word: « En fond » with a task in hand, « Y retourner » without.
+    background: String,
 }
 
 /// The notification for the session running, if one is: `title` names its
 /// task, `zone` tells the time it started.
-fn note_of(running: Option<&Running>, title: &str, now: i64, tr: &Translator, zone: &TimeZone) -> Option<Note> {
-    let running = running?;
+fn note_of(running: Option<&Running>, title: &str, lines: &[String], now: i64, tr: &Translator, zone: &TimeZone) -> Option<Note> {
+    let Some(running) = running else {
+        // Nothing in hand: the tasks in the background alone, « Y retourner » for the oldest.
+        if lines.is_empty() {
+            return None;
+        }
+        return Some(Note {
+            title: tr.text("focus-background", None),
+            text: lines.join("\n"),
+            paused: false,
+            since: 0,
+            pause: String::new(),
+            stop: String::new(),
+            channel: tr.text("focus-notification-channel", None),
+            lines: lines.to_vec(),
+            hand: false,
+            background: tr.text("background-back", None),
+        });
+    };
     let paused = running.paused_at.is_some();
     let mut args = sioul_core::i18n::args();
     let text = if paused {
@@ -60,6 +90,7 @@ fn note_of(running: Option<&Running>, title: &str, now: i64, tr: &Translator, zo
             tr.text("focus-notification-planned", Some(&args))
         }
     };
+    let text = if lines.is_empty() { text } else { format!("{text}\n{}", lines.join("\n")) };
     Some(Note {
         title: if title.trim().is_empty() { tr.text("focus-title", None) } else { title.to_string() },
         text,
@@ -68,7 +99,35 @@ fn note_of(running: Option<&Running>, title: &str, now: i64, tr: &Translator, zo
         pause: tr.text(if paused { "focus-resume" } else { "focus-pause" }, None),
         stop: tr.text("focus-stop", None),
         channel: tr.text("focus-notification-channel", None),
+        lines: lines.to_vec(),
+        hand: true,
+        background: tr.text("focus-background", None),
     })
+}
+
+/// The tasks in the background now, oldest first, each its UID and its
+/// line (`background::line`), those whose task closed left out; their titles
+/// from the tasks the window read last, else from the task lists, read only
+/// when some task is there.
+fn held_now(shared: Option<&Arc<Shared>>, now: i64) -> Vec<(String, String)> {
+    let background = sioul_core::background::read();
+    if background.held.is_empty() {
+        return Vec::new();
+    }
+    let read = shared.and_then(|s| crate::work::loaded_known(s));
+    let tasks: Vec<Task> = match read {
+        Some(loaded) => loaded.tasks.clone(),
+        None => tasks::all(&sioul_core::zone::current()),
+    };
+    let closed = sioul_core::background::closed_of(&tasks, now);
+    background
+        .now_held(&closed)
+        .into_iter()
+        .map(|(uid, held)| {
+            let title = tasks.iter().find(|t| t.uid == uid).map(|t| t.title.clone()).unwrap_or_default();
+            (uid.to_string(), sioul_core::background::line(&title, held, now, tr()))
+        })
+        .collect()
 }
 
 /// The task's title, else its first project's; "" when neither is known here
@@ -125,13 +184,17 @@ pub(crate) fn follow(qt: &QtThread, shared: &Arc<Shared>) {
 /// The note made again from the session on disk, and put up if it changed;
 /// one at a time, so that the one put up last is the latest. Returns it.
 fn post(hours: &crate::hours::Hours, window: Option<(&QtThread, &Arc<Shared>)>) -> Option<Note> {
+    // The tasks in the background, read before the note's lock is taken: a phone's press
+    // without the window may read the task lists for their titles (review S1's lesson).
+    let now = Timestamp::now().as_second();
+    let lines: Vec<String> = held_now(window.map(|(_, shared)| shared), now).into_iter().map(|(_, line)| line).collect();
     let mut shown = SHOWN.lock().unwrap_or_else(PoisonError::into_inner);
     if shown.over {
         return None;
     }
     let running = timelog::running();
     let title = running.as_ref().map(|r| title_now(&mut shown.named, &r.task, window.map(|(_, shared)| shared))).unwrap_or_default();
-    let note = note_of(running.as_ref(), &title, Timestamp::now().as_second(), tr(), &sioul_core::zone::current());
+    let note = note_of(running.as_ref(), &title, &lines, now, tr(), &sioul_core::zone::current());
     // At a time the matrix of what reaches you says "Not at all" for it (as usual, never), the
     // note is taken away until that time ends; the session runs on.
     let note = note.filter(|_| crate::hours::comes(hours, sioul_core::attention::Kind::Time));
@@ -175,11 +238,16 @@ fn put(shown: &mut Shown, note: Option<&Note>, window: Option<(&QtThread, &Arc<S
         shown.ongoing = None;
         return;
     };
-    let buttons = vec![
-        (if note.paused { "resume" } else { "pause" }.to_string(), note.pause.clone()),
-        ("stop".to_string(), note.stop.clone()),
-        ("default".to_string(), tr().text("reminder-open", None)),
-    ];
+    let buttons = if note.hand {
+        vec![
+            (if note.paused { "resume" } else { "pause" }.to_string(), note.pause.clone()),
+            ("stop".to_string(), note.stop.clone()),
+            ("background".to_string(), note.background.clone()),
+            ("default".to_string(), tr().text("reminder-open", None)),
+        ]
+    } else {
+        vec![("back".to_string(), note.background.clone()), ("default".to_string(), tr().text("reminder-open", None))]
+    };
     if let Some(ongoing) = &shown.ongoing {
         ongoing.update(&note.title, &note.text, buttons);
     } else if let Some((qt, shared)) = window {
@@ -227,6 +295,9 @@ fn pressed(qt: &QtThread, shared: &Arc<Shared>, key: &str) {
 /// what went wrong is said in the phone's log and the window's status line.
 fn act(action: &str, window: Option<(&QtThread, &Arc<Shared>)>) -> bool {
     let _acting = ACTING.lock().unwrap_or_else(PoisonError::into_inner);
+    if matches!(action, "background" | "back") {
+        return act_on_background(action, window);
+    }
     let Some(press) = timelog::Press::of(action) else { return false };
     let Some((qt, shared)) = window else {
         return timelog::press_in(&timelog::folder(), &Stopped::default_path(), press, Timestamp::now().as_second()).unwrap_or_else(|e| {
@@ -241,6 +312,32 @@ fn act(action: &str, window: Option<(&QtThread, &Arc<Shared>)>) -> bool {
         _ => return false,
     }
     true
+}
+
+/// The card's « En fond » ("background": the task in hand put there, when
+/// you want) or « Y retourner » ("back": the oldest task there taken back in
+/// hand), as the window's own (`work::focus_background`, `work::focus_back`);
+/// without the window, on the files (`background::put_in`, `bring_back_in`).
+/// Whether it changed anything.
+fn act_on_background(action: &str, window: Option<(&QtThread, &Arc<Shared>)>) -> bool {
+    let now = Timestamp::now().as_second();
+    let (dir, stopped) = (timelog::folder(), Stopped::default_path());
+    if action == "background" {
+        let Some(running) = timelog::running() else { return false };
+        return match window {
+            Some((qt, shared)) => crate::work::focus_background(qt, shared, &running.task, 0, "", "").is_empty(),
+            None => sioul_core::background::put_in(&dir, &stopped, &running.task, now, None, "").map_err(|e| eprintln!("Sioul: the time running: {e}")).is_ok(),
+        };
+    }
+    let Some(uid) = sioul_core::background::read().now_held(&|_| None).first().map(|(uid, _)| uid.to_string()) else { return false };
+    match window {
+        Some((qt, shared)) => crate::work::focus_back(qt, shared, &uid).is_empty(),
+        None => {
+            // Busy as its task says: read here, the window being away.
+            let busy = sioul_core::availability::busy_for_timer(&tasks::all(&sioul_core::zone::current()), &uid);
+            sioul_core::background::bring_back_in(&dir, &stopped, &uid, now, busy).map_err(|e| eprintln!("Sioul: the time running: {e}")).is_ok()
+        }
+    }
 }
 
 /// A button of Android's notification, "pause", "resume" or "stop", pressed,
@@ -321,22 +418,41 @@ mod tests {
         let (zone, tr) = (TimeZone::get("Europe/Paris").unwrap(), Translator::new("en"));
         let start = at("2026-10-05T14:02");
         let mut running = Running { task: "t1".into(), start, planned: 25, ..Running::default() };
-        let note = note_of(Some(&running), "Write to the bank", start + 60, &tr, &zone).unwrap();
+        let note = note_of(Some(&running), "Write to the bank", &[], start + 60, &tr, &zone).unwrap();
         assert_eq!((note.title.as_str(), note.text.as_str(), note.paused, note.since), ("Write to the bank", "Since 14:02, 25 min chosen", false, start * 1000));
+        assert_eq!((note.hand, note.background.as_str()), (true, "In the background"));
         assert_eq!((note.pause.as_str(), note.stop.as_str(), note.channel.as_str()), ("Pause", "Stop", "Focus timer"));
         // Paused after twelve minutes: the time so far, no chronometer, "Go on".
         running.toggle_pause(start + 12 * 60);
-        let note = note_of(Some(&running), "Write to the bank", start + 20 * 60, &tr, &zone).unwrap();
+        let note = note_of(Some(&running), "Write to the bank", &[], start + 20 * 60, &tr, &zone).unwrap();
         assert_eq!((note.text.as_str(), note.paused, note.since, note.pause.as_str()), ("Paused, 12 min so far", true, 0, "Go on"));
         // Going on after eight minutes paused: the chronometer counts from eight minutes later.
         running.toggle_pause(start + 20 * 60);
-        assert_eq!(note_of(Some(&running), "Write to the bank", start + 21 * 60, &tr, &zone).unwrap().since, (start + 8 * 60) * 1000);
+        assert_eq!(note_of(Some(&running), "Write to the bank", &[], start + 21 * 60, &tr, &zone).unwrap().since, (start + 8 * 60) * 1000);
         // No title known here, no end chosen: "Focus", without an end; in French too.
         running.planned = 0;
-        let note = note_of(Some(&running), " ", start + 21 * 60, &Translator::new("fr"), &zone).unwrap();
+        let note = note_of(Some(&running), " ", &[], start + 21 * 60, &Translator::new("fr"), &zone).unwrap();
         assert_eq!((note.title.as_str(), note.text.as_str(), note.pause.as_str(), note.stop.as_str()), ("Concentration", "Depuis 14:02, sans fin fixée", "Pause", "Arrêter"));
         // No session, no note.
-        assert_eq!(note_of(None, "Write to the bank", start, &tr, &zone), None);
+        assert_eq!(note_of(None, "Write to the bank", &[], start, &tr, &zone), None);
+    }
+
+    /// The tasks in the background on the same card (TODO 15p), never a
+    /// second one: a line each under the time running, and « En fond »; with
+    /// nothing in hand, their lines alone and « Y retourner ».
+    #[test]
+    fn the_tasks_in_the_background_on_the_same_card() {
+        let (zone, tr) = (TimeZone::get("Europe/Paris").unwrap(), Translator::new("en"));
+        let start = at("2026-12-15T08:41");
+        let running = Running { task: "shoes".into(), start, planned: 15, ..Running::default() };
+        let lines = vec!["In the background: Sioul, back in 11 min".to_string()];
+        let note = note_of(Some(&running), "Shine the shoes", &lines, start + 60, &tr, &zone).unwrap();
+        assert_eq!(note.text, "Since 08:41, 15 min chosen\nIn the background: Sioul, back in 11 min");
+        assert_eq!((note.hand, note.lines.len(), note.background.as_str()), (true, 1, "In the background"));
+        let alone = note_of(None, "", &lines, start + 60, &tr, &zone).unwrap();
+        assert_eq!((alone.title.as_str(), alone.text.as_str(), alone.hand, alone.since, alone.background.as_str()), ("In the background", "In the background: Sioul, back in 11 min", false, 0, "Go back to it"));
+        let json: serde_json::Value = serde_json::from_str(&crate::backend::json(&alone)).unwrap();
+        assert_eq!((json["hand"].as_bool(), json["background"].as_str()), (Some(false), Some("Go back to it")), "as TimeNote.java reads it");
     }
 
     #[test]
@@ -358,7 +474,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         let stopped = dir.join("stopped.toml");
         let (zone, tr) = (TimeZone::get("Europe/Paris").unwrap(), Translator::new("en"));
-        let note = |now: i64| note_of(timelog::running_in(&dir).as_ref(), "Write to the bank", now, &tr, &zone);
+        let note = |now: i64| note_of(timelog::running_in(&dir).as_ref(), "Write to the bank", &[], now, &tr, &zone);
         let start = at("2026-10-05T09:00");
         // Started: the note, with its task.
         timelog::keep_running_in(&dir, Some(&Running { task: "t1".into(), start, planned: 25, ..Running::default() })).unwrap();

@@ -164,6 +164,9 @@ pub struct Doing {
     pub notice: Option<Notice>,
     pub ties: Vec<Edge>,
     pub topic: Option<labels::Act>,
+    /// The titles of what it acted on, by address, for its line's words
+    /// (`words::act_line`'s `Result`): a task a turn skipped reached.
+    pub named: Vec<(String, String)>,
 }
 
 /// What a pass gathers before writing.
@@ -179,12 +182,14 @@ pub struct Work {
     pub taken_out: Vec<String>,
     /// The mail index of each account, built when an action first needs it there (a code to join, a message sent).
     pub index: std::collections::BTreeMap<String, crate::mailindex::MailIndex>,
+    /// What the external invoices are tied in (clients, cards, projects, appointments), read when a preset first needs it.
+    pub external: Option<crate::invoice::external::ties::World>,
 }
 
 impl Work {
     /// Nothing gathered yet, the ties as `place` has them.
     pub fn new(place: &Place) -> Work {
-        Work { ties: LocalLinks::load(&place.ties), new_ties: Vec::new(), topics: None, topic_lines: Vec::new(), records: Vec::new(), problems: Vec::new(), papers: None, taken_out: Vec::new(), index: Default::default() }
+        Work { ties: LocalLinks::load(&place.ties), new_ties: Vec::new(), topics: None, topic_lines: Vec::new(), records: Vec::new(), problems: Vec::new(), papers: None, taken_out: Vec::new(), index: Default::default(), external: None }
     }
 
     /// Whether `object` and `other` are tied, either way, with `how` when said.
@@ -251,7 +256,34 @@ pub fn once_object(rule: &Rule, event: &str, object: &str, at: Option<i64>) -> S
 /// for a week. The others are final: your own word, a message without an
 /// identifier, what the rule made itself, a chain at its end, a file refused.
 pub fn retried(why: &str) -> bool {
-    !matches!(why, "rules-refused-your-word" | "rules-refused-no-id" | "rules-refused-own" | "rules-refused-chain" | "rules-refused-infected" | "rules-refused-infected-file" | "rules-refused-no-file" | "rules-refused-code-told" | "rules-refused-no-attachment" | "rules-refused-too-large" | "rules-refused-no-letter")
+    !matches!(
+        why,
+        "rules-refused-your-word"
+            | "rules-refused-no-id"
+            | "rules-refused-own"
+            | "rules-refused-chain"
+            | "rules-refused-infected"
+            | "rules-refused-infected-file"
+            | "rules-refused-no-file"
+            | "rules-refused-code-told"
+            | "rules-refused-no-attachment"
+            | "rules-refused-too-large"
+            | "rules-refused-no-letter"
+            | "rules-refused-hours-none"
+            | "rules-refused-hours-several"
+            | "rules-refused-no-commune"
+            | "rules-refused-has-card"
+            | "rules-refused-not-office"
+    )
+}
+
+/// The refusals the status line never says (phase 16, decided 15 December
+/// 2026: a lookup's failure is quiet): a question waiting for the State's
+/// directory, nothing found, several found (the card offers the choice
+/// quietly), no commune to ask for, a card there already. The rule's
+/// history still holds them.
+pub fn quiet(why: &str) -> bool {
+    matches!(why, "rules-refused-hours-asking" | "rules-refused-hours-none" | "rules-refused-hours-several" | "rules-refused-no-commune" | "rules-refused-has-card" | "rules-refused-not-office")
 }
 
 impl Engine<'_> {
@@ -354,6 +386,11 @@ impl Engine<'_> {
             match self.call(&mut call) {
                 Ok(doings) => {
                     for doing in doings {
+                        for (address, title) in &doing.named {
+                            if pass.subjects.iter().all(|(a, _)| a != address) {
+                                pass.subjects.push((address.clone(), title.clone()));
+                            }
+                        }
                         if mode == Mode::Preview {
                             pass.would.push((rule.id.clone(), object.clone(), said_subject.clone(), said_from.clone(), signal.at.unwrap_or(0), doing.act, *before, None));
                             continue;

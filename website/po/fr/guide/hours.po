@@ -415,7 +415,7 @@ msgstr "Sommeil"
 #: docs/guide/hours.md:68
 msgctxt "column: What comes forward"
 msgid "nothing notifies but doses, the codes you asked for and your Always through people; leisure, if you open Sioul"
-msgstr "rien ne notifie, sauf les prises, les codes demandés et les personnes qui passent toujours ; les loisirs, si vous ouvrez Sioul"
+msgstr "rien ne notifie, sauf les médicaments, les codes demandés et les personnes qui passent toujours ; les loisirs, si vous ouvrez Sioul"
 
 #. cell
 #: docs/guide/hours.md:68
@@ -685,7 +685,7 @@ msgstr "**Ce qui arrive toujours, quel que soit ce à quoi sert un appareil** 
 #. item
 #: docs/guide/hours.md:116
 msgid "doses and everything of Health;"
-msgstr "les prises et tout ce qui est de la Santé ;"
+msgstr "les médicaments et tout ce qui est de la Santé ;"
 
 #. item
 #: docs/guide/hours.md:117
@@ -895,7 +895,7 @@ msgstr "**les codes que vous venez de demander arrivent tout de suite**, comme �
 #. item
 #: docs/guide/hours.md:171
 msgid "**doses come all the same**: you set their times, and a dose at 05:00 is meant to wake you. To keep them silent while you sleep, choose **Doses at waking** under **What you set or asked for**, in Settings ▸ What reaches you ▸ [Sioul's own notices](notifications.md#doses): they come when you wake. Sioul never silences a dose without that choice;"
-msgstr "**les prises viennent quand même** : c’est vous qui avez réglé leurs heures, et une prise à 05:00 est faite pour vous réveiller. Pour qu’elles restent silencieuses pendant le sommeil, choisissez **Prises au réveil** sous **Ce que vous avez réglé ou demandé**, dans Paramètres ▸ Ce qui vous joint ▸ [Les avis de Sioul](notifications.md#doses) : elles viennent au réveil. Sioul ne fait jamais taire une prise sans ce choix ;"
+msgstr "**les médicaments viennent quand même** : c’est vous qui avez réglé leurs heures, et un médicament à 05:00 est fait pour vous réveiller. Pour qu’ils restent silencieux pendant le sommeil, choisissez **Médicaments au réveil** sous **Ce que vous avez réglé ou demandé**, dans Paramètres ▸ Ce qui vous joint ▸ [Les avis de Sioul](notifications.md#doses) : ils viennent au réveil. Sioul ne fait jamais taire un médicament sans ce choix ;"
 
 #. item
 #: docs/guide/hours.md:172

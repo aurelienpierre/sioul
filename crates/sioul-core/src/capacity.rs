@@ -26,6 +26,7 @@
 //! Nothing here is ever shown as a number: the pages get words and reasons.
 
 use crate::agenda::Occurrence;
+use crate::background::Stretch;
 use crate::demands::{Demands, Level};
 use crate::i18n::Translator;
 use crate::tasks::{Status, Task};
@@ -663,6 +664,14 @@ pub struct DayRecord {
 /// A gain counts this long at most (G8). A guess.
 pub const GAIN_HOURS_CAP: f32 = 2.0;
 
+/// The costs a task in the background keeps, being still on your mind:
+/// thinking, feelings and worry (`SCALES`' first three). Its body's cost
+/// stops with your hands (the design of 15 December 2026, point D;
+/// Wickens 2008: two tasks disturb each other most on the same resource).
+pub const ON_THE_MIND: [usize; 3] = [0, 1, 2];
+/// The body's place in a `Load`.
+pub const BODY: usize = 3;
+
 impl DayRecord {
     pub fn new(date: Date) -> DayRecord {
         DayRecord { date, load: [0.0; 5], known: [false; 5], good_hours: 0.0, gain_known: false, outcome: None }
@@ -683,6 +692,38 @@ impl DayRecord {
         }
     }
 
+    /// A task that took `minutes` in hand that day and stayed `background`
+    /// minutes more on your mind, in the background (docs/capacity.md,
+    /// "Load"): thinking, feelings and worry over both, the body over the
+    /// minutes in hand alone; the total, its heaviness in hand and the
+    /// highest of the three costs of the mind meanwhile (its word's rating
+    /// when none of them is rated and no cost is). Half an hour at least, as
+    /// any item; what gives back, over the minutes in hand.
+    pub fn count_split(&mut self, rates: &Rates, minutes: u32, background: u32) {
+        if background == 0 {
+            return self.count(rates, minutes);
+        }
+        let per = rates.per_hour();
+        let mind = minutes.saturating_add(background).max(LEAST_MINUTES) as f32 / 60.0;
+        let hand = (if minutes == 0 { 0.0 } else { minutes.max(LEAST_MINUTES) as f32 / 60.0 }).min(mind);
+        let away = mind - hand;
+        for s in ON_THE_MIND {
+            self.load[s] += per[s] * mind;
+        }
+        self.load[BODY] += per[BODY] * hand;
+        let mind_rate = ON_THE_MIND.iter().filter_map(|s| rates.costs[*s]).fold(None, |m: Option<f32>, v| Some(m.map_or(v, |m| m.max(v)))).unwrap_or(if rates.highest().is_none() { rates.word.rating() } else { 0.0 });
+        self.load[TOTAL] += per[TOTAL] * hand + mind_rate * away;
+        for (s, known) in rates.known().iter().enumerate() {
+            self.known[s] |= *known;
+        }
+        if let Some(gain) = rates.gain
+            && minutes > 0
+        {
+            self.gain_known = true;
+            self.good_hours += gain / 10.0 * (minutes as f32 / 60.0).min(GAIN_HOURS_CAP);
+        }
+    }
+
     /// Whether anything at all is in it.
     pub fn is_empty(&self) -> bool {
         !self.known[TOTAL] && self.outcome.is_none()
@@ -693,6 +734,9 @@ impl DayRecord {
 /// - tasks by the minutes worked on them that day (their sessions); a task
 ///   completed that day without any session at all, by its length as planned
 ///   (`corrected`, else its estimate, else `default_estimate`);
+/// - a task's stretches in the background (`background`), on the day each
+///   began: with its minutes in hand that day, thinking, feelings and worry
+///   over both, the body over its minutes in hand (`DayRecord::count_split`);
 /// - time noted for a project alone, as a usual item;
 /// - events by their length, their own ratings, else "usual";
 /// - meals, naps and sleep never (they are needs, G4).
@@ -700,7 +744,7 @@ impl DayRecord {
 /// A task's ratings are those said after it that day when there are some,
 /// else those the plan uses (`FeltIndex`). Days with nothing are left out.
 #[allow(clippy::too_many_arguments)]
-pub fn day_records(tasks: &[Task], sessions: &[Session], events: &[Occurrence], index: &FeltIndex, corrected: &dyn Fn(&Task) -> u32, outcomes: &BTreeMap<Date, Outcome>, from: Date, to: Date, zone: &TimeZone) -> Vec<DayRecord> {
+pub fn day_records(tasks: &[Task], sessions: &[Session], background: &[Stretch], events: &[Occurrence], index: &FeltIndex, corrected: &dyn Fn(&Task) -> u32, outcomes: &BTreeMap<Date, Outcome>, from: Date, to: Date, zone: &TimeZone) -> Vec<DayRecord> {
     let day_of = |seconds: i64| jiff::Timestamp::from_second(seconds).ok().map(|t| t.to_zoned(zone.clone()).date());
     let by_uid: BTreeMap<&str, &Task> = tasks.iter().map(|t| (t.uid.as_str(), t)).collect();
     let mut days: BTreeMap<Date, DayRecord> = BTreeMap::new();
@@ -728,16 +772,25 @@ pub fn day_records(tasks: &[Task], sessions: &[Session], events: &[Occurrence], 
         let key = (date, if s.task.is_empty() { "" } else { s.task.as_str() });
         *minutes.entry(key).or_default() += s.minutes;
     }
+    // On your mind meanwhile: each task's minutes in the background, by the day each stretch began.
+    let mut away: BTreeMap<(Date, &str), u32> = BTreeMap::new();
+    for s in background.iter().filter(|s| !s.task.is_empty() && s.minutes > 0) {
+        let Some(date) = day_of(s.start) else { continue };
+        worked.insert(s.task.as_str());
+        *away.entry((date, s.task.as_str())).or_default() += s.minutes;
+        minutes.entry((date, s.task.as_str())).or_default();
+    }
     for ((date, uid), m) in minutes {
         let Some(day) = record(&mut days, date, from, to) else { continue };
+        let back = away.get(&(date, uid)).copied().unwrap_or(0);
         match by_uid.get(uid) {
-            Some(task) => day.count(&rates_on(task, date), m),
-            None => day.count(&Rates::default(), m),
+            Some(task) => day.count_split(&rates_on(task, date), m, back),
+            None => day.count_split(&Rates::default(), m, back),
         }
     }
     // Done with no time of yours on it: counted at its length, yours alone; a task assigned
     // to others alone, done so, is their work, never your day's (14 December 2026).
-    for task in tasks.iter().filter(|t| t.status == Status::Completed && !t.for_others && !worked.contains(t.uid.as_str())) {
+    for task in tasks.iter().filter(|t| t.status == Status::Completed && !t.not_yours && !worked.contains(t.uid.as_str())) {
         let Some(date) = task.completed.and_then(day_of) else { continue };
         let Some(day) = record(&mut days, date, from, to) else { continue };
         day.count(&rates_on(task, date), corrected(task));
@@ -1122,7 +1175,7 @@ fn midnight_of(date: Date, zone: &TimeZone) -> i64 {
 /// events of the coming weeks; and what the plan is given (`Planning`).
 /// Events of the past are read only once an outcome was given; `events`
 /// reads those between two instants (`agenda::occurrences`, or a cache of it).
-pub fn gather(tasks: &[Task], sessions: &[Session], settings: &crate::plan::Settings, choices: &crate::config::PlanningSettings, events: &dyn Fn(i64, i64) -> Vec<Occurrence>, now: &jiff::Zoned) -> Record {
+pub fn gather(tasks: &[Task], sessions: &[Session], background: &[Stretch], settings: &crate::plan::Settings, choices: &crate::config::PlanningSettings, events: &dyn Fn(i64, i64) -> Vec<Occurrence>, now: &jiff::Zoned) -> Record {
     let zone = now.time_zone().clone();
     let today = now.date();
     let index = FeltIndex::of(tasks);
@@ -1135,7 +1188,7 @@ pub fn gather(tasks: &[Task], sessions: &[Session], settings: &crate::plan::Sett
         Some(first) => {
             let start = first.checked_sub(jiff::Span::new().days(BLAME_DAYS)).unwrap_or(*first).max(from);
             let past = events(midnight_of(start, &zone), midnight_of(today, &zone));
-            day_records(tasks, sessions, &past, &index, &length, &outcomes, start, today.yesterday().unwrap_or(today), &zone)
+            day_records(tasks, sessions, background, &past, &index, &length, &outcomes, start, today.yesterday().unwrap_or(today), &zone)
         }
         None => Vec::new(),
     };
@@ -1185,8 +1238,9 @@ impl Record {
     /// against what a day holds, as learned before it, its gain against the
     /// minimum, and what learning from it changes for the next day. `events`
     /// are that day's.
-    pub fn day_balance(&self, tasks: &[Task], sessions: &[Session], events: &[Occurrence], date: Date, zone: &TimeZone, tr: &Translator) -> DayBalance {
-        let day = day_records(tasks, sessions, events, &self.index, &|t| self.length(t), &self.outcomes, date, date, zone).pop().unwrap_or_else(|| DayRecord { outcome: self.outcomes.get(&date).copied(), ..DayRecord::new(date) });
+    #[allow(clippy::too_many_arguments)]
+    pub fn day_balance(&self, tasks: &[Task], sessions: &[Session], background: &[Stretch], events: &[Occurrence], date: Date, zone: &TimeZone, tr: &Translator) -> DayBalance {
+        let day = day_records(tasks, sessions, background, events, &self.index, &|t| self.length(t), &self.outcomes, date, date, zone).pop().unwrap_or_else(|| DayRecord { outcome: self.outcomes.get(&date).copied(), ..DayRecord::new(date) });
         let before: Vec<DayRecord> = self.records.iter().filter(|r| r.date < date).cloned().collect();
         let learned = learn(&before, self.learned.start, self.window, date);
         let mut with: Vec<DayRecord> = before;
@@ -1459,7 +1513,7 @@ mod tests {
             task.status = Status::NeedsAction;
             task.completed = None;
         }
-        task.relations.push(crate::tasks::Relation { kind: "PARENT".into(), uid: of.into(), gap: 0, months: 0 });
+        task.relations.push(crate::tasks::Relation { kind: "PARENT".into(), uid: of.into(), gap: 0, months: 0, ..Default::default() });
         task
     }
 
@@ -1559,7 +1613,7 @@ mod tests {
         assert_eq!(unknown[0].weight, TYPED_WEIGHT);
         // A step of a bigger task teaches nothing: parts are guessed otherwise than wholes (Forsyth & Burt 2008).
         let mut step = done("step", 5, Some(5), "2026-10-05", "admin");
-        step.relations.push(crate::tasks::Relation { kind: "PARENT".into(), uid: "whole".into(), gap: 0, months: 0 });
+        step.relations.push(crate::tasks::Relation { kind: "PARENT".into(), uid: "whole".into(), gap: 0, months: 0, ..Default::default() });
         assert!(finished(&[step], &[session("step", "2026-10-05", 20, Some(Kind::Measured))], &area, &TimeZone::UTC).is_empty());
     }
 
@@ -1805,7 +1859,7 @@ mod tests {
         let outcomes = BTreeMap::from([(on, Outcome::TooMuch)]);
         let tasks = vec![report, quick];
         let index = FeltIndex::of(&tasks);
-        let records = day_records(&tasks, &sessions, &[dentist, lunch], &index, &|t| t.estimate.max(30), &outcomes, on, on, &zone);
+        let records = day_records(&tasks, &sessions, &[], &[dentist, lunch], &index, &|t| t.estimate.max(30), &outcomes, on, on, &zone);
         assert_eq!(records.len(), 1);
         let r = &records[0];
         // Report: felt that day 8 × 1.5 h (its forecast gain 4 kept); project time: usual 4 × 1 h; quick: light 2 × 0.5 h (its 20 min count 30); dentist: 7 × 1 h.
@@ -1827,15 +1881,54 @@ mod tests {
         let zone = TimeZone::UTC;
         let on = day("2026-10-05");
         let at = |h: i8| on.at(h, 0, 0, 0).to_zoned(zone.clone()).unwrap().timestamp().as_second();
-        let theirs = Task { uid: "theirs".into(), title: "Theirs".into(), estimate: 60, status: Status::Completed, completed: Some(at(15)), for_others: true, ..Task::default() };
+        let theirs = Task { uid: "theirs".into(), title: "Theirs".into(), estimate: 60, status: Status::Completed, completed: Some(at(15)), for_others: true, not_yours: true, ..Task::default() };
         let helped = Task { uid: "helped".into(), completed: Some(at(16)), ..theirs.clone() };
         let sessions = vec![Session { task: "helped".into(), start: at(10), minutes: 45, kind: Some(Kind::Measured), ..Session::default() }];
-        let total = |tasks: &[Task]| day_records(tasks, &sessions, &[], &FeltIndex::of(tasks), &|t| t.estimate.max(30), &BTreeMap::new(), on, on, &zone).first().map_or(0.0, |r| r.load[TOTAL]);
+        let total = |tasks: &[Task]| day_records(tasks, &sessions, &[], &[], &FeltIndex::of(tasks), &|t| t.estimate.max(30), &BTreeMap::new(), on, on, &zone).first().map_or(0.0, |r| r.load[TOTAL]);
         let worked = total(&[helped.clone()]);
         assert!(worked > 0.0, "your time on theirs counts");
         assert_eq!(total(&[helped.clone(), theirs.clone()]), worked, "their work done is none of your day's");
-        let mine = Task { uid: "mine".into(), for_others: false, ..theirs };
+        let mine = Task { uid: "mine".into(), for_others: false, not_yours: false, ..theirs };
         assert!(total(&[helped, mine]) > worked, "yours done counts as before");
+    }
+
+    /// A morning (the design of 15 December 2026, points C and D): Sioul
+    /// in hand 40 min, then in the background 15 min while the shoes are in
+    /// hand 12 min. The day's load counts Sioul's thinking, feelings and
+    /// worry over 55 min (40 + 15), its body over the 40 in hand alone; the
+    /// shoes over their own 12 (half an hour, as any item). The minutes the
+    /// load counts are 55 + 12 = 67, never 79 (the 12 counted twice).
+    #[test]
+    fn a_task_in_the_background_weighs_on_the_mind_not_the_body() {
+        let zone = TimeZone::UTC;
+        let on = day("2026-12-15");
+        let at = |h: i8, m: i8| on.at(h, m, 0, 0).to_zoned(zone.clone()).unwrap().timestamp().as_second();
+        let sioul = Task { uid: "sioul".into(), title: "Sioul".into(), demands: rated(Some(6), Some(2), Some(4), Some(1), None), ..Task::default() };
+        let shoes = Task { uid: "shoes".into(), title: "Shine the shoes".into(), demands: rated(Some(1), None, None, Some(3), None), ..Task::default() };
+        let sessions = vec![
+            Session { task: "sioul".into(), start: at(8, 0), minutes: 40, kind: Some(Kind::Measured), ..Session::default() },
+            Session { task: "shoes".into(), start: at(8, 41), minutes: 12, kind: Some(Kind::Measured), ..Session::default() },
+        ];
+        let away = vec![Stretch { task: "sioul".into(), start: at(8, 40), minutes: 15, ended: "hand".into(), corrected: false }];
+        let tasks = vec![sioul, shoes];
+        let index = FeltIndex::of(&tasks);
+        let load = |background: &[Stretch]| day_records(&tasks, &sessions, background, &[], &index, &|t| t.estimate.max(30), &BTreeMap::new(), on, on, &zone)[0].load;
+        let close = |a: f32, b: f32| (a - b).abs() < 1e-4;
+        let with = load(&away);
+        // Thinking: Sioul 6 × 55 min, the shoes 1 × 30 min.
+        assert!(close(with[0], 6.0 * 55.0 / 60.0 + 0.5), "{with:?}");
+        assert!(close(with[1], 2.0 * 55.0 / 60.0) && close(with[2], 4.0 * 55.0 / 60.0), "{with:?}");
+        // The body: Sioul 1 × 40 min in hand alone, the shoes 3 × 30 min.
+        assert!(close(with[BODY], 40.0 / 60.0 + 1.5), "{with:?}");
+        // The total: Sioul at its heaviness (6) in hand, at its mind's highest (6) in the background; the shoes at 3.
+        assert!(close(with[TOTAL], 6.0 * 40.0 / 60.0 + 6.0 * 15.0 / 60.0 + 1.5), "{with:?}");
+        // Without the background, the 15 minutes on the mind weighed nothing.
+        let without = load(&[]);
+        assert!(close(with[0] - without[0], 6.0 * 15.0 / 60.0) && close(with[BODY], without[BODY]), "{without:?}");
+        // A day with only a stretch in the background: half an hour at least, on the mind alone.
+        let alone = vec![Stretch { task: "sioul".into(), start: at(14, 0), minutes: 10, ended: "left".into(), corrected: false }];
+        let only = day_records(&tasks, &[], &alone, &[], &index, &|t| t.estimate.max(30), &BTreeMap::new(), on, on, &zone);
+        assert!(close(only[0].load[0], 3.0) && close(only[0].load[BODY], 0.0) && close(only[0].load[TOTAL], 3.0), "{:?}", only[0].load);
     }
 
     #[test]

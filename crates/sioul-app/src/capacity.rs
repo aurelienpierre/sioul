@@ -45,7 +45,10 @@ static LAST: Mutex<Option<Arc<Record>>> = Mutex::new(None);
 pub(crate) fn planned(mut settings: Settings, tasks: &[Task], sessions: &[Session]) -> Settings {
     // A task's time block is the task's time: never an event of its own to the record (`blocks`).
     let own = |from: i64, to: i64| sioul_core::blocks::without_blocks(events(from, to), tasks);
-    let record = capacity::gather(tasks, sessions, &settings, &load_config().planning, &own, &sioul_core::zone::now());
+    let now = sioul_core::zone::now();
+    // What stayed on your mind in the background counts in the day's load (docs/capacity.md, "Load").
+    let background = sioul_core::background::stretches_of(tasks, now.timestamp().as_second());
+    let record = capacity::gather(tasks, sessions, &background, &settings, &load_config().planning, &own, &now);
     settings.capacity = record.planning.clone();
     *LAST.lock().unwrap_or_else(|e| e.into_inner()) = Some(Arc::new(record));
     settings
@@ -123,11 +126,12 @@ pub(crate) fn day_balance(date: Date) -> DayBalance {
     let zone = sioul_core::zone::current();
     let tasks = sioul_core::tasks::all(&zone);
     let sessions = sioul_core::timelog::sessions();
+    let background = sioul_core::background::stretches_of(&tasks, jiff::Timestamp::now().as_second());
     let record = last().unwrap_or_else(|| {
         let config = load_config();
         let settings = Settings::of_hours(&config.week_hours(), sioul_core::areas::TaskAreas::usual());
         let own = |from: i64, to: i64| sioul_core::blocks::without_blocks(events(from, to), &tasks);
-        Arc::new(capacity::gather(&tasks, &sessions, &settings, &config.planning, &own, &sioul_core::zone::now()))
+        Arc::new(capacity::gather(&tasks, &sessions, &background, &settings, &config.planning, &own, &sioul_core::zone::now()))
     });
     // The day's outcome as said now: the review may be newer than the record.
     let mut record = (*record).clone();
@@ -137,5 +141,5 @@ pub(crate) fn day_balance(date: Date) -> DayBalance {
     let next = date.tomorrow().map_or(midnight(date) + 86_400, midnight);
     // A task's time block is the task's time, counted with the task (`blocks`).
     let events = sioul_core::blocks::without_blocks(events(midnight(date), next), &tasks);
-    record.day_balance(&tasks, &sessions, &events, date, &zone, tr())
+    record.day_balance(&tasks, &sessions, &background, &events, date, &zone, tr())
 }

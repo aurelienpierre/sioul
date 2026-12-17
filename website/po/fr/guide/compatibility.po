@@ -2695,7 +2695,7 @@ msgstr "oui"
 #: docs/guide/compatibility.md:234
 msgctxt "column: Android"
 msgid "doses, the wake-up alarm and events' reminders; new mail and codes while the phone shares and keeps in step in the background"
-msgstr "les prises, le réveil et les rappels des événements ; les nouveaux courriels et les codes tant que le téléphone partage et reste à jour en arrière-plan"
+msgstr "les médicaments, le réveil et les rappels des événements ; les nouveaux courriels et les codes tant que le téléphone partage et reste à jour en arrière-plan"
 
 #. cell
 #: docs/guide/compatibility.md:235
@@ -2741,7 +2741,7 @@ msgstr "oui"
 #: docs/guide/compatibility.md:236
 msgctxt "column: Android"
 msgid "doses, the time running, the alarm, events' reminders, new mail, a code you asked for, a meal, a nap or the night coming, the end of the day"
-msgstr "les prises, le temps qui court, le réveil, les rappels des événements, les nouveaux courriels, un code que vous avez demandé, un repas, une sieste ou la nuit qui arrivent, la fin de la journée"
+msgstr "les médicaments, le temps qui court, le réveil, les rappels des événements, les nouveaux courriels, un code que vous avez demandé, un repas, une sieste ou la nuit qui arrivent, la fin de la journée"
 
 #. cell
 #: docs/guide/compatibility.md:237

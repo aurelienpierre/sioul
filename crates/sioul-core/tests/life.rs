@@ -19,13 +19,19 @@
 //!
 //! Two parts are the runner's own, said here so that they are changed with
 //! what they stand for:
-//! - `spent_as_counted`: the minutes spent on each task as the window, the
-//!   command line and MCP count them today (all time: `work.rs`,
-//!   `sioul-cli/src/tasks.rs`, `mcp/read.rs`, each inline). When a branch puts
-//!   that count in one core function (TODO 15k), call it there.
+//! - `next_turn_steps`: the steps of a task that comes back open again when
+//!   its turn ends (`turns::reopen_text`), on the scenario's texts where the
+//!   window reads their files (`turns::steps_reopened`).
 //! - `undo`: the window's Undo lives in the window. Here it puts back every
 //!   task's file and today's choices as they were before the last act; time
 //!   noted stays, as the window's Undo of a tick leaves it.
+//! - `after_a_turn_skipped`: the two presets of a turn skipped (rules phase
+//!   13, `turn-skipped-skips-waiters` and `turn-skipped-frees-first`) run in
+//!   the rules' engine after the act, on the files. Here they run after each
+//!   act on the scenario's texts, with the functions their actions call
+//!   (`turns::skipped_from` and `tasks::skip_turn`; `turns::before_skip`,
+//!   `turns::freed_by` and `tasks::set_optional_on`), on the day of the act,
+//!   for each turn the act itself skipped.
 //!
 //! A scenario that names a bug (`bug: 15m`) must fail at one of its checks:
 //! the day it holds, this test fails and asks to take the mark away, so that
@@ -186,6 +192,26 @@ impl Life<'_> {
         Ok(())
     }
 
+    /// After a turn of `name` ended: its steps open again for the next turn,
+    /// as the window does it (`turns::steps_reopened`, which reads their files;
+    /// here the scenario's texts, through the same `turns::reopen_text`).
+    fn next_turn_steps(&mut self, name: &str, now: &Zoned) -> Result<(), String> {
+        let parent = tasks::task_of_text(self.text(name)?, &self.zone).ok_or("no task")?;
+        if parent.repeat.is_empty() || !parent.status.is_open() {
+            return Ok(());
+        }
+        let steps: Vec<String> = self.s.tasks.iter().filter(|t| t.parent == name).map(|t| t.name.clone()).collect();
+        for step in steps {
+            let text = self.text(&step)?.clone();
+            let open = tasks::task_of_text(&text, &self.zone).is_some_and(|t| t.status.is_open());
+            if !open {
+                let reopened = sioul_core::turns::reopen_text(&text, &self.zone, now)?;
+                self.texts.insert(step, reopened);
+            }
+        }
+        Ok(())
+    }
+
     /// The act, as the window does it.
     fn act(&mut self, act: &Act, now: &Zoned) -> Result<(), String> {
         let stamp = now.timestamp().as_second();
@@ -211,6 +237,7 @@ impl Life<'_> {
                     timelog::stop_in(&self.time, &self.stopped, stamp, true, "")?;
                 }
                 self.status(name, Status::Completed, now)?;
+                self.next_turn_steps(name, now)?;
             }
             Act::Started(name) => {
                 // As the window's Start (`work.rs`): the timer first (`timelog::start_in`, a session running before
@@ -228,10 +255,19 @@ impl Life<'_> {
             Act::GivenUp(name) => self.status(name, Status::Cancelled, now)?,
             Act::Reopened(name) => self.status(name, Status::NeedsAction, now)?,
             Act::NotToday(name) => {
-                // `work::not_now`: put off until tomorrow, in today's choices.
-                let mut today = Today::load(&self.today, now.date());
-                today.aside.insert(uid(name));
-                today.save(&self.today)?;
+                // As the window's « Not today » (`work::put_off`): a turn of a task that comes back
+                // is skipped when its next turn comes by tomorrow anyway (`turns::not_today`), its
+                // steps opened again; anything else is put off until tomorrow, in today's choices.
+                let task = tasks::task_of_text(self.text(name)?, &self.zone).ok_or_else(|| format!("the file of “{name}” no longer reads as a task"))?;
+                if sioul_core::turns::not_today(&task, now.date()) == sioul_core::turns::NotToday::SkipTurn {
+                    let text = tasks::skip_turn(self.text(name)?, &self.zone, now)?;
+                    self.texts.insert(name.to_string(), text);
+                    self.next_turn_steps(name, now)?;
+                } else {
+                    let mut today = Today::load(&self.today, now.date());
+                    today.aside.insert(uid(name));
+                    today.save(&self.today)?;
+                }
             }
             Act::Ticked(name, item) => {
                 // As the window's tick (`work.rs`): the item found, its mark set, the task written again (`tasks::apply`).
@@ -248,6 +284,65 @@ impl Life<'_> {
                 timelog::record_in(&self.time, &session)?;
             }
         }
+        if *act == Act::Nothing {
+            return Ok(());
+        }
+        let was = self.before.as_ref().map(|(texts, _)| texts.clone()).unwrap_or_default();
+        self.after_a_turn_skipped(&was, now)
+    }
+
+    /// Every task of the scenario as its text reads now.
+    fn all_tasks(&self) -> Result<Vec<Task>, String> {
+        self.s.tasks.iter().map(|t| self.text(&t.name).and_then(|text| tasks::task_of_text(text, &self.zone).ok_or_else(|| format!("the file of “{}” no longer reads as a task", t.name)))).collect()
+    }
+
+    /// The presets of a turn skipped, as the rules' engine runs them after
+    /// the act (the runner's own part, said at the top): for each turn the act
+    /// skipped (`was`, the texts before it), what waited for that turn skips
+    /// its own, link by link, its steps open again; what it waited for is
+    /// optional that day when nothing else waits for it.
+    fn after_a_turn_skipped(&mut self, was: &BTreeMap<String, String>, now: &Zoned) -> Result<(), String> {
+        let turn_of = |text: Option<&String>| text.and_then(|t| tasks::task_of_text(t, &self.zone)).and_then(|t| t.turn);
+        let skipped: Vec<String> = self
+            .s
+            .tasks
+            .iter()
+            .map(|t| t.name.clone())
+            .filter(|name| {
+                let is = turn_of(self.texts.get(name));
+                is.is_some_and(|t| t.how == tasks::TurnEnd::Skipped) && is != turn_of(was.get(name))
+            })
+            .collect();
+        let names: BTreeMap<String, String> = self.s.tasks.iter().map(|t| (uid(&t.name), t.name.clone())).collect();
+        let today = now.date();
+        for name in skipped {
+            // What waited for that turn skips its own (`turn-skipped-skips-waiters`).
+            let all = self.all_tasks()?;
+            let first = all.iter().find(|t| t.uid == uid(&name)).cloned().ok_or_else(|| format!("no task “{name}”"))?;
+            let mut written: Vec<(String, String)> = Vec::new();
+            {
+                let (texts, zone) = (&self.texts, &self.zone);
+                sioul_core::turns::skipped_from(&all, &first, today, &mut |waiter: &Task| {
+                    let name = names.get(&waiter.uid)?;
+                    let after = tasks::skip_turn(texts.get(name)?, zone, now).ok()?;
+                    let task = tasks::task_of_text(&after, zone)?;
+                    written.push((name.clone(), after));
+                    Some(task)
+                });
+            }
+            for (waiter, text) in written {
+                self.texts.insert(waiter.clone(), text);
+                self.next_turn_steps(&waiter, now)?;
+            }
+            // What it waited for is optional that day (`turn-skipped-frees-first`).
+            let all = self.all_tasks()?;
+            let Some(before) = all.iter().find(|t| t.uid == uid(&name)).and_then(sioul_core::turns::before_skip) else { continue };
+            let freed: Vec<String> = sioul_core::turns::freed_by(&all, &before, today).iter().filter_map(|t| names.get(&t.uid).cloned()).collect();
+            for first in freed {
+                let text = tasks::set_optional_on(self.text(&first)?, Some(today), now)?;
+                self.texts.insert(first, text);
+            }
+        }
         Ok(())
     }
 
@@ -262,9 +357,10 @@ impl Life<'_> {
         }
         let date = now.date();
         let sessions = timelog::sessions_in(&self.time);
-        let spent = spent_as_counted(&sessions);
+        let spent = spent_as_counted(&sessions, &tasks);
         let today = Today::load(&self.today, date);
-        let settings = plan::Settings::flat([self.s.room; 7]);
+        // The plan's own instant, the scenario's (a wait counted to the minute ends against it, TODO 15ad).
+        let settings = plan::Settings { now: Some(now.timestamp().as_second()), ..plan::Settings::flat([self.s.room; 7]) };
         let made = plan::plan(&tasks, date, &settings, &spent, &today.aside);
         // Now's page, as the window shows it (`work.rs`: `taskview::now`).
         let tr = sioul_core::i18n::Translator::new("en");
@@ -323,11 +419,9 @@ impl Life<'_> {
 }
 
 /// The minutes spent on each task as the window, the command line and MCP
-/// count them today: all time (`work.rs`, `sioul-cli/src/tasks.rs`,
-/// `mcp/read.rs`: `timelog::spent(&sessions, 0, i64::MAX)`). TODO 15k
-/// changes it; once one core function counts it, call that one here.
-fn spent_as_counted(sessions: &[timelog::Session]) -> BTreeMap<String, u32> {
-    timelog::spent(sessions, 0, i64::MAX)
+/// count them: in its current turn (`timelog::spent_now`, TODO 15k).
+fn spent_as_counted(sessions: &[timelog::Session], tasks: &[Task]) -> BTreeMap<String, u32> {
+    timelog::spent_now(sessions, tasks)
 }
 
 /// What the person sees at one moment.

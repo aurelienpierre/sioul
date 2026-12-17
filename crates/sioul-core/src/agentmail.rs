@@ -98,6 +98,13 @@ pub enum Ask {
     },
     /// A draft deleted, by its id, as the window's Delete does it.
     Discard { draft: String },
+    /// The person taken off the mailing list a message came from, as the
+    /// Reader's "Unsubscribe" does it (one click, RFC 8058, or a message to
+    /// the list, said with Undo for ten seconds first): asked only while the
+    /// person gave agents the special permission "Unsubscribe from lists"
+    /// (`agents::Protection::Unsubscribe`), which the window asks again
+    /// before it does anything. Its message as in `Message`.
+    Unsubscribe { account: String, file: PathBuf, uri: String },
 }
 
 /// One line: when it was asked (ms), the line the window says, what is asked.
@@ -192,6 +199,11 @@ mod tests {
         assert_eq!(since_in(&journal, u64::MAX).0.len(), 2, "a file shorter than the offset: read from its start");
         assert!(Act::of("move", "Banque").moves() && !Act::of("read", "").moves() && !Act::of("topic", "choir").moves());
         assert!(ACTS.iter().all(|a| !a.is_empty()));
+        // Leaving a list (rule 4 of 15 December 2026): written and read back as asked, by its kind.
+        let leave = Asked { at: 4_000, line: "An AI agent asked to take you off the list Choir news.".into(), ask: Ask::Unsubscribe { account: "home".into(), file: PathBuf::from("/mail/home/cur/5.sioul:2,S"), uri: "mid:list-1@example.org".into() } };
+        note_in(&journal, &stamps, &leave).unwrap();
+        assert!(std::fs::read_to_string(&journal).unwrap().contains("\"kind\":\"unsubscribe\""));
+        assert_eq!(unseen(&journal, 2_000), [leave]);
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

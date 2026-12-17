@@ -7,7 +7,9 @@
 //!
 //! - on a task: set its date asked, give it a tag, move it to a list, add a
 //!   step, set it aside; on the task that triggered the rule, else on the
-//!   tasks tied to what did (`links.toml`);
+//!   tasks tied to what did (`links.toml`); after a turn skipped (phase 13),
+//!   skip the turns that waited for it and free what it waited for, each
+//!   finding its own tasks by their waits (`turns`);
 //! - on an appointment: make one, move it, give it a category; never a
 //!   meeting with guests, never in a calendar you may only read (the vdir's
 //!   one door refuses them besides, `agenda::guard`);
@@ -563,6 +565,213 @@ pub fn back_prepared(act: &Act, u: &Undoing) -> Result<bool, String> {
     crate::vdir::write_item(&path, &back)?;
     Ok(true)
 }
+
+// ---------------------------------------------------------------- a turn skipped (phase 13)
+
+/// What a turn's skip replaced, kept in its act for Undo: its start, its
+/// date asked and the trace of its turn before (`tasks::turn_line`), one a
+/// line ("" for none).
+fn skip_was(task: &Task) -> String {
+    format!("{}\n{}\n{}", task.start, task.due, task.turn.map(|t| crate::tasks::turn_line(&t)).unwrap_or_default())
+}
+
+/// The task that heard `turn-skipped`, as it is now, among every task of
+/// the lists this device has.
+fn skipped_task(c: &Call, tasks: &[Task]) -> Result<Task, &'static str> {
+    let item = c.subject.item().filter(|i| i.kind == "task").ok_or("rules-problem-pair")?;
+    let uid = links::id_of(&item.address);
+    tasks.iter().find(|t| t.uid == uid).cloned().ok_or("rules-refused-no-task")
+}
+
+/// Nothing to do after a turn skipped: recorded once, written nowhere, so that
+/// the pass never asks it again (`wrote = false`).
+fn nothing_after(c: &Call, act: &str) -> Vec<Doing> {
+    vec![Doing { act: Act { act: act.into(), result: objects::base_of(&c.base.object).to_string(), ..c.base.clone() }, ..Doing::default() }]
+}
+
+/// What waited for a turn skipped skips its own turn too (preset
+/// `turn-skipped-skips-waiters`, TODO 15m): the tasks whose turn waited for
+/// that one, then those that waited for theirs (`turns::skipped_from`), each
+/// once, its next turn come (`tasks::skip_turn`), its steps opened again
+/// (`turns::steps_reopened`) and its turn kept in the record. The day is the
+/// skip's own, from its trace, so that every device writes the same bytes.
+/// A task you may only read refuses the whole act; a health errand is never
+/// a rule's. Each task written is an act `skipped`, its Undo putting its turn
+/// back (`back_turn`). Nothing waited: recorded once (`wrote = false`).
+pub fn run_skip_waiting_turns(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Vec<Doing>, &'static str> {
+    let tasks = every_task(e);
+    let first = skipped_task(c, &tasks)?;
+    let now = stamp(e, c);
+    let zone = e.zone.clone();
+    let errands = objects::recorded_errands();
+    // Each task skipped: as it was, its file, its text before and after, its list.
+    let mut planned: Vec<(Task, std::path::PathBuf, String, String, String)> = Vec::new();
+    let mut refused: Option<&'static str> = None;
+    crate::turns::skipped_from(&tasks, &first, now.date(), &mut |waiter: &Task| {
+        if refused.is_some() || crate::health::is_errand(waiter, &errands) {
+            return None;
+        }
+        let (list, path) = task_here(e, &waiter.uid)?;
+        if list.read_only {
+            refused = Some("rules-refused-read-only");
+            return None;
+        }
+        let text = crate::files::read_to_string(&path).ok()?;
+        let after = crate::tasks::skip_turn(&text, &zone, &now).ok()?;
+        let skipped = crate::tasks::task_of_text(&after, &zone)?;
+        planned.push((waiter.clone(), path, text, after, format!("{}/{}", list.account, list.id)));
+        Some(Task { key: waiter.key.clone(), ..skipped })
+    });
+    if let Some(why) = refused {
+        return Err(why);
+    }
+    if planned.is_empty() {
+        return Ok(nothing_after(c, "skipped"));
+    }
+    let mut doings = Vec::new();
+    for (was, path, before, after, list) in planned {
+        let Some(is) = crate::tasks::task_of_text(&after, &zone) else { continue };
+        let mut files = vec![FileChange { path, before: Some(before), after: Some(after.clone()) }];
+        // Its steps open again for its next turn (TODO 15r), as the window's « Pas aujourd'hui » opens them.
+        for (step, reopened) in crate::turns::steps_reopened(&tasks, &Task { key: was.key.clone(), ..is.clone() }, &zone, &now) {
+            files.push(FileChange { before: crate::files::read_to_string(&step).ok(), path: step, after: Some(reopened) });
+        }
+        if c.mode != Mode::Preview {
+            for f in &files {
+                if let Some(text) = &f.after {
+                    crate::vdir::write_item(&f.path, text).map_err(|_| "rules-refused-write")?;
+                }
+            }
+            if let Some(turn) = crate::turns::ended(&was, &is)
+                && let Err(why) = crate::turns::record(&turn)
+            {
+                c.work.problems.push(why);
+            }
+        }
+        let act = Act { act: "skipped".into(), result: links::task_uri(&was.uid), wrote: true, list, digest: digest(after.as_bytes()), was: skip_was(&was), ..c.base.clone() };
+        doings.push(Doing { act, files, named: vec![(links::task_uri(&was.uid), was.title.clone())], ..Doing::default() });
+    }
+    Ok(doings)
+}
+
+/// What a turn skipped waited for is free that day (preset
+/// `turn-skipped-frees-first`, TODO 15m): each task whose open turn the
+/// skipped one waited for, not negotiable and waited for by nothing else
+/// (`turns::freed_by`), says it is optional on the skip's day
+/// (`X-SIOUL-OPTIONAL-ON`): offered, never laid. Each task written is an act
+/// `freed`, its Undo taking the day back (`back_turn`). Nothing to free:
+/// recorded once (`wrote = false`).
+pub fn run_free_waited_turn(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Vec<Doing>, &'static str> {
+    let tasks = every_task(e);
+    let waiter = skipped_task(c, &tasks)?;
+    let Some(before) = crate::turns::before_skip(&waiter) else { return Ok(nothing_after(c, "freed")) };
+    let now = stamp(e, c);
+    let day = now.date();
+    let errands = objects::recorded_errands();
+    let freed: Vec<String> = crate::turns::freed_by(&tasks, &before, day).into_iter().filter(|t| !crate::health::is_errand(t, &errands)).map(|t| t.uid.clone()).collect();
+    // Every file read before any is written: a list you may only read leaves them all as they were.
+    let mut planned = Vec::new();
+    for uid in freed {
+        let Some((list, path)) = task_here(e, &uid) else { continue };
+        if list.read_only {
+            return Err("rules-refused-read-only");
+        }
+        let text = crate::files::read_to_string(&path).map_err(|_| "rules-refused-no-task")?;
+        let task = crate::tasks::task_of_text(&text, &e.zone).ok_or("rules-refused-no-task")?;
+        planned.push((task, path, text, format!("{}/{}", list.account, list.id)));
+    }
+    if planned.is_empty() {
+        return Ok(nothing_after(c, "freed"));
+    }
+    let mut doings = Vec::new();
+    for (task, path, text, list) in planned {
+        let result = links::task_uri(&task.uid);
+        let named = vec![(result.clone(), task.title.clone())];
+        if task.optional_on == Some(day) {
+            doings.push(Doing { act: Act { act: "freed".into(), result, list, ..c.base.clone() }, named, ..Doing::default() });
+            continue;
+        }
+        let after = crate::tasks::set_optional_on(&text, Some(day), &now).map_err(|_| "rules-refused-write")?;
+        if c.mode != Mode::Preview {
+            crate::vdir::write_item(&path, &after).map_err(|_| "rules-refused-write")?;
+        }
+        let was = task.optional_on.map(|d| d.to_string()).unwrap_or_default();
+        let act = Act { act: "freed".into(), result, wrote: true, list, digest: digest(after.as_bytes()), was, ..c.base.clone() };
+        doings.push(Doing { act, files: vec![FileChange { path, before: Some(text), after: Some(after) }], named, ..Doing::default() });
+    }
+    Ok(doings)
+}
+
+/// A turn a rule skipped, or a day a rule freed, put back while the task's
+/// file is as the rule left it: its dates and the trace of its turn before
+/// (the day its series was made for kept), its turn taken out of the record;
+/// or the day it was free for before. Its steps opened again stay open.
+pub fn back_turn(act: &Act, u: &Undoing) -> Result<bool, String> {
+    let uid = links::id_of(&act.result);
+    let Some(path) = engine::task_file(&uid, &act.list, u.find_list, u.all_lists) else { return Ok(true) };
+    let text = crate::files::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+    if digest(text.as_bytes()) != act.digest {
+        return Ok(false);
+    }
+    let zone = crate::zone::current();
+    let now = jiff::Timestamp::from_millisecond(u.now_ms).unwrap_or(jiff::Timestamp::UNIX_EPOCH).to_zoned(zone.clone());
+    let task = crate::tasks::task_of_text(&text, &zone).ok_or("no task")?;
+    let back = match act.act.as_str() {
+        "skipped" => {
+            let mut was = act.was.splitn(3, '\n');
+            let (start, due, trace) = (was.next().unwrap_or_default(), was.next().unwrap_or_default(), was.next().unwrap_or_default());
+            let dated = crate::tasks::apply(&text, &TaskEdit { start: start.to_string(), due: due.to_string(), ..TaskEdit::of(&task) }, &zone, &now)?;
+            // Editing the dates drops the series' day (`tasks::SERIES_DAY`): it is the same series, kept.
+            let mut kept: Vec<String> = if trace.trim().is_empty() { Vec::new() } else { vec![trace.to_string()] };
+            if let Some(day) = task.series_day {
+                kept.push(format!("{}:{}", crate::tasks::SERIES_DAY, day.strftime("%Y%m%d")));
+            }
+            let back = crate::tasks::replace_lines(&dated, |l| matches!(crate::lines::name(l).as_str(), crate::tasks::TURN_ENDED | crate::tasks::SERIES_DAY), kept, &now)?;
+            if let Some(turn) = task.turn {
+                crate::turns::forget(&uid, turn.at)?;
+            }
+            back
+        }
+        "freed" => crate::tasks::set_optional_on(&text, act.was.parse::<jiff::civil::Date>().ok(), &now)?,
+        _ => return Ok(true),
+    };
+    crate::vdir::write_item(&path, &back)?;
+    Ok(true)
+}
+
+/// Undo of a turn skipped by the person (the window's « Pas aujourd'hui »):
+/// what the two presets of a turn skipped did after it (`skipped`, `freed`)
+/// is put back too, in one go, while each is as the rule left it, and
+/// neither rule acts on that skip again on any device (the pass that reads
+/// the file in between, before its trace is gone, finds them undone).
+/// `at` is the instant the skip's trace says (`tasks::Turn::at`). How many
+/// acts were put back.
+pub fn undo_after_a_skip(uid: &str, at: i64, place: &engine::Place, find_list: &dyn Fn(&str) -> Option<Collection>, now_ms: i64) -> Result<usize, String> {
+    let object = objects::moment_object(&links::task_uri(uid), "turn-skipped", &at.to_string());
+    let record = super::acts::Acts::read(&place.acts);
+    let mut put = 0;
+    for rule in [SKIPS_WAITERS, FREES_FIRST].map(|p| format!("preset:{p}")) {
+        if record.undone(&rule, &object) {
+            continue;
+        }
+        let done: Vec<Act> = record.all.iter().filter(|a| a.rule == rule && a.object == object && a.wrote && a.pending.is_empty()).cloned().collect();
+        for act in &done {
+            if engine::undo(act, place, None, find_list, now_ms)?.put_back {
+                put += 1;
+            }
+        }
+        if done.is_empty() {
+            engine::not_for_this_one(&rule, &object, place, now_ms)?;
+        }
+    }
+    Ok(put)
+}
+
+/// The preset of a turn skipped that skips what waited for it.
+pub const SKIPS_WAITERS: &str = "turn-skipped-skips-waiters";
+
+/// The preset of a turn skipped that frees what it waited for.
+pub const FREES_FIRST: &str = "turn-skipped-frees-first";
 
 // ---------------------------------------------------------------- appointments
 

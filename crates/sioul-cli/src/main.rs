@@ -43,6 +43,8 @@
 //! - [`spam`]: `sioul spam`, the spam filter learned on this computer (docs/spam-filter.md); computers only.
 //! - [`topics`]: `sioul topics`, mail topics measured on this computer (docs/topics.md); computers only.
 
+// The agents' tools tests build large JSON values with `json!`, past its default depth.
+#![recursion_limit = "256"]
 /// Every file call goes through the sealed store's door through paths (docs/store.md, "Paths").
 pub(crate) use sioul_core::sealed::files;
 mod accounts;

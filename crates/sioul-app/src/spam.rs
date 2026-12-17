@@ -480,7 +480,7 @@ fn forged_planned(account: &Account, folders: &[sioul_core::folders::Folder], ne
     let judged = porch::judge(new, &sources, None, &known, &senders, jiff::Timestamp::now().as_second());
     forged::plan_lazily(&account.id, &account.maildir_path(), folders, &judged, || {
         forged::Remembered::of(porch::sent_ids(&sources), &sioul_core::spam::labels::read_forged_moves_in(&sioul_core::spam::labels::state()), &account.id)
-    })
+    }, &sioul_core::words::Words::of(&config).brands)
 }
 
 /// Whether every device's words reach this one, so that forged mail may

@@ -88,6 +88,27 @@ public final class TimeCardCheck
         TimeNote.Card older = TimeNote.Card.of("{\"title\":\"A\",\"paused\":false,\"since\":5,\"pause\":\"Pause\",\"stop\":\"Stop\"}");
         expect("a channel's name all the same", older != null && "Focus timer".equals(older.channel));
 
+        // The tasks in the background on the same card (TODO 15p): « En fond » third, their lines in its text, shown whole.
+        TimeNote.Card held = TimeNote.Card.of("{\"title\":\"Shine the shoes\",\"text\":\"Since 08:41, 15 min chosen\\nIn the background: Sioul, back in 11 min\",\"paused\":false,\"since\":1797321660000,\"pause\":\"Pause\",\"stop\":\"Stop\",\"channel\":\"Focus timer\",\"lines\":[\"In the background: Sioul, back in 11 min\"],\"hand\":true,\"background\":\"In the background\"}");
+        expect("a note with a task in the background reads", held != null);
+        if (held != null) {
+            expect("in hand: Pause, Stop, then « En fond »", Arrays.equals(held.actions, new String[] { TimeNote.PAUSE, TimeNote.STOP, TimeNote.BACKGROUND }));
+            expect("« En fond »'s word, Rust's", "In the background".equals(held.labels[2]));
+            expect("its lines in the text, shown whole", held.lines() && held.text.endsWith("back in 11 min"));
+        }
+        TimeNote.Card alone = TimeNote.Card.of("{\"title\":\"In the background\",\"text\":\"In the background: Sioul, back in 11 min\",\"paused\":false,\"since\":0,\"pause\":\"\",\"stop\":\"\",\"channel\":\"Focus timer\",\"lines\":[\"In the background: Sioul, back in 11 min\"],\"hand\":false,\"background\":\"Go back to it\"}");
+        expect("nothing in hand: a card all the same", alone != null);
+        if (alone != null) {
+            expect("nothing in hand: « Y retourner » alone, no chronometer", Arrays.equals(alone.actions, new String[] { TimeNote.BACK }) && "Go back to it".equals(alone.labels[0]) && !alone.counts());
+        }
+        expect("an older Rust's note: its two buttons", older != null && older.actions.length == 2);
+        String timenote = code(read(Paths.get(System.getProperty("sioul.root"), "crates/sioul-app/src/timenote.rs")));
+        for (String action : new String[] { TimeNote.BACKGROUND, TimeNote.BACK }) {
+            String word = TimeReceiver.word(action);
+            expect(action + ": a press of the time running", CardPress.TIME.equals(CardPress.kind(action)));
+            expect(action + ": a word Rust reads (" + word + ")", !word.isEmpty() && timenote.contains("\"" + word + "\""));
+        }
+
         // Each button: a press CardPress takes, under the word Rust's timelog::Press::of reads.
         String timelog = code(read(Paths.get(System.getProperty("sioul.root"), "crates/sioul-core/src/timelog.rs")));
         for (String action : new String[] { TimeNote.PAUSE, TimeNote.RESUME, TimeNote.STOP }) {

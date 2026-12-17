@@ -67,7 +67,7 @@ public final class TimeReceiver extends BroadcastReceiver
         }
     }
 
-    /** The button's action as Rust reads it: "pause", "resume", "stop"; "" for any other. */
+    /** The button's action as Rust reads it: "pause", "resume", "stop", "background", "back"; "" for any other. */
     static String word(String action)
     {
         if (TimeNote.PAUSE.equals(action))
@@ -76,6 +76,11 @@ public final class TimeReceiver extends BroadcastReceiver
             return "resume";
         if (TimeNote.STOP.equals(action))
             return "stop";
+        // The tasks in the background (timenote.rs's act_on_background).
+        if (TimeNote.BACKGROUND.equals(action))
+            return "background";
+        if (TimeNote.BACK.equals(action))
+            return "back";
         return "";
     }
 }

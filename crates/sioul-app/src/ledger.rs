@@ -606,6 +606,16 @@ fn books_days(loaded: &sioul_core::books::Loaded, anchor: jiff::civil::Date) -> 
 /// period is over, with the day it was said "Declared" (`invoices::declared`).
 /// The book holds every budget that declares and every invoice: `budget`
 /// is said back as it was asked.
+/// The sentence that says external invoices are not counted in the books,
+/// naming where they come from ("Invoices from Pennylane are not counted
+/// here."); none while there are none.
+fn external_not_counted() -> Option<String> {
+    let mut sources: Vec<String> = sioul_core::invoice::external::all_in(&sioul_core::invoice::folder()).into_iter().map(|r| sioul_core::extensions::category(&r.extension)).collect();
+    sources.sort();
+    sources.dedup();
+    (!sources.is_empty()).then(|| say("books-external-not-counted", &[("sources", sources.join(", "))]))
+}
+
 pub(crate) fn declaration(budget: &str, anchor: &str) -> String {
     use sioul_core::books::{self, declarations, des, thresholds, vat};
     let today = sioul_core::zone::now().date();
@@ -630,6 +640,9 @@ pub(crate) fn declaration(budget: &str, anchor: &str) -> String {
     if !summaries.is_empty() {
         sentences.push(tr().text("books-vat-files-nothing", None));
     }
+    // External invoices (an extension's, issued at a service) are kept beside yours and never
+    // counted here: said once, with where they come from.
+    sentences.extend(external_not_counted());
     // "Declared": the declaration and each DES whose period is over, each with the day it was said.
     let mut marks: Vec<Value> = Vec::new();
     let said_on = |key: &str| loaded.declared.get(key).map(|d| books::long_day(tr(), *d)).unwrap_or_default();

@@ -458,6 +458,12 @@ pub(crate) struct View {
     /// rather than a quiet line in the appointment's lead (part E; D25). Off
     /// unless you say; an older Show without it reads as off.
     legs: bool,
+    /// The person's own tasks with a date asked listed in What comes and the
+    /// Month, at their date (the person's word of 15 December 2026: optional,
+    /// a choice of the view). Off unless you say; never another's task, a
+    /// step of the plan, a time block nor a task done (`timeline::of_a_task`,
+    /// `timeline::a_task_s_date`); an older Show without it reads as off.
+    dated_tasks: bool,
     /// The agenda filter: agendas turned on or off against the hours, until
     /// work's hours change (`agendas::Override`); none, as the hours say.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -492,7 +498,7 @@ struct HiddenCalendar {
 
 impl Default for View {
     fn default() -> View {
-        View { steps: true, needs: true, doses: true, legs: false, filter: None, calendars: Vec::new(), calendars_hidden: Vec::new(), step_areas: None }
+        View { steps: true, needs: true, doses: true, legs: false, dated_tasks: false, filter: None, calendars: Vec::new(), calendars_hidden: Vec::new(), step_areas: None }
     }
 }
 
@@ -500,7 +506,7 @@ fn view_path() -> std::path::PathBuf {
     sioul_core::config::state_dir().join("agenda-view.toml")
 }
 
-/// What Show says, as JSON (`{steps, needs, doses, legs}`); the default when
+/// What Show says, as JSON (`{steps, needs, doses, legs, dated_tasks}`); the default when
 /// nothing was said or the file does not read. The filter, and the agendas
 /// kept hidden, are the agenda's own JSON (`filter`).
 pub(crate) fn view() -> String {
@@ -781,27 +787,31 @@ impl FilterNow {
         // Where each is kept, for the icon beside it (28 November 2026).
         let config = load_config();
         let kept: std::collections::BTreeMap<String, sioul_core::vdir::Kept> = sioul_core::vdir::collections(sioul_core::vdir::Kind::Calendars).iter().map(|c| (sioul_core::agendas::place(c), c.kept(&config, tr()))).collect();
-        let mut sorted: Vec<&sioul_core::agendas::Agenda> = self.agendas.iter().filter(|a| listed(a)).collect();
+        // Never a calendar of busy blocks Sioul keeps (« Heures prises »): its events are yours again, never drawn.
+        let mut sorted: Vec<&sioul_core::agendas::Agenda> = self.agendas.iter().filter(|a| listed(a) && sioul_core::agendas::in_filter(a)).collect();
         sorted.sort_by(|a, b| (a.whose, a.person.to_lowercase(), a.name.to_lowercase(), &a.id).cmp(&(b.whose, b.person.to_lowercase(), b.name.to_lowercase(), &b.id)));
         for agenda in sorted {
             let (whose, person) = agenda.group();
-            let key = format!("{}:{person}", whose.id());
+            // Shared with you: one group, « Shared with you », each agenda named with its owner
+            // (« Club · Sam », the person's word of 15 December 2026).
+            let shared = whose == Whose::Shared;
+            let key = if shared { "shared:".to_string() } else { format!("{}:{person}", whose.id()) };
             if groups.last().is_none_or(|g| g.key != key) {
                 let title = match whose {
                     Whose::Yours => tr().text("agendas-group-yours", None),
+                    Whose::Shared => tr().text("agendas-group-shared", None),
                     _ if !agenda.person.is_empty() => agenda.person.clone(),
                     Whose::Child => tr().text("agendas-group-children", None),
                     Whose::Parent => tr().text("agendas-group-parent", None),
                     Whose::Partner => tr().text("agendas-group-partners", None),
                     Whose::Someone => tr().text("agendas-group-someone", None),
-                    Whose::Shared => tr().text("agendas-group-shared", None),
                 };
                 groups.push(GroupShown { key: key.clone(), title, agendas: Vec::new() });
             }
             if let Some(group) = groups.last_mut() {
                 group.agendas.push(AgendaShown {
                     id: agenda.id.clone(),
-                    name: agenda.name.clone(),
+                    name: if shared && !agenda.person.is_empty() { format!("{} · {}", agenda.name, agenda.person) } else { agenda.name.clone() },
                     colour: agenda.colour.clone(),
                     on: if full { !by_hand.contains(&agenda.id) } else { shown(agenda, self.hours, self.over.as_ref(), &self.out, self.now) },
                     usual: if full { !self.kept.contains(&agenda.id) } else { default_on(agenda, self.hours, &self.out) },
@@ -879,6 +889,56 @@ struct AgendaShown {
     /// Where it is kept: this device only, or a server (`vdir::Kept`, PlaceMark.qml).
     #[serde(skip_serializing_if = "Option::is_none")]
     place: Option<sioul_core::vdir::Kept>,
+}
+
+/// One turn of the agenda filter pressed: the agendas (their places), on or
+/// off, from a full list (`turn_by_hand`) or the calm one (`turn`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Turned {
+    pub(crate) ids: Vec<String>,
+    pub(crate) on: bool,
+    pub(crate) by_hand: bool,
+}
+
+/// A turn of the agenda filter, as the window asks it (15 December 2026: a
+/// turn took seconds on a phone, noticeably long on a computer): queued, and
+/// written by the filter's writer thread in the order pressed, never on the
+/// window's thread (`agenda_turn_job`); the page has drawn it already from
+/// what it holds (AgendaFilter.qml). Once written, every view follows (the
+/// agenda's days, the task views, each its own job); a write that fails is
+/// said on the status line.
+pub(crate) fn turn_later(qt: &QtThread, shared: &Arc<Shared>, turned: Turned) {
+    queue_turn(shared, turned);
+    let qt = qt.clone();
+    crate::backend::coalesced(shared, "agenda-turns", |s| &s.agenda_turn_job, move |shared| {
+        let problem = write_turns(shared);
+        if !problem.is_empty() {
+            crate::backend::tell(&qt, shared, problem);
+        }
+        show_agenda(&qt, shared);
+        work::show_work(&qt, shared);
+    });
+}
+
+/// A turn queued for the filter's writer: memory alone, no file read or written.
+pub(crate) fn queue_turn(shared: &Shared, turned: Turned) {
+    if let Ok(mut turns) = shared.agenda_turns.lock() {
+        turns.push(turned);
+    }
+}
+
+/// The turns queued so far, each written in its order (`turn`, `turn_by_hand`):
+/// what went wrong last, else "".
+pub(crate) fn write_turns(shared: &Shared) -> String {
+    let turns: Vec<Turned> = shared.agenda_turns.lock().map(|mut t| std::mem::take(&mut *t)).unwrap_or_default();
+    let mut problem = String::new();
+    for turned in turns {
+        let said = if turned.by_hand { turn_by_hand(&turned.ids, turned.on) } else { turn(&turned.ids, turned.on) };
+        if !said.is_empty() {
+            problem = said;
+        }
+    }
+    problem
 }
 
 /// Agendas turned on or off by hand (`ids`, their places): your word until
@@ -1251,19 +1311,8 @@ fn made(shared: &Shared) -> (String, std::time::Duration) {
     let plan_current = plan.is_some() && current.is_some();
     let mut health_read = None;
     if mode == Mode::Comes {
-        if let Some(plan) = &plan {
-            // The calm tab follows the hours: today's steps of a task they hide now are not
-            // listed (today is laid with every task, for the Day and the Week), a coming
-            // day's are named "Work" (`timeline::comes`).
-            let hidden_today = |item: &timeline::Item| item.kind == timeline::Kind::Step && matches!(&item.source, timeline::Source::Plan { date, .. } if *date == today) && hidden_now(plan, &item.owner);
-            items.extend(laid_items(plan, &occurrences, state.from, state.days, &now).into_iter().filter(|item| !hidden_today(item)).map(|mut item| {
-                if errand(&item.owner) {
-                    item.privacy = timeline::Privacy::Health;
-                    item.address.clear();
-                }
-                item
-            }));
-        }
+        // What comes is for events (the person's word of 15 December 2026): the plan's steps are the
+        // Tasks page's and the Day's, never listed here (`timeline::of_a_task`).
         let needs = sioul_core::needs::Needs::read(&sioul_core::health::Health::default_path());
         let days = plan.as_ref().filter(|_| plan_current).map_or_else(|| sioul_core::needs::Days::load(&sioul_core::needs::Days::default_path()), |p| p.settings().needs_days.clone());
         let shifts_today = plan.as_ref().filter(|_| plan_current).map(|p| p.settings().shifts.clone());
@@ -1283,6 +1332,13 @@ fn made(shared: &Shared) -> (String, std::time::Duration) {
         items.extend(crate::dated::items(&tasks, &occurrences, health, state.from, state.days, &now, &errand));
         let open = |uid: &str| tasks.iter().any(|t| t.uid == uid && t.status.is_open());
         items = timeline::merge(items, stamp, &open);
+        // What comes and the Month are for events, never tasks, whoever they are assigned to
+        // (the person's word of 15 December 2026): a task's date asked, its time block, a step and a task
+        // done stay in Tasks and in the Day and the Week; what prepares an event is said under it.
+        // Show's « Tasks with a date » brings the person's own dates asked back, and nothing else
+        // (`dated::of_tasks` gives none of another's, nor of a task closed).
+        let dated_tasks = read_view().dated_tasks;
+        items.retain(|item| !timeline::of_a_task(item) || (dated_tasks && timeline::a_task_s_date(item)));
     }
     if drawn {
         if let Some(plan) = &plan {
@@ -1346,7 +1402,8 @@ fn made(shared: &Shared) -> (String, std::time::Duration) {
     }
     // What comes' next day past its days: its next event the filter shows, or its next date asked.
     let next = if mode == Mode::Comes {
-        let event = occurrences.iter().chain(&beyond).filter(|o| o.start >= days_end && !filtered.contains(&timeline::collection_of(&o.key))).map(|o| o.start).min();
+        // A task's time block is no event of What comes: never its next day either.
+        let event = occurrences.iter().chain(&beyond).filter(|o| o.start >= days_end && o.task.is_empty() && !filtered.contains(&timeline::collection_of(&o.key))).map(|o| o.start).min();
         let event = event.and_then(|s| jiff::Timestamp::from_second(s).ok()).map(|t| t.to_zoned(zone.clone()).date());
         [event, dated_next].into_iter().flatten().min().map(|d| d.to_string()).unwrap_or_default()
     } else {
@@ -2238,6 +2295,102 @@ pub(crate) mod tests {
         let _ = std::fs::remove_dir_all(&calendar.dir);
     }
 
+    /// What comes and the Month are for events (the person's word of 15 December 2026): an
+    /// appointment is there; a task's date asked is not, whoever the task is
+    /// assigned to (one of the person's, one given to someone else); a task with
+    /// a date asked stays in Tasks.
+    #[test]
+    fn what_comes_lists_events_never_tasks() {
+        let _view = view_read();
+        sioul_core::config::stand_ins_only();
+        let calendar = vdir::create(Kind::Calendars, vdir::LOCAL, "Comes events", None, &["VEVENT", "VTODO"]).unwrap();
+        let _gone = Gone(calendar.dir.clone());
+        let base = jiff::civil::date(2092, 4, 7);
+        let zone = sioul_core::zone::current();
+        let utc = |hour: i8| base.at(hour, 0, 0, 0).to_zoned(zone.clone()).unwrap().with_time_zone(TimeZone::UTC).strftime("%Y%m%dT%H%M%SZ").to_string();
+        std::fs::write(calendar.dir.join("printer-visit.ics"), format!("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:printer-visit\r\nDTSTAMP:20260101T000000Z\r\nDTSTART:{}\r\nDTEND:{}\r\nSUMMARY:Visit the printer\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n", utc(10), utc(11))).unwrap();
+        let todo = |uid: &str, title: &str, more: &str| format!("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VTODO\r\nUID:{uid}\r\nDTSTAMP:20260101T000000Z\r\nSUMMARY:{title}\r\nDUE;VALUE=DATE:20920409\r\n{more}END:VTODO\r\nEND:VCALENDAR\r\n");
+        std::fs::write(calendar.dir.join("brochure.ics"), todo("brochure", "Send the brochure", "")).unwrap();
+        std::fs::write(calendar.dir.join("flyer.ics"), todo("flyer", "Fix the flyer", "ATTENDEE;SCHEDULE-AGENT=CLIENT:mailto:someone.else@example.net\r\n")).unwrap();
+        let shown = |days: i64, comes: bool| {
+            let shared = Arc::new(Shared::default());
+            if let Ok(mut state) = shared.pim.lock() {
+                state.from = base;
+                state.days = days;
+                state.upcoming = false;
+                state.comes = comes;
+            }
+            made(&shared).0
+        };
+        for (what, text) in [("What comes", shown(COMES_FIRST_DAYS, true)), ("the Month", shown(42, false))] {
+            assert!(text.contains("Visit the printer"), "{what}: the appointment");
+            assert!(!text.contains("Send the brochure") && !text.contains("Fix the flyer"), "{what}: no task's date asked");
+        }
+    }
+
+    /// A turn of the agenda filter (15 December 2026: seconds on a phone): queued
+    /// on the window's thread with no file read or written, then written by the
+    /// writer in the order pressed: an agenda turned off then on again is shown.
+    #[test]
+    fn a_turn_is_queued_without_io_and_written_in_its_order() {
+        let _view = view_held();
+        sioul_core::config::stand_ins_only();
+        let _ = std::fs::remove_file(view_path());
+        let calendar = vdir::create(Kind::Calendars, vdir::LOCAL, "Turned agenda", None, &["VEVENT"]).unwrap();
+        let _gone = Gone(calendar.dir.clone());
+        let place = sioul_core::agendas::place(&calendar);
+        let shared = Shared::default();
+        queue_turn(&shared, Turned { ids: vec![place.clone()], on: false, by_hand: true });
+        assert!(!view_path().exists(), "pressed: nothing written yet");
+        queue_turn(&shared, Turned { ids: vec![place.clone()], on: true, by_hand: true });
+        queue_turn(&shared, Turned { ids: vec![place.clone()], on: false, by_hand: true });
+        assert!(!view_path().exists(), "three presses: still nothing written");
+        assert_eq!(write_turns(&shared), "");
+        assert!(shared.agenda_turns.lock().unwrap().is_empty(), "the queue drained");
+        assert!(filter_now().hidden_in_agenda_full().contains(&place), "the last press holds: off");
+        queue_turn(&shared, Turned { ids: vec![place.clone()], on: true, by_hand: true });
+        assert_eq!(write_turns(&shared), "");
+        assert!(!filter_now().hidden_in_agenda_full().contains(&place), "on again");
+        let _ = std::fs::remove_file(view_path());
+    }
+
+    /// Show's « Tasks with a date » (the person's word of 15 December 2026):
+    /// off, What comes and the Month list no task; on, the person's own open
+    /// task with a date asked is listed at its date in both, a task done never
+    /// (another's never either: `dated::of_tasks`, tested in sioul-core).
+    #[test]
+    fn what_comes_lists_dated_tasks_when_show_says_so() {
+        let _view = view_held();
+        sioul_core::config::stand_ins_only();
+        let _ = std::fs::remove_file(view_path());
+        let calendar = vdir::create(Kind::Calendars, vdir::LOCAL, "Comes dated", None, &["VEVENT", "VTODO"]).unwrap();
+        let _gone = Gone(calendar.dir.clone());
+        let base = jiff::civil::date(2093, 5, 4);
+        let todo = |uid: &str, title: &str, more: &str| format!("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VTODO\r\nUID:{uid}\r\nDTSTAMP:20260101T000000Z\r\nSUMMARY:{title}\r\nDUE;VALUE=DATE:20930506\r\n{more}END:VTODO\r\nEND:VCALENDAR\r\n");
+        std::fs::write(calendar.dir.join("renew-pass.ics"), todo("renew-pass", "Renew the pass", "")).unwrap();
+        std::fs::write(calendar.dir.join("old-form.ics"), todo("old-form", "Fill the old form", "STATUS:COMPLETED\r\nCOMPLETED:20260102T000000Z\r\n")).unwrap();
+        let shown = |days: i64, comes: bool| {
+            let shared = Arc::new(Shared::default());
+            if let Ok(mut state) = shared.pim.lock() {
+                state.from = base;
+                state.days = days;
+                state.upcoming = false;
+                state.comes = comes;
+            }
+            made(&shared).0
+        };
+        for (what, text) in [("What comes", shown(COMES_FIRST_DAYS, true)), ("the Month", shown(42, false))] {
+            assert!(!text.contains("Renew the pass"), "{what}, off: no task");
+        }
+        assert_eq!(set_view(r#"{"dated_tasks": true}"#), "");
+        assert!(read_view().dated_tasks);
+        for (what, text) in [("What comes", shown(COMES_FIRST_DAYS, true)), ("the Month", shown(42, false))] {
+            assert!(text.contains("Renew the pass"), "{what}, on: the person's task with a date asked");
+            assert!(!text.contains("Fill the old form"), "{what}, on: never a task done");
+        }
+        let _ = std::fs::remove_file(view_path());
+    }
+
     /// What comes, all of it (8 November 2026): never cut at two weeks; its days are
     /// those that hold something; past them, `next` names the first day of the next
     /// event for the list to load on to as it is scrolled, and "Nothing planned ahead"
@@ -2553,7 +2706,7 @@ pub(crate) mod tests {
         let _ = std::fs::remove_file(&path);
         assert_eq!(read_view(), View::default());
         let all: serde_json::Value = serde_json::from_str(&view()).unwrap();
-        assert_eq!(all, serde_json::json!({ "steps": true, "needs": true, "doses": true, "legs": false }));
+        assert_eq!(all, serde_json::json!({ "steps": true, "needs": true, "doses": true, "legs": false, "dated_tasks": false }));
         assert_eq!(set_view(r#"{"steps": true, "needs": false, "doses": true, "calendars": [{"id": "local/club", "name": "Club"}]}"#), "");
         assert_eq!(read_view(), View { needs: false, ..View::default() }, "calendars are the filter's: an older page's left aside");
         let written = std::fs::metadata(&path).unwrap().modified().unwrap();
@@ -3044,8 +3197,8 @@ pub(crate) mod tests {
     }
     /// A full view hides nothing (the settings rework, 18 November 2026): the
     /// Day draws today's step of a task the hours hide now, as itself, never
-    /// named "Work"; What comes, the calm tab, still leaves it out, its block
-    /// listed as before. Both list the agenda filter (by hand in the Day,
+    /// named "Work"; What comes, the calm tab, leaves it out, and its block too
+    /// (the person's word of 15 December 2026: What comes is for events). Both list the agenda filter (by hand in the Day,
     /// `FilterNow::shown_as` full; by the hours in What comes, which no hours
     /// set admit whole: `agendas::hidden_by_hand`'s own tests tell them apart).
     #[test]
@@ -3080,6 +3233,7 @@ pub(crate) mod tests {
         let comes = ask(COMES_FIRST_DAYS, true);
         let today = comes["days"].as_array().unwrap().iter().find(|d| d["today"] == true).cloned().unwrap();
         assert!(steps_of(&today["comes"], "rows").is_empty(), "What comes: not today's step {}", today["comes"]);
+        assert!(today["comes"]["rows"].as_array().into_iter().flatten().all(|r| r["item"]["owner"] != "hidden-today"), "What comes: nor its time block {}", today["comes"]);
         assert!(!today["comes"]["plan"].as_str().unwrap_or("").contains(&tr().text("head-work", None)), "nor named Work: {}", today["comes"]["plan"]);
         assert_eq!(listed(&comes), Some((Some(true), Some(true))), "What comes' filter, no hours set: {}", comes["filter"]);
         work::forget_plan();

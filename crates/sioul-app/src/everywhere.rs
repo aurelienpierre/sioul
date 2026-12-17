@@ -1258,7 +1258,16 @@ fn change_here(hours: &crate::hours::Hours, verb: &str, json: &str) -> String {
         // This phone kept in step in the background, or not (its own setting).
         "background" => crate::steps::set_background(asked["on"] == true).err().unwrap_or_default(),
         // The faster fetch for codes after an unlock, or not (this phone's own setting, off unless turned on).
-        "code_fetch" => sioul_core::settings::apply(&crate::backend::config_path(), &config, "dnd.code_fetch", &sioul_core::config::SettingValue::Bool(asked["on"] == true)).err().unwrap_or_default(),
+        // Its line too, when another device (an agent) said it there: the switch is the phone's word again.
+        "code_fetch" => {
+            let path = crate::backend::config_path();
+            let on = asked["on"] == true;
+            let here = crate::notices::here_id();
+            sioul_core::settings::apply(&path, &config, "dnd.code_fetch", &sioul_core::config::SettingValue::Bool(on))
+                .and_then(|()| if config.devices.get(&here).is_some_and(|said| said.code_fetch.is_some()) { sioul_core::device_said::set_code_fetch(&path, &here, Some(on)) } else { Ok(()) })
+                .err()
+                .unwrap_or_default()
+        }
         // Starred people both ways, on every device (`stars::turn`: on a phone, Android asked first).
         "stars" => crate::stars::turn(hours, asked["on"] == true).err().unwrap_or_default(),
         // GNOME's consent, the same one the pauses use.

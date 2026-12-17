@@ -671,7 +671,24 @@ SioulWindow {
             ruleEditor.now().edit(null)
         } else if (kind === "stopped") {
             window.askNeed("")
+        } else if (kind === "form") {
+            window.fillForm("")
         }
+    }
+
+    // A PDF form filled in its own card (docs/pdf-forms.md): a file given, or chosen there.
+    function fillForm(url) {
+        if (pdfFormCard.item === null)
+            pdfFormCard.setSource("PdfFormDialog.qml", { sioul: sioul, theme: theme, window: window })
+        pdfFormCard.item.begin(url || "")
+    }
+
+    // Whether a PDF holds a form to fill (or an XFA form, said there): what offers "Fill the form…".
+    // Answered from what was found (pdfforms.rs), false until known, the file read off the window's
+    // thread: a card's binding asks again when an answer changed (`pdfFormsFound`).
+    property int pdfFormsFound: 0
+    function hasForm(url) {
+        return window.pdfFormsFound >= 0 && url !== "" && pdfFormsObject.hasForm(url)
     }
 
     // Put away on a phone: what was marked goes out, and your other devices
@@ -1595,6 +1612,9 @@ SioulWindow {
         // What was typed in an invoice's editor, written before Sioul quits (the review of phase 3, F11).
         if (window.budgetsPage)
             window.budgetsPage.flushInvoices()
+        // What is being typed in the open card (a task's title, its notes, a new task's line),
+        // ordered before the writes are flushed (the review of the light cards, 7).
+        cardHost.leaveTask()
         sioul.flush()
         if (Qt.platform.os !== "android")
             Qt.quit()
@@ -8383,6 +8403,17 @@ SioulWindow {
     }
     Loader {
         id: howWasItForm
+    }
+    // PDF forms and signatures (pdfforms.rs): the person's form and a form's card ask it.
+    PdfForms {
+        id: pdfFormsObject
+
+        onFormKnown: window.pdfFormsFound += 1
+    }
+    readonly property var pdfForms: pdfFormsObject
+    // A PDF form filled in its own card (PdfFormDialog.qml), made the first time.
+    Loader {
+        id: pdfFormCard
     }
     Loader {
         id: suppliesUsedForm

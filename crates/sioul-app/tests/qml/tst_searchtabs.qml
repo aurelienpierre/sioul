@@ -53,6 +53,7 @@ Item {
         // Whom the tasks shown are assigned to (`filterTasksByAssignee`), and the people open tasks name.
         property string assignee: ""
         property var assigneesShown: []
+        property int notYours: 0
 
         // Lists and calendars (CalDAV collections): home holds tasks and events, work tasks, club events.
         readonly property var agendas: [{ id: "dav/home", name: "Home", tasks: true, events: true }, { id: "dav/work", name: "Work", tasks: true, events: false }, { id: "dav/club", name: "Club", tasks: false, events: true }]
@@ -126,6 +127,7 @@ Item {
                 kinds: [{ id: "call", label: "Call" }],
                 categories: ["Papers"],
                 assignees: mock.assigneesShown,
+                not_yours: mock.notYours,
                 weather: "clear",
                 now: { weather: "clear", office_note: "", tied_note: "", weather_note: "", now: null, why: [], picked: "", then: null, others: [], started: [], wip: "", empty: "", loops: [], done_week: [], joy: [], rest: null },
                 list: { groups: [] },
@@ -305,6 +307,7 @@ Item {
         when: windowShown
 
         function init() {
+            mock.notYours = 0
             mock.words = {}
             mock.off = []
             mock.asked = []
@@ -353,9 +356,10 @@ Item {
             mock.assigneesShown = [{ id: "alex@example.org", name: "Alex" }, { id: "urn:uuid:sam-2", name: "Sam" }]
             mock.tasks = mock.tasksText()
             tryVerify(() => root.seen(filter), 2000, "shown in List beside the type and the category")
-            compare(filter.currentText, "task-filter-assignee-any")
+            compare(filter.currentText, "task-filter-assignee-me", "yours by default")
             compare(filter.Accessible.name, "task-filter-assignee")
             const set = page.filtersSet
+            // « Me », Alex, Sam, « Everyone but me », « Everyone » (16 December 2026).
             filter.activated(2)
             compare(mock.assignee, "urn:uuid:sam-2", "kept by Sioul")
             tryCompare(filter, "currentText", "Sam")
@@ -366,7 +370,37 @@ Item {
             verify(!filter.visible, "not shown in Search")
             page.mode = "list"
             filter.activated(0)
-            compare(mock.assignee, "", "anyone again")
+            compare(mock.assignee, "", "yours again")
+        }
+
+        // « Everyone » (decided on 15 December 2026: the tasks of a list another person shares
+        // showed in the owner's lists): offered while a task is not the person's, even with nobody named, chosen and
+        // never by itself, counted among the filters, and said on the page while they are folded.
+        function test_everyone_is_a_choice_said_while_on() {
+            mock.assigneesShown = []
+            mock.notYours = 2
+            const page = tasksPage()
+            page.mode = "list"
+            const filter = root.named(page, "taskAssigneeFilter")
+            mock.tasks = mock.tasksText()
+            tryVerify(() => root.seen(filter), 2000, "offered: two tasks are not yours")
+            compare(filter.currentText, "task-filter-assignee-me")
+            const set = page.filtersSet
+            // « Me », « Everyone but me », « Everyone ».
+            filter.activated(2)
+            compare(mock.assignee, "*", "everyone, kept by Sioul")
+            tryCompare(filter, "currentText", "task-filter-assignee-any")
+            compare(page.filtersSet, set + 1, "counted among the filters set")
+            const said = root.named(page, "taskEveryoneShown")
+            const head = root.all(page, c => c.filtersName === "taskFilters")[0]
+            head.foldsFilters = true
+            verify(said.visible, "said on the page while the filters are folded")
+            compare(said.text, "task-filter-assignee-any")
+            head.foldsFilters = false
+            verify(!said.visible, "the box says it")
+            filter.activated(0)
+            compare(mock.assignee, "")
+            mock.notYours = 0
         }
 
         function test_tasks_search_has_one_set_of_filters() {

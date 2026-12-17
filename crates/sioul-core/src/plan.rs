@@ -283,6 +283,15 @@ pub struct Settings {
     /// after a task that must start today for its date to hold. Empty: an
     /// adaptive plan, each change followed at once.
     pub kept: Vec<String>,
+    /// Tasks put back for later today ("Not now", `today::Today::later`):
+    /// still laid today, after the day's other steps, so that the next step
+    /// comes from the others; offered again once nothing else is free.
+    pub later: BTreeSet<String>,
+    /// The instant the plan is made at, Unix seconds; None: the clock's, on
+    /// `today` (`moment_of`). What a wait counted to the minute is compared
+    /// with (TODO 15ad), given by whoever makes the plan rather than read
+    /// from a process-wide clock (`settings_from`'s `now`, a life played).
+    pub now: Option<i64>,
 }
 
 impl Default for Settings {
@@ -333,6 +342,8 @@ impl Settings {
             appointments: None,
             out_of_plan: BTreeSet::new(),
             kept: Vec::new(),
+            later: BTreeSet::new(),
+            now: None,
         }
     }
 
@@ -581,6 +592,8 @@ pub fn settings_from(inputs: Inputs) -> Settings {
     let day = crate::pause::Day::of(config, hour_blocks, &events);
     let extension = crate::pause::moved_today(&overrides, &day.evening(), now, config.free_time.moves);
     let mut settings = Settings::of_hours(&config.week_hours(), TaskAreas::of_config(config, projects)).with_needs(needs, pushed).with_days(days).with_for_you(&config.for_you, &overrides.for_you).with_extension(extension).with_pins(pins).with_events(now, &events);
+    // The plan's own instant: a wait counted to the minute ends against it (TODO 15ad).
+    settings.now = Some(now.timestamp().as_second());
     settings.default_estimate = config.tasks.estimate.unwrap_or(settings.default_estimate);
     // Today by its weather, and no heavier than a hazy day after a pause (docs/pauses.md).
     (settings.today_percent, settings.heavy_today) = crate::pause::today_level(&overrides, now.date(), weather);
@@ -605,6 +618,13 @@ pub struct Planned {
     pub waits_for: Vec<String>,
     /// It cannot start before this day: its start date, or the end of a gap after a task done.
     pub not_before: Option<Date>,
+    /// It cannot start before this instant, Unix seconds, on `not_before`'s
+    /// day: a wait counted to the minute after a task done (TODO 15ad).
+    pub not_before_at: Option<i64>,
+    /// The waits counted to the minute among `waits_for`, by UID: how many
+    /// minutes after that task's end it may start (TODO 15ad), for the day's
+    /// layout to keep the gap (`dayview`).
+    pub wait_minutes: BTreeMap<String, i64>,
     /// The open tasks that wait for it, directly or further down the chain.
     pub unblocks: usize,
     /// The last day it can start for every date after it to hold.
@@ -695,6 +715,9 @@ pub struct Plan {
     /// The days on which what is not negotiable took room that other steps
     /// would have had: they went to later days. Said once, calmly.
     pub eased: BTreeSet<Date>,
+    /// The tasks put back for later today ("Not now", `Settings::later`): Now
+    /// proposes them after the others, by name (`taskview::now`).
+    pub later: BTreeSet<String>,
 }
 
 /// The time budget until a date asked (Shovel's "cushion"): what must be done
@@ -965,11 +988,13 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
     // Nor a task assigned to others alone (`tasks::mark_given`): theirs, open, it is never laid nor
     // proposed, yet what waits for it still waits, and a bigger task of yours waits for its steps of theirs.
     let kept = |t: &Task| t.status.is_open() && !t.elsewhere && !settings.out_of_plan.contains(&t.list_id);
-    let open: Vec<bool> = tasks.iter().map(|&t| kept(t) && !t.for_others).collect();
-    let theirs: Vec<bool> = tasks.iter().map(|&t| kept(t) && t.for_others).collect();
+    // Nor one that is not yours (`Task::not_yours`): assigned to others alone, or to nobody in a list
+    // someone else shares with you.
+    let open: Vec<bool> = tasks.iter().map(|&t| kept(t) && !t.not_yours).collect();
+    let theirs: Vec<bool> = tasks.iter().map(|&t| kept(t) && t.not_yours).collect();
     let open_steps: Vec<usize> = (0..n).map(|i| graph.children[i].iter().filter(|&&c| open[c] || theirs[c]).count()).collect();
     let plan_zone = crate::zone::current();
-    let moment = moment_of(today, &plan_zone);
+    let moment = settings.now.unwrap_or_else(|| moment_of(today, &plan_zone));
     // Not negotiable (`Task::non_negotiable`): a task marked so, or a step of one, open, keeps to
     // the nearest date asked up its chain (its own, a bigger step's, the marked task's): that day,
     // before that hour. Held while that moment is to come; over, an ordinary task, nothing counted.
@@ -1002,9 +1027,38 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
     // Its appointment gone, a preparation waits for a date: nothing holds it.
     let edge: Vec<Option<Firm>> = edge.into_iter().zip(&parked).map(|(firm, &parked)| firm.filter(|_| !parked)).collect();
     let preds: Vec<Vec<(usize, Gap)>> = (0..n).map(|i| graph.predecessors(i)).collect();
+    // What waits for a task that comes back waits for one of its turns, never for the series
+    // (`turns::waits_for_turn`, TODO 15m): the last on or before its day, after its own previous
+    // turn. A task done once is waited for while it is open, as before.
+    let waits_on = |i: usize, p: usize| -> bool {
+        if tasks[p].repeat.is_empty() { open[p] || theirs[p] } else { crate::turns::waits_for_turn(tasks[i], tasks[p], today) }
+    };
+    // A task given up for good holds what waits for it (decided on 15 December 2026): no longer
+    // offered nor laid, until it is given up too or no longer needs it. Never a task set aside.
+    let held_by_given_up: Vec<bool> = (0..n).map(|i| open[i] && preds[i].iter().any(|&(p, _)| crate::turns::given_up(tasks[p]))).collect();
+    // The prerequisite of something not negotiable is not negotiable either, that day (TODO 15m):
+    // it keeps the day and the hour of what waits for it, up the chain.
+    let mut edge = edge;
+    let mut changed = true;
+    while changed {
+        changed = false;
+        for i in 0..n {
+            let Some(firm) = edge[i] else { continue };
+            for &(p, _) in &preds[i] {
+                if open[p] && edge[p].is_none() && waits_on(i, p) {
+                    edge[p] = Some(firm);
+                    changed = true;
+                }
+            }
+        }
+    }
+    // Free for one day (`Task::optional_on`): what waited for its turn skipped its own. Still
+    // offered, never laid; never when it cannot wait.
+    let free_turn: Vec<bool> = (0..n).map(|i| edge[i].is_none() && tasks[i].optional_on == Some(today)).collect();
+    let optional: Vec<bool> = (0..n).map(|i| (edge[i].is_none() && optional[i]) || free_turn[i]).collect();
     // Held by others: it waits for an open task of theirs, or for one of yours held so, further up
     // the chain. Nobody here knows when they finish: it is laid nowhere until then.
-    let mut held_by_others: Vec<bool> = (0..n).map(|i| open[i] && preds[i].iter().any(|&(p, _)| theirs[p])).collect();
+    let mut held_by_others: Vec<bool> = (0..n).map(|i| open[i] && (held_by_given_up[i] || preds[i].iter().any(|&(p, _)| theirs[p]))).collect();
     let mut changed = true;
     while changed {
         changed = false;
@@ -1020,7 +1074,7 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
     let mut order_edges: Vec<Vec<usize>> = vec![Vec::new(); n];
     for i in (0..n).filter(|&i| open[i]) {
         for &(p, _) in &preds[i] {
-            if open[p] && !order_edges[p].contains(&i) {
+            if open[p] && waits_on(i, p) && !order_edges[p].contains(&i) {
                 order_edges[p].push(i);
             }
         }
@@ -1049,10 +1103,12 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
         }
         // A step is light; and the estimates of parts sum to more than the
         // whole's (Forsyth & Burt 2008): your past ratios, learned on whole
-        // tasks, never correct it.
+        // tasks, never correct it. The version that holds today: the long one
+        // when chosen for today's turn, or said self-care (TODO 15g, `Task::estimate_for`).
         let step = graph.parent[i].is_some();
-        let own = if tasks[i].estimate > 0 {
-            tasks[i].estimate
+        let today_s = tasks[i].estimate_for(today);
+        let own = if today_s > 0 {
+            today_s
         } else if step {
             STEP_MINUTES
         } else {
@@ -1064,7 +1120,7 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
     };
     let left: Vec<u32> = (0..n).map(|i| minutes_left(i, false)).collect();
     let laid: Vec<u32> = (0..n).map(|i| minutes_left(i, true)).collect();
-    let not_before: Vec<Option<Date>> = (0..n)
+    let mut not_before: Vec<Option<Date>> = (0..n)
         .map(|i| {
             let mut day = tasks[i].start_date().filter(|d| *d > today);
             // A step of a task that prepares an appointment, without a start of its own: the
@@ -1089,6 +1145,14 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
                 }
             }
             for &(p, gap) in &preds[i] {
+                // A delay after a task that comes back counts from its last turn done (TODO 15m).
+                if !gap.is_none()
+                    && let Some(free) = crate::turns::free_after_turn(tasks[i], tasks[p], gap, &plan_zone)
+                    && free > today
+                    && day.is_none_or(|d| free > d)
+                {
+                    day = Some(free);
+                }
                 let done_on = tasks[p].completed.and_then(|t| jiff::Timestamp::from_second(t).ok()).map(|t| t.to_zoned(crate::zone::current()).date());
                 if tasks[p].status == Status::Completed
                     && let Some(done) = done_on
@@ -1103,6 +1167,29 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
             day
         })
         .collect();
+    // A wait counted to the minute (TODO 15ad: "1 h 30 after", "26 h after") after a task done, or a
+    // turn of one done: what waits is free at that instant, not at the first hour of its day. Until
+    // then it waits, laid on that instant's day, and the day lays other tasks in the gap (`dayview`).
+    let until: Vec<Option<i64>> = (0..n)
+        .map(|i| {
+            preds[i]
+                .iter()
+                .filter(|(_, gap)| gap.to_the_minute())
+                .filter_map(|&(p, gap)| match (tasks[p].status, tasks[p].completed) {
+                    (Status::Completed, Some(done)) => gap.end_after(done, &plan_zone),
+                    _ => crate::turns::end_after_turn(tasks[i], tasks[p], gap, &plan_zone),
+                })
+                .filter(|end| *end > moment)
+                .max()
+        })
+        .collect();
+    for (from, end) in not_before.iter_mut().zip(&until) {
+        if let Some(day) = end.and_then(|end| jiff::Timestamp::from_second(end).ok()).map(|end| end.to_zoned(plan_zone.clone()).date())
+            && from.is_none_or(|d| day > d)
+        {
+            *from = Some(day);
+        }
+    }
 
     // A plain order first, to compute latest starts backwards.
     let topological = kahn(n, &order_edges, &open, |i| (tasks[i].created, tasks[i].title.clone(), i));
@@ -1134,7 +1221,7 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
     let mut dependents: Vec<Vec<usize>> = vec![Vec::new(); n];
     for i in (0..n).filter(|&i| open[i]) {
         for &(p, _) in &preds[i] {
-            if open[p] || theirs[p] {
+            if waits_on(i, p) {
                 dependents[p].push(i);
             }
         }
@@ -1152,7 +1239,7 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
         })
         .collect();
 
-    let waits_for: Vec<Vec<usize>> = (0..n).map(|i| preds[i].iter().map(|&(p, _)| p).filter(|&p| open[p] || theirs[p]).collect()).collect();
+    let waits_for: Vec<Vec<usize>> = (0..n).map(|i| preds[i].iter().map(|&(p, _)| p).filter(|&p| waits_on(i, p) || (held_by_given_up[i] && crate::turns::given_up(tasks[p]))).collect()).collect();
     // How heavy each task is planned: its ratings (said after it, else forecast), else its word.
     let capacity = &settings.capacity;
     let rates: Vec<crate::capacity::Rates> = tasks.iter().map(|t| capacity.rates_of(t)).collect();
@@ -1227,9 +1314,14 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
     // Free to do now: nothing it waits for still open, no day ahead to wait for;
     // a step started too soon waits like the others.
     let free_now = |i: usize| waits_for[i].is_empty() && not_before[i].is_none() && !parked[i];
-    let mut ready: Vec<usize> = (0..n).filter(|&i| open[i] && open_steps[i] == 0 && free_now(i) && (column(i) == Column::Doing || (column(i) == Column::Ready && !optional[i]))).collect();
+    let mut ready: Vec<usize> = (0..n).filter(|&i| open[i] && open_steps[i] == 0 && free_now(i) && (column(i) == Column::Doing || (column(i) == Column::Ready && (!optional[i] || free_turn[i])))).collect();
     let best_ready = best_of(&ready);
     ready.sort_by_key(|&i| keyed(&best_ready, i));
+    // "Not now" (`Settings::later`): after the other tasks free now, by name, a step before its
+    // free siblings too; the plan's order and its days are left as they are, so that the task
+    // keeps its day and never goes past its date asked (the light cards, review 3 and 8).
+    let later = |i: usize| settings.later.contains(&tasks[i].uid);
+    ready.sort_by_key(|&i| later(i));
     // Streams: tasks tied by waiting or by being steps of one bigger task (union-find).
     let mut root: Vec<usize> = (0..n).collect();
     fn find(root: &mut [usize], mut i: usize) -> usize {
@@ -1598,7 +1690,11 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
             slack.insert(date, kept);
         }
     }
-    let Layout { start, finish, on_start, days: placed_days, eased, .. } = placed;
+    let Layout { start, finish, on_start, days: mut placed_days, eased, .. } = placed;
+    // "Not now": last of today, when today holds it; else where the plan laid it.
+    if let Some(steps) = placed_days.get_mut(&today) {
+        steps.sort_by_key(|&(i, _)| later(i));
+    }
 
     let depth = |i: usize| graph.ancestors(i).len();
     let mut items = BTreeMap::new();
@@ -1611,6 +1707,8 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
                 column: column(i),
                 waits_for: waits_for[i].iter().map(|&p| tasks[p].uid.clone()).collect(),
                 not_before: not_before[i],
+                not_before_at: until[i],
+                wait_minutes: preds[i].iter().filter(|(p, gap)| gap.to_the_minute() && waits_for[i].contains(p)).map(|&(p, gap)| (tasks[p].uid.clone(), gap.minutes)).collect(),
                 unblocks: unblocks[i],
                 latest_start: latest[i],
                 start: start[i],
@@ -1644,6 +1742,7 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
         pins: pins.iter().enumerate().filter_map(|(i, pin)| pin.map(|pin| (tasks[i].uid.clone(), pin.clone()))).collect(),
         firm: edge.iter().enumerate().filter_map(|(i, firm)| firm.map(|firm| (tasks[i].uid.clone(), firm))).collect(),
         eased,
+        later: settings.later.iter().filter(|uid| index.contains_key(uid.as_str())).cloned().collect(),
     }
 }
 
@@ -1767,10 +1866,10 @@ mod tests {
         let task = |uid: &str| Task { uid: uid.into(), title: uid.into(), estimate: 15, ..Task::default() };
         // A request with two steps: one free, one waiting for a certificate, which waits for a call.
         let call = Task { due: "2026-10-20".into(), ..task("call") };
-        let arrives = Task { relations: vec![Relation { kind: "DEPENDS-ON".into(), uid: "call".into(), gap: 0, months: 0 }], ..task("arrives") };
+        let arrives = Task { relations: vec![Relation { kind: "DEPENDS-ON".into(), uid: "call".into(), gap: 0, months: 0, ..Default::default() }], ..task("arrives") };
         let request = Task { due: "2026-10-30".into(), ..task("request") };
-        let form = Task { relations: vec![Relation { kind: "PARENT".into(), uid: "request".into(), gap: 0, months: 0 }], ..task("form") };
-        let send = Task { relations: vec![Relation { kind: "PARENT".into(), uid: "request".into(), gap: 0, months: 0 }, Relation { kind: "DEPENDS-ON".into(), uid: "arrives".into(), gap: 0, months: 0 }], ..task("send") };
+        let form = Task { relations: vec![Relation { kind: "PARENT".into(), uid: "request".into(), gap: 0, months: 0, ..Default::default() }], ..task("form") };
+        let send = Task { relations: vec![Relation { kind: "PARENT".into(), uid: "request".into(), gap: 0, months: 0, ..Default::default() }, Relation { kind: "DEPENDS-ON".into(), uid: "arrives".into(), gap: 0, months: 0, ..Default::default() }], ..task("send") };
         // Something else entirely.
         let shelf = task("shelf");
         let tasks = vec![call, arrives, request, form, send, shelf];
@@ -1786,14 +1885,90 @@ mod tests {
         let aside: BTreeSet<String> = ["call".to_string(), "shelf".to_string()].into();
         assert_eq!(plan(&tasks, today, &Settings::default(), &BTreeMap::new(), &aside).next.as_deref(), Some("form"));
     }
+
+    /// "Not now" (item J, 15 December 2026): a task put back for later
+    /// today is still laid today, after the day's other steps, and the next
+    /// step comes from the others, its own stream included (unlike "Not
+    /// today", which takes its stream with it); once nothing else is free,
+    /// it is offered again.
+    #[test]
+    fn not_now_puts_it_after_the_day_s_other_steps() {
+        let today: Date = "2026-10-03".parse().unwrap();
+        let task = |uid: &str| Task { uid: uid.into(), title: uid.into(), estimate: 15, ..Task::default() };
+        let tasks = vec![Task { due: "2026-10-05".into(), ..task("shoes") }, task("shelf"), task("letter")];
+        let none = BTreeSet::new();
+        let planned = plan(&tasks, today, &Settings::default(), &BTreeMap::new(), &none);
+        assert_eq!(planned.next.as_deref(), Some("shoes"), "its date first, as usual");
+        let later = Settings { later: ["shoes".to_string()].into(), ..Settings::default() };
+        let put_back = plan(&tasks, today, &later, &BTreeMap::new(), &none);
+        assert_ne!(put_back.next.as_deref(), Some("shoes"), "another step comes first");
+        assert_eq!(put_back.ready.last().map(String::as_str), Some("shoes"), "after the day's other steps");
+        assert_eq!(put_back.items["shoes"].start, planned.items["shoes"].start, "still laid the same day");
+        // The others done: offered again.
+        let alone = vec![Task { due: "2026-10-05".into(), ..task("shoes") }];
+        assert_eq!(plan(&alone, today, &later, &BTreeMap::new(), &none).next.as_deref(), Some("shoes"));
+    }
+
+    /// Regression (review of light-cards, 3 and 8): "Not now" on a step whose sibling is free
+    /// came straight back, its group's rank masking it; and on a full plan it laid the task
+    /// after every other task of the horizon, past its date asked. The step now comes after
+    /// its free siblings, by name; the plan's order and days are left as they are, so the
+    /// task keeps its day and its date; today it comes last.
+    #[test]
+    fn not_now_passes_a_step_s_free_siblings_and_keeps_its_day() {
+        let today: Date = "2026-10-05".parse().unwrap();
+        let task = |uid: &str| Task { uid: uid.into(), title: uid.into(), estimate: 15, ..Task::default() };
+        // Their order given (`sort_order`): steps without one go by title, which would put shirts first.
+        let step = |uid: &str, place: i64| Task { relations: vec![Relation { kind: "PARENT".into(), uid: "case".into(), gap: 0, months: 0, ..Default::default() }], sort_order: Some(place), ..task(uid) };
+        let tasks = vec![task("case"), step("socks", 1), step("shirts", 2)];
+        let none = BTreeSet::new();
+        let plain = plan(&tasks, today, &Settings::default(), &BTreeMap::new(), &none);
+        assert_eq!(plain.next.as_deref(), Some("socks"), "its first step first, as usual");
+        let later = Settings { later: ["socks".to_string()].into(), ..Settings::default() };
+        let put_back = plan(&tasks, today, &later, &BTreeMap::new(), &none);
+        assert_eq!(put_back.next.as_deref(), Some("shirts"), "its free sibling first");
+        assert!(put_back.later.contains("socks"));
+        assert_eq!(put_back.order, plain.order, "the plan's order untouched");
+        // A full plan: the task put back keeps the day the plan gives it, never past its date asked.
+        let mut full: Vec<Task> = (0..40).map(|n| Task { estimate: 60, ..task(&format!("t{n}")) }).collect();
+        full.push(Task { due: "2026-10-06".into(), estimate: 30, ..task("form") });
+        let without = plan(&full, today, &Settings::default(), &BTreeMap::new(), &none);
+        let with = plan(&full, today, &Settings { later: ["form".to_string()].into(), ..Settings::default() }, &BTreeMap::new(), &none);
+        assert_eq!(with.items["form"].start, without.items["form"].start, "the same day");
+        assert!(with.items["form"].start.is_some_and(|d| d <= "2026-10-06".parse::<Date>().unwrap()), "never past its date asked");
+        // Laid today: last of today.
+        if let Some(day) = with.days.get(&today) {
+            if day.iter().any(|(uid, _)| uid == "form") {
+                assert_eq!(day.last().map(|(uid, _)| uid.as_str()), Some("form"), "last of today");
+            }
+        }
+    }
     use crate::tasks::Relation;
 
     fn task(uid: &str, minutes: u32) -> Task {
         Task { uid: uid.into(), title: uid.into(), estimate: minutes, ..Task::default() }
     }
 
+    /// Short or long (TODO 15g): the plan lays the version that holds
+    /// today: the short one unless the long one is chosen for today's turn,
+    /// or the task is said self-care; a task without a long length, its one.
+    #[test]
+    fn the_plan_lays_the_version_that_holds_today() {
+        use crate::tasks::Meaning;
+        let today: Date = "2026-12-15".parse().unwrap();
+        let both = |uid: &str| Task { estimate_long: 45, ..task(uid, 20) };
+        let care = Task { meaning: Meaning::Care, ..both("care") };
+        let chore = Task { meaning: Meaning::Chore, ..both("chore") };
+        let chosen = Task { long_on: Some((today, true)), ..both("chosen") };
+        let yesterday = Task { long_on: Some(("2026-12-14".parse().unwrap(), true)), ..both("yesterday") };
+        let one = Task { meaning: Meaning::Care, ..task("one", 20) };
+        let made = plan(&[care, chore, chosen, yesterday, one], today, &Settings::default(), &BTreeMap::new(), &BTreeSet::new());
+        let laid = |uid: &str| made.items[uid].laid;
+        assert_eq!([laid("care"), laid("chore"), laid("chosen"), laid("yesterday"), laid("one")], [45, 20, 45, 20, 20]);
+    }
+
     fn waits(mut t: Task, on: &str) -> Task {
-        t.relations.push(Relation { kind: "DEPENDS-ON".into(), uid: on.into(), gap: 0, months: 0 });
+        t.relations.push(Relation { kind: "DEPENDS-ON".into(), uid: on.into(), gap: 0, months: 0, ..Default::default() });
         t
     }
 
@@ -1868,6 +2043,38 @@ mod tests {
         assert_eq!(plan_of(&with_started, &[]).next.as_deref(), Some("started"));
     }
 
+    /// A wait counted to the minute (TODO 15ad): half an hour after a step
+    /// done at 09:00, the next waits until 09:30, laid today, never offered
+    /// before; free from 09:30. Twenty-six hours: the next day, at 11:00. A
+    /// whole day keeps its day, any hour of it.
+    #[test]
+    fn a_wait_under_a_day_ends_at_its_hour() {
+        let zone = crate::zone::current();
+        let at = |hm: &str| today().to_datetime(hm.parse::<jiff::civil::Time>().unwrap()).to_zoned(zone.clone()).unwrap().timestamp().as_second();
+        let mut fold = task("fold", 3);
+        fold.status = Status::Completed;
+        fold.completed = Some(at("09:00"));
+        let after = |uid: &str, minutes: i64| {
+            let mut t = task(uid, 5);
+            t.relations.push(Relation { kind: "DEPENDS-ON".into(), uid: "fold".into(), gap: minutes, months: 0, ..Default::default() });
+            t
+        };
+        let tasks = vec![fold, after("shape", 30), after("bake", 26 * 60), after("whole", 1440)];
+        let at_time = |hm: &str| plan(&tasks, today(), &Settings { now: Some(at(hm)), ..Settings::flat([480; 7]) }, &BTreeMap::new(), &BTreeSet::new());
+        let early = at_time("09:10");
+        let shape = &early.items["shape"];
+        assert_eq!((shape.column, shape.not_before, shape.not_before_at), (Column::Waiting, Some(today()), Some(at("09:30"))));
+        assert!(early.days.get(&today()).is_some_and(|d| d.iter().any(|(u, _)| u == "shape")), "laid today: {:?}", early.days);
+        assert!(!early.ready.iter().any(|u| u == "shape"), "never offered before its hour");
+        let bake = &early.items["bake"];
+        assert_eq!((bake.not_before, bake.not_before_at), (today().tomorrow().ok(), Some(at("09:00") + 26 * 3600)));
+        let whole = &early.items["whole"];
+        assert_eq!((whole.not_before, whole.not_before_at), (today().tomorrow().ok(), None), "a whole day: its day, any hour");
+        let later = at_time("09:31");
+        assert_eq!((later.items["shape"].column, later.items["shape"].not_before, later.items["shape"].not_before_at), (Column::Ready, None, None));
+        assert!(later.ready.iter().any(|u| u == "shape"));
+    }
+
     #[test]
     fn days_with_room_after_what_comes_first() {
         // An hour on weekdays: Saturday the 3rd and Sunday the 4th have none.
@@ -1875,7 +2082,7 @@ mod tests {
         letter.status = Status::Completed;
         letter.completed = Some(day("2026-10-01").to_zoned(jiff::tz::TimeZone::system()).unwrap().timestamp().as_second());
         let mut answer = task("answer", 15);
-        answer.relations.push(Relation { kind: "DEPENDS-ON".into(), uid: "letter".into(), gap: 14 * 1440, months: 0 });
+        answer.relations.push(Relation { kind: "DEPENDS-ON".into(), uid: "letter".into(), gap: 14 * 1440, months: 0, ..Default::default() });
         let mut late = task("late", 45);
         late.due = "2026-10-05".into();
         let tasks = vec![task("one", 45), waits(task("two", 30), "one"), letter, answer, late];
@@ -1917,11 +2124,11 @@ mod tests {
         letter.status = Status::Completed;
         letter.completed = Some(day("2026-10-01").to_zoned(jiff::tz::TimeZone::system()).unwrap().timestamp().as_second());
         let mut answer = task("answer", 15);
-        answer.relations.push(Relation { kind: "DEPENDS-ON".into(), uid: "letter".into(), gap: 62 * 1440, months: 2 });
+        answer.relations.push(Relation { kind: "DEPENDS-ON".into(), uid: "letter".into(), gap: 62 * 1440, months: 2, ..Default::default() });
         let planned = plan(&[letter.clone(), answer], today(), &Settings::flat([60, 60, 60, 60, 60, 0, 0]), &BTreeMap::new(), &BTreeSet::new());
         assert_eq!(planned.items["answer"].not_before, Some(day("2026-12-01")));
         let mut older = task("answer", 15);
-        older.relations.push(Relation { kind: "DEPENDS-ON".into(), uid: "letter".into(), gap: 62 * 1440, months: 0 });
+        older.relations.push(Relation { kind: "DEPENDS-ON".into(), uid: "letter".into(), gap: 62 * 1440, months: 0, ..Default::default() });
         let read_as_days = plan(&[letter, older], today(), &Settings::flat([60, 60, 60, 60, 60, 0, 0]), &BTreeMap::new(), &BTreeSet::new());
         assert_eq!(read_as_days.items["answer"].not_before, Some(day("2026-12-02")), "never before the months");
     }
@@ -1933,7 +2140,7 @@ mod tests {
         let mut parked = task("parked", 15);
         parked.categories = vec!["someday".into()];
         let mut step = task("parked-step", 5);
-        step.relations.push(Relation { kind: "PARENT".into(), uid: "parked".into(), gap: 0, months: 0 });
+        step.relations.push(Relation { kind: "PARENT".into(), uid: "parked".into(), gap: 0, months: 0, ..Default::default() });
         let tasks = vec![music, parked, step, task("letter", 15)];
         let plan = plan(&tasks, today(), &Settings::default(), &BTreeMap::new(), &BTreeSet::new());
         assert_eq!(plan.ready, vec!["letter"]);
@@ -1944,9 +2151,9 @@ mod tests {
     #[test]
     fn steps_of_a_bigger_task() {
         let mut step_one = task("step-one", 20);
-        step_one.relations.push(Relation { kind: "PARENT".into(), uid: "big".into(), gap: 0, months: 0 });
+        step_one.relations.push(Relation { kind: "PARENT".into(), uid: "big".into(), gap: 0, months: 0, ..Default::default() });
         let mut step_two = waits(task("step-two", 20), "step-one");
-        step_two.relations.push(Relation { kind: "PARENT".into(), uid: "big".into(), gap: 0, months: 0 });
+        step_two.relations.push(Relation { kind: "PARENT".into(), uid: "big".into(), gap: 0, months: 0, ..Default::default() });
         let big = waits(task("big", 0), "papers");
         let tasks = vec![big, step_one, step_two, task("papers", 10), waits(task("then", 10), "big")];
         let plan = plan(&tasks, today(), &Settings::default(), &BTreeMap::new(), &BTreeSet::new());
@@ -1967,9 +2174,9 @@ mod tests {
     /// their bigger task is planned as any.
     #[test]
     fn a_task_assigned_to_others_alone_is_never_planned() {
-        let theirs = |t: Task| Task { for_others: true, ..t };
+        let theirs = |t: Task| Task { for_others: true, not_yours: true, ..t };
         let step = |mut t: Task, of: &str| {
-            t.relations.push(Relation { kind: "PARENT".into(), uid: of.into(), gap: 0, months: 0 });
+            t.relations.push(Relation { kind: "PARENT".into(), uid: of.into(), gap: 0, months: 0, ..Default::default() });
             t
         };
         let tasks = vec![
@@ -2011,7 +2218,7 @@ mod tests {
     }
     /// A step of "doctor", at its place in the sequence, without an estimate.
     fn step_of(uid: &str, place: i64) -> Task {
-        Task { uid: uid.into(), title: uid.into(), relations: vec![Relation { kind: "PARENT".into(), uid: "doctor".into(), gap: 0, months: 0 }], sort_order: Some(place), ..Task::default() }
+        Task { uid: uid.into(), title: uid.into(), relations: vec![Relation { kind: "PARENT".into(), uid: "doctor".into(), gap: 0, months: 0, ..Default::default() }], sort_order: Some(place), ..Task::default() }
     }
 
     fn doctor_visit() -> Vec<Task> {
@@ -2094,7 +2301,7 @@ mod tests {
         assert_eq!(flags, [(true, true), (true, false), (false, false), (false, false)]);
         assert_eq!(planned.days[&today()].iter().find(|(u, _)| u == "d").map(|(_, m)| *m), Some(SHORTEST));
         // Steps of two bigger tasks never make one run.
-        let other = Task { relations: vec![Relation { kind: "PARENT".into(), uid: "other".into(), gap: 0, months: 0 }], ..step_of("x", 2) };
+        let other = Task { relations: vec![Relation { kind: "PARENT".into(), uid: "other".into(), gap: 0, months: 0, ..Default::default() }], ..step_of("x", 2) };
         let tasks = vec![task("doctor", 0), task("other", 0), step_of("a", 1), other];
         let planned = plan(&tasks, today(), &Settings::flat([480; 7]), &BTreeMap::new(), &BTreeSet::new());
         assert!(!planned.items["a"].run_next && !planned.items["x"].run_next);
@@ -2194,7 +2401,7 @@ mod tests {
         assert_eq!((planned.items["book-transport"].not_before, planned.items["book-transport"].column), (None, Column::Ready));
         // Check of 96b3cd8, item 8: the nearest date of its own up the chain decides. A dateless
         // step of a step due the 6th is free now; a step due after the appointment waits for its day.
-        let sub_step = |uid: &str, of: &str| Task { relations: vec![Relation { kind: "PARENT".into(), uid: of.into(), gap: 0, months: 0 }], ..task(uid, 0) };
+        let sub_step = |uid: &str, of: &str| Task { relations: vec![Relation { kind: "PARENT".into(), uid: of.into(), gap: 0, months: 0, ..Default::default() }], ..task(uid, 0) };
         let mut chain = tasks.clone();
         chain.extend([Task { due: "2026-10-06".into(), ..step_of("papers", 5) }, sub_step("copy-papers", "papers"), Task { due: "2026-10-12".into(), ..step_of("thank-you", 6) }, sub_step("write-it", "thank-you")]);
         let planned = plan(&chain, today(), &on("2026-10-08", false), &BTreeMap::new(), &none);
@@ -2219,8 +2426,8 @@ mod tests {
     #[test]
     fn steps_of_each_other_with_a_sequence_are_still_planned() {
         // A file from elsewhere: two tasks steps of each other, each with a place.
-        let a = Task { relations: vec![Relation { kind: "PARENT".into(), uid: "b".into(), gap: 0, months: 0 }], sort_order: Some(1), ..task("a", 10) };
-        let b = Task { relations: vec![Relation { kind: "PARENT".into(), uid: "a".into(), gap: 0, months: 0 }], sort_order: Some(2), ..task("b", 10) };
+        let a = Task { relations: vec![Relation { kind: "PARENT".into(), uid: "b".into(), gap: 0, months: 0, ..Default::default() }], sort_order: Some(1), ..task("a", 10) };
+        let b = Task { relations: vec![Relation { kind: "PARENT".into(), uid: "a".into(), gap: 0, months: 0, ..Default::default() }], sort_order: Some(2), ..task("b", 10) };
         let planned = plan(&[a, b], today(), &Settings::default(), &BTreeMap::new(), &BTreeSet::new());
         assert_eq!(planned.order.len(), 2, "{:?}", planned.order);
         assert!(planned.next.is_some());
@@ -2232,13 +2439,13 @@ mod tests {
         let task = |uid: &str, estimate: u32, due: &str| Task { uid: uid.into(), title: uid.into(), estimate, due: due.into(), ..Task::default() };
         // Asked for Wednesday: a form (1 h) that waits for a scan (30 min), and two steps of a letter (20 min each, the letter's own time not counted).
         let mut form = task("form", 60, "2026-10-07");
-        form.relations = vec![Relation { kind: "DEPENDS-ON".into(), uid: "scan".into(), gap: 0, months: 0 }];
+        form.relations = vec![Relation { kind: "DEPENDS-ON".into(), uid: "scan".into(), gap: 0, months: 0, ..Default::default() }];
         let scan = task("scan", 30, "");
         let letter = task("letter", 90, "2026-10-06");
         let mut step_a = task("a", 20, "");
-        step_a.relations = vec![Relation { kind: "PARENT".into(), uid: "letter".into(), gap: 0, months: 0 }];
+        step_a.relations = vec![Relation { kind: "PARENT".into(), uid: "letter".into(), gap: 0, months: 0, ..Default::default() }];
         let mut step_b = task("b", 20, "");
-        step_b.relations = vec![Relation { kind: "PARENT".into(), uid: "letter".into(), gap: 0, months: 0 }];
+        step_b.relations = vec![Relation { kind: "PARENT".into(), uid: "letter".into(), gap: 0, months: 0, ..Default::default() }];
         // Asked later, and a joy: neither counts.
         let later = task("later", 120, "2026-10-20");
         let mut joy = task("joy", 60, "2026-10-06");
@@ -2647,7 +2854,7 @@ mod tests {
         let mut sent = task("sent", 15);
         sent.status = Status::Completed;
         sent.completed = Some(now.timestamp().as_second());
-        let answer = Task { relations: vec![Relation { kind: "DEPENDS-ON".into(), uid: "sent".into(), gap: i64::MAX / 2, months: 0 }], ..task("answer", 15) };
+        let answer = Task { relations: vec![Relation { kind: "DEPENDS-ON".into(), uid: "sent".into(), gap: i64::MAX / 2, months: 0, ..Default::default() }], ..task("answer", 15) };
         let huge = Task { due: "2026-10-30".into(), ..task("huge", u32::MAX) };
         let made = plan(&[sent, answer, huge], now.date(), &Settings::flat([1, 1, 1, 1, 1, 0, 0]), &BTreeMap::new(), &BTreeSet::new());
         assert!(made.items["answer"].start.is_some() && made.items["huge"].latest_start.is_some());
@@ -2741,7 +2948,7 @@ mod tests {
     fn a_queue_that_is_not_negotiable_holds_on_a_heavy_day() {
         let monday = day("2026-10-05");
         let tuesday = day("2026-10-06");
-        let step = |uid: &str, place: i64, minutes: u32| Task { relations: vec![Relation { kind: "PARENT".into(), uid: "leave".into(), gap: 0, months: 0 }], sort_order: Some(place), ..rated(uid, minutes, 8) };
+        let step = |uid: &str, place: i64, minutes: u32| Task { relations: vec![Relation { kind: "PARENT".into(), uid: "leave".into(), gap: 0, months: 0, ..Default::default() }], sort_order: Some(place), ..rated(uid, minutes, 8) };
         let leave = Task { due: "2026-10-05T08:10".into(), non_negotiable: true, ..task("leave", 0) };
         let queue = |leave: &Task| vec![leave.clone(), step("dress", 1, 20), Task { categories: vec!["someday".into()], ..step("bags", 2, 15) }, step("windows", 3, 5)];
         let started = Task { status: Status::InProcess, ..rated("started", 30, 2) };

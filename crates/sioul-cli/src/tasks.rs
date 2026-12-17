@@ -32,7 +32,7 @@ pub(crate) enum TasksCommand {
     Now,
     /// Every open task, a bigger task followed by its steps, in the plan's order.
     List {
-        /// "project" (default), "list", or "deadline" (only the tasks with a date asked, the nearest first); "case", the word before, reads as "project".
+        /// "project" (default), "list", or "deadline" (only the tasks with a date asked, the oldest first, the dates passed then those coming up); "case", the word before, reads as "project".
         #[arg(long, default_value = "project")]
         by: String,
         /// Also the tasks done in the last two weeks.
@@ -142,8 +142,12 @@ pub(crate) enum TasksCommand {
     Done { task: String },
     /// Marks a task started.
     Start { task: String },
-    /// Puts a task off until tomorrow.
+    /// Puts a task back until after the day's other steps: offered again later today.
     NotNow { task: String },
+    /// Puts a task, and the tasks tied to it, off until tomorrow (refused for a task that is not negotiable).
+    NotToday { task: String },
+    /// Offers a task put off or put back again now: the way back of not-now and not-today.
+    Again { task: String },
     /// How today is: clear, haze or fog.
     Weather { weather: String },
     /// The task lists.
@@ -188,6 +192,36 @@ pub(crate) enum FocusCommand {
         #[arg(long)]
         note: Option<String>,
     },
+    /// Puts a task in the background (the task in hand unsaid: its session
+    /// ends, kept): it goes on without your hands and stays on your mind.
+    /// --minutes: when to come back (you are called back then, once);
+    /// without, when you want. --note keeps where you stopped.
+    Background {
+        task: Option<String>,
+        #[arg(long)]
+        minutes: Option<u32>,
+        #[arg(long)]
+        note: Option<String>,
+    },
+    /// Takes a task back in hand from the background: the timer runs on it.
+    Back { task: String },
+    /// Ten more minutes (or --minutes) for a task in the background.
+    More {
+        task: String,
+        #[arg(long, default_value_t = 10)]
+        minutes: u32,
+    },
+    /// Says a task in the background needs you, in WORDS (plain, one line),
+    /// said once when the moment allows it: a program that runs long calls
+    /// you back when there is something for you (--by: its name).
+    Ask {
+        task: String,
+        words: String,
+        #[arg(long, default_value = "command line")]
+        by: String,
+    },
+    /// Takes a task out of the background without taking it up.
+    Leave { task: String },
 }
 
 /// Tasks, the plan and the day, read once.
@@ -257,7 +291,7 @@ impl Desk {
         let date = sioul_core::zone::now().date();
         let today = Today::load(&Today::default_path(), date);
         let sessions = timelog::sessions();
-        let spent = timelog::spent(&sessions, 0, i64::MAX);
+        let spent = timelog::spent_now(&sessions, &loaded.tasks);
         let stopped = sessions.iter().filter(|x| !x.note.is_empty()).map(|x| (x.task.clone(), x.note.clone())).collect();
         let overrides = sioul_core::quiet::Overrides::load(&sioul_core::quiet::Overrides::default_path());
         let now = sioul_core::zone::now();
@@ -268,11 +302,13 @@ impl Desk {
         let mut settings = settings(s, today.weather, &situation, &loaded.projects, &loaded.tasks);
         // As the window plans: what your record says of a day (docs/capacity.md), a block counted as its task.
         let own = |from: i64, to: i64| sioul_core::blocks::without_blocks(sioul_core::agenda::occurrences(from, to), &loaded.tasks);
-        settings.capacity = sioul_core::capacity::gather(&loaded.tasks, &sessions, &settings, &s.config.planning, &own, &now).planning;
+        settings.capacity = sioul_core::capacity::gather(&loaded.tasks, &sessions, &sioul_core::background::stretches_of(&loaded.tasks, now.timestamp().as_second()), &settings, &s.config.planning, &own, &now).planning;
         // As the window plans: a task that prepares an appointment gone waits for a date (`pairs`).
         settings.appointments = Some(sioul_core::pairs::appointments_here(&loaded.events, now.time_zone()));
         // As the window plans: today's order as first planned, in a steady plan (docs/tasks.md).
         settings.kept = today.kept_for(&s.config.planning);
+        // As the window plans: "Not now" after the day's other steps.
+        settings.later = today.later.clone();
         let plan = plan::plan(&loaded.tasks, date, &settings, &spent, &today.aside);
         let filter = Filter { quiet: situation.quiet_tasks(), ..Filter::default() };
         let outings = sioul_core::pairs::outings(&loaded.events);
@@ -333,7 +369,9 @@ pub(crate) fn run(s: &Session, command: TasksCommand) -> Result<(), String> {
         TasksCommand::Attach { task, event, on, no_sync } => attach(s, &task, &event, on.as_deref(), no_sync),
         TasksCommand::Done { task } => set_status(s, &task, Status::Completed),
         TasksCommand::Start { task } => set_status(s, &task, Status::InProcess),
-        TasksCommand::NotNow { task } => not_now(s, &task),
+        TasksCommand::NotNow { task } => put_off(s, &task, "later"),
+        TasksCommand::NotToday { task } => put_off(s, &task, "tomorrow"),
+        TasksCommand::Again { task } => put_off(s, &task, "now"),
         TasksCommand::Weather { weather } => set_weather(s, &weather),
         TasksCommand::Lists => lists(s),
         TasksCommand::NewList { account, name, color, events } => new_list(s, &account, &name, color.as_deref(), events),
@@ -695,6 +733,20 @@ pub(crate) fn supplies_after(s: &Session, before: &Task, text: &str, finished: b
     }
 }
 
+/// After a turn of `was` ended, `text` its file now: the turn kept, its steps open again (TODO 15f, 15r).
+pub(crate) fn next_turn(all: &[tasks::Task], was: &tasks::Task, text: &str) -> Result<(), String> {
+    let zone = sioul_core::zone::current();
+    if was.repeat.is_empty() {
+        return Ok(());
+    }
+    sioul_core::turns::keep(was, text, &zone)?;
+    let Some(now_task) = tasks::task_of_text(text, &zone).filter(|t| t.status.is_open()) else { return Ok(()) };
+    for (path, reopened) in sioul_core::turns::steps_reopened(all, &tasks::Task { key: was.key.clone(), ..now_task }, &zone, &sioul_core::zone::now()) {
+        vdir::write_item(&path, &reopened)?;
+    }
+    Ok(())
+}
+
 fn set_status(s: &Session, wanted: &str, status: Status) -> Result<(), String> {
     let desk = Desk::read(s);
     let task = desk.find(s, wanted)?;
@@ -704,6 +756,10 @@ fn set_status(s: &Session, wanted: &str, status: Status) -> Result<(), String> {
     let current = crate::files::read_to_string(&task.key).map_err(|e| format!("{}: {e}", task.key))?;
     let text = tasks::set_status(&current, status, &sioul_core::zone::current(), &sioul_core::zone::now())?;
     vdir::write_item(Path::new(&task.key), &text)?;
+    // A turn of a task that comes back ended: kept in the record, its steps open again (TODO 15f, 15r).
+    if status == Status::Completed {
+        next_turn(&desk.loaded.tasks, task, &text)?;
+    }
     // Its supplies follow at once (docs/supplies.md); what it used said with the done line.
     let used = supplies_after(s, task, &text, status == Status::Completed && task.status != Status::Completed);
     let used = if used.is_empty() { used } else { format!(" {}", one_line(&used)) };
@@ -735,11 +791,36 @@ fn set_status(s: &Session, wanted: &str, status: Status) -> Result<(), String> {
     write_task(s, task, &text)
 }
 
-fn not_now(s: &Session, wanted: &str) -> Result<(), String> {
+/// "Not now" (`until` "later"): back after the day's other steps; "Not today"
+/// ("tomorrow"): off until tomorrow, its stream with it, refused for a task that is
+/// not negotiable; "now": offered again now (docs/tasks.md, principle 3). A bigger
+/// task's open steps with it.
+fn put_off(s: &Session, wanted: &str, until: &str) -> Result<(), String> {
     let desk = Desk::read(s);
-    let uid = desk.find(s, wanted)?.uid.clone();
+    let task = desk.find(s, wanted)?;
+    if until == "tomorrow" && task.non_negotiable {
+        return Err(s.tr.text("task-not-today-firm", None));
+    }
+    let uid = task.uid.clone();
+    // A turn of a task that comes back is skipped when its next turn comes by tomorrow anyway
+    // (`turns::not_today`, TODO 15m), as the window does it.
+    if until == "tomorrow" && sioul_core::turns::not_today(task, sioul_core::zone::now().date()) == sioul_core::turns::NotToday::SkipTurn {
+        let current = crate::files::read_to_string(&task.key).map_err(|e| format!("{}: {e}", task.key))?;
+        let text = tasks::skip_turn(&current, &sioul_core::zone::current(), &sioul_core::zone::now())?;
+        vdir::write_item(Path::new(&task.key), &text)?;
+        next_turn(&desk.loaded.tasks, task, &text)?;
+        println!("{}", s.tr.text("task-turn-skipped", None));
+        return Ok(());
+    }
+    let all = sioul_core::today::with_open_steps(&desk.loaded.tasks, &uid);
     let mut today = desk.today;
-    today.aside.insert(uid);
+    for each in all {
+        match until {
+            "tomorrow" => today.put_off(&each),
+            "now" => today.bring_back(&each),
+            _ => today.put_back(&each),
+        }
+    }
     said_moved(s, today.save(&Today::default_path())?);
     Ok(())
 }
@@ -1284,7 +1365,13 @@ pub(crate) fn focus(s: &Session, command: FocusCommand) -> Result<(), String> {
             }
             // Busy while it runs when it, or its nearest bigger task, is marked busy (`availability::busy_for_timer`).
             let busy = sioul_core::availability::busy_for_timer(&desk.loaded.tasks, &task.uid);
-            timelog::keep_running(Some(&timelog::Running { task: task.uid.clone(), start: now, planned: minutes.max(1), busy, ..timelog::Running::default() }))?;
+            if sioul_core::background::read().held.contains_key(&task.uid) {
+                // In the background: back in hand, its stretch there kept, with the minutes asked.
+                sioul_core::background::bring_back_in(&timelog::folder(), &sioul_core::stopped::Stopped::default_path(), &task.uid, now, busy)?;
+                timelog::change_running(|r| r.planned = minutes.max(1))?;
+            } else {
+                timelog::keep_running(Some(&timelog::Running { task: task.uid.clone(), start: now, planned: minutes.max(1), busy, ..timelog::Running::default() }))?;
+            }
             println!("{}", s.say("focus-started", &[("title", one_line(&task.title)), ("minutes", minutes.to_string())]));
             Ok(())
         }
@@ -1296,6 +1383,51 @@ pub(crate) fn focus(s: &Session, command: FocusCommand) -> Result<(), String> {
                 }
                 None => println!("{}", s.tr.text("focus-none", None)),
             }
+            // One line per task in the background (TODO 15p).
+            let loaded = Loaded::read(&s.config);
+            for line in background_lines(s, &loaded.tasks, &sioul_core::background::read(), now) {
+                println!("{line}");
+            }
+            Ok(())
+        }
+        FocusCommand::Background { task, minutes, note } => {
+            let desk = Desk::read(s);
+            let uid = match task {
+                Some(task) => desk.find(s, &task)?.uid.clone(),
+                None => timelog::running().map(|r| r.task).filter(|t| !t.is_empty()).ok_or_else(|| s.tr.text("focus-none", None))?,
+            };
+            let back_at = minutes.filter(|m| *m > 0).map(|m| now + i64::from(m) * 60);
+            sioul_core::background::put_in(&timelog::folder(), &sioul_core::stopped::Stopped::default_path(), &uid, now, back_at, &note.unwrap_or_default()).map_err(|why| s.say("focus-background-not-put", &[("why", why)]))?;
+            println!("{}", s.say("cli-background-put", &[("title", title_of(&desk, &uid))]));
+            Ok(())
+        }
+        FocusCommand::Back { task } => {
+            let desk = Desk::read(s);
+            let uid = background_task(s, &desk, &task)?;
+            let busy = sioul_core::availability::busy_for_timer(&desk.loaded.tasks, &uid);
+            sioul_core::background::bring_back_in(&timelog::folder(), &sioul_core::stopped::Stopped::default_path(), &uid, now, busy).map_err(|why| s.say("focus-background-not-back", &[("why", why)]))?;
+            println!("{}", s.say("cli-background-back", &[("title", title_of(&desk, &uid))]));
+            Ok(())
+        }
+        FocusCommand::More { task, minutes } => {
+            let desk = Desk::read(s);
+            let uid = background_task(s, &desk, &task)?;
+            sioul_core::background::more_in(&timelog::folder(), &uid, now, minutes)?;
+            println!("{}", s.say("cli-background-more", &[("title", title_of(&desk, &uid)), ("minutes", minutes.to_string())]));
+            Ok(())
+        }
+        FocusCommand::Ask { task, words, by } => {
+            let desk = Desk::read(s);
+            let uid = background_task(s, &desk, &task)?;
+            sioul_core::background::ask_in(&timelog::folder(), &uid, &words, &by, now)?;
+            println!("{}", s.say("cli-background-asked", &[("title", title_of(&desk, &uid))]));
+            Ok(())
+        }
+        FocusCommand::Leave { task } => {
+            let desk = Desk::read(s);
+            let uid = background_task(s, &desk, &task)?;
+            sioul_core::background::leave_in(&timelog::folder(), &uid, now, "left")?;
+            println!("{}", s.say("cli-background-left", &[("title", title_of(&desk, &uid))]));
             Ok(())
         }
         FocusCommand::Stop { done, note } => {
@@ -1310,6 +1442,37 @@ pub(crate) fn focus(s: &Session, command: FocusCommand) -> Result<(), String> {
             Ok(())
         }
     }
+}
+
+/// A task's title, on one line, else its UID.
+fn title_of(desk: &Desk, uid: &str) -> String {
+    one_line(&desk.loaded.tasks.iter().find(|t| t.uid == uid).map_or_else(|| uid.to_string(), |t| t.title.clone()))
+}
+
+/// A task in the background, by its UID or its title's words; refused when
+/// it is not there.
+fn background_task(s: &Session, desk: &Desk, wanted: &str) -> Result<String, String> {
+    let held = sioul_core::background::read();
+    if held.held.contains_key(wanted) {
+        return Ok(wanted.to_string());
+    }
+    let uid = desk.find(s, wanted)?.uid.clone();
+    if held.held.contains_key(&uid) { Ok(uid) } else { Err(s.say("cli-background-not-there", &[("title", title_of(desk, &uid))])) }
+}
+
+/// One line per task in the background, as the timer shows them (TODO 15p):
+/// its title, when it comes back, or what asks for you; oldest first, a task
+/// done or given up left out.
+pub(crate) fn background_lines(s: &Session, tasks: &[Task], background: &sioul_core::background::Background, now: i64) -> Vec<String> {
+    let closed = sioul_core::background::closed_of(tasks, now);
+    background
+        .now_held(&closed)
+        .into_iter()
+        .map(|(uid, held)| {
+            let title = one_line(&tasks.iter().find(|t| t.uid == uid).map_or_else(|| uid.to_string(), |t| t.title.clone()));
+            sioul_core::background::line(&title, held, now, &s.tr)
+        })
+        .collect()
 }
 
 /// `sioul links --chain`: how far, what was opened, and in what form.
@@ -1457,7 +1620,7 @@ mod tests {
         use sioul_core::ties::{Open, Sources, TieIndex};
         let s = Session { config: sioul_core::config::Config::default(), config_path: PathBuf::new(), tr: sioul_core::i18n::Translator::new("en") };
         let rent = Task { uid: "rent".into(), title: "Pay the rent".into(), links: vec![Link { uri: "mid:rent@landlord.example".into(), label: String::new(), rel: "via".into() }], projects: vec!["flat".into()], ..Task::default() };
-        let iban = Task { uid: "iban".into(), title: "Find the IBAN".into(), relations: vec![tasks::Relation { kind: "PARENT".into(), uid: "rent".into(), gap: 0, months: 0 }], ..Task::default() };
+        let iban = Task { uid: "iban".into(), title: "Find the IBAN".into(), relations: vec![tasks::Relation { kind: "PARENT".into(), uid: "rent".into(), gap: 0, months: 0, ..Default::default() }], ..Task::default() };
         let mut mail = MailIndex::default();
         mail.insert("rent@landlord.example", MailRef { subject: "Rent for November".into(), address: "mina@landlord.example".into(), ..MailRef::default() });
         let flat = sioul_core::projects::Project { id: "flat".into(), title: "Flat".into(), ..Default::default() };
@@ -1639,5 +1802,26 @@ mod tests {
         let _ = std::fs::remove_dir_all(&list.dir);
         let _ = std::fs::remove_dir_all(&calendar.dir);
         let _ = std::fs::remove_file(&file);
+    }
+
+    /// `sioul focus status`'s lines for the tasks in the background (TODO
+    /// 15p): one each, oldest first: its return time to come, its time come,
+    /// someone's words (codes hidden), or none chosen; a task done left out.
+    #[test]
+    fn the_tasks_in_the_background_one_line_each() {
+        use sioul_core::background::{Background, Held};
+        let s = Session { config: sioul_core::config::Config::default(), config_path: PathBuf::new(), tr: sioul_core::i18n::Translator::new("en") };
+        let now = 1_797_321_600;
+        let task = |uid: &str, title: &str, status: Status| Task { uid: uid.into(), title: title.into(), status, ..Task::default() };
+        let tasks = vec![task("build", "Build Sioul", Status::InProcess), task("bread", "Bake the bread", Status::NeedsAction), task("wash", "The washing", Status::NeedsAction), task("oven", "Clean the oven", Status::Completed)];
+        let mut bg = Background::default();
+        bg.held.insert("build".into(), Held { since: now - 600, back_at: Some(now + 11 * 60), ..Held::default() });
+        bg.held.insert("bread".into(), Held { since: now - 500, back_at: Some(now - 60), ..Held::default() });
+        bg.held.insert("wash".into(), Held { since: now - 400, asks: "Sioul needs you: 2 decisions to take".into(), asked_by: "agent".into(), asked_at: Some(now - 10), ..Held::default() });
+        bg.held.insert("oven".into(), Held { since: now - 300, ..Held::default() });
+        assert_eq!(
+            background_lines(&s, &tasks, &bg, now),
+            ["In the background: Build Sioul, back in 11 min", "In the background: Bake the bread, its time has come", "The washing: Sioul needs you: 2 decisions to take"]
+        );
     }
 }

@@ -99,12 +99,34 @@ impl Collection {
     }
 
     /// Its name and where it lives: "Agenda · example.org", "Maison · on this computer only";
-    /// a calendar taking events and tasks, "Personnel · example.org · events and tasks".
+    /// a calendar taking events and tasks, "Personnel · example.org · events and tasks";
+    /// one someone else shares with you, its owner after its name: "Club · Sam · example.org"
+    /// (`shared_by`; "shared with you" when its owner is not named).
     pub fn label(&self, config: &crate::config::Config, tr: &crate::i18n::Translator) -> String {
         let place = self.place(config);
         let place = if place.is_empty() { tr.text("collection-here", None) } else { place };
+        let name = match self.shared_by() {
+            Some(owner) if !owner.is_empty() => format!("{} · {owner}", self.name),
+            Some(_) => format!("{} · {}", self.name, tr.text("collection-shared-with-you", None)),
+            None => self.name.clone(),
+        };
         // One that takes events and tasks says so, wherever it is offered (21 October 2026).
-        if self.takes_both() { format!("{} · {place} · {}", self.name, tr.text("collection-events-and-tasks", None)) } else { format!("{} · {place}", self.name) }
+        if self.takes_both() { format!("{name} · {place} · {}", tr.text("collection-events-and-tasks", None)) } else { format!("{name} · {place}") }
+    }
+
+    /// Whose it is when someone else shares it with you (the person's word
+    /// of 15 December 2026: a calendar shared with the person sat among their own):
+    /// its owner's name as far as Sioul knows it (Nextcloud's
+    /// `…_shared_by_<owner>`), "" when not named; None when it is yours, or
+    /// unknown. Its server's word first (`State::owned`, `DAV:owner` against
+    /// your principal), else Nextcloud's name; never a guess on its title.
+    pub fn shared_by(&self) -> Option<String> {
+        let named = owner_named(&self.id);
+        match State::load(&self.state_path()).owned {
+            Some(true) => None,
+            Some(false) => Some(named.unwrap_or_default()),
+            None => named,
+        }
     }
 
     /// Whether it takes items of this kind ("VEVENT", "VTODO"): when the server says nothing, it does.
@@ -232,6 +254,16 @@ impl Collection {
 }
 
 /// Where sync keeps what it knows of a collection.
+/// The owner Nextcloud names in the id of a collection shared with you
+/// (`personal_shared_by_sam` → "Sam"), its first letter in capitals;
+/// None when the id says no such thing.
+pub fn owner_named(id: &str) -> Option<String> {
+    let (_, owner) = id.rsplit_once("_shared_by_")?;
+    let owner = owner.trim();
+    let mut letters = owner.chars();
+    Some(letters.next().map(|first| first.to_uppercase().chain(letters).collect()).unwrap_or_default())
+}
+
 pub fn state_path(account: &str, kind: Kind, id: &str) -> PathBuf {
     state_dir().join("dav").join(account).join(kind.folder()).join(format!("{id}.toml"))
 }
@@ -1603,7 +1635,56 @@ pub fn content_hash(bytes: &[u8]) -> String {
 /// task, a contact) as it comes.
 pub fn write_item(path: &Path, text: &str) -> Result<(), String> {
     guarded(path, crate::agenda::Change::Write(text))?;
+    keep_base(path);
     store_item(path, text)
+}
+
+/// Where the versions of items last synced are kept, by their hash (`keep_base`).
+fn bases_dir() -> PathBuf {
+    crate::config::state_dir().join("dav").join("bases")
+}
+
+/// Days a base stays: past them, a change here not yet synced merges as before.
+const BASE_DAYS: u64 = 60;
+
+/// An item of an account's calendar about to be written here, its notes
+/// holding a checklist: the file as it is kept by its hash (`content_hash`),
+/// on this device only. The first write since a sync keeps the version its
+/// server last agreed on: a later sync that finds the item changed on both
+/// sides merges from it (`synced_base`, `checklist::merge_calendar_from`;
+/// 16 December 2026: without a base, a box unticked here came back ticked).
+/// Bases older than 60 days go. Nothing kept never stops the write.
+fn keep_base(path: &Path) {
+    let Ok(rest) = path.strip_prefix(Kind::Calendars.root()) else { return };
+    if rest.components().next().is_none_or(|c| c.as_os_str() == LOCAL) {
+        return;
+    }
+    let Ok(bytes) = crate::files::read(path) else { return };
+    if !bytes.windows(3).any(|w| w == b"- [" || w == b"* [") {
+        return;
+    }
+    let dir = bases_dir();
+    let target = dir.join(content_hash(&bytes));
+    if target.present_file() || crate::files::create_dir_all(&dir).is_err() {
+        return;
+    }
+    let _ = crate::files::write(&target, &bytes);
+    let old = std::time::Duration::from_secs(BASE_DAYS * 86_400);
+    for entry in crate::files::read_dir(&dir).into_iter().flatten().filter_map(Result::ok) {
+        if entry.metadata().ok().and_then(|m| m.modified().ok()).and_then(|t| t.elapsed().ok()).is_some_and(|age| age > old) {
+            let _ = crate::files::remove_file(entry.path());
+        }
+    }
+}
+
+/// The version of an item whose hash is `hash` (`ItemState::hash`, as last
+/// synced), when it was kept before a change here (`keep_base`).
+pub fn synced_base(hash: &str) -> Option<String> {
+    if hash.is_empty() || !hash.chars().all(|c| c.is_ascii_alphanumeric()) {
+        return None;
+    }
+    let bytes = crate::files::read(bases_dir().join(hash)).ok()?;
+    (content_hash(&bytes) == hash).then(|| String::from_utf8(bytes).ok()).flatten()
 }
 
 /// An item taken out of its collection; an event's through the one rule
@@ -1626,6 +1707,7 @@ pub fn remove_item(path: &Path) -> Result<(), String> {
 /// every other writer goes through `write_item`, which refuses any meeting with others.
 pub fn write_organized(path: &Path, text: &str) -> Result<(), String> {
     organized(path, Some(text))?;
+    keep_base(path);
     store_item(path, text)
 }
 

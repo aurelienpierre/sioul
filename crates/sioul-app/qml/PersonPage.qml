@@ -5,7 +5,8 @@
 // name and one line ("Child · 12 · lives with you"), then each section
 // only when it holds something: their papers with where each stands, and a
 // paper to add for them; the contact cards that are them, and one to link;
-// at the foot, quiet, "Open to AI agents". One "?" says what a person is.
+// at the foot, quiet, whether AI agents reach them, in words that lead to
+// Settings ▸ AI agents. One "?" says what a person is.
 // On a phone it takes the page, as a card does.
 
 pragma ComponentBehavior: Bound
@@ -98,6 +99,64 @@ Panel {
         anchors.fill: parent
         spacing: 10
 
+        // Their name, never out of sight while the page scrolls (the light cards).
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 6
+
+            // Selected and copied (CopyText.qml).
+            CopyText {
+                objectName: "personTitle"
+                Layout.fillWidth: true
+                sioul: page.sioul
+                theme: page.theme
+                kind: "name"
+                text: page.shown ? page.shown.name : ""
+                font.pixelSize: 22
+                wrapMode: TextEdit.Wrap
+            }
+            // Its own action at its top (the light cards, 15 December 2026): Edit, on your own page too.
+            Button {
+                objectName: "personEdit"
+                visible: page.shown !== null
+                Layout.alignment: Qt.AlignTop
+                flat: true
+                text: page.sioul.text("ui-edit")
+                icon.name: "document-edit"
+                icon.color: page.theme.text
+                onClicked: page.editAsked(page.shown)
+            }
+            ToolButton {
+                objectName: "personHelp"
+                text: "?"
+                checkable: true
+                checked: page.helpShown
+                Accessible.name: page.sioul.text("persons-household")
+                ToolTip.visible: hovered && !page.helpShown
+                ToolTip.text: page.theme.plain(page.sioul.text("person-help"))
+                ToolTip.delay: 300
+                onClicked: page.helpShown = !page.helpShown
+            }
+            // ⋮: Edit, and Remove… for anyone but you (a long press on a phone opens it alike).
+            ToolButton {
+                objectName: "personMore"
+                visible: page.shown !== null
+                text: "⋮"
+                Accessible.name: page.sioul.text("person-more")
+                ToolTip.visible: hovered
+                ToolTip.text: page.sioul.text("person-more")
+                ToolTip.delay: 300
+                onClicked: moreMenu.popup()
+                onPressAndHold: moreMenu.popup()
+            }
+            // The card's ✕ at the top right (CardClose.qml).
+            CardClose {
+                Layout.alignment: Qt.AlignTop
+                sioul: page.sioul
+                theme: page.theme
+                onClicked: page.closeAsked()
+            }
+        }
         ScrollView {
             id: scroll
 
@@ -110,64 +169,6 @@ Panel {
                 width: scroll.availableWidth
                 spacing: 8
 
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 6
-
-                    // Selected and copied (CopyText.qml).
-                    CopyText {
-                        objectName: "personTitle"
-                        Layout.fillWidth: true
-                        sioul: page.sioul
-                        theme: page.theme
-                        kind: "name"
-                        text: page.shown ? page.shown.name : ""
-                        font.pixelSize: 22
-                        wrapMode: TextEdit.Wrap
-                    }
-                    // Their ties as a chain (ChainPage.qml): papers, letters, agendas, cards, sites.
-                    ToolButton {
-                        objectName: "personTies"
-                        visible: page.shown !== null && (page.shown.id || "") !== ""
-                        icon.name: "view-list-tree"
-                        icon.color: page.theme.text
-                        Accessible.name: page.sioul.text("ui-ties")
-                        ToolTip.visible: hovered
-                        ToolTip.text: page.sioul.text("ui-ties")
-                        ToolTip.delay: 300
-                        onClicked: page.window.openChain("sioul:person/" + encodeURIComponent(page.shown.id))
-                    }
-                    ToolButton {
-                        objectName: "personHelp"
-                        text: "?"
-                        checkable: true
-                        checked: page.helpShown
-                        Accessible.name: page.sioul.text("persons-household")
-                        ToolTip.visible: hovered && !page.helpShown
-                        ToolTip.text: page.theme.plain(page.sioul.text("person-help"))
-                        ToolTip.delay: 300
-                        onClicked: page.helpShown = !page.helpShown
-                    }
-                    // ⋮: Edit, and Remove… for anyone but you (a long press on a phone opens it alike).
-                    ToolButton {
-                        objectName: "personMore"
-                        visible: page.shown !== null
-                        text: "⋮"
-                        Accessible.name: page.sioul.text("person-more")
-                        ToolTip.visible: hovered
-                        ToolTip.text: page.sioul.text("person-more")
-                        ToolTip.delay: 300
-                        onClicked: moreMenu.popup()
-                        onPressAndHold: moreMenu.popup()
-                    }
-                    // The card's ✕ at the top right (CardClose.qml).
-                    CardClose {
-                        Layout.alignment: Qt.AlignTop
-                        sioul: page.sioul
-                        theme: page.theme
-                        onClicked: page.closeAsked()
-                    }
-                }
                 CopyText {
                     visible: page.shown !== null && page.shown.line !== ""
                     Layout.fillWidth: true
@@ -605,70 +606,34 @@ Panel {
                     textFormat: Text.PlainText
                     color: page.theme.muted
                 }
-                // At the foot, quiet: what agents may read. You are always open, as before.
-                Switch {
+                // At the foot, quiet: what agents may read, in words: kept, open, or open with their
+                // health (docs/persons.md). Their switches have one place, Settings ▸ AI agents (the
+                // owner's plan of 14 December 2026), where the words lead, to the household's rows.
+                // You are always open, as before.
+                Link {
                     objectName: "personAgents"
                     visible: page.shown !== null && !page.shown.me
                     Layout.topMargin: 12
                     Layout.fillWidth: true
-                    text: page.sioul.text("person-agents")
-                    checked: page.shown !== null && page.shown.agents === true
-                    onToggled: {
-                        page.problem = page.sioul.setPersonAgents(page.personId, checked)
-                        page.reload()
-                    }
-                }
-                // What it means, in one sentence under it (as a project's page says it).
-                Label {
-                    objectName: "personAgentsHelp"
-                    visible: page.shown !== null && !page.shown.me
-                    Layout.fillWidth: true
-                    text: page.sioul.text("person-agents-help")
-                    textFormat: Text.PlainText
-                    wrapMode: Text.Wrap
-                    font.pixelSize: 12
-                    color: page.theme.muted
-                }
-                // Their health, a switch of its own under it, while they are open (docs/persons.md):
-                // off until turned on, set case by case, never by Sioul nor by an agent.
-                Switch {
-                    objectName: "personAgentsHealth"
-                    visible: page.shown !== null && !page.shown.me && page.shown.agents === true
-                    Layout.topMargin: 4
-                    Layout.fillWidth: true
-                    text: page.sioul.text("person-agents-health")
-                    checked: page.shown !== null && page.shown.agents_health === true
-                    onToggled: {
-                        page.problem = page.sioul.setPersonAgentsHealth(page.personId, checked)
-                        page.reload()
-                    }
-                }
-                Label {
-                    objectName: "personAgentsHealthHelp"
-                    visible: page.shown !== null && !page.shown.me && page.shown.agents === true
-                    Layout.fillWidth: true
-                    text: page.sioul.text("person-agents-health-help")
-                    textFormat: Text.PlainText
-                    wrapMode: Text.Wrap
-                    font.pixelSize: 12
-                    color: page.theme.muted
+                    theme: page.theme
+                    text: page.shown === null || page.shown.agents !== true ? page.sioul.text("person-agents-state-kept") : page.shown.agents_health === true ? page.sioul.text("person-agents-state-health") : page.sioul.text("person-agents-state-open")
+                    onActivated: page.sioul.reminderOpened("settings:person", "", "")
                 }
             }
         }
-        // Its own action under it: Edit, on your own page too.
-        RowLayout {
+        // The links toolbar, fixed at the page's bottom (the light cards, 15 December 2026): Add,
+        // Link to…, Links (their papers, letters, agendas, cards, sites as a chain), and Delete,
+        // which asks as Remove… does; greyed on your own page.
+        ThingActions {
             objectName: "personFoot"
             visible: page.shown !== null
             Layout.fillWidth: true
-            spacing: page.theme.gap
-
-            Button {
-                text: page.sioul.text("ui-edit")
-                onClicked: page.editAsked(page.shown)
-            }
-            Item {
-                Layout.fillWidth: true
-            }
+            sioul: page.sioul
+            theme: page.theme
+            window: page.window
+            source: page.shown !== null && (page.shown.id || "") !== "" ? { uri: "sioul:person/" + encodeURIComponent(page.shown.id), kind: "person", key: page.shown.id, title: page.shown.name } : null
+            deletable: page.shown !== null && !page.shown.me
+            onDeleteAsked: page.removeAsked(page.personId)
         }
     }
 

@@ -294,7 +294,7 @@ msgstr "Légitime, usurpé ou indésirable : c’est une commande discrète so
 #. paragraph
 #: docs/guide/mail.md:91
 msgid "Archiving, deleting and junking happen at once, with **Undo** in the status line for ten seconds; the server is told only after that. There is no \"are you sure?\". In the trash, **Delete for good** deletes it for good, with the same ten seconds."
-msgstr "Archiver, supprimer et mettre aux indésirables se font tout de suite, avec **Annuler** dans la ligne d’état pendant dix secondes ; le serveur n’est prévenu qu’après. Il n’y a pas de « Voulez-vous vraiment ? ». Dans la corbeille, **Supprimer définitivement** supprime pour de bon, avec les mêmes dix secondes."
+msgstr "Archiver, supprimer et mettre aux indésirables se font tout de suite, avec **Annuler** dans la ligne d’état pendant dix secondes ; le serveur n’est prévenu qu’après. Il n’y a pas de « Voulez-vous vraiment ? ». Dans la corbeille, **Supprimer pour de bon** supprime pour de bon, avec les mêmes dix secondes."
 
 #. paragraph
 #: docs/guide/mail.md:93

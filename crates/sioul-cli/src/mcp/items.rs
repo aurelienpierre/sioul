@@ -576,7 +576,7 @@ pub(super) fn masked_notes(s: &Session, notes: &str) -> String {
     if notes.trim().is_empty() {
         return notes.to_string();
     }
-    mask::message(&sioul_core::words::Words::of(&s.config), "", notes).1
+    mask::message_as(&sioul_core::words::Words::of(&s.config), "", notes, mask::of(s)).1
 }
 
 fn checklist_json(notes: &str) -> Value {
@@ -990,6 +990,14 @@ pub fn get_task(s: &Session, args: &Args) -> Result<Answer, String> {
     // Its time planned (its block), and when it was done, as add_task, update_task and complete_task take them.
     for name in ["at", "block_minutes", "done_on"] {
         data[name] = record.get(name).cloned().unwrap_or(Value::Null);
+    }
+    // A task that comes back says when its last turn was done (TODO 15f), as the window's
+    // « Done this week » shows it; `fields.done_on` stays its COMPLETED time, for a task done.
+    if data["done_on"].as_str().is_none_or(str::is_empty)
+        && !task.repeat.is_empty()
+        && let Some(turn) = task.turn.filter(|t| t.how == sioul_core::tasks::TurnEnd::Done)
+    {
+        data["done_on"] = json!(super::fields::local_time(turn.at));
     }
     data["fields"] = Value::Object(record);
     // Its supplies (docs/supplies.md): what it plans, and done, what it used, each with its supply's name.
@@ -1465,6 +1473,21 @@ pub fn update_task(s: &Session, args: &Args) -> Result<Answer, String> {
     // Who takes a child's task (`fields.holder`), as the child's page answers it.
     if let Some(holder) = &asked.holder {
         text = super::fields::holder_written(s, &task.list_id, &text, holder.as_ref())?;
+    }
+    // The day it is free for (`fields.optional_on`), as the preset of a turn skipped writes it.
+    if let Some(day) = asked.optional_on {
+        text = tasks::set_optional_on(&text, day, &now)?;
+    }
+    // A turn's self-care or chore and its version (`fields.meaning_on`, `fields.long_on`), as the card's pills write them.
+    if let Some(said) = asked.meaning_on {
+        let (day, meaning) = said.unwrap_or((now.date(), tasks::Meaning::Unsaid));
+        text = tasks::set_meaning_on(&text, day, meaning, &now)?;
+    }
+    if let Some(said) = asked.long_on {
+        text = match said {
+            Some((day, long)) => tasks::set_long_on(&text, day, Some(long), &now)?,
+            None => tasks::set_long_on(&text, now.date(), None, &now)?,
+        };
     }
     // When it was done (`fields.done_on`, or `done_on`), for a task done once this change is made.
     if let Some(at) = super::write::done_on(args, &now)? {

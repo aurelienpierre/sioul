@@ -35,6 +35,10 @@ ColumnLayout {
     property var items: []
     // Rows shown at most; "See them all" opens the chain of ties (ChainPage.qml).
     property int atMost: 12
+    // The words of the button under the rows ("" for "See them all"), and whether it
+    // shows only when some are left out ("and 5 others", a task's card).
+    property string moreWord: ""
+    property bool moreOnlyWhenCut: false
     // The window that opens the chain, when this list is in Sioul's main window.
     readonly property var shownIn: related.Window.window
     readonly property var chainOpener: related.shownIn !== null && typeof related.shownIn.openChain === "function" ? related.shownIn : null
@@ -155,9 +159,9 @@ ColumnLayout {
     // Every tie, and what those are tied to: the chain of ties from the thing open.
     Button {
         objectName: "relatedSeeAll"
-        visible: related.chainOpener !== null && related.uri !== ""
+        visible: related.chainOpener !== null && related.uri !== "" && (!related.moreOnlyWhenCut || related.items.length > related.atMost)
         flat: true
-        text: related.sioul.text("chain-see-all")
+        text: related.theme.plain(related.moreWord !== "" ? related.moreWord : related.sioul.text("chain-see-all"))
         onClicked: related.chainOpener.openChain(related.uri)
     }
 

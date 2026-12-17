@@ -110,7 +110,8 @@ pub fn kind_of(uri: &str) -> Kind {
             "paper" => Kind::Paper,
             "contract" => Kind::Contract,
             "letter" => Kind::Letter,
-            "invoice" => Kind::Invoice,
+            // An invoice issued at a service, an extension brought (`invoice::external`): an invoice too.
+            "invoice" | "external-invoice" => Kind::Invoice,
             "site" => Kind::Site,
             "movement" => Kind::Movement,
             "call" => Kind::Call,
@@ -1068,6 +1069,17 @@ impl World<'_> {
                     out.found = true;
                 }
             }
+            // An external invoice (an extension's, `invoice::external`): by where it comes from and
+            // its number, its key its address (the window opens it in Budgets ▸ Invoices).
+            Kind::Invoice if uri.starts_with(crate::invoice::external::ADDRESS) => {
+                out.key = uri.clone();
+                if let Some(record) = crate::invoice::external::find_address(&crate::invoice::folder(), &uri) {
+                    let source = crate::extensions::category(&record.extension);
+                    out.title = if record.number.is_empty() { source } else { format!("{source} {}", record.number) };
+                    out.detail = record.customer_name.clone();
+                    out.found = true;
+                }
+            }
             // A paper of the wallet, a contract, an invoice: named by its link's
             // label where the item gives one; its card reads it.
             Kind::Paper | Kind::Contract | Kind::Invoice => {
@@ -1853,7 +1865,7 @@ mod tests {
                 Link { uri: "mid:<abc@caf.example>".into(), label: String::new(), rel: "via".into() },
                 Link { uri: "uid:meeting".into(), label: String::new(), rel: "related".into() },
             ],
-            relations: vec![Relation { kind: "DEPENDS-ON".into(), uid: "form".into(), gap: 0, months: 0 }],
+            relations: vec![Relation { kind: "DEPENDS-ON".into(), uid: "form".into(), gap: 0, months: 0, ..Default::default() }],
             contacts: vec![ContactRef { name: "School".into(), uri: "sioul:contact/school".into() }],
             projects: vec!["school".into()],
             ..Task::default()

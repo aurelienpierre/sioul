@@ -84,7 +84,11 @@ Item {
             "/c/holidays.ics": { id: "event:c/holidays.ics", key: "/c/holidays.ics", uid: "holidays", start: 4000086400, end: 4000090000, all_day: false, summary: "Town fair", when: "Tuesday · 09:00 – 10:00", before: 0, after: 0, location: "", calendar: "Holidays", color: null, recurring: false, cancelled: false, tentative: false, read_only: true, with_others: false, task: "", list: "", notes: "", organizer: "", attendees: [], why: "This calendar can only be read." }
         })
 
-        function text(key) { return key }
+        // The keys, but the card's faint pills in their English words: a phone's first row of pills
+        // is measured (`test_a_card_read_keeps_its_bars_and_title_in_sight`), and three keys
+        // longer than their words wrapped it where the words fit (« Corvée ou soin de soi », 15g).
+        readonly property var pillWords: ({ "task-pill-area-empty": "Domain", "task-pill-meaning-empty": "Chore or self-care", "task-pill-category-empty": "Category" })
+        function text(key) { return mock.pillWords[key] || key }
         // The event card's place, status and suggestions (5 November 2026): what was asked, recorded.
         property var kept: ({})
         property var saidOnce: []
@@ -124,7 +128,14 @@ Item {
         // The line of a time for you its hours fall in (`for_you::falls_line`): none here.
         function forYouFalls(start, end, clock) { return "" }
         function clockLine(start, end, clock) { return "" }
-        function textWith(key, name, value) { return mock.french && key === "wake-this-nap" ? "Réveil à la fin de cette sieste, à " + value : key + ":" + value }
+        function textWith(key, name, value) {
+            // The timer's words on Start, as they read (their width is what the bar is about).
+            const timer = mock.french ? { "task-timer-running": "En cours · ", "task-timer-paused": "En pause · ", "task-timer-running-short": "", "task-timer-paused-short": "‖ " }
+                                      : { "task-timer-running": "Running · ", "task-timer-paused": "Paused · ", "task-timer-running-short": "", "task-timer-paused-short": "‖ " }
+            if (timer[key] !== undefined)
+                return timer[key] + value
+            return mock.french && key === "wake-this-nap" ? "Réveil à la fin de cette sieste, à " + value : key + ":" + value
+        }
         // The French sentence of a nap's alarm, the longest of the card's foot.
         property bool french: false
         function textArgs(key, args) { return key }
@@ -166,6 +177,9 @@ Item {
             // A call's ties: the card of whom it was with, the task it made.
             if (uri.startsWith("sioul:call/"))
                 return JSON.stringify([{ uri: "sioul:contact/noa", kind: "contact", title: "Noa Linden", detail: "", how: "contact", found: true, key: "/books/noa.vcf" }, { uri: "sioul:task/sioul-call-1", kind: "task", title: "Call back Noa Linden", detail: "Tasks", how: "made", found: true, key: "/tasks/call.ics" }])
+            // A task with five ties: its card lists three, then "and 2 others".
+            if (uri === "sioul:task/t61")
+                return JSON.stringify([1, 2, 3, 4, 5].map(n => ({ uri: "sioul:note/tie-" + n + ".md", kind: "note", title: "Tie " + n, detail: "", how: "Linked", when: "", found: true, key: "tie-" + n })))
             return "[]"
         }
         // A text's card (`textCard`): one shown here, one gone (made up: fiction numbers only).
@@ -315,7 +329,7 @@ Item {
 
         // Two tasks, as `task(uid)` reads them; a task made from the form is "t9".
         function taskDetail(uid, title) {
-            return { card: { title: title, status: "needs-action", read_only: false, due: "", estimate: 30, has_steps: false, spent: 0, stopped: "", tight: false, unblocks: [], waits: [], done_on: "" }, edit: { title: title, notes: "", area: "", billable: false, categories: [], demands: {}, due: "", energy: "", estimate: 30, felt: {}, kind: "", margins: { before: 0, after: 0 }, office_hours: "", office_times: [], parent: "", projects: [], repeat: "", start: "" }, steps: [], steps_total: "", waits_for: [], frees: [], sessions: [], related: [], area_tags: "", level: "", felt_on: "", ratio_line: "", pin: null, pin_minutes: 0, list: "Tasks", lists: [], parent_title: "", appointment: null, budget: null, limited: null, proposed: null, source: null, keeps_ties: false }
+            return { card: { title: title, status: "needs-action", read_only: false, due: "", estimate: 30, has_steps: false, spent: 0, stopped: "", tight: false, unblocks: [], waits: [], done_on: "" }, edit: { title: title, notes: "", area: "", billable: null, categories: [], demands: {}, due: "", energy: "", estimate: 30, felt: {}, kind: "", margins: { before: 0, after: 0 }, office_hours: "", office_times: [], parent: "", projects: [], repeat: "", start: "" }, steps: [], steps_total: "", waits_for: [], frees: [], sessions: [], related: [], area_tags: "", level: "", felt_on: "", ratio_line: "", pin: null, pin_minutes: 0, list: "Tasks", lists: [], parent_title: "", appointment: null, budget: null, limited: null, proposed: null, source: null, keeps_ties: false }
         }
         // A task's title as another program left it since the card opened (live refresh, `items_changed`).
         property string retitled: ""
@@ -364,6 +378,26 @@ Item {
                 detail.appointment = { uid: "series", key: "/c/series.ics", title: "Morning routine", when: "", here: true, leave_at: 0, leave: "", line: "", rid: past ? "20261103T100000Z" : "20261110T100000Z", turn: { line: past ? "Was before: Morning routine, Tue 3 Nov 11:00" : "Before: Morning routine, Tue 10 Nov 11:00", state: past ? "passed" : "coming", next: past ? { rid: "20261112T100000Z", start: 0, label: "Next one: Thu 12 Nov" } : null } }
                 return JSON.stringify(detail)
             }
+            if (uid === "t60") {
+                // The light cards' budget: a short title, a description of sixty boxes, 12 minutes spent.
+                const detail = mock.taskDetail(uid, "Pack the case")
+                detail.edit.notes = Array.from({ length: 60 }, (_, n) => "- [ ] Item " + (n + 1)).join("\n")
+                detail.edit.due = "2096-11-13"
+                detail.edit.area = "leisure"
+                detail.edit.categories = ["Travel"]
+                detail.spent_said = "12 min spent"
+                detail.lists = [{ id: "dav/work", name: "Work tasks", tasks: true, kept: null }, { id: "dav/home", name: "Home", tasks: true, kept: null }]
+                return JSON.stringify(detail)
+            }
+            if (uid === "t61" || uid === "t62") {
+                // A task that comes back (makeup, its turn today timed) and one done once (the shoes).
+                const detail = mock.taskDetail(uid, uid === "t61" ? "Makeup" : "Polish the shoes")
+                detail.edit.repeat = uid === "t61" ? "daily" : ""
+                detail.edit.due = uid === "t62" ? "2096-11-12" : ""
+                detail.edit.estimate = 20
+                detail.spent_said = uid === "t61" ? "8 min today" : ""
+                return JSON.stringify(detail)
+            }
             if (uid === "t3") {
                 // A composed task (§7.2): its appointment, two steps, a list to tick in its notes.
                 const detail = mock.taskDetail(uid, titles[uid])
@@ -391,6 +425,9 @@ Item {
             const chosen = list === "" ? "dav/work" : list
             blank.lists = [{ id: "dav/work", name: "Work tasks", tasks: true, kept: null }, { id: "dav/home", name: "Home", tasks: true, kept: null }]
             blank.list = chosen
+            // From a message (Add ▾ ▸ A task): its subject as the title, which Sioul never reads.
+            if (uri === "mid:subject@example.org")
+                blank.edit.title = "Meeting tomorrow ~20m"
             // From a client's project (Add ▾ ▸ A task): its project says work, nothing preset over it.
             if (uri.indexOf("sioul:project/") === 0) {
                 blank.edit.projects = ["client"]
@@ -404,6 +441,35 @@ Item {
             blank.area_from = "preset"
             return JSON.stringify(blank)
         }
+        // A typed line read as the core reads it (`capture`), for the words these tests type:
+        // "tomorrow" a day to start, "~20m" a length, "#client" the project, "#word" a category.
+        function capture(line) {
+            const words = line.split(/\s+/).filter(w => w !== "")
+            const chips = []
+            const edit = { title: "", start: "", due: "", estimate: 0, kind: "", projects: [], categories: [] }
+            while (words.length > 0) {
+                const last = words[words.length - 1]
+                if (/^~\d+m$/.test(last) && edit.estimate === 0) {
+                    edit.estimate = parseInt(last.slice(1), 10)
+                    chips.unshift({ kind: "estimate", text: last, value: String(edit.estimate) })
+                } else if (/^#[^0-9]/.test(last)) {
+                    const tag = last.slice(1)
+                    if (tag === "client")
+                        edit.projects.push(tag)
+                    else
+                        edit.categories.push(tag)
+                    chips.unshift({ kind: tag === "client" ? "project" : "tag", text: last, value: tag })
+                } else if (last === "tomorrow" && edit.start === "") {
+                    edit.start = "2096-10-02"
+                    chips.unshift({ kind: "start", text: last, value: edit.start })
+                } else {
+                    break
+                }
+                words.pop()
+            }
+            edit.title = words.join(" ")
+            return JSON.stringify({ chips: chips, edit: edit })
+        }
         // The form's dates refused, as `work::save` says it.
         property bool refuseDates: false
         // Task t10 follows its office's hours (ticked "Needs an open office").
@@ -415,11 +481,15 @@ Item {
             return JSON.stringify(uid === "" ? { uid: "t9" } : {})
         }
         // Written apart (`taskwrites`): recorded as the saves were.
+        // Today's turn told by the card's pills (TODO 15g): recorded.
+        function setTaskTurn(uid, what, value) {
+            mock.calls.push({ what: "setTaskTurn", uid: uid, turn: what, value: value })
+        }
         function saveTaskApart(uid, edit) {
             mock.calls.push({ what: "saveTask", uid: uid, edit: JSON.parse(edit) })
         }
         function makeTask(edit, list) {
-            mock.calls.push({ what: "saveTask", uid: "", edit: JSON.parse(edit) })
+            mock.calls.push({ what: "saveTask", uid: "", edit: JSON.parse(edit), list: list })
             return JSON.stringify({ uid: "t9" })
         }
         function retryTaskSave(uid) { mock.calls.push({ what: "retryTaskSave", uid: uid }) }
@@ -432,7 +502,8 @@ Item {
             mock.calls.push({ what: "setSuppliesUsed", uid: uid, uses: JSON.parse(uses) })
             return ""
         }
-        function descriptionHtml(markdown, tickable) { return "<p>" + markdown + "</p>" }
+        // A line each, as the core draws a checklist (`description::description_html`).
+        function descriptionHtml(markdown, tickable) { return "<p>" + markdown.split("\n").join("<br>") + "</p>" }
         // The events the task form's field finds: a repeating one by its next times, each row its agenda.
         property string lastSearchKind: ""
         function searchThings(text, kind) {
@@ -452,7 +523,29 @@ Item {
         property string focusAnswer: ""
         function focusStart(uid, minutes) {
             mock.calls.push({ what: "focusStart", uid: uid, minutes: minutes })
+            if (mock.focusAnswer === "")
+                mock.focusSession = JSON.stringify({ task: uid, title: "", start: Math.floor(Date.now() / 1000) - 12 * 60, planned: minutes * 60, paused_at: null, paused: 0, stopped: false })
             return mock.focusAnswer
+        }
+        // The timer running, as `focus_said` writes it; "" when none runs. Stop clears it.
+        property string focusSession: ""
+        function focusStop(done, note) {
+            mock.calls.push({ what: "focusStop", done: done, note: note })
+            mock.focusSession = ""
+            return ""
+        }
+        // What the task card's top bar and Put off… ask (the light cards): recorded.
+        function setTaskStatus(uid, status) {
+            mock.calls.push({ what: "setTaskStatus", uid: uid, status: status })
+            return ""
+        }
+        function notNow(uid) { mock.calls.push({ what: "notNow", uid: uid }) }
+        function notToday(uid) { mock.calls.push({ what: "notToday", uid: uid }) }
+        function deleteTask(uid) { mock.calls.push({ what: "deleteTask", uid: uid }) }
+        // A wait taken away or written (« + Detail » ▸ Waits for): recorded.
+        function setWaits(uid, other, wait, gap, months, most, end) {
+            mock.calls.push({ what: "setWaits", uid: uid, other: other, wait: wait, gap: gap, months: months, most: most, end: end })
+            return ""
         }
     }
 
@@ -613,6 +706,7 @@ Item {
             mock.withAside = false
             mock.letterTask = ""
             mock.calls = []
+            mock.focusSession = ""
             mock.status = ""
             mock.past = false
             mock.ahead = false
@@ -676,7 +770,8 @@ Item {
             const why = root.find(host.eventCard, "cardWhy")
             verify(why.visible)
             compare(why.text, "This calendar can only be read.")
-            verify(!root.find(host.eventCard, "eventCardDelete").visible)
+            verify(!host.eventCard.deletable, "no Delete: greyed in its place on the toolbar")
+            verify(root.find(host.eventCard, "thingActions").visible, "the links toolbar at its bottom")
             // Gone from its file: said so, nothing offered.
             host.show({ kind: "event", srcKey: "/c/gone.ics", srcStart: 1 })
             wait(20)
@@ -743,7 +838,8 @@ Item {
             const host = makeHost()
             host.show({ kind: "event", srcKey: "/c/planning.ics", srcStart: 4000346400 })
             wait(20)
-            verify(!root.find(host.eventCard, "eventCardInviteLine").visible, "nothing to say")
+            const none = root.find(host.eventCard, "eventCardInviteLine")
+            verify(none === null || !none.visible, "nothing to say: nothing made")
             mock.inviteAct = "send-now"
             host.eventCard.read()
             wait(20)
@@ -755,7 +851,8 @@ Item {
             mouseClick(act)
             wait(20)
             compare(mock.invitationsSent, 1)
-            verify(!root.find(host.eventCard, "eventCardInviteLine").visible, "sent: nothing more")
+            const gone = root.find(host.eventCard, "eventCardInviteLine")
+            verify(gone === null || !gone.visible, "sent: nothing more")
             mock.inviteAct = "accounts"
             host.eventCard.read()
             wait(20)
@@ -1401,12 +1498,198 @@ Item {
             verify(!root.find(meeting.contentItem, "eventBusy").enabled, "a meeting with others: greyed")
         }
 
-        // Busy while I work on it, on a task's panel: saved at once with the task's form.
+        // Regression (review of the light cards, 1): a tap on a pill of a new task made the task
+        // at once, in the list preset (the line lost the focus). It is made by Enter, or as the
+        // card is left; the list stays choosable until then, by a tap on its pill; the line losing
+        // the focus (a menu, the phone going to the background) makes nothing and keeps the words.
+        function test_a_pill_tapped_never_makes_the_new_task() {
+            const host = makeHost()
+            mock.calls = []
+            compare(host.startNewTask(null), "")
+            wait(20)
+            const panel = host.taskPanel
+            const title = root.find(panel, "taskTitle")
+            title.text = "Prepare the board meeting"
+            title.forceActiveFocus()
+            const list = root.find(panel, "taskList")
+            mouseClick(list)
+            const menu = panel.menu("list")
+            tryVerify(() => menu.visible, 2000, "its menu under it")
+            compare(mock.calls.filter(c => c.what === "saveTask").length, 0, "nothing made by the tap")
+            verify(list.enabled, "the list still choosable")
+            const home = root.all(menu.contentItem, c => c.text === "Home" && c.triggered !== undefined)[0]
+            home.triggered()
+            menu.close()
+            tryVerify(() => !menu.visible)
+            compare(panel.detail.list, "dav/home")
+            // The focus gone elsewhere, as when the phone goes to the background: nothing made, the words kept.
+            root.forceActiveFocus()
+            wait(10)
+            compare(mock.calls.filter(c => c.what === "saveTask").length, 0, "nothing made by the focus leaving")
+            compare(title.text, "Prepare the board meeting")
+            verify(host.ref.making)
+            title.accepted()
+            const made = mock.calls.filter(c => c.what === "saveTask" && c.uid === "")
+            compare(made.length, 1, "made by Enter")
+            compare([made[0].edit.title, made[0].list].join(" | "), "Prepare the board meeting | dav/home")
+        }
+
+        // Regression (review of the light cards, 2): the line cut words out of the title with no
+        // way back, read a title Sioul gave (a message's subject), replaced the project a task was
+        // made from with a "#word", and kept what deleted words had set. Each understood item now
+        // shows as a pill whose ✕ puts its words back into the title for good; a given title is
+        // never read; a "#word" adds a category; words deleted take what they set with them,
+        // unless it was set by hand.
+        function test_the_line_s_words_can_be_kept() {
+            const host = makeHost()
+            mock.calls = []
+            compare(host.startNewTask(null), "")
+            wait(20)
+            const panel = host.taskPanel
+            const title = root.find(panel, "taskTitle")
+            title.text = "Polish the shoes tomorrow ~20m #shoes"
+            wait(10)
+            compare(panel.lineChips.length, 3)
+            compare([panel.edit.start, panel.edit.estimate, panel.edit.categories.join(",")].join(" "), "2096-10-02 20 shoes")
+            // Pressed as by hand (a popup of an earlier test may lie over its place).
+            root.find(panel, "taskLineChip:start").clicked()
+            compare(panel.edit.start, "", "kept as words: no day to start")
+            verify(root.find(panel, "taskLineChip:start") === null || !root.find(panel, "taskLineChip:start").visible, "its pill gone")
+            title.accepted()
+            let made = mock.calls.filter(c => c.what === "saveTask" && c.uid === "").pop()
+            compare([made.edit.title, made.edit.start, made.edit.estimate, made.edit.categories.join(",")].join(" | "), "Polish the shoes tomorrow |  | 20 | shoes")
+            // Words deleted take what they set with them; what was set by hand stays.
+            compare(host.startNewTask(null), "")
+            wait(20)
+            title.text = "Polish tomorrow"
+            wait(10)
+            compare(panel.edit.start, "2096-10-02")
+            panel.change("estimate", 45)
+            title.text = "Polish"
+            wait(10)
+            compare([panel.edit.start, panel.edit.estimate].join(" "), " 45", "the day gone with its word, the length set by hand kept")
+            host.close()
+            // A title Sioul gives (a message's subject) is never read.
+            mock.calls = []
+            compare(host.startNewTask({ uri: "mid:subject@example.org", key: "", start: 0 }), "")
+            wait(20)
+            compare(title.text, "Meeting tomorrow ~20m")
+            compare(panel.lineChips.length, 0, "nothing read in it")
+            title.accepted()
+            made = mock.calls.filter(c => c.what === "saveTask" && c.uid === "").pop()
+            compare([made.edit.title, made.edit.start, made.edit.estimate].join(" | "), "Meeting tomorrow ~20m |  | 30")
+            // A "#word" adds a category; the project it was made from stays.
+            mock.calls = []
+            compare(host.startNewTask({ uri: "sioul:project/client", key: "", start: 0 }), "")
+            wait(20)
+            title.text = "Invoice #urgent"
+            title.accepted()
+            made = mock.calls.filter(c => c.what === "saveTask" && c.uid === "").pop()
+            compare([made.edit.title, made.edit.projects.join(","), made.edit.categories.join(",")].join(" | "), "Invoice | client | urgent")
+        }
+
+        // Notes written on a card say what their writing began from (review of the light cards,
+        // 6): changed meanwhile elsewhere, the backend keeps their ticks or says another version
+        // was there, with Undo. Back leaves the writing, saved.
+        function test_notes_written_say_what_they_began_from() {
+            const host = makeHost()
+            host.show({ kind: "step", owner: "t3" })
+            wait(50)
+            const panel = host.taskPanel
+            panel.editing = true
+            wait(20)
+            const field = root.find(panel, "cardNotesField")
+            verify(field !== null && field.visible, "written in place")
+            field.text = "Bring:\n- [ ] Health card\n- [ ] Glasses"
+            mock.calls = []
+            verify(panel.stepBack(), "Back leaves the writing first")
+            const saved = mock.calls.filter(c => c.what === "saveTask")
+            compare(saved.length, 1, JSON.stringify(mock.calls))
+            compare([saved[0].edit.notes_undo, saved[0].edit.notes_base].join(" | "), "true | Bring:\n- [ ] Health card")
+            verify(!panel.editing)
+        }
+
+        // Regression (16 December 2026: a double tap opened the notes in an empty field, and
+        // its save wiped a task's): the notes open in the field with their text, by « Edit the
+        // notes », a double tap or F2; saved unchanged, nothing is written; a field that never
+        // showed them saves nothing; emptied on purpose, the save says so; the list stays.
+        function test_the_notes_open_with_their_text() {
+            const host = makeHost()
+            host.show({ kind: "step", owner: "t3" })
+            wait(50)
+            const panel = host.taskPanel
+            const notes = "Bring:\n- [ ] Health card"
+            const block = root.find(panel, "taskNotes")
+            // Said in words, under them.
+            const edit = root.find(panel, "cardNotesEdit")
+            verify(edit !== null && edit.visible && edit.text.length > 0 && edit.icon.name !== "", "a worded action with its icon")
+            edit.clicked()
+            wait(20)
+            verify(panel.editing, "written in place")
+            let field = root.find(panel, "cardNotesField")
+            compare(field.text, notes, "the field opens with the notes")
+            // Saved unchanged: nothing written.
+            mock.calls = []
+            verify(panel.stepBack())
+            compare(mock.calls.filter(c => c.what === "saveTask").length, 0, JSON.stringify(mock.calls))
+            // A double tap on them read.
+            root.find(panel, "cardNotesRead").plainDoubleTap()
+            wait(20)
+            verify(panel.editing)
+            compare(root.find(panel, "cardNotesField").text, notes)
+            panel.stepBack()
+            // F2 on the notes focused, never a letter.
+            block.forceActiveFocus()
+            keyClick(Qt.Key_E)
+            verify(!panel.editing, "no letter opens them")
+            keyClick(Qt.Key_F2)
+            wait(20)
+            verify(panel.editing, "F2 opens them")
+            field = root.find(panel, "cardNotesField")
+            compare(field.text, notes)
+            // A field that never showed them: nothing it holds is saved.
+            block.loaded = false
+            field.text = ""
+            mock.calls = []
+            verify(!block.commit(), "refused")
+            compare(mock.calls.filter(c => c.what === "saveTask").length, 0)
+            panel.editing = false
+            wait(10)
+            // A word changed: the list kept, line for line.
+            panel.editing = true
+            wait(20)
+            field = root.find(panel, "cardNotesField")
+            compare(field.text, notes, "loaded again")
+            field.text = notes.replace("Bring:", "Bring along:")
+            mock.calls = []
+            panel.stepBack()
+            let saved = mock.calls.filter(c => c.what === "saveTask")
+            compare(saved.length, 1)
+            compare(saved[0].edit.notes, "Bring along:\n- [ ] Health card")
+            compare(saved[0].edit.notes_cleared, false)
+            // Emptied on purpose: the save says so.
+            panel.detail = Object.assign({}, panel.detail, { edit: Object.assign({}, panel.detail.edit, { notes: notes }) })
+            panel.editing = true
+            wait(20)
+            root.find(panel, "cardNotesField").text = ""
+            mock.calls = []
+            panel.stepBack()
+            saved = mock.calls.filter(c => c.what === "saveTask")
+            compare(saved.length, 1)
+            compare([saved[0].edit.notes, saved[0].edit.notes_cleared].join(" | "), " | true")
+        }
+
+        // Busy while I work on it, a line of « + Detail » (the light cards): absent from a task
+        // that is not busy, shown once chosen, saved at once with the task's fields.
         function test_busy_on_a_task() {
             const host = makeHost()
             host.show({ kind: "step", owner: "t1" })
             wait(50)
             const panel = host.taskPanel
+            verify(root.find(panel, "taskBusy") === null, "not on the card of a task that is not busy")
+            verify(panel.offers("busy"), "a line of « + Detail »")
+            panel.addDetail("busy")
+            wait(20)
             const busy = root.find(panel, "taskBusy")
             verify(busy !== null && busy.visible && busy.enabled && !busy.checked, "not busy unless said")
             mock.calls = []
@@ -1425,17 +1708,196 @@ Item {
             verify(line !== null && line.visible && line.text === "Its time is not known yet.")
         }
 
-        // Not negotiable (docs/tasks.md, "Not negotiable"): the switch in a task's details, off
-        // unless said; toggled, saved; its line says what it holds, or, set on a task without a
-        // date asked, that it needs one; a list that keeps no such mark (Google Tasks) greys it.
+        // A wait for a task given up for good (TODO 15m): its row says so, and × gives way to
+        // « Give up too » and « No longer needs it »: the first gives this task up, the second
+        // takes the wait away. A wait for a task not given up keeps × alone.
+        function test_a_wait_for_a_task_given_up() {
+            const host = makeHost()
+            host.show({ kind: "step", owner: "t1" })
+            wait(50)
+            const panel = host.taskPanel
+            panel.detail = Object.assign({}, panel.detail, { waits_for: [["t2", "Call the office", ""]], given_up: ["t2"] })
+            wait(20)
+            const ways = root.find(panel, "taskWaitGivenUp")
+            verify(ways !== null && ways.visible, "its two ways out")
+            mock.calls = []
+            root.find(panel, "taskWaitNoLongerNeeded").clicked()
+            const waits = mock.calls.filter(c => c.what === "setWaits")
+            compare(waits.length, 1, JSON.stringify(mock.calls))
+            compare(waits[0].uid + " " + waits[0].other + " " + waits[0].wait + " " + waits[0].most + " " + waits[0].end, "t1 t2 false 0 tell")
+            root.find(panel, "taskWaitGiveUpToo").clicked()
+            const status = mock.calls.filter(c => c.what === "setTaskStatus")
+            compare(status.length, 1, JSON.stringify(mock.calls))
+            compare(status[0].uid + " " + status[0].status, "t1 cancelled")
+            panel.detail = Object.assign({}, panel.detail, { given_up: [] })
+            wait(20)
+            const none = root.find(panel, "taskWaitGivenUp")
+            verify(none === null || !none.visible, "not given up: × alone")
+        }
+
+        // « Puis attendre » (TODO 15at.1): one button on its line, its popup says at least,
+        // at most and what happens at the end; the button says the next wait in words; a
+        // fresh task holds them in its form, by the task waited for; given, they are forgotten.
+        function test_then_wait_says_at_least_at_most_and_the_end() {
+            const host = makeHost()
+            host.show({ kind: "step", owner: "t1" })
+            wait(50)
+            const panel = host.taskPanel
+            panel.addDetail("waits")
+            wait(20)
+            const button = root.find(panel, "taskThenWait")
+            verify(button !== null && button.visible, "on the waits' line")
+            compare(button.text, "task-waits-gap", "nothing said yet")
+            button.clicked()
+            // The popup is the button's own (data, not children).
+            const popup = Array.from(button.data).find(o => o.objectName === "taskThenWaitPopup")
+            tryVerify(() => popup.opened, 2000)
+            const least = root.find(popup.contentItem, "taskWaitLeast")
+            least.value = 30
+            least.valueModified()
+            const unit = root.find(popup.contentItem, "taskWaitLeastUnit")
+            unit.currentIndex = 0
+            unit.activated(0)
+            const most = root.find(popup.contentItem, "taskWaitMost")
+            most.value = 45
+            most.valueModified()
+            const mostUnit = root.find(popup.contentItem, "taskWaitMostUnit")
+            mostUnit.currentIndex = 0
+            mostUnit.activated(0)
+            const end = root.find(popup.contentItem, "taskWaitEnd")
+            end.currentIndex = 1
+            end.activated(1)
+            compare([panel.nextGap, panel.nextGapMonths, panel.nextMost, panel.nextEnd].join(" "), "30 0 45 ring")
+            verify(button.text.indexOf("task-waits-gap · ") === 0, button.text)
+            popup.close()
+            // A wait held in the form of a task not read yet, by the task waited for.
+            panel.detail = Object.assign({}, panel.detail, { edit: Object.assign({}, panel.detail.edit || {}), waits_for: [] })
+            panel.waitFor("t2", "Take the bread out", true, panel.nextGap, panel.nextGapMonths, panel.nextMost, panel.nextEnd)
+            compare([panel.detail.edit.wait_gaps.t2, panel.detail.edit.wait_at_most.t2, panel.detail.edit.wait_at_end.t2].join(" "), "30 45 ring")
+            compare(panel.detail.waits_for.length, 1)
+            panel.forgetNextWait()
+            compare([panel.nextGap, panel.nextMost, panel.nextEnd].join(" "), "0 0 tell", "given: forgotten")
+            // Whole days by default, as before.
+            compare(panel.gapUnit, 2)
+        }
+
+        // Self-care or chore, short or long, the tight day (TODO 15g, tasks-model/model.md §9.1):
+        // the care pill sits in row 1, faint while unsaid; a task done once says it as its own
+        // field, one that comes back for today's turn; with two lengths the length pill says
+        // which holds today and its menu chooses; the date's editor says what a tight day does
+        // to a turn, for a task that comes back only. No row is added.
+        function test_chore_or_self_care_and_two_lengths() {
+            const host = makeHost()
+            host.show({ kind: "step", owner: "t1" })
+            wait(50)
+            const panel = host.taskPanel
+            const pill = root.find(panel, "taskMeaning")
+            verify(pill !== null && pill.visible && pill.faint, "faint while unsaid")
+            compare(pill.word, "Chore or self-care")
+            // Done once: its own field, saved.
+            mock.calls = []
+            panel.setMeaning("chore")
+            const saved = mock.calls.filter(c => c.what === "saveTask")
+            compare(saved.length, 1, JSON.stringify(mock.calls))
+            compare(saved[0].edit.meaning, "chore")
+            compare(pill.word, "task-meaning-chore")
+            // Comes back, with two lengths: today's turn.
+            panel.detail = Object.assign({}, panel.detail, { meaning_now: "", long_now: false, edit: Object.assign({}, panel.detail.edit, { repeat: "weekly", estimate: 20, estimate_long: 45 }) })
+            wait(10)
+            mock.calls = []
+            panel.setMeaning("care")
+            compare(JSON.stringify(mock.calls.filter(c => c.what === "setTaskTurn")), JSON.stringify([{ what: "setTaskTurn", uid: "t1", turn: "meaning", value: "care" }]))
+            compare(pill.word, "task-meaning-care")
+            const length = root.find(panel, "taskLength")
+            compare(length.word, "task-length-short")
+            const menu = panel.menu("length")
+            menu.popup(length, 0, length.height)
+            const long = Array.from(menu.contentData).find(o => o.objectName === "taskLengthLong")
+            verify(long !== undefined, "short or long for today, in its menu")
+            tryVerify(() => long.visible, 2000, "shown while the menu is open")
+            menu.close()
+            mock.calls = []
+            panel.setLength("long")
+            compare(JSON.stringify(mock.calls.map(c => [c.turn, c.value])), JSON.stringify([["length", "long"]]))
+            compare(length.word, "task-length-long")
+            // The tight day, in the date's editor, for a task that comes back.
+            const editor = panel.menu("when")
+            editor.ask(root.find(panel, "taskWhen"))
+            wait(20)
+            const tight = root.find(editor.contentItem, "taskTight")
+            verify(tight !== null && tight.visible, "with the repeat")
+            compare(tight.currentIndex, 0, "unsaid: it waits")
+            mock.calls = []
+            tight.currentIndex = 1
+            tight.activated(1)
+            const said = mock.calls.filter(c => c.what === "saveTask")
+            compare(said.length, 1, JSON.stringify(mock.calls))
+            compare(said[0].edit.tight, "skips")
+            editor.close()
+            // Done once: no tight day.
+            panel.detail = Object.assign({}, panel.detail, { edit: Object.assign({}, panel.detail.edit, { repeat: "" }) })
+            wait(10)
+            verify(!tight.visible)
+        }
+
+        // How it comes back (TODO 15y): a number and a unit in the date's editor, in place of
+        // its list of four; how the next turn is counted beside it, for a task that comes back;
+        // 0, it does not come back. The date's pill says it in words.
+        function test_the_repeat_is_a_number_a_unit_and_a_rhythm() {
+            const host = makeHost()
+            host.show({ kind: "step", owner: "t1" })
+            wait(50)
+            const panel = host.taskPanel
+            const editor = panel.menu("when")
+            editor.ask(root.find(panel, "taskWhen"))
+            wait(20)
+            const every = root.find(editor.contentItem, "taskRepeatEvery")
+            const unit = root.find(editor.contentItem, "taskRepeatUnit")
+            const rhythm = root.find(editor.contentItem, "taskRhythm")
+            verify(every !== null && unit !== null && rhythm !== null)
+            compare(every.value, 0, "does not come back")
+            verify(!rhythm.visible, "no rhythm for a task done once")
+            mock.calls = []
+            every.value = 14
+            every.valueModified()
+            const saved = () => mock.calls.filter(c => c.what === "saveTask").map(c => c.edit)
+            compare(saved().map(e => e.repeat + " " + e.every).pop(), "daily 14", JSON.stringify(mock.calls))
+            tryVerify(() => rhythm.visible, 2000, "comes back: its rhythm offered")
+            mock.calls = []
+            rhythm.currentIndex = 1
+            rhythm.activated(1)
+            compare(saved().pop().rhythm, "since-done")
+            compare(root.find(panel, "taskWhen").word, "repeat-since-done", "said in words on its pill")
+            mock.calls = []
+            unit.currentIndex = 1
+            unit.activated(1)
+            compare(saved().pop().repeat, "weekly")
+            mock.calls = []
+            every.value = 0
+            every.valueModified()
+            compare(saved().pop().repeat, "", "0: it no longer comes back")
+            editor.close()
+            // The one-line entry's chip says it the same way (`capture::Comes`).
+            compare(panel.chipWords({ kind: "repeat", text: "tous les 3 jours", value: "daily 3 since-done" }), "repeat-since-done")
+            verify(panel.chipWords({ kind: "repeat", text: "chaque mardi", value: "weekly 1 fixed 2026-10-06" }).indexOf("repeat-every-weekly · ") === 0)
+        }
+
+        // Not negotiable (docs/tasks.md, "Not negotiable"): said in the editor of its date (the
+        // light cards), never a switch on every card; off unless said; toggled, saved; its line
+        // says what it holds, or, set on a task without a date asked, that it needs one; a list
+        // that keeps no such mark (Google Tasks) greys it. Set, « Not today » leaves Put off….
         function test_not_negotiable_on_a_task() {
             const host = makeHost()
             host.show({ kind: "step", owner: "t1" })
             wait(50)
             const panel = host.taskPanel
-            const firm = root.find(panel, "taskNonNegotiable")
+            verify(root.find(panel, "taskNonNegotiable") === null, "not on the card")
+            const editor = panel.menu("when")
+            editor.ask(root.find(panel, "taskWhen"))
+            wait(20)
+            const firm = root.find(editor.contentItem, "taskNonNegotiable")
             verify(firm !== null && firm.visible && firm.enabled && !firm.checked, "off unless said")
-            const help = root.find(panel, "taskNonNegotiableHelp")
+            const help = root.find(editor.contentItem, "taskNonNegotiableHelp")
             verify(help !== null && help.visible)
             compare(help.text, "task-non-negotiable-help")
             mock.calls = []
@@ -1449,6 +1911,8 @@ Item {
             wait(10)
             verify(firm.checked)
             compare(help.text, "task-non-negotiable-no-date")
+            const menu = panel.menu("putOff")
+            verify(!root.find(menu.contentItem, "taskNotToday").visible, "no « Not today » for a task that is not negotiable")
             // With a date asked: what it holds.
             panel.detail = Object.assign({}, panel.detail, { edit: Object.assign({}, panel.detail.edit, { due: "2096-11-10T08:10" }) })
             wait(10)
@@ -1457,41 +1921,39 @@ Item {
             panel.detail = Object.assign({}, panel.detail, { limited: ["non_negotiable"] })
             wait(10)
             verify(!firm.enabled)
+            editor.close()
         }
 
-        // A task's supplies (docs/supplies.md): its form's section, a line changed or added
-        // saved with the form; a task with none of them, and nothing kept, shows no section.
+        // A task's supplies (docs/supplies.md): shown on its card when it plans some, a line
+        // changed or added saved at once; a task with none of them shows no section until
+        // « + Detail » ▸ Supplies it uses.
         function test_a_task_s_supplies_in_its_form() {
             const host = makeHost()
             host.show({ kind: "step", owner: "t11" })
             wait(50)
             const panel = host.taskPanel
             verify(panel !== null && panel.uid === "t11")
-            verify(!root.find(panel, "taskSupplies").visible, "its details first: the form's section waits for Edit")
-            panel.editing = true
-            wait(20)
             const section = root.find(panel, "taskSupplies")
-            verify(section !== null && section.visible)
+            verify(section !== null && section.visible, "it plans some: shown")
             verify(!root.find(panel, "taskSuppliesUsed").visible, "open: nothing used yet")
             mock.calls = []
             const quantity = root.find(section, "supplyQuantity:1")
             quantity.text = "2"
             quantity.editingFinished()
-            // The rows made again from the saved form: the old ones gone first.
+            // The rows made again from the saved fields: the old ones gone first.
             wait(20)
             let saved = mock.calls.filter(c => c.what === "saveTask")
             compare(saved.length, 1, JSON.stringify(mock.calls))
             compare(JSON.stringify(saved[0].edit.supplies), JSON.stringify([{ id: "stamps", quantity: 1 }, { id: "envelopes", quantity: 2 }]))
-            // Pressed as by hand (it lies below the panel's fold, where a click at its place lands elsewhere).
+            // Pressed as by hand (it lies below the card's fold, where a click at its place lands elsewhere).
             root.find(root.find(panel, "taskSupplies"), "supplyRemove:0").clicked()
             saved = mock.calls.filter(c => c.what === "saveTask")
             compare(JSON.stringify(saved[saved.length - 1].edit.supplies), JSON.stringify([{ id: "envelopes", quantity: 2 }]))
-            // A task read with no supplies at all (nothing kept): no section.
+            // A task read with no supplies at all (nothing kept): no section, none offered.
             host.show({ kind: "step", owner: "t1" })
             wait(50)
-            host.taskPanel.editing = true
-            wait(20)
             verify(!root.find(host.taskPanel, "taskSupplies").visible)
+            verify(!host.taskPanel.offers("supplies"), "nothing kept: not offered")
         }
 
         // A task done keeps its section "Supplies used": a line put right days later.
@@ -1535,6 +1997,9 @@ Item {
             mock.followed = false
         }
 
+        // The task's card: its title written in place (a tap) is saved before the card goes to
+        // another task (review of 590eb18, later 9); a new task's line makes the task when it is
+        // given, and goes on as its card.
         function test_the_task_s_card() {
             const host = makeHost()
             host.show({ kind: "step", owner: "t1" })
@@ -1542,10 +2007,11 @@ Item {
             const panel = host.taskPanel
             verify(panel !== null, "TaskPanel loaded")
             compare(panel.uid, "t1")
-            panel.editing = true
-            wait(20)
             const title = root.find(panel, "taskTitle")
-            verify(title !== null && title.visible)
+            verify(!title.visible, "read: the title, not a field")
+            panel.editTitle()
+            wait(20)
+            verify(title.visible)
             title.forceActiveFocus()
             title.text = "Write the long letter"
             host.show({ kind: "step", owner: "t2" })
@@ -1554,13 +2020,14 @@ Item {
             compare(saved.length, 1, JSON.stringify(mock.calls))
             compare(saved[0].uid + " " + saved[0].edit.title, "t1 Write the long letter")
             compare(panel.uid, "t2")
-            // A new task, from the host: made as its title is given.
+            verify(!panel.titleEditing, "another task: read")
+            // A new task, from the host: made as its line is given.
             mock.calls = []
             compare(host.startNewTask(null), "")
             verify(host.ref.making)
             wait(20)
             title.text = "Book the room"
-            title.editingFinished()
+            title.accepted()
             compare(mock.calls.filter(c => c.what === "saveTask" && c.uid === "").length, 1, JSON.stringify(mock.calls))
             compare(host.ref.owner, "t9")
             verify(!host.ref.making)
@@ -1597,6 +2064,92 @@ Item {
             said.text = ""
         }
 
+        // Start shows the task's timer (15 December 2026: on a phone the timer ran in its
+        // notification, and nothing in the app said so; Start was pressed again and again).
+        // Started, the button says « En cours · 12 min »; pressed again, it stops the timer as
+        // the notification's Stop does (`focusStop`), and says Start again. Its width stays.
+        function test_start_shows_the_running_timer_and_stops_it() {
+            const host = makeHost()
+            host.show({ kind: "step", owner: "t1" })
+            wait(50)
+            const panel = host.taskPanel
+            const start = root.find(panel, "taskStart")
+            verify(start !== null && start.visible)
+            compare(start.text, "task-start")
+            compare(start.Accessible.name, "task-start")
+            const width = start.width
+            mock.calls = []
+            panel.focusRequested("t1", 25)
+            compare(mock.calls.filter(c => c.what === "focusStart").length, 1)
+            compare(start.text, "Running · 12 min")
+            compare(start.icon.name, "media-playback-stop")
+            compare(start.Accessible.name, "task-timer-running-stop:12 min")
+            compare(start.width, width, "the button keeps its width")
+            // Pressed again: the timer stops, no menu, and Start comes back.
+            start.clicked()
+            const stopped = mock.calls.filter(c => c.what === "focusStop")
+            compare(stopped.length, 1, JSON.stringify(mock.calls))
+            compare(stopped[0].done, false, "stopped, not marked done")
+            compare(start.text, "task-start")
+            compare(start.icon.name, "chronometer-start")
+            compare(start.width, width)
+        }
+
+        // On a phone, in French, the bar keeps its three buttons with their words: Start says
+        // the time alone while it runs when « En pause · 12 min » would not fit, and keeps its width.
+        function test_start_s_timer_fits_a_phone() {
+            mock.french = true
+            const host = phoneHost()
+            try {
+                host.show({ kind: "step", owner: "t1" })
+                wait(50)
+                const panel = host.taskPanel
+                const bar = root.find(panel, "taskTopBar")
+                const start = root.find(bar, "taskStart")
+                const width = start.width
+                const now = Math.floor(Date.now() / 1000)
+                mock.focusSession = JSON.stringify({ task: "t1", title: "", start: now - 40 * 60, planned: 0, paused_at: now - 10 * 60, paused: 5 * 60, stopped: false })
+                verify(start.text === "En pause · 25 min" || start.text === "‖ 25 min", start.text)
+                compare(start.width, width, "the button keeps its width")
+                for (const name of ["taskStart", "taskDone", "taskPutOff"]) {
+                    const button = root.find(bar, name)
+                    verify(button.mapToItem(host, button.width, 0).x <= host.width + 0.5, name + " within the phone's width")
+                }
+            } finally {
+                mock.focusSession = ""
+                mock.french = false
+                leavePhone()
+            }
+        }
+
+        // A change made elsewhere (the notification's Pause, another device) shows on the card
+        // without a press: Sioul says it through `focusSession`. Another task's timer leaves
+        // Start as it is, and a press then opens the menu to start this one.
+        function test_start_follows_the_timer_changed_elsewhere() {
+            const host = makeHost()
+            host.show({ kind: "step", owner: "t1" })
+            wait(50)
+            const panel = host.taskPanel
+            const start = root.find(panel, "taskStart")
+            const now = Math.floor(Date.now() / 1000)
+            mock.focusSession = JSON.stringify({ task: "t1", title: "", start: now - 40 * 60, planned: 0, paused_at: now - 10 * 60, paused: 5 * 60, stopped: false })
+            compare(start.text, "Paused · 25 min")
+            compare(start.Accessible.name, "task-timer-paused-stop:25 min")
+            mock.focusSession = JSON.stringify({ task: "t1", title: "", start: now - 3 * 60, planned: 0, paused_at: null, paused: 0, stopped: false })
+            compare(start.text, "Running · 3 min")
+            mock.focusSession = ""
+            compare(start.text, "task-start")
+            // Another task's timer: Start, and a press opens the menu (no Stop).
+            mock.focusSession = JSON.stringify({ task: "t2", title: "", start: now - 60, planned: 0, paused_at: null, paused: 0, stopped: false })
+            compare(start.text, "task-start")
+            mock.calls = []
+            start.clicked()
+            compare(mock.calls.filter(c => c.what === "focusStop").length, 0)
+            const menu = panel.menu("start")
+            verify(menu !== null && (menu.opened || menu.visible), "the menu to start this one")
+            menu.close()
+        }
+
         // A task made from a mail (Add ▸ A task, 12 December 2026): its card asks its ties as
         // the task gets its UID, before the task is written, and finds none. The reading that
         // holds it comes without a word from the Tasks page's list (a kept filter hid every
@@ -1609,7 +2162,7 @@ Item {
             const panel = host.taskPanel
             const title = root.find(panel, "taskTitle")
             title.text = "Answer the offer"
-            title.editingFinished()
+            title.accepted()
             compare(host.ref.owner, "t9")
             const rows = () => root.all(panel, c => c.objectName === "relatedRow" && c.visible && c.modelData.uri === mock.offer)
             wait(20)
@@ -1638,40 +2191,45 @@ Item {
             }
         }
 
-        // A new task's form (the test report of 30 November 2026): its list and what it is for first,
-        // above its title; what it is for preset, ticked plainly, and said why; another list
-        // presets it again until it is set by hand; the boxes work before anything is saved.
-        // A blank profile (no list, no hours): nothing preset, nothing said, the form works.
+        // A new task (the light cards, 15 December 2026): one line, then its pills, its list and
+        // what it is for first, preset; another list presets it again until it is set by hand;
+        // the pills work before anything is saved; the menu of what it is for says why it is
+        // preset. A blank profile (no list, no hours): nothing preset, the line works.
         function test_a_new_task_s_list_and_domain_come_first() {
             const host = makeHost()
             mock.calls = []
             compare(host.startNewTask(null), "")
             wait(20)
             const panel = host.taskPanel
-            const place = root.find(panel, "taskPlace")
             const title = root.find(panel, "taskTitle")
-            verify(place.visible && place.mapToItem(panel, 0, 0).y < title.mapToItem(panel, 0, 0).y, "above the title")
-            compare(root.find(panel, "taskList").currentText, "Work tasks")
-            verify(root.find(panel, "taskArea:work").checked && !root.find(panel, "taskArea:admin").checked, "work, preset")
-            compare(root.find(panel, "taskArea:work").opacity, 1, "ticked plainly, not faded")
-            verify(root.find(panel, "taskAreaPreset").visible, "said why")
+            const list = root.find(panel, "taskList")
+            const area = root.find(panel, "taskArea")
+            verify(title.visible && list.visible && area.visible)
+            verify(title.mapToItem(panel, 0, 0).y < list.mapToItem(panel, 0, 0).y, "the line first, its pills under it")
+            compare(list.word, "Work tasks")
+            compare(panel.areaOn(), ["work"], "work, preset")
+            verify(!area.faint, "preset: said plainly, not faint")
+            const areaMenu = panel.menu("area")
+            areaMenu.open()
+            tryVerify(() => areaMenu.visible)
+            const said = root.all(areaMenu.contentItem, c => c.text === "task-new-area-said" && c.visible && c.triggered !== undefined).filter((c, i, every) => every.indexOf(c) === i)
+            areaMenu.close()
+            compare(said.length, 1, "its menu says why")
             // Another list: preset again from it.
             panel.chooseList("dav/home")
             wait(20)
             compare(panel.detail.edit.area, "admin+leisure")
             // Set by hand, before anything is saved: kept when the list changes.
-            const leisure = root.find(panel, "taskArea:leisure")
-            verify(leisure.enabled, "a box works before the first save")
-            mouseClick(leisure)
+            panel.setArea("leisure", false)
             compare(panel.detail.edit.area, "admin")
-            verify(!root.find(panel, "taskAreaPreset").visible, "set by hand: no longer said preset")
+            verify(panel.areaByHand, "set by hand: no longer preset")
             panel.chooseList("dav/work")
             wait(20)
             compare(panel.detail.edit.area, "admin", "a list chosen after keeps what was set by hand")
-            compare(mock.calls.filter(c => c.what === "saveTask").length, 0, "nothing written before the title")
+            compare(mock.calls.filter(c => c.what === "saveTask").length, 0, "nothing written before the line")
             // Made with them.
             title.text = "Book the room"
-            title.editingFinished()
+            title.accepted()
             const made = mock.calls.filter(c => c.what === "saveTask" && c.uid === "")
             compare(made.length, 1)
             compare(made[0].edit.area, "admin")
@@ -1679,10 +2237,10 @@ Item {
             mock.blankProfile = true
             compare(host.startNewTask(null), "")
             wait(20)
-            verify(!root.find(panel, "taskArea:work").checked && !root.find(panel, "taskArea:admin").checked && !root.find(panel, "taskArea:leisure").checked, "nothing preset")
-            verify(!root.find(panel, "taskAreaPreset").visible, "nothing said")
-            mouseClick(root.find(panel, "taskArea:work"))
-            compare(panel.detail.edit.area, "work", "a box works on a blank profile too")
+            compare(panel.areaOn(), [], "nothing preset")
+            verify(!root.find(panel, "taskList").visible, "no list to choose: no pill")
+            panel.setArea("work", true)
+            compare(panel.detail.edit.area, "work", "a pill works on a blank profile too")
             mock.blankProfile = false
         }
 
@@ -1833,28 +2391,36 @@ Item {
             mock.taskSaves = ""
         }
 
-        // A blank profile's new task: its boxes plain, never faded (review F7).
+        // A new task's preset domain reads plainly, never faded (review F7); nothing preset
+        // (a blank profile), its pill is faint, as every pill with nothing said.
         function test_a_blank_form_s_boxes_are_not_faded() {
             const host = makeHost()
+            compare(host.startNewTask(null), "")
+            wait(20)
+            verify(!root.find(host.taskPanel, "taskArea").faint, "preset: plain")
             mock.blankProfile = true
             compare(host.startNewTask(null), "")
             wait(20)
-            for (const area of ["work", "admin", "leisure"])
-                compare(root.find(host.taskPanel, "taskArea:" + area).opacity, 1, area)
+            verify(root.find(host.taskPanel, "taskArea").faint, "nothing said: faint")
             mock.blankProfile = false
         }
 
         // A client's project says work: a new task from it, in the evening, into a personal
         // list, presets nothing over it, keeps nothing written of its own when the list
-        // changes, and says why (review F8).
+        // changes, and its domain's menu says why (review F8).
         function test_a_project_s_domain_wins_over_the_preset() {
             const host = makeHost()
             compare(host.startNewTask({ uri: "sioul:project/client", key: "", start: 0 }), "")
             wait(20)
             const panel = host.taskPanel
             compare(panel.detail.edit.area, "", "nothing written of its own")
-            verify(root.find(panel, "taskArea:work").checked, "its project's work shown")
-            compare(root.find(panel, "taskAreaPreset").text, "task-new-area-said-tags")
+            compare(panel.areaOn(), ["work"], "its project's work shown")
+            const areaMenu = panel.menu("area")
+            areaMenu.open()
+            tryVerify(() => areaMenu.visible)
+            const said = root.all(areaMenu.contentItem, c => c.text === "task-new-area-said-tags" && c.visible && c.triggered !== undefined).filter((c, i, every) => every.indexOf(c) === i)
+            areaMenu.close()
+            compare(said.length, 1)
             panel.chooseList("dav/home")
             wait(20)
             compare(panel.detail.edit.area, "", "another list presets nothing over the project")
@@ -1870,7 +2436,7 @@ Item {
             const panel = host.taskPanel
             const title = root.find(panel, "taskTitle")
             title.text = "Book the room"
-            title.editingFinished()
+            title.accepted()
             compare(host.ref.owner, "t9")
             mock.calls = []
             mock.taskSaves = JSON.stringify({ t9: { saving: false, settling: false, problem: "task-list-gone", failed: "make", to: "" } })
@@ -1885,7 +2451,7 @@ Item {
             compare(mock.calls.filter(c => c.what === "setAsideTaskSave").map(c => c.uid).join(" "), "t9")
             verify(root.find(panel, "taskList").enabled, "a list to choose")
             // Made again, failed again: Leave it closes the form.
-            title.editingFinished()
+            title.accepted()
             mock.taskSaves = JSON.stringify({ t9: { saving: false, settling: false, problem: "task-list-gone", failed: "make", to: "" } })
             wait(20)
             root.find(panel, "taskSaveLeave").clicked()
@@ -1917,14 +2483,17 @@ Item {
             verify(done.enabled)
         }
 
-        // The task form's field (docs/tasks.md, "One time of a repeating event"): the shape that
-        // failed, a repeating event's rows naming its times, each its agenda; a row ties that time.
+        // Before an appointment, a line of « + Detail » (docs/tasks.md, "One time of a repeating
+        // event"): the shape that failed, a repeating event's rows naming its times, each its
+        // agenda; a row ties that time.
         function test_the_form_s_field_offers_the_times_to_come() {
             const host = makeHost()
             host.show({ kind: "step", owner: "t4" })
             wait(50)
             const panel = host.taskPanel
-            panel.editing = true
+            verify(root.find(panel, "taskAttach") === null, "not on the card until chosen")
+            verify(panel.offers("appointment"))
+            panel.addDetail("appointment")
             wait(50)
             const field = root.find(panel, "taskAttach")
             verify(field !== null && field.visible, "offered")
@@ -1932,7 +2501,7 @@ Item {
             field.textEdited()
             wait(100)
             compare(mock.lastSearchKind, "occurrence", "by the times to come")
-            const popup = root.all(field, c => c.active !== undefined && c.sourceComponent !== undefined)[0].item
+            const popup = root.all(field, c => c.opened !== undefined && c.contentItem !== undefined)[0]
             verify(popup.visible, "the rows show")
             const list = popup.contentItem.children[0]
             compare(list.count, 3)
@@ -1944,22 +2513,23 @@ Item {
             const tied = mock.calls.filter(c => c.what === "attachToEvent")
             compare(tied.length, 1, JSON.stringify(mock.calls))
             compare(tied[0].key + " " + tied[0].rid, "/c/series.ics 20261112T100000Z", "that time")
-            panel.editing = false
         }
 
-        // A task's date asked takes an hour: none by default, "No hour" its way back, its day
-        // kept; an hour of no day is not offered (docs/tasks.md, "A date asked and its hour").
+        // A task's date asked takes an hour, in the editor of its date pill: none by default,
+        // "No hour" its way back, its day kept; an hour of no day is not offered (docs/tasks.md,
+        // "A date asked and its hour").
         function test_a_date_asked_takes_an_hour() {
             const host = makeHost()
             host.show({ kind: "step", owner: "t5" })
             wait(50)
             const panel = host.taskPanel
-            panel.editing = true
-            panel.moreShown = true
+            compare(root.find(panel, "taskWhen").word, "task-pill-due:" + panel.dayWords("2096-11-10"), "its pill says the date asked")
+            const editor = panel.menu("when")
+            editor.ask(root.find(panel, "taskWhen"))
             wait(50)
-            const hour = root.find(panel, "taskDueHour")
-            const word = root.find(panel, "taskNoHourLabel")
-            const back = root.find(panel, "taskNoHour")
+            const hour = root.find(editor.contentItem, "taskDueHour")
+            const word = root.find(editor.contentItem, "taskNoHourLabel")
+            const back = root.find(editor.contentItem, "taskNoHour")
             verify(hour.visible && hour.enabled, "beside the date")
             verify(word.visible && !back.visible, "no hour: said")
             compare(panel.detail.edit.due, "2096-11-10")
@@ -1981,26 +2551,62 @@ Item {
             hour.selectAll()
             cards.keyClick(Qt.Key_Delete)
             compare(saved().edit.due, "2096-11-10", "emptied")
-            panel.editing = false
+            editor.close()
         }
 
-        // A date before the start: said by the form as its other errors, the hour typed still there.
+        // The date asked and its hour on one line where the window has room, however narrow the
+        // card (16 December 2026); kept inside the window. With no date, its field shows its form,
+        // never a date of its own.
+        function test_the_date_and_its_hour_share_a_line() {
+            const host = makeHost()
+            host.show({ kind: "step", owner: "t5" })
+            wait(50)
+            const panel = host.taskPanel
+            const editor = panel.menu("when")
+            editor.ask(root.find(panel, "taskWhen"))
+            wait(50)
+            const hour = root.find(editor.contentItem, "taskDueHour")
+            const back = root.find(editor.contentItem, "taskNoHourLabel")
+            const day = root.all(editor.contentItem, c => c.objectName === "dateText")[0]
+            const top = item => item.mapToItem(editor.contentItem, 0, 0).y
+            verify(editor.width > panel.width - 2 * panel.pad || editor.width >= editor.dayLine, "as wide as its line: " + editor.width)
+            compare(top(hour), top(day), "the hour beside the day")
+            compare(top(back), top(day), "and its word")
+            const right = editor.contentItem.mapToItem(null, editor.contentItem.width, 0).x
+            verify(right <= panel.Window.width + 0.5, "inside the window: " + right)
+            editor.close()
+            // No date asked: an empty field, its form as a hint.
+            host.show({ kind: "step", owner: "t3" })
+            wait(50)
+            const empty = panel.menu("when")
+            empty.ask(root.find(panel, "taskWhen"))
+            wait(50)
+            const fields = root.all(empty.contentItem, c => c.objectName === "dateText")
+            verify(fields.length >= 2)
+            for (const field of fields) {
+                compare(field.text.replace(/[-_ ]/g, ""), "", "no date of its own")
+                compare(field.placeholderText, "date-format-hint")
+            }
+            empty.close()
+        }
+
+        // A date before the start: said by the card as its other errors, the hour typed still there.
         function test_a_date_asked_before_its_start_is_said() {
             const host = makeHost()
             host.show({ kind: "step", owner: "t5" })
             wait(50)
             const panel = host.taskPanel
-            panel.editing = true
-            panel.moreShown = true
+            const editor = panel.menu("when")
+            editor.ask(root.find(panel, "taskWhen"))
             wait(50)
-            const hour = root.find(panel, "taskDueHour")
+            const hour = root.find(editor.contentItem, "taskDueHour")
             mock.refuseDates = true
             root.typeInto(hour, "08:00")
             mock.refuseDates = false
             verify(root.all(panel, c => c.text === "task-due-before-start" && c.visible).length > 0, "said")
             compare(panel.detail.edit.due, "2096-11-10", "not kept")
             compare(hour.text, "08:00", "as typed")
-            panel.editing = false
+            editor.close()
         }
 
         // A list that keeps no hour and no tie (Google Tasks): neither offered.
@@ -2009,13 +2615,14 @@ Item {
             host.show({ kind: "step", owner: "t6" })
             wait(50)
             const panel = host.taskPanel
-            panel.editing = true
-            panel.moreShown = true
+            const editor = panel.menu("when")
+            editor.ask(root.find(panel, "taskWhen"))
             wait(50)
-            verify(!root.find(panel, "taskDueHour").visible, "no hour")
-            verify(!root.find(panel, "taskNoHourLabel").visible)
-            verify(!root.find(panel, "taskAttach").visible, "no tie")
-            panel.editing = false
+            verify(!root.find(editor.contentItem, "taskDueHour").visible, "no hour")
+            verify(!root.find(editor.contentItem, "taskNoHourLabel").visible)
+            verify(!panel.offers("appointment"), "no tie")
+            verify(!root.find(panel, "taskLength").enabled, "its length is greyed, as the list keeps none")
+            editor.close()
         }
 
         // Tied to one time, passed: the line in the past, one button to the next, never by itself.
@@ -2053,7 +2660,8 @@ Item {
             wait(50)
             const panel = host.taskPanel
             const place = name => { const item = root.find(panel, name); return item ? item.mapToItem(panel, 0, 0).y : -1 }
-            const steps = root.all(panel, c => c.objectName === "taskStep" && c.visible)
+            // Each once: a Loader's item is both its child and its item.
+            const steps = root.all(panel, c => c.objectName === "taskStep" && c.visible).filter((c, i, every) => every.indexOf(c) === i)
             compare(steps.length, 2)
             const leave = root.find(panel, "taskAppointmentLeave")
             verify(leave.visible && leave.text === "Leave at 13:10 · Bus 24", "when to leave")
@@ -2061,12 +2669,12 @@ Item {
             verify(notes, "its notes")
             const at = item => item.mapToItem(panel, 0, 0).y
             verify(place("taskAppointment") < at(steps[0]), "the appointment above the steps")
-            verify(at(steps[1]) < at(notes), "the checklist under the steps")
+            verify(at(notes) < at(steps[0]), "the description first (the light cards), its steps after it")
             const fact = root.all(panel, c => c.text === "task-field-before" && c.visible)[0]
-            verify(fact && at(notes) < at(fact), "right under them, before its details")
+            verify(fact && at(steps[1]) < at(fact), "then its details")
             const said = root.all(panel, c => c.text === "Asked for Thursday 29 October" && c.visible)[0]
             verify(said && place("taskAppointment") < at(said), "at the top, above what it says of itself")
-            verify(!root.find(panel, "taskRowHandle"), "no handle outside Edit")
+            verify(!root.find(panel, "taskRowHandle"), "no handle drawn: a mouse drags the row itself")
             // Its open steps gone through step by step (docs/tasks.md, "Step by step"): nothing written, no timer.
             shell.played = null
             const play = root.find(panel, "taskStepByStep")
@@ -2075,10 +2683,6 @@ Item {
             mouseClick(play)
             verify(shell.played !== null)
             compare(shell.played.step.map(s => [s.title, s.minutes, s.open]), [["Brush teeth", 0, "sioul:task/s1"], ["Check the bag", 0, "sioul:task/s2"]])
-            panel.editing = true
-            wait(20)
-            compare(root.all(panel, c => c.objectName === "taskRowHandle" && c.visible).filter((c, i, all) => all.indexOf(c) === i).length, 2, "Edit: a handle on each step")
-            panel.editing = false
         }
 
         // A date asked's card (the unified agenda, part 4): a letter's, read from
@@ -2522,22 +3126,229 @@ Item {
                     const call = root.all(host, c => c.objectName === "callCard")[0]
                     tryVerify(() => call !== undefined && call.there)
                     wait(20)
-                    compare(root.find(call, "cardActions").height, 0, "a call's card has no foot")
-                    compare(CardCheck.problems(call, { body: root.find(call, "cardBody") }), [], "a call's card, compact " + compact)
+                    compare(root.find(call, "cardActions").height, 0, "a call's card has no actions of its own")
+                    // Its body reaches the links toolbar, fixed at its bottom (the light cards).
+                    const toolbar = root.find(call, "cardToolbar")
+                    verify(toolbar.visible, "the links toolbar")
+                    compare(CardCheck.problems(call, { body: root.find(call, "cardBody"), slack: 40 + toolbar.height }), [], "a call's card, compact " + compact)
                     host.show({ kind: "step", owner: "t1" })
                     wait(50)
                     compare(CardCheck.problems(host.taskPanel), [], "a task's card, compact " + compact)
-                    // Its form: the ✕ beside where it goes, at the top still.
+                    // Its notes written in place: its « ‹ » at the top still.
                     host.taskPanel.editing = true
                     wait(20)
-                    compare(CardCheck.problems(host.taskPanel), [], "a task's form, compact " + compact)
-                    // Its ✕ closes it, as its Close did.
-                    CardCheck.all(host.taskPanel, c => c.visible === true && CardCheck.cross(c, "ui-close"))[0].clicked()
-                    verify(!host.open, "the ✕ closes the card")
+                    compare(CardCheck.problems(host.taskPanel), [], "a task's notes written, compact " + compact)
+                    host.taskPanel.editing = false
+                    // Its « ‹ » closes it, as its ✕ did (the light cards: a top bar, no ✕).
+                    root.find(host.taskPanel, "barBack").clicked()
+                    verify(!host.open, "the ‹ closes the card")
                 } finally {
                     shell.compact = false
                 }
             }
+        }
+
+        // The light cards' budget (15 December 2026; design: chores-time/design.md), on a
+        // phone of 412 by 891 points: what each card costs in room and in steps.
+        function phoneHost() {
+            shell.compact = true
+            testTheme.compact = true
+            const host = createTemporaryObject(hostComponent, root, { width: 412, height: 891 })
+            waitForRendering(host)
+            return host
+        }
+
+        function leavePhone() {
+            shell.compact = false
+            testTheme.compact = false
+        }
+
+        // The fields that take typing, shown on the card itself (not its menus).
+        function fields(item) {
+            return root.all(item, c => c.visible === true && c.cursorPosition !== undefined && c.readOnly === false && typeof c.forceActiveFocus === "function" && c.selectByMouse !== undefined)
+        }
+
+        // A new task: one field to fill, in view above a phone's keyboard (about 300 points).
+        function test_a_new_task_is_one_field_above_the_keyboard() {
+            const host = phoneHost()
+            try {
+                compare(host.startNewTask(null), "")
+                wait(30)
+                const panel = host.taskPanel
+                const typed = cards.fields(panel)
+                compare(typed.length, 1, "one field: " + typed.map(f => f.objectName).join(", "))
+                compare(typed[0].objectName, "taskTitle")
+                const bottom = typed[0].mapToItem(host, 0, typed[0].height).y
+                verify(bottom < host.height - 300, "the line ends at " + bottom + ", above the keyboard")
+                verify(root.find(panel, "taskPills").visible, "its pills under it")
+                verify(!root.find(panel, "thingActions").visible, "no toolbar: nothing to tie before it is made")
+            } finally {
+                leavePhone()
+            }
+        }
+
+        // A card read: the top bar with its three buttons and their words, the title and the
+        // links toolbar in sight at every scroll position; the description has at least 630
+        // points at opening; the sixtieth box can be reached; the time spent follows the title
+        // and hides once the card scrolls; a tick never moves the scroll.
+        function test_a_card_read_keeps_its_bars_and_title_in_sight() {
+            const host = phoneHost()
+            try {
+                host.show({ kind: "step", owner: "t60" })
+                wait(50)
+                const panel = host.taskPanel
+                const bar = root.find(panel, "taskTopBar")
+                const titleBlock = root.find(panel, "taskTitleBlock")
+                const toolbar = root.find(panel, "thingActions")
+                const flick = root.find(panel, "taskScroll")
+                verify(toolbar.visible, "the links toolbar")
+                for (const name of ["taskStart", "taskDone", "taskPutOff"]) {
+                    const button = root.find(bar, name)
+                    verify(button.visible, name)
+                    compare(button.display, AbstractButton.TextBesideIcon, name + " keeps its words")
+                    verify(button.mapToItem(host, button.width, 0).x <= host.width + 0.5, name + " within the phone's width")
+                }
+                verify(toolbar.iconsOnly, "a phone: icons alone in the toolbar")
+                compare(panel.spentShown, "12 min spent", "the time spent after the title")
+                // The description, from its top to the toolbar: at least 630 points at opening.
+                const notes = root.find(panel, "taskNotes")
+                const room = toolbar.mapToItem(host, 0, 0).y - notes.mapToItem(host, 0, 0).y
+                verify(room >= 630, "the description has " + room + " points at opening")
+                // Self-care or chore unsaid: no pill on a phone, where it wrapped its row (15g).
+                verify(!root.find(panel, "taskMeaning").visible, "no care pill while unsaid on a phone")
+                const max = flick.contentHeight - flick.height
+                verify(max > 0, "sixty boxes: it scrolls")
+                for (const at of [0, max / 3, max / 2, max]) {
+                    flick.contentY = at
+                    wait(10)
+                    const top = bar.mapToItem(host, 0, 0).y
+                    verify(top >= -0.5 && top < 10, "the top bar at the top: " + top)
+                    const t = titleBlock.mapToItem(host, 0, 0).y
+                    verify(t >= bar.height - 0.5 && t + titleBlock.height <= flick.mapToItem(host, 0, 0).y + 0.5, "the title under the bar, over the scroll")
+                    verify(toolbar.mapToItem(host, 0, toolbar.height).y <= host.height + 0.5, "the toolbar within the card at " + at)
+                    verify(toolbar.visible)
+                }
+                verify(panel.scrolled && panel.spentShown === "", "scrolled: the time spent hidden")
+                // The sixtieth box reached: the description's end in the scrolled view.
+                const end = notes.mapToItem(flick, 0, notes.height).y
+                verify(end <= flick.height + 0.5, "the last box at " + end + " in a view of " + flick.height)
+                // A tick keeps the scroll where it is.
+                const read = root.all(notes, c => c.drawn !== undefined && c.tickable === true)[0]
+                const before = flick.contentY
+                read.follow("sioul-check:59")
+                wait(20)
+                compare(flick.contentY, before, "a tick never moves the scroll")
+                flick.contentY = 0
+                wait(10)
+                compare(panel.spentShown, "12 min spent", "back at the top: said again")
+            } finally {
+                leavePhone()
+            }
+        }
+
+        // An ordinary task read on a phone: no scroll, three buttons with their words in the top
+        // bar, the links toolbar; the title alone when nothing was spent.
+        function test_an_ordinary_task_read_on_a_phone() {
+            const host = phoneHost()
+            try {
+                host.show({ kind: "step", owner: "t62" })
+                wait(50)
+                const panel = host.taskPanel
+                const flick = root.find(panel, "taskScroll")
+                verify(flick.contentHeight <= flick.height + 1, "no scroll: " + flick.contentHeight + " in " + flick.height)
+                compare(panel.spentShown, "", "nothing spent: no label")
+                compare(root.find(panel, "taskTitleRead").textFormat, Text.PlainText)
+                verify(root.find(panel, "thingActions").visible)
+                verify(!root.find(panel, "taskList").visible, "one list only: no list pill")
+                verify(root.find(panel, "taskCategory").faint, "no category: faint")
+                compare(root.find(panel, "taskCategory").word, "Category")
+                compare(CardCheck.problems(panel), [], "its « ‹ » at the top left")
+            } finally {
+                leavePhone()
+            }
+        }
+
+        // Put off… (the light cards; item J; TODO 15j): its four lines say what they do, for a
+        // task done once and one that comes back; Not now asks for later today, Not today for
+        // tomorrow, Give up for "cancelled" (said with Undo by the core).
+        function test_put_off_says_what_each_line_does() {
+            const host = makeHost()
+            host.show({ kind: "step", owner: "t62" })
+            wait(50)
+            let panel = host.taskPanel
+            let menu = panel.menu("putOff")
+            const means = name => root.find(menu.contentItem, name).means
+            compare([means("taskNotNow"), means("taskNotToday"), means("taskDoAt"), means("taskGiveUp")], ["task-not-now-said", "task-not-today-said", "task-do-at-said", "task-give-up-said-once"])
+            mock.calls = []
+            root.find(menu.contentItem, "taskNotNow").triggered()
+            root.find(menu.contentItem, "taskNotToday").triggered()
+            root.find(menu.contentItem, "taskGiveUp").triggered()
+            compare(mock.calls.map(c => c.what + " " + c.uid + (c.status ? " " + c.status : "")), ["notNow t62", "notToday t62", "setTaskStatus t62 cancelled"])
+            // A task that comes back: Give up says it will not; its time spent is today's.
+            host.show({ kind: "step", owner: "t61" })
+            wait(50)
+            panel = host.taskPanel
+            menu = panel.menu("putOff")
+            compare(means("taskGiveUp"), "task-give-up-said-repeat")
+            compare(means("taskNotToday"), "task-not-today-said", "no task can be skipped yet (the next branch)")
+            compare(panel.spentShown, "8 min today")
+            compare(root.find(panel, "taskWhen").word, "repeat-every-daily", "the repeat in the date's place, in words (TODO 15y)")
+            // A task with steps: Give up says it takes its open steps along (review 5).
+            host.show({ kind: "step", owner: "t3" })
+            wait(50)
+            panel = host.taskPanel
+            menu = panel.menu("putOff")
+            compare(means("taskGiveUp"), "task-give-up-said-steps")
+        }
+
+        // Its first three ties, then "and 2 others", which opens the chain; Links counts five.
+        function test_a_task_s_first_three_ties() {
+            const host = makeHost()
+            host.show({ kind: "step", owner: "t61" })
+            wait(50)
+            const panel = host.taskPanel
+            const ties = root.find(panel, "taskTies")
+            compare(root.all(ties, c => c.objectName === "relatedRow" && c.visible).length, 3)
+            const more = root.find(ties, "relatedSeeAll")
+            compare(more.text, "task-links-more")
+            compare(root.find(panel, "thingActions").links, 5, "Links counts them all")
+            host.show({ kind: "step", owner: "t62" })
+            wait(50)
+            verify(!root.find(host.taskPanel, "taskTies").visible, "no ties: nothing")
+            compare(root.find(host.taskPanel, "thingActions").links, 0)
+        }
+
+        // « + Detail »: a line chosen shows its detail on the card, ready; what the task already
+        // has is not offered again; its five scales are one detail.
+        function test_plus_detail_adds_a_detail_where_it_is() {
+            const host = makeHost()
+            host.show({ kind: "step", owner: "t62" })
+            wait(50)
+            const panel = host.taskPanel
+            verify(!root.find(panel, "taskCostsDetail").visible, "nothing said: not on the card")
+            verify(panel.offers("costs"))
+            panel.addDetail("costs")
+            wait(20)
+            verify(root.find(panel, "taskCostsDetail").visible, "shown once chosen")
+            verify(panel.costTiles !== null, "the five scales inside it")
+            verify(!panel.offers("costs"), "not offered twice")
+            // A length typed: « Another length… ».
+            mock.calls = []
+            panel.change("estimate", 35)
+            compare(mock.calls.filter(c => c.what === "saveTask")[0].edit.estimate, 35)
+            // Its category, typed or chosen.
+            panel.setCategory("Home", 0)
+            compare(mock.calls.filter(c => c.what === "saveTask").pop().edit.categories, ["Home"])
+            // Several (review 11): a pill each; the one tapped changes; « No category » takes them
+            // all away, said with Undo by the backend.
+            panel.detail = Object.assign({}, panel.detail, { edit: Object.assign({}, panel.detail.edit, { categories: ["Home", "Garden"] }) })
+            wait(10)
+            compare([root.find(panel, "taskCategory").word, root.find(panel, "taskCategory:1").word].join(" "), "Home Garden")
+            panel.setCategory("Yard", 1)
+            compare(mock.calls.filter(c => c.what === "saveTask").pop().edit.categories, ["Home", "Yard"])
+            panel.setCategory("", 0)
+            const none = mock.calls.filter(c => c.what === "saveTask").pop()
+            compare([JSON.stringify(none.edit.categories), none.edit.categories_undo].join(" "), "[] true")
         }
 
         function test_the_cards_stay_within_their_budget() {

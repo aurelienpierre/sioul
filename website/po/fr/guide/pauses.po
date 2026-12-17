@@ -236,7 +236,7 @@ msgstr "**Essayer l’écran « Tout est en attente »** le montre tel qu’
 #. paragraph
 #: docs/guide/pauses.md:72
 msgid "**What comes during a pause** is set in What reaches you: doses, your events' alarms and, on a phone, Sioul's reminders before them, the codes you asked for, and your Always through people's calls and messages; the rest waits until you come back. On a computer, only what is to do comes then ([What reaches you](notifications.md#to-know-or-to-do)): the agenda shows the rest. The table **What comes when**, in Settings ▸ [What reaches you](notifications.md#by-time), says it in its **Pause** column; there, **Later** in the **Doses** row makes dose reminders wait until you come back, reminded once then."
-msgstr "**Ce qui vient pendant une pause** se règle dans Ce qui vous joint : les prises, les alarmes de vos événements et, sur un téléphone, les rappels de Sioul avant eux, les codes demandés, et les appels et les messages des personnes qui passent toujours ; le reste attend votre retour. Sur un ordinateur, seul ce qui est à faire vient alors ([Ce qui vous joint](notifications.md#to-know-or-to-do)) : l’agenda montre le reste. Le tableau **Ce qui vient quand**, dans Paramètres ▸ [Ce qui vous joint](notifications.md#by-time), le dit dans sa colonne **En pause** ; là, **Plus tard** sur la ligne **Prises** fait attendre les rappels de prises jusqu’à votre retour, rappelés une fois à ce moment-là."
+msgstr "**Ce qui vient pendant une pause** se règle dans Ce qui vous joint : les médicaments, les alarmes de vos événements et, sur un téléphone, les rappels de Sioul avant eux, les codes demandés, et les appels et les messages des personnes qui passent toujours ; le reste attend votre retour. Sur un ordinateur, seul ce qui est à faire vient alors ([Ce qui vous joint](notifications.md#to-know-or-to-do)) : l’agenda montre le reste. Le tableau **Ce qui vient quand**, dans Paramètres ▸ [Ce qui vous joint](notifications.md#by-time), le dit dans sa colonne **En pause** ; là, **Plus tard** sur la ligne **Médicaments** fait attendre les rappels de médicaments jusqu’à votre retour, rappelés une fois à ce moment-là."
 
 #. heading
 #: docs/guide/pauses.md:74
@@ -352,7 +352,7 @@ msgstr "vos expéditeurs sûrs et les personnes qui passent toujours, ou ces der
 #: docs/guide/pauses.md:103
 msgctxt "column: Too much"
 msgid "your Always through people's calls and messages; dose reminders, your events' alarms and the codes you asked for"
-msgstr "les appels et les messages des personnes qui passent toujours ; les rappels de prises, les alarmes de vos événements et les codes demandés"
+msgstr "les appels et les messages des personnes qui passent toujours ; les rappels de médicaments, les alarmes de vos événements et les codes demandés"
 
 #. cell
 #: docs/guide/pauses.md:104
@@ -511,10 +511,3 @@ msgstr "Le mode Concentration d’iOS et le mode Sans distractions d’Android f
 #: docs/guide/pauses.md:136
 msgid "As of October 2026, from each product's own pages, some read through other guides or reviews ([the research](../dev/research/global-pause.md), §6.1)."
 msgstr "En octobre 2026, d’après les pages de chaque produit, certaines lues à travers d’autres guides ou avis ([la recherche, en anglais](../dev/research/global-pause.md), §6.1)."
-
-#~ msgid "Pause"
-#~ msgstr "La pause"
-
-#~ msgctxt "table: "
-#~ msgid "Pause"
-#~ msgstr "Pause"
