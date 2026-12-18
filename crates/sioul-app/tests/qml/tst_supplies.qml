@@ -232,6 +232,9 @@ Item {
             const right = item.mapToItem(root, item.width, 0).x
             if (item.width > 0 && right > root.width + 0.5)
                 found.push((item.objectName || item.text || item.toString()) + " ends at " + Math.round(right))
+            // What scrolls inside its own edge (the tabs' row) is never drawn past it.
+            if (item.clip === true)
+                return found
             const kids = item.children || []
             for (let i = 0; i < kids.length; ++i)
                 past(kids[i], found)
