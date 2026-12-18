@@ -309,15 +309,22 @@ pub(crate) fn mailbox_pages(config: &Config, ask: &sioul_core::mailbox::Ask, hid
     let topic = if topic_dropped.is_empty() { ask.topic.clone() } else { String::new() };
     // No horizon in the window's list: everything kept, read back as far as the rows asked for need.
     let ask = sioul_core::mailbox::Ask { filter: Some(filter), windows: 0, topic, ..ask.clone() };
-    let mut page = mailbox_page(&shared.hours, config, &ask, hidden, waiting, &mode, &now);
+    let mut parts = Parts::new();
+    let mut page = mailbox_page(&shared.hours, config, &ask, hidden, waiting, &mode, &now, &mut parts);
     // Each row's picture; asked of the web only for mail neither spam, forged nor hostile.
     let faces = crate::faces::faces(shared);
     for row in &mut page.rows {
         let asks = crate::faces::asks(&row.spam, row.trust_level, row.hostile, row.role);
         row.face = crate::faces::row_picture(shared, &faces, &row.address, asks, &row.key, row.trust_level, row.borrowed);
     }
+    parts.mark("pictures");
     let hidden = hidden_parts(config, &ask);
-    MailboxPages { texts: page_texts(&page, &ask, &shown, &hidden, &topic_dropped), indexing: page.indexing, made: started.elapsed(), topic_dropped }
+    let texts = page_texts(&page, &ask, &shown, &hidden, &topic_dropped);
+    parts.mark("texts");
+    if crate::timed() || parts.total() >= FELT {
+        eprintln!("sioul-perf: mailbox: {} rows; {}", page.rows.len(), parts.said());
+    }
+    MailboxPages { texts, indexing: page.indexing, made: started.elapsed(), topic_dropped }
 }
 
 /// Whether `topic` (an id; "" for every topic) is still one of yours.
@@ -346,11 +353,15 @@ fn forget_topic_in(path: &Path, topic: &str) {
     }
 }
 
-fn mailbox_page(hours: &crate::hours::Hours, config: &Config, ask: &sioul_core::mailbox::Ask, hidden: &BTreeSet<PathBuf>, waiting: &BTreeMap<PathBuf, sioul_core::spam::labels::Label>, mode: &sioul_core::quiet::Mode, now: &jiff::Zoned) -> sioul_core::mailbox::Page {
+fn mailbox_page(hours: &crate::hours::Hours, config: &Config, ask: &sioul_core::mailbox::Ask, hidden: &BTreeSet<PathBuf>, waiting: &BTreeMap<PathBuf, sioul_core::spam::labels::Label>, mode: &sioul_core::quiet::Mode, now: &jiff::Zoned, parts: &mut Parts) -> sioul_core::mailbox::Page {
     let addresses = sioul_core::mailbox::addresses(config, mode, now, tr(), mailbox::folders);
+    parts.mark("addresses");
     let mut world = sioul_core::mailbox::World::load(config, crate::hours::attention_at(hours, mode, now));
     world.waiting = waiting.clone();
-    sioul_core::mailbox::page(&addresses, &world, ask, hidden, tr(), now.timestamp().as_second(), &sioul_core::zone::current(), sioul_core::mailbox::STEP_FILL)
+    parts.mark("what decides");
+    let page = sioul_core::mailbox::page(&addresses, &world, ask, hidden, tr(), now.timestamp().as_second(), &sioul_core::zone::current(), sioul_core::mailbox::STEP_FILL);
+    parts.mark("rows");
+    page
 }
 
 /// A mailbox row as it crosses to the window: its keys relative to the
@@ -981,7 +992,7 @@ pub(crate) fn views(shared: &Shared) -> MailViews {
     parts.mark("the mailbox");
     // Said with SIOUL_TIMING, and whenever the look was slow: the person's own log then says
     // which part held it (17 December 2026: the line never showed, SIOUL_TIMING being unset).
-    if crate::timed() || parts.total() >= crate::perf::SLOW {
+    if crate::timed() || parts.total() >= FELT {
         eprintln!("sioul-perf: mail views: {}", parts.said());
     }
     MailViews { accounts: json(&view::mail_accounts(&accounts, tr(), &mode)), folder: folder.unwrap_or_default(), mailbox, drafts: json(&rows) }
@@ -994,6 +1005,9 @@ fn accounts_view(shared: &Shared) -> String {
     let accounts: Vec<(Account, Vec<Folder>)> = config.accounts.iter().filter(|a| a.syncs()).map(|a| (a.clone(), mailbox::folders(&a.id))).collect();
     json(&view::mail_accounts(&accounts, tr(), &crate::backend::mode_now(&shared.hours)))
 }
+
+/// A look this long is felt on a click: its parts go to the log.
+const FELT: Duration = Duration::from_millis(100);
 
 /// The time of each part of a look, in the order they ran.
 struct Parts {
