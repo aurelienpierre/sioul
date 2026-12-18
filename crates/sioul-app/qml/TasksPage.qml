@@ -87,13 +87,10 @@ Item {
     // The day's tab: the Agenda's Day, once made (main.qml reads and reloads the agenda shown).
     readonly property var agendaDay: dayLoader.item
     property alias routines: routinesDialog
-    // "now", "day", "list", "board", "timeline", "search" (ThingSearch.qml).
+    // "now", "day": the doors, which follow the hours; "list", "board", "timeline": every task,
+    // as the head asks (docs/tasks.md, "The head of Tasks").
     property string mode: "now"
-    // The Search tab: its own project, type and category, so the page's three, their fold on a
-    // phone are not shown and take no room (20 November 2026).
-    readonly property bool searching: page.mode === "search"
-    // The Search tab's search, once made (main.qml's pictures).
-    readonly property var searchItem: tasksSearchLoader.item
+    readonly property bool door: page.mode === "now" || page.mode === "day"
     // The views made so far: each the first time it is shown; "now" not
     // while the rest cover hides it.
     property var made: ({ now: true })
@@ -106,7 +103,7 @@ Item {
         const made = Object.assign({}, page.made)
         made[page.mode] = true
         page.made = made
-        // Kept on this device for the next start (`keptModes`); Search is never given back.
+        // Kept on this device for the next start (`keptModes`).
         if (page.keptModes.indexOf(page.mode) >= 0 && typeof page.sioul.setViewText === "function")
             page.sioul.setViewText("tasks-mode", page.mode)
     }
@@ -124,12 +121,20 @@ Item {
     property bool startedShown: false
     property bool doneShown: false
     property bool joyShown: false
-    property string by: "project"
-    property bool showDone: false
+    // What the head asks of Liste, Tableau and Gantt: the view's kept display (`taskhead`,
+    // `viewdisplay`), as last made (`shown.display`), or as just chosen while the job makes
+    // the views again (`held`), so that a tick never turns back for a moment.
+    readonly property var display: page.held !== null ? page.held : page.whole(page.shown ? page.shown.display : null)
+    property var held: null
+    property int since: 0
+    // « Plus de critères… »: the kind, the days, with a date asked or not.
+    readonly property var criteria: page.heldCriteria !== null ? page.heldCriteria : Object.assign({ kind: "", from: "", to: "", dated: "" }, page.shown ? page.shown.criteria || {} : {})
+    property var heldCriteria: null
+    readonly property var usualStates: ["needs-action", "in-process"]
+    readonly property string projectFilter: page.display.project
     property string query: ""
-    property string projectFilter: ""
-    // The list's selection for batch edits, by UID (BatchBar.qml): its
-    // Select button, then a click or a tap on each row; Ctrl or Shift with a
+    // The list's selection for batch edits, by UID (BatchBar.qml): ⋮ ▸
+    // « Sélectionner », then a click or a tap on each row; Ctrl or Shift with a
     // click, a long press on a touch screen, pick too.
     property var picked: ({})
     property string pickAnchor: ""
@@ -140,22 +145,10 @@ Item {
     readonly property bool choosing: page.selecting || page.pickedList.length > 0
     // A narrow screen (a phone): the board's columns one under the other.
     readonly property bool narrow: page.width < 640
-    // On a phone, the project, kind and category filters folded behind one Filters button,
-    // which says how many are set: the first task comes rows sooner. Unfolded by it.
-    property alias filtersShown: head.filtersShown
-    readonly property bool filtersFolded: head.filtersFolded
-    readonly property int filtersSet: (page.projectFilter !== "" ? 1 : 0) + (page.kindFilter !== "" ? 1 : 0) + (page.categoryFilter !== "" ? 1 : 0) + (page.assigneeFilter !== "" ? 1 : 0)
     // What the list keeps beside an open card: `listLeast` pixels, where its
     // rows still hold on one line (the day's weather and its three choices, in
     // French); narrower, the card covers its right part (main.qml).
     readonly property real listLeast: 480
-    readonly property int halfFlow: Math.floor((head.row.width - head.row.spacing) / 2)
-    // One kind, one category; "" for all. Kept between sessions, as the choices above.
-    readonly property string kindFilter: page.shown && page.shown.view ? page.shown.view.filter.kind : ""
-    readonly property string categoryFilter: page.shown && page.shown.view ? page.shown.view.filter.category : ""
-    // Whom the tasks shown are assigned to, by address (a card's for someone without one); "" for anyone.
-    readonly property string assigneeFilter: page.shown && page.shown.view && page.shown.view.filter.assignee ? page.shown.view.filter.assignee : ""
-    property bool restored: false
     // Asleep: Now behind its cover, unless you ask; the next visit asks again.
     // The other tabs show everything (a full view hides nothing).
     property bool anyway: false
@@ -178,16 +171,54 @@ Item {
             page.sioul.forgetNewTasks()
     }
 
-    // The choices as you left them, once, when the page first shows.
+    // The views made again: what was just chosen is theirs, or was dropped (a category gone).
     onShownChanged: {
-        if (page.restored || page.shown === null || !page.shown.view)
-            return
-        page.restored = true
-        // "case": the grouping's name before the one name, "project".
-        page.by = page.shown.view.by === "list" || page.shown.view.by === "deadline" ? page.shown.view.by : "project"
-        page.showDone = page.shown.view.done
-        page.projectFilter = page.shown.view.project || ""
+        page.since += 1
+        if (page.held !== null && (page.since > 2 || JSON.stringify(page.whole(page.shown ? page.shown.display : null)) === JSON.stringify(page.held)))
+            page.held = null
+        if (page.heldCriteria !== null && (page.since > 2 || (page.shown && JSON.stringify(Object.assign({ kind: "", from: "", to: "", dated: "" }, page.shown.criteria || {})) === JSON.stringify(page.heldCriteria))))
+            page.heldCriteria = null
     }
+
+    // A display with every field said, in one order (`viewdisplay::Display`).
+    function whole(display) {
+        const d = display || {}
+        return { states: d.states || page.usualStates, areas: d.areas || null, hours: d.hours === true, categories: d.categories || [], project: d.project || "", sources_off: d.sources_off || [], own: d.own || "", sort: d.sort || "", reverse: d.reverse === true }
+    }
+
+    // One choice of the head changed: shown at once, kept, the views made again.
+    function choose(changes) {
+        const next = Object.assign({}, page.display, changes)
+        page.since = 0
+        page.held = next
+        const usual = next.states.length === 2 && page.usualStates.every(s => next.states.indexOf(s) >= 0)
+        page.sioul.setViewDisplay("tasks", JSON.stringify(Object.assign({}, next, { states: usual ? null : next.states })))
+    }
+
+    function ask(changes) {
+        const next = Object.assign({}, page.criteria, changes)
+        page.since = 0
+        page.heldCriteria = next
+        page.sioul.setTaskCriteria(JSON.stringify(next))
+    }
+
+    // « Tout montrer »: the page's usual state, its order kept.
+    function showAll() {
+        page.choose({ states: page.usualStates, areas: null, hours: false, categories: [], project: "", own: "" })
+        page.ask({ kind: "", from: "", to: "", dated: "" })
+        const off = page.lists.filter(l => !l.on).map(l => l.id)
+        if (off.length > 0)
+            page.turnLists(off, true)
+    }
+
+    // The lists of tasks, as the one filter of every view has them (several agendas).
+    readonly property var lists: page.shown && page.shown.agendas_full ? (page.shown.agendas_full.groups || []).reduce((all, g) => all.concat(g.agendas), []) : []
+    function turnLists(ids, on) {
+        const problem = page.sioul.turnAgendasByHand(JSON.stringify(ids), on)
+        if (problem)
+            page.sioul.status = problem
+    }
+
     // A card dragged on the board, and where.
     property var dragging: null
     property point dragPoint: Qt.point(0, 0)
@@ -221,14 +252,31 @@ Item {
 
     // One project's tasks, from its page.
     function showProject(id, mode) {
-        page.projectFilter = id
+        page.choose({ project: id })
         page.mode = mode
-        page.apply()
     }
 
-    function apply() {
-        page.sioul.showTasks(page.by, page.showDone, page.query, page.projectFilter)
+    // The words searched, once typing pauses: each question makes the views again.
+    function search(words) {
+        page.query = words
+        typing.restart()
     }
+    Timer {
+        id: typing
+
+        interval: 250
+        onTriggered: page.sioul.searchTasksInView(page.query)
+    }
+
+    // Every row the list shows, picked.
+    function pickAll() {
+        const all = {}
+        for (const group of page.shown ? page.shown.list.groups : [])
+            for (const row of group.rows)
+                all[row.uid] = { thing: "task", key: row.key, uid: row.uid, title: row.title }
+        page.picked = all
+    }
+    readonly property int listed: page.shown ? page.shown.list.groups.reduce((n, g) => n + g.rows.length, 0) : 0
 
     // The selection emptied and Select off: after an act, or asked.
     function stopChoosing() {
@@ -348,60 +396,50 @@ Item {
             Layout.preferredWidth: columns.width
             spacing: 10
 
-            // The page's head (PageHead.qml): the ways to see tasks as tabs across the
-            // page; under them Routines, then the filters, and the ⚙ last at the right,
-            // never on a line of its own; on a phone, the filters folded behind "Filters".
-            PageHead {
+            // The views' one head (ViewHead.qml): the tabs, « Pas à pas », ⋮ and ⚙; then, on the
+            // full views, Chercher, État, Domaine, Catégorie, Projet, Listes, whom, the rarer
+            // criteria and the order. The doors have the tabs' line alone.
+            ViewHead {
                 id: head
 
+                objectName: "tasksHead"
                 Layout.fillWidth: true
                 sioul: page.sioul
                 theme: page.theme
-                foldsFilters: page.window.compact === true
-                offersFilters: !page.searching
-                filtersSet: page.filtersSet
-                filtersName: "taskFilters"
+                tools: !page.door
+                searchText: page.query
+                filtersSet: [stateDrop, areaDrop, categoryDrop, projectDrop, listsDrop, assigneeDrop].filter(f => f.visible && f.isSet).length + moreDrop.setCount
+                selectable: page.mode === "list" && page.listed > 0
+                selectionCount: page.mode === "list" ? page.pickedList.length : 0
+                selectionTotal: page.listed
+                onSearched: words => page.search(words)
+                onNewAsked: page.window.showNewMenu(head.toolsLine)
+                onShowAll: page.showAll()
+                onSelectAsked: page.selecting = true
+                onLetGo: page.stopChoosing()
+                onSelectEverything: page.pickAll()
                 tabs: Tabs {
                     objectName: "taskModes"
                     name: page.sioul.text("ui-tasks")
-                    Layout.fillWidth: true
                     theme: page.theme
-                    model: ["now", "day", "list", "board", "timeline", "search"].map(m => ({ id: m, text: page.sioul.text("task-mode-" + m) }))
+                    model: page.keptModes.map(m => ({ id: m, text: page.sioul.text("task-mode-" + m) }))
                     current: page.mode
                     onChosen: id => page.mode = id
                 }
-                // A new task, its full form; then Routines: steps played one at a time, what they are in its tip.
-                navigation: [
-                    Button {
-                        objectName: "taskNew"
-                        text: page.sioul.text("ui-new-task")
-                        icon.name: "list-add"
-                        icon.color: page.theme.text
-                        onClicked: page.startNew(null)
-                    },
-                    // A list for tasks, where you choose: on a server of yours, or on this device.
-                    ToolButton {
-                        objectName: "taskNewList"
-                        icon.name: "view-list-details"
-                        icon.color: page.theme.text
-                        display: AbstractButton.IconOnly
-                        text: page.sioul.text("task-list-new")
-                        Accessible.name: page.sioul.text("task-list-new")
-                        ToolTip.visible: hovered
-                        ToolTip.delay: 300
-                        ToolTip.text: page.theme.plain(page.sioul.text("task-list-new"))
-                        onClicked: page.newList()
-                    },
-                    Button {
-                        text: page.sioul.text("routines")
-                        icon.name: "media-playback-start"
-                        ToolTip.visible: hovered
-                        ToolTip.delay: 500
-                        ToolTip.text: page.sioul.text("routines-tip")
-                        Accessible.description: page.sioul.text("routines-tip")
-                        onClicked: routinesDialog.now().show()
-                    }
-                ]
+                // Routines: steps played one at a time, what they are in its tip.
+                actions: Button {
+                    objectName: "taskRoutines"
+                    // A phone's tabs take the line: in ⋮ there.
+                    visible: !page.theme.compact
+                    text: page.sioul.text("routines")
+                    icon.name: "media-playback-start"
+                    ToolTip.visible: hovered
+                    ToolTip.delay: 500
+                    ToolTip.text: page.sioul.text("routines-tip")
+                    Accessible.description: page.sioul.text("routines-tip")
+                    onClicked: routinesDialog.now().show()
+                }
+                moreActions: page.theme.compact ? [routinesAction] : []
                 settings: SettingsButton {
                     id: tasksSettings
 
@@ -409,126 +447,209 @@ Item {
                     theme: page.theme
                     view: "tasks"
                 }
-
-                // The board and the timeline: one project, or all.
-                PlainComboBox {
-                    readonly property var choices: [{ id: "", title: page.sioul.text("task-all-projects") }].concat(page.shown ? page.shown.projects : [])
-
-                    objectName: "taskProjectFilter"
-                    visible: !page.filtersFolded && !page.searching
-                    // On a phone, two choices a line.
-                    width: page.narrow ? page.halfFlow : 200
-                    model: choices.map(c => page.theme.plain(c.title))
-                    currentIndex: Math.max(0, choices.findIndex(c => c.id === page.projectFilter))
-                    onActivated: index => {
-                        page.projectFilter = choices[index].id
-                        page.apply()
-                    }
+                sort: SortDrop {
+                    objectName: "taskSort"
+                    visible: page.mode === "list"
+                    sioul: page.sioul
+                    theme: page.theme
+                    options: [{ id: "", text: page.sioul.text("task-by-project") }, { id: "list", text: page.sioul.text("task-by-list") }, { id: "due", text: page.sioul.text("task-sort-due") }, { id: "created", text: page.sioul.text("view-sort-created") }, { id: "changed", text: page.sioul.text("view-sort-changed") }]
+                    chosen: page.display.sort
+                    // Grouped, the plan's order stays.
+                    offersReverse: ["due", "created", "changed"].indexOf(page.display.sort) >= 0
+                    reverse: page.display.reverse
+                    onPicked: id => page.choose({ sort: id, reverse: false })
+                    onReversed: on => page.choose({ reverse: on })
                 }
-                // One kind of task at a time: the calls together, the forms together.
-                PlainComboBox {
-                    id: kindChoice
-
-                    // The kept kind is always among them, so the box shows what filters
-                    // (one source of truth: never "all" while a kept value still filters).
-                    readonly property var offered: page.shown ? page.shown.kinds : []
-                    readonly property var choices: [{ id: "", label: page.sioul.text("task-filter-all") }].concat(offered).concat(page.kindFilter !== "" && !offered.some(c => c.id === page.kindFilter) ? [{ id: page.kindFilter, label: page.kindFilter }] : [])
-
-                    objectName: "taskKindFilter"
-                    visible: !page.filtersFolded && !page.searching
-                    width: page.narrow ? page.halfFlow : 190
-                    model: choices.map(c => page.theme.plain(c.label))
-                    currentIndex: Math.max(0, choices.findIndex(c => c.id === page.kindFilter))
-                    Accessible.name: page.sioul.text("task-kind")
-                    ToolTip.visible: hovered
-                    ToolTip.text: page.sioul.text("task-kind-help")
-                    ToolTip.delay: 600
-                    onActivated: index => page.sioul.filterTasks(choices[index].id, page.categoryFilter)
+                // What changes for every task picked, in one act with Undo.
+                selectionActs: BatchBar {
+                    objectName: "tasksBatch"
+                    inHead: true
+                    room: head.toolsLine.width - 260
+                    sioul: page.sioul
+                    theme: page.theme
+                    things: page.pickedList
+                    offers: "tasks"
+                    projects: page.shown ? page.shown.projects.map(p => ({ id: p.id, label: p.title })) : []
+                    kinds: page.shown ? page.shown.kinds : []
+                    categories: page.shown ? page.shown.categories : []
+                    lists: page.shown ? page.shown.lists.filter(l => l.tasks).map(l => ({ id: l.id, label: l.name, tasks: true, events: false, kept: l.kept || null })) : []
+                    onCleared: page.stopChoosing()
                 }
-                PlainComboBox {
-                    // The kept category is always among them, even one on no open task, so the
-                    // box shows what filters (a kept "any" shown while a category hid every task,
-                    // 12 December 2026); shown whenever a category filters.
+
+                // The board has its own columns for them.
+                FilterDrop {
+                    id: stateDrop
+
+                    visible: page.mode === "list"
+                    sioul: page.sioul
+                    theme: page.theme
+                    kind: "state"
+                    name: page.sioul.text("view-filter-state")
+                    alwaysValue: true
+                    options: ["needs-action", "in-process", "completed", "cancelled"].map(id => ({ id: id, text: page.sioul.text("batch-task-status-" + id) }))
+                    chosen: page.display.states
+                    usual: page.usualStates
+                    onPicked: ids => page.choose({ states: ids })
+                }
+                // Every domain until fewer are ticked, at any hour (docs/areas.md).
+                AreaDrop {
+                    id: areaDrop
+
+                    objectName: "taskAreas"
+                    sioul: page.sioul
+                    theme: page.theme
+                    shown: page.display.areas === null ? ({ work: true, admin: true, leisure: true }) : ({ work: page.display.areas.indexOf("work") >= 0, admin: page.display.areas.indexOf("admin") >= 0, leisure: page.display.areas.indexOf("leisure") >= 0 })
+                    hours: page.display.hours
+                    onTicked: areas => page.choose({ areas: areas === "work+admin+leisure" ? null : areas.split("+").filter(a => a !== "") })
+                    onHoursTicked: on => page.choose({ hours: on })
+                }
+                // Those tasks have, and « Sans catégorie »; one kept shows even when no task has it.
+                FilterDrop {
+                    id: categoryDrop
+
                     readonly property var offered: page.shown ? page.shown.categories : []
-                    readonly property var choices: [""].concat(offered).concat(page.categoryFilter !== "" && !offered.some(c => c.toLowerCase() === page.categoryFilter.toLowerCase()) ? [page.categoryFilter] : [])
-
-                    objectName: "taskCategoryFilter"
-                    visible: (choices.length > 1 || page.categoryFilter !== "") && !page.filtersFolded && !page.searching
-                    // As wide as its longest choice ("Toutes les catégories" was cut),
-                    // within its line: on a phone, the line but the agendas' filter.
-                    implicitContentWidthPolicy: ComboBox.WidestText
-                    width: Math.min(Math.max(page.narrow ? page.halfFlow : 170, implicitWidth), page.narrow ? head.row.width - (tasksAgendas.visible ? tasksAgendas.width + head.row.spacing : 0) : 280)
-                    model: choices.map(c => c === "" ? page.sioul.text("task-filter-any-category") : page.theme.plain(c))
-                    currentIndex: Math.max(0, choices.findIndex(c => c.toLowerCase() === page.categoryFilter.toLowerCase()))
-                    onActivated: index => page.sioul.filterTasks(page.kindFilter, choices[index])
-                }
-                // Whom they are assigned to (docs/tasks.md, "Assigned to"), in one or two words
-                // when closed: « Me » (the default: yours, and those naming nobody in a list of
-                // yours), each other person with a bare count in the menu (« Alex · 20 »),
-                // « Everyone but me » (the tasks given to others alone), « Everyone » (every task,
-                // chosen, never by itself). The kept person shows even when no open task offers
-                // them (as the kind and category boxes do). It carries what the views leave out:
-                // no line of its own (16 December 2026, "mind GUI real estate").
-                PlainComboBox {
-                    id: assigneeBox
-
-                    readonly property var offered: page.shown && page.shown.assignees ? page.shown.assignees : []
-                    readonly property var choices: [{ id: "", name: page.sioul.text("task-filter-assignee-me"), count: 0 }].concat(offered).concat(page.assigneeFilter !== "" && page.assigneeFilter !== "*" && page.assigneeFilter !== "others" && !offered.some(c => c.id === page.assigneeFilter) ? [{ id: page.assigneeFilter, name: page.assigneeFilter, count: 0 }] : []).concat([{ id: "others", name: page.sioul.text("task-filter-assignee-others"), count: 0 }, { id: "*", name: page.sioul.text("task-filter-assignee-any"), count: 0 }])
-
-                    objectName: "taskAssigneeFilter"
-                    visible: (offered.length > 0 || page.assigneeFilter !== "" || (page.shown && page.shown.not_yours > 0)) && !page.filtersFolded && !page.searching
-                    width: page.narrow ? page.halfFlow : 190
-                    // The menu: a person with how many open tasks name them; closed, the name alone.
-                    model: choices.map(c => page.theme.plain(c.count > 0 ? c.name + " · " + c.count : c.name))
-                    // Bound to `choices` itself, never through a property of its own: a new model resets
-                    // the index, and only a binding on the choices sets it again (CI of 1fada6311).
-                    displayText: page.theme.plain(choices[Math.max(0, choices.findIndex(c => c.id === page.assigneeFilter))].name)
-                    currentIndex: Math.max(0, choices.findIndex(c => c.id === page.assigneeFilter))
-                    Accessible.name: page.sioul.text("task-filter-assignee")
-                    onActivated: index => {
-                        page.sioul.filterTasksByAssignee(choices[index].id)
-                        // A choice made in the list sets the index by hand: bound again, so that
-                        // « Clear » or a kept choice dropped shows « Me » again (16 December 2026:
-                        // the box said « Everyone » while yours alone showed).
-                        assigneeBox.currentIndex = Qt.binding(() => Math.max(0, assigneeBox.choices.findIndex(c => c.id === page.assigneeFilter)))
-                    }
-                }
-                // « Everyone » or « Everyone but me » chosen: said while the filters are folded,
-                // so that others' tasks shown are never a surprise.
-                Label {
-                    objectName: "taskEveryoneShown"
-                    visible: (page.assigneeFilter === "*" || page.assigneeFilter === "others") && page.filtersFolded && !page.searching
-                    text: page.sioul.text(page.assigneeFilter === "others" ? "task-filter-assignee-others" : "task-filter-assignee-any")
-                    color: page.theme.muted
-                }
-                // A kind, a category or a person filters: said, and cleared in one press, on a
-                // phone too, where the boxes fold behind Filters (a kept category hid every task
-                // with no sign of a filter, 12 December 2026).
-                Button {
-                    objectName: "taskFiltersClear"
-                    visible: (page.kindFilter !== "" || page.categoryFilter !== "" || page.assigneeFilter !== "") && !page.searching
-                    flat: true
-                    text: page.sioul.text("task-filter-clear")
-                    Accessible.name: text
-                    onClicked: {
-                        page.sioul.filterTasks("", "")
-                        if (page.assigneeFilter !== "")
-                            page.sioul.filterTasksByAssignee("")
-                    }
-                }
-                // Which lists every view shows (several agendas): the agenda's one filter, its lists here;
-                // Search follows it too, as a full view.
-                AgendaFilter {
-                    id: tasksAgendas
+                    readonly property var ids: categoryDrop.options.map(o => o.id)
 
                     sioul: page.sioul
                     theme: page.theme
-                    // Now follows the hours; the full views show every task whatever the hour.
-                    byHand: page.mode !== "now"
-                    shown: page.shown && page.shown.agendas ? (tasksAgendas.byHand && page.shown.agendas_full ? page.shown.agendas_full : page.shown.agendas) : ({ chosen: false, groups: [] })
-                    narrow: page.narrow
-                    // Named, as on the Agenda page, while there is room: List, Board and Gantt show by agenda.
-                    iconOnly: page.narrow
+                    kind: "category"
+                    name: page.sioul.text("view-filter-category")
+                    options: offered.concat(page.display.categories.filter(c => c !== "none" && !offered.some(o => o.toLowerCase() === c.toLowerCase()))).map(c => ({ id: c, text: c })).concat([{ id: "none", text: page.sioul.text("things-no-category") }])
+                    usual: categoryDrop.ids
+                    chosen: page.display.categories.length === 0 ? categoryDrop.ids : page.display.categories.map(c => categoryDrop.ids.find(o => o.toLowerCase() === c.toLowerCase()) || c)
+                    // From every one, a tick taken off keeps the others; none or every one, no filter.
+                    onPicked: ids => page.choose({ categories: ids.length === categoryDrop.ids.length ? [] : ids })
+                }
+                FilterDrop {
+                    id: projectDrop
+
+                    readonly property var offered: page.shown ? page.shown.projects : []
+
+                    sioul: page.sioul
+                    theme: page.theme
+                    kind: "project"
+                    multi: false
+                    name: page.sioul.text("view-filter-project")
+                    options: [{ id: "", text: page.sioul.text("things-any-project") }, { id: "none", text: page.sioul.text("things-no-project") }].concat(offered.map(p => ({ id: p.id, text: p.title }))).concat(page.display.project !== "" && page.display.project !== "none" && !offered.some(p => p.id === page.display.project) ? [{ id: page.display.project, text: page.display.project }] : [])
+                    usual: [""]
+                    chosen: [page.display.project]
+                    onPicked: ids => page.choose({ project: ids[0] })
+                }
+                // The lists, the one filter of every view (several agendas); « Gérer… » adds one.
+                FilterDrop {
+                    id: listsDrop
+
+                    visible: page.lists.length > 1
+                    sioul: page.sioul
+                    theme: page.theme
+                    kind: "lists"
+                    name: page.sioul.text("view-filter-lists")
+                    options: page.lists.map(l => ({ id: l.id, text: l.name }))
+                    usual: page.lists.map(l => l.id)
+                    chosen: page.lists.filter(l => l.on).map(l => l.id)
+                    manageText: page.sioul.text("view-manage")
+                    onManage: page.openSettings(true, "tasks.list")
+                    onPicked: ids => {
+                        const on = page.lists.filter(l => !l.on && ids.indexOf(l.id) >= 0).map(l => l.id)
+                        const off = page.lists.filter(l => l.on && ids.indexOf(l.id) < 0).map(l => l.id)
+                        if (on.length > 0)
+                            page.turnLists(on, true)
+                        if (off.length > 0)
+                            page.turnLists(off, false)
+                    }
+                }
+                // Whom they are assigned to (docs/tasks.md, "Assigned to"): « Moi » at rest (yours,
+                // and those naming nobody in a list of yours), each other person with a bare
+                // count, « Tout le monde sauf moi », « Tout le monde ». A kept person always shows.
+                FilterDrop {
+                    id: assigneeDrop
+
+                    readonly property var offered: page.shown && page.shown.assignees ? page.shown.assignees : []
+                    readonly property string who: page.display.own
+
+                    visible: offered.length > 0 || assigneeDrop.who !== "" || (page.shown !== null && page.shown.not_yours > 0)
+                    sioul: page.sioul
+                    theme: page.theme
+                    kind: "person"
+                    multi: false
+                    alwaysValue: true
+                    name: page.sioul.text("task-filter-assignee")
+                    options: [{ id: "", text: page.sioul.text("task-filter-assignee-me") }].concat(offered.map(a => ({ id: a.id, text: a.name, count: a.count }))).concat(["", "*", "others"].indexOf(assigneeDrop.who) < 0 && !offered.some(a => a.id === assigneeDrop.who) ? [{ id: assigneeDrop.who, text: assigneeDrop.who }] : []).concat([{ id: "others", text: page.sioul.text("task-filter-assignee-others") }, { id: "*", text: page.sioul.text("task-filter-assignee-any") }])
+                    usual: [""]
+                    chosen: [assigneeDrop.who]
+                    onPicked: ids => page.choose({ own: ids[0] })
+                }
+                // The rarer criteria: the type, with a date asked or not, between two days.
+                MoreCriteria {
+                    id: moreDrop
+
+                    objectName: "taskMore"
+                    sioul: page.sioul
+                    theme: page.theme
+                    setCount: (page.criteria.kind !== "" ? 1 : 0) + (page.criteria.dated !== "" ? 1 : 0) + (page.criteria.from !== "" || page.criteria.to !== "" ? 1 : 0)
+
+                    PlainComboBox {
+                        id: kindBox
+
+                        readonly property var offered: page.shown ? page.shown.kinds : []
+                        // The kept kind is always among them: the box shows what filters.
+                        readonly property var choices: [{ id: "", label: page.sioul.text("things-any-kind") }, { id: "none", label: page.sioul.text("things-no-kind") }].concat(offered).concat(page.criteria.kind !== "" && page.criteria.kind !== "none" && !offered.some(c => c.id === page.criteria.kind) ? [{ id: page.criteria.kind, label: page.criteria.kind }] : [])
+
+                        objectName: "taskKindFilter"
+                        Layout.fillWidth: true
+                        model: choices.map(c => page.theme.plain(c.label))
+                        currentIndex: Math.max(0, choices.findIndex(c => c.id === page.criteria.kind))
+                        Accessible.name: page.sioul.text("task-kind")
+                        onActivated: index => {
+                            page.ask({ kind: choices[index].id })
+                            kindBox.currentIndex = Qt.binding(() => Math.max(0, kindBox.choices.findIndex(c => c.id === page.criteria.kind)))
+                        }
+                    }
+                    PlainComboBox {
+                        id: datedBox
+
+                        readonly property var ways: ["", "yes", "no"]
+
+                        objectName: "taskDatedFilter"
+                        Layout.fillWidth: true
+                        model: ["any", "yes", "no"].map(w => page.sioul.text("things-due-" + w))
+                        currentIndex: Math.max(0, ways.indexOf(page.criteria.dated))
+                        Accessible.name: page.sioul.text("task-field-due")
+                        onActivated: index => {
+                            page.ask({ dated: ways[index] })
+                            datedBox.currentIndex = Qt.binding(() => Math.max(0, datedBox.ways.indexOf(page.criteria.dated)))
+                        }
+                    }
+                    Repeater {
+                        model: ["from", "to"]
+
+                        delegate: RowLayout {
+                            id: end
+
+                            required property string modelData
+
+                            Layout.fillWidth: true
+
+                            Label {
+                                Layout.preferredWidth: 30
+                                text: page.sioul.text("things-" + end.modelData)
+                                color: page.theme.muted
+                            }
+                            DateField {
+                                objectName: "taskDays:" + end.modelData
+                                theme: page.theme
+                                sioul: page.sioul
+                                pickLabel: page.sioul.text("things-" + end.modelData)
+                                date: page.criteria[end.modelData]
+                                onEdited: {
+                                    if (date.length === 10 && date.indexOf("_") < 0)
+                                        page.ask({ [end.modelData]: date })
+                                    else if (date.replace(/[-_ ]/g, "") === "")
+                                        page.ask({ [end.modelData]: "" })
+                                }
+                            }
+                        }
+                    }
                 }
             }
 
@@ -580,7 +701,7 @@ Item {
             StackLayout {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                currentIndex: ["now", "day", "list", "board", "timeline", "search"].indexOf(page.mode)
+                currentIndex: page.keptModes.indexOf(page.mode)
 
                 // Now: the next step, why, and the one after it. Made when first shown
                 // outside rest: behind the rest cover it waits.
@@ -1225,89 +1346,6 @@ Item {
 
                             spacing: 8
 
-                            // On a phone the search and Select have a line of their own, the order and
-                            // Done under it: one row was wider than the screen (468 points).
-                            GridLayout {
-                                objectName: "taskSearchRow"
-                                Layout.fillWidth: true
-                                columns: page.narrow ? 2 : 4
-                                columnSpacing: 8
-                                rowSpacing: 4
-
-                                TextField {
-                                    Layout.row: 0
-                                    Layout.column: 0
-                                    Layout.fillWidth: true
-                                    Layout.preferredWidth: 0
-                                    placeholderText: page.sioul.text("task-search")
-                                    onTextEdited: {
-                                        page.query = text
-                                        page.apply()
-                                    }
-                                }
-                                // Choosing tasks to change together: a box on each row, the bar at once.
-                                Button {
-                                    objectName: "tasksSelect"
-                                    Layout.row: 0
-                                    Layout.column: page.narrow ? 1 : 3
-                                    checkable: true
-                                    checked: page.choosing
-                                    text: page.sioul.text("batch-select")
-                                    ToolTip.visible: hovered
-                                    ToolTip.delay: 600
-                                    ToolTip.text: page.sioul.text("batch-select-tip")
-                                    onToggled: {
-                                        if (checked)
-                                            page.selecting = true
-                                        else
-                                            page.stopChoosing()
-                                        checked = Qt.binding(() => page.choosing)
-                                    }
-                                }
-                                // By project, by list, or only the tasks with a date asked, the nearest first.
-                                PlainComboBox {
-                                    objectName: "taskListBy"
-
-                                    readonly property var ways: ["project", "list", "deadline"]
-
-                                    Layout.row: page.narrow ? 1 : 0
-                                    Layout.column: page.narrow ? 0 : 1
-                                    // On a phone it takes the room Done leaves, never more (360 points).
-                                    Layout.fillWidth: page.narrow
-                                    Layout.preferredWidth: page.narrow ? 0 : -1
-                                    model: ways.map(w => page.sioul.text("task-by-" + w))
-                                    currentIndex: Math.max(0, ways.indexOf(page.by))
-                                    onActivated: index => {
-                                        page.by = ways[index]
-                                        page.apply()
-                                    }
-                                }
-                                CheckBox {
-                                    Layout.row: page.narrow ? 1 : 0
-                                    Layout.column: page.narrow ? 1 : 2
-                                    text: page.sioul.text("task-show-done")
-                                    checked: page.showDone
-                                    onToggled: {
-                                        page.showDone = checked
-                                        page.apply()
-                                    }
-                                }
-                            }
-                            // Select on, or several tasks picked: what changes for all of them, in one act with Undo.
-                            BatchBar {
-                                objectName: "tasksBatch"
-                                Layout.fillWidth: true
-                                sioul: page.sioul
-                                theme: page.theme
-                                things: page.pickedList
-                                selecting: page.choosing
-                                offers: "tasks"
-                                projects: page.shown ? page.shown.projects.map(p => ({ id: p.id, label: p.title })) : []
-                                kinds: page.shown ? page.shown.kinds : []
-                                categories: page.shown ? page.shown.categories : []
-                                lists: page.shown ? page.shown.lists.filter(l => l.tasks).map(l => ({ id: l.id, label: l.name, tasks: true, events: false, kept: l.kept || null })) : []
-                                onCleared: page.stopChoosing()
-                            }
                             // A task added, changed, done or deleted: the list keeps its place (ListPlace.qml).
                             ListPlace {
                                 id: groupsPlace
@@ -1315,7 +1353,16 @@ Item {
                                 view: groups
                                 source: page.shown ? page.shown.list.groups : []
                                 key: "title"
-                                scope: [page.shown ? page.shown.view : null, page.query]
+                                scope: [page.display, page.criteria, page.query]
+                            }
+                            // Nothing for what is asked: said; « Tout montrer » is in the head.
+                            Label {
+                                objectName: "tasksNoneFound"
+                                visible: page.shown !== null && page.listed === 0 && (page.query.trim() !== "" || head.filtersSet > 0)
+                                Layout.fillWidth: true
+                                text: page.sioul.text("things-none-found")
+                                wrapMode: Text.Wrap
+                                color: page.theme.muted
                             }
                             ListView {
                                 id: groups
@@ -1338,6 +1385,7 @@ Item {
                                     // Its project's or its list's name: wrapped within the list, two
                                     // lines at most, never widening it past a phone's screen.
                                     Label {
+                                        visible: group.modelData.title !== ""
                                         Layout.fillWidth: true
                                         Layout.preferredWidth: 0
                                         text: group.modelData.title
@@ -1572,26 +1620,6 @@ Item {
                         }
                     }
                 }
-
-                // Search (8 November 2026): tasks by words and filters, whatever the hour,
-                // in the lists the page's filter shows. Made the first time it is shown; it
-                // starts on the project, type and category of the other tabs.
-                Loader {
-                    id: tasksSearchLoader
-
-                    objectName: "tasksSearch"
-                    active: page.made["search"] === true
-
-                    sourceComponent: Component {
-                        ThingSearch {
-                            sioul: page.sioul
-                            theme: page.theme
-                            window: page.window
-                            which: "tasks"
-                            upstream: ({ project: page.projectFilter, kind: page.kindFilter, category: page.categoryFilter })
-                        }
-                    }
-                }
             }
         }
     }
@@ -1707,47 +1735,12 @@ Item {
         }
     }
 
-    // "New task list…": the Agenda's form for a new agenda, for tasks alone; its place chosen there.
-    Later {
-        id: newListDialog
+    Action {
+        id: routinesAction
 
-        sourceComponent: Component {
-            SafeDialog {
-                id: newListForm
-
-                readonly property var setup: newListForm.opened ? JSON.parse(page.sioul.agendasSetup() || "{}") : ({})
-
-                objectName: "taskNewListDialog"
-                parent: Overlay.overlay
-                anchors.centerIn: parent
-                modal: true
-                width: Math.min(480, newListForm.roomWidth - 2 * page.theme.gap)
-                title: page.sioul.text("task-list-new-title")
-                onOpened: listForm.begin("", "")
-
-                contentItem: NewAgendaForm {
-                    id: listForm
-
-                    sioul: page.sioul
-                    theme: page.theme
-                    tasksOnly: true
-                    accounts: newListForm.setup.accounts || []
-                    persons: newListForm.setup.persons || ({})
-                    // Made: in every list of lists once read again (the Tasks job follows the write).
-                    onMade: place => newListForm.close()
-                    onKept: newListForm.close()
-                }
-            }
-        }
+        text: page.sioul.text("routines")
+        onTriggered: routinesDialog.now().show()
     }
-
-    // "New task list…" opened (the page's head; the window's tests and pictures).
-    function newList() {
-        const dialog = newListDialog.now()
-        dialog.open()
-        return dialog
-    }
-
     Later {
         id: routinesDialog
 

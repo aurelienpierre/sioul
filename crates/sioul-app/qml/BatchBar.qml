@@ -37,6 +37,13 @@ ColumnLayout {
     // "tasks", "events" or "both".
     property string offers: "both"
 
+    // In a view's head (ViewHead.qml, `selectionActs`): the acts alone, on one line, since the
+    // head says how many and lets go; what does not fit `room` waits in ⋮, in words; what the
+    // act left out is said on the status line.
+    property bool inHead: false
+    property real room: 0
+    readonly property bool folded: bar.inHead && acts.wanted > bar.room
+
     readonly property bool any: bar.things.length > 0
     readonly property bool hasTasks: bar.any ? bar.things.some(t => t.thing === "task") : bar.offers !== "events"
     readonly property bool hasEvents: bar.any ? bar.things.some(t => t.thing === "event") : bar.offers !== "tasks"
@@ -55,7 +62,10 @@ ColumnLayout {
             bar.sioul.status = answer.error
         else if (answer.said)
             bar.sioul.status = answer.said
-        bar.leftOut = answer.left || []
+        if (bar.inHead && (answer.left || []).length > 0)
+            bar.sioul.status = [answer.said || "", bar.sioul.text("batch-left-title")].concat(answer.left.map(l => l.line)).filter(t => t !== "").join(" ")
+        else
+            bar.leftOut = answer.left || []
         if (!answer.error)
             bar.cleared()
     }
@@ -65,12 +75,19 @@ ColumnLayout {
     }
 
     Flow {
+        id: acts
+
+        // Its acts side by side at their ease, measured on what is offered, folded or not
+        // (« Faites », which folds to its icon, counted at its words' width).
+        readonly property real wanted: [projectAct, kindAct, categoryAct, dateAct, statusAct, listAct, deleteAct].filter(a => a.offered).reduce((sum, a) => sum + a.implicitWidth + acts.spacing, bar.hasTasks ? 110 : 0)
+
         visible: bar.any || bar.selecting
         Layout.fillWidth: true
         spacing: 6
 
         Label {
             objectName: "batchCount"
+            visible: !bar.inHead
             height: clearButton.height
             verticalAlignment: Text.AlignVCenter
             text: bar.any ? bar.counted("batch-selected", bar.things.length) : bar.sioul.text("batch-pick")
@@ -79,7 +96,12 @@ ColumnLayout {
             font.weight: bar.any ? Font.DemiBold : Font.Normal
         }
         Button {
+            id: projectAct
+
+            readonly property bool offered: true
+
             objectName: "batchProject"
+            visible: projectAct.offered && !bar.folded
             enabled: bar.any
             text: bar.sioul.text("batch-project") + " ▾"
             onClicked: projectMenu.popup()
@@ -104,9 +126,13 @@ ColumnLayout {
             }
         }
         Button {
+            id: kindAct
+
+            readonly property bool offered: bar.hasTasks
+
             objectName: "batchKind"
+            visible: kindAct.offered && !bar.folded
             enabled: bar.any
-            visible: bar.hasTasks
             text: bar.sioul.text("batch-kind") + " ▾"
             onClicked: kindMenu.popup()
 
@@ -130,7 +156,12 @@ ColumnLayout {
             }
         }
         Button {
+            id: categoryAct
+
+            readonly property bool offered: true
+
             objectName: "batchCategory"
+            visible: categoryAct.offered && !bar.folded
             enabled: bar.any
             text: bar.sioul.text("batch-category") + " ▾"
             onClicked: categoryMenu.popup()
@@ -155,7 +186,12 @@ ColumnLayout {
             }
         }
         Button {
+            id: dateAct
+
+            readonly property bool offered: true
+
             objectName: "batchDate"
+            visible: dateAct.offered && !bar.folded
             enabled: bar.any
             text: bar.sioul.text("batch-date")
             onClicked: datePopup.open()
@@ -207,7 +243,12 @@ ColumnLayout {
             }
         }
         Button {
+            id: statusAct
+
+            readonly property bool offered: true
+
             objectName: "batchStatus"
+            visible: statusAct.offered && !bar.folded
             enabled: bar.any
             text: bar.sioul.text("batch-status") + " ▾"
             onClicked: statusMenu.popup()
@@ -242,9 +283,13 @@ ColumnLayout {
             }
         }
         Button {
+            id: listAct
+
+            readonly property bool offered: bar.lists.length > 0
+
             objectName: "batchList"
+            visible: listAct.offered && !bar.folded
             enabled: bar.any
-            visible: bar.lists.length > 0
             text: bar.sioul.text("batch-list") + " ▾"
             onClicked: listMenu.popup()
 
@@ -268,24 +313,101 @@ ColumnLayout {
             }
         }
         Button {
+            id: doneAct
+
+            readonly property bool offered: bar.hasTasks
+
             objectName: "batchDone"
+            visible: doneAct.offered
             enabled: bar.any
-            visible: bar.hasTasks
             text: bar.sioul.text("batch-done")
+            Accessible.name: bar.sioul.text("batch-done")
+            // Beside ⋮ on a short line: its icon alone.
+            display: bar.folded ? AbstractButton.IconOnly : AbstractButton.TextBesideIcon
+            implicitWidth: bar.folded ? 40 : Math.max(implicitBackgroundWidth, implicitContentWidth + leftPadding + rightPadding)
             icon.name: "checkbox"
             onClicked: bar.change({ status: "completed" })
         }
         Button {
+            id: deleteAct
+
+            readonly property bool offered: true
+
             objectName: "batchDelete"
+            visible: deleteAct.offered && !bar.folded
             enabled: bar.any
             text: bar.sioul.text("batch-delete")
             icon.name: "edit-delete"
             onClicked: bar.change({ delete: true })
         }
+        // The acts without room, in words; those that set a value open their own menu here.
+        ToolButton {
+            id: moreActs
+
+            objectName: "batchMore"
+            visible: bar.folded
+            icon.name: "overflow-menu"
+            display: AbstractButton.IconOnly
+            Accessible.name: bar.sioul.text("view-more-actions")
+            onClicked: foldedMenu.popup(moreActs, 0, moreActs.height)
+
+            SioulMenu {
+                id: foldedMenu
+
+                objectName: "batchMoreMenu"
+
+                component Act: MenuItem {
+                    id: act
+
+                    required property Item of
+                    property var opens: null
+
+                    objectName: "more:" + act.of.objectName
+                    visible: act.of.offered
+                    height: visible ? implicitHeight : 0
+                    text: act.of.text
+                    onTriggered: act.opens ? act.opens.popup(moreActs, 0, moreActs.height) : act.of.clicked()
+                }
+
+                Act {
+                    of: statusAct
+                    opens: statusMenu
+                }
+                Act {
+                    of: projectAct
+                    opens: projectMenu
+                }
+                Act {
+                    of: categoryAct
+                    opens: categoryMenu
+                }
+                Act {
+                    of: kindAct
+                    opens: kindMenu
+                }
+                MenuItem {
+                    objectName: "more:batchDate"
+                    text: dateAct.text
+                    onTriggered: {
+                        datePopup.parent = moreActs
+                        datePopup.x = moreActs.width - datePopup.width
+                        datePopup.open()
+                    }
+                }
+                Act {
+                    of: listAct
+                    opens: listMenu
+                }
+                Act {
+                    of: deleteAct
+                }
+            }
+        }
         ToolButton {
             id: clearButton
 
             objectName: "batchClear"
+            visible: !bar.inHead
             text: "×"
             Accessible.name: bar.sioul.text("batch-clear")
             ToolTip.visible: hovered

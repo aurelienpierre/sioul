@@ -1,0 +1,418 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright © 2026 Aurélien Pierre
+
+// The head of Tasks (TasksPage.qml on ViewHead.qml; docs/tasks.md, "The
+// head of Tasks"): five tabs, no « Chercher »; « Liste » searches, filters,
+// sorts and selects on one line; the doors have the tabs alone; what is
+// chosen is the view's one display, shown at once; a kept choice always
+// shows. Fiction only, in French, the words read from fr/sioul.ftl. Run by
+// tools/qml-test.sh; its pictures, set `pictures` below to a folder (a
+// change of your own, not to commit).
+
+import QtQuick
+import QtQuick.Controls.Basic
+import QtTest
+import "../../qml"
+
+Item {
+    id: root
+
+    // Where the pictures go; none when empty.
+    readonly property string pictures: ""
+    property bool compact: false
+
+    // Sioul's window, with the theme's palette (SioulWindow.qml): the cards stand in it.
+    ApplicationWindow {
+        id: win
+
+        readonly property var theme: testTheme
+
+        width: 520
+        height: 800
+        visible: true
+        color: testTheme.background
+        palette.window: testTheme.background
+        palette.windowText: testTheme.text
+        palette.base: testTheme.field
+        palette.text: testTheme.text
+        palette.button: testTheme.button
+        palette.buttonText: testTheme.text
+        palette.brightText: testTheme.accentText
+        palette.dark: testTheme.accent
+        palette.mid: testTheme.pressed
+        palette.light: testTheme.hover
+        palette.midlight: testTheme.line
+        palette.highlight: testTheme.selection
+        palette.highlightedText: testTheme.text
+        palette.placeholderText: testTheme.muted
+    }
+
+    Theme {
+        id: testTheme
+
+        dark: true
+        compact: root.compact
+    }
+
+    QtObject {
+        id: shell
+
+        property bool compact: root.compact
+        property var moment: ({ quiet: false, sleep: false, reason: "work", line: "" })
+        property var cardHost: null
+        property var cardRef: null
+        property string today: "2026-12-18"
+        property var asked: []
+        function openCard(ref) { shell.asked.push(ref) }
+        function showNewMenu(item) { shell.asked.push("new") }
+    }
+
+    QtObject {
+        id: mock
+
+        property var words: ({})
+        property string status: ""
+        property var calls: []
+        property var display: ({})
+        property var criteria: ({})
+        property var lists: [{ id: "dav/home", name: "Maison", on: true, usual: true }, { id: "dav/work", name: "Atelier", on: true, usual: true }]
+        property var assignees: [{ id: "alex@example.org", name: "Alex", count: 20 }]
+        property bool slow: false
+        property string tasks: "{}"
+        signal linksChanged
+        signal porchChanged
+
+        function text(key) { return mock.words[key] || key }
+        function fill(text, args) {
+            let out = text
+            for (const name in args)
+                out = out.replace(new RegExp("\\{ ?\\$" + name + " ?\\}", "g"), args[name])
+            return out
+        }
+        function textWith(key, name, value) { return mock.fill(mock.text(key), { [name]: value }) }
+        function textArgs(key, args) { return mock.fill(mock.text(key), JSON.parse(args)) }
+        function textCounted(key, n) {
+            if (key === "ui-filters")
+                return n > 0 ? "Filtres (" + n + ")" : "Filtres"
+            return key === "ui-selected" ? n + " sélectionnés" : mock.fill(mock.text(key), { n: n })
+        }
+
+        function row(uid, title, category, due) {
+            return { uid: uid, key: "/t/" + uid + ".ics", title: title, status: "needs-action", due: due || "", estimate: "", steps: "", waits: "", stopped: "", list: "", color: null, kind: "", categories: category ? [category] : [], folded: false, fold_line: "", comes_back: "", has_steps: false, read_only: false, pinned: false, pinned_time: "", due_soon: false, done_on: "", set_aside: false, depth: 0 }
+        }
+        readonly property var groups: [
+            { id: "home", title: "Maison", rows: [mock.row("plumber", "Appeler le plombier", "Logement", "Pour ven. 18 déc."), mock.row("lease", "Relire le contrat de location", "Logement", "Pour lun. 21 déc."), mock.row("dump", "Passer à la déchetterie", "", "")] },
+            { id: "beds", title: "Association des jardins", rows: [mock.row("site", "Mettre à jour le site de l’association", "Site", ""), mock.row("meeting", "Préparer l’assemblée générale", "Réunions", "Pour sam. 9 janv.")] }
+        ]
+        function tell() {
+            mock.tasks = JSON.stringify({
+                view: {}, display: mock.display, criteria: mock.criteria,
+                kinds: [{ id: "call", label: "Appel" }, { id: "form", label: "Formulaire" }], categories: ["Logement", "Réunions", "Site"], assignees: mock.assignees, not_yours: 20, weather: "clear",
+                now: { weather: "clear", office_note: "", tied_note: "", weather_note: "", now: null, why: [], picked: "", then: null, others: [], started: [], wip: "", empty: "", loops: [], done_week: [], joy: [], rest: null },
+                list: { groups: mock.display.categories && mock.display.categories.indexOf("Disparue") >= 0 ? [] : mock.groups },
+                board: { columns: [], wip: "" }, timeline: { rows: [], days: [] },
+                lists: [{ id: "dav/home", name: "Maison", color: null, pending: false, tasks: true }],
+                projects: [{ id: "home", title: "Maison" }, { id: "beds", title: "Association des jardins" }],
+                no_list: false, quiet: false, first_step: "", first_step_task: "", budget: "", free: [],
+                agendas: { chosen: false, groups: [] }, agendas_full: { chosen: false, groups: [{ key: "yours:", title: "Les vôtres", agendas: mock.lists }] }, steady: false
+            })
+        }
+        function setViewDisplay(view, text) {
+            mock.calls.push({ what: "display", view: view, display: JSON.parse(text) })
+            mock.display = JSON.parse(text)
+            if (!mock.slow)
+                mock.tell()
+        }
+        function setTaskCriteria(text) {
+            mock.calls.push({ what: "criteria", criteria: JSON.parse(text) })
+            mock.criteria = JSON.parse(text)
+            if (!mock.slow)
+                mock.tell()
+        }
+        function searchTasksInView(words) { mock.calls.push({ what: "search", words: words }) }
+        function turnAgendasByHand(ids, on) {
+            mock.calls.push({ what: "lists", ids: JSON.parse(ids), on: on })
+            mock.lists = mock.lists.map(l => JSON.parse(ids).indexOf(l.id) >= 0 ? Object.assign({}, l, { on: on }) : l)
+            mock.tell()
+            return ""
+        }
+        function changeThings(things, change) {
+            mock.calls.push({ what: "batch", things: JSON.parse(things).map(t => t.uid), change: JSON.parse(change) })
+            return JSON.stringify({ said: "Fait.", left: [{ line: "Relire le contrat : en lecture seule" }] })
+        }
+        function stopped() { return "null" }
+        function forgetNewTasks() {}
+        function showTasksAnyway(on) {}
+        function foldTask(uid, open) {}
+        function setTaskStatus(uid, status) { return "" }
+        function refreshLists() {}
+        function agendasSetup() { return "{}" }
+        function household() { return "{}" }
+    }
+
+    Component {
+        id: pageComponent
+
+        TasksPage {
+            anchors.fill: parent
+            sioul: mock
+            theme: testTheme
+            window: shell
+        }
+    }
+
+    function all(item, test, into) {
+        const found = into || []
+        if (!item)
+            return found
+        if (test(item) && found.indexOf(item) < 0)
+            found.push(item)
+        for (const kid of item.children || [])
+            root.all(kid, test, found)
+        return found
+    }
+
+    TestCase {
+        name: "TasksHead"
+        when: windowShown
+
+        function initTestCase() {
+            const file = new XMLHttpRequest()
+            file.open("GET", Qt.resolvedUrl("../../../sioul-core/locales/fr/sioul.ftl"), false)
+            file.send()
+            const words = {}
+            for (const line of file.responseText.split("\n")) {
+                const said = /^([a-z][a-z0-9-]*) = (.+)$/.exec(line)
+                if (said)
+                    words[said[1]] = said[2]
+            }
+            verify(Object.keys(words).length > 1000, "the French words read")
+            words["qt-locale"] = "fr_FR"
+            mock.words = words
+        }
+
+        function init() {
+            mock.calls = []
+            mock.display = {}
+            mock.criteria = {}
+            mock.lists = [{ id: "dav/home", name: "Maison", on: true, usual: true }, { id: "dav/work", name: "Atelier", on: true, usual: true }]
+            mock.slow = false
+            mock.status = ""
+            mock.tell()
+            shell.asked = []
+            root.compact = false
+            win.width = 1384
+            win.height = 640
+        }
+
+        function open(mode) {
+            const page = createTemporaryObject(pageComponent, win.contentItem)
+            page.mode = mode
+            waitForRendering(page)
+            wait(30)
+            return page
+        }
+        function named(item, name) { return root.all(item, i => i.objectName === name && i.visible)[0] || null }
+        // A part of the popup now open.
+        function popup(name) { return root.all(win.Overlay.overlay, i => i.objectName === name)[0] || null }
+        function last(what) { return mock.calls.filter(c => c.what === what).pop() }
+        function save(name) {
+            if (root.pictures === "")
+                return
+            wait(150)
+            grabImage(win.contentItem.parent).save(root.pictures + "/" + name + ".png")
+        }
+
+        // Five tabs, none to search; the doors have their tabs' line alone.
+        function test_five_tabs_and_the_doors() {
+            const page = open("now")
+            const tabs = named(page, "taskModes")
+            compare(tabs.model.map(t => t.text), ["Maintenant", "La journée", "Liste", "Tableau", "Gantt"])
+            verify(!named(page, "viewHeadToolsLine"), "a door: no line of tools")
+            verify(named(page, "taskRoutines") && !named(page, "viewMore"))
+            compare(root.all(page, i => ["taskNew", "taskNewList", "tasksSelect", "agendaFilter"].indexOf(i.objectName) >= 0).length, 0, "« Nouvelle tâche » and its neighbours are gone")
+            save("tasks-now")
+        }
+
+        // One line of tools, in the paradigm's order, the list at 148 points under the page's top.
+        function test_the_list_s_line() {
+            const page = open("list")
+            const kinds = ["state", "areas", "category", "project", "lists", "person", "more"]
+            const drops = kinds.map(k => named(page, "filter:" + k))
+            verify(drops.every(d => d !== null), kinds.filter((k, i) => drops[i] === null).join())
+            const search = named(page, "viewSearch"), sort = named(page, "sort")
+            const xs = [search].concat(drops).concat([sort]).map(i => i.mapToItem(page, 0, 0).x)
+            for (let i = 1; i < xs.length; ++i)
+                verify(xs[i] > xs[i - 1], "in order: " + xs)
+            const ys = [search].concat(drops).concat([sort]).map(i => Math.round(i.mapToItem(page, 0, i.height / 2).y))
+            verify(ys.every(y => y === ys[0]), "on one line: " + ys)
+            compare(drops.map(d => d.text), ["À faire · Commencée", "Domaine", "Catégorie", "Projet", "Listes", "Moi", "Plus de critères…"])
+            compare(sort.text, "Par projet")
+            verify(named(page, "viewMore") && !named(page, "viewShowAll"))
+            save("tasks-list")
+            page.mode = "board"
+            wait(30)
+            verify(!named(page, "filter:state") && !named(page, "sort"), "the board has its own columns and order")
+            verify(named(page, "filter:areas"))
+            save("tasks-board")
+        }
+
+        // Each choice is the view's one display, shown at once, whatever the views still say.
+        function test_a_choice_shows_at_once_and_is_kept() {
+            const page = open("list")
+            mock.slow = true
+            named(page, "filter:state").clicked()
+            wait(20)
+            save("tasks-state")
+            const done = popup("filter:state:completed")
+            done.checked = true
+            done.toggled()
+            compare(last("display").view, "tasks")
+            compare(last("display").display.states, ["needs-action", "in-process", "completed"])
+            compare(page.display.states.length, 3, "before the views are made again")
+            mock.tell()
+            compare(page.held, null, "then theirs")
+            popup("filter:state:completed").checked = false
+            popup("filter:state:completed").toggled()
+            compare(last("display").display.states, null, "the usual states are not kept as a choice")
+            mock.slow = false
+            mock.tell()
+            page.choose({ areas: ["work"] })
+            compare(named(page, "filter:areas").text, "Travail")
+            compare(page.display.areas, ["work"])
+            page.choose({ categories: ["Logement", "none"], sort: "due" })
+            compare(named(page, "filter:category").text, "Logement · Sans catégorie")
+            compare(named(page, "sort").text, "Par date demandée")
+            verify(named(page, "viewShowAll") !== null || named(page, "viewFilters") !== null)
+            page.showAll()
+            compare([page.display.areas, page.display.categories.length, page.display.sort], [null, 0, "due"], "the order stays: it hides nothing")
+        }
+
+        // A kept category no task has any more, a kept person: shown, never « Catégorie » while it filters.
+        function test_a_kept_choice_always_shows() {
+            mock.display = { categories: ["Disparue"], own: "sam@example.org" }
+            mock.tell()
+            const page = open("list")
+            compare(named(page, "filter:category").text, "Disparue")
+            compare(named(page, "filter:person").text, "sam@example.org")
+            verify(named(page, "tasksNoneFound") !== null, "nothing for it: said")
+            page.showAll()
+            tryVerify(() => named(page, "tasksNoneFound") === null)
+            compare(named(page, "filter:person").text, "Moi")
+        }
+
+        // The lists are the one filter of every view; the others' count is in the menu alone.
+        function test_the_lists_and_the_people() {
+            const page = open("list")
+            named(page, "filter:lists").clicked()
+            wait(20)
+            const work = popup("filter:lists:dav/work")
+            work.checked = false
+            work.toggled()
+            compare(last("lists"), { what: "lists", ids: ["dav/work"], on: false })
+            tryCompare(named(page, "filter:lists"), "text", "Maison")
+            verify(popup("filter:lists:manage") !== null, "« Gérer… » adds one")
+            win.Overlay.overlay.forceActiveFocus()
+            named(page, "filter:person").clicked()
+            wait(20)
+            compare(popup("filter:person:alex@example.org").text, "Alex · 20")
+            popup("filter:person:alex@example.org").clicked()
+            compare(last("display").display.own, "alex@example.org")
+            compare(named(page, "filter:person").text, "Alex")
+        }
+
+        // The rarer criteria, counted on their button; half a day typed asks nothing.
+        function test_the_rarer_criteria() {
+            const page = open("list")
+            named(page, "filter:more").clicked()
+            wait(20)
+            save("tasks-more")
+            const kind = popup("taskKindFilter")
+            compare(kind.model, ["Tous les types", "Sans type", "Appel", "Formulaire"])
+            kind.activated(2)
+            compare(last("criteria").criteria.kind, "call")
+            const from = popup("taskDays:from")
+            from.date = "2026-12-1_"
+            from.edited()
+            compare(mock.calls.filter(c => c.what === "criteria").length, 1)
+            from.date = "2026-12-18"
+            from.edited()
+            compare([last("criteria").criteria.kind, last("criteria").criteria.from], ["call", "2026-12-18"])
+            verify(named(page, "filter:more").text.indexOf("(2)") > 0, named(page, "filter:more").text)
+        }
+
+        // Words ask once typing pauses.
+        function test_words_ask_after_a_pause() {
+            const page = open("list")
+            const field = named(page, "viewSearch")
+            for (const typed of ["p", "pl", "plo"]) {
+                field.text = typed
+                field.textEdited()
+            }
+            compare(mock.calls.length, 0)
+            tryVerify(() => mock.calls.length === 1)
+            compare(mock.calls[0], { what: "search", words: "plo" })
+        }
+
+        // ⋮ ▸ « Sélectionner », then the acts in the tools' place, at the same height.
+        function test_the_selection_takes_the_tools_place() {
+            const page = open("list")
+            const tools = named(page, "viewHeadToolsLine")
+            const before = tools.mapToItem(page, 0, tools.height).y
+            page.selecting = true
+            page.pick("plumber", false)
+            page.pick("lease", false)
+            wait(30)
+            verify(named(page, "viewSelectionBar") !== null && named(page, "viewSearch") === null)
+            compare(tools.mapToItem(page, 0, tools.height).y, before, "the list does not move")
+            const bar = named(page, "viewSelectionBar")
+            for (const act of ["batchStatus", "batchProject", "batchCategory", "batchDone", "batchDelete"]) {
+                const button = named(page, act)
+                verify(button !== null && button.mapToItem(bar, button.width, 0).x <= bar.width + 0.5, act)
+            }
+            save("tasks-selection")
+            named(page, "batchDone").clicked()
+            compare(last("batch"), { what: "batch", things: ["plumber", "lease"], change: { status: "completed" } })
+            compare(page.pickedList.length, 0, "let go")
+            verify(mock.status.indexOf("en lecture seule") > 0, "what was left out is said: " + mock.status)
+        }
+
+        // A phone: the search, « Filtres », + and ⋮; nothing wider than the screen, and the
+        // selection's acts that do not fit in words behind ⋮.
+        function test_on_a_phone() {
+            root.compact = true
+            win.width = 412
+            win.height = 891
+            mock.display = { areas: ["work"] }
+            mock.tell()
+            const page = open("list")
+            const button = named(page, "viewFilters")
+            compare(button.text, "Filtres (1)")
+            for (const name of ["viewSearch", "viewFilters", "viewNew", "viewMore"]) {
+                const item = named(page, name)
+                verify(item !== null && item.mapToItem(page, item.width, 0).x <= 412.5, name)
+            }
+            verify(named(page, "taskRoutines") === null, "in ⋮: the tabs take the line")
+            const tabs = named(page, "taskModes")
+            verify(tabs.width > 300, "the tabs: " + tabs.width)
+            save("tasks-phone")
+            button.clicked()
+            wait(60)
+            verify(popup("filter:state") !== null && popup("filter:state").visible)
+            save("tasks-phone-filters")
+            page.pick("plumber", false)
+            wait(30)
+            const more = named(page, "batchMore")
+            verify(more !== null && named(page, "batchDone") !== null && named(page, "batchDelete") === null)
+            verify(more.mapToItem(page, more.width, 0).x <= 412.5, "within the screen")
+        }
+
+        // A project's page opens its tasks: the one display again.
+        function test_one_project_s_tasks() {
+            const page = open("now")
+            page.showProject("beds", "list")
+            compare([page.mode, page.projectFilter, last("display").display.project], ["list", "beds", "beds"])
+            compare(named(page, "filter:project").text, "Association des jardins")
+        }
+    }
+}

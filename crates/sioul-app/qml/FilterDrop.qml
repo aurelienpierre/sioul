@@ -45,7 +45,7 @@ Item {
     property string kind: ""
     // Its name, said at rest.
     property string name: ""
-    // Its values, in order: { id, text }.
+    // Its values, in order: { id, text }, with a `count` the plain list says after them.
     property var options: []
     // Several values ticked together (checkboxes), or one alone (a plain list).
     property bool multi: true
@@ -234,7 +234,8 @@ Item {
                     Layout.fillWidth: true
                     flat: true
                     highlighted: (filter.chosen || []).indexOf(one.modelData.id) >= 0
-                    text: filter.theme.plain(String(one.modelData.text))
+                    // With how many, when it says so (« Alex · 20 »); the button says the name alone.
+                    text: filter.theme.plain(String(one.modelData.text) + (one.modelData.count > 0 ? " · " + one.modelData.count : ""))
                     onClicked: filter.pick(one.modelData.id)
                 }
             }
