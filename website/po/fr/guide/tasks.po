@@ -129,8 +129,19 @@ msgstr "Une nouvelle tâche"
 
 #. paragraph
 #: docs/guide/tasks.md:44
-msgid "**New task**, first in the page's head, opens a new task on the right (on a small screen, it takes the page): one line to type, and nothing else to fill. **New ▾ ▸ A task** does the same from anywhere, and so does **Add ▾ ▸ A task** on a message, an event, a note, a contact or a project, its title and its tie already given."
-msgstr "**Nouvelle tâche**, en tête de la page, ouvre à droite une nouvelle tâche (sur un petit écran, elle prend la page) : une ligne à taper, et rien d’autre à remplir. **Nouveau ▾ ▸ Une tâche** fait de même où que vous soyez, tout comme **Ajouter ▾ ▸ Une tâche** sur un courriel, un événement, une note, un contact ou un projet, son titre et son lien déjà donnés."
+msgid ""
+"**New ▾ ▸ A task** opens a new task on the right (on a small screen, it "
+"takes the page), from anywhere: one line to type, and nothing else to fill. "
+"On a phone, **+** at the end of the page's line opens the same menu. **Add "
+"▾ ▸ A task** on a message, an event, a note, a contact or a project makes "
+"one with its title and its tie already given."
+msgstr ""
+"**Nouveau ▾ ▸ Une tâche** ouvre une nouvelle tâche à droite (sur un petit "
+"écran, elle prend la page), d’où que vous soyez : une ligne à taper, et "
+"rien d’autre à remplir. Sur un téléphone, **+** au bout de la ligne de la "
+"page ouvre le même menu. **Ajouter ▾ ▸ Une tâche** sur un message, un "
+"événement, une note, un contact ou un projet en fait une avec son titre et "
+"son lien déjà donnés."
 
 #. item
 #: docs/guide/tasks.md:46
@@ -164,8 +175,21 @@ msgstr "La fermer garde ce que vous avez tapé : avec une ligne, la tâche est
 
 #. paragraph
 #: docs/guide/tasks.md:53
-msgid "**New task list…**, the button beside **New task**, makes a list for tasks where you choose: on one of your servers, or on this device only. It is the form that makes an agenda in Agenda ⚙ ▸ **Your agendas**, for tasks alone: its place, its name, its colour, whose it is and what it is for. Sioul never makes a list on this device by itself. With no list yet, the page shows the same form in its place."
-msgstr "**Nouvelle liste de tâches…**, le bouton à côté de **Nouvelle tâche**, crée une liste pour les tâches là où vous le choisissez : sur l’un de vos serveurs, ou seulement sur cet appareil. C’est le formulaire qui crée un agenda dans le ⚙ de l’Agenda ▸ **Vos agendas**, pour les tâches seules : sa place, son nom, sa couleur, à qui elle est et à quoi elle sert. Sioul ne crée jamais de liste sur cet appareil de lui-même. Sans liste encore, la page montre le même formulaire à sa place."
+msgid ""
+"**New task list…**, in Tasks ⚙ (**Lists ▸ Manage…** opens it), makes a list "
+"for tasks where you choose: on one of your servers, or on this device only. "
+"It is the form that makes an agenda in Agenda ⚙ ▸ **Your agendas**, for "
+"tasks alone: its place, its name, its colour, whose it is and what it is "
+"for. Sioul never makes a list on this device by itself. With no list yet, "
+"the page shows the same form in its place."
+msgstr ""
+"**Nouvelle liste de tâches…**, dans ⚙ de Tâches (**Listes ▸ Gérer…** "
+"l’ouvre), fait une liste de tâches où vous choisissez : sur l’un de vos "
+"serveurs, ou sur cet appareil seulement. C’est le formulaire qui fait un "
+"agenda dans ⚙ d’Agenda ▸ **Vos agendas**, pour les tâches seules : son "
+"endroit, son nom, sa couleur, à qui il est et à quoi il sert. Sioul ne fait "
+"jamais de liste sur cet appareil de lui-même. Sans aucune liste encore, la "
+"page montre le même formulaire à sa place."
 
 #. paragraph
 #: docs/guide/tasks.md:55
@@ -594,8 +618,27 @@ msgstr "À un onglet de Maintenant :"
 
 #. item
 #: docs/guide/tasks.md:182
-msgid "**List**: every open task in the plan's order, grouped **By project** or **By list**, with a search, and **Done too** on request. **With a date asked** lists only the tasks that have one, the oldest first, each on its own row, under two headings: **Date passed** and **Coming up**. Sioul keeps this choice on each device. The optional ones come last. A task with steps is one row: \"Going to the doctor · Thu 29 Oct 14:00 · next: Brush teeth\" (its appointment's time, when it prepares one, then its next step); its arrow ▸ shows its steps under it, in their order, and ▾ folds them again. Sioul remembers which you opened; a search shows every step."
-msgstr "**Liste** : chaque tâche ouverte dans l’ordre du plan, groupées **Par projet** ou **Par liste**, avec une recherche, et **Faites aussi** sur demande. **Avec une date demandée** ne liste que les tâches qui en ont une, la plus ancienne d’abord, chacune sur sa ligne, sous deux titres : **Date passée** et **À venir**. Sioul garde ce choix sur chaque appareil. Les tâches facultatives viennent en dernier. Une tâche qui a des étapes tient sur une ligne : « Aller chez le médecin · jeu. 29 oct. 14:00 · prochaine étape : Se brosser les dents » (l’heure de son rendez-vous, quand elle en prépare un, puis son étape suivante) ; sa flèche ▸ montre ses étapes dessous, dans leur ordre, et ▾ les replie. Sioul se souvient de celles que vous avez ouvertes ; une recherche montre chaque étape."
+msgid ""
+"**List**: every open task in the plan's order, grouped **By project** or "
+"**By list**; or one after the other **By date asked** (under **Date "
+"passed**, **Coming up**, then **No date**), **By creation** or **By "
+"change**, the newest first, with **Reverse order** for these three. The "
+"optional ones come last. A task with steps is one row: \"Going to the doctor "
+"· Thu 29 Oct 14:00 · next: Brush teeth\" (its appointment's time, when it "
+"prepares one, then its next step); its arrow ▸ shows its steps under it, in "
+"their order, and ▾ folds them again. Sioul remembers which you opened; a "
+"search shows every step."
+msgstr ""
+"**Liste** : toutes les tâches ouvertes dans l’ordre du plan, groupées **Par "
+"projet** ou **Par liste** ; ou l’une après l’autre **Par date demandée** "
+"(sous **Date passée**, **À venir**, puis **Sans date**), **Par création** "
+"ou **Par modification**, la plus récente d’abord, avec **Ordre inverse** "
+"pour ces trois-là. Les facultatives viennent en dernier. Une tâche avec des "
+"étapes est une ligne : « Aller chez le médecin · jeu. 29 oct. 14:00 · "
+"ensuite : Se brosser les dents » (l’heure de son rendez-vous, quand elle en "
+"prépare un, puis son étape suivante) ; sa flèche ▸ montre ses étapes "
+"dessous, dans leur ordre, et ▾ les replie. Sioul se souvient de celles que "
+"vous avez ouvertes ; une recherche montre toutes les étapes."
 
 #. item
 #: docs/guide/tasks.md:183
@@ -618,18 +661,75 @@ msgstr ""
 
 #. paragraph
 #: docs/guide/tasks.md:191
-msgid "Three choices under the tabs, **Every project**, **All kinds** and **Any category**, show only the tasks of one project, one kind or one category, in every view, Now included: \"the next call\". When tasks are assigned to people, a fourth, **Anyone**, shows only the tasks of one person, those given to them alone included ([Tasks given to others](#tasks-given-to-others)). Search has its own, which start on the first three. The plan stays whole: a call that waits for a message still waits. Sioul remembers your choices. On a phone, they fold behind one button, **Filters**, which says how many are set: \"Filters (2)\"."
-msgstr "Trois choix sous les onglets, **Tous les projets**, **Tous les types** et **Toutes les catégories**, ne montrent que les tâches d’un projet, d’un type ou d’une catégorie, dans chaque vue, Maintenant compris : « le prochain appel ». Quand des tâches sont assignées à des personnes, un quatrième, **Tout le monde**, ne montre que les tâches d’une personne, celles qui ne sont confiées qu’à elle comprises ([Tâches confiées à d’autres](#tasks-given-to-others)). Chercher a les siens, qui partent des trois premiers. Le plan reste entier : un appel qui attend un message attend toujours. Sioul se souvient de vos choix. Sur un téléphone, ils se replient derrière un seul bouton, **Filtres**, qui dit combien sont choisis : « Filtres (2) »."
+msgid ""
+"On **List**, **Board** and **Gantt**, one line under the tabs searches and "
+"filters, the same choices for the three: **Search** (words of the title, "
+"the notes or the categories); the state (**To do** and **Started** unless "
+"you tick **Done** or **Given up**; on the List alone); the domain; the "
+"category, several at once, or **No category**; the project; the lists; whom "
+"the tasks are given to (**Me** unless you choose, [Tasks given to "
+"others](#tasks-given-to-others)); then **More criteria…**: the type, with a "
+"date asked or not, between two days. Each says its value once you set it, "
+"and **Show all** puts everything back. Done and given up tasks are those of "
+"the last two weeks, and all of them once you search or give days. **Now** "
+"and **The day** follow none of it. The plan stays whole: a call that waits "
+"for a message still waits. Sioul keeps your choices on each device, but the "
+"words and the days. On a phone, they fold behind one button, **Filters**, "
+"which says how many are set: \"Filters (2)\"."
+msgstr ""
+"Sur **Liste**, **Tableau** et **Gantt**, une ligne sous les onglets cherche "
+"et filtre, les mêmes choix pour les trois : **Chercher** (des mots du "
+"titre, des notes ou des catégories) ; l’état (**À faire** et **Commencée**, "
+"sauf si vous cochez **Faite** ou **Abandonnée** ; sur la Liste seulement) ; "
+"le domaine ; la catégorie, plusieurs à la fois, ou **Sans catégorie** ; le "
+"projet ; les listes ; à qui les tâches sont confiées (**Moi**, sauf si vous "
+"choisissez, [Les tâches confiées à d’autres](#tasks-given-to-others)) ; "
+"puis **Plus de critères…** : le type, avec une date demandée ou non, entre "
+"deux jours. Chacun dit sa valeur une fois réglé, et **Tout montrer** remet "
+"tout. Les tâches faites et abandonnées sont celles des deux dernières "
+"semaines, et toutes dès que vous cherchez ou donnez des jours. "
+"**Maintenant** et **La journée** n’en suivent rien. Le plan reste entier : "
+"un appel qui attend un message attend toujours. Sioul garde vos choix sur "
+"chaque appareil, sauf les mots et les jours. Sur un téléphone, ils se "
+"replient derrière un bouton, **Filtres**, qui dit combien sont réglés : « "
+"Filtres (2) »."
 
 #. paragraph
 #: docs/guide/tasks.md:193
-msgid "**Your hours shape Now alone.** The day, List, Board, Gantt and Search show every task, work, admin and leisure, whatever the hour: a work task is there in the evening too, and The day shows today's steps of all of them. Now stays calm and shows what the hour is for."
-msgstr "**Vos heures ne façonnent que Maintenant.** La journée, Liste, Tableau, Gantt et Chercher montrent chaque tâche, travail, administratif et loisirs, quelle que soit l’heure : une tâche de travail y est aussi le soir, et La journée montre les étapes du jour de toutes. Maintenant reste calme et montre ce à quoi l’heure sert."
+msgid ""
+"**Your hours shape Now alone.** The day, List, Board and Gantt show every "
+"task, work, admin and leisure, whatever the hour: a work task is there in "
+"the evening too, and The day shows today's steps of all of them. Now stays "
+"calm and shows what the hour is for."
+msgstr ""
+"**Vos heures ne façonnent que Maintenant.** La journée, Liste, Tableau et "
+"Gantt montrent chaque tâche, travail, administratif et loisirs, quelle que "
+"soit l’heure : une tâche de travail y est aussi le soir, et La journée "
+"montre les étapes du jour de toutes. Maintenant reste calme et montre ce à "
+"quoi l’heure sert."
 
 #. paragraph
 #: docs/guide/tasks.md:195
-msgid "**Agendas**, beside them, is the agenda's own filter, its task lists here ([Agenda](agenda.md#several-agendas)). On Now, a list it leaves out, a work list in the evening or one you unticked, keeps its tasks out, the plan whole. On List, Board, Gantt and Search, only what you said leaves a list out, as on the Agenda's Day, Week and Month: one you unticked there or keep hidden, or every list outside a set you chose; the hours never do. What you tick holds until your working hours change. A list you only read stays as it is: its tasks open for reading."
-msgstr "**Agendas**, à côté, est le filtre de l’agenda lui-même, ses listes de tâches ici ([Agenda](agenda.md#several-agendas)). Sur Maintenant, une liste qu’il laisse de côté, une liste de travail le soir ou une que vous avez décochée, garde ses tâches hors de la vue, le plan entier. Sur Liste, Tableau, Gantt et Chercher, seul ce que vous avez dit laisse une liste de côté, comme sur La journée, La semaine et Le mois de l’Agenda : une que vous y avez décochée ou que vous gardez cachée, ou toute liste hors d’un ensemble que vous avez choisi ; jamais les heures. Ce que vous cochez tient jusqu’à ce que vos heures de travail changent. Une liste que vous lisez seulement reste telle quelle : ses tâches s’ouvrent pour être lues."
+msgid ""
+"**Lists**, among them, is the agenda's own filter, its task lists here "
+"([Agenda](agenda.md#several-agendas)). On Now, a list it leaves out, a work "
+"list in the evening or one you unticked, keeps its tasks out, the plan "
+"whole. On List, Board and Gantt, only what you said leaves a list out, as "
+"on the Agenda's Day, Week and Month: one you unticked there or keep hidden, "
+"or every list outside a set you chose; the hours never do. What you tick "
+"holds until your working hours change. A list you only read stays as it is: "
+"its tasks open for reading."
+msgstr ""
+"**Listes**, parmi eux, est le filtre de l’agenda lui-même, ses listes de "
+"tâches ici ([Agenda](agenda.md#several-agendas)). Sur Maintenant, une liste "
+"qu’il laisse de côté, une liste de travail le soir ou une que vous avez "
+"décochée, garde ses tâches hors de vue, le plan entier. Sur Liste, Tableau "
+"et Gantt, seul ce que vous avez dit laisse une liste de côté, comme sur "
+"Jour, Semaine et Mois de l’Agenda : une que vous y avez décochée ou gardez "
+"cachée, ou toute liste hors d’un ensemble que vous avez choisi ; les "
+"heures, jamais. Ce que vous cochez tient jusqu’à ce que vos heures de "
+"travail changent. Une liste que vous lisez seulement reste telle qu’elle "
+"est : ses tâches s’ouvrent pour être lues."
 
 #. heading
 #: docs/guide/tasks.md:197
@@ -638,8 +738,15 @@ msgstr "Chercher, et changer plusieurs à la fois"
 
 #. paragraph
 #: docs/guide/tasks.md:199
-msgid "**Search**, the last tab at the top of the Tasks page and of the Agenda, finds tasks on the Tasks page and events in the Agenda, whatever the hour. It looks the same in both pages, in this order:"
-msgstr "**Chercher**, le dernier onglet en haut de la page Tâches et de l’Agenda, trouve les tâches dans la page Tâches et les événements dans l’Agenda, quelle que soit l’heure. Il se présente de la même façon dans les deux pages, dans cet ordre :"
+msgid ""
+"**Search**, the last tab of the Agenda, finds events whatever the hour; on "
+"the Tasks page, **List** searches and filters by itself "
+"([above](#list-board-timeline)). The Agenda's Search asks, in this order:"
+msgstr ""
+"**Chercher**, le dernier onglet de l’Agenda, trouve les événements quelle "
+"que soit l’heure ; sur la page Tâches, **Liste** cherche et filtre "
+"elle-même ([plus haut](#list-board-timeline)). Chercher, dans l’Agenda, "
+"demande, dans cet ordre :"
 
 #. item
 #: docs/guide/tasks.md:201
@@ -653,18 +760,19 @@ msgstr "**Tous les projets**, **Sans projet** ou l’un d’eux ; de même pou
 
 #. item
 #: docs/guide/tasks.md:203
-msgid "**Anytime**, or **Between two days**, either day left empty for no limit. A task falls between them by its date asked, its day to start or the day it was done; an event by its time, a repeating one by its times in between;"
-msgstr "**Toutes les dates**, ou **Entre deux jours**, l’un des deux laissé vide pour ne pas borner. Une tâche y tombe par sa date demandée, son jour pour commencer ou le jour où elle a été faite ; un événement par son heure, un événement qui se répète par ses fois entre les deux ;"
+msgid ""
+"**Anytime**, or **Between two days**, either day left empty for no limit. "
+"An event falls between them by its time, a repeating one by its times in "
+"between;"
+msgstr ""
+"**Toutes les dates**, ou **Entre deux jours**, l’un des deux laissé vide "
+"pour ne pas borner. Un événement y tombe par son heure, un événement qui se "
+"répète par ses fois entre les deux ;"
 
 #. item
 #: docs/guide/tasks.md:204
 msgid "for events: **With guests** or **Without guests** (you are no guest of your own), and **Confirmed**, **To be confirmed**, **Cancelled**, as many as you tick;"
 msgstr "pour les événements : **Avec des invités** ou **Sans invités** (vous-même ne comptez pas parmi les invités), et **Confirmé**, **À confirmer**, **Annulé**, autant que vous en cochez ;"
-
-#. item
-#: docs/guide/tasks.md:205
-msgid "for tasks: **Done** or **Not done**, **With a date asked** or **Without a date asked**."
-msgstr "pour les tâches : **Faites** ou **Pas faites**, **Avec une date demandée** ou **Sans date demandée**."
 
 #. paragraph
 #: docs/guide/tasks.md:207
@@ -672,19 +780,58 @@ msgid "What comes is listed first, the soonest first, then the past, the newest 
 msgstr "Ce qui vient est listé d’abord, le plus proche d’abord, puis le passé, le plus récent d’abord, puis ce qui n’a pas de date. Un appui ouvre sa fiche."
 
 #. paragraph
-#: docs/guide/tasks.md:209
-msgid "On the Tasks page, Search has its own project, type and category: the three choices under the tabs, and the line that adds a task, are not shown there. Search starts on the project, type and category you chose in the other tabs, shown as chosen; what you change in Search stays in Search, and the other tabs keep theirs. On a phone, the choices fold behind one button beside the words, **Filters**, which says how many are set (\"Filters (2)\"); they show at once when one is set."
-msgstr "Dans la page Tâches, Chercher a son propre projet, son type et sa catégorie : les trois choix sous les onglets, et la ligne qui ajoute une tâche, n’y sont pas affichés. Chercher part du projet, du type et de la catégorie choisis dans les autres onglets, affichés comme choisis ; ce que vous changez dans Chercher reste dans Chercher, et les autres onglets gardent les leurs. Sur un téléphone, les choix se replient derrière un seul bouton à côté des mots, **Filtres**, qui dit combien sont choisis (« Filtres (2) ») ; ils s’affichent d’emblée quand l’un d’eux est choisi."
-
-#. paragraph
 #: docs/guide/tasks.md:211
-msgid "**Agendas** stays where it is: Search finds only what is in the agendas it shows, a task by its list, an event by its calendar. When it leaves out something the search would have found, a line under the results says so (\"Two matches in agendas not ticked.\"), and **Show them all** shows them for as long as you stay on Search; **Back to the agendas ticked** returns to them."
-msgstr "**Agendas** reste à sa place : Chercher ne trouve que ce qui est dans les agendas qu’il montre, une tâche par sa liste, un événement par son agenda. Quand il laisse de côté ce que la recherche aurait trouvé, une ligne sous les résultats le dit (« Deux résultats dans des agendas non cochés. »), et **Les afficher tous** les montre tant que vous restez sur Chercher ; **Revenir aux agendas cochés** y revient."
+msgid ""
+"**Agendas** stays where it is: Search finds only what is in the agendas it "
+"shows. When it leaves out something the search would have found, a line "
+"under the results says so (\"Two matches in agendas not ticked.\"), and "
+"**Show them all** shows them for as long as you stay on Search; **Back to "
+"the agendas ticked** returns to them."
+msgstr ""
+"**Agendas** reste à sa place : Chercher ne trouve que ce qui est dans les "
+"agendas qu’il montre. Quand il laisse de côté ce que la recherche aurait "
+"trouvé, une ligne sous les résultats le dit (« Deux résultats dans des "
+"agendas non cochés. »), et **Les afficher tous** les montre tant que vous "
+"restez sur Chercher ; **Revenir aux agendas cochés** y revient."
 
 #. paragraph
 #: docs/guide/tasks.md:213
-msgid "**Changing several at once**, in the task list and in Search: **Select**, beside the search field, puts a box on each row and the bar above the list at once; a click or a tap on a row then picks it or lets it go, and **Select** again, or **×** on the bar, lets everything go. As shortcuts, **Ctrl** with a click picks a row, **Shift** with a click every row from the last one picked, and on a touch screen a long press picks; each turns **Select** on. The bar changes all of them in one act: **Project**, **Type**, **Category**, **Day…** (a task's date asked, its hour kept; an event moved to that day at its time), **Status**, **List or calendar**, **Done**, **Delete**. **Undo** on the status line puts everything back; a deletion waits ten seconds, as one does. What a batch leaves as it was is said under the bar, each with why: a meeting with others (change it from its card, which tells its guests), a calendar or a list you only read, a repeating event moved to another day (from its card), a list that would not keep all of a task."
-msgstr "**Changer plusieurs à la fois**, dans la liste des tâches et dans Chercher : **Sélectionner**, à côté du champ de recherche, met une case sur chaque ligne et la barre au-dessus de la liste tout de suite ; un clic ou un appui sur une ligne la choisit ou la laisse alors, et **Sélectionner** de nouveau, ou **×** sur la barre, laisse tout. En raccourci, **Ctrl** avec un clic choisit une ligne, **Maj** avec un clic chaque ligne depuis la dernière choisie, et sur un écran tactile un appui long choisit ; chacun allume **Sélectionner**. La barre les change tous d’un seul geste : **Projet**, **Type**, **Catégorie**, **Jour…** (la date demandée d’une tâche, son heure gardée ; un événement déplacé à ce jour, à son heure), **État**, **Liste ou agenda**, **Faites**, **Supprimer**. **Annuler** sur la ligne d’état remet tout comme avant ; une suppression attend dix secondes, comme une seule. Ce qu’un changement groupé laisse tel quel est dit sous la barre, chacun avec pourquoi : une réunion avec d’autres (changez-la depuis sa fiche, qui prévient ses invités), un agenda ou une liste que vous lisez seulement, un événement qui se répète déplacé à un autre jour (depuis sa fiche), une liste qui ne garderait pas tout d’une tâche."
+msgid ""
+"**Changing several at once**, in the task list and in the Agenda's Search: "
+"**Select**, in the task list's **⋮** and beside Search's field, puts a box "
+"on each row; a click or a tap on a row then picks it or lets it go. In the "
+"task list the bar takes the place of the search and the filters, so that "
+"nothing moves, and says how many; **×** on it lets everything go. As "
+"shortcuts, **Ctrl** with a click picks a row, **Shift** with a click every "
+"row from the last one picked, and on a touch screen a long press picks; "
+"each turns **Select** on. The bar changes all of them in one act: "
+"**Project**, **Type**, **Category**, **Day…** (a task's date asked, its "
+"hour kept; an event moved to that day at its time), **Status**, **List or "
+"calendar**, **Done**, **Delete**. **Undo** on the status line puts "
+"everything back; a deletion waits ten seconds, as one does. What a batch "
+"leaves as it was is said, each with why: a meeting with others (change it "
+"from its card, which tells its guests), a calendar or a list you only read, "
+"a repeating event moved to another day (from its card), a list that would "
+"not keep all of a task."
+msgstr ""
+"**Changer plusieurs à la fois**, dans la liste des tâches et dans Chercher, "
+"de l’Agenda : **Sélectionner**, dans **⋮** pour la liste des tâches et à "
+"côté du champ de Chercher, met une case sur chaque ligne ; un clic ou un "
+"appui sur une ligne la choisit ou la laisse alors. Dans la liste des "
+"tâches, la barre prend la place de la recherche et des filtres, pour que "
+"rien ne bouge, et dit combien ; **×** y laisse tout. En raccourci, **Ctrl** "
+"avec un clic choisit une ligne, **Maj** avec un clic chaque ligne depuis la "
+"dernière choisie, et sur un écran tactile un appui long choisit ; chacun "
+"allume **Sélectionner**. La barre les change tous d’un seul geste : "
+"**Projet**, **Type**, **Catégorie**, **Jour…** (la date demandée d’une "
+"tâche, son heure gardée ; un événement déplacé à ce jour, à son heure), "
+"**État**, **Liste ou agenda**, **Faites**, **Supprimer**. **Annuler** sur "
+"la ligne d’état remet tout comme avant ; une suppression attend dix "
+"secondes, comme une seule. Ce qu’un changement groupé laisse tel quel est "
+"dit, chacun avec pourquoi : une réunion avec d’autres (changez-la depuis sa "
+"fiche, qui prévient ses invités), un agenda ou une liste que vous lisez "
+"seulement, un événement qui se répète déplacé à un autre jour (depuis sa "
+"fiche), une liste qui ne garderait pas tout d’une tâche."
 
 #. heading
 #: docs/guide/tasks.md:215
