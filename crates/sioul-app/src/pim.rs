@@ -3036,6 +3036,30 @@ mod tests {
         let _ = std::fs::remove_dir_all(&calendar.dir);
     }
 
+    /// One field changed from the event's card (`patched`), over the file as it is: the
+    /// others as the file has them, the files written given for Undo, and a place's point
+    /// gone with the place; a field that does not read changes nothing.
+    #[test]
+    fn the_card_changes_one_field_over_the_file_as_it_is() {
+        sioul_core::config::stand_ins_only();
+        let calendar = vdir::create(Kind::Calendars, vdir::LOCAL, "Card patch", None, &["VEVENT"]).unwrap();
+        let file = calendar.dir.join("card-patch.ics");
+        std::fs::write(&file, "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Test//EN\r\nBEGIN:VEVENT\r\nUID:card-patch\r\nDTSTAMP:20991020T100000Z\r\nDTSTART:20991104T130000Z\r\nDTEND:20991104T140000Z\r\nSUMMARY:Garage\r\nLOCATION:Rue Blanche\r\nGEO:48.880000;2.330000\r\nDESCRIPTION:Bring the papers\r\nX-OTHER:kept\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n").unwrap();
+        let before = std::fs::read_to_string(&file).unwrap();
+        let changes = |value: serde_json::Value| value.as_object().cloned().unwrap();
+        let edit = patched(&file, &changes(serde_json::json!({ "location": "Rue Noire" }))).unwrap();
+        assert_eq!((edit.title.as_str(), edit.location.as_str(), edit.geo.as_str(), edit.notes.as_str()), ("Garage", "Rue Noire", "", "Bring the papers"));
+        let saved = write_event(&file.display().to_string(), &serde_json::to_string(&edit).unwrap(), "").unwrap();
+        assert_eq!(saved.path, file);
+        let text = std::fs::read_to_string(&file).unwrap();
+        assert!(text.contains("LOCATION:Rue Noire") && !text.contains("GEO:") && text.contains("X-OTHER:kept"), "{text}");
+        assert_eq!(saved.files.iter().map(|f| (f.path.clone(), f.before.clone(), f.after.clone())).collect::<Vec<_>>(), [(file.clone(), Some(before), Some(text))], "what Undo puts back");
+        assert!(patched(&file, &changes(serde_json::json!({ "margins": "soon" }))).is_err());
+        assert_eq!(event_shape(&file.display().to_string()).map(|(whole, repeats, _)| (whole, repeats)), Ok((false, false)));
+        assert_eq!(event_notes(&file.display().to_string()), Ok("Bring the papers".to_string()));
+        let _ = std::fs::remove_dir_all(&calendar.dir);
+    }
+
     /// An appointment saved from the form (the computer's and the phone's,
     /// one writer) is on the local clock with its zone, and every reader finds
     /// it at the instant typed: the agenda's, the plan's, Health's week's and
