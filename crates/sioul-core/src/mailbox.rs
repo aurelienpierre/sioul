@@ -1513,11 +1513,12 @@ mod tests {
         }
         let world = world_at(crate::areas::Time::Work, "", "ana@example.org");
         let areas = Area::parse("work+admin+leisure").unwrap();
-        for chip in [Chip::All, Chip::Unread] {
+        // 23 are unread at the first address; 5 of them are read at the other, so read.
+        for (chip, expected) in [(Chip::All, 90), (Chip::Unread, 18)] {
             let ask = |rows: usize| Ask { chip, rows, windows: 1, filter: Some(Filter { areas, off: Vec::new() }), ..Ask::default() };
             let whole = stand.page(&world, &ask(1000), &BTreeSet::new());
             let keys: Vec<&String> = whole.rows.iter().map(|r| &r.uri).collect();
-            assert!(keys.len() > 20 && !whole.more, "{chip:?}: {}", keys.len());
+            assert_eq!((keys.len(), whole.more), (expected, false), "{chip:?}");
             for rows in 1..=keys.len() {
                 let page = stand.page(&world, &ask(rows), &BTreeSet::new());
                 assert_eq!(page.rows.iter().map(|r| &r.uri).collect::<Vec<_>>(), keys[..rows], "{chip:?}, {rows} rows");
