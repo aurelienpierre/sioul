@@ -1454,6 +1454,40 @@ mod tests {
         }
     }
 
+    /// A measure, run by hand: what a large mailbox costs, part by part.
+    /// `cargo test --release -p sioul-core --lib a_large_mailbox -- --ignored --nocapture`
+    #[test]
+    #[ignore = "a measure, run by hand"]
+    fn a_large_mailbox_is_measured() {
+        let stand = Stand::new("large");
+        let text = "Bonjour, voici le compte rendu de la réunion de mardi et la suite prévue pour la semaine prochaine. ".repeat(12);
+        for n in 0..3000u32 {
+            let at = NOW - i64::from(n) * 5400;
+            let list = if n % 3 == 0 { "List-Id: <news.example.org>\r\nList-Unsubscribe: <https://example.org/u>\r\n" } else { "" };
+            stand.put(usize::from(n % 2 == 1), "INBOX", n + 1, &format!("m{n}@example.org"), &format!("Personne {} <p{}@example.org>", n % 400, n % 400), "noa@work.example.org", &format!("Le compte rendu numéro {n} : la suite"), at, at, "S", list, &text);
+        }
+        let config: crate::config::Config = toml::from_str("[words]\nlanguages = [\"fr\", \"en\"]\ncountries = [\"FR\"]\n").unwrap();
+        let words = crate::words::Words::of(&config);
+        let world = World { words: words.clone(), ..world_at(crate::areas::Time::Work, "", "ana@example.org") };
+        let timed = |what: &str, work: &mut dyn FnMut() -> usize| {
+            let started = std::time::Instant::now();
+            let n = work();
+            println!("{what}: {n} in {:?}", started.elapsed());
+        };
+        let wide = Ask { windows: 40, rows: 60, ..Ask::default() };
+        timed("index and first page", &mut || (0..60).map(|_| stand.page(&world, &wide, &BTreeSet::new())).take_while(|p| p.indexing).count());
+        for _ in 0..3 {
+            timed("page of 60 rows over everything", &mut || stand.page(&world, &wide, &BTreeSet::new()).rows.len());
+        }
+        timed("a search", &mut || stand.page(&world, &Ask { query: "numéro 12".into(), rows: 60, ..Ask::default() }, &BTreeSet::new()).rows.len());
+        let cards: Vec<Card> = crate::maildir::read_messages(&stand.dir(0, "INBOX")).into_iter().take(1000).collect();
+        timed("kinds_in", &mut || cards.iter().map(|c| crate::wiring::message::kinds_in(c, None, false, &words).len()).count());
+        timed("detect_message", &mut || cards.iter().filter_map(|c| crate::codes::detect_message(&words.codes, c)).count().max(cards.len()));
+        timed("payments", &mut || cards.iter().filter_map(|c| crate::payments::detect(&words, c)).count().max(cards.len()));
+        let ctx = crate::porch::Context { projects: None, known: &world.known, senders: &world.senders, trusted_ids: &stand.addresses[0].trusted, now: Some(NOW), priority: crate::config::Priority::Average, own_domains: &world.own_domains, shielded: false, assessments: None, words: Some(&*words), own_addresses: &world.own_addresses, spam: None };
+        timed("triage", &mut || cards.iter().map(|c| crate::porch::triage(c.clone(), &ctx)).count());
+    }
+
     /// A world at work time (every cell shows), with these lists.
     fn world_at(time: crate::areas::Time, blocked: &str, safe: &str) -> World {
         let mode = crate::quiet::Mode { quiet: time != crate::areas::Time::Work, time, week: crate::areas::Week::default(), reason: crate::quiet::Reason::Working, until: None, back: None, label: String::new(), here: crate::areas::Here::default() };
