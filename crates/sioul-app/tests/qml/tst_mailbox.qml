@@ -1045,6 +1045,25 @@ Item {
             tryVerify(() => !head.folded, 2000, "natural " + head.naturalWidth + " in " + head.toolsLine.width)
         }
 
+        // A sender's picture come changes its own row, not every row in sight (18 December 2026).
+        function test_a_picture_come_changes_its_row_alone() {
+            const page = made()
+            const model = boxModel(page)
+            tryVerify(() => model.count === 3)
+            const rows = page.boxRows.map(r => Object.assign({}, r))
+            rows[1].face = "file:///stand-in/face.png"
+            const touched = []
+            const note = (from, to) => {
+                for (let i = from.row; i <= to.row; i++)
+                    touched.push(i)
+            }
+            model.dataChanged.connect(note)
+            page.applyBoxPage(JSON.stringify({ sentence: "", addresses: page.box.addresses, filter: page.box.filter, chip: page.box.chip, start: 0, more: false, prefix: "", rows: rows }))
+            model.dataChanged.disconnect(note)
+            compare(model.get(1).face, "file:///stand-in/face.png")
+            compare(Array.from(new Set(touched)), [1])
+        }
+
         // From the mailbox to a folder and back: neither list is ever handed
         // the other's rows, not even for a moment (a warning would say so).
         function test_neither_list_is_handed_the_other_s_rows() {
