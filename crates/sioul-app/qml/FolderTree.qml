@@ -552,6 +552,8 @@ ColumnLayout {
                     width: lines.width
                     height: 36 + (line.filet ? 9 : 0)
                     bottomInset: line.filet ? 9 : 0
+                    // No padding of the style's above: the content sits at the middle of the line's look.
+                    topPadding: 0
                     bottomPadding: line.filet ? 9 : 0
                     leftPadding: 8 + 16 * line.modelData.depth
                     rightPadding: 4
@@ -749,6 +751,8 @@ ColumnLayout {
                 visible: tree.makes
                 width: lines.width
                 height: 36
+                topPadding: 0
+                bottomPadding: 0
                 leftPadding: 8 + 22
                 text: tree.sioul.text("folder-new")
                 onClicked: tree.asked("make", tree.newPlace)

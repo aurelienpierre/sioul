@@ -43,6 +43,9 @@ fn asked() -> std::sync::MutexGuard<'static, Option<Asked>> {
     ASKED.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
+/// An answer that takes this long is felt: its time goes to the log.
+const HELD: std::time::Duration = std::time::Duration::from_millis(300);
+
 /// Where an answer goes once made: the window's `answered`, or a test's.
 type Publish = Arc<dyn Fn(String, String) + Send + Sync>;
 
@@ -91,7 +94,12 @@ fn worker(asks: &mpsc::Receiver<Ask>) {
                 next = newer;
             }
             // A panic on bad data leaves the next asks free to be made: no answer then.
+            let began = std::time::Instant::now();
             let answer = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| (next.0)())).unwrap_or_default();
+            // A page that waited says which answer held it; its kind alone, never what was asked.
+            if crate::timed() || began.elapsed() >= HELD {
+                eprintln!("sioul-perf: asked {}: {} ms", next.1.split(' ').next().unwrap_or_default(), began.elapsed().as_millis());
+            }
             match asks.try_recv() {
                 Ok(newer) => next = newer,
                 Err(_) => break answer,

@@ -194,6 +194,20 @@ Item {
             verify(rows[0].top && !rows[1].top && rows[4].top)
         }
 
+        // The content at the middle of the chosen line's look, on every kind of line (18 December 2026:
+        // the style's padding above it alone pushed it down).
+        function test_a_line_s_content_is_at_its_middle() {
+            const tree = made({ all: "Every letter", tops: root.states, folders: ["received/Bank"], selected: "received/Bank", makes: true })
+            waitForRendering(tree)
+            for (const one of ["folderNode:", "folderNode:received", "folderNode:received/Bank", "folderNewLine"]) {
+                const it = findChild(tree, one)
+                verify(it !== null && it.visible, one)
+                const at = it.contentItem.mapToItem(it, 0, it.contentItem.height / 2).y
+                verify(Math.abs(at - (it.height - it.bottomInset) / 2) <= 0.5, one + ": " + at + " of " + it.height)
+                verify(it.contentItem.height >= it.contentItem.implicitHeight, one + " holds its content")
+            }
+        }
+
         // A line clicked is chosen, the page told, and kept on this device; a new tree
         // (the next session) opens on it.
         function test_a_line_chosen_is_kept_and_read_again() {

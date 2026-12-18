@@ -171,6 +171,8 @@ QtObject {
                 const bare = () => button.display === 0 || button.text === ""
                 button.leftPadding = Qt.binding(() => bare() ? (theme.controlHeight - theme.controlIcon) / 2 : theme.controlSide)
                 button.rightPadding = Qt.binding(() => bare() ? (theme.controlHeight - theme.controlIcon) / 2 : theme.controlSide)
+                // An icon alone is as wide as high: the style's least width (100) is for words.
+                button.implicitWidth = Qt.binding(() => bare() ? theme.controlHeight : Math.max(button.implicitBackgroundWidth + button.leftInset + button.rightInset, button.implicitContentWidth + button.leftPadding + button.rightPadding))
                 button.icon.width = theme.controlIcon
                 button.icon.height = theme.controlIcon
             } else if (item.displayText !== undefined && item.indicator !== undefined) {
