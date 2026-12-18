@@ -1,0 +1,136 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright © 2026 Aurélien Pierre
+
+// The bar of every card (the cards' one frame, 16 December 2026; event card,
+// part 4): « ‹ » back to the card it was opened from, only then; else the
+// type's mark, its icon and its word (« Tâche », « Événement »); the kind's
+// own actions, with their words; and ✕ last, at the same place on every
+// card, which closes this card and nothing else. On a phone the type's word
+// goes and its icon stays; the back's word goes before its arrow.
+//
+//     CardBar {
+//         sioul: card.sioul
+//         theme: card.theme
+//         typeKind: "task"
+//         onCloseAsked: card.close()
+//         Button { text: "Fait" }
+//     }
+
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import QtQuick.Controls.Basic
+import QtQuick.Layouts
+
+RowLayout {
+    id: bar
+
+    // Sioul's backend (backend.rs): its words in your language.
+    required property var sioul
+    // The window's colours, sizes and fonts (Theme.qml).
+    required property var theme
+    // The type (`chain-kind-<kind>`), "" for no mark; its icon, when not the type's own.
+    property string typeKind: ""
+    property string iconName: ""
+    // « ‹ » and its words: the card it was opened from.
+    property bool backShown: false
+    property string backText: ""
+    property bool closeShown: true
+    // A phone's width: the type's icon alone.
+    property bool compact: false
+    // The kind's actions take the room left (a light card's, which wrap).
+    property bool actionsFill: false
+    // The kind's actions, between the mark and ✕.
+    default property alias actions: slot.data
+    // Their place, for a kind that moves its actions in (CardFrame's light cards).
+    readonly property Item actionsSlot: slot
+
+    signal backAsked
+    signal closeAsked
+
+    objectName: "cardBar"
+    spacing: 6
+
+    ToolButton {
+        id: back
+
+        objectName: "barBack"
+        visible: bar.backShown
+        Layout.fillWidth: true
+        Layout.minimumWidth: 36
+        flat: true
+        text: bar.backText
+        Accessible.name: bar.sioul.text("ui-back") + ": " + bar.backText
+        onClicked: bar.backAsked()
+
+        contentItem: RowLayout {
+            spacing: 4
+
+            Label {
+                text: "‹"
+                font.pixelSize: 20
+                color: bar.theme.text
+            }
+            Label {
+                objectName: "barBackWord"
+                // Its words go first where the width is short; the arrow stays.
+                visible: back.availableWidth >= 60
+                Layout.fillWidth: true
+                text: back.text
+                textFormat: Text.PlainText
+                elide: Text.ElideRight
+                font.pixelSize: 16
+                color: bar.theme.text
+            }
+        }
+        background: Rectangle {
+            radius: bar.theme.radius
+            color: back.down ? bar.theme.pressed : back.hovered ? bar.theme.hover : "transparent"
+            border.color: back.visualFocus ? bar.theme.focus : "transparent"
+        }
+    }
+    // The type's mark, where no « ‹ » stands.
+    RowLayout {
+        objectName: "cardType"
+        visible: bar.typeKind !== "" && !bar.backShown
+        spacing: 6
+        Accessible.role: Accessible.StaticText
+        Accessible.name: bar.typeKind !== "" ? bar.sioul.text("chain-kind-" + bar.typeKind) : ""
+
+        Icon {
+            objectName: "cardTypeIcon"
+            iconName: bar.iconName || bar.theme.kindIcons[bar.typeKind] || "view-calendar"
+            size: 16
+            opacity: 0.7
+        }
+        Label {
+            objectName: "cardTypeWord"
+            visible: !bar.compact
+            text: bar.typeKind !== "" ? bar.sioul.text("chain-kind-" + bar.typeKind) : ""
+            textFormat: Text.PlainText
+            font.pixelSize: 13
+            color: bar.theme.muted
+        }
+    }
+    Item {
+        visible: !bar.backShown && !bar.actionsFill
+        Layout.fillWidth: true
+    }
+    Item {
+        id: slot
+
+        objectName: "cardBarActions"
+        Layout.fillWidth: bar.actionsFill
+        Layout.preferredWidth: bar.actionsFill ? -1 : slot.childrenRect.width
+        Layout.preferredHeight: slot.childrenRect.height
+        Layout.alignment: Qt.AlignVCenter
+    }
+    // ✕ last, at the same place on every card: it closes this one.
+    CardClose {
+        visible: bar.closeShown
+        Layout.alignment: Qt.AlignVCenter
+        sioul: bar.sioul
+        theme: bar.theme
+        onClicked: bar.closeAsked()
+    }
+}

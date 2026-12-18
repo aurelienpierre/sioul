@@ -1075,7 +1075,7 @@ Item {
             wait(20)
             compare(host.kind, "need")
             verify(host.previous !== null && host.previous.card === "event")
-            verify(root.find(host.needCard, "cardBack").visible, "‹ Dentist, on a computer")
+            verify(root.find(host.needCard, "barBack").visible, "‹ Dentist, on a computer")
             host.back()
             compare(host.kind, "event")
             compare(host.eventCard.title, "Dentist")

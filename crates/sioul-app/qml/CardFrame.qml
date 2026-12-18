@@ -73,69 +73,23 @@ Panel {
         anchors.fill: parent
         spacing: 8
 
-        // The card you came from, one level deep: a link, reached by Tab and followed by Enter or
-        // Space too (it was words a screen reader could not reach; accessibility pass 1). A light
-        // card's own actions beside it, at its top.
         // The bar (the cards' one frame, 16 December 2026): « ‹ » back to the card it came from,
         // the type's mark, a light card's actions, and ✕ last, at the same place on every card.
-        RowLayout {
-            objectName: "cardBar"
+        CardBar {
+            id: bar
+
             Layout.fillWidth: true
             spacing: 8
-
-            Link {
-                id: back
-
-                objectName: "cardBack"
-                visible: frame.backShown
-                Layout.fillWidth: true
-                theme: frame.theme
-                text: "‹  " + (frame.host.previous ? frame.host.previous.title || "" : "")
-                name: frame.sioul.text("ui-back")
-                Accessible.description: frame.host.previous ? frame.host.previous.title || "" : ""
-                wrapMode: Text.NoWrap
-                elide: Text.ElideRight
-                onActivated: frame.host.back()
-            }
-            RowLayout {
-                objectName: "cardType"
-                visible: frame.typeKind !== "" && !frame.backShown
-                spacing: 6
-                Accessible.role: Accessible.StaticText
-                Accessible.name: frame.typeKind !== "" ? frame.sioul.text("chain-kind-" + frame.typeKind) : ""
-
-                Icon {
-                    iconName: frame.theme.kindIcons[frame.typeKind] || frame.iconName || "view-calendar"
-                    size: 16
-                    opacity: 0.7
-                }
-                Label {
-                    objectName: "cardTypeWord"
-                    visible: !frame.host.window.compact
-                    text: frame.typeKind !== "" ? frame.sioul.text("chain-kind-" + frame.typeKind) : ""
-                    textFormat: Text.PlainText
-                    font.pixelSize: 13
-                    color: frame.theme.muted
-                }
-            }
-            Item {
-                visible: !frame.backShown && !frame.light
-                Layout.fillWidth: true
-            }
-            // A light card's own actions, at its right, wrapping when they need more than a line.
-            Item {
-                id: topSlot
-
-                visible: frame.light
-                Layout.fillWidth: true
-                Layout.preferredHeight: frame.light ? actionsRow.implicitHeight : 0
-            }
-            CardClose {
-                Layout.alignment: Qt.AlignTop
-                sioul: frame.sioul
-                theme: frame.theme
-                onClicked: frame.host.close()
-            }
+            sioul: frame.sioul
+            theme: frame.theme
+            typeKind: frame.typeKind
+            iconName: frame.theme.kindIcons[frame.typeKind] || frame.iconName
+            compact: frame.host.window.compact
+            backShown: frame.backShown
+            backText: frame.host.previous ? frame.host.previous.title || "" : ""
+            actionsFill: frame.light
+            onBackAsked: frame.host.back()
+            onCloseAsked: frame.host.close()
         }
         RowLayout {
             Layout.fillWidth: true
@@ -156,22 +110,18 @@ Panel {
                 radius: 5
                 color: frame.dot
             }
-            // Selectable and copied, as every value of a card (CopyText.qml).
-            CopyText {
-                objectName: "cardTitle"
+            // Selectable and copied, as every value of a card; one size on every card.
+            CardTitle {
+                id: cardTitle
+
                 Layout.fillWidth: true
-                // Whole at the top; two lines at most once the body scrolls (a light card).
-                Layout.maximumHeight: frame.light && frame.scrolled ? 2 * titleLines.lineSpacing + 4 : -1
-                clip: frame.light && frame.scrolled
+                Layout.preferredHeight: cardTitle.shownHeight
                 sioul: frame.sioul
                 theme: frame.theme
-                // The card's heading for a screen reader, which can go from heading to heading.
-                Accessible.role: Accessible.Heading
-                Accessible.name: frame.title
-                text: frame.title
-                font.pixelSize: 20
-                font.strikeout: frame.struck
-                wrapMode: TextEdit.Wrap
+                words: frame.title
+                struck: frame.struck
+                // Whole at the top; two lines at most once the body scrolls (a light card).
+                scrolled: frame.light && frame.scrolled
             }
             Button {
                 objectName: "cardEdit"
@@ -182,11 +132,6 @@ Panel {
                 icon.color: frame.theme.text
                 onClicked: frame.editAsked()
             }
-        }
-        FontMetrics {
-            id: titleLines
-
-            font.pixelSize: 20
         }
         // When, where it comes from, its state, and why nothing can be changed here (in Edit's
         // place): in the head; on a light card, under its title in the body (`lightLines`).
@@ -256,13 +201,13 @@ Panel {
     // The kind's actions: none applying, the row has no height and the
     // body reaches the card's bottom. Never hidden itself: a hidden row
     // tells nothing of its actions coming back, and would stay hidden.
-    // A light card shows them at its top (`topSlot`).
+    // A light card shows them at its top (CardBar's `actionsSlot`).
     Flow {
         id: actionsRow
 
         objectName: "cardActions"
         // In the foot, or at the top of a light card (its foot then empty).
-        parent: frame.light ? topSlot : footSlot
+        parent: frame.light ? bar.actionsSlot : footSlot
         width: parent ? parent.width : 0
         spacing: 6
         layoutDirection: frame.light ? Qt.RightToLeft : Qt.LeftToRight

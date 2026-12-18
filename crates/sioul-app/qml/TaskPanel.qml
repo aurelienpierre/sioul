@@ -1233,81 +1233,23 @@ Panel {
             Layout.fillWidth: true
             Layout.preferredHeight: 48
 
-            // Room for « Tasks » beside the arrow: else the arrow alone.
-            readonly property bool roomForWord: topBar.width - acts.implicitWidth - 2 * panel.pad - 24 >= backWord.implicitWidth + 8
-
-            RowLayout {
+            // The bar every card has (CardBar.qml): « ‹ Doctor » only when opened from another card
+            // (« ‹ Tâches » went with the event card's step 1, ✕ closes); a new task's line keeps its
+            // way back. Then the type's mark, what is done with the task, and ✕ last.
+            CardBar {
                 anchors.fill: parent
                 anchors.leftMargin: panel.pad - 4
                 anchors.rightMargin: panel.pad - 4
-                spacing: 6
+                sioul: panel.sioul
+                theme: panel.theme
+                typeKind: "task"
+                compact: panel.theme.compact
+                backShown: panel.making || panel.backTitle !== ""
+                backText: panel.making ? panel.sioul.text("task-new-back") : panel.backTitle !== "" ? panel.backTitle : panel.sioul.text("task-back")
+                closeShown: !panel.making
+                onBackAsked: panel.backAsked()
+                onCloseAsked: panel.backAsked()
 
-                // « ‹ Doctor »: the card it came from, only then (the cards' one frame; « ‹ Tâches »
-                // went with the event card's step 1, ✕ closes); a new task's line keeps its way back.
-                // Its word goes first where the width is short.
-                ToolButton {
-                    id: back
-
-                    objectName: "barBack"
-                    visible: panel.making || panel.backTitle !== ""
-                    Layout.fillWidth: true
-                    Layout.minimumWidth: 36
-                    flat: true
-                    text: panel.making ? panel.sioul.text("task-new-back") : panel.backTitle !== "" ? panel.backTitle : panel.sioul.text("task-back")
-                    Accessible.name: panel.sioul.text("ui-back") + ": " + back.text
-                    onClicked: panel.backAsked()
-
-                    contentItem: RowLayout {
-                        spacing: 4
-
-                        Label {
-                            text: "‹"
-                            font.pixelSize: 20
-                            color: panel.theme.text
-                        }
-                        Label {
-                            id: backWord
-
-                            visible: topBar.roomForWord
-                            Layout.fillWidth: true
-                            text: back.text
-                            textFormat: Text.PlainText
-                            elide: Text.ElideRight
-                            font.pixelSize: 16
-                            color: panel.theme.text
-                        }
-                    }
-                    background: Rectangle {
-                        radius: panel.theme.radius
-                        color: back.down ? panel.theme.pressed : back.hovered ? panel.theme.hover : "transparent"
-                        border.color: back.visualFocus ? panel.theme.focus : "transparent"
-                    }
-                }
-                // The type's mark, as every card's bar has it, where no « ‹ » stands.
-                RowLayout {
-                    objectName: "cardType"
-                    visible: !back.visible
-                    spacing: 6
-                    Accessible.role: Accessible.StaticText
-                    Accessible.name: panel.sioul.text("chain-kind-task")
-
-                    Icon {
-                        iconName: "view-task"
-                        size: 16
-                        opacity: 0.7
-                    }
-                    Label {
-                        visible: !panel.theme.compact
-                        text: panel.sioul.text("chain-kind-task")
-                        textFormat: Text.PlainText
-                        font.pixelSize: 13
-                        color: panel.theme.muted
-                    }
-                }
-                Item {
-                    visible: !back.visible
-                    Layout.fillWidth: true
-                }
                 RowLayout {
                     id: acts
 
@@ -1401,14 +1343,6 @@ Panel {
                         onClicked: panel.sioul.setTaskStatus(panel.uid, "needs-action")
                     }
                 }
-                // ✕ last, at the same place on every card: it closes this one.
-                CardClose {
-                    visible: !panel.making
-                    Layout.alignment: Qt.AlignVCenter
-                    sioul: panel.sioul
-                    theme: panel.theme
-                    onClicked: panel.backAsked()
-                }
             }
             Rectangle {
                 anchors.bottom: parent.bottom
@@ -1426,34 +1360,24 @@ Panel {
 
             objectName: "taskTitleBlock"
             Layout.fillWidth: true
-            Layout.preferredHeight: (title.visible ? title.implicitHeight : titleRead.implicitHeight) + 14
+            Layout.preferredHeight: title.visible ? title.implicitHeight + 14 : titleRead.shownHeight + 10
 
-            Label {
+            CardTitle {
                 id: titleRead
 
                 objectName: "taskTitleRead"
-                readonly property string named: panel.card ? panel.card.title : ""
-
                 visible: !title.visible
                 x: panel.pad
-                y: 7
+                y: 5
                 width: parent.width - 2 * panel.pad
-                // rich on purpose: the time spent after the title's last word, in grey; the title escaped.
-                text: panel.spentShown === "" ? panel.theme.plain(titleRead.named) : panel.theme.escaped(titleRead.named) + "&nbsp;&nbsp;<font color=\"" + panel.theme.muted + "\"><small>" + panel.theme.escaped(panel.spentShown).replace(/ /g, "&nbsp;") + "</small></font>"
-                textFormat: panel.spentShown === "" ? Text.PlainText : Text.StyledText
-                wrapMode: Text.Wrap
-                maximumLineCount: panel.scrolled ? 2 : 1000
-                elide: panel.scrolled ? Text.ElideRight : Text.ElideNone
-                font.pixelSize: 19
-                font.strikeout: panel.card !== null && panel.card.status === "cancelled"
-                color: panel.theme.text
-                Accessible.role: Accessible.Heading
-                Accessible.name: titleRead.named + (panel.spentShown !== "" ? ", " + panel.spentShown : "")
-
-                TapHandler {
-                    enabled: panel.canEdit && !panel.form
-                    onTapped: panel.editTitle()
-                }
+                sioul: panel.sioul
+                theme: panel.theme
+                words: panel.card ? panel.card.title : ""
+                extra: panel.spentShown
+                scrolled: panel.scrolled
+                struck: panel.card !== null && panel.card.status === "cancelled"
+                writable: panel.canEdit && !panel.form
+                onWriteAsked: panel.editTitle()
             }
             // A new task's one line, or the title written in place.
             TextField {
@@ -1631,6 +1555,7 @@ Panel {
                             wordsWidth: panel.width - 3 * panel.pad - 40
 
                             objectName: "taskList"
+                            iconName: "view-calendar-tasks"
                             readonly property var shown: panel.detail && panel.detail.lists ? panel.detail.lists.find(l => l.id === panel.detail.list) : null
 
                             visible: panel.listCount > 1
@@ -1649,6 +1574,7 @@ Panel {
                             wordsWidth: panel.width - 3 * panel.pad - 40
 
                             objectName: "taskArea"
+                            iconName: "sioul-areas"
                             enabled: panel.canEdit
                             word: panel.areaOn().length > 0 ? panel.areaOn().map(a => panel.sioul.text("area-" + a)).join(", ") : panel.sioul.text("task-pill-area-empty")
                             faint: panel.areaOn().length === 0 || (panel.edit !== null && (panel.edit.area || "") === "" && !panel.form)
@@ -1667,6 +1593,7 @@ Panel {
                             wordsWidth: panel.width - 3 * panel.pad - 40
 
                             objectName: "taskMeaning"
+                            iconName: "emblem-favorite"
                             visible: !panel.theme.compact || panel.meaningNow() !== ""
                             enabled: panel.canEdit && panel.keeps("meaning")
                             word: panel.meaningNow() === "" ? panel.sioul.text("task-pill-meaning-empty") : panel.sioul.text("task-meaning-" + panel.meaningNow())
@@ -1692,6 +1619,12 @@ Panel {
                                 enabled: panel.canEdit && panel.keeps("categories")
                                 word: categoryPill.modelData === "" ? panel.sioul.text("task-pill-category-empty") : categoryPill.modelData
                                 faint: categoryPill.modelData === ""
+                                // Its look (docs/looks.md): its own icon and colour, else the filter's icon.
+                                readonly property var look: categoryPill.modelData === "" ? null : panel.theme.tagLook("category", categoryPill.modelData)
+                                iconName: "tag"
+                                tagIcon: categoryPill.look !== null ? categoryPill.look.icon : ""
+                                iconOwnColours: categoryPill.look !== null && !!categoryPill.look.coloured
+                                tint: categoryPill.look !== null && categoryPill.look.colour !== "" ? panel.theme.tagColour(categoryPill.look.colour) : "transparent"
                                 Accessible.name: panel.sioul.textWith("task-pill-category", "name", categoryPill.word)
                                 chosen: categoryEditor.item !== null && categoryEditor.item.visible && categoryEditor.item.at === categoryPill.index
                                 onClicked: categoryEditor.now().ask(categoryPill, categoryPill.index)
@@ -1710,6 +1643,7 @@ Panel {
                             wordsWidth: panel.width - 3 * panel.pad - 40
 
                             objectName: "taskLength"
+                            iconName: "chronometer"
                             enabled: panel.canEdit && panel.keeps("estimate")
                             word: panel.lengthWords()
                             faint: !(panel.edit && panel.edit.estimate > 0)
@@ -1725,6 +1659,7 @@ Panel {
                             wordsWidth: panel.width - 3 * panel.pad - 40
 
                             objectName: "taskWhen"
+                            iconName: (whenPill.e && (whenPill.e.repeat || "") !== "") ? "view-refresh" : "view-calendar-day"
                             readonly property var e: panel.edit
                             enabled: panel.canEdit
                             word: !whenPill.e ? "" : panel.template && (whenPill.e.start || "") === "" ? panel.sioul.text("repeat-when-wanted") : (whenPill.e.repeat || "") !== "" ? panel.repeatWords(whenPill.e) : (whenPill.e.due || "") !== "" ? panel.sioul.textWith("task-pill-due", "date", panel.dayWords(whenPill.e.due)) : (whenPill.e.start || "") !== "" ? panel.dayWords(whenPill.e.start) : panel.sioul.text("task-pill-when-empty")
@@ -3580,73 +3515,13 @@ Panel {
         id: categoryEditor
 
         sourceComponent: Component {
-            Popup {
-                id: categoryForm
-
-                // The categories in use that hold what is typed.
-                readonly property var found: panel.categories.filter(c => categoryField.text.trim() === "" || c.toLowerCase().indexOf(categoryField.text.trim().toLowerCase()) >= 0).slice(0, 8)
-
-                // The pill it was opened from: the category it changes.
-                property int at: 0
-
-                function ask(pill, index) {
-                    categoryForm.at = index || 0
-                    categoryForm.parent = pill
-                    categoryForm.y = pill.height
-                    categoryField.text = ""
-                    categoryForm.open()
-                    categoryField.forceActiveFocus()
-                }
-
-                function choose(name) {
-                    panel.setCategory(name, categoryForm.at)
-                    categoryForm.close()
-                }
-
-                objectName: "taskCategoryEditor"
+            CategoryPicker {
+                sioul: panel.sioul
+                theme: panel.theme
                 width: Math.min(320, panel.width - 2 * panel.pad)
-                padding: 6
-
-                ColumnLayout {
-                    width: parent.width
-                    spacing: 2
-
-                    TextField {
-                        id: categoryField
-
-                        objectName: "taskCategoryField"
-                        Layout.fillWidth: true
-                        placeholderText: panel.sioul.text("task-category-type")
-                        Accessible.name: panel.sioul.text("task-category-type")
-                        onAccepted: categoryForm.choose(categoryForm.found.length > 0 && categoryForm.found[0].toLowerCase() === categoryField.text.trim().toLowerCase() ? categoryForm.found[0] : categoryField.text)
-                        Keys.onEscapePressed: categoryForm.close()
-                    }
-                    Repeater {
-                        model: categoryForm.found
-
-                        delegate: ItemDelegate {
-                            required property string modelData
-
-                            Layout.fillWidth: true
-                            text: panel.theme.plain(modelData).replace(/&/g, "&&")
-                            onClicked: categoryForm.choose(modelData)
-                        }
-                    }
-                    ItemDelegate {
-                        objectName: "taskCategoryCreate"
-                        visible: categoryField.text.trim() !== "" && !panel.categories.some(c => c.toLowerCase() === categoryField.text.trim().toLowerCase())
-                        Layout.fillWidth: true
-                        text: panel.theme.plain(panel.sioul.textWith("task-category-create", "name", categoryField.text.trim())).replace(/&/g, "&&")
-                        onClicked: categoryForm.choose(categoryField.text)
-                    }
-                    ItemDelegate {
-                        objectName: "taskCategoryNone"
-                        visible: panel.edit !== null && (panel.edit.categories || []).length > 0
-                        Layout.fillWidth: true
-                        text: panel.sioul.text("task-category-none")
-                        onClicked: categoryForm.choose("")
-                    }
-                }
+                categories: panel.categories
+                offerNone: panel.edit !== null && (panel.edit.categories || []).length > 0
+                onChosen: (name, at) => panel.setCategory(name, at)
             }
         }
     }
