@@ -567,8 +567,11 @@ fn keep_aside(text: &str, aside: &organizer::Aside, given: bool, known: bool) ->
     }
     if let Some(own) = &aside.own {
         let path = sioul_core::own_time::default_path();
-        if given || !sioul_core::own_time::load(&path).events.contains_key(&uid) {
-            sioul_core::own_time::set(&path, &uid, Some(own.clone()))?;
+        let kept = sioul_core::own_time::load(&path).events.get(&uid).cloned();
+        if given || kept.is_none() {
+            // Your categories for it stay: the meeting's lines never say them.
+            let categories = kept.map(|k| k.categories).unwrap_or_default();
+            sioul_core::own_time::set(&path, &uid, Some(sioul_core::own_time::Own { categories, ..own.clone() }))?;
         }
     }
     sioul_core::links::LocalLinks::add_all(&sioul_core::links::LocalLinks::default_path(), &aside.ties)?;

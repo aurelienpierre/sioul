@@ -5239,7 +5239,25 @@ fn events_and_tasks_are_changed_one_by_one() {
     // Said with Undo, which puts your own file back.
     assert!(said_about("Board").put_back(), "Undo");
     assert_eq!(sioul_core::own_time::load(&own_path).events.get("meeting-1").map(|o| o.before), Some(25), "put back");
+    // Its categories (the event card, step 2): the person's own file, never the meeting;
+    // `get_event` reads them over the meeting's own, `categories_from` says where.
+    let tagged = call(&mut server, "update_event", json!({ "event": "meeting-1", "fields": { "categories": ["Chorale"] } }));
+    assert_eq!(tagged["isError"], false, "{tagged}");
+    assert_eq!(std::fs::read_to_string(&meeting).unwrap(), kept, "the meeting byte for byte");
+    let got = call(&mut server, "get_event", json!({ "event": "meeting-1" }));
+    assert_eq!((got["structuredContent"]["fields"]["categories"].clone(), got["structuredContent"]["fields"]["categories_from"].as_str()), (json!(["Chorale"]), Some("set:own-file")), "{got}");
+    let mine = sioul_core::own_time::load(&own_path).events.get("meeting-1").cloned().expect("your own file");
+    assert_eq!((mine.categories.clone(), mine.before), (vec!["Chorale".to_string()], 25), "your time around it kept");
+    // A meeting's other fields still refused.
+    let refused = call(&mut server, "update_event", json!({ "event": "meeting-1", "fields": { "categories": ["Board"], "location": "Room 2" } }));
+    assert_eq!(refused["isError"], true, "{refused}");
     let _ = sioul_core::own_time::set(&own_path, "meeting-1", None);
+    // An event of the person's own: its CATEGORIES line, said "set".
+    let tagged = call(&mut server, "update_event", json!({ "event": uri, "fields": { "categories": ["Santé"] } }));
+    assert_eq!(tagged["isError"], false, "{tagged}");
+    let got = call(&mut server, "get_event", json!({ "event": uri }));
+    assert_eq!((got["structuredContent"]["fields"]["categories"].clone(), got["structuredContent"]["fields"]["categories_from"].as_str()), (json!(["Santé"]), Some("set")), "{got}");
+    assert!(sioul_core::own_time::load(&own_path).events.is_empty() || !sioul_core::own_time::load(&own_path).events.values().any(|o| o.categories.contains(&"Santé".to_string())), "never in the person's own file");
     // Deleted, then put back by Undo.
     let gone = call(&mut server, "delete_event", json!({ "event": uri }));
     assert_eq!(gone["isError"], false, "{gone}");
