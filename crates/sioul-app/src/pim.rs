@@ -103,6 +103,16 @@ pub(crate) fn account_of(path: &Path) -> Option<String> {
         .find_map(|kind| path.strip_prefix(kind.root()).ok().and_then(|rest| rest.components().next()).map(|c| c.as_os_str().to_string_lossy().to_string()))
 }
 
+/// Where the categories of the event at `path` (its text `text`) are written
+/// (`event_categories::home`): its calendar's mark and who keeps it; a file
+/// of no calendar known is taken as one read only.
+pub(crate) fn categories_home(path: &Path, text: &str) -> sioul_core::event_categories::Home {
+    let calendar = collection_of(path);
+    let read_only = calendar.as_ref().is_none_or(|c| c.read_only);
+    let provider = calendar.as_ref().map_or(sioul_core::capabilities::Provider::Local, |c| sioul_core::capabilities::provider_of_collection(load_config().account(&c.account), c));
+    sioul_core::event_categories::home(agenda::with_others(text), read_only, sioul_core::event_categories::keeps(provider))
+}
+
 /// The collection a file is in.
 pub(crate) fn collection_of(path: &Path) -> Option<Collection> {
     let dir = path.parent()?;

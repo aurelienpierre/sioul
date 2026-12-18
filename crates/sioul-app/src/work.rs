@@ -1860,7 +1860,7 @@ fn changed_in_file(text: &str, change: impl FnOnce(&mut TaskEdit)) -> Result<Str
     tasks::apply(text, &edit, &zone, &sioul_core::zone::now())
 }
 
-/// A category renamed on every task that has it, or taken off them all (`to`
+/// A category renamed on every task and event that has it, or taken off them all (`to`
 /// empty); a name already there merges with it. Written at once, then the
 /// accounts send the changes.
 pub(crate) fn rename_category(qt: &QtThread, shared: &Arc<Shared>, from: &str, to: &str) -> Result<(), String> {
@@ -1891,6 +1891,29 @@ pub(crate) fn rename_category(qt: &QtThread, shared: &Arc<Shared>, from: &str, t
                     accounts.insert(account);
                 }
             }
+            Err(e) => {
+                problem.get_or_insert(e);
+            }
+        }
+    }
+    // Events too, one set of categories (the event card, step 2): each through the one door,
+    // its line or the person's own file, as it is now.
+    let own = sioul_core::own_time::current();
+    let own_path = sioul_core::own_time::default_path();
+    for event in &loaded(shared).events {
+        let shown = sioul_core::event_categories::shown(&event.uid, &event.categories, &own).0;
+        if !shown.iter().any(|c| fold(c) == from) {
+            continue;
+        }
+        let path = Path::new(&event.key);
+        let written = crate::files::read_to_string(path).map_err(|e| e.to_string()).and_then(|text| sioul_core::event_categories::set(path, pim::categories_home(path, &text), &own_path, &renamed(&shown)));
+        match written {
+            Ok(true) => {
+                if let Some(account) = account_of(path) {
+                    accounts.insert(account);
+                }
+            }
+            Ok(false) => {}
             Err(e) => {
                 problem.get_or_insert(e);
             }
