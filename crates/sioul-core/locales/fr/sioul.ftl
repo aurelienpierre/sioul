@@ -15558,3 +15558,8 @@ mail-row-waits = peut attendre
 reader-head-full = Afficher l’en-tête complet
 reader-head-fold = Replier l’en-tête
 reader-received-at = Reçu à
+
+# The mail head's « Plus de critères… »: the marks a message shown must have.
+mail-more-flagged = Suivis
+mail-more-attachments = Avec une pièce jointe
+mail-more-answered = Auxquels vous avez répondu

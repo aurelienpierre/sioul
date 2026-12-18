@@ -221,9 +221,11 @@ Item {
             mock.display = next
         }
         // As Rust: the pages made for the ask, at once; "" asks nothing.
+        // Pages held back, as Rust's job still running: published by `publish` by hand.
+        property bool later: false
         function openMailbox(ask) {
             mock.mailboxAsked = mock.mailboxAsked.concat([ask])
-            if (ask !== "")
+            if (ask !== "" && !mock.later)
                 mock.publish(JSON.parse(ask))
         }
         function publish(ask) {
@@ -644,14 +646,23 @@ Item {
             const page = made()
             const head = find(page, "mailHead")
             const sort = find(head, "mailSort")
-            compare(sort.options.map(o => o.id), ["date", "threads", "topic"])
+            // Orders alone in the sort; « Par conversation » a switch of its own beside it.
+            compare(sort.options.map(o => o.id), ["date", "topic"])
             sort.picked("topic")
             verify(lastAsk().by_topic === true && !lastAsk().threads, JSON.stringify(lastAsk()))
             compare(mock.display.mail.sort, "topic")
             compare(sort.chosen, "topic")
-            sort.picked("threads")
+            const threads = find(head, "mailThreads")
+            verify(threads !== null && threads.visible && !threads.checked)
+            threads.toggle()
+            threads.toggled()
             compare(mock.threadsSwitched[mock.threadsSwitched.length - 1], "mailbox:true")
             verify(lastAsk().threads === true && lastAsk().by_topic === false)
+            verify(threads.checked)
+            compare(sort.chosen, "date", "a conversation is never under a category")
+            sort.picked("topic")
+            compare(mock.threadsSwitched[mock.threadsSwitched.length - 1], "mailbox:false", "by category lets conversations go")
+            verify(!threads.checked)
             sort.picked("date")
             verify(!lastAsk().threads && !lastAsk().by_topic)
             // A selection: the bar in the tools' place, the list not moved.
@@ -684,6 +695,80 @@ Item {
             page.standSelection("legitimate")
             compare(mock.acted.slice(quiet).map(a => a.action).sort(), ["genuine", "not-spam"])
             page.boxRows = shown
+        }
+
+        // A change of order (17 December 2026: the list emptied, the head's line folded or
+        // unfolded): the rows stay until the new order's first page comes, the same set after;
+        // the head's line keeps its height and the sort its width; the sort sits after the filters.
+        function test_a_change_of_order_keeps_the_rows_and_the_line() {
+            const page = made()
+            const head = find(page, "mailHead")
+            const sort = find(head, "mailSort")
+            const keys = () => page.boxRows.map(r => r.key).sort().join(" ")
+            const before = keys()
+            const height = head.height, width = sort.width
+            verify(sort.mapToItem(head, 0, 0).x > find(head, "mailMore").mapToItem(head, 0, 0).x, "the sort after the filters")
+            mock.later = true
+            sort.picked("topic")
+            compare(keys(), before, "the rows shown until the new ones come")
+            verify(boxModel(page).count > 0)
+            mock.publish(lastAsk())
+            mock.later = false
+            compare(keys(), before, "the same set in another order")
+            compare(head.height, height, "the line's height kept")
+            compare(sort.width, width, "the sort's width kept")
+            const threads = find(head, "mailThreads")
+            threads.toggle()
+            threads.toggled()
+            compare(head.height, height)
+            fuzzyCompare(threads.height, sort.height, 1, "the switch at the line's one height")
+            sort.picked("date")
+            compare(keys(), before)
+        }
+
+        // « Plus de critères… » opens its list of criteria in the head, never the search by
+        // conditions (17 December 2026); a criterion ticked asks the mailbox again with it, and
+        // the button counts it.
+        function test_more_criteria_opens_its_list_and_narrows_the_mailbox() {
+            const page = made()
+            // Wide enough that the head's filters stay on its line (narrower, they go to the sheet).
+            page.width = 2200
+            tryVerify(() => !find(page, "viewHeadFilters").parent.objectName.startsWith("sheet") && find(find(page, "mailMore"), "filter:more").enabled)
+            const more = find(page, "mailMore")
+            mouseClick(find(more, "filter:more"))
+            tryCompare(more, "unfolded", true)
+            verify(!page.searchOpen, "the search by conditions stays closed")
+            const flagged = all(page.Overlay.overlay, i => i.objectName === "mailMark:flagged" && i.visible)[0]
+            verify(flagged && !flagged.checked)
+            const asked = mock.mailboxAsked.length
+            mouseClick(flagged)
+            verify(mock.mailboxAsked.length > asked, "the mailbox asked again")
+            compare(lastAsk().marks, ["flagged"])
+            compare(more.setCount, 1)
+            mouseClick(flagged)
+            compare(lastAsk().marks, [])
+            more.fold()
+        }
+
+        // A tick in Domaine flips its box at once, before the list's new page comes; the
+        // list asked once. A folder chosen asks for that folder alone.
+        function test_a_tick_flips_at_once_and_a_folder_asks_for_itself() {
+            const page = made()
+            const areas = find(page, "mailboxAreas")
+            areas.unfold()
+            tryCompare(areas, "unfolded", true)
+            const leisure = all(page.Overlay.overlay, i => i.objectName === "filter:areas:leisure" && i.visible)[0]
+            verify(leisure && !leisure.checked)
+            mock.later = true
+            const asked = mock.mailboxAsked.length
+            mouseClick(leisure)
+            verify(leisure.checked, "flipped at once, no page come yet")
+            compare(mock.mailboxAsked.length, asked + 1, "the list asked once")
+            mock.later = false
+            areas.fold()
+            const opened = mock.openedFolders.length
+            page.openFolder("work", "INBOX", false)
+            compare(mock.openedFolders.slice(opened), ["work/INBOX"], "one folder read")
         }
 
         // What is not shown now is said by « Adresses » itself (its value, the selected look),

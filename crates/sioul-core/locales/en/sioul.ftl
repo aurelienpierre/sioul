@@ -15089,3 +15089,8 @@ mail-row-waits = can wait
 reader-head-full = Show the full head
 reader-head-fold = Fold the head
 reader-received-at = Received at
+
+# The mail head's « Plus de critères… »: the marks a message shown must have.
+mail-more-flagged = Flagged
+mail-more-attachments = With an attachment
+mail-more-answered = Answered

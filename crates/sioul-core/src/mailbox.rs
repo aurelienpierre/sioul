@@ -93,6 +93,17 @@ pub const FIRST_FILL: usize = 500;
 /// Messages read at each later look while some wait, over every folder.
 pub const STEP_FILL: usize = 500;
 
+/// Whether a copy has every mark of `marks` (`Ask::marks`): "flagged" (Maildir's
+/// `F`), "answered" (`R`), "attachments" (one at least); a mark unknown is no test.
+pub fn has_marks(line: &mailcache::Line, flags: &str, marks: &[String]) -> bool {
+    marks.iter().all(|mark| match mark.as_str() {
+        "flagged" => flags.contains('F'),
+        "answered" => flags.contains('R'),
+        "attachments" => !line.attachments.is_empty(),
+        _ => true,
+    })
+}
+
 /// What the list shows: one chip at a time.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -177,11 +188,15 @@ pub struct Ask {
     /// (`Row::day`), their day said before their hour. Not with `threads`.
     #[serde(default)]
     pub by_topic: bool,
+    /// The head's « Plus de critères… » (17 December 2026): only the messages that
+    /// have every mark named, "flagged", "attachments", "answered"; empty: every message.
+    #[serde(default)]
+    pub marks: Vec<String>,
 }
 
 impl Default for Ask {
     fn default() -> Ask {
-        Ask { chip: Chip::All, account: String::new(), windows: 1, query: String::new(), shown_resting: Vec::new(), rows: PAGE, fresh: false, filter: None, topic: String::new(), threads: false, by_topic: false }
+        Ask { chip: Chip::All, account: String::new(), windows: 1, query: String::new(), shown_resting: Vec::new(), rows: PAGE, fresh: false, filter: None, topic: String::new(), threads: false, by_topic: false, marks: Vec::new() }
     }
 }
 
@@ -931,6 +946,9 @@ fn page_of_windows(addresses: &[Address], world: &World, ask: &Ask, hidden: &BTr
             }
             let Some(uri) = crate::mailfind::address_of_line(&addresses[*i].account.id, line) else { continue };
             let flags = maildir::flags_of(path);
+            if !has_marks(line, &flags, &ask.marks) {
+                continue;
+            }
             let hidden = hidden.contains(path);
             by_address.entry(uri).or_default().push(Copy { path, line, address: *i, folder: folder.name.clone(), role: folder.role, flags, sent, hidden });
         }
@@ -1334,6 +1352,23 @@ fn page_of_windows(addresses: &[Address], world: &World, ask: &Ask, hidden: &BTr
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// « Plus de critères… »: a copy passes when it has every mark asked, none asked passes all.
+    #[test]
+    fn the_more_criteria_keep_only_the_messages_with_every_mark() {
+        let bare = mailcache::Line::default();
+        let carrying = mailcache::Line { attachments: vec!["a.pdf".into()], ..mailcache::Line::default() };
+        let marks = |m: &[&str]| m.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert!(has_marks(&bare, "", &[]), "nothing asked: every message");
+        assert!(has_marks(&bare, "FS", &marks(&["flagged"])));
+        assert!(!has_marks(&bare, "S", &marks(&["flagged"])));
+        assert!(has_marks(&bare, "RS", &marks(&["answered"])));
+        assert!(!has_marks(&bare, "FS", &marks(&["attachments"])));
+        assert!(has_marks(&carrying, "F", &marks(&["attachments", "flagged"])));
+        assert!(!has_marks(&carrying, "", &marks(&["attachments", "flagged"])), "every mark, not one of them");
+        assert!(serde_json::from_str::<Ask>(r#"{"marks":["flagged"]}"#).unwrap().marks == ["flagged"]);
+        assert!(serde_json::from_str::<Ask>("{}").unwrap().marks.is_empty(), "an older window's ask: no criterion");
+    }
     use crate::card::ImapOrigin;
     use crate::folders::folder;
 
