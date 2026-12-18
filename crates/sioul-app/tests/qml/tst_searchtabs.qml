@@ -289,7 +289,6 @@ Item {
         "task-mode-list": "Liste",
         "task-mode-board": "Tableau",
         "task-mode-timeline": "Gantt",
-        "task-mode-search": "Chercher",
         "agenda-mode-agenda": "Ce qui vient",
         "agenda-mode-day": "Jour",
         "agenda-mode-week": "Semaine",

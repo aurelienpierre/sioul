@@ -2331,7 +2331,6 @@ task-mode-now = Maintenant
 task-mode-list = Liste
 task-mode-board = Tableau
 task-mode-timeline = Gantt
-task-mode-search = Chercher
 ## L’onglet Chercher des Tâches et de l’Agenda (ThingSearch.qml, docs/tasks.md « Search »).
 things-words = Des mots du titre, des notes ou du lieu
 things-any-project = Tous les projets
@@ -2421,7 +2420,6 @@ chip-project = projet
 chip-tag = étiquette
 task-first-list = Les tâches vivent dans une liste de tâches, sur l’un de vos serveurs ou seulement sur cet appareil. Choisissez où faire la première :
 task-list-new = Nouvelle liste de tâches…
-task-list-new-title = Nouvelle liste de tâches
 task-default-list = Tâches
 task-make-list = Créer la liste
 task-all-projects = Tous les projets
@@ -2483,11 +2481,9 @@ task-hard-energy = Pas d’énergie aujourd’hui
 task-other-choices = Autres choix
 task-started = Commencées
 task-done-week = Faites cette semaine
-task-search = Chercher dans les tâches
 task-by-project = Par projet
 task-by-list = Par liste
 task-sort-due = Par date demandée
-task-show-done = Faites aussi
 task-title = Titre
 task-steps = Étapes
 task-add-step = Une étape, en une ligne
@@ -3327,10 +3323,7 @@ task-filters = { $n ->
         [0] Filtres
        *[other] Filtres ({ $n })
     }
-task-filter-all = Tous les types
-task-filter-any-category = Toutes les catégories
 task-filter-vanished = Le filtre « { $name } » ne correspondait plus à rien : toutes les tâches sont affichées.
-task-filter-clear = Afficher toutes les tâches
 mailbox-topic-vanished = Le filtre « { $name } » ne correspondait plus à aucun thème : tous les messages sont affichés.
 agenda-filter-vanished = Les agendas que le filtre montrait seuls n’existent plus : tous ceux que vous n’avez pas cachés sont affichés.
 chip-kind = Type
