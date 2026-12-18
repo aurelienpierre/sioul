@@ -3220,9 +3220,11 @@ Item {
                     wait(20)
                     compare(CardCheck.problems(host.taskPanel), [], "a task's notes written, compact " + compact)
                     host.taskPanel.editing = false
-                    // Its « ‹ » closes it, as its ✕ did (the light cards: a top bar, no ✕).
-                    root.find(host.taskPanel, "barBack").clicked()
-                    verify(!host.open, "the ‹ closes the card")
+                    // The cards' one frame (event card, step 1): no « ‹ Tâches », its type's mark and ✕ last.
+                    verify(!root.find(host.taskPanel, "barBack").visible, "no « ‹ » when opened from the page")
+                    verify(root.find(host.taskPanel, "cardType").visible, "the type's mark")
+                    root.find(host.taskPanel, "cardClose").clicked()
+                    verify(!host.open, "✕ closes the card")
                 } finally {
                     shell.compact = false
                 }
