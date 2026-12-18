@@ -611,6 +611,8 @@ Item {
                         readonly property var ways: ["", "yes", "no"]
 
                         objectName: "taskDatedFilter"
+                        // Its longest words whole.
+                        implicitContentWidthPolicy: ComboBox.WidestText
                         Layout.fillWidth: true
                         model: ["any", "yes", "no"].map(w => page.sioul.text("things-due-" + w))
                         currentIndex: Math.max(0, ways.indexOf(page.criteria.dated))

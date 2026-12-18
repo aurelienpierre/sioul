@@ -341,7 +341,8 @@ Item {
             compare(page.mode, "list")
             tryVerify(() => all(page, i => i.text === "Quarterly figures" && i.visible).length > 0, 2000, "List shows its task")
             verify(!cover.visible, "no cover over List")
-            // Back on Now: the cover again.
+            // Back on Now, once the list's line of tools is laid: the cover again.
+            waitForRendering(page)
             mouseClick(tab(page, "now"))
             compare(page.mode, "now")
             verify(cover.visible)

@@ -290,7 +290,7 @@ ColumnLayout {
             objectName: "batchList"
             visible: listAct.offered && !bar.folded
             enabled: bar.any
-            text: bar.sioul.text("batch-list") + " ▾"
+            text: bar.sioul.text(bar.hasEvents ? "batch-list" : "task-field-list") + " ▾"
             onClicked: listMenu.popup()
 
             SioulMenu {
@@ -365,7 +365,7 @@ ColumnLayout {
                     objectName: "more:" + act.of.objectName
                     visible: act.of.offered
                     height: visible ? implicitHeight : 0
-                    text: act.of.text
+                    text: bar.theme.plain(act.of.text)
                     onTriggered: act.opens ? act.opens.popup(moreActs, 0, moreActs.height) : act.of.clicked()
                 }
 
@@ -387,7 +387,7 @@ ColumnLayout {
                 }
                 MenuItem {
                     objectName: "more:batchDate"
-                    text: dateAct.text
+                    text: bar.theme.plain(dateAct.text)
                     onTriggered: {
                         datePopup.parent = moreActs
                         datePopup.x = moreActs.width - datePopup.width

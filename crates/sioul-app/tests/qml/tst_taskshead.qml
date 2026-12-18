@@ -239,6 +239,7 @@ Item {
             const page = open("list")
             const kinds = ["state", "areas", "category", "project", "lists", "person", "more"]
             const drops = kinds.map(k => named(page, "filter:" + k))
+            verify(!named(page, "tasksHead").folded, "every filter in sight at a computer's width, none behind « Filtres »")
             verify(drops.every(d => d !== null), kinds.filter((k, i) => drops[i] === null).join())
             const search = named(page, "viewSearch"), sort = named(page, "sort")
             const xs = [search].concat(drops).concat([sort]).map(i => i.mapToItem(page, 0, 0).x)
@@ -248,6 +249,8 @@ Item {
             verify(ys.every(y => y === ys[0]), "on one line: " + ys)
             compare(drops.map(d => d.text), ["À faire · Commencée", "Domaine", "Catégorie", "Projet", "Listes", "Moi", "Plus de critères…"])
             compare(sort.text, "Par projet")
+            for (const item of [search].concat(drops).concat([sort]))
+                verify(item.mapToItem(page, item.width, 0).x <= page.width, "within the page: " + item.objectName)
             verify(named(page, "viewMore") && !named(page, "viewShowAll"))
             save("tasks-list")
             page.mode = "board"
