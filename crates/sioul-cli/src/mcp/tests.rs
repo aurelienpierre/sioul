@@ -5258,6 +5258,13 @@ fn events_and_tasks_are_changed_one_by_one() {
     let got = call(&mut server, "get_event", json!({ "event": uri }));
     assert_eq!((got["structuredContent"]["fields"]["categories"].clone(), got["structuredContent"]["fields"]["categories_from"].as_str()), (json!(["Santé"]), Some("set")), "{got}");
     assert!(sioul_core::own_time::load(&own_path).events.is_empty() || !sioul_core::own_time::load(&own_path).events.values().any(|o| o.categories.contains(&"Santé".to_string())), "never in the person's own file");
+    // `agenda` says each event's categories and filters by one.
+    let events_of = |reply: &Value| reply["structuredContent"]["days"].as_array().unwrap().iter().flat_map(|d| d["events"].as_array().unwrap().clone()).collect::<Vec<Value>>();
+    let santé = call(&mut server, "agenda", json!({ "from": "2026-11-20", "days": 2, "category": "santé" }));
+    let found = events_of(&santé);
+    assert!(found.iter().any(|e| e["summary"] == "Dentist" && e["categories"] == json!(["Santé"])), "{santé}");
+    assert!(found.iter().all(|e| e["categories"].as_array().unwrap().iter().any(|c| c.as_str().unwrap().to_lowercase() == "santé")), "{santé}");
+    assert!(events_of(&call(&mut server, "agenda", json!({ "from": "2026-11-20", "days": 2, "category": "Nothing such" }))).is_empty());
     // Deleted, then put back by Undo.
     let gone = call(&mut server, "delete_event", json!({ "event": uri }));
     assert_eq!(gone["isError"], false, "{gone}");
