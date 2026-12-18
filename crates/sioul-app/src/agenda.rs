@@ -264,6 +264,39 @@ impl Detail {
     }
 }
 
+/// An event's card whole, made off the window's thread (`ask("event-card")`,
+/// the event card's step 3): the card (`event_card`; a single event moved
+/// since it opened, `moved`, read at its next time), its reminder, its
+/// pairing and its appointment's view (none for a task's block), the message
+/// that brought its invitation, and its line among what did not reach its
+/// server, and a meeting you organize's invitation line. As JSON {card,
+/// reminder, pairing, appointment, invitation, invitation_line, refused};
+/// `card` {} when it is gone.
+pub(crate) fn event_card_whole(shared: &Shared, key: &str, start: i64, moved: bool) -> String {
+    let parse = |text: String| serde_json::from_str::<serde_json::Value>(&text).unwrap_or(serde_json::Value::Null);
+    let mut card = parse(event_card(shared, key, start));
+    if card.get("key").is_none() && moved {
+        card = parse(event_card(shared, key, 0));
+    }
+    let Some(at) = card.get("key").and_then(serde_json::Value::as_str).map(str::to_string) else {
+        return serde_json::json!({ "card": {} }).to_string();
+    };
+    let when = card.get("start").and_then(serde_json::Value::as_i64).unwrap_or(start);
+    let task = card.get("task").and_then(serde_json::Value::as_str).is_some_and(|t| !t.is_empty());
+    let with_others = card.get("with_others").and_then(serde_json::Value::as_bool).unwrap_or(false);
+    let organized = card.get("organized").and_then(serde_json::Value::as_bool).unwrap_or(false);
+    serde_json::json!({
+        "invitation_line": if organized { parse(crate::pim::invitation_line(&at)) } else { serde_json::Value::Null },
+        "reminder": parse(crate::remind::of_event(&at, when)),
+        "pairing": if task { serde_json::Value::Null } else { parse(crate::appointments::pairing(shared, &at)) },
+        "appointment": if task { serde_json::Value::Null } else { parse(appointment_card(shared, &at, when)) },
+        "invitation": if with_others { crate::pim::invitation_of(shared, &at) } else { String::new() },
+        "refused": parse(crate::refused::of_item(&at)),
+        "card": card,
+    })
+    .to_string()
+}
+
 /// One time of an event as its card shows it (`EventCard.qml`), read from its
 /// file alone, as it is now, whatever page opened it (the unified agenda,
 /// part 3): its time and the time kept around it, its place, its calendar,
@@ -2612,6 +2645,42 @@ pub(crate) mod tests {
         assert_eq!(moved["start"], later, "the time asked, where it went: {moved}");
         crate::mail::wait_to_remove(&shared, file.clone());
         assert_eq!(event_card(&shared, &key, third), "{}", "its deletion waits for Undo: no card");
+        let _ = std::fs::remove_dir_all(&calendar.dir);
+    }
+
+    /// An event's card whole, as `ask("event-card")` makes it off the window's
+    /// thread (the event card's step 3): its card and its reminder together; a
+    /// single event moved since it opened read at its new time; gone, an empty
+    /// card; and the card's QML calls none of the synchronous readers it took
+    /// the place of.
+    #[test]
+    fn an_event_s_card_is_read_whole_off_the_window_s_thread() {
+        sioul_core::config::stand_ins_only();
+        let calendar = vdir::create(Kind::Calendars, vdir::LOCAL, "Card whole", None, &["VEVENT"]).unwrap();
+        let file = calendar.dir.join("card-whole.ics");
+        let day = Zoned::now().date().checked_add(jiff::Span::new().days(100)).unwrap();
+        let start = day.at(9, 0, 0, 0).to_zoned(TimeZone::UTC).unwrap();
+        let stamp = |z: &Zoned| z.strftime("%Y%m%dT%H%M%SZ").to_string();
+        let end = start.checked_add(jiff::Span::new().hours(1)).unwrap();
+        std::fs::write(&file, format!("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:card-whole\r\nDTSTART:{}\r\nDTEND:{}\r\nSUMMARY:Whole\r\nCATEGORIES:Santé\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n", stamp(&start), stamp(&end))).unwrap();
+        let shared = Arc::new(Shared::default());
+        let key = file.display().to_string();
+        let at = start.timestamp().as_second();
+        let whole: serde_json::Value = serde_json::from_str(&event_card_whole(&shared, &key, at, false)).unwrap();
+        assert_eq!((whole["card"]["summary"].as_str(), whole["card"]["start"].as_i64()), (Some("Whole"), Some(at)), "{whole}");
+        assert_eq!(whole["card"]["categories"], serde_json::json!(["Santé"]));
+        assert!(whole["reminder"].is_object(), "its reminder with it: {whole}");
+        assert_eq!(whole["invitation"], "", "no meeting: no invitation read");
+        // Asked at a time it no longer has: none, unless it moved since it opened.
+        let elsewhere: serde_json::Value = serde_json::from_str(&event_card_whole(&shared, &key, at + 60, false)).unwrap();
+        assert_eq!(elsewhere["card"], serde_json::json!({}));
+        let moved: serde_json::Value = serde_json::from_str(&event_card_whole(&shared, &key, at + 60, true)).unwrap();
+        assert_eq!(moved["card"]["start"].as_i64(), Some(at), "moved: read at its next time");
+        // The card's QML reads through `ask` alone.
+        let qml = include_str!("../qml/EventCard.qml");
+        for reader in ["sioul.eventCard(", "sioul.eventReminder(", "sioul.eventPairing(", "sioul.appointmentView(", "sioul.invitationOf(", "sioul.refusedOf(", "sioul.invitationLine("] {
+            assert!(!qml.contains(reader), "EventCard.qml reads {reader} on the window's thread");
+        }
         let _ = std::fs::remove_dir_all(&calendar.dir);
     }
 

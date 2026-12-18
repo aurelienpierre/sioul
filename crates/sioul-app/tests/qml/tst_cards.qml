@@ -139,6 +139,32 @@ Item {
         // The French sentence of a nap's alarm, the longest of the card's foot.
         property bool french: false
         function textArgs(key, args) { return key }
+        // The event card's whole answer, as `ask("event-card")` makes it off the window's thread
+        // (`agenda::event_card_whole`): made of this stand-in's readers, said by `answered`.
+        signal answered(string key, string answer)
+        property int cardAsks: 0
+        function ask(kind, json) {
+            if (kind !== "event-card")
+                return ""
+            mock.cardAsks += 1
+            const asked = JSON.parse(json)
+            let read = JSON.parse(mock.eventCard(asked.key, asked.start) || "{}")
+            if (read.key === undefined && asked.moved)
+                read = JSON.parse(mock.eventCard(asked.key, 0) || "{}")
+            const whole = { card: read }
+            if (read.key !== undefined) {
+                whole.reminder = JSON.parse(mock.eventReminder(read.key, read.start) || "{}")
+                if ((read.task || "") === "") {
+                    whole.pairing = JSON.parse(mock.eventPairing(read.key) || "null")
+                    whole.appointment = JSON.parse(mock.appointmentView(read.key, read.start) || "{}")
+                }
+                whole.invitation = read.with_others === true ? mock.invitationOf(read.key) : ""
+                whole.invitation_line = read.organized === true ? JSON.parse(mock.invitationLine(read.key) || "{}") : null
+            }
+            const answer = JSON.stringify(whole)
+            mock.answered(kind + " " + json, answer)
+            return answer
+        }
         // An event's time by its start (0: its next), as `agenda::event_card` reads it.
         function eventCard(key, start) {
             // One changed time of a series (its RECURRENCE-ID), and an event of a calendar free as a whole (review B7).

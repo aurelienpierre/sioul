@@ -128,29 +128,44 @@ CardFrame {
     // The open event, as what new things are tied to.
     readonly property var source: card.there && card.event.uid ? { uri: "sioul:event/" + encodeURIComponent(card.event.uid), kind: "event", key: card.event.key, title: card.event.summary, start: card.event.start } : null
 
+    // The card read off the window's thread, whole (`ask("event-card")`, the event card's
+    // step 3): its event, reminder, pairing, appointment, invitation and refused line.
+    readonly property Asked cardAsk: Asked {
+        sioul: card.sioul
+        kind: "event-card"
+        onArrived: text => card.took(text)
+    }
+
     function read() {
         if (card.key === "") {
             card.event = null
             return
         }
-        let read = JSON.parse(card.sioul.eventCard(card.key, card.start) || "{}")
         // A single event moved since it opened: the same event, at its new time.
-        if (read.key === undefined && card.event !== null && card.event.recurring === false)
-            read = JSON.parse(card.sioul.eventCard(card.key, 0) || "{}")
+        card.cardAsk.args = JSON.stringify({ key: card.key, start: card.start, moved: card.event !== null && card.event.recurring === false })
+        card.cardAsk.again()
+    }
+
+    // The card's answer: everything it shows of the event, at once.
+    function took(text) {
+        const whole = JSON.parse(text || "{}")
+        const read = whole.card || {}
         card.event = read.key === undefined ? null : read
         // The time read stays in `event.start`, which every action uses: `start`
         // is the host's binding to what was tapped, never assigned here (review
         // of 590eb18, M1).
         if (card.event !== null)
             card.host.named(card.event.id, card.event.summary)
-        card.reminder = card.event ? JSON.parse(card.sioul.eventReminder(card.event.key, card.event.start) || "{}") : ({})
-        pairing.read()
-        part.read()
-        invitation.read()
+        card.reminder = card.event !== null && whole.reminder ? whole.reminder : ({})
+        pairing.shown = card.there && !card.isTask && whole.pairing !== undefined ? whole.pairing : null
+        part.shown = card.there && !card.isTask ? whole.appointment || ({}) : null
+        card.invitation = card.there && card.event.with_others === true ? whole.invitation || "" : ""
+        card.refused = card.there && whole.refused ? whole.refused : null
+        invitation.shown = card.there && card.event.organized === true && whole.invitation_line ? whole.invitation_line : ({ line: "", act: "" })
     }
 
     function readReminder() {
-        card.reminder = card.event ? JSON.parse(card.sioul.eventReminder(card.event.key, card.event.start) || "{}") : ({})
+        card.read()
     }
 
     onKeyChanged: {
@@ -175,8 +190,7 @@ CardFrame {
                 card.read()
         }
         function onTasksChanged() {
-            pairing.read()
-            part.read()
+            card.read()
         }
         function onTaskSavesChanged() {
             if (card.visible)
@@ -822,7 +836,7 @@ CardFrame {
         property var shown: ({ line: "", act: "" })
 
         function read() {
-            invitation.shown = card.there && card.event.organized === true ? JSON.parse(card.sioul.invitationLine(card.event.key) || "{}") : ({ line: "", act: "" })
+            card.read()
         }
 
         active: (invitation.shown.line || "") !== ""
@@ -874,7 +888,7 @@ CardFrame {
         property var shown: null
 
         function read() {
-            pairing.shown = card.there && !card.isTask ? JSON.parse(card.sioul.eventPairing(card.event.key) || "null") : null
+            card.read()
         }
 
         active: pairing.shown !== null
@@ -948,7 +962,7 @@ CardFrame {
         readonly property bool legsTaken: card.there && !card.isTask && part.legOf === null && card.event.recurring !== true && card.event.all_day !== true && card.event.cancelled !== true && card.event.declined !== true && (card.event.task || "") === ""
 
         function read() {
-            part.shown = card.there && !card.isTask ? JSON.parse(card.sioul.appointmentView(card.event.key, card.event.start) || "{}") : null
+            card.read()
         }
 
         // Whether its Bring lists an item of the task `uid`.
@@ -1441,11 +1455,11 @@ CardFrame {
     ]
 
     // The message that brought its invitation, while it is in your mail (`invitationOf`); "" for none.
-    readonly property string invitation: card.there && card.event.with_others === true ? card.sioul.invitationOf(card.event.key) : ""
+    property string invitation: ""
 
     // Its line among what did not reach its server, read with the event; null when it has none.
     // (A page's stand-in for Sioul without it: none.)
-    readonly property var refused: card.there && typeof card.sioul.refusedOf === "function" ? JSON.parse(card.sioul.refusedOf(card.event.key) || "null") : null
+    property var refused: null
 
     // Its card among what did not reach its server: the cause and the ways out (RefusedCard.qml).
     Later {

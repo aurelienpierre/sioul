@@ -4119,7 +4119,8 @@ pub mod qobject {
         /// "phone-messages-view" (its phone's messages), "holder-questions"
         /// (the agenda's questions of who takes a child's event), "rules-view"
         /// (the Rules page's table, `wiring::view`), "message-start" (the start of
-        /// a message's text for its row's tooltip, by its file: `message_start`).
+        /// a message's text for its row's tooltip, by its file: `message_start`),
+        /// "event-card" (an event's card whole, `agenda::event_card_whole`).
         #[qinvokable]
         fn ask(self: &Sioul, kind: &QString, json: &QString) -> QString;
     }
@@ -11896,6 +11897,17 @@ impl qobject::Sioul {
             "message-start" => {
                 let key = json.clone();
                 Arc::new(move || message_start(&key))
+            }
+            // An event's card whole, by {key, start, moved} (EventCard.qml): its file, its
+            // reminder, pairing, appointment, invitation and refused line, each a read the
+            // window's thread made as the card opened (the event card's step 3).
+            "event-card" => {
+                let asked: serde_json::Value = serde_json::from_str(&json).unwrap_or_default();
+                let key = asked["key"].as_str().unwrap_or_default().to_string();
+                let start = asked["start"].as_f64().unwrap_or(0.0) as i64;
+                let moved = asked["moved"].as_bool().unwrap_or(false);
+                let shared = self.shared();
+                Arc::new(move || crate::agenda::event_card_whole(&shared, &key, start, moved))
             }
             _ => return QString::default(),
         };
