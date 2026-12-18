@@ -175,6 +175,8 @@ ColumnLayout {
 
                 objectName: "viewHeadNavigation"
                 visible: navigationSlot.children.length > 0
+                // Holding nothing shown (a tree in its own column), it leaves no gap before the search.
+                Layout.rightMargin: navigationSlot.implicitWidth > 0 ? 0 : -toolsRow.spacing
                 spacing: head.theme.labelGap
                 onImplicitWidthChanged: head.measureLater()
                 onChildrenChanged: head.fit(navigationSlot.children)

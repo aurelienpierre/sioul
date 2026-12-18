@@ -140,7 +140,7 @@ Item {
             "note-all": "Every note",
             "note-outline": "Outline",
             "note-show": "Show",
-            "note-show-folder": "By folder",
+            "note-show-title": "By title",
             "note-show-changed": "Last changed",
             "note-show-created": "Created",
             "note-type": "Type",

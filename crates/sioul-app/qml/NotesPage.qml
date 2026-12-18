@@ -2,10 +2,13 @@
 // Copyright © 2026 Aurélien Pierre
 
 // Notes: your folder of Markdown files, read as Obsidian reads a vault.
-// Search first, folders folded: no filing asked. The search finds a note by
+// Three columns, as Mail's: the folders (FolderTree.qml: every note, what
+// changed lately, the notes in no folder, then the folders), the notes of the
+// line chosen, the note. Where three columns do not fit, and on a phone, the
+// folders are behind one drop-down (TreeDrop.qml). The search finds a note by
 // its title, path and tags at once, and by its text after a pause in typing
 // (notesview.rs). The views' one head (ViewHead.qml) chooses the order (by
-// folder, last changed, created) and the type, kept on this device; while a
+// title, last changed, created) and the type, kept on this device; while a
 // voice memo records, its line takes the tools' place. A note
 // opens read, its links followed with a click, wherever they lead (another
 // note, a task, a message), its checklist's boxes ticked with a tap; editing
@@ -161,28 +164,39 @@ Item {
     }
     // A picture, a PDF, a sound: read or played, never edited here; an office document ("document"): named, opened elsewhere.
     readonly property string kind: page.note ? page.note.kind : "text"
-    property var openFolders: ({})
-    // What changed lately: folded until opened, as you left it.
-    property bool recentOpen: page.sioul.viewFlag("notes-recent")
+    // The folders (FolderTree.qml) and their one dialog.
+    readonly property alias tree: notesTree
+    readonly property alias folderAsk: folderAsk
     property string query: ""
     // A memo just recorded, opened once the notes are read again.
     property string pending: ""
-    // What the left column lists: when searching, what was found (by name,
-    // then by text); by folder, what changed lately, then the tree of
-    // folders; last changed or created, one list under quiet headings.
+    // A path of the open note once the folder or the note moves (`moveInNotes`, on its own thread).
+    property string movedTo: ""
+    // Whether a note shows under the tree's line chosen: in the folder or below it.
+    function underChosen(note) {
+        const at = notesTree.selected
+        return at === "" || (at === "/none" ? note.folder === "" : note.folder === at || note.folder.startsWith(at + "/"))
+    }
+    // What the list shows, of the tree's line chosen: what was found (by name, then
+    // by text), the notes by title, or one list under quiet headings (last changed or
+    // created). « Changed lately » is its own short list; a search from it looks everywhere.
     readonly property var rows: {
-        const note = (n, depth, showPath) => ({ type: "note", note: n, depth: depth, showPath: showPath })
+        const at = notesTree.selected
+        const lately = at === "/recent"
+        const note = n => ({ type: "note", note: n, showPath: n.folder !== at })
         if (page.searching)
-            return page.shown.notes.map(n => note(n, 0, true))
-        if (page.showing !== "folder") {
-            let dated = []
-            for (const group of page.shown.groups || [])
-                dated = dated.concat([{ type: "heading", title: page.whenWords(group.when), path: group.when }], group.notes.map(n => note(n, 0, true)))
-            return dated
+            return page.shown.notes.filter(n => lately || page.underChosen(n)).map(note)
+        if (lately)
+            return page.shown.recent.map(note)
+        if (page.showing === "folder")
+            return page.shown.notes.filter(page.underChosen).map(note)
+        let dated = []
+        for (const group of page.shown.groups || []) {
+            const notes = group.notes.filter(page.underChosen)
+            if (notes.length > 0)
+                dated = dated.concat([{ type: "heading", title: page.whenWords(group.when), path: group.when }], notes.map(note))
         }
-        const recent = page.shown.recent.length > 0 ? [{ type: "recent", title: page.sioul.text("note-recent"), open: page.recentOpen, depth: 0 }].concat(page.recentOpen ? page.shown.recent.map(n => note(n, 1, true)) : []) : []
-        const all = [{ type: "heading", title: page.sioul.text("note-all") }]
-        return recent.concat(all).concat(page.tree())
+        return dated
     }
 
     // A dated list's heading: "today", "week"… in words; a year as it is.
@@ -205,15 +219,34 @@ Item {
         }
     }
 
-    // Folders first, then the notes in them, each folder folded until opened:
-    // the folder tree's lines (FolderNodes.qml), as Bookmarks' and Letters' sidebars have them.
-    function tree() {
-        return folderNodes.rows({ folders: page.shown.folders || [], items: page.shown.notes, folderOf: n => n.folder, open: page.openFolders, withItems: true })
-            .map(r => r.type === "item" ? { type: "note", note: r.item, depth: r.depth, showPath: false } : { type: "folder", path: r.path, title: r.title, depth: r.depth, open: r.open })
+    // An act of the tree (FolderTree.qml): a new folder, a rename or a move asked in the
+    // one dialog; an empty folder deleted at once, one that holds something said.
+    function folderAct(act, path) {
+        if (act === "make")
+            folderAsk.ask("make", "", path)
+        else if (act === "delete") {
+            const problem = page.sioul.removeFolder(path)
+            if (problem !== "")
+                page.sioul.status = problem
+            else if (notesTree.selected === path || notesTree.selected.startsWith(path + "/"))
+                notesTree.choose("")
+        } else
+            folderAsk.ask(act, path, act === "move" && path.indexOf("/") > 0 ? path.slice(0, path.lastIndexOf("/")) : "")
     }
-
-    FolderNodes {
-        id: folderNodes
+    // A folder or a note put into another folder ("" for the first level); the note open
+    // and the folder chosen follow it to its new place.
+    function moveInto(path, into, folder) {
+        const to = (into === "" ? "" : into + "/") + path.split("/").pop()
+        if (to === path)
+            return
+        page.follows(path, to)
+        page.sioul.moveInNotes(path, into, folder)
+    }
+    // What is open or chosen, its path beginning as `from`, found at `to` once the list is read again.
+    function follows(from, to) {
+        const there = path => path === from || path.startsWith(from + "/") ? to + path.slice(from.length) : ""
+        page.movedTo = there(page.path)
+        notesTree.goWith(from, to)
     }
 
     function open(path) {
@@ -397,38 +430,9 @@ Item {
         })
     }
 
-    // A folder folded or unfolded: the list stays where it was; unfolded, its
-    // notes come into view, its own line kept on screen.
-    function toggleFolder(row) {
-        const y = list.contentY
-        const index = page.rows.findIndex(r => r.type === row.type && r.path === row.path)
-        if (row.type === "recent") {
-            page.recentOpen = !page.recentOpen
-            page.sioul.setViewFlag("notes-recent", page.recentOpen)
-        } else {
-            const next = Object.assign({}, page.openFolders)
-            next[row.path] = !row.open
-            page.openFolders = next
-        }
-        Qt.callLater(() => {
-            listPlace.leave()
-            list.contentY = y
-            if (row.open || index < 0)
-                return
-            let last = index
-            while (last + 1 < page.rows.length && (page.rows[last + 1].depth || 0) > (page.rows[index].depth || 0))
-                last += 1
-            list.positionViewAtIndex(last, ListView.Contain)
-            if (list.indexAt(10, list.contentY + 2) > index)
-                list.positionViewAtIndex(index, ListView.Beginning)
-        })
-    }
-
-    // A folder of the tree opened, for the window's images.
+    // A folder of the tree chosen, for the window's images.
     function unfold(path) {
-        const row = page.rows.find(r => r.type === "folder" && r.path === path)
-        if (row && !row.open)
-            page.toggleFolder(row)
+        notesTree.choose(path)
     }
 
     // The list scrolled down by `pixels` (for the window's images).
@@ -496,7 +500,14 @@ Item {
         page.newer = false
         if (page.path !== "" && page.note !== null && page.note.path === page.path && page.shownStamp !== "" && page.sioul.noteStamp(page.path) === page.shownStamp)
             return
-        const text = page.path === "" ? "" : page.sioul.note(page.path)
+        let text = page.path === "" ? "" : page.sioul.note(page.path)
+        // Moved with its folder, or by itself: read where it is now.
+        if (text === "" && page.movedTo !== "") {
+            page.path = page.movedTo
+            text = page.sioul.note(page.path)
+        }
+        if (page.path === page.movedTo)
+            page.movedTo = ""
         const note = text === "" ? null : JSON.parse(text)
         page.wholeSelected = false
         page.note = note
@@ -714,6 +725,118 @@ Item {
         onSettingsWanted: page.openSettings(true, "")
     }
 
+    // The room of the columns, and whether the three fit: 160 points for the folders, 280 for the
+    // list and 480 for the note (question 19); else the folders are in the head's drop-down.
+    readonly property real room: page.width - 2 * page.theme.gap
+    readonly property bool treeFits: page.window.compact !== true && page.room - 2 * page.theme.gap >= 160 + 280 + 480
+    readonly property real treeWidth: !page.treeFits ? 0 : Math.min(notesTreeEdge.columnWidth, page.room - 2 * page.theme.gap - 280 - 480)
+    readonly property real listWidth: Math.max(280, Math.min(notesListEdge.columnWidth, page.room - page.treeWidth - (page.treeFits ? 2 : 1) * page.theme.gap - 480))
+
+    // The folders: in their column, or in the head's drop-down.
+    FolderTree {
+        id: notesTree
+
+        objectName: "notesTree"
+        parent: page.treeFits ? treeSlot : page.window.compact === true ? treeSheet.room : treeDrop.room
+        anchors.fill: parent
+        sioul: page.sioul
+        theme: page.theme
+        all: page.sioul.text("note-all")
+        allIcon: "view-pim-notes"
+        // « Sans dossier » once a folder exists: before, it would repeat « Toutes les notes ».
+        virtuals: [{ path: "/recent", label: page.sioul.text("note-recent"), icon: "document-open-recent" }].concat((page.shown.folders || []).length > 0 ? [{ path: "/none", label: page.sioul.text("tree-no-folder"), icon: "view-list-text", takes: true }] : [])
+        folders: page.shown.folders || []
+        keptAs: "notes-folder"
+        ready: page.notesText !== "" && !page.shown.missing
+        makes: page.notesText !== "" && !page.shown.missing
+        onAsked: (act, path) => page.folderAct(act, path)
+        onMoved: (path, into) => page.moveInto(path, into, true)
+        takes: ["sioul-note"]
+        onTook: (into, source) => page.moveInto(source.path, into === "/none" ? "" : into, false)
+    }
+
+    // The borders of the folders and of the list, which drag (CardEdge.qml), kept on this
+    // device per size of the window.
+    CardEdge {
+        id: notesTreeEdge
+
+        objectName: "treeEdge"
+        visible: columns.visible && page.treeFits
+        x: columns.x + page.treeWidth + columns.spacing / 2 - width / 2
+        y: columns.y
+        height: columns.height
+        sioul: page.sioul
+        theme: page.theme
+        side: "right"
+        lined: true
+        keyBase: "pane-width.notes.tree"
+        least: 160
+        most: 400
+        naturalWidth: 240
+        areaWidth: page.width
+        windowWidth: page.Window.window ? page.Window.window.width : page.width
+        name: page.sioul.text("column-width")
+        help: page.sioul.text("column-width-help")
+    }
+    CardEdge {
+        id: notesListEdge
+
+        objectName: "listEdge"
+        visible: columns.visible && page.window.compact !== true
+        x: columns.x + listColumn.x + listColumn.width + columns.spacing / 2 - width / 2
+        y: columns.y
+        height: columns.height
+        sioul: page.sioul
+        theme: page.theme
+        side: "right"
+        keyBase: "pane-width.notes.list"
+        least: 280
+        most: 640
+        naturalWidth: 360
+        areaWidth: page.width
+        windowWidth: page.Window.window ? page.Window.window.width : page.width
+        name: page.sioul.text("column-width")
+        help: page.sioul.text("column-width-help")
+    }
+
+    // A note dragged onto a folder: its title at the pointer, let go once on the line under it.
+    function followDrag(at) {
+        noteGhost.x = at.x
+        noteGhost.y = at.y
+    }
+    function dropNote() {
+        if (!noteGhost.Drag.active)
+            return
+        // Tree lines made anew under a still pointer (a folded folder opened) learn of the drag first.
+        noteGhost.x += 1
+        noteGhost.x -= 1
+        noteGhost.Drag.drop()
+        noteGhost.Drag.active = false
+    }
+    Label {
+        id: noteGhost
+
+        property string path: ""
+
+        objectName: "noteDragGhost"
+        visible: noteGhost.Drag.active
+        z: 10
+        padding: 4
+        textFormat: Text.PlainText
+        elide: Text.ElideRight
+        width: Math.min(implicitWidth, 240)
+        color: page.theme.text
+        background: Rectangle {
+            radius: page.theme.radius
+            color: page.theme.surface
+            border.width: 1
+            border.color: page.theme.accent
+        }
+        Drag.keys: ["sioul-note"]
+        Drag.hotSpot.x: 8
+        Drag.hotSpot.y: 8
+    }
+
     RowLayout {
         id: columns
 
@@ -722,13 +845,24 @@ Item {
         anchors.margins: page.theme.gap
         spacing: page.theme.gap
 
-        // Search, then folders.
+        Item {
+            id: treeSlot
+
+            visible: page.treeFits
+            Layout.preferredWidth: page.treeWidth
+            Layout.fillHeight: true
+        }
+
+        // The notes of the line chosen, under the one head.
         ColumnLayout {
+            id: listColumn
+
             visible: !(page.window.compact && page.note !== null)
             Layout.fillHeight: true
-            Layout.fillWidth: true
-            Layout.preferredWidth: Math.round((columns.width - columns.spacing) * 0.3)
-            Layout.minimumWidth: page.window.compact ? 0 : 200
+            Layout.fillWidth: page.window.compact === true
+            Layout.preferredWidth: page.window.compact === true ? -1 : page.listWidth
+            Layout.minimumWidth: 0
+            Layout.maximumWidth: page.window.compact === true ? Number.POSITIVE_INFINITY : page.listWidth
             spacing: 8
 
             // A blank phone's one offer: its notes in Documents, readable by other apps, once
@@ -791,6 +925,19 @@ Item {
                 }
             }
 
+            // On a phone, where you are, above the head: it opens the folders as a sheet.
+            TreeDrop {
+                id: treeSheet
+
+                objectName: "notesTreeSheet"
+                Layout.fillWidth: true
+                sioul: page.sioul
+                theme: page.theme
+                tree: notesTree
+                folded: page.window.compact === true
+                most: Number.POSITIVE_INFINITY
+            }
+
             // The one head (ViewHead.qml): Chercher, Type, the order, then ⋮ and ⚙. No « new »
             // button (« Nouveau » makes a written note or a voice memo); while a memo records,
             // the recording takes the tools' line's place, Stop holding the focus. The names
@@ -817,15 +964,17 @@ Item {
                 onShowAll: page.setView(page.askedShow || page.showing, "all")
                 onNewAsked: page.window.showNewMenu(notesHead.toolsLine)
                 onStopRecording: page.stopMemo()
-                // Until the shared tree carries its last line « Nouveau dossier… ».
-                moreActions: [
-                    Action {
-                        objectName: "noteFolderNew"
-                        text: page.sioul.text("folder-new")
-                        enabled: !page.shown.missing
-                        onTriggered: folderName.now().ask(page.sioul.text("note-folder-new"), "", name => page.sioul.makeFolder("", name), page.sioul.text("note-folder-make"))
-                    }
-                ]
+                navigation: TreeDrop {
+                    id: treeDrop
+
+                    objectName: "notesTreeDrop"
+                    sioul: page.sioul
+                    theme: page.theme
+                    tree: notesTree
+                    folded: !page.treeFits && page.window.compact !== true
+                    // What Chercher, « Filtres » and ⋮ leave on the folded line.
+                    most: Math.max(96, notesHead.width - 270)
+                }
                 settings: SettingsButton {
                     id: notesSettings
 
@@ -839,7 +988,7 @@ Item {
                     sioul: page.sioul
                     theme: page.theme
                     offersReverse: false
-                    options: [{ id: "folder", text: page.sioul.text("note-show-folder") }, { id: "changed", text: page.sioul.text("note-show-changed") }, { id: "created", text: page.sioul.text("note-show-created") }]
+                    options: [{ id: "folder", text: page.sioul.text("note-show-title") }, { id: "changed", text: page.sioul.text("note-show-changed") }, { id: "created", text: page.sioul.text("note-show-created") }]
                     chosen: page.showing
                     onPicked: id => page.setView(id, page.askedType || page.typed)
                 }
@@ -863,17 +1012,16 @@ Item {
                 interval: 300
                 onTriggered: page.sioul.searchNoteTexts()
             }
-            // A note added, renamed, moved or deleted, a folder folded, the texts' answer
+            // A note added, renamed, moved or deleted, the texts' answer
             // after the names': the list keeps its place (ListPlace.qml); a search, another
-            // Show or Type, from its top. A note shows twice (in What changed lately and
-            // under All): its key says where.
+            // folder, order or type, from its top.
             ListPlace {
                 id: listPlace
 
                 view: list
                 source: page.rows
-                key: r => r.type === "note" ? ["note", r.depth, r.showPath, r.note.path].join("|") : r.type + "|" + (r.path || "")
-                scope: [page.shown.query, page.showing, page.typed]
+                key: r => r.type === "note" ? "note|" + r.note.path : r.type + "|" + (r.path || "")
+                scope: [page.shown.query, page.showing, page.typed, notesTree.selected]
             }
             ListView {
                 id: list
@@ -938,47 +1086,51 @@ Item {
 
                     required property var modelData
                     readonly property bool heading: row.modelData.type === "heading"
-                    // A folder of the tree, or what changed lately: both fold.
-                    readonly property bool folder: row.modelData.type === "folder" || row.modelData.type === "recent"
-                    // What changed lately is a heading of the list as All notes is: drawn alike
-                    // (no icon, the headings' weight and colour), its arrow because it folds.
-                    readonly property bool headed: row.heading || row.modelData.type === "recent"
 
                     width: list.width - 10
                     enabled: !row.heading
                     // Its words for a screen reader, drawn as labels of their own (accessibility pass 1):
-                    // a heading's or a folder's title; a note's title, then its folder where the row shows it.
-                    Accessible.name: row.heading || row.folder ? row.modelData.title || ""
+                    // a heading's title; a note's title, then its folder where the row shows it.
+                    Accessible.name: row.heading ? row.modelData.title || ""
                         : [row.modelData.note.title || "", row.modelData.showPath ? row.modelData.note.folder || "" : ""].filter(t => t !== "").join(", ")
-                    leftPadding: 8 + 16 * (row.modelData.depth || 0)
-                    highlighted: !row.heading && !row.folder && page.path === row.modelData.note.path
-                    onClicked: {
-                        if (row.folder)
-                            page.toggleFolder(row.modelData)
-                        else
-                            page.open(row.modelData.note.path)
-                    }
+                    leftPadding: 8
+                    highlighted: !row.heading && page.path === row.modelData.note.path
+                    onClicked: page.open(row.modelData.note.path)
 
                     // On a touch screen, the menu comes at a long press; letting go then opens nothing.
                     onPressAndHold: {
-                        row.Window.window.menuAt = row.mapToItem(null, row.pressX, row.pressY)
-                        if (row.heading || row.modelData.type === "recent")
+                        if (row.heading || noteDrag.active)
                             return
-                        if (row.folder)
-                            folderMenu.now().show(row.modelData.path)
-                        else
-                            noteMenu.now().show(row.modelData.note)
+                        row.Window.window.menuAt = row.mapToItem(null, row.pressX, row.pressY)
+                        noteMenu.now().show(row.modelData.note)
                     }
                     TapHandler {
-                        enabled: !row.heading && row.modelData.type !== "recent"
+                        enabled: !row.heading
                         acceptedButtons: Qt.RightButton
                         // A touch has no buttons: on a touch screen, the row's long press.
                         acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-                        onTapped: {
-                            if (row.folder)
-                                folderMenu.now().show(row.modelData.path)
-                            else
-                                noteMenu.now().show(row.modelData.note)
+                        onTapped: noteMenu.now().show(row.modelData.note)
+                    }
+                    // Dragged onto a folder of the tree (FolderTree.qml's `takes`).
+                    DragHandler {
+                        id: noteDrag
+
+                        objectName: "noteRowDrag"
+                        enabled: !row.heading && page.treeFits
+                        target: null
+                        onActiveChanged: {
+                            if (noteDrag.active) {
+                                noteGhost.path = row.modelData.note.path
+                                noteGhost.text = row.modelData.note.title
+                                page.followDrag(row.mapToItem(page, noteDrag.centroid.position.x, noteDrag.centroid.position.y))
+                                noteGhost.Drag.active = true
+                            } else {
+                                page.dropNote()
+                            }
+                        }
+                        onCentroidChanged: {
+                            if (noteDrag.active)
+                                page.followDrag(row.mapToItem(page, noteDrag.centroid.position.x, noteDrag.centroid.position.y))
                         }
                     }
 
@@ -990,14 +1142,9 @@ Item {
                     contentItem: RowLayout {
                         spacing: 6
 
-                        Caret {
-                            visible: row.folder
-                            text: row.modelData.open ? "▾" : "▸"
-                            color: page.theme.muted
-                        }
                         Icon {
-                            visible: !row.headed
-                            iconName: row.folder ? "inode-directory" : ({ "image": "image-x-generic", "pdf": "application-pdf", "audio": "audio-x-generic", "document": "x-office-document" })[row.heading ? "" : row.modelData.note.kind] || "text-x-generic"
+                            visible: !row.heading
+                            iconName: ({ "image": "image-x-generic", "pdf": "application-pdf", "audio": "audio-x-generic", "document": "x-office-document" })[row.heading ? "" : row.modelData.note.kind] || "text-x-generic"
                             size: 16
                         }
                         ColumnLayout {
@@ -1006,17 +1153,17 @@ Item {
 
                             Label {
                                 Layout.fillWidth: true
-                                text: row.heading || row.folder ? row.modelData.title : row.modelData.note.title
+                                text: row.heading ? row.modelData.title : row.modelData.note.title
                                 textFormat: Text.PlainText
                                 elide: Text.ElideRight
-                                font.weight: row.heading || row.folder ? Font.DemiBold : Font.Normal
-                                color: row.headed ? page.theme.muted : page.theme.text
+                                font.weight: row.heading ? Font.DemiBold : Font.Normal
+                                color: row.heading ? page.theme.muted : page.theme.text
                             }
                             // Where it is, in the list and in what was found.
                             Label {
-                                visible: !row.heading && !row.folder && row.modelData.showPath && row.modelData.note.folder !== ""
+                                visible: !row.heading && row.modelData.showPath && row.modelData.note.folder !== ""
                                 Layout.fillWidth: true
-                                text: row.heading || row.folder ? "" : row.modelData.note.folder
+                                text: row.heading ? "" : row.modelData.note.folder
                                 textFormat: Text.PlainText
                                 elide: Text.ElideMiddle
                                 font.pixelSize: 11
@@ -1029,7 +1176,7 @@ Item {
                                 Layout.fillWidth: true
                                 // It wraps in the row's width: its own, unwrapped, asks for none.
                                 Layout.preferredWidth: 0
-                                text: row.heading || row.folder ? "" : row.modelData.note.line || ""
+                                text: row.heading ? "" : row.modelData.note.line || ""
                                 textFormat: Text.PlainText
                                 wrapMode: Text.Wrap
                                 maximumLineCount: 2
@@ -1050,7 +1197,7 @@ Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
             Layout.minimumWidth: 0
-            Layout.preferredWidth: Math.round((columns.width - columns.spacing) * 0.7)
+            Layout.preferredWidth: 0
             theme: page.theme
 
             Label {
@@ -1598,7 +1745,9 @@ Item {
                     }
                 }
                 onAccepted: {
-                    const made = page.sioul.createNote(noteTitle.text, "[]")
+                    // In the folder chosen; else where new notes go (the page's ⚙).
+                    const at = notesTree.selected
+                    const made = at === "" || at.startsWith("/") ? page.sioul.createNote(noteTitle.text, "[]") : page.sioul.createNoteIn(at, noteTitle.text)
                     if (made !== "") {
                         page.open(made)
                         page.editing = true
@@ -1652,6 +1801,11 @@ Item {
                     text: page.sioul.text("note-rename")
                     onTriggered: renameNote.now().begin(noteMenuForm.target)
                 }
+                MenuItem {
+                    objectName: "noteMove"
+                    text: page.sioul.text("tree-move")
+                    onTriggered: page.askMove(noteMenuForm.target)
+                }
                 // To the vault's trash, out of sight, "Undo" offered.
                 MenuItem {
                     text: page.sioul.text("note-trash")
@@ -1673,111 +1827,37 @@ Item {
         }
     }
 
-    // Right click on a folder: a note or a folder in it, a new name, or out when empty.
-    Later {
-        id: folderMenu
-
-        sourceComponent: Component {
-            SioulMenu {
-                id: folderMenuForm
-
-                property string path: ""
-                readonly property bool empty: !page.shown.notes.some(n => n.path.startsWith(folderMenuForm.path + "/")) && !(page.shown.folders || []).some(f => f.startsWith(folderMenuForm.path + "/"))
-
-                function show(path) {
-                    folderMenuForm.path = path
-                    folderMenuForm.popup()
-                }
-
-                MenuItem {
-                    text: page.sioul.text("note-new-here")
-                    onTriggered: folderName.now().ask(page.sioul.text("note-new"), "", title => {
-                        const made = page.sioul.createNoteIn(folderMenuForm.path, title)
-                        if (made !== "") {
-                            page.open(made)
-                            page.editing = true
-                        }
-                        return ""
-                    }, page.sioul.text("note-make"))
-                }
-                MenuItem {
-                    text: page.sioul.text("note-folder-new-inside")
-                    onTriggered: folderName.now().ask(page.sioul.text("note-folder-new"), "", name => page.sioul.makeFolder(folderMenuForm.path, name), page.sioul.text("note-folder-make"))
-                }
-                MenuSeparator {}
-                MenuItem {
-                    text: page.sioul.text("note-folder-rename")
-                    onTriggered: folderName.now().ask(page.sioul.text("note-folder-rename"), folderMenuForm.path.split("/").pop(), name => {
-                        const answer = JSON.parse(page.sioul.renameFolder(folderMenuForm.path, name))
-                        return answer.error || ""
-                    }, page.sioul.text("ui-rename"))
-                }
-                MenuItem {
-                    enabled: folderMenuForm.empty
-                    text: folderMenuForm.empty ? page.sioul.text("note-folder-remove") : page.sioul.text("note-folder-remove-full")
-                    onTriggered: {
-                        const problem = page.sioul.removeFolder(folderMenuForm.path)
-                        if (problem !== "")
-                            page.sioul.status = problem
-                    }
-                }
-            }
-        }
+    // « Déplacer vers… » on a note: the tree's own dialog.
+    function askMove(note) {
+        folderAsk.note = note.path
+        folderAsk.ask("move", note.path, note.folder)
     }
 
-    // A name asked for: a new folder, a folder renamed, a note in a folder.
-    Later {
-        id: folderName
+    // The tree's one dialog (TreeDialog.qml): a folder made, renamed or moved, a note moved.
+    TreeDialog {
+        id: folderAsk
 
-        sourceComponent: Component {
-            SafeDialog {
-                id: folderNameForm
+        // The note moved; "" for a folder.
+        property string note: ""
 
-                property var action: null
-                property string problem: ""
-                // What its button does, in words: "Make the folder", "Rename".
-                property string verb: ""
-
-                function ask(title, current, action, verb) {
-                    folderNameForm.title = page.theme.plain(title)
-                    folderNameForm.action = action
-                    folderNameForm.verb = verb
-                    folderNameForm.problem = ""
-                    folderField.text = current
-                    folderNameForm.open()
-                    folderField.selectAll()
-                    folderField.forceActiveFocus()
-                }
-
-                parent: Overlay.overlay
-                anchors.centerIn: parent
-                modal: true
-                width: Math.min(440, Math.min(page.width, folderNameForm.roomWidth) - 2 * page.theme.gap)
-                // Sioul's own buttons: Qt's standard ones ("OK", "Cancel") are not translated here.
-                footer: DialogButtonBox {
-                    Button {
-                        text: page.theme.plain(folderNameForm.verb)
-                        highlighted: true
-                        DialogButtonBox.buttonRole: DialogButtonBox.AcceptRole
-                    }
-                    Button {
-                        text: page.sioul.text("ui-cancel")
-                        DialogButtonBox.buttonRole: DialogButtonBox.RejectRole
-                    }
-                }
-                onAccepted: {
-                    const problem = folderNameForm.action ? folderNameForm.action(folderField.text) : ""
-                    if (problem)
-                        page.sioul.status = problem
-                }
-
-                TextField {
-                    id: folderField
-
-                    width: parent.width
-                    onAccepted: folderNameForm.accept()
-                }
+        objectName: "notesFolderAsk"
+        sioul: page.sioul
+        theme: page.theme
+        places: notesTree.places
+        onClosed: folderAsk.note = ""
+        onActed: (mode, path, name, into) => {
+            if (mode === "move")
+                page.moveInto(path, into, folderAsk.note === "")
+            else if (mode === "rename") {
+                const answer = JSON.parse(page.sioul.renameFolder(path, name))
+                folderAsk.problem = answer.error || ""
+                if (answer.path)
+                    page.follows(path, answer.path)
+            } else {
+                folderAsk.problem = page.sioul.makeFolder(into, name)
             }
+            if (mode === "move" || folderAsk.problem === "")
+                folderAsk.close()
         }
     }
 
@@ -1817,7 +1897,7 @@ Item {
                     }
                 }
                 onAccepted: {
-                    const answer = JSON.parse(page.sioul.renameNoteForm(renameNoteForm.path, newName.text))
+                    const answer = JSON.parse(page.sioul.renameNote(renameNoteForm.path, newName.text))
                     if (answer.error)
                         page.sioul.status = answer.error
                     else if (page.path === renameNoteForm.path)
