@@ -274,6 +274,29 @@ pub fn update_event(s: &Session, args: &Args) -> Result<Answer, String> {
     if agenda::with_others(&found.text) {
         return own_time_of_meeting(s, args, &found, &record, given.as_ref());
     }
+    // Its categories where the event may not take them (a calendar read only, a Google
+    // calendar): the person's own file, through the one door (`event_categories`).
+    let mut given = given;
+    let home = event_categories_home(s, &found);
+    if home == sioul_core::event_categories::Home::OwnFile
+        && let Some(value) = given.as_mut().and_then(|g| g.remove("categories"))
+    {
+        let more = args.given().iter().any(|name| !matches!(*name, "event" | "fields")) || given.as_ref().is_some_and(|g| g.iter().any(|(k, v)| record.get(k) != Some(v)));
+        if found.calendar.read_only && more {
+            return Err(s.tr.text("agenda-read-only", None));
+        }
+        let path = sioul_core::own_time::default_path();
+        let was = crate::files::read_to_string(&path).ok();
+        let changed = record.get("categories") != Some(&value) && sioul_core::event_categories::set(&found.path, home, &path, &categories_given(&value)?)?;
+        let title = agenda::edit_of_text(&found.text, &sioul_core::zone::current()).map(|e| e.title).unwrap_or_default();
+        if changed {
+            say_in_window(s.say("agent-event-changed", &[("title", one_line(&title))]), vec![FileChange::of(&path, was)]);
+        }
+        if !more {
+            let text = if changed { s.say("agent-event-changed", &[("title", one_line(&title))]) } else { "Nothing changed: the event already says so.".into() };
+            return Ok(Answer { text, data: json!({ "uri": links::event_uri(&found.uid), "changed": changed, "categories_from": home.word(), "sent": false }) });
+        }
+    }
     if found.calendar.read_only {
         return Err(s.tr.text("agenda-read-only", None));
     }
@@ -408,7 +431,17 @@ pub fn update_event(s: &Session, args: &Args) -> Result<Answer, String> {
     } else if own != found.text {
         change.written.insert(0, (found.path.clone(), own));
     }
-    let files = if change.is_empty() { Vec::new() } else { change.write()? };
+    let mut files = if change.is_empty() { Vec::new() } else { change.write()? };
+    // Its categories written in the event: the person's own for it, which would hide them, taken out.
+    if let Some(categories) = asked.categories.as_ref().filter(|_| home == sioul_core::event_categories::Home::Event)
+        && sioul_core::own_time::current().events.get(&found.uid).is_some_and(|o| !o.categories.is_empty())
+    {
+        let path = sioul_core::own_time::default_path();
+        let was = crate::files::read_to_string(&path).ok();
+        if sioul_core::event_categories::set(&at, home, &path, categories)? {
+            files.push(FileChange::of(&path, was));
+        }
+    }
     if files.is_empty() {
         return Ok(Answer { text: "Nothing changed: the event already says so.".into(), data: json!({ "uri": links::event_uri(&found.uid), "changed": false }) });
     }
@@ -424,6 +457,22 @@ pub fn update_event(s: &Session, args: &Args) -> Result<Answer, String> {
 /// never in the meeting (`own_time`, as the window's "Your time around it");
 /// anything else asked refused before anything is written, the meeting's
 /// file never touched (its server would tell every guest).
+/// Where an event's categories are written (`event_categories::home`): its calendar's mark
+/// and who keeps it; a meeting with others is told apart by its caller.
+fn event_categories_home(s: &Session, found: &Found) -> sioul_core::event_categories::Home {
+    let provider = sioul_core::capabilities::provider_of_collection(s.config.account(&found.calendar.account), &found.calendar);
+    sioul_core::event_categories::home(agenda::with_others(&found.text), found.calendar.read_only, sioul_core::event_categories::keeps(provider))
+}
+
+/// A list of categories as `fields` gives it: null or a list of texts, each on one line.
+fn categories_given(value: &Value) -> Result<Vec<String>, String> {
+    if value.is_null() {
+        return Ok(Vec::new());
+    }
+    let list: Vec<String> = serde_json::from_value(value.clone()).map_err(|e| format!("“categories”: {e}"))?;
+    Ok(list.iter().map(|c| one_line(c)).collect())
+}
+
 fn own_time_of_meeting(s: &Session, args: &Args, found: &Found, record: &serde_json::Map<String, Value>, given: Option<&serde_json::Map<String, Value>>) -> Result<Answer, String> {
     let refused = || s.tr.text("agent-meeting-never-written", None);
     if args.given().iter().any(|name| !matches!(*name, "event" | "before" | "after" | "remind" | "for_you" | "fields")) {
@@ -465,6 +514,8 @@ fn own_time_of_meeting(s: &Session, args: &Args, found: &Found, record: &serde_j
             "remind" => own.remind = remind_of(value.as_str().ok_or("“remind” is a text: usual, none, or minutes before it.")?)?,
             // It counts as time for you (docs/areas.md, "Time for you"): the person's own, never the meeting's.
             "for_you" => own.for_you = value.as_bool().ok_or("“for_you” is true or false.")?,
+            // The person's categories for it: their own file, never the meeting (`event_categories`).
+            "categories" => own.categories = sioul_core::event_categories::once(&categories_given(value)?),
             _ => return Err(refused()),
         }
     }
@@ -490,7 +541,8 @@ fn own_time_of_meeting(s: &Session, args: &Args, found: &Found, record: &serde_j
     };
     let path = sioul_core::own_time::default_path();
     let was = crate::files::read_to_string(&path).ok();
-    if !sioul_core::own_time::set(&path, &found.uid, Some(own))? {
+    let own = if own == sioul_core::own_time::Own::default() { None } else { Some(own) };
+    if !sioul_core::own_time::set(&path, &found.uid, own)? {
         return Ok(Answer { text: "Nothing changed: the person's own time around this meeting says so already.".into(), data: json!({ "uri": links::event_uri(&found.uid), "changed": false }) });
     }
     let line = s.say(words, &[("title", one_line(&file.title))]);

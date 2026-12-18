@@ -506,6 +506,7 @@ pub const TOOLS: &[Tool] = &[
                 json!({
                     "from": { "type": "string", "format": "date", "description": DAY },
                     "days": { "type": "integer", "minimum": 1, "maximum": 92, "description": "15 by default." },
+                    "category": { "type": "string", "description": "Only the events of this category (each event's `categories`, as shown: the person's own over its line)." },
                 }),
                 &[],
             )

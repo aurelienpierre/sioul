@@ -343,11 +343,11 @@ fn event_change(path: &Path, before: &str, asked: &Asked, zone: &jiff::tz::TimeZ
             text = agenda::add_lines(&text, &[format!("{}:{}", tasks::REFID, lines::escape(project))]).unwrap_or(text);
         }
     }
+    // Its category through the event's one writer of the line (`agenda::with_lists`, as the
+    // card's and MCP's door write it); a meeting with others is left out above.
     if let Some(category) = &asked.category {
-        text = agenda::remove_lines(&text, |l| lines::name(l) == "CATEGORIES").unwrap_or(text);
-        if category != none {
-            text = agenda::add_lines(&text, &[format!("CATEGORIES:{}", lines::escape(category))]).unwrap_or(text);
-        }
+        let list = if category == none { Vec::new() } else { vec![category.clone()] };
+        text = agenda::with_lists(&text, Some(list.as_slice()), None).unwrap_or(text);
     }
     if let Some(status) = &asked.status {
         if !matches!(status.as_str(), "confirmed" | "tentative" | "cancelled") {

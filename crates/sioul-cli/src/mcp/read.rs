@@ -1162,6 +1162,7 @@ pub fn agenda(s: &Session, args: &Args) -> Result<Answer, String> {
     let today = sioul_core::zone::now().date();
     let from = args.date("from")?.unwrap_or(today);
     let days = args.number("days", view::AGENDA_DAYS, 1, 92)?;
+    let category = args.line("category")?.map(|c| c.trim().to_lowercase()).filter(|c| !c.is_empty());
     let start = from.to_zoned(zone.clone()).map_err(|e| e.to_string())?.timestamp().as_second();
     let desk = Desk::read(s);
     // Events and steps kept from agents (a closed project's, a closed project's step's): left out, counted.
@@ -1217,6 +1218,12 @@ pub fn agenda(s: &Session, args: &Args) -> Result<Answer, String> {
         let mut events = Vec::new();
         for listed in listed_events {
             let event = &shown[listed.index];
+            // Its category asked (`category`): the events that have it, as they show it.
+            if let Some(category) = &category
+                && !event.categories.iter().any(|c| c.to_lowercase() == *category)
+            {
+                continue;
+            }
             let summary = if event.summary.is_empty() { s.tr.text("agenda-untitled", None) } else { event.summary.clone() };
             let uri = links::event_uri(&event.uid);
             let (whose_id, whose_said) = whose.get(&event.agenda).map(|(w, said)| (w.id(), said.clone())).unwrap_or(("", String::new()));
@@ -1236,6 +1243,8 @@ pub fn agenda(s: &Session, args: &Args) -> Result<Answer, String> {
                 "whose": whose_id, "whose_said": whose_said, "another_persons": event.another_persons(),
                 // It counts as time for you (docs/areas.md, "Time for you"): an appointment all the same.
                 "for_you": event.for_you,
+                // Its categories as shown: the person's own over its line (`event_categories`).
+                "categories": event.categories,
             }));
         }
         // The dates asked that day, at the head (part 8): its title, its kind and the time left.

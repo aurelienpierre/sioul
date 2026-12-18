@@ -361,6 +361,7 @@ pub mod organizer;
 pub mod overlaps;
 pub mod ownremind;
 pub mod own_time;
+pub mod event_categories;
 pub mod pairs;
 pub mod notes;
 // notice: one notification about one thing, its class and how it is posted (docs/notifications.md).

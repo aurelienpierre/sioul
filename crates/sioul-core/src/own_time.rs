@@ -3,8 +3,9 @@
 
 //! Your own time around a meeting with others (the unified agenda's decision
 //! 18, part 4): the time kept before and after it, what it costs and gives
-//! back, your reminder for it, and whether it counts as time for you
-//! (`for_you`), kept in a file of yours by the event's
+//! back, your reminder for it, whether it counts as time for you
+//! (`for_you`), and your categories for it (any event that may not take
+//! them, `event_categories`), kept in a file of yours by the event's
 //! UID (`$XDG_DATA_HOME/sioul/own-time.toml`), never in the meeting's own
 //! file: its server tells every guest of any change to it (RFC 6638), so no
 //! writer of Sioul's writes into it any more (`agenda::may_change`).
@@ -59,6 +60,13 @@ pub struct Own {
     /// passes them over, as `remind_rings`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub also: Vec<String>,
+    /// Your categories for it (`event_categories`, the event card's part 8):
+    /// for a meeting with others, an event of a calendar you only read, or a
+    /// Google calendar's, never written into the event. Read over the
+    /// event's own. An older Sioul passes them over, and drops them when it
+    /// writes this entry again (the time kept around that same meeting).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub categories: Vec<String>,
 }
 
 fn is_unsaid(demands: &Demands) -> bool {
@@ -81,7 +89,14 @@ impl Own {
                 Some(list) => list.iter().filter_map(|own| own.bounded()).map(|own| own.line()).collect(),
                 None => kept.map(|k| k.also.clone()).unwrap_or_default(),
             },
+            // The form does not say them: those kept stay.
+            categories: kept.map(|k| k.categories.clone()).unwrap_or_default(),
         }
+    }
+
+    /// Whether it holds your categories alone: no time of yours said around it.
+    pub fn categories_only(&self) -> bool {
+        Own { categories: Vec::new(), ..self.clone() } == Own::default()
     }
 
     pub fn margins(&self) -> Margins {
@@ -201,8 +216,14 @@ pub fn apply(occurrences: &mut [crate::agenda::Occurrence], own: &OwnTime) {
     if own.events.is_empty() {
         return;
     }
-    for o in occurrences.iter_mut().filter(|o| o.with_others) {
-        if let Some(mine) = own.events.get(&o.uid) {
+    for o in occurrences.iter_mut() {
+        let Some(mine) = own.events.get(&o.uid) else { continue };
+        // Your categories, over the event's, whatever the event (`event_categories`).
+        if !mine.categories.is_empty() {
+            o.categories = mine.categories.clone();
+        }
+        // An entry of categories alone says nothing of the time around it.
+        if o.with_others && !mine.categories_only() {
             o.margins = mine.margins();
             o.demands = mine.demands;
             o.remind = mine.remind.clone();

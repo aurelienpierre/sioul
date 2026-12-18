@@ -6,7 +6,9 @@
 // what a press does: a frame and an arrow, it edits here; no frame and no
 // arrow (`readOnly`), it does not, and takes no press of its own but the
 // one that shows its whole value. Its icon, when given, is the one of the
-// filter of the same field in the views' heads. Drawn 30 points high, its
+// filter of the same field in the views' heads; a list's or an agenda's
+// colour dot stands in its place. A category with a colour of its own tints
+// the frame, the icon and the word (`tint`). Drawn 30 points high, its
 // touch area half-way to the next. A pill never takes the focus: the line
 // being typed keeps it.
 
@@ -31,6 +33,16 @@ Button {
     property bool readOnly: false
     // Its icon's name (the theme's), "" for none.
     property string iconName: ""
+    // A tag's own icon (qrc:/tags/<name>.svg, docs/looks.md) in the theme icon's place; drawn in
+    // its own colours when `iconOwnColours`.
+    property string tagIcon: ""
+    property bool iconOwnColours: false
+    // A colour dot in its icon's place (a list's, an agenda's); transparent for none.
+    property color dot: "transparent"
+    // A colour of its own (a category's look): its frame, icon and word take it.
+    property color tint: "transparent"
+    readonly property bool tinted: pill.tint.a > 0 && !pill.faint && pill.enabled
+    readonly property color ink: pill.faint || !pill.enabled ? pill.theme.muted : pill.tinted ? pill.tint : pill.theme.text
     // The widest its words may be before they are cut.
     property real wordsWidth: 400
 
@@ -50,17 +62,28 @@ Button {
     background: Rectangle {
         radius: height / 2
         color: pill.readOnly ? "transparent" : pill.chosen ? pill.theme.chosenTint : pill.down ? pill.theme.pressed : pill.hovered ? pill.theme.hover : pill.theme.surface
-        border.color: pill.chosen ? pill.theme.accent : pill.visualFocus ? pill.theme.focusEdge : pill.theme.edge
+        border.color: pill.chosen ? pill.theme.accent : pill.visualFocus ? pill.theme.focusEdge : pill.tinted ? pill.tint : pill.theme.edge
         border.width: pill.readOnly ? 0 : pill.chosen || pill.visualFocus ? 2 : 1
     }
     contentItem: RowLayout {
         spacing: 4
 
+        Rectangle {
+            objectName: "pillDot"
+            visible: pill.dot.a > 0 && pill.iconName === "" && pill.tagIcon === ""
+            Layout.preferredWidth: 10
+            Layout.preferredHeight: 10
+            Layout.rightMargin: 2
+            radius: 5
+            color: pill.dot
+            Accessible.ignored: true
+        }
         IconImage {
             objectName: "pillIcon"
-            visible: pill.iconName !== ""
-            name: pill.iconName
-            color: pill.faint || !pill.enabled ? pill.theme.muted : pill.theme.text
+            visible: pill.iconName !== "" || pill.tagIcon !== ""
+            name: pill.tagIcon === "" ? pill.iconName : ""
+            source: pill.tagIcon !== "" ? "qrc:/tags/" + pill.tagIcon + ".svg" : ""
+            color: pill.iconOwnColours ? "transparent" : pill.ink
             sourceSize: Qt.size(16, 16)
             Layout.preferredWidth: 16
             Layout.preferredHeight: 16
@@ -70,15 +93,16 @@ Button {
             Layout.maximumWidth: Math.max(60, pill.wordsWidth)
             text: pill.word
             textFormat: Text.PlainText
+            objectName: "pillWord"
             elide: Text.ElideRight
             font: pill.font
-            color: pill.faint || !pill.enabled ? pill.theme.muted : pill.theme.text
+            color: pill.ink
         }
         Caret {
             visible: !pill.plain && !pill.readOnly
             text: "▾"
             font: pill.font
-            color: pill.faint || !pill.enabled ? pill.theme.muted : pill.theme.text
+            color: pill.ink
         }
     }
 }

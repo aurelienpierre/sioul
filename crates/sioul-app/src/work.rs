@@ -1814,16 +1814,33 @@ fn change(qt: &QtThread, shared: &Arc<Shared>, uid: &str, change: impl FnOnce(&s
     Ok(())
 }
 
-/// Every category tasks have, those of open tasks first, the most used first.
+/// Every category tasks and events have, those of open tasks and events to come first, the most used first.
 pub(crate) fn categories_in_use(shared: &Shared) -> Vec<String> {
+    let loaded = loaded(shared);
+    categories_counted(&loaded.tasks, &loaded.events, &sioul_core::own_time::current())
+}
+
+/// The categories of tasks and events (one set: the event card's part 8), the
+/// most used by open tasks and events to come first, then by all; an event's
+/// as shown (the person's own file over its line, `event_categories::shown`).
+fn categories_counted(tasks: &[sioul_core::tasks::Task], events: &[sioul_core::agenda::EventRef], own: &sioul_core::own_time::OwnTime) -> Vec<String> {
     let mut counted: BTreeMap<String, (usize, usize, String)> = BTreeMap::new();
-    for task in &loaded(shared).tasks {
+    let mut count = |category: &String, open: bool| {
+        let entry = counted.entry(category.to_lowercase()).or_insert((0, 0, category.clone()));
+        if open {
+            entry.0 += 1;
+        }
+        entry.1 += 1;
+    };
+    for task in tasks {
         for category in &task.categories {
-            let entry = counted.entry(category.to_lowercase()).or_insert((0, 0, category.clone()));
-            if task.status.is_open() {
-                entry.0 += 1;
-            }
-            entry.1 += 1;
+            count(category, task.status.is_open());
+        }
+    }
+    let now = sioul_core::zone::now().timestamp().as_second();
+    for event in events {
+        for category in &sioul_core::event_categories::shown(&event.uid, &event.categories, own).0 {
+            count(category, !event.cancelled && (event.end >= now || event.recurring));
         }
     }
     let mut all: Vec<(usize, usize, String)> = counted.into_values().collect();
@@ -1843,7 +1860,7 @@ fn changed_in_file(text: &str, change: impl FnOnce(&mut TaskEdit)) -> Result<Str
     tasks::apply(text, &edit, &zone, &sioul_core::zone::now())
 }
 
-/// A category renamed on every task that has it, or taken off them all (`to`
+/// A category renamed on every task and event that has it, or taken off them all (`to`
 /// empty); a name already there merges with it. Written at once, then the
 /// accounts send the changes.
 pub(crate) fn rename_category(qt: &QtThread, shared: &Arc<Shared>, from: &str, to: &str) -> Result<(), String> {
@@ -1874,6 +1891,29 @@ pub(crate) fn rename_category(qt: &QtThread, shared: &Arc<Shared>, from: &str, t
                     accounts.insert(account);
                 }
             }
+            Err(e) => {
+                problem.get_or_insert(e);
+            }
+        }
+    }
+    // Events too, one set of categories (the event card, step 2): each through the one door,
+    // its line or the person's own file, as it is now.
+    let own = sioul_core::own_time::current();
+    let own_path = sioul_core::own_time::default_path();
+    for event in &loaded(shared).events {
+        let shown = sioul_core::event_categories::shown(&event.uid, &event.categories, &own).0;
+        if !shown.iter().any(|c| fold(c) == from) {
+            continue;
+        }
+        let path = Path::new(&event.key);
+        let written = crate::files::read_to_string(path).map_err(|e| e.to_string()).and_then(|text| sioul_core::event_categories::set(path, pim::categories_home(path, &text), &own_path, &renamed(&shown)));
+        match written {
+            Ok(true) => {
+                if let Some(account) = account_of(path) {
+                    accounts.insert(account);
+                }
+            }
+            Ok(false) => {}
             Err(e) => {
                 problem.get_or_insert(e);
             }
@@ -4934,6 +4974,18 @@ pub(crate) fn mail_note(qt: &QtThread, shared: &Arc<Shared>, path: &str) -> Stri
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// One set of categories for tasks and events (the event card, step 2): an event's
+    /// counted as shown, the person's own file over its line; open ones first.
+    #[test]
+    fn categories_in_use_count_events_too() {
+        let task = |c: &str, open: bool| sioul_core::tasks::Task { categories: vec![c.into()], status: if open { sioul_core::tasks::Status::NeedsAction } else { sioul_core::tasks::Status::Completed }, ..sioul_core::tasks::Task::default() };
+        let event = |uid: &str, c: &str, end: i64| sioul_core::agenda::EventRef { uid: uid.into(), categories: vec![c.into()], end, ..Default::default() };
+        let own = sioul_core::own_time::OwnTime { events: [("board".to_string(), sioul_core::own_time::Own { categories: vec!["Chorale".into()], ..Default::default() })].into() };
+        let later = sioul_core::zone::now().timestamp().as_second() + 86_400;
+        let all = categories_counted(&[task("Piano", false), task("santé", true)], &[event("dentist", "Santé", later), event("board", "Board", later), event("old", "Archive", 0)], &own);
+        assert_eq!(all, ["santé", "Chorale", "Archive", "Piano"], "events counted, once without case; yours over the meeting's");
+    }
 
     /// The exchange's files and Sioul back in front reach the kept reading's
     /// next update (`sioul_core::kept::Told`); a reading after them is the

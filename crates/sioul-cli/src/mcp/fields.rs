@@ -735,7 +735,9 @@ pub(super) fn event_record(s: &Session, consent: &Consent, world: &World, found:
             "calendar_name" => json!(found.calendar.label(&s.config, &s.tr)),
             "read_only" => json!(found.calendar.read_only),
             "status" => json!(agenda::status_of(&found.text)),
-            "categories" => json!(agenda::categories_in(&found.text)),
+            // The person's own when their file has some, else the event's (`event_categories`).
+            "categories" => json!(sioul_core::event_categories::shown(&found.uid, &agenda::categories_in(&found.text), &sioul_core::own_time::current()).0),
+            "categories_from" => json!(sioul_core::event_categories::shown(&found.uid, &agenda::categories_in(&found.text), &sioul_core::own_time::current()).1.map_or("", sioul_core::event_categories::Home::word)),
             "projects" => json!(agenda::projects_in(&found.text)),
             "links" => json!(reference.links.iter().filter(|l| shows(consent, world, &l.uri)).collect::<Vec<_>>()),
             "relations" => json!(reference.related.iter().filter(|r| shows(consent, world, &format!("uid:{}", r.uid))).collect::<Vec<_>>()),
@@ -787,7 +789,7 @@ impl EventAsked {
 
 /// The fields of a meeting with others that the person's own file holds
 /// (`own_time`), never the meeting's: the only ones written for one.
-pub(super) const OWN_TIME: &[&str] = &["margins", "demands", "remind", "for_you"];
+pub(super) const OWN_TIME: &[&str] = &["margins", "demands", "remind", "for_you", "categories"];
 
 /// The fields of an event written through an argument of their own.
 const EVENT_ARGUMENTS: &[&str] = &["calendar"];
