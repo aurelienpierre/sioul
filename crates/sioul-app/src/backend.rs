@@ -1566,17 +1566,15 @@ pub mod qobject {
         #[qinvokable]
         fn stop_using_security_key(self: Pin<&mut Sioul>, ident: &QString);
 
-        /// The task page's choices: the list grouped "project" or "list", done tasks, a search, one project.
+        /// The words searched in Tasks' full views (Liste, Tableau, Gantt); never kept.
         #[qinvokable]
-        fn show_tasks(self: Pin<&mut Sioul>, by: &QString, done: bool, query: &QString, project_id: &QString);
+        fn search_tasks_in_view(self: Pin<&mut Sioul>, words: &QString);
 
-        /// Tasks of one kind ("call"…) and one category only; "" for all. Kept for next time.
+        /// The rarer criteria of Tasks' head, as JSON {kind, from, to, dated}
+        /// (`taskhead::Criteria`); the kind kept for next time. Its other filters and its
+        /// order are the view's display (`set_view_display`, "tasks").
         #[qinvokable]
-        fn filter_tasks(self: Pin<&mut Sioul>, kind: &QString, category: &QString);
-
-        /// Tasks assigned to one person only (an address, or a card's); "" for anyone. Kept for next time.
-        #[qinvokable]
-        fn filter_tasks_by_assignee(self: Pin<&mut Sioul>, assignee: &QString);
+        fn set_task_criteria(self: Pin<&mut Sioul>, criteria: &QString);
 
         /// A task with steps opened in List, Board and the Gantt (`open`), or folded again. Kept for next time.
         #[qinvokable]
@@ -9027,16 +9025,12 @@ impl qobject::Sioul {
         securitykey::stop_using(&self.qt_thread(), &self.shared(), &ident.to_string());
     }
 
-    fn show_tasks(self: Pin<&mut Self>, by: &QString, done: bool, query: &QString, project_id: &QString) {
-        work::set_view(&self.qt_thread(), &self.shared(), &by.to_string(), done, &query.to_string(), &project_id.to_string());
+    fn search_tasks_in_view(self: Pin<&mut Self>, words: &QString) {
+        crate::taskhead::search(&self.qt_thread(), &self.shared(), &words.to_string());
     }
 
-    fn filter_tasks(self: Pin<&mut Self>, kind: &QString, category: &QString) {
-        work::set_filter(&self.qt_thread(), &self.shared(), &kind.to_string(), &category.to_string());
-    }
-
-    fn filter_tasks_by_assignee(self: Pin<&mut Self>, assignee: &QString) {
-        work::set_assignee_filter(&self.qt_thread(), &self.shared(), &assignee.to_string());
+    fn set_task_criteria(self: Pin<&mut Self>, criteria: &QString) {
+        crate::taskhead::set_criteria(&self.qt_thread(), &self.shared(), &criteria.to_string());
     }
 
     fn forget_new_tasks(self: Pin<&mut Self>) {

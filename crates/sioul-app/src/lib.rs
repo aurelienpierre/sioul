@@ -277,6 +277,7 @@ mod timenote;
 mod topics;
 mod wake;
 mod work;
+mod taskhead;
 mod taskwrites;
 // viewstate: how pages are left, written off the window's thread (docs/store.md, "Threads").
 mod viewdisplays;

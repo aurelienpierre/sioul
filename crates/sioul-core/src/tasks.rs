@@ -61,6 +61,12 @@ impl Status {
         }
     }
 
+    /// A state by its id in the views and for agents ("needs-action", "in-process",
+    /// "completed", "cancelled"); None for another word.
+    pub fn of_id(id: &str) -> Option<Status> {
+        [Status::NeedsAction, Status::InProcess, Status::Completed, Status::Cancelled].into_iter().find(|s| s.written().eq_ignore_ascii_case(id.trim()))
+    }
+
     fn written(self) -> &'static str {
         match self {
             Status::NeedsAction => "NEEDS-ACTION",

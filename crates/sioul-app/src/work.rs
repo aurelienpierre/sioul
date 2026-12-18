@@ -53,8 +53,13 @@ pub(crate) struct WorkState {
     /// One project; `case`, its name in a file kept before, reads too.
     #[serde(default, alias = "case")]
     pub project: String,
+    /// The kind asked is kept here; the rest of it is an older Sioul's, taken into the view's
+    /// display once (`taskhead::take_kept_before`), as `by`, `done` and `project` are.
     #[serde(default)]
     pub filter: Filter,
+    /// « Plus de critères… » of Tasks, for this window (`taskhead::Criteria`).
+    #[serde(skip)]
+    pub criteria: crate::taskhead::Criteria,
     #[serde(skip)]
     pub notes_query: String,
     /// What the Notes page lists: "folder" (the tree, as it starts),
@@ -579,6 +584,9 @@ pub(crate) fn task_choices(shared: &Shared) -> String {
 struct TasksShown {
     /// The choices as you left them.
     view: WorkState,
+    /// What the head asks, as these views were made with it (`taskhead`).
+    display: sioul_core::viewdisplay::Display,
+    criteria: crate::taskhead::Criteria,
     /// The kinds of task, in your language.
     kinds: Vec<KindChoice>,
     /// The categories open tasks have, the most used first.
@@ -1146,7 +1154,16 @@ fn replan_now(qt: &QtThread, shared: &Arc<Shared>) {
         let began = std::time::Instant::now();
         let fresh = read_again(shared);
         let read_in = began.elapsed();
-        let state = drop_vanished_filter(&qt, &shared, &fresh.tasks);
+        // What the head of Tasks asks: the view's kept display and this window's criteria; a kept
+        // choice that matches nothing any more is dropped first, and said once.
+        crate::taskhead::take_kept_before(&shared);
+        let state = shared.work.lock().map(|state| state.clone()).unwrap_or_default();
+        let mut display = crate::taskhead::display(&shared);
+        let mut criteria = crate::taskhead::Criteria { kind: state.filter.kind.clone(), ..state.criteria.clone() };
+        let kinds_now: Vec<String> = kinds_offered().into_iter().map(|k| k.id).collect();
+        for name in crate::taskhead::drop_vanished(&shared, &mut display, &mut criteria, &fresh.tasks, &kinds_now) {
+            tell(&qt, &shared, crate::taskhead::vanished_said(name));
+        }
         let planning = std::time::Instant::now();
         let desk = Desk::new(fresh, &shared);
         let planned_in = planning.elapsed();
@@ -1166,15 +1183,21 @@ fn replan_now(qt: &QtThread, shared: &Arc<Shared>) {
         // The one agenda filter of every view (several agendas): a list it leaves out now is in no view here.
         let agendas = crate::agenda::filter_now();
         // Now and the day are yours alone: theirs, asked, show in the full views only.
-        let page_filter = Filter { project: state.project.clone(), quiet: desk.filter.quiet.clone(), fresh: fresh_lines(&shared.hours, &desk.loaded.tasks, desk.filter.quiet.as_ref()), lists_off: agendas.hidden(), others: Others::Left, ..state.filter.clone() };
+        // The doors (Now, the day) follow the hours and the lists alone, never the head's filters.
+        let page_filter = Filter { quiet: desk.filter.quiet.clone(), fresh: fresh_lines(&shared.hours, &desk.loaded.tasks, desk.filter.quiet.as_ref()), lists_off: agendas.hidden(), others: Others::Left, ..Filter::default() };
         let cx = desk.context_with(&page_filter);
         // The full views show every task, work, admin and leisure, whatever the hour, as the
         // unified mailbox does: the hours shape Now alone (8 November 2026). What you said
         // still holds there: one kind, a category, a project, a list you turned off.
         // The lists left out are the Agenda's full views' (one filter, one logic: a set chosen shows alone).
-        let full_filter = Filter { quiet: None, fresh: BTreeMap::new(), lists_off: agendas.hidden_in_agenda_full(), others: state.filter.others, ..page_filter.clone() };
+        let base = Filter { lists_off: agendas.hidden_in_agenda_full(), ..Filter::default() };
+        let areas = sioul_core::areas::TaskAreas::of_config(&load_config(), &desk.loaded.projects);
+        let full_filter = crate::taskhead::filter(&display, &criteria, base, sioul_core::areafilter::full_list_says(display.hours, &crate::hours::mode_now(&shared.hours)), &desk.loaded.tasks, &areas);
         let full = desk.context_with(&full_filter);
-        let project = Some(state.project.as_str()).filter(|c| !c.is_empty());
+        // The board and the Gantt take the words too; the list searches by itself (a step's task with it).
+        let worded_filter = crate::taskhead::with_words(&full_filter, &state.query, &desk.loaded.tasks);
+        let worded = desk.context_with(&worded_filter);
+        let project = None;
         let rest = desk.settings.rest_days();
         let lists = writable_lists();
         let categories = categories_of(&desk.loaded.tasks);
@@ -1194,9 +1217,11 @@ fn replan_now(qt: &QtThread, shared: &Arc<Shared>) {
             not_yours: desk.loaded.tasks.iter().filter(|t| t.not_yours && t.status.is_open()).count(),
             weather: desk.today.weather,
             now: taskview::now(&cx, desk.today.weather, &desk.today.aside),
-            list: taskview::list(&full, if state.by.is_empty() { "project" } else { &state.by }, state.done, &state.query, taskview::Fold::Opened(&state.opened)),
-            board: taskview::board(&full, project, taskview::Fold::Opened(&state.opened)),
-            timeline: taskview::timeline(&full, project, &rest, taskview::Fold::Opened(&state.opened)),
+            display: display.clone(),
+            criteria: criteria.clone(),
+            list: taskview::list(&full, crate::taskhead::order(&display), false, &state.query, taskview::Fold::Opened(&state.opened)),
+            board: taskview::board(&worded, project, taskview::Fold::Opened(&state.opened)),
+            timeline: taskview::timeline(&worded, project, &rest, taskview::Fold::Opened(&state.opened)),
             no_list: lists.is_empty(),
             lists,
             projects: projects_offered(&desk.loaded),
@@ -1514,19 +1539,6 @@ pub(crate) fn closing(shared: &Shared) -> Closed {
     Closed { closing, back, first }
 }
 
-/// The task page's choices: how the list is grouped, done tasks, a search, one project.
-pub(crate) fn set_view(qt: &QtThread, shared: &Arc<Shared>, by: &str, done: bool, query: &str, project: &str) {
-    let kept = shared.work.lock().ok().map(|mut state| {
-        state.by = by.to_string();
-        state.done = done;
-        state.query = query.to_string();
-        state.project = project.to_string();
-        shared.view_writer.copy(&state)
-    });
-    shared.view_writer.keep(kept);
-    show_work(qt, shared);
-}
-
 /// A task with steps opened (its steps shown under it) or folded again, in
 /// List, Board and the Gantt; kept for next time, only for tasks still here.
 pub(crate) fn fold_task(qt: &QtThread, shared: &Arc<Shared>, uid: &str, open: bool) {
@@ -1539,54 +1551,6 @@ pub(crate) fn fold_task(qt: &QtThread, shared: &Arc<Shared>, uid: &str, open: bo
         if let Some(loaded) = loaded_known(shared) {
             state.opened.retain(|u| loaded.tasks.iter().any(|t| t.uid == *u));
         }
-        shared.view_writer.copy(&state)
-    });
-    shared.view_writer.keep(kept);
-    show_work(qt, shared);
-}
-
-/// The page's choices, a kept category or kind that no longer matches any
-/// task dropped first (`Filter::drop_vanished`), saved, and said once:
-/// a filter on a category removed from every task showed an empty page with
-/// no sign of a filter (12 December 2026).
-fn drop_vanished_filter(qt: &QtThread, shared: &Shared, tasks: &[Task]) -> WorkState {
-    let kinds: Vec<String> = kinds_offered().into_iter().map(|k| k.id).collect();
-    let (state, dropped) = drop_vanished_kept(shared, tasks, &kinds);
-    for name in dropped {
-        tell(qt, shared, say("task-filter-vanished", &[("name", name)]));
-    }
-    state
-}
-
-/// `drop_vanished_filter` without the window: the choices as kept after the
-/// drop, saved when something was dropped, and the names dropped.
-fn drop_vanished_kept(shared: &Shared, tasks: &[Task], kinds: &[String]) -> (WorkState, Vec<String>) {
-    let (kept, now) = {
-        let Ok(mut state) = shared.work.lock() else { return (WorkState::default(), Vec::new()) };
-        let dropped = state.filter.drop_vanished(tasks, kinds);
-        ((!dropped.is_empty()).then(|| shared.view_writer.copy(&state)), (state.clone(), dropped))
-    };
-    shared.view_writer.keep(kept);
-    now
-}
-
-/// Tasks of one kind and one category only ("" for all), kept for next time.
-pub(crate) fn set_filter(qt: &QtThread, shared: &Arc<Shared>, kind: &str, category: &str) {
-    let kept = shared.work.lock().ok().map(|mut state| {
-        let assignee = std::mem::take(&mut state.filter.assignee);
-        let others = state.filter.others;
-        state.filter = Filter { kind: kind.to_string(), category: category.to_string(), assignee, others, ..Filter::default() };
-        shared.view_writer.copy(&state)
-    });
-    shared.view_writer.keep(kept);
-    show_work(qt, shared);
-}
-
-/// Tasks assigned to one person only (`taskview::assignee_id`); "" for
-/// anyone. Kept for next time, beside the kind and the category.
-pub(crate) fn set_assignee_filter(qt: &QtThread, shared: &Arc<Shared>, assignee: &str) {
-    let kept = shared.work.lock().ok().map(|mut state| {
-        state.filter.assignee = assignee.trim().to_string();
         shared.view_writer.copy(&state)
     });
     shared.view_writer.keep(kept);
@@ -5348,19 +5312,22 @@ mod tests {
         };
         let tasks = vec![Task { uid: "a".into(), title: "Sort the papers".into(), categories: vec!["Home".into()], ..Task::default() }, Task { uid: "b".into(), title: "Call the plumber".into(), ..Task::default() }];
         let kinds = vec!["call".to_string()];
-        shared.work.lock().unwrap().filter = Filter { category: "garden".into(), ..Filter::default() };
-        let (state, dropped) = drop_vanished_kept(&shared, &tasks, &kinds);
-        assert_eq!(dropped, vec!["garden".to_string()]);
-        assert!(state.filter.category.is_empty() && tasks.iter().all(|t| state.filter.wants(t)), "every task shows");
-        assert!(reload(shared.as_ref()).filter.category.is_empty(), "the drop is saved: the next start shows every task too");
-        assert!(say("task-filter-vanished", &[("name", "garden".to_string())]).contains("garden"));
-        // A category still on a task: kept, as the file keeps it after a reload.
-        shared.work.lock().unwrap().filter = Filter { category: "home".into(), ..Filter::default() };
-        let copy = shared.view_writer.copy(&shared.work.lock().unwrap());
-        shared.view_writer.keep(Some(copy));
-        let (kept, none) = drop_vanished_kept(&shared, &tasks, &kinds);
-        assert!(none.is_empty() && kept.filter.category == "home");
-        assert_eq!(reload(shared.as_ref()).filter.category, "home", "a view's filter shows what it applies after a reload");
+        let drop = |criteria: &mut crate::taskhead::Criteria| crate::taskhead::drop_vanished(&shared, &mut sioul_core::viewdisplay::Display::default(), criteria, &tasks, &kinds);
+        let keep = |kind: &str| {
+            shared.work.lock().unwrap().filter.kind = kind.into();
+            let copy = shared.view_writer.copy(&shared.work.lock().unwrap());
+            shared.view_writer.keep(Some(copy));
+            crate::taskhead::Criteria { kind: kind.into(), ..Default::default() }
+        };
+        let mut gone = keep("fax");
+        assert_eq!(drop(&mut gone), vec!["fax".to_string()]);
+        assert!(gone.kind.is_empty());
+        assert!(reload(shared.as_ref()).filter.kind.is_empty(), "the drop is saved: the next start shows every task too");
+        assert!(say("task-filter-vanished", &[("name", "fax".to_string())]).contains("fax"));
+        // A kind still offered: kept, as the file keeps it after a reload.
+        let mut offered = keep("call");
+        assert!(drop(&mut offered).is_empty() && offered.kind == "call");
+        assert_eq!(reload(shared.as_ref()).filter.kind, "call", "a view's filter shows what it applies after a reload");
         let _ = crate::files::remove_file(shared.view_writer.path());
     }
 

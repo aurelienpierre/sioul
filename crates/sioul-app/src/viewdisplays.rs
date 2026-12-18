@@ -36,6 +36,11 @@ pub(crate) fn shown(shared: &Shared, view: &str) -> String {
     as_json(&display).to_string()
 }
 
+/// A view's display as held; None until the file is read.
+fn held(shared: &Shared, view: &str) -> Option<Display> {
+    shared.view_displays.read.lock().ok().and_then(|read| read.as_ref().map(|all| all.get(view).cloned().unwrap_or_default()))
+}
+
 fn as_json(display: &Display) -> serde_json::Value {
     serde_json::json!({
         "states": display.states,
@@ -56,6 +61,21 @@ fn parse(text: &str) -> Option<Display> {
     serde_json::from_str(text).ok()
 }
 
+/// A view's display as a job reads it: the window's, else the file's (nothing
+/// read yet). Off the window's thread.
+pub(crate) fn now(shared: &Shared, view: &str) -> Display {
+    held(shared, view).unwrap_or_else(|| viewdisplay::of(&viewdisplay::path(), view))
+}
+
+/// A view's display a job wrote by itself, held for the window too.
+pub(crate) fn hold(shared: &Shared, view: &str, display: Display) {
+    if let Ok(mut read) = shared.view_displays.read.lock()
+        && let Some(all) = read.as_mut()
+    {
+        all.insert(view.to_string(), display);
+    }
+}
+
 /// The window changed what `view` shows: held now, written by the job.
 pub(crate) fn keep(qt: &QtThread, shared: &Arc<Shared>, view: &str, text: &str) {
     let Some(display) = parse(text) else { return };
@@ -69,6 +89,10 @@ pub(crate) fn keep(qt: &QtThread, shared: &Arc<Shared>, view: &str, text: &str) 
         waiting.insert(view.to_string(), display);
     }
     run(qt, shared);
+    // The task views are made by the Tasks job, which reads the display held.
+    if view == crate::taskhead::VIEW {
+        crate::work::show_work(qt, shared);
+    }
 }
 
 /// Every view's display read again from the file, off the window's thread.
@@ -79,7 +103,12 @@ pub(crate) fn reload(qt: &QtThread, shared: &Arc<Shared>) {
 fn run(qt: &QtThread, shared: &Arc<Shared>) {
     let qt = qt.clone();
     coalesced(shared, "view displays", |s| &s.view_displays.job, move |shared| {
+        let before = held(shared, crate::taskhead::VIEW);
         write_and_read(shared, &viewdisplay::path());
+        // Set by an agent since: the task views made again.
+        if before.is_some_and(|before| before != now(shared, crate::taskhead::VIEW)) {
+            crate::work::show_work(&qt, shared);
+        }
         let _ = qt.queue(|mut sioul| sioul.as_mut().view_displays_changed());
     });
 }
