@@ -949,7 +949,7 @@ fn page_of_windows(addresses: &[Address], world: &World, ask: &Ask, hidden: &BTr
         // The trash read only where labels make one message of several folders' copies.
         for folder in address.folders.iter().filter(|f| f.role != Role::Drafts && (f.role != Role::Trash || labelled[i]) && kept(f, &address.folders, &address.account)) {
             let first = !mailcache::is_kept(&address.account.id, &root, &folder.local);
-            let recent = mailcache::recent(&address.account.id, &root, &folder.local, if query.is_empty() { since } else { i64::MIN }, if first { FIRST_FILL } else { budget });
+            let recent = mailcache::recent(&address.account.id, &root, &folder.local, if query.is_empty() { since } else { mailcache::EVER }, if first { FIRST_FILL } else { budget });
             if !first {
                 budget = budget.saturating_sub(recent.read);
             }

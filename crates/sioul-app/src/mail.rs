@@ -1048,7 +1048,7 @@ pub(crate) fn folder_cards(account: &Account, folders: &[Folder], folder: &Folde
     let root = account.maildir_path();
     // Oldest first, as `maildir::read_messages` gives them.
     let cards_of = |local: &str| {
-        let mut cards: Vec<Card> = sioul_core::mailcache::folder(&account.id, &root, local).into_iter().map(|(path, line)| line.card(&path)).collect();
+        let mut cards: Vec<Card> = sioul_core::mailcache::whole(&account.id, &root, local).iter().map(|(path, line)| line.card(path)).collect();
         cards.sort_by_key(|c| c.date.unwrap_or(0));
         cards
     };
@@ -1056,7 +1056,7 @@ pub(crate) fn folder_cards(account: &Account, folders: &[Folder], folder: &Folde
     let shown_elsewhere: BTreeSet<String> = if folder.role == Role::All {
         let mut ids: BTreeSet<String> = BTreeSet::new();
         for local in std::iter::once("").chain(sent_folders().map(|f| f.local.as_str())) {
-            ids.extend(sioul_core::mailcache::folder(&account.id, &root, local).into_iter().filter_map(|(_, line)| line.message_id));
+            ids.extend(sioul_core::mailcache::whole(&account.id, &root, local).iter().filter_map(|(_, line)| line.message_id.clone()));
         }
         ids
     } else {
