@@ -7124,7 +7124,7 @@ SioulWindow {
             // Folders, against a test server: one made, left on the server, kept again, deleted.
             readonly property var folders: [
                 () => window.page = 2,
-                () => sioul.createFolder("alice", "Projects"),
+                () => sioul.createFolder("alice", "Projects", ""),
                 () => {},
                 () => {},
                 () => grabber.save("folders-made"),

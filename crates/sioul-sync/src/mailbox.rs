@@ -94,7 +94,7 @@ pub(crate) fn own_dir(account: &Account, folder: &Folder) -> Option<PathBuf> {
 /// Makes a folder on the server (RFC 9051 §6.3.4), then lists them again.
 /// The name you typed goes in modified UTF-7, as servers read folder names
 /// ("Reçus" is "Re&AOc-us", RFC 3501 §5.1.3), the way they are listed back.
-pub fn create_folder(account: &Account, password: &str, name: &str) -> Result<(), SyncError> {
+pub fn create_folder(account: &Account, password: &str, name: &str, into: &str) -> Result<(), SyncError> {
     let name = name.trim();
     if name.is_empty() {
         return Err(SyncError::Said(said::FOLDER_NAME, String::new()));
@@ -103,12 +103,45 @@ pub fn create_folder(account: &Account, password: &str, name: &str) -> Result<()
     let server = Server::of(account)?;
     crate::fetch::block_on(async {
         let mut session = imap::open(&server, password).await?;
+        let name = if into.is_empty() {
+            Some(name)
+        } else {
+            let delimiter = delimiter_of(&mut session, into).await?;
+            inside_name(&name, delimiter.as_deref(), into)
+        };
+        let Some(name) = name else {
+            let _ = session.logout().await;
+            return Err(SyncError::Said(said::FOLDER_NAME, String::new()));
+        };
         let made = imap::within(COMMAND, session.create(&name)).await?.map_err(imap::server);
         let listed = list(&mut session).await;
         let _ = session.logout().await;
         made?;
         save_marked(account, listed?).map(drop)
     })
+}
+
+/// The server's name of a new folder (`name`, in modified UTF-7) inside
+/// `into`; None where the server has no levels, or for a name holding the
+/// separator.
+fn inside_name(name: &str, delimiter: Option<&str>, into: &str) -> Option<String> {
+    let delimiter = delimiter.filter(|d| !d.is_empty() && !name.contains(d))?;
+    Some(format!("{into}{delimiter}{name}"))
+}
+
+/// What separates the levels of a folder's name on its server.
+async fn delimiter_of(session: &mut Imap, name: &str) -> Result<Option<String>, SyncError> {
+    // Every folder listed, as a sync lists them: a pattern of one name would need quoting rules servers differ on.
+    let mut names = imap::within(COMMAND, session.list(Some(""), Some("*"))).await?.map_err(imap::server)?;
+    let mut found = None;
+    while let Some(listed) = names.next().await {
+        if let Ok(listed) = listed
+            && listed.name() == name
+        {
+            found = listed.delimiter().map(str::to_string);
+        }
+    }
+    Ok(found)
 }
 
 /// The folder still holds messages: said by the window in your language.
@@ -208,19 +241,7 @@ pub fn rename_folder(account: &Account, password: &str, name: &str, place: Place
     let server = Server::of(account)?;
     let (new_name, listed) = crate::fetch::block_on(async {
         let mut session = imap::open(&server, password).await?;
-        let delimiter = {
-            // Every folder listed, as a sync lists them: a pattern of one name would need quoting rules servers differ on.
-            let mut names = imap::within(COMMAND, session.list(Some(""), Some("*"))).await?.map_err(imap::server)?;
-            let mut found = None;
-            while let Some(listed) = names.next().await {
-                if let Ok(listed) = listed
-                    && listed.name() == name
-                {
-                    found = listed.delimiter().map(str::to_string);
-                }
-            }
-            found
-        };
+        let delimiter = delimiter_of(&mut session, name).await?;
         let Some(new_name) = placed_name(name, delimiter.as_deref(), place) else {
             let _ = session.logout().await;
             return Err(SyncError::Said(said::FOLDER_NAME, String::new()));
@@ -1869,6 +1890,10 @@ mod tests {
         assert_eq!(placed_name("Work", Some("/"), Place::Named("a/b")), None);
         assert_eq!(placed_name("Work", Some("/"), Place::Named("  ")), None);
         assert_eq!(placed_name("Work", None, Place::Named("Job")).as_deref(), Some("Job"));
+        // A new folder inside another, by the separator its server lists.
+        assert_eq!(inside_name("Taxes", Some("."), "INBOX.Work").as_deref(), Some("INBOX.Work.Taxes"));
+        assert_eq!(inside_name("Taxes", Some("/"), "Work").as_deref(), Some("Work/Taxes"));
+        assert_eq!((inside_name("a/b", Some("/"), "Work"), inside_name("Taxes", None, "Work")), (None, None));
         // The names kept here follow: the folder, its folders inside, never a sibling.
         assert_eq!(follow_name("Work", "Work", "Job").as_deref(), Some("Job"));
         assert_eq!(follow_name("Work/Taxes", "Work", "Job").as_deref(), Some("Job/Taxes"));

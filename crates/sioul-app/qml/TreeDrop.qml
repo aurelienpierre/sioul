@@ -58,20 +58,26 @@ Item {
     }
     onFoldedChanged: popup.close()
 
-    DropDown {
+    // Made only while it shows.
+    Loader {
         id: button
 
-        objectName: "treeDrop"
         anchors.fill: parent
-        theme: drop.theme
-        iconName: drop.tree.chosenRow.icon || "folder-symbolic"
-        text: drop.theme.plain(drop.tree.chosenRow.title)
-        Accessible.name: drop.tree.where
-        onClicked: {
-            if (popup.opened)
-                popup.close()
-            else if (Date.now() - popup.closedAt > 300)
-                drop.unfold()
+        active: drop.folded
+        sourceComponent: Component {
+            DropDown {
+                objectName: "treeDrop"
+                theme: drop.theme
+                iconName: drop.tree.chosenRow.icon || "folder-symbolic"
+                text: drop.theme.plain(drop.tree.chosenRow.title)
+                Accessible.name: drop.tree.where
+                onClicked: {
+                    if (popup.opened)
+                        popup.close()
+                    else if (Date.now() - popup.closedAt > 300)
+                        drop.unfold()
+                }
+            }
         }
     }
 

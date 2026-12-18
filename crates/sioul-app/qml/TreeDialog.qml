@@ -35,6 +35,8 @@ SafeDialog {
     property var places: []
     // Whether the first level is a place (Notes, Bookmarks); "" is its path.
     property bool top: true
+    // The name of a folder by its path, filled in for a rename.
+    property var nameOf: path => path.split("/").pop()
     // "make", "rename" or "move".
     property string mode: "make"
     // The folder renamed or moved.
@@ -61,7 +63,7 @@ SafeDialog {
         dialog.path = path
         dialog.into = into === undefined ? "" : into
         dialog.problem = ""
-        nameField.text = mode === "rename" ? path.split("/").pop() : ""
+        nameField.text = mode === "rename" ? dialog.nameOf(path) : ""
         dialog.open()
         if (mode !== "move")
             nameField.forceActiveFocus()

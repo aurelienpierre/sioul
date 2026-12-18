@@ -90,6 +90,8 @@ ColumnLayout {
     property string selected: tree.fallback
     // The name it is kept under on this device ("" for not kept).
     property string keptAs: ""
+    // Off, only what is open is kept under that name: the page says the line chosen (`show`; Mail).
+    property bool keepsLine: true
     // The page's data read: until then, a kept line is not judged gone.
     property bool ready: true
     // On a phone: folded behind one button.
@@ -209,9 +211,15 @@ ColumnLayout {
         tree.chosen(path)
     }
 
+    // The line of what the page shows now, said by the page: nothing is told back.
+    function show(path) {
+        tree.selected = path
+        tree.current = path
+    }
+
     // The line chosen, kept on this device; the fallback is kept as none.
     function keep() {
-        if (tree.keptAs !== "" && typeof tree.sioul.setViewText === "function")
+        if (tree.keptAs !== "" && tree.keepsLine && typeof tree.sioul.setViewText === "function")
             tree.sioul.setViewText(tree.keptAs, tree.selected === tree.fallback ? "" : tree.selected)
     }
 
@@ -229,7 +237,7 @@ ColumnLayout {
 
     // A line chosen that is gone: back to the fallback, and forgotten.
     function check() {
-        if (!tree.started || !tree.ready || tree.selected === tree.fallback || tree.exists(tree.selected))
+        if (!tree.started || !tree.keepsLine || !tree.ready || tree.selected === tree.fallback || tree.exists(tree.selected))
             return
         // Renamed or moved: to its new place, once read.
         if (tree.followed !== "" && tree.exists(tree.followed)) {
@@ -326,7 +334,7 @@ ColumnLayout {
     onReadyChanged: Qt.callLater(tree.check)
     Component.onCompleted: {
         if (tree.keptAs !== "" && typeof tree.sioul.viewText === "function") {
-            const kept = tree.sioul.viewText(tree.keptAs)
+            const kept = tree.keepsLine ? tree.sioul.viewText(tree.keptAs) : ""
             if (kept !== "")
                 tree.selected = kept
             const keptOpen = tree.sioul.viewText("tree-open." + tree.keptAs)
@@ -400,20 +408,26 @@ ColumnLayout {
     }
 
     // On a phone: where you are, the tree folded behind it.
-    Button {
-        id: fold
-
-        objectName: "folderTreeFold"
+    Loader {
+        active: tree.folds
         visible: tree.folds
         Layout.fillWidth: true
-        checkable: true
-        checked: tree.unfolded
-        text: tree.theme.plain(tree.where)
-        icon.name: "folder-open"
-        onClicked: {
-            tree.unfolded = !tree.unfolded
-            // A click flips its own tick: it stays the fold's.
-            fold.checked = Qt.binding(() => tree.unfolded)
+
+        sourceComponent: Component {
+            Button {
+                id: fold
+
+                objectName: "folderTreeFold"
+                checkable: true
+                checked: tree.unfolded
+                text: tree.theme.plain(tree.where)
+                icon.name: "folder-open"
+                onClicked: {
+                    tree.unfolded = !tree.unfolded
+                    // A click flips its own tick: it stays the fold's.
+                    fold.checked = Qt.binding(() => tree.unfolded)
+                }
+            }
         }
     }
     // The ghost at the pointer, and the drop where it is let go, once.
@@ -691,12 +705,13 @@ ColumnLayout {
                             radius: 3.5
                             color: tree.theme.accent
                         }
-                        // Kept on its server only.
+                        // Kept on its server only, its tip saying so.
                         Icon {
                             objectName: "folderCloud"
                             visible: line.look.cloud === true && !more.visible
                             Layout.rightMargin: 4
                             iconName: "folder-cloud"
+                            tip: tree.sioul.text("folder-server-only")
                             size: 16
                             opacity: 0.7
                         }
@@ -767,6 +782,8 @@ ColumnLayout {
 
         visible: (!tree.folds || tree.unfolded) && belowSlot.children.length > 0
         Layout.fillWidth: true
+        // A layout fills by itself: it takes what it holds, the lines the rest.
+        Layout.fillHeight: false
         spacing: 4
     }
 }

@@ -180,7 +180,7 @@ fn folder(s: &Session, id: &str, chosen: Option<&str>, create: Option<&str>) -> 
                 Ok(forged::Choice::Use(name)) => name,
                 Ok(forged::Choice::Make(on_server)) => {
                     let password = secret::password(account).map_err(|e| e.sentence(&s.tr, &account.id))?;
-                    mailbox::create_folder(account, &password, &on_server).map_err(|e| e.sentence(&s.tr, &account.id))?;
+                    mailbox::create_folder(account, &password, &on_server, "").map_err(|e| e.sentence(&s.tr, &account.id))?;
                     on_server
                 }
                 Err(why) => return Err(s.say(why, &[("folder", crate::one_line(typed))])),
