@@ -445,6 +445,9 @@ pub struct BrandWords {
     /// drops or renames a name never turns your word into an identity that
     /// claims the brand's own mail (review 2, SF6).
     pub genuine: Named,
+    /// The brands in hash tables, made once from the lists above (`lookalike::Index`): no setting.
+    #[serde(skip)]
+    pub index: crate::lookalike::Index,
 }
 
 /// A site's notification that someone calls (`sites`).
