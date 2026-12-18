@@ -21,7 +21,7 @@ import "../../qml"
 Item {
     id: root
 
-    width: 1280
+    width: 1600
     height: 860
 
     Theme {

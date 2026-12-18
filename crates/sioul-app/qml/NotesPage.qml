@@ -36,7 +36,8 @@ Item {
     required property var window
 
     // A narrow screen (a phone): what is tied to a note goes under it.
-    readonly property bool narrow: page.width < 640
+    // So too where the folders and the list leave the note less than 680: its text keeps its room.
+    readonly property bool narrow: page.width < 640 || page.noteWidth < 680
     // Read while shown: a page out of sight keeps what it showed, and reads
     // again when it comes back; results landing meanwhile cost nothing.
     property string notesText: ""
@@ -731,6 +732,8 @@ Item {
     readonly property bool treeFits: page.window.compact !== true && page.room - 2 * page.theme.gap >= 160 + 280 + 480
     readonly property real treeWidth: !page.treeFits ? 0 : Math.min(notesTreeEdge.columnWidth, page.room - 2 * page.theme.gap - 280 - 480)
     readonly property real listWidth: Math.max(280, Math.min(notesListEdge.columnWidth, page.room - page.treeWidth - (page.treeFits ? 2 : 1) * page.theme.gap - 480))
+
+    readonly property real noteWidth: page.window.compact === true ? page.room : page.room - page.listWidth - page.theme.gap - (page.treeFits ? page.treeWidth + page.theme.gap : 0)
 
     // The folders: in their column, or in the head's drop-down.
     FolderTree {
@@ -1586,6 +1589,8 @@ Item {
                     // it on a narrow screen, a third of the height at most.
                     ScrollView {
                         objectName: "noteSide"
+                        // Nothing to show there: the note takes the whole card.
+                        visible: page.note !== null && ((page.outlined && !page.narrow) || relatedList.items.length > 0 || page.note.checkboxes.some(c => !c.done))
                         Layout.fillHeight: !page.narrow
                         Layout.fillWidth: page.narrow
                         Layout.maximumHeight: page.narrow ? Math.round(page.height / 3) : Number.POSITIVE_INFINITY
