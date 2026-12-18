@@ -49,6 +49,7 @@
 use crate::files::Probe as _;
 use crate::config::Config;
 use serde::{Deserialize, Serialize};
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock, Mutex};
 
@@ -851,13 +852,8 @@ fn strings(value: Option<&toml::Value>) -> Option<Vec<String>> {
 }
 
 fn deduplicated(list: Vec<String>) -> Vec<String> {
-    let mut out: Vec<String> = Vec::with_capacity(list.len());
-    for word in list {
-        if !out.contains(&word) {
-            out.push(word);
-        }
-    }
-    out
+    let mut seen: HashSet<String> = HashSet::with_capacity(list.len());
+    list.into_iter().filter(|word| seen.insert(word.clone())).collect()
 }
 
 /// The languages read in your mail: `[words] languages`, else the interface's and English.
@@ -984,7 +980,7 @@ fn apply(into: &mut Node, changes: &toml::Table) {
 }
 
 fn apply_one(into: &mut Node, key: &str, change: &toml::Table) {
-    let removed: Vec<String> = strings(change.get("remove")).unwrap_or_default().iter().map(|w| folded(w)).collect();
+    let removed: HashSet<String> = strings(change.get("remove")).unwrap_or_default().iter().map(|w| folded(w)).collect();
     let add = change.get("add");
     if into.entry_mut(key).is_none() {
         let Node::Table(entries) = into else { return };
@@ -1005,18 +1001,31 @@ fn apply_one(into: &mut Node, key: &str, change: &toml::Table) {
         (Some(Node::Table(entries)), add) => {
             entries.retain(|(name, _)| !removed.contains(&folded(name)));
             if let Some(toml::Value::Table(add)) = add {
+                let mut places = places_of(entries);
                 for (name, words) in add {
                     let words = strings(Some(words)).unwrap_or_default();
-                    match entries.iter_mut().find(|(n, _)| folded(n) == folded(name)) {
-                        Some((_, Node::List(existing))) => existing.extend(words),
+                    match places.get(&folded(name)).map(|at| &mut entries[*at].1) {
+                        Some(Node::List(existing)) => existing.extend(words),
                         Some(_) => {}
-                        None => entries.push((name.clone(), Node::List(words))),
+                        None => {
+                            places.insert(folded(name), entries.len());
+                            entries.push((name.clone(), Node::List(words)));
+                        }
                     }
                 }
             }
         }
         _ => {}
     }
+}
+
+/// Where each name of a table is, by the name folded: the first one so named.
+fn places_of(entries: &[(String, Node)]) -> HashMap<String, usize> {
+    let mut places = HashMap::with_capacity(entries.len());
+    for (at, (name, _)) in entries.iter().enumerate() {
+        places.entry(folded(name)).or_insert(at);
+    }
+    places
 }
 
 /// The child of a table at `key`, made with `empty` when absent; none under a list.
@@ -1064,27 +1073,29 @@ fn with_brand_data(tree: &mut Node, data: &crate::brands::Data, countries: &[Str
     let (mut everyday, mut first, mut marks) = (Vec::new(), Vec::new(), Vec::new());
     {
         let Some(Node::Table(named)) = child(brands, "brands", Node::table) else { return };
+        let mut places = places_of(named);
         for brand in &data.brands {
             let yours = brand.read_in(countries);
             // The brand's domains: those of the packs' entries of its names (a brand of yours), then its own.
             let mut domains: Vec<String> = Vec::new();
             if yours {
                 for name in &brand.claim_names {
-                    if let Some((_, Node::List(theirs))) = named.iter().find(|(n, _)| folded(n) == folded(name)) {
+                    if let Some(Node::List(theirs)) = places.get(&folded(name)).map(|at| &named[*at].1) {
                         theirs.iter().for_each(|d| push_new(&mut domains, d));
                     }
                 }
             }
             brand.domains.iter().for_each(|d| push_new(&mut domains, &d.domain));
             for name in &brand.claim_names {
-                match named.iter_mut().find(|(n, _)| folded(n) == folded(name)) {
-                    Some((_, Node::List(theirs))) => {
+                match places.get(&folded(name)).map(|at| &mut named[*at].1) {
+                    Some(Node::List(theirs)) => {
                         if yours {
                             domains.iter().for_each(|d| push_new(theirs, d));
                         }
                     }
                     Some(_) => {}
                     None => {
+                        places.insert(folded(name), named.len());
                         named.push((name.clone(), Node::List(domains.clone())));
                         if brand.everyday_names.contains(name) {
                             everyday.push(name.clone());
@@ -1099,9 +1110,10 @@ fn with_brand_data(tree: &mut Node, data: &crate::brands::Data, countries: &[Str
                 }
             }
             for alias in &brand.alias_names {
-                if named.iter().any(|(n, _)| folded(n) == folded(alias)) {
+                if places.contains_key(&folded(alias)) {
                     continue;
                 }
+                places.insert(folded(alias), named.len());
                 named.push((alias.clone(), Node::List(domains.clone())));
                 everyday.push(alias.clone());
                 marks.push(alias.clone());
@@ -1114,9 +1126,10 @@ fn with_brand_data(tree: &mut Node, data: &crate::brands::Data, countries: &[Str
         }
     }
     if let Some(Node::List(shared)) = child(brands, "shared", || Node::List(Vec::new())) {
+        let mut listed: HashSet<String> = shared.iter().map(|s| s.trim().to_ascii_lowercase()).collect();
         for domain in &data.shared {
             let domain = domain.trim().trim_end_matches('.').to_ascii_lowercase();
-            if !domain.is_empty() && !shared.iter().any(|s| s.trim().eq_ignore_ascii_case(&domain)) {
+            if !domain.is_empty() && listed.insert(domain.clone()) {
                 shared.push(domain);
             }
         }
@@ -1127,12 +1140,10 @@ fn with_brand_data(tree: &mut Node, data: &crate::brands::Data, countries: &[Str
 fn tidy(node: &mut Node) {
     match node {
         Node::List(words) => {
-            let mut seen: Vec<String> = Vec::with_capacity(words.len());
+            let mut seen: HashSet<String> = HashSet::with_capacity(words.len());
             words.retain(|w| {
                 let key = folded(w);
-                let keep = !key.is_empty() && !seen.contains(&key);
-                seen.push(key);
-                keep
+                !key.is_empty() && seen.insert(key)
             });
         }
         Node::Table(entries) => entries.iter_mut().for_each(|(_, n)| tidy(n)),
