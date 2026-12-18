@@ -142,8 +142,8 @@ Item {
         }
 
         // No line types a task (30 November 2026: a task is made in its form, its domain and
-        // list first): asleep, the page holds no field above the cover, nor on it; "New task"
-        // is in the page's head.
+        // list first): asleep, the page holds no field above the cover, nor on it; « Nouveau » makes
+        // one, never the page's head (18 December 2026).
         // The last view this device kept (lastview.rs: the lists as last shown, marked `kept`)
         // shows at once and acts at once (each act names its task by its UID); the fresh lists replace it.
         function test_the_last_view_kept_acts_at_once() {
@@ -153,14 +153,14 @@ Item {
             const page = createTemporaryObject(pageComponent, root)
             waitForRendering(page)
             verify(page.kept, "the last view kept")
-            compare(all(page, i => i.objectName === "taskNew")[0].enabled, true, "it acts")
+            compare(all(page, i => i.objectName === "taskRoutines")[0].enabled, true, "it acts")
             mock.tasks = mock.fresh
             waitForRendering(page)
             verify(!page.kept, "the fresh lists")
-            compare(all(page, i => i.objectName === "taskNew")[0].enabled, true, "and acts")
+            compare(all(page, i => i.objectName === "taskRoutines")[0].enabled, true, "and acts")
         }
 
-        // The tab this device showed last given back at the start, each tab chosen kept, Search never.
+        // The tab this device showed last given back at the start, each tab chosen kept.
         function test_the_tab_left_is_given_back() {
             mock.texts = { "tasks-mode": "list" }
             const page = createTemporaryObject(pageComponent, root)
@@ -168,8 +168,6 @@ Item {
             compare(page.mode, "list", "given back")
             page.mode = "board"
             compare(mock.texts["tasks-mode"], "board", "kept")
-            page.mode = "search"
-            compare(mock.texts["tasks-mode"], "board", "Search is not kept")
             mock.texts = {}
         }
 
@@ -179,7 +177,7 @@ Item {
             compare(all(page, i => i.objectName === "taskCaptureLine").length, 0, "no line")
             const cover = all(page, i => i.objectName === "tasksRest")[0]
             compare(all(cover, i => i.placeholderText !== undefined).length, 0, "the cover holds no field")
-            verify(all(page, i => i.objectName === "taskNew" && i.visible).length === 1, "New task, in the head")
+            compare(all(page, i => i.objectName === "taskNew").length, 0, "nor « Nouvelle tâche » in the head")
         }
 
         // A timer on any task, at any hour, from the full views: the row's menu offers Start,
@@ -201,35 +199,22 @@ Item {
             compare(mock.started, ["figures 25"])
         }
 
-        // The page's head offers "New task list…": the Agenda's form for a new agenda, for
-        // tasks alone, its place chosen there (the first server's, "This device" last); made,
-        // it asks for tasks alone, the dialog closes (review m6, item 5).
-        function test_new_task_list_opens_the_agenda_s_form_for_tasks() {
+        // No list at all yet: the Agenda's form for a new agenda in the page, for tasks alone, a
+        // server first, nothing to cancel (review m6, item 5; « Listes » ▸ « Gérer… » adds one later).
+        function test_the_first_list_is_made_in_the_page() {
             mock.made = []
             const page = createTemporaryObject(pageComponent, root)
             waitForRendering(page)
-            const button = all(page, i => i.objectName === "taskNewList" && i.visible)[0]
-            verify(button !== undefined, "in the head")
-            mouseClick(button)
-            // The dialog the button opened (`newList` gives the one made, open).
-            const dialog = page.newList()
-            compare(dialog.objectName, "taskNewListDialog")
-            tryVerify(() => dialog.opened, 2000, "the dialog")
-            const form = all(dialog.contentItem, o => o.tasksOnly !== undefined)[0]
-            verify(form.tasksOnly, "for tasks alone")
-            compare(all(dialog.contentItem, o => o.objectName === "agendaNewAccount")[0].currentText, "you@example.org", "a server first: never this device by itself")
-            const name = all(dialog.contentItem, o => o.objectName === "agendaNewName")[0]
-            name.text = "Errands"
-            all(dialog.contentItem, o => o.objectName === "agendaNewMake")[0].clicked()
-            compare(mock.made.length, 1)
-            compare([mock.made[0].events, mock.made[0].tasks, mock.made[0].account], [false, true, "dav"])
-            tryVerify(() => !dialog.opened, 2000, "closed once made")
-            // No list at all yet: the same form in the page, for tasks alone, nothing to cancel.
             page.tasksText = JSON.stringify(Object.assign(JSON.parse(mock.tasks), { no_list: true }))
             const first = all(page, i => i.objectName === "taskFirstList")[0]
             tryVerify(() => first.visible, 2000, "the first list's form")
-            const inPage = all(first, o => o.tasksOnly !== undefined)[0]
-            verify(inPage.tasksOnly && !all(first, o => o.objectName === "agendaNewKeep")[0].visible)
+            const form = all(first, o => o.tasksOnly !== undefined)[0]
+            verify(form.tasksOnly && !all(first, o => o.objectName === "agendaNewKeep")[0].visible)
+            compare(all(first, o => o.objectName === "agendaNewAccount")[0].currentText, "you@example.org", "a server first: never this device by itself")
+            all(first, o => o.objectName === "agendaNewName")[0].text = "Errands"
+            all(first, o => o.objectName === "agendaNewMake")[0].clicked()
+            compare(mock.made.length, 1)
+            compare([mock.made[0].events, mock.made[0].tasks, mock.made[0].account], [false, true, "dav"])
         }
 
         // Showing the page asks the servers for lists made or removed elsewhere (item 6).
