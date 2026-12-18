@@ -1460,7 +1460,7 @@ mod tests {
     #[ignore = "a measure, run by hand"]
     fn a_large_mailbox_is_measured() {
         let stand = Stand::new("large");
-        let text = "Bonjour, voici le compte rendu de la réunion de mardi et la suite prévue pour la semaine prochaine. ".repeat(12);
+        let text = "Bonjour, voici le compte rendu de la réunion de mardi et la suite prévue pour la semaine prochaine, à 14 h 30. ".repeat(50);
         for n in 0..3000u32 {
             let at = NOW - i64::from(n) * 5400;
             let list = if n % 3 == 0 { "List-Id: <news.example.org>\r\nList-Unsubscribe: <https://example.org/u>\r\n" } else { "" };

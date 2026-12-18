@@ -55,6 +55,51 @@ pub fn find_word(haystack: &[char], needle: &str, from: usize) -> Option<usize> 
     })
 }
 
+/// A folded text in which many phrases are looked for: where a word may begin,
+/// by its first two characters, so that a phrase is compared at those places
+/// alone, not at every character of the text (18 December 2026: a message's
+/// codes and payments took milliseconds, at every look at the mail).
+pub struct Indexed {
+    folded: Vec<char>,
+    starts: std::collections::HashMap<(char, char), Vec<usize>>,
+}
+
+impl Indexed {
+    pub fn new(folded: Vec<char>) -> Indexed {
+        let mut starts: std::collections::HashMap<(char, char), Vec<usize>> = std::collections::HashMap::new();
+        for (at, pair) in folded.windows(2).enumerate() {
+            if at == 0 || !is_word_char(folded[at - 1]) {
+                starts.entry((pair[0], pair[1])).or_default().push(at);
+            }
+        }
+        Indexed { folded, starts }
+    }
+
+    /// `find_word` in this text, and the phrase's end: the same places.
+    pub fn find(&self, needle: &str, from: usize) -> Option<(usize, usize)> {
+        let needle = fold(needle);
+        let &[first, second, ..] = needle.as_slice() else {
+            // One character: too short for the index.
+            return needle.first().and_then(|one| {
+                let alone = |i: usize| self.folded[i] == *one && (i == 0 || !is_word_char(self.folded[i - 1])) && self.folded.get(i + 1).is_none_or(|c| !is_word_char(*c));
+                (from..self.folded.len()).find(|&i| alone(i)).map(|i| (i, i + 1))
+            });
+        };
+        let places = self.starts.get(&(first, second))?;
+        places[places.partition_point(|&at| at < from)..].iter().find_map(|&at| {
+            let end = at + needle.len();
+            (self.folded.get(at..end)? == needle.as_slice() && self.folded.get(end).is_none_or(|c| !is_word_char(*c))).then_some((at, end))
+        })
+    }
+}
+
+impl std::ops::Deref for Indexed {
+    type Target = [char];
+    fn deref(&self) -> &[char] {
+        &self.folded
+    }
+}
+
 /// Whether `text` contains `needle` as a whole word, ignoring case and accents.
 pub fn contains_word(text: &str, needle: &str) -> bool {
     find_word(&fold(text), needle, 0).is_some()
@@ -152,6 +197,22 @@ pub fn visible_len(text: &str) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+
+    /// The indexed text finds each phrase where going through the text does.
+    #[test]
+    fn the_indexed_text_finds_the_same_places() {
+        for text in ["Votre code : 4821. Le code, c'est à vous (code) encodé code", "a b a", "a", "", "« d'accès » l'accès d'accès", "otp hotpot otp"] {
+            let folded = super::fold(text);
+            let indexed = super::Indexed::new(folded.clone());
+            for needle in ["code", "a", "d'accès", "otp", "", " code", "à vous", ": 4821", "encodé code", "x"] {
+                for from in 0..=folded.len() {
+                    let end = super::fold(needle).len();
+                    assert_eq!(indexed.find(needle, from), super::find_word(&folded, needle, from).map(|at| (at, at + end)), "{needle:?} in {text:?} from {from}");
+                }
+            }
+        }
+    }
 
     #[test]
     fn folding_ignores_case_and_accents() {

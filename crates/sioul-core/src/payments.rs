@@ -13,7 +13,7 @@
 
 use crate::card::Card;
 use crate::money::{self, Amount};
-use crate::text::{find_word, fold};
+use crate::text::{Indexed, find_word, fold};
 use crate::words::Words;
 use serde::Serialize;
 
@@ -79,12 +79,12 @@ pub fn detect(words: &Words, card: &Card) -> Option<Payment> {
     if card.is_list {
         return None;
     }
-    let subject = fold(&card.subject);
+    let subject = Indexed::new(fold(&card.subject));
     if words.payments.not_payments.iter().any(|p| find_word(&subject, p, 0).is_some()) {
         return None;
     }
     let start: String = card.excerpt.chars().take(READ).collect();
-    let kind = kind_in(words, &subject).or_else(|| paid_in_subject(words, &subject)).or_else(|| order_subject(words, &subject)).or_else(|| kind_in(words, &fold(&start)))?;
+    let kind = kind_in(words, &subject).or_else(|| paid_in_subject(words, &subject)).or_else(|| order_subject(words, &subject)).or_else(|| kind_in(words, &Indexed::new(fold(&start))))?;
     Some(read(words, card, kind, &start))
 }
 
@@ -99,12 +99,12 @@ pub fn kind_of_list(words: &Words, card: &Card) -> Option<PaymentKind> {
     if !card.is_list {
         return None;
     }
-    let subject = fold(&card.subject);
+    let subject = Indexed::new(fold(&card.subject));
     if words.payments.not_payments.iter().any(|p| find_word(&subject, p, 0).is_some()) {
         return None;
     }
     let start: String = card.excerpt.chars().take(READ).collect();
-    kind_in(words, &subject).or_else(|| paid_in_subject(words, &subject)).or_else(|| order_subject(words, &subject)).or_else(|| kind_in(words, &fold(&start)))
+    kind_in(words, &subject).or_else(|| paid_in_subject(words, &subject)).or_else(|| order_subject(words, &subject)).or_else(|| kind_in(words, &Indexed::new(fold(&start))))
 }
 
 /// The amount and the party, for a message known to be about money (a rule says so).
@@ -148,7 +148,7 @@ fn fee_and_net(words: &Words, start: &str, amount: Option<&Amount>) -> (Option<A
 /// a receipt's label, else `who`, whom the text is with.
 pub fn of_words(words: &Words, text: &str, who: &str) -> Payment {
     let start: String = text.chars().take(READ).collect();
-    let kind = kind_in(words, &fold(&start)).unwrap_or(PaymentKind::Paid);
+    let kind = kind_in(words, &Indexed::new(fold(&start))).unwrap_or(PaymentKind::Paid);
     let found = money::payment_amount(&words.money, "", &start);
     let party = money::stated_amount(&words.money, &start)
         .and_then(|f| party(&words.payments.leads, &f.after))
@@ -225,11 +225,11 @@ pub fn instalments(words: &Words, text: &str) -> Option<u32> {
     })
 }
 
-fn kind_in(words: &Words, folded: &[char]) -> Option<PaymentKind> {
+fn kind_in(words: &Words, folded: &Indexed) -> Option<PaymentKind> {
     let p = &words.payments;
     [(PaymentKind::Refund, &p.refund), (PaymentKind::Paid, &p.paid), (PaymentKind::Received, &p.received), (PaymentKind::Order, &p.order), (PaymentKind::Bill, &p.bill)]
         .into_iter()
-        .find(|(_, phrases)| phrases.iter().any(|w| find_word(folded, w, 0).is_some()))
+        .find(|(_, phrases)| phrases.iter().any(|w| folded.find(w, 0).is_some()))
         .map(|(kind, _)| kind)
 }
 

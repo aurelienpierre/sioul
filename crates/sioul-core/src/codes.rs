@@ -19,7 +19,9 @@
 //! where a site puts what you asked for, and not in a newsletter's articles,
 //! which talk about passwords without handing one over.
 
-use crate::text::{find_word, fold};
+use std::collections::HashSet;
+
+use crate::text::{Indexed, find_word, fold};
 use crate::words::Codes;
 
 /// What kind of short-lived secret a message carries.
@@ -121,7 +123,7 @@ fn read(w: &Codes, subject: &str, body: &str, bulk: bool) -> Option<OneTimeCode>
     let text: String = format!("{subject}\n{body}").chars().take(SCAN_LIMIT).collect();
     let original: Vec<char> = text.chars().collect();
     // A phrase broken over two lines is still the phrase.
-    let folded: Vec<char> = fold(&text).into_iter().map(|c| if c == '\n' { ' ' } else { c }).collect();
+    let folded = Indexed::new(fold(&text).into_iter().map(|c| if c == '\n' { ' ' } else { c }).collect());
     // Positions before this one are the subject's.
     let in_subject = subject.chars().count();
     let expires_minutes = expiry_minutes(w, &folded);
@@ -167,7 +169,7 @@ const BRIEF_MINUTES: u32 = 2 * 24 * 60;
 
 /// Whether a link, its button or a code is said to expire soon or to work
 /// once: "This link expires in 15 minutes", "ce lien n'est valable qu'une fois".
-fn lasts_briefly(w: &Codes, folded: &[char], expires_minutes: Option<u32>) -> bool {
+fn lasts_briefly(w: &Codes, folded: &Indexed, expires_minutes: Option<u32>) -> bool {
     let soon = expires_minutes.is_some_and(|m| m <= BRIEF_MINUTES);
     every_hit(folded, &w.link_words).into_iter().any(|(_, end)| {
         let window = &folded[end..(end + VALIDITY_WINDOW).min(folded.len())];
@@ -177,22 +179,21 @@ fn lasts_briefly(w: &Codes, folded: &[char], expires_minutes: Option<u32>) -> bo
 }
 
 /// The earliest of the phrases in the text, as (start, end) positions.
-fn first_hit(folded: &[char], phrases: &[String]) -> Option<(usize, usize)> {
+fn first_hit(folded: &Indexed, phrases: &[String]) -> Option<(usize, usize)> {
     phrases
         .iter()
-        .filter_map(|p| find_word(folded, p, 0).map(|start| (start, start + fold(p).len())))
+        .filter_map(|p| folded.find(p, 0))
         .min_by_key(|&(start, _)| start)
 }
 
 /// Every place of each phrase in the text, as (start, end) positions.
-fn every_hit(folded: &[char], phrases: &[String]) -> Vec<(usize, usize)> {
+fn every_hit(folded: &Indexed, phrases: &[String]) -> Vec<(usize, usize)> {
     let mut hits = Vec::new();
     for phrase in phrases {
-        let length = fold(phrase).len();
         let mut from = 0;
-        while let Some(start) = find_word(folded, phrase, from) {
-            hits.push((start, start + length));
-            from = start + 1;
+        while let Some(hit) = folded.find(phrase, from) {
+            hits.push(hit);
+            from = hit.0 + 1;
         }
     }
     hits
@@ -200,7 +201,7 @@ fn every_hit(folded: &[char], phrases: &[String]) -> Vec<(usize, usize)> {
 
 /// The code beside the first phrase, in the text's order, that has one; else
 /// a code said to be yours right after it ("123456 is your Instagram code").
-fn code_in(w: &Codes, original: &[char], folded: &[char]) -> Option<String> {
+fn code_in(w: &Codes, original: &[char], folded: &Indexed) -> Option<String> {
     let found = codes(original);
     // Each hit: where, whether it hands its code over right after it (`giving`), whether it names a code (`names`: a
     // phrase of `Codes::code`, after which a year's shape is a code too).
@@ -234,9 +235,9 @@ fn shop_code_after(original: &[char], end: usize) -> bool {
     !token.is_empty() && !token.iter().all(char::is_ascii_digit) && !token.iter().any(|c| c.is_lowercase())
 }
 
-/// Whether a folded word is one of a list's, the list's words folded too.
-fn is_in(list: &[String], folded_word: &str) -> bool {
-    list.iter().any(|w| crate::words::folded(w) == folded_word)
+/// Whether a folded word is one of a list's (`Codes::sets`).
+fn is_in(list: &HashSet<String>, folded_word: &str) -> bool {
+    list.contains(folded_word)
 }
 
 /// The words of a text, as (start, end) positions: runs of letters and digits,
@@ -268,16 +269,16 @@ fn owned_codes(w: &Codes, original: &[char], folded: &[char]) -> Vec<(usize, usi
     let text = |(start, end): (usize, usize)| folded[start..end].iter().collect::<String>();
     let mut out = Vec::new();
     for (index, &code) in words.iter().enumerate() {
-        if !is_in(&w.noun, &text(code)) {
+        if !is_in(&w.sets().noun, &text(code)) {
             continue;
         }
         // Back: the owner one to three words before, only spaces between.
-        let owner = (1..=3).filter_map(|back| index.checked_sub(back)).find(|&at| is_in(&w.owners, &text(words[at])));
+        let owner = (1..=3).filter_map(|back| index.checked_sub(back)).find(|&at| is_in(&w.sets().owners, &text(words[at])));
         let Some(owner) = owner else { continue };
         let between = &words[owner + 1..index];
         // Words and spaces only: "your account. Code: …" is two sentences.
         let spaced = folded[words[owner].1..code.0].iter().all(|c| c.is_alphanumeric() || matches!(c, ' ' | '-' | '\''));
-        if !spaced || between.iter().any(|&between| is_in(&w.not_yours, &text(between))) {
+        if !spaced || between.iter().any(|&between| is_in(&w.sets().not_yours, &text(between))) {
             continue;
         }
         out.push((words[owner].0, code.1));
@@ -285,7 +286,7 @@ fn owned_codes(w: &Codes, original: &[char], folded: &[char]) -> Vec<(usize, usi
         if let Some(&name) = words.get(index + 1)
             && folded[code.1..name.0].iter().all(|c| *c == ' ')
             && original[name.0].is_uppercase()
-            && !is_in(&w.not_yours, &text(name))
+            && !is_in(&w.sets().not_yours, &text(name))
         {
             out.push((words[owner].0, name.1));
         }
@@ -311,7 +312,7 @@ fn on_line(c: char) -> bool {
 /// "La tua password: …"). "your PIN:" is the owner's (`owned_codes`). As
 /// (start, end) of the label: what follows its colon is the secret, one
 /// token of it (`gives_value`, `alone_after`).
-fn labelled(w: &Codes, original: &[char], folded: &[char], labels: &[String], password: bool) -> Vec<(usize, usize)> {
+fn labelled(w: &Codes, original: &[char], folded: &Indexed, labels: &[String], password: bool) -> Vec<(usize, usize)> {
     let words = words(folded);
     let text = |(start, end): (usize, usize)| folded[start..end].iter().collect::<String>();
     let mut out = Vec::new();
@@ -330,7 +331,7 @@ fn labelled(w: &Codes, original: &[char], folded: &[char], labels: &[String], pa
         // The words before it on its line, nearest last.
         let before: Vec<(usize, usize)> = words.iter().copied().filter(|&(s, e)| s >= line_start && e <= back).collect();
         if !password {
-            let theirs = before.iter().rev().take(3).any(|&b| is_in(&w.not_yours, &text(b)));
+            let theirs = before.iter().rev().take(3).any(|&b| is_in(&w.sets().not_yours, &text(b)));
             if opens && !theirs {
                 out.push((start, end));
             }
@@ -338,13 +339,13 @@ fn labelled(w: &Codes, original: &[char], folded: &[char], labels: &[String], pa
         }
         let field_before = original[line_start..back].iter().any(|c| matches!(c, ':' | '=' | '\u{ff1a}'));
         let word_before = before.last().copied();
-        let named = original[start].is_uppercase() && field_before && word_before.is_none_or(|b| !is_in(&w.not_yours, &text(b)));
+        let named = original[start].is_uppercase() && field_before && word_before.is_none_or(|b| !is_in(&w.sets().not_yours, &text(b)));
         // "Votre mot de passe :", "La tua password:": an owner right before it, at a line's start or a
         // sentence's, an article of three letters at most before the owner.
         let sentence: Vec<(usize, usize)> = before.iter().copied().filter(|&(s, _)| !original[s..back].iter().any(|c| matches!(c, '.' | '!' | '?'))).collect();
         let owned = match sentence.as_slice() {
-            [owner] => is_in(&w.owners, &text(*owner)),
-            [article, owner] => is_in(&w.owners, &text(*owner)) && text(*article).chars().count() <= 3 && !is_in(&w.not_yours, &text(*article)),
+            [owner] => is_in(&w.sets().owners, &text(*owner)),
+            [article, owner] => is_in(&w.sets().owners, &text(*owner)) && text(*article).chars().count() <= 3 && !is_in(&w.sets().not_yours, &text(*article)),
             _ => false,
         } && {
             let first = sentence.first().map_or(start, |&(s, _)| s);
@@ -419,11 +420,11 @@ fn named_after(w: &Codes, folded: &[char], found: &[Found]) -> Option<String> {
         let after = &rest[lead + fold(owned).len()..];
         let words = words(after);
         let text = |(start, end): (usize, usize)| after[start..end].iter().collect::<String>();
-        let code = words.iter().take(4).position(|&word| is_in(&w.noun, &text(word)))?;
-        let clean = words[..code].iter().all(|&word| !is_in(&w.not_yours, &text(word)));
+        let code = words.iter().take(4).position(|&word| is_in(&w.sets().noun, &text(word)))?;
+        let clean = words[..code].iter().all(|&word| !is_in(&w.sets().not_yours, &text(word)));
         let spaced = after[..words[code].0].iter().all(|c| c.is_alphanumeric() || matches!(c, ' ' | '-' | '\''));
         // "Is your": the phrase says whose it is. "Is the": an owner must follow in its sentence.
-        let says_whose = crate::words::folded(owned).split_whitespace().last().is_some_and(|last| is_in(&w.owners, last));
+        let says_whose = crate::words::folded(owned).split_whitespace().last().is_some_and(|last| is_in(&w.sets().owners, last));
         (clean && spaced && (says_whose || owner_follows(w, after, &words, code))).then(|| f.code.clone())
     })
 }
@@ -447,12 +448,12 @@ fn owner_follows(w: &Codes, text: &[char], words: &[(usize, usize)], code: usize
             return false;
         }
         let this = word((start, end));
-        if is_in(&w.not_yours, &this) {
+        if is_in(&w.sets().not_yours, &this) {
             return false;
         }
-        if is_in(&w.owners, &this) {
+        if is_in(&w.sets().owners, &this) {
             let named = words.get(i + 1).filter(|&&(next, _)| !text[end..next].iter().any(|c| matches!(c, '.' | '!' | '?' | '\n' | ';')));
-            return named.is_none_or(|&next| !is_in(&w.not_yours, &word(next))) && between.iter().all(|b: &String| !is_in(&w.not_yours, b));
+            return named.is_none_or(|&next| !is_in(&w.sets().not_yours, &word(next))) && between.iter().all(|b: &String| !is_in(&w.sets().not_yours, b));
         }
         between.push(this);
     }
@@ -497,7 +498,7 @@ fn ties(w: &Codes, gap: &[char], giving: bool) -> bool {
     let gap: String = gap.iter().collect();
     let words: Vec<&str> = gap.split(|c: char| c.is_whitespace() || c == ':' || c == '=').filter(|word| !word.is_empty()).collect();
     let linked = gap.contains([':', '=']) || !words.is_empty();
-    (words.is_empty() || is_in(&w.linking, &words.join(" "))) && (linked || !giving)
+    (words.is_empty() || w.linking.iter().any(|l| crate::words::folded(l) == words.join(" "))) && (linked || !giving)
 }
 
 /// A code-shaped stretch of the text: where it is, the code as kept, and
@@ -678,7 +679,8 @@ fn prefixed_code(text: &str) -> Option<String> {
 
 /// "valable 10 minutes", "expires in 15 minutes", "valid for 1 hour", "for 7 days".
 fn expiry_minutes(w: &Codes, folded: &[char]) -> Option<u32> {
-    let starts = |unit: &str, list: &[String]| list.iter().map(|u| crate::words::folded(u)).any(|u| !u.is_empty() && unit.starts_with(&u));
+    let sets = w.sets();
+    let starts = |unit: &str, list: &[String]| list.iter().any(|u| unit.starts_with(u.as_str()));
     let mut i = 0;
     while i < folded.len() {
         if !folded[i].is_ascii_digit() {
@@ -692,12 +694,12 @@ fn expiry_minutes(w: &Codes, folded: &[char]) -> Option<u32> {
         let number: u32 = folded[start..i].iter().collect::<String>().parse().unwrap_or(0);
         let unit: String = folded[i..(i + 8).min(folded.len())].iter().collect::<String>().trim_start().to_string();
         let before: String = folded[start.saturating_sub(40)..start].iter().collect();
-        let in_context = w.expiry_context.iter().map(|c| crate::words::folded(c)).any(|c| !c.is_empty() && before.contains(&c));
-        let minutes = if starts(&unit, &w.unit_minutes) {
+        let in_context = sets.expiry_context.iter().any(|c| before.contains(c.as_str()));
+        let minutes = if starts(&unit, &sets.unit_minutes) {
             Some(number)
-        } else if starts(&unit, &w.unit_hours) {
+        } else if starts(&unit, &sets.unit_hours) {
             Some(number.saturating_mul(60))
-        } else if starts(&unit, &w.unit_days) {
+        } else if starts(&unit, &sets.unit_days) {
             Some(number.saturating_mul(24 * 60))
         } else {
             None

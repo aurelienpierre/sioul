@@ -146,8 +146,23 @@ pub fn kinds_in(card: &Card, code: Option<crate::codes::OneTimeCode>, unproven: 
     // in any order, a few words apart, accents and endings aside (`phrase_in`).
     let head: String = card.excerpt.chars().take(KIND_HEAD).collect();
     let (subject_words, head_words) = (stems(&card.subject), stems(&head));
-    let near = |list: &[String]| -> bool { list.iter().any(|w| phrase_in(&subject_words, w) || phrase_in(&head_words, w)) };
     let kinds = &words.kinds;
+    // A phrase whose words are not all there is passed over at once.
+    let held: std::collections::HashSet<&str> = subject_words.iter().chain(&head_words).map(String::as_str).collect();
+    let stemmed = kinds.stems_of();
+    let near = |list: &[String]| -> bool {
+        list.iter().any(|phrase| {
+            let made;
+            let wanted = match stemmed.get(phrase) {
+                Some(wanted) => wanted,
+                None => {
+                    made = stems(phrase);
+                    &made
+                }
+            };
+            wanted.iter().all(|w| held.contains(w.as_str())) && (stems_in(&subject_words, wanted) || stems_in(&head_words, wanted))
+        })
+    };
     // A refused payment: billers send it through mailing platforms, so a list's mail too, but only from a
     // sender something proves, and never an answer in a conversation (a person writing about it).
     let reply = card.headers.has("In-Reply-To") || words.replies.reply.iter().any(|p| card.subject.trim_start().to_lowercase().starts_with(&p.to_lowercase()));
@@ -323,7 +338,11 @@ const PHRASE_GAP: usize = 4;
 /// rejeté » in « Votre paiement a été rejeté », « prélèvement rejeté » in
 /// « tentative de prélèvement a malheureusement été rejetée ».
 pub fn phrase_in(words: &[String], phrase: &str) -> bool {
-    let wanted = stems(phrase);
+    stems_in(words, &stems(phrase))
+}
+
+/// `phrase_in` with the phrase's words already made (`stems`).
+fn stems_in(words: &[String], wanted: &[String]) -> bool {
     if wanted.is_empty() {
         return false;
     }

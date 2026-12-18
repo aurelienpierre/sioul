@@ -124,6 +124,63 @@ pub struct Codes {
     pub unit_minutes: Vec<String>,
     pub unit_hours: Vec<String>,
     pub unit_days: Vec<String>,
+    /// The lists asked of each word of a message, folded once: no setting (`Codes::sets`).
+    #[serde(skip)]
+    pub made: Made<CodeSets>,
+}
+
+/// Something worked out once from the lists beside it, and kept with them: a copy
+/// of the lists works it out again, and it counts for nothing when two are compared.
+#[derive(Debug)]
+pub struct Made<T>(std::sync::OnceLock<(usize, Arc<T>)>);
+
+impl<T> Made<T> {
+    /// What was made, or made again once the lists' `size` changed.
+    fn get(&self, size: usize, make: impl Fn() -> T) -> Arc<T> {
+        let (kept, made) = self.0.get_or_init(|| (size, Arc::new(make())));
+        if *kept == size { Arc::clone(made) } else { Arc::new(make()) }
+    }
+}
+
+impl<T> Default for Made<T> {
+    fn default() -> Self {
+        Made(std::sync::OnceLock::new())
+    }
+}
+
+impl<T> Clone for Made<T> {
+    fn clone(&self) -> Self {
+        Made::default()
+    }
+}
+
+impl<T> PartialEq for Made<T> {
+    fn eq(&self, _: &Self) -> bool {
+        true
+    }
+}
+
+/// The codes' lists as each word of a message is asked of them, folded.
+#[derive(Debug)]
+pub struct CodeSets {
+    pub noun: HashSet<String>,
+    pub owners: HashSet<String>,
+    pub not_yours: HashSet<String>,
+    pub expiry_context: Vec<String>,
+    pub unit_minutes: Vec<String>,
+    pub unit_hours: Vec<String>,
+    pub unit_days: Vec<String>,
+}
+
+impl Codes {
+    pub fn sets(&self) -> Arc<CodeSets> {
+        let lists = [&self.noun, &self.owners, &self.not_yours, &self.expiry_context, &self.unit_minutes, &self.unit_hours, &self.unit_days];
+        self.made.get(lists.iter().map(|l| l.len()).sum(), || {
+            let set = |list: &[String]| list.iter().map(|w| folded(w)).collect();
+            let list = |list: &[String]| list.iter().map(|w| folded(w)).filter(|w| !w.is_empty()).collect();
+            CodeSets { noun: set(&self.noun), owners: set(&self.owners), not_yours: set(&self.not_yours), expiry_context: list(&self.expiry_context), unit_minutes: list(&self.unit_minutes), unit_hours: list(&self.unit_hours), unit_days: list(&self.unit_days) }
+        })
+    }
 }
 
 /// Other apps' notifications that hand a code over or ask for an approval now (`appnotes`).
@@ -477,6 +534,17 @@ pub struct KindWords {
     pub bounce: Vec<String>,
     /// A subscription, a contract or a paper to renew, or its renewal.
     pub renewal: Vec<String>,
+    /// Each phrase's words as they are compared, made once: no setting (`KindWords::stems_of`).
+    #[serde(skip)]
+    pub made: Made<HashMap<String, Vec<String>>>,
+}
+
+impl KindWords {
+    /// Each phrase looked for, and its words' stems (`wiring::message::stems`).
+    pub fn stems_of(&self) -> Arc<HashMap<String, Vec<String>>> {
+        let lists = [&self.payment_refused, &self.sign_in_notice, &self.site_waits, &self.parcel, &self.renewal];
+        self.made.get(lists.iter().map(|l| l.len()).sum(), || lists.iter().flat_map(|l| l.iter()).map(|w| (w.clone(), crate::wiring::message::stems(w))).collect())
+    }
 }
 
 /// Voicemail an operator sends by mail (`voicemail`).
