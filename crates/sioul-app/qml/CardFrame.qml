@@ -16,6 +16,11 @@
 // actions go to its top, beside "‹ Doctor"; when, where it comes from and its
 // state scroll with the body; and the links toolbar (ThingActions.qml: Add,
 // Link to…, Links, Delete) stays fixed at its bottom (`toolSource`).
+//
+// A card on the task card's anatomy (`pilled`, the event card's design, part
+// 2): the bar 48 points high with its line, the title alone under it, written
+// in place by a tap where the kind says (`titleWritable`, `titleWritten`), no
+// dot, no Edit and no line under the title: the kind's pills say them.
 
 pragma ComponentBehavior: Bound
 
@@ -48,6 +53,12 @@ Panel {
     property alias actions: actionsRow.data
     // The light cards: the title alone fixed, the actions at the top, the toolbar at the bottom.
     property bool light: false
+    // The task card's anatomy: pills in the place of the dot, Edit and the lines under the title.
+    property bool pilled: false
+    readonly property int pad: frame.pilled ? frame.theme.cardPadding : 0
+    // The title written in place by a tap (`pilled`), or in the kind's form (`editable`).
+    property bool titleWritable: false
+    property bool titleEditing: false
     // The thing the links toolbar acts on ({uri, kind, key, title}); null: no toolbar.
     property var toolSource: null
     // Delete offered on the toolbar; else greyed, `deleteWhy` saying why.
@@ -59,9 +70,35 @@ Panel {
     readonly property bool scrolled: (scroll.contentItem as Flickable) !== null && (scroll.contentItem as Flickable).contentY > 2
 
     signal editAsked
+    // The title written in place, when it changed.
+    signal titleWritten(string title)
     // Delete pressed on the links toolbar: the kind deletes, with Undo.
     signal deleteAsked
 
+    // What is being typed in the title, kept: the card goes elsewhere.
+    function endTitle() {
+        if (!frame.titleEditing)
+            return
+        const typed = titleField.text.trim()
+        frame.titleEditing = false
+        if (typed !== "" && typed !== frame.title)
+            frame.titleWritten(typed)
+    }
+
+    function writeTitle() {
+        if (!frame.titleWritable)
+            return
+        // Changed through the kind's form only (a meeting you organize).
+        if (frame.editable) {
+            frame.editAsked()
+            return
+        }
+        titleField.text = frame.title
+        frame.titleEditing = true
+        titleField.forceActiveFocus()
+    }
+
+    padding: frame.pilled ? 0 : frame.theme.cardPadding
     // Named by its title: the card takes the focus as it opens, and a screen reader said an
     // empty panel (accessibility pass 1).
     Accessible.name: frame.title
@@ -71,7 +108,7 @@ Panel {
 
     ColumnLayout {
         anchors.fill: parent
-        spacing: 8
+        spacing: frame.pilled ? 0 : 8
 
         // The bar (the cards' one frame, 16 December 2026): « ‹ » back to the card it came from,
         // the type's mark, a light card's actions, and ✕ last, at the same place on every card.
@@ -79,6 +116,9 @@ Panel {
             id: bar
 
             Layout.fillWidth: true
+            Layout.preferredHeight: frame.pilled ? 48 : -1
+            Layout.leftMargin: frame.pilled ? frame.pad - 4 : 0
+            Layout.rightMargin: frame.pilled ? frame.pad - 4 : 0
             spacing: 8
             sioul: frame.sioul
             theme: frame.theme
@@ -91,18 +131,28 @@ Panel {
             onBackAsked: frame.host.back()
             onCloseAsked: frame.host.close()
         }
+        Rectangle {
+            visible: frame.pilled
+            Layout.fillWidth: true
+            Layout.preferredHeight: 1
+            color: frame.theme.line
+        }
         RowLayout {
             Layout.fillWidth: true
+            Layout.leftMargin: frame.pad
+            Layout.rightMargin: frame.pad
+            Layout.topMargin: frame.pilled ? 5 : 0
+            Layout.bottomMargin: frame.pilled ? 5 : 0
             spacing: 8
 
             Icon {
-                visible: frame.iconName !== ""
+                visible: frame.iconName !== "" && !frame.pilled
                 Layout.alignment: Qt.AlignTop
                 iconName: frame.iconName || "view-calendar"
                 size: 18
             }
             Rectangle {
-                visible: frame.iconName === ""
+                visible: frame.iconName === "" && !frame.pilled
                 Layout.alignment: Qt.AlignTop
                 Layout.topMargin: 6
                 Layout.preferredWidth: 10
@@ -114,6 +164,9 @@ Panel {
             CardTitle {
                 id: cardTitle
 
+                visible: !frame.titleEditing
+                writable: frame.titleWritable
+                onWriteAsked: frame.writeTitle()
                 Layout.fillWidth: true
                 Layout.preferredHeight: cardTitle.shownHeight
                 sioul: frame.sioul
@@ -123,9 +176,29 @@ Panel {
                 // Whole at the top; two lines at most once the body scrolls (a light card).
                 scrolled: frame.light && frame.scrolled
             }
+            // The title written in place: Enter or leaving it saves, Escape leaves it as it was.
+            TextField {
+                id: titleField
+
+                objectName: "cardTitleField"
+                visible: frame.titleEditing
+                Layout.fillWidth: true
+                font.pixelSize: 19
+                wrapMode: TextInput.Wrap
+                Accessible.name: frame.sioul.text("event-title")
+                background: Rectangle {
+                    color: frame.theme.field
+                    radius: frame.theme.radius
+                    border.color: titleField.activeFocus ? frame.theme.focusEdge : frame.theme.edge
+                    border.width: titleField.activeFocus ? 2 : 1
+                }
+                onAccepted: frame.endTitle()
+                onEditingFinished: frame.endTitle()
+                Keys.onEscapePressed: frame.titleEditing = false
+            }
             Button {
                 objectName: "cardEdit"
-                visible: frame.editable
+                visible: frame.editable && !frame.pilled
                 Layout.alignment: Qt.AlignTop
                 text: frame.sioul.text("ui-edit")
                 icon.name: "document-edit"
@@ -149,18 +222,21 @@ Panel {
             Layout.fillWidth: true
             Layout.fillHeight: true
             contentWidth: availableWidth
+            contentHeight: bodyColumn.implicitHeight + frame.pad
             clip: true
 
             ColumnLayout {
                 id: bodyColumn
 
-                width: scroll.availableWidth
+                x: frame.pad
+                y: frame.pad / 2
+                width: scroll.availableWidth - 2 * frame.pad
                 spacing: 8
 
                 // A light card's when, where it comes from, its state and why nothing changes
                 // here: under its title, scrolling with the body, before the kind's own body.
                 Loader {
-                    active: frame.light
+                    active: frame.light && !frame.pilled
                     visible: active
                     Layout.fillWidth: true
                     sourceComponent: lines

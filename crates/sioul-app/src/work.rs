@@ -2655,7 +2655,7 @@ pub(crate) fn guarded_notes(was: &str, base: Option<&str>, typed: &str, cleared:
 /// (`sioul_sync::history`, your calendars' items: `ACCOUNTS`), listed there by
 /// its title and put back from the window as any item set aside by its sync:
 /// a task's notes written from its card, their Undo gone (16 December 2026).
-fn keep_earlier_version(path: &Path, before: &str) -> Result<(), String> {
+pub(crate) fn keep_earlier_version(path: &Path, before: &str) -> Result<(), String> {
     let relative = path.strip_prefix(sioul_core::config::data_dir()).map_err(|_| format!("{}: not in the data folder", path.display()))?;
     let file = format!("data/{}", relative.components().map(|c| c.as_os_str().to_string_lossy()).collect::<Vec<_>>().join("/"));
     let root = sioul_sync::history::root(&crate::share::memory_path());

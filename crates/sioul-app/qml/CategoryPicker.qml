@@ -61,6 +61,12 @@ Popup {
 
     objectName: picker.prefix + "CategoryEditor"
     padding: 6
+    margins: 8
+    background: Rectangle {
+        color: picker.theme.surface
+        radius: picker.theme.radius
+        border.color: picker.theme.edge
+    }
 
     ColumnLayout {
         width: parent.width

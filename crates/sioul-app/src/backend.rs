@@ -977,6 +977,12 @@ pub mod qobject {
         #[qinvokable]
         fn event_form(self: &Sioul, key: &QString) -> QString;
 
+        /// One field of an event changed from its card, as JSON {field, …}
+        /// (`eventwrites::written`), written off the window's thread, in the
+        /// order asked; `event_written` says when it ended.
+        #[qinvokable]
+        fn change_event(self: &Sioul, key: &QString, order: &QString);
+
         /// Saves the event form (JSON); an empty key makes a new event in `calendar`.
         /// Returns what went wrong, else "".
         #[qinvokable]
@@ -4235,6 +4241,12 @@ pub mod qobject {
         /// The cards showing one of them read it again, whatever the lists show.
         #[qsignal]
         fn items_changed(self: Pin<&mut Sioul>, kind: QString, keys: QString);
+
+        /// A change asked of an event from its card (`change_event`) ended: the
+        /// file it was asked of, where the event is now (`at`, another file once
+        /// it went to another agenda), and what went wrong, "" when it is written.
+        #[qsignal]
+        fn event_written(self: Pin<&mut Sioul>, key: QString, at: QString, problem: QString);
 
         /// Settings changed by another program or device (an agent through
         /// `sioul mcp`, the command line, the sharing): `kind` the kind of
@@ -8034,6 +8046,8 @@ impl qobject::Sioul {
         // The tasks' changes on their way: written, three seconds at most; what is left is kept
         // on disk and sent at the next start (`taskwrites`, review F5).
         crate::taskwrites::wait_idle(std::time::Duration::from_secs(3));
+        // The event card's changes on their way (`eventwrites`).
+        crate::eventwrites::wait_idle(std::time::Duration::from_secs(3));
         // The window closes: its view's write waited for, two seconds at most, by then mostly done.
         views.wait_idle(std::time::Duration::from_secs(2));
         mail::flush(&self.shared());
@@ -8366,6 +8380,10 @@ impl qobject::Sioul {
 
     fn close_calendar_file(self: Pin<&mut Self>) {
         crate::calendarfile::close(&self.qt_thread());
+    }
+
+    fn change_event(&self, key: &QString, order: &QString) {
+        crate::eventwrites::change(&self.qt_thread(), &self.shared(), &key.to_string(), &order.to_string());
     }
 
     fn save_event(self: Pin<&mut Self>, key: &QString, edit: &QString, calendar: &QString) -> QString {

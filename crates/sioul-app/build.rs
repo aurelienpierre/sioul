@@ -106,6 +106,10 @@ fn main() {
         "qml/TagField.qml",
         "qml/TagsDialog.qml",
         "qml/EventCard.qml",
+        // Its pills' editors: its time, its place, its guests.
+        "qml/EventWhenEditor.qml",
+        "qml/EventPlaceEditor.qml",
+        "qml/EventGuests.qml",
         "qml/Directions.qml",
         "qml/AddressLine.qml",
         "qml/EventMenu.qml",

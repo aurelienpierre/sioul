@@ -186,6 +186,8 @@ Item {
     function back() {
         if (host.kind === "task" && host.taskPanel && host.taskPanel.stepBack())
             return
+        if (host.kind === "event" && host.eventCard && host.eventCard.stepBack())
+            return
         if (host.previous !== null) {
             host.leaveTask()
             host.opened++
@@ -230,6 +232,9 @@ Item {
     // task's form with a title typed makes the task first; a task's field being
     // typed in is saved first.
     function leaveTask() {
+        // An appointment's title or notes being written: saved first, for the event shown.
+        if (host.ref !== null && host.ref.card === "event" && host.eventCard)
+            host.eventCard.leave()
         if (host.ref === null || host.ref.card !== "task" || !host.taskPanel)
             return
         if (host.ref.making)

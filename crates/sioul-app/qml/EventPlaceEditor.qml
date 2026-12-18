@@ -1,0 +1,241 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright © 2026 Aurélien Pierre
+
+// An event's place, under its pill (the event card's design, part 3): the
+// whole address, written here where it is yours, with the addresses
+// suggested as it is typed; « Carte » and « Itinéraire »; the map once it
+// was asked. Nothing is asked of a server before a press. Where it is not
+// yours to change, the address whole and last one line of why.
+
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import QtQuick.Controls.Basic
+import QtQuick.Layouts
+
+Popup {
+    id: editor
+
+    // Sioul's backend (backend.rs): its words in your language and what it does.
+    required property var sioul
+    // The window's colours, sizes and fonts (Theme.qml).
+    required property var theme
+    // Its place and its agenda ("account/id"), as its card reads them.
+    property string location: ""
+    property string calendar: ""
+    property bool writable: true
+    property string why: ""
+    // Changed in the event's form (a meeting you organize).
+    property bool formOffered: false
+    // The map: "", "asking", "found" or "missing", its point, and what is said of it.
+    property string mapState: ""
+    property var point: null
+    property string mapSaid: ""
+    property string title: ""
+    // The addresses suggested for what is typed, and the one Up and Down are on.
+    property var suggestions: []
+    property int at: -1
+    property string suggestSaid: ""
+
+    // The place written, with its point when a suggested address was chosen ("" else).
+    signal placeWritten(string place, string geo)
+    signal mapAsked
+    signal directionsAsked
+    signal formAsked
+
+    function ask(pill) {
+        editor.parent = pill
+        editor.y = pill.height
+        field.text = editor.location
+        editor.suggestions = []
+        editor.open()
+        if (editor.writable && editor.location === "")
+            field.forceActiveFocus()
+    }
+
+    function commit() {
+        const typed = field.text.trim()
+        if (editor.writable && typed !== editor.location)
+            editor.placeWritten(typed, "")
+    }
+
+    function choose(found) {
+        field.text = found.value || found.label
+        editor.suggestions = []
+        if (found.lat !== undefined && typeof editor.sioul.keepPoint === "function")
+            editor.sioul.keepPoint(found.label, found.lat, found.lon)
+        editor.placeWritten(field.text.trim(), found.lat !== undefined ? found.lat.toFixed(6) + ";" + found.lon.toFixed(6) : "")
+    }
+
+    objectName: "eventPlaceEditor"
+    padding: 10
+    margins: editor.theme.cardPadding
+    onClosed: editor.commit()
+    background: Rectangle {
+        color: editor.theme.surface
+        radius: editor.theme.radius
+        border.color: editor.theme.edge
+    }
+
+    ColumnLayout {
+        width: parent.width
+        spacing: 6
+
+        TextField {
+            id: field
+
+            objectName: "eventPlace"
+            visible: editor.writable
+            Layout.fillWidth: true
+            placeholderText: editor.sioul.text("event-where")
+            Accessible.name: editor.sioul.text("event-where")
+            onTextEdited: pause.restart()
+            onAccepted: {
+                if (editor.at >= 0 && editor.at < editor.suggestions.length)
+                    editor.choose(editor.suggestions[editor.at])
+                editor.close()
+            }
+            Keys.onDownPressed: editor.at = Math.min(editor.suggestions.length - 1, editor.at + 1)
+            Keys.onUpPressed: editor.at = Math.max(-1, editor.at - 1)
+
+            // After 300 ms without typing: the places used before, then the service's (Agenda ⚙).
+            Timer {
+                id: pause
+
+                interval: 300
+                onTriggered: {
+                    const typed = field.text.trim()
+                    if (typed.length < 2) {
+                        editor.suggestions = []
+                        return
+                    }
+                    if (typed.length >= 3 && editor.suggestSaid === "" && editor.sioul.suggestsAddresses() && editor.sioul.firstTime("suggest"))
+                        editor.suggestSaid = editor.sioul.textWith("suggest-said", "service", editor.sioul.addressService())
+                    editor.sioul.suggestAddresses(typed, editor.calendar)
+                }
+            }
+            Connections {
+                target: editor.sioul
+                ignoreUnknownSignals: true
+
+                function onAddressesSuggested(typed, suggested) {
+                    if (!editor.visible || typed !== field.text.trim())
+                        return
+                    const read = JSON.parse(suggested || "{}")
+                    const all = (read.mine || []).map(m => ({ label: m.label, value: m.value })).concat((read.used || []).map(label => ({ label: label }))).concat(read.found || [])
+                    const named = all.map(o => (o.value || o.label).toLowerCase())
+                    editor.suggestions = all.filter((o, i) => named.indexOf((o.value || o.label).toLowerCase()) === i).slice(0, 6)
+                    editor.at = -1
+                }
+            }
+        }
+        Repeater {
+            model: editor.suggestions
+
+            delegate: ItemDelegate {
+                id: suggestion
+
+                required property var modelData
+                required property int index
+
+                objectName: "eventPlaceSuggestion"
+                focusPolicy: Qt.NoFocus
+                highlighted: suggestion.index === editor.at
+                Layout.fillWidth: true
+                text: editor.theme.plain(suggestion.modelData.label)
+                icon.name: suggestion.modelData.lat !== undefined ? "mark-location" : "document-open-recent"
+                onClicked: editor.choose(suggestion.modelData)
+            }
+        }
+        Label {
+            visible: editor.suggestSaid !== ""
+            Layout.fillWidth: true
+            text: editor.suggestSaid
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            font.pixelSize: 13
+            color: editor.theme.muted
+        }
+        CopyText {
+            objectName: "eventCardLocation"
+            visible: !editor.writable
+            Layout.fillWidth: true
+            sioul: editor.sioul
+            theme: editor.theme
+            kind: "address"
+            text: editor.location
+            wrapMode: TextEdit.Wrap
+        }
+        Flow {
+            visible: editor.location !== ""
+            Layout.fillWidth: true
+            spacing: 8
+
+            Button {
+                objectName: "eventCardMap"
+                visible: editor.mapState === ""
+                flat: true
+                icon.name: "mark-location"
+                text: editor.sioul.text("map-show")
+                onClicked: editor.mapAsked()
+            }
+            Button {
+                objectName: "eventPlaceDirections"
+                flat: true
+                icon.name: "go-next"
+                text: editor.sioul.text("map-directions")
+                onClicked: editor.directionsAsked()
+            }
+            Button {
+                objectName: "eventPlaceForm"
+                visible: editor.formOffered
+                flat: true
+                icon.name: "document-edit"
+                text: editor.sioul.text("ui-edit")
+                onClicked: {
+                    editor.close()
+                    editor.formAsked()
+                }
+            }
+        }
+        Label {
+            objectName: "eventCardMapSaid"
+            visible: text !== ""
+            Layout.fillWidth: true
+            text: editor.mapState === "asking" ? [editor.mapSaid, editor.sioul.text("map-finding")].filter(t => t !== "").join(" ") : editor.mapState === "missing" ? editor.sioul.text("map-not-found") : editor.mapState === "found" ? editor.mapSaid : ""
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            font.pixelSize: 13
+            color: editor.theme.muted
+        }
+        // A small map of its point, its tiles from the tile server set (OpenStreetMap's).
+        Loader {
+            objectName: "eventCardMapView"
+            active: editor.mapState === "found" && editor.point !== null
+            visible: active
+            Layout.fillWidth: true
+            Layout.preferredHeight: 200
+
+            sourceComponent: Component {
+                ContactMap {
+                    theme: editor.theme
+                    tiles: typeof editor.sioul.mapTiles === "function" ? editor.sioul.mapTiles() : ""
+                    still: true
+                    zoomOne: 16
+                    attribution: editor.sioul.text("map-attribution")
+                    pins: editor.point ? [{ key: "event", name: editor.title, address: editor.location, lat: editor.point.lat, lon: editor.point.lon }] : []
+                }
+            }
+        }
+        Label {
+            visible: !editor.writable && editor.why !== ""
+            objectName: "eventPlaceWhy"
+            Layout.fillWidth: true
+            text: editor.why
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            font.pixelSize: 13
+            color: editor.theme.muted
+        }
+    }
+}
