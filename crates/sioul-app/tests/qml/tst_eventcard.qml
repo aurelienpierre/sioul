@@ -457,7 +457,9 @@ Item {
             const host = open("garage")
             const card = host.eventCard
             const notes = root.find(card, "eventNotes")
-            root.find(notes, "cardNotesEdit").clicked()
+            const edit = root.find(notes, "cardNotesEdit")
+            verify(edit instanceof BareButton, "« Modifier les notes » has no frame")
+            edit.clicked()
             wait(20)
             compare(notes.field.text, mock.lines, "the field shows the notes before anything is saved")
             save("editor-notes")
