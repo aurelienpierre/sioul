@@ -13,6 +13,7 @@ use crate::config::{Config, SettingValue, WindowValue, set_value};
 use crate::i18n::Translator;
 use crate::porch::SenderList;
 use serde::Serialize;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
 /// How a setting is edited.
@@ -1365,7 +1366,17 @@ fn words_rows(b: &mut Builder, config: &Config) {
         .collect();
     let languages: Vec<String> = words.languages.iter().map(|code| tr.text(&format!("words-language-{code}-in"), None)).collect();
     let languages = and_list(tr, &languages);
-    let same = |a: &str, b: &str| crate::words::folded(a) == crate::words::folded(b);
+    // Each list's words folded once, then looked up: every word against every other took
+    // seconds on the shared mailboxes' list alone (18 December 2026).
+    use crate::words::folded;
+    let set = |list: &[String]| -> HashSet<String> { list.iter().map(|w| folded(w)).collect() };
+    let named = |list: &[(String, Vec<String>)]| -> HashMap<String, HashSet<String>> {
+        let mut out = HashMap::with_capacity(list.len());
+        for (name, words) in list {
+            out.entry(folded(name)).or_insert_with(|| set(words));
+        }
+        out
+    };
     for (family, line, lists) in WORD_LINES {
         b.group = tr.text(&format!("words-line-{line}"), None);
         let (mut count, mut added, mut removed) = (0usize, 0usize, 0usize);
@@ -1375,28 +1386,31 @@ fn words_rows(b: &mut Builder, config: &Config) {
                 let now = names_at(&compared.yours, path);
                 let before = names_at(&compared.shipped, path);
                 count += now.len();
+                let (held, shipped_names) = (named(&now), named(&before));
                 for (name, words) in &now {
-                    match before.iter().find(|(n, _)| same(n, name)) {
+                    match shipped_names.get(&folded(name)) {
                         None => added += 1,
-                        Some((_, shipped)) => {
-                            added += usize::from(words.iter().any(|w| !shipped.iter().any(|s| same(s, w))));
-                            removed += usize::from(shipped.iter().any(|s| !words.iter().any(|w| same(s, w))));
+                        Some(shipped) => {
+                            let words = set(words);
+                            added += usize::from(!words.is_subset(shipped));
+                            removed += usize::from(!shipped.is_subset(&words));
                         }
                     }
                 }
-                removed += before.iter().filter(|(n, _)| !now.iter().any(|(name, _)| same(n, name))).count();
+                removed += before.iter().filter(|(n, _)| !held.contains_key(&folded(n))).count();
                 // Your own names first, then the packs'.
-                let (yours, shipped): (Vec<(String, Vec<String>)>, Vec<(String, Vec<String>)>) = now.into_iter().partition(|(name, _)| !before.iter().any(|(n, _)| same(n, name)));
+                let (yours, shipped): (Vec<(String, Vec<String>)>, Vec<(String, Vec<String>)>) = now.into_iter().partition(|(name, _)| !shipped_names.contains_key(&folded(name)));
                 rows.push((path, named_chips(&yours.into_iter().chain(shipped).collect::<Vec<_>>()), true));
             } else {
                 // The automatic senders' older whole list still wins while written (`words::older_settings`).
                 let now = if path == "senders.automatic" { words.senders.automatic.clone() } else { compared.yours.list(path).to_vec() };
                 let before = compared.shipped.list(path);
                 count += now.len();
-                added += now.iter().filter(|w| !before.iter().any(|s| same(s, w))).count();
-                removed += before.iter().filter(|s| !now.iter().any(|w| same(s, w))).count();
+                let (held, known) = (set(&now), set(before));
+                added += now.iter().filter(|w| !known.contains(&folded(w))).count();
+                removed += before.iter().filter(|s| !held.contains(&folded(s))).count();
                 // Your own words first, then the packs'.
-                let (yours, shipped): (Vec<String>, Vec<String>) = now.into_iter().partition(|w| !before.iter().any(|s| same(s, w)));
+                let (yours, shipped): (Vec<String>, Vec<String>) = now.into_iter().partition(|w| !known.contains(&folded(w)));
                 rows.push((path, yours.into_iter().chain(shipped).collect(), false));
             }
         }
@@ -1994,6 +2008,18 @@ pub fn apply(config_path: &Path, config: &Config, key: &str, value: &SettingValu
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Settings' rows, the words tab's among them, are made at once: every word was once
+    /// compared with every other. The bound is wide, for a slow machine's debug build.
+    #[test]
+    fn the_rows_are_made_at_once() {
+        let config = Config::default();
+        crate::words::Words::of(&config);
+        let started = std::time::Instant::now();
+        let rows = for_view("parameters", &config, &Translator::new("en"), &[], None);
+        println!("{} rows made in {:?}", rows.len(), started.elapsed());
+        assert!(started.elapsed() < std::time::Duration::from_secs(5), "{:?}", started.elapsed());
+    }
 
     /// The Porch's lanes (Porch ⚙, "Projects shown here"): an archived
     /// project is put away, no choice of its own there; a save keeps its

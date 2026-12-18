@@ -79,8 +79,8 @@ ColumnLayout {
     property bool recording: false
     property int recordingSeconds: 0
 
-    // Folded by the room, or by a phone.
-    readonly property bool folded: head.theme.compact || head.naturalWidth > toolsLine.width + 0.5
+    // Folded by the room, or by a phone: only once the search has given its room (240 down to 160).
+    readonly property bool folded: head.theme.compact || head.naturalWidth - (head.searchable ? 80 : 0) > toolsLine.width + 0.5
     // The tools' width at their ease on one line, measured (`measure()`).
     property real naturalWidth: 0
     // The tabs given (Tabs.qml), wherever they are laid now.
@@ -566,9 +566,12 @@ ColumnLayout {
                 add(one.implicitWidth)
         }
         add(sortBox.implicitWidth > 0 ? sortBox.implicitWidth + 12 : 0)
-        add(head.offersShowAll ? 120 : 0)
-        if (!head.hasTabs)
-            add(actionsSlot.implicitWidth + settingsSlot.implicitWidth + 2 * 40)
+        add(head.offersShowAll ? showAllButton.implicitWidth : 0)
+        if (!head.hasTabs) {
+            // As they show unfolded: ⋮ only where it has something to offer.
+            for (const one of [actionsSlot, head.moreActions.length > 0 || head.selectable ? moreButton : null, settingsSlot])
+                add(one ? one.implicitWidth : 0)
+        }
         head.naturalWidth = width + Math.max(0, parts - 1) * head.theme.labelGap
     }
 

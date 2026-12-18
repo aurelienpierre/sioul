@@ -25,6 +25,11 @@
 //! A brand named later in a subject is no claim: genuine mail names other
 //! brands all the time ("your payment at Exemple").
 
+use std::collections::{BTreeSet, HashMap, HashSet};
+use std::sync::{Arc, OnceLock};
+
+use crate::words::BrandWords;
+
 /// A display name claiming a brand, or one of your own domains, that its address does not belong to.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Impersonation {
@@ -85,12 +90,12 @@ pub fn impersonation(brands: &crate::words::BrandWords, name: Option<&str>, doma
     let domain = domain?.to_ascii_lowercase();
     let raw = words(name);
     let words: Vec<String> = raw.iter().map(|w| skeleton(w)).collect();
-    let service: Vec<String> = brands.service_words.iter().map(|w| skeleton(w)).collect();
-    let claims = |brand: &str, domains: &[String]| claims_brand(brands, brand, domains, &raw, &words, &service);
-    let brand = brands
-        .brands
-        .iter()
-        .filter(|(brand, domains)| claims(brand, domains))
+    let tables = Index::tables(brands);
+    let brand = tables
+        .named(&words)
+        .into_iter()
+        .map(|at| &brands.brands[at])
+        .filter(|(brand, domains)| claims_brand(brands, &tables, brand, domains, &raw, &words))
         .find(|(_, domains)| !inside(&domain, domains))
         .map(|(brand, _)| Impersonation { brand: brand.to_string(), domain: domain.clone(), claim: Claim::Name });
     brand
@@ -158,8 +163,8 @@ pub fn identity_of(brands: &crate::words::BrandWords, domain: Option<&str>, own_
     if domain.is_empty() {
         return None;
     }
-    if let Some((brand, _)) = brands.brands.iter().find(|(_, domains)| inside(&domain, domains)) {
-        return Some(brand.clone());
+    if let Some(at) = Index::tables(brands).at_domain(&domain).first() {
+        return Some(brands.brands[*at].0.clone());
     }
     own_addresses.iter().filter_map(|a| a.trim().rsplit_once('@').map(|(_, d)| d.to_ascii_lowercase())).find(|d| inside(&domain, std::slice::from_ref(d)))
 }
@@ -172,18 +177,115 @@ pub fn identity_of(brands: &crate::words::BrandWords, domain: Option<&str>, own_
 /// those words or a label of its domains, never alone, since a stranger who
 /// signs "Lydia" is a person (review 2, SF5); any other brand anywhere in the
 /// name (`names`).
-fn claims_brand(brands: &crate::words::BrandWords, brand: &str, domains: &[String], raw: &[String], words: &[String], service: &[String]) -> bool {
+fn claims_brand(brands: &crate::words::BrandWords, tables: &Tables, brand: &str, domains: &[String], raw: &[String], words: &[String]) -> bool {
+    let service = tables.service.as_slice();
     let fillers = fillers_for(brands, brand, domains, service, words);
     let named = crate::words::folded(brand);
-    let is = |list: &[String]| list.iter().any(|b| crate::words::folded(b) == named);
-    if is(&brands.first_names) {
+    if tables.first_names.contains(&named) {
         let wanted = words_of_brand(brand);
         let alone = words == wanted.as_slice() || (words.len() == 1 && words[0] == wanted.concat());
         !alone && borrows(raw, words, brand, domains, service, &fillers)
-    } else if is(&brands.everyday) {
+    } else if tables.everyday.contains(&named) {
         borrows(raw, words, brand, domains, service, &fillers)
     } else {
         names(words, brand, &fillers)
+    }
+}
+
+/// The brands in hash tables: by the words of their names, by their domains,
+/// and the lists that say how a name is claimed. Made once for the words in use
+/// (`BrandWords::index`), so that a message looks its sender up instead of going
+/// through every brand (18 December 2026: 74 ms a message on a real profile).
+#[derive(Debug, Default)]
+struct Tables {
+    /// What the tables were made from (`size`): made again once the lists changed.
+    size: [usize; 5],
+    /// Each brand's name as one skeleton, and the brands so named, by their place in the list.
+    names: HashMap<String, Vec<usize>>,
+    /// The longest of them, in bytes, and the most words one has.
+    longest: usize,
+    most_words: usize,
+    /// Each domain, and the brands it is of.
+    domains: HashMap<String, Vec<usize>>,
+    first_names: HashSet<String>,
+    everyday: HashSet<String>,
+    /// The words of a service, as skeletons.
+    service: Vec<String>,
+}
+
+impl Tables {
+    fn size(brands: &BrandWords) -> [usize; 5] {
+        [brands.brands.len(), brands.brands.iter().map(|(_, domains)| domains.len()).sum(), brands.first_names.len(), brands.everyday.len(), brands.service_words.len()]
+    }
+
+    fn of(brands: &BrandWords) -> Tables {
+        let set = |list: &[String]| list.iter().map(|b| crate::words::folded(b)).collect();
+        let mut tables = Tables { size: Tables::size(brands), first_names: set(&brands.first_names), everyday: set(&brands.everyday), service: brands.service_words.iter().map(|w| skeleton(w)).collect(), ..Tables::default() };
+        for (at, (brand, domains)) in brands.brands.iter().enumerate() {
+            let words = words_of_brand(brand);
+            let joined = words.concat();
+            if !joined.is_empty() {
+                tables.longest = tables.longest.max(joined.len());
+                tables.most_words = tables.most_words.max(words.len());
+                tables.names.entry(joined).or_default().push(at);
+            }
+            for domain in domains.iter().map(|d| d.trim().to_ascii_lowercase()).filter(|d| !d.is_empty()) {
+                tables.domains.entry(domain).or_default().push(at);
+            }
+        }
+        tables
+    }
+
+    /// The brands a name (`words`, skeletons) holds, in the list's order: their words one
+    /// after the other, or run together inside a word. `claims_brand` then judges each.
+    fn named(&self, words: &[String]) -> BTreeSet<usize> {
+        let mut found = BTreeSet::new();
+        let mut look = |text: &str| found.extend(self.names.get(text).into_iter().flatten().copied());
+        for start in 0..words.len() {
+            let mut joined = words[start].clone();
+            for word in words[start + 1..].iter().take(self.most_words.saturating_sub(1)) {
+                joined.push_str(word);
+                look(&joined);
+            }
+        }
+        for word in words {
+            let ends: Vec<usize> = word.char_indices().map(|(at, _)| at).chain([word.len()]).collect();
+            for (n, &from) in ends.iter().enumerate() {
+                for &to in ends[n + 1..].iter().take_while(|&&to| to - from <= self.longest) {
+                    look(&word[from..to]);
+                }
+            }
+        }
+        found
+    }
+
+    /// The brands `domain` is of, itself or a domain above it, in the list's order.
+    fn at_domain(&self, domain: &str) -> BTreeSet<usize> {
+        std::iter::successors(Some(domain), |d| d.split_once('.').map(|(_, above)| above)).filter_map(|d| self.domains.get(d)).flatten().copied().collect()
+    }
+}
+
+/// The brands' tables, kept beside the words they are made from: a copy of the
+/// words makes its own, and they count for nothing when two words are compared.
+#[derive(Debug, Default)]
+pub struct Index(OnceLock<Arc<Tables>>);
+
+impl Index {
+    fn tables(brands: &BrandWords) -> Arc<Tables> {
+        let kept = brands.index.0.get_or_init(|| Arc::new(Tables::of(brands)));
+        if kept.size == Tables::size(brands) { Arc::clone(kept) } else { Arc::new(Tables::of(brands)) }
+    }
+}
+
+impl Clone for Index {
+    fn clone(&self) -> Self {
+        Index::default()
+    }
+}
+
+impl PartialEq for Index {
+    fn eq(&self, _: &Self) -> bool {
+        true
     }
 }
 
@@ -259,7 +361,7 @@ fn written_domain(brands: &crate::words::BrandWords, name: &str, domain: &str) -
     name.split(|c: char| c.is_whitespace() || "<>()[]{}|,;\"'«»".contains(c))
         .map(|token| token.rsplit('@').next().unwrap_or(token).trim_matches(|c: char| c == '.' || c == ':' || c == '!').to_lowercase())
         .filter(|token| looks_like_domain(token) && !inside(domain, std::slice::from_ref(token)))
-        .find_map(|written| brands.brands.iter().find(|(_, theirs)| inside(&written, theirs) && !inside(domain, theirs)).map(|(brand, _)| brand.clone()))
+        .find_map(|written| Index::tables(brands).at_domain(&written).into_iter().map(|at| &brands.brands[at]).find(|(_, theirs)| !inside(domain, theirs)).map(|(brand, _)| brand.clone()))
 }
 
 /// Labels of letters, digits and hyphens joined by dots, under a suffix the
@@ -283,11 +385,12 @@ pub fn subject_claim(brands: &crate::words::BrandWords, subject: &str, domain: &
     let tag = leading_tag(subject)?;
     let raw = words(&tag);
     let words: Vec<String> = raw.iter().map(|w| skeleton(w)).collect();
-    let service: Vec<String> = brands.service_words.iter().map(|w| skeleton(w)).collect();
-    brands
-        .brands
-        .iter()
-        .filter(|(brand, domains)| claims_brand(brands, brand, domains, &raw, &words, &service))
+    let tables = Index::tables(brands);
+    tables
+        .named(&words)
+        .into_iter()
+        .map(|at| &brands.brands[at])
+        .filter(|(brand, domains)| claims_brand(brands, &tables, brand, domains, &raw, &words))
         .find(|(_, domains)| !inside(domain, domains))
         .map(|(brand, _)| brand.clone())
 }
@@ -427,6 +530,62 @@ mod tests {
         // Without France among your countries, its public bodies are still read, to mark
         // (the owner's word of 15 December 2026: "use all available data").
         assert!(super::impersonation(&yours.brands, Some("Assurance Maladie"), Some("remboursement.example"), &[]).is_some());
+    }
+
+    /// Each message asks this of every brand: a folder's rows wait for it. the brands'
+    /// lists were once folded whole for each brand and each message. The bound is wide, for a slow
+    /// machine's debug build.
+    #[test]
+    fn many_messages_are_judged_at_once() {
+        let words = crate::words::Words::builtin();
+        let started = std::time::Instant::now();
+        for n in 0..300 {
+            let name = format!("Jane Doe {n}");
+            assert!(super::claimed(&words.brands, Some(&name), "Le compte rendu: la suite", Some("example.org"), &[], false).is_none());
+        }
+        println!("300 messages judged in {:?}", started.elapsed());
+        assert!(started.elapsed() < std::time::Duration::from_secs(8), "{:?}", started.elapsed());
+    }
+
+    /// The tables follow lists changed after they were made, in place or in a copy.
+    #[test]
+    fn a_brand_added_later_is_known() {
+        let mut brands = crate::words::Words::builtin().brands.clone();
+        let claimed = |brands: &crate::words::BrandWords| super::claimed(brands, Some("Zorvex"), "", Some("web.example"), &[], false).map(|i| i.brand);
+        assert_eq!(claimed(&brands), None);
+        brands.brands.insert(0, ("Zorvex".into(), vec!["zorvex.example".into()]));
+        assert_eq!(claimed(&brands), Some("Zorvex".into()));
+        assert_eq!(claimed(&brands.clone()), Some("Zorvex".into()));
+        assert_eq!(super::identity_of(&brands, Some("mail.zorvex.example"), &[]), Some("Zorvex".into()));
+    }
+
+    /// The tables find every brand going through the whole list would: each brand's name
+    /// alone, among other words, run together with others, and its domains.
+    #[test]
+    fn the_tables_find_what_the_whole_list_holds() {
+        let words = crate::words::Words::builtin();
+        let brands = &words.brands;
+        let tables = super::Index::tables(brands);
+        for (brand, domains) in &brands.brands {
+            let joined = super::words_of_brand(brand).concat();
+            for name in [brand.clone(), format!("Service {brand} Info"), format!("Service{joined}24")] {
+                let name: Vec<String> = super::words(&name).iter().map(|w| super::skeleton(w)).collect();
+                let whole: Vec<usize> = (0..brands.brands.len())
+                    .filter(|at| {
+                        let wanted = super::words_of_brand(&brands.brands[*at].0);
+                        let one = wanted.concat();
+                        !wanted.is_empty() && (name.windows(wanted.len()).any(|w| w == wanted.as_slice()) || name.iter().any(|w| w.contains(&one)))
+                    })
+                    .collect();
+                let found = tables.named(&name);
+                assert!(!whole.is_empty() && whole.iter().all(|at| found.contains(at)), "{name:?}");
+            }
+            for domain in domains {
+                let below = format!("mail.{}", domain.trim().to_ascii_lowercase());
+                let whole: Vec<usize> = (0..brands.brands.len()).filter(|at| super::inside(&below, &brands.brands[*at].1)).collect();
+                assert_eq!(tables.at_domain(&below).into_iter().collect::<Vec<_>>(), whole, "{below}");
+            }
+        }
     }
 
     #[test]
