@@ -94,7 +94,13 @@ Item {
         property var saidOnce: []
         signal placesChanged
         signal addressesSuggested(string typed, string suggested)
-        function setEventStatus(key, status) { mock.calls.push({ what: "setEventStatus", key: key, status: status }); return "" }
+        // A change asked of an event from its card, recorded under its field, ended at once.
+        signal eventWritten(string key, string at, string problem)
+        function changeEvent(key, order) {
+            const asked = JSON.parse(order)
+            mock.calls.push(Object.assign({ what: "change:" + asked.field, key: key }, asked))
+            mock.eventWritten(key, key, "")
+        }
         function statusSaid(key, status) { return key === "/c/planning.ics" ? JSON.stringify({ ask: "invite-ask-drafts" }) : "{}" }
         // A meeting you organize: its invitation's line (`invitationLine`), and Send the invitation now.
         property string inviteAct: ""
@@ -158,6 +164,10 @@ Item {
                     whole.pairing = JSON.parse(mock.eventPairing(read.key) || "null")
                     whole.appointment = JSON.parse(mock.appointmentView(read.key, read.start) || "{}")
                 }
+                whole.form = { edit: { title: read.summary, demands: {} }, calendar: "local/personal" }
+                whole.calendars = JSON.parse(mock.calendars())
+                whole.categories = ["Health"]
+                whole.reminds = JSON.parse(mock.reminderChoices(""))
                 whole.invitation = read.with_others === true ? mock.invitationOf(read.key) : ""
                 whole.invitation_line = read.organized === true ? JSON.parse(mock.invitationLine(read.key) || "{}") : null
             }
@@ -185,11 +195,6 @@ Item {
         function eventReminder(key, start) { return key === mock.remindKey ? JSON.stringify({ line: "event-reminds-none", remind: "", writable: true, free: mock.remindFree }) : "{}" }
         property string remindKey: ""
         property bool remindFree: true
-        // Busy or free from the card (`pim::set_event_busy`): what was asked, recorded.
-        function setEventBusy(key, busy, rid) {
-            mock.calls.push({ what: "setEventBusy", key: key, busy: busy, rid: rid })
-            return ""
-        }
         // As `remind::choices` gives them: "As usual" with its words for a free event beside.
         function ownReminderChoices(current, leave) { return JSON.stringify({ chips: JSON.parse(current).map(o => ({ label: o.when + ":" + o.how, own: o })), offers: [{ label: "own-offer", own: { when: "before", minutes: 15, how: "tell" } }] }) }
         function reminderChoices(current) { return JSON.stringify([{ value: "", label: "event-remind-usual", free: "event-remind-usual-free" }, { value: "none", label: "event-remind-none" }]) }
@@ -685,6 +690,12 @@ Item {
         return null
     }
 
+    // A part of a popup of the card, by the popup's name and its own; null while it is not made.
+    function within(card, popup, name) {
+        const made = root.all(card, c => c.objectName === popup)[0]
+        return made ? root.find(made.contentItem, name) : null
+    }
+
     // Every object under `item` that `test` takes, its children and its popups' own searched.
     // A field typed into, key by key, from its start.
     function typeInto(field, text) {
@@ -792,11 +803,10 @@ Item {
             verify(mark !== null && mark.visible && close !== null && close.visible)
             compare(root.find(mark, "cardTypeWord").text, "chain-kind-event")
             verify(close.mapToItem(bar, 0, 0).x > mark.mapToItem(bar, 0, 0).x, "✕ last on the bar")
-            verify(root.find(card, "cardEdit").visible, "Edit offered")
-            verify(!root.find(card, "cardWhy").visible)
-            compare(card.stateLine, "agenda-kept", "the time kept before it, said")
-            // Edit opens its own form, read by its own key.
-            root.find(card, "cardEdit").clicked()
+            verify(!root.find(card, "cardEdit").visible, "no Edit: each pill edits itself")
+            verify(root.find(card, "eventMarginsDetail").active, "the time kept before it, a detail")
+            // Its form, for what is rare, read by its own key.
+            card.edit()
             compare(mock.calls.length, 1, JSON.stringify(mock.calls))
             compare(mock.calls[0].what + " " + mock.calls[0].key, "eventForm /c/dentist.ics")
             mock.calls = []
@@ -807,10 +817,10 @@ Item {
             // A calendar that can only be read: no Edit, its reason in Edit's place, no Delete.
             host.show({ kind: "event", srcKey: "/c/holidays.ics", srcStart: 4000086400 })
             wait(20)
-            verify(!root.find(host.eventCard, "cardEdit").visible)
-            const why = root.find(host.eventCard, "cardWhy")
-            verify(why.visible)
-            compare(why.text, "This calendar can only be read.")
+            const why = root.find(host.eventCard, "eventAgenda")
+            verify(why.readOnly && root.find(host.eventCard, "eventWhen").readOnly)
+            compare(why.Accessible.description, "This calendar can only be read.")
+            verify(!root.find(host.eventCard, "eventCategory").readOnly, "its category is yours")
             verify(!host.eventCard.deletable, "no Delete: greyed in its place on the toolbar")
             verify(root.find(host.eventCard, "thingActions").visible, "the links toolbar at its bottom")
             // Gone from its file: said so, nothing offered.
@@ -826,18 +836,14 @@ Item {
             testTheme.tagLooks = { category: { health: { icon: "love", colour: "", coloured: false } } }
             const host = makeHost()
             verify(host.show({ kind: "event", srcKey: "/c/bus.ics", srcStart: 3999997800 }))
-            const row = root.find(host.eventCard, "eventCategories")
-            verify(row !== null && row.visible, "its categories shown")
-            const chips = root.all(row, c => c.objectName === "tagChip")
-            compare(chips.map(c => c.name), ["Health", "Errands"])
-            compare(chips[0].iconName, "love", "the look given: its icon")
-            compare(chips[1].iconName, "", "no look: its name alone")
-            verify(root.all(chips[0], c => c.objectName === "tagIcon")[0].visible)
-            // No categories: nothing made.
+            const health = root.find(host.eventCard, "eventCategory"), errands = root.find(host.eventCard, "eventCategory:1")
+            compare([health.word, errands.word], ["Health", "Errands"])
+            compare(health.tagIcon, "love", "the look given: its icon")
+            compare([errands.tagIcon, errands.iconName], ["", "tag"], "no look: the filter's icon")
+            // No categories: one faint pill, to give it one.
             host.show({ kind: "event", srcKey: "/c/dentist.ics", srcStart: 4000000000 })
             wait(20)
-            const none = root.find(host.eventCard, "eventCategories")
-            verify(none === null || !none.visible)
+            verify(root.find(host.eventCard, "eventCategory").faint && root.find(host.eventCard, "eventCategory:1") === null)
             testTheme.tagLooks = ({})
         }
 
@@ -848,16 +854,16 @@ Item {
             host.show({ kind: "event", srcKey: "/c/planning.ics", srcStart: 4000346400 })
             wait(20)
             const card = host.eventCard
-            verify(root.find(card, "eventCardStatus").visible, "yours to change, through its door")
+            verify(card.statusChosen, "yours to change, through its door")
             mock.calls = []
             card.setStatus("cancelled")
             wait(20)
-            compare(mock.calls.filter(c => c.what === "setEventStatus").length, 0, "asked first")
+            compare(mock.calls.filter(c => c.what === "change:status").length, 0, "asked first")
             const asked = root.all(card, c => typeof c.now === "function" && c.item && c.item.objectName === "eventCardStatusTells")[0].item
             verify(asked.opened)
             asked.confirmed()
             asked.close()
-            compare(JSON.stringify(mock.calls.filter(c => c.what === "setEventStatus")), JSON.stringify([{ what: "setEventStatus", key: "/c/planning.ics", status: "cancelled" }]))
+            compare(JSON.stringify(mock.calls.filter(c => c.what === "change:status")), JSON.stringify([{ what: "change:status", key: "/c/planning.ics", field: "status", value: "cancelled" }]))
             mock.calls = []
             card.chosenDelete(true)
             wait(20)
@@ -908,33 +914,34 @@ Item {
             const host = makeHost()
             host.show({ kind: "event", srcKey: "/c/dentist.ics", srcStart: 4000000000 })
             wait(20)
-            const status = root.find(host.eventCard, "eventCardStatus")
-            verify(status !== null && status.visible, "chosen here: it is yours")
-            compare(status.text, "event-status-confirmed  ▾")
-            status.clicked()
+            verify(!root.find(host.eventCard, "eventState").visible, "« Confirmé » is not said")
+            root.find(host.eventCard, "eventCardMore").clicked()
             wait(20)
-            const later = root.all(status, c => typeof c.now === "function")[0]
-            const menu = later.item
-            verify(menu !== null && menu.opened)
-            const tentative = root.all(menu.contentItem, c => c.objectName === "eventCardStatus-tentative")[0]
-            tentative.triggered()
-            const set = mock.calls.filter(c => c.what === "setEventStatus")
-            compare(JSON.stringify(set), JSON.stringify([{ what: "setEventStatus", key: "/c/dentist.ics", status: "tentative" }]))
+            const menu = root.all(host.eventCard, c => c.objectName === "eventCardMenu")[0]
+            verify(menu !== undefined && menu.opened)
+            root.all(menu.contentItem, c => c.objectName === "eventCardStatus-tentative")[0].triggered()
+            const set = mock.calls.filter(c => c.what === "change:status")
+            compare(JSON.stringify(set), JSON.stringify([{ what: "change:status", key: "/c/dentist.ics", field: "status", value: "tentative" }]))
             menu.close()
             // A meeting with others: said, never chosen; your answer; its people.
             host.show({ kind: "event", srcKey: "/c/review.ics", srcStart: 4000260000 })
             wait(20)
             const card = host.eventCard
-            verify(!root.find(card, "eventCardStatus").visible, "its organizer's to change")
-            const words = root.all(card, c => typeof c.text === "string" && c.visible).map(c => c.text)
-            verify(words.indexOf("event-status-tentative") >= 0, JSON.stringify(words))
-            verify(words.indexOf("event-you-needs-action") >= 0)
+            const state = root.find(card, "eventState")
+            verify(state.visible && state.readOnly, "its organizer's to change")
+            compare(state.word, "event-status-tentative")
+            compare(root.find(card, "eventCardYourAnswer").text, "event-you-needs-action")
             // An invitation whose hours fall in a time for you: said once, nothing answered by itself.
             compare(root.find(card, "eventCardForYou").text, "This falls in your time for you (09:00 to 10:30).")
             verify(root.find(card, "eventCardForYou").visible)
-            const people = root.all(card, c => c.objectName === "eventCardPerson").map(c => c.text)
-            compare(people, ["Chair  ·  event-organizer-role", "Anne Exemple  ·  answer-accepted", "bob@example.net  ·  event-optional  ·  answer-needs-action"])
-            const anne = root.all(card, c => c.objectName === "eventCardPerson")[1]
+            compare(root.find(card, "eventGuestsPill").word, "Chair +2")
+            root.find(card, "eventGuestsPill").clicked()
+            wait(20)
+            const list = root.all(card, c => c.objectName === "eventGuests")[0].contentItem
+            const people = root.all(list, c => c.objectName === "eventCardPerson")
+            compare(people.map(c => c.text), ["Chair", "Anne Exemple", "bob@example.net"])
+            compare(root.all(list, c => c.objectName === "eventCardPersonSaid").map(c => c.text), ["event-organizer-role", "answer-accepted", "event-optional, answer-needs-action"])
+            const anne = people[1]
             shell.opened = []
             mouseClick(anne, 5, anne.height / 2)
             compare(JSON.stringify(shell.opened), JSON.stringify([{ kind: "contact", key: "/contacts/anne.vcf" }]))
@@ -954,8 +961,12 @@ Item {
             const title = root.find(host.eventCard, "cardTitle")
             verify(title.readOnly && title.selectByMouse)
             compare(title.text, "Dentist")
-            compare(root.find(host.eventCard, "cardWhen").kind, "date")
-            const place = root.find(host.eventCard, "eventCardLocation")
+            // A place that is not yours to write is copied whole from its popup.
+            host.show({ kind: "event", srcKey: "/c/review.ics", srcStart: 4000260000 })
+            wait(20)
+            root.find(host.eventCard, "eventPlacePill").clicked()
+            wait(20)
+            const place = root.within(host.eventCard, "eventPlaceEditor", "eventCardLocation")
             verify(place.visible)
             compare([place.kind, place.copied, place.block], ["address", "Rue Blanche", "Rue Blanche"])
             place.copy(place.copied)
@@ -967,7 +978,9 @@ Item {
             compare(mock.status, "ui-copied")
             host.show({ kind: "event", srcKey: "/c/review.ics", srcStart: 4000260000 })
             wait(20)
-            const people = root.all(host.eventCard, c => c.objectName === "eventCardPerson")
+            root.find(host.eventCard, "eventGuestsPill").clicked()
+            wait(20)
+            const people = root.all(root.all(host.eventCard, c => c.objectName === "eventGuests")[0].contentItem, c => c.objectName === "eventCardPerson")
             compare(people.map(p => p.both), ["Chair <chair@example.org>", "Anne Exemple <anne@example.org>", "bob@example.net"])
             compare(people.map(p => p.copied), ["chair@example.org", "anne@example.org", "bob@example.net"])
             compare(people.map(p => p.selectByMouse), [true, false, true])
@@ -985,17 +998,20 @@ Item {
             host.show({ kind: "event", srcKey: "/c/dentist.ics", srcStart: 4000000000 })
             wait(20)
             const card = host.eventCard
-            const map = root.find(card, "eventCardMap")
+            const part = name => root.within(host.eventCard, "eventPlaceEditor", name)
+            root.find(card, "eventPlacePill").clicked()
+            wait(20)
+            const map = part("eventCardMap")
             verify(map.visible)
             map.clicked()
             compare(card.mapState, "asking")
             compare(JSON.stringify(mock.calls.filter(c => c.what === "locatePlace")), JSON.stringify([{ what: "locatePlace", location: "Rue Blanche" }]))
-            compare(root.find(card, "eventCardMapSaid").text, "map-said map-finding", "said the first time")
-            verify(!root.find(card, "eventCardMapView").active, "nothing drawn before it is known")
+            compare(part("eventCardMapSaid").text, "map-said map-finding", "said the first time")
+            verify(!part("eventCardMapView").active, "nothing drawn before it is known")
             mock.kept = { "Rue Blanche": { lat: 48.88, lon: 2.33 } }
             mock.placesChanged()
             compare(card.mapState, "found")
-            verify(root.find(card, "eventCardMapView").active, "drawn")
+            verify(part("eventCardMapView").active, "drawn")
             // The way there, by system.
             const point = { lat: 48.88, lon: 2.33 }
             compare(JSON.stringify(card.directionsOf(point, "Rue Blanche", "linux")), JSON.stringify({ geo: "geo:48.88,2.33?q=Rue%20Blanche", page: "https://www.openstreetmap.org/directions?to=48.88,2.33" }))
@@ -1006,10 +1022,12 @@ Item {
             mock.calls = []
             host.show({ kind: "event", srcKey: "/c/review.ics", srcStart: 4000260000 })
             wait(20)
-            root.find(host.eventCard, "eventCardMap").clicked()
+            root.find(host.eventCard, "eventPlacePill").clicked()
+            wait(20)
+            part("eventCardMap").clicked()
             compare(host.eventCard.mapState, "found")
             compare(mock.calls.filter(c => c.what === "locatePlace").length, 0)
-            compare(root.find(host.eventCard, "eventCardMapSaid").text, "", "said once only")
+            compare(part("eventCardMapSaid").text, "", "said once only")
         }
 
         // A place typed in the event form: after a pause, the places used before and the
@@ -1406,30 +1424,35 @@ Item {
         function test_busy_on_an_event_s_card() {
             const host = makeHost()
             verify(host.show({ kind: "event", srcKey: "/c/dentist.ics", srcStart: 4000000000 }))
+            verify(!root.find(host.eventCard, "eventBusyDetail").active, "busy, as a time is unless said free: not said")
+            host.eventCard.add("busy")
             const busy = root.find(host.eventCard, "eventCardBusy")
-            verify(busy !== null && busy.visible && busy.enabled && busy.checked, "busy, as a time is unless said free")
+            verify(busy !== null && busy.visible && busy.enabled && busy.checked)
             busy.toggle()
             busy.toggled()
-            const asked = mock.calls.filter(c => c.what === "setEventBusy")
+            const asked = mock.calls.filter(c => c.what === "change:busy")
             compare(asked.length, 1, JSON.stringify(mock.calls))
-            compare(asked[0].key + " " + asked[0].busy, "/c/dentist.ics false")
+            compare(asked[0].key + " " + asked[0].value, "/c/dentist.ics false")
             // One changed time: its RECURRENCE-ID goes with it, so that only that time changes (review B7).
             verify(host.show({ kind: "event", srcKey: "/c/choir.ics", srcStart: 4000400000 }))
             wait(20)
             mock.calls = []
+            host.eventCard.add("busy")
             const choir = root.find(host.eventCard, "eventCardBusy")
             choir.toggle()
             choir.toggled()
-            compare(mock.calls.filter(c => c.what === "setEventBusy")[0].rid, "20961005T090000Z")
-            // A calendar free as a whole: greyed, saying why.
-            verify(host.show({ kind: "event", srcKey: "/c/market.ics", srcStart: 4000500000 }))
-            wait(20)
-            const free = root.find(host.eventCard, "eventCardBusy")
-            verify(free.visible && !free.enabled, "greyed")
-            host.show({ kind: "event", srcKey: "/c/board.ics", srcStart: 4000172800 })
-            wait(20)
-            const theirs = root.find(host.eventCard, "eventCardBusy")
-            verify(theirs.visible && !theirs.enabled, "a meeting with others: shown, not written")
+            compare(mock.calls.filter(c => c.what === "change:busy")[0].rid, "20961005T090000Z")
+            // A calendar free as a whole, a meeting with others: nothing shown, nothing offered.
+            for (const other of [{ srcKey: "/c/market.ics", srcStart: 4000500000 }, { srcKey: "/c/board.ics", srcStart: 4000172800 }]) {
+                verify(host.show(Object.assign({ kind: "event" }, other)))
+                wait(20)
+                verify(!root.find(host.eventCard, "eventBusyDetail").active, other.srcKey)
+                root.find(host.eventCard, "eventAddDetail").clicked()
+                wait(20)
+                const more = root.all(host.eventCard, c => c.objectName === "eventMoreMenu")[0]
+                verify(!root.all(more.contentItem, c => c.objectName === "eventAdd:busy")[0].offered, other.srcKey)
+                more.close()
+            }
         }
 
         // "As usual" says what it gives for an event that leaves you free (none), in
@@ -1440,11 +1463,13 @@ Item {
             const host = makeHost()
             verify(host.show({ kind: "event", srcKey: "/c/dentist.ics", srcStart: 4000000000 }))
             wait(20)
-            const remind = root.find(host.eventCard, "eventCardRemind")
+            root.find(host.eventCard, "eventWhen").clicked()
+            wait(20)
+            const remind = root.within(host.eventCard, "eventWhenEditor", "eventCardRemind")
             verify(remind !== null && remind.visible)
             compare(remind.model[0].label, "event-remind-usual-free", "free: none as usual, said")
             mock.remindFree = false
-            host.eventCard.readReminder()
+            host.eventCard.read()
             compare(remind.model[0].label, "event-remind-usual", "busy: the usual words")
             mock.remindKey = ""
             const dialog = createTemporaryObject(dialogComponent, root, { keeper: keeper })
@@ -1502,12 +1527,8 @@ Item {
             verify(host.show({ kind: "event", srcKey: "/c/lesson.ics", srcStart: 4000020000 }))
             wait(20)
             const card = host.eventCard
-            verify(card.from.indexOf("Kim's agenda") >= 0, card.from)
-            const help = root.all(card, c => c.text === "busy-help")
-            verify(help.length === 0 || help.every(l => !l.visible), "no word of your busy rules")
-            verify(host.show({ kind: "event", srcKey: "/c/dentist.ics", srcStart: 4000000000 }))
-            wait(20)
-            verify(root.all(host.eventCard, c => c.text === "busy-help" && c.visible).length === 1, "said for yours")
+            verify(root.find(card, "eventAgenda").visible, "its agenda said, whose it is at a press")
+            verify(!card.around, "no reminder nor time of yours around it")
         }
 
         // Busy in an event's form: a time busy, a whole day free, unless the switch was
@@ -2939,9 +2960,17 @@ Item {
             const once = list => list.filter((l, i, all) => all.indexOf(l) === i)
             compare(once(root.all(card, c => c.text === "·  Book the next one" && c.visible)).length, 1, "the step after, under Coming back")
             compare(once(root.all(card, c => c.text === "appointment-also-tied:The papers" && c.visible)).length, 1)
-            const add = root.find(card, "eventCardAddLeg")
-            verify(add.visible)
-            add.clicked()
+            const adding = shown => {
+                const menu = root.all(shown, c => typeof c.now === "function" && c.item && c.item.objectName === "eventMoreMenu")[0]
+                if (!menu)
+                    root.find(shown, "eventAddDetail").clicked()
+                const made = root.all(shown, c => c.objectName === "eventMoreMenu")[0]
+                wait(20)
+                return root.all(made.contentItem, c => c.objectName === "eventCardAddLeg")[0]
+            }
+            const add = adding(card)
+            verify(add.offered)
+            add.triggered()
             wait(20)
             const dialog = root.all(card, c => typeof c.now === "function").map(l => l.item).find(d => d && typeof d.makeLeg === "function" && d.legOf !== "")
             verify(dialog !== undefined, "the form, as a leg")
@@ -2997,7 +3026,7 @@ Item {
             const of = root.find(host.eventCard, "eventCardLegOf")
             verify(of.visible)
             verify(root.all(of, c => c.text === "Before Dentist (09:00) · moves with it").length >= 1)
-            verify(!root.find(host.eventCard, "eventCardAddLeg").visible, "a leg takes no leg")
+            verify(!adding(host.eventCard).offered, "a leg takes no leg")
             root.find(host.eventCard, "eventCardUntieLeg").clicked()
             compare(mock.calls.filter(c => c.what === "untieLeg").map(c => c.key).join(" "), "/c/bus.ics")
             // Nor an appointment cancelled or declined, nor a block opened as an event (review of ab7daa4, later 15).
@@ -3005,7 +3034,7 @@ Item {
                 mock.events["/c/dentist.ics"] = Object.assign({}, dentist, changed)
                 host.show({ kind: "event", srcKey: "/c/dentist.ics", srcStart: 4000000000 })
                 wait(20)
-                verify(!root.find(host.eventCard, "eventCardAddLeg").visible, JSON.stringify(changed))
+                verify(!adding(host.eventCard).offered, JSON.stringify(changed))
             }
             mock.events["/c/dentist.ics"] = dentist
             mock.withLegs = false
@@ -3162,8 +3191,8 @@ Item {
             wait(20)
             const rows = root.all(host.eventCard, c => c.objectName === "eventCardToDoBefore" && c.visible)
             mock.withToDo = false
-            compare(rows.length, 1)
-            compare(rows[0].text, "·  Bring the slides")
+            // Each once: those tied to this time first, then its preparation's steps.
+            compare(rows.filter((l, i, all) => all.indexOf(l) === i).map(l => l.text), ["Bring the slides", "Find the card"])
             verify(root.all(host.eventCard, c => c.text === "appointment-to-do-before" && c.visible).length > 0, "under its heading")
         }
 
@@ -3181,31 +3210,27 @@ Item {
             compare(ticked.length, 1, JSON.stringify(mock.calls))
             compare([ticked[0].kind, ticked[0].key, ticked[0].line, ticked[0].state, ticked[0].words].join(" "), "task prep 3 done Carte Vitale")
             verify(bring[0].checked, "the box shows the tick at once, nothing read again")
-            verify(!root.find(card, "eventCardAnswer").visible, "no invitation in the mail")
-            compare(root.find(card, "eventCardInvitation"), null, "no invitation to open: not made")
+            compare(root.find(card, "eventCardAccept"), null, "no invitation in the mail: nothing made")
             // A meeting with others whose invitation is in the mail: Answer… shows, and sends
             // your answer to that message (review of part 4, later 12).
             host.show({ kind: "event", srcKey: "/c/board.ics", srcStart: 4000172800 })
             wait(20)
-            const answer = root.find(host.eventCard, "eventCardAnswer")
-            verify(answer.visible, "its invitation in the mail")
-            answer.clicked()
-            wait(20)
-            const later = root.all(answer, c => typeof c.now === "function")
-            compare(later.length, 1)
-            const menu = later[0].item
-            verify(menu !== null && menu.count === 3, "accept, maybe, decline")
-            menu.itemAt(0).triggered()
+            verify(root.find(host.eventCard, "eventCardAccept").visible && root.find(host.eventCard, "eventCardDecline").visible, "its invitation in the mail")
+            root.find(host.eventCard, "eventCardAccept").clicked()
             const answered = mock.calls.filter(c => c.what === "answerInvitation")
             compare(answered.length, 1, JSON.stringify(mock.calls))
             compare([answered[0].key, answered[0].answer].join(" "), "/mail/board.eml accepted")
-            menu.close()
+            // Answered: what it is, and the three again.
+            root.find(host.eventCard, "eventCardAnswer").clicked()
+            wait(20)
+            root.find(host.eventCard, "eventCardMore").clicked()
+            wait(20)
             // Its invitation (the unified mailbox's part 2): the message, through the window's
             // one opener, by the event's UID as the mail's index knows it, the card's file a hint.
-            const its = root.find(host.eventCard, "eventCardInvitation")
+            const its = root.all(root.all(host.eventCard, c => c.objectName === "eventCardMenu")[0].contentItem, c => c.objectName === "eventCardInvitation")[0]
             verify(its.visible, "its invitation to open")
             shell.opened = []
-            its.clicked()
+            its.triggered()
             compare(JSON.stringify(shell.opened), JSON.stringify([{ kind: "openMail", ref: { invitation: "board", organizer: "chair@example.org", file: "/mail/board.eml" } }]))
         }
 
@@ -3505,8 +3530,11 @@ Item {
         // looks and the cards' names and keyboard focus (the first accessibility pass):
         // 184, and 227 with a meal's card too. The cards' one frame (16 December 2026): the
         // bar's type mark (its row, icon and word) and its spacer: 190 measured.
-        readonly property int event: 175
-        readonly property int both: 210
+        // On the task card's anatomy (the event card, 18 December 2026): its two rows of pills,
+        // seven or eight items each, « À faire avant » with its boxes and the notes' block: 278,
+        // and 305 with a meal's card too; its editors and menus made at their first press.
+        readonly property int event: 253
+        readonly property int both: 278
         readonly property int phoneWithTask: 677
     }
 }

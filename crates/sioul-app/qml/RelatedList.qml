@@ -39,6 +39,8 @@ ColumnLayout {
     // shows only when some are left out ("and 5 others", a task's card).
     property string moreWord: ""
     property bool moreOnlyWhenCut: false
+    // A line each, its title as a link and its type on the right (a card's ties).
+    property bool typed: false
     // The window that opens the chain, when this list is in Sioul's main window.
     readonly property var shownIn: related.Window.window
     readonly property var chainOpener: related.shownIn !== null && typeof related.shownIn.openChain === "function" ? related.shownIn : null
@@ -141,9 +143,10 @@ ColumnLayout {
                         text: thing.modelData.title
                         textFormat: Text.PlainText
                         elide: Text.ElideRight
-                        color: thing.modelData.found ? related.theme.text : related.theme.muted
+                        color: !thing.modelData.found ? related.theme.muted : related.typed ? related.theme.accent : related.theme.text
                     }
                     Label {
+                        visible: !related.typed
                         Layout.fillWidth: true
                         text: [thing.modelData.how, thing.modelData.detail, thing.modelData.when].filter(t => t !== "").join("  ·  ")
                         textFormat: Text.PlainText
@@ -151,6 +154,14 @@ ColumnLayout {
                         font.pixelSize: 12
                         color: related.theme.muted
                     }
+                }
+                Label {
+                    objectName: "relatedType"
+                    visible: related.typed
+                    text: related.sioul.text("chain-kind-" + thing.modelData.kind)
+                    textFormat: Text.PlainText
+                    font.pixelSize: 13
+                    color: related.theme.muted
                 }
             }
         }

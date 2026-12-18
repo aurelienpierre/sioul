@@ -996,20 +996,47 @@ pub(crate) fn tidy_meetings() {
 
 /// Saves the event form: into its file, or a new one in `calendar` ("account/id"); then sent.
 pub(crate) fn save_event(qt: &QtThread, shared: &Arc<Shared>, key: &str, edit: &str, calendar: &str) -> Result<(), String> {
+    save_event_said(qt, shared, key, edit, calendar, false).map(drop)
+}
+
+/// `save_event`, where the event's file is now; with `undo`, said with Undo
+/// (the card's pills, `patch_event`), which puts back every file the change
+/// wrote, its legs too, unless one changed since, or the event in the agenda
+/// it came from.
+fn save_event_said(qt: &QtThread, shared: &Arc<Shared>, key: &str, edit: &str, calendar: &str, undo: bool) -> Result<PathBuf, String> {
     // The events as last read, with the legs made since, never a read of the stores here
     // (reviews of ab7daa4, later 3, and 4d7bab4, later 5).
     let events = ours(key).map(|path| events_known(shared, &path, &sioul_core::zone::current())).unwrap_or_default();
+    let was_in = ours(key).and_then(|path| collection_of(&path));
     let saved = write_event_with(key, edit, calendar, &events)?;
     for account in &saved.accounts {
         nudge(shared, account);
     }
-    if let Some(task) = saved.renamed {
-        let _ = crate::work::retitle(qt, shared, &task, &saved.title);
+    if let Some(task) = &saved.renamed {
+        let _ = crate::work::retitle(qt, shared, task, &saved.title);
     }
     // Its legs moved with it (part E2), said as a drag says them.
     let legs = if saved.legs.is_empty() { String::new() } else { format!(" {}", say("legs-moved-with", &[("legs", saved.legs.join(", "))])) };
     let told = if saved.told.is_empty() { String::new() } else { format!(" {}", saved.told) };
-    tell(qt, shared, format!("{}{legs}{told}", tr().text("event-saved", None)));
+    let line = format!("{}{legs}{told}", tr().text("event-saved", None));
+    let moved = ours(key).is_none_or(|path| path != saved.path);
+    let from = was_in.filter(|_| moved && undo);
+    if let Some(from) = from {
+        let at = saved.path.clone();
+        let accounts = saved.accounts.clone();
+        mail::offer_back(qt, shared, line, move |qt, shared| {
+            if let Err(problem) = move_event_file(&at, &from) {
+                return problem;
+            }
+            undone(qt, shared, &accounts)
+        });
+    } else if undo && !saved.files.is_empty() && saved.renamed.is_none() {
+        let said = sioul_core::agentwrites::Said { at: 0, line: String::new(), files: saved.files };
+        let accounts = saved.accounts.clone();
+        mail::offer_back(qt, shared, line, move |qt, shared| if said.put_back() { undone(qt, shared, &accounts) } else { tr().text("undo-too-late", None) });
+    } else {
+        tell(qt, shared, line);
+    }
     // A series that pauses: its pauses settled at once, off the window (`series`).
     if crate::files::read_to_string(&saved.path).is_ok_and(|t| t.contains("X-SIOUL-PAUSE")) {
         crate::series::keep_paused(qt, shared, "saved");
@@ -1017,6 +1044,95 @@ pub(crate) fn save_event(qt: &QtThread, shared: &Arc<Shared>, key: &str, edit: &
     // The re-plan due before the agenda's job starts (`work::replan_asked`).
     crate::work::show_work(qt, shared);
     show_pim(qt, shared);
+    Ok(saved.path)
+}
+
+/// After an Undo of the card's change: the accounts told, the plan and the agenda made again.
+fn undone(qt: &QtThread, shared: &Arc<Shared>, accounts: &[String]) -> String {
+    for account in accounts {
+        nudge(shared, account);
+    }
+    crate::work::show_work(qt, shared);
+    show_pim(qt, shared);
+    String::new()
+}
+
+/// The fields of an event's form that are yours around a meeting with others, kept in your own file.
+const YOURS: [&str; 6] = ["margins", "demands", "remind", "for_you", "remind_rings", "also_remind"];
+
+/// Some fields of an event changed from its card (`changes`, by the names of
+/// `EventEdit`), over the file as it is now; into another agenda when
+/// `calendar` names one ("account/id"). A meeting with others takes yours
+/// alone (`YOURS`), in your own file. Where the event's file is now.
+pub(crate) fn patch_event(qt: &QtThread, shared: &Arc<Shared>, key: &str, changes: &serde_json::Map<String, serde_json::Value>, calendar: &str) -> Result<String, String> {
+    let path = ours(key).ok_or_else(|| tr().text("agenda-gone", None))?;
+    let edit = patched(&path, changes)?;
+    if crate::files::read_to_string(&path).is_ok_and(|text| with_others(&text)) {
+        if !calendar.is_empty() || changes.keys().any(|field| !YOURS.contains(&field.as_str())) {
+            return Err(tr().text("event-change-with-others", None));
+        }
+        return save_own_time(qt, shared, key, &edit).map(|()| key.to_string());
+    }
+    if collection_of(&path).is_none_or(|c| c.read_only) {
+        return Err(tr().text("agenda-read-only", None));
+    }
+    let json = serde_json::to_string(&edit).map_err(|e| e.to_string())?;
+    save_event_said(qt, shared, key, &json, calendar, true).map(|at| at.display().to_string())
+}
+
+/// The event's form as its file says it now, `changes` merged over it. A
+/// place changed without its point drops the point it had.
+fn patched(path: &Path, changes: &serde_json::Map<String, serde_json::Value>) -> Result<EventEdit, String> {
+    let edit = edit_with_own(path).ok_or_else(|| tr().text("agenda-gone", None))?;
+    let mut fields = serde_json::to_value(&edit).map_err(|e| e.to_string())?;
+    if changes.contains_key("location") {
+        fields["geo"] = serde_json::json!("");
+    }
+    for (name, value) in changes {
+        fields[name.as_str()] = value.clone();
+    }
+    serde_json::from_value(fields).map_err(|e| e.to_string())
+}
+
+/// An event's notes as its file holds them now.
+pub(crate) fn event_notes(key: &str) -> Result<String, String> {
+    ours(key).and_then(|path| agenda::edit_of(&path)).map(|edit| edit.notes).ok_or_else(|| tr().text("agenda-gone", None))
+}
+
+/// An event's file as it is kept among this device's earlier versions, before its notes are written.
+pub(crate) fn keep_event_version(key: &str) -> Result<(), String> {
+    let path = ours(key).ok_or_else(|| tr().text("agenda-gone", None))?;
+    let text = crate::files::read_to_string(&path).map_err(|e| e.to_string())?;
+    crate::work::keep_earlier_version(&path, &text)
+}
+
+/// Whether an event is a whole day's, whether it repeats, and its first start as its form says it.
+pub(crate) fn event_shape(key: &str) -> Result<(bool, bool, String), String> {
+    let edit = ours(key).and_then(|path| agenda::edit_of(&path)).ok_or_else(|| tr().text("agenda-gone", None))?;
+    Ok((edit.all_day, !edit.repeat.is_empty(), edit.start))
+}
+
+/// An event's categories set from its card, where they are kept
+/// (`categories_home`), said with Undo.
+pub(crate) fn set_event_categories(qt: &QtThread, shared: &Arc<Shared>, key: &str, categories: &[String]) -> Result<(), String> {
+    let path = ours(key).ok_or_else(|| tr().text("agenda-gone", None))?;
+    let text = crate::files::read_to_string(&path).map_err(|e| e.to_string())?;
+    let home = categories_home(&path, &text);
+    let own = sioul_core::own_time::default_path();
+    let uid = uid_of(&text).unwrap_or_default();
+    let before = sioul_core::event_categories::shown(&uid, &agenda::categories_in(&text), &sioul_core::own_time::current()).0;
+    if !sioul_core::event_categories::set(&path, home, &own, categories)? {
+        return Ok(());
+    }
+    let accounts: Vec<String> = if home == sioul_core::event_categories::Home::Event { account_of(&path).into_iter().collect() } else { Vec::new() };
+    mail::offer_back(qt, shared, tr().text("event-saved", None), {
+        let accounts = accounts.clone();
+        move |qt, shared| match sioul_core::event_categories::set(&path, home, &sioul_core::own_time::default_path(), &before) {
+            Ok(_) => undone(qt, shared, &accounts),
+            Err(problem) => problem,
+        }
+    });
+    let _ = undone(qt, shared, &accounts);
     Ok(())
 }
 
@@ -1033,6 +1149,9 @@ struct SavedEvent {
     legs: Vec<String>,
     /// Who was told of a meeting you organize, and how ("" for none).
     told: String,
+    /// The files of an event already there as the change found and left them, its legs' too
+    /// (its Undo); none for a new one or a meeting you organize.
+    files: Vec<sioul_core::agentwrites::FileChange>,
 }
 
 /// `write_event_with`, no leg known (the tests').
@@ -1114,7 +1233,7 @@ fn write_event_with(key: &str, edit: &str, calendar: &str, events: &[sioul_core:
                 let own = sioul_core::own_time::Own::of_edit(&edit, sioul_core::own_time::current().events.get(&uid));
                 sioul_core::own_time::set(&sioul_core::own_time::default_path(), &uid, Some(own))?;
                 let title = agenda::edit_of_text(&current, &zone).map(|e| e.title).unwrap_or_default();
-                return Ok(SavedEvent { path, accounts: Vec::new(), renamed: None, title, legs: Vec::new(), told: String::new() });
+                return Ok(SavedEvent { path, accounts: Vec::new(), renamed: None, title, legs: Vec::new(), told: String::new(), files: Vec::new() });
             }
             if edit.title.trim().is_empty() {
                 return Err(tr().text("event-no-title", None));
@@ -1183,10 +1302,11 @@ fn write_event_with(key: &str, edit: &str, calendar: &str, events: &[sioul_core:
             let _ = crate::organized::put_back(&written);
             return Err(e);
         }
-        return Ok(SavedEvent { accounts, path, renamed, title: edit.title.trim().to_string(), legs, told: plan.done() });
+        return Ok(SavedEvent { accounts, path, renamed, title: edit.title.trim().to_string(), legs, told: plan.done(), files: Vec::new() });
     }
     let mut accounts: Vec<String> = account_of(&path).into_iter().collect();
     let mut legs = Vec::new();
+    let mut files = Vec::new();
     match &before {
         Some(before) => {
             let gesture = sioul_core::anchors::gesture(&path, before, &text, events, &zone);
@@ -1194,7 +1314,7 @@ fn write_event_with(key: &str, edit: &str, calendar: &str, events: &[sioul_core:
             accounts.extend(gesture.legs.iter().filter_map(|(p, _)| account_of(p)));
             let mut written = vec![(path.clone(), gesture.own)];
             written.extend(gesture.legs);
-            sioul_core::composed::Change { written, ..sioul_core::composed::Change::default() }.write()?;
+            files = sioul_core::composed::Change { written, ..sioul_core::composed::Change::default() }.write()?;
         }
         None => vdir::write_item(&path, &text)?,
     }
@@ -1210,7 +1330,7 @@ fn write_event_with(key: &str, edit: &str, calendar: &str, events: &[sioul_core:
         at = move_event_file(&path, &target)?;
         accounts.push(target.account.clone());
     }
-    Ok(SavedEvent { path: at, accounts, renamed, title: edit.title.trim().to_string(), legs, told: String::new() })
+    Ok(SavedEvent { path: at, accounts, renamed, title: edit.title.trim().to_string(), legs, told: String::new(), files })
 }
 
 /// An event moved by a drag in the agenda: its occurrence starting at `start`

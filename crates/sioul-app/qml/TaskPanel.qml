@@ -3200,6 +3200,7 @@ Panel {
                     uri: panel.uid !== "" ? "sioul:task/" + encodeURIComponent(panel.uid) : ""
                     atMost: 3
                     moreOnlyWhenCut: true
+                    typed: true
                     moreWord: panel.sioul.textCounted("task-links-more", Math.max(0, ties.items.length - 3))
                     leaveOut: [panel.sioul.text("how-step"), panel.sioul.text("how-part-of"), panel.sioul.text("how-waits-for"), panel.sioul.text("how-unblocks")]
                     onOpenThing: item => panel.window.openThing(item, true)

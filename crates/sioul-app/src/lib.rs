@@ -176,6 +176,7 @@ mod door;
 mod downloads;
 mod eventalarms;
 mod eventplace;
+mod eventwrites;
 mod duplicates;
 // Do-not-disturb on every device, and the phone in the background (docs/do-not-disturb.md).
 mod everywhere;
