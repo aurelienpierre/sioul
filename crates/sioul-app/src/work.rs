@@ -5140,7 +5140,7 @@ mod tests {
     fn categories_in_use_count_events_too() {
         let task = |c: &str, open: bool| sioul_core::tasks::Task { categories: vec![c.into()], status: if open { sioul_core::tasks::Status::NeedsAction } else { sioul_core::tasks::Status::Completed }, ..sioul_core::tasks::Task::default() };
         let event = |uid: &str, c: &str, end: i64| sioul_core::agenda::EventRef { uid: uid.into(), categories: vec![c.into()], end, ..Default::default() };
-        let own = sioul_core::own_time::OwnTime { events: [("board".to_string(), sioul_core::own_time::Own { categories: vec!["Chorale".into()], ..Default::default() })].into() };
+        let own = sioul_core::own_time::OwnTime { events: [("board".to_string(), sioul_core::own_time::Own { categories: vec!["Chorale".into()], ..Default::default() })].into(), ..Default::default() };
         let later = sioul_core::zone::now().timestamp().as_second() + 86_400;
         let all = categories_counted(&[task("Piano", false), task("santé", true)], &[event("dentist", "Santé", later), event("board", "Board", later), event("old", "Archive", 0)], &own);
         assert_eq!(all, ["santé", "Chorale", "Archive", "Piano"], "events counted, once without case; yours over the meeting's");

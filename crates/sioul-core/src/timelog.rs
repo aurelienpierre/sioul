@@ -87,20 +87,32 @@ pub struct Session {
     pub note: String,
     /// What was done in this round, said as it stopped (« Ce qui a été
     /// fait », 22 December 2026), shown beside the round on its task's card;
-    /// apart from `note`, the line to start from next time. An older Sioul
-    /// reads the stretch without it, and keeps it unless it rewrites that
-    /// stretch itself.
+    /// apart from `note`, the line to start from next time. A Sioul older
+    /// than 0.6.0 reads the stretch without it, and writes its whole month
+    /// back without it whenever it writes that month (a timer stopped, a
+    /// stretch noted or corrected there): every round of the month then
+    /// loses it, and the sharing carries the loss. Until every device (and
+    /// any MCP server still running an older program) runs 0.6.0, it may be
+    /// lost so; from 0.6.0 on, `other` keeps what a later version adds.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub did: String,
     /// How its minutes were known; None for a session written before this was kept.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub kind: Option<Kind>,
+    /// What a later version of Sioul writes in a stretch, kept as it is and
+    /// written back unchanged when this version writes its month
+    /// (`later::Later`, review 6 R6-1).
+    #[serde(flatten)]
+    pub other: crate::later::Later,
 }
 
 #[derive(Debug, Default, Serialize, Deserialize)]
 struct Month {
     #[serde(default, rename = "session")]
     sessions: Vec<Session>,
+    /// What a later version writes beside the month's stretches, kept.
+    #[serde(flatten)]
+    other: crate::later::Later,
 }
 
 /// Where the sessions are kept.
@@ -599,7 +611,7 @@ mod tests {
         std::fs::write(&month, format!("{text}\n[[session]]\ntask = \"old\"\nstart = {}\nminutes = 10\n", start + 20_000)).unwrap();
         let old = sessions_in(&dir).into_iter().find(|s| s.task == "old").unwrap();
         assert_eq!((old.kind, Kind::id(old.kind), Kind::timed(old.kind)), (None, "unknown", false));
-        assert!(toml::to_string(&Month { sessions: vec![old] }).unwrap().lines().all(|l| !l.starts_with("kind")));
+        assert!(toml::to_string(&Month { sessions: vec![old], ..Month::default() }).unwrap().lines().all(|l| !l.starts_with("kind")));
         assert!(Kind::timed(Some(Kind::Corrected)) && !Kind::timed(Some(Kind::Typed)));
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -746,6 +758,37 @@ mod tests {
         assert!(!text.contains("did"), "{text}");
         let old: Session = toml::from_str("task = \"t\"\nstart = 1\nminutes = 5\nnote = \"a word\"\n").unwrap();
         assert_eq!((old.note.as_str(), old.did.as_str()), ("a word", ""));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// What a later version wrote in a month (a stretch's key this version
+    /// does not know, a key beside the stretches) survives this version's
+    /// writes of that month: a stretch added, one changed, one taken out
+    /// (review 6, R6-1).
+    #[test]
+    fn a_later_version_s_fields_survive_this_one_s_writes() {
+        let dir = std::env::temp_dir().join(format!("sioul-timelog-later-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let start = 1_797_285_869;
+        let month = month_file(&dir, start);
+        std::fs::write(&month, format!("kept_by = \"later\"\n\n[[session]]\nid = \"a\"\ntask = \"t1\"\nstart = {start}\nminutes = 25\nmood = \"calm\"\n\n[session.where]\nroom = \"desk\"\n\n[[session]]\nid = \"b\"\ntask = \"t2\"\nstart = {}\nminutes = 5\nmood = \"tired\"\n", start + 3600)).unwrap();
+        let later_of = |id: &str| sessions_in(&dir).into_iter().find(|s| s.id == id).map(|s| s.other).unwrap();
+        let first = later_of("a");
+        assert_eq!(first.0.get("mood").and_then(toml::Value::as_str), Some("calm"));
+        assert!(first.0.get("where").is_some_and(toml::Value::is_table));
+        record_in(&dir, &Session { task: "t3".into(), start: start + 7200, minutes: 10, ..Session::default() }).unwrap();
+        let key = sessions_in(&dir).into_iter().find(|s| s.id == "a").unwrap().key();
+        assert!(change_in(&dir, &key, |s| s.did = "the draft".into()).unwrap());
+        let b = sessions_in(&dir).into_iter().find(|s| s.id == "b").unwrap().key();
+        assert_eq!(remove_in(&dir, &[b]).unwrap(), 1);
+        assert_eq!(later_of("a"), first, "a stretch changed keeps them");
+        let text = std::fs::read_to_string(&month).unwrap();
+        assert!(text.contains("kept_by = \"later\""), "the month's own key: {text}");
+        assert!(text.contains("room = \"desk\"") && text.contains("did = \"the draft\""), "{text}");
+        // Read and written again whole: the same.
+        let read: Month = toml::from_str(&text).unwrap();
+        assert_eq!(toml::to_string(&read).unwrap(), text);
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

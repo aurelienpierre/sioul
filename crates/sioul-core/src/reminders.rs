@@ -2742,7 +2742,7 @@ mod tests {
         assert!(!guests.contains("X-SIOUL-ALSO-REMIND") && !guests.contains("HOW=RING"), "nothing of yours goes to the server: {guests}");
         let own = aside.own.expect("set aside into your own file");
         assert_eq!((own.remind.as_str(), own.remind_rings, own.also.clone()), ("30", true, vec!["X-SIOUL-ALSO-REMIND;HOW=TELL;AT=1900:P1D".to_string()]));
-        let stored: crate::own_time::OwnTime = toml::from_str(&toml::to_string(&crate::own_time::OwnTime { events: [("dentist".to_string(), own)].into() }).unwrap()).unwrap();
+        let stored: crate::own_time::OwnTime = toml::from_str(&toml::to_string(&crate::own_time::OwnTime { events: [("dentist".to_string(), own)].into(), ..Default::default() }).unwrap()).unwrap();
         let mut meeting = vec![Occurrence { with_others: true, ..event("dentist", "2026-10-14T09:00", vec![]) }];
         crate::own_time::apply(&mut meeting, &stored);
         assert_eq!((meeting[0].remind_rings, meeting[0].also.clone()), (true, vec![Own { when: When::DaysBefore { days: 1, at: 19 * 60 }, how: How::Tell }]));

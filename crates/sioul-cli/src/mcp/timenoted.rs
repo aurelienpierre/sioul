@@ -58,6 +58,11 @@ fn shows(consent: &Consent, loaded: &Loaded, stretch: &Stretch) -> bool {
 /// began in the person's time zone (`when`), what it was given to (`title`).
 pub(super) fn time_record(loaded: &Loaded, stretch: &Stretch) -> Map<String, Value> {
     let mut record = object_of(stretch);
+    // What a later version wrote in it, under `other` (read only), never among its own fields.
+    for key in stretch.other.keys() {
+        record.remove(key);
+    }
+    record.insert("other".into(), serde_json::to_value(&stretch.other).unwrap_or_else(|_| json!({})));
     record.insert("key".into(), json!(key_of(stretch)));
     record.insert("when".into(), json!(local(stretch.start)));
     record.insert("title".into(), json!(entry_of(loaded, stretch).map(|e| e.title).unwrap_or_default()));

@@ -71,10 +71,19 @@ pub struct Own {
     /// "admin", "leisure" or several ("admin+leisure", `areas::Area::id`);
     /// "" as its agenda says. Kept here for any event, yours too: what an
     /// event is for is your own word, never written into the event, which
-    /// others sharing its agenda read. An older Sioul passes it over, and
-    /// drops it when it writes this entry again.
+    /// others sharing its agenda read. A Sioul older than 0.6.0 passes it
+    /// over, and writes the whole file back without it whenever it writes
+    /// any entry (the time kept around any meeting, any event's categories):
+    /// every event then loses its own area, and the sharing carries the loss.
+    /// Until every device (and any MCP server still running an older
+    /// program) runs 0.6.0, it may be lost so; from 0.6.0 on, `other` keeps
+    /// what a later version adds.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub area: String,
+    /// What a later version of Sioul writes in an entry, kept as it is and
+    /// written back unchanged (`later::Later`, review 6 R6-1).
+    #[serde(flatten)]
+    pub other: crate::later::Later,
 }
 
 fn is_unsaid(demands: &Demands) -> bool {
@@ -100,12 +109,14 @@ impl Own {
             // The form does not say them: those kept stay.
             categories: kept.map(|k| k.categories.clone()).unwrap_or_default(),
             area: kept.map(|k| k.area.clone()).unwrap_or_default(),
+            other: kept.map(|k| k.other.clone()).unwrap_or_default(),
         }
     }
 
-    /// Whether it holds your categories or your area alone: no time of yours said around it.
+    /// Whether it holds your categories or your area alone (or what a later
+    /// version keeps): no time of yours said around it.
     pub fn categories_only(&self) -> bool {
-        Own { categories: Vec::new(), area: String::new(), ..self.clone() } == Own::default()
+        Own { categories: Vec::new(), area: String::new(), other: crate::later::Later::default(), ..self.clone() } == Own::default()
     }
 
     pub fn margins(&self) -> Margins {
@@ -118,6 +129,9 @@ impl Own {
 pub struct OwnTime {
     #[serde(default, rename = "event")]
     pub events: BTreeMap<String, Own>,
+    /// What a later version writes beside the entries, kept as it is.
+    #[serde(flatten)]
+    pub other: crate::later::Later,
 }
 
 /// Where it is kept.
@@ -235,6 +249,9 @@ pub fn apply(occurrences: &mut [crate::agenda::Occurrence], own: &OwnTime) {
         if let Some(area) = crate::areas::Area::parse(&mine.area).filter(|a| !a.is_empty()) {
             o.area = area.id();
             o.work = area == crate::areas::Area::WORK;
+            // An agenda kept outside work says so of its events; one said for
+            // work (alone or with more) no longer is (review 6, R6-10).
+            o.outside_work &= !area.work;
         }
         // An entry of categories alone says nothing of the time around it.
         if o.with_others && !mine.categories_only() {
@@ -311,6 +328,37 @@ mod tests {
         // The form keeps it, as it keeps the categories it does not say.
         let kept = Own { area: "admin".into(), ..Own::default() };
         assert_eq!(Own::of_edit(&crate::agenda::EventEdit::default(), Some(&kept)).area, "admin");
+        // An agenda kept outside work: an event of it said for work is no longer (R6-10).
+        let mut own = OwnTime::default();
+        own.events.insert("late".into(), Own { area: "work+admin".into(), ..Own::default() });
+        own.events.insert("still".into(), Own { area: "leisure".into(), ..Own::default() });
+        let mut found = vec![Occurrence { uid: "late".into(), outside_work: true, ..Occurrence::default() }, Occurrence { uid: "still".into(), outside_work: true, ..Occurrence::default() }];
+        apply(&mut found, &own);
+        assert_eq!((found[0].outside_work, found[1].outside_work), (false, true));
+    }
+
+    /// What a later version wrote (an entry's key, a key beside the entries)
+    /// survives this version's writes of any entry, the form's included
+    /// (review 6, R6-1): an older Sioul's write of one entry no longer drops
+    /// a newer field of every other.
+    #[test]
+    fn a_later_version_s_fields_survive_this_one_s_writes() {
+        let dir = std::env::temp_dir().join(format!("sioul-own-time-later-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join(FILE);
+        std::fs::write(&path, "kept_by = \"later\"\n\n[event.board]\nbefore = 10\nfeeling = \"calm\"\n\n[event.dentist]\narea = \"admin\"\nfeeling = \"tense\"\n").unwrap();
+        assert!(set(&path, "board", Some(Own { before: 20, ..load(&path).events["board"].clone() })).unwrap());
+        let kept = load(&path).events["dentist"].clone();
+        assert!(set(&path, "dentist", Some(Own::of_edit(&crate::agenda::EventEdit::default(), Some(&kept)))).unwrap());
+        assert!(set(&path, "new", Some(Own { before: 5, ..Own::default() })).unwrap());
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(text.contains("kept_by = \"later\""), "{text}");
+        let all = load(&path);
+        let feeling = |uid: &str| all.events[uid].other.0.get("feeling").and_then(toml::Value::as_str).map(str::to_string);
+        assert_eq!((feeling("board"), feeling("dentist"), feeling("new")), (Some("calm".into()), Some("tense".into()), None));
+        assert_eq!((all.events["board"].before, all.events["dentist"].area.as_str()), (20, "admin"));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// Two writes of the same size within one tick of the clock: the second
