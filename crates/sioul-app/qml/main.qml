@@ -4197,6 +4197,8 @@ SioulWindow {
             // time of a repeating event", "A date asked and its hour"): a series begun a week ago made,
             // a task's form, its field's rows, a time tied, the task's line and the card of that time.
             property string tiesTask: ""
+            // Where the « ties » pictures' task is tied, a step after it is made: [event key, time].
+            property var tiesAttach: ["", ""]
             function tiesFind(item, name) {
                 if (!item)
                     return null
@@ -4270,10 +4272,12 @@ SioulWindow {
                     const rid = read.appointment.rid
                     const back = new Date(Date.UTC(+rid.slice(0, 4), +rid.slice(4, 6) - 1, +rid.slice(6, 8) - 6, +rid.slice(9, 11), +rid.slice(11, 13)))
                     const passed = back.getUTCFullYear() + two(back.getUTCMonth() + 1) + two(back.getUTCDate()) + "T" + two(back.getUTCHours()) + two(back.getUTCMinutes()) + "00Z"
-                    console.warn("ties: a time passed " + passed + ": " + (sioul.attachToEvent(made.uid, read.appointment.key, passed) || "done"))
                     grabber.tiesTask = made.uid
+                    grabber.tiesAttach = [read.appointment.key, passed]
                 },
-                () => {},
+                // The task made off the window's thread (`saveTask` answers before its file is
+                // written): tied a step later, once written (review 10 R10-9).
+                () => console.warn("ties: a time passed " + grabber.tiesAttach[1] + ": " + (sioul.attachToEvent(grabber.tiesTask, grabber.tiesAttach[0], grabber.tiesAttach[1]) || "done")),
                 () => {},
                 () => tasksPage.open(grabber.tiesTask),
                 () => {},
