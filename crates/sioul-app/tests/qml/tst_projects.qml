@@ -81,12 +81,16 @@ Item {
         function settings(key) { return "[]" }
         function projectPage(id) { return "null" }
         function clientProfile(client) { return "null" }
+        // The optional features as the window reads them (`sioul.features`); "" hides nothing.
+        property string features: ""
+        // What a test adds to the project open (a client's, its invoices).
+        property var shownExtra: ({})
         // The page as Rust makes it off the window's thread (`showProjectsPage`), here at once.
         property string projectsView: ""
         function showProjectsPage(open) {
             const got = JSON.parse(mock.projectsPage())
             got.open = open
-            got.shown = open === "" ? null : { title: open, for_client: false, client: "", state: mock.stateOf(open), open_tasks: 2, done_tasks: 0, time: "", unbilled: "", ai: false, moments: [], invoices: [], standing: mock.standings[open] || null }
+            got.shown = open === "" ? null : Object.assign({ title: open, for_client: false, client: "", state: mock.stateOf(open), open_tasks: 2, done_tasks: 0, time: "", unbilled: "", ai: false, moments: [], invoices: [], standing: mock.standings[open] || null }, mock.shownExtra)
             got.routes = []
             got.profile = null
             // As Rust's `page_view`: the same state gives the same string, and its setter then says nothing.
@@ -657,6 +661,24 @@ Item {
             page.open("thesis")
             named(page, "projectAgents").activated()
             compare(mock.opened, ["settings:project", "settings:ai"])
+        }
+
+        // Invoices switched off (Settings ▸ Features): a client's project offers no invoice to
+        // make and lists none; on again, both come back (implementer 14's left-over, `hidden.parts`).
+        function test_invoices_off_hide_the_project_s_invoices() {
+            mock.shownExtra = { for_client: true, client: "Example", unbilled: "2 h", invoices: [{ number: "F-1", date: "2099-01-02", total: "100 €", note: "" }] }
+            const page = createTemporaryObject(pageComponent, root)
+            waitForRendering(page)
+            page.open("lumen")
+            tryVerify(() => named(page, "projectMakeInvoice") !== null && named(page, "projectMakeInvoice").visible, 2000, "on: Make the invoice")
+            verify(named(page, "projectInvoicesHead").visible, "on: its invoices")
+            mock.features = JSON.stringify({ hidden: { places: [], kinds: [], views: [], sections: [], parts: ["clients", "invoices"] } })
+            verify(!page.invoicesShown && !page.clientsShown)
+            verify(!named(page, "projectMakeInvoice").visible && !named(page, "projectInvoicesHead").visible, "off: neither")
+            mock.features = "{ not json"
+            verify(page.invoicesShown, "fails open")
+            mock.features = ""
+            mock.shownExtra = ({})
         }
 
         function test_an_archived_project_is_read_only_and_reopens() {

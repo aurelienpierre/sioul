@@ -29,6 +29,19 @@ Item {
     id: page
 
     required property var sioul
+    // The optional features' parts of this page switched off (Settings ▸ Features,
+    // docs/features.md: `hidden.parts`): Clients' and Invoices'. It fails open: only a part
+    // listed is hidden.
+    readonly property var partsOff: {
+        try {
+            const hidden = JSON.parse(page.sioul.features || "{}").hidden
+            return hidden && Array.isArray(hidden.parts) ? hidden.parts : []
+        } catch (e) {
+            return []
+        }
+    }
+    readonly property bool clientsShown: page.partsOff.indexOf("clients") < 0
+    readonly property bool invoicesShown: page.partsOff.indexOf("invoices") < 0
     required property var theme
     required property var window
 
@@ -862,7 +875,8 @@ Item {
                             onClicked: timeDialog.now().begin(page.openId)
                         }
                         Button {
-                            visible: page.shown !== null && !page.archived && page.shown.for_client && page.shown.unbilled !== ""
+                            objectName: "projectMakeInvoice"
+                            visible: page.invoicesShown && page.shown !== null && !page.archived && page.shown.for_client && page.shown.unbilled !== ""
                             text: page.sioul.text("invoice-make")
                             icon.name: "document-new"
                             icon.color: page.theme.accentText
@@ -900,7 +914,7 @@ Item {
                     }
                     // Its client's profile: what its invoices print, made or changed here.
                     RowLayout {
-                        visible: page.profile !== null
+                        visible: page.clientsShown && page.profile !== null
                         Layout.fillWidth: true
                         spacing: 8
 
@@ -946,14 +960,15 @@ Item {
 
                     // Its invoices: printed again, paid.
                     Label {
-                        visible: page.shown !== null && page.shown.invoices.length > 0
+                        objectName: "projectInvoicesHead"
+                        visible: page.invoicesShown && page.shown !== null && page.shown.invoices.length > 0
                         Layout.topMargin: 6
                         text: page.sioul.text("project-invoices")
                         font.weight: Font.DemiBold
                         color: page.theme.text
                     }
                     Repeater {
-                        model: page.shown ? page.shown.invoices : []
+                        model: page.shown && page.invoicesShown ? page.shown.invoices : []
 
                         delegate: RowLayout {
                             id: bill

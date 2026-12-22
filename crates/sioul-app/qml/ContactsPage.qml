@@ -40,6 +40,19 @@ Item {
     id: page
 
     required property var sioul
+    // The optional features' parts of this page switched off (Settings ▸ Features,
+    // docs/features.md: `hidden.parts`): Clients' and Invoices'. It fails open: only a part
+    // listed is hidden.
+    readonly property var partsOff: {
+        try {
+            const hidden = JSON.parse(page.sioul.features || "{}").hidden
+            return hidden && Array.isArray(hidden.parts) ? hidden.parts : []
+        } catch (e) {
+            return []
+        }
+    }
+    readonly property bool clientsShown: page.partsOff.indexOf("clients") < 0
+    readonly property bool invoicesShown: page.partsOff.indexOf("invoices") < 0
     required property var theme
     required property var window
 
@@ -1428,7 +1441,7 @@ Item {
                                 // As a client: its profile, what its invoices print; a draft invoice for it.
                                 CopyText {
                                     objectName: "contactClientProfile"
-                                    visible: page.clientProfile !== null && page.clientProfile.exists
+                                    visible: page.clientsShown && page.clientProfile !== null && page.clientProfile.exists
                                     Layout.fillWidth: true
                                     sioul: page.sioul
                                     theme: page.theme
@@ -1438,12 +1451,13 @@ Item {
                                     color: page.theme.muted
                                 }
                                 Flow {
-                                    visible: page.clientRef !== ""
+                                    visible: page.clientsShown && page.clientRef !== ""
                                     Layout.fillWidth: true
                                     spacing: 6
 
                                     Button {
                                         objectName: "contactBill"
+                                        visible: page.invoicesShown
                                         text: page.sioul.text("clients-bill")
                                         icon.name: "document-new"
                                         icon.color: page.theme.text
