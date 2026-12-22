@@ -106,6 +106,10 @@ Item {
             verify(did, "what was done, offered at the Stop")
             compare(did.placeholderText, "task-round-did")
             did.text = "the left shoe"
+            // Enter in it goes on to the next line, and stops nothing (review 6, R6-6).
+            did.accepted()
+            compare(mock.calls, [], "Enter in what was done stops nothing")
+            verify(named(panel, "focusBreadcrumb")[0].activeFocus || !panel.Window.active, "the line to start from next")
             panel.stop(true)
             compare(mock.calls, ["stop:true::the left shoe"])
             compare(did.text, "", "cleared once said")

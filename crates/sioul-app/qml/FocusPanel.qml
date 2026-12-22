@@ -581,11 +581,14 @@ Item {
                     Layout.fillWidth: true
                     placeholderText: focusWindow.sioul.text("task-round-did")
                     Accessible.name: focusWindow.sioul.text("task-round-did")
-                    onAccepted: focusWindow.stop(false)
+                    // Enter goes on to where to start next time; only that line's Enter stops
+                    // (review 6, R6-6).
+                    onAccepted: breadcrumb.forceActiveFocus()
                 }
                 TextField {
                     id: breadcrumb
 
+                    objectName: "focusBreadcrumb"
                     Layout.fillWidth: true
                     placeholderText: focusWindow.sioul.text("focus-breadcrumb")
                     onAccepted: focusWindow.stop(false)
@@ -608,7 +611,7 @@ Item {
                         onClicked: focusWindow.stop(false)
                     }
                 }
-                // The line above becomes the first step when work comes back.
+                // The line to start from next time (« Où j'en étais ») becomes the first step when work comes back.
                 Button {
                     Layout.fillWidth: true
                     flat: true
