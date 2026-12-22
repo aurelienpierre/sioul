@@ -166,7 +166,7 @@ pub(super) fn now_written(s: &Session, config: &Config, path: &Path, action: &st
                         overrides.free_ended = Some(stamp);
                     }
                     pause::keep_usual_end(&mut overrides, now.date());
-                    pause::start_pause(&mut overrides, stamp, sioul_core::everywhere::read_switch("").latest_known(None));
+                    pause::start_pause(&mut overrides, stamp, sioul_core::everywhere::read_switch(&sioul_core::everywhere::own_id()).latest_known(None));
                     s.say("agent-now-too-much", &[])
                 }
                 "back_from_too_much" => {

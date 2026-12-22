@@ -483,7 +483,7 @@ pub fn moment_from_files(config: &crate::config::Config, now: &jiff::Zoned, pres
     let overrides = quiet::Overrides::load(&quiet::Overrides::default_path());
     let blocks = quiet::Blocks::read_now(now);
     let mode = quiet::mode(&config.week_hours(), &crate::vacations::DaysOff::of(&config), &overrides, &blocks, now);
-    let switch = everywhere::read_switch("");
+    let switch = everywhere::read_switch(&everywhere::own_id());
     let sources = everywhere::sources_at(&overrides, &blocks, now).with_switch(&switch);
     let state = everywhere::now(&config.dnd, &sources, switch.latest().as_ref(), now.timestamp().as_second());
     Moment { present, paused: mode.paused(), silenced: state.on(), day_ends: Moment::end_of_day(now) }

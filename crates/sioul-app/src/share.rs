@@ -3084,6 +3084,7 @@ fn exchange_now(qt: &QtThread, shared: &Arc<Shared>) {
             let here = here();
             if let Some((folder, key)) = sealed(here.folder_path()) {
                 crate::everywhere::note_gone(&folder, &key, &here.id);
+                crate::everywhere::note_heard(&folder, &here.id);
             }
         }
         // Waits for one running (a dose's alarm, Sioul closing): what was asked is never dropped.

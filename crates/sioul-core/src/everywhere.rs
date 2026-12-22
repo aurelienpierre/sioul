@@ -92,6 +92,12 @@ pub const THROUGH_MINUTES: i64 = 15;
 /// The devices gone from the sharing as this device last found them, beside
 /// the sharing's memory (`share/`): ids only, never shared (`gone_devices`).
 pub const GONE_FILE: &str = "gone-devices.json";
+
+/// When the sharing last heard from each other device (Unix seconds), as this
+/// device's window last found it at an exchange (`heard_devices`), beside the
+/// sharing's memory, never shared: a device's liveness for `silent_ended`,
+/// its switch's table being no heartbeat (review 15 R15-2).
+pub const HEARD_FILE: &str = "heard-devices.json";
 /// A computer whose news is this old (seconds), its table saying it is
 /// silenced, is waiting for its news: its Sioul may have stopped without a
 /// word (a crash), and its system's do-not-disturb (Plasma's) ended with it. A
@@ -733,15 +739,45 @@ pub fn gone_devices() -> std::collections::BTreeSet<String> {
     crate::files::read(gone_path()).ok().and_then(|bytes| serde_json::from_slice(&bytes).ok()).unwrap_or_default()
 }
 
+/// Where `HEARD_FILE` is: beside the sharing's memory.
+pub fn heard_path() -> PathBuf {
+    state_dir().join("share").join(HEARD_FILE)
+}
+
+/// When the sharing last heard from each other device, by id (Unix
+/// seconds); none known: empty.
+pub fn heard_devices() -> std::collections::BTreeMap<String, i64> {
+    crate::files::read(heard_path()).ok().and_then(|bytes| serde_json::from_slice(&bytes).ok()).unwrap_or_default()
+}
+
+/// This device's id in the sharing (`share/here.toml`, which the sharing
+/// makes once), read only; "" before it shares. What the windowless readers
+/// pass to `read_switch` (review 15 R15-3).
+pub fn own_id() -> String {
+    own_id_in(&state_dir())
+}
+
+/// `own_id` of the state folder `state`.
+pub fn own_id_in(state: &std::path::Path) -> String {
+    #[derive(serde::Deserialize, Default)]
+    struct Here {
+        #[serde(default)]
+        id: String,
+    }
+    crate::files::read_to_string(state.join("share").join("here.toml")).ok().and_then(|t| toml::from_str::<Here>(&t).ok()).unwrap_or_default().id
+}
+
 /// The switch as every reader on this device reads it: the file, the devices
 /// gone from the sharing read as `Switch::counted` says (`here`: this
-/// device's id, kept as it is; "" where it is not known, the gone being
-/// others always). The window, the listener, the calls' table, `sioul
-/// remind --watch`, `sioul watch` and the MCP read it so (F1, F7).
+/// device's id, `own_id`; "" where it is not known, the gone being others
+/// always, and no device read as silent), another device's own
+/// do-not-disturb ended once it is silent (`silent_ended`, by the sharing's
+/// heard times). The window, the listener, the calls' table, `sioul remind
+/// --watch`, `sioul watch` and the MCP read it so (F1, F7).
 pub fn read_switch(here: &str) -> Switch {
     let gone = gone_devices();
     let now = now_ms();
-    Switch::load(&Switch::default_path()).counted(here, &|id| !gone.contains(id)).as_of(now).silent_ended(here, now)
+    Switch::load(&Switch::default_path()).counted(here, &|id| !gone.contains(id)).as_of(now).silent_ended(here, now, &heard_devices())
 }
 
 fn now_ms() -> i64 {
@@ -751,15 +787,21 @@ fn now_ms() -> i64 {
 impl Switch {
     /// The switch as read at `now_ms` by `here`: another device's
     /// do-not-disturb taken from its own system (`VIA_SYSTEM`), still
-    /// holding, from a device silent for longer than `SILENT_MS` (its table
-    /// last written then), read as ended `SILENT_MS` after that last word:
-    /// the same end on every device that reads it, whatever their clocks
-    /// say beyond the threshold. Never this device's own (its system still
-    /// says), never a press made with the switch (the person's), nothing
-    /// written: the device's next word counts again as it says.
-    pub fn silent_ended(mut self, here: &str, now_ms: i64) -> Switch {
+    /// holding, from a device silent for longer than `SILENT_MS`, read as
+    /// ended `SILENT_MS` after its last word. Its last word: the latest of
+    /// its table's write, its press, and when the sharing last heard from it
+    /// (`heard`, Unix seconds by id: a device exchanging with its state
+    /// steady writes no table, review 15 R15-2), so that a live device is
+    /// never read as silent. Never this device's own (its system still
+    /// says), nothing when this device is not known (`here` ""), never a
+    /// press made with the switch (the person's), nothing written: the
+    /// device's next word counts again as it says.
+    pub fn silent_ended(mut self, here: &str, now_ms: i64, heard: &std::collections::BTreeMap<String, i64>) -> Switch {
+        if here.is_empty() {
+            return self;
+        }
         for (id, d) in &mut self.device {
-            let last = d.at.max(d.pressed);
+            let last = d.at.max(d.pressed).max(heard.get(id).map_or(0, |at| at.saturating_mul(1000)));
             let holding = d.until == 0 || d.until > now_ms;
             if id.as_str() != here && d.pressed > 0 && d.state() == State::Dnd && d.via == VIA_SYSTEM && holding && now_ms.saturating_sub(last) > SILENT_MS {
                 d.until = last.saturating_add(SILENT_MS).max(1);
@@ -1449,13 +1491,14 @@ mod tests {
     #[test]
     fn a_closed_or_silent_device_s_own_do_not_disturb_ends_for_the_others() {
         let h = 3_600_000;
+        let none = std::collections::BTreeMap::new();
         // The laptop's Plasma do-not-disturb heard as a press, then Sioul quits there.
         let mut s = Switch::default();
         s.press_via("laptop", true, 0, 10 * h, VIA_SYSTEM);
         assert!(s.latest().is_some_and(|p| p.on && p.until == 0));
         assert!(s.end_from_system("laptop", 11 * h), "closing ends its own system's press");
         s.device.get_mut("laptop").unwrap().closing(false);
-        let read = s.clone().silent_ended("phone", 11 * h + 1);
+        let read = s.clone().silent_ended("phone", 11 * h + 1, &none);
         let p = read.latest().unwrap();
         assert!(p.on && p.until == 11 * h && p.until <= 11 * h + 1, "ended on every device: {p:?}");
         // A press with the switch on the laptop: Sioul quitting leaves it, the person's.
@@ -1465,18 +1508,41 @@ mod tests {
         // The phone's schedule heard at 22:00, then the phone dies: silent.
         let mut night = Switch::default();
         night.press_via("phone", true, 0, 22 * h, VIA_SYSTEM);
-        let eleven = night.clone().silent_ended("desk", 33 * h);
+        let eleven = night.clone().silent_ended("desk", 33 * h, &none);
         assert_eq!(eleven.latest().unwrap().until, 0, "eleven hours: still holding");
-        let thirteen = night.clone().silent_ended("desk", 35 * h);
+        let thirteen = night.clone().silent_ended("desk", 35 * h, &none);
         assert_eq!(thirteen.latest().unwrap().until, 34 * h, "ended twelve hours after its last word");
-        assert_eq!(night.clone().silent_ended("phone", 35 * h).latest().unwrap().until, 0, "never by itself: its system still says");
+        assert_eq!(night.clone().silent_ended("phone", 35 * h, &none).latest().unwrap().until, 0, "never by itself: its system still says");
         let mut pressed = Switch::default();
         pressed.press("phone", true, 0, 22 * h);
-        assert_eq!(pressed.silent_ended("desk", 40 * h).latest().unwrap().until, 0, "a press with the switch stays");
+        assert_eq!(pressed.silent_ended("desk", 40 * h, &none).latest().unwrap().until, 0, "a press with the switch stays");
         // Its next word counts again: a later write of its table.
-        night.device.get_mut("phone").unwrap().at = 34 * h + 5;
-        assert_eq!(night.silent_ended("desk", 35 * h).latest().unwrap().until, 0);
+        let mut written = night.clone();
+        written.device.get_mut("phone").unwrap().at = 34 * h + 5;
+        assert_eq!(written.silent_ended("desk", 35 * h, &none).latest().unwrap().until, 0);
+        // Review 15 R15-2: a live phone kept in do-not-disturb overnight by its bedtime, its table
+        // unwritten (its state steady), still exchanging: the sharing heard it an hour ago (Unix
+        // seconds), never read as silent; heard thirteen hours ago, silent.
+        let heard = std::collections::BTreeMap::from([("phone".to_string(), (35 * h - h) / 1000)]);
+        assert_eq!(night.clone().silent_ended("desk", 35 * h, &heard).latest().unwrap().until, 0, "live: held");
+        let long_ago = std::collections::BTreeMap::from([("phone".to_string(), (22 * h) / 1000)]);
+        assert_eq!(night.clone().silent_ended("desk", 35 * h, &long_ago).latest().unwrap().until, 34 * h, "silent: ended");
+        // Review 15 R15-3: a reader that does not know which device it is reads no device as silent.
+        assert_eq!(night.silent_ended("", 35 * h, &none).latest().unwrap().until, 0, "unknown here: nothing ended");
     }
+
+    /// The windowless readers' own id (review 15 R15-3): `share/here.toml`'s, read only; "" before it shares.
+    #[test]
+    fn the_windowless_readers_know_their_own_device() {
+        let state = std::env::temp_dir().join(format!("sioul-own-id-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&state);
+        assert_eq!(own_id_in(&state), "");
+        std::fs::create_dir_all(state.join("share")).unwrap();
+        std::fs::write(state.join("share").join("here.toml"), "id = \"d-1\"\nmachine = \"m\"\n").unwrap();
+        assert_eq!(own_id_in(&state), "d-1");
+        let _ = std::fs::remove_dir_all(&state);
+    }
+
     use crate::i18n::Translator;
 
     fn device(pressed: i64, on: bool, seen: i64) -> Device {

@@ -710,7 +710,7 @@ pub fn keep_seen(config_path: &Path, profile: &Profile) -> Result<Vec<Feature>, 
 
 /// How long after an offer the next may come: a week (the owner's decision 8 of 22
 /// December 2026: at most one a week).
-pub const OFFER_GAP_DAYS: i64 = 7;
+pub const OFFER_GAP_DAYS: i32 = 7;
 
 /// The offer to show now, if one is due (the owner's decision 8 of 22 December
 /// 2026: a calm card, once per feature, at most one a week, passed over

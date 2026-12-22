@@ -86,6 +86,24 @@ pub(crate) fn note_gone(folder: &std::path::Path, key: &[u8; 32], here: &str) {
     }
 }
 
+/// At each of the window's exchanges: when the sharing last heard from each
+/// other device, for the switch's reading of a silent device
+/// (`rules::heard_devices`, review 15 R15-2: a device's table is no
+/// heartbeat). Reading only, but the small file beside the sharing's memory,
+/// written whole beside and renamed, and only when it changed.
+pub(crate) fn note_heard(folder: &std::path::Path, here: &str) {
+    let heard: std::collections::BTreeMap<String, i64> = sioul_sync::share::others(folder, here).into_iter().map(|o| (o.id, o.heard)).collect();
+    if heard == rules::heard_devices() {
+        return;
+    }
+    let Ok(text) = serde_json::to_vec(&heard) else { return };
+    let path = rules::heard_path();
+    let fresh = path.with_extension(format!("json.{}", std::process::id()));
+    if crate::files::write(&fresh, text).and_then(|()| crate::files::rename(&fresh, &path)).is_err() {
+        let _ = crate::files::remove_file(&fresh);
+    }
+}
+
 /// The switch as this device reads it (`rules::read_switch`): the devices gone from the sharing read as As usual.
 fn switch_here(here: &str) -> Switch {
     rules::read_switch(here)
