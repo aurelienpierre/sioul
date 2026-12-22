@@ -8531,6 +8531,7 @@ SioulWindow {
         id: keyOrder
 
         telephony: sioul.telephony === true
+        features: sioul.features || ""
     }
     Shortcut {
         sequence: "Ctrl+1"

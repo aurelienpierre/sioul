@@ -24,6 +24,9 @@ Item {
     QtObject {
         id: mock
 
+        // The optional features (`sioul.features`): "" reads as every one on.
+        property string features: ""
+
         function text(key) { return key }
     }
 
@@ -50,6 +53,22 @@ Item {
 
         function init() {
             shell.made = []
+            mock.features = ""
+        }
+
+        // Optional features (docs/features.md): the kinds of a feature that is off are not
+        // offered, not even hoisted by their page; every other type is; a reading that does not
+        // parse hides nothing.
+        function test_a_feature_off_leaves_its_kinds_out() {
+            mock.features = JSON.stringify({ hidden: { places: ["ui-budgets"], kinds: ["movement", "budget"], views: [], sections: [], parts: [] } })
+            const menu = made(["movement", "task"], false)
+            const all = names(menu)
+            for (const kind of ["movement", "budget"])
+                verify(all.indexOf("new:" + kind) < 0, kind + " left out: " + all.join(","))
+            compare(menu.hoisted, ["task"], "an off kind is never hoisted")
+            compare(all.length, menu.types.length - 2 + 1, "every other type, and the filet")
+            mock.features = "{not json"
+            compare(names(made([], false)).length, menu.types.length, "fails open")
         }
 
         function made(hoisted, compact) {

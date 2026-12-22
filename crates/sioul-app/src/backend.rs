@@ -108,6 +108,11 @@ pub mod qobject {
         #[qproperty(QString, notes)]
         #[qproperty(QString, focus_session)]
         #[qproperty(QString, reading)]
+        // The optional features (docs/features.md, `features::Features::json`): what to hide
+        // (`hidden`: places, kinds, views, sections, parts), each feature's state, and `offer`, a
+        // feature offered now (the owner's decision 8: once per feature, a week apart), else null; "" until
+        // first read, off the window's thread (`features_now`).
+        #[qproperty(QString, features)]
         // The notes folder as this device finds it, as JSON (`Config::notes_folder`):
         // {"state": "ready" | "unreadable" | "unset", "path"}; "" until first found.
         // The Notes page asks for it when it is not ready (FolderNeeded.qml).
@@ -4606,6 +4611,7 @@ pub struct SioulRust {
     notes: QString,
     focus_session: QString,
     reading: QString,
+    features: QString,
     notes_folder: QString,
     storage_move: QString,
     device_kind: QString,
@@ -5232,7 +5238,8 @@ pub(crate) fn settings_rows(shared: &Arc<Shared>, view: &str) -> String {
     let config = load_config();
     let lists: Vec<(String, String)> = sioul_core::tasks::lists().into_iter().filter(|c| !c.read_only).map(|c| (format!("{}/{}", c.account, c.id), c.label(&config, tr()))).collect();
     let store = config.places().and_then(|places| ProjectStore::open(&places).ok());
-    let mut rows = sioul_core::settings::for_view(view, &config, tr(), &lists, store.as_ref());
+    // What belongs to an optional feature that is off is left out (docs/features.md); the keys alone are read.
+    let mut rows = sioul_core::settings::for_view_with(view, &config, tr(), &lists, store.as_ref(), &sioul_core::features::Features::read(&config));
     // The categories are the tasks': the core does not read them.
     if view == "tasks" {
         let categories = work::categories_in_use(shared);
@@ -5518,6 +5525,19 @@ fn write_setting(qt: &QtThread, shared: &Arc<Shared>, order: crate::settingswrit
         let _ = qt.queue(move |mut sioul| sioul.as_mut().setting_written(QString::from(&key), QString::from(&problem)));
         return;
     }
+    // An optional feature switched (Settings ▸ Features, AI agents' general switch, an offer
+    // accepted): said once, and what the window hides read again (docs/features.md).
+    if let Some(feature) = key.strip_prefix("features.").and_then(sioul_core::features::Feature::parse)
+        && let config::SettingValue::Bool(on) = &order.value
+    {
+        let on = *on;
+        let mut keys = vec![(feature, on)];
+        let config = load_config();
+        keys.extend(feature.entry().needs.iter().filter(|_| on).map(|n| (*n, true)));
+        keys.extend(feature.needed_by().into_iter().filter(|by| !on && sioul_core::features::key(&config, *by) == Some(false)).map(|by| (by, false)));
+        tell(qt, shared, sioul_core::features::said(tr(), &keys));
+        features_now(qt);
+    }
     // What the setting changes is shown again.
     if let Some(project) = key.strip_prefix("project.").and_then(|k| k.strip_suffix(".routes")) {
         retie_project(project.to_string());
@@ -5584,6 +5604,31 @@ fn write_setting(qt: &QtThread, shared: &Arc<Shared>, order: crate::settingswrit
     pim::show_pim(qt, shared);
     work::show_work(qt, shared);
     let _ = qt.queue(move |mut sioul| sioul.as_mut().setting_written(QString::from(&key), QString::default()));
+}
+
+/// What the window reads of the optional features (`sioul.features`), with
+/// the offer due now (`features::offer_due`), recorded as made the moment it
+/// is given (`features::offer`: once per feature, on every device). Reads the
+/// files of the features switched off: never on the window's thread.
+fn features_json() -> String {
+    use sioul_core::features::{self, Feature, Features};
+    let config = load_config();
+    let mut json = Features::read(&config).json(tr());
+    let profile = features::Profile::of(&config);
+    let today = sioul_core::zone::now().date();
+    let offer: Option<Feature> = features::offer_due(&config, &profile, today).filter(|f| features::offer(&config_path(), *f, today).is_ok());
+    json["offer"] = offer.map_or(serde_json::Value::Null, |f| serde_json::json!({ "id": f.id(), "line": say("feature-offer", &[("name", f.name(tr()))]) }));
+    json.to_string()
+}
+
+/// The optional features read again and given to the window, on a thread of
+/// their own (`features_json`).
+pub(crate) fn features_now(qt: &QtThread) {
+    let qt = qt.clone();
+    crate::spawn_named("features", move || {
+        let json = features_json();
+        let _ = qt.queue(move |mut sioul| sioul.as_mut().set_features(QString::from(&json)));
+    });
 }
 
 pub(crate) fn reading_json() -> String {
@@ -7541,6 +7586,12 @@ impl qobject::Sioul {
                 let (settings_shared, drafts_shared) = (crate::share::shares_part("settings"), crate::share::shares_part("drafts"));
                 let taken = crate::settingswriter::take_kept(&settings_kept_path(), &config_path(), settings_shared, kept_locally);
                 migrate_at_start();
+                // A feature seen with data has its key written once (the owner's decision 5 of 22
+                // December 2026), then the window's features read (docs/features.md).
+                if let Err(e) = sioul_core::features::keep_seen(&config_path(), &sioul_core::features::Profile::of(&load_config())) {
+                    eprintln!("sioul: features: {e}");
+                }
+                features_now(&later);
                 // The kept file stays until they are written (review 12 R12-10).
                 held.settings_writer.ask_again(taken.again, &setting_work(&later, &held), &settings_kept_path(), &config_path());
                 let settings_dropped = (!taken.dropped.is_empty()).then(|| settings_dropped_line(&taken.dropped));

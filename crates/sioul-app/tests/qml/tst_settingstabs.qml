@@ -43,6 +43,8 @@ Item {
         id: mock
 
         property string language: "en"
+        // The optional features (`sioul.features`): "" reads as every one on.
+        property string features: ""
         // A phone (the page told it runs on Android, below).
         readonly property bool telephony: true
         readonly property string deviceKind: "phone"
@@ -62,6 +64,7 @@ Item {
                 "settings-tab-invoices": "Invoices",
                 "settings-tab-extensions": "Extensions",
                 "settings-tab-ai": "AI agents",
+                "settings-tab-features": "Features",
                 "settings-about-look": "Language, colours, the places' names, passwords as you type, how long text reads.",
                 "settings-about-hours": "Time zone, working hours, hours for your admin, meals and the night, time off.",
                 "settings-about-attention": "Who reaches you, and when; Sioul's own notices; do not disturb on every device.",
@@ -74,7 +77,8 @@ Item {
                 "settings-about-devices": "Your devices: what each is, what it is for, what comes forward on each; each phone's calls, and what Android must allow on this one.",
                 "settings-about-invoices": "Who issues your invoices, their numbers, VAT, bank and legal lines.",
                 "settings-about-extensions": "Programs apart from Sioul that bring an agenda from a service it does not speak, such as a school's timetable.",
-                "settings-about-ai": "What AI agents may use: what is in no project, texts, the spam filter."
+                "settings-about-ai": "What AI agents may use: what is in no project, texts, the spam filter.",
+                "settings-about-features": "The parts of Sioul you use: each one shown, or hidden and quiet with its data kept."
             },
             "fr": {
                 "ui-parameters": "Paramètres",
@@ -91,6 +95,7 @@ Item {
                 "settings-tab-invoices": "Factures",
                 "settings-tab-extensions": "Extensions",
                 "settings-tab-ai": "Agents d’IA",
+                "settings-tab-features": "Fonctionnalités",
                 "settings-about-look": "Langue, couleurs, nom des lieux, mots de passe pendant la saisie, lecture des longs textes.",
                 "settings-about-hours": "Fuseau horaire, heures de travail, heures pour vos démarches, repas et nuit, congés.",
                 "settings-about-attention": "Qui vous joint, et quand ; les avis de Sioul ; « Ne pas déranger » sur tous vos appareils.",
@@ -103,7 +108,8 @@ Item {
                 "settings-about-devices": "Vos appareils : ce qu’est chacun, à quoi il sert, ce qui passe devant sur chacun ; les appels de chaque téléphone, et ce qu’Android doit permettre sur celui-ci.",
                 "settings-about-invoices": "Qui émet vos factures, leurs numéros, la TVA, la banque et les mentions légales.",
                 "settings-about-extensions": "Des programmes à part de Sioul qui apportent un agenda d’un service qu’il ne parle pas lui-même, comme l’emploi du temps d’une école.",
-                "settings-about-ai": "Ce que les agents d’IA peuvent utiliser : ce qui n’est dans aucun projet, les SMS, le filtre à indésirables."
+                "settings-about-ai": "Ce que les agents d’IA peuvent utiliser : ce qui n’est dans aucun projet, les SMS, le filtre à indésirables.",
+                "settings-about-features": "Les parties de Sioul que vous utilisez : chacune affichée, ou cachée et silencieuse, ses données gardées."
             }
         })
 
@@ -379,6 +385,23 @@ Item {
                 compare(named(page, "settingsSection:rules").length, 0)
                 compare(named(page, "rulesTab").length, 0, "no table in Settings")
             }
+        }
+
+        // Optional features (docs/features.md): Settings has a tab Features, last; a tab of a
+        // feature that is off (Invoices') leaves, on a computer and on a phone; a reading that does
+        // not parse hides nothing.
+        function test_a_feature_off_takes_its_tab_away() {
+            mock.language = "en"
+            for (const page of [wide, narrow])
+                compare(page.sections[page.sections.length - 1], "features", "Features, last")
+            mock.features = JSON.stringify({ hidden: { places: [], kinds: ["invoice"], views: [], sections: ["invoices"], parts: ["invoices"] } })
+            for (const page of [wide, narrow]) {
+                verify(page.sections.indexOf("invoices") < 0, "Invoices' tab left out")
+                verify(page.sections.indexOf("ai") >= 0 && page.sections.indexOf("features") >= 0, "the rest stays")
+            }
+            mock.features = "{not json"
+            verify(wide.sections.indexOf("invoices") >= 0, "fails open")
+            mock.features = ""
         }
 
         // Opened from the list: Back returns to it; a section left open, the list at the next visit.

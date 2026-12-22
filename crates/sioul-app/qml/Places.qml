@@ -41,6 +41,7 @@ Item {
         id: placeOrder
 
         telephony: column.sioul.telephony === true
+        features: column.sioul.features || ""
     }
 
     // The place shown, brought into view in the list: as the list is made, as the drawer opens on a

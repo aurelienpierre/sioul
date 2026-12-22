@@ -34,6 +34,8 @@ Item {
         property var calls: []
         property string status: ""
         property string healthView: ""
+        // The optional features (`sioul.features`): "" reads as every one on.
+        property string features: ""
         signal sharedIn(var stores)
         signal modeChanged
 
@@ -123,6 +125,25 @@ Item {
             // press aimed at a row comes after that, as a person's does.
             wait(50)
             return page
+        }
+
+        // Health switched off (docs/features.md, the owner's decision 2 of 22 December 2026): the
+        // page stays with the day's meals and nights; a dose's row and the medicines' column leave;
+        // on again, they come back.
+        function test_health_off_keeps_the_frame_and_hides_the_medicines() {
+            mock.features = JSON.stringify({ hidden: { places: [], kinds: [], views: [], sections: [], parts: ["medicines"] } })
+            mock.calls = []
+            const page = createTemporaryObject(pageComponent, root)
+            page.wanted = "2096-10-02"
+            const dose = { key: "dose:iron", date: "2096-10-02", kind: "dose", name: "Iron", dose: "1 tablet", from: "08:00", to: "08:00", at: "08:00", detail: "", note: "", changed: false, added: false, quiet: false, off: false, past: false, minutes: 0, before: 0, after: 0, taken: "", late: false, doubt: "", doubt_off: [], choose: false, alarm: "", alarm_skipped: false, alarm_open: false, waking: "", rings: false }
+            const today = { date: "2096-10-02", title: "Today", weekday: "Tue", number: 2, today: true, past: false, items: [root.night("2096-10-01", "going on"), dose, root.night("2096-10-02", "this evening")], lines: [] }
+            mock.healthView = JSON.stringify({ any: true, unreadable: "", week: { monday: "2096-10-01", today: "2096-10-02", days: [today] }, missed: [], shared_note: "", reminded_there: "", later: 15, medicines: [], prescriptions: [] })
+            page.takeView()
+            verify(!page.medicinesShown)
+            tryVerify(() => root.found(page, c => c.objectName === "needRowLater" && c.visible).length === 2, 3000, "the two nights, the frame's")
+            compare(root.found(page, c => (c.objectName === "health-medicines-side" || c.objectName === "health-medicines-below") && c.active).length, 0, "no medicines' column")
+            mock.features = ""
+            verify(page.medicinesShown, "on again")
         }
 
         // Each row's "15 min later" is sent under its own day: the night going on under the evening before.

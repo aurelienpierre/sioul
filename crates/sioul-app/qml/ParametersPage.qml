@@ -63,7 +63,17 @@ Item {
     // No tab for the rules: they have their own place, the last of the menu (RulesPage.qml, the
     // owner's word of 5 December 2026), and a tab holding only a link to it would be a second door
     // that says where they went (the interface's rule 1); SettingDoor.qml sends `rules` there.
-    readonly property var sections: ["look", "hours", "attention", "words", "reminders", "pauses", "files", "store", "calls", "devices", "invoices", "extensions", "ai"]
+    // Features (docs/features.md): each optional part of Sioul, on or off; a tab of a feature
+    // that is off (Invoices') leaves (`sioul.features`'s hidden sections; it fails open).
+    readonly property var hiddenSections: {
+        try {
+            const hidden = JSON.parse(page.sioul.features || "{}").hidden
+            return hidden && Array.isArray(hidden.sections) ? hidden.sections : []
+        } catch (e) {
+            return []
+        }
+    }
+    readonly property var sections: ["look", "hours", "attention", "words", "reminders", "pauses", "files", "store", "calls", "devices", "invoices", "extensions", "ai", "features"].filter(s => page.hiddenSections.indexOf(s) < 0)
     // On Android. The system's; the layout test of the tabs sets it to
     // measure a phone's row (tst_settingstabs.qml).
     property bool android: Qt.platform.os === "android"
@@ -101,6 +111,8 @@ Item {
             return page.sioul.text("settings-about-extensions")
         case "ai":
             return page.sioul.text("settings-about-ai")
+        case "features":
+            return page.sioul.text("settings-about-features")
         }
         return ""
     }

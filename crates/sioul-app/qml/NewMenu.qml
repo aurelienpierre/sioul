@@ -73,6 +73,19 @@ SioulMenu {
         { kind: "project", words: "new-project", icon: "folder-documents" }
     ]
 
+    // The kinds of an optional feature that is off (`sioul.features`, docs/features.md) are left
+    // out; nothing else ever is (it fails open).
+    readonly property var hiddenKinds: {
+        try {
+            const hidden = JSON.parse(newMenu.sioul.features || "{}").hidden
+            return hidden && Array.isArray(hidden.kinds) ? hidden.kinds : []
+        } catch (e) {
+            return []
+        }
+    }
+    // The types offered now.
+    readonly property var offered: newMenu.types.filter(t => newMenu.hiddenKinds.indexOf(t.kind) < 0)
+
     // Every line's indent before its icon, with ways or not, so that the icons and the
     // words of the whole menu stand in one column (a report of 22 December 2026: the list
     // looked dented where an entry with ways had no icon and Qt's own padding).
@@ -80,7 +93,7 @@ SioulMenu {
 
     // The menu laid out for a page: its types (`hoisted`), a phone or not.
     function prepare(hoisted, compact) {
-        newMenu.hoisted = (hoisted || []).filter(k => newMenu.types.some(t => t.kind === k))
+        newMenu.hoisted = (hoisted || []).filter(k => newMenu.offered.some(t => t.kind === k))
         newMenu.compact = compact === true
         newMenu.unfolded = ""
         newMenu.build()
@@ -116,7 +129,7 @@ SioulMenu {
         }
         if (newMenu.hoisted.length > 0)
             newMenu.addItem(filetComponent.createObject(newMenu.contentItem))
-        for (const type of newMenu.types) {
+        for (const type of newMenu.offered) {
             if (newMenu.hoisted.indexOf(type.kind) >= 0)
                 continue
             if (!type.ways) {

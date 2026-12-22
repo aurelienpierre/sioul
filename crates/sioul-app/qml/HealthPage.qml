@@ -29,6 +29,17 @@ Item {
     required property var sioul
     required property var theme
     required property var window
+    // Health switched off (Settings ▸ Features, docs/features.md): the page stays for the day's
+    // meals, naps and night, the frame's; its medicines, prescriptions and doses leave (the
+    // owner's decision 2 of 22 December 2026). It fails open: only a part listed is hidden.
+    readonly property bool medicinesShown: {
+        try {
+            const hidden = JSON.parse(page.sioul.features || "{}").hidden
+            return !(hidden && Array.isArray(hidden.parts) && hidden.parts.indexOf("medicines") >= 0)
+        } catch (e) {
+            return true
+        }
+    }
 
     // The page's view (`health::page`): the week of the day shown, its days' lists, and what only today says.
     property var shown: ({ week: { monday: "", today: "", days: [] }, missed: [], shared_note: "", reminded_there: "", unreadable: "", later: 15, any: true, medicines: [], prescriptions: [] })
@@ -425,8 +436,9 @@ Item {
             // Wide: their own column, its width kept from the start (nothing
             // moves when it comes). Made after the first screen, without holding the window.
             Loader {
-                visible: page.wide
-                active: page.wide
+                objectName: "health-medicines-side"
+                visible: page.wide && page.medicinesShown
+                active: page.wide && page.medicinesShown
                 asynchronous: true
                 Layout.preferredWidth: page.sideWidth
                 Layout.fillHeight: true
@@ -600,7 +612,7 @@ Item {
                 Repeater {
                     id: rows
 
-                    model: scroll.day ? scroll.day.items : []
+                    model: scroll.day ? scroll.day.items.filter(item => page.medicinesShown || item.kind !== "dose") : []
 
                     delegate: Rectangle {
                         id: row
@@ -826,7 +838,8 @@ Item {
                 Loader {
                     id: medicinesHere
 
-                    active: !page.wide
+                    objectName: "health-medicines-below"
+                    active: !page.wide && page.medicinesShown
                     visible: active
                     Layout.fillWidth: true
                     Layout.topMargin: 14

@@ -25,6 +25,17 @@ QtObject {
     property bool telephony: false
     // Whether Sioul runs on Android.
     property bool android: Qt.platform.os === "android"
+    // The optional features as the backend says them (`sioul.features`, docs/features.md): the
+    // places of a feature that is off are left out; nothing else ever is (it fails open).
+    property string features: ""
+    readonly property var hidden: {
+        try {
+            const hidden = JSON.parse(order.features || "{}").hidden
+            return hidden && Array.isArray(hidden.places) ? hidden.places : []
+        } catch (e) {
+            return []
+        }
+    }
 
     // Every place, in the menu's order.
     readonly property var all: [
@@ -48,7 +59,7 @@ QtObject {
         // client's profile is on their contact's page or their project's).
     ]
     // The places this device shows, in that order.
-    readonly property var shown: order.all.filter(place => place.page !== 18 || order.android !== true)
+    readonly property var shown: order.all.filter(place => (place.page !== 18 || order.android !== true) && order.hidden.indexOf(place.name) < 0)
 
     // The key of the place at `index` among those shown: Ctrl+1 to Ctrl+9, then Ctrl+0; "" past the tenth.
     function keyAt(index) {
