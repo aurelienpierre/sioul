@@ -2562,6 +2562,7 @@ task-waits-add = Waits for… (a task's title)
 task-waits-remove = No longer waits for it
 task-waits-way = Waits for, or frees
 task-waits-create = Create the task "{ $title }"
+task-waits-loop = "{ $title }" already waits for this task: they would wait for each other.
 task-frees-title = Frees
 task-frees-add = Frees… (a task’s or an appointment’s title)
 task-frees-remove = No longer waits for this one

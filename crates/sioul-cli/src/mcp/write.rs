@@ -595,6 +595,8 @@ pub fn add_task(s: &Session, args: &Args) -> Result<Answer, String> {
         }
         None => None,
     };
+    // Its other ends and its waits checked before anything is written (review 7, S7, S8).
+    super::items::other_ends_checked(s, &consent, &loaded.events, &uid, &text, &path.display().to_string(), &format!("{}/{}", list.account, list.id), &asked)?;
     vdir::write_item(&path, &text)?;
     let mut files = vec![FileChange { path: path.clone(), before: None, after: Some(text.clone()) }];
     let mut planned = serde_json::Value::Null;

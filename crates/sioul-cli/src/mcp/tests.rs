@@ -5744,6 +5744,22 @@ fn both_ends_of_a_wait_and_the_tasks_before_an_event() {
     // A task kept from agents: never named, refused when asked.
     let refused = call(&mut server, "update_task", json!({ "task": shop, "fields": { "frees": ["sioul:task/no-such-task"] } }));
     assert_eq!(refused["isError"], true, "{refused}");
+    // Refused before anything is written (review 7, S7): the title given beside it stays unwritten.
+    let shop_file = tasks::all(&sioul_core::zone::current()).into_iter().find(|t| t.uid == shop).unwrap().key;
+    let shop_before = std::fs::read_to_string(&shop_file).unwrap();
+    let refused = call(&mut server, "update_task", json!({ "task": shop, "fields": { "title": "Ends buy leeks today", "frees": ["sioul:task/no-such-task"] } }));
+    assert_eq!(refused["isError"], true, "{refused}");
+    assert_eq!(std::fs::read_to_string(&shop_file).unwrap(), shop_before, "nothing written");
+    // A loop of waits refused either way, nothing written (review 7, S8).
+    assert_eq!(call(&mut server, "update_task", json!({ "task": cook, "fields": { "waits_for": [shop.clone()] } }))["isError"], false);
+    let looped = call(&mut server, "update_task", json!({ "task": shop, "fields": { "title": "Ends buy leeks today", "waits_for": [cook.clone()] } }));
+    assert!(looped["isError"] == true && text(&looped).contains("already waits for this task"), "{looped}");
+    let looped = call(&mut server, "update_task", json!({ "task": cook, "fields": { "frees": [shop.clone()] } }));
+    assert!(looped["isError"] == true && text(&looped).contains("already waits for this task"), "{looped}");
+    assert_eq!(std::fs::read_to_string(&shop_file).unwrap(), shop_before, "nothing written");
+    let looped = call(&mut server, "add_task", json!({ "title": "Ends loop made", "fields": { "waits_for": [cook.clone()], "frees": [shop.clone()] } }));
+    assert_eq!(looped["isError"], true, "a new task between two that wait for each other through it: {looped}");
+    assert!(!tasks::all(&sioul_core::zone::current()).iter().any(|t| t.title == "Ends loop made"), "never made");
     for t in [cook, shop, table, wine] {
         if let Some(found) = tasks::all(&sioul_core::zone::current()).into_iter().find(|x| x.uid == t) {
             let _ = std::fs::remove_file(found.key);

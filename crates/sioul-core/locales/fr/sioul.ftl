@@ -2593,6 +2593,7 @@ task-waits-add = Attend… (le titre d’une tâche)
 task-waits-remove = Ne l’attend plus
 task-waits-way = Attend, ou libère
 task-waits-create = Créer la tâche « { $title } »
+task-waits-loop = « { $title } » attend déjà cette tâche : elles s’attendraient l’une l’autre.
 task-frees-title = Libère
 task-frees-add = Libère… (le titre d’une tâche ou d’un rendez-vous)
 task-frees-remove = N’attend plus celle-ci

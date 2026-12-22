@@ -3032,6 +3032,12 @@ pub(crate) fn set_waits(qt: &QtThread, shared: &Arc<Shared>, uid: &str, other: &
     let now = sioul_core::zone::now();
     let mine = |l: &str| lines::name(l) == "RELATED-TO" && tasks::relation_of(l).kind == "DEPENDS-ON" && tasks::relation_of(l).uid == other;
     let theirs = |l: &str| lines::name(l) == "RELATED-TO" && matches!(tasks::relation_of(l).kind.as_str(), "FINISHTOSTART" | "NEXT") && tasks::relation_of(l).uid == uid;
+    // A wait that would close a loop (the other already waiting for this one, directly or
+    // through others) is refused before anything is written (review 7, S8).
+    if wait && tasks::would_loop(&loaded(shared).tasks, uid, other) {
+        let title = loaded(shared).tasks.iter().find(|t| t.uid == other).map(|t| t.title.clone()).unwrap_or_default();
+        return say("task-waits-loop", &[("title", title)]);
+    }
     // Each end as it is read; a side that can only be read and holds nothing is left alone.
     let (waiter, first) = (find(shared, uid), find(shared, other));
     let result = if !wait {

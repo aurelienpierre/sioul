@@ -98,7 +98,7 @@ The standing rule of 12 December 2026: an agent reads and writes every field of 
 | `felt` | read and written | As today's rating, as the window's "How was it?". |
 | `parent` | read and written | As the window makes a step: into the bigger task's list with its steps; "" a task of its own again. |
 | `waits_for` | read and written | DEPENDS-ON in the task, or the gap's line in the task waited for. |
-| `frees` | read and written | The tasks that wait for it (« Libère »): the same wait as their `waits_for`, said from this end. Written as DEPENDS-ON in each of them, or, when its list only reads, as FINISHTOSTART without a gap in this one (`tasks::frees_written`); one taken out, the wait taken out at both ends. A task kept from agents is left out and left as it is. In `add_task` too. |
+| `frees` | read and written | The tasks that wait for it (« Libère »): the same wait as their `waits_for`, said from this end. Written as DEPENDS-ON in each of them, or, when its list only reads, as FINISHTOSTART without a gap in this one (`tasks::frees_written`); one taken out, the wait taken out at both ends. A task kept from agents is left out and left as it is. In `add_task` too. A wait that would close a loop (a task it frees already waited for by it, directly or through others; likewise a `waits_for`) is refused, and `frees`, `appointment`, `waits_for` and an event's `before` are checked before anything of the call is written (`items::other_ends_checked`, `before_checked`): a refused call leaves every file as it was. |
 | `links` | read and written | |
 | `contacts` | read and written | |
 | `assigned_to` | read and written | |

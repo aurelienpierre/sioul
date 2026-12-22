@@ -2055,6 +2055,37 @@ pub fn frees_of(all: &[Task], uid: &str) -> Vec<String> {
     frees
 }
 
+/// Whether `waiter` waiting for `first` would close a loop: the same task, or
+/// `first` already waiting for `waiter`, directly or through others (review 7,
+/// S8). A loop is never written: the plan sets its ties aside, but each task
+/// of it would still wait, and no rule would close either (`composed::waits_open`).
+pub fn would_loop(all: &[Task], waiter: &str, first: &str) -> bool {
+    if waiter == first {
+        return true;
+    }
+    let mut seen: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
+    let mut next = vec![first.to_string()];
+    while let Some(uid) = next.pop() {
+        if !seen.insert(uid.clone()) {
+            continue;
+        }
+        for waited in waits_of(all, &uid).0 {
+            if waited == waiter {
+                return true;
+            }
+            next.push(waited);
+        }
+    }
+    false
+}
+
+/// The first of `asked` that would close a loop if each waited for `uid`
+/// (« Libère »), or that `uid` waiting for it would (« Attend »,
+/// `frees: false`); None when none.
+pub fn loop_among(all: &[Task], uid: &str, asked: &[String], frees: bool) -> Option<String> {
+    asked.iter().find(|other| if frees { would_loop(all, other, uid) } else { would_loop(all, uid, other) }).cloned()
+}
+
 /// Where a wait with no gap of `waiter` for `first` is written: DEPENDS-ON in
 /// the one that waits, the line it has always been; when its list takes no
 /// line (read only) and the other's does, FINISHTOSTART without GAP in the
@@ -3137,6 +3168,23 @@ mod tests {
         // One not here: refused with its UID.
         assert_eq!(frees_written(&all(), "first", &first_was, &["gone".to_string()], &|_| false, &now), Err("gone".to_string()));
         let _ = std::fs::remove_dir_all(&list.dir);
+    }
+
+    /// A loop of waits is found before it is written (review 7, S8): « Attend B » then
+    /// « Libère B » on A's card, or through a third task; a wait that closes none passes.
+    #[test]
+    fn a_loop_of_waits_is_found() {
+        let (zone, now) = (paris(), now());
+        let task = |uid: &str, waits: &[&str]| task_of_text(&new_task(&TaskEdit { title: uid.into(), waits_for: waits.iter().map(|w| w.to_string()).collect(), ..TaskEdit::default() }, uid, &zone, &now).unwrap(), &zone).unwrap();
+        let all = vec![task("a", &["b"]), task("b", &["c"]), task("c", &[]), task("d", &[])];
+        assert!(would_loop(&all, "b", "a"), "B waiting for A, which waits for B");
+        assert!(would_loop(&all, "c", "a"), "through B");
+        assert!(would_loop(&all, "d", "d"), "itself");
+        assert!(!would_loop(&all, "a", "c"), "A waiting for C too: no loop");
+        assert!(!would_loop(&all, "d", "a"));
+        assert_eq!(loop_among(&all, "a", &["d".into(), "c".into()], true), Some("c".into()), "« Libère C » on A's card");
+        assert_eq!(loop_among(&all, "c", &["a".into()], false), Some("a".into()), "« Attend A » on C's card");
+        assert_eq!(loop_among(&all, "a", &["d".into()], false), None);
     }
 
     /// The task views read the lists that take tasks (21 October 2026): a

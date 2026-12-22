@@ -313,26 +313,59 @@ pub fn update_event(s: &Session, args: &Args) -> Result<Answer, String> {
 fn update_event_rest(s: &Session, args: &Args, loaded: &Loaded, consent: &Consent, found: Found, record: &serde_json::Map<String, Value>, given: Option<serde_json::Map<String, Value>>) -> Result<Answer, String> {
     let mut given = given;
     // The tasks to do before it (« À faire avant », creation design §6): tied and untied at
-    // the tasks' end (a meeting's file is never written), whatever its calendar; first, the
-    // rest as asked, from its file as it is then.
-    let mut found = found;
-    if let Some(value) = given.as_mut().and_then(|g| g.remove("before"))
-        && record.get("before") != Some(&value)
-    {
-        let before = super::fields::before_given(consent, &value)?;
-        let files = before_written(s, consent, &loaded.events, &found.uid, &before)?;
-        let changed = !files.is_empty();
-        let title = agenda::edit_of_text(&found.text, &sioul_core::zone::current()).map(|e| e.title).unwrap_or_default();
-        if changed {
-            say_in_window(s.say("agent-event-changed", &[("title", one_line(&title))]), files);
-            found = find_event(consent, &found.uid)?;
-        }
-        let more = args.given().iter().any(|name| !matches!(*name, "event" | "fields")) || given.as_ref().is_some_and(|g| g.iter().any(|(k, v)| record.get(k) != Some(v)));
-        if !more {
-            let text = if changed { s.say("agent-event-changed", &[("title", one_line(&title))]) } else { "Nothing changed: the event already says so.".into() };
-            return Ok(Answer { text, data: json!({ "uri": links::event_uri(&found.uid), "changed": changed, "sent": false }) });
-        }
+    // the tasks' end (a meeting's file is never written), whatever its calendar. Checked
+    // first, written once the rest of the call is accepted (review 7, S7), from the event's
+    // file as it is then.
+    let before = match given.as_mut().and_then(|g| g.remove("before")) {
+        Some(value) if record.get("before") != Some(&value) => Some(super::fields::before_given(consent, &value)?),
+        _ => None,
+    };
+    let Some(before) = before else { return update_event_fields(s, args, loaded, consent, found, record, given) };
+    before_checked(s, consent, &loaded.events, &found.uid, &before)?;
+    let more = args.given().iter().any(|name| !matches!(*name, "event" | "fields")) || given.as_ref().is_some_and(|g| g.iter().any(|(k, v)| record.get(k) != Some(v)));
+    let uid = found.uid.clone();
+    let title = agenda::edit_of_text(&found.text, &sioul_core::zone::current()).map(|e| e.title).unwrap_or_default();
+    let rest = if more { Some(update_event_fields(s, args, loaded, consent, found, record, given)?) } else { None };
+    let files = before_written(s, consent, &loaded.events, &uid, &before)?;
+    let changed = !files.is_empty();
+    if changed {
+        say_in_window(s.say("agent-event-changed", &[("title", one_line(&title))]), files);
     }
+    Ok(match rest {
+        Some(answer) if !changed || answer.data["changed"] != json!(false) => answer,
+        _ => {
+            let text = if changed { s.say("agent-event-changed", &[("title", one_line(&title))]) } else { "Nothing changed: the event already says so.".into() };
+            Answer { text, data: json!({ "uri": links::event_uri(&uid), "changed": changed, "sent": false }) }
+        }
+    })
+}
+
+/// What `before_written` would refuse, checked before anything is written
+/// (review 7, S7): each task untied or tied one the agent may change and the
+/// pairing accepts, on the files as they are now.
+pub(super) fn before_checked(s: &Session, consent: &Consent, events: &[agenda::EventRef], event_uid: &str, asked: &[String]) -> Result<(), String> {
+    let zone = sioul_core::zone::current();
+    let now = sioul_core::zone::now();
+    let found = find_event(consent, event_uid)?;
+    let reference = agenda::event_ref(&found.text, &found.path.display().to_string(), &zone).ok_or("This event's file does not read.")?;
+    let all = tasks::all(&zone);
+    let tied: Vec<String> = sioul_core::pairs::preparations_of(&all, &reference).into_iter().map(|t| t.uid.clone()).filter(|u| consent.allows(&links::task_uri(u))).collect();
+    for gone in tied.iter().filter(|u| !asked.contains(u)) {
+        let Some(task) = all.iter().find(|t| t.uid == *gone) else { continue };
+        may_change(consent, &links::task_uri(gone))?;
+        sioul_core::pairs::untie(task, &found.uid, Some(&event_file(&found)), &now).map_err(|r| r.said(&s.tr))?;
+    }
+    for new in asked.iter().filter(|u| !tied.contains(u)) {
+        may_change(consent, &links::task_uri(new))?;
+        sioul_core::pairs::attach_turn(&all, new, &event_file(&found), None, events, &sioul_core::pairs::links_kept(&s.config), &now).map_err(|r| r.said(&s.tr))?;
+    }
+    Ok(())
+}
+
+/// `update_event` past its area and its tasks before: a meeting's own time,
+/// categories in the person's own file, then the event's own fields.
+fn update_event_fields(s: &Session, args: &Args, loaded: &Loaded, consent: &Consent, found: Found, record: &serde_json::Map<String, Value>, given: Option<serde_json::Map<String, Value>>) -> Result<Answer, String> {
+    let mut given = given;
     // A meeting with others is never written nor moved here: only the person's own time around
     // it, kept in their own file (`own_time`), whatever its calendar; anything else refused
     // before anything is written.
@@ -1664,6 +1697,8 @@ pub fn update_task(s: &Session, args: &Args) -> Result<Answer, String> {
     // pass, said there with Undo: nothing of it runs inside an agent's call (review of bindings-1, M6). The agent
     // is told of a bigger task it may see.
     let soon = if for_good && !module && sioul_core::composed::closes_bigger(&s.config) { closing_allowed(&desk.consent, &tasks::all(&zone), &task.uid, &now).ok().and_then(|(_, title)| title) } else { None };
+    // Its other ends and its new waits checked before anything is written (review 7, S7, S8).
+    other_ends_checked(s, &desk.consent, &desk.loaded.events, &task.uid, &text, &task.key, &task.list_id, &asked)?;
     let mut files = Vec::new();
     let mut used = String::new();
     if text != current {
@@ -1765,6 +1800,49 @@ pub fn update_task(s: &Session, args: &Args) -> Result<Answer, String> {
     }
     say_in_window(line.clone(), files);
     Ok(Answer { text: line, data: json!({ "uri": links::task_uri(&task.uid), "changed": true, "sent": false, "planned": planned }) })
+}
+
+/// What `other_ends` and the task's own waits would refuse, checked before
+/// anything is written (review 7, S7 and S8): the task as it will read
+/// (`text`, at `key` in `list_id`), a wait it gains that would close a loop
+/// (either way: a task it waits for already waiting for it, or a task it
+/// frees that it already waits for), what it frees each able to take the
+/// wait and open to the agent, its appointment found and, for a task already
+/// written, accepted by the pairing as it is. Refused, nothing is written and
+/// the agent is told why: it never makes the task twice by trying again.
+pub(super) fn other_ends_checked(s: &Session, consent: &Consent, events: &[agenda::EventRef], uid: &str, text: &str, key: &str, list_id: &str, asked: &super::fields::TaskAsked) -> Result<(), String> {
+    let zone = sioul_core::zone::current();
+    let now = sioul_core::zone::now();
+    let before = tasks::all(&zone);
+    let was = before.iter().find(|t| t.uid == uid).cloned();
+    let mut all: Vec<Task> = before.iter().filter(|t| t.uid != uid).cloned().collect();
+    let mut me = tasks::task_of_text(text, &zone).ok_or("The task's file does not read.")?;
+    (me.key, me.list_id, me.read_only) = (key.to_string(), list_id.to_string(), was.as_ref().is_some_and(|t| t.read_only));
+    all.push(me);
+    let title = |u: &str| before.iter().find(|t| t.uid == u).map(|t| t.title.clone()).unwrap_or_else(|| u.to_string());
+    let waited_before = tasks::waits_of(&before, uid).0;
+    if let Some(other) = tasks::waits_of(&all, uid).0.into_iter().filter(|w| !waited_before.contains(w)).find(|w| tasks::would_loop(&all, uid, w)) {
+        return Err(s.say("task-waits-loop", &[("title", one_line(&title(&other)))]));
+    }
+    if let Some(frees) = &asked.frees {
+        let freed_before = tasks::frees_of(&before, uid);
+        let fresh: Vec<String> = frees.iter().filter(|f| !freed_before.contains(f)).cloned().collect();
+        if let Some(other) = tasks::loop_among(&all, uid, &fresh, true) {
+            return Err(s.say("task-waits-loop", &[("title", one_line(&title(&other)))]));
+        }
+        let kept = |u: &str| !consent.allows(&links::task_uri(u));
+        let (_, others) = tasks::frees_written(&all, uid, text, frees, &kept, &now).map_err(|u| format!("“frees”: “{}” can take no wait (its list and this one only read), or is no longer there.", one_line(&u)))?;
+        for (other, _) in &others {
+            may_change(consent, &links::task_uri(other))?;
+        }
+    }
+    if let Some(Some(event)) = &asked.appointment {
+        let found = find_event(consent, event)?;
+        if was.is_some() {
+            sioul_core::pairs::attach_turn(&before, uid, &event_file(&found), None, events, &sioul_core::pairs::links_kept(&s.config), &now).map_err(|r| r.said(&s.tr))?;
+        }
+    }
+    Ok(())
 }
 
 /// What a task's `fields` ask of its other ends (creation design §6), once
