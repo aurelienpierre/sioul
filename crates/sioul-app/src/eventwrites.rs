@@ -9,7 +9,8 @@
 //! when an order ends (`event_written`: the event's file, where it is now
 //! when it went to another agenda, and what went wrong, "" for nothing), and
 //! reads the event again. Closing the window waits a few seconds for what is
-//! left (`wait_idle`).
+//! left (`Queue::wait_idle`). The queue is `Shared::event_writes`; the
+//! forms' saves have their own (`Shared::form_writes`).
 
 use crate::backend::{QtThread, Shared, tr};
 use crate::pim;
@@ -20,23 +21,25 @@ use std::collections::VecDeque;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
-type Job = Box<dyn FnOnce() + Send>;
+pub(crate) type Job = Box<dyn FnOnce() + Send>;
 
 /// Orders run one after the other by one thread, started when one is asked.
-struct Queue {
-    state: Mutex<(VecDeque<Job>, bool)>,
+/// Kept by `Shared` (`event_writes`, `form_writes`), never a static (the
+/// owner's rule of 6 December 2026: no global state); a clone is the same
+/// queue.
+#[derive(Clone, Default)]
+pub(crate) struct Queue {
+    state: Arc<Mutex<(VecDeque<Job>, bool)>>,
 }
 
 impl Queue {
-    const fn new() -> Queue {
-        Queue { state: Mutex::new((VecDeque::new(), false)) }
-    }
-
-    fn put(&'static self, job: Job) {
+    /// `job` after every order asked before it, by the queue's thread (`name`).
+    pub(crate) fn put(&self, name: &str, job: Job) {
         let mut state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
         state.0.push_back(job);
         if !std::mem::replace(&mut state.1, true) {
-            crate::spawn_named("eventwrites", move || self.work());
+            let me = self.clone();
+            crate::spawn_named(name, move || me.work());
         }
     }
 
@@ -52,36 +55,34 @@ impl Queue {
             };
             // One order that breaks never stops those after it.
             if std::panic::catch_unwind(std::panic::AssertUnwindSafe(job)).is_err() {
-                eprintln!("event writes: an order broke");
+                eprintln!("writes: an order broke");
             }
         }
     }
 
-    fn idle(&self) -> bool {
+    pub(crate) fn idle(&self) -> bool {
         !self.state.lock().unwrap_or_else(PoisonError::into_inner).1
     }
-}
 
-static QUEUE: Queue = Queue::new();
-
-/// Waits for what is left to write, `limit` at most (the window closes).
-pub(crate) fn wait_idle(limit: Duration) -> bool {
-    let begin = Instant::now();
-    while !QUEUE.idle() {
-        if begin.elapsed() >= limit {
-            eprintln!("event writes: closing while a change is being written");
-            return false;
+    /// Waits for what is left to write, `limit` at most (the window closes).
+    pub(crate) fn wait_idle(&self, limit: Duration) -> bool {
+        let begin = Instant::now();
+        while !self.idle() {
+            if begin.elapsed() >= limit {
+                eprintln!("writes: closing while a change is being written");
+                return false;
+            }
+            std::thread::sleep(Duration::from_millis(20));
         }
-        std::thread::sleep(Duration::from_millis(20));
+        true
     }
-    true
 }
 
 /// One field of the event `key` changed from its card, `order` as JSON
 /// ({field, …}: `written`); the window told once it is written or refused.
 pub(crate) fn change(qt: &QtThread, shared: &Arc<Shared>, key: &str, order: &str) {
-    let (qt, shared, key, order) = (qt.clone(), Arc::clone(shared), key.to_string(), order.to_string());
-    QUEUE.put(Box::new(move || {
+    let (qt, queue, shared, key, order) = (qt.clone(), shared.event_writes.clone(), Arc::clone(shared), key.to_string(), order.to_string());
+    queue.put("eventwrites", Box::new(move || {
         let (at, problem) = match serde_json::from_str::<Value>(&order).map_err(|e| e.to_string()).and_then(|order| written(&qt, &shared, &key, &order)) {
             Ok(at) => (at, String::new()),
             Err(problem) => (key.clone(), problem),
@@ -105,8 +106,8 @@ pub(crate) fn change(qt: &QtThread, shared: &Arc<Shared>, key: &str, order: &str
 /// `event_made` with `token`: the event's file, and what went wrong ("" for
 /// nothing; the event's file "" when nothing was made).
 pub(crate) fn make(qt: &QtThread, shared: &Arc<Shared>, token: String, edit: String, calendar: String, orders: String, ties: String) {
-    let (qt, shared) = (qt.clone(), Arc::clone(shared));
-    QUEUE.put(Box::new(move || {
+    let (qt, queue, shared) = (qt.clone(), shared.event_writes.clone(), Arc::clone(shared));
+    queue.put("eventwrites", Box::new(move || {
         let (key, problem) = made(&qt, &shared, &edit, &calendar, &orders, &ties);
         if !problem.is_empty() {
             crate::backend::set_status(&qt, problem.clone());
@@ -356,19 +357,44 @@ mod tests {
     /// Orders run in the order they were asked; one that breaks stops none after it.
     #[test]
     fn orders_keep_their_order_past_one_that_breaks() {
-        static ONE: Queue = Queue::new();
+        let one = Queue::default();
         let done = Arc::new(Mutex::new(Vec::new()));
         for n in 0..20 {
             let done = Arc::clone(&done);
-            ONE.put(Box::new(move || {
+            one.put("test-writes", Box::new(move || {
                 assert_ne!(n, 7, "this one breaks");
                 done.lock().unwrap().push(n);
             }));
         }
-        while !ONE.idle() {
-            std::thread::sleep(Duration::from_millis(5));
-        }
+        assert!(one.wait_idle(Duration::from_secs(60)));
         assert_eq!(*done.lock().unwrap(), (0..20).filter(|n| *n != 7).collect::<Vec<_>>());
+    }
+
+    /// Two queues are two: one's orders never wait for the other's (each `Shared` keeps its
+    /// own, no static); a clone is the same queue.
+    #[test]
+    fn each_queue_is_its_own() {
+        let (one, other) = (Queue::default(), Queue::default());
+        let (gate, open) = std::sync::mpsc::channel::<()>();
+        one.put("test-writes", Box::new(move || {
+            let _ = open.recv_timeout(Duration::from_secs(60));
+        }));
+        let done = Arc::new(Mutex::new(false));
+        let mark = Arc::clone(&done);
+        other.put("test-writes", Box::new(move || *mark.lock().unwrap() = true));
+        assert!(other.wait_idle(Duration::from_secs(60)), "the other queue ran while the first waited");
+        assert!(*done.lock().unwrap());
+        assert!(!one.clone().idle(), "a clone sees the same order still running");
+        gate.send(()).unwrap();
+        assert!(one.wait_idle(Duration::from_secs(60)));
+    }
+
+    /// No queue of writes kept in a static (the owner's rule of 6 December 2026).
+    #[test]
+    fn no_static_queue() {
+        let source = include_str!("eventwrites.rs");
+        let code = source.split("#[cfg(test)]").next().unwrap();
+        assert!(!code.contains("static QUEUE") && !code.contains("QUEUE."), "the queue lives in Shared");
     }
 
     /// A new event's held busy and reminder go into its one save; its held ties become the

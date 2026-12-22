@@ -122,9 +122,10 @@ Item {
             const shown = JSON.parse(mock.projectsPage())
             mock.timeView = JSON.stringify({ title: "", sentence: "", total: "1 h", total_line: "1 h in all", most: 0, bars: [], entries: [], projects: [], filter: shown.filter, by_area: [{ area: "work", spent: "1 h 30", estimated: "1 h", spent_minutes: 90, estimated_minutes: 60 }, { area: "leisure", spent: "40 min", estimated: "45 min", spent_minutes: 40, estimated_minutes: 45 }] })
         }
-        function saveProject(id, edit) {
+        signal projectSaved(string token, string answer)
+        function saveProject(token, id, edit) {
             mock.saved = JSON.parse(edit)
-            return JSON.stringify({ id: id || "new" })
+            Qt.callLater(() => mock.projectSaved(token, JSON.stringify({ id: id || "new" })))
         }
         // Where things stand, by project, as Rust makes it (`projectview::Standing`).
         property var standings: ({})

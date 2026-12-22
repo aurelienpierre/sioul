@@ -36,6 +36,10 @@ SafeDialog {
 
     // A new project's tie: the address of what Add… made it from, tied once saved ("" for none).
     property string tie: ""
+    // The save asked and not yet told (`projectSaved`), by its token; "" for none. Written by
+    // Sioul's own thread for forms, never the window's: the form waits, then closes or says why.
+    property string saving: ""
+    property int savings: 0
     // The notes' chooser of its main note (for the window's tests).
     readonly property var noteChooser: notePicker
 
@@ -54,6 +58,7 @@ SafeDialog {
 
     function edit(id, page, fill) {
         dialog.projectId = id
+        dialog.saving = ""
         dialog.tie = id === "" && fill ? fill.tie || "" : ""
         tieHold.clear()
         dialog.problem = ""
@@ -114,13 +119,40 @@ SafeDialog {
             tie: dialog.projectId === "" ? dialog.tie : "",
             ties: tieHold.ties
         }
-        const answer = JSON.parse(dialog.sioul.saveProject(dialog.projectId, JSON.stringify(edit)))
+        if (dialog.saving !== "")
+            return
+        dialog.savings += 1
+        dialog.saving = "project-" + dialog.savings + "-" + Date.now()
+        dialog.problem = ""
+        dialog.sioul.saveProject(dialog.saving, dialog.projectId, JSON.stringify(edit))
+    }
+
+    // The save told: closed on the project, or kept open with why.
+    function told(token, text) {
+        if (token !== dialog.saving)
+            return
+        dialog.saving = ""
+        let answer = {}
+        try {
+            answer = JSON.parse(text)
+        } catch (e) {
+            answer = { error: text }
+        }
         if (answer.error) {
             dialog.problem = answer.error
             return
         }
         dialog.close()
         dialog.saved(answer.id)
+    }
+
+    Connections {
+        target: dialog.sioul
+        ignoreUnknownSignals: true
+
+        function onProjectSaved(token, answer) {
+            dialog.told(token, answer)
+        }
     }
 
     parent: Overlay.overlay
@@ -361,8 +393,10 @@ SafeDialog {
                 DialogButtonBox.buttonRole: DialogButtonBox.ActionRole
             }
             Button {
+                objectName: "projectSave"
                 text: dialog.sioul.text("ui-save")
                 highlighted: true
+                enabled: dialog.saving === ""
                 DialogButtonBox.buttonRole: DialogButtonBox.AcceptRole
             }
             Button {

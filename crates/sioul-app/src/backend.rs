@@ -3752,9 +3752,10 @@ pub mod qobject {
         #[qinvokable]
         fn show_projects_page(self: Pin<&mut Sioul>, open: &QString);
 
-        /// Saves a project from its form (a new one when `id` is empty); returns {"id"} or {"error"}.
+        /// Saves a project from its form (a new one when `id` is empty), off the window's
+        /// thread: `project_saved` tells it with `token`, {"id"} or {"error"}.
         #[qinvokable]
-        fn save_project(self: Pin<&mut Sioul>, id: &QString, edit: &QString) -> QString;
+        fn save_project(self: Pin<&mut Sioul>, token: &QString, id: &QString, edit: &QString);
 
         /// The Time page: "week", "month" or "year" around `anchor` ("2026-10-05"), one project or
         /// all, made off the window's thread: `time_view` follows.
@@ -4206,6 +4207,10 @@ pub mod qobject {
         /// The chain asked of `uri` with `opened` as asked (`ask_chain`), as JSON (`chain::ChainView`).
         #[qsignal]
         fn chain_ready(self: Pin<&mut Sioul>, uri: QString, opened: QString, json: QString);
+
+        /// A project saved from its form (`save_project`, asked as `token`): {"id"} or {"error"}.
+        #[qsignal]
+        fn project_saved(self: Pin<&mut Sioul>, token: QString, answer: QString);
 
         /// A new event made from its card (`make_event`, asked as `token`): its file
         /// (`key`), and what went wrong, "" for nothing (then `key` is "" when nothing was made).
@@ -4738,6 +4743,11 @@ pub(crate) struct Shared {
     /// and closes, and what other applications handed, written by its own
     /// thread, in order, the window never waiting (`draftswriter`).
     pub(crate) drafts_writer: crate::draftswriter::Writer,
+    /// The event card's writes, one after the other by their own thread (`eventwrites`).
+    pub(crate) event_writes: crate::eventwrites::Queue,
+    /// The forms' « Enregistrer » (a project's), written by their own thread in the order
+    /// asked, the window told when each is written (`project_saved`); never on its thread.
+    pub(crate) form_writes: crate::eventwrites::Queue,
     pub(crate) work_generation: AtomicU64,
     pub(crate) work_shown_generation: AtomicU64,
     /// Each time the time running was shown at once (`work::focus_said`): a
@@ -5094,7 +5104,7 @@ pub(crate) fn say(id: &str, pairs: &[(&str, String)]) -> String {
 /// The id an answer of a form's save gives ({"id": …}); none when it gave a problem.
 /// The thing a form saved: its id, made or given, unless the save answered an
 /// error ({"error": "…"} not empty): a form refused ties nothing (review 9 R9-11).
-fn saved_id(id: &str, answer: &str) -> Option<String> {
+pub(crate) fn saved_id(id: &str, answer: &str) -> Option<String> {
     let refused = serde_json::from_str::<serde_json::Value>(answer).ok().and_then(|v| v.get("error").and_then(|e| e.as_str()).map(|e| !e.is_empty())).unwrap_or(false);
     if refused {
         return None;
@@ -8570,8 +8580,9 @@ impl qobject::Sioul {
         // The tasks' changes on their way: written, three seconds at most; what is left is kept
         // on disk and sent at the next start (`taskwrites`, review F5).
         crate::taskwrites::wait_idle(std::time::Duration::from_secs(3));
-        // The event card's changes on their way (`eventwrites`).
-        crate::eventwrites::wait_idle(std::time::Duration::from_secs(3));
+        // The event card's changes and the forms' saves on their way (`eventwrites`).
+        self.shared().event_writes.wait_idle(std::time::Duration::from_secs(3));
+        self.shared().form_writes.wait_idle(std::time::Duration::from_secs(3));
         // The window closes: its view's write waited for, two seconds at most, by then mostly done.
         views.wait_idle(std::time::Duration::from_secs(2));
         mail::flush(&self.shared());
@@ -11888,12 +11899,11 @@ impl qobject::Sioul {
         crate::projects::show_page(&self.qt_thread(), &shared);
     }
 
-    fn save_project(self: Pin<&mut Self>, id: &QString, edit: &QString) -> QString {
-        let edit = edit.to_string();
-        let answer = crate::projects::save(&self.qt_thread(), &self.shared(), &id.to_string(), &edit);
-        let saved = saved_id(&id.to_string(), &answer);
-        work::tie_made(&self.qt_thread(), &self.shared(), &edit, &saved.map(|id| sioul_core::links::project_uri(&id)).unwrap_or_default());
-        QString::from(&answer)
+    fn save_project(self: Pin<&mut Self>, token: &QString, id: &QString, edit: &QString) {
+        // Written by the forms' own thread, never the window's (the owner's rule of 15 December
+        // 2026): the file, the store's key and the ties are I/O.
+        let (qt, shared) = (self.qt_thread(), self.shared());
+        crate::projects::save_later(&qt, &shared, token.to_string(), id.to_string(), edit.to_string());
     }
 
     fn extensions_page(self: Pin<&mut Self>) {

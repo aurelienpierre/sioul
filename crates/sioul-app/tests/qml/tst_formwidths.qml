@@ -99,7 +99,7 @@ Item {
         function sitePerson(site) { return "" }
         function supplyFields() { return "[]" }
         function supplyCard(id) { return "{}" }
-        function saveProject(id, edit) { return "" }
+        function saveProject(token, id, edit) {}
     }
 
     // The window's few properties a form reads.

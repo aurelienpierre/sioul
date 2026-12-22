@@ -207,7 +207,24 @@ pub(crate) fn page_view(shared: &Arc<Shared>, open: &str) -> String {
     json(&serde_json::json!({ "open": open, "rows": list.get("rows").cloned().unwrap_or_else(|| serde_json::json!([])), "filter": list.get("filter").cloned().unwrap_or_default(), "shown": shown, "routes": routes, "profile": profile }))
 }
 
+/// Saves a project from its form on the forms' thread (`Shared::form_writes`),
+/// after every save asked before it, and its « Lier à… » ties; the window told
+/// by `project_saved` with `token`: {"id"} or {"error"}.
+pub(crate) fn save_later(qt: &QtThread, shared: &Arc<Shared>, token: String, id: String, edit: String) {
+    let (qt, queue, shared) = (qt.clone(), shared.form_writes.clone(), Arc::clone(shared));
+    queue.put(
+        "formwrites",
+        Box::new(move || {
+            let answer = save(&qt, &shared, &id, &edit);
+            let saved = crate::backend::saved_id(&id, &answer);
+            work::tie_made(&qt, &shared, &edit, &saved.map(|id| sioul_core::links::project_uri(&id)).unwrap_or_default());
+            let _ = qt.queue(move |mut sioul| sioul.as_mut().project_saved(cxx_qt_lib::QString::from(&token), cxx_qt_lib::QString::from(&answer)));
+        }),
+    );
+}
+
 /// Saves a project from its form (a new one when `id` is empty); returns {"id"} or {"error"}.
+/// I/O: called off the window's thread only (`save_later`).
 pub(crate) fn save(qt: &QtThread, shared: &Arc<Shared>, id: &str, edit: &str) -> String {
     let result = serde_json::from_str::<ProjectEdit>(edit).map_err(|e| e.to_string()).and_then(|edit| {
         if edit.title.trim().is_empty() {
@@ -958,6 +975,35 @@ fn paid_back(number: &str, before: PaidBefore, today: Date) -> Result<(), String
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// « Enregistrer » of a project's form writes nothing on the window's thread (the owner's
+    /// rule of 15 December 2026; side cards §1.4): the invokable only hands the save to the
+    /// forms' queue, which tells the window by `project_saved`.
+    #[test]
+    fn a_project_s_save_leaves_the_window_s_thread() {
+        let backend = include_str!("backend.rs");
+        let invokable = backend.split("    fn save_project(self: Pin<&mut Self>").nth(1).unwrap().split("\n    }\n").next().unwrap();
+        assert!(invokable.contains("projects::save_later("), "{invokable}");
+        assert!(!invokable.contains("projects::save(") && !invokable.contains("tie_made("), "nothing written there: {invokable}");
+        let later = include_str!("projects.rs").split("pub(crate) fn save_later(").nth(1).unwrap().split("\n}\n").next().unwrap();
+        assert!(later.contains("form_writes") && later.contains("save(&qt") && later.contains("project_saved("), "{later}");
+    }
+
+    /// The forms' saves run in the order asked, after one another, off the asking thread.
+    #[test]
+    fn the_forms_saves_run_in_order_off_the_asking_thread() {
+        let shared = Arc::new(Shared::default());
+        let here = std::thread::current().id();
+        let seen = Arc::new(std::sync::Mutex::new(Vec::new()));
+        for n in 0..5 {
+            let seen = Arc::clone(&seen);
+            shared.form_writes.put("test-forms", Box::new(move || seen.lock().unwrap().push((n, std::thread::current().id()))));
+        }
+        assert!(shared.form_writes.wait_idle(std::time::Duration::from_secs(60)));
+        let seen = seen.lock().unwrap();
+        assert_eq!(seen.iter().map(|(n, _)| *n).collect::<Vec<_>>(), [0, 1, 2, 3, 4]);
+        assert!(seen.iter().all(|(_, thread)| *thread != here), "never on the thread that asked");
+    }
 
     /// Sharing set up and the keyring not answering: the sharing's key not
     /// read, so the other computers' claims and series cannot be read here,
