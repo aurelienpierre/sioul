@@ -459,12 +459,12 @@ pub(crate) fn card(shared: &Shared, id: &str) -> String {
     }
     history.reverse();
     // Of the person's own stock alone (review-2 N6): another person's task to resupply « Farine » is theirs.
-    let resupply = loaded.tasks.iter().find(|t| t.status.is_open() && t.resupply == supply.id && stocks.brings(t)).map(|t| Tied { uid: t.uid.clone(), title: t.title.clone(), ..Tied::default() });
+    let resupply = loaded.tasks.iter().find(|t| t.status.is_open() && t.resupply == supply.id && stocks.restocks(t)).map(|t| Tied { uid: t.uid.clone(), title: t.title.clone(), ..Tied::default() });
     // A task to resupply done (in another program, its supply not saying how many it brings) that no device said the arrival of.
     let resupplied = loaded
         .tasks
         .iter()
-        .filter(|t| t.status == Status::Completed && t.resupply == supply.id && stocks.brings(t))
+        .filter(|t| t.status == Status::Completed && t.resupply == supply.id && stocks.restocks(t))
         .filter_map(|t| t.completed.map(|stamp| (t, stamp)))
         .filter(|(t, stamp)| !latest.contains_key(&supplies::received_id(&t.uid, &supply.id, *stamp)))
         .max_by_key(|(_, stamp)| *stamp)
@@ -845,10 +845,10 @@ fn moved_here(task: &Task, used: &[Use], done: bool, stocks: Option<&supplies::S
 
 /// A task to resupply's supply and what it is bought by, for « Combien en
 /// sont arrivés ? »: only when what it brings comes into the person's own
-/// stock (`Stocks::brings`, review-2 B1); another person's, in a list they
+/// stock (`Stocks::restocks`, review-2 B1); another person's, in a list they
 /// share, is theirs to answer; none while whose stocks are not known yet.
 fn resupply_row(task: &Task, list: &List, stocks: Option<&supplies::Stocks>) -> Option<UseRow> {
-    let supply = list.get(&task.resupply).filter(|_| stocks.is_some_and(|s| s.brings(task)))?;
+    let supply = list.get(&task.resupply).filter(|_| stocks.is_some_and(|s| s.restocks(task)))?;
     Some(UseRow { id: supply.id.clone(), name: supply.name_shown().to_string(), unit: supply.unit.clone(), quantity: supply.bought_by.map_or(0.0, Qty::as_f64), text: supply.bought_by.map(|q| q.shown(tr())).unwrap_or_default(), by: String::new() })
 }
 
@@ -944,7 +944,7 @@ pub(crate) fn arrived(qt: &QtThread, shared: &Arc<Shared>, uid: &str, quantity: 
     let Some(quantity) = Qty::parse(quantity).filter(|q| *q >= Qty::ZERO) else { return say("supplies-number-unreadable", &[("what", quantity.trim().to_string())]) };
     let Some(task) = crate::work::find_task(shared, uid).ok().and_then(|t| crate::work::from_its_file(&t)) else { return tr().text("task-gone", None) };
     // Only into the person's own stock (review-2 B1): whose stocks as the last re-plan read them.
-    let Some(stocks) = stocks_known(shared).filter(|s| s.brings(&task)) else { return tr().text("supplies-not-yours", None) };
+    let Some(stocks) = stocks_known(shared).filter(|s| s.restocks(&task)) else { return tr().text("supplies-not-yours", None) };
     match supplies::arrived(&root, &device(), &task, quantity, sioul_core::zone::now().timestamp().as_second(), &stocks) {
         Ok(()) => {
             crate::work::show_work(qt, shared);

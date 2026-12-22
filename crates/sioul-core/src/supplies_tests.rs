@@ -658,9 +658,9 @@ fn whose_stock_a_line_names_travels_with_it() {
     let made = resupply_text(&resupply, "Courses : Farine", "bob@example.org", &zone, &now).unwrap();
     let task = Task { list_id: "dav/amour".into(), ..task_of_text(&made, &zone).unwrap() };
     assert_eq!((task.resupply.as_str(), task.resupply_by.as_str()), ("farine", "bob@example.org"));
-    assert!(bob().brings(&task) && !alice().brings(&task));
+    assert!(bob().restocks(&task) && !alice().restocks(&task));
     let theirs = Task { resupply_by: String::new(), ..task };
-    assert!(alice().brings(&theirs) && !bob().brings(&theirs), "naming nobody: the list owner's");
+    assert!(alice().restocks(&theirs) && !bob().restocks(&theirs), "naming nobody: the list owner's");
 }
 
 /// What a shared task to resupply brought comes into its owner's stock alone (F6).
@@ -682,7 +682,7 @@ fn a_shared_task_to_resupply_brings_into_its_owner_s_stock_alone() {
 /// person's task to resupply in a list shared with them was asked « Combien
 /// en sont arrivés ? », and the answer brought the 1000 g into their own
 /// stock while the owner's Sioul brought them into the owner's: both went up.
-/// Now `arrived` writes only into the person's own stock (`Stocks::brings`).
+/// Now `arrived` writes only into the person's own stock (`Stocks::restocks`).
 #[test]
 fn how_many_came_in_is_the_stock_owner_s_answer_alone() {
     let (home_a, home_b) = (folder("b1-alice"), folder("b1-bob"));

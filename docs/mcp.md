@@ -149,6 +149,7 @@ The standing rule of 12 December 2026: an agent reads and writes every field of 
 | `supplies_used` | read and written | For a task done, as the window's "What it used" puts it right (`supplies::with_used`): its lines written anew, a supply it planned and not given at 0, the stock following (`supplies::settle`); refused while it is not done. `by` as for `supplies`. |
 | `used_said` | read only | Noted with `supplies_used`. |
 | `resupply` | read only | Written when Sioul makes the resupply task. |
+| `resupply_by` | read only | Whose stock a resupply task fills: an address (`X-SIOUL-BY` on its line), "" for the owner of its list; written when Sioul makes the resupply task in a list someone shares with the person. |
 | `origin` | read only | Written once by the route that made it. |
 | `brought` | read only | The extension's service's own. |
 | `series_day` | read only | Written when a turn ends: the day a series on fixed dates was made for; editing the dates or the repeat starts a new series. |

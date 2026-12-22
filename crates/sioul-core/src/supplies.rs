@@ -321,7 +321,7 @@ impl Stocks {
     }
 
     /// Whether what a task to resupply brings comes into the person's stock.
-    pub fn brings(&self, task: &Task) -> bool {
+    pub fn restocks(&self, task: &Task) -> bool {
         !task.resupply.is_empty() && self.owns(task, &task.resupply_by)
     }
 
@@ -1737,7 +1737,7 @@ pub fn settle_with(root: &Path, device: &str, tasks: &[Task], now: i64, stocks: 
                     out.push(Move { id, at: now, on: Some(stamp), supply: used.id.clone(), kind: Kind::Used, quantity: used.quantity, task: task.uid.clone(), for_row: String::new(), item: String::new(), device: String::new() });
                 }
             }
-            if stocks.brings(task) {
+            if stocks.restocks(task) {
                 let id = received_id(&task.uid, &task.resupply, stamp);
                 kept.insert(id.clone());
                 // Said once, by whichever device first reads it done: the person's answer changes it.
@@ -1834,14 +1834,14 @@ pub fn turn_used(root: &Path, device: &str, task: &str, stamp: i64, uses: &[Use]
 /// What a task to resupply brought, said by the person ("How many came
 /// in?"): its received line, the id `settle` gives it, so that the answer
 /// replaces what `bought_by` said. Only into the person's own stock
-/// (`Stocks::brings`, F6): a task to resupply of another person's stock, in a
+/// (`Stocks::restocks`, F6): a task to resupply of another person's stock, in a
 /// list they share, is theirs to answer, and nothing is written here.
 pub fn arrived(root: &Path, device: &str, task: &Task, quantity: Qty, now: i64, stocks: &Stocks) -> Result<(), String> {
     let stamp = task.completed.ok_or("not done")?;
     if task.resupply.is_empty() {
         return Err("not a task to resupply".into());
     }
-    if !stocks.brings(task) {
+    if !stocks.restocks(task) {
         return Err("another person's stock".into());
     }
     let line = Move { id: received_id(&task.uid, &task.resupply, stamp), at: now, on: Some(stamp), supply: task.resupply.clone(), kind: Kind::Received, quantity, task: task.uid.clone(), for_row: String::new(), item: String::new(), device: String::new() };
@@ -1869,7 +1869,7 @@ pub fn to_resupply(list: &List, moves: &Moves, tasks: &[Task], stocks: &Stocks) 
             continue;
         }
         // One open for it of the person's own stock (another's task to resupply « Farine » is theirs).
-        if tasks.iter().any(|t| t.status.is_open() && t.resupply == supply.id && stocks.brings(t)) {
+        if tasks.iter().any(|t| t.status.is_open() && t.resupply == supply.id && stocks.restocks(t)) {
             continue;
         }
         let base = lines_of(&latest, &supply.id).into_iter().rfind(|m| matches!(m.kind, Kind::Count | Kind::Received)).map(|m| m.id.clone()).unwrap_or_default();

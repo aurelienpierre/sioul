@@ -240,6 +240,9 @@ sioul-app/src/storegate.rs	save_code	1	crate::files::write(&path, text)
 sioul-app/src/taskwrites.rs	write_kept	1	crate::files::remove_file(&path)
 sioul-app/src/taskwrites.rs	write_kept	1	crate::files::write_whole(&path, &temporary, crate::backend::json(&kept))
 sioul-app/src/taskwrites.rs	resume_with	1	crate::files::remove_file(&path)
+# sioul-app/src/taskwrites.rs: a Done pressed while the window was away, kept for its next start under its own lock (state, this device's own): no item.
+sioul-app/src/taskwrites.rs	keep_in	1	crate::files::write_whole(path, &temporary, crate::backend::json(&kept))
+sioul-app/src/taskwrites.rs	take_kept	1	crate::files::remove_file(path)
 
 # sioul-app/src/door.rs: Java's door to Sioul's own files on a phone (the texts' last question, a picture message's part), written whole: no item.
 sioul-app/src/door.rs	write	1	crate::files::write_whole(path, &beside, bytes)
@@ -692,6 +695,8 @@ sioul-core/src/notes.rs	untrash	1	crate::files::rename(root.join(&from), &to)
 sioul-core/src/notes.rs	rename	1	crate::files::rename(vault.root.join(path), vault.root.join(&new_path))
 sioul-core/src/notes.rs	rename_folder	1	crate::files::rename(vault.root.join(&path), vault.root.join(&new_path))
 sioul-core/src/notes.rs	remove_folder	1	crate::files::remove_dir(&full)
+# sioul-core/src/notes.rs: a folder emptied into the notes' trash, file by file, then itself removed (the notes folder): no item.
+sioul-core/src/notes.rs	trash_folder	1	crate::files::remove_dir(dir)
 # sioul-core/src/notes.rs: a folder or a note moved into another folder, from the tree (the notes folder): no item.
 sioul-core/src/notes.rs	move_folder	1	crate::files::rename(vault.root.join(&path), vault.root.join(&new_path))
 sioul-core/src/notes.rs	move_note	1	crate::files::rename(vault.root.join(&note.path), vault.root.join(&new_path))
@@ -1074,6 +1079,7 @@ sioul-sync/src/lease.rs	write	1	crate::share::write_atomically(&path, sealed(pad
 
 # sioul-sync/src/mailbox.rs: mail folders and their moves: no item.
 sioul-sync/src/mailbox.rs	delete_folder	1	crate::files::remove_dir_all(dir)
+sioul-sync/src/mailbox.rs	delete_folder_with_all	1	crate::files::remove_dir_all(dir)
 sioul-sync/src/mailbox.rs	forget_folder	1	crate::files::remove_file(entry.path())
 sioul-sync/src/mailbox.rs	follow_renamed	1	let _ = crate::files::rename(&here, &there);
 sioul-sync/src/mailbox.rs	save	1	crate::files::write(&path, text)

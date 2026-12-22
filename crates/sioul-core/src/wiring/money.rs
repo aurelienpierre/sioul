@@ -590,7 +590,7 @@ pub fn run_came_in(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Vec<Doing>, &
     let task = task_here(e, &item.address).ok_or("rules-refused-no-task")?;
     let untouched = Doing { act: Act { act: "came-in".into(), result: item.address.clone(), ..c.base.clone() }, ..Doing::default() };
     // What it brings comes into the person's own stock alone (F6).
-    let Some(stamp) = task.completed.filter(|_| task.status == crate::tasks::Status::Completed && stocks_of(e).brings(&task)) else { return Ok(vec![untouched]) };
+    let Some(stamp) = task.completed.filter(|_| task.status == crate::tasks::Status::Completed && stocks_of(e).restocks(&task)) else { return Ok(vec![untouched]) };
     let list = crate::supplies::List::load(&root).map_err(|_| "rules-refused-no-supplies")?;
     let supply = list.get(&task.resupply).ok_or("rules-refused-no-supplies")?;
     let quantity = param(c, "quantity").and_then(|q| Qty::parse(&q)).or(supply.bought_by).ok_or("rules-refused-no-amount")?;
