@@ -2797,6 +2797,17 @@ pub(crate) fn exchange_here(hours: &crate::hours::Hours, fetch_first: bool) -> O
     exchange_here_within(hours, fetch_first, None)
 }
 
+/// When the sharing last heard from each other device, noted after the
+/// background step's exchange too (review 16 R16-8): the phone's listener and
+/// alarms read it while its window stays closed. Reading only, and the small
+/// file beside the sharing's memory; never on a dose's path.
+pub(crate) fn note_heard_here() {
+    let here = here();
+    if let Some((folder, key)) = sealed(here.folder_path()) {
+        crate::everywhere::note_heard(&folder, &key, &here.id);
+    }
+}
+
 /// `exchange_here`, and the bytes its looks through the server read and
 /// sent where Sioul keeps the folder itself (`Bytes`), for a phone's step's
 /// account of its network (`steps`, « step net »).
@@ -3084,7 +3095,7 @@ fn exchange_now(qt: &QtThread, shared: &Arc<Shared>) {
             let here = here();
             if let Some((folder, key)) = sealed(here.folder_path()) {
                 crate::everywhere::note_gone(&folder, &key, &here.id);
-                crate::everywhere::note_heard(&folder, &here.id);
+                crate::everywhere::note_heard(&folder, &key, &here.id);
             }
         }
         // Waits for one running (a dose's alarm, Sioul closing): what was asked is never dropped.

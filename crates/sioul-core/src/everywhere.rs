@@ -777,7 +777,27 @@ pub fn own_id_in(state: &std::path::Path) -> String {
 pub fn read_switch(here: &str) -> Switch {
     let gone = gone_devices();
     let now = now_ms();
-    Switch::load(&Switch::default_path()).counted(here, &|id| !gone.contains(id)).as_of(now).silent_ended(here, now, &heard_devices())
+    let switch = Switch::load(&Switch::default_path()).counted(here, &|id| !gone.contains(id)).as_of(now);
+    // The heard times, when this device noted them lately; else unknown here, and no device is
+    // read as silent (review 16 R16-8: a stale file read a live device as silent).
+    let written = crate::files::metadata(heard_path()).ok().and_then(|m| m.modified().ok()).and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX));
+    match heard_if_fresh(written, now, heard_devices) {
+        Some(heard) => switch.silent_ended(here, now, &heard),
+        None => switch,
+    }
+}
+
+/// How often this device writes its heard times again even when none changed (`note_heard`),
+/// so that a file written within `SILENT_MS` says it exchanged lately.
+pub const HEARD_RESTATED_MS: i64 = 3600 * 1000;
+
+/// The heard times (`read`) when their file was written (`written`, Unix milliseconds) within
+/// `SILENT_MS` of `now_ms`: this device exchanged lately and wrote them (at least each
+/// `HEARD_RESTATED_MS`). None for a file missing or older: whether the others are silent is
+/// unknown here, and nothing is ended (review 16 R16-8).
+pub fn heard_if_fresh(written: Option<i64>, now_ms: i64, read: impl FnOnce() -> std::collections::BTreeMap<String, i64>) -> Option<std::collections::BTreeMap<String, i64>> {
+    let written = written?;
+    (now_ms.saturating_sub(written) <= SILENT_MS).then(read)
 }
 
 fn now_ms() -> i64 {
@@ -1529,6 +1549,24 @@ mod tests {
         assert_eq!(night.clone().silent_ended("desk", 35 * h, &long_ago).latest().unwrap().until, 34 * h, "silent: ended");
         // Review 15 R15-3: a reader that does not know which device it is reads no device as silent.
         assert_eq!(night.silent_ended("", 35 * h, &none).latest().unwrap().until, 0, "unknown here: nothing ended");
+    }
+
+    /// Review 16 R16-8: heard times are trusted only from a file this device wrote within
+    /// `SILENT_MS`; missing or older, unknown: the phone's own readers, its window not opened for
+    /// a day, read no live computer as silent.
+    #[test]
+    fn an_old_heard_file_is_unknown_never_silent() {
+        let h = 3_600_000;
+        let map = || std::collections::BTreeMap::from([("desk".to_string(), 1)]);
+        assert_eq!(heard_if_fresh(None, 40 * h, map), None, "no file: unknown");
+        assert_eq!(heard_if_fresh(Some(40 * h - 13 * h), 40 * h, map), None, "written thirteen hours ago: unknown");
+        assert_eq!(heard_if_fresh(Some(40 * h - h), 40 * h, map), Some(map()), "written an hour ago: read");
+        assert!(HEARD_RESTATED_MS < SILENT_MS, "restated well within the silence's bound");
+        // Unknown: the switch is read as it is, a device's own do-not-disturb held.
+        let mut night = Switch::default();
+        night.press_via("phone", true, 0, 22 * h, VIA_SYSTEM);
+        let read = heard_if_fresh(None, 35 * h, map).map_or_else(|| night.clone(), |heard| night.clone().silent_ended("desk", 35 * h, &heard));
+        assert_eq!(read.latest().unwrap().until, 0, "held");
     }
 
     /// The windowless readers' own id (review 15 R15-3): `share/here.toml`'s, read only; "" before it shares.

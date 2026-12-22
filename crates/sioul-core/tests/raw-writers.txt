@@ -129,6 +129,8 @@ sioul-app/src/eventplace.rs	first_time	1	crate::files::write(&path, serde_json::
 # sioul-app/src/everywhere.rs: the cross-device notes of what went: no item.
 sioul-app/src/everywhere.rs	note_gone	1	crate::files::write(&fresh, text)
 sioul-app/src/everywhere.rs	note_gone	1	crate::files::remove_file(&fresh)
+sioul-app/src/everywhere.rs	note_heard	1	crate::files::write(&fresh, text)
+sioul-app/src/everywhere.rs	note_heard	1	crate::files::remove_file(&fresh)
 
 # sioul-app/src/health.rs: the doses' last-read copy, its doubt and the devices it heard (state): no item.
 sioul-app/src/health.rs	keep_last_read	1	sioul_core::health::write_synced(&copy, bytes)

@@ -91,13 +91,18 @@ pub(crate) fn note_gone(folder: &std::path::Path, key: &[u8; 32], here: &str) {
 /// (`rules::heard_devices`, review 15 R15-2: a device's table is no
 /// heartbeat). Reading only, but the small file beside the sharing's memory,
 /// written whole beside and renamed, and only when it changed.
-pub(crate) fn note_heard(folder: &std::path::Path, here: &str) {
-    let heard: std::collections::BTreeMap<String, i64> = sioul_sync::share::others(folder, here).into_iter().map(|o| (o.id, o.heard)).collect();
-    if heard == rules::heard_devices() {
+pub(crate) fn note_heard(folder: &std::path::Path, key: &[u8; 32], here: &str) {
+    // Each device's latest word: its notes (restated once a day when put away), its entry in the
+    // devices' registry (restated hourly) and its last record (review 16 R16-8).
+    let heard: std::collections::BTreeMap<String, i64> = sioul_sync::share::others_heard(folder, key, here).into_iter().map(|o| (o.id, o.heard)).collect();
+    // Unchanged, written again once an hour: its age says this device exchanged lately
+    // (`rules::heard_if_fresh`), else its readers take the others as unknown.
+    let path = rules::heard_path();
+    let age = crate::files::metadata(&path).ok().and_then(|m| m.modified().ok()).and_then(|t| t.elapsed().ok()).map_or(i64::MAX, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX));
+    if heard == rules::heard_devices() && age < rules::HEARD_RESTATED_MS {
         return;
     }
     let Ok(text) = serde_json::to_vec(&heard) else { return };
-    let path = rules::heard_path();
     let fresh = path.with_extension(format!("json.{}", std::process::id()));
     if crate::files::write(&fresh, text).and_then(|()| crate::files::rename(&fresh, &path)).is_err() {
         let _ = crate::files::remove_file(&fresh);

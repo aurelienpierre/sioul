@@ -931,6 +931,11 @@ fn step(hours: &crate::hours::Hours, reason: &str) -> serde_json::Value {
     // and move forged mail when it read the other devices' words.
     let _ = exchanged_said.send(exchange_read(&exchanged));
     drop(exchanged_said);
+    // When the sharing last heard from each other device, for this phone's windowless readers of
+    // the do-not-disturb switch (review 16 R16-8: written by the window alone, it went stale).
+    if matches!(exchanged, Some(Ok(_))) {
+        crate::share::note_heard_here();
+    }
     // New mail's notification taken away once each message it told is settled on any device, at
     // every step, a mail round or not (review of phase 2, M1): the words this exchange brought.
     crate::notices::withdraw_if_settled();
