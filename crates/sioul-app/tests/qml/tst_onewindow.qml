@@ -49,9 +49,11 @@ Item {
 
         // How many times a draft was read whole (the window's thread, in Sioul).
         property int draftReads: 0
+        // Files shared from another application still being copied into the draft ("" none).
+        property string sharedAttaching: ""
         function draft(id) {
             mock.draftReads += 1
-            return JSON.stringify({ id: id, account: "a", accounts: [{ id: "a", label: "Mail" }], to: "", cc: "", bcc: "", subject: "", body: "", title: "New message", below: "", sign: false, encrypt: false, attachments: mock.attached.map((name, index) => ({ index: index, name: name, size: "" })), forwarded: [], protection: { can_sign: false, can_encrypt: false, missing: [] } })
+            return JSON.stringify({ id: id, account: "a", accounts: [{ id: "a", label: "Mail" }], to: "", cc: "", bcc: "", subject: "", body: "", title: "New message", below: "", sign: false, encrypt: false, attachments: mock.attached.map((name, index) => ({ index: index, name: name, size: "" })), forwarded: [], protection: { can_sign: false, can_encrypt: false, missing: [] }, attaching: mock.sharedAttaching })
         }
         function attach(id, url) {
             mock.calls = mock.calls.concat(["attach " + id])
@@ -272,6 +274,24 @@ Item {
             verify(!signed.leaving, "not sent")
             mock.keyFor = ""
             signed.destroy()
+        }
+
+        // Files shared from another application still copied while a file chosen here is
+        // attached: once that one is written, the shared ones are still said, until they came
+        // (review 12 R12-8).
+        function test_a_file_attached_here_never_hides_shared_files_still_coming() {
+            mock.attached = []
+            mock.sharedAttaching = "Attaching 2 shared files"
+            const compose = made("Compose.qml", { sioul: mock, theme: testTheme, draftId: "d8", width: 412, height: 860 })
+            compare(compose.attaching, "Attaching 2 shared files", "the shared files said")
+            compose.attach(["file:///home/a/one.pdf"])
+            compare(compose.attaching, "compose-attaching 1", "the file chosen here said first")
+            tryVerify(() => compose.attachedCount === 1, 2000, "written")
+            compare(compose.attaching, "Attaching 2 shared files", "the shared files still said")
+            mock.draftFilesArrived("d8", "", false)
+            compare(compose.attaching, "", "came: nothing more said")
+            compose.destroy()
+            mock.sharedAttaching = ""
         }
 
         // Put away on a phone with words typed and not saved yet: saved at once (review 11 R11-3).

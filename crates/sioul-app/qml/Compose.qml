@@ -60,8 +60,14 @@ Item {
     property bool sending: false
     // Files attached here and not written yet: « Attaching the file… » meanwhile (review 11 R11-1).
     property int attachWaiting: 0
-    // "Attaching 2 files…" while files shared from another application are copied (outside.rs).
-    property string attaching: compose.draft && compose.draft.attaching ? compose.draft.attaching : ""
+    // "Attaching 2 files…" while files shared from another application are copied (outside.rs),
+    // until they came (`onDraftFilesArrived`).
+    property string sharedAttaching: compose.draft && compose.draft.attaching ? compose.draft.attaching : ""
+    // Files attached here, still being written: said first, then the shared ones still coming.
+    // Two texts, so that a dialog's file written never hides the shared files still copied
+    // (review 12 R12-8: one text assigned by hand lost its binding to the draft's).
+    readonly property string ownAttaching: compose.attachWaiting > 0 ? compose.sioul.textWith("compose-attaching", "count", String(compose.attachWaiting)) : ""
+    readonly property string attaching: compose.ownAttaching !== "" ? compose.ownAttaching : compose.sharedAttaching
     // Under the text: files still coming, until they are there, unless something stops
     // sending; else the last save or what stops sending; else how to write in Markdown.
     readonly property string said: compose.attaching !== "" && !compose.problem ? compose.attaching : (compose.note !== "" ? compose.note : compose.sioul.text("ui-markdown-hint"))
@@ -138,7 +144,7 @@ Item {
         function onDraftFilesArrived(id, line, problem) {
             if (id !== compose.draftId)
                 return
-            compose.attaching = ""
+            compose.sharedAttaching = ""
             compose.reloadAttachments()
             compose.note = line
             compose.problem = problem
@@ -187,10 +193,8 @@ Item {
                 }
                 return
             }
-            if (what === "attached") {
+            if (what === "attached")
                 compose.attachWaiting = Math.max(0, compose.attachWaiting - 1)
-                compose.attaching = compose.attachWaiting > 0 ? compose.sioul.textWith("compose-attaching", "count", String(compose.attachWaiting)) : ""
-            }
             compose.reloadAttachments()
             if (what === "attached" && problem) {
                 compose.note = line
@@ -214,8 +218,6 @@ Item {
             compose.sioul.attach(compose.draftId, url.toString())
             compose.attachWaiting += 1
         }
-        if (compose.attachWaiting > 0)
-            compose.attaching = compose.sioul.textWith("compose-attaching", "count", String(compose.attachWaiting))
     }
 
     // Send: asked on the drafts' line, after the draft's own writes (its last save, a file being
