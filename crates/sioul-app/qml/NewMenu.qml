@@ -152,45 +152,31 @@ SioulMenu {
     }
 
     function focusCurrent() {
-        lines.forceActiveFocus(Qt.TabFocusReason)
+        newMenu.contentItem.forceActiveFocus(Qt.TabFocusReason)
     }
 
-    // → or Enter on an entry with ways opens its submenu (Qt's Menu leaves → to the platform).
-    contentItem: ListView {
-        id: lines
-
-        implicitHeight: lines.contentHeight
-        // The keys come here first, then to the menu (↑ ↓ Home End Escape).
-        focus: true
-        model: newMenu.contentModel
-        interactive: lines.contentHeight + newMenu.topPadding + newMenu.bottomPadding > newMenu.height + 1
-        clip: true
-        currentIndex: newMenu.currentIndex
-        boundsBehavior: Flickable.StopAtBounds
-        ScrollBar.vertical: ScrollBar {
-            policy: lines.interactive ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff
-        }
-        Keys.onPressed: event => {
-            if (event.key === Qt.Key_Right) {
-                event.accepted = newMenu.openSub()
-            } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-                // An entry with ways opens them; any other line is made, as a click makes it.
-                if (!newMenu.openSub()) {
-                    const item = newMenu.itemAt(newMenu.currentIndex)
-                    if (item && item.enabled)
-                        item.triggered()
-                    if (item && item.objectName.indexOf("newFold:") !== 0)
-                        newMenu.close()
-                }
-                event.accepted = true
+    // → or Enter on an entry with ways opens its submenu (Qt's Menu leaves → to the platform),
+    // through SioulMenu's one list: a list of its own here would share the lines with it (16a).
+    onKeyPressed: event => {
+        if (event.key === Qt.Key_Right) {
+            event.accepted = newMenu.openSub()
+        } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+            // An entry with ways opens them; any other line is made, as a click makes it.
+            if (!newMenu.openSub()) {
+                const item = newMenu.itemAt(newMenu.currentIndex)
+                if (item && item.enabled)
+                    item.triggered()
+                if (item && item.objectName.indexOf("newFold:") !== 0)
+                    newMenu.close()
             }
+            event.accepted = true
         }
     }
 
     // The first line ready under Enter (Ctrl+N then Enter makes the page's own).
     onOpened: {
         newMenu.currentIndex = 0
-        lines.forceActiveFocus(Qt.TabFocusReason)
+        newMenu.contentItem.forceActiveFocus(Qt.TabFocusReason)
     }
 
     Component {
@@ -232,28 +218,21 @@ SioulMenu {
             property string kind: ""
 
             // ← closes it, and its entry has the focus again (Qt's Menu leaves it to the platform).
-            contentItem: ListView {
-                implicitHeight: contentHeight
-                focus: true
-                model: sub.contentModel
-                currentIndex: sub.currentIndex
-                clip: true
-                boundsBehavior: Flickable.StopAtBounds
-                Keys.onPressed: event => {
-                    if (event.key === Qt.Key_Left) {
-                        sub.close()
-                        newMenu.focusCurrent()
-                        event.accepted = true
-                    } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-                        const item = sub.itemAt(sub.currentIndex)
-                        if (item && item.enabled)
-                            item.triggered()
-                        sub.close()
-                        newMenu.close()
-                        event.accepted = true
-                    }
+            onKeyPressed: event => {
+                if (event.key === Qt.Key_Left) {
+                    sub.close()
+                    newMenu.focusCurrent()
+                    event.accepted = true
+                } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+                    const item = sub.itemAt(sub.currentIndex)
+                    if (item && item.enabled)
+                        item.triggered()
+                    sub.close()
+                    newMenu.close()
+                    event.accepted = true
                 }
             }
+            onOpened: sub.contentItem.forceActiveFocus(Qt.TabFocusReason)
         }
     }
 

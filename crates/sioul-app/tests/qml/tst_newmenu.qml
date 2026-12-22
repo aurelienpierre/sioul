@@ -5,7 +5,10 @@
 // the page's type hoisted first with its ways, above a filet, and not repeated
 // below; a type made in several ways as a submenu on a computer, unfolding in
 // place on a phone, one at a time; Enter makes the first line; → opens a
-// submenu, ← closes it; no letter does anything.
+// submenu, ← closes it; no letter does anything. Each line shows, stays under
+// the pointer and makes its type when clicked (16a, 22 December 2026: two
+// lists on the menu's lines hid the first, moved them under the pointer and
+// took every click).
 
 import QtQuick
 import QtQuick.Controls.Basic
@@ -188,5 +191,115 @@ Item {
             root.width = 1200
             root.height = 900
         }
+
+
+        // Every line drawn by the menu's one list: shown, in order, none under another.
+        function checkShown(menu, tag) {
+            const list = menu.contentItem
+            // The list lays its lines out at its next frame after it opens.
+            tryVerify(() => {
+                for (let i = 0; i < menu.count; ++i)
+                    if (menu.itemAt(i).parent !== list.contentItem)
+                        return false
+                return true
+            }, 1000, tag + ": every line laid out by the menu's list")
+            let bottom = -1
+            for (let i = 0; i < menu.count; ++i) {
+                const line = menu.itemAt(i)
+                verify(line.visible, tag + ": line " + i + " (" + line.objectName + ") shown")
+                compare(line.parent, list.contentItem, tag + ": line " + i + " in the menu's list")
+                verify(line.y >= bottom - 0.5, tag + ": line " + i + " under the one before")
+                bottom = line.y + line.height
+            }
+        }
+
+        function test_every_line_shows_and_stays_under_the_pointer() {
+            for (const hoisted of [[], ["task"], ["note"]]) {
+                const menu = made(hoisted, false)
+                menu.popup(root, 10, 10)
+                tryVerify(() => menu.opened)
+                checkShown(menu, "open " + hoisted)
+                const places = []
+                for (let i = 0; i < menu.count; ++i)
+                    places.push(menu.itemAt(i).y)
+                for (let i = 0; i < menu.count; ++i) {
+                    const line = menu.itemAt(i)
+                    mouseMove(line, line.width / 2, line.height / 2)
+                    // The line under the pointer, and every other, where they were.
+                    for (let j = 0; j < menu.count; ++j) {
+                        verify(menu.itemAt(j).visible, "hovering " + i + ", line " + j + " still shown")
+                        compare(menu.itemAt(j).y, places[j], "hovering " + i + ", line " + j + " in its place")
+                    }
+                    if (line.subMenu) {
+                        // Its submenu opens under the pointer; it is closed again before the next line.
+                        line.subMenu.close()
+                        tryVerify(() => !line.subMenu.visible)
+                    }
+                }
+                verify(menu.opened)
+                menu.close()
+            }
+        }
+
+        // Each line, clicked, makes its type and closes the menu; a way through its submenu.
+        function test_a_click_on_each_line_makes_its_type() {
+            const probe = made(["task"], false)
+            const count = probe.count
+            for (let i = 0; i < count; ++i) {
+                const menu = made(["task"], false)
+                menu.popup(root, 10, 10)
+                tryVerify(() => menu.opened)
+                checkShown(menu, "line " + i)
+                const line = menu.itemAt(i)
+                if (line.objectName === "newFilet") {
+                    menu.close()
+                    continue
+                }
+                if (!line.subMenu) {
+                    shell.made = []
+                    mouseClick(line, line.width / 2, line.height / 2)
+                    compare(shell.made, [line.objectName.slice(4)], "line " + i + " makes its type")
+                    tryVerify(() => !menu.visible, 1000, "line " + i + " closes the menu")
+                    continue
+                }
+                const sub = line.subMenu
+                for (let w = 0; w < sub.count; ++w) {
+                    if (!menu.opened) {
+                        menu.popup(root, 10, 10)
+                        tryVerify(() => menu.opened)
+                        checkShown(menu, "again")
+                    }
+                    mouseClick(line, line.width / 2, line.height / 2)
+                    tryVerify(() => sub.opened, 1000, sub.objectName + " opens on a click")
+                    checkShown(sub, sub.objectName)
+                    const way = sub.itemAt(w)
+                    shell.made = []
+                    mouseClick(way, way.width / 2, way.height / 2)
+                    compare(shell.made, [way.objectName.slice(4)], sub.objectName + ": way " + w + " makes its type")
+                    tryVerify(() => !sub.visible && !menu.visible, 1000, "the way closes both menus")
+                }
+            }
+        }
+
+        // On a phone: a press unfolds an entry's ways in place, a press on a way makes it.
+        function test_on_a_phone_a_press_unfolds_then_makes() {
+            const menu = made(["task"], true)
+            menu.popup(root, 10, 10)
+            tryVerify(() => menu.opened)
+            let at = -1
+            for (let i = 0; i < menu.count; ++i)
+                if (menu.itemAt(i).objectName === "newFold:bookmark")
+                    at = i
+            verify(at > 0)
+            checkShown(menu, "phone")
+            mouseClick(menu.itemAt(at), 20, menu.itemAt(at).height / 2)
+            tryVerify(() => menu.opened && menu.count > at + 2 && menu.itemAt(at + 2).objectName === "new:bookmark-file", 1000, "its ways unfold, the menu stays")
+            checkShown(menu, "unfolded")
+            const way = menu.itemAt(at + 2)
+            mouseClick(way, 20, way.height / 2)
+            compare(shell.made, ["bookmark-file"])
+            tryVerify(() => !menu.visible)
+        }
+
     }
 }

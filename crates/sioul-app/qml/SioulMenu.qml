@@ -54,6 +54,12 @@ Menu {
         }
     }
 
+    // A key pressed while the menu's list has the focus, before the menu sees it (NewMenu.qml's
+    // → and Enter): the handler sets `accepted` to keep it. A menu never draws a list of its own:
+    // two lists on the one `contentModel` take its lines from each other, and the lines hide,
+    // move under the pointer and take no click (16a, 22 December 2026).
+    signal keyPressed(var event)
+
     contentItem: ListView {
         id: list
 
@@ -63,6 +69,7 @@ Menu {
         clip: true
         currentIndex: menu.currentIndex
         boundsBehavior: Flickable.StopAtBounds
+        Keys.onPressed: event => menu.keyPressed(event)
 
         ScrollBar.vertical: ScrollBar {
             policy: list.interactive ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff
