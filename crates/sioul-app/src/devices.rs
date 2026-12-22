@@ -144,6 +144,8 @@ fn write(hours: &crate::hours::Hours, change: impl FnOnce(&mut Entry)) -> bool {
         entry.version = sioul_core::build::VERSION.into();
         entry.commit = sioul_core::build::COMMIT.into();
         entry.format = sioul_sync::share::FORMAT;
+        // The parts it reads in a later format (the settings' 3): written in it once every device says so.
+        entry.part_formats = sioul_sync::share::part_formats();
         // How it keeps the sealed files no record points to any more: the others keep theirs two weeks once every device says so.
         entry.keeping = sioul_sync::blobs::KEEPING;
         // It has the store of your own time around meetings: it travels once every device says so.
@@ -180,6 +182,8 @@ fn write(hours: &crate::hours::Hours, change: impl FnOnce(&mut Entry)) -> bool {
         entry.background = sioul_sync::share::BACKGROUND_SHARED;
         // It has the store of turns that ended: they travel once every device says so.
         entry.turns = sioul_sync::share::TURNS_SHARED;
+        // It has the stores of the lists you left and the conflicts set aside: they travel once every device says so.
+        entry.answers = sioul_sync::share::ANSWERS_SHARED;
         // It reads the others' notes sealed: theirs go without their plain fields once every device says so.
         entry.sealed_notes = sioul_sync::share::NOTES_SEALED;
         // It follows what you said each device is for, and says its own cells and the cells it

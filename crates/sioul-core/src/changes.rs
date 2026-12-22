@@ -384,6 +384,32 @@ pub fn for_its_cards<R>(kind: Kind, uid: &str, run: impl FnOnce() -> R) -> R {
     run()
 }
 
+/// `kind` brought by an exchange that runs beside the window's own (a
+/// phone's background step in its process `:steps`, a dose's alarm, the
+/// time notes' exchange): said to the window of this process when one
+/// listens, else stamped in `dir` (`stamps_dir`) for the window of another
+/// process, which watches the stamps (sioul-app's `changes::watch`). Until
+/// 12 December 2026 such an exchange said nothing: a phone's open window
+/// kept the tags' looks, the topics and every other kind as they were at
+/// its start, while the files held what another device had changed.
+/// Said to the listener alone, never through `said`: what another device's
+/// records brought raises no rule's signal here (the review of 22 December
+/// 2026, F-SA2: `said` now raises the rules' signals, which belong to the
+/// writer of the records, as `arrived_came` does in the window).
+pub fn brought_in(dir: &Path, kind: Kind) {
+    brought_to(LISTENER.get().map(|l| l.as_ref()), dir, kind);
+}
+
+/// `brought_in`, the window's listener in this process given (none: stamped).
+fn brought_to(listener: Option<&(dyn Fn(Kind) + Send + Sync)>, dir: &Path, kind: Kind) {
+    if let Some(listener) = listener {
+        listener(kind);
+    } else {
+        // Nothing is lost when it cannot be written: the window reads it all again at its next start.
+        let _ = stamp_in(dir, kind);
+    }
+}
+
 /// A program without a window (the command line, `sioul mcp`) says what it
 /// changes by a stamp per kind, which the window watches: called once, as it starts.
 pub fn stamp_for_the_window() {
@@ -660,6 +686,30 @@ mod tests {
         stamp_in(&dir, Kind::Notes).unwrap();
         assert_eq!(watch_places(&dir), only(&dir), "made: the folder itself");
         let _ = std::fs::remove_dir_all(&base);
+    }
+
+    /// What an exchange beside the window brought (a phone's background
+    /// step): with no window listening in this process, a stamp for the
+    /// window of the other process; with one listening, said to it and
+    /// stamped nowhere (12 December 2026: a phone's window kept the looks of
+    /// its start while the step had written the computer's).
+    #[test]
+    fn what_a_step_brought_is_stamped_for_the_window_of_another_process() {
+        let dir = std::env::temp_dir().join(format!("sioul-brought-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let ((), said_here) = heard(|| brought_to(None, &dir, Kind::Topics));
+        assert!(said_here.is_empty(), "nobody listens here: {said_here:?}");
+        assert_eq!(stamped_in(&dir).keys().copied().collect::<Vec<_>>(), [Kind::Topics], "stamped for the other process's window");
+        let other = std::env::temp_dir().join(format!("sioul-brought-heard-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&other);
+        let told = std::sync::Mutex::new(Vec::new());
+        let listener = |kind: Kind| told.lock().unwrap().push(kind);
+        let ((), said_here) = heard(|| brought_to(Some(&listener), &other, Kind::Agendas));
+        assert_eq!(*told.lock().unwrap(), [Kind::Agendas], "said to the window listening in this process");
+        assert!(said_here.is_empty(), "never through `said`: no rule's signal raised for another device's records (F-SA2)");
+        assert!(stamped_in(&other).is_empty(), "and never stamped twice");
+        let _ = std::fs::remove_dir_all(&dir);
+        let _ = std::fs::remove_dir_all(&other);
     }
 
     /// Each kind's one writer says it, once written: a calendar made and its

@@ -623,8 +623,26 @@ pub(crate) fn arrived_came(qt: &QtThread, shared: &Arc<Shared>, came: &BTreeMap<
 /// What the sharing wrote here, said by kind, each once; which items it
 /// wrote is not known, so every open card of those kinds reads again.
 pub(crate) fn arrived_stores(qt: &QtThread, shared: &Arc<Shared>, written: &BTreeSet<String>) {
-    let kinds: BTreeSet<Kind> = written.iter().flat_map(|store| kinds_of(store)).collect();
-    arrived_came(qt, shared, &kinds.into_iter().map(|kind| (kind, Came::unknown())).collect());
+    arrived_came(qt, shared, &kinds_written(written).into_iter().map(|kind| (kind, Came::unknown())).collect());
+}
+
+/// The kinds the stores an exchange wrote hold, each once.
+pub(crate) fn kinds_written(written: &BTreeSet<String>) -> BTreeSet<Kind> {
+    written.iter().flat_map(|store| kinds_of(store)).collect()
+}
+
+/// What an exchange beside the window's own wrote (`share::exchange_here`: a
+/// phone's background step, an alarm's, the time notes'): each kind said to
+/// the window of this process, or stamped for the window of the other
+/// (`sioul_core::changes::brought_in`), which `watch` hears as it hears the
+/// command line's. Until 12 December 2026 it said nothing: a phone's open
+/// window kept the tags' looks, the topics and the rest as they were at its
+/// start, the step having written the files and the shared memory first.
+pub(crate) fn brought(written: &BTreeSet<String>) {
+    let dir = sioul_core::changes::stamps_dir();
+    for kind in kinds_written(written) {
+        sioul_core::changes::brought_in(&dir, kind);
+    }
 }
 
 /// A kind's stamp: its file's time and size (`changes::stamped_in`).
@@ -1172,6 +1190,33 @@ mod tests {
         assert!(remade(&[Kind::Supplies].into_iter().collect()).work, "a supply low now may want its task to resupply");
         // Your rules and what they did on another device: the Rules page reads them again.
         assert_eq!((kinds_of(sioul_sync::share::RULES), kinds_of(sioul_sync::share::RULES_ACTS)), (vec![Kind::Rules], vec![Kind::Rules]));
+    }
+
+    /// What an exchange beside the window brought reaches the window (the
+    /// sync audit of 12 December 2026): the background step's and the
+    /// alarms' exchange (`share::exchange_here`) say each kind it wrote
+    /// (`brought`), the settings among them the topics, whose word reads the
+    /// tags' looks again (`emit`); and a phone's window watches the stamps
+    /// the step leaves, as a computer's watches the command line's. Before,
+    /// a phone's open window showed the looks of its start.
+    #[test]
+    fn what_the_background_step_brought_reaches_the_open_window() {
+        let written: BTreeSet<String> = ["config/config.toml"].into_iter().map(String::from).collect();
+        assert!(kinds_written(&written).contains(&Kind::Topics), "the settings say the topics, and with them the looks");
+        let source = |file: &str| std::fs::read_to_string(std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src").join(file)).unwrap();
+        let share = source("share.rs");
+        let here = share.split("\nfn exchange_counting(").nth(1).and_then(|rest| rest.split("\n}\n").next()).unwrap();
+        let (after, brought) = (here.find("exchanged(hours, outcome, began);").unwrap(), here.find("crate::changes::brought(&outcome.written)").expect("exchange_here says what it wrote"));
+        assert!(after < brought, "after `exchanged` (F-SA2)");
+        let core = std::fs::read_to_string(std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../sioul-core/src/changes.rs")).unwrap();
+        let brought_in = core.split("fn brought_to(").nth(1).and_then(|rest| rest.split("\n}\n").next()).unwrap();
+        assert!(!brought_in.contains("said("), "never through `said`: no rule's signal for another device's records (F-SA2)");
+        let changes = source("changes.rs");
+        let watch = changes.split("pub(crate) fn watch(").nth(1).and_then(|rest| rest.split("crate::spawn_named").next()).unwrap();
+        assert!(!watch.contains("target_os = \"android\""), "a phone's window watches the step's stamps too");
+        let emit = changes.split("fn emit(").nth(1).and_then(|rest| rest.split("\n}\n").next()).unwrap();
+        let topics = emit.split("Kind::Topics =>").nth(1).unwrap();
+        assert!(topics.split("Kind::Invoices").next().unwrap().contains("set_tag_looks"), "the topics' word reads the looks again");
     }
 
     /// Each kind reaches its views: a signal for the views that read it

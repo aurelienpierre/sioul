@@ -80,6 +80,16 @@ pub struct Entry {
     /// The sharing writes format 2 once every device says 2 (`share::format_holders`).
     #[serde(default, skip_serializing_if = "is_zero")]
     pub format: u32,
+    /// The format of a part that its Sioul reads, where it goes past
+    /// `format` (`share::PART_FORMATS`): `settings` 3 from the sync audit of
+    /// 12 December 2026 (mail's topics and your availabilities one entry
+    /// each, by their ids). Empty from an older Sioul (0.5.2 and before),
+    /// which reads those lists whole: the sharing writes a part's later
+    /// format once every device that counts says it (`share::part_holders`).
+    /// An older Sioul reads the entry as before, the field unknown to it
+    /// passed over.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub part_formats: std::collections::BTreeMap<String, u32>,
     /// How its Sioul keeps the sealed files of notes and papers that no record
     /// points to any more (`blobs::KEEPING`): 1, two weeks, a content used
     /// again made fresh past a week, earlier versions by reference 12 days;
@@ -243,6 +253,15 @@ pub struct Entry {
     /// unknown to it passed over.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub turns: u32,
+    /// Whether its Sioul has the stores of your answers kept on every device
+    /// (`share::UNSUBSCRIBED`, the lists you left; `share::SET_ASIDE`, the
+    /// conflicts set aside): 1 from a build that has them (the sync audit of
+    /// 12 December 2026), 0 from an older one (0.5.2 and before), which keeps
+    /// them on itself. They travel only once every other device that counts
+    /// says 1 (`share::answers_shared`), as the pairs of cards do. An older
+    /// Sioul reads the entry as before, the field unknown to it passed over.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub answers: u32,
     /// Whether its Sioul reads the others' notes sealed (`share::NOTES_SEALED`:
     /// how far each read, sealed with the records' key, `share::Seen::sealed`):
     /// 1 from a build that does (27 November 2026), 0 from an older one, which

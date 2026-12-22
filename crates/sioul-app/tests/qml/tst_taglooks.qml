@@ -30,6 +30,8 @@ Item {
         id: mock
 
         property var asked: []
+        // The agenda's days as the window gives them (`agenda`): an event with two categories, one a task's too.
+        property string agenda: JSON.stringify({ days: [{ date: "2026-10-05", comes: { rows: [{ item: { kind: "event", title: "Check-up" }, detail: { categories: ["Dentist", "garden"] } }] } }] })
 
         function text(key) {
             return key
@@ -202,7 +204,7 @@ Item {
         function test_the_categories_block_lists_the_categories_tasks_use() {
             const block = createTemporaryObject(blockComponent, root, { width: 412 })
             block.read()
-            compare(block.inUse, ["Errands", "Garden"], "the tasks' categories, read from a task card's choices")
+            compare(block.inUse.slice(0, 2), ["Errands", "Garden"], "the tasks' categories, read from a task card's choices (the events' after them)")
             tryVerify(() => named(block, "tagLooksRow:Errands") !== null && named(block, "tagLooksRow:Garden") !== null)
         }
 
@@ -234,6 +236,16 @@ Item {
                 verify(new RegExp("\\bfn " + snake(name) + "\\(self").test(backend), name + ": an invokable of backend.rs (fn " + snake(name) + ")")
             }
             verify(/#\[qinvokable\]\s*fn task_card_choices\(self: &Sioul\) -> QString;/.test(backend), "task_card_choices takes nothing and gives a string")
+        }
+
+        // Agenda ⚙'s block: the events' categories as well as the tasks', each
+        // once whatever its case (the sync audit of 12 December 2026: an
+        // event's category could not be given a look).
+        function test_the_categories_block_lists_the_events_categories_too() {
+            const block = createTemporaryObject(blockComponent, root, { width: 412 })
+            block.read()
+            tryVerify(() => named(block, "tagLooksRow:Dentist") !== null)
+            compare(block.names, ["Errands", "Garden", "Dentist"])
         }
 
         // Notes ⚙'s block: the notes' own tags in use, and those given a look,

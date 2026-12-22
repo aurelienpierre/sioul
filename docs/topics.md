@@ -15,7 +15,7 @@ Topics start with you: the mail kept here rarely holds enough sorting of its own
 - **The order of words** (`sioul_core::topics::rules`): your word on the message (a topic, or none), your rule for its sender, its conversation, the topic's seeds (its folders, its contacts' categories), then a started preset's rules (below). "Never" keeps a topic from the last three. A sender counts only when Sioul's checks authenticate the message, so forged mail never borrows a sender's topic.
 - Each act is said in one sentence with **Undo**, which writes your word on each message back as it was.
 
-Your word is kept in a log per device, `$XDG_STATE_HOME/sioul/topics/labels/<device>.jsonl`, a line per act (a message's topic by its Message-ID, a sender's rule by its address), never rewritten; the newest line wins. The logs travel sealed with the settings, once every device has the store, as the persons' store waits for every device. The topics themselves are `[[topic]]` tables in the configuration:
+Your word is kept in a log per device, `$XDG_STATE_HOME/sioul/topics/labels/<device>.jsonl`, a line per act (a message's topic by its Message-ID, a sender's rule by its address), never rewritten; the newest line wins. The logs travel sealed with the settings, once every device has the store, as the persons' store waits for every device. The topics themselves are `[[topic]]` tables in the configuration, each an entry of its own between devices, by its id, once every device reads the settings' format 3 (two devices adding a topic each at once keep both); the list whole before ([database.md](database.md#the-format-of-what-travels)):
 
 ```toml
 [[topic]]

@@ -7,7 +7,8 @@
 // for bookmarks, supplies, papers and letters, each type its own set.
 // Each tag as every list shows it (TagChip.qml), then "Icon and colour…",
 // which opens the one editing block (TagLookEditor.qml in TagLookDialog.qml).
-// The tags are those in use (the open tasks' categories; the others'
+// The tags are those in use (the open tasks' categories and those of the
+// events the agenda has read, its days from today; the others'
 // `tagsInUse`) and those given a look already.
 
 pragma ComponentBehavior: Bound
@@ -44,12 +45,41 @@ ColumnLayout {
         return out
     }
 
+    // The categories of the events the agenda has read (`sioul.agenda`, its days
+    // from today: each row's `detail.categories`), so that an event's category
+    // gets a look as a task's does (the sync audit of 12 December 2026: Agenda ⚙
+    // listed the tasks' categories alone, and an event's could not be given one).
+    function eventCategories() {
+        const out = []
+        const walk = value => {
+            if (Array.isArray(value)) {
+                value.forEach(walk)
+            } else if (value !== null && typeof value === "object") {
+                for (const key in value) {
+                    if (key === "categories" && Array.isArray(value[key]))
+                        value[key].forEach(name => {
+                            if (typeof name === "string")
+                                out.push(name)
+                        })
+                    else
+                        walk(value[key])
+                }
+            }
+        }
+        try {
+            walk(JSON.parse(typeof block.sioul.agenda === "string" && block.sioul.agenda !== "" ? block.sioul.agenda : "{}"))
+        } catch (e) {
+            return []
+        }
+        return out
+    }
+
     function read() {
         // The tasks' categories as a task's card offers them (`work::task_choices`: {projects,
         // kinds, categories}, from what the plan last read: no read of the stores here). Not
         // `taskChoices`, the time dialog's list of tasks, an array with no `categories`.
         if (block.kind === "category" && typeof block.sioul.taskCardChoices === "function")
-            block.inUse = (JSON.parse(block.sioul.taskCardChoices() || "{}").categories || [])
+            block.inUse = (JSON.parse(block.sioul.taskCardChoices() || "{}").categories || []).concat(block.eventCategories())
         else if (block.kind !== "category" && typeof block.sioul.tagsInUse === "function")
             block.inUse = JSON.parse(block.sioul.tagsInUse(block.kind) || "[]")
     }
