@@ -269,7 +269,7 @@ fn the_task_to_resupply_is_made_once() {
     assert_eq!(written.iter().map(|m| (m.kind, m.quantity.text())).collect::<Vec<_>>(), [(Kind::Received, "50".to_string())]);
     assert!(settle(&root, "phone", &tasks, 2200).unwrap().is_empty());
     // "How many came in?" 40: the answer replaces it, and nothing puts it back.
-    arrived(&root, "desk", &resupplied, q("40"), 2300).unwrap();
+    arrived(&root, "desk", &resupplied, q("40"), 2300, &Stocks::default()).unwrap();
     assert!(settle(&root, "phone", &tasks, 2400).unwrap().is_empty());
     assert_eq!(stock(&root, "desk", "stamps").text(), "52");
     let _ = std::fs::remove_dir_all(&root);
@@ -674,6 +674,32 @@ fn a_shared_task_to_resupply_brings_into_its_owner_s_stock_alone() {
     assert_eq!(settle_with(&home_a, "desk", std::slice::from_ref(&bought), 1100, &alice(), |_| false).unwrap().len(), 1);
     assert!(settle_with(&home_b, "desk", std::slice::from_ref(&bought), 1100, &bob(), |_| false).unwrap().is_empty());
     assert_eq!((stock(&home_a, "desk", "farine").text(), stock(&home_b, "desk", "farine").text()), ("1000".to_string(), "0".to_string()));
+    let _ = std::fs::remove_dir_all(&home_a);
+    let _ = std::fs::remove_dir_all(&home_b);
+}
+
+/// Regression, review-2 B1 (22 December 2026): the person who ticks another
+/// person's task to resupply in a list shared with them was asked « Combien
+/// en sont arrivés ? », and the answer brought the 1000 g into their own
+/// stock while the owner's Sioul brought them into the owner's: both went up.
+/// Now `arrived` writes only into the person's own stock (`Stocks::brings`).
+#[test]
+fn how_many_came_in_is_the_stock_owner_s_answer_alone() {
+    let (home_a, home_b) = (folder("b1-alice"), folder("b1-bob"));
+    for home in [&home_a, &home_b] {
+        std::fs::write(file_in(home), "[[supply]]\nid = \"farine\"\nname = \"Farine\"\nbought_by = 1000\n").unwrap();
+    }
+    // Alice's task to resupply, naming nobody, in the list Alice shares with Bob.
+    let bought = Task { resupply: "farine".into(), list_id: "dav/amour".into(), ..done("shopping", 1000, &[]) };
+    assert!(arrived(&home_b, "desk", &bought, q("1000"), 1100, &bob()).is_err(), "Bob's answer refused");
+    assert!(read_moves(&home_b, "desk").lines.is_empty(), "nothing written into Bob's stock");
+    arrived(&home_a, "desk", &bought, q("900"), 1100, &alice()).unwrap();
+    assert_eq!(stock(&home_a, "desk", "farine").text(), "900");
+    // One naming Bob: his answer alone.
+    let his = Task { resupply_by: "bob@example.org".into(), ..bought };
+    assert!(arrived(&home_a, "desk", &his, q("5"), 1200, &alice()).is_err());
+    arrived(&home_b, "desk", &his, q("1000"), 1200, &bob()).unwrap();
+    assert_eq!((stock(&home_a, "desk", "farine").text(), stock(&home_b, "desk", "farine").text()), ("900".to_string(), "1000".to_string()));
     let _ = std::fs::remove_dir_all(&home_a);
     let _ = std::fs::remove_dir_all(&home_b);
 }

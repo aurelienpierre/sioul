@@ -1646,7 +1646,7 @@ pub(crate) fn new_form(shared: &Shared, from: &str, key: &str, start: f64, list:
         "related": [],
         "area_tags": area_tags,
         // The supplies to choose from, for its form's section (`supplies::of_task`).
-        "supplies": crate::supplies::of_task(&Task::default()),
+        "supplies": crate::supplies::of_task(shared, &Task::default()),
         "lists": writable_lists(),
         "list": list_id,
         // Its domain preset, and how (`tasks.new_area`): the form says why, and a list
@@ -2088,7 +2088,7 @@ pub(crate) fn task(shared: &Shared, uid: &str) -> String {
     };
     let keeps_ties = sioul_core::pairs::links_kept(&config)(&task.list_id);
     let busy_line = crate::mirrors::busy_line(&config, &loaded.tasks, uid);
-    let supplies = crate::supplies::of_task(task);
+    let supplies = crate::supplies::of_task(shared, task);
     crate::backend::json(&Shown { detail, lists: writable_lists(), list: &task.list_id, limited, budget, proposed, parent_title, appointment, keeps_ties, busy_line, supplies })
 }
 

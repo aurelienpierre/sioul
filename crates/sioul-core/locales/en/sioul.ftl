@@ -11568,6 +11568,7 @@ supplies-add = Add a supply
 supplies-line-remove = Take this line off
 supplies-quantity = How many
 supplies-not-done = This task is not done: what it used is said once it is.
+supplies-not-yours = What this task brings goes into another person's stock: their Sioul says how many came in.
 supplies-unreadable = The list of supplies could not be read, and nothing was written over it: { $what }
 supplies-locked = Sioul could not make sure that nothing else writes the list of supplies at the same time, so nothing was written: { $what }. Try again in a moment.
 supplies-moves-unreadable = This device's movements of supplies could not be read, and nothing is written into them: { $what }

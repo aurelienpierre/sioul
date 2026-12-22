@@ -221,10 +221,9 @@ fn read_all(root: &std::path::Path) -> (List, supplies::Moves, String) {
 }
 
 /// Whose stocks the person keeps, as the last re-plan read them (`upkeep`),
-/// never read here on the window's thread; before the first, every line
-/// naming nobody counts as the person's.
-fn stocks_known(shared: &Shared) -> supplies::Stocks {
-    shared.stocks.lock().ok().and_then(|kept| kept.clone()).unwrap_or_default()
+/// never read here on the window's thread; none before the first.
+fn stocks_known(shared: &Shared) -> Option<supplies::Stocks> {
+    shared.stocks.lock().ok().and_then(|kept| kept.clone())
 }
 
 /// The Supplies page (`SuppliesPage.qml`), as JSON.
@@ -234,7 +233,7 @@ pub(crate) fn page(shared: &Shared) -> String {
     let loaded = crate::work::loaded(shared);
     let latest = supplies::latest(&moves.lines);
     // What the open tasks plan of the person's own stock (F6).
-    let plans = supplies::planned(&loaded.tasks, &stocks_known(shared));
+    let plans = supplies::planned(&loaded.tasks, &stocks_known(shared).unwrap_or_default());
     let projects = projects();
     let now = sioul_core::areafilter::hours_say(&crate::hours::mode_now(&shared.hours));
     let mut calm = Vec::new();
@@ -402,7 +401,7 @@ pub(crate) fn card(shared: &Shared, id: &str) -> String {
     let Some(supply) = list.get(id) else { return "null".into() };
     let loaded = crate::work::loaded(shared);
     let latest = supplies::latest(&moves.lines);
-    let stocks = stocks_known(shared);
+    let stocks = stocks_known(shared).unwrap_or_default();
     let plans = supplies::planned(&loaded.tasks, &stocks);
     let standing = supplies::standing(supply, &latest, &plans);
     let projects = projects();
@@ -812,7 +811,16 @@ struct OfTask {
     resupply: Option<UseRow>,
 }
 
-fn of_task_value(task: &Task) -> OfTask {
+/// A task to resupply's supply and what it is bought by, for « Combien en
+/// sont arrivés ? »: only when what it brings comes into the person's own
+/// stock (`Stocks::brings`, review-2 B1); another person's, in a list they
+/// share, is theirs to answer; none while whose stocks are not known yet.
+fn resupply_row(task: &Task, list: &List, stocks: Option<&supplies::Stocks>) -> Option<UseRow> {
+    let supply = list.get(&task.resupply).filter(|_| stocks.is_some_and(|s| s.brings(task)))?;
+    Some(UseRow { id: supply.id.clone(), name: supply.name_shown().to_string(), unit: supply.unit.clone(), quantity: supply.bought_by.map_or(0.0, Qty::as_f64), text: supply.bought_by.map(|q| q.shown(tr())).unwrap_or_default() })
+}
+
+fn of_task_value(task: &Task, stocks: Option<&supplies::Stocks>) -> OfTask {
     let Some(root) = root() else { return OfTask::default() };
     let list = List::load(&root).unwrap_or_default();
     let done = task.status == Status::Completed;
@@ -826,7 +834,7 @@ fn of_task_value(task: &Task) -> OfTask {
         _ => Vec::new(),
     };
     let said = supplies::said_used(&used, &list, tr());
-    let resupply = list.get(&task.resupply).map(|s| UseRow { id: s.id.clone(), name: s.name_shown().to_string(), unit: s.unit.clone(), quantity: s.bought_by.map_or(0.0, Qty::as_f64), text: s.bought_by.map(|q| q.shown(tr())).unwrap_or_default() });
+    let resupply = resupply_row(task, &list, stocks);
     OfTask {
         keeps: !list.supplies.is_empty(),
         choices: list.supplies.iter().filter(|s| !s.archived).map(|s| UseRow { id: s.id.clone(), name: s.name_shown().to_string(), unit: s.unit.clone(), quantity: 0.0, text: s.name_shown().to_string() }).collect(),
@@ -840,14 +848,14 @@ fn of_task_value(task: &Task) -> OfTask {
 }
 
 /// A task's supplies (`OfTask`), for its panel.
-pub(crate) fn of_task(task: &Task) -> serde_json::Value {
-    serde_json::to_value(of_task_value(task)).unwrap_or_default()
+pub(crate) fn of_task(shared: &Shared, task: &Task) -> serde_json::Value {
+    serde_json::to_value(of_task_value(task, stocks_known(shared).as_ref())).unwrap_or_default()
 }
 
 /// A task's supplies by its UID, for the status line after a tick; "null" when it is gone.
 pub(crate) fn task_supplies(shared: &Shared, uid: &str) -> String {
     match crate::work::find_task(shared, uid).ok().and_then(|t| crate::work::from_its_file(&t)) {
-        Some(task) => json(&of_task_value(&task)),
+        Some(task) => json(&of_task_value(&task, stocks_known(shared).as_ref())),
         None => "null".into(),
     }
 }
@@ -887,7 +895,9 @@ pub(crate) fn arrived(qt: &QtThread, shared: &Arc<Shared>, uid: &str, quantity: 
     let Some(root) = root() else { return tr().text("error-no-store", None) };
     let Some(quantity) = Qty::parse(quantity).filter(|q| *q >= Qty::ZERO) else { return say("supplies-number-unreadable", &[("what", quantity.trim().to_string())]) };
     let Some(task) = crate::work::find_task(shared, uid).ok().and_then(|t| crate::work::from_its_file(&t)) else { return tr().text("task-gone", None) };
-    match supplies::arrived(&root, &device(), &task, quantity, sioul_core::zone::now().timestamp().as_second()) {
+    // Only into the person's own stock (review-2 B1): whose stocks as the last re-plan read them.
+    let Some(stocks) = stocks_known(shared).filter(|s| s.brings(&task)) else { return tr().text("supplies-not-yours", None) };
+    match supplies::arrived(&root, &device(), &task, quantity, sioul_core::zone::now().timestamp().as_second(), &stocks) {
         Ok(()) => {
             crate::work::show_work(qt, shared);
             String::new()
@@ -909,9 +919,9 @@ pub(crate) fn finished(before: &Task, after: Option<&Task>) -> String {
             if let Ok(mut turns) = TURNS.lock() {
                 turns.insert(before.uid.clone(), now);
             }
-            of_task_value(after).said
+            of_task_value(after, Some(&supplies::Stocks::here())).said
         }
-        Ok(_) => of_task_value(after).said,
+        Ok(_) => of_task_value(after, Some(&supplies::Stocks::here())).said,
         Err(e) => {
             eprintln!("sioul: supplies: {e}");
             String::new()
@@ -984,6 +994,24 @@ mod tests {
         assert_eq!(ids(offered(named(), &all, &[])), ["garden"]);
         let tape = Supply { id: "tape".into(), project: "thesis".into(), ..Supply::default() };
         assert_eq!(ids(offered(named(), &all, &[tape])), ["garden", "thesis"], "kept while a supply names it");
+    }
+
+    /// Regression, review-2 B1 (22 December 2026): ticking another
+    /// person's task to resupply in a list they share asked « Combien en sont
+    /// arrivés ? », and the answer brought what it bought into the stock of
+    /// the person who ticked it as well as into its owner's. The question is
+    /// asked only when what it brings is the person's own stock.
+    #[test]
+    fn how_many_came_in_is_asked_only_of_the_stock_s_owner() {
+        let list = List::of_text("[[supply]]\nid = \"farine\"\nname = \"Farine\"\nunit = \"g\"\nbought_by = 1000\n").unwrap();
+        let task = Task { resupply: "farine".into(), list_id: "dav/amour".into(), status: Status::Completed, completed: Some(1000), ..Task::default() };
+        let owner = supplies::Stocks { own: vec!["alice@example.org".into()], shared_with_you: Default::default() };
+        let sharee = supplies::Stocks { own: vec!["bob@example.org".into()], shared_with_you: ["dav/amour".to_string()].into_iter().collect() };
+        assert_eq!(resupply_row(&task, &list, Some(&owner)).map(|r| r.id), Some("farine".to_string()));
+        assert!(resupply_row(&task, &list, Some(&sharee)).is_none(), "never asked of the person the list is shared with");
+        let named = Task { resupply_by: "bob@example.org".into(), ..task.clone() };
+        assert!(resupply_row(&named, &list, Some(&sharee)).is_some(), "a task to resupply naming them is theirs");
+        assert!(resupply_row(&task, &list, None).is_none(), "nor before whose stocks are known");
     }
 
     /// Each code is said in words before anything is filled (the person's word of 5

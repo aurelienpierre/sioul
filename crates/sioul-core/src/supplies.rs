@@ -1626,11 +1626,16 @@ pub fn turn_used(root: &Path, device: &str, task: &str, stamp: i64, uses: &[Use]
 
 /// What a task to resupply brought, said by the person ("How many came
 /// in?"): its received line, the id `settle` gives it, so that the answer
-/// replaces what `bought_by` said.
-pub fn arrived(root: &Path, device: &str, task: &Task, quantity: Qty, now: i64) -> Result<(), String> {
+/// replaces what `bought_by` said. Only into the person's own stock
+/// (`Stocks::brings`, F6): a task to resupply of another person's stock, in a
+/// list they share, is theirs to answer, and nothing is written here.
+pub fn arrived(root: &Path, device: &str, task: &Task, quantity: Qty, now: i64, stocks: &Stocks) -> Result<(), String> {
     let stamp = task.completed.ok_or("not done")?;
     if task.resupply.is_empty() {
         return Err("not a task to resupply".into());
+    }
+    if !stocks.brings(task) {
+        return Err("another person's stock".into());
     }
     let line = Move { id: received_id(&task.uid, &task.resupply, stamp), at: now, on: Some(stamp), supply: task.resupply.clone(), kind: Kind::Received, quantity, task: task.uid.clone(), for_row: String::new(), item: String::new(), device: String::new() };
     record(root, device, &[line], &[])
