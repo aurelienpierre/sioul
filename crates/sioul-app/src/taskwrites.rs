@@ -95,7 +95,10 @@ pub(crate) enum Order {
     /// its longest time and its end ("tell", "ring", "quiet"). Written here
     /// rather than on the window's thread (review 9 R9-11), after the task's
     /// other orders. STORED FORMAT: a new kind of order in the list kept on
-    /// this device's disk; an older Sioul set it aside, unread.
+    /// this device's disk. A Sioul before it (0.5.x) cannot read that list and
+    /// removes it, the other orders waiting in it too (review 10 R10-7); this
+    /// Sioul reads a list entry by entry and sets aside only what it cannot
+    /// read (`readable`, `task-writes-unread.json`).
     Waits {
         other: String,
         wait: bool,
@@ -493,14 +496,16 @@ fn keep_in(path: &std::path::Path, uid: &str, order: Order) -> Result<(), String
         crate::files::create_dir_all(parent).map_err(|e| format!("{}: {e}", parent.display()))?;
     }
     sioul_core::filelock::with_lock(path, || {
-        let mut kept: Vec<Kept> = match crate::files::read_to_string(path) {
+        // Entry by entry: what this Sioul cannot read stays as it was written.
+        let mut kept: Vec<serde_json::Value> = match crate::files::read_to_string(path) {
             Ok(text) => serde_json::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?,
             Err(_) => Vec::new(),
         };
-        if kept.iter().any(|k| k.uid == uid && (k.order == order || (k.order.status().is_some() && k.order.status() == order.status()))) {
+        let known = |v: &serde_json::Value| serde_json::from_value::<Kept>(v.clone()).ok();
+        if kept.iter().filter_map(known).any(|k| k.uid == uid && (k.order == order || (k.order.status().is_some() && k.order.status() == order.status()))) {
             return Ok(());
         }
-        kept.push(Kept { uid: uid.to_string(), order });
+        kept.push(serde_json::to_value(Kept { uid: uid.to_string(), order }).map_err(|e| e.to_string())?);
         let temporary = path.with_file_name(format!(".task-writes-away.{}.tmp", std::process::id()));
         crate::files::write_whole(path, &temporary, crate::backend::json(&kept)).map_err(|e| format!("{}: {e}", path.display()))
     })
@@ -510,9 +515,12 @@ fn keep_in(path: &std::path::Path, uid: &str, order: Order) -> Result<(), String
 /// the file removed, nothing written in between. A list that does not read
 /// is left where it is, said.
 fn take_kept(path: &std::path::Path) -> Vec<Kept> {
+    // Entry by entry: one this Sioul cannot read stays in the file, never taken, never removed
+    // (`forget_kept` takes out only what was taken; review 10 R10-7).
     let read: Result<Vec<Kept>, String> = sioul_core::filelock::with_lock(path, || {
         let Ok(text) = crate::files::read_to_string(path) else { return Ok(Vec::new()) };
-        serde_json::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))
+        let values: Vec<serde_json::Value> = serde_json::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?;
+        Ok(values.into_iter().filter_map(|v| serde_json::from_value::<Kept>(v).ok()).collect())
     });
     read.unwrap_or_else(|e| {
         eprintln!("task writes: what was pressed while Sioul's window was away does not read ({e}): left as it is");
@@ -527,8 +535,9 @@ fn take_kept(path: &std::path::Path) -> Vec<Kept> {
 fn forget_kept(path: &std::path::Path, taken: &[Kept]) {
     let _ = sioul_core::filelock::with_lock(path, || {
         let Ok(text) = crate::files::read_to_string(path) else { return Ok(()) };
-        let Ok(now) = serde_json::from_str::<Vec<Kept>>(&text) else { return Ok(()) };
-        let left: Vec<Kept> = now.into_iter().filter(|k| !taken.contains(k)).collect();
+        let Ok(now) = serde_json::from_str::<Vec<serde_json::Value>>(&text) else { return Ok(()) };
+        // What this Sioul cannot read stays, as it was written.
+        let left: Vec<serde_json::Value> = now.into_iter().filter(|v| serde_json::from_value::<Kept>(v.clone()).map_or(true, |k| !taken.contains(&k))).collect();
         if left.is_empty() {
             let _ = crate::files::remove_file(path);
         } else {
@@ -536,6 +545,56 @@ fn forget_kept(path: &std::path::Path, taken: &[Kept]) {
         }
         Ok::<(), String>(())
     });
+}
+
+/// Where the entries of a list of task writes that this Sioul cannot read go
+/// (a kind of order written by a newer Sioul, a list cut short): kept, never
+/// removed by Sioul, so that the newer Sioul started again could still send
+/// them by hand.
+fn unread_path() -> PathBuf {
+    sioul_core::config::state_dir().join("task-writes-unread.json")
+}
+
+/// The entries of a list of task writes that read (`Kept`), one by one; the
+/// others added to the list at `aside` (a text that is no list at all, whole,
+/// as one entry), said. Before 0.6.0 a whole list was dropped for one entry it
+/// could not read, the readable ones with it (review 10 R10-7).
+fn readable(text: &str, aside: &std::path::Path) -> Vec<Kept> {
+    let values: Vec<serde_json::Value> = match serde_json::from_str(text) {
+        Ok(values) => values,
+        Err(e) => {
+            eprintln!("task writes: a list that does not read ({e}): set aside in {}", aside.display());
+            set_aside_unread(aside, vec![serde_json::Value::String(text.to_string())]);
+            return Vec::new();
+        }
+    };
+    let (mut kept, mut unread) = (Vec::new(), Vec::new());
+    for value in values {
+        match serde_json::from_value::<Kept>(value.clone()) {
+            Ok(entry) => kept.push(entry),
+            Err(_) => unread.push(value),
+        }
+    }
+    if !unread.is_empty() {
+        eprintln!("task writes: {} change(s) this Sioul cannot read (a newer Sioul's): set aside in {}", unread.len(), aside.display());
+        set_aside_unread(aside, unread);
+    }
+    kept
+}
+
+/// `entries` added to the list at `aside`, under its lock.
+fn set_aside_unread(aside: &std::path::Path, entries: Vec<serde_json::Value>) {
+    if let Some(parent) = aside.parent() {
+        let _ = crate::files::create_dir_all(parent);
+    }
+    let written = sioul_core::filelock::with_lock(aside, || {
+        let mut all: Vec<serde_json::Value> = crate::files::read_to_string(aside).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
+        all.extend(entries);
+        crate::files::write(aside, crate::backend::json(&all)).map_err(|e| e.to_string())
+    });
+    if let Err(e) = written {
+        eprintln!("task writes: {}: {e}", aside.display());
+    }
 }
 
 /// What a previous run left waiting (closed, or stopped by the system,
@@ -564,10 +623,9 @@ fn resume_with(run: Run, tell: Tell) -> usize {
         drop(last);
         text
     };
-    let kept: Vec<Kept> = serde_json::from_str(&text).unwrap_or_else(|e| {
-        eprintln!("task writes: what the last run left does not read ({e}): set aside");
-        Vec::new()
-    });
+    // Entry by entry: one this Sioul cannot read (a kind of order a newer Sioul wrote) is set
+    // aside in a file of its own, never with the others that do read (review 10 R10-7).
+    let kept = readable(&text, &unread_path());
     if !kept.is_empty() {
         eprintln!("task writes: {} change(s) the last run did not write, sent now", kept.len());
     }
@@ -1124,6 +1182,39 @@ mod tests {
         assert_eq!(back[0].order, order, "{text}");
         assert_eq!(waits_gap(0, 2, 0, "ring"), sioul_core::tasks::Gap::months(2).bounded(0, sioul_core::tasks::GapEnd::of_word("ring").unwrap_or_default()));
         assert_eq!(waits_gap(90, 0, 0, "tell"), sioul_core::tasks::Gap::minutes(90).bounded(0, sioul_core::tasks::GapEnd::of_word("tell").unwrap_or_default()));
+    }
+
+    /// A list of task writes is read entry by entry: an entry this Sioul cannot read (a kind of
+    /// order a newer Sioul wrote) is set aside in a file of its own, the others sent; a text that is
+    /// no list is set aside whole; the away list keeps what it cannot read, as written (review 10
+    /// R10-7: one unknown entry dropped the whole list).
+    #[test]
+    fn what_cannot_be_read_is_set_aside_entry_by_entry() {
+        sioul_core::config::stand_ins_only();
+        let dir = std::env::temp_dir().join(format!("sioul-taskwrites-unread-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let aside = dir.join("task-writes-unread.json");
+        let known = crate::backend::json(&[Kept { uid: "t1".into(), order: save("form") }]);
+        let mixed = format!("[{}, {{\"uid\":\"t2\",\"order\":\"later-kind\",\"x\":1}}]", &known[1..known.len() - 1]);
+        let read = readable(&mixed, &aside);
+        assert_eq!(read, [Kept { uid: "t1".into(), order: save("form") }], "the readable one sent");
+        let set: Vec<serde_json::Value> = serde_json::from_str(&std::fs::read_to_string(&aside).unwrap()).unwrap();
+        assert_eq!(set, [serde_json::json!({ "uid": "t2", "order": "later-kind", "x": 1 })], "the other kept apart");
+        assert!(readable("[cut sho", &aside).is_empty());
+        let set: Vec<serde_json::Value> = serde_json::from_str(&std::fs::read_to_string(&aside).unwrap()).unwrap();
+        assert_eq!(set.len(), 2, "a text that is no list, kept whole beside");
+        // The away list: taken without the unknown entry, which stays in the file.
+        let away = dir.join("task-writes-away.json");
+        std::fs::write(&away, &mixed).unwrap();
+        let taken = take_kept(&away);
+        assert_eq!(taken.len(), 1);
+        keep_in(&away, "t3", save("other")).unwrap();
+        forget_kept(&away, &taken);
+        let left: Vec<serde_json::Value> = serde_json::from_str(&std::fs::read_to_string(&away).unwrap()).unwrap();
+        assert_eq!(left.len(), 2, "the unknown one and the one added: {left:?}");
+        assert_eq!(left[0]["order"], "later-kind");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
