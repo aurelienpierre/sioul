@@ -1063,6 +1063,10 @@ mod card_tests {
         // The installation's own id lives in the shared state folder, which the agents' tests
         // make again: held apart from them, the id read here is the one the message was stamped with.
         let _home = crate::mcp::tests::home_lock();
+        // The agents' home made first: its making points the four XDG folders at its own, which,
+        // done by a test beside this one between the stamp and the window's read, gave the window
+        // another installation id (it said "unverified").
+        crate::mcp::tests::home();
         let id = format!("card-{}", std::process::id());
         let root = std::env::temp_dir().join(format!("sioul-{id}"));
         let _ = std::fs::remove_dir_all(&root);

@@ -3378,6 +3378,9 @@ fn a_closed_project_s_invoice_is_kept_by_its_address() {
 /// project's time is refused, its name never said.
 #[test]
 fn an_agent_drafts_invoices_and_never_issues_them() {
+    // Held apart from the tests that open or close projects to agents for a moment: read meanwhile,
+    // the closed project's invoice was listed.
+    let _lock = home_lock();
     let _home = home();
     let mut server = server();
     let closed = call(&mut server, "draft_invoice", json!({ "project": "taxes" }));
