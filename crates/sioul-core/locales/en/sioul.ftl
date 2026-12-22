@@ -2310,7 +2310,7 @@ task-mode-now = Now
 task-mode-list = List
 task-mode-board = Board
 task-mode-timeline = Gantt
-## The Search tab of Tasks and the Agenda (ThingSearch.qml, docs/tasks.md "Search").
+## Tasks and events found: the Agenda's « Liste » (AgendaList.qml), the batch bar (BatchBar.qml) and agents (docs/tasks.md "Search").
 things-words = Words in the title, the notes or the place
 things-any-project = Any project
 things-no-project = No project
@@ -4965,7 +4965,6 @@ task-filter-assignee-me = Me
 task-filter-assignee-any = Everyone
 task-filter-assignee-others = Everyone but me
 task-filter-assignee-nobody = Nobody
-note-folder-not-empty = This folder holds notes or folders: move or trash them first.
 site-edit = Name and address…
 site-https-only = Only an https:// address: a site's sign-in never travels in clear.
 budget-line-change = Change this line…

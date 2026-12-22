@@ -163,20 +163,17 @@ Item {
         if (page.openKey !== "")
             page.readerMade = true
     }
-    // On a phone, one at a time: the folders (asked for), the list, the
-    // message; Back goes the other way (main.qml).
+    // The folders asked for beside the list, where they are folded away (a narrow window).
     property bool foldersShown: false
     // Every account resting (quiet time) and none chosen: no list, the line saying so.
     readonly property bool allResting: page.account === "" && !page.draftsShown && !page.boxShown && page.accounts.length > 0 && page.accounts.every(a => a.resting)
-    // On a phone the views are the list's parent (review of 10 December, F9): Back
-    // from the list goes up to them, as the arrow does; from them, to the Porch.
     // On a phone the folders are a sheet the window's bar opens (gui-redesign mockup 18): Back
     // from the list leaves Mail.
     readonly property bool canGoBack: page.reading || page.searchOpen || (!page.window.compact && page.foldersShown)
     // Back (a phone's button, Android's, Escape on the reader): a message the
     // window's opener brought from another page returns there, one level
     // (main.qml, `mailBack`); else Mail's own way: the message, the folders,
-    // the search; on a phone, from the list up to the views, the way the arrow goes.
+    // the search; on a phone, from the list out of Mail.
     function back() {
         if (page.reading)
             page.leaveMessage()

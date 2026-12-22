@@ -1096,12 +1096,6 @@ pub mod qobject {
         #[qinvokable]
         fn turn_agendas(self: Pin<&mut Sioul>, ids: &QString, on: bool) -> QString;
 
-        /// Tasks and events found by the Search tab of Tasks and Agenda
-        /// (`thingsearch::search`): `query` a `sioul_core::thingsearch::Query`
-        /// in JSON; the filters' choices and what was found, in JSON.
-        #[qinvokable]
-        fn find_things(self: &Sioul, query: &QString) -> QString;
-
         /// Several tasks or events (JSON [{thing, key, uid}]) changed in one
         /// act with Undo (`batch::apply`): `asked` JSON {project, kind,
         /// category, date, status, list, delete}; JSON {said, left: [{title,
@@ -8522,10 +8516,6 @@ impl qobject::Sioul {
         QString::from(&problem)
     }
 
-    fn find_things(&self, query: &QString) -> QString {
-        QString::from(&crate::thingsearch::search(&self.shared(), &query.to_string()))
-    }
-
     fn change_things(self: Pin<&mut Self>, things: &QString, asked: &QString) -> QString {
         QString::from(&crate::batch::apply(&self.qt_thread(), &self.shared(), &things.to_string(), &asked.to_string()))
     }
@@ -12091,14 +12081,13 @@ impl qobject::Sioul {
         // docs/sites.md), "household" Your people in What reaches you, their sheet and page, and a
         // phone's calls with their row (pictures alone; docs/attention.md), "notes-find" Notes found by
         // their text, a note's outline, the dated lists and one type (pictures alone; docs/tasks.md),
-        // "search-tabs" Tasks ▸ List and Search, the Agenda's Search and a calendar unticked there
-        // (pictures alone; docs/tasks.md, "Search"), "extension-log" an extension's card with its last
+        // "extension-log" an extension's card with its last
         // problem's detail and its Details… (make-demo.py --extension; pictures alone; docs/extensions.md),
         // "bookmarks" the Bookmarks page and its add form (pictures alone; docs/bookmarks.md),
         // "clipboard" Ctrl+X and Ctrl+V pressed by build.yml's script in fields of the window, a modal card and a popover, what each did said in the log (docs/qt-quick.md),
         // "extension-tasks" Settings ▸ Extensions with the GitHub extension's sets of tasks and a task it brought (make-demo.py --github; pictures alone; docs/extensions.md), on a demo profile only.
         // "reader-files" the messages listed in reader-files.txt opened in the reader (pictures alone; docs/building.md).
-        if cfg!(feature = "insecure-test-tls") || steps == "demo" || steps == "phone" || steps == "drag" || (["clipboard", "extension-tasks", "porch-notices", "taskform", "review", "site-open", "site-quit", "site-during", "site-share", "site-devices", "site-colour", "rail", "pauses", "blocks", "unsubscribe", "leave-spam", "attention", "line", "share-panel", "join", "share-send", "spam", "mail-search", "mail-filters", "rules", "security-key", "health-gpg", "calls", "words", "movetask", "compose", "texts", "ai", "health", "tiles", "attachments", "projects-file", "memory", "bitwarden-wait", "tray", "notes-shared", "microsoft", "reach", "steps", "checklist", "composed", "pair", "agenda", "cards", "taskviews", "mail-open", "safe-area", "mailbox", "mailbox-measure", "speed", "window-reads", "budgets-page", "money-tabs", "chain", "letters-page", "persons", "crud", "availability", "topics", "timeline", "eventcard", "invite", "contact-address", "contact-card", "hours", "ties", "rest", "rest-shared", "idle", "invoices", "shell", "views", "address-books", "phones", "calendars", "storage", "downloads", "household", "notes-find", "search-tabs", "extension-log", "bookmarks", "reader-files"].contains(&steps.as_str()) && offline()) {
+        if cfg!(feature = "insecure-test-tls") || steps == "demo" || steps == "phone" || steps == "drag" || (["clipboard", "extension-tasks", "porch-notices", "taskform", "review", "site-open", "site-quit", "site-during", "site-share", "site-devices", "site-colour", "rail", "pauses", "blocks", "unsubscribe", "leave-spam", "attention", "line", "share-panel", "join", "share-send", "spam", "mail-search", "mail-filters", "rules", "security-key", "health-gpg", "calls", "words", "movetask", "compose", "texts", "ai", "health", "tiles", "attachments", "projects-file", "memory", "bitwarden-wait", "tray", "notes-shared", "microsoft", "reach", "steps", "checklist", "composed", "pair", "agenda", "cards", "taskviews", "mail-open", "safe-area", "mailbox", "mailbox-measure", "speed", "window-reads", "budgets-page", "money-tabs", "chain", "letters-page", "persons", "crud", "availability", "topics", "timeline", "eventcard", "invite", "contact-address", "contact-card", "hours", "ties", "rest", "rest-shared", "idle", "invoices", "shell", "views", "address-books", "phones", "calendars", "storage", "downloads", "household", "notes-find", "extension-log", "bookmarks", "reader-files"].contains(&steps.as_str()) && offline()) {
             return QString::from(&steps);
         }
         QString::from("pages")

@@ -2332,7 +2332,7 @@ task-mode-now = Maintenant
 task-mode-list = Liste
 task-mode-board = Tableau
 task-mode-timeline = Gantt
-## L’onglet Chercher des Tâches et de l’Agenda (ThingSearch.qml, docs/tasks.md « Search »).
+## Tâches et événements trouvés : la « Liste » de l’Agenda (AgendaList.qml), la barre de sélection (BatchBar.qml) et les agents (docs/tasks.md « Search »).
 things-words = Des mots du titre, des notes ou du lieu
 things-any-project = Tous les projets
 things-no-project = Sans projet
@@ -4993,7 +4993,6 @@ task-filter-assignee-any = Tout le monde
 task-filter-assignee-others = Tout le monde sauf moi
 task-filter-assignee-nobody = Personne
 task-tag-remove = Retirer l’étiquette { $tag }
-note-folder-not-empty = Ce dossier contient des notes ou des dossiers : déplacez-les ou mettez-les à la corbeille d’abord.
 site-edit = Nom et adresse…
 site-https-only = Seulement une adresse https:// : la connexion à un site ne circule jamais en clair.
 budget-line-change = Modifier cette ligne…

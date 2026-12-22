@@ -103,7 +103,7 @@ pub(crate) fn keep(qt: &QtThread, shared: &Arc<Shared>, view: &str, text: &str) 
     }
     // The Agenda's grids draw the same state as its « Liste » (`agenda::made`).
     if view == crate::thingsearch::VIEW {
-        crate::agenda::asked(qt, shared);
+        crate::agenda::show_agenda(qt, shared);
     }
 }
 
@@ -124,7 +124,7 @@ fn run(qt: &QtThread, shared: &Arc<Shared>) {
         }
         // The same for the Agenda's grids.
         if agenda_before.is_some_and(|before| before != now(shared, crate::thingsearch::VIEW)) {
-            crate::agenda::asked(&qt, shared);
+            crate::agenda::show_agenda(&qt, shared);
         }
         let _ = qt.queue(|mut sioul| sioul.as_mut().view_displays_changed());
     });
@@ -176,5 +176,17 @@ mod tests {
         assert!(shared.view_displays.waiting.lock().unwrap().is_empty());
         assert!(parse("not json").is_none());
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// The Agenda's display changed, by the window or an agent, remakes its
+    /// days only where they are wanted already (`agenda::show_agenda`), never
+    /// turning them on for the whole session while the Agenda was never opened
+    /// (review-1 A5).
+    #[test]
+    fn a_display_change_never_turns_the_agenda_s_days_on() {
+        let source = include_str!("viewdisplays.rs");
+        let code = source.split("#[cfg(test)]").next().unwrap();
+        assert!(!code.contains("agenda::asked("), "the agenda's days asked only by its page");
+        assert_eq!(code.matches("crate::agenda::show_agenda(").count(), 2, "kept by the window, and read back after an agent");
     }
 }

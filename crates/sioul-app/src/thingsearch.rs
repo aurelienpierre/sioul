@@ -35,7 +35,8 @@ struct Shown {
     agendas: crate::agenda::FilterShown,
 }
 
-/// What the window asks besides the core's query.
+/// What a test asks besides the core's query (`search`).
+#[cfg(test)]
 #[derive(Default, Deserialize)]
 #[serde(default)]
 struct Asked {
@@ -64,7 +65,10 @@ struct Choice {
     stale: bool,
 }
 
-/// The things `query` (JSON, `thingsearch::Query`) asks, with the filters' choices, as JSON.
+/// The things `query` (JSON, `thingsearch::Query`) asks, with the filters' choices, as JSON:
+/// the engine under « Liste » asked whole, for the tests (the window's Search tabs are gone,
+/// and with them its synchronous call on the window's thread: review-1 A6).
+#[cfg(test)]
 pub(crate) fn search(shared: &Shared, query: &str) -> String {
     let asked: Asked = serde_json::from_str(query).unwrap_or_default();
     let query: Query = serde_json::from_str(query).unwrap_or_default();
