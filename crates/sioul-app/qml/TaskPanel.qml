@@ -881,7 +881,9 @@ Panel {
     // time chosen. On a task not made yet, held in its links and tied once it is made
     // (`work::held_appointment`).
     function tieAppointment(line) {
-        if (panel.fresh || panel.making) {
+        // Held only on a task not made: a fresh one has its file and UID, and is tied by the event
+        // writes' order as a made one is; held, its save would write the `#<rid>` link raw (review 9 R9-5).
+        if (panel.making) {
             const edit = Object.assign({}, panel.detail.edit)
             // The time chosen goes with the held link, after a "#" (`work::held_appointment`,
             // review 7 S2 / review 8 R8-12): never its next time instead.

@@ -3006,6 +3006,23 @@ Item {
             compare(mock.calls.filter(c => c.what === "attachToEvent" || c.what === "change:before").length, 0, "held until it is made")
         }
 
+        // A task made, not read yet (fresh): an appointment chosen is tied by the event writes'
+        // order at once, never held in its links, whose save would write the `#<rid>` raw (review 9 R9-5).
+        function test_a_fresh_task_ties_its_appointment_at_once() {
+            const host = makeHost()
+            host.show({ kind: "step", owner: "t1" })
+            wait(50)
+            const panel = host.taskPanel
+            panel.detail = Object.assign({}, panel.detail, { card: null })
+            wait(20)
+            verify(panel.fresh && !panel.making)
+            mock.calls = []
+            panel.tieAppointment({ uri: "sioul:event/series", rid: "20261112T100000Z", key: "/c/series.ics", title: "Morning routine", when: "Thu 12 Nov" })
+            compare(((panel.detail.edit.links || []).filter(l => l.rel === panel.appointmentRel)).length, 0, "nothing held")
+            const tied = mock.calls.filter(c => c.what === "change:before")
+            compare(tied.length, 1, JSON.stringify(mock.calls))
+        }
+
         function test_a_time_passed_offers_the_next_one() {
             const host = makeHost()
             host.show({ kind: "step", owner: "t7" })
