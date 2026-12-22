@@ -610,6 +610,11 @@ Item {
         function notToday(uid) { mock.calls.push({ what: "notToday", uid: uid }) }
         function deleteTask(uid) { mock.calls.push({ what: "deleteTask", uid: uid }) }
         // A wait taken away or written (« + Detail » ▸ Waits for): recorded.
+        // « Libère »: `other` waits for `uid`, on `uid`'s line; a task only read refused at once.
+        function setFrees(uid, other, frees, gap, months, most, end) {
+            mock.calls.push({ what: "setFrees", uid: uid, other: other, frees: frees, gap: gap, months: months, most: most, end: end })
+            return other === "t-read" ? "Read only." : ""
+        }
         function setWaits(uid, other, wait, gap, months, most, end) {
             mock.calls.push({ what: "setWaits", uid: uid, other: other, wait: wait, gap: gap, months: months, most: most, end: end })
             return mock.unread.indexOf(uid) >= 0 || mock.unread.indexOf(other) >= 0 ? "task-gone" : ""
@@ -1907,14 +1912,17 @@ Item {
             verify(root.find(panel, "taskWaitsHead").visible && root.find(panel, "taskFreesHead").visible, "both headings")
             mock.calls = []
             root.find(panel, "taskFreesRemove").clicked()
-            let waits = mock.calls.filter(c => c.what === "setWaits")
+            let waits = mock.calls.filter(c => c.what === "setFrees")
             compare(waits.length, 1, JSON.stringify(mock.calls))
-            compare([waits[0].uid, waits[0].other, waits[0].wait].join(" "), "t3 t1 false", "taken away from this end")
-            // Found and tied, « Libère »: the other one waits for this one.
+            compare([waits[0].uid, waits[0].other, waits[0].frees].join(" "), "t1 t3 false", "taken away from this end, on its own line")
+            // Found and tied, « Libère »: the other one waits for this one, asked on this card's line.
             mock.calls = []
             panel.tieFound("t4", "Post it")
-            waits = mock.calls.filter(c => c.what === "setWaits")
-            compare([waits[0].uid, waits[0].other, waits[0].wait].join(" "), "t4 t1 true")
+            waits = mock.calls.filter(c => c.what === "setFrees")
+            compare([waits[0].uid, waits[0].other, waits[0].frees].join(" "), "t1 t4 true")
+            // Refused at once (review 10 R10-8): said on this card.
+            panel.tieFound("t-read", "Read only")
+            compare(root.find(panel, "taskError").text, "Read only.")
             // « Attend »: this one waits for it.
             root.find(panel, "taskWaitWay").activated(0)
             verify(!panel.freeing)

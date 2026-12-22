@@ -1665,6 +1665,13 @@ pub mod qobject {
         #[qinvokable]
         fn set_waits(self: Pin<&mut Sioul>, uid: &QString, other: &QString, wait: bool, gap_minutes: i32, gap_months: i32, at_most_minutes: i32, at_end: &QString) -> QString;
 
+        /// « Libère » on task `uid`'s card: `other` waits for it (`frees`), or no
+        /// longer, as `set_waits` of `other` for `uid`, on `uid`'s own line: a
+        /// refusal shows under the card that asked. Returns what is refused at
+        /// once (from memory), else "".
+        #[qinvokable]
+        fn set_frees(self: Pin<&mut Sioul>, uid: &QString, other: &QString, frees: bool, gap_minutes: i32, gap_months: i32, at_most_minutes: i32, at_end: &QString) -> QString;
+
         /// "Not now": a task back after the day's other steps, offered again later today.
         #[qinvokable]
         fn not_now(self: Pin<&mut Sioul>, uid: &QString);
@@ -9411,10 +9418,21 @@ impl qobject::Sioul {
         // A loop of waits refused at once, from the tasks in memory; the rest (the lists, the
         // files, the write) on the task's line, off the window's thread (review 9 R9-11), what
         // fails said under its title as any of its writes.
-        if let Some(refused) = work::wait_loops(&self.shared(), &uid, &other, wait) {
+        if let Some(refused) = work::wait_refused(&self.shared(), &uid, &other, wait) {
             return QString::from(&refused);
         }
-        crate::taskwrites::waits(&self.qt_thread(), &self.shared(), &uid, &other, wait, i64::from(gap_minutes), u32::try_from(gap_months).unwrap_or(0), i64::from(at_most_minutes), &at_end.to_string());
+        crate::taskwrites::waits(&self.qt_thread(), &self.shared(), &uid, &other, wait, false, i64::from(gap_minutes), u32::try_from(gap_months).unwrap_or(0), i64::from(at_most_minutes), &at_end.to_string());
+        QString::default()
+    }
+
+    fn set_frees(self: Pin<&mut Self>, uid: &QString, other: &QString, frees: bool, gap_minutes: i32, gap_months: i32, at_most_minutes: i32, at_end: &QString) -> QString {
+        let (uid, other) = (uid.to_string(), other.to_string());
+        // `other` waits for `uid`: refused at once from memory when it can be; the rest on `uid`'s
+        // own line, the card that asked, so that a refusal shows under it (review 10 R10-8).
+        if let Some(refused) = work::wait_refused(&self.shared(), &other, &uid, frees) {
+            return QString::from(&refused);
+        }
+        crate::taskwrites::waits(&self.qt_thread(), &self.shared(), &uid, &other, frees, true, i64::from(gap_minutes), u32::try_from(gap_months).unwrap_or(0), i64::from(at_most_minutes), &at_end.to_string());
         QString::default()
     }
 

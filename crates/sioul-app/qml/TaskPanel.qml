@@ -868,7 +868,8 @@ Panel {
         if (panel.freeing && held)
             panel.freeOf(other, otherTitle, true)
         else if (panel.freeing)
-            error.text = panel.sioul.setWaits(other, panel.uid, true, panel.nextGap, panel.nextGapMonths, panel.nextMost, panel.nextEnd)
+            // On this card's own line: a refusal shows here (review 10 R10-8).
+            error.text = panel.sioul.setFrees(panel.uid, other, true, panel.nextGap, panel.nextGapMonths, panel.nextMost, panel.nextEnd)
         else if (held)
             panel.waitFor(other, otherTitle, true, panel.nextGap, panel.nextGapMonths, panel.nextMost, panel.nextEnd)
         else
@@ -2527,7 +2528,7 @@ Panel {
                                             if (panel.fresh || panel.making)
                                                 panel.freeOf(freed.modelData[0], freed.modelData[1], false)
                                             else
-                                                error.text = panel.sioul.setWaits(freed.modelData[0], panel.uid, false, 0, 0, 0, "tell")
+                                                error.text = panel.sioul.setFrees(panel.uid, freed.modelData[0], false, 0, 0, 0, "tell")
                                         }
                                     }
                                 }

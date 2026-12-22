@@ -3120,6 +3120,25 @@ pub(crate) fn wait_loops(shared: &Shared, uid: &str, other: &str, wait: bool) ->
     (wait && tasks::would_loop(&loaded.tasks, uid, other)).then(|| say("task-waits-loop", &[("title", title_of(&loaded.tasks, other))]))
 }
 
+/// What `set_waits` of `waiter` for `first` would refuse, from the tasks in
+/// memory, before the order goes on a line (review 10 R10-8): a loop; a wait
+/// taken away that an end only read holds (review 7 S6); a wait asked between
+/// two tasks both only read. None when it may go: what only the files or the
+/// lists' kinds say (Google Tasks keeping no wait) is said by the line.
+pub(crate) fn wait_refused(shared: &Shared, waiter: &str, first: &str, wait: bool) -> Option<String> {
+    if let Some(refused) = wait_loops(shared, waiter, first, wait) {
+        return Some(refused);
+    }
+    let loaded = loaded(shared);
+    let task = |uid: &str| loaded.tasks.iter().find(|t| t.uid == uid);
+    let refused = if wait {
+        task(waiter).is_some_and(|t| t.read_only) && task(first).is_some_and(|t| t.read_only)
+    } else {
+        task(waiter).is_some_and(|t| t.read_only && t.depends_on().any(|r| r.uid == first)) || task(first).is_some_and(|t| t.read_only && t.relations.iter().any(|r| matches!(r.kind.as_str(), "FINISHTOSTART" | "NEXT") && r.uid == waiter))
+    };
+    refused.then(|| tr().text("task-read-only", None))
+}
+
 /// Waits for `other`, or no longer. Without a gap, DEPENDS-ON in the task
 /// that waits. With one (`gap`: "the answer comes within two weeks", "two
 /// months' silence is a refusal", in calendar months), FINISHTOSTART with its GAP in `other`, the one that comes first,
@@ -5413,6 +5432,24 @@ pub(crate) fn mail_note(qt: &QtThread, shared: &Arc<Shared>, path: &str) -> Stri
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// « Attend » or « Libère » refused at once from the tasks in memory (review 10 R10-8): a
+    /// loop, a wait taken away that an end only read holds, a wait between two tasks both only
+    /// read; otherwise it goes to the card's line.
+    #[test]
+    fn a_wait_refused_from_memory_is_said_at_once() {
+        use sioul_core::tasks::Relation;
+        let shared = Shared::default();
+        let task = |uid: &str, read_only: bool, relations: Vec<Relation>| Task { uid: uid.into(), title: uid.into(), read_only, relations, ..Task::default() };
+        let depends = |uid: &str| Relation { kind: "DEPENDS-ON".into(), uid: uid.into(), ..Relation::default() };
+        let tasks = vec![task("a", false, vec![depends("b")]), task("b", false, vec![]), task("ro1", true, vec![depends("b")]), task("ro2", true, vec![])];
+        *shared.loaded.lock().unwrap() = Some(Arc::new(sioul_core::links::Loaded { tasks, ..Default::default() }));
+        assert!(wait_refused(&shared, "b", "a", true).is_some(), "b waiting for a, which waits for b: a loop");
+        assert_eq!(wait_refused(&shared, "ro1", "b", false), Some(tr().text("task-read-only", None)), "held where it is only read");
+        assert_eq!(wait_refused(&shared, "ro1", "ro2", true), Some(tr().text("task-read-only", None)), "both ends only read");
+        assert_eq!(wait_refused(&shared, "ro2", "b", true), None, "b can hold it");
+        assert_eq!(wait_refused(&shared, "a", "b", false), None, "taken away where it can be written");
+    }
 
     /// « Une tâche à faire avant » from an event (creation design §4): the tie its form holds is
     /// taken out of its links, to be made by the pairing once the task is; a plain link stays.

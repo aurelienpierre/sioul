@@ -102,6 +102,11 @@ pub(crate) enum Order {
     Waits {
         other: String,
         wait: bool,
+        /// « Libère »: `other` waits for this line's task (the card that asked), not this task
+        /// for `other`; on the card's own line, so that a refusal shows under it (review 10
+        /// R10-8). Absent in an order kept before it: false.
+        #[serde(default)]
+        frees: bool,
         #[serde(default)]
         minutes: i64,
         #[serde(default)]
@@ -402,8 +407,9 @@ fn real(qt: &QtThread, shared: &Arc<Shared>) -> (Run, Tell) {
         Order::Check { line, mark, words, back } => crate::work::check_said(&qt_run, &shared, uid, *line, mark, words, *back),
         Order::Turn { what, value } => crate::work::turn_said(&qt_run, &shared, uid, what, value),
         Order::Used { uses } => crate::supplies::set_used_said(&qt_run, &shared, uid, uses),
-        Order::Waits { other, wait, minutes, months, most, end } => {
-            let refused = crate::work::set_waits(&qt_run, &shared, uid, other, *wait, waits_gap(*minutes, *months, *most, end));
+        Order::Waits { other, wait, frees, minutes, months, most, end } => {
+            let (waiter, first) = if *frees { (other.as_str(), uid) } else { (uid, other.as_str()) };
+            let refused = crate::work::set_waits(&qt_run, &shared, waiter, first, *wait, waits_gap(*minutes, *months, *most, end));
             if refused.is_empty() { Ok(uid.to_string()) } else { Err(refused) }
         }
     });
@@ -449,11 +455,12 @@ pub(crate) fn used(qt: &QtThread, shared: &Arc<Shared>, uid: &str, uses: &str) {
 }
 
 /// A wait set or taken away from a card (`Order::Waits`): written after what
-/// the task's line holds, off the window's thread.
+/// the task's line holds, off the window's thread. `frees`: `other` waits for
+/// `uid` (« Libère »), still on `uid`'s line, the card that asked.
 #[allow(clippy::too_many_arguments)]
-pub(crate) fn waits(qt: &QtThread, shared: &Arc<Shared>, uid: &str, other: &str, wait: bool, minutes: i64, months: u32, most: i64, end: &str) {
+pub(crate) fn waits(qt: &QtThread, shared: &Arc<Shared>, uid: &str, other: &str, wait: bool, frees: bool, minutes: i64, months: u32, most: i64, end: &str) {
     let (run, tell) = real(qt, shared);
-    ask(uid, Order::Waits { other: other.to_string(), wait, minutes, months, most, end: end.to_string() }, run, tell);
+    ask(uid, Order::Waits { other: other.to_string(), wait, frees, minutes, months, most, end: end.to_string() }, run, tell);
 }
 
 /// A wait's gap as the card gave it: calendar months when given, else its
@@ -1175,11 +1182,17 @@ mod tests {
     /// and read back as it was; its gap as `set_waits` reads it.
     #[test]
     fn a_wait_is_an_order_of_its_task_s_line() {
-        let order = Order::Waits { other: "b".into(), wait: true, minutes: 0, months: 2, most: 0, end: "ring".into() };
+        let order = Order::Waits { other: "b".into(), wait: true, frees: false, minutes: 0, months: 2, most: 0, end: "ring".into() };
         let kept = Kept { uid: "a".into(), order: order.clone() };
         let text = crate::backend::json(&vec![kept]);
         let back: Vec<Kept> = serde_json::from_str(&text).unwrap();
         assert_eq!(back[0].order, order, "{text}");
+        // « Libère » kept on the card's own line (review 10 R10-8); an order kept before it reads as « Attend ».
+        let freeing = Order::Waits { other: "b".into(), wait: true, frees: true, minutes: 0, months: 0, most: 0, end: "tell".into() };
+        let text = crate::backend::json(&vec![Kept { uid: "a".into(), order: freeing.clone() }]);
+        assert_eq!(serde_json::from_str::<Vec<Kept>>(&text).unwrap()[0].order, freeing);
+        let older: Kept = serde_json::from_str(r#"{"uid":"a","order":"waits","other":"b","wait":true}"#).unwrap();
+        assert!(matches!(older.order, Order::Waits { frees: false, .. }));
         assert_eq!(waits_gap(0, 2, 0, "ring"), sioul_core::tasks::Gap::months(2).bounded(0, sioul_core::tasks::GapEnd::of_word("ring").unwrap_or_default()));
         assert_eq!(waits_gap(90, 0, 0, "tell"), sioul_core::tasks::Gap::minutes(90).bounded(0, sioul_core::tasks::GapEnd::of_word("tell").unwrap_or_default()));
     }
