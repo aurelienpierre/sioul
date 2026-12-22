@@ -1416,7 +1416,7 @@ pub fn part_format(part: &str) -> u32 {
 }
 
 /// The settings' format 3 (the sync audit of 12 December 2026): mail's
-/// topics and your availabilities one entry each, by their ids
+/// topics, your availabilities and your times for you one entry each, by their ids
 /// (`CONFIG_RULES_3`), so that two devices adding a topic each in the same
 /// exchange keep both. A part's format, beyond format 2: each device says it
 /// in its entry (`devices::Entry::part_formats`), and writes it once every
@@ -1436,6 +1436,17 @@ pub const PART_FORMATS: &[(&str, u32)] = &[("settings", SETTINGS_FORMAT)];
 /// `PART_FORMATS` as this device's entry says them.
 pub fn part_formats() -> BTreeMap<String, u32> {
     PART_FORMATS.iter().map(|(part, format)| ((*part).to_string(), *format)).collect()
+}
+
+/// The format this device writes each part of `PART_FORMATS` in now, as its
+/// memory says (`written_format`: 2 until it took the settings' format 3):
+/// what a build put back on it must read, or that part stops travelling
+/// there (`share-newer`) until it is updated again. `sioul share formats`
+/// says it, and the install script refuses an older build by it (the review
+/// of 22 December 2026, F-S3-4). Reads the memory alone.
+pub fn written_part_formats(memory: &Path, computer: &str) -> BTreeMap<String, u32> {
+    let memory = Memory::load(memory, computer);
+    PART_FORMATS.iter().map(|(part, _)| ((*part).to_string(), written_format(part, &memory))).collect()
 }
 
 /// The format in which this device names the entries of `part`: 1 until it

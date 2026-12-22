@@ -55,6 +55,10 @@ pub(crate) enum ShareCommand {
         #[arg(long)]
         clients: bool,
     },
+    /// The format this device writes each shared part in, past format 2 (`settings 3` once the
+    /// settings travel topic by topic): a build put back here must read it, or that part stops
+    /// travelling until it is updated again. One line per part: its name and its format.
+    Formats,
 }
 
 pub(crate) fn texts(s: &Session, command: TextsCommand) -> Result<(), String> {
@@ -66,6 +70,14 @@ pub(crate) fn texts(s: &Session, command: TextsCommand) -> Result<(), String> {
 pub(crate) fn share(s: &Session, command: ShareCommand) -> Result<(), String> {
     match command {
         ShareCommand::Export { to, from, clients } => share_export(s, &to, from, clients),
+        ShareCommand::Formats => {
+            let state = sioul_core::config::state_dir();
+            let here = sioul_sync::share::Here::load(&state);
+            for (part, format) in sioul_sync::share::written_part_formats(&state.join("share").join("memory.json"), &here.id) {
+                println!("{part} {format}");
+            }
+            Ok(())
+        }
     }
 }
 

@@ -984,6 +984,8 @@ fn the_settings_format_3_waits_for_every_device_then_opens() {
     }
     let memory = Memory::read_all(&g.c(0).memory, &g.c(0).id);
     assert_eq!(part_holders(&g.folder, &g.key, &g.c(0).id, &memory, "settings", SETTINGS_FORMAT, g.now), vec![(g.c(1).id.clone(), Holds::Older)], "the older device holds it back");
+    // What the install's check reads (`sioul share formats`, review of 22 December 2026 F-S3-4): still 2.
+    assert_eq!(written_part_formats(&g.c(0).memory, &g.c(0).id).get("settings"), Some(&2));
     assert!(g.records().iter().all(|change| change.f <= 2), "nothing in format 3 while a device does not read it");
     // The older device updated: both take format 3, nothing lost.
     g.devices[1].1 = true;
@@ -991,6 +993,10 @@ fn the_settings_format_3_waits_for_every_device_then_opens() {
     for i in 0..2 {
         assert_eq!(topics(g.c(i)), ids(&["bank", "health"]), "device {i}: nothing lost at the switch");
         assert_eq!(times_for_you(g.c(i)), ids(&["f-old"]), "device {i}: the time for you kept at the switch");
+    }
+    // Switched: a build put back must read format 3, which the install's check now asks.
+    for i in 0..2 {
+        assert_eq!(written_part_formats(&g.c(i).memory, &g.c(i).id).get("settings"), Some(&SETTINGS_FORMAT), "device {i}");
     }
     let taxes = add_topic(g.c(0), "Taxes");
     g.round();
