@@ -4978,6 +4978,7 @@ task-filter-assignee = Assigné à
 task-filter-assignee-me = Moi
 task-filter-assignee-any = Tout le monde
 task-filter-assignee-others = Tout le monde sauf moi
+task-filter-assignee-nobody = Personne
 task-tag-remove = Retirer l’étiquette { $tag }
 note-folder-not-empty = Ce dossier contient des notes ou des dossiers : déplacez-les ou mettez-les à la corbeille d’abord.
 site-edit = Nom et adresse…

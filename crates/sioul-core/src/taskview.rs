@@ -83,8 +83,9 @@ pub struct Filter {
     /// Whom the tasks shown are assigned to: "" for the person (« Me », the
     /// default: theirs, and those that name nobody in a list of
     /// theirs, `Task::not_yours`), `ANYONE` for everyone, `OTHERS` for
-    /// everyone but the person, else someone's mail address, or a card's
-    /// address for someone without one (`assignee_id`).
+    /// everyone but the person, `NONE` for the tasks that name nobody
+    /// (« Personne », 22 December 2026), else someone's mail address, or a
+    /// card's address for someone without one (`assignee_id`).
     #[serde(default)]
     pub assignee: String,
     /// One project ("" for all); kept apart, as the page's own choice.
@@ -168,6 +169,9 @@ impl Filter {
             && match self.assignee.as_str() {
                 "" | ANYONE => true,
                 OTHERS => task.for_others,
+                // « Personne »: the tasks that name nobody, a step of a task given to others alone left
+                // out (it is theirs, `for_others`); in a list someone shares with you too.
+                NONE => task.assigned_to.is_empty() && !task.for_others,
                 who => assigned_to(task, who),
             }
             && (self.project.is_empty() || task.projects.iter().any(|c| c == &self.project) || none(&self.project, task.projects.is_empty()))
@@ -250,7 +254,7 @@ impl Filter {
         if !self.kind.is_empty() && self.kind != NONE && !kinds.iter().any(|k| k == &self.kind) && !tasks.iter().any(|t| t.kind == self.kind) {
             dropped.push(std::mem::take(&mut self.kind));
         }
-        if !matches!(self.assignee.as_str(), "" | ANYONE | OTHERS) && !tasks.iter().any(|t| assigned_to(t, &self.assignee)) {
+        if !matches!(self.assignee.as_str(), "" | ANYONE | OTHERS | NONE) && !tasks.iter().any(|t| assigned_to(t, &self.assignee)) {
             dropped.push(std::mem::take(&mut self.assignee));
         }
         dropped
@@ -1905,8 +1909,15 @@ mod tests {
         let (listed, _) = rows(&Filter { others: Others::Too, ..Filter::default() });
         assert_eq!(listed.len(), tasks.len());
         assert!(Filter::default().is_empty() && !Filter { assignee: OTHERS.into(), ..Filter::default() }.is_empty());
-        // Kept, « Everyone » and « Everyone but me » are never dropped as a person no task names.
-        for kept in [ANYONE, OTHERS] {
+        // « Nobody » (22 December 2026): the tasks that name nobody, in a list someone shares with
+        // you too; a step of a task given to others alone is theirs, not in it.
+        let (listed, _) = rows(&Filter { assignee: NONE.into(), ..Filter::default() });
+        assert_eq!(listed, set(&["mine"]));
+        let shared_nobody = Task { not_yours: true, ..task("shared-nobody", "Water the plants") };
+        assert!(Filter { assignee: NONE.into(), ..Filter::default() }.wants(&shared_nobody), "named by nobody in a shared list: listed");
+        assert!(!Filter::default().wants(&shared_nobody), "never under « Me »");
+        // Kept, « Everyone », « Everyone but me » and « Nobody » are never dropped as a person no task names.
+        for kept in [ANYONE, OTHERS, NONE] {
             let mut filter = Filter { assignee: kept.into(), ..Filter::default() };
             assert!(filter.drop_vanished(&tasks, &[]).is_empty() && filter.assignee == kept);
         }

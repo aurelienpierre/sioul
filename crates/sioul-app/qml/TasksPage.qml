@@ -560,7 +560,8 @@ Item {
                 }
                 // Whom they are assigned to (docs/tasks.md, "Assigned to"): « Moi » at rest (yours,
                 // and those naming nobody in a list of yours), each other person with a bare
-                // count, « Tout le monde sauf moi », « Tout le monde ». A kept person always shows.
+                // count, « Personne » (those that name nobody), « Tout le monde sauf moi », « Tout le
+                // monde ». A kept person always shows.
                 FilterDrop {
                     id: assigneeDrop
 
@@ -574,7 +575,7 @@ Item {
                     multi: false
                     alwaysValue: true
                     name: page.sioul.text("task-filter-assignee")
-                    options: [{ id: "", text: page.sioul.text("task-filter-assignee-me") }].concat(offered.map(a => ({ id: a.id, text: a.name, count: a.count }))).concat(["", "*", "others"].indexOf(assigneeDrop.who) < 0 && !offered.some(a => a.id === assigneeDrop.who) ? [{ id: assigneeDrop.who, text: assigneeDrop.who }] : []).concat([{ id: "others", text: page.sioul.text("task-filter-assignee-others") }, { id: "*", text: page.sioul.text("task-filter-assignee-any") }])
+                    options: [{ id: "", text: page.sioul.text("task-filter-assignee-me") }].concat(offered.map(a => ({ id: a.id, text: a.name, count: a.count }))).concat(["", "*", "others", "none"].indexOf(assigneeDrop.who) < 0 && !offered.some(a => a.id === assigneeDrop.who) ? [{ id: assigneeDrop.who, text: assigneeDrop.who }] : []).concat([{ id: "none", text: page.sioul.text("task-filter-assignee-nobody") }, { id: "others", text: page.sioul.text("task-filter-assignee-others") }, { id: "*", text: page.sioul.text("task-filter-assignee-any") }])
                     usual: [""]
                     chosen: [assigneeDrop.who]
                     onPicked: ids => page.choose({ own: ids[0] })

@@ -7174,6 +7174,48 @@ fn list_tasks_says_whose_tasks() {
     assert!((list.schema)()["properties"]["assigned"].is_object(), "the argument offered");
 }
 
+/// list_tasks and agenda filter what is in no project, of no category, or
+/// names nobody, as the pages' heads do (TODO 16h): "none" for a project or a
+/// category, "nobody" for whom; the schemas offer them.
+#[test]
+fn list_tasks_and_agenda_find_what_has_none() {
+    use sioul_core::tasks::{Assignee, Task};
+    let alex = Assignee { name: "Alex".into(), address: "alex@example.org".into(), contact: String::new() };
+    let filed = Task { uid: "filed".into(), projects: vec!["garden".into()], categories: vec!["Jardin".into()], assigned_to: vec![alex], ..Task::default() };
+    let loose = Task { uid: "loose".into(), ..Task::default() };
+    let shown = |assigned: &str, project: &str, category: &str| {
+        let filter = super::read::list_filter(assigned, project, category);
+        [&filed, &loose].iter().filter(|t| filter.wants(t)).map(|t| t.uid.clone()).collect::<Vec<_>>()
+    };
+    assert_eq!(shown("anyone", "", ""), ["filed", "loose"]);
+    assert_eq!(shown("anyone", "none", ""), ["loose"]);
+    assert_eq!(shown("anyone", "garden", ""), ["filed"]);
+    assert_eq!(shown("anyone", "", "none"), ["loose"]);
+    assert_eq!(shown("anyone", "", "jardin"), ["filed"], "case aside");
+    assert_eq!(shown("nobody", "", ""), ["loose"]);
+    assert_eq!(shown("none", "", ""), ["loose"]);
+    let list = super::tools::find("list_tasks").expect("list_tasks");
+    for field in ["project", "category"] {
+        assert!((list.schema)()["properties"][field].is_object(), "list_tasks offers {field}");
+    }
+    // The agenda: an event's categories as shown, its projects as its file names them.
+    use sioul_core::agenda::{EventRef, Occurrence};
+    use sioul_core::thingsearch::EventFilter;
+    let party = Occurrence { key: "/c/party.ics".into(), uid: "party".into(), categories: vec!["Fête".into()], ..Occurrence::default() };
+    let walk = Occurrence { key: "/c/walk.ics".into(), uid: "walk".into(), ..Occurrence::default() };
+    let refs = [EventRef { key: "/c/party.ics".into(), uid: "party".into(), projects: vec!["garden".into()], ..EventRef::default() }, EventRef { key: "/c/walk.ics".into(), uid: "walk".into(), ..EventRef::default() }];
+    let kept = |categories: &[&str], project: &str| {
+        let narrow = EventFilter { categories: categories.iter().map(|c| c.to_string()).collect(), project: project.into(), ..EventFilter::default() };
+        [&party, &walk].iter().filter(|o| super::read::agenda_keeps(&narrow, o, &refs)).map(|o| o.uid.clone()).collect::<Vec<_>>()
+    };
+    assert_eq!(kept(&["none"], ""), ["walk"]);
+    assert_eq!(kept(&["fete"], ""), ["party"], "accents and case aside");
+    assert_eq!(kept(&[], "none"), ["walk"]);
+    assert_eq!(kept(&[], "garden"), ["party"]);
+    let agenda = super::tools::find("agenda").expect("agenda");
+    assert!((agenda.schema)()["properties"]["project"].is_object(), "agenda offers project");
+}
+
 /// What a view's head shows, through MCP (the standing rule of 12 December
 /// 2026: every field): listed with every view at its usual state, each field
 /// set and read back, the same again changing nothing, a wrong view, field

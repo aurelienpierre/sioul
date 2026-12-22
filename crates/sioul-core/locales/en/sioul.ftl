@@ -4951,6 +4951,7 @@ task-filter-assignee = Assigned to
 task-filter-assignee-me = Me
 task-filter-assignee-any = Everyone
 task-filter-assignee-others = Everyone but me
+task-filter-assignee-nobody = Nobody
 note-folder-not-empty = This folder holds notes or folders: move or trash them first.
 site-edit = Name and address…
 site-https-only = Only an https:// address: a site's sign-in never travels in clear.

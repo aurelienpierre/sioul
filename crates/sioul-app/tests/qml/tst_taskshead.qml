@@ -324,6 +324,40 @@ Item {
             compare(named(page, "filter:person").text, "Alex")
         }
 
+        // « Personne » (TODO 16h): the tasks that name nobody, one value of the same drop-down,
+        // between the people and « Tout le monde sauf moi »; kept, it says itself.
+        function test_the_tasks_of_nobody() {
+            const page = open("list")
+            named(page, "filter:person").clicked()
+            wait(20)
+            const nobody = popup("filter:person:none")
+            verify(nobody !== null, "offered")
+            compare(nobody.text, "Personne")
+            verify(popup("filter:person:alex@example.org").y < nobody.y && nobody.y < popup("filter:person:others").y, "after the people, before the others")
+            nobody.clicked()
+            compare(last("display").display.own, "none")
+            compare(named(page, "filter:person").text, "Personne")
+            page.showAll()
+            tryCompare(named(page, "filter:person"), "text", "Moi")
+        }
+
+        // « Sans catégorie » and « Sans projet » (TODO 16h), each one value of its drop-down.
+        function test_the_tasks_of_no_category_and_no_project() {
+            const page = open("list")
+            named(page, "filter:category").clicked()
+            wait(20)
+            compare(popup("filter:category:none").text, "Sans catégorie")
+            win.Overlay.overlay.forceActiveFocus()
+            page.choose({ categories: ["none"] })
+            compare(named(page, "filter:category").text, "Sans catégorie")
+            named(page, "filter:project").clicked()
+            wait(20)
+            compare(popup("filter:project:none").text, "Sans projet")
+            popup("filter:project:none").clicked()
+            compare(last("display").display.project, "none")
+            compare(named(page, "filter:project").text, "Sans projet")
+        }
+
         // The rarer criteria, counted on their button; half a day typed asks nothing.
         function test_the_rarer_criteria() {
             const page = open("list")

@@ -476,7 +476,9 @@ pub const TOOLS: &[Tool] = &[
                     "view": { "type": "string", "enum": ["list", "now", "today"], "description": "list (default): the tasks as data; now or today: views, only when asked." },
                     "query": { "type": "string", "description": "For list: only tasks whose title, notes or tags hold these words." },
                     "done": { "type": "boolean", "description": "For list: also the tasks done in the last two weeks." },
-                    "assigned": { "type": "string", "description": "For list: whose tasks. \"me\" (the default without a query; with a query, \"anyone\"): the person's own, assigned to them or to nobody in a list of theirs; \"anyone\": every task, whoever it is assigned to (`not_yours` says which are not the person's); \"others\": the tasks given to others alone, and their steps (the page's « Everyone but me »); else someone's mail address (or card address) to list theirs." },
+                    "assigned": { "type": "string", "description": "For list: whose tasks. \"me\" (the default without a query; with a query, \"anyone\"): the person's own, assigned to them or to nobody in a list of theirs; \"anyone\": every task, whoever it is assigned to (`not_yours` says which are not the person's); \"others\": the tasks given to others alone, and their steps (the page's « Everyone but me »); \"nobody\": the tasks that name nobody, in a list someone shares with the person too (the page's « Nobody »); else someone's mail address (or card address) to list theirs." },
+                    "project": { "type": "string", "description": "For list: only the tasks of this project (its id, as list_projects gives it); \"none\": only the tasks in no project." },
+                    "category": { "type": "string", "description": "For list: only the tasks of this category (its name, case aside); \"none\": only the tasks with no category." },
                     "by": { "type": "string", "enum": ["project", "list", "deadline"], "description": "For list: grouped by project (default) or by task list; deadline: only the tasks with a date asked, the oldest first, in two groups: date passed, then coming up." },
                 }),
                 &[],
@@ -506,7 +508,8 @@ pub const TOOLS: &[Tool] = &[
                 json!({
                     "from": { "type": "string", "format": "date", "description": DAY },
                     "days": { "type": "integer", "minimum": 1, "maximum": 92, "description": "15 by default." },
-                    "category": { "type": "string", "description": "Only the events of this category (each event's `categories`, as shown: the person's own over its line)." },
+                    "category": { "type": "string", "description": "Only the events of this category (each event's `categories`, as shown: the person's own over its line; case and accents aside); \"none\": only the events with no category." },
+                    "project": { "type": "string", "description": "Only the events of this project (its id, as list_projects gives it); \"none\": only the events in no project. The plan's steps are given whatever it says." },
                 }),
                 &[],
             )
