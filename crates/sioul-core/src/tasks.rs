@@ -2099,9 +2099,17 @@ pub enum WaitIn {
 }
 
 pub fn wait_written_in(waiter: &Task, first: &Task) -> Option<WaitIn> {
-    if !waiter.read_only {
+    wait_written_where(waiter, first, &|_| true)
+}
+
+/// `wait_written_in`, where a list may keep no wait line at all (`holds`, by
+/// its "account/id": Google Tasks drops them at its next sync, review 7 S4):
+/// such an end is passed over as one only read is.
+pub fn wait_written_where(waiter: &Task, first: &Task, holds: &dyn Fn(&str) -> bool) -> Option<WaitIn> {
+    let takes = |t: &Task| !t.read_only && holds(&t.list_id);
+    if takes(waiter) {
         Some(WaitIn::Waiter)
-    } else if !first.read_only {
+    } else if takes(first) {
         Some(WaitIn::First)
     } else {
         None
@@ -2147,7 +2155,7 @@ pub fn without_wait(text: &str, waiter: &str, first: &str, now: &Zoned) -> Resul
 /// where a line goes in it, and the others' texts by UID, each read from its
 /// file and only when it changes. A task asked that is not here, or whose
 /// wait neither end can hold, is refused with its UID.
-pub fn frees_written(all: &[Task], uid: &str, own: &str, asked: &[String], keep: &dyn Fn(&str) -> bool, now: &Zoned) -> Result<(String, Vec<(String, String)>), String> {
+pub fn frees_written(all: &[Task], uid: &str, own: &str, asked: &[String], keep: &dyn Fn(&str) -> bool, holds: &dyn Fn(&str) -> bool, now: &Zoned) -> Result<(String, Vec<(String, String)>), String> {
     let me = all.iter().find(|t| t.uid == uid).cloned().unwrap_or_else(|| Task { uid: uid.to_string(), ..Task::default() });
     let freed = frees_of(all, uid);
     let mut own = own.to_string();
@@ -2158,7 +2166,7 @@ pub fn frees_written(all: &[Task], uid: &str, own: &str, asked: &[String], keep:
             continue;
         }
         let other = all.iter().find(|t| &t.uid == wanted).ok_or_else(|| wanted.clone())?;
-        match wait_written_in(other, &me).ok_or_else(|| wanted.clone())? {
+        match wait_written_where(other, &me, holds).ok_or_else(|| wanted.clone())? {
             WaitIn::Waiter => {
                 let was = read(other)?;
                 let text = with_wait(&was, WaitIn::Waiter, wanted, uid, now)?;
@@ -2170,6 +2178,13 @@ pub fn frees_written(all: &[Task], uid: &str, own: &str, asked: &[String], keep:
         }
     }
     for gone in freed.iter().filter(|f| !asked.contains(f) && !keep(f)) {
+        // Its line held only where it cannot be taken away (a list only read): refused with its
+        // UID, never said done with the wait still there (review 7 S6).
+        if let Some(other) = all.iter().find(|t| &t.uid == gone).filter(|t| t.read_only)
+            && read(other).is_ok_and(|text| lines::unfold(&text).iter().any(|l| lines::name(l) == "RELATED-TO" && relation_of(l).kind == "DEPENDS-ON" && relation_of(l).uid == uid))
+        {
+            return Err(gone.clone());
+        }
         own = without_wait(&own, gone, uid, now)?;
         if let Some(other) = all.iter().find(|t| &t.uid == gone).filter(|t| !t.read_only) {
             let was = read(other)?;
@@ -3129,7 +3144,7 @@ mod tests {
         let (first_was, waiter_was) = (std::fs::read_to_string(&first).unwrap(), std::fs::read_to_string(&waiter).unwrap());
         // « Attend « first » » on the waiter's card, and « Libère « waiter » » on the first's.
         let from_waiter = with_wait(&waiter_was, WaitIn::Waiter, "waiter", "first", &now).unwrap();
-        let (own, others) = frees_written(&all(), "first", &first_was, &["waiter".to_string()], &|_| false, &now).unwrap();
+        let (own, others) = frees_written(&all(), "first", &first_was, &["waiter".to_string()], &|_| false, &|_| true, &now).unwrap();
         assert_eq!(own, first_was, "nothing written in the first");
         assert_eq!(others, vec![("waiter".to_string(), from_waiter.clone())], "the same bytes from either end");
         assert!(lines::unfold(&from_waiter).iter().any(|l| l == "X-SIOUL-RELATED-TO;RELTYPE=DEPENDS-ON:first"), "{from_waiter}");
@@ -3137,11 +3152,11 @@ mod tests {
         assert_eq!(frees_of(&all(), "first"), vec!["waiter".to_string()]);
         assert_eq!(waits_of(&all(), "waiter").0, vec!["first".to_string()]);
         // Asked again: nothing written.
-        assert_eq!(frees_written(&all(), "first", &first_was, &["waiter".to_string()], &|_| false, &now).unwrap(), (first_was.clone(), Vec::new()));
+        assert_eq!(frees_written(&all(), "first", &first_was, &["waiter".to_string()], &|_| false, &|_| true, &now).unwrap(), (first_was.clone(), Vec::new()));
         // Kept back from who asks (an agent that may not see it): left as it is.
-        assert!(frees_written(&all(), "first", &first_was, &[], &|u| u == "waiter", &now).unwrap().1.is_empty());
+        assert!(frees_written(&all(), "first", &first_was, &[], &|u| u == "waiter", &|_| true, &now).unwrap().1.is_empty());
         // Taken away from the first's end: the waiter's line goes, nothing else.
-        let (own, others) = frees_written(&all(), "first", &first_was, &[], &|_| false, &now).unwrap();
+        let (own, others) = frees_written(&all(), "first", &first_was, &[], &|_| false, &|_| true, &now).unwrap();
         assert_eq!(own, first_was);
         assert_eq!(others.len(), 1);
         assert!(!lines::unfold(&others[0].1).iter().any(|l| l.contains("DEPENDS-ON")), "{}", others[0].1);
@@ -3150,7 +3165,7 @@ mod tests {
         // The waiter's list read only: the line goes in the first, without GAP, the same wait.
         let mut read_only = all();
         read_only.iter_mut().filter(|t| t.uid == "waiter").for_each(|t| t.read_only = true);
-        let (own, others) = frees_written(&read_only, "first", &first_was, &["waiter".to_string()], &|_| false, &now).unwrap();
+        let (own, others) = frees_written(&read_only, "first", &first_was, &["waiter".to_string()], &|_| false, &|_| true, &now).unwrap();
         assert!(others.is_empty(), "{others:?}");
         assert!(lines::unfold(&own).iter().any(|l| l == "X-SIOUL-RELATED-TO;RELTYPE=FINISHTOSTART:waiter"), "{own}");
         vdir::write_item(&first, &own).unwrap();
@@ -3161,12 +3176,26 @@ mod tests {
         // Neither end can be written: no place for it.
         read_only.iter_mut().for_each(|t| t.read_only = true);
         assert_eq!(wait_written_in(&read_only[0], &read_only[1]), None);
+        // Taken away where its line sits in a list only read: refused, never said done (review 7 S6).
+        let before_s6 = std::fs::read_to_string(&waiter).unwrap();
+        vdir::write_item(&waiter, &with_wait(&before_s6, WaitIn::Waiter, "waiter", "first", &now).unwrap()).unwrap();
+        let mut held = all();
+        held.iter_mut().filter(|t| t.uid == "waiter").for_each(|t| t.read_only = true);
+        assert_eq!(frees_written(&held, "first", &first_was, &[], &|_| false, &|_| true, &now), Err("waiter".to_string()));
+        vdir::write_item(&waiter, &before_s6).unwrap();
+        // A list that keeps no wait line (Google Tasks, review 7 S4): passed over as one only read.
+        let mut google = all();
+        google.iter_mut().filter(|t| t.uid == "waiter").for_each(|t| t.list_id = "google/tasks".into());
+        let holds = |id: &str| id != "google/tasks";
+        let (w, f) = (google.iter().find(|t| t.uid == "waiter").unwrap(), google.iter().find(|t| t.uid == "first").unwrap());
+        assert_eq!(wait_written_where(w, f, &holds), Some(WaitIn::First), "the line goes in the first");
+        assert_eq!(wait_written_where(w, f, &|_| true), Some(WaitIn::Waiter), "a list that keeps it: in the waiter");
         // A new task, not read yet, frees one: the line in the one it frees.
-        let (own, others) = frees_written(&all(), "fresh", "NEW", &["waiter".to_string()], &|_| false, &now).unwrap();
+        let (own, others) = frees_written(&all(), "fresh", "NEW", &["waiter".to_string()], &|_| false, &|_| true, &now).unwrap();
         assert_eq!(own, "NEW");
         assert!(others.len() == 1 && lines::unfold(&others[0].1).iter().any(|l| l == "X-SIOUL-RELATED-TO;RELTYPE=DEPENDS-ON:fresh"), "{others:?}");
         // One not here: refused with its UID.
-        assert_eq!(frees_written(&all(), "first", &first_was, &["gone".to_string()], &|_| false, &now), Err("gone".to_string()));
+        assert_eq!(frees_written(&all(), "first", &first_was, &["gone".to_string()], &|_| false, &|_| true, &now), Err("gone".to_string()));
         let _ = std::fs::remove_dir_all(&list.dir);
     }
 

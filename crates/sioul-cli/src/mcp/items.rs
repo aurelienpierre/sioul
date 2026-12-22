@@ -1831,7 +1831,7 @@ pub(super) fn other_ends_checked(s: &Session, consent: &Consent, events: &[agend
             return Err(s.say("task-waits-loop", &[("title", one_line(&title(&other)))]));
         }
         let kept = |u: &str| !consent.allows(&links::task_uri(u));
-        let (_, others) = tasks::frees_written(&all, uid, text, frees, &kept, &now).map_err(|u| format!("“frees”: “{}” can take no wait (its list and this one only read), or is no longer there.", one_line(&u)))?;
+        let (_, others) = tasks::frees_written(&all, uid, text, frees, &kept, &sioul_core::pairs::links_kept(&s.config), &now).map_err(|u| format!("“frees”: “{}” can take no wait (its list and this one only read or Google Tasks), or is no longer there.", one_line(&u)))?;
         for (other, _) in &others {
             may_change(consent, &links::task_uri(other))?;
         }
@@ -1861,7 +1861,7 @@ pub(super) fn other_ends(s: &Session, consent: &Consent, events: &[agenda::Event
         let task = all.iter().find(|t| t.uid == uid).ok_or("This task is no longer there.")?;
         let own = crate::files::read_to_string(&task.key).map_err(|e| format!("{}: {e}", task.key))?;
         let kept = |u: &str| !consent.allows(&links::task_uri(u));
-        let (text, others) = tasks::frees_written(&all, uid, &own, frees, &kept, &now).map_err(|u| format!("“frees”: “{}” can take no wait (its list and this one only read), or is no longer there.", one_line(&u)))?;
+        let (text, others) = tasks::frees_written(&all, uid, &own, frees, &kept, &sioul_core::pairs::links_kept(&s.config), &now).map_err(|u| format!("“frees”: “{}” can take no wait (its list and this one only read or Google Tasks), or is no longer there.", one_line(&u)))?;
         // Each task written one the agent may change, before anything is written.
         for (other, _) in &others {
             may_change(consent, &links::task_uri(other))?;

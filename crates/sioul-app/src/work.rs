@@ -3055,18 +3055,32 @@ pub(crate) fn set_waits(qt: &QtThread, shared: &Arc<Shared>, uid: &str, other: &
     }
     // Each end as it is read; a side that can only be read and holds nothing is left alone.
     let (waiter, first) = (find(shared, uid), find(shared, other));
+    // A read-only end holds a line of this wait: nothing can take it away, refused before
+    // anything is written rather than said done with the wait still there (review 7 S6).
+    let held_where_read_only = |end: &Result<Task, String>, drop: &dyn Fn(&str) -> bool| end.as_ref().is_ok_and(|t| t.read_only && crate::files::read_to_string(&t.key).is_ok_and(|text| lines::unfold(&text).iter().any(|l| drop(l))));
     let result = if !wait {
+        if held_where_read_only(&waiter, &mine) || held_where_read_only(&first, &theirs) {
+            return tr().text("task-read-only", None);
+        }
         let untie = |end: &Result<Task, String>, key: &str, drop: &dyn Fn(&str) -> bool| match end {
             Ok(task) if task.read_only => Ok(()),
             _ => change(qt, shared, key, |text| tasks::remove_lines(text, drop, &now)),
         };
         untie(&waiter, uid, &mine).and_then(|()| untie(&first, other, &theirs))
     } else if gap.says_more() {
-        change(qt, shared, other, |text| tasks::set_gap(text, uid, gap, &now)).and_then(|()| change(qt, shared, uid, |text| tasks::remove_lines(text, mine, &now)))
+        // The gap lives in the first; the waiter's own line taken away only where it can be
+        // written (review 7 S5: a waiter only read keeps none to take, and is not refused for it).
+        change(qt, shared, other, |text| tasks::set_gap(text, uid, gap, &now)).and_then(|()| match &waiter {
+            Ok(task) if task.read_only => Ok(()),
+            _ => change(qt, shared, uid, |text| tasks::remove_lines(text, mine, &now)),
+        })
     } else {
         // From either end the same line (« Attend » on the one that waits, « Libère » on the
-        // other): DEPENDS-ON in the waiter, else, its list only read, FINISHTOSTART in the first.
-        match waiter.and_then(|w| first.map(|f| tasks::wait_written_in(&w, &f))) {
+        // other): DEPENDS-ON in the waiter, else, its list only read or keeping no wait (Google
+        // Tasks, review 7 S4), FINISHTOSTART in the first.
+        let config = load_config();
+        let holds = sioul_core::pairs::links_kept(&config);
+        match waiter.and_then(|w| first.map(|f| tasks::wait_written_where(&w, &f, &holds))) {
             Ok(Some(tasks::WaitIn::First)) => change(qt, shared, other, |text| tasks::with_wait(text, tasks::WaitIn::First, uid, other, &now)),
             Ok(_) => change(qt, shared, uid, |text| tasks::with_wait(text, tasks::WaitIn::Waiter, uid, other, &now)),
             Err(e) => Err(e),
@@ -3085,7 +3099,8 @@ fn frees_of_new(shared: &Shared, uid: &str, own: &str, edit: &TaskEdit) -> (Stri
         return (own.to_string(), Vec::new());
     }
     let all = loaded(shared).tasks.clone();
-    match tasks::frees_written(&all, uid, own, &edit.frees, &|_| false, &sioul_core::zone::now()) {
+    let config = load_config();
+    match tasks::frees_written(&all, uid, own, &edit.frees, &|_| false, &sioul_core::pairs::links_kept(&config), &sioul_core::zone::now()) {
         Ok((own, others)) => (own, others.into_iter().filter_map(|(other, text)| all.iter().find(|t| t.uid == other).map(|t| (PathBuf::from(&t.key), text))).collect()),
         // One gone since the card read it: the task is made, its other waits written.
         Err(gone) => {
