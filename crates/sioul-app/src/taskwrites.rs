@@ -472,16 +472,32 @@ fn keep_in(path: &std::path::Path, uid: &str, order: Order) -> Result<(), String
 /// the file removed, nothing written in between. A list that does not read
 /// is left where it is, said.
 fn take_kept(path: &std::path::Path) -> Vec<Kept> {
-    let taken: Result<Vec<Kept>, String> = sioul_core::filelock::with_lock(path, || {
+    let read: Result<Vec<Kept>, String> = sioul_core::filelock::with_lock(path, || {
         let Ok(text) = crate::files::read_to_string(path) else { return Ok(Vec::new()) };
-        let kept: Vec<Kept> = serde_json::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?;
-        let _ = crate::files::remove_file(path);
-        Ok(kept)
+        serde_json::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))
     });
-    taken.unwrap_or_else(|e| {
+    read.unwrap_or_else(|e| {
         eprintln!("task writes: what was pressed while Sioul's window was away does not read ({e}): left as it is");
         Vec::new()
     })
+}
+
+/// The presses `taken` out of the list at `path`, under its lock, once the
+/// window's queue holds them and has kept its own list on disk: a press added
+/// meanwhile stays, and the file goes when none is left (review 4 N7: taken
+/// out first, a process killed before the queue's list was written lost them).
+fn forget_kept(path: &std::path::Path, taken: &[Kept]) {
+    let _ = sioul_core::filelock::with_lock(path, || {
+        let Ok(text) = crate::files::read_to_string(path) else { return Ok(()) };
+        let Ok(now) = serde_json::from_str::<Vec<Kept>>(&text) else { return Ok(()) };
+        let left: Vec<Kept> = now.into_iter().filter(|k| !taken.contains(k)).collect();
+        if left.is_empty() {
+            let _ = crate::files::remove_file(path);
+        } else {
+            crate::files::write(path, crate::backend::json(&left)).map_err(|e| e.to_string())?;
+        }
+        Ok::<(), String>(())
+    });
 }
 
 /// What a previous run left waiting (closed, or stopped by the system,
@@ -539,8 +555,15 @@ fn resume_away_with(path: &std::path::Path, run: Run, tell: Tell) -> usize {
         eprintln!("task writes: {} press(es) made while Sioul's window was away, sent now", kept.len());
     }
     let count = kept.len();
-    for job in kept {
-        ask(&job.uid, job.order, Arc::clone(&run), Arc::clone(&tell));
+    for job in &kept {
+        ask(&job.uid, job.order.clone(), Arc::clone(&run), Arc::clone(&tell));
+    }
+    // The queue's own list on disk now, then the presses taken out of the away list: killed in
+    // between, they are sent again at the next start, where a press already ticked is refused
+    // (`press_holds`), never lost (review 4 N7).
+    if count > 0 {
+        keep(state());
+        forget_kept(path, &kept);
     }
     count
 }
@@ -1081,6 +1104,16 @@ mod tests {
         keep_in(&path, "away-boots", pressed(1500)).unwrap();
         assert_eq!(resume_away_with(&path, Arc::clone(&run), Arc::clone(&tell)), 3);
         assert!(!crate::files::exists(&path), "taken once");
+        // The queue's own list was on disk before the presses left the away list (review 4 N7).
+        let queued: Vec<Kept> = serde_json::from_str(&crate::files::read_to_string(kept_path()).unwrap()).unwrap();
+        assert!(queued.iter().any(|k| k.uid == "away-shoes"), "{queued:?}");
+        // Taken out under the lock: a press added meanwhile stays.
+        keep_in(&path, "late", pressed(4000)).unwrap();
+        keep_in(&path, "later", pressed(5000)).unwrap();
+        forget_kept(&path, &[Kept { uid: "late".into(), order: pressed(4000) }]);
+        let left: Vec<Kept> = serde_json::from_str(&crate::files::read_to_string(&path).unwrap()).unwrap();
+        assert_eq!(left, vec![Kept { uid: "later".into(), order: pressed(5000) }]);
+        let _ = std::fs::remove_file(&path);
         assert_eq!(resume_away_with(&path, Arc::clone(&run), Arc::clone(&tell)), 0);
         drop(held);
         for uid in ["first", "away-shoes", "away-boots"] {
