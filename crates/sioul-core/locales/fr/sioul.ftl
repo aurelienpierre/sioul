@@ -7554,6 +7554,7 @@ dnd-device-older = { $device } : un Sioul plus ancien, qui ne peut pas suivre 
 dnd-device-closed = { $device } : Sioul est fermé.
 dnd-why-manual = Activé avec l’interrupteur.
 dnd-why-manual-from = Activé depuis { $device }.
+dnd-why-system-from = Activé par le Ne pas déranger propre à { $device } (un horaire, un mode, ou activé là-bas) ; il s’arrête quand celui-ci s’arrête, ou avec Comme d’habitude sur n’importe quel appareil.
 dnd-why-busy = Pendant que vous êtes indisponible.
 dnd-why-sleep = Pendant votre sommeil.
 dnd-why-paused = Tant que tout est en attente.

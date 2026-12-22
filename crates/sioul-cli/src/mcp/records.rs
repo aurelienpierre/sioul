@@ -630,6 +630,17 @@ pub(super) fn moment_read(s: &Session) -> Moment {
     (kind.to_string(), line, mode, overrides, blocks, now)
 }
 
+/// Do-not-disturb as `now` gives it: on, the reason said first (`why`), until
+/// when, and every reason that holds (`holds`): its own `why`, since, until
+/// when (none: until turned off, or a busy stretch's end, never promised),
+/// for the switch the device it was pressed on (`from`, its id in the
+/// sharing) and whether that device's own do-not-disturb made the press
+/// (`via`: "system", a schedule or a mode there; "" the switch).
+pub(super) fn dnd_json(dnd: &sioul_core::everywhere::Now) -> Value {
+    let holds: Vec<Value> = dnd.holds.iter().map(|h| json!({ "why": h.why.id(), "since": instant(h.since), "until": h.until.map(instant), "from": h.from, "via": h.via })).collect();
+    json!({ "on": dnd.on(), "why": dnd.why().map(sioul_core::everywhere::Why::id), "until": dnd.until().map(instant), "holds": holds })
+}
+
 pub fn now(s: &Session, _args: &Args) -> Result<Answer, String> {
     use sioul_core::attention::{self, Attention, Row};
     use sioul_core::reach::Channel;
@@ -671,7 +682,10 @@ pub fn now(s: &Session, _args: &Args) -> Result<Answer, String> {
     let mut lines = vec![format!("Now: {kind}{}", if line.is_empty() { String::new() } else { format!(". {line}") })];
     lines.push(if dnd.on() {
         let why = dnd.why().map(Why::id).unwrap_or_default();
-        format!("Do-not-disturb: on ({why}){}", if dnd_until.is_empty() { String::new() } else { format!(", until {dnd_until}") })
+        // Taken from a device's own do-not-disturb (a schedule, a mode): said, with how it ends.
+        let system = dnd.holds.iter().any(|h| h.why == Why::Manual && h.via == everywhere::VIA_SYSTEM);
+        let source = if system { ", the switch turned on by a device's own do-not-disturb (a schedule, a mode); it ends when that ends, or with As usual" } else { "" };
+        format!("Do-not-disturb: on ({why}{source}){}", if dnd_until.is_empty() { String::new() } else { format!(", until {dnd_until}") })
     } else {
         "Do-not-disturb: off".into()
     });
@@ -702,7 +716,7 @@ pub fn now(s: &Session, _args: &Args) -> Result<Answer, String> {
         "time": mode.time.id(), "kind": kind, "reason": serde_json::to_value(&mode.reason).unwrap_or(Value::Null), "quiet": mode.quiet,
         "until": mode.until.as_ref().map(|z| instant(z.timestamp().as_second())), "until_said": until, "line": line,
         "back": mode.back.as_ref().map(|z| instant(z.timestamp().as_second())),
-        "dnd": { "on": dnd.on(), "why": dnd.why().map(Why::id), "until": dnd.until().map(instant) },
+        "dnd": dnd_json(&dnd),
         // The meal going on (its key, for `meal_now`), and whether the person started it now.
         "meal": eating.map(|meal| json!({ "key": meal.key, "since": instant(meal.at), "until": instant(meal.end), "started_now": meal.taken })),
         // The time for you going on: its words, until when, whether it is an event that counts as one, what its words open.
