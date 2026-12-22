@@ -42,6 +42,8 @@ pub fn of(s: &Session, loaded: &Loaded) -> Consent {
     let mut consent = Consent::of(loaded, s.config.mcp.outside_projects(), Some(std::sync::Arc::new(gate)));
     // Settings ▸ AI agents: the calls and the texts by their own switch and row, the types kept.
     consent.follow(&sioul_core::agents::Access::of(&s.config));
+    // An optional feature that is off: its things leave find and links, as its tools do (docs/features.md).
+    consent.keep_features(&sioul_core::features::Features::read(&s.config));
     consent.keep_accounts(kept_accounts(&s.config), &loaded.mail);
     if !consent.own_health {
         let recorded = sioul_core::health::HealthState::errand_uids(&sioul_core::health::HealthState::default_path());

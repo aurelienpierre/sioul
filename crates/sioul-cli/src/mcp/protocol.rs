@@ -319,8 +319,11 @@ impl Server {
     /// type's tools while its row is read, those that only write while it is
     /// read and written, a protection's while it is open.
     fn offered(&self) -> Box<dyn Iterator<Item = &'static Tool>> {
-        let access = self.access();
-        Box::new(tools::all().filter(move |t| super::reach::offered(t, &access)))
+        let config = self.session().map_or_else(|_| Config::default(), |s| s.config);
+        let access = Access::of(&config);
+        // A tool of an optional feature that is off is not listed (docs/features.md): the keys alone read.
+        let features = sioul_core::features::Features::read(&config);
+        Box::new(tools::all().filter(move |t| super::reach::offered(t, &access) && features.answers(t.name)))
     }
 
     fn call(&self, params: &Value) -> Result<Value, Failure> {
@@ -329,7 +332,7 @@ impl Server {
         let arguments = params.get("arguments").cloned().unwrap_or(Value::Null);
         // What the person keeps from agents on Settings ▸ AI agents, refused before anything runs.
         if let Ok(session) = self.session()
-            && let Some(why) = super::reach::refusal(tool, &arguments, &Access::of(&session.config))
+            && let Some(why) = super::reach::refusal(tool, &arguments, &Access::of(&session.config)).or_else(|| super::reach::feature_off(tool.name, &session.config))
         {
             return Err(Failure::new(INVALID_PARAMS, why));
         }
@@ -381,7 +384,7 @@ impl Server {
         let tool = tools::find(tool).ok_or_else(|| Failure::new(RESOURCE_NOT_FOUND, uri.to_string()))?;
         // A resource is its tool's answer: kept as the tool is (Settings ▸ AI agents).
         if let Ok(session) = self.session()
-            && let Some(why) = super::reach::refusal(tool, &arguments, &Access::of(&session.config))
+            && let Some(why) = super::reach::refusal(tool, &arguments, &Access::of(&session.config)).or_else(|| super::reach::feature_off(tool.name, &session.config))
         {
             return Err(Failure::new(RESOURCE_NOT_FOUND, why));
         }

@@ -17,6 +17,8 @@ Every choice about what agents reach is judged by five rules (the owner's, 15 De
 4. **Special permissions.** Turning rules on, turning on an automatic reply, unsubscribing from mailing lists, setting a reminder that rings, and changing who sees an availability and the calendars kept for it (its `shares` and `mirrors` through `edit_config`, read always; the owner's decision of 23 December 2026) are each a permission the person gives on the page, closed until then (`[mcp] rules_on`, `autoreplies`, `unsubscribe`, `ring`, `share_availability`; `agents::Protection`). Without it, `edit_config` refuses before writing and names the permission (`an_availability_s_shares_are_written_only_with_the_person_s_permission`).
 5. **Conservative defaults.** On a new profile nothing reaches agents until the person opens it: every type, things in no project, each new project (`[mcp] open_unsaid`, false unsaid, written false in a configuration Sioul starts). A new project is written open only when its maker says so with that default (the window's form, a route's new project, an agent's `add_project`); `projects::save_project` keeps closed one said nothing of. A profile from before 15 December 2026 has `open_unsaid = true` written once at its first start (`config::migrate_agents_defaults`), so that the update closes nothing its agents reached; only the special permissions of rule 4, new that day, start closed there too.
 
+Besides the page, the optional features (docs/features.md): a tool of a feature switched off in Settings ▸ Features is not listed and is refused; its things leave `find` and `links` (test `a_feature_off_closes_its_tools`).
+
 ## Connecting
 ### Claude Code
 ```

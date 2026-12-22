@@ -310,6 +310,15 @@ fn type_name(id: &str) -> String {
 /// What a call is told while AI agents are off (the general switch, once Sioul has one).
 pub const OFF: &str = "Sioul's AI agents are off: the person has not turned them on (Settings ▸ AI agents). Nothing can be read or written until they do.";
 
+/// Why a tool of an optional feature that is off is refused (docs/features.md):
+/// one sentence; none when its feature is on or it belongs to none. Asked
+/// after the page's own refusal, before anything runs.
+pub fn feature_off(tool: &str, config: &sioul_core::config::Config) -> Option<String> {
+    let feature = sioul_core::features::of_tool(tool)?;
+    let tr = sioul_core::i18n::Translator::new("en");
+    (!sioul_core::features::on(config, feature)).then(|| format!("“{tool}” is off: the person turned {} off in Sioul (Settings ▸ Features). Its data is kept; nothing was read or written.", feature.name(&tr)))
+}
+
 /// What a call is told while a protection keeps what it asks for: the
 /// sentence of each gate, for every tool that asks it (`Access::opens`).
 pub fn closed(protection: Protection) -> String {

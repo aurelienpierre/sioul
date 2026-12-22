@@ -106,6 +106,10 @@ pub struct Consent {
     /// The kinds of thing whose type the person keeps from agents
     /// (Settings ▸ AI agents, a type's row off: `follow`).
     kept_kinds: BTreeSet<Kind>,
+    /// The optional features switched off (`keep_features`, docs/features.md):
+    /// their things leave `find` and `links` as their tools do (the owner's
+    /// decision 7 of 22 December 2026).
+    features_off: BTreeSet<crate::features::Feature>,
     /// The projects each budget's own links name (`budget::Budget::links`),
     /// by the budget's id (`tie_budgets`): a budget belongs to them as to the
     /// projects whose invoices go to it (`budget_projects`, `budget_open`).
@@ -125,7 +129,7 @@ pub fn kept_accounts(config: &crate::config::Config) -> Vec<(String, std::path::
 impl Consent {
     /// Every project closed, things outside projects as `outside` says; nothing tied.
     pub fn new(projects: &[Project], outside: bool) -> Consent {
-        Consent { outside, projects: projects.iter().map(|c| (c.id.clone(), c.ai)).collect(), listed: projects.to_vec(), tied: HashMap::new(), gate: None, kept_accounts: BTreeMap::new(), kept_mail: BTreeSet::new(), health: BTreeSet::new(), health_unread: false, own_health: false, private: BTreeSet::new(), legs: BTreeSet::new(), persons: BTreeSet::new(), made: Vec::new(), calls: false, texts: false, made_of_calls: BTreeMap::new(), kept_kinds: BTreeSet::new(), budget_links: HashMap::new() }
+        Consent { outside, projects: projects.iter().map(|c| (c.id.clone(), c.ai)).collect(), listed: projects.to_vec(), tied: HashMap::new(), gate: None, kept_accounts: BTreeMap::new(), kept_mail: BTreeSet::new(), health: BTreeSet::new(), health_unread: false, own_health: false, private: BTreeSet::new(), legs: BTreeSet::new(), persons: BTreeSet::new(), made: Vec::new(), calls: false, texts: false, made_of_calls: BTreeMap::new(), kept_kinds: BTreeSet::new(), features_off: BTreeSet::new(), budget_links: HashMap::new() }
     }
 
     /// What Settings ▸ AI agents says now (`agents::Access`): the calls and
@@ -133,6 +137,12 @@ impl Consent {
     /// its row (`own_health`), and every kind of thing whose
     /// type's row is off, kept from agents whatever its projects, counted and
     /// never named, as what a closed project holds.
+    /// Keeps the things of each optional feature that is off from agents
+    /// (`features::of_address`), as their tools are (docs/features.md).
+    pub fn keep_features(&mut self, features: &crate::features::Features) {
+        self.features_off = crate::features::Feature::ALL.into_iter().filter(|f| !features.on(*f)).collect();
+    }
+
     pub fn follow(&mut self, access: &crate::agents::Access) {
         self.calls = access.opens(crate::agents::Protection::Calls);
         self.texts = access.reach("texts").reads();
@@ -591,6 +601,10 @@ impl Consent {
         let kind = links::kind_of(uri.trim());
         // A type the person keeps from agents (its row off on Settings ▸ AI agents).
         if self.kept_kinds.contains(&kind) {
+            return false;
+        }
+        // A thing of an optional feature that is off (docs/features.md).
+        if !self.features_off.is_empty() && crate::features::of_address(uri.trim()).is_some_and(|f| self.features_off.contains(&f)) {
             return false;
         }
         // The calls, and the texts, each by its own switch, with what a rule made of them.
@@ -1160,4 +1174,21 @@ mod tests {
         }
         tied.len()
     }
+
+    /// A thing of an optional feature that is off leaves what agents find
+    /// (the owner's decision 7 of 22 December 2026): a paper while Papers is
+    /// off; a task and a note never; everything once it is on.
+    #[test]
+    fn a_feature_off_keeps_its_things_from_agents() {
+        use crate::features::{Feature, Features};
+        let mut consent = Consent::new(&[], true);
+        assert!(consent.allows("sioul:paper/passport") && consent.allows("sioul:task/t1"));
+        consent.keep_features(&Features::only(&[Feature::Budgets]));
+        assert!(!consent.allows("sioul:paper/passport"), "Papers off");
+        assert!(consent.allows("sioul:movement/m1"), "Budgets on");
+        assert!(consent.allows("sioul:task/t1") && consent.allows("sioul:note/inbox.md"), "the backbone always");
+        consent.keep_features(&Features::all_on());
+        assert!(consent.allows("sioul:paper/passport"));
+    }
+
 }

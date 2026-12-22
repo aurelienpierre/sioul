@@ -388,3 +388,33 @@ fn a_pdf_form_is_filled_only_where_its_place_is_written() {
     assert!(copy.exists(), "the copy written");
     let _ = std::fs::remove_dir_all(&forms);
 }
+
+/// The optional features (docs/features.md): a tool of a feature that is off
+/// is neither listed nor answered, said in one sentence, nothing read; every
+/// tool of no feature still is; every listed tool belongs to the registry
+/// (the one list names no tool Sioul has not). AI agents' general switch off:
+/// nothing is answered.
+#[test]
+fn a_feature_off_closes_its_tools() {
+    let _home = home_lock();
+    let every = names(&mut Server::new(&with("features-on", &[("mcp.open_unsaid", "true")]), "en"));
+    for entry in &sioul_core::features::LIST {
+        for tool in entry.tools {
+            assert!(super::super::tools::find(tool).is_some(), "{tool} of {} is a tool of Sioul's", entry.id);
+        }
+    }
+    let mut off = Server::new(&with("features-off", &[("mcp.open_unsaid", "true"), ("features.budgets", "false"), ("features.papers", "false")]), "en");
+    let listed = names(&mut off);
+    for gone in ["movements", "budgets", "contracts", "papers"] {
+        assert!(every.iter().any(|n| n == gone), "{gone} listed while on");
+        assert!(!listed.iter().any(|n| n == gone), "{gone} not listed while off: {listed:?}");
+    }
+    for there in ["find", "links", "add_task", "letters", "now"] {
+        assert!(listed.iter().any(|n| n == there), "{there} still listed");
+    }
+    let why = refused(&mut off, "movements", json!({}));
+    assert!(why.contains("Settings ▸ Features") && why.contains("Budgets"), "{why}");
+    let mut closed = Server::new(&with("ai-off", &[("mcp.open_unsaid", "true"), ("features.ai", "false")]), "en");
+    let why = refused(&mut closed, "now", json!({}));
+    assert!(why.contains("AI agents are off"), "{why}");
+}
