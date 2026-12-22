@@ -407,7 +407,7 @@ Item {
         // 16t/16v (the owner's rule of 22 December 2026): a filter's drop-down holds boxes to
         // tick, radio buttons where its values exclude each other, never a menu of buttons;
         // categories never exclude each other: two ticked ask for both, and the list keeps every
-        // task that has either (`taskview::Filter::wants`, its test `the_tasks_head_filters`).
+        // task that has either (`taskview::Filter::wants`, its test `the_head_s_filters`).
         function test_a_filter_holds_boxes_and_two_categories_show_both() {
             const page = open("list")
             const lines = (kind, type) => {
