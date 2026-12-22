@@ -89,6 +89,7 @@ SafeDialog {
     function begin(budget) {
         dialog.editing = null
         dialog.ties = []
+        tieHold.clear()
         dialog.choosing = false
         dialog.budget = budget
         dialog.recurring = false
@@ -154,7 +155,8 @@ SafeDialog {
             paid_on: paidElsewhere.checked ? paidOn.date : "",
             planned: planned.checked,
             note: note.text.trim(),
-            ties: dialog.ties
+            // What Add… gave, and what « Lier à… » holds, once each.
+            ties: dialog.ties.concat(tieHold.ties.filter(t => dialog.ties.indexOf(t) < 0))
         }
     }
 
@@ -540,5 +542,13 @@ SafeDialog {
         mainText: dialog.sioul.text("ui-save")
         onAccepted: dialog.save()
         onRejected: dialog.close()
+
+        // « Lier à… »: what it is saved with (creation design §2, step 8).
+        TieHold {
+            id: tieHold
+
+            sioul: dialog.sioul
+            theme: dialog.theme
+        }
     }
 }

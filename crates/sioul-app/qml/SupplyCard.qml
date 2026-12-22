@@ -76,6 +76,7 @@ SafeDialog {
     // A new supply, its fields empty; from Add… (`fill`, `work::add_fill`), its name from the title and its tie.
     function begin(fill) {
         card.tie = fill ? fill.tie || "" : ""
+        tieHold.clear()
         card.supplyId = ""
         card.shown = null
         card.reading = null
@@ -404,7 +405,7 @@ SafeDialog {
 
     // A new supply made of its form, with its first count (its first item, with what a code said of it).
     function make() {
-        const change = { name: nameField.text, category: categoryField.text, area: areaSwitches.value, unit: unitField.text, buy: buyField.text, sell: sellField.text, low_at: lowField.text, bought_by: boughtField.text, project: projectBox.choices[projectBox.currentIndex].id, ean: eanField.text, sku: skuField.text, packaging: packagingField.text, reference: referenceField.text, buy_vat: buyVatField.text, link: linkField.text, note: noteField.text, picture: card.freshPicture, fields: card.freshFields, tie: card.tie }
+        const change = { name: nameField.text, category: categoryField.text, area: areaSwitches.value, unit: unitField.text, buy: buyField.text, sell: sellField.text, low_at: lowField.text, bought_by: boughtField.text, project: projectBox.choices[projectBox.currentIndex].id, ean: eanField.text, sku: skuField.text, packaging: packagingField.text, reference: referenceField.text, buy_vat: buyVatField.text, link: linkField.text, note: noteField.text, picture: card.freshPicture, fields: card.freshFields, tie: card.tie, ties: tieHold.ties }
         const item = {}
         if (card.freshItem.expiry)
             item.expiry = card.freshItem.expiry
@@ -417,6 +418,7 @@ SafeDialog {
         }
         card.saved()
         card.tie = ""
+        tieHold.clear()
         card.supplyId = answer.id
         card.reading = null
         card.reload()
@@ -1509,6 +1511,15 @@ SafeDialog {
 
             anchors.fill: parent
 
+            // « Lier à… »: what a new supply is made with (creation design §2, step 8).
+            TieHold {
+                id: tieHold
+
+                visible: card.fresh
+                sioul: card.sioul
+                theme: card.theme
+                DialogButtonBox.buttonRole: DialogButtonBox.ActionRole
+            }
             Button {
                 objectName: "supplySave"
                 visible: card.fresh

@@ -1545,9 +1545,17 @@ Item {
                             Item {
                                 Layout.fillWidth: true
                             }
+                            // « Lier à… »: what the card is saved with (creation design §2, step 8).
+                            TieHold {
+                                id: tieHold
+
+                                sioul: page.sioul
+                                theme: page.theme
+                            }
                             Button {
                                 text: page.sioul.text("ui-cancel")
                                 onClicked: {
+                                    tieHold.clear()
                                     page.editing = false
                                     if (!page.openKey)
                                         page.person = null
@@ -1561,12 +1569,14 @@ Item {
                                     const edited = form.edit()
                                     if (made && page.tie !== "")
                                         edited.tie = page.tie
+                                    edited.ties = tieHold.ties
                                     const answer = JSON.parse(page.sioul.saveContact(page.openKey, JSON.stringify(edited)))
                                     if (answer.error) {
                                         page.problem = answer.error
                                         return
                                     }
                                     page.tie = ""
+                                    tieHold.clear()
                                     // A card made here: its row brought into view once the list holds it.
                                     if (made)
                                         listPlace.reveal(answer.key)

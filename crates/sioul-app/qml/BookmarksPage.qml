@@ -532,6 +532,7 @@ Item {
 
         function begin(folder) {
             addForm.tie = ""
+            tieHold.clear()
             addForm.busy = false
             addForm.file = false
             addForm.chosen = ""
@@ -555,7 +556,8 @@ Item {
                 asked.address = addressField.text
             const file = addForm.file
             const now = captureNow.checked
-            const tie = addForm.tie
+            // What Add… gave and what « Lier à… » holds, once each.
+            const ties = (addForm.tie !== "" ? [addForm.tie] : []).concat(tieHold.ties.filter(t => t !== addForm.tie))
             addForm.busy = true
             page.call("add", { asked: JSON.stringify(asked) }, text => {
                 addForm.busy = false
@@ -563,10 +565,12 @@ Item {
                 addForm.problem = answer.problem
                 if (answer.problem !== "")
                     return
-                // Made by Add…: tied to what it was made from, as "Link to…" ties.
-                if (tie !== "" && answer.id)
-                    page.sioul.linkThings(tie, page.sioul.uriOf("bookmark", answer.id))
+                // Tied to what it was made from (Add…) and to what « Lier à… » held, as "Link to…" ties.
+                if (answer.id)
+                    for (const tie of ties)
+                        page.sioul.linkThings(tie, page.sioul.uriOf("bookmark", answer.id))
                 addForm.tie = ""
+                tieHold.clear()
                 addForm.close()
                 page.reload(() => {
                     if (!file && now)
@@ -652,6 +656,13 @@ Item {
 
                 Item {
                     Layout.fillWidth: true
+                }
+                // « Lier à… »: what it is kept with (creation design §2, step 8).
+                TieHold {
+                    id: tieHold
+
+                    sioul: page.sioul
+                    theme: page.theme
                 }
                 Button {
                     text: page.sioul.text("ui-cancel")

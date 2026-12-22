@@ -7374,9 +7374,8 @@ impl qobject::Sioul {
         let (id, edit) = (id.to_string(), edit.to_string());
         match crate::papers::save_made(&id, &edit) {
             Ok(made) => {
-                if id.is_empty() {
-                    work::tie_made(&self.qt_thread(), &self.shared(), &edit, &sioul_core::links::paper_uri(&made));
-                }
+                // What its form held (Add…'s tie, « Lier à… »), new or not.
+                work::tie_made(&self.qt_thread(), &self.shared(), &edit, &sioul_core::links::paper_uri(if id.is_empty() { &made } else { &id }));
                 QString::default()
             }
             Err(e) => QString::from(&e),
@@ -7414,9 +7413,8 @@ impl qobject::Sioul {
     fn save_supply(self: Pin<&mut Self>, id: &QString, change: &QString, first: &QString, item: &QString) -> QString {
         let change = change.to_string();
         let answer = crate::supplies::save(&id.to_string(), &change, &first.to_string(), &item.to_string());
-        if id.is_empty() {
-            work::tie_made(&self.qt_thread(), &self.shared(), &change, &made_id(&answer).map(|id| sioul_core::links::supply_uri(&id)).unwrap_or_default());
-        }
+        let saved = if id.is_empty() { made_id(&answer) } else { Some(id.to_string()) };
+        work::tie_made(&self.qt_thread(), &self.shared(), &change, &saved.map(|id| sioul_core::links::supply_uri(&id)).unwrap_or_default());
         QString::from(&answer)
     }
 
@@ -7511,9 +7509,8 @@ impl qobject::Sioul {
     fn save_person(self: Pin<&mut Self>, id: &QString, edit: &QString) -> QString {
         let edit = edit.to_string();
         let answer = crate::persons::save(&id.to_string(), &edit);
-        if id.is_empty() {
-            work::tie_made(&self.qt_thread(), &self.shared(), &edit, &made_id(&answer).map(|id| sioul_core::links::person_uri(&id)).unwrap_or_default());
-        }
+        let saved = if id.is_empty() { made_id(&answer) } else { Some(id.to_string()) };
+        work::tie_made(&self.qt_thread(), &self.shared(), &edit, &saved.map(|id| sioul_core::links::person_uri(&id)).unwrap_or_default());
         QString::from(&answer)
     }
 
@@ -8267,9 +8264,8 @@ impl qobject::Sioul {
         let edit = edit.to_string();
         let answer = match pim::save_contact(&self.qt_thread(), &self.shared(), &key.to_string(), &edit) {
             Ok(made) => {
-                // A new card made by Add…: tied to what it was made from, by its UID.
-                if key.is_empty()
-                    && let Some(uid) = crate::files::read_to_string(Path::new(&made)).ok().and_then(|text| text.lines().find_map(|l| l.strip_prefix("UID:").map(|u| u.trim().to_string())))
+                // Tied to what its form held (Add…'s tie, « Lier à… »), by its UID, new or not.
+                if let Some(uid) = crate::files::read_to_string(Path::new(&made)).ok().and_then(|text| text.lines().find_map(|l| l.strip_prefix("UID:").map(|u| u.trim().to_string())))
                 {
                     work::tie_made(&self.qt_thread(), &self.shared(), &edit, &sioul_core::links::contact_uri(&uid));
                 }
@@ -9527,9 +9523,8 @@ impl qobject::Sioul {
     fn save_budget(self: Pin<&mut Self>, id: &QString, edit: &QString) -> QString {
         let edit = edit.to_string();
         let answer = crate::projects::save_budget(&self.qt_thread(), &self.shared(), &id.to_string(), &edit);
-        if id.is_empty() {
-            work::tie_made(&self.qt_thread(), &self.shared(), &edit, &made_id(&answer).map(|id| sioul_core::links::budget_whole_uri(&id)).unwrap_or_default());
-        }
+        let saved = if id.is_empty() { made_id(&answer) } else { Some(id.to_string()) };
+        work::tie_made(&self.qt_thread(), &self.shared(), &edit, &saved.map(|id| sioul_core::links::budget_whole_uri(&id)).unwrap_or_default());
         QString::from(&answer)
     }
 
@@ -9847,9 +9842,7 @@ impl qobject::Sioul {
         let (id, edit) = (id.to_string(), edit.to_string());
         match crate::contracts::save_made(&id, &edit) {
             Ok(made) => {
-                if id.is_empty() {
-                    work::tie_made(&self.qt_thread(), &self.shared(), &edit, &sioul_core::links::contract_uri(&made));
-                }
+                work::tie_made(&self.qt_thread(), &self.shared(), &edit, &sioul_core::links::contract_uri(if id.is_empty() { &made } else { &id }));
                 QString::default()
             }
             Err(e) => QString::from(&e),
@@ -11414,9 +11407,8 @@ impl qobject::Sioul {
     fn save_project(self: Pin<&mut Self>, id: &QString, edit: &QString) -> QString {
         let edit = edit.to_string();
         let answer = crate::projects::save(&self.qt_thread(), &self.shared(), &id.to_string(), &edit);
-        if id.is_empty() {
-            work::tie_made(&self.qt_thread(), &self.shared(), &edit, &made_id(&answer).map(|id| sioul_core::links::project_uri(&id)).unwrap_or_default());
-        }
+        let saved = if id.is_empty() { made_id(&answer) } else { Some(id.to_string()) };
+        work::tie_made(&self.qt_thread(), &self.shared(), &edit, &saved.map(|id| sioul_core::links::project_uri(&id)).unwrap_or_default());
         QString::from(&answer)
     }
 

@@ -34,6 +34,7 @@ SafeDialog {
     function begin(start) {
         form.contractId = ""
         form.tie = start && start.tie ? start.tie : ""
+        tieHold.clear()
         form.fill(start || {})
         form.noticeTouched = false
         form.open()
@@ -43,6 +44,7 @@ SafeDialog {
     function edit(contract) {
         form.contractId = contract.id
         form.tie = ""
+        tieHold.clear()
         form.fill(contract)
         form.noticeTouched = true
         form.open()
@@ -285,6 +287,15 @@ SafeDialog {
                 Item {
                     Layout.fillWidth: true
                 }
+                // « Lier à… »: what it is saved with (creation design §2, step 8).
+                TieHold {
+                    id: tieHold
+
+                    sioul: form.sioul
+                    theme: form.theme
+                    kind: "contract"
+                    thingId: form.contractId
+                }
                 Button {
                     text: form.sioul.text("ui-cancel")
                     onClicked: form.close()
@@ -307,7 +318,8 @@ SafeDialog {
                             covers: coversArea.text,
                             notes: notesArea.text,
                             ended: endedField.date,
-                            tie: form.contractId === "" ? form.tie : ""
+                            tie: form.contractId === "" ? form.tie : "",
+                            ties: tieHold.ties
                         }
                         form.problem = form.sioul.saveContract(form.contractId, JSON.stringify(edit))
                         if (form.problem === "") {

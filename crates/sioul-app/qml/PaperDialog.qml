@@ -52,6 +52,7 @@ SafeDialog {
     function begin(file, title, kind, forIds, tie) {
         form.paperId = ""
         form.tie = tie || ""
+        tieHold.clear()
         form.readChoices()
         form.chosen = forIds && forIds.length > 0 ? forIds : ["me"]
         form.texts = []
@@ -71,6 +72,7 @@ SafeDialog {
     function edit(paper) {
         form.paperId = paper.id
         form.tie = ""
+        tieHold.clear()
         form.readChoices()
         form.chosen = (paper.persons || []).length > 0 ? paper.persons : ((paper.texts || []).length > 0 ? [] : ["me"])
         form.texts = paper.texts || []
@@ -293,6 +295,15 @@ SafeDialog {
                 Item {
                     Layout.fillWidth: true
                 }
+                // « Lier à… »: what it is saved with (creation design §2, step 8).
+                TieHold {
+                    id: tieHold
+
+                    sioul: form.sioul
+                    theme: form.theme
+                    kind: "paper"
+                    thingId: form.paperId
+                }
                 Button {
                     text: form.sioul.text("ui-cancel")
                     onClicked: form.close()
@@ -301,7 +312,7 @@ SafeDialog {
                     highlighted: true
                     text: form.sioul.text("ui-save")
                     onClicked: {
-                        const edit = { kind: form.kinds[kindChoice.currentIndex].id, title: titleField.text, file: form.file, issued: issuedField.date, until: untilField.date, for: form.chosen.length > 0 || form.texts.length > 0 ? form.chosen : ["me"], texts: form.texts, notes: notesArea.text, tags: tagsField.written(), tie: form.paperId === "" ? form.tie : "" }
+                        const edit = { kind: form.kinds[kindChoice.currentIndex].id, title: titleField.text, file: form.file, issued: issuedField.date, until: untilField.date, for: form.chosen.length > 0 || form.texts.length > 0 ? form.chosen : ["me"], texts: form.texts, notes: notesArea.text, tags: tagsField.written(), tie: form.paperId === "" ? form.tie : "", ties: tieHold.ties }
                         form.problem = form.sioul.savePaper(form.paperId, JSON.stringify(edit))
                         if (form.problem === "") {
                             form.close()

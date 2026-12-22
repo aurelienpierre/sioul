@@ -55,6 +55,7 @@ SafeDialog {
     function edit(id, page, fill) {
         dialog.projectId = id
         dialog.tie = id === "" && fill ? fill.tie || "" : ""
+        tieHold.clear()
         dialog.problem = ""
         title.text = page ? page.title : (fill ? fill.title || "" : "")
         isProject.checked = page ? page.for_client : true
@@ -108,7 +109,8 @@ SafeDialog {
             waiting_for: waitingFor.text,
             look_again: day,
             record: record.text,
-            tie: dialog.projectId === "" ? dialog.tie : ""
+            tie: dialog.projectId === "" ? dialog.tie : "",
+            ties: tieHold.ties
         }
         const answer = JSON.parse(dialog.sioul.saveProject(dialog.projectId, JSON.stringify(edit)))
         if (answer.error) {
@@ -344,6 +346,16 @@ SafeDialog {
 
             anchors.fill: parent
 
+            // « Lier à… »: what it is saved with (creation design §2, step 8).
+            TieHold {
+                id: tieHold
+
+                sioul: dialog.sioul
+                theme: dialog.theme
+                kind: "project"
+                thingId: dialog.projectId
+                DialogButtonBox.buttonRole: DialogButtonBox.ActionRole
+            }
             Button {
                 text: dialog.sioul.text("ui-save")
                 highlighted: true

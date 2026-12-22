@@ -4631,6 +4631,13 @@ pub(crate) fn uri_of(kind: &str, id: &str) -> String {
         "project" | "case" => links::project_uri(id),
         "site" => links::site_uri(id),
         "bookmark" => sioul_core::bookmarks::uri(id),
+        // The types kept in a form, whose « Lier à… » never offers the thing itself (TieHold.qml).
+        "paper" => links::paper_uri(id),
+        "supply" => links::supply_uri(id),
+        "budget" => links::budget_whole_uri(id),
+        "movement" => links::movement_uri(id),
+        "contract" => links::contract_uri(id),
+        "person" => links::person_uri(id),
         _ => id.to_string(),
     }
 }
@@ -4831,15 +4838,20 @@ pub(crate) fn add_fill(shared: &Shared, kind: &str, source: &str) -> String {
     crate::backend::json(&fill)
 }
 
-/// A thing just made by Add… (its form's JSON carries `tie`, the address of
-/// the thing it was made from): tied to that thing, as "Link to…" ties two
-/// things (`link`). Nothing for a form opened otherwise, or a thing not made.
+/// A thing saved from its form (`made`, its address), tied to what the form
+/// held: Add…'s `tie` (what it was made from) and « Lier à… »'s `ties`
+/// beside « Enregistrer » (creation design §2, step 8), each as "Link to…"
+/// ties two things (`link`), once each. A tie that cannot be written is said
+/// on the status line, never dropped in silence. Nothing for a form that
+/// held none, or a thing not saved.
 pub(crate) fn tie_made(qt: &QtThread, shared: &Arc<Shared>, edit: &str, made: &str) {
-    let tie = serde_json::from_str::<serde_json::Value>(edit).ok().and_then(|v| v.get("tie").and_then(|t| t.as_str()).map(str::to_string)).unwrap_or_default();
-    if tie.trim().is_empty() || made.trim().is_empty() {
+    if made.trim().is_empty() {
         return;
     }
-    let _ = link(qt, shared, tie.trim(), made);
+    let problems: Vec<String> = held_ties(edit).iter().filter_map(|tie| link_checked(qt, shared, tie.trim(), made).err()).filter(|p| !p.is_empty()).collect();
+    if !problems.is_empty() {
+        crate::backend::set_status(qt, problems.join(" "));
+    }
 }
 
 /// What a task made from `from` starts with: a message's subject, the message

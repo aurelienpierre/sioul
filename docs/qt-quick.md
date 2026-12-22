@@ -325,6 +325,10 @@ Three families must never look alike: what you type or choose in, what you press
 19. Something not used yet shows as one line that invites, not as its empty controls.
 20. One name per thing in the whole window, in both languages (the filter by area says "All areas" when the three are ticked, wherever it stands); a button's words say what it does; words are cut only when they cannot fit, and never the word that tells two things apart.
 
+**Making a thing.**
+
+21. **One way to make anything** (creation design §2, 22 December 2026): what opens to make a thing is what shows it afterwards. A task and an event open as their own card, where you are (beside the page, the whole page on a phone: `CardHost.startNewTask`, `CardHost.startNewEvent`), the title a field with the caret in it, every pill and every line of « + » working, the links' bar there from the first second (« Lier à… » holds its ties, « Liens » counts them, « Ajouter » waits for a title, « Supprimer » greyed: `CardFrame.making`, `ThingActions.holding`). Enter in the title, or the card left with a title, makes it with everything set on the card in one change and one Undo (`makeTask`; `makeEvent` → `eventwrites::make`, off the window's thread); a card closed with nothing typed makes nothing. The form over the window stays for an event with guests (« Invités… » hands it what was typed). The types kept in a form (a project, a paper, a supply, a budget, a movement, a contract, a bookmark, a contact) keep it, with « Lier à… » beside « Enregistrer » (`TieHold.qml`: what it holds is counted on it and sent as the form's `ties`, written once saved by `work::tie_made`; a form cancelled ties nothing).
+
 A part's own comment says how a page uses it, with an example. `tst_style.qml` checks the buttons' looks and their contrasts in both themes; `tst_areafilter.qml` the drop-down's; the pages' tests, the parts in their places.
 
 ## Tabs

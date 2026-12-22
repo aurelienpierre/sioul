@@ -52,6 +52,7 @@ SafeDialog {
     function edit(id, shown, fill) {
         dialog.budgetId = id
         dialog.tie = id === "" && fill ? fill.tie || "" : ""
+        tieHold.clear()
         dialog.problem = ""
         dialog.removing = false
         title.text = shown ? shown.card.title : (fill ? fill.title || "" : "")
@@ -99,7 +100,8 @@ SafeDialog {
             set_aside: dialog.area.split("+").indexOf("work") >= 0 ? share : 0,
             declare: declare.currentIndex === 0 ? "month" : "quarter",
             person: dialog.personId,
-            tie: dialog.budgetId === "" ? dialog.tie : ""
+            tie: dialog.budgetId === "" ? dialog.tie : "",
+            ties: tieHold.ties
         }
         const answer = JSON.parse(dialog.sioul.saveBudget(dialog.budgetId, JSON.stringify(edit)))
         if (answer.error) {
@@ -294,6 +296,16 @@ SafeDialog {
 
             anchors.fill: parent
 
+            // « Lier à… »: what it is saved with (creation design §2, step 8).
+            TieHold {
+                id: tieHold
+
+                sioul: dialog.sioul
+                theme: dialog.theme
+                kind: "budget"
+                thingId: dialog.budgetId
+                DialogButtonBox.buttonRole: DialogButtonBox.ActionRole
+            }
             Button {
                 text: dialog.sioul.text("ui-save")
                 highlighted: true
