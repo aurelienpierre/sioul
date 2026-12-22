@@ -13,10 +13,12 @@ import android.database.MatrixCursor;
 import android.net.Uri;
 import android.os.Binder;
 import android.os.ParcelFileDescriptor;
+import android.util.Log;
 
 import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.nio.file.Files;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -112,6 +114,52 @@ public final class UsbFiles extends ContentProvider
     static final String HEALTH = "health";
     /** Where health records are kept, from the files folder. */
     static final List<String> HEALTH_FOLDERS = List.of("data/sioul", "state/sioul");
+    /**
+     * A file's address with {@code ?through=vault} is read "through the vault"
+     * (the owner's decision of 22 December 2026): as Sioul itself reads it,
+     * through its store's door ({@link Door#read}), so that a sealed phone's
+     * settings and state can be read over USB when its sharing needs debugging.
+     * Only while Diagnosis is on, as every read here ({@link #allowed}); never
+     * what is never given ({@link #never}: the keys, health, the home card,
+     * other devices' records), never a client's file ({@link #clients}); each
+     * read said in Android's log, its path alone.
+     */
+    static final String THROUGH = "through";
+    static final String VAULT = "vault";
+    /** What a client's file is named, or the folder it is in: never read through the vault. */
+    static final String CLIENTS = "clients";
+
+    /** Whether a path is a client's file or folder: a part named "clients", or a name that starts with "sioul-clients". */
+    static boolean clients(String path)
+    {
+        for (String part : path.split("/")) {
+            String name = bare(part);
+            if (name.equals(CLIENTS) || name.startsWith("sioul-" + CLIENTS))
+                return true;
+        }
+        return false;
+    }
+
+    /** Whether an address asks a read through the vault. */
+    static boolean throughVault(Uri uri)
+    {
+        return VAULT.equals(uri.getQueryParameter(THROUGH));
+    }
+
+    /** {@code bytes} handed to the reader by a pipe, written by a thread of its own. */
+    static ParcelFileDescriptor piped(byte[] bytes) throws IOException
+    {
+        ParcelFileDescriptor[] pipe = ParcelFileDescriptor.createPipe();
+        new Thread(() -> {
+            try (OutputStream out = new ParcelFileDescriptor.AutoCloseOutputStream(pipe[1])) {
+                out.write(bytes);
+            } catch (IOException e) {
+                // The reader went away: nothing more to say.
+            }
+        }, "sioul-usb-vault").start();
+        return pipe[0];
+    }
+
     /** A listing's columns: what each entry is, its bytes, when it last changed, its name ("." for the one asked). */
     static final String[] COLUMNS = {"kind", "size", "modified", "name"};
 
@@ -359,6 +407,20 @@ public final class UsbFiles extends ContentProvider
             throw new SecurityException("Sioul's files are read only over USB.");
         Context context = getContext();
         File file = resolve(uri.getPathSegments(), context.getFilesDir(), context.getCacheDir());
+        if (throughVault(uri)) {
+            if (file == null || file.isDirectory() || clients(file.getPath()))
+                throw new FileNotFoundException("Not one of Sioul's files that can be read through its store: " + uri.getPath());
+            // Each read said, its path alone, never what it holds.
+            Log.i(DoseAlarms.TAG, "USB: read through the vault: " + uri.getPath());
+            byte[] bytes = Door.read(context, file);
+            if (bytes == null)
+                throw new FileNotFoundException("Sioul could not read it through its store (none there, or the store is not open yet): " + uri.getPath());
+            try {
+                return piped(bytes);
+            } catch (IOException e) {
+                throw new FileNotFoundException("Not handed: " + e.getMessage());
+            }
+        }
         if (file == null || !file.isFile())
             throw new FileNotFoundException("Not one of Sioul's files that can be read: " + uri.getPath());
         return ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY);

@@ -119,6 +119,17 @@ public final class UsbFilesCheck
         expect("shell: an app in user 10", UsbFiles.shell(1010234), false);
         expect("shell: no uid", UsbFiles.shell(-1), false);
 
+        // A read through the vault (the owner's decision of 22 December 2026): never a client's file,
+        // only after what is never given was left out, each read said, and only for adb's shell
+        // with Diagnosis on (the same `allowed` as every read).
+        expect("clients: their list", UsbFiles.clients("/data/user/0/com.aurelienpierre.sioul/files/data/sioul/records/sioul-clients.toml"), true);
+        expect("clients: their folder", UsbFiles.clients("/files/data/sioul/records/clients/c1/notes.md"), true);
+        expect("clients: a hidden copy", UsbFiles.clients("/files/data/sioul/records/.sioul-clients.toml.new"), true);
+        expect("clients: the settings", UsbFiles.clients("/files/config/sioul/config.toml"), false);
+        String opened = body(Files.readString(new File(root, "android/package/src/com/aurelienpierre/sioul/UsbFiles.java").toPath(), StandardCharsets.UTF_8), "public ParcelFileDescriptor openFile(");
+        int allowedAt = opened.indexOf("allowed();"), resolved = opened.indexOf("resolve("), vault = opened.indexOf("throughVault(uri)"), said = opened.indexOf("read through the vault"), read = opened.indexOf("Door.read(");
+        expect("vault: allowed, resolved (never given left out), clients refused, said, then read", allowedAt >= 0 && allowedAt < resolved && resolved < vault && vault < said && said < read && opened.contains("clients(file.getPath())"), true);
+
         // The health records' names, from the sharing's list and the window's own (a new one cannot slip by).
         List<String> health = new ArrayList<>();
         Matcher shared = Pattern.compile("file\\(\"health\",\\s*\"(data|state)/([^\"]+)\"").matcher(Files.readString(new File(root, "crates/sioul-sync/src/share.rs").toPath(), StandardCharsets.UTF_8));
@@ -321,7 +332,8 @@ public final class UsbFilesCheck
         expect("source: a file read only", open.contains("if (!\"r\".equals(mode))") && open.contains("MODE_READ_ONLY") && !open.contains("MODE_READ_WRITE") && !open.contains("MODE_WRITE_ONLY"), true);
         String allowed = body(source, "private void allowed()");
         expect("source: the caller's uid, then the switch", allowed.contains("shell(Binder.getCallingUid())") && allowed.contains("on(context)"), true);
-        expect("source: Sioul logs nothing", source.contains("Log.") || source.contains("import android.util.Log"), false);
+        // Only a read through the vault is said, its path alone (the owner's decision of 22 December 2026).
+        expect("source: Sioul logs only a read through the vault", source.split("Log\\.", -1).length - 1 == 1 && source.contains("Log.i(DoseAlarms.TAG, \"USB: read through the vault: \" + uri.getPath());"), true);
         expect("source: no root for the whole files folder nor the whole cache", source.contains("case \"files\"") || source.contains("return cache;") || source.contains("return files;"), false);
         expect("source: turned off, the processes left running", source.contains("PackageManager.DONT_KILL_APP"), true);
         String steps = Files.readString(new File(root, "android/package/src/com/aurelienpierre/sioul/StepService.java").toPath(), StandardCharsets.UTF_8);
