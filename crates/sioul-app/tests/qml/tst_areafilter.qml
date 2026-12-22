@@ -107,7 +107,8 @@ Item {
             tryCompare(filter, "unfolded", true)
             compare([named(filter, "area:work").checked, named(filter, "area:admin").checked, named(filter, "area:leisure").checked], [false, true, true])
             compare([named(filter, "area:work").text, named(filter, "area:admin").text, named(filter, "area:leisure").text], ["Travail", "Démarches", "Loisirs"])
-            verify(!named(filter, "areaFilterAsHours").visible, "as the hours say: nothing to set back")
+            const asHours = named(filter, "areaFilterAsHours")
+            verify(asHours.visible && asHours.checked && !asHours.enabled, "as the hours say: ticked and greyed, nothing to untick (R5-9)")
             mouseClick(button)
             tryCompare(filter, "unfolded", false)
         }
@@ -137,12 +138,13 @@ Item {
             const spy = createTemporaryObject(spyComponent, root, { target: filter, signalName: "asHours" })
             opened(filter)
             const back = named(filter, "areaFilterAsHours")
-            verify(back.visible)
+            verify(back.visible && back.enabled && !back.checked, "your ticks hold: live, unticked")
+            verify(back instanceof CheckBox, "a box that says a state, never a button dressed as one")
             compare(back.text, "Selon vos heures")
             mouseClick(back)
             compare(spy.count, 1)
             filter.shown = { work: true, admin: false, leisure: false, label: "Travail", own: false }
-            verify(!back.visible)
+            verify(back.visible && back.checked && !back.enabled, "the hours decide again: ticked and greyed")
         }
 
         // One "?": how it works, under the boxes, while pressed; folded, gone.

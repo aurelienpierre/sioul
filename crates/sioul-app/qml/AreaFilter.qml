@@ -11,7 +11,7 @@
 // the boxes are what comes forward on a device at a time and the way back is
 // "As its areas say" (`asHoursText`, `name`). The Agenda's Day and Week use
 // it for the steps they draw, every area ticked unless you say: there
-// "All areas" (`offersEverything`) ticks the three in one tap. The button is
+// "All areas" (`offersEverything`) is a box ticked while the three are. The button is
 // the window's drop-down (DropDown.qml): it shows a value chosen in a list.
 
 pragma ComponentBehavior: Bound
@@ -177,36 +177,44 @@ Item {
                     leisureBox.checked = Qt.binding(() => !!filter.shown && filter.shown.leisure === true)
                 }
             }
-            // Every area, in one tap: a box, as every choice of a filter (the owner's rule of 22
-            // December 2026, never a button), offered unticked while some area is not; ticked, the
-            // three are, and it goes.
+            // Every area: a state box, as FilterDrop's « Tout » (review 5, R5-9), ticked while the
+            // three are. Ticked, the three are; unticked, none is.
             CheckBox {
                 id: everythingBox
 
+                readonly property bool all: !!filter.shown && filter.shown.work === true && filter.shown.admin === true && filter.shown.leisure === true
+
                 objectName: "areaFilterEverything"
-                visible: filter.offersEverything && !!filter.shown && !(filter.shown.work === true && filter.shown.admin === true && filter.shown.leisure === true)
+                visible: filter.offersEverything && !!filter.shown
                 Layout.fillWidth: true
                 // The state it gives, by the name the box then says (one name, rule 20).
                 text: filter.sioul.text("area-filter-all")
-                checked: false
-                onClicked: {
-                    everythingBox.checked = false
-                    filter.everything()
+                checked: everythingBox.all
+                onToggled: {
+                    if (everythingBox.checked)
+                        filter.everything()
+                    else
+                        filter.ticked("")
+                    everythingBox.checked = Qt.binding(() => everythingBox.all)
                 }
             }
-            // Your ticks hold: the hours' back, in one tick, offered while they hold.
+            // As the hours say: a state box, ticked while the hours (or a cell's own areas)
+            // decide, greyed then since there is nothing to untick; live, unticked, while your
+            // ticks hold: ticked, they are forgotten (review 5, R5-9).
             CheckBox {
                 id: asHoursBox
 
                 objectName: "areaFilterAsHours"
-                visible: !!filter.shown && filter.shown.own === true
+                visible: !!filter.shown
+                enabled: !!filter.shown && filter.shown.own === true
                 Layout.fillWidth: true
                 // A page's own words: plain text all the same.
                 text: filter.theme.plain(filter.asHoursText)
-                checked: false
-                onClicked: {
-                    asHoursBox.checked = false
-                    filter.asHours()
+                checked: !!filter.shown && filter.shown.own !== true
+                onToggled: {
+                    if (asHoursBox.checked)
+                        filter.asHours()
+                    asHoursBox.checked = Qt.binding(() => !!filter.shown && filter.shown.own !== true)
                 }
             }
             Label {

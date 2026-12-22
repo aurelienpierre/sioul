@@ -832,16 +832,22 @@ Item {
             compare(mock.stepAreas, ["admin+leisure"], "the three as they then stand")
             filter.unfold()
             const everything = root.all(filter.Overlay.overlay, o => o.objectName === "areaFilterEverything")[0]
-            verify(everything !== undefined && !everything.visible, "every area ticked: Everything not offered")
-            root.all(filter.Overlay.overlay, o => o.objectName === "areaFilterAsHours")[0].clicked()
+            verify(everything !== undefined && everything.visible && everything.checked, "every area ticked: « Tout » ticked, a state box (R5-9)")
+            everything.toggle()
+            everything.toggled()
+            compare(mock.stepAreas[mock.stepAreas.length - 1], "", "« Tout » unticked: none")
+            const asHours = root.all(filter.Overlay.overlay, o => o.objectName === "areaFilterAsHours")[0]
+            asHours.toggle()
+            asHours.toggled()
             compare(mock.stepAreas[mock.stepAreas.length - 1], "hours")
             filter.fold()
             mock.agenda = JSON.stringify({ version: 3, from: "2099-01-05", sentence: "", days: [0, 1, 2, 3, 4, 5, 6].map(n => day(n)), steps_areas: { work: false, admin: false, leisure: true, label: "Leisure", own: false } })
             wait(50)
             filter.unfold()
             const offered = root.all(filter.Overlay.overlay, o => o.objectName === "areaFilterEverything")[0]
-            verify(offered.visible, "an area unticked: Everything offered")
-            offered.clicked()
+            verify(offered.visible && !offered.checked, "an area unticked: « Tout » unticked")
+            offered.toggle()
+            offered.toggled()
             compare(mock.stepAreas[mock.stepAreas.length - 1], "everything")
             filter.fold()
             // Show ▸ Steps off: the filter goes with them.
