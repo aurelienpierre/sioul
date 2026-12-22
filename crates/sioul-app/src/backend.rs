@@ -7609,11 +7609,8 @@ impl qobject::Sioul {
                 let (settings_shared, drafts_shared) = (crate::share::shares_part("settings"), crate::share::shares_part("drafts"));
                 let taken = crate::settingswriter::take_kept(&settings_kept_path(), &config_path(), settings_shared, kept_locally);
                 migrate_at_start();
-                // A feature seen with data has its key written once (the owner's decision 5 of 22
-                // December 2026), then the window's features read (docs/features.md).
-                if let Err(e) = sioul_core::features::keep_seen(&config_path(), &sioul_core::features::Profile::of(&load_config())) {
-                    eprintln!("sioul: features: {e}");
-                }
+                // The window's features read (docs/features.md); no key written at a start (review 16
+                // R16-4: it could undo a switch made on another device before they exchanged).
                 features_now(&later);
                 // The kept file stays until they are written (review 12 R12-10).
                 held.settings_writer.ask_again(taken.again, &setting_work(&later, &held), &settings_kept_path(), &config_path());
@@ -13282,7 +13279,7 @@ mod tests {
         assert!(alarms.find("health_on()").unwrap() < alarms.find("load_known()").unwrap() && alarms.contains("return Some(\"[]\".to_string())"), "off: an empty plan takes the alarms away");
         let source = include_str!("backend.rs");
         let start = source.split("                migrate_at_start();\n").nth(1).unwrap();
-        assert!(start.find("features::keep_seen(").unwrap() < start.find("features_now(&later)").unwrap(), "kept, then read");
+        assert!(!start.split("features_now(&later)").next().unwrap().contains("keep_seen("), "no key written at a start");
         assert!(source.contains("crate::spawn_named(\"features\""), "read on a thread of its own");
     }
 

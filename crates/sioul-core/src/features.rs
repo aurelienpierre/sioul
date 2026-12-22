@@ -11,13 +11,14 @@
 //! first row of Settings ▸ AI agents, `agents::GENERAL_KEY`).
 //!
 //! **Stored**: `[features]` in `config.toml`, one key per optional feature,
-//! only what was set (`set`, `keep_seen`); each offer made once in
-//! `[offers]`, with its day (`offer`). Both travel with the settings, one
+//! only what was set (`set`); each offer made once in `[offers]`, with its
+//! day (`offer`), beside how much data a feature held when it was switched
+//! off (`<id>-held`, `held_at_off`). Both travel with the settings, one
 //! entry per key, and are read leniently: a value of another shape is no
 //! key. A feature never set reads as on (`Features::read`): nothing is
 //! hidden at the update, nothing is hidden that the person did not turn off.
-//! A feature seen holding data has its key written `true` once
-//! (`keep_seen`), so that it stays on whatever comes later.
+//! Nothing writes a key at a start (review 16 R16-4: `keep_seen`, gone, could
+//! undo another device's switch before they exchanged).
 //!
 //! **Off** is hidden and quiet, never unplugged: its places, rows, dates,
 //! reminders, jobs, rules and tools leave; every file stays as it is, still
@@ -25,8 +26,8 @@
 //! the invoices' series) keep running whatever its state.
 //!
 //! **Cost**: `Features::read` reads the configuration's keys alone, no file:
-//! every job and every agent's call may ask it. Only `keep_seen` and
-//! `offer_due` read a feature's files, off the window's thread.
+//! every job and every agent's call may ask it. Only `set` (on a switch off)
+//! and `offer_due` read a feature's files, off the window's thread.
 
 use crate::config::Config;
 use crate::files::Probe as _;
@@ -238,7 +239,8 @@ pub const LIST: [Entry; 9] = [
         tools: &[],
         types: &[],
         words: &[],
-        offered: true,
+        // Never offered: reopening agents is the person's act alone (review 16 R16-3).
+        offered: false,
         row: false,
     },
 ];
@@ -488,7 +490,7 @@ fn with_needs(mut why: [Why; 9]) -> [Why; 9] {
 /// Why a feature is on or off.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Why {
-    /// Set on (by the person's switch, or seen with data: `keep_seen`).
+    /// Set on (by the person's switch).
     Set,
     /// Never set, and the profile holds its data (`Features::at` alone).
     Held,
@@ -536,8 +538,7 @@ impl Features {
     }
 
     /// The features of `config` on `profile` as its data says: the key,
-    /// else whether the profile holds the feature's data. What `keep_seen`
-    /// and `offer_due` read; reads files.
+    /// else whether the profile holds the feature's data; reads files.
     pub fn at(config: &Config, profile: &Profile) -> Features {
         let mut why = [Why::Off; 9];
         for feature in Feature::ALL {
@@ -646,6 +647,16 @@ pub fn on(config: &Config, feature: Feature) -> bool {
 /// doses will no longer be reminded). No file of the feature is touched,
 /// moved or unshared.
 pub fn set(config_path: &Path, feature: Feature, on: bool) -> Result<Vec<(Feature, bool)>, String> {
+    let config = if config_path.present() { Config::load(config_path)? } else { Config::default() };
+    set_with(config_path, feature, on, &Profile::of(&config))
+}
+
+/// `set`, the profile's data read from `profile`: each feature that may be
+/// offered and goes off has how much data it holds then noted
+/// (`[offers] <id>-held`, `held_at_off`), so that it is offered only once
+/// more comes while it is off, never for what was there when the person
+/// switched it off (review 16 R16-3).
+pub fn set_with(config_path: &Path, feature: Feature, on: bool, profile: &Profile) -> Result<Vec<(Feature, bool)>, String> {
     crate::filelock::with_lock(config_path, || {
         let mut keys = vec![(feature, on)];
         if on {
@@ -657,8 +668,56 @@ pub fn set(config_path: &Path, feature: Feature, on: bool) -> Result<Vec<(Featur
         }
         let written: Vec<(Feature, Option<bool>)> = keys.iter().map(|(f, on)| (*f, Some(*on))).collect();
         restore(config_path, &written)?;
+        let held: Vec<(Feature, usize)> = keys.iter().filter(|(f, on)| !on && f.entry().offered).filter_map(|(f, _)| Some((*f, amount(*f, profile)?))).collect();
+        if !held.is_empty() {
+            let mut doc = crate::config::read_document(config_path)?;
+            if !doc.get("offers").is_some_and(Item::is_table_like) {
+                doc["offers"] = Item::Table(Table::new());
+            }
+            let table = doc["offers"].as_table_like_mut().ok_or_else(|| format!("{}: offers is not a table", config_path.display()))?;
+            for (f, n) in held {
+                table.insert(&held_key(f), value(i64::try_from(n).unwrap_or(i64::MAX)));
+            }
+            crate::config::write_document(config_path, &doc)?;
+        }
         Ok(keys)
     })
+}
+
+/// The `[offers]` key that keeps how much data `feature` held when it went off.
+fn held_key(feature: Feature) -> String {
+    format!("{}-held", feature.id())
+}
+
+/// How much data `feature` held when it was last switched off (`set_with`); none noted: none.
+pub fn held_at_off(config: &Config, feature: Feature) -> Option<usize> {
+    config.offers.get(&held_key(feature)).and_then(toml::Value::as_integer).and_then(|n| usize::try_from(n).ok())
+}
+
+/// How much data of `feature` the profile holds now, counted as `holds`
+/// reads it; none when a file does not read (then nothing is offered on it).
+/// Only the features that may be offered are counted.
+pub fn amount(feature: Feature, profile: &Profile) -> Option<usize> {
+    let records = profile.records();
+    match feature {
+        Feature::Clients => records.map_or(Some(0), |r| crate::clients::Clients::load(r).ok().map(|c| c.list.len())),
+        Feature::Time => Some(crate::timelog::sessions_in(&profile.data.join("time")).iter().filter(|s| s.kind == Some(crate::timelog::Kind::Typed) || !s.project.is_empty() || !s.invoice.is_empty()).count()),
+        Feature::Invoices => {
+            let folder = profile.data.join("invoices");
+            let count = |dir: &Path| crate::files::read_dir(dir).into_iter().flatten().filter_map(Result::ok).map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "toml") && crate::files::is_file(p)).count();
+            Some(count(&folder) + count(&folder.join(crate::invoice::DRAFTS)))
+        }
+        Feature::Budgets => records.map_or(Some(0), |r| {
+            let path = r.join(crate::budget::LEDGER);
+            let ledger = if path.present() { crate::budget::Ledger::load_file(&path).ok().map(|l| l.budgets.len() + l.lines.len() + l.reserves.len() + l.bank_accounts.len() + l.presets.len() + l.covers.len() + l.splits.len() + l.assignments.len())? } else { 0 };
+            let bank = crate::bank::Bank::load(r).ok().map(|b| b.accounts.len() + b.movements.len())?;
+            let contracts = crate::contracts::Contracts::load(r).ok().map(|c| c.list.len())?;
+            let own = crate::movements::Store::load(r).ok().map(|s| s.links.len() + s.apart.len() + s.moves.len() + s.holds.len() + s.names.len() + s.decided.len() + s.fees.len() + s.carried.len() + s.edits.len() + s.gone.len() + s.imports.len())?;
+            Some(ledger + bank + contracts + own)
+        }),
+        Feature::Papers => profile.places.as_ref().map_or(Some(0), |places| crate::papers::Wallet::load_at(places).ok().map(|w| w.papers.len())),
+        Feature::Supplies | Feature::Letters | Feature::Health | Feature::Ai => None,
+    }
 }
 
 /// The keys as they are before `set` writes `keys`, for its Undo: each key's
@@ -692,24 +751,6 @@ pub fn restore(config_path: &Path, keys: &[(Feature, Option<bool>)]) -> Result<(
     })
 }
 
-/// The owner's decision 5 of 22 December 2026: a feature seen with data stays on.
-/// Each feature never set whose data the profile holds has its key written
-/// `true`, once, so that it stays on whatever comes later (the last thing
-/// of it deleted, a default that changes). Under the file's lock; returns
-/// the features written. Reads each unset feature's files: run it off the
-/// window's thread (the window's start, `backend::migrate_at_start`).
-pub fn keep_seen(config_path: &Path, profile: &Profile) -> Result<Vec<Feature>, String> {
-    crate::filelock::with_lock(config_path, || {
-        let config = if config_path.present() { Config::load(config_path)? } else { return Ok(Vec::new()) };
-        let seen: Vec<Feature> = Feature::ALL.into_iter().filter(|f| key(&config, *f).is_none() && held(*f, &config, profile)).collect();
-        if !seen.is_empty() {
-            let keys: Vec<(Feature, Option<bool>)> = seen.iter().map(|f| (*f, Some(true))).collect();
-            restore(config_path, &keys)?;
-        }
-        Ok(seen)
-    })
-}
-
 /// How long after an offer the next may come: a week (the owner's decision 8 of 22
 /// December 2026: at most one a week).
 pub const OFFER_GAP_DAYS: i32 = 7;
@@ -726,7 +767,11 @@ pub fn offer_due(config: &Config, profile: &Profile, today: jiff::civil::Date) -
     if made.last().is_some_and(|(_, day)| (today - *day).get_days() < OFFER_GAP_DAYS && *day <= today) {
         return None;
     }
-    Feature::ALL.into_iter().find(|f| f.entry().offered && key(config, *f) == Some(false) && !made.iter().any(|(m, _)| m == f) && held(*f, config, profile))
+    // Only when more data came while it was off than it held when switched off (`held_at_off`):
+    // never for what was there at the switch, nor in the run of the switch (review 16 R16-3).
+    Feature::ALL.into_iter().find(|f| {
+        f.entry().offered && key(config, *f) == Some(false) && !made.iter().any(|(m, _)| m == f) && held_at_off(config, *f).is_some_and(|before| amount(*f, profile).is_some_and(|now| now > before))
+    })
 }
 
 /// Records that `feature` was offered on `day`, so that no device offers it

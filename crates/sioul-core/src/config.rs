@@ -214,7 +214,7 @@ pub struct Config {
     pub clients: crate::clients::template::Settings,
     /// The optional features switched on or off (`[features]`,
     /// docs/features.md): one key per feature, only what was set, written by
-    /// `features::set`, `features::restore` and `features::keep_seen` alone;
+    /// `features::set` and `features::restore` alone;
     /// one never set reads as on. Shared with the settings, one entry per
     /// key. Read leniently (review of 22 December 2026, finding 3): a value
     /// that is no table reads as none, a key or a value Sioul does not know
@@ -223,7 +223,8 @@ pub struct Config {
     #[serde(default, deserialize_with = "any_table")]
     pub features: toml::Table,
     /// The features offered once already, each with its day (`[offers]`,
-    /// `features::offer`), read as leniently.
+    /// `features::offer`), and how much data each held when switched off
+    /// (`<id>-held`, `features::set_with`), read as leniently.
     #[serde(default, deserialize_with = "any_table")]
     pub offers: toml::Table,
     /// Your accounts, those switched on (`Config::load` sets the others aside).

@@ -222,33 +222,19 @@ fn health_off_wins_and_says_so() {
     let _ = std::fs::remove_dir_all(root);
 }
 
-/// A feature seen with data stays on (the owner's decision 5 of 22 December 2026):
-/// each feature never set whose data is held has its key written true, once;
-/// a feature switched off keeps its word; nothing written when nothing is new.
+/// Review 16 R16-4: nothing writes a feature's key at a start (`keep_seen` is gone): a device's
+/// first start could undo a switch made on another device before they exchanged.
 #[test]
-fn a_feature_seen_with_data_has_its_key_written_once() {
-    let (root, p) = profile("seen");
-    write_data(Feature::Papers, &p);
-    write_data(Feature::Budgets, &p);
-    let path = root.join("config.toml");
-    put(&path, "# mine\n[features]\nbudgets = false\n");
-    assert_eq!(keep_seen(&path, &p).unwrap(), [Feature::Papers]);
-    let c = Config::load(&path).unwrap();
-    assert_eq!((key(&c, Feature::Papers), key(&c, Feature::Budgets), key(&c, Feature::Letters)), (Some(true), Some(false), None));
-    let text = std::fs::read_to_string(&path).unwrap();
-    assert!(keep_seen(&path, &p).unwrap().is_empty(), "once");
-    assert_eq!(std::fs::read_to_string(&path).unwrap(), text, "nothing written the second time");
-    std::fs::remove_file(records(&p).join("sioul-papers.toml")).unwrap();
-    assert!(Features::read(&Config::load(&path).unwrap()).on(Feature::Papers), "the last paper gone, Papers stays");
-    let missing = root.join("none.toml");
-    assert!(keep_seen(&missing, &p).unwrap().is_empty() && !missing.exists(), "no file: nothing made");
-    let _ = std::fs::remove_dir_all(root);
+fn no_key_is_written_at_a_start() {
+    let source = include_str!("features.rs");
+    assert!(!source.contains("pub fn keep_seen("), "keep_seen is gone");
 }
 
 /// An offer (the owner's decision 8 of 22 December 2026): only of a feature switched
-/// off whose data is there, that may be offered (never Health, Supplies,
-/// Letters), once per feature on any device, at most one a week. Recorded
-/// once, with its first day.
+/// off that may be offered (never Health, Supplies, Letters, AI agents), once more data came
+/// while it was off than it held at the switch (review 16 R16-3: never for what was there,
+/// never in the run of the switch), once per feature on any device, at most one a week.
+/// Recorded once, with its first day.
 #[test]
 fn an_offer_comes_once_a_week_at_most() {
     let (root, p) = profile("offers");
@@ -256,20 +242,32 @@ fn an_offer_comes_once_a_week_at_most() {
     write_data(Feature::Budgets, &p);
     write_data(Feature::Papers, &p);
     write_data(Feature::Health, &p);
+    write_data(Feature::Ai, &p);
     assert_eq!(offer_due(&Config::default(), &p, day("2026-12-22")), None, "never set: on, nothing to offer");
-    let off = "[features]\nbudgets = false\npapers = false\nhealth = false\ntime = false\n";
-    assert_eq!(offer_due(&config(off), &p, day("2026-12-22")), Some(Feature::Budgets), "off with its data: offered; Time off without data: not");
     let path = root.join("config.toml");
-    put(&path, off);
+    put(&path, "");
+    for f in [Feature::Budgets, Feature::Papers, Feature::Health, Feature::Time, Feature::Ai] {
+        set_with(&path, f, false, &p).unwrap();
+    }
+    let c = Config::load(&path).unwrap();
+    assert_eq!((held_at_off(&c, Feature::Budgets), held_at_off(&c, Feature::Papers), held_at_off(&c, Feature::Time)), (Some(1), Some(1), Some(0)), "how much each held, noted");
+    assert_eq!((held_at_off(&c, Feature::Health), held_at_off(&c, Feature::Ai)), (None, None), "never offered: nothing noted");
+    assert_eq!(offer_due(&c, &p, day("2026-12-22")), None, "switched off with its data: never offered for it");
+    // More came while off (an agent, another device): offered.
+    put(&records(&p).join("sioul-budgets.toml"), "[[budget]]\nid = \"food\"\ntitle = \"Food\"\nperiod = \"month\"\n\n[[budget]]\nid = \"rent\"\ntitle = \"Rent\"\nperiod = \"month\"\n");
+    put(&records(&p).join("sioul-papers.toml"), "[[paper]]\nid = \"passport\"\ntitle = \"Passport\"\n\n[[paper]]\nid = \"card\"\ntitle = \"Card\"\n");
+    assert_eq!(offer_due(&c, &p, day("2026-12-22")), Some(Feature::Budgets));
+    // Switched off by an older Sioul (nothing noted): never offered.
+    assert_eq!(offer_due(&config("[features]\nbudgets = false\n"), &p, day("2026-12-22")), None);
     offer(&path, Feature::Budgets, day("2026-12-22")).unwrap();
     offer(&path, Feature::Budgets, day("2026-12-25")).unwrap();
     let c = Config::load(&path).unwrap();
-    assert_eq!(offers_made(&c), [(Feature::Budgets, day("2026-12-22"))], "its first day kept");
+    assert_eq!(offers_made(&c), [(Feature::Budgets, day("2026-12-22"))], "its first day kept; the held counts are no offers");
     assert_eq!(offer_due(&c, &p, day("2026-12-28")), None, "a week between two offers");
     assert_eq!(offer_due(&c, &p, day("2026-12-29")), Some(Feature::Papers), "then the next, never Budgets again");
     offer(&path, Feature::Papers, day("2026-12-29")).unwrap();
-    assert_eq!(offer_due(&Config::load(&path).unwrap(), &p, day("2027-03-01")), None, "never Health");
-    assert!(offer(&path, Feature::Health, day("2026-12-29")).is_err() && offer(&path, Feature::Letters, day("2026-12-29")).is_err());
+    assert_eq!(offer_due(&Config::load(&path).unwrap(), &p, day("2027-03-01")), None, "never Health, never AI agents");
+    assert!(offer(&path, Feature::Health, day("2026-12-29")).is_err() && offer(&path, Feature::Letters, day("2026-12-29")).is_err() && offer(&path, Feature::Ai, day("2026-12-29")).is_err());
     let _ = std::fs::remove_dir_all(root);
 }
 

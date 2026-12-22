@@ -37,7 +37,7 @@ sioul_core::features::of_tool("movements")                       // Some(Feature
 
 `Features::read` reads `[features]` alone: a key `true` is on, a key `false` is off, **a feature never set is on** (nothing is hidden that the person did not turn off; nothing changes at the update), and what a feature on needs is on with it (Invoices brings Clients). It reads no file, so every job, view and agent's call may ask it at no cost.
 
-`Features::at(config, profile)` reads each feature's data as well ("holds data", `features::held`); only `keep_seen` and `offer_due` use it, off the window's thread.
+`Features::at(config, profile)` reads each feature's data as well ("holds data", `features::held`); only `offer_due` uses it, off the window's thread; `features::amount` counts a feature's data the same way for `set` and `offer_due`.
 
 | Feature | Holds data when |
 |---|---|
@@ -53,9 +53,9 @@ sioul_core::features::of_tool("movements")                       // Some(Feature
 
 A file that does not read counts as data; while the lists' place is unknown (`Profile::lost`), every feature whose data lives there counts as held. Every file is read through the sealed store's door (`crate::files`).
 
-**The offers** (`features::offer_due`, `OfferCard.qml` on the Porch): a feature switched off whose data is there again (a movement an agent or another device added while Budgets was off) is offered once, in a calm card (« Activer », « Pas maintenant »), never for Health, Supplies or Letters, once per feature on any device (`[offers]`), at most one a week; put away, nothing follows. With every feature on until turned off, only a feature the person turned off can be offered.
+**The offers** (`features::offer_due`, `OfferCard.qml` on the Porch): a feature switched off that holds more data than when it was switched off (a movement an agent or another device added while Budgets was off) is offered once, in a calm card (« Activer », « Pas maintenant »), never for Health, Supplies, Letters or AI agents, once per feature on any device (`[offers]`), at most one a week; put away, nothing follows. How much data it held at the switch is noted then (`[offers] <id>-held`, `features::set_with`), so nothing is offered for what was there, nor right after the switch (review 16 R16-3). A feature switched off by an older Sioul has nothing noted and is never offered.
 
-**A feature seen with data stays on** (`keep_seen`): at the window's start, off its thread, each feature never set whose data the profile holds has its key written `true`, once. Deleting the last thing of a feature never hides it.
+**No key is written at a start** (review 16 R16-4): a feature never set reads as on. Writing `true` for each feature holding data at a device's first start (`keep_seen`, removed) could undo a switch made on another device before they exchanged.
 
 ## Where the switches are kept (STORED FORMAT)
 
@@ -68,9 +68,10 @@ invoices = false
 
 [offers]
 budgets = 2026-12-22     # each offer made once, on any device, with its day
+papers-held = 4          # how much data a feature held when switched off
 ```
 
-- `[features]` is written only by `features::set` (the person's switch: Settings ▸ Features, Settings ▸ AI agents' general switch, an accepted offer; `settings::apply` routes `features.<id>` there), `features::restore` (its Undo) and `features::keep_seen`. Under the file's lock, in place, comments kept. Invoices on writes `clients = true` too; Clients off writes `invoices = false` when Invoices was on.
+- `[features]` is written only by `features::set` (the person's switch: Settings ▸ Features, Settings ▸ AI agents' general switch, an accepted offer; `settings::apply` routes `features.<id>` there), `features::restore` (its Undo). Under the file's lock, in place, comments kept. Invoices on writes `clients = true` too; Clients off writes `invoices = false` when Invoices was on.
 - `[offers]` is written only by `features::offer`, when an offer is shown: one key per feature, its first day kept.
 - Both are read leniently: a value that is not a table reads as none, a key or value Sioul does not know is passed over, and the configuration still loads.
 - **Between devices**: both travel with the part "settings", one entry per key (the later written kept on a disagreement, as every setting). Neither is local to a device. Neither changes the settings file's `format` (5) nor the settings' sharing format (3): plain leaves.
@@ -80,7 +81,7 @@ budgets = 2026-12-22     # each offer made once, on any device, with its day
 
 **Hidden and quiet, never unplugged.**
 
-- **Where**: Settings ▸ Features (`ParametersPage.qml`'s tab `features`, rows from `settings::for_view`'s section `features`), saved through the settings' writer (`settings::apply` → `features::set`), said once on the status line (`features::said`). The window's `sioul.features` is read off its thread at the start, after `keep_seen`, and after each switch (`backend::features_now`).
+- **Where**: Settings ▸ Features (`ParametersPage.qml`'s tab `features`, rows from `settings::for_view`'s section `features`), saved through the settings' writer (`settings::apply` → `features::set`), said once on the status line (`features::said`). The window's `sioul.features` is read off its thread at the start, after each switch, and when settings come from an agent or another device (`backend::features_now`, `changes::settings_arrived`).
 - **Hidden**: its places, its New ▾ kinds, its Settings tab, its parts of other pages, its rows of a ⚙ view (`settings::for_view_with`: a ⚙ view it owns is empty, a tab it owns has no rows, the Words lines it alone uses leave). The window reads one property, `sioul.features` (`Features::json`), which fails open: `hidden` lists what to hide, and the window hides only what is listed.
 - **Quiet**: no date in the agenda, the home card or the agents' `agenda` (`dated::read_all_with`); no reminder (`reminders::told_with`, by `reminders::feature_of`); no rule (below); its jobs do nothing of their own, each asking its feature at its top: Letters' scans (`letters::tick`), the books (`books::tick`), the invoices' claim (`projects::keep_invoices`), supplies' upkeep (`supplies::upkeep`; finished tasks settled once it is on again), the phone's money reader (`ledger::background_step`), and Health's doses: no tick tells one, the phone's alarm plan is emptied (its alarms taken away), none on the home card (`health::health_on`). Meals, naps and nights go on.
 - **Kept**: every file, untouched, still shared. Turned on again on any device, everything is as it was.

@@ -51,12 +51,12 @@ fn a_features_key_travels_and_the_later_one_holds() {
     features::set(&desk_config, Feature::Invoices, true).unwrap();
     let day: jiff::civil::Date = "2026-11-24".parse().unwrap();
     features::offer(&desk_config, Feature::Papers, day).unwrap();
-    features::offer(&phone_config, Feature::Ai, day).unwrap();
+    features::offer(&phone_config, Feature::Clients, day).unwrap();
     desk.exchange(&folder, &key, NOW + 2 * MINUTE);
     phone.exchange(&folder, &key, NOW + 3 * MINUTE);
     let config = read(&phone);
     assert_eq!((features::key(&config, Feature::Budgets), features::key(&config, Feature::Invoices), features::key(&config, Feature::Clients)), (Some(true), Some(true), Some(true)), "{}", phone.read("config/config.toml"));
-    assert_eq!(features::offers_made(&config), [(Feature::Papers, day), (Feature::Ai, day)], "two offers made on two devices, both kept");
+    assert_eq!(features::offers_made(&config), [(Feature::Clients, day), (Feature::Papers, day)], "two offers made on two devices, both kept");
 
     // A save of the phone's own, as 0.1.0 writes it: the table stays as it is, and nothing goes that removes it.
     sioul_core::config::set_value(&phone_config, "theme", &sioul_core::config::SettingValue::Text("dark".into())).unwrap();
