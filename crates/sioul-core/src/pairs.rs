@@ -1352,7 +1352,18 @@ pub struct BeforeTask {
     pub done: bool,
     /// Its list can only be read: its box is not offered.
     pub read_only: bool,
-    pub steps: Vec<Named>,
+    pub steps: Vec<BeforeStep>,
+}
+
+/// An open step of a task to do before an appointment, as the card lists it
+/// under its task: its own list may only be read when its task's can be
+/// written (a step in another list), and then its box is not offered either
+/// (review 9 N9-d).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct BeforeStep {
+    pub uid: String,
+    pub title: String,
+    pub read_only: bool,
 }
 
 /// The tasks to do before the event (one time of it when `rid` says one), as
@@ -1366,7 +1377,7 @@ pub fn before_tasks_of(tasks: &[Task], event: &EventRef, rid: &str) -> Vec<Befor
             title: t.title.clone(),
             done: !t.status.is_open(),
             read_only: t.read_only,
-            steps: tasks::steps_of(tasks, &t.uid).into_iter().filter(|s| s.status.is_open()).map(|s| Named { uid: s.uid.clone(), title: s.title.clone() }).collect(),
+            steps: tasks::steps_of(tasks, &t.uid).into_iter().filter(|s| s.status.is_open()).map(|s| BeforeStep { uid: s.uid.clone(), title: s.title.clone(), read_only: s.read_only }).collect(),
         })
         .collect()
 }
@@ -2617,6 +2628,12 @@ mod tests {
         assert_eq!(event.matches("rel/preparation").count(), 2, "{event}");
         let order = |desk: &Desk| preparations_of(&desk.tasks(), &desk.refs()[0]).iter().map(|t| t.uid.clone()).collect::<Vec<_>>();
         assert_eq!(order(&desk), ["papers", "cake"]);
+        // A step whose own list can only be read says so, under a task that can be written (review 9 N9-d).
+        let mut tasks = desk.tasks();
+        tasks.iter_mut().find(|t| t.uid == "cake-step").unwrap().read_only = true;
+        let listed = before_tasks_of(&tasks, &desk.refs()[0], "");
+        let steps: Vec<(&str, bool, bool)> = listed.iter().flat_map(|b| b.steps.iter().map(move |s| (s.uid.as_str(), s.read_only, b.read_only))).collect();
+        assert_eq!(steps, [("papers-step", false, false), ("cake-step", true, false)]);
         // Both follow a move.
         let moved = Appointment { day: Some("2026-11-03".parse().unwrap()), cancelled: false, recurring: false, start: 0, end: 0, all_day: false };
         for uid in ["papers", "cake"] {
