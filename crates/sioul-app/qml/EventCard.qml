@@ -469,6 +469,27 @@ CardFrame {
             card.makeNow()
     }
 
+    // Put away on a phone with a title typed and no Enter: made now, as leaving the card makes
+    // it, before Android may end Sioul and take what was typed with it (review 9 N9-b). The card
+    // stays open; coming back, it is the event's.
+    function goneAway() {
+        if (!card.making || card.makingToken !== "")
+            return
+        card.endTitle()
+        if (card.typedTitle.trim() !== "")
+            card.makeNow()
+    }
+
+    Connections {
+        target: Qt.application
+        enabled: Qt.platform.os === "android" && card.making
+
+        function onStateChanged() {
+            if (Qt.application.state === Qt.ApplicationSuspended || Qt.application.state === Qt.ApplicationHidden)
+                card.goneAway()
+        }
+    }
+
     // Back while something is being written: to reading, first.
     function stepBack() {
         // A new event's title is its field until it is made: Back closes the card (made when typed).

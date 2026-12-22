@@ -702,6 +702,22 @@ Item {
             compare(mock.changes.filter(c => c.field === "categories")[0].value, ["Santé"])
         }
 
+        // Put away on a phone with a title typed and no Enter: made at once, once (review 9 N9-b);
+        // with nothing typed, nothing.
+        function test_put_away_with_a_title_typed_makes_it() {
+            mock.madeEvents = []
+            let host = newCard({ day: "2096-10-01", hour: 11 })
+            host.eventCard.goneAway()
+            compare(mock.madeEvents.length, 0, "nothing typed: nothing made")
+            host = newCard({ day: "2096-10-01", hour: 11 })
+            root.find(host.eventCard, "cardTitleField").text = "Pharmacie"
+            host.eventCard.goneAway()
+            host.eventCard.goneAway()
+            compare(mock.madeEvents.length, 1, "made once")
+            compare(mock.madeEvents[0].edit.title, "Pharmacie")
+            tryVerify(() => host.ref !== null && host.ref.srcKey === "made", 5000, "the card is the event's")
+        }
+
         // Times given whole (a drag over hours) are asked as they are; a time changed before the
         // title goes into its form, its pill read again.
         function test_a_drag_presets_its_hours() {
