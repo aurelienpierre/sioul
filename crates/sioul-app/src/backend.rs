@@ -4024,7 +4024,9 @@ pub mod qobject {
         fn settings(self: &Sioul, view: &QString) -> QString;
 
         /// Where a setting lives, by its key: the page whose ⚙ holds it
-        /// (`settings::page_of`: "sites"…), or "" for Settings (SettingDoor.qml).
+        /// (`settings::page_of`: "sites"…), or "settings" for Settings, as last
+        /// found; "" the first time, the answer then coming by `answered`
+        /// ("setting-page <key>"), found off the window's thread (SettingDoor.qml).
         #[qinvokable]
         fn setting_page(self: &Sioul, key: &QString) -> QString;
 
@@ -5628,6 +5630,12 @@ fn weather_air_turned(qt: &QtThread, shared: &Arc<Shared>) {
         weather_round(&qt, &shared);
         crate::homecard::weather_seen(&shared.hours);
     });
+}
+
+/// Where setting `key` lives (`ask("setting-page")`): the page whose ⚙ holds
+/// it ("sites"…), or "settings" for Settings, never "" (an answer not made yet).
+fn setting_page_of(key: &str) -> String {
+    sioul_core::settings::page_of(key, &load_config(), tr()).unwrap_or("settings").to_string()
 }
 
 /// Something asked of the drafts, handed to their writer (`draftswriter`): the
@@ -11894,7 +11902,12 @@ impl qobject::Sioul {
     }
 
     fn setting_page(&self, key: &QString) -> QString {
-        QString::from(sioul_core::settings::page_of(&key.to_string(), &load_config(), tr()).unwrap_or_default())
+        // What was last found for this key, at once; never a read of the configuration here.
+        let found = crate::asked::ask(&self.qt_thread(), "setting-page", &key.to_string(), Arc::new({
+            let key = key.to_string();
+            move || setting_page_of(&key)
+        }));
+        QString::from(&found)
     }
 
     fn set_setting(self: Pin<&mut Self>, key: &QString, value: &QString) -> QString {
@@ -12093,6 +12106,10 @@ impl qobject::Sioul {
                 Arc::new(move || work::text_ties(&shared, &addresses))
             }
             "holder-questions" => Arc::new(crate::children::questions),
+            // Where a setting lives, by its key (SettingDoor.qml): its page's name, or "settings"
+            // (never "", which says "not known yet"); the configuration read here, not on the
+            // window's thread (`setting_page` read it there).
+            "setting-page" => Arc::new(move || setting_page_of(&json)),
             "rules-view" => {
                 let shared = self.shared();
                 Arc::new(move || crate::wiring::view(&shared))
@@ -12971,6 +12988,17 @@ mod tests {
         let pauses = include_str!("pauses.rs");
         let tick = pauses.split("pub(crate) fn tick(").nth(1).unwrap().split("\n}\n").next().unwrap();
         assert!(tick.find("spawn_named(").unwrap() < tick.find("everywhere::started(").unwrap(), "the do-not-disturb followed off the window's thread");
+    }
+
+    /// Where a setting lives is found by an ask's own thread, never by a read of the
+    /// configuration on the window's thread; Settings is said "settings", never "" (an answer
+    /// not made yet).
+    #[test]
+    fn where_a_setting_lives_is_found_off_the_window_s_thread() {
+        let source = include_str!("backend.rs");
+        let door = source.split("    fn setting_page(&self, key: &QString) -> QString {").nth(1).unwrap().split("\n    }\n").next().unwrap();
+        assert!(door.contains("asked::ask(") && !door.contains("load_config("), "{door}");
+        assert_eq!(setting_page_of("no.such.key"), "settings");
     }
 
     /// A burst of mail reports makes the views once (`settled`): five calls

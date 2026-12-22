@@ -55,7 +55,34 @@ QtObject {
             door.window.showRules(section !== "" ? section : key === "rules.mail" || project !== "" ? "message" : "", "", project, rule)
             return
         }
-        const view = door.sioul.settingPage(key) || ""
+        // Found off the window's thread: the last answer for this key at once, else it comes
+        // by `answered` and the door opens then.
+        const view = door.sioul.settingPage(key)
+        if (view === "") {
+            door.waiting = key
+            return
+        }
+        door.waiting = ""
+        door.go(key, view)
+    }
+
+    // A key asked whose page was not known yet ("" for none).
+    property string waiting: ""
+
+    readonly property var heard: Connections {
+        target: door.sioul
+
+        function onAnswered(key, answer) {
+            if (door.waiting === "" || key !== "setting-page " + door.waiting || answer === "")
+                return
+            const asked = door.waiting
+            door.waiting = ""
+            door.go(asked, answer)
+        }
+    }
+
+    // The setting's page shown, its ⚙ open at it; "settings" (or a page this device has not): Settings.
+    function go(key, view) {
         const place = door.here(view) ? door.pages[view] : undefined
         if (place === undefined) {
             door.window.page = 12

@@ -17,7 +17,7 @@ TestCase {
 
     name: "SettingDoor"
 
-    // What the core says of each key (`settings::page_of`): "" for Settings.
+    // What the core says of each key (`settings::page_of`): "settings" for Settings.
     QtObject {
         id: mock
 
@@ -41,8 +41,18 @@ TestCase {
             "porch": "porch"
         })
 
+        signal answered(string key, string answer)
+        // Keys never asked yet: the backend finds their page off the window's thread and says it
+        // later (`answered`), "" given at once; asked again, the answer last found at once.
+        property var late: []
         function settingPage(key) {
-            return mock.places[key] || ""
+            const found = mock.places[key] || "settings"
+            const at = mock.late.indexOf(key)
+            if (at < 0)
+                return found
+            mock.late = mock.late.filter(k => k !== key)
+            Qt.callLater(() => mock.answered("setting-page " + key, found))
+            return ""
         }
     }
 
@@ -134,6 +144,25 @@ TestCase {
         door.open("porch")
         compare(fakeWindow.porchPage.asked, [[true, "porch.voicemail_seconds"], [true, ""]])
         compare(fakeWindow.parametersPage.asked, [], "never Settings")
+    }
+
+    // A key whose page is not known yet (its first ask): nothing moves until it is found off the
+    // window's thread, then the door opens there; another answer heard meanwhile moves nothing.
+    function test_a_page_found_later_opens_once_found() {
+        fakeWindow.sitesPage = Qt.createQmlObject("import QtQuick; QtObject { property var asked: []; function openSettings(open, key) { asked = asked.concat([[open, key]]) } }", root)
+        mock.late = ["screen_colours", "attention.own"]
+        fakeWindow.page = 5
+        door.open("screen_colours")
+        compare(fakeWindow.page, 5, "not before it is found")
+        mock.answered("setting-page calmer_colours", "sites")
+        compare(fakeWindow.page, 5, "another key's answer moves nothing")
+        tryCompare(fakeWindow, "page", 3)
+        compare(fakeWindow.sitesPage.asked, [[true, "screen_colours"]])
+        door.open("attention.own")
+        tryCompare(fakeWindow, "page", 12)
+        compare(fakeWindow.parametersPage.asked, ["attention.own"], "Settings, once found")
+        door.open("screen_colours")
+        compare(fakeWindow.page, 3, "known now: at once")
     }
 
     // New mail's row opens What reaches you at your exceptions, where its switch is now (B3).
