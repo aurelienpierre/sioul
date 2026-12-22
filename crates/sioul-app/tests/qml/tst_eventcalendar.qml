@@ -184,6 +184,10 @@ Item {
             const after = find(dialog.contentItem, "event-after")
             compare(before.currentText, "25 min")
             compare(after.currentText, "1 h")
+            // Said as getting ready and tidying up, reserved for it: travel is an
+            // event of its own (decided 22 December 2026; review 6, R6-3).
+            compare(find(dialog.contentItem, "event-before-label").text, "event-field-before")
+            compare(find(dialog.contentItem, "event-after-label").text, "event-field-after")
             dialog.save()
             compare(mock.saved.edit.margins.before, 25)
             compare(mock.saved.edit.margins.after, 60)

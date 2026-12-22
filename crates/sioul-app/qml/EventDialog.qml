@@ -1483,10 +1483,12 @@ SafeDialog {
                         color: dialog.theme.muted
                     }
                 }
-                // Getting there and back, getting ready: kept free around it, never a pause.
+                // Getting ready and tidying up, reserved for it: kept free around it, never a
+                // pause. Travel is an event of its own (« Trajet »), not this margin.
                 Label {
                     Layout.maximumWidth: 160
-                    text: dialog.sioul.text("task-field-before")
+                    objectName: "event-before-label"
+                    text: dialog.sioul.text("event-field-before")
                     wrapMode: Text.Wrap
                     color: dialog.theme.muted
                 }
@@ -1499,7 +1501,8 @@ SafeDialog {
                 }
                 Label {
                     Layout.maximumWidth: 160
-                    text: dialog.sioul.text("task-field-after")
+                    objectName: "event-after-label"
+                    text: dialog.sioul.text("event-field-after")
                     wrapMode: Text.Wrap
                     color: dialog.theme.muted
                 }
