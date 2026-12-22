@@ -1347,6 +1347,16 @@ pub fn agenda(s: &Session, args: &Args) -> Result<Answer, String> {
     Ok(Answer { text: rows(&lines), data: json!({ "from": from.to_string(), "days": out, "sentence": sentence, "kept_from_agents": closed }) })
 }
 
+/// The Contacts page's filter for the groups an agent asked for: a card in any
+/// one of them stays, "none" adds the cards in no group.
+pub(super) fn contacts_filter(asked: &[String]) -> sioul_core::contactfilter::Filter {
+    sioul_core::contactfilter::Filter {
+        groups: asked.iter().filter(|g| g.as_str() != taskview::NONE).cloned().collect(),
+        ungrouped: asked.iter().any(|g| g == taskview::NONE),
+        ..sioul_core::contactfilter::Filter::default()
+    }
+}
+
 pub fn search_contacts(s: &Session, args: &Args) -> Result<Answer, String> {
     let query = args.text("query")?.unwrap_or_default();
     let limit = args.number("limit", 20, 1, 500)? as usize;
@@ -1356,9 +1366,16 @@ pub fn search_contacts(s: &Session, args: &Args) -> Result<Answer, String> {
     // any while things outside projects are closed): never searched, counted.
     let (all, kept_out): (Vec<contacts::Contact>, Vec<contacts::Contact>) = loaded.contacts.into_iter().partition(|c| consent.allows(&links::contact_uri(&c.uid)));
     let closed = kept_out.len();
-    let found = contacts::search(&all, &query);
+    // Of any one of these groups (categories never exclude each other), "none"
+    // for the cards in no group, as the Contacts page keeps them with several ticked.
+    let asked = categories_asked(args)?;
+    let filter = contacts_filter(&asked);
+    let found: Vec<&contacts::Contact> = contacts::search(&all, &query).into_iter().filter(|c| filter.keeps(c)).collect();
     if found.is_empty() {
         let mut text = one_line(&view::contacts(&all, &query, "", &s.tr).sentence);
+        if text.is_empty() && !asked.is_empty() {
+            text = format!("No contact in {}.", asked.join(", "));
+        }
         if let Some(note) = access::left_out(closed) {
             text = format!("{text}\n{note}");
         }

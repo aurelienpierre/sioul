@@ -2,7 +2,9 @@
 // Copyright © 2026 Aurélien Pierre
 
 //! The Contacts page's filters, combined (wave D, 18 November 2026): by
-//! address book (one, several or all), by group (one, or in none), whether a
+//! address book (one, several or all), by group (several, or in none: a card
+//! in any one of those ticked stays, as categories never exclude each other,
+//! the owner's rule of 22 December 2026), whether a
 //! card has or lacks a phone number, an e-mail address, a postal address or a
 //! title (`contacts::has_title`), and its name containing a text (the search
 //! field: the name, the organisation, the addresses and numbers, as
@@ -49,10 +51,15 @@ pub struct Filter {
     /// The address books shown, by place ("account/id"); none: all of them.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub books: Vec<String>,
-    /// The group shown (a category, as written); empty: any.
-    #[serde(default, skip_serializing_if = "String::is_empty")]
+    /// The groups shown (categories, as written): a card in any one of them
+    /// stays; none named and not `ungrouped`: any card.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub groups: Vec<String>,
+    /// The one group a Sioul before 0.6.0 kept here: read into `groups`
+    /// (`fitted`, `load`), never written again.
+    #[serde(default, skip_serializing)]
     pub group: String,
-    /// Only the cards in no group (`group` then empty).
+    /// The cards in no group stay too (alone: only them).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub ungrouped: bool,
     #[serde(default, skip_serializing_if = "Want::is_any")]
@@ -86,7 +93,18 @@ impl Filter {
     pub fn load(path: &Path) -> Filter {
         let mut kept: Filter = crate::files::read_to_string(path).ok().and_then(|t| toml::from_str(&t).ok()).unwrap_or_default();
         kept.name.clear();
+        kept.take_old_group();
         kept
+    }
+
+    /// The one `group` of a Sioul before 0.6.0, or of a page that still says
+    /// one, moved into `groups`.
+    pub fn take_old_group(&mut self) {
+        let old = std::mem::take(&mut self.group);
+        let key = contacts::category_key(&old);
+        if !key.is_empty() && !self.groups.iter().any(|g| contacts::category_key(g) == key) {
+            self.groups.push(old);
+        }
     }
 
     /// Kept, the search left out, only when it changed: written beside, then moved in.
@@ -102,35 +120,55 @@ impl Filter {
     }
 
     /// Fitted to what exists now: books gone dropped (none left, all shown),
-    /// a group no card has any more dropped (as the page's group filter fell
-    /// back to all), the group's spelling the one in use.
+    /// groups no card has any more dropped (none left, all shown, as the
+    /// page's group filter fell back to all), each group's spelling the one
+    /// in use, each once.
     pub fn fitted(&self, places: &[String], groups: &[String]) -> Filter {
         let mut fitted = self.clone();
+        fitted.take_old_group();
         fitted.books.retain(|b| places.contains(b));
         fitted.books.dedup();
-        let wanted = contacts::category_key(&self.group);
-        fitted.group = groups.iter().find(|g| !wanted.is_empty() && contacts::category_key(g) == wanted).cloned().unwrap_or_default();
-        if !fitted.group.is_empty() {
-            fitted.ungrouped = false;
+        let mut kept: Vec<String> = Vec::new();
+        for wanted in fitted.groups.iter().map(|g| contacts::category_key(g)).filter(|k| !k.is_empty()) {
+            if let Some(found) = groups.iter().find(|g| contacts::category_key(g) == wanted)
+                && !kept.contains(found)
+            {
+                kept.push(found.clone());
+            }
         }
+        fitted.groups = kept;
         fitted
     }
 
     /// Whether anything but the search narrows the list.
     pub fn narrows(&self) -> bool {
-        !self.books.is_empty() || !self.group.is_empty() || self.ungrouped || [self.phone, self.email, self.address, self.title].iter().any(|w| !w.is_any())
+        self.narrows_by_group() || self.narrows_beyond_groups()
     }
 
-    /// Whether anything but the search and the group narrows the list.
-    pub fn narrows_beyond_group(&self) -> bool {
-        !self.books.is_empty() || self.ungrouped || [self.phone, self.email, self.address, self.title].iter().any(|w| !w.is_any())
+    /// Whether the groups narrow the list (some named, or in none).
+    pub fn narrows_by_group(&self) -> bool {
+        !self.groups.is_empty() || !self.group.is_empty() || self.ungrouped
+    }
+
+    /// Whether anything but the search and the groups narrows the list.
+    pub fn narrows_beyond_groups(&self) -> bool {
+        !self.books.is_empty() || [self.phone, self.email, self.address, self.title].iter().any(|w| !w.is_any())
+    }
+
+    /// Whether a card's groups keep it: in any one of those named, or in none
+    /// while `ungrouped` (several ticked never exclude each other).
+    fn keeps_by_group(&self, contact: &Contact) -> bool {
+        if !self.narrows_by_group() {
+            return true;
+        }
+        (self.ungrouped && contact.categories.is_empty())
+            || self.groups.iter().chain(std::iter::once(&self.group)).any(|g| !g.trim().is_empty() && contacts::in_category(contact, g))
     }
 
     /// Whether a card stays.
     pub fn keeps(&self, contact: &Contact) -> bool {
         (self.books.is_empty() || self.books.contains(&contact.place))
-            && (self.group.is_empty() || contacts::in_category(contact, &self.group))
-            && (!self.ungrouped || contact.categories.is_empty())
+            && self.keeps_by_group(contact)
             && self.phone.keeps(!contact.phones.is_empty())
             && self.email.keeps(!contact.emails.is_empty())
             && self.address.keeps(!contact.addresses.is_empty())
@@ -221,8 +259,19 @@ mod tests {
         };
         assert_eq!(f(&|x| x.books = vec!["cloud/contacts".into()]), ["Mme Jeanne Martin", "Paul Exemple"]);
         assert_eq!(f(&|x| x.books = vec!["cloud/pro".into(), "local/home".into()]), ["Lou Exemple", "Sam Exemple"]);
-        assert_eq!(f(&|x| x.group = "clients".into()), ["Mme Jeanne Martin", "Lou Exemple"], "case aside");
+        assert_eq!(f(&|x| x.groups = vec!["clients".into()]), ["Mme Jeanne Martin", "Lou Exemple"], "case aside");
         assert_eq!(f(&|x| x.ungrouped = true), ["Paul Exemple"]);
+        // Several groups, or a group and « in none », never exclude each other: a card
+        // in any one of them stays (the owner's rule of 22 December 2026).
+        assert_eq!(f(&|x| x.groups = vec!["Famille".into(), "Fournisseurs".into()]), ["Lou Exemple", "Sam Exemple"]);
+        assert_eq!(
+            f(&|x| {
+                x.groups = vec!["Famille".into()];
+                x.ungrouped = true;
+            }),
+            ["Paul Exemple", "Sam Exemple"]
+        );
+        assert_eq!(f(&|x| x.group = "famille".into()), ["Sam Exemple"], "the one group of an older Sioul still read");
         assert_eq!(f(&|x| x.phone = Want::Has), ["Mme Jeanne Martin", "Paul Exemple"]);
         assert_eq!(f(&|x| x.phone = Want::Lacks), ["Lou Exemple", "Sam Exemple"]);
         assert_eq!(f(&|x| x.email = Want::Lacks), ["Paul Exemple", "Sam Exemple"]);
@@ -233,7 +282,7 @@ mod tests {
         // Combined: every one must hold.
         assert_eq!(
             f(&|x| {
-                x.group = "Clients".into();
+                x.groups = vec!["Clients".into()];
                 x.email = Want::Has;
                 x.title = Want::Has;
                 x.books = vec!["cloud/pro".into()];
@@ -254,11 +303,14 @@ mod tests {
         })
         .is_empty());
         // Fitted to what exists: a book gone and a group gone fall back to all.
-        let kept = Filter { books: vec!["gone/book".into(), "cloud/pro".into()], group: "CLIENTS".into(), ..Filter::default() };
+        let kept = Filter { books: vec!["gone/book".into(), "cloud/pro".into()], groups: vec!["CLIENTS".into(), "Voisins".into(), "clients".into()], ..Filter::default() };
         let fitted = kept.fitted(&["cloud/pro".into(), "cloud/contacts".into()], &["Clients".into()]);
-        assert_eq!((fitted.books.clone(), fitted.group.as_str()), (vec!["cloud/pro".to_string()], "Clients"));
-        let gone = Filter { books: vec!["gone/book".into()], group: "Voisins".into(), ..Filter::default() }.fitted(&["cloud/pro".into()], &["Clients".into()]);
+        assert_eq!((fitted.books.clone(), fitted.groups.clone()), (vec!["cloud/pro".to_string()], vec!["Clients".to_string()]), "a group gone dropped, the spelling in use, once");
+        let gone = Filter { books: vec!["gone/book".into()], groups: vec!["Voisins".into()], ..Filter::default() }.fitted(&["cloud/pro".into()], &["Clients".into()]);
         assert!(!gone.narrows() && names(&gone, &all).len() == 4);
+        // An older Sioul's one group, fitted: moved into the list, with « in none » kept beside it.
+        let old = Filter { group: "clients".into(), ungrouped: true, ..Filter::default() }.fitted(&[], &["Clients".into(), "Famille".into()]);
+        assert_eq!((old.groups.clone(), old.group.as_str(), old.ungrouped), (vec!["Clients".to_string()], "", true));
     }
 
     /// Kept on this device, written only when it changed; an unreadable file is no filter.
@@ -273,6 +325,13 @@ mod tests {
         assert_eq!(Filter::load(&path), Filter { name: String::new(), ..filter.clone() }, "the search is never kept");
         let text = std::fs::read_to_string(&path).unwrap();
         assert!(text.contains("title = \"has\"") && text.contains("phone = \"lacks\"") && !text.contains("email") && !text.contains("Martin"), "{text}");
+        // The one group an older Sioul kept is read into the list, and never written again.
+        std::fs::write(&path, "group = \"Clients\"\nungrouped = true\n").unwrap();
+        let old = Filter::load(&path);
+        assert_eq!((old.groups.clone(), old.group.as_str(), old.ungrouped), (vec!["Clients".to_string()], "", true));
+        old.save(&path).unwrap();
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(text.contains("groups = [\"Clients\"]") && !text.contains("group ="), "{text}");
         std::fs::write(&path, "books = 12").unwrap();
         assert_eq!(Filter::load(&path), Filter::default());
         let _ = std::fs::remove_dir_all(&dir);

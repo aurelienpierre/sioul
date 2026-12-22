@@ -8256,7 +8256,9 @@ impl qobject::Sioul {
     fn show_contacts_category(self: Pin<&mut Self>, category: &QString) {
         let shared = self.shared();
         if let Ok(mut state) = shared.pim.lock() {
-            state.filter.group = category.to_string();
+            // A group's name pressed: that group alone shown.
+            state.filter.groups = if category.is_empty() { Vec::new() } else { vec![category.to_string()] };
+            state.filter.group.clear();
             state.filter.ungrouped = false;
             let _ = state.filter.save(&sioul_core::contactfilter::Filter::default_path());
         }

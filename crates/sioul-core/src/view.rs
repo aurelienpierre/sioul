@@ -2502,7 +2502,8 @@ pub struct ContactRow {
 /// The contacts matching `query`, by name; of one category when `category`
 /// names one (case and accents aside, as the sender lists compare them).
 pub fn contacts(all: &[crate::contacts::Contact], query: &str, category: &str, tr: &Translator) -> ContactsView {
-    let filter = crate::contactfilter::Filter { name: query.to_string(), group: category.to_string(), ..crate::contactfilter::Filter::default() };
+    let groups = if category.trim().is_empty() { Vec::new() } else { vec![category.to_string()] };
+    let filter = crate::contactfilter::Filter { name: query.to_string(), groups, ..crate::contactfilter::Filter::default() };
     let config = Config::load(&crate::config::default_path()).unwrap_or_default();
     contacts_filtered(all, &filter, &config, tr)
 }
@@ -2514,14 +2515,15 @@ pub fn contacts_filtered(all: &[crate::contacts::Contact], filter: &crate::conta
     let books: Vec<BookChoice> = collections.iter().map(|c| BookChoice { place: format!("{}/{}", c.account, c.id), name: c.label(config, tr), read_only: c.read_only, groups: crate::addressbooks::groups_count(c, config).count, kept: c.kept(config, tr) }).collect();
     let categories = crate::contacts::categories_in_use(all);
     let filter = filter.fitted(&books.iter().map(|b| b.place.clone()).collect::<Vec<_>>(), &categories);
-    let category = filter.group.clone();
+    // One group alone named: the sentence of an empty list names it.
+    let category = if filter.groups.len() == 1 && !filter.ungrouped { filter.groups[0].clone() } else { String::new() };
     let found: Vec<&crate::contacts::Contact> = filter.apply(all);
     let query = filter.name.trim();
     let sentence = if all.is_empty() && collections.is_empty() {
         tr.text("contacts-no-book", None)
     } else if all.is_empty() {
         tr.text("contacts-none", None)
-    } else if found.is_empty() && query.is_empty() && !category.is_empty() && !filter.narrows_beyond_group() {
+    } else if found.is_empty() && query.is_empty() && !category.is_empty() && !filter.narrows_beyond_groups() {
         let mut args = i18n::args();
         args.set("category", category.clone());
         tr.text("contacts-none-in", Some(&args))

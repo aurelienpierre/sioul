@@ -99,7 +99,7 @@ Item {
         // What was put on the clipboard.
         property var copied: []
         // The list, as the backend's property is (its change is `contactsChanged`).
-        property string contacts: JSON.stringify({ contacts: root.cards.map(c => ({ key: c.key, name: c.name, email: c.emails.length > 0 ? c.emails[0].value : "", phone: c.phones.length > 0 ? c.phones[0].value : "", detail: "", title: "", photo: "", place: c.place, read_only: c.read_only })), sentence: "", can_add: true, categories: [], category: "", filter: {}, books: mock.books, counted: "", shown: root.cards.length, total: root.cards.length })
+        property string contacts: JSON.stringify({ contacts: root.cards.map(c => ({ key: c.key, name: c.name, email: c.emails.length > 0 ? c.emails[0].value : "", phone: c.phones.length > 0 ? c.phones[0].value : "", detail: "", title: "", photo: "", place: c.place, read_only: c.read_only })), sentence: "", can_add: true, categories: ["Clients", "Famille"], category: "", filter: {}, books: mock.books, counted: "", shown: root.cards.length, total: root.cards.length })
 
         function text(key) { return key }
         function textWith(key, name, value) { return key + ":" + value }
@@ -303,9 +303,21 @@ Item {
             books.picked(["cloud/contacts", "cloud/team"])
             compare(mock.filters.pop().books, [], "every book ticked: none named")
             const group = shown(head, "contactFiltersGroup")
+            verify(group.multi, "groups are categories: boxes, never radios (R5-3)")
             group.picked(["\u0001none"])
             let sent = mock.filters.pop()
-            verify(sent.ungrouped === true && sent.group === "", JSON.stringify(sent))
+            verify(sent.ungrouped === true && sent.groups.length === 0, JSON.stringify(sent))
+            // Several ticked, « in none » beside: a card in any one shows.
+            group.picked(["Clients", "\u0001none"])
+            sent = mock.filters.pop()
+            verify(sent.ungrouped === true && JSON.stringify(sent.groups) === JSON.stringify(["Clients"]), JSON.stringify(sent))
+            group.picked(["Clients", "Famille"])
+            sent = mock.filters.pop()
+            verify(sent.ungrouped === false && JSON.stringify(sent.groups) === JSON.stringify(["Clients", "Famille"]), JSON.stringify(sent))
+            // Every one ticked: no filter.
+            group.picked(["Clients", "Famille", "\u0001none"])
+            sent = mock.filters.pop()
+            verify(sent.ungrouped === false && sent.groups.length === 0, JSON.stringify(sent))
             head.searchText = "mar"
             shown(head, "contactsSort").picked("changed")
             sent = mock.filters.pop()

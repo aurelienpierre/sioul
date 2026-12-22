@@ -7267,10 +7267,23 @@ fn several_categories_keep_what_has_any_of_them() {
     };
     assert_eq!(kept(asked(serde_json::json!({ "categories": ["fete", "musique"] }))), ["party", "choir"]);
     assert_eq!(kept(asked(serde_json::json!({ "categories": ["musique"], "category": "none" }))), ["choir", "walk"]);
-    for tool in ["list_tasks", "agenda"] {
+    for tool in ["list_tasks", "agenda", "search_contacts"] {
         let found = super::tools::find(tool).expect("the tool");
         assert_eq!((found.schema)()["properties"]["categories"]["type"], "array", "{tool} offers several categories");
     }
+    // Contacts' groups are categories too (review 5, R5-3): any one of them, "none" adds
+    // the cards in no group.
+    use sioul_core::contacts::Contact;
+    let family = Contact { uid: "family".into(), name: "A".into(), categories: vec!["Famille".into()], ..Contact::default() };
+    let clients = Contact { uid: "clients".into(), name: "B".into(), categories: vec!["Clients".into()], ..Contact::default() };
+    let nobody = Contact { uid: "nobody".into(), name: "C".into(), ..Contact::default() };
+    let people = |categories: Vec<String>| {
+        let filter = super::read::contacts_filter(&categories);
+        [&family, &clients, &nobody].iter().filter(|c| filter.keeps(c)).map(|c| c.uid.clone()).collect::<Vec<_>>()
+    };
+    assert_eq!(people(asked(serde_json::json!({ "categories": ["famille", "CLIENTS"] }))), ["family", "clients"], "the union, case aside");
+    assert_eq!(people(asked(serde_json::json!({ "category": "Clients", "categories": ["none"] }))), ["clients", "nobody"], "with none");
+    assert_eq!(people(asked(serde_json::json!({}))), ["family", "clients", "nobody"], "nothing asked: everyone");
 }
 
 /// What a view's head shows, through MCP (the standing rule of 12 December

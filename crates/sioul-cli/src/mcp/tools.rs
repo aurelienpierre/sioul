@@ -531,7 +531,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "search_contacts",
         title: "Search contacts",
-        description: "Contacts whose name, organisation, e-mail address or phone number holds the query (case and accents aside); all of them, by name, when it is empty. Each with its addresses, numbers and sioul:contact/ address; get_contact gives every field of one.",
+        description: "Contacts whose name, organisation, e-mail address or phone number holds the query (case and accents aside); all of them, by name, when it is empty; of some groups with `categories`. Each with its addresses, numbers and sioul:contact/ address; get_contact gives every field of one.",
         writes: false,
         idempotent: true,
         open_world: false,
@@ -540,6 +540,8 @@ pub const TOOLS: &[Tool] = &[
                 json!({
                     "query": { "type": "string" },
                     "limit": { "type": "integer", "minimum": 1, "maximum": 500, "description": "20 by default." },
+                    "categories": { "type": "array", "items": { "type": "string" }, "description": "Only the contacts in any one of these groups (their categories; case and accents aside; \"none\" adds the contacts in no group), as the Contacts page keeps them with several ticked; together with `category`." },
+                    "category": { "type": "string", "description": "One group, as `categories` with one." },
                 }),
                 &[],
             )

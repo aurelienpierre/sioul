@@ -74,11 +74,11 @@ Item {
     // Has or lacks, set away from "any": « Plus de critères (n) ».
     readonly property int wantsSet: ["phone", "email", "address", "title"].filter(k => (page.contactFilter[k] || "any") !== "any").length
     // The filters set: the books, the group, then « Plus de critères ».
-    readonly property int filtersSet: ((page.contactFilter.books || []).length > 0 ? 1 : 0) + ((page.contactFilter.group || "") !== "" || page.contactFilter.ungrouped === true ? 1 : 0) + page.wantsSet
+    readonly property int filtersSet: ((page.contactFilter.books || []).length > 0 ? 1 : 0) + ((page.contactFilter.groups || []).length > 0 || page.contactFilter.ungrouped === true ? 1 : 0) + page.wantsSet
 
     // The filter with one change, the words searched kept.
     function editFilter(change) {
-        const next = Object.assign({ books: [], group: "", ungrouped: false, phone: "any", email: "any", address: "any", title: "any", name: "", sort: "name", reverse: false }, page.contactFilter)
+        const next = Object.assign({ books: [], groups: [], ungrouped: false, phone: "any", email: "any", address: "any", title: "any", name: "", sort: "name", reverse: false }, page.contactFilter)
         change(next)
         next.name = listHead.searchText
         page.sioul.setContactsFilter(JSON.stringify(next))
@@ -518,7 +518,7 @@ Item {
                 onSelectAsked: page.selecting = true
                 onShowAll: page.editFilter(f => {
                     f.books = []
-                    f.group = ""
+                    f.groups = []
                     f.ungrouped = false
                     f.phone = "any"
                     f.email = "any"
@@ -586,20 +586,26 @@ Item {
                     chosen: (page.contactFilter.books || []).length > 0 ? page.contactFilter.books : page.contactBooks.map(b => b.place)
                     onPicked: ids => page.editFilter(f => f.books = ids.length === page.contactBooks.length ? [] : ids)
                 }
-                // A group, or in none: what decides who reaches you, never the book.
+                // Groups, or in none: what decides who reaches you, never the book. Categories
+                // never exclude each other (the owner's rule of 22 December 2026): boxes, a card
+                // in any one ticked shows; none or every one ticked, no filter.
                 FilterDrop {
+                    id: groupDrop
+
+                    readonly property var ids: (page.shown.categories || []).concat(["\u0001none"])
+
                     objectName: "contactFiltersGroup"
                     sioul: page.sioul
                     theme: page.theme
                     kind: "group"
                     name: page.sioul.text("view-filter-group")
-                    multi: false
-                    options: [{ id: "", text: page.sioul.text("contacts-filter-group-any") }, { id: "\u0001none", text: page.sioul.text("contacts-filter-group-none") }].concat((page.shown.categories || []).map(g => ({ id: g, text: g })))
-                    usual: [""]
-                    chosen: [page.contactFilter.ungrouped === true ? "\u0001none" : page.contactFilter.group || ""]
+                    options: (page.shown.categories || []).map(g => ({ id: g, text: g })).concat([{ id: "\u0001none", text: page.sioul.text("contacts-filter-group-none") }])
+                    usual: groupDrop.ids
+                    chosen: (page.contactFilter.groups || []).length === 0 && page.contactFilter.ungrouped !== true ? groupDrop.ids : (page.contactFilter.groups || []).concat(page.contactFilter.ungrouped === true ? ["\u0001none"] : [])
                     onPicked: ids => page.editFilter(f => {
-                        f.ungrouped = ids[0] === "\u0001none"
-                        f.group = f.ungrouped ? "" : ids[0]
+                        const every = ids.length === 0 || ids.length === groupDrop.ids.length
+                        f.ungrouped = !every && ids.indexOf("\u0001none") >= 0
+                        f.groups = every ? [] : ids.filter(id => id !== "\u0001none")
                     })
                 }
                 // Has, or lacks: a phone number, an e-mail address, a postal address, a title;
