@@ -158,12 +158,16 @@ pub(crate) struct Taken {
     pub dropped: Vec<Order>,
 }
 
+/// An availability saved from Agenda ⚙: its fields and the window's token, never merged
+/// (two saves of one card change two different fields).
+pub(crate) const AVAILABILITY_SAVE: &str = "agenda.availability.save";
+
 /// Whether two changes of `key` still waiting may be one: a plain value, the
 /// last one wins. A change that acts (a category renamed, a list renamed or
 /// deleted, a folder moved, a decision on held files, a move to an extension,
 /// a process started) is written once per ask.
 pub(crate) fn merges(key: &str) -> bool {
-    !matches!(key, "task_categories" | "collections" | "github.move" | "reminders_closed" | "papers.folder" | "letters.folder" | "case_store" | "notes_documents" | "notes_documents.declined" | "ai_key")
+    !matches!(key, AVAILABILITY_SAVE | "task_categories" | "collections" | "github.move" | "reminders_closed" | "papers.folder" | "letters.folder" | "case_store" | "notes_documents" | "notes_documents.declined" | "ai_key")
         && !key.starts_with("plain.held.")
 }
 
@@ -363,6 +367,26 @@ mod tests {
         let order = |value: SettingValue| Order { key: "tasks.kind".into(), shown: Some(value.clone()), value, raw: String::new(), access: false };
         assert!(!rebases(&order(SettingValue::Named(Vec::new()))));
         assert!(rebases(&order(SettingValue::Texts(vec!["a".into()]))));
+    }
+
+    /// Two saves of one availability's card (its horizon, then its words) are two orders, each
+    /// with its own fields and token: never one, the first lost.
+    #[test]
+    fn two_availability_saves_are_two() {
+        assert!(!merges(AVAILABILITY_SAVE));
+        let writer = Writer::default();
+        let written: Arc<Mutex<Vec<String>>> = Arc::default();
+        let into = Arc::clone(&written);
+        let work: Work = Arc::new(move |o: Order| {
+            std::thread::sleep(Duration::from_millis(100));
+            into.lock().unwrap().push(o.raw);
+        });
+        let save = |token: &str, text: &str| Order { key: AVAILABILITY_SAVE.into(), shown: None, value: SettingValue::Text(text.into()), raw: token.into(), access: false };
+        writer.ask(save("t1", r#"{"id":"a1","horizon":365}"#), Arc::clone(&work));
+        writer.ask(save("t2", r#"{"id":"a1","not_busy":{"x":"Off"}}"#), Arc::clone(&work));
+        writer.ask(save("t3", r#"{"id":"a1","for_you":false}"#), work);
+        assert!(writer.flush(Duration::from_secs(30)));
+        assert_eq!(*written.lock().unwrap(), ["t1", "t2", "t3"]);
     }
 
     /// A PIN on the line shows nowhere in its debug output, and the order written takes it whole.

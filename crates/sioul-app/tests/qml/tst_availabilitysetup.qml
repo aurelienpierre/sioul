@@ -55,13 +55,18 @@ Item {
         }
         function shareAvailability(text) { mock.calls = mock.calls.concat([["share", JSON.parse(text)]]); return "" }
         function stopAvailability(text) { mock.calls = mock.calls.concat([["stop", JSON.parse(text)]]); return "" }
-        function saveAvailability(text) {
+        // As the settings' writer: written by its own thread, told a moment later.
+        property string refuse: ""
+        function saveAvailability(token, text) {
             const asked = JSON.parse(text)
             mock.calls = mock.calls.concat([["save", asked]])
+            const tell = answer => Qt.callLater(() => mock.agendaShared("availability-saved", JSON.stringify(Object.assign({ token: token }, answer))))
+            if (mock.refuse !== "")
+                return tell({ id: "", problem: mock.refuse })
             if (asked.id)
-                return JSON.stringify({ id: asked.id, problem: "" })
+                return tell({ id: asked.id, problem: "" })
             mock.shown = Object.assign({}, root.view, { items: root.view.items.concat([{ id: "new1", name: "Public", agendas: [], words: {}, shares: [], mirrors: [] }]) })
-            return JSON.stringify({ id: "new1", problem: "" })
+            tell({ id: "new1", problem: "" })
         }
         function availabilityHours(account, on) { mock.calls = mock.calls.concat([["hours", account, on]]); return "" }
     }
@@ -119,6 +124,7 @@ Item {
             mock.calls = []
             mock.copied = []
             mock.shown = root.view
+            mock.refuse = ""
         }
 
         function make() {
@@ -235,8 +241,26 @@ Item {
             compare(saved.name, "Public")
             compare(saved.agendas, ["cloud/personal"], JSON.stringify(saved))
             compare(JSON.stringify(saved.words), "{}")
-            compare(setup.asking, "new1", "its Share with… open")
+            verify(setup.making, "the form waits to be told it is written")
+            tryCompare(setup, "asking", "new1", 2000, "its Share with… open once written")
             verify(!setup.making)
+        }
+
+        // A save refused (no name…): said on the card once told, the form kept with what was typed.
+        function test_a_refused_save_keeps_the_form() {
+            const setup = make()
+            mock.refuse = "availability-needs-name"
+            mouseClick(root.named(setup, "availabilityNew")[0])
+            test.waitForRendering(setup)
+            root.named(setup, "availabilityNewName")[0].text = "Public"
+            mouseClick(root.named(setup, "availabilitySave")[0])
+            tryCompare(setup, "problem", "availability-needs-name", 2000)
+            verify(setup.making, "kept open")
+            compare(root.named(setup, "availabilityNewName")[0].text, "Public", "what was typed kept")
+            // Another token's answer is not this form's.
+            mock.agendaShared("availability-saved", JSON.stringify({ token: "someone else's", id: "x", problem: "" }))
+            compare(setup.problem, "availability-needs-name")
+            mock.refuse = ""
         }
 
         // What these busy times show: the placeholders' words of an agenda
@@ -260,6 +284,8 @@ Item {
             fields[0].text = "Jour off"
             fields[0].editingFinished()
             compare(calls("save")[0][1], { id: "a1", not_busy: { "cloud/personal": "Jour off" } })
+            const reads = mock.reads
+            tryVerify(() => mock.reads > reads, 2000, "read again once told")
             test.waitForRendering(setup)
             verify(root.named(setup, "availabilityNotBusyHelp")[0].visible, "read again after the save, still open")
             verify(setup.implicitWidth <= 412, "fits a phone upright: " + setup.implicitWidth)

@@ -41,6 +41,39 @@ ColumnLayout {
     property string counting: ""
 
     readonly property var audiences: ["person", "group", "link", "booking"]
+    // The saves asked and not yet told, by token: what to do once told (or null).
+    property var saves: ({})
+    property int saveCount: 0
+
+    // A save handed to Sioul's settings writer (never written on the window's thread); told by
+    // `agendaShared("availability-saved", {token, id, problem})`, then read again, `then(answer)`.
+    function save(asked, then) {
+        avail.saveCount += 1
+        const token = "availability-" + avail.saveCount
+        const saves = Object.assign({}, avail.saves)
+        saves[token] = then || null
+        avail.saves = saves
+        avail.sioul.saveAvailability(token, JSON.stringify(asked))
+    }
+
+    function saved(text) {
+        let answer = {}
+        try {
+            answer = JSON.parse(text)
+        } catch (e) {
+            return
+        }
+        if (!(answer.token in avail.saves))
+            return
+        const then = avail.saves[answer.token]
+        const saves = Object.assign({}, avail.saves)
+        delete saves[answer.token]
+        avail.saves = saves
+        avail.problem = answer.problem || ""
+        avail.read()
+        if (then)
+            then(answer)
+    }
 
     // Read again; `kept`, the same answer changes nothing (the open chooser stays).
     function read(kept) {
@@ -76,6 +109,8 @@ ColumnLayout {
         function onAgendaShared(id, answer) {
             if (id === "availability")
                 avail.read(true)
+            else if (id === "availability-saved")
+                avail.saved(answer)
         }
     }
 
@@ -143,9 +178,7 @@ ColumnLayout {
             function saveHorizon(days) {
                 if (days === Number(card.modelData.horizon))
                     return
-                const answer = JSON.parse(avail.sioul.saveAvailability(JSON.stringify({ id: card.modelData.id, horizon: days })) || "{}")
-                avail.problem = answer.problem || ""
-                avail.read()
+                avail.save({ id: card.modelData.id, horizon: days })
             }
 
             // The placeholders' words of an agenda saved as typed, when they changed.
@@ -154,9 +187,7 @@ ColumnLayout {
                     return
                 const words = {}
                 words[place] = text
-                const answer = JSON.parse(avail.sioul.saveAvailability(JSON.stringify({ id: card.modelData.id, not_busy: words })) || "{}")
-                avail.problem = answer.problem || ""
-                avail.read()
+                avail.save({ id: card.modelData.id, not_busy: words })
             }
 
             objectName: "availabilityCard"
@@ -214,9 +245,7 @@ ColumnLayout {
                 text: avail.sioul.text("availability-for-you")
                 checked: card.modelData.for_you !== false
                 onToggled: {
-                    const answer = JSON.parse(avail.sioul.saveAvailability(JSON.stringify({ id: card.modelData.id, for_you: checked })) || "{}")
-                    avail.problem = answer.problem || ""
-                    avail.read()
+                    avail.save({ id: card.modelData.id, for_you: checked })
                 }
             }
             BareButton {
@@ -460,16 +489,15 @@ ColumnLayout {
                 text: avail.sioul.text("ui-save")
                 onClicked: {
                     const agendas = Object.keys(form.picked).filter(k => form.picked[k])
-                    const answer = JSON.parse(avail.sioul.saveAvailability(JSON.stringify({ name: formName.text.trim(), agendas: agendas, words: form.words })) || "{}")
-                    avail.problem = answer.problem || ""
-                    if (avail.problem === "") {
+                    avail.save({ name: formName.text.trim(), agendas: agendas, words: form.words }, answer => {
+                        if (answer.problem)
+                            return
                         avail.making = false
                         form.picked = {}
                         form.words = {}
                         formName.text = ""
-                        avail.read()
                         avail.asking = answer.id || ""
-                    }
+                    })
                 }
             }
             Button {

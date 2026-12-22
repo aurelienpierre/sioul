@@ -1244,9 +1244,11 @@ pub mod qobject {
         #[qinvokable]
         fn availability_ways(self: &Sioul, text: &QString) -> QString;
 
-        /// An availability's name, agendas and words written (JSON {id?, name, agendas, words} → {id, problem}).
+        /// An availability's name, agendas and words written (JSON {id?, name, agendas, words,
+        /// not_busy, horizon, for_you}) by the settings' writer, off the window's thread:
+        /// `agenda_shared("availability-saved", {token, id, problem})` tells it.
         #[qinvokable]
-        fn save_availability(self: Pin<&mut Sioul>, text: &QString) -> QString;
+        fn save_availability(self: Pin<&mut Sioul>, token: &QString, text: &QString);
 
         /// Your working hours told to an account's server, or no longer; what went wrong, else "".
         #[qinvokable]
@@ -5415,6 +5417,10 @@ pub(crate) fn tag_looks_json() -> String {
 /// shown again; the window told either way (`setting_written`, its key and
 /// what went wrong, "" when written), a refusal said on the status line too.
 /// What writes a setting's change on the settings' writer's thread.
+/// The settings writer's key for an availability saved from Agenda ⚙ (`save_availability`):
+/// never merged, each save carries its own fields and token.
+pub(crate) const AVAILABILITY_SAVE: &str = crate::settingswriter::AVAILABILITY_SAVE;
+
 fn setting_work(qt: &QtThread, shared: &Arc<Shared>) -> crate::settingswriter::Work {
     let (qt, shared) = (qt.clone(), Arc::clone(shared));
     Arc::new(move |order: crate::settingswriter::Order| {
@@ -5519,6 +5525,15 @@ fn write_setting(qt: &QtThread, shared: &Arc<Shared>, order: crate::settingswrit
         (sioul_core::mapsearch::KEY, config::SettingValue::Text(address)) => sioul_core::mapsearch::checked(&address, tr()).and_then(|address| sioul_core::settings::change(&config_path(), &order.key, order.shown.as_ref(), &config::SettingValue::Text(address))),
         ("task_categories", config::SettingValue::Rename(change)) => work::rename_category(qt, shared, &change.from, &change.to),
         ("reminders_closed", config::SettingValue::Bool(on)) => crate::remind::set_background(on),
+        // An availability's card or « Nouvelle disponibilité… » (Agenda ⚙): its answer, with the
+        // window's token, told as the servers' answers are; a refusal said there, on the card,
+        // once (not in the status line too).
+        (AVAILABILITY_SAVE, config::SettingValue::Text(text)) => {
+            let answer: serde_json::Value = serde_json::from_str(&crate::servers::save_availability(&text)).unwrap_or_default();
+            let told = json(&serde_json::json!({ "token": order.raw, "id": answer["id"].as_str().unwrap_or_default(), "problem": answer["problem"].as_str().unwrap_or_default() }));
+            let _ = qt.queue(move |mut sioul| sioul.as_mut().agenda_shared(QString::from("availability-saved"), QString::from(&told)));
+            Ok(())
+        }
         // Your own health (Settings ▸ AI agents): into the persons' store, here on the writer's thread
         // with whether the sharing can bring a lost list back, read from state files alone (review F1, F2).
         (sioul_core::agents::OWN_HEALTH_KEY, config::SettingValue::Bool(open)) => sioul_core::persons::set_own_health_by_hand(&sioul_core::persons::Persons::default_path(), open, crate::share::persons_rebuildable()).map(|_| ()),
@@ -9247,8 +9262,12 @@ impl qobject::Sioul {
         QString::from(&crate::servers::availability_ways(&text.to_string()))
     }
 
-    fn save_availability(self: Pin<&mut Self>, text: &QString) -> QString {
-        QString::from(&crate::servers::save_availability(&text.to_string()))
+    fn save_availability(self: Pin<&mut Self>, token: &QString, text: &QString) {
+        // The configuration is written by the settings' writer, in order with every other
+        // setting asked, never on the window's thread (implementer 14's left-over; io-threads #5).
+        let (qt, shared) = (self.qt_thread(), self.shared());
+        let order = crate::settingswriter::Order { key: AVAILABILITY_SAVE.to_string(), shown: None, value: config::SettingValue::Text(text.to_string()), raw: token.to_string(), access: false };
+        shared.settings_writer.ask(order, setting_work(&qt, &shared));
     }
 
     fn availability_hours(self: Pin<&mut Self>, account: &QString, on: bool) -> QString {
@@ -13316,6 +13335,20 @@ mod tests {
         let share = include_str!("share.rs");
         let rebuildable = share.split("fn persons_rebuildable(").nth(1).unwrap().split("\n}\n").next().unwrap();
         assert!(!rebuildable.contains("vault(") && !rebuildable.contains("key(") && !rebuildable.contains("attach"), "no keyring, no folder attached");
+    }
+
+    /// An availability saved from Agenda ⚙ is written by the settings' writer, never on the
+    /// window's thread (implementer 14's left-over): the invokable only asks the writer; the
+    /// writer saves it and tells the window with its token.
+    #[test]
+    fn an_availability_is_saved_by_the_settings_writer() {
+        let source = include_str!("backend.rs");
+        let invokable = source.split("    fn save_availability(self: Pin<&mut Self>").nth(1).unwrap().split("\n    }\n").next().unwrap();
+        assert!(invokable.contains("settings_writer.ask(") && invokable.contains("AVAILABILITY_SAVE"), "{invokable}");
+        assert!(!invokable.contains("servers::save_availability("), "nothing written there");
+        let written = source.split("\nfn write_setting(").nth(1).unwrap().split("\n}\n").next().unwrap();
+        let arm = written.split("(AVAILABILITY_SAVE, config::SettingValue::Text(text)) => {").nth(1).unwrap().split("\n        }\n").next().unwrap();
+        assert!(arm.contains("servers::save_availability(&text)") && arm.contains("\"availability-saved\"") && arm.contains("\"token\": order.raw"), "{arm}");
     }
 
     /// A setting changed from the window is written by the settings' writer (io-threads #5, the
