@@ -58,7 +58,13 @@ pub(crate) enum ShareCommand {
     /// The format this device writes each shared part in, past format 2 (`settings 3` once the
     /// settings travel topic by topic): a build put back here must read it, or that part stops
     /// travelling until it is updated again. One line per part: its name and its format.
-    Formats,
+    /// With `--devices`, also what each other device of the sharing says it writes, from its
+    /// sealed entry (the key from the keyring): `device <kind> <id> <part> <format>`, so that an
+    /// install on the phone refuses a package that cannot read what the phone writes.
+    Formats {
+        #[arg(long)]
+        devices: bool,
+    },
 }
 
 pub(crate) fn texts(s: &Session, command: TextsCommand) -> Result<(), String> {
@@ -70,15 +76,31 @@ pub(crate) fn texts(s: &Session, command: TextsCommand) -> Result<(), String> {
 pub(crate) fn share(s: &Session, command: ShareCommand) -> Result<(), String> {
     match command {
         ShareCommand::Export { to, from, clients } => share_export(s, &to, from, clients),
-        ShareCommand::Formats => {
+        ShareCommand::Formats { devices } => {
             let state = sioul_core::config::state_dir();
             let here = sioul_sync::share::Here::load(&state);
             for (part, format) in sioul_sync::share::written_part_formats(&state.join("share").join("memory.json"), &here.id) {
                 println!("{part} {format}");
             }
+            if devices {
+                let folder = here.folder_path().ok_or_else(|| "This device shares through no folder.".to_string())?;
+                let key = sharing_key(s)?;
+                for line in device_format_lines(&sioul_sync::devices::all(&folder, &key).0, &here.id) {
+                    println!("{line}");
+                }
+            }
             Ok(())
         }
     }
+}
+
+/// What each other device's sealed entry says it writes each shared part in
+/// (`devices::Entry::part_formats`), one line each: `device <kind> <id>
+/// <part> <format>`; a device that says none (an older Sioul) writes format 2
+/// at most and has no line. This device's own are its memory's, said apart.
+fn device_format_lines(entries: &[sioul_sync::devices::Entry], here: &str) -> Vec<String> {
+    let word = |text: &str| -> String { let w: String = text.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-').collect(); if w.is_empty() { "unknown".into() } else { w } };
+    entries.iter().filter(|e| e.id != here).flat_map(|e| e.part_formats.iter().map(move |(part, format)| format!("device {} {} {} {format}", word(&e.kind), word(&e.id), word(part)))).collect()
 }
 
 /// The sharing folder this device shares through, if any.
@@ -314,6 +336,20 @@ fn attribute(xml: &mut String, name: &str, value: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// `sioul share formats --devices`: each other device's part formats from
+    /// its sealed entry, one line each, the phone's among them; this device's
+    /// own and an older device's (none said) give no line; a kind or an id is
+    /// one word whatever it holds.
+    #[test]
+    fn each_other_device_says_its_part_formats() {
+        use sioul_sync::devices::Entry;
+        let phone = Entry { id: "phone-1".into(), kind: "phone".into(), part_formats: [("settings".to_string(), 3)].into(), ..Entry::default() };
+        let older = Entry { id: "old".into(), kind: "computer".into(), ..Entry::default() };
+        let here = Entry { id: "desk".into(), kind: "computer".into(), part_formats: [("settings".to_string(), 3)].into(), ..Entry::default() };
+        let odd = Entry { id: "x y".into(), kind: "".into(), part_formats: [("settings".to_string(), 2)].into(), ..Entry::default() };
+        assert_eq!(device_format_lines(&[phone, older, here, odd], "desk"), ["device phone phone-1 settings 3", "device unknown xy settings 2"]);
+    }
 
     /// The texts' way out (TODO §5 item 7, C1): a text in and one out as
     /// `<sms>`, a multimedia message as `<mms>` with its parts and addresses,
