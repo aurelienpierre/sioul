@@ -104,6 +104,7 @@ const TASK_FORM: &[FormRule] = &[
     ("wait_months", ReadWrite, "", "In the task waited for, as wait_gaps, for a wait in calendar months."),
     ("wait_at_most", ReadWrite, "", "In the task waited for, beside its gap (X-SIOUL-GAP-MAX): the wait's longest time, minutes by the UID waited for; only longer than its least counts."),
     ("wait_at_end", ReadWrite, "", "In the task waited for, beside its gap (X-SIOUL-GAP-END): what happens when the wait ends, \"tell\" (unsaid), \"ring\" or \"quiet\", by the UID waited for."),
+    ("frees", ReadWrite, "", "As the same wait said from the other end (« Libère »): DEPENDS-ON in each task it frees, or, that task's list only read, FINISHTOSTART without GAP in this one; one taken out, the wait taken out at both ends."),
     ("sort_order", ReadOnly, "A step's place among its bigger task's steps: move_step changes it, after or before another step.", ""),
 ];
 

@@ -1696,8 +1696,10 @@ fn create_as(qt: &QtThread, shared: &Arc<Shared>, edit: &TaskEdit, target: &Coll
         edit.sort_order = Some(tasks::next_in_sequence(tasks::steps_of(&all, &edit.parent), &now));
     }
     let text = tasks::new_task(&edit, &uid, &zone, &now)?;
+    let (text, freed) = frees_of_new(shared, &uid, &text, &edit);
     write(qt, shared, &target.dir.join(format!("{uid}.ics")), &text)?;
     write_gaps(qt, shared, &uid, &edit);
+    write_freed(qt, shared, freed);
     // In view until the Tasks page is left, whatever the hours (`FRESH`).
     if let Ok(mut fresh) = FRESH.lock() {
         fresh.insert(uid.clone());
@@ -2994,14 +2996,58 @@ pub(crate) fn set_waits(qt: &QtThread, shared: &Arc<Shared>, uid: &str, other: &
     let now = sioul_core::zone::now();
     let mine = |l: &str| lines::name(l) == "RELATED-TO" && tasks::relation_of(l).kind == "DEPENDS-ON" && tasks::relation_of(l).uid == other;
     let theirs = |l: &str| lines::name(l) == "RELATED-TO" && matches!(tasks::relation_of(l).kind.as_str(), "FINISHTOSTART" | "NEXT") && tasks::relation_of(l).uid == uid;
+    // Each end as it is read; a side that can only be read and holds nothing is left alone.
+    let (waiter, first) = (find(shared, uid), find(shared, other));
     let result = if !wait {
-        change(qt, shared, uid, |text| tasks::remove_lines(text, mine, &now)).and_then(|()| change(qt, shared, other, |text| tasks::remove_lines(text, theirs, &now)))
+        let untie = |end: &Result<Task, String>, key: &str, drop: &dyn Fn(&str) -> bool| match end {
+            Ok(task) if task.read_only => Ok(()),
+            _ => change(qt, shared, key, |text| tasks::remove_lines(text, drop, &now)),
+        };
+        untie(&waiter, uid, &mine).and_then(|()| untie(&first, other, &theirs))
     } else if gap.says_more() {
         change(qt, shared, other, |text| tasks::set_gap(text, uid, gap, &now)).and_then(|()| change(qt, shared, uid, |text| tasks::remove_lines(text, mine, &now)))
     } else {
-        change(qt, shared, uid, |text| tasks::add_lines(text, &[tasks::relation_line("DEPENDS-ON", other, 0)], &now))
+        // From either end the same line (« Attend » on the one that waits, « Libère » on the
+        // other): DEPENDS-ON in the waiter, else, its list only read, FINISHTOSTART in the first.
+        match waiter.and_then(|w| first.map(|f| tasks::wait_written_in(&w, &f))) {
+            Ok(Some(tasks::WaitIn::First)) => change(qt, shared, other, |text| tasks::with_wait(text, tasks::WaitIn::First, uid, other, &now)),
+            Ok(_) => change(qt, shared, uid, |text| tasks::with_wait(text, tasks::WaitIn::Waiter, uid, other, &now)),
+            Err(e) => Err(e),
+        }
     };
     result.err().unwrap_or_default()
+}
+
+/// What a new task frees (`TaskEdit::frees`, « Libère » on its card while it
+/// was made): each task waits for it, as « Attend » on that task's card
+/// writes it (`tasks::frees_written`): DEPENDS-ON in it, or FINISHTOSTART in
+/// the new task's own text (`own`, returned) when its list only reads. The
+/// others are written once the new task is (`write_freed`).
+fn frees_of_new(shared: &Shared, uid: &str, own: &str, edit: &TaskEdit) -> (String, Vec<(PathBuf, String)>) {
+    if edit.frees.is_empty() {
+        return (own.to_string(), Vec::new());
+    }
+    let all = loaded(shared).tasks.clone();
+    match tasks::frees_written(&all, uid, own, &edit.frees, &|_| false, &sioul_core::zone::now()) {
+        Ok((own, others)) => (own, others.into_iter().filter_map(|(other, text)| all.iter().find(|t| t.uid == other).map(|t| (PathBuf::from(&t.key), text))).collect()),
+        // One gone since the card read it: the task is made, its other waits written.
+        Err(gone) => {
+            let kept: Vec<String> = edit.frees.iter().filter(|f| **f != gone).cloned().collect();
+            if kept.len() == edit.frees.len() {
+                return (own.to_string(), Vec::new());
+            }
+            frees_of_new(shared, uid, own, &TaskEdit { frees: kept, ..edit.clone() })
+        }
+    }
+}
+
+/// The tasks a new task frees, written once it is; what fails is said, the task kept.
+fn write_freed(qt: &QtThread, shared: &Arc<Shared>, freed: Vec<(PathBuf, String)>) {
+    for (path, text) in freed {
+        if let Err(e) = write(qt, shared, &path, &text) {
+            tell(qt, shared, e);
+        }
+    }
 }
 
 /// A task pinned to a time ("2026-10-06T14:30", your time zone) for

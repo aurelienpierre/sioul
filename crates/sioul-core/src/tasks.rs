@@ -1702,6 +1702,13 @@ pub struct TaskEdit {
     /// "tell", unsaid, "ring", "quiet"; `GAP_END`), never read back either.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub wait_at_end: BTreeMap<String, GapEnd>,
+    /// The tasks that wait for it, by UID (« Libère », creation design §3):
+    /// the same wait as `waits_for`, said from the other end, written in
+    /// each of them (DEPENDS-ON), or here when its list takes no line
+    /// (`frees_written`). Never read back from a task: `frees_of` reads it
+    /// from every task. A new task's form holds it until the task is made.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub frees: Vec<String>,
     /// Its further reminders set by hand (`ownremind`): none (left out)
     /// keeps what the task has, so that a form or a tool that does not know
     /// the field never takes them away; an empty list takes them off.
@@ -1749,6 +1756,7 @@ impl TaskEdit {
         merged.wait_months = edit.wait_months.clone();
         merged.wait_at_most = edit.wait_at_most.clone();
         merged.wait_at_end = edit.wait_at_end.clone();
+        merged.frees = edit.frees.clone();
         merged.sort_order = edit.sort_order;
         merged
     }
@@ -1822,6 +1830,7 @@ impl TaskEdit {
             wait_months: BTreeMap::new(),
             wait_at_most: BTreeMap::new(),
             wait_at_end: BTreeMap::new(),
+            frees: Vec::new(),
             sort_order: None,
             supplies: task.supplies.clone(),
             // No mark: none to keep (`None`), so that a task without one reads back as written.
@@ -2023,6 +2032,123 @@ pub fn waits_of(all: &[Task], uid: &str) -> (Vec<String>, BTreeMap<String, i64>,
         }
     }
     (waits, gaps, months)
+}
+
+/// The tasks that wait for the task `uid` (« Libère »), read from every
+/// task (`all`): each whose own DEPENDS-ON names it, and each that `uid`
+/// says comes after it (its FINISHTOSTART or NEXT, as `set_gap` writes it).
+/// Each once, in the order read: `waits_of` from the other end.
+pub fn frees_of(all: &[Task], uid: &str) -> Vec<String> {
+    let mut frees: Vec<String> = Vec::new();
+    for other in all.iter().filter(|t| t.uid != uid) {
+        if other.depends_on().any(|r| r.uid == uid) && !frees.contains(&other.uid) {
+            frees.push(other.uid.clone());
+        }
+    }
+    if let Some(task) = all.iter().find(|t| t.uid == uid) {
+        for relation in task.relations.iter().filter(|r| matches!(r.kind.as_str(), "FINISHTOSTART" | "NEXT") && r.uid != uid) {
+            if !frees.contains(&relation.uid) {
+                frees.push(relation.uid.clone());
+            }
+        }
+    }
+    frees
+}
+
+/// Where a wait with no gap of `waiter` for `first` is written: DEPENDS-ON in
+/// the one that waits, the line it has always been; when its list takes no
+/// line (read only) and the other's does, FINISHTOSTART without GAP in the
+/// one that comes first (RFC 9253 §4), which every Sioul reads as the same
+/// wait (`waits_of`, the plan's edges, 0.1.0's included). None when neither
+/// can be written.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WaitIn {
+    Waiter,
+    First,
+}
+
+pub fn wait_written_in(waiter: &Task, first: &Task) -> Option<WaitIn> {
+    if !waiter.read_only {
+        Some(WaitIn::Waiter)
+    } else if !first.read_only {
+        Some(WaitIn::First)
+    } else {
+        None
+    }
+}
+
+/// The wait of `waiter` for `first`, with no gap, in the text of the end
+/// that holds it (`end`, `wait_written_in`): DEPENDS-ON in the waiter's,
+/// FINISHTOSTART in the first's; the text as it was when it says so already.
+pub fn with_wait(text: &str, end: WaitIn, waiter: &str, first: &str, now: &Zoned) -> Result<String, String> {
+    match end {
+        WaitIn::Waiter => add_lines(text, &[relation_line("DEPENDS-ON", first, 0)], now),
+        WaitIn::First => {
+            if lines::unfold(text).iter().any(|l| lines::name(l) == "RELATED-TO" && matches!(relation_of(l).kind.as_str(), "FINISHTOSTART" | "NEXT") && relation_of(l).uid == waiter) {
+                return Ok(text.to_string());
+            }
+            add_lines(text, &[relation_line("FINISHTOSTART", waiter, 0)], now)
+        }
+    }
+}
+
+/// The text of either end of a wait between `waiter` and `first` without it:
+/// in the waiter's, its DEPENDS-ON on `first`; in the first's, its
+/// FINISHTOSTART or NEXT naming `waiter`. The text as it was when it has none.
+pub fn without_wait(text: &str, waiter: &str, first: &str, now: &Zoned) -> Result<String, String> {
+    let line = |l: &str| {
+        lines::name(l) == "RELATED-TO" && {
+            let r = relation_of(l);
+            (r.kind == "DEPENDS-ON" && r.uid == first) || (matches!(r.kind.as_str(), "FINISHTOSTART" | "NEXT") && r.uid == waiter)
+        }
+    };
+    if !lines::unfold(text).iter().any(|l| line(l)) {
+        return Ok(text.to_string());
+    }
+    remove_lines(text, line, now)
+}
+
+/// What « Libère » asks of the task `uid` (its text `own`), from the tasks as
+/// read (`all`; `uid` itself may be new, not among them): each task of
+/// `asked` not freed yet made to wait for it (`wait_written_in`), each freed
+/// now and not asked untied on both ends, those `keep` names (kept from the
+/// one who asks: an agent) left as they are. Returns its own text, changed
+/// where a line goes in it, and the others' texts by UID, each read from its
+/// file and only when it changes. A task asked that is not here, or whose
+/// wait neither end can hold, is refused with its UID.
+pub fn frees_written(all: &[Task], uid: &str, own: &str, asked: &[String], keep: &dyn Fn(&str) -> bool, now: &Zoned) -> Result<(String, Vec<(String, String)>), String> {
+    let me = all.iter().find(|t| t.uid == uid).cloned().unwrap_or_else(|| Task { uid: uid.to_string(), ..Task::default() });
+    let freed = frees_of(all, uid);
+    let mut own = own.to_string();
+    let mut others: Vec<(String, String)> = Vec::new();
+    let read = |t: &Task| crate::files::read_to_string(&t.key).map_err(|e| format!("{}: {e}", t.uid));
+    for wanted in asked.iter().filter(|w| !freed.contains(w)) {
+        if wanted == uid {
+            continue;
+        }
+        let other = all.iter().find(|t| &t.uid == wanted).ok_or_else(|| wanted.clone())?;
+        match wait_written_in(other, &me).ok_or_else(|| wanted.clone())? {
+            WaitIn::Waiter => {
+                let was = read(other)?;
+                let text = with_wait(&was, WaitIn::Waiter, wanted, uid, now)?;
+                if text != was {
+                    others.push((wanted.clone(), text));
+                }
+            }
+            WaitIn::First => own = with_wait(&own, WaitIn::First, wanted, uid, now)?,
+        }
+    }
+    for gone in freed.iter().filter(|f| !asked.contains(f) && !keep(f)) {
+        own = without_wait(&own, gone, uid, now)?;
+        if let Some(other) = all.iter().find(|t| &t.uid == gone).filter(|t| !t.read_only) {
+            let was = read(other)?;
+            let text = without_wait(&was, gone, uid, now)?;
+            if text != was {
+                others.push((gone.clone(), text));
+            }
+        }
+    }
+    Ok((own, others))
 }
 
 /// The longest times and the ends of the waits of the task `uid`, by the
@@ -2950,6 +3076,68 @@ pub fn new_path(list: &Collection) -> PathBuf {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Both ends of a wait (creation design §8, step 1): « Libère » on the
+    /// task that comes first writes the very line « Attend » writes on the
+    /// one that waits; taken away from either end; kept back from who asks,
+    /// left; the waiter's list read only, FINISHTOSTART without GAP in the
+    /// first, read back as the same wait; a new task frees one at once.
+    #[test]
+    fn a_wait_is_the_same_line_from_either_end() {
+        // Writes Sioul's files where it reads them: never the person's own.
+        crate::config::stand_ins_only();
+        let list = vdir::create(Kind::Calendars, vdir::LOCAL, "Both ends of a wait", None, &["VTODO"]).unwrap();
+        let (zone, now) = (paris(), now());
+        let make = |uid: &str| {
+            let path = list.dir.join(format!("{uid}.ics"));
+            vdir::write_item(&path, &new_task(&TaskEdit { title: uid.into(), ..TaskEdit::default() }, uid, &zone, &now).unwrap()).unwrap();
+            path
+        };
+        let (first, waiter) = (make("first"), make("waiter"));
+        let all = || -> Vec<Task> { list.items().into_iter().filter_map(|p| read(&p, &list, &zone)).collect() };
+        let (first_was, waiter_was) = (std::fs::read_to_string(&first).unwrap(), std::fs::read_to_string(&waiter).unwrap());
+        // « Attend « first » » on the waiter's card, and « Libère « waiter » » on the first's.
+        let from_waiter = with_wait(&waiter_was, WaitIn::Waiter, "waiter", "first", &now).unwrap();
+        let (own, others) = frees_written(&all(), "first", &first_was, &["waiter".to_string()], &|_| false, &now).unwrap();
+        assert_eq!(own, first_was, "nothing written in the first");
+        assert_eq!(others, vec![("waiter".to_string(), from_waiter.clone())], "the same bytes from either end");
+        assert!(lines::unfold(&from_waiter).iter().any(|l| l == "X-SIOUL-RELATED-TO;RELTYPE=DEPENDS-ON:first"), "{from_waiter}");
+        vdir::write_item(&waiter, &from_waiter).unwrap();
+        assert_eq!(frees_of(&all(), "first"), vec!["waiter".to_string()]);
+        assert_eq!(waits_of(&all(), "waiter").0, vec!["first".to_string()]);
+        // Asked again: nothing written.
+        assert_eq!(frees_written(&all(), "first", &first_was, &["waiter".to_string()], &|_| false, &now).unwrap(), (first_was.clone(), Vec::new()));
+        // Kept back from who asks (an agent that may not see it): left as it is.
+        assert!(frees_written(&all(), "first", &first_was, &[], &|u| u == "waiter", &now).unwrap().1.is_empty());
+        // Taken away from the first's end: the waiter's line goes, nothing else.
+        let (own, others) = frees_written(&all(), "first", &first_was, &[], &|_| false, &now).unwrap();
+        assert_eq!(own, first_was);
+        assert_eq!(others.len(), 1);
+        assert!(!lines::unfold(&others[0].1).iter().any(|l| l.contains("DEPENDS-ON")), "{}", others[0].1);
+        vdir::write_item(&waiter, &others[0].1).unwrap();
+        assert!(frees_of(&all(), "first").is_empty() && waits_of(&all(), "waiter").0.is_empty());
+        // The waiter's list read only: the line goes in the first, without GAP, the same wait.
+        let mut read_only = all();
+        read_only.iter_mut().filter(|t| t.uid == "waiter").for_each(|t| t.read_only = true);
+        let (own, others) = frees_written(&read_only, "first", &first_was, &["waiter".to_string()], &|_| false, &now).unwrap();
+        assert!(others.is_empty(), "{others:?}");
+        assert!(lines::unfold(&own).iter().any(|l| l == "X-SIOUL-RELATED-TO;RELTYPE=FINISHTOSTART:waiter"), "{own}");
+        vdir::write_item(&first, &own).unwrap();
+        assert_eq!(waits_of(&all(), "waiter"), (vec!["first".to_string()], BTreeMap::new(), BTreeMap::new()), "read as the same wait, no gap");
+        assert_eq!(frees_of(&all(), "first"), vec!["waiter".to_string()]);
+        // Taken away from the waiter's end too: the first's line goes.
+        assert!(!without_wait(&own, "waiter", "first", &now).unwrap().contains("FINISHTOSTART"));
+        // Neither end can be written: no place for it.
+        read_only.iter_mut().for_each(|t| t.read_only = true);
+        assert_eq!(wait_written_in(&read_only[0], &read_only[1]), None);
+        // A new task, not read yet, frees one: the line in the one it frees.
+        let (own, others) = frees_written(&all(), "fresh", "NEW", &["waiter".to_string()], &|_| false, &now).unwrap();
+        assert_eq!(own, "NEW");
+        assert!(others.len() == 1 && lines::unfold(&others[0].1).iter().any(|l| l == "X-SIOUL-RELATED-TO;RELTYPE=DEPENDS-ON:fresh"), "{others:?}");
+        // One not here: refused with its UID.
+        assert_eq!(frees_written(&all(), "first", &first_was, &["gone".to_string()], &|_| false, &now), Err("gone".to_string()));
+        let _ = std::fs::remove_dir_all(&list.dir);
+    }
 
     /// The task views read the lists that take tasks (21 October 2026): a
     /// calendar of events alone is never one; one taking both is.
