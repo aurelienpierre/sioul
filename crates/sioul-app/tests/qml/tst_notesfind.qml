@@ -82,7 +82,7 @@ Item {
                 notes.push({ path: "Ideas/Idea " + String(i).padStart(2, "0") + ".md", title: "Idea " + String(i).padStart(2, "0"), kind: "text", changed: "2024", created: "unknown", text: "An idea.\n" })
             return notes
         }
-        readonly property var folders: ["Admin", "Admin/scans", "Empty folder", "Home", "Ideas", "Projects", "memos"]
+        property var folders: ["Admin", "Admin/scans", "Empty folder", "Home", "Ideas", "Projects", "memos"]
 
         readonly property var english: ({
             "note-search": "Search the notes",
@@ -90,7 +90,8 @@ Item {
             "note-recent": "Changed lately",
             "note-all": "Every note",
             "note-show": "Show",
-            "note-show-folder": "By folder",
+            "note-show-title": "By title",
+            "tree-no-folder": "No folder",
             "note-show-changed": "Last changed",
             "note-show-created": "Created",
             "note-type": "Type",
@@ -124,7 +125,8 @@ Item {
             "note-recent": "Changées récemment",
             "note-all": "Toutes les notes",
             "note-show": "Voir",
-            "note-show-folder": "Par dossier",
+            "note-show-title": "Par titre",
+            "tree-no-folder": "Sans dossier",
             "note-show-changed": "Par modification",
             "note-show-created": "Par création",
             "note-type": "Type",
@@ -163,6 +165,25 @@ Item {
         function textCounted(key, n) {
             return mock.text(key) + (n > 0 ? " (" + n + ")" : "")
         }
+        // The tree's acts on the folders, as asked.
+        property var did: []
+        function act(words) {
+            mock.did = mock.did.concat([words])
+            return ""
+        }
+        function makeFolder(parent, name) {
+            return mock.act("make " + parent + " " + name)
+        }
+        function renameFolder(path, name) {
+            mock.act("rename " + path + " " + name)
+            return JSON.stringify({ error: "" })
+        }
+        function removeFolder(path) {
+            return mock.act("remove " + path)
+        }
+        function moveInNotes(path, into, folder) {
+            mock.act("move " + path + " " + into + " " + folder)
+        }
         function viewFlag(name) {
             return false
         }
@@ -194,7 +215,7 @@ Item {
         // As `notesview::listing`, from the notes' groups.
         function listing(texts) {
             const kept = mock.vault.filter(n => mock.keeps(n.kind))
-            const out = { missing: false, show: mock.show, type: mock.type, query: mock.query, question: mock.question, looking: false, namesOnly: false, notes: [], recent: [], folders: [], groups: [] }
+            const out = { missing: false, show: mock.show, type: mock.type, query: mock.query, question: mock.question, looking: false, namesOnly: false, notes: [], recent: [], folders: mock.folders, groups: [] }
             if (mock.query.trim() !== "") {
                 const words = mock.query.toLowerCase().split(/\s+/).filter(w => w !== "")
                 const name = n => (n.title + " " + n.path + " " + (n.tags || []).join(" ")).toLowerCase()
@@ -205,10 +226,9 @@ Item {
                 out.namesOnly = kept.some(n => n.kind === "pdf" || n.kind === "audio")
                 return out
             }
+            out.recent = kept.slice(0, 3).map(mock.row)
             if (mock.show === "folder") {
-                out.recent = kept.slice(0, 3).map(mock.row)
                 out.notes = kept.slice().sort((a, b) => a.title.toLowerCase().localeCompare(b.title.toLowerCase())).map(mock.row)
-                out.folders = mock.type === "all" ? mock.folders : mock.folders.filter(f => kept.some(n => n.path.startsWith(f + "/")))
                 return out
             }
             const order = ["after", "today", "week", "month", "year", "2025", "2024", "unknown"]
@@ -343,28 +363,104 @@ Item {
             makeAgain()
         }
 
-        // The page as it starts: by folder, every type; what changed lately, then the folders, folded.
-        function test_the_page_starts_by_folder_of_every_type() {
-            compare(named(page, "noteShow").said, "By folder")
+        // The page as it starts: every note by title, every type; the tree beside it, its views
+        // before the folders, shut.
+        function test_the_page_starts_with_every_note_by_title() {
+            compare(named(page, "noteShow").said, "By title")
             compare(named(page, "noteType").said, "Type", "at rest: its name")
-            compare(rows().slice(0, 3), ["recent:Changed lately", "heading:Every note", "folder:Admin"])
-            verify(rows().indexOf("folder:Empty folder") >= 0, "an empty folder, there to be filled")
-            verify(!rows().some(r => r.startsWith("folder:Admin/")), "folded")
+            compare(rows().length, mock.vault.length)
+            compare(rows().slice(0, 2), ["note:Admin/scans/Boiler.png", "note:Admin/Budget.ods"])
+            const tree = page.tree
+            compare(tree.rows.slice(0, 5).map(r => r.title), ["Every note", "Changed lately", "No folder", "Admin", "Empty folder"])
+            verify(!tree.rows.some(r => r.path === "Admin/scans"), "shut")
         }
 
-        // A folder unfolded (FolderNodes.qml, the tree the Bookmarks and Letters sidebars
-        // share): its own folders first, then its notes, by title, under it; folded again, they go.
-        function test_a_folder_unfolds_its_folders_then_its_notes() {
-            page.unfold("Admin")
-            tryVerify(() => rows().indexOf("folder:Admin/scans") >= 0, 1000, rows().join())
-            const at = rows().indexOf("folder:Admin")
-            compare(rows().slice(at, at + 4), ["folder:Admin", "folder:Admin/scans", "note:Admin/Budget.ods", "note:Admin/Income tax 2026.md"])
-            compare(rows()[at + 4], "folder:Empty folder")
-            page.unfold("Admin/scans")
-            tryVerify(() => rows().indexOf("note:Admin/scans/Boiler.png") === at + 2, 1000, rows().join())
-            const folder = named(page, "noteList").model.find(r => r.type === "folder" && r.path === "Admin")
-            page.toggleFolder(folder)
-            tryVerify(() => !rows().some(r => r.startsWith("folder:Admin/") || r.startsWith("note:Admin/")), 1000, rows().join())
+        // A line of the tree chosen shows its notes: a folder's own and those below, each from
+        // below saying its folder; what changed lately; those in no folder; nothing in an empty one.
+        function test_a_line_chosen_shows_its_notes() {
+            page.tree.choose("Admin")
+            tryVerify(() => rows().length === 4, 1000, rows().join())
+            compare(rows().slice().sort(), ["note:Admin/Budget.ods", "note:Admin/Income tax 2026.md", "note:Admin/scans/Boiler.png", "note:Admin/scans/Lease signed.pdf"])
+            const said = named(page, "noteList").model.filter(r => r.showPath).map(r => r.note.folder)
+            compare(said, ["Admin/scans", "Admin/scans"], "from below: its folder said")
+            page.tree.choose("Empty folder")
+            tryCompare(named(page, "noteList"), "count", 0)
+            page.tree.choose("/recent")
+            tryVerify(() => rows().length === 3)
+            page.tree.choose("/none")
+            tryCompare(named(page, "noteList"), "count", 0)
+            // The dated lists and a search are narrowed too; a heading left with nothing goes.
+            page.tree.choose("Projects")
+            choose("noteShow", 1)
+            tryVerify(() => rows().join() === "heading:Today,note:Projects/Fernhill Library.md,heading:This week,note:Projects/Fernhill meeting.md", 1000, rows().join())
+            type("cumin")
+            tryVerify(() => page.searching && rows().length === 0)
+            page.tree.choose("")
+            tryVerify(() => rows().length === 1)
+            type("")
+        }
+
+        // Three columns where they fit, with a note or none open: 160 for the folders, 280 for the
+        // list, 480 for the note; else the folders are behind the head's drop-down, which says where
+        // you are, opens the one tree, and closes once a line is chosen. On a phone, a sheet.
+        function test_three_columns_or_one_drop_down() {
+            fakeWindow.compact = false
+            for (const width of [1384, 1000]) {
+                root.width = width
+                waitForRendering(page)
+                verify(page.treeFits && !named(page, "notesTreeDrop").visible, width + ": the folders beside the list")
+                const list = named(page, "noteList"), panel = named(page, "notePanel")
+                tryVerify(() => rightOf(page.tree) < list.mapToItem(root, 0, 0).x && rightOf(list) <= panel.mapToItem(root, 0, 0).x, 2000, "folders, list, note")
+                verify(list.width >= 279 && panel.width >= 479 && page.tree.width >= 160, [page.tree.width, list.width, panel.width].join())
+            }
+            root.width = 884
+            waitForRendering(page)
+            const drop = named(page, "notesTreeDrop")
+            verify(drop.visible && !page.treeFits)
+            drop.unfold()
+            tryVerify(() => drop.opened && page.tree.visible && page.tree.width > 200)
+            page.tree.choose("Home")
+            tryVerify(() => !drop.opened)
+            compare(named(drop, "treeDrop").text, "Home")
+            root.width = 412
+            fakeWindow.compact = true
+            waitForRendering(page)
+            const sheet = named(page, "notesTreeSheet")
+            verify(sheet.visible && !drop.visible)
+            sheet.unfold()
+            tryVerify(() => sheet.opened && page.tree.visible)
+            page.tree.choose("")
+            tryVerify(() => !sheet.opened)
+        }
+
+        // A folder's acts from the tree, in the one dialog; a note and a folder dropped go through
+        // the same move; the note open and the folder chosen follow to the new place.
+        function test_the_tree_s_acts_reach_the_notes() {
+            const ask = page.folderAsk
+            page.folderAct("make", "Admin")
+            compare(ask.into, "Admin")
+            ask.acted("make", "", "Taxes", "Admin")
+            page.folderAct("rename", "Home")
+            ask.acted("rename", "Home", "House", "")
+            page.folderAct("delete", "Empty folder")
+            page.tree.choose("Projects")
+            page.open("Projects/Fernhill meeting.md")
+            page.tree.moved("Projects", "Admin")
+            page.tree.took("/none", { path: "Home/Spices.md" })
+            page.askMove({ path: "Home/Spices.md", folder: "Home" })
+            ask.acted("move", "Home/Spices.md", "", "Ideas")
+            compare(mock.did, ["make Admin Taxes", "rename Home House", "remove Empty folder", "move Projects Admin true", "move Home/Spices.md  false", "move Home/Spices.md Ideas false"])
+            verify(!ask.opened)
+            page.moveInto("Projects", "Admin", true)
+            mock.changed(() => {
+                for (const n of mock.vault)
+                    if (n.path.startsWith("Projects/"))
+                        n.path = "Admin/" + n.path
+                mock.folders = mock.folders.map(f => f === "Projects" ? "Admin/Projects" : f)
+            })
+            tryCompare(page.tree, "selected", "Admin/Projects")
+            tryCompare(page, "path", "Admin/Projects/Fernhill meeting.md")
+            verify(page.note !== null)
         }
 
         // Last changed: one list, newest first, under quiet headings; Created: what is not known last.
@@ -374,7 +470,6 @@ Item {
             const headings = rows().filter(r => r.startsWith("heading:"))
             compare(headings, ["heading:Today", "heading:This week", "heading:This month", "heading:Earlier this year", "heading:2025", "heading:2024"])
             compare(rows().slice(0, 3), ["heading:Today", "note:Projects/Fernhill Library.md", "note:memos/Market call.ogg"])
-            verify(!rows().some(r => r.startsWith("folder:") || r.startsWith("recent:")), "no folders")
             compare(mock.show, "changed", "kept on this device by Rust")
             choose("noteShow", 2)
             tryVerify(() => rows()[0] === "heading:After today")
@@ -382,13 +477,14 @@ Item {
             compare(rows().pop(), "note:Ideas/Idea 30.md")
         }
 
-        // Type narrows the tree (a folder left with nothing of it is not shown), the dated lists and the search.
+        // Type narrows every order and the search; the tree keeps every folder.
         function test_a_type_narrows_every_list_and_the_search() {
             choose("noteType", 2)
             tryVerify(() => page.typed === "sound")
             compare(named(page, "noteType").said, "Sound")
             // The view takes the rows once the answer's bindings settled (ListPlace.qml).
-            tryVerify(() => rows().filter(r => r.startsWith("folder:")).join() === "folder:memos", 1000, rows().join())
+            tryVerify(() => rows().every(r => r.startsWith("note:memos/")), 1000, rows().join())
+            verify(page.tree.rows.some(r => r.path === "Home"))
             choose("noteShow", 1)
             tryVerify(() => rows()[0] === "heading:Today")
             compare(rows().filter(r => r.startsWith("note:")), ["note:memos/Market call.ogg", "note:memos/Choir warm-up.opus"])
@@ -457,7 +553,7 @@ Item {
             compare(head.filtersSet, 1)
             head.showAll()
             tryVerify(() => page.typed === "all")
-            compare(named(page, "noteShow").said, "By folder")
+            compare(named(page, "noteShow").said, "By title")
             const words = []
             const walk = item => {
                 if (item.text !== undefined && typeof item.text === "string")

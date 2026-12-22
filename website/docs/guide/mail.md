@@ -55,11 +55,11 @@ Once you set them up:
 - **Not delivered**: a message you sent that a delivery report says never reached someone carries these words, in every list and on the message itself; they open the report, which says who and why. Every server's kind of report counts: the standard one, Gmail's, Exchange's "Undeliverable", and a server's own notice in English, French, German, Spanish or Italian. A report that says delivery is only delayed leaves the message unmarked, since it may still arrive. It is the preset **Mail that did not arrive, said** at work ([Rules](rules.md#presets)): switched off, nothing is marked.
 - **Quick to open**: each folder keeps a small index of what its messages say (who, to whom, the subject, the date), read from each message once, ever, and kept on this device alone, readable by you alone. A folder's list reads that index, never every message again; only the message you open is read whole.
 
-A right click on a folder (a long press on a touch screen) offers **Keep a copy here**, ticked when a copy is kept (unticking it asks first, with **Stop keeping a copy**; the server keeps every message either way; the inbox is always kept), and **Delete this empty folder**, for an empty folder of yours. **New folder**, the small folder beside an unfolded address's name, makes one on its server.
+A folder's menu (a right click, a long press on a touch screen, or its ⋮) has **New folder inside…**; on a folder of yours, **Rename…**, **Move to…** and **Delete…**, once it is empty; and, but for the inbox, **Keep a copy here** or **Stop keeping a copy**, which asks first: the server keeps every message either way. A cloud marks a folder kept on the server only. **New folder…**, the last line under your folders, makes one at the top of the address you are in. Each is done on the server, for every device. A folder dragged onto another goes inside it.
 
 ## Reading {#reading}
 
-A message opens on the right; the folders fold away while you read.
+A message opens on the right. Your folders stay beside the list while there is room for the three; else the first field above the list says where you are and opens them. Every border between columns drags.
 
 <figure markdown="span">
   [![A message open beside the list: above it, Reply, Forward, Add, Link to…, Archive, Delete, Junk and ⋮; then its sender, their address marked "verified", to whom and when, the subject; then its text, the signature dimmed, and at the bottom "Shown safely: nothing remote loads, nothing runs."](../assets/screens/mail-reader.png){ loading=lazy }](../assets/screens/mail-reader.png "Open the picture at full size")

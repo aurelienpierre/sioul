@@ -311,9 +311,6 @@ Item {
         page.openKey = ""
         page.foldersShown = false
     }
-    // Accounts unfolded by hand; the first one is unfolded at first.
-    property var unfolded: ({})
-    property var moreShown: ({})
     // Messages chosen with Ctrl or Shift: acted on together, or dragged onto a folder.
     property var selected: ({})
     property int anchorIndex: -1
@@ -752,7 +749,8 @@ Item {
         page.dragKeys = keys
         page.dragging = true
         Qt.callLater(() => {
-            const row = page.findNamed(folderColumn, "folder:" + role + ":")
+            const path = Object.keys(page.treeLines.at).find(p => page.treeLines.at[p].entry && page.treeLines.at[p].entry.role === role)
+            const row = path ? mailTree.findLine(path) : null
             if (row) {
                 const at = row.mapToItem(page, Math.round(row.width / 2), Math.round(row.height / 2))
                 ghost.x = at.x
@@ -952,11 +950,6 @@ Item {
         page.sioul.openFolder(page.account, page.folder, page.folderRows, page.query)
     }
 
-    // The first account open, unless you chose; in quiet time, the first of yours.
-    function isUnfolded(index, id) {
-        return page.unfolded[id] === undefined ? index === page.accounts.findIndex(a => !a.resting) : page.unfolded[id]
-    }
-
     // What went wrong, in the status line; nothing when all went well.
     function say(line) {
         if (line !== "")
@@ -1100,14 +1093,231 @@ Item {
         onTriggered: page.sioul.searchMail(searchLoader.item.json(page.listThreads.search === true), false)
     }
 
+    // The room of the columns. Beside a message, the folders stay while the page holds 160
+    // points for them, 280 for the list and 480 for the message (question 19); else they are
+    // in the head's drop-down (TreeDrop.qml). On a phone, a page of their own.
+    readonly property real room: page.width - 2 * page.theme.gap
+    readonly property bool treeFits: !page.reading || page.room - 2 * page.theme.gap >= 160 + 280 + 480
+    readonly property bool treeShown: page.window.compact ? (page.foldersShown || page.allResting) && !page.reading && !page.searchOpen : (page.treeFits && !page.searchOpen) || page.dragging
+    readonly property real treeWidth: !page.reading ? mailTreeEdge.columnWidth : Math.max(160, Math.min(mailTreeEdge.columnWidth, page.room - 2 * page.theme.gap - 280 - 480))
+    readonly property real listWidth: Math.max(280, Math.min(mailListEdge.columnWidth, page.room - (page.treeShown ? page.treeWidth + page.theme.gap : 0) - page.theme.gap - 480))
+
+    // The folders as the tree's lines: each address a source with its colour, its folders as its
+    // server ranks them, one inside another by their server names, the rarely used ones under
+    // « Autres dossiers ». By path: {account, entry} for a folder, {account} for an address or that fold.
+    readonly property string moreFold: "/more"
+    readonly property var treeLines: {
+        const out = { tops: [], paths: [], at: {} }
+        if (page.window.compact && !page.treeShown)
+            return out
+        for (const a of page.accounts) {
+            const source = encodeURIComponent(a.id)
+            out.tops.push({ path: source, label: a.title, icon: "" })
+            out.at[source] = { account: a.id, look: { colour: page.accentOf(a.id), dotFolded: a.unread === true, quiet: a.resting === true, fold: true } }
+            const place = (entries, under) => {
+                const placed = []
+                // The shorter names first: a folder is placed before those inside it; then said in the given order.
+                for (const f of entries.slice().sort((x, y) => x.name.length - y.name.length)) {
+                    const holder = placed.filter(g => g.entry.role !== "inbox" && f.name.startsWith(g.entry.name) && /^[./\\]./.test(f.name.slice(g.entry.name.length))).pop()
+                    const path = (holder ? holder.path : under) + "/" + encodeURIComponent(f.name)
+                    const title = holder && f.title.startsWith(holder.entry.title) ? f.title.slice(holder.entry.title.length + 1) || f.title : f.title
+                    placed.push({ path: path, entry: f })
+                    out.at[path] = { account: a.id, entry: f, look: { title: title, icon: f.icon, dot: f.unread === true, cloud: !f.kept, quiet: !f.kept } }
+                }
+                for (const f of entries)
+                    out.paths.push(placed.find(g => g.entry === f).path)
+            }
+            place(a.folders, source)
+            if (a.more.length > 0) {
+                const more = source + "/" + encodeURIComponent(page.moreFold)
+                out.paths.push(more)
+                out.at[more] = { account: a.id, look: { title: page.sioul.text("ui-more-folders"), fold: true, quiet: true } }
+                place(a.more, more)
+            }
+        }
+        return out
+    }
+    // The tree's line of what the page shows; none while every address rests.
+    readonly property string treePath: page.draftsShown ? "/drafts" : page.boxShown ? "" : Object.keys(page.treeLines.at).find(p => page.treeLines.at[p].entry && page.treeLines.at[p].account === page.account && page.treeLines.at[p].entry.name === page.folder) || "/nothing"
+    onTreePathChanged: mailTree.show(page.treePath)
+
+    function treeEntry(path) {
+        const at = page.treeLines.at[path]
+        return at && at.entry ? at.entry : null
+    }
+
+    // An act of the tree: a name or a place asked in the one dialog, done on the server; the
+    // copy kept here or not, and a delete, asked as before.
+    function folderAct(act, path) {
+        const at = page.treeLines.at[path]
+        if (act === "make")
+            folderAsk.ask("make", "", path)
+        else if (act === "rename")
+            folderAsk.ask("rename", path)
+        else if (act === "move")
+            folderAsk.ask("move", path, encodeURIComponent(at.account))
+        else if (act === "delete")
+            deleteDialog.now().ask(at.account, at.entry)
+        else if (act === "keep")
+            page.say(page.sioul.keepFolder(at.account, at.entry.name, true))
+        else if (act === "forget")
+            forgetDialog.now().ask(at.account, at.entry)
+    }
+    // A folder put inside another of its address, or at its first level.
+    function moveFolder(path, into) {
+        const inside = page.treeEntry(into)
+        page.sioul.renameMailFolder(page.treeLines.at[path].account, page.treeEntry(path).name, inside ? inside.name : "", true)
+    }
+
+    readonly property alias folderAsk: folderAsk
+
+    FolderTree {
+        id: mailTree
+
+        objectName: "mailTree"
+        parent: mailTreeDrop.folded ? mailTreeDrop.room : treeSlot
+        anchors.fill: parent
+        visible: page.accounts.length > 0
+        sioul: page.sioul
+        theme: page.theme
+        all: page.sioul.text("mailbox-title")
+        allIcon: "mail-folder-inbox"
+        // Drafts written here, kept until sent: only when there are some.
+        virtuals: page.drafts.length > 0 ? [{ path: "/drafts", label: page.sioul.text("ui-drafts-here"), icon: "document-edit" }] : []
+        tops: page.treeLines.tops
+        folders: page.treeLines.paths
+        ordered: true
+        look: path => page.treeLines.at[path] ? page.treeLines.at[path].look : null
+        // The first address that is not resting open at first.
+        opensFirst: path => {
+            const first = page.accounts.find(a => !a.resting)
+            return first !== undefined && encodeURIComponent(first.id) === path
+        }
+        keptAs: "mail-folder"
+        keepsLine: false
+        makes: page.accounts.length > 0
+        makesIn: path => page.treeLines.at[path] !== undefined && (page.treeEntry(path) !== null || path.indexOf("/") < 0)
+        // At the top of the address where you are, else of the first that is not resting.
+        newPlace: encodeURIComponent(page.account || (page.accounts.find(a => !a.resting) || page.accounts[0] || { id: "" }).id)
+        own: path => page.treeEntry(path) !== null && page.treeEntry(path).role === "other"
+        movesTo: (path, into) => page.treeLines.at[into] !== undefined && page.treeLines.at[path].account === page.treeLines.at[into].account
+        extras: path => {
+            const entry = page.treeEntry(path)
+            if (entry === null || entry.role === "inbox")
+                return []
+            return [entry.kept ? { id: "forget", text: page.sioul.text("folder-forget") } : { id: "keep", text: page.sioul.text("folder-keep") }]
+        }
+        onChosen: path => {
+            if (path === "")
+                page.openBox(false)
+            else if (path === "/drafts")
+                page.openDrafts()
+            else
+                page.openFolder(page.treeLines.at[path].account, page.treeEntry(path).name)
+        }
+        onAsked: (act, path) => page.folderAct(act, path)
+        onMoved: (path, into) => page.moveFolder(path, into)
+        // Messages dropped on a folder move there, from this address or another.
+        takes: ["sioul-mail"]
+        takesOn: path => page.treeEntry(path) !== null
+        onTook: into => page.dropOn(page.treeLines.at[into].account, page.treeEntry(into).name)
+
+        // On a phone, the mailbox's filter in the folders' sheet, made only
+        // while it shows (§6): the areas ticked, then each address switched
+        // on or off, within 412 points.
+        Loader {
+            active: page.window.compact && page.treeShown && page.boxShown && page.box !== null && page.box.filter !== null
+            visible: active
+            Layout.fillWidth: true
+            Layout.leftMargin: 22
+            Layout.bottomMargin: 8
+
+            sourceComponent: ColumnLayout {
+                objectName: "mailboxFilterSheet"
+                spacing: 0
+
+                AreaDrop {
+                    objectName: "sheetAreas"
+                    view: "mail"
+                    sioul: page.sioul
+                    theme: page.theme
+                    shown: page.box ? page.box.filter : null
+                    onTicked: areas => page.tickAreas(areas)
+                    onHoursKept: page.areasAsHours()
+                }
+                TopicFilter {
+                    id: sheetTopics
+
+                    objectName: "sheetTopics"
+                    visible: page.boxTopic !== "" || sheetTopics.topics.length > 0
+                    sioul: page.sioul
+                    theme: page.theme
+                    chosen: page.boxTopic
+                    onPicked: topic => page.chooseTopic(topic)
+                }
+                Repeater {
+                    model: page.box && page.box.addresses ? page.box.addresses : []
+
+                    delegate: RowLayout {
+                        id: addressLine
+
+                        required property var modelData
+
+                        Layout.fillWidth: true
+                        spacing: 6
+
+                        AddressMark {
+                            mark: addressLine.modelData
+                            hollow: addressLine.modelData.on === false
+                        }
+                        CheckBox {
+                            id: addressBox
+
+                            objectName: "addressBox:" + addressLine.modelData.account
+                            Layout.fillWidth: true
+                            text: page.theme.plain(addressLine.modelData.title)
+                            checked: addressLine.modelData.on !== false
+                            onToggled: {
+                                page.switchAddress(addressLine.modelData.account, addressBox.checked)
+                                addressBox.checked = Qt.binding(() => addressLine.modelData.on !== false)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    TreeDialog {
+        id: folderAsk
+
+        objectName: "mailFolderAsk"
+        sioul: page.sioul
+        theme: page.theme
+        top: false
+        // A folder moves inside its address.
+        places: folderAsk.mode === "move" ? mailTree.places.filter(p => mailTree.movesTo(folderAsk.path, p.path)) : mailTree.places
+        nameOf: path => mailTree.nameOf(path)
+        onActed: (mode, path, name, into) => {
+            if (mode === "make") {
+                const inside = page.treeEntry(into)
+                page.sioul.createFolder(page.treeLines.at[into].account, name, inside ? inside.name : "")
+            } else if (mode === "rename")
+                page.sioul.renameMailFolder(page.treeLines.at[path].account, page.treeEntry(path).name, name, false)
+            else
+                page.moveFolder(path, into)
+            folderAsk.close()
+        }
+    }
+
     // The border between the folders and the list (16 December 2026), which drags (CardEdge.qml):
     // the folders between 160 and 400 points, kept on this device per size of the window.
     CardEdge {
         id: mailTreeEdge
 
         objectName: "treeEdge"
-        visible: folderColumn.visible && !page.window.compact
-        x: columns.x + folderColumn.x + folderColumn.width + columns.spacing / 2 - width / 2
+        visible: page.treeShown && !page.window.compact
+        x: columns.x + treeSlot.x + treeSlot.width + columns.spacing / 2 - width / 2
         y: columns.y
         height: columns.height
         sioul: page.sioul
@@ -1124,6 +1334,38 @@ Item {
         help: page.sioul.text("column-width-help")
     }
 
+    // The border between the list and the message beside it, which drags too.
+    Loader {
+        id: mailListEdge
+
+        // The list's width beside a message, as dragged; its first width until the border is made.
+        readonly property real columnWidth: mailListEdge.item ? mailListEdge.item.columnWidth : 440
+
+        // Never on a phone, whose page keeps within its objects.
+        active: !page.window.compact
+        visible: page.reading && mailListEdge.active
+        x: columns.x + listColumn.x + listColumn.width + columns.spacing / 2 - width / 2
+        y: columns.y
+        height: columns.height
+
+        sourceComponent: Component {
+            CardEdge {
+                objectName: "listEdge"
+                sioul: page.sioul
+                theme: page.theme
+                side: "right"
+                keyBase: "pane-width.mail.list"
+                least: 280
+                most: 640
+                naturalWidth: 440
+                areaWidth: page.width
+                windowWidth: page.Window.window ? page.Window.window.width : page.width
+                name: page.sioul.text("column-width")
+                help: page.sioul.text("column-width-help")
+            }
+        }
+    }
+
     RowLayout {
         id: columns
 
@@ -1131,312 +1373,22 @@ Item {
         anchors.margins: page.theme.gap
         spacing: page.theme.gap
 
-        // The accounts and their folders; folded away while a message is open.
-        ScrollView {
-            id: folderColumn
+        // The folders' column (FolderTree.qml, below); no address at all, said in its place.
+        Item {
+            id: treeSlot
 
-            visible: page.window.compact ? (page.foldersShown || page.allResting) && !page.reading && !page.searchOpen : (!page.reading && !page.searchOpen) || page.dragging
+            visible: page.treeShown
             Layout.fillHeight: true
             Layout.fillWidth: page.window.compact
             // As wide as the search, whose place it takes during a drag: the list does not move.
-            Layout.preferredWidth: page.searchOpen ? 290 : mailTreeEdge.columnWidth
-            contentWidth: availableWidth
-            ScrollBar.vertical: TreeScrollBar {
-                theme: page.theme
-            }
+            Layout.preferredWidth: page.searchOpen ? 290 : page.treeWidth
 
-            ColumnLayout {
-                width: folderColumn.availableWidth
-                spacing: 2
-
-                // Every address's mail in time order, at the top (decisions 8 and 9).
-                ItemDelegate {
-                    objectName: "mailboxRow"
-                    visible: page.accounts.length > 0
-                    // Its words for a screen reader, drawn as a label of its own (accessibility pass 1).
-                    Accessible.name: page.sioul.text("mailbox-title")
-                    Layout.fillWidth: true
-                    Layout.bottomMargin: 8
-                    highlighted: page.boxShown && !page.draftsShown
-                    onClicked: page.openBox(false)
-
-                    contentItem: RowLayout {
-                        spacing: 8
-
-                        Icon {
-                            iconName: "mail-folder-inbox"
-                        }
-                        Label {
-                            Layout.fillWidth: true
-                            text: page.sioul.text("mailbox-title")
-                            textFormat: Text.PlainText
-                            elide: Text.ElideRight
-                            color: page.theme.text
-                        }
-                    }
-                }
-
-                // On a phone, the mailbox's filter in the folders' sheet, made only
-                // while it shows (§6): the areas ticked, then each address switched
-                // on or off, within 412 points.
-                Loader {
-                    active: page.window.compact && folderColumn.visible && page.boxShown && page.box !== null && page.box.filter !== null
-                    visible: active
-                    Layout.fillWidth: true
-                    Layout.leftMargin: 22
-                    Layout.bottomMargin: 8
-
-                    sourceComponent: ColumnLayout {
-                        objectName: "mailboxFilterSheet"
-                        spacing: 0
-
-                        AreaDrop {
-                            objectName: "sheetAreas"
-                            view: "mail"
-                            sioul: page.sioul
-                            theme: page.theme
-                            shown: page.box ? page.box.filter : null
-                            onTicked: areas => page.tickAreas(areas)
-                            onHoursKept: page.areasAsHours()
-                        }
-                        TopicFilter {
-                            id: sheetTopics
-
-                            objectName: "sheetTopics"
-                            visible: page.boxTopic !== "" || sheetTopics.topics.length > 0
-                            sioul: page.sioul
-                            theme: page.theme
-                            chosen: page.boxTopic
-                            onPicked: topic => page.chooseTopic(topic)
-                        }
-                        Repeater {
-                            model: page.box && page.box.addresses ? page.box.addresses : []
-
-                            delegate: RowLayout {
-                                id: addressLine
-
-                                required property var modelData
-
-                                Layout.fillWidth: true
-                                spacing: 6
-
-                                AddressMark {
-                                    mark: addressLine.modelData
-                                    hollow: addressLine.modelData.on === false
-                                }
-                                CheckBox {
-                                    id: addressBox
-
-                                    objectName: "addressBox:" + addressLine.modelData.account
-                                    Layout.fillWidth: true
-                                    text: page.theme.plain(addressLine.modelData.title)
-                                    checked: addressLine.modelData.on !== false
-                                    onToggled: {
-                                        page.switchAddress(addressLine.modelData.account, addressBox.checked)
-                                        addressBox.checked = Qt.binding(() => addressLine.modelData.on !== false)
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // Drafts written here, kept until sent: only when there are some.
-                ItemDelegate {
-                    id: draftsRow
-
-                    visible: page.drafts.length > 0
-                    Layout.fillWidth: true
-                    Layout.bottomMargin: 8
-                    highlighted: page.draftsShown
-                    onClicked: page.openDrafts()
-
-                    contentItem: RowLayout {
-                        spacing: 8
-
-                        Icon {
-                            iconName: "document-edit"
-                        }
-                        Label {
-                            Layout.fillWidth: true
-                            text: page.sioul.text("ui-drafts-here")
-                            elide: Text.ElideRight
-                            color: page.theme.text
-                        }
-                    }
-                }
-
-                // On a phone, made only while it shows (§6: the mailbox's page
-                // within its objects; the folders come with the folders button).
-                Repeater {
-                    model: !page.window.compact || folderColumn.visible ? page.accounts : []
-
-                    delegate: ColumnLayout {
-                        id: accountBlock
-
-                        required property var modelData
-                        required property int index
-                        readonly property bool open: page.isUnfolded(accountBlock.index, accountBlock.modelData.id)
-
-                        Layout.fillWidth: true
-                        spacing: 0
-
-                        BareButton {
-                            id: accountTitle
-
-                            Layout.fillWidth: true
-                            flat: true
-                            // An address's title, which folds its folders: drawn as a label of its own,
-                            // so said in words for a screen reader (accessibility pass 1).
-                            Accessible.name: accountBlock.modelData.title
-                            onClicked: page.unfolded = page.toggle(page.unfolded, accountBlock.modelData.id, !accountBlock.open)
-
-                            // Dragging over a folded account unfolds it.
-                            DropArea {
-                                anchors.fill: parent
-                                keys: ["sioul-mail"]
-                                onEntered: {
-                                    if (!accountBlock.open)
-                                        page.unfolded = page.toggle(page.unfolded, accountBlock.modelData.id, true)
-                                }
-                            }
-
-                            contentItem: RowLayout {
-                                spacing: 6
-
-                                Caret {
-                                    text: accountBlock.open ? "▾" : "▸"
-                                    color: page.theme.muted
-                                }
-                                Label {
-                                    Layout.fillWidth: true
-                                    text: accountBlock.modelData.title
-                                    textFormat: Text.PlainText
-                                    font.weight: Font.DemiBold
-                                    elide: Text.ElideRight
-                                    // Work mail in quiet time: there if you look for it.
-                                    color: accountBlock.modelData.resting ? page.theme.muted : page.theme.text
-                                }
-                                // A new folder on its server: its name asked in a small dialog.
-                                ToolButton {
-                                    visible: accountBlock.open
-                                    implicitWidth: 28
-                                    implicitHeight: 28
-                                    icon.name: "folder-new"
-                                    icon.color: page.theme.text
-                                    display: AbstractButton.IconOnly
-                                    Accessible.name: page.sioul.text("folder-new-button")
-                                    ToolTip.visible: hovered
-                                    ToolTip.text: page.sioul.text("folder-new-button")
-                                    ToolTip.delay: 600
-                                    onClicked: newFolderDialog.now().ask(accountBlock.modelData.id, accountBlock.modelData.title)
-                                }
-                                // Something unread in its inbox, said without a number.
-                                Rectangle {
-                                    visible: !accountBlock.open && accountBlock.modelData.unread
-                                    Layout.preferredWidth: 7
-                                    Layout.preferredHeight: 7
-                                    radius: 3.5
-                                    color: page.theme.accent
-                                }
-                            }
-                        }
-
-                        Repeater {
-                            model: accountBlock.open ? accountBlock.modelData.folders.concat(page.moreShown[accountBlock.modelData.id] ? accountBlock.modelData.more : []) : []
-
-                            delegate: ItemDelegate {
-                                id: folderRow
-
-                                required property var modelData
-
-                                // Found by the window's pictures: "folder:<purpose>:<account>:<name>".
-                                objectName: "folder:" + folderRow.modelData.role + ":" + accountBlock.modelData.id + ":" + folderRow.modelData.name
-                                Layout.fillWidth: true
-                                leftPadding: 22
-                                highlighted: !page.draftsShown && page.account === accountBlock.modelData.id && page.folder === folderRow.modelData.name
-                                Accessible.name: folderRow.modelData.title
-                                ToolTip.visible: hovered && !folderRow.modelData.kept
-                                ToolTip.text: page.sioul.text("folder-server-only")
-                                ToolTip.delay: 600
-                                onClicked: page.openFolder(accountBlock.modelData.id, folderRow.modelData.name)
-
-                                // Right click: kept here or on the server only; an empty folder of yours deleted.
-                                // On a touch screen, the menu comes at a long press; letting go then opens nothing.
-                                onPressAndHold: {
-                                    folderRow.Window.window.menuAt = folderRow.mapToItem(null, folderRow.pressX, folderRow.pressY)
-                                    folderMenu.now().show(accountBlock.modelData.id, folderRow.modelData)
-                                }
-                                TapHandler {
-                                    acceptedButtons: Qt.RightButton
-                                    // A touch has no buttons: on a touch screen, the row's long press.
-                                    acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-                                    onTapped: folderMenu.now().show(accountBlock.modelData.id, folderRow.modelData)
-                                }
-
-                                background: Rectangle {
-                                    color: dropHere.containsDrag ? page.theme.hover : folderRow.highlighted ? page.theme.surface : folderRow.hovered ? page.theme.button : "transparent"
-                                    radius: page.theme.radius
-                                    border.color: dropHere.containsDrag ? page.theme.accent : folderRow.visualFocus ? page.theme.focus : "transparent"
-                                    border.width: dropHere.containsDrag ? 2 : 1
-                                }
-
-                                // Messages dropped here move here, from this account or another.
-                                DropArea {
-                                    id: dropHere
-
-                                    anchors.fill: parent
-                                    keys: ["sioul-mail"]
-                                    onDropped: drop => {
-                                        drop.accept()
-                                        page.dropOn(accountBlock.modelData.id, folderRow.modelData.name)
-                                    }
-                                }
-
-                                contentItem: RowLayout {
-                                    spacing: 8
-
-                                    Icon {
-                                        iconName: folderRow.modelData.icon
-                                        size: 16
-                                    }
-                                    Label {
-                                        Layout.fillWidth: true
-                                        text: folderRow.modelData.title
-                                        textFormat: Text.PlainText
-                                        elide: Text.ElideRight
-                                        color: folderRow.modelData.kept ? page.theme.text : page.theme.muted
-                                    }
-                                    Rectangle {
-                                        visible: folderRow.modelData.unread
-                                        Layout.preferredWidth: 7
-                                        Layout.preferredHeight: 7
-                                        radius: 3.5
-                                        color: page.theme.accent
-                                    }
-                                }
-                            }
-                        }
-
-                        BareButton {
-                            visible: accountBlock.open && accountBlock.modelData.more.length > 0
-                            Layout.fillWidth: true
-                            leftPadding: 22
-                            flat: true
-                            font.pixelSize: 13
-                            text: (page.moreShown[accountBlock.modelData.id] ? "▾  " : "▸  ") + page.sioul.text("ui-more-folders")
-                            onClicked: page.moreShown = page.toggle(page.moreShown, accountBlock.modelData.id, !page.moreShown[accountBlock.modelData.id])
-                        }
-                    }
-                }
-
-                Label {
-                    visible: page.accounts.length === 0
-                    Layout.fillWidth: true
-                    text: page.sioul.text("ui-no-mail-accounts")
-                    wrapMode: Text.Wrap
-                    color: page.theme.muted
-                }
+            Label {
+                visible: page.accounts.length === 0
+                width: parent.width
+                text: page.sioul.text("ui-no-mail-accounts")
+                wrapMode: Text.Wrap
+                color: page.theme.muted
             }
         }
 
@@ -1484,14 +1436,15 @@ Item {
             Layout.fillHeight: true
             Layout.fillWidth: !page.reading
             Layout.minimumWidth: 0
-            // Alone, the room the folders leave (its rows' widths never widen the page); beside a message, two fifths.
-            Layout.preferredWidth: !page.reading ? 0 : Math.round((columns.width - columns.spacing) * 0.38)
+            // Alone, the room the folders leave (its rows' widths never widen the page); beside a message, its own width.
+            Layout.preferredWidth: !page.reading ? 0 : page.listWidth
+            Layout.maximumWidth: page.reading && !page.window.compact ? page.listWidth : Number.POSITIVE_INFINITY
             spacing: 8
 
-            // Where the tree of folders is folded (a phone, a message open beside the list):
-            // the way back and the view's name, a drop-down of the views (the tree's lines).
+            // On a phone, and over a search's results: the way back and the view's name, a
+            // drop-down of the views (the tree's lines).
             RowLayout {
-                visible: page.window.compact || page.reading || page.draftsShown || page.searchOpen
+                visible: page.window.compact || page.searchOpen
                 Layout.fillWidth: true
                 spacing: 8
 
@@ -1609,6 +1562,18 @@ Item {
                             page.sioul.switchMailAddress(one.account, true)
                     page.sioul.tickMailAreas("work+admin+leisure")
                     page.filterAgain()
+                }
+                // Where you are, the folders behind it, while a message leaves them no column.
+                navigation: TreeDrop {
+                    id: mailTreeDrop
+
+                    objectName: "mailTreeDrop"
+                    sioul: page.sioul
+                    theme: page.theme
+                    tree: mailTree
+                    folded: !page.window.compact && page.reading && !page.treeShown && !page.searchOpen
+                    // What Chercher, « Filtres » and ⋮ leave on the folded line.
+                    most: Math.max(96, mailHead.width - 270)
                 }
                 settings: SettingsButton {
                     id: mailSettings
@@ -1985,7 +1950,7 @@ Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
             Layout.minimumWidth: 0
-            Layout.preferredWidth: Math.round((columns.width - columns.spacing) * 0.62)
+            Layout.preferredWidth: 0
 
             sourceComponent: Component {
                 Reader {
@@ -2047,49 +2012,6 @@ Item {
     }
 
     // Right click on a message: what is not in view.
-    // A folder: kept here or on the server only; an empty folder of yours, deleted.
-    Later {
-        id: folderMenu
-
-        sourceComponent: Component {
-            SioulMenu {
-                id: folderMenuForm
-
-                property string account: ""
-                property var folder: null
-
-                function show(account, folder) {
-                    folderMenuForm.account = account
-                    folderMenuForm.folder = folder
-                    folderMenuForm.popup()
-                }
-
-                MenuItem {
-                    id: keepItem
-
-                    enabled: folderMenuForm.folder !== null && folderMenuForm.folder.role !== "inbox"
-                    text: page.sioul.text("folder-keep")
-                    checkable: true
-                    checked: folderMenuForm.folder !== null && folderMenuForm.folder.kept
-                    onTriggered: {
-                        // What the folder is now decides, not the tick the click left; the tick
-                        // then says it again (forgetting it may still be cancelled).
-                        if (!folderMenuForm.folder.kept)
-                            page.say(page.sioul.keepFolder(folderMenuForm.account, folderMenuForm.folder.name, true))
-                        else
-                            forgetDialog.now().ask(folderMenuForm.account, folderMenuForm.folder)
-                        keepItem.checked = Qt.binding(() => folderMenuForm.folder !== null && folderMenuForm.folder.kept)
-                    }
-                }
-                MenuItem {
-                    enabled: folderMenuForm.folder !== null && folderMenuForm.folder.role === "other"
-                    text: page.sioul.text("folder-delete")
-                    onTriggered: deleteDialog.now().ask(folderMenuForm.account, folderMenuForm.folder)
-                }
-            }
-        }
-    }
-
     // Not kept here: the copy goes, the server keeps everything.
     Later {
         id: forgetDialog
@@ -2132,59 +2054,6 @@ Item {
                 }
 
                 onAccepted: page.say(page.sioul.keepFolder(forgetDialogForm.account, forgetDialogForm.folder.name, false))
-            }
-        }
-    }
-
-    // A new folder on an account's server: its name.
-    Later {
-        id: newFolderDialog
-
-        sourceComponent: Component {
-            SafeDialog {
-                id: newFolderDialogForm
-
-                property string account: ""
-                property string accountTitle: ""
-
-                function ask(account, title) {
-                    newFolderDialogForm.account = account
-                    newFolderDialogForm.accountTitle = title
-                    newFolderName.text = ""
-                    newFolderDialogForm.open()
-                    newFolderName.forceActiveFocus()
-                }
-
-                parent: Overlay.overlay
-                anchors.centerIn: parent
-                modal: true
-                width: Math.min(440, (parent ? newFolderDialogForm.roomWidth : 440) - 2 * page.theme.gap)
-                title: page.theme.plain(page.sioul.textWith("folder-new-title", "account", newFolderDialogForm.accountTitle))
-
-                contentItem: TextField {
-                    id: newFolderName
-
-                    placeholderText: page.sioul.text("folder-new")
-                    onAccepted: newFolderDialogForm.accept()
-                }
-
-                footer: DialogButtonBox {
-                    Button {
-                        text: page.sioul.text("folder-new-make")
-                        highlighted: true
-                        enabled: newFolderName.text.trim() !== ""
-                        DialogButtonBox.buttonRole: DialogButtonBox.AcceptRole
-                    }
-                    Button {
-                        text: page.sioul.text("ui-cancel")
-                        DialogButtonBox.buttonRole: DialogButtonBox.RejectRole
-                    }
-                }
-
-                onAccepted: {
-                    if (newFolderName.text.trim() !== "")
-                        page.sioul.createFolder(newFolderDialogForm.account, newFolderName.text.trim())
-                }
             }
         }
     }

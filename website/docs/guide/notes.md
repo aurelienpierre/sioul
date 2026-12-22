@@ -42,10 +42,12 @@ Your notes are plain Markdown files in a folder of yours, on this device, which 
 
 Search comes first: **Search the notes** finds a note by its title, its folder or its tags as you type, then, after a short pause, by the words inside it. Every word you type counts, wherever it is in the note, capitals and accents aside. The notes found by their title come first, then those found by their text, the latest changed first, each with the line that holds your words. While Sioul is still looking in the texts, the list says so. Only text notes are searched inside: a PDF or a sound is found by its name, and the list says so when it could have matched one.
 
-The search, two drop-downs and ⋮ and ⚙ make the page's one line, as on every page; beside an open note, or on a phone, the drop-downs fold behind **Filters**. Sioul keeps both on this device as you leave them:
+The page has three columns: your folders, the notes of the line you choose, and the note. The folders' first lines are **Every note**, **Changed lately** and **No folder**; a folder shows its own notes and those of the folders inside it. Where the window is too narrow for three columns, or on a phone, one drop-down says where you are and opens the folders.
 
-- **The order**: **By folder**, as the page starts: the notes **changed lately** (the last ten, folded under their heading until you open it), then every note in its folder, folded until opened. **Last changed**: one list, the latest first, under Today, This week, This month, Earlier this year, then each year before. **Created**: the same, by the day each note was made, those whose day is not known last, under **Not known**.
-- **Type**: **Every type**, **Text**, **Sound**, **PDF**, or **Other** (pictures and office documents); set, it says its value, and **Show all** brings every type back. It narrows the folders, the dated lists and what the search finds alike; a folder with nothing of that type in it is not shown.
+Above the notes, the search, two drop-downs and ⋮ and ⚙ make one line, as on every page; where there is little room, the drop-downs fold behind **Filters**. Sioul keeps both on this device as you leave them:
+
+- **The order**: **By title**, as the page starts. **Last changed**: the latest first, under Today, This week, This month, Earlier this year, then each year before. **Created**: the same, by the day each note was made, those whose day is not known last, under **Not known**.
+- **Type**: **Every type**, **Text**, **Sound**, **PDF**, or **Other** (pictures and office documents); set, it says its value, and **Show all** brings every type back. It narrows the lists and what the search finds alike.
 
 No filing is asked of you.
 
@@ -76,7 +78,7 @@ A line such as `- [ ] Ask for the certificate`, not ticked, is listed beside the
 - from an event: dated, its guests listed, tied both ways, then **Send to the guests**;
 - from a task, tied to it.
 
-To make a note somewhere else, right-click its folder (on a touch screen, press it long): **New note here…**. The same menu has **New folder inside…**, **Rename the folder…** and **Take out this empty folder**. **New folder…**, in the page's ⋮, makes a folder at the top of your notes.
+With a folder chosen on the Notes page, the new note goes into that folder instead. The last line under your folders, **New folder…**, makes a folder at the first level. Right-click a folder (on a touch screen, press it long), or press its ⋮: **New folder inside…**, **Rename…**, **Move to…**, and **Delete…** once it is empty. A note or a folder dragged onto a folder goes into it; a note's own menu has **Move to…** too. What links to a note follows it.
 
 ## Pictures, PDFs and sounds
 

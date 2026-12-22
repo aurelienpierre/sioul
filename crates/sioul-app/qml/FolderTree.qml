@@ -4,10 +4,11 @@
 // The one folder tree at the left of a page (docs/qt-quick.md, "The folder
 // tree"; the views' redesign of 16 December 2026, questions 17 to 30): the
 // same lines, menu, words and keys wherever a page keeps folders. Its lines
-// come from FolderNodes.qml: a virtual first line for everything (`all`),
-// above a filet; the sources (`tops`: Letters' states) in their order, in
+// come from FolderNodes.qml: the virtual lines, a first one for everything
+// (`all`) and the page's other views (`virtuals`), above a filet; the sources (`tops`: Letters' states) in their order, in
 // bold, with their folders under them; the folders by name, each indented
-// by its depth. No heading, no toolbar, no number: the tree is lines.
+// by its depth. A page says more of a line with `look` (Mail: a source's
+// colour, what is unread, a folder kept on its server only). No heading, no toolbar, no number: the tree is lines.
 //
 // - Folding: a chevron on each line that holds folders; the sources are
 //   open at first and the folders shut; what is open is kept on this device
@@ -58,10 +59,26 @@ ColumnLayout {
     // The virtual first line for everything, its path "" ("" for none), and its icon.
     property string all: ""
     property string allIcon: "folder"
+    // The other virtual lines under it, each {path, label, icon, takes}: views, not folders, without a
+    // menu; a path that starts with "/", which no folder's does; `takes`: the page's things drop there.
+    property var virtuals: []
     // Sources, in this order, each {path, label, icon}, with the folders under their path.
     property var tops: []
     // Every folder, as "a/b".
     property var folders: []
+    // The folders in the order given, not by name (Mail's: by purpose).
+    property bool ordered: false
+    // What the page says of a line by its path, or null: {title, icon, quiet (its name muted), cloud (kept
+    // on a server only), dot (something unread), dotFolded (said only while folded), colour (a dot before
+    // the name, for an icon), fold (a press on its name folds it: it has no list of its own)}.
+    property var look: path => null
+    // The page's own lines of a menu, under the tree's: [{id, text, icon}], told as `asked(id, path)`.
+    property var extras: path => []
+    // Whether a folder can be made inside this line, and whether it takes the page's things.
+    property var makesIn: path => true
+    property var takesOn: path => true
+    // Whether a source is open before it was ever folded or unfolded.
+    property var opensFirst: path => true
     // What the folders hold (said to a screen reader), and the folder each is in.
     property var items: []
     property var folderOf: item => item.folder || ""
@@ -73,6 +90,8 @@ ColumnLayout {
     property string selected: tree.fallback
     // The name it is kept under on this device ("" for not kept).
     property string keptAs: ""
+    // Off, only what is open is kept under that name: the page says the line chosen (`show`; Mail).
+    property bool keepsLine: true
     // The page's data read: until then, a kept line is not judged gone.
     property bool ready: true
     // On a phone: folded behind one button.
@@ -92,15 +111,19 @@ ColumnLayout {
     // The line the keys are on (a path; "\n" for the last line).
     property string current: tree.selected
     // Its lines (FolderNodes.qml), the way to the line chosen open.
-    readonly property var rows: nodes.rows({ all: tree.all, allIcon: tree.allIcon, tops: tree.tops, folders: tree.folders, items: tree.items, folderOf: tree.folderOf, open: tree.openWith(tree.selected) })
+    readonly property var rows: nodes.rows({ all: tree.all, allIcon: tree.allIcon, tops: tree.tops, virtuals: tree.virtuals, folders: tree.folders, ordered: tree.ordered, look: tree.look, items: tree.items, folderOf: tree.folderOf, open: tree.openWith(tree.selected) })
     // Every place a folder can go, as TreeDialog.qml offers them: the sources and the folders, all unfolded.
-    readonly property var places: nodes.rows({ tops: tree.tops, folders: tree.folders }).map(r => ({ path: r.path, title: r.title, depth: r.depth }))
+    readonly property var places: nodes.rows({ tops: tree.tops, folders: tree.folders, ordered: tree.ordered, look: tree.look }).filter(r => tree.makesIn(r.path)).map(r => ({ path: r.path, title: r.title, depth: r.depth }))
     // Where you are, from the top down ("Sent › Town hall"): the phone's button says it.
     readonly property string where: {
-        const every = nodes.rows({ all: tree.all, tops: tree.tops, folders: tree.folders })
-        const parts = tree.selected === "" ? [""] : tree.selected.split("/").map((_, i, names) => names.slice(0, i + 1).join("/"))
+        const every = nodes.rows({ all: tree.all, virtuals: tree.virtuals, tops: tree.tops, folders: tree.folders, look: tree.look })
+        const parts = tree.selected === "" || tree.selected.startsWith("/") ? [tree.selected] : tree.selected.split("/").map((_, i, names) => names.slice(0, i + 1).join("/"))
         return parts.map(path => (every.find(r => r.path === path) || { title: path.split("/").pop() }).title).join(" › ")
     }
+    // The line chosen, as drawn: its name, its icon, its source's colour (TreeDrop.qml says them).
+    readonly property var chosenRow: tree.rows.find(r => r.path === tree.selected) || { path: tree.selected, title: tree.selected.split("/").pop(), icon: "", look: {} }
+    // The height of its lines, for a popup that holds the tree.
+    readonly property alias linesHeight: lines.implicitHeight
     // Where a folder may be dropped, beyond the tree's own rule (not itself, not inside itself, not
     // where it is, not the virtual line): Letters keeps a folder in its state.
     property var movesTo: (path, into) => true
@@ -122,21 +145,26 @@ ColumnLayout {
 
     // Whether the folder `path` may go into the line `into` (a drop, as « Déplacer vers… » offers it).
     function canMove(path, into) {
-        if (!tree.own(path) || path === into || into.startsWith(path + "/") || (into === "" && tree.all !== ""))
+        if (!tree.own(path) || path === into || into.startsWith(path + "/") || (into === "" && tree.all !== "") || into.startsWith("/") || !tree.makesIn(into))
             return false
         const parent = path.indexOf("/") > 0 ? path.slice(0, path.lastIndexOf("/")) : ""
         return parent !== into && tree.movesTo(path, into) === true
     }
 
     function exists(path) {
-        return nodes.rows({ all: tree.all, tops: tree.tops, folders: tree.folders, items: tree.items, folderOf: tree.folderOf }).some(r => r.path === path)
+        return nodes.rows({ all: tree.all, virtuals: tree.virtuals, tops: tree.tops, folders: tree.folders, items: tree.items, folderOf: tree.folderOf }).some(r => r.path === path)
+    }
+
+    // The name of a line, as drawn.
+    function nameOf(path) {
+        return (tree.look(path) || {}).title || path.split("/").pop()
     }
 
     // What is open: the sources but those shut, the folders opened, the way to `path` too.
     function openWith(path) {
         const open = Object.assign({}, tree.opened)
         for (const top of tree.tops)
-            if (tree.shut[top.path] !== true)
+            if (tree.shut[top.path] !== true && tree.opensFirst(top.path))
                 open[top.path] = true
         const parts = path === "" ? [] : path.split("/")
         for (let i = 1; i < parts.length; i++)
@@ -159,9 +187,10 @@ ColumnLayout {
                 delete next[path]
             return next
         }
-        if (top)
+        if (top) {
             tree.shut = flip(tree.shut, open)
-        else
+            tree.opened = flip(tree.opened, !open && !tree.opensFirst(path))
+        } else
             tree.opened = flip(tree.opened, !open)
         if (tree.keptAs !== "" && typeof tree.sioul.setViewText === "function")
             tree.sioul.setViewText("tree-open." + tree.keptAs, JSON.stringify(Object.keys(tree.opened).concat(Object.keys(tree.shut).map(p => "-" + p)).sort()))
@@ -169,6 +198,11 @@ ColumnLayout {
 
     // A line chosen: kept, the tree folded again on a phone, the page told.
     function choose(path) {
+        if ((tree.look(path) || {}).fold === true) {
+            tree.current = path
+            tree.toggle(path)
+            return
+        }
         tree.selected = path
         tree.current = path
         tree.keep()
@@ -177,33 +211,62 @@ ColumnLayout {
         tree.chosen(path)
     }
 
+    // The line of what the page shows now, said by the page: nothing is told back.
+    function show(path) {
+        tree.selected = path
+        tree.current = path
+    }
+
     // The line chosen, kept on this device; the fallback is kept as none.
     function keep() {
-        if (tree.keptAs !== "" && typeof tree.sioul.setViewText === "function")
+        if (tree.keptAs !== "" && tree.keepsLine && typeof tree.sioul.setViewText === "function")
             tree.sioul.setViewText(tree.keptAs, tree.selected === tree.fallback ? "" : tree.selected)
+    }
+
+    // A folder renamed or moved by the page: the line chosen and what is open follow it, the
+    // page's list not read again yet (the line is judged once it is: `check`).
+    property string followed: ""
+    function goWith(from, to) {
+        const there = path => path === from || path.startsWith(from + "/") ? to + path.slice(from.length) : path
+        const open = {}
+        for (const path of Object.keys(tree.opened))
+            open[there(path)] = true
+        tree.opened = open
+        tree.followed = there(tree.selected) === tree.selected ? "" : there(tree.selected)
     }
 
     // A line chosen that is gone: back to the fallback, and forgotten.
     function check() {
-        if (!tree.started || !tree.ready || tree.selected === tree.fallback || tree.exists(tree.selected))
+        if (!tree.started || !tree.keepsLine || !tree.ready || tree.selected === tree.fallback || tree.exists(tree.selected))
             return
+        // Renamed or moved: to its new place, once read.
+        if (tree.followed !== "" && tree.exists(tree.followed)) {
+            tree.selected = tree.followed
+            tree.current = tree.followed
+            tree.followed = ""
+            tree.keep()
+            tree.chosen(tree.selected)
+            return
+        }
         tree.choose(tree.fallback)
     }
 
     // The acts a line's menu offers, in the one order; none for the virtual line.
     function actsOf(path) {
-        if (path === "\n" || (path === "" && tree.all !== ""))
+        if (path === "\n" || (path === "" && tree.all !== "") || path.startsWith("/"))
             return []
-        const out = tree.makes ? ["make"] : []
+        const out = tree.makes && tree.makesIn(path) ? ["make"] : []
         return tree.own(path) ? out.concat(["rename", "move", "delete"]) : out
     }
 
     // A line's menu opened beside `item` (a line, or its ⋮).
     function openMenu(path, item) {
         const acts = tree.actsOf(path)
-        if (acts.length === 0)
+        const more = path === "\n" ? [] : tree.extras(path)
+        if (acts.length + more.length === 0)
             return
         lineMenu.path = path
+        lineMenu.more = more
         lineMenu.acts = acts
         lineMenu.popup(item, 0, item.height)
     }
@@ -271,7 +334,7 @@ ColumnLayout {
     onReadyChanged: Qt.callLater(tree.check)
     Component.onCompleted: {
         if (tree.keptAs !== "" && typeof tree.sioul.viewText === "function") {
-            const kept = tree.sioul.viewText(tree.keptAs)
+            const kept = tree.keepsLine ? tree.sioul.viewText(tree.keptAs) : ""
             if (kept !== "")
                 tree.selected = kept
             const keptOpen = tree.sioul.viewText("tree-open." + tree.keptAs)
@@ -309,6 +372,7 @@ ColumnLayout {
 
         property string path: ""
         property var acts: []
+        property var more: []
 
         objectName: "folderLineMenu"
 
@@ -324,23 +388,46 @@ ColumnLayout {
                 onTriggered: tree.asked(modelData, lineMenu.path)
             }
         }
+        // The page's own lines, under a filet.
+        MenuSeparator {
+            visible: lineMenu.more.length > 0 && lineMenu.acts.length > 0
+            height: visible ? implicitHeight : 0
+        }
+        Repeater {
+            model: lineMenu.more
+
+            delegate: MenuItem {
+                required property var modelData
+
+                objectName: "folderAct:" + modelData.id
+                text: tree.theme.plain(modelData.text)
+                icon.name: modelData.icon || ""
+                onTriggered: tree.asked(modelData.id, lineMenu.path)
+            }
+        }
     }
 
     // On a phone: where you are, the tree folded behind it.
-    Button {
-        id: fold
-
-        objectName: "folderTreeFold"
+    Loader {
+        active: tree.folds
         visible: tree.folds
         Layout.fillWidth: true
-        checkable: true
-        checked: tree.unfolded
-        text: tree.theme.plain(tree.where)
-        icon.name: "folder-open"
-        onClicked: {
-            tree.unfolded = !tree.unfolded
-            // A click flips its own tick: it stays the fold's.
-            fold.checked = Qt.binding(() => tree.unfolded)
+
+        sourceComponent: Component {
+            Button {
+                id: fold
+
+                objectName: "folderTreeFold"
+                checkable: true
+                checked: tree.unfolded
+                text: tree.theme.plain(tree.where)
+                icon.name: "folder-open"
+                onClicked: {
+                    tree.unfolded = !tree.unfolded
+                    // A click flips its own tick: it stays the fold's.
+                    fold.checked = Qt.binding(() => tree.unfolded)
+                }
+            }
         }
     }
     // The ghost at the pointer, and the drop where it is let go, once.
@@ -369,7 +456,7 @@ ColumnLayout {
         visible: ghost.Drag.active
         z: 10
         padding: 4
-        text: ghost.path.split("/").pop()
+        text: tree.nameOf(ghost.path)
         textFormat: Text.PlainText
         color: tree.theme.text
         background: Rectangle {
@@ -398,6 +485,8 @@ ColumnLayout {
         clip: true
         // The tree is one stop of Tab; the keys move inside it.
         activeFocusOnTab: true
+        Accessible.role: Accessible.Tree
+        Accessible.name: tree.sioul.text("tree-folders")
         Keys.onPressed: event => tree.key(event)
         ScrollBar.vertical: TreeScrollBar {
             theme: tree.theme
@@ -451,9 +540,13 @@ ColumnLayout {
                     required property int index
                     readonly property bool counts: tree.counted && line.modelData.count > 0
                     readonly property bool chosenLine: tree.selected === line.modelData.path
-                    readonly property bool virtual: line.modelData.path === "" && tree.all !== ""
-                    // The filet under the virtual line, when folders follow.
-                    readonly property bool filet: line.virtual && line.index + 1 < tree.rows.length
+                    readonly property bool virtual: line.modelData.virtual === true
+                    // Under the tint, the line's other marks, as the page says them.
+                    readonly property var look: line.modelData.look
+                    // Views and folds take no drop of a folder; a view takes the page's things only where it says so.
+                    readonly property bool takesThings: line.virtual ? tree.virtuals.some(v => v.path === line.modelData.path && v.takes === true) : tree.takesOn(line.modelData.path)
+                    // The filet under the last virtual line, when folders follow.
+                    readonly property bool filet: line.virtual && line.index + 1 < tree.rows.length && tree.rows[line.index + 1].virtual !== true
 
                     objectName: "folderNode:" + line.modelData.path
                     width: lines.width
@@ -496,17 +589,20 @@ ColumnLayout {
                         }
                     }
 
-                    // A folder or a thing of the page dropped here goes inside; the virtual line takes none.
+                    // A folder or a thing of the page dropped here goes inside; a view takes the page's things only
+                    // where it says so. A thing over a fold that takes none opens it.
                     DropArea {
                         id: lineDrop
 
                         objectName: "folderDrop"
                         anchors.fill: parent
-                        enabled: !line.virtual
+                        enabled: !line.virtual || line.takesThings
                         keys: [tree.dragKey].concat(tree.takes)
                         onEntered: drag => {
                             const folder = drag.keys.indexOf(tree.dragKey) >= 0
-                            drag.accepted = folder ? tree.canMove(drag.source.path, line.modelData.path) : true
+                            drag.accepted = folder ? tree.canMove(drag.source.path, line.modelData.path) : line.takesThings
+                            if (!folder && !line.takesThings && line.modelData.children && !line.modelData.open)
+                                Qt.callLater(tree.toggle, line.modelData.path)
                         }
                         onDropped: drop => {
                             if (drop.keys.indexOf(tree.dragKey) >= 0) {
@@ -577,7 +673,19 @@ ColumnLayout {
                                 onTapped: tree.toggle(line.modelData.path)
                             }
                         }
+                        // A source's colour (Mail: the one its messages carry on their edge).
+                        Rectangle {
+                            objectName: "folderColour"
+                            visible: line.look.colour !== undefined
+                            Layout.preferredWidth: 10
+                            Layout.preferredHeight: 10
+                            Layout.leftMargin: 3
+                            Layout.rightMargin: 3
+                            radius: 5
+                            color: line.look.colour !== undefined ? line.look.colour : "transparent"
+                        }
                         Icon {
+                            visible: line.look.colour === undefined && line.look.fold !== true
                             iconName: line.modelData.icon !== "" ? line.modelData.icon : "inode-directory"
                             size: 16
                         }
@@ -586,8 +694,28 @@ ColumnLayout {
                             text: line.modelData.title
                             textFormat: Text.PlainText
                             elide: Text.ElideRight
-                            font.weight: line.chosenLine || line.modelData.top ? Font.DemiBold : Font.Normal
-                            color: tree.theme.text
+                            font.weight: line.chosenLine || (line.modelData.top && !line.virtual) ? Font.DemiBold : Font.Normal
+                            color: line.look.quiet === true && !line.chosenLine ? tree.theme.muted : tree.theme.text
+                        }
+                        // Something unread, said without a number: folded, a source says it for what it holds.
+                        Rectangle {
+                            objectName: "folderDot"
+                            visible: line.look.dot === true || (line.look.dotFolded === true && !line.modelData.open)
+                            Layout.preferredWidth: 7
+                            Layout.preferredHeight: 7
+                            Layout.rightMargin: more.visible ? 0 : 8
+                            radius: 3.5
+                            color: tree.theme.accent
+                        }
+                        // Kept on its server only, its tip saying so.
+                        Icon {
+                            objectName: "folderCloud"
+                            visible: line.look.cloud === true && !more.visible
+                            Layout.rightMargin: 4
+                            iconName: "folder-cloud"
+                            tip: tree.sioul.text("folder-server-only")
+                            size: 16
+                            opacity: 0.7
                         }
                         // How many it holds: only where a page still asks for it.
                         Label {
@@ -603,7 +731,7 @@ ColumnLayout {
                             id: more
 
                             objectName: "folderLineMore"
-                            visible: (line.hovered || line.chosenLine) && tree.actsOf(line.modelData.path).length > 0
+                            visible: (line.hovered || line.chosenLine) && tree.actsOf(line.modelData.path).length + tree.extras(line.modelData.path).length > 0
                             Layout.preferredWidth: 28
                             Layout.preferredHeight: 28
                             icon.name: "overflow-menu"
@@ -658,6 +786,8 @@ ColumnLayout {
 
         visible: (!tree.folds || tree.unfolded) && belowSlot.children.length > 0
         Layout.fillWidth: true
+        // A layout fills by itself: it takes what it holds, the lines the rest.
+        Layout.fillHeight: false
         spacing: 4
     }
 }

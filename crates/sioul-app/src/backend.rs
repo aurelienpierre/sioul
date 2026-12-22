@@ -1880,9 +1880,10 @@ pub mod qobject {
         #[qinvokable]
         fn keep_folder(self: Pin<&mut Sioul>, account: &QString, folder: &QString, kept: bool) -> QString;
 
-        /// A new folder on the server; the status line says how it went.
+        /// A new folder on the server, inside the folder of server name `into`
+        /// ("" for the first level); the status line says how it went.
         #[qinvokable]
-        fn create_folder(self: Pin<&mut Sioul>, account: &QString, name: &QString);
+        fn create_folder(self: Pin<&mut Sioul>, account: &QString, name: &QString, into: &QString);
 
         /// An empty folder taken off the server; the status line says how it went.
         #[qinvokable]
@@ -9371,12 +9372,12 @@ impl qobject::Sioul {
         QString::default()
     }
 
-    fn create_folder(self: Pin<&mut Self>, account: &QString, name: &QString) {
-        let (id, name) = (account.to_string(), name.to_string());
+    fn create_folder(self: Pin<&mut Self>, account: &QString, name: &QString, into: &QString) {
+        let (id, name, into) = (account.to_string(), name.to_string(), into.to_string());
         let (qt, shared) = (self.qt_thread(), self.shared());
         crate::spawn_named("backend", move || {
             let Some(account) = load_config().account(&id).cloned() else { return };
-            let made = sioul_sync::secret::password(&account).and_then(|p| sioul_sync::mailbox::create_folder(&account, &p, &name));
+            let made = sioul_sync::secret::password(&account).and_then(|p| sioul_sync::mailbox::create_folder(&account, &p, &name, &into));
             match made {
                 Ok(()) => tell(&qt, &shared, say("folder-made", &[("name", name.clone())])),
                 Err(e) => tell(&qt, &shared, e.sentence(tr(), &account.id)),

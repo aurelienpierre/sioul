@@ -20,12 +20,16 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-/// What the left column lists when nothing is searched.
+/// How many notes « Changed lately » lists.
+const RECENT: usize = 30;
+
+/// The order of the notes' list, beside the tree of folders.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(crate) enum Show {
-    /// The tree of folders, folded until opened: the page as it starts.
+    /// By title: the page as it starts. Kept as "folder", the name it had
+    /// while this order was the tree itself.
     #[default]
-    Folders,
+    Title,
     /// One list by when each note was last changed, under quiet headings.
     Changed,
     /// One list by when each note was made (`Note::created`).
@@ -37,13 +41,13 @@ impl Show {
         match name {
             "changed" => Show::Changed,
             "created" => Show::Created,
-            _ => Show::Folders,
+            _ => Show::Title,
         }
     }
 
     pub(crate) fn name(self) -> &'static str {
         match self {
-            Show::Folders => "folder",
+            Show::Title => "folder",
             Show::Changed => "changed",
             Show::Created => "created",
         }
@@ -128,12 +132,12 @@ pub(crate) struct NotesShown {
     /// Something searched, and a PDF or a sound of the type is in the notes:
     /// they are found by their names only, and the list says so.
     pub names_only: bool,
-    /// Searching: what was found, by name then by text. By folder: every
-    /// note of the type, by title (the tree). Else empty.
+    /// Searching: what was found, by name then by text. By title: every
+    /// note of the type. Else empty.
     pub notes: Vec<NoteRow>,
-    /// By folder: the ten notes of the type changed last, for the top of the page.
+    /// Nothing searched: the notes of the type changed last (`RECENT`), in any order chosen.
     pub recent: Vec<NoteRow>,
-    /// By folder: every folder, empty ones too; with a type, only those holding a note of it.
+    /// Every folder, empty ones too, whatever is listed: the tree's lines.
     pub folders: Vec<String>,
     /// Last changed and Created: the dated list's groups, in order.
     pub groups: Vec<Group>,
@@ -147,35 +151,21 @@ pub(crate) fn listing(vault: Option<&Vault>, asked: &Asked, texts: Option<&dyn F
         shown.missing = true;
         return shown;
     };
+    shown.folders = vault.folders.clone();
     if asked.searching() {
         shown.notes = vault.find(&asked.query, asked.kinds, texts).into_iter().map(NoteRow::found).collect();
         shown.names_only = vault.names_only(asked.kinds);
         return shown;
     }
     let kept: Vec<&Note> = vault.notes.iter().filter(|n| asked.kinds.keeps(n.kind)).collect();
+    let mut recent = kept.clone();
+    recent.sort_by_key(|n| std::cmp::Reverse(n.modified));
+    shown.recent = recent.into_iter().take(RECENT).map(NoteRow::of).collect();
     match asked.show {
-        Show::Folders => {
-            let mut recent = kept.clone();
-            recent.sort_by_key(|n| std::cmp::Reverse(n.modified));
-            shown.recent = recent.into_iter().take(10).map(NoteRow::of).collect();
-            let mut by_title = kept.clone();
+        Show::Title => {
+            let mut by_title = kept;
             by_title.sort_by_cached_key(|n| (n.title.to_lowercase(), n.path.to_lowercase()));
             shown.notes = by_title.into_iter().map(NoteRow::of).collect();
-            shown.folders = if asked.kinds == Kinds::All {
-                vault.folders.clone()
-            } else {
-                // A folder left with nothing of the type in it is not shown.
-                let mut holding: Vec<String> = Vec::new();
-                for note in &kept {
-                    let mut folder = note.folder();
-                    while !folder.is_empty() && !holding.iter().any(|f| f == folder) {
-                        holding.push(folder.to_string());
-                        folder = folder.rsplit_once('/').map_or("", |(parent, _)| parent);
-                    }
-                }
-                holding.sort_by_key(|f| f.to_lowercase());
-                holding
-            };
         }
         Show::Changed | Show::Created => {
             let by = if asked.show == Show::Changed { Dated::Changed } else { Dated::Created };
@@ -422,8 +412,8 @@ mod tests {
 
     /// The window's answers: the question's number, still looking while
     /// words are typed and the texts not looked in yet, the names-only line;
-    /// by folder, a type leaves out the folders with nothing of it; the dated
-    /// lists under their groups.
+    /// every folder in each answer, for the tree beside the list; the dated
+    /// lists under their groups, with what changed lately.
     #[test]
     fn notes_answers_the_window_receives() {
         let vault = vault();
@@ -445,17 +435,22 @@ mod tests {
         assert!(!asked.reads_texts());
         asked.kinds = Kinds::Text;
         assert!(!listing(Some(&vault), &asked, None, &now()).names_only);
-        // By folder, every folder; with a type, those holding a note of it.
+        // Every folder whatever is listed, the words typed, the type or the order.
+        assert_eq!(names.folders.len(), 5);
         asked.query.clear();
         asked.kinds = Kinds::All;
         let folders = listing(Some(&vault), &asked, None, &now());
         assert_eq!(folders.folders.len(), 5);
         assert_eq!(folders.recent[0].path, "home/Soup.md");
         asked.kinds = Kinds::Text;
-        assert_eq!(listing(Some(&vault), &asked, None, &now()).folders, vec!["admin", "home", "home/recipes"]);
+        let texts = listing(Some(&vault), &asked, None, &now());
+        assert_eq!(texts.folders.len(), 5);
+        assert_eq!(texts.notes.iter().map(|n| n.title.as_str()).collect::<Vec<_>>(), vec!["Bread", "Lease", "Soup"], "by title");
         // Dated: by when made, not known last.
         asked.show = Show::Created;
-        let groups = listing(Some(&vault), &asked, None, &now()).groups;
+        let dated = listing(Some(&vault), &asked, None, &now());
+        assert_eq!((dated.folders.len(), dated.recent[0].path.as_str()), (5, "home/Soup.md"));
+        let groups = dated.groups;
         let shape: Vec<(&str, Vec<&str>)> = groups.iter().map(|g| (g.when.as_str(), g.notes.iter().map(|n| n.path.as_str()).collect())).collect();
         assert_eq!(shape, vec![("today", vec!["home/Soup.md"]), ("month", vec!["admin/Lease.md"]), ("unknown", vec!["home/recipes/Bread.md"])]);
         assert!(listing(None, &asked, None, &now()).missing);

@@ -1373,7 +1373,7 @@ pub(crate) fn forged_folder(qt: &QtThread, shared: &Arc<Shared>, id: String, nam
         let chosen = match sioul_core::forged::choose(&listed, &typed, create) {
             Ok(sioul_core::forged::Choice::Use(name)) => name,
             Ok(sioul_core::forged::Choice::Make(on_server)) => {
-                let made = secret::password(&account).and_then(|password| mailbox::create_folder(&account, &password, &on_server));
+                let made = secret::password(&account).and_then(|password| mailbox::create_folder(&account, &password, &on_server, ""));
                 if let Err(e) = made {
                     set_status(&qt, e.sentence(tr(), &account.id));
                     return;

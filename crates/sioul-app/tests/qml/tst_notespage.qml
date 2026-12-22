@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright © 2026 Aurélien Pierre
 
-// The Notes page (NotesPage.qml) with a note open, in a window 1280 points
+// The Notes page (NotesPage.qml) with a note open, in a window 1600 points
 // wide and 860 high (the guide's pictures: the page beside the places and
-// their names, 216 points), and in a whole 1280: a long title, a line of
+// their names, 216 points), and in a whole 1600: a long title, a line of
 // tags, its outline of seven headings (one too long for a line), three
 // ties, the card's three buttons (Add, Link to…, Ties) and three lines not
 // ticked with their task buttons. Nothing of the column beside the note
@@ -25,7 +25,7 @@ import "cardcheck.js" as CardCheck
 Item {
     id: root
 
-    width: 1280
+    width: 1600
     height: 860
 
     Theme {
@@ -140,7 +140,7 @@ Item {
             "note-all": "Every note",
             "note-outline": "Outline",
             "note-show": "Show",
-            "note-show-folder": "By folder",
+            "note-show-title": "By title",
             "note-show-changed": "Last changed",
             "note-show-created": "Created",
             "note-type": "Type",
@@ -248,6 +248,17 @@ Item {
                 all(kids[i], name, found)
             return found
         }
+        // The ties' list of the note.
+        function side(item) {
+            if (item instanceof RelatedList)
+                return item
+            for (const kid of item.children || []) {
+                const found = side(kid)
+                if (found)
+                    return found
+            }
+            return null
+        }
         function rightOf(item) {
             return item.mapToItem(page, item.width, 0).x
         }
@@ -332,19 +343,40 @@ Item {
             verify(rightOf(title) <= named(page, "noteEdit").mapToItem(page, 0, 0).x, "the title stops before Edit")
         }
 
-        // The page beside the places and their names, in a window 1280 wide.
+        // Where the folders and the list leave the note less than 680 points, its text takes the whole
+        // card: the outline folds at its top, the ties go under it. With nothing to show beside it,
+        // no column is kept for it.
+        function test_the_text_keeps_its_room_beside_the_folders() {
+            for (const width of [1280, 1064]) {
+                openAt(width)
+                const text = named(page, "noteReadList"), panel = named(page, "notePanel")
+                tryVerify(() => text.width >= panel.width - 40, 2000, width + ": the text " + text.width + " wide in " + panel.width)
+                verify(named(page, "outlineFold").visible && !named(page, "outlineSide").visible)
+            }
+            room.width = 1600
+            tryVerify(() => named(page, "outlineSide").visible && named(page, "noteReadList").width >= 370)
+            page.note = Object.assign({}, page.note, { outline: [], checkboxes: [] })
+            const related = side(page)
+            related.items = []
+            tryVerify(() => !named(page, "noteSide").visible && named(page, "noteReadList").width >= named(page, "notePanel").width - 40)
+            related.reload()
+            page.shownStamp = ""
+            page.reload()
+        }
+
+        // The page beside the places and their names, in a window 1600 wide.
         function test_beside_the_named_places_nothing_passes_the_column() {
-            check(1280 - 216)
+            check(1600 - 216)
         }
 
         // The page beside the places' icons alone.
         function test_beside_the_places_icons_nothing_passes_the_column() {
-            check(1280 - 56)
+            check(1600 - 56)
         }
 
-        // The page on the whole 1280.
+        // The page on the whole 1600.
         function test_on_the_whole_width_nothing_passes_the_column() {
-            check(1280)
+            check(1600)
         }
 
         // The note's tags under its path, each a chip with its look (TagChip.qml,
@@ -352,7 +384,7 @@ Item {
         // the path alone on its line, cut in its middle.
         function test_a_note_s_tags_show_with_their_looks() {
             testTheme.tagLooks = { note: { website: { icon: "globe", colour: "#0072b2", coloured: false } } }
-            openAt(1280)
+            openAt(1600)
             const row = named(page, "noteTags")
             verify(row !== null && row.visible, "its tags shown")
             const chips = all(row, "tagChip", [])
@@ -369,7 +401,7 @@ Item {
 
         // A heading pressed brings its place to the top of the note as it is read.
         function test_a_heading_pressed_brings_its_place_into_view() {
-            openAt(1280)
+            openAt(1600)
             const flick = named(page, "noteReadList")
             compare(flick.contentY, 0)
             const lines = headings(named(page, "outlineSide"))
@@ -391,7 +423,7 @@ Item {
         // Being edited, a heading pressed puts the cursor on its line, in view;
         // the outline follows the text after a pause.
         function test_editing_a_heading_pressed_puts_the_cursor_on_its_line() {
-            openAt(1280)
+            openAt(1600)
             mouseClick(named(page, "noteEdit"))
             const editor = named(page, "noteEditor")
             // Laid out: a person presses a heading once the text shows.
@@ -428,7 +460,7 @@ Item {
         // backend, by its line in the file and the note's stamp as read; drawn ticked
         // after; clicked again, unticked. Never in edit mode.
         function test_a_box_ticks_while_the_note_is_read() {
-            openAt(1280)
+            openAt(1600)
             verify(!page.editing)
             clickBox()
             tryVerify(() => mock.ticks.length === 1, 2000, "the click ticks")
@@ -445,7 +477,7 @@ Item {
 
         // The file changed by another app since it was shown: nothing written, said, and read again.
         function test_a_box_on_a_note_changed_underneath_is_refused_calmly() {
-            openAt(1280)
+            openAt(1600)
             mock.tickProblem = "This note changed since it was shown."
             clickBox()
             tryVerify(() => mock.ticks.length === 1, 2000)
@@ -460,7 +492,7 @@ Item {
         function test_the_note_closes_by_its_cross() {
             for (const compact of [false, true]) {
                 fakeWindow.compact = compact
-                openAt(compact ? 412 : 1280)
+                openAt(compact ? 412 : 1600)
                 compare(CardCheck.problems(named(page, "notePanel")), [], "compact " + compact)
                 const side = named(page, "noteSide")
                 verify(named(page, "noteClose").mapToItem(page, 0, 0).y < side.mapToItem(page, 0, 0).y, "the ✕ above the column, compact " + compact)

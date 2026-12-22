@@ -273,6 +273,18 @@ Item {
             if (asked.length > 0)
                 mock.publish(JSON.parse(asked[asked.length - 1]))
         }
+        // The tree's acts on the servers' folders, as asked.
+        property var folderActs: []
+        function createFolder(account, name, into) {
+            mock.folderActs = mock.folderActs.concat(["make " + account + " " + name + " " + into])
+        }
+        function renameMailFolder(account, folder, value, moving) {
+            mock.folderActs = mock.folderActs.concat(["rename " + account + " " + folder + " " + value + " " + moving])
+        }
+        function keepFolder(account, folder, kept) {
+            mock.folderActs = mock.folderActs.concat(["keep " + account + " " + folder + " " + kept])
+            return ""
+        }
         function moveMessages(keys, account, folder) {
             mock.moved = mock.moved.concat([{ keys: JSON.parse(keys), account: account, folder: folder }])
         }
@@ -470,7 +482,8 @@ Item {
         function test_all_addresses_is_chosen_when_mail_opens() {
             const page = made()
             compare(page.account, "")
-            verify(find(page, "mailboxRow").highlighted, "highlighted in the column")
+            tryVerify(() => find(page, "folderNode:") !== null)
+            verify(find(page, "folderNode:").highlighted, "highlighted in the column")
             compare(lastAsk().chip, "all")
             compare(page.listItems.map(r => r.subject), ["On both lists", "Quote for the cooperative", "Sent to Iris"])
             const list = boxList(page)
@@ -735,7 +748,8 @@ Item {
             page.width = 2200
             tryVerify(() => !find(page, "viewHeadFilters").parent.objectName.startsWith("sheet") && find(find(page, "mailMore"), "filter:more").enabled)
             const more = find(page, "mailMore")
-            mouseClick(find(more, "filter:more"))
+            // Past the test's window at this width: pressed by its signal.
+            find(more, "filter:more").clicked()
             tryCompare(more, "unfolded", true)
             verify(!page.searchOpen, "the search by conditions stays closed")
             const flagged = all(page.Overlay.overlay, i => i.objectName === "mailMark:flagged" && i.visible)[0]
@@ -1330,13 +1344,99 @@ Item {
             compare(mock.broughtFolders, 0)
         }
 
+        // The folders in the one tree (FolderTree.qml): the views, a filet, each address a source with
+        // its colour, the first open; its folders as its server ranks them, one inside another by their
+        // server names; unread without a number, said by a folded address too; a folder kept on its
+        // server only quiet, with its cloud; the rest under « Autres dossiers », which only folds.
+        function test_the_folders_are_the_one_tree() {
+            const entry = (name, title, role, more) => Object.assign({ name: name, title: title, role: role, icon: "inode-directory", unread: false, kept: true }, more || {})
+            mock.drafts = JSON.stringify([{ id: "d1", to: "", subject: "Draft" }])
+            const page = made()
+            mock.mailAccounts = JSON.stringify([
+                { id: "work", title: "noa@work.example.org", tint: 2, unread: true, resting: false, folders: [entry("INBOX", "Inbox", "inbox", { unread: true }), entry("INBOX.Sent", "Sent", "sent"), entry("INBOX.Bills", "Bills", "other"), entry("INBOX.Bills.2026", "Bills.2026", "other"), entry("INBOX.Letters", "Letters", "other", { kept: false })], more: [entry("INBOX.Old", "Old", "other")] },
+                { id: "home", title: "noa@home.example.org", tint: 1, unread: true, resting: false, folders: [entry("INBOX", "Inbox", "inbox", { unread: true })], more: [] }
+            ])
+            const tree = find(page, "mailTree")
+            const said = () => tree.rows.map(r => r.depth + r.title)
+            tryVerify(() => said().length > 8)
+            compare(said(), ["0mailbox-title", "0ui-drafts-here", "0noa@work.example.org", "1Inbox", "1Sent", "1Bills", "1Letters", "1ui-more-folders", "0noa@home.example.org"])
+            const line = name => find(page, "folderNode:" + name)
+            tryVerify(() => line("home") !== null)
+            waitForRendering(page)
+            compare(String(find(line("work"), "folderColour").color), String(Qt.color(testTheme.accents[2])))
+            verify(find(line("work/INBOX"), "folderDot").visible && !find(line("work"), "folderDot").visible && find(line("home"), "folderDot").visible)
+            verify(find(line("work/INBOX.Letters"), "folderCloud").visible)
+            const last = find(tree, "folderNewLine")
+            verify(last.visible && last.mapToItem(page, 0, 0).y > line("home").mapToItem(page, 0, 0).y, "« New folder… » ends the tree")
+            // What each line offers.
+            compare([tree.actsOf("/drafts"), tree.actsOf("work"), tree.actsOf("work/INBOX.Sent"), tree.actsOf("work/INBOX.Bills")], [[], ["make"], ["make"], ["make", "rename", "move", "delete"]])
+            compare([tree.extras("work/INBOX"), tree.extras("work/INBOX.Bills").map(e => e.id), tree.extras("work/INBOX.Letters").map(e => e.id)], [[], ["forget"], ["keep"]])
+            // Chosen: the folder, the drafts; an address and the fold only fold.
+            mock.openedFolders = []
+            mouseClick(line("work/INBOX.Bills"))
+            compare(mock.openedFolders, ["work/INBOX.Bills"])
+            verify(line("work/INBOX.Bills").highlighted && !line("").highlighted)
+            tree.toggle("work/INBOX.Bills")
+            tryVerify(() => line("work/INBOX.Bills/INBOX.Bills.2026") !== null)
+            compare(line("work/INBOX.Bills/INBOX.Bills.2026").text, "2026", "inside, its own name alone")
+            tree.choose("home")
+            compare(mock.openedFolders.length, 1)
+            verify(said().length > 10, "unfolded")
+            tree.choose("/drafts")
+            verify(page.draftsShown && tree.selected === "/drafts")
+            page.openFolder("home", "INBOX")
+            compare(tree.selected, "home/INBOX", "opened from elsewhere, its line is said")
+            // The acts reach the server by its own names.
+            const ask = page.folderAsk
+            page.folderAct("make", "work/INBOX.Bills")
+            ask.acted("make", "", "2027", ask.into)
+            ask.acted("make", "", "Top", "home")
+            page.folderAct("rename", "work/INBOX.Bills/INBOX.Bills.2026")
+            compare(find(ask.contentItem, "folderDialogName").text, "2026")
+            ask.acted("rename", "work/INBOX.Bills/INBOX.Bills.2026", "Last", "")
+            page.folderAct("move", "work/INBOX.Letters")
+            verify(ask.offered.length > 0 && ask.offered.every(p => p.path.startsWith("work")), "inside its address")
+            ask.acted("move", "work/INBOX.Letters", "", "work/INBOX.Bills")
+            tree.moved("work/INBOX.Bills/INBOX.Bills.2026", "work")
+            page.folderAct("keep", "work/INBOX.Letters")
+            compare(mock.folderActs, ["make work 2027 INBOX.Bills", "make home Top ", "rename work INBOX.Bills.2026 Last false", "rename work INBOX.Letters INBOX.Bills true", "rename work INBOX.Bills.2026  true", "keep work INBOX.Letters true"])
+            verify(!tree.canMove("work/INBOX.Letters", "home") && !tree.canMove("work/INBOX.Sent", "work/INBOX.Bills"))
+            // Messages dropped on a folder go there.
+            page.dragKeys = [page.boxRows[0].key]
+            tree.took("home/INBOX", null)
+            compare([mock.moved[0].account, mock.moved[0].folder], ["home", "INBOX"])
+            mock.drafts = "[]"
+        }
+
+        // Beside a message, the folders stay while the three columns fit (160, 280 and 480 points);
+        // else the head's first field says where you are and opens them.
+        function test_the_folders_beside_a_message() {
+            const page = made()
+            page.width = 1384
+            page.clickRow(1, page.boxRows[1].key, 0)
+            tryVerify(() => page.reading)
+            const tree = find(page, "mailTree"), drop = find(page, "mailTreeDrop")
+            tryVerify(() => tree.visible && tree.width >= 160 && !drop.visible)
+            tryVerify(() => find(page, "mailReader").width >= 470, 2000, "the message keeps its room: " + find(page, "mailReader").width)
+            verify(!find(page, "mailTitleButton").visible, "no title line: the tree says it")
+            page.width = 884
+            tryVerify(() => drop.visible)
+            compare(find(drop, "treeDrop").text, "mailbox-title")
+            drop.unfold()
+            tryVerify(() => drop.opened && tree.visible && find(page.Overlay.overlay, "folderNode:work/INBOX") !== null)
+            tree.choose("work/INBOX")
+            tryVerify(() => !drop.opened && !page.reading)
+            compare(page.account, "work")
+            tryVerify(() => tree.visible && tree.mapToItem(page, 0, 0).x < 40, 2000, "back in its column")
+        }
+
         // On a phone, the folders' column makes its addresses only while it shows (§6).
         function test_the_folders_come_with_their_button() {
             fakeWindow.compact = true
             const page = made()
-            compare(all(page, i => i.objectName && i.objectName.indexOf("folder:inbox:") === 0).length, 0)
+            compare(all(page, i => i.objectName && /^folderNode:[a-z]+[/]INBOX$/.test(i.objectName)).length, 0)
             page.foldersShown = true
-            tryVerify(() => all(page, i => i.objectName && i.objectName.indexOf("folder:inbox:") === 0).length >= 1)
+            tryVerify(() => all(page, i => i.objectName && /^folderNode:[a-z]+[/]INBOX$/.test(i.objectName)).length >= 1)
             fakeWindow.compact = false
         }
 
@@ -1348,7 +1448,8 @@ Item {
             fakeWindow.compact = true
             const page = made()
             page.width = 412
-            page.height = 891
+            // Within the test's window, so that its last lines can be tapped.
+            page.height = root.height
             verify(!find(page, "mailboxAreas").visible && !find(page, "mailAddresses").visible, "nothing of it in the head: the folders' sheet holds them")
             verify(find(page, "mailboxFilterSheet") === null, "the sheet's own made only while it shows")
             page.foldersShown = true

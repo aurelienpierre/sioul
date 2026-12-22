@@ -124,22 +124,55 @@ Item {
             mock.written = []
         }
 
-        // The Notes page's lines: folders first by name, case aside, then the notes
-        // where they lie; a folder only named by a note is made; folded until opened.
-        function test_the_notes_lines_fold_with_their_notes_inside() {
-            const notes = [
-                { path: "top.md", folder: "" },
-                { path: "Projects/plan.md", folder: "Projects" },
-                { path: "archive/2025/old.md", folder: "archive/2025" },
-                { path: "Ideas/Deep/one.md", folder: "Ideas/Deep" }
-            ]
-            const folded = nodes.rows({ folders: ["Projects", "Empty"], items: notes, folderOf: n => n.folder, open: {}, withItems: true })
-            compare(folded.map(r => r.type === "item" ? r.item.path : r.path + (r.open ? "▾" : "▸")).join(" | "), "archive▸ | Empty▸ | Ideas▸ | Projects▸ | top.md")
-            compare(folded.map(r => r.depth).join(""), "00000")
-            compare(folded.find(r => r.path === "Empty").children, false, "an empty folder has nothing to unfold")
-            const open = nodes.rows({ folders: ["Projects", "Empty"], items: notes, folderOf: n => n.folder, open: { "archive": true, "archive/2025": true, "Projects": true }, withItems: true })
-            compare(open.map(r => (r.type === "item" ? r.item.path : r.path) + ":" + r.depth).join(" | "),
-                    "archive:0 | archive/2025:1 | archive/2025/old.md:2 | Empty:0 | Ideas:0 | Projects:0 | Projects/plan.md:1 | top.md:0")
+        // The Notes page's and Mail's lines: the views before the filet, « Sans dossier » alone taking
+        // what is dropped; the folders in the order given; what the page says of a line (its name,
+        // its colour, unread, kept on the server); a press on a fold folds it, choosing nothing.
+        function test_the_views_come_first_and_the_page_says_more_of_a_line() {
+            const looks = {
+                "home": { colour: "#0072b2", dotFolded: true, fold: true },
+                "home/INBOX": { title: "Inbox", icon: "mail-folder-inbox", dot: true },
+                "home/2026": { quiet: true, cloud: true },
+                "home/more": { title: "Other folders", fold: true, quiet: true }
+            }
+            const tree = made({
+                all: "Every address", virtuals: [{ path: "/drafts", label: "Drafts", icon: "document-edit" }, { path: "/none", label: "No folder", icon: "view-list-text", takes: true }],
+                tops: [{ path: "home", label: "home@example.org", icon: "" }, { path: "work", label: "work@example.org", icon: "" }],
+                folders: ["home/INBOX", "home/Bills", "home/2026", "home/more", "home/more/Old"], ordered: true,
+                look: path => looks[path] || null, own: path => path === "home/Bills", opensFirst: path => path === "home",
+                extras: path => path === "home/2026" ? [{ id: "keep", text: "Keep a copy here" }] : [],
+                makes: true, makesIn: path => path !== "home/more", takes: ["sioul-mail"], takesOn: path => path.indexOf("/") > 0
+            })
+            compare(tree.rows.map(r => r.path), ["", "/drafts", "/none", "home", "home/INBOX", "home/Bills", "home/2026", "home/more", "work"], "in the order given")
+            tryVerify(() => line(tree, "work") !== null)
+            waitForRendering(tree)
+            verify(!findChild(line(tree, ""), "folderFilet").visible && findChild(line(tree, "/none"), "folderFilet").visible, "one filet, under the last view")
+            compare([tree.actsOf("/drafts"), tree.extras("/drafts")], [[], []], "a view has no menu")
+            compare(line(tree, "home/INBOX").text, "Inbox")
+            verify(findChild(line(tree, "home"), "folderColour").visible && findChild(line(tree, "home/INBOX"), "folderDot").visible)
+            verify(!findChild(line(tree, "home"), "folderDot").visible, "open: its folders say it")
+            verify(findChild(line(tree, "home/2026"), "folderCloud").visible)
+            compare(tree.actsOf("home/more"), [])
+            compare(tree.places.map(p => p.path), ["home", "home/INBOX", "home/Bills", "home/2026", "home/more/Old", "work"], "a fold is no place")
+            const asked = []
+            tree.asked.connect((act, path) => asked.push(act + ":" + path))
+            tree.openMenu("home/2026", line(tree, "home/2026"))
+            const keep = findChild(tree, "folderLineMenu")
+            compare(keep.more.length, 1)
+            keep.close()
+            mouseClick(line(tree, "home/more"))
+            compare(tree.selected, "", "a fold chooses nothing")
+            tryVerify(() => line(tree, "home/more/Old") !== null)
+            tree.toggle("home")
+            tryVerify(() => findChild(line(tree, "home"), "folderDot").visible, 1000, "folded, the source says it")
+            tree.choose("/none")
+            compare(tree.where, "No folder")
+            compare(tree.chosenRow.icon, "view-list-text")
+            verify(line(tree, "/none").takesThings && !line(tree, "/drafts").takesThings && !line(tree, "home").takesThings)
+            verify(!tree.canMove("home/Bills", "/none") && !tree.canMove("home/Bills", "home/more"))
+            // A source shut at first, unfolded: kept so.
+            verify(!tree.openWith("")["work"])
+            tree.toggle("work")
+            verify(tree.openWith("")["work"])
         }
 
         // Every bookmark first, with all of them; each folder with what it holds and below.

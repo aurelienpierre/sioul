@@ -279,10 +279,9 @@ fn mail_act(s: &Session, consent: &Consent, act: &str, folder: &str, name: &str,
     let failed = |e: sioul_sync::SyncError| e.sentence(&s.tr, &account.id);
     match act {
         "make" => {
-            // Made inside another by its server name and the separator the server lists (`placed_name`).
-            let full = if into.is_empty() { name.to_string() } else { format!("{}/{name}", shown(into)) };
-            sioul_sync::mailbox::create_folder(&account, &password, &full).map_err(failed)?;
-            Ok(s.say("folder-made", &[("name", full)]))
+            // Made inside another by its server name and the separator the server lists (`create_folder`).
+            sioul_sync::mailbox::create_folder(&account, &password, name, into).map_err(failed)?;
+            Ok(s.say("folder-made", &[("name", name.to_string())]))
         }
         "rename" => {
             let before = shown(folder);
