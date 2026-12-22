@@ -6507,8 +6507,13 @@ fn an_agent_keeps_the_folder_trees() {
     let root = sioul_core::config::Config::load(&sioul_core::config::default_path()).unwrap_or_default().notes_root_path().expect("the notes' folder");
     let moved_from = root.join("admin/readings").display().to_string();
     assert!(acts().contains(&moved_from.replace('\\', "\\\\")), "the folder's move told: {}", acts());
+    // A note renamed by an agent: told as a move, never a note gone here and a new one (review 6, R6-4).
+    let renamed = call(&mut server, "update_note", json!({ "note": "readings/Meter reading.md", "fields": { "path": "readings/Meter readings.md", "body": "Read on the first." } }));
+    assert_ne!(renamed["isError"], true, "{renamed}");
+    let renamed_from = root.join("readings/Meter reading.md").display().to_string();
+    assert!(acts().contains(&renamed_from.replace('\\', "\\\\")), "the rename told: {}", acts());
     act(&mut server, json!({ "store": "notes", "act": "delete", "folder": "readings" }));
-    let gone = root.join("readings/Meter reading.md").display().to_string();
+    let gone = root.join("readings/Meter readings.md").display().to_string();
     assert!(acts().contains(&gone.replace('\\', "\\\\")), "each file taken out told: {}", acts());
     let _ = said_about("readings");
 }

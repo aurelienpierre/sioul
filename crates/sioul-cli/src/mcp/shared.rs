@@ -323,6 +323,9 @@ pub fn update_note(s: &Session, args: &Args) -> Result<Answer, String> {
         let (renamed, _) = notes::with_lock(|| notes::rename(vault, &note.path, name))?;
         new_path = renamed;
         if new_path != note.path {
+            // Told to the plain files' sharing as the window's rename tells it: a move, never
+            // a note gone here and a new one (review 6, R6-4).
+            super::folders::plain_moved(&sioul_core::config::state_dir(), &root.join(&note.path), &root.join(&new_path));
             let written = crate::files::read_to_string(root.join(&new_path)).ok();
             files.push(FileChange { path: file.clone(), before: Some(original.clone()), after: None });
             files.push(FileChange { path: root.join(&new_path), before: None, after: written });
