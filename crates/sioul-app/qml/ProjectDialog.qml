@@ -58,7 +58,9 @@ SafeDialog {
         tieHold.clear()
         dialog.problem = ""
         title.text = page ? page.title : (fill ? fill.title || "" : "")
-        isProject.checked = page ? page.for_client : true
+        // For a client only when said: a project's nature is never guessed (the owner's rule of
+        // 3 December 2026: personal and creative projects come first, as much as paid ones).
+        isProject.checked = page ? page.for_client : fill ? fill.for_client === true : false
         client.text = page ? page.client : ""
         rate.text = page && page.rate > 0 ? String(page.rate).replace(".", Qt.locale(dialog.sioul.text("qt-locale")).decimalPoint) : ""
         budget.currentIndex = page ? Math.max(0, dialog.budgets.findIndex(b => b.id === page.budget) + 1) : 0

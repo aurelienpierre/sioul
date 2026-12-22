@@ -108,6 +108,24 @@ Item {
             compare(hold.ties, [])
         }
 
+        // A new project is the person's own until « Pour un client » is ticked: nothing guessed.
+        function test_a_new_project_is_for_a_client_only_when_said() {
+            const dialog = createTemporaryObject(projectMade, root)
+            dialog.edit("", null, { title: "Cuisine" })
+            const forClient = find(dialog.contentItem, "projectForClient")
+            verify(!forClient.checked, "unticked as it opens")
+            dialog.save()
+            compare(mock.saved[0].edit.kind, "", "the person's own")
+            compare(mock.saved[0].edit.client, "")
+            dialog.edit("", null, null)
+            forClient.checked = true
+            dialog.save()
+            compare(mock.saved[1].edit.kind, "project", "for a client once said")
+            // An existing project keeps what it is.
+            dialog.edit("p1", { title: "Cuisine", for_client: true, client: "Un client", rate: 0, budget: "", state: "open", area: "", outcome: "", waiting_for: "", look_again: "", record: "", ai: false }, null)
+            verify(forClient.checked, "a client's project stays one")
+        }
+
         // A form's « Lier à… » beside its buttons; what it holds goes with « Enregistrer ».
         function test_a_project_is_saved_with_what_it_holds() {
             const dialog = createTemporaryObject(projectMade, root)
