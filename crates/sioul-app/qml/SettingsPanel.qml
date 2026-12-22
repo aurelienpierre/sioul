@@ -50,7 +50,7 @@ SafePopup {
         direct: () => panel.sioul.settings(panel.view)
         onArrived: text => {
             panel.rows = JSON.parse(text)
-            panel.pendingSettings.arrived()
+            panel.pendingSettings.arrived(panel.rows)
             if (panel.wanted !== "")
                 panel.place()
         }

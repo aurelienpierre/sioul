@@ -101,8 +101,15 @@ Item {
         sioul: page.sioul
         kind: "settings-accounts"
         direct: () => page.sioul.settings("accounts") || "[]"
-        onArrived: text => page.sharedRows = JSON.parse(text)
+        onArrived: text => {
+            page.sharedRows = JSON.parse(text)
+            page.pendingSettings.arrived(page.sharedRows, true)
+        }
     }
+
+    // What this page asked and has not read back yet, shared rows and each address's alike:
+    // they show it meanwhile, never the old value (PendingSettings.qml).
+    readonly property PendingSettings pendingSettings: PendingSettings {}
 
     // Written by the settings' writer: read again once written (`onSettingWritten`); a
     // problem is said on the status line by the writer.
@@ -113,6 +120,9 @@ Item {
         ignoreUnknownSignals: true
 
         function onSettingWritten(key, problem) {
+            // One of this page's, another of its changes still on its way or refused: nothing to read yet.
+            if (page.pendingSettings.holds(key) && !page.pendingSettings.heard(key, problem))
+                return
             if (!page.visible)
                 return
             page.readShared()
@@ -120,10 +130,14 @@ Item {
         }
     }
 
+    // A setting of the page (shared by every address, or one address's own), shown as asked at once.
     function saveShared(key, value, shown) {
+        page.pendingSettings.asked(key, value)
         const problem = page.sioul.changeSetting(key, JSON.stringify(shown), JSON.stringify(value))
-        if (problem !== "")
+        if (problem !== "") {
+            page.pendingSettings.forget(key)
             page.sioul.status = problem
+        }
     }
 
     // Your accounts: the window's list once the Porch was made; before it, the page's
@@ -505,6 +519,7 @@ Item {
                             objectName: "setting:fetch_minutes"
                             Layout.fillWidth: true
                             setting: modelData
+                            pending: page.pendingSettings.values
                             sioul: page.sioul
                             theme: page.theme
                             onSave: (key, value, shown) => page.saveShared(key, value, shown)
@@ -702,6 +717,7 @@ Item {
                             Layout.fillWidth: true
                             Layout.topMargin: page.theme.gap
                             setting: modelData
+                            pending: page.pendingSettings.values
                             sioul: page.sioul
                             theme: page.theme
                             onSave: (key, value, shown) => page.saveShared(key, value, shown)
@@ -1924,7 +1940,10 @@ Item {
             sioul: page.sioul
             kind: "settings-account:" + service.modelData.id
             direct: () => page.sioul.settings("account:" + service.modelData.id) || "[]"
-            onArrived: text => service.settings = JSON.parse(text)
+            onArrived: text => {
+                service.settings = JSON.parse(text)
+                page.pendingSettings.arrived(service.settings, true)
+            }
         }
 
         spacing: 6
@@ -2154,11 +2173,8 @@ Item {
                         setting: modelData
                         sioul: page.sioul
                         theme: page.theme
-                        onSave: (key, value, shown) => {
-                            const problem = page.sioul.changeSetting(key, JSON.stringify(shown), JSON.stringify(value))
-                            if (problem !== "")
-                                page.sioul.status = problem
-                        }
+                        pending: page.pendingSettings.values
+                        onSave: (key, value, shown) => page.saveShared(key, value, shown)
                     }
                 }
             }

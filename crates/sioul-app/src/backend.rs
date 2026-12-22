@@ -11989,10 +11989,18 @@ impl qobject::Sioul {
             self.as_mut().ask_files_access();
             return QString::from(&tr().text("notes-documents-no-access", None));
         }
-        // What lives in the view's state alone, written by its own writer: at once.
+        // What lives in the view's state alone, written by its own writer: at once, then said
+        // written as every other change, so that a page showing it as asked lets it go.
+        let told = {
+            let (qt, key) = (self.qt_thread(), key.clone());
+            move || {
+                let _ = qt.queue(move |mut sioul| sioul.as_mut().setting_written(QString::from(&key), QString::default()));
+            }
+        };
         match (key.as_str(), &value) {
             ("passwords_shown", config::SettingValue::Bool(on)) => {
                 work::set_view_flag(&self.shared(), "passwords-shown", *on);
+                told();
                 return QString::default();
             }
             ("home_card_details", config::SettingValue::Bool(on)) => {
@@ -12007,6 +12015,7 @@ impl qobject::Sioul {
                     views.wait_idle(std::time::Duration::from_secs(5));
                     crate::homecard::now(&hours_kept);
                 });
+                told();
                 return QString::default();
             }
             _ => {}
@@ -13015,6 +13024,10 @@ mod tests {
             assert!(!change.contains(writer), "{writer} on the window's thread");
         }
         assert!(change.contains("settings_writer.ask("), "handed to the writer");
+        // The two switches kept in the view's state are said written too, so that a page
+        // showing them as asked lets them go (implementer 10, no flick).
+        assert_eq!(change.matches("told();").count(), 2, "each view-state switch is said written");
+        assert!(change.contains("setting_written(QString::from(&key), QString::default())"), "said written, with no problem");
         let written = source.split("\nfn write_setting(").nth(1).unwrap().split("\n}\n").next().unwrap();
         assert!(written.contains("sioul_core::settings::change(") && written.contains("setting_written("), "written there, the window told");
         let flush = source.split("fn flush(self: Pin<&mut Self>) {").nth(1).unwrap().split("\n    }\n").next().unwrap();

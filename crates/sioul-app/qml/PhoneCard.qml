@@ -318,6 +318,7 @@ ColumnLayout {
             setting: card.own.files || ({ key: "files-usb", kind: "bool", label: "", help: "", value: false, choices: [] })
             sioul: card.sioul
             theme: card.theme
+            heldUntilWritten: false
             onSave: (key, value) => card.ownSaid(JSON.parse(card.sioul.phoneAllow(value === true ? "files-usb-on" : "files-usb-off") || "{}"))
         }
     }

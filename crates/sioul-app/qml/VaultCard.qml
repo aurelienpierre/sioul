@@ -56,10 +56,14 @@ Section {
         kind: "settings-bitwarden"
         direct: () => card.sioul.settings("bitwarden") || "[]"
         onArrived: text => {
-            if (card.vault !== "missing")
+            if (card.vault !== "missing") {
                 card.rows = JSON.parse(text)
+                card.pendingSettings.arrived(card.rows)
+            }
         }
     }
+    // What the card asked and has not read back yet: its rows show it (PendingSettings.qml).
+    readonly property PendingSettings pendingSettings: PendingSettings {}
 
     // The vault opened from here (a link by key, the account just added).
     function unlock() {
@@ -69,7 +73,10 @@ Section {
     }
 
     function save(key, value, shown) {
+        card.pendingSettings.asked(key, value)
         card.problem = card.sioul.changeSetting(key, JSON.stringify(shown), JSON.stringify(value))
+        if (card.problem !== "")
+            card.pendingSettings.forget(key)
     }
 
     // The account added here: Bitwarden's settings written (by the settings' writer, in order),
@@ -97,6 +104,9 @@ Section {
                 card.problem = problem
                 card.adding = false
             }
+            // Another change of it still on its way: read once the last is written.
+            if (card.pendingSettings.holds(key) && !card.pendingSettings.heard(key, problem))
+                return
             card.reload()
             card.changed()
             if (card.adding && key === "bitwarden.email" && problem === "") {
@@ -209,6 +219,7 @@ Section {
             Layout.fillWidth: true
             Layout.topMargin: 4
             setting: modelData
+            pending: card.pendingSettings.values
             sioul: card.sioul
             theme: card.theme
             // The row follows the card's own reading, made again at each change (`reload`).

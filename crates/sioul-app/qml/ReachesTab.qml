@@ -39,6 +39,8 @@ ColumnLayout {
     required property var theme
     // Settings' rows: this page's own switches (section "attention").
     required property var rows
+    // What Settings asked and has not read back yet (PendingSettings.qml's `values`): its rows show it.
+    property var pending: null
 
     // A switch changed (Settings saves it, then reads its rows again).
     signal save(string key, var value, var shown)
@@ -214,11 +216,17 @@ ColumnLayout {
     }
 
     // One of the lists of addresses, numbers and domains changed, over the file as it is now.
+    // Shown as asked at once, until the lists are read again after it is written.
     function saveList(key, value, shown) {
+        tab.listsPending.asked(key, value)
         const problem = tab.sioul.changeSetting(key, JSON.stringify(shown), JSON.stringify(value))
-        if (problem !== "")
+        if (problem !== "") {
+            tab.listsPending.forget(key)
             tab.sioul.status = problem
+        }
     }
+    // What the lists asked and have not read back yet (PendingSettings.qml).
+    readonly property PendingSettings listsPending: PendingSettings {}
 
     // Written by the settings' writer: the lists read again (a problem is said on the status line).
     Connections {
@@ -226,6 +234,9 @@ ColumnLayout {
         ignoreUnknownSignals: true
 
         function onSettingWritten(key, problem) {
+            // A list's, another of its changes still on its way or refused: nothing to read yet.
+            if (tab.listsPending.holds(key) && !tab.listsPending.heard(key, problem))
+                return
             if (tab.visible)
                 tab.readLists()
         }
@@ -239,7 +250,10 @@ ColumnLayout {
         kind: "settings-senders"
         direct: () => tab.sioul.settings("senders") || "[]"
         // The lists of addresses, numbers and domains alone: a person's list is on their sheet, a group's an exception.
-        onArrived: text => tab.lists = JSON.parse(text).filter(r => ["safe", "restricted", "blocked", "neutral"].indexOf(r.key) >= 0)
+        onArrived: text => {
+            tab.lists = JSON.parse(text).filter(r => ["safe", "restricted", "blocked", "neutral"].indexOf(r.key) >= 0)
+            tab.listsPending.arrived(tab.lists)
+        }
     }
 
     // A cell of What comes when, opened by its row's and column's ids: for the pictures.
@@ -359,6 +373,7 @@ ColumnLayout {
         visible: tab.setting(key) !== null
         Layout.fillWidth: true
         setting: tab.setting(key) || { key: "", kind: "note", label: "", help: "", value: false, choices: [] }
+        pending: tab.pending
         sioul: tab.sioul
         theme: tab.theme
         onSave: (key, value, shown) => tab.save(key, value, shown)
@@ -877,6 +892,7 @@ ColumnLayout {
                 setting: modelData
                 sioul: tab.sioul
                 theme: tab.theme
+                heldUntilWritten: false
                 onSave: (key, value) => {
                     tab.apps = JSON.parse(tab.sioul.appNotesChange("set", JSON.stringify({ key: key, value: value })) || "null") || tab.apps
                     tab.reload()
@@ -1000,6 +1016,7 @@ ColumnLayout {
                         visible: !listRow.named
                         Layout.fillWidth: true
                         setting: listRow.modelData
+                        pending: tab.listsPending.values
                         sioul: tab.sioul
                         theme: tab.theme
                         onSave: (key, value, shown) => tab.saveList(key, value, shown)
@@ -1014,6 +1031,7 @@ ColumnLayout {
                         SettingRow {
                             objectName: "namedContactsList"
                             setting: listRow.modelData
+                            pending: tab.listsPending.values
                             sioul: tab.sioul
                             theme: tab.theme
                             onSave: (key, value, shown) => tab.saveList(key, value, shown)

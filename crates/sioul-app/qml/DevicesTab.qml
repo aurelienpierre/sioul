@@ -54,6 +54,8 @@ ColumnLayout {
     // The setting of what this device is (`device_kind`), as the settings'
     // rows give it; none while they are not read.
     property var kindRow: null
+    // What Settings asked and has not read back yet (PendingSettings.qml's `values`): the row shows it.
+    property var pending: null
 
     // What the core says: { on, why, stays, rows, grid, calls } (`share::devices`):
     // `calls`, each phone's section Calls by its id (`calls_line::view`).
@@ -756,6 +758,7 @@ ColumnLayout {
                                     sourceComponent: Component {
                                         SettingRow {
                                             setting: tab.kindRow
+                                            pending: tab.pending
                                             sioul: tab.sioul
                                             theme: tab.theme
                                             onSave: (key, value, shown) => {

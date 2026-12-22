@@ -442,6 +442,7 @@ ColumnLayout {
                 setting: app.modelData.kind
                 sioul: setup.sioul
                 theme: setup.theme
+                heldUntilWritten: false
                 onSave: (key, value) => setup.act("set", { key: key, value: value })
             }
             // Its row by time, in one sentence.
@@ -458,6 +459,7 @@ ColumnLayout {
                 setting: app.modelData.area
                 sioul: setup.sioul
                 theme: setup.theme
+                heldUntilWritten: false
                 onSave: (key, value) => setup.act("set", { key: key, value: value })
             }
             Button {
@@ -503,6 +505,7 @@ ColumnLayout {
                 setting: talk.modelData
                 sioul: setup.sioul
                 theme: setup.theme
+                heldUntilWritten: false
                 onSave: (key, value) => setup.act("set", { key: key, value: value })
             }
             Label {
@@ -542,6 +545,7 @@ ColumnLayout {
             setting: modelData
             sioul: setup.sioul
             theme: setup.theme
+            heldUntilWritten: false
             onSave: (key, value) => setup.act("set", { key: key, value: value })
         }
     }

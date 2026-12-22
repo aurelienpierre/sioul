@@ -163,7 +163,7 @@ Item {
         direct: () => page.sioul.settings("parameters")
         onArrived: text => {
             page.rows = JSON.parse(text)
-            page.pendingSettings.arrived()
+            page.pendingSettings.arrived(page.rows)
             // A setting asked for before the rows came: shown now.
             if (page.settingAsked !== "") {
                 const key = page.settingAsked
@@ -607,6 +607,7 @@ Item {
                             sioul: page.sioul
                             theme: page.theme
                             rows: page.rows.filter(r => r.section === "attention")
+                            pending: page.pendingSettings.values
                             onSave: (key, value, shown) => {
                                 page.save(key, value, shown)
                                 reachesTab.reload()
@@ -639,6 +640,7 @@ Item {
                             sioul: page.sioul
                             theme: page.theme
                             rows: page.rows.filter(r => r.section === "words")
+                            pending: page.pendingSettings.values
                             onSave: (key, value, shown) => page.save(key, value, shown)
                             onToTop: scroll.ScrollBar.vertical.position = 0
                         }
@@ -707,6 +709,7 @@ Item {
                             sioul: page.sioul
                             theme: page.theme
                             kindRow: page.rows.find(r => r.key === "device_kind") || null
+                            pending: page.pendingSettings.values
                             onSave: (key, value, shown) => page.save(key, value, shown)
                             onSharingAsked: page.showSetting("files")
                             onStoreAsked: page.showSetting("store")

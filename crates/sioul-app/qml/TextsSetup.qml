@@ -141,6 +141,7 @@ ColumnLayout {
         setting: ({ key: "part", kind: "bool", label: setup.sioul.text("share-part-texts"), help: setup.sioul.text("share-part-texts-carries"), value: setup.shown.on === true, choices: [] })
         sioul: setup.sioul
         theme: setup.theme
+        heldUntilWritten: false
         onSave: (key, value) => setup.act("part", { on: value === true })
     }
     Line {
@@ -153,6 +154,7 @@ ColumnLayout {
         setting: setup.shown.cap || ({ key: "cap", kind: "note", label: "", help: "", value: "", choices: [] })
         sioul: setup.sioul
         theme: setup.theme
+        heldUntilWritten: false
         onSave: (key, value) => setup.act("cap", { value: String(value) })
     }
     // What its carrier takes for a multimedia message, as Android says it: read only.

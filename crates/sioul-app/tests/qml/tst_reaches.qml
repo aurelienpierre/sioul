@@ -33,6 +33,14 @@ Item {
 
         property var asked: []
         property var opened: []
+        // A list's changes asked of the settings' writer, told later (`settingWritten`).
+        property var changes: []
+        signal settingWritten(string key, string problem)
+
+        function changeSetting(key, shown, value) {
+            mock.changes = mock.changes.concat([[key, JSON.parse(value)]])
+            return ""
+        }
         property string status: ""
         property bool startAsks: true
         // The moment, which the page follows (read again when it changes).
@@ -396,6 +404,59 @@ Item {
             wide.show("circles", "")
             tryVerify(() => find(wide, "close-lea") !== null)
             compare(wide.lists.map(r => r.key), ["safe"])
+        }
+
+        // A list changed shows as asked at once and keeps it while it is written, even when the
+        // lists are read again for another key's write first (no flick, implementer 10); written
+        // and read again, it is let go; refused, the files' list shows again.
+        function test_a_list_changed_never_flicks_back() {
+            wide.show("circles", "")
+            tryVerify(() => wide.lists.length === 1)
+            const shownRow = () => {
+                const rows = []
+                const walk = item => {
+                    if (!item)
+                        return
+                    if (item.setting !== undefined && item.ownPending !== undefined && item.setting && item.setting.key === "safe" && item.visible)
+                        rows.push(item)
+                    for (const kid of (item.children || []))
+                        walk(kid)
+                }
+                walk(wide)
+                return rows[0] || null
+            }
+            verify(shownRow() !== null)
+            mock.changes = []
+            wide.saveList("safe", ["camille@example.org", "noa@example.org"], ["camille@example.org"])
+            compare(mock.changes.length, 1, "asked of the writer")
+            compare(shownRow().value.length, 2, "shown as asked at once")
+            mock.settingWritten("rules.other", "")
+            wait(20)
+            compare(shownRow().value.length, 2, "read again for another key: still as asked")
+            mock.settingWritten("safe", "")
+            wait(20)
+            // The files hold another list than asked (this stand-in keeps none): kept for one more
+            // reading, maybe made before the write; the next one lets it go.
+            verify(wide.listsPending.holds("safe"), "a reading that does not hold it keeps it once")
+            wide.readLists()
+            wait(20)
+            verify(!wide.listsPending.holds("safe"), "written and read again twice: let go")
+            wide.saveList("safe", [], ["camille@example.org"])
+            compare(shownRow().value.length, 0)
+            mock.settingWritten("safe", "safe: refused")
+            wait(20)
+            compare(shownRow().value.length, 1, "refused: the files' list again")
+        }
+
+        // A row of Settings' shown here shows what Settings asked and has not read back yet.
+        function test_a_settings_row_shows_what_settings_asked() {
+            wide.rows = [{ key: "reminders.gathered", section: "attention", kind: "bool", label: "Gathered", help: "", value: false, choices: [] }]
+            wide.pending = { "reminders.gathered": true }
+            const row = find(wide, "setting:reminders.gathered")
+            verify(row !== null && row.value === true, "as asked")
+            wide.pending = null
+            verify(row.value === false, "let go: the files' value")
+            wide.rows = []
         }
 
         // The doors lead to their part: the rule, the exceptions, do-not-disturb, other apps.

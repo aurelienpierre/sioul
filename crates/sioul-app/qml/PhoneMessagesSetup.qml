@@ -76,6 +76,7 @@ ColumnLayout {
         setting: setup.shown.part || { key: "part", kind: "bool", label: "", help: "", value: false, choices: [] }
         sioul: setup.sioul
         theme: setup.theme
+        heldUntilWritten: false
         onSave: (key, value) => setup.act("part", { on: value === true })
     }
     Label {
@@ -113,6 +114,7 @@ ColumnLayout {
             setting: modelData
             sioul: setup.sioul
             theme: setup.theme
+            heldUntilWritten: false
             onSave: (key, value) => setup.act("set", { key: key, value: value })
         }
     }

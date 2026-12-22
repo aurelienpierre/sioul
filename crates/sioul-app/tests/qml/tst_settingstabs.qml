@@ -393,5 +393,21 @@ Item {
             compare(narrow.shown.length, 0, "no rows behind the list")
             compare(one(narrow, "settingsTabs").model.length, 0, "no tabs made on a phone")
         }
+    
+
+        // The tabs made of Settings' rows (Words, What reaches you, Devices) show what Settings
+        // asked and has not read back yet, as Settings' own rows do (implementer 10: no flick).
+        function test_the_tabs_show_what_settings_asked() {
+            mock.language = "en"
+            for (const [key, type] of [["words.voicemail.operators", WordsTab], ["attention.dnd", ReachesTab], ["phone", DevicesTab]]) {
+                wide.showSetting(key)
+                const tab = walk(wide, i => i instanceof type, [])[0]
+                verify(tab !== undefined, key + ": its tab made")
+                wide.save("reading.size", true)
+                verify(tab.pending !== null && tab.pending["reading.size"] === true, key + ": given what was asked")
+                wide.pendingSettings.forget("reading.size")
+                verify(tab.pending["reading.size"] === undefined, key + ": and what was let go")
+            }
+        }
     }
 }

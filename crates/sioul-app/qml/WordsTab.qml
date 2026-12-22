@@ -29,6 +29,8 @@ ColumnLayout {
     required property var theme
     // Settings' rows of this tab (section "words").
     required property var rows
+    // What Settings asked and has not read back yet (PendingSettings.qml's `values`): the rows show it.
+    property var pending: null
 
     // A list changed, or a line taken back (Settings saves it, then reads its rows again).
     // `shown`: the value the row showed (`changeSetting`).
@@ -66,6 +68,7 @@ ColumnLayout {
             Layout.fillWidth: true
             Layout.topMargin: 8
             setting: modelData
+            pending: tab.pending
             sioul: tab.sioul
             theme: tab.theme
             onSave: (key, value, shown) => tab.save(key, value, shown)
@@ -196,6 +199,7 @@ ColumnLayout {
             Layout.fillWidth: true
             Layout.topMargin: 10
             setting: modelData
+            pending: tab.pending
             sioul: tab.sioul
             theme: tab.theme
             onSave: (key, value, shown) => tab.save(key, value, shown)

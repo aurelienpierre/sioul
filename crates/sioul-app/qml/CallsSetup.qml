@@ -202,6 +202,7 @@ ColumnLayout {
             setting: modelData
             sioul: setup.sioul
             theme: setup.theme
+            heldUntilWritten: false
             onSave: (key, value) => setup.act("set", { key: key, value: value })
         }
     }

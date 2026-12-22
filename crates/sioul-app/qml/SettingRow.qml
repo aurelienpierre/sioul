@@ -30,6 +30,13 @@ ColumnLayout {
     // change is written off the window's thread (review 10 R10-4).
     property var pending: null
     property var ownPending: ({})
+    // This row's own keys heard written: let go at the next reading of its setting, never before
+    // (a reading made for another key's write would show the old value).
+    property var ownWritten: []
+    // Its change is written by the settings' writer, told later (`settingWritten`): held until
+    // then. False for a host that writes at once and gives the row what holds (a phone's own
+    // switches: Android's answer, the apps', the texts', the calls'): the next reading shows it.
+    property bool heldUntilWritten: true
     readonly property var value: {
         const key = field.setting.key
         if (field.pending !== null && Object.prototype.hasOwnProperty.call(field.pending, key))
@@ -38,28 +45,85 @@ ColumnLayout {
             return field.ownPending[key]
         return field.setting.value
     }
-    // Its setting read again (its page's rows came back): what it holds now is shown.
-    onSettingChanged: field.ownPending = ({})
+    // What this row's page or the row itself asked of `key` and has not read back yet:
+    // {has, value}. A sub-key ("key.row", an attention row's cell) as well (review 11 R11-8).
+    function askedOf(key) {
+        if (field.pending !== null && Object.prototype.hasOwnProperty.call(field.pending, key))
+            return { has: true, value: field.pending[key] }
+        if (Object.prototype.hasOwnProperty.call(field.ownPending, key))
+            return { has: true, value: field.ownPending[key] }
+        return { has: false, value: undefined }
+    }
+    // Readings come since a key's write that did not hold it (review 11 R11-6).
+    property var ownSeen: ({})
+    // Key → this row's changes of it still on their way.
+    property var ownCounts: ({})
+    // Its setting read again: what was written is in it now, unless it was read before the
+    // write (another key's write made it read): then kept for the next reading, asked after it.
+    // A cell of radios is found in the row's cells.
+    onSettingChanged: {
+        if (!field.heldUntilWritten) {
+            field.ownPending = ({})
+            return
+        }
+        if (field.ownWritten.length === 0)
+            return
+        const left = Object.assign({}, field.ownPending)
+        const seen = Object.assign({}, field.ownSeen)
+        const still = []
+        const now = field.setting.value
+        for (const key of field.ownWritten) {
+            const asked = field.ownPending[key]
+            const held = key === field.setting.key ? JSON.stringify(now) === JSON.stringify(asked) : Array.isArray(now) && now.indexOf(key.slice(field.setting.key.length + 1) + ":" + asked) >= 0
+            if (!held && (seen[key] || 0) < 1) {
+                seen[key] = (seen[key] || 0) + 1
+                still.push(key)
+                continue
+            }
+            delete left[key]
+            delete seen[key]
+        }
+        field.ownPending = left
+        field.ownSeen = seen
+        field.ownWritten = still
+    }
     // A change asked from this row: shown at once (a page with no `pending` of its own). A
     // Connections, so that the page's own `onSave` on the row never replaces it.
     readonly property Connections saving: Connections {
         target: field
 
         function onSave(key, asked, shown) {
+            // A host that writes at once gives the row what holds then (a refusal included).
+            if (!field.heldUntilWritten)
+                return
             field.ownPending = Object.assign({}, field.ownPending, { [key]: asked })
+            field.ownCounts = Object.assign({}, field.ownCounts, { [key]: (field.ownCounts[key] || 0) + 1 })
+            field.ownWritten = field.ownWritten.filter(k => k !== key)
         }
     }
-    // Refused once written: the files' value shown again.
+    // Written: let go at the next reading. Refused: the files' value shown again at once.
     readonly property Connections refused: Connections {
         target: field.sioul
         ignoreUnknownSignals: true
 
         function onSettingWritten(key, problem) {
-            if (problem === "" || !Object.prototype.hasOwnProperty.call(field.ownPending, key))
+            if (!Object.prototype.hasOwnProperty.call(field.ownPending, key))
                 return
-            const left = Object.assign({}, field.ownPending)
-            delete left[key]
-            field.ownPending = left
+            // Another change of it still on its way: the later one stays shown.
+            const left = Math.max(0, (field.ownCounts[key] || 1) - 1)
+            field.ownCounts = Object.assign({}, field.ownCounts, { [key]: left })
+            if (left > 0)
+                return
+            if (problem === "") {
+                if (field.ownWritten.indexOf(key) < 0)
+                    field.ownWritten = field.ownWritten.concat([key])
+                field.ownSeen = Object.assign({}, field.ownSeen, { [key]: 0 })
+                return
+            }
+            const kept = Object.assign({}, field.ownPending)
+            delete kept[key]
+            field.ownPending = kept
+            field.ownWritten = field.ownWritten.filter(k => k !== key)
         }
     }
     // The days of a week, in the order the office hours and windows are listed.
@@ -222,7 +286,23 @@ ColumnLayout {
 
                 readonly property var rows: field.setting.rows || []
                 readonly property var columns: field.setting.choices || []
-                readonly property var chosen: field.value || []
+                // Each row's cell asked and not read back yet laid over what the files hold
+                // (review 11 R11-8: the radio sprang back to its old cell meanwhile).
+                readonly property var chosen: {
+                    const cells = (field.value || []).slice()
+                    for (const row of radios.rows) {
+                        const asked = field.askedOf(field.setting.key + "." + row.value)
+                        if (!asked.has)
+                            continue
+                        const at = cells.findIndex(cell => String(cell).startsWith(row.value + ":"))
+                        const cell = row.value + ":" + asked.value
+                        if (at >= 0)
+                            cells[at] = cell
+                        else
+                            cells.push(cell)
+                    }
+                    return cells
+                }
                 // The rows' names as wide as the widest, each button as wide as
                 // the widest: the buttons line up in columns when they fit.
                 readonly property real nameWidth: {
@@ -384,7 +464,8 @@ ColumnLayout {
 
         sourceComponent: Component {
             ForYouSettings {
-                setting: field.setting
+                // Its list as asked while written, never the files' older one (R10-4).
+                setting: Object.assign({}, field.setting, { value: field.value })
                 sioul: field.sioul
                 theme: field.theme
                 onSave: (key, value, shown) => field.save(key, value, shown)

@@ -73,6 +73,7 @@ ColumnLayout {
         setting: sending.shown.limit || ({ key: "limit", kind: "note", label: "", help: "", value: "", choices: [] })
         sioul: sending.sioul
         theme: sending.theme
+        heldUntilWritten: false
         onSave: (key, value) => sending.act("limit", { value: String(value) })
     }
     // What your phone said its carrier takes: read only.
