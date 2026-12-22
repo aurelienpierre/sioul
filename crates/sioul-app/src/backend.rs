@@ -13250,14 +13250,11 @@ mod tests {
         assert_eq!(saved_id("p1", r#"{"error":"Disk full."}"#), None, "a form refused ties nothing (review 9 R9-11)");
     }
 
-    /// Send pressed, then its window closed before the answer: what stops it, or the security
-    /// key it needs, said on the status line (review 12 R12-3); what the last run left waiting
-    /// on the drafts' line besides saves, said at the start, never done (R12-4).
     /// The optional features (docs/features.md): each job of a feature asks it
     /// before doing anything of its own (letters' scans, the books, supplies'
     /// upkeep, the phone's money reader, the invoices' claim, Health's doses:
     /// their ticks, alarms and home card); the window's features are read off
-    /// its thread, after a feature seen with data had its key written, and
+    /// its thread at the start (no key written there, review 16 R16-4), and
     /// read again after a switch.
     #[test]
     fn each_feature_s_job_asks_it_first() {
@@ -13283,6 +13280,9 @@ mod tests {
         assert!(source.contains("crate::spawn_named(\"features\""), "read on a thread of its own");
     }
 
+    /// Send pressed, then its window closed before the answer: what stops it, or the security
+    /// key it needs, said on the status line (review 12 R12-3); what the last run left waiting
+    /// on the drafts' line besides saves, said at the start, never done (R12-4).
     #[test]
     fn a_send_whose_window_closed_is_said_on_the_status_line() {
         let source = include_str!("backend.rs");

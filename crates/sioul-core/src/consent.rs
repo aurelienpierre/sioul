@@ -132,17 +132,17 @@ impl Consent {
         Consent { outside, projects: projects.iter().map(|c| (c.id.clone(), c.ai)).collect(), listed: projects.to_vec(), tied: HashMap::new(), gate: None, kept_accounts: BTreeMap::new(), kept_mail: BTreeSet::new(), health: BTreeSet::new(), health_unread: false, own_health: false, private: BTreeSet::new(), legs: BTreeSet::new(), persons: BTreeSet::new(), made: Vec::new(), calls: false, texts: false, made_of_calls: BTreeMap::new(), kept_kinds: BTreeSet::new(), features_off: BTreeSet::new(), budget_links: HashMap::new() }
     }
 
-    /// What Settings ▸ AI agents says now (`agents::Access`): the calls and
-    /// the texts by their switch and their row, the person's own health by
-    /// its row (`own_health`), and every kind of thing whose
-    /// type's row is off, kept from agents whatever its projects, counted and
-    /// never named, as what a closed project holds.
     /// Keeps the things of each optional feature that is off from agents
     /// (`features::of_address`), as their tools are (docs/features.md).
     pub fn keep_features(&mut self, features: &crate::features::Features) {
         self.features_off = crate::features::Feature::ALL.into_iter().filter(|f| !features.on(*f)).collect();
     }
 
+    /// What Settings ▸ AI agents says now (`agents::Access`): the calls and
+    /// the texts by their switch and their row, the person's own health by
+    /// its row (`own_health`), and every kind of thing whose
+    /// type's row is off, kept from agents whatever its projects, counted and
+    /// never named, as what a closed project holds.
     pub fn follow(&mut self, access: &crate::agents::Access) {
         self.calls = access.opens(crate::agents::Protection::Calls);
         self.texts = access.reach("texts").reads();
