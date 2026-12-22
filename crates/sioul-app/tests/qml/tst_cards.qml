@@ -573,7 +573,7 @@ Item {
         }
         // The timer running, as `focus_said` writes it; "" when none runs. Stop clears it.
         property string focusSession: ""
-        function sayRound(uid, did) { mock.calls.push({ what: "sayRound", uid: uid, did: did }) }
+        function sayRound(uid, start, did) { mock.calls.push({ what: "sayRound", uid: uid, start: start, did: did }) }
         function focusStop(done, note, did) {
             mock.calls.push({ what: "focusStop", done: done, note: note, did: did })
             mock.focusSession = ""
@@ -2295,6 +2295,7 @@ Item {
             compare(start.Accessible.name, "task-timer-running-stop:12 min")
             compare(start.width, width, "the button keeps its width")
             // Pressed again: the timer stops, no menu, and Start comes back.
+            const begun = panel.timer.start
             start.clicked()
             const stopped = mock.calls.filter(c => c.what === "focusStop")
             compare(stopped.length, 1, JSON.stringify(mock.calls))
@@ -2309,9 +2310,17 @@ Item {
             compare(did.placeholderText, "task-round-did")
             did.text = "the first page"
             did.accepted()
-            compare(JSON.stringify(mock.calls.filter(c => c.what === "sayRound")), JSON.stringify([{ what: "sayRound", uid: "t1", did: "the first page" }]))
+            // On the round that Stop ended, by its start (review 6, R6-5).
+            compare(JSON.stringify(mock.calls.filter(c => c.what === "sayRound")), JSON.stringify([{ what: "sayRound", uid: "t1", start: begun, did: "the first page" }]))
             verify(!did.visible, "said: the line goes")
             panel.focusRequested("t1", 25)
+            start.clicked()
+            verify(did.visible)
+            // The Stop undone (its timer runs again): the line is withdrawn, never written on another round.
+            did.text = "late words"
+            panel.focusRequested("t1", 25)
+            verify(!did.visible, "withdrawn while the timer runs")
+            compare(did.text, "")
             start.clicked()
             verify(did.visible)
             did.accepted()

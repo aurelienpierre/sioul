@@ -3473,13 +3473,14 @@ pub(crate) fn focus_said(qt: &QtThread, shared: &Arc<Shared>) {
 }
 
 /// What was done in the round just stopped (« Ce qui a été fait », 16z), said on
-/// the task's card once its Stop is pressed: written on the task's newest round,
-/// one line ("" takes it away), on a thread of its own; the card read again once
-/// it is.
-pub(crate) fn say_round(qt: &QtThread, shared: &Arc<Shared>, task: &str, did: &str) {
+/// the task's card once its Stop is pressed: written on the round of `task`
+/// that began at `start` (the timer's start, kept by the card at its Stop),
+/// one line ("" takes it away), on a thread of its own; nothing once that
+/// Stop was undone; the card read again once it is.
+pub(crate) fn say_round(qt: &QtThread, shared: &Arc<Shared>, task: &str, start: i64, did: &str) {
     let (qt, shared, task, did) = (qt.clone(), Arc::clone(shared), task.to_string(), did.to_string());
     crate::spawn_named("round-said", move || {
-        match timelog::say_round_in(&timelog::folder(), &task, &did) {
+        match timelog::say_round_in(&timelog::folder(), &task, start, &did) {
             Ok(_) => show_work(&qt, &shared),
             Err(e) => tell(&qt, &shared, e),
         }
@@ -6257,7 +6258,7 @@ mod tests {
         let source = include_str!("work.rs");
         let from = source.find("pub(crate) fn focus_stop(").expect("focus_stop");
         let body = &source[from..from + source[from..].find("\n}\n").expect("its end")];
-        assert!(body.contains("timelog::stop_in("), "one Stop path");
+        assert!(body.contains("timelog::stop_said_in("), "one Stop path");
         let undo = body.find("mail::offer_back_quietly(").expect("said with Undo");
         let back = &body[undo..];
         assert!(back.contains("timelog::unstop_in("), "Undo runs the session on");

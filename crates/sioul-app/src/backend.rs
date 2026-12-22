@@ -1718,9 +1718,10 @@ pub mod qobject {
         fn focus_stop(self: Pin<&mut Sioul>, done: bool, note: &QString, did: &QString) -> QString;
 
         /// What was done in the round just stopped on `task` (« Ce qui a été fait »), said
-        /// on its card after Stop: written on its newest round, off the window's thread.
+        /// on its card after Stop: written on its round begun at `start` (the timer's start,
+        /// Unix seconds), nothing once that Stop was undone; off the window's thread.
         #[qinvokable]
-        fn say_round(self: Pin<&mut Sioul>, task: &QString, did: &QString);
+        fn say_round(self: Pin<&mut Sioul>, task: &QString, start: i64, did: &QString);
 
         /// Puts a task in the background (`uid`, "" for the task in hand),
         /// back in `minutes` or at `at` ("10:45"), else when you want, with
@@ -9219,8 +9220,8 @@ impl qobject::Sioul {
         QString::from(&work::focus_stop(&self.qt_thread(), &self.shared(), done, &note.to_string(), &did.to_string()))
     }
 
-    fn say_round(self: Pin<&mut Self>, task: &QString, did: &QString) {
-        work::say_round(&self.qt_thread(), &self.shared(), &task.to_string(), &did.to_string());
+    fn say_round(self: Pin<&mut Self>, task: &QString, start: i64, did: &QString) {
+        work::say_round(&self.qt_thread(), &self.shared(), &task.to_string(), start, &did.to_string());
     }
 
     fn focus_background(self: Pin<&mut Self>, uid: &QString, minutes: i32, at: &QString, line: &QString) -> QString {

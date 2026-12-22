@@ -473,12 +473,15 @@ pub fn stop_said_in(dir: &Path, stopped: &Path, now: i64, done: bool, note: &str
 }
 
 /// What was done in a round said after its Stop (the task's card offers the
-/// line once the timer stopped): written on the newest stretch of `task`,
-/// one line, "" taking it away. Whether there was one.
-pub fn say_round_in(dir: &Path, task: &str, did: &str) -> Result<bool, String> {
-    let Some(newest) = sessions_in(dir).into_iter().filter(|s| !task.is_empty() && s.task == task).max_by_key(|s| s.start) else { return Ok(false) };
+/// line once the timer stopped): written on the stretch of `task` that began
+/// at `start` (the timer's start, which its stretch keeps), one line, ""
+/// taking it away. Whether there was one: none once its Stop was undone
+/// (the stretch taken back out), never another round of the task (review 6,
+/// R6-5).
+pub fn say_round_in(dir: &Path, task: &str, start: i64, did: &str) -> Result<bool, String> {
+    let Some(round) = sessions_in(dir).into_iter().find(|s| !task.is_empty() && s.task == task && s.start == start) else { return Ok(false) };
     let did = one_line(did);
-    change_in(dir, &newest.key(), |s| s.did.clone_from(&did))
+    change_in(dir, &round.key(), |s| s.did.clone_from(&did))
 }
 
 /// A line of words as one line: its breaks as spaces, trimmed.
@@ -746,13 +749,22 @@ mod tests {
         let second = stop_in(&dir, &stopped, start + 4200, true, "").unwrap().unwrap();
         assert_eq!(second.did, "", "Stop alone says nothing of it");
         // Said after the Stop, from the card: on the newest round of that task alone.
-        assert!(say_round_in(&dir, "t1", "sent it").unwrap());
+        assert!(say_round_in(&dir, "t1", start + 3000, "sent it").unwrap());
         let rounds = sessions_in(&dir);
         let did = |at: i64| rounds.iter().find(|s| s.start == at).map(|s| s.did.clone()).unwrap();
         assert_eq!((did(start), did(start + 3000)), ("wrote pages 2 and 3".to_string(), "sent it".to_string()));
-        assert!(!say_round_in(&dir, "t9", "nothing").unwrap(), "no round of that task");
-        assert!(say_round_in(&dir, "t1", "  ").unwrap());
+        assert!(!say_round_in(&dir, "t9", start + 3000, "nothing").unwrap(), "no round of that task");
+        assert!(!say_round_in(&dir, "t1", start + 9000, "nothing").unwrap(), "no round begun then");
+        assert!(say_round_in(&dir, "t1", start + 3000, "  ").unwrap());
         assert_eq!(sessions_in(&dir).iter().find(|s| s.start == start + 3000).unwrap().did, "", "\"\" takes it away");
+        // A Stop undone, then the line typed: nothing written, and never on the round before it (R6-5).
+        let running = Running { task: "t1".into(), start: start + 6000, planned: 25, ..Running::default() };
+        keep_running_in(&dir, Some(&running)).unwrap();
+        let third = stop_in(&dir, &stopped, start + 6600, false, "").unwrap().unwrap();
+        assert!(unstop_in(&dir, &third, &running).unwrap());
+        assert!(!say_round_in(&dir, "t1", start + 6000, "late words").unwrap(), "the round undone is gone");
+        assert!(sessions_in(&dir).iter().all(|s| s.did != "late words"));
+        keep_running_in(&dir, None).unwrap();
         // Written only when said: an older Sioul's record reads as before.
         let text = toml::to_string(&Session { task: "t".into(), start: 1, minutes: 5, ..Session::default() }).unwrap();
         assert!(!text.contains("did"), "{text}");

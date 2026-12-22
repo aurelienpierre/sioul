@@ -71,6 +71,9 @@ Panel {
     // Its timer just stopped here: one optional line on what was done in that round
     // (« Ce qui a été fait », 16z), offered at the top until it is said or the card changes.
     property bool roundOffered: false
+    // The start of the round that Stop ended (its timer's, Unix seconds): the line is
+    // written on that round alone, never on another of the task (review 6, R6-5).
+    property real roundStart: 0
     // The details chosen in « + Detail » since the card opened: shown though still empty.
     property var added: ({})
     // For the window's pictures and tests: every line of « + Detail » shown at once
@@ -1337,10 +1340,14 @@ Panel {
                         Accessible.name: panel.timerHere ? panel.sioul.textWith(startButton.timerKey + "-stop", "time", panel.timerTime) : startButton.startWords
                         onClicked: {
                             if (panel.timerHere) {
+                                const begun = panel.timer.start
                                 panel.sioul.focusStop(false, "", "")
-                                // Stopped at once (with Undo); what was done, if you want, after.
+                                // Stopped at once (with Undo); what was done, if you want, after,
+                                // on that round. A phone raises no keyboard for it: a tap does.
+                                panel.roundStart = begun
                                 panel.roundOffered = true
-                                Qt.callLater(() => roundDid.forceActiveFocus())
+                                if (!panel.theme.compact)
+                                    Qt.callLater(() => roundDid.forceActiveFocus())
                             } else
                                 startMenu.now().popup(startButton, 0, startButton.height)
                         }
@@ -1520,19 +1527,35 @@ Panel {
                     id: roundDid
 
                     objectName: "taskRoundDid"
-                    visible: panel.roundOffered && !panel.making
+                    // Gone while its timer runs again (the Stop undone, or started anew).
+                    visible: panel.roundOffered && !panel.making && !panel.timerHere
                     Layout.fillWidth: true
                     placeholderText: panel.sioul.text("task-round-did")
                     Accessible.name: panel.sioul.text("task-round-did")
                     onAccepted: {
                         if (roundDid.text.trim() !== "")
-                            panel.sioul.sayRound(panel.uid, roundDid.text)
+                            panel.sioul.sayRound(panel.uid, panel.roundStart, roundDid.text)
                         roundDid.text = ""
                         panel.roundOffered = false
                     }
                     Keys.onEscapePressed: {
                         roundDid.text = ""
                         panel.roundOffered = false
+                    }
+                    // Left with nothing typed: nothing to say (a phone has no Escape).
+                    onActiveFocusChanged: {
+                        if (!roundDid.activeFocus && roundDid.text.trim() === "")
+                            panel.roundOffered = false
+                    }
+                }
+                // Its timer running again: the line offered for the round before is withdrawn.
+                Connections {
+                    target: panel
+                    function onTimerHereChanged() {
+                        if (panel.timerHere) {
+                            roundDid.text = ""
+                            panel.roundOffered = false
+                        }
                     }
                 }
 
