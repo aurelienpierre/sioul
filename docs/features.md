@@ -53,6 +53,8 @@ sioul_core::features::of_tool("movements")                       // Some(Feature
 
 A file that does not read counts as data; while the lists' place is unknown (`Profile::lost`), every feature whose data lives there counts as held. Every file is read through the sealed store's door (`crate::files`).
 
+**The offers** (`features::offer_due`, `OfferCard.qml` on the Porch): a feature switched off whose data is there again (a movement an agent or another device added while Budgets was off) is offered once, in a calm card (« Activer », « Pas maintenant »), never for Health, Supplies or Letters, once per feature on any device (`[offers]`), at most one a week; put away, nothing follows. With every feature on until turned off, only a feature the person turned off can be offered.
+
 **A feature seen with data stays on** (`keep_seen`): at the window's start, off its thread, each feature never set whose data the profile holds has its key written `true`, once. Deleting the last thing of a feature never hides it.
 
 ## Where the switches are kept (STORED FORMAT)
@@ -83,7 +85,7 @@ budgets = 2026-12-22     # each offer made once, on any device, with its day
 - **Quiet**: no date in the agenda, the home card or the agents' `agenda` (`dated::read_all_with`); no reminder (`reminders::told_with`, by `reminders::feature_of`); no rule (below); its jobs do nothing of their own, each asking its feature at its top: Letters' scans (`letters::tick`), the books (`books::tick`), the invoices' claim (`projects::keep_invoices`), supplies' upkeep (`supplies::upkeep`; finished tasks settled once it is on again), the phone's money reader (`ledger::background_step`), and Health's doses: no tick tells one, the phone's alarm plan is emptied (its alarms taken away), none on the home card (`health::health_on`). Meals, naps and nights go on.
 - **Kept**: every file, untouched, still shared. Turned on again on any device, everything is as it was.
 - **Health off** is never refused, even while a medicine reminds (the person's word wins): the status line says that its doses will no longer be reminded.
-- **The rules**: a rule whose type, as its subject or as what it makes, belongs to a feature off does nothing (`store::types_off`, `Rules::running`, `engine::presets_from`); it stays written, its switch kept, and runs again once the feature is on.
+- **The rules**: a rule whose type, as its subject or as what it makes, belongs to a feature off does nothing (`store::types_off`, `Rules::running`, `engine::presets_from`); it stays written, its switch kept, and runs again once the feature is on. Its section's head on the Rules page says so with « Activer » (`wiring::mark_features_off`, `RulesSection.qml`), which saves the feature's switch.
 - **Agents**: a tool of a feature off is left out of `tools/list` and a call is refused with one sentence naming Settings ▸ Features (`mcp::reach::feature_off`); its things leave `find` and `links` as kept from agents (`Consent::keep_features`, `of_address`). AI agents off (Settings ▸ AI agents' general switch, `features.ai`): no tool is listed, every call is refused (`Access::on`). The server reads the configuration at each call: a feature turned on reaches an agent already connected. `[features]` is read and written through `edit_config` like any setting (`features.<id>`), except `features.ai`, the person's own switch for agents.
 - **The guards keep running** whatever the state: the agents' consent, the plan's areas, the sharing's guards, the invoices' series.
 

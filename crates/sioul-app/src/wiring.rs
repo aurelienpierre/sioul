@@ -230,6 +230,21 @@ struct Section {
     /// The type a rule added from its head's menu watches ("" for the first two parts).
     #[serde(rename = "type")]
     kind: String,
+    /// Its type's optional feature, by its id, while that feature is off: its rules do nothing,
+    /// and the head says so with « Activer » (the owner's decision 6 of 22 December 2026); "" else.
+    feature_off: String,
+    /// The head's sentence then (« La fonctionnalité Budgets est désactivée : ces règles ne font rien. »).
+    off_said: String,
+}
+
+/// Each type's section whose optional feature is off said so (docs/features.md).
+fn mark_features_off(sections: &mut [Section], features: &sioul_core::features::Features) {
+    for section in sections.iter_mut() {
+        if let Some(feature) = sioul_core::features::Feature::of_type(&section.kind).filter(|f| !features.on(*f)) {
+            section.feature_off = feature.id().to_string();
+            section.off_said = say("rules-feature-off", &[("name", feature.name(tr()))]);
+        }
+    }
 }
 
 /// What Sioul does by itself (read-only), first on the page.
@@ -244,13 +259,13 @@ const REACH_ACTIONS: &[&str] = &["none/tell", "none/do-not-disturb", "call/decli
 /// declarations' order.
 fn sections() -> Vec<Section> {
     let mut out = vec![
-        Section { id: SECTION_SIOUL.into(), name: tr().text("rules-section-sioul", None), order: 0, add: String::new(), kind: String::new() },
-        Section { id: SECTION_REACH.into(), name: tr().text("rules-section-reach", None), order: 1, add: String::new(), kind: String::new() },
+        Section { id: SECTION_SIOUL.into(), name: tr().text("rules-section-sioul", None), order: 0, add: String::new(), kind: String::new(), feature_off: String::new(), off_said: String::new() },
+        Section { id: SECTION_REACH.into(), name: tr().text("rules-section-reach", None), order: 1, add: String::new(), kind: String::new(), feature_off: String::new(), off_said: String::new() },
     ];
     for t in declare::TYPES.iter().filter(|t| !t.events.is_empty()) {
         let name = tr().text(&format!("rules-section-{}", t.id), None);
         let add = say("rules-section-add", &[("name", name.clone())]);
-        out.push(Section { id: t.id.into(), name, order: out.len(), add, kind: t.id.into() });
+        out.push(Section { id: t.id.into(), name, order: out.len(), add, kind: t.id.into(), feature_off: String::new(), off_said: String::new() });
     }
     out
 }
@@ -710,6 +725,7 @@ pub(crate) fn view(shared: &Shared) -> String {
     out.rows.extend(kept_by_module(&config, &names));
     out.projects = names.projects.clone();
     out.sections = sections();
+    mark_features_off(&mut out.sections, &sioul_core::features::Features::read(&config));
     place_in_sections(&mut out.rows, &out.sections);
     json(&out)
 }
@@ -2020,6 +2036,18 @@ pub(crate) fn from_preset(id: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A type's section whose optional feature is off says so, with its feature for « Activer »
+    /// (the owner's decision 6 of 22 December 2026); the others say nothing.
+    #[test]
+    fn a_section_of_a_feature_off_says_so() {
+        let mut all = sections();
+        mark_features_off(&mut all, &sioul_core::features::Features::only(&[sioul_core::features::Feature::Papers]));
+        let movement = all.iter().find(|s| s.kind == "movement").expect("movements have a section");
+        assert_eq!(movement.feature_off, "budgets");
+        assert!(!movement.off_said.is_empty() && !movement.off_said.starts_with("rules-"), "{}", movement.off_said);
+        assert!(all.iter().filter(|s| s.kind == "paper" || s.kind == "message" || s.kind.is_empty()).all(|s| s.feature_off.is_empty() && s.off_said.is_empty()));
+    }
 
     /// What a rule did on the server at a fetch has no Undo in its history
     /// (a reply sent cannot be taken back), and its preview offers no "also

@@ -1295,6 +1295,8 @@ ColumnLayout {
                             table.head = sectionHead.section.id
                             tab.menuForHead(sectionHead.section, sectionHead, x, y)
                         }
+                        // The feature's own switch, saved as Settings ▸ Features saves it; said on the status line.
+                        onTurnOn: feature => tab.sioul.setSetting("features." + feature, JSON.stringify(true))
                     }
 
                     Rectangle {

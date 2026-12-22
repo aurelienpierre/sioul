@@ -1184,6 +1184,13 @@ Item {
                     theme: page.theme
                 }
 
+                // An optional feature switched off whose data came back: offered once (OfferCard.qml).
+                OfferCard {
+                    Layout.fillWidth: true
+                    sioul: page.sioul
+                    theme: page.theme
+                }
+
                 // Where you stopped, when something interrupted you: first, until it is done.
                 StoppedCard {
                     Layout.fillWidth: true

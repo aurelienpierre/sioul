@@ -353,6 +353,7 @@ fn main() {
         "qml/ShowMedicines.qml",
         "qml/StoppedCard.qml",
         "qml/CrashCard.qml",
+        "qml/OfferCard.qml",
         "qml/AccessCard.qml",
         "qml/Interruption.qml",
         "qml/BankSection.qml",

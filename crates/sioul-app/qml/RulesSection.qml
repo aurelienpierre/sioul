@@ -37,6 +37,8 @@ Rectangle {
     signal toggled
     signal alone
     signal menuAsked(real x, real y)
+    // « Activer »: its type's optional feature turned on (Settings ▸ Features' own switch).
+    signal turnOn(string feature)
 
     // "Mail · 28 · 1 off", or "Mail · 3 of 28" while a search narrows the page.
     readonly property string countText: (head.matched >= 0 ? head.sioul.textArgs("rules-head-matched", JSON.stringify({ matched: head.matched, count: head.count })) : String(head.count)) + (head.off > 0 ? "  ·  " + head.sioul.textCounted("rules-head-off", head.off) : "")
@@ -96,16 +98,38 @@ Rectangle {
             color: head.theme.muted
             font.weight: Font.DemiBold
         }
-        Label {
-            objectName: "rulesSectionName"
+        ColumnLayout {
             Layout.fillWidth: true
             Layout.preferredWidth: 0
-            text: head.section.name
-            textFormat: Text.PlainText
-            wrapMode: Text.Wrap
-            font.weight: Font.DemiBold
-            color: head.theme.text
-            Accessible.ignored: true
+            spacing: 0
+
+            Label {
+                objectName: "rulesSectionName"
+                Layout.fillWidth: true
+                text: head.section.name
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                font.weight: Font.DemiBold
+                color: head.theme.text
+                Accessible.ignored: true
+            }
+            // Its type's optional feature is off (docs/features.md): its rules do nothing, said
+            // here once, with « Activer » beside (the owner's decision 6 of 22 December 2026).
+            Label {
+                objectName: "rulesSectionOff"
+                visible: text !== ""
+                Layout.fillWidth: true
+                text: head.section.off_said || ""
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                color: head.theme.muted
+            }
+        }
+        Button {
+            objectName: "rulesSectionTurnOn"
+            visible: (head.section.feature_off || "") !== ""
+            text: head.sioul.text("feature-turn-on")
+            onClicked: head.turnOn(head.section.feature_off)
         }
         Label {
             objectName: "rulesSectionCount"
