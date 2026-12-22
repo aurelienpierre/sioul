@@ -123,7 +123,9 @@ pub(super) fn kept_for_persons_in(s: &Session, local: &LocalLinks, papers: &[sio
     use sioul_core::persons::Persons;
     let own = sioul_core::persons::own_names(&s.config, &Persons::load(&Persons::default_path()));
     let persons = Persons::as_read(&Persons::default_path(), &s.config.agenda.calendars, papers, &own);
-    let mut kept = persons.kept_from_agents(papers, local, &own);
+    // The person's own health papers follow "Your own health" (Settings ▸ AI agents).
+    let own_health = sioul_core::agents::Access::of(&s.config).opens(sioul_core::agents::Protection::OwnHealth);
+    let mut kept = persons.kept_from_agents(papers, local, &own, own_health);
     kept.extend(persons.kept_letters(letters, local, &own));
     kept
 }

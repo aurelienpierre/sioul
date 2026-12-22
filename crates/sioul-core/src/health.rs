@@ -1203,6 +1203,14 @@ pub fn write_witnessed(path: &Path, bytes: &[u8]) -> Result<(), String> {
     // Once the bytes have the name, made when missing: a witness that could
     // not be made (a full disk) never says the write failed, which it did not
     // (review of 36002ea's check, low 23: a mark written, its move put back).
+    witness(path);
+    Ok(())
+}
+
+/// The witnesses of a file written here (`witnesses`), made when missing:
+/// from then on, the file gone or emptied reads as lost (`witnessed`), never
+/// as a store that was never written. A witness that cannot be made is let go.
+pub(crate) fn witness(path: &Path) {
     for witness in witnesses(path) {
         if !witness.present() {
             if let Some(folder) = witness.parent() {
@@ -1211,7 +1219,6 @@ pub fn write_witnessed(path: &Path, bytes: &[u8]) -> Result<(), String> {
             let _ = crate::files::write(&witness, "");
         }
     }
-    Ok(())
 }
 
 /// Written next to its place, its bytes on the disk before it takes the

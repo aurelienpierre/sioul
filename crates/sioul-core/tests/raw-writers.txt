@@ -568,11 +568,11 @@ sioul-core/src/handed.rs	tidy	1	crate::files::remove_dir_all(&folder)
 sioul-core/src/handed.rs	write_whole	1	crate::files::write(&temporary, text)
 sioul-core/src/handed.rs	write_whole	1	crate::files::rename(&temporary, path)
 
-# sioul-core/src/health.rs: health.toml and the doses' state, written as their own rules say (`write_witnessed`, `write_synced`, set aside when lost): no item.
+# sioul-core/src/health.rs: health.toml and the doses' state, written as their own rules say (`write_witnessed`, `write_synced`, set aside when lost), and the empty witnesses of a file written here (`witness`: the doses' and medicines' files, the persons' store): no item.
 sioul-core/src/health.rs	load	1	crate::files::copy(path, path.with_extension("toml.unreadable"))
 sioul-core/src/health.rs	save	2	write_witnessed(path, toml::to_string(self).map_err(|e| e.to_string())?.as_bytes())
 sioul-core/src/health.rs	write_witnessed	1	write_synced(path, bytes)
-sioul-core/src/health.rs	write_witnessed	1	crate::files::write(&witness, "")
+sioul-core/src/health.rs	witness	1	crate::files::write(&witness, "")
 sioul-core/src/health.rs	write_synced	1	crate::files::File::create(&temporary)
 sioul-core/src/health.rs	write_synced	1	crate::files::rename(&temporary, path)
 sioul-core/src/health.rs	set_aside	1	crate::files::remove_file(witness)
