@@ -107,9 +107,11 @@ pub(crate) fn turn_key(task: &sioul_core::tasks::Task) -> String {
 
 /// Whether a Done pressed at `pressed` on the turn `turn` (`turn_key`) still
 /// holds for `task` as its file says now: nothing changed it after the press
-/// (its `LAST-MODIFIED` at or before it) and its turn is the same.
+/// (its `LAST-MODIFIED` at or before it) and its turn is the same. A turn
+/// not known at the press (`""`: the task could not be read then) is judged
+/// by `LAST-MODIFIED` alone (review-4 S6).
 pub(crate) fn press_holds(task: &sioul_core::tasks::Task, pressed: i64, turn: &str) -> bool {
-    task.modified <= pressed && turn_key(task) == turn
+    task.modified <= pressed && (turn.is_empty() || turn_key(task) == turn)
 }
 
 impl Order {
@@ -495,12 +497,23 @@ pub(crate) fn resume(qt: &QtThread, shared: &Arc<Shared>) {
 
 fn resume_with(run: Run, tell: Tell) -> usize {
     let path = kept_path();
-    let Ok(text) = crate::files::read_to_string(&path) else { return 0 };
+    // Taken under the file's writer lock, and only while this run has written nothing (review-4
+    // S5): once the live queue wrote its own list there, the file is this run's, never a
+    // leftover to send a second time.
+    let text = {
+        let last = KEPT_NUMBER.lock().unwrap_or_else(|e| e.into_inner());
+        if *last != 0 {
+            return 0;
+        }
+        let Ok(text) = crate::files::read_to_string(&path) else { return 0 };
+        let _ = crate::files::remove_file(&path);
+        drop(last);
+        text
+    };
     let kept: Vec<Kept> = serde_json::from_str(&text).unwrap_or_else(|e| {
         eprintln!("task writes: what the last run left does not read ({e}): set aside");
         Vec::new()
     });
-    let _ = crate::files::remove_file(&path);
     if !kept.is_empty() {
         eprintln!("task writes: {} change(s) the last run did not write, sent now", kept.len());
     }
@@ -1018,6 +1031,11 @@ mod tests {
             Ok(String::new())
         });
         crate::files::write(kept_path(), crate::backend::json(&vec![Kept { uid: uid.into(), order: save("again") }])).unwrap();
+        // Once this run wrote its own list, the file is never read as a leftover (review-4 S5).
+        assert_eq!(resume_with(Arc::clone(&recording), Arc::clone(&tell)), 0, "this run's own list");
+        assert!(crate::files::exists(kept_path()), "left as it is");
+        // A new run: nothing written yet.
+        *KEPT_NUMBER.lock().unwrap() = 0;
         assert_eq!(resume_with(recording, tell), 1);
         settled(uid);
         assert!(sent.lock().unwrap().contains(&(uid.to_string(), save("again"))));
@@ -1097,6 +1115,9 @@ mod tests {
         assert!(!press_holds(&Task { due: "2026-12-29".into(), modified: 1600, ..task.clone() }, 1500, &turn), "ticked elsewhere after: the series moved on");
         assert!(!press_holds(&Task { modified: 1600, ..task.clone() }, 1500, &turn), "changed after the press");
         assert!(!press_holds(&Task { turn: Some(Turn { how: TurnEnd::Done, at: 1400, day: None }), ..task.clone() }, 1500, &turn), "another turn ended");
+        // Review-4 S6: a turn not known at the press is judged by LAST-MODIFIED alone.
+        assert!(press_holds(&task, 1500, ""), "unchanged since the press: sent");
+        assert!(!press_holds(&Task { modified: 1600, ..task.clone() }, 1500, ""), "changed after it: dropped");
         // The order: a tick in the window writes neither, an older list without them reads as one.
         assert_eq!(serde_json::to_string(&status("completed")).unwrap(), r#"{"order":"status","status":"completed"}"#);
         let old: Kept = serde_json::from_str(r#"{"uid":"a","order":"status","status":"completed"}"#).unwrap();
@@ -1109,6 +1130,30 @@ mod tests {
     }
 
     /// A panic while writing is a failure said, never a queue that waits for ever.
+    /// Review-4 S6: the press keeps the turn as `tasks::all` reads it (the
+    /// phone's process), the replay checks it as `work::from_its_file` reads
+    /// it (the window): the two readers must give the same key for one file,
+    /// or every press would be dropped.
+    #[test]
+    fn a_turn_key_is_the_same_from_both_readers() {
+        sioul_core::config::stand_ins_only();
+        use sioul_core::vdir::{Collection, Kind};
+        let dir = std::env::temp_dir().join(format!("sioul-turn-key-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("plants.ics");
+        let text = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VTODO\r\nUID:plants\r\nSUMMARY:Water the plants\r\nDTSTART;VALUE=DATE:20261215\r\nDUE;VALUE=DATE:20261222\r\nRRULE:FREQ=WEEKLY\r\nX-SIOUL-SERIES-DAY:20261215\r\nX-SIOUL-TURN-ENDED;X-SIOUL-HOW=DONE:20261215T080000Z\r\nLAST-MODIFIED:20261215T080000Z\r\nEND:VTODO\r\nEND:VCALENDAR\r\n";
+        std::fs::write(&path, text).unwrap();
+        let list = Collection { kind: Kind::Calendars, account: "a".into(), id: "home".into(), dir: dir.clone(), name: "Home".into(), color: None, read_only: false, components: vec!["VTODO".into()] };
+        let zone = sioul_core::zone::current();
+        let mut listed = vec![sioul_core::tasks::of_file(&path, text, &list, &zone).unwrap()];
+        sioul_core::tasks::mark_all(&mut listed);
+        let again = crate::work::from_its_file(&listed[0]).unwrap();
+        assert_eq!(turn_key(&listed[0]), turn_key(&again));
+        assert!(turn_key(&again).ends_with(&listed[0].turn.unwrap().at.to_string()), "the turn ended is part of it");
+        assert!(press_holds(&again, again.modified + 5, &turn_key(&listed[0])));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
     #[test]
     fn a_panic_is_a_failure_said() {
         sioul_core::config::stand_ins_only();
