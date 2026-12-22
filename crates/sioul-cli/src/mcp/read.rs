@@ -1191,6 +1191,14 @@ pub(super) fn agenda_keeps(narrow: &sioul_core::thingsearch::EventFilter, event:
     narrow.keeps(sioul_core::thingsearch::EventStatus::of_occurrence(event), sioul_core::areas::Area::default(), &event.categories, projects)
 }
 
+/// The filter of the agents' `agenda` for a category or a project asked:
+/// every state kept (review-4 S8), since the tool lists cancelled events
+/// itself, marked; only the category and the project narrow it.
+pub(super) fn agenda_narrow(categories: Vec<String>, project: String) -> sioul_core::thingsearch::EventFilter {
+    use sioul_core::thingsearch::EventStatus;
+    sioul_core::thingsearch::EventFilter { states: Some(vec![EventStatus::Confirmed, EventStatus::Tentative, EventStatus::Cancelled]), categories, project, ..Default::default() }
+}
+
 pub fn agenda(s: &Session, args: &Args) -> Result<Answer, String> {
     let zone = sioul_core::zone::current();
     let today = sioul_core::zone::now().date();
@@ -1199,7 +1207,7 @@ pub fn agenda(s: &Session, args: &Args) -> Result<Answer, String> {
     // Its category or project asked, or none (TODO 16h): the events the Agenda's « Liste » keeps for them.
     let category = args.line("category")?.map(|c| none_said(&c)).filter(|c| !c.is_empty());
     let project = args.text("project")?.map(|p| none_said(p.trim().trim_start_matches("sioul:project/"))).unwrap_or_default();
-    let narrow = sioul_core::thingsearch::EventFilter { categories: category.into_iter().collect(), project, ..Default::default() };
+    let narrow = agenda_narrow(category.into_iter().collect(), project);
     let start = from.to_zoned(zone.clone()).map_err(|e| e.to_string())?.timestamp().as_second();
     let desk = Desk::read(s);
     // Events and steps kept from agents (a closed project's, a closed project's step's): left out, counted.
@@ -1257,7 +1265,7 @@ pub fn agenda(s: &Session, args: &Args) -> Result<Answer, String> {
             let event = &shown[listed.index];
             // Its category or project asked (`category`, `project`): the events that have it, as they show
             // it, or none.
-            if !narrow.draws_everything() && !agenda_keeps(&narrow, event, &desk.loaded.events) {
+            if !(narrow.categories.is_empty() && narrow.project.is_empty()) && !agenda_keeps(&narrow, event, &desk.loaded.events) {
                 continue;
             }
             let summary = if event.summary.is_empty() { s.tr.text("agenda-untitled", None) } else { event.summary.clone() };

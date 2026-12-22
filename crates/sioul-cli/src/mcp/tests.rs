@@ -7219,6 +7219,10 @@ fn list_tasks_and_agenda_find_what_has_none() {
     let block = Occurrence { key: "/c/block.ics".into(), uid: "block".into(), task: "loose".into(), ..Occurrence::default() };
     let narrow = EventFilter { categories: vec!["fete".into()], ..EventFilter::default() };
     assert!(super::read::agenda_keeps(&narrow, &block, &refs));
+    // Review-4 S8: a category asked keeps its cancelled events, marked by the tool, as without one.
+    let called_off = Occurrence { key: "/c/party.ics".into(), uid: "party".into(), categories: vec!["Fête".into()], cancelled: true, ..Occurrence::default() };
+    assert!(super::read::agenda_keeps(&super::read::agenda_narrow(vec!["fete".into()], String::new()), &called_off, &refs), "cancelled, still listed");
+    assert!(!super::read::agenda_keeps(&super::read::agenda_narrow(vec!["none".into()], String::new()), &called_off, &refs), "the category still narrows");
     assert_eq!(super::read::none_said(" None "), "none");
     let agenda = super::tools::find("agenda").expect("agenda");
     assert!((agenda.schema)()["properties"]["project"].is_object(), "agenda offers project");
