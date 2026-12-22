@@ -2457,12 +2457,15 @@ fn notes_fit(task: &Task, notes: &str) -> Result<(), String> {
 
 /// Saves the task form; an empty UID makes a new task in `list`. Returns {"uid"} or {"error"}.
 pub(crate) fn save(qt: &QtThread, shared: &Arc<Shared>, uid: &str, edit: &str, list: &str) -> String {
+    // A new task: its UID given now, made on the task writes' line off the window's thread, as
+    // `make_task` makes one (review 4 N3: its supplies' owners, `Stocks::here`, read a folder).
     if uid.is_empty() {
-        let made = serde_json::from_str::<TaskEdit>(edit).map_err(|e| e.to_string()).map(|edit| carded(shared, edit)).and_then(|edit| {
-            new_refusal(&edit, list)?;
-            create_as(qt, shared, &edit, &chosen_list(list)?, &vdir::new_name(), &[])
-        });
-        return answer(made);
+        let checked = serde_json::from_str::<TaskEdit>(edit).map_err(|e| e.to_string()).and_then(|read| new_refusal(&read, list));
+        return answer(checked.map(|()| {
+            let uid = vdir::new_name();
+            crate::taskwrites::make(qt, shared, &uid, edit, list);
+            uid
+        }));
     }
     answer(save_said(qt, shared, uid, edit))
 }
@@ -5468,6 +5471,16 @@ mod tests {
         // N frees X and waits for X: itself.
         assert_eq!(new(TaskEdit { title: "n".into(), waits_for: vec!["x".into()], frees: vec!["x".into()], ..TaskEdit::default() }), Some("x".to_string()));
         assert_eq!(new(TaskEdit { title: "n".into(), ..TaskEdit::default() }), None, "no wait: nothing read");
+    }
+
+    /// A new task saved from the window (`save` with no UID) is made on the task writes' line,
+    /// never written on the window's thread (review 4 N3).
+    #[test]
+    fn a_new_task_saved_is_made_off_the_window_s_thread() {
+        let source = include_str!("work.rs");
+        let at = source.find("pub(crate) fn save(qt: &QtThread").unwrap();
+        let body = &source[at..at + source[at..].find("\n}\n").unwrap()];
+        assert!(body.contains("taskwrites::make(") && !body.contains("create_as("), "{body}");
     }
 
     /// A task made « à faire avant » an event takes what a new task's form presets (review 8
