@@ -285,9 +285,16 @@ pub(crate) fn event_card_whole(shared: &Shared, key: &str, start: i64, moved: bo
     let task = card.get("task").and_then(serde_json::Value::as_str).is_some_and(|t| !t.is_empty());
     let with_others = card.get("with_others").and_then(serde_json::Value::as_bool).unwrap_or(false);
     let organized = card.get("organized").and_then(serde_json::Value::as_bool).unwrap_or(false);
+    let reminder = parse(crate::remind::of_event(&at, when));
+    let reminds = reminder.get("remind").and_then(serde_json::Value::as_str).map(|now| parse(crate::remind::choices(now)));
     serde_json::json!({
+        // What its pills and their editors show: its form's fields, the agendas it can go to, the categories in use.
+        "form": parse(pim::event(&at)),
+        "calendars": parse(pim::calendars()),
+        "categories": crate::work::categories_in_use(shared),
+        "reminds": reminds,
         "invitation_line": if organized { parse(crate::pim::invitation_line(&at)) } else { serde_json::Value::Null },
-        "reminder": parse(crate::remind::of_event(&at, when)),
+        "reminder": reminder,
         "pairing": if task { serde_json::Value::Null } else { parse(crate::appointments::pairing(shared, &at)) },
         "appointment": if task { serde_json::Value::Null } else { parse(appointment_card(shared, &at, when)) },
         "invitation": if with_others { crate::pim::invitation_of(shared, &at) } else { String::new() },
@@ -442,11 +449,45 @@ fn event_card_as(shared: &Shared, key: &str, start: i64, own: &dyn Fn() -> Vec<S
     card["another_persons"] = serde_json::json!(o.another_persons());
     // Its categories, each with its look (EventCard.qml, docs/looks.md).
     card["categories"] = serde_json::json!(o.categories);
+    // Its time as its card's pill says it, and what its agenda is for ("admin+leisure"; "" unsaid).
+    card["when_pill"] = serde_json::json!(when_pill(o.start, o.end, o.all_day, &zone, now));
+    card["area"] = serde_json::json!(sioul_core::agendas::agenda_of(&calendar, &load_config()).area.id());
     // Time for you (docs/areas.md, "Time for you"): whether it counts as one; an invitation
     // whose hours fall in one, said once on its card (nothing answered by itself).
     card["for_you"] = serde_json::json!(o.for_you);
     card["for_you_line"] = serde_json::json!(for_you_said);
     json(&card)
+}
+
+/// An event's time as short as its card's pill says it: "Wed 16 Dec ·
+/// 16:00 – 16:45", "Today · 16:00 – 16:45", "Wed 16 Dec" for a whole day,
+/// "Wed 16 Dec – Fri 18 Dec", "Wed 16 Dec 22:00 – Thu 17 Dec 01:00"; a day's
+/// year only when it is not this one.
+fn when_pill(start: i64, end: i64, whole: bool, zone: &TimeZone, now: i64) -> String {
+    let at = |seconds: i64| jiff::Timestamp::from_second(seconds).unwrap_or_default().to_zoned(zone.clone());
+    let today = at(now).date();
+    let day = |d: jiff::civil::Date| {
+        if d == today {
+            tr().text("agenda-today", None)
+        } else if today.tomorrow().is_ok_and(|t| t == d) {
+            tr().text("agenda-tomorrow", None)
+        } else if d.year() == today.year() {
+            tr().day_short(d)
+        } else {
+            format!("{} {}", tr().day_short(d), d.year())
+        }
+    };
+    let (from, to) = (at(start), at(end));
+    // The last day it covers: one ending at midnight ends the day before.
+    let last = if end > start { at(end - 1).date() } else { to.date() };
+    if whole {
+        return if last > from.date() { format!("{} – {}", day(from.date()), day(last)) } else { day(from.date()) };
+    }
+    let clock = |z: &Zoned| z.strftime("%H:%M").to_string();
+    if last > from.date() {
+        return format!("{} {} – {} {}", day(from.date()), clock(&from), day(to.date()), clock(&to));
+    }
+    if end > start { format!("{} · {} – {}", day(from.date()), clock(&from), clock(&to)) } else { format!("{} · {}", day(from.date()), clock(&from)) }
 }
 
 /// An invitation's line when its hours fall in a time for you of the
@@ -2669,6 +2710,8 @@ pub(crate) mod tests {
         let whole: serde_json::Value = serde_json::from_str(&event_card_whole(&shared, &key, at, false)).unwrap();
         assert_eq!((whole["card"]["summary"].as_str(), whole["card"]["start"].as_i64()), (Some("Whole"), Some(at)), "{whole}");
         assert_eq!(whole["card"]["categories"], serde_json::json!(["Santé"]));
+        assert_eq!(whole["form"]["edit"]["title"], "Whole", "its form's fields, for the pills' editors: {whole}");
+        assert!(whole["calendars"].is_array() && whole["categories"].is_array() && whole["card"]["area"].is_string(), "{whole}");
         assert!(whole["reminder"].is_object(), "its reminder with it: {whole}");
         assert_eq!(whole["invitation"], "", "no meeting: no invitation read");
         // Asked at a time it no longer has: none, unless it moved since it opened.
@@ -2678,10 +2721,27 @@ pub(crate) mod tests {
         assert_eq!(moved["card"]["start"].as_i64(), Some(at), "moved: read at its next time");
         // The card's QML reads through `ask` alone.
         let qml = include_str!("../qml/EventCard.qml");
-        for reader in ["sioul.eventCard(", "sioul.eventReminder(", "sioul.eventPairing(", "sioul.appointmentView(", "sioul.invitationOf(", "sioul.refusedOf(", "sioul.invitationLine("] {
-            assert!(!qml.contains(reader), "EventCard.qml reads {reader} on the window's thread");
+        for reader in ["sioul.eventCard(", "sioul.eventReminder(", "sioul.eventPairing(", "sioul.appointmentView(", "sioul.invitationOf(", "sioul.refusedOf(", "sioul.invitationLine(", "sioul.eventForm(", "sioul.calendars(", "sioul.reminderChoices(", "sioul.setEventStatus(", "sioul.setEventReminder(", "sioul.setEventBusy(", "sioul.checkItem(", "sioul.saveEvent("] {
+            assert!(!qml.contains(reader), "EventCard.qml calls {reader} on the window's thread");
         }
         let _ = std::fs::remove_dir_all(&calendar.dir);
+    }
+
+    /// The time's pill: short, "today" and "tomorrow", a whole day, several days, another year.
+    #[test]
+    fn the_time_s_pill_is_short() {
+        let zone = TimeZone::UTC;
+        let at = |text: &str| text.parse::<jiff::civil::DateTime>().unwrap().to_zoned(zone.clone()).unwrap().timestamp().as_second();
+        let now = at("2099-12-16T08:00");
+        let pill = |from: &str, to: &str, whole: bool| when_pill(at(from), at(to), whole, &zone, now);
+        let short = |d: &str| tr().day_short(d.parse().unwrap());
+        assert_eq!(pill("2099-12-18T16:00", "2099-12-18T16:45", false), format!("{} · 16:00 – 16:45", short("2099-12-18")));
+        assert_eq!(pill("2099-12-16T16:00", "2099-12-16T16:45", false), format!("{} · 16:00 – 16:45", tr().text("agenda-today", None)));
+        assert_eq!(pill("2099-12-17T00:00", "2099-12-18T00:00", true), tr().text("agenda-tomorrow", None));
+        assert_eq!(pill("2099-12-20T00:00", "2099-12-22T00:00", true), format!("{} – {}", short("2099-12-20"), short("2099-12-21")));
+        assert_eq!(pill("2099-12-20T22:00", "2099-12-21T00:00", false), format!("{} · 22:00 – 00:00", short("2099-12-20")), "until midnight: one day");
+        assert_eq!(pill("2099-12-20T22:00", "2099-12-21T01:00", false), format!("{} 22:00 – {} 01:00", short("2099-12-20"), short("2099-12-21")));
+        assert!(pill("2100-01-04T09:00", "2100-01-04T10:00", false).contains("2100"));
     }
 
     /// An invitation you declined says so on its card, so that it offers no

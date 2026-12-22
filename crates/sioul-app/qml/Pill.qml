@@ -37,6 +37,8 @@ Button {
     // its own colours when `iconOwnColours`.
     property string tagIcon: ""
     property bool iconOwnColours: false
+    // A small icon after its word (a reminder other than the usual), "" for none.
+    property string endIcon: ""
     // A colour dot in its icon's place (a list's, an agenda's); transparent for none.
     property color dot: "transparent"
     // A colour of its own (a category's look): its frame, icon and word take it.
@@ -50,8 +52,9 @@ Button {
     focusPolicy: Qt.NoFocus
     topInset: 3
     bottomInset: 3
-    leftPadding: pill.readOnly ? 4 : 11
-    rightPadding: pill.plain || pill.readOnly ? (pill.readOnly ? 4 : 11) : 8
+    // As wide read only as with its frame: nothing moves when a field becomes read only.
+    leftPadding: 11
+    rightPadding: pill.plain || pill.readOnly ? 11 : 8
     topPadding: 3
     bottomPadding: 3
     flat: true
@@ -61,9 +64,9 @@ Button {
 
     background: Rectangle {
         radius: height / 2
-        color: pill.readOnly ? "transparent" : pill.chosen ? pill.theme.chosenTint : pill.down ? pill.theme.pressed : pill.hovered ? pill.theme.hover : pill.theme.surface
+        color: pill.readOnly && !pill.chosen ? "transparent" : pill.chosen ? pill.theme.chosenTint : pill.down ? pill.theme.pressed : pill.hovered ? pill.theme.hover : pill.theme.surface
         border.color: pill.chosen ? pill.theme.accent : pill.visualFocus ? pill.theme.focusEdge : pill.tinted ? pill.tint : pill.theme.edge
-        border.width: pill.readOnly ? 0 : pill.chosen || pill.visualFocus ? 2 : 1
+        border.width: pill.readOnly && !pill.chosen ? 0 : pill.chosen || pill.visualFocus ? 2 : 1
     }
     contentItem: RowLayout {
         spacing: 4
@@ -97,6 +100,16 @@ Button {
             elide: Text.ElideRight
             font: pill.font
             color: pill.ink
+        }
+        IconImage {
+            objectName: "pillEndIcon"
+            visible: pill.endIcon !== ""
+            name: pill.endIcon
+            color: pill.theme.muted
+            sourceSize: Qt.size(14, 14)
+            Layout.preferredWidth: 14
+            Layout.preferredHeight: 14
+            Accessible.ignored: true
         }
         Caret {
             visible: !pill.plain && !pill.readOnly

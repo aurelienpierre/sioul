@@ -253,6 +253,9 @@ SioulWindow {
             sioul.crashPlace(window.pageNames[window.page] || "")
         // On a phone the card covers the page: the page asked for shows (review of 590eb18, M3).
         cardHost.leave()
+        // Sites asked for while it is being made: finished at once.
+        if (window.page === 3)
+            sitesPageLoader.asynchronous = false
         if (window.made[window.page] !== true) {
             const made = Object.assign({}, window.made)
             made[window.page] = true
@@ -428,9 +431,12 @@ SioulWindow {
     Timer {
         id: sitesWarm
 
-        interval: 1500
+        // After the mail and the Porch are in, and a part at each frame (`asynchronous`): made at
+        // once, it held the window for up to 3.4 s as Sioul opened (18 December 2026).
+        interval: 10000
         onTriggered: {
             if (Qt.platform.os !== "android" && window.made[3] !== true && JSON.parse(sioul.siteList() || "[]").some(s => s.background)) {
+                sitesPageLoader.asynchronous = true
                 const made = Object.assign({}, window.made)
                 made[3] = true
                 window.made = made

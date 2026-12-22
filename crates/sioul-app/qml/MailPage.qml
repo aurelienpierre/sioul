@@ -481,11 +481,15 @@ Item {
         const start = Math.min(got.start, page.boxRows.length)
         const end = start + rows.length
         const last = end >= page.boxRows.length || !got.more
+        const before = page.boxRows
         page.boxRows = page.boxRows.slice(0, start).concat(rows, got.more ? page.boxRows.slice(end) : [])
         for (let i = 0; i < rows.length; i++) {
-            if (start + i < boxModel.count)
-                boxModel.set(start + i, rows[i])
-            else
+            if (start + i < boxModel.count) {
+                // A row that says the same is left alone: a sender's picture come changes its own row,
+                // not every row in sight.
+                if (JSON.stringify(before[start + i]) !== JSON.stringify(rows[i]))
+                    boxModel.set(start + i, rows[i])
+            } else
                 boxModel.append(rows[i])
         }
         if (!got.more && boxModel.count > end)

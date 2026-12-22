@@ -1,15 +1,21 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright © 2026 Aurélien Pierre
 
-// An appointment's card, where you are (the unified agenda, part 3): read
-// from its own file by its reference (`eventCard(key, start)`), whatever
-// page opened it. Its time and the time kept around it, its place, with its
-// map and the way there on a press (nothing is asked of a server before), its
-// own status (chosen here when it is yours) and your answer to an invitation,
-// its calendar and "repeats", its reminder, its notes with their list, the
-// people it names and their answers, what prepares it (part D's pairing), what it is tied
-// to. Edit opens its form; Delete asks this time or every time, never for a
-// meeting with others; "Make it a task" and back. A time block of a task
+// An appointment's card, where you are, on the task card's anatomy (the event
+// card's design of 17 December 2026, docs/qt-quick.md): the bar with what is
+// done with it, its title, then two rows of pills, what files it (its agenda,
+// its domain, its category, its state when it is not « Confirmé ») and its
+// time, then what is its own (its repeat, its place, its guests, « + »). Each
+// pill edits itself under it; one with no frame is not changed here, and a
+// press shows its whole value and why. Then what it says of itself, what to
+// do before it, its notes, written in place (CardNotes.qml), the details it
+// has, its first three ties, and the links' bar.
+//
+// Read whole, off the window's thread (`ask("event-card")`); each change is
+// one order of one field, written off it too (`changeEvent`), shown at once,
+// and the event read again once it ended (`eventWritten`). A meeting someone
+// else organizes keeps its organizer's fields; one you organize opens its
+// form for them, so that its guests are told once. A time block of a task
 // known here says the task it is, and opens it. Gone, or its deletion
 // waiting for "Undo": it says so, and offers nothing.
 
@@ -37,8 +43,17 @@ CardFrame {
     readonly property bool narrow: card.width < 480
     // When it is reminded, and its own choice: {line, remind, writable}.
     property var reminder: ({})
-    readonly property var reminds: card.reminder.writable ? JSON.parse(card.sioul.reminderChoices(card.reminder.remind || "") || "[]") : []
-    property bool moreShown: false
+    property var reminds: []
+    // Its form's fields, the agendas it can go to, the categories in use, the reminder's choices.
+    property var form: null
+    property var calendars: []
+    property var categories: []
+    // The details asked in « + », shown until the card goes to another event.
+    property var added: ({})
+    // Its notes being written in place.
+    property bool editing: false
+    // Orders on their way, by the event's file: while one is, the card keeps what was asked.
+    property var waits: ({})
     // The event being made a task, asked about first.
     property string converting: ""
     // Its map, once Map was pressed: {lat, lon} found, "asking", "missing", or "" not asked.
@@ -55,6 +70,9 @@ CardFrame {
         if (card.mapSaid === "" && card.sioul.firstTime("map"))
             card.mapSaid = card.sioul.text("map-said")
         card.readPoint(true)
+        // Its map shows in its place's popup, opened here when it was asked from elsewhere.
+        if (placeEditor.item === null || !placeEditor.item.visible)
+            placeEditor.now().ask(placePill)
     }
 
     // Its point as known now; `ask`: asked of the geocoder when it is not.
@@ -109,11 +127,115 @@ CardFrame {
     }
 
     function setStatusNow(status) {
+        card.change({ field: "status", value: status }, { status: status, cancelled: status === "cancelled", tentative: status === "tentative" })
+    }
+
+    // Whose it is to change: yours, in place; a meeting you organize, through its form; its
+    // time alone, a task's block; else nothing but what is yours around it (`around`).
+    readonly property bool mine: card.there && !card.isTask && !card.event.read_only && card.event.with_others !== true
+    readonly property bool organized: card.there && !card.isTask && !card.event.read_only && card.event.organized === true
+    readonly property bool timed: card.mine || (card.isTask && !card.event.read_only)
+    readonly property bool around: card.there && !card.isTask && card.event.another_persons !== true && (card.mine || card.event.with_others === true)
+    // Why a pill does not edit, in one line.
+    readonly property string reason: !card.there ? "" : card.isTask ? card.sioul.text("event-is-task-time") : card.event.with_others === true && !card.organized ? (card.organizer !== "" ? card.sioul.textWith("event-set-by", "name", card.organizer) : card.event.why || "") : card.event.read_only ? card.event.why || card.sioul.text("agenda-read-only") : ""
+    readonly property var people: card.there ? card.event.people || [] : []
+    readonly property string organizer: (card.people.find(p => p.organizer && !p.you) || { name: card.there ? card.event.organizer || "" : "" }).name
+    // Its guests' pill: the organizer's name, else the first guest's, and how many more; never you.
+    readonly property var others: card.people.filter(p => !p.you && p.organizer).concat(card.people.filter(p => !p.you && !p.organizer))
+    // Invited, its message still in the mail: your answer, from here.
+    readonly property string answer: card.invitation !== "" ? card.event && card.event.own_answer || "needs-action" : ""
+    readonly property var fields: card.form && card.form.edit ? card.form.edit : ({})
+    readonly property var margins: card.there ? { before: card.event.before || 0, after: card.event.after || 0 } : { before: 0, after: 0 }
+    readonly property real wordsRoom: card.narrow ? 190 : 230
+
+    // One field changed: `shown` on the card at once, `order` written off the window's thread.
+    function change(order, shown) {
         if (!card.there)
             return
-        card.said(card.sioul.setEventStatus(card.event.key, status))
-        card.read()
+        const key = card.event.key
+        if (shown)
+            card.event = Object.assign({}, card.event, shown)
+        card.waits = Object.assign({}, card.waits, { [key]: (card.waits[key] || 0) + 1 })
+        card.sioul.changeEvent(key, JSON.stringify(order))
     }
+
+    // Fields of its form changed (`EventEdit`'s names).
+    function edits(fields, shown) {
+        if (card.form && card.form.edit)
+            card.form = Object.assign({}, card.form, { edit: Object.assign({}, card.form.edit, fields) })
+        card.change({ field: "edit", value: fields }, shown)
+    }
+
+    // New hours: a repeating event asks which times first.
+    function setTimes(times, onlyThis) {
+        if (card.event.recurring && onlyThis === undefined && times.all_day === (card.event.all_day === true)) {
+            card.timesAsked = times
+            whichTimes.now().ask(card.event.summary, "")
+            return
+        }
+        card.change(Object.assign({ field: "when", at: card.event.start, only_this: onlyThis === true }, times), null)
+    }
+    property var timesAsked: null
+
+    function setCategory(name, at) {
+        const now = card.event.categories || []
+        const clean = name.trim().replace(/^#/, "")
+        const next = clean === "" ? [] : now.length > at ? now.map((c, i) => i === at ? clean : c) : now.concat([clean])
+        const once = next.filter((c, i) => next.findIndex(o => o.toLowerCase() === c.toLowerCase()) === i)
+        if (JSON.stringify(once) !== JSON.stringify(now))
+            card.change({ field: "categories", value: once }, { categories: once })
+    }
+
+    // Notes written in place: the text they began from, and whether they were emptied on
+    // purpose, go with them (`guarded_notes`: an empty field never writes over notes).
+    function saveNotes(text) {
+        card.change({ field: "notes", value: text, base: notesBlock.started, cleared: notesBlock.cleared }, { notes: text })
+    }
+
+    // The card goes elsewhere: the title, the notes being written saved first.
+    function leave() {
+        card.endTitle()
+        if (card.editing)
+            notesBlock.commit()
+        card.editing = false
+    }
+
+    // Back while something is being written: to reading, first.
+    function stepBack() {
+        if (!card.editing && !card.titleEditing)
+            return false
+        card.leave()
+        return true
+    }
+
+    // A detail of « + » the event has, or that was asked.
+    function has(key) {
+        if (!card.there)
+            return false
+        switch (key) {
+        case "margins":
+            return card.margins.before > 0 || card.margins.after > 0
+        case "costs":
+            return Object.keys(card.fields.demands || {}).some(n => card.fields.demands[n] !== null && card.fields.demands[n] !== undefined)
+        case "busy":
+            // Only when it departs from the usual: hours that leave you free, a whole day that keeps you busy.
+            return (card.event.busy_why || "") === "" && card.event.marked_busy !== undefined && (card.event.marked_busy === true) === (card.event.all_day === true)
+        case "for-you":
+            return card.event.for_you === true
+        }
+        return false
+    }
+
+    function shows(key) {
+        return card.has(key) || card.added[key] === true
+    }
+
+    function add(key) {
+        card.added = Object.assign({}, card.added, { [key]: true })
+    }
+
+    // « Itinéraire » on the bar: an event with a place, and nothing to answer first.
+    readonly property bool wayShown: card.there && !card.isTask && card.event.location !== "" && card.invitation === ""
 
     // The status a meeting you organize waits for, while who hears of it is asked.
     property string statusAsked: ""
@@ -148,6 +270,9 @@ CardFrame {
 
     // The card's answer: everything it shows of the event, at once.
     function took(text) {
+        // A change on its way: what was asked stays until it is written (`onEventWritten`).
+        if (card.event !== null && (card.waits[card.event.key] || 0) > 0)
+            return
         const whole = JSON.parse(text || "{}")
         const read = whole.card || {}
         card.event = read.key === undefined ? null : read
@@ -157,6 +282,10 @@ CardFrame {
         if (card.event !== null)
             card.host.named(card.event.id, card.event.summary)
         card.reminder = card.event !== null && whole.reminder ? whole.reminder : ({})
+        card.form = card.event !== null && whole.form ? whole.form : null
+        card.calendars = whole.calendars || []
+        card.categories = whole.categories || []
+        card.reminds = card.reminder.writable && whole.reminds ? whole.reminds : []
         pairing.shown = card.there && !card.isTask && whole.pairing !== undefined ? whole.pairing : null
         part.shown = card.there && !card.isTask ? whole.appointment || ({}) : null
         card.invitation = card.there && card.event.with_others === true ? whole.invitation || "" : ""
@@ -164,12 +293,10 @@ CardFrame {
         invitation.shown = card.there && card.event.organized === true && whole.invitation_line ? whole.invitation_line : ({ line: "", act: "" })
     }
 
-    function readReminder() {
-        card.read()
-    }
-
     onKeyChanged: {
-        card.moreShown = false
+        card.added = ({})
+        card.editing = false
+        card.titleEditing = false
         card.point = null
         card.mapState = ""
         card.mapSaid = ""
@@ -184,7 +311,19 @@ CardFrame {
     // Read again as the agenda changes (its list ticked, its time moved, its file gone).
     Connections {
         target: card.sioul
+        ignoreUnknownSignals: true
 
+        function onEventWritten(key, at, problem) {
+            const left = Math.max(0, (card.waits[key] || 0) - 1)
+            card.waits = Object.assign({}, card.waits, { [key]: left })
+            if (key !== card.key || left > 0)
+                return
+            // Gone to another agenda: the same event, in its new file.
+            if (at !== "" && at !== key && card.host.ref !== null)
+                card.host.ref = Object.assign({}, card.host.ref, { srcKey: at })
+            else
+                card.read()
+        }
         function onAgendaChanged() {
             if (card.visible)
                 card.read()
@@ -228,17 +367,16 @@ CardFrame {
             card.sioul.status = problem
     }
 
-    // A box of its notes ticked: a task's shown at once and written off the
-    // window's thread (`tickItem`, docs/tasks.md, "Checklists"); an event's
-    // through its own writer (`checkItem`).
+    // A box of its notes ticked, shown at once and written off the window's
+    // thread: a task's (`tickItem`, docs/tasks.md, "Checklists"), an event's (`changeEvent`).
     function tick(line, state) {
-        if (!card.isTask) {
-            card.said(card.sioul.checkItem("event", card.event.key, line, state))
-            return
-        }
         const after = JSON.parse(card.sioul.tickedNotes(card.event.notes || "", line, state) || "{}")
         if (after.notes === undefined) {
             card.said(after.error || "")
+            return
+        }
+        if (!card.isTask) {
+            card.change({ field: "check", line: line, state: state }, { notes: after.notes })
             return
         }
         card.event = Object.assign({}, card.event, { notes: after.notes })
@@ -340,25 +478,24 @@ CardFrame {
             eventDialog.now().edit(card.event.key, "")
     }
 
+    // For the window's tests and pictures: its form closed.
+    function eventDialogClose() {
+        eventDialog.close()
+    }
+
     title: card.there ? card.event.summary : card.sioul.text("card-gone")
     struck: card.there && card.event.cancelled
-    iconName: card.isTask ? "view-task" : ""
-    dot: card.there && card.event.color ? card.event.color : card.theme.accent
-    when: card.there ? card.event.when : ""
-    // An event an extension brought (a pupil's lesson) says where it comes from: "From Skolengo".
-    from: !card.there ? "" : (card.isTask ? card.sioul.textWith("agenda-task-of", "list", card.event.list) : card.event.calendar) + ((card.event.whose || "") !== "" ? "  ·  " + card.event.whose : "") + (card.event.recurring ? "  ·  " + (card.event.repeats || card.sioul.text("agenda-repeats")) : "") + ((card.event.brought_by || "") !== "" ? "  ·  " + card.event.brought_by : "")
-    stateLine: card.there && (card.event.before > 0 || card.event.after > 0) ? card.sioul.textArgs("agenda-kept", JSON.stringify({ before: card.event.before, after: card.event.after })) : ""
-    editable: card.there && !card.event.read_only
-    why: card.there ? card.event.why || "" : ""
-    // The light cards (15 December 2026): its title fixed, its own actions at the top, the
-    // links toolbar at the bottom. Delete there; never a meeting someone else organizes, whose
-    // server would cancel or decline it for them.
+    pilled: true
+    titleWritable: card.mine || card.organized
+    onTitleWritten: title => card.edits({ title: title }, { summary: title })
+    // A meeting you organize: its form, which tells its guests once.
+    editable: card.organized
+    onEditAsked: card.edit()
     light: true
     toolSource: card.source
     deletable: card.there && !card.event.read_only && (card.event.with_others !== true || card.event.organized === true)
     deleteWhy: card.there ? (card.event.why || "") : ""
     onDeleteAsked: card.askDelete()
-    onEditAsked: card.edit()
 
     // Not on its server yet (docs/client.md, "What did not reach its server"): one calm
     // line, and Why, its card with the cause and the ways out (RefusedCard.qml).
@@ -390,6 +527,195 @@ CardFrame {
             }
         }
     }
+    // A detail's heading, as on the task's card.
+    component DetailHead: Label {
+        Layout.fillWidth: true
+        Layout.topMargin: 10
+        textFormat: Text.PlainText
+        wrapMode: Text.Wrap
+        font.weight: Font.DemiBold
+        color: card.theme.text
+    }
+
+    // The pills, in one order: what files it, then its time and what is its own.
+    ColumnLayout {
+        objectName: "eventPills"
+        visible: card.there
+        Layout.fillWidth: true
+        spacing: 6
+
+        Flow {
+            objectName: "eventPillsFiled"
+            Layout.fillWidth: true
+            spacing: 6
+
+            // Its agenda: hidden when there is one it could be in; a task's block, its list.
+            Pill {
+                id: agendaPill
+
+                objectName: "eventAgenda"
+                theme: card.theme
+                wordsWidth: card.wordsRoom
+                visible: card.there && (!card.mine || card.calendars.length > 1 || (card.event.whose || "") !== "")
+                readOnly: !card.mine
+                dot: card.there && card.event.color ? card.event.color : card.theme.accent
+                word: !card.there ? "" : card.isTask ? card.event.list : card.event.calendar
+                Accessible.name: card.sioul.text("event-calendar") + ": " + agendaPill.word
+                Accessible.description: agendaPill.readOnly ? card.reason : ""
+                chosen: agendaPill.readOnly ? whyPopup.at(agendaPill) : agendaMenu.item !== null && agendaMenu.item.visible
+                onClicked: agendaPill.readOnly ? whyPopup.ask(agendaPill, [agendaPill.word, card.event.whose || "", card.event.brought_by || ""].filter(t => t !== "").join("  ·  "), card.reason) : agendaMenu.now().popup(agendaPill, 0, agendaPill.height)
+            }
+            // What it is for: its agenda's domain, not changed here.
+            Pill {
+                id: areaPill
+
+                objectName: "eventArea"
+                readonly property var areas: card.there ? (card.event.area || "").split("+").filter(a => a !== "") : []
+
+                theme: card.theme
+                wordsWidth: card.wordsRoom
+                visible: areaPill.areas.length > 0 && !card.isTask
+                readOnly: true
+                faint: true
+                iconName: "sioul-areas"
+                word: areaPill.areas.map(a => card.sioul.text("area-" + a)).join(", ")
+                Accessible.name: card.sioul.textWith("task-pill-area", "names", areaPill.word)
+                Accessible.description: card.there ? card.sioul.textWith("event-area-from", "agenda", card.event.calendar) : ""
+                chosen: whyPopup.at(areaPill)
+                onClicked: whyPopup.ask(areaPill, areaPill.word, card.sioul.textWith("event-area-from", "agenda", card.event.calendar))
+            }
+            // Its category, on any event, another's meeting too (`event_categories`); faint while unsaid.
+            Repeater {
+                model: !card.there || card.isTask ? [] : (card.event.categories || []).length > 0 ? card.event.categories : [""]
+
+                delegate: Pill {
+                    id: categoryPill
+
+                    required property string modelData
+                    required property int index
+                    readonly property var look: categoryPill.modelData === "" ? null : card.theme.tagLook("category", categoryPill.modelData)
+
+                    objectName: categoryPill.index === 0 ? "eventCategory" : "eventCategory:" + categoryPill.index
+                    theme: card.theme
+                    wordsWidth: card.wordsRoom
+                    word: categoryPill.modelData === "" ? card.sioul.text("task-pill-category-empty") : categoryPill.modelData
+                    faint: categoryPill.modelData === ""
+                    iconName: "tag"
+                    tagIcon: categoryPill.look !== null ? categoryPill.look.icon : ""
+                    iconOwnColours: categoryPill.look !== null && !!categoryPill.look.coloured
+                    tint: categoryPill.look !== null && categoryPill.look.colour !== "" ? card.theme.tagColour(categoryPill.look.colour) : "transparent"
+                    Accessible.name: card.sioul.textWith("task-pill-category", "name", categoryPill.word)
+                    chosen: categoryEditor.item !== null && categoryEditor.item.visible && categoryEditor.item.at === categoryPill.index
+                    onClicked: categoryEditor.now().ask(categoryPill, categoryPill.index)
+                }
+            }
+            // Its state, only when it is not « Confirmé »; always in ⋮.
+            Pill {
+                id: statePill
+
+                objectName: "eventState"
+                theme: card.theme
+                visible: card.status === "tentative" || card.status === "cancelled"
+                readOnly: !card.statusChosen
+                iconName: "task-complete"
+                word: card.status !== "" ? card.sioul.text("event-status-" + card.status) : ""
+                Accessible.name: card.sioul.text("event-status") + ": " + statePill.word
+                Accessible.description: statePill.readOnly ? card.reason : ""
+                chosen: statePill.readOnly ? whyPopup.at(statePill) : stateMenu.item !== null && stateMenu.item.visible
+                onClicked: statePill.readOnly ? whyPopup.ask(statePill, statePill.word, card.reason) : stateMenu.now().popup(statePill, 0, statePill.height)
+            }
+        }
+        Flow {
+            objectName: "eventPillsTime"
+            Layout.fillWidth: true
+            spacing: 6
+
+            // Its time; a small bell when its reminder is not the usual one.
+            Pill {
+                id: whenPill
+
+                objectName: "eventWhen"
+                theme: card.theme
+                wordsWidth: card.width - 3 * card.pad - 60
+                readOnly: !card.timed && !card.organized
+                iconName: "view-calendar-day"
+                endIcon: (card.reminder.remind || "") !== "" ? "notification-active" : ""
+                word: card.there ? card.event.when_pill || card.event.when : ""
+                Accessible.name: card.there ? card.event.when : ""
+                Accessible.description: whenPill.readOnly ? card.reason : ""
+                chosen: whenEditor.item !== null && whenEditor.item.visible
+                onClicked: card.organized ? card.edit() : whenEditor.now().ask(whenPill)
+            }
+            // How it repeats, only when it does: in its time's editor.
+            Pill {
+                id: repeatPill
+
+                objectName: "eventRepeatPill"
+                theme: card.theme
+                wordsWidth: card.wordsRoom
+                visible: card.there && card.event.recurring === true
+                readOnly: !card.mine && !card.organized
+                iconName: "view-refresh"
+                word: card.there ? card.event.repeats || card.sioul.text("agenda-repeats") : ""
+                Accessible.description: repeatPill.readOnly ? card.reason : ""
+                chosen: whyPopup.at(repeatPill)
+                onClicked: card.organized ? card.edit() : repeatPill.readOnly ? whyPopup.ask(repeatPill, repeatPill.word, card.reason) : whenEditor.now().ask(whenPill)
+            }
+            // Its place.
+            Pill {
+                id: placePill
+
+                objectName: "eventPlacePill"
+                theme: card.theme
+                wordsWidth: card.wordsRoom
+                visible: card.there && (card.event.location !== "" || card.added.place === true)
+                readOnly: !card.mine && !card.organized
+                iconName: "mark-location"
+                faint: card.there && card.event.location === ""
+                word: !card.there ? "" : card.event.location !== "" ? card.event.location.replace(/\s*\n\s*/g, ", ") : card.sioul.text("event-where")
+                Accessible.name: card.sioul.text("event-where") + ": " + placePill.word
+                Accessible.description: placePill.readOnly ? card.reason : ""
+                chosen: placeEditor.item !== null && placeEditor.item.visible
+                onClicked: placeEditor.now().ask(placePill)
+            }
+            // Its people, you never counted.
+            Pill {
+                id: guestsPill
+
+                objectName: "eventGuestsPill"
+                theme: card.theme
+                wordsWidth: card.wordsRoom
+                visible: card.others.length > 0
+                readOnly: !card.organized && !card.mine
+                iconName: "system-users"
+                word: card.others.length > 0 ? card.others[0].name + (card.others.length > 1 ? " +" + (card.others.length - 1) : "") : ""
+                Accessible.description: guestsPill.readOnly ? card.reason : ""
+                chosen: guestsEditor.item !== null && guestsEditor.item.visible
+                onClicked: guestsEditor.now().ask(guestsPill)
+            }
+            // « + »: what the event has not yet.
+            Pill {
+                id: addPill
+
+                objectName: "eventAddDetail"
+                theme: card.theme
+                visible: card.mine || card.organized || card.around
+                plain: true
+                word: "+"
+                Accessible.name: card.sioul.text("task-pill-add")
+                chosen: moreMenu.item !== null && moreMenu.item.visible
+                onClicked: moreMenu.now().popup(addPill, 0, addPill.height)
+            }
+        }
+    }
+    // What prepares it (`pairing`): its task's steps are « À faire avant »; steps to add, or a
+    // task to take as its steps, are offered in « + ».
+    QtObject {
+        id: pairing
+
+        // {task, adoptable, can}, read with the event.
+        property var shown: null
+    }
     // A series that pauses: its next pause, and when it resumes (`series::pause_line`).
     CopyText {
         objectName: "eventPauseLine"
@@ -403,179 +729,15 @@ CardFrame {
         wrapMode: TextEdit.Wrap
         color: card.theme.muted
     }
-    // Its categories (`CATEGORIES`), each with its icon and colour if given (TagChip.qml, docs/looks.md),
-    // as a task's card shows its own.
-    Loader {
-        active: card.there && (card.event.categories || []).length > 0
-        visible: active
-        Layout.fillWidth: true
-
-        sourceComponent: Component {
-            Flow {
-                objectName: "eventCategories"
-                spacing: 6
-
-                Repeater {
-                    model: card.event ? card.event.categories || [] : []
-
-                    delegate: TagChip {
-                        required property string modelData
-
-                        theme: card.theme
-                        kind: "category"
-                        name: modelData
-                        prefix: "#"
-                    }
-                }
-            }
-        }
-    }
-    // Its place: selected, and copied on one line or as a block (CopyText.qml).
-    CopyText {
-        objectName: "eventCardLocation"
-        visible: card.there && card.event.location !== ""
-        Layout.fillWidth: true
-        sioul: card.sioul
-        theme: card.theme
-        kind: "address"
-        text: card.there ? card.event.location : ""
-        wrapMode: TextEdit.Wrap
-    }
-    // Time for you (docs/areas.md, "Time for you"): it counts as time for you, an appointment
-    // all the same; or an invitation whose hours fall in a time for you, said once, nothing
-    // answered by itself.
+    // Invited, its message no longer in the mail: your answer, said (the bar says it else).
     Label {
-        objectName: "eventCardForYou"
-        visible: card.there && (card.event.for_you === true || (card.event.for_you_line || "") !== "")
+        objectName: "eventCardYourAnswer"
+        visible: card.there && card.invitation === "" && (card.event.own_answer || "") !== ""
         Layout.fillWidth: true
-        text: !card.there ? "" : card.event.for_you === true ? card.sioul.text("for-you-event-counts") : (card.event.for_you_line || "")
+        text: card.there && (card.event.own_answer || "") !== "" ? card.sioul.text("event-you-" + card.event.own_answer) : ""
         textFormat: Text.PlainText
         wrapMode: Text.Wrap
         color: card.theme.muted
-    }
-    // Its own status (chosen here when it is yours), your answer to an invitation, its
-    // place's map and the way there, on a press: nothing is asked of a server before.
-    // Made only for an event with one of them to say.
-    Loader {
-        objectName: "eventCardPlace"
-        active: card.there && (card.event.location !== "" || card.statusChosen || card.status === "tentative" || card.status === "cancelled" || (card.event.own_answer || "") !== "")
-        visible: active
-        Layout.fillWidth: true
-
-        sourceComponent: Component {
-            ColumnLayout {
-                spacing: 4
-
-                Flow {
-                    Layout.fillWidth: true
-                    spacing: 8
-
-                    // Its status: a menu of three where it is yours, else said when it is not "confirmed".
-                    Button {
-                        id: statusButton
-
-                        objectName: "eventCardStatus"
-                        visible: card.statusChosen
-                        flat: true
-                        text: card.sioul.text("event-status-" + (card.status || "confirmed")) + "  ▾"
-                        Accessible.name: card.sioul.text("event-status") + ": " + card.sioul.text("event-status-" + (card.status || "confirmed"))
-                        onClicked: statusMenu.now().popup(statusButton, 0, statusButton.height)
-
-                        Later {
-                            id: statusMenu
-
-                            sourceComponent: Component {
-                                SioulMenu {
-                                    MenuItem {
-                                        objectName: "eventCardStatus-confirmed"
-                                        text: card.sioul.text("event-status-confirmed")
-                                        checkable: true
-                                        checked: (card.status || "confirmed") === "confirmed"
-                                        onTriggered: card.setStatus("confirmed")
-                                    }
-                                    MenuItem {
-                                        objectName: "eventCardStatus-tentative"
-                                        text: card.sioul.text("event-status-tentative")
-                                        checkable: true
-                                        checked: card.status === "tentative"
-                                        onTriggered: card.setStatus("tentative")
-                                    }
-                                    MenuItem {
-                                        objectName: "eventCardStatus-cancelled"
-                                        text: card.sioul.text("event-status-cancelled")
-                                        checkable: true
-                                        checked: card.status === "cancelled"
-                                        onTriggered: card.setStatus("cancelled")
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    Label {
-                        visible: !card.statusChosen && (card.status === "tentative" || card.status === "cancelled")
-                        text: card.status !== "" ? card.sioul.text("event-status-" + card.status) : ""
-                        textFormat: Text.PlainText
-                        color: card.theme.muted
-                    }
-                    Button {
-                        objectName: "eventCardMap"
-                        visible: card.event.location !== "" && card.mapState === ""
-                        flat: true
-                        icon.name: "mark-location"
-                        text: card.sioul.text("map-show")
-                        onClicked: card.showMap()
-                    }
-                    Button {
-                        objectName: "eventCardDirections"
-                        visible: card.event.location !== ""
-                        flat: true
-                        icon.name: "go-next"
-                        text: card.sioul.text("map-directions")
-                        onClicked: card.directions()
-                    }
-                }
-                Label {
-                    objectName: "eventCardYourAnswer"
-                    visible: (card.event.own_answer || "") !== ""
-                    Layout.fillWidth: true
-                    text: (card.event.own_answer || "") !== "" ? card.sioul.text("event-you-" + card.event.own_answer) : ""
-                    textFormat: Text.PlainText
-                    color: card.theme.muted
-                }
-                CopyText {
-                    objectName: "eventCardMapSaid"
-                    sioul: card.sioul
-                    theme: card.theme
-                    activeFocusOnTab: false
-                    copyButton: false
-                    visible: text !== ""
-                    Layout.fillWidth: true
-                    text: card.mapState === "asking" ? [card.mapSaid, card.sioul.text("map-finding")].filter(t => t !== "").join(" ") : card.mapState === "missing" ? card.sioul.text("map-not-found") : card.mapState === "found" ? card.mapSaid : ""
-                    wrapMode: TextEdit.Wrap
-                    color: card.theme.muted
-                    font.pixelSize: 13
-                }
-                // A small map of its point, its tiles from the tile server set (OpenStreetMap's).
-                Loader {
-                    objectName: "eventCardMapView"
-                    active: card.mapState === "found" && card.point !== null
-                    visible: active
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 200
-
-                    sourceComponent: Component {
-                        ContactMap {
-                            theme: card.theme
-                            tiles: typeof card.sioul.mapTiles === "function" ? card.sioul.mapTiles() : ""
-                            still: true
-                            zoomOne: 16
-                            attribution: card.sioul.text("map-attribution")
-                            pins: card.point ? [{ key: card.event.key, name: card.event.summary, address: card.event.location, lat: card.point.lat, lon: card.point.lon }] : []
-                        }
-                    }
-                }
-            }
-        }
     }
     // You in two places (several agendas): one sentence each, said here and nowhere else.
     Repeater {
@@ -596,6 +758,17 @@ CardFrame {
             wrapMode: TextEdit.Wrap
             color: card.theme.text
         }
+    }
+    // An invitation whose hours fall in a time for you (docs/areas.md), said once, nothing
+    // answered by itself.
+    Label {
+        objectName: "eventCardForYou"
+        visible: card.there && ((card.event.for_you_line || "") !== "")
+        Layout.fillWidth: true
+        text: card.there ? card.event.for_you_line || "" : ""
+        textFormat: Text.PlainText
+        wrapMode: Text.Wrap
+        color: card.theme.muted
     }
     // A child's event (part 3): who takes it and since when, who brings the child back,
     // what Sioul proposes and why, your answers, its kind. Made only for a child's event.
@@ -697,254 +870,6 @@ CardFrame {
             }
         }
     }
-    // When it is reminded; changed here for every time it comes.
-    CopyText {
-        sioul: card.sioul
-        theme: card.theme
-        activeFocusOnTab: false
-        copyButton: false
-        visible: (card.reminder.line || "") !== ""
-        Layout.fillWidth: true
-        text: card.reminder.line || ""
-        wrapMode: TextEdit.Wrap
-        color: card.theme.muted
-    }
-    // As usual, an event that leaves you free gets none (`reminders::before_at`): said so.
-    PlainComboBox {
-        objectName: "eventCardRemind"
-        visible: card.reminds.length > 0
-        Layout.fillWidth: card.narrow
-        // Wide enough for "As usual: none (…)" in French (review of 3346ff96, 12).
-        Layout.preferredWidth: card.narrow ? -1 : 340
-        textRole: "label"
-        model: card.reminds.map(c => ({ value: c.value, label: card.theme.plain(c.value === "" && card.reminder.free === true && (c.free || "") !== "" ? c.free : c.label) }))
-        currentIndex: Math.max(0, card.reminds.findIndex(c => c.value === (card.reminder.remind || "")))
-        Accessible.name: card.sioul.text("event-remind")
-        onActivated: index => {
-            const problem = card.sioul.setEventReminder(card.event.key, card.reminds[index].value)
-            if (problem === "")
-                card.readReminder()
-            else
-                card.sioul.status = problem
-        }
-    }
-    // Busy (« Indisponible », its TRANSP): changed here at once; a meeting with
-    // others, a calendar you only read, keeps it as it is; a task's block says
-    // its task's, on the task.
-    Switch {
-        id: busySwitch
-
-        objectName: "eventCardBusy"
-        visible: card.there && !card.isTask
-        enabled: card.there && card.event.busy_writable === true
-        text: card.sioul.text("busy")
-        checked: card.there && card.event.marked_busy === true
-        onToggled: {
-            // One changed time of a series: that time alone (its RECURRENCE-ID, review B7).
-            const problem = card.sioul.setEventBusy(card.event.key, busySwitch.checked, card.event.rid || "")
-            if (problem !== "")
-                card.sioul.status = problem
-            card.read()
-            busySwitch.checked = Qt.binding(() => card.there && card.event.marked_busy === true)
-        }
-    }
-    CopyText {
-        sioul: card.sioul
-        theme: card.theme
-        activeFocusOnTab: false
-        copyButton: false
-        // Your rules for busy time never hold for another person's event: nothing said of them there.
-        visible: busySwitch.visible && card.event.another_persons !== true
-        Layout.fillWidth: true
-        // Why it is greyed, when its calendar is free as a whole (review B7); else what it does.
-        text: card.there && (card.event.busy_why || "") !== "" ? card.event.busy_why : card.sioul.text(card.there && card.event.with_others === true ? "busy-with-others" : "busy-help")
-        wrapMode: TextEdit.Wrap
-        font.pixelSize: 12
-        color: card.theme.muted
-    }
-    BareButton {
-        readonly property bool any: card.there && (card.event.notes || "") !== ""
-
-        visible: any
-        flat: true
-        text: (card.moreShown ? "▾  " : "▸  ") + card.sioul.text("ui-more-details")
-        onClicked: card.moreShown = !card.moreShown
-    }
-    // Its notes, their Markdown drawn: an invitation's are its sender's words.
-    Description {
-        visible: card.moreShown && card.there && (card.event.notes || "") !== ""
-        Layout.fillWidth: true
-        sioul: card.sioul
-        theme: card.theme
-        window: card.window
-        markdown: card.there ? card.event.notes || "" : ""
-        // Its checklist ticked here: a task's that can be changed, an event's of
-        // a calendar you write to, never a meeting with others' (its organizer's words).
-        tickable: card.there && !card.event.read_only && (card.isTask || card.event.with_others !== true)
-        // An item made a task of its own; a step, of a task's list.
-        converts: tickable
-        steps: card.isTask
-        onConvert: (line, to) => card.said(card.isTask ? card.sioul.convertItem("task", card.event.task, line, to) : card.sioul.convertItem("event", card.event.key, line, to))
-        onCheck: (line, state) => card.tick(line, state)
-    }
-    // The people it names: its organizer first, then each guest with their answer, "optional"
-    // when they are; by their contact's name when a card holds the address, which a tap opens.
-    // Read only, on every event.
-    Repeater {
-        model: card.there ? card.event.people || [] : []
-
-        // Each copied by its menu: the name, the address, or both (CopyText.qml); one a
-        // contact's card holds opens it at a tap, as a link, and is not selected by the mouse.
-        delegate: CopyText {
-            id: guest
-
-            required property var modelData
-            readonly property string role: guest.modelData.organizer ? card.sioul.text("event-organizer-role") : guest.modelData.optional ? card.sioul.text("event-optional") : ""
-            readonly property string answer: guest.modelData.answer !== "" ? card.sioul.text("answer-" + guest.modelData.answer) : ""
-
-            objectName: "eventCardPerson"
-            Layout.fillWidth: true
-            sioul: card.sioul
-            theme: card.theme
-            kind: "person"
-            name: guest.modelData.name !== guest.modelData.address ? guest.modelData.name || "" : ""
-            address: guest.modelData.address || ""
-            value: guest.modelData.address || guest.modelData.name || ""
-            selectByMouse: guest.modelData.contact === ""
-            text: [guest.modelData.name, guest.role, guest.answer].filter(t => t !== "").join("  ·  ")
-            wrapMode: TextEdit.WrapAtWordBoundaryOrAnywhere
-            color: guest.modelData.contact !== "" ? card.theme.accent : card.theme.muted
-            font.pixelSize: 13
-            Accessible.role: guest.modelData.contact !== "" ? Accessible.Link : Accessible.StaticText
-            Accessible.name: guest.text + (guest.modelData.name !== guest.modelData.address ? ", " + guest.modelData.address : "")
-
-            TapHandler {
-                enabled: guest.modelData.contact !== ""
-                cursorShape: Qt.PointingHandCursor
-                onTapped: card.window.openContact(guest.modelData.contact)
-            }
-        }
-    }
-    // A meeting you organize: what its invitation does now, in one line (`invitationLine`):
-    // waiting for an account, with the way to Accounts; not known to have left, with "Send it
-    // again"; about to leave; guests its server gave no sign for, with "Send it by mail"; or
-    // made before Sioul sent invitations itself, with "Send the invitation now".
-    // Made only while it has something to say: an event's card keeps its objects few.
-    Loader {
-        id: invitation
-
-        property var shown: ({ line: "", act: "" })
-
-        function read() {
-            card.read()
-        }
-
-        active: (invitation.shown.line || "") !== ""
-        visible: active
-        Layout.fillWidth: true
-
-        sourceComponent: Component {
-            ColumnLayout {
-                spacing: 4
-
-                CopyText {
-                    objectName: "eventCardInviteLine"
-                    sioul: card.sioul
-                    theme: card.theme
-                    activeFocusOnTab: false
-                    copyButton: false
-                    Layout.fillWidth: true
-                    text: invitation.shown.line || ""
-                    wrapMode: TextEdit.Wrap
-                    color: card.theme.text
-                    font.pixelSize: 13
-                }
-                Button {
-                    objectName: "eventCardInviteAct"
-                    // Each act's button: Open Accounts, Send the invitation now, Send it by mail, Send it again.
-                    readonly property var words: ({ "accounts": "invite-waiting-open", "send-now": "invite-send-now", "send-by-mail": "invite-send-by-mail", "send-again": "invite-send-again" })
-
-                    visible: (invitation.shown.act || "") !== ""
-                    text: card.sioul.text(words[invitation.shown.act] || "invite-send-now")
-                    onClicked: {
-                        if (invitation.shown.act === "accounts") {
-                            card.window.openAccounts()
-                            return
-                        }
-                        card.said(card.sioul.invitationAct(card.event.key, invitation.shown.act))
-                        invitation.read()
-                    }
-                }
-            }
-        }
-    }
-    // What prepares it: its task, with its steps and list (opened by a tap); else steps to
-    // add, or a task made from it to use as its steps (docs/tasks.md, "An appointment and its steps").
-    // Made only while it has something to say: an event's card keeps its objects few.
-    Loader {
-        id: pairing
-
-        // {task, adoptable, can}, read again when the event or the tasks change.
-        property var shown: null
-
-        function read() {
-            card.read()
-        }
-
-        active: pairing.shown !== null
-        visible: active
-        Layout.fillWidth: true
-
-        sourceComponent: Component {
-            ColumnLayout {
-                spacing: 4
-
-                Label {
-                    objectName: "agendaPairing"
-                    visible: !!pairing.shown && !!pairing.shown.task
-                    Layout.fillWidth: true
-                    text: pairing.shown && pairing.shown.task ? card.sioul.textWith("pair-prepared-by", "title", pairing.shown.task.title) + (pairing.shown.task.next ? "  ·  " + pairing.shown.task.next : "") : ""
-                    textFormat: Text.PlainText
-                    wrapMode: Text.Wrap
-                    color: card.theme.text
-
-                    TapHandler {
-                        onTapped: card.host.follow({ kind: "task", owner: pairing.shown.task.uid, title: pairing.shown.task.title })
-                    }
-                }
-                Button {
-                    objectName: "agendaAddSteps"
-                    visible: !!pairing.shown && pairing.shown.can
-                    flat: true
-                    text: "+  " + card.sioul.text("pair-add-steps")
-                    onClicked: {
-                        // A repeating event: for this time of it (`pairs::new_for`).
-                        const answer = JSON.parse(card.sioul.stepsForEvent(card.event.key, part.shown ? part.shown.rid || "" : "") || "{}")
-                        if (answer.error)
-                            card.sioul.status = answer.error
-                        else
-                            card.host.follow({ kind: "task", owner: answer.uid })
-                    }
-                }
-                Repeater {
-                    model: pairing.shown ? pairing.shown.adoptable : []
-
-                    delegate: Button {
-                        id: adopt
-
-                        required property var modelData
-
-                        flat: true
-                        text: card.theme.plain(card.sioul.textWith("pair-adopt", "title", adopt.modelData.title))
-                        onClicked: {
-                            card.said(card.sioul.attachToEvent(adopt.modelData.uid, card.event.key, part.shown ? part.shown.rid || "" : ""))
-                            pairing.read()
-                        }
-                    }
-                }
-            }
-        }
-    }
     // When to leave, Before, Getting there, Bring and Coming back (composed tasks'
     // part F, the unified agenda's parts 4 and 6): one next step named, the others
     // folded; the legs as they will be once moved with it, a doubt said plainly;
@@ -953,10 +878,20 @@ CardFrame {
     ColumnLayout {
         id: part
 
+        objectName: "eventCardBefore"
+
         // `appointmentView`: {leave_at, line, preparation, before, more, bring,
         // to_do_before, getting_there, coming_back, steps_after, also, leg_of}.
         property var shown: null
         readonly property var legOf: part.shown && part.shown.leg_of ? part.shown.leg_of : null
+        // What to do before it: the tasks tied to this time of it, its preparation's steps, else
+        // the preparation itself while it has none open.
+        readonly property var before: {
+            const steps = part.shown ? (part.shown.to_do_before || []).concat(part.shown.before || []) : []
+            return steps.length === 0 && pairing.shown && pairing.shown.task ? [pairing.shown.task] : steps
+        }
+        // Those ticked here, kept ticked until the event is read again without them.
+        property var done: ({})
         // Never on an appointment that will not be (cancelled, declined), nor a task's block opened
         // as an event (review of ab7daa4, later 15).
         readonly property bool legsTaken: card.there && !card.isTask && part.legOf === null && card.event.recurring !== true && card.event.all_day !== true && card.event.cancelled !== true && card.event.declined !== true && (card.event.task || "") === ""
@@ -1002,7 +937,7 @@ CardFrame {
             legDialog.now().makeLeg(card.event.key, card.event.summary, card.event.start, card.event.end, day(begin), clock(begin), clock(end))
         }
 
-        visible: part.shown !== null && ((part.shown.set_aside || []).length > 0 || (part.shown.line || "") !== "" || (part.shown.to_do_before || []).length > 0 || (part.shown.before || []).length > 0 || (part.shown.bring || []).length > 0 || (part.shown.getting_there || []).length > 0 || (part.shown.coming_back || []).length > 0 || (part.shown.steps_after || []).length > 0 || (part.shown.also || []).length > 0 || part.legOf !== null || part.legsTaken)
+        visible: part.shown !== null && ((part.shown.line || "") !== "" || part.before.length > 0 || part.legOf !== null)
         Layout.fillWidth: true
         spacing: 4
 
@@ -1075,61 +1010,44 @@ CardFrame {
                 }
             }
         }
-        // The tasks tied to this time of a repeating event, this time alone, a changed one too.
-        Label {
-            visible: !!part.shown && (part.shown.to_do_before || []).length > 0
-            Layout.topMargin: 4
+        // What to do before it, each with its box, which says it done; its words open it.
+        DetailHead {
+            visible: part.before.length > 0
             text: card.sioul.text("appointment-to-do-before")
-            textFormat: Text.PlainText
-            font.bold: true
-            color: card.theme.text
         }
         Repeater {
-            model: part.shown ? part.shown.to_do_before || [] : []
+            model: part.before
 
-            delegate: Label {
+            delegate: RowLayout {
                 id: toDo
 
                 required property var modelData
 
-                objectName: "eventCardToDoBefore"
                 Layout.fillWidth: true
-                text: "·  " + toDo.modelData.title
-                textFormat: Text.PlainText
-                wrapMode: Text.Wrap
-                color: card.theme.accent
+                spacing: 4
 
-                TapHandler {
-                    cursorShape: Qt.PointingHandCursor
-                    onTapped: card.host.follow({ kind: "task", owner: toDo.modelData.uid, title: toDo.modelData.title })
+                CheckBox {
+                    objectName: "eventCardToDoBox"
+                    padding: 0
+                    checked: part.done[toDo.modelData.uid] === true
+                    Accessible.name: toDo.modelData.title
+                    onToggled: {
+                        part.done = Object.assign({}, part.done, { [toDo.modelData.uid]: checked })
+                        card.sioul.setTaskStatus(toDo.modelData.uid, checked ? "completed" : "needs-action")
+                    }
                 }
-            }
-        }
-        Label {
-            visible: !!part.shown && (part.shown.before || []).length > 0
-            Layout.topMargin: 4
-            text: card.sioul.text("appointment-before")
-            textFormat: Text.PlainText
-            font.bold: true
-            color: card.theme.text
-        }
-        Repeater {
-            model: part.shown ? part.shown.before || [] : []
+                Label {
+                    objectName: "eventCardToDoBefore"
+                    Layout.fillWidth: true
+                    text: toDo.modelData.title
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
+                    color: part.done[toDo.modelData.uid] === true ? card.theme.muted : card.theme.text
 
-            delegate: Label {
-                id: step
-
-                required property var modelData
-
-                Layout.fillWidth: true
-                text: "·  " + step.modelData.title
-                textFormat: Text.PlainText
-                wrapMode: Text.Wrap
-                color: card.theme.accent
-
-                TapHandler {
-                    cursorShape: Qt.PointingHandCursor
-                    onTapped: card.host.follow({ kind: "task", owner: step.modelData.uid, title: step.modelData.title })
+                    TapHandler {
+                        cursorShape: Qt.PointingHandCursor
+                        onTapped: card.host.follow({ kind: "task", owner: toDo.modelData.uid, title: toDo.modelData.title })
+                    }
                 }
             }
         }
@@ -1139,6 +1057,37 @@ CardFrame {
             textFormat: Text.PlainText
             color: card.theme.muted
         }
+    }
+    // Its notes, read, ticked and written in the same place; an invitation's are its sender's
+    // words: read only, no box to tick.
+    CardNotes {
+        id: notesBlock
+
+        objectName: "eventNotes"
+        visible: card.there && notesBlock.shown
+        Layout.fillWidth: true
+        sioul: card.sioul
+        theme: card.theme
+        window: card.window
+        markdown: card.there ? card.event.notes || "" : ""
+        editing: card.editing
+        writable: card.mine
+        tickable: card.there && !card.event.read_only && (card.isTask || card.event.with_others !== true)
+        // An item made a task of its own; a step, of a task's list.
+        converts: tickable
+        steps: card.isTask
+        onConvert: (line, to) => card.said(card.isTask ? card.sioul.convertItem("task", card.event.task, line, to) : card.sioul.convertItem("event", card.event.key, line, to))
+        onCheck: (line, state) => card.tick(line, state)
+        onSaveAsked: text => card.saveNotes(text)
+        onEditAsked: card.editing = true
+        onDoneAsked: card.editing = false
+    }
+    // The details it has, each under its heading: getting there, what to bring, coming back.
+    ColumnLayout {
+        visible: part.shown !== null && ((part.shown.set_aside || []).length > 0 || (part.shown.bring || []).length > 0 || (part.shown.getting_there || []).length > 0 || (part.shown.coming_back || []).length > 0 || (part.shown.steps_after || []).length > 0 || (part.shown.also || []).length > 0)
+        Layout.fillWidth: true
+        spacing: 4
+
         // Getting there: the legs before it, in time order; a tap opens the leg. Made only when it has some.
         Loader {
             active: !!part.shown && (part.shown.getting_there || []).length > 0
@@ -1149,13 +1098,9 @@ CardFrame {
                 ColumnLayout {
                     spacing: 4
 
-                    Label {
-                        visible: !!part.shown && (part.shown.getting_there || []).length > 0
-                        Layout.topMargin: 4
+                    DetailHead {
+                        visible: !!part.shown && ((part.shown.getting_there || []).length > 0)
                         text: card.sioul.text("appointment-getting-there")
-                        textFormat: Text.PlainText
-                        font.bold: true
-                        color: card.theme.text
                     }
                     Repeater {
                         model: part.shown ? part.shown.getting_there || [] : []
@@ -1236,13 +1181,9 @@ CardFrame {
                 ColumnLayout {
                     spacing: 4
 
-                    Label {
-                        visible: !!part.shown && ((part.shown.coming_back || []).length > 0 || (part.shown.steps_after || []).length > 0)
-                        Layout.topMargin: 4
+                    DetailHead {
+                        visible: !!part.shown && ((part.shown.coming_back || []).concat(part.shown.steps_after || []).length > 0)
                         text: card.sioul.text("appointment-coming-back")
-                        textFormat: Text.PlainText
-                        font.bold: true
-                        color: card.theme.text
                     }
                     Repeater {
                         model: part.shown ? part.shown.coming_back || [] : []
@@ -1364,12 +1305,202 @@ CardFrame {
                 }
             }
         }
-        Button {
-            objectName: "eventCardAddLeg"
-            visible: part.legsTaken
-            flat: true
-            text: "+  " + card.sioul.text("appointment-add-leg")
-            onClicked: part.addLeg()
+    }
+    // Getting there and getting ready: kept free around it.
+    Loader {
+        objectName: "eventMarginsDetail"
+        active: card.around && card.shows("margins")
+        visible: active
+        Layout.fillWidth: true
+
+        sourceComponent: Component {
+            ColumnLayout {
+                id: kept
+
+                // The minutes offered, its own among them.
+                function minutes(own) {
+                    const all = [0, 5, 10, 15, 20, 30, 45, 60, 90, 120]
+                    return all.indexOf(own) >= 0 ? all : all.concat([own]).sort((a, b) => a - b)
+                }
+
+                function words(m) {
+                    return m < 60 ? m + " min" : Math.floor(m / 60) + " h" + (m % 60 ? " " + (m % 60 < 10 ? "0" : "") + m % 60 : "")
+                }
+
+                function keep(side, m) {
+                    const next = Object.assign({}, card.margins, { [side]: m })
+                    card.edits({ margins: next }, next)
+                }
+
+                spacing: 4
+
+                DetailHead {
+                    text: card.sioul.text("task-detail-margins")
+                }
+                Flow {
+                    Layout.fillWidth: true
+                    spacing: 10
+
+                    Repeater {
+                        model: ["before", "after"]
+
+                        delegate: Row {
+                            id: side
+
+                            required property string modelData
+                            readonly property var choices: kept.minutes(card.margins[side.modelData])
+
+                            spacing: 10
+
+                            Label {
+                                height: minutesBox.height
+                                verticalAlignment: Text.AlignVCenter
+                                text: card.sioul.text("event-kept-" + side.modelData)
+                                color: card.theme.muted
+                            }
+                            PlainComboBox {
+                                id: minutesBox
+
+                                objectName: "eventMargin:" + side.modelData
+                                width: 110
+                                model: side.choices.map(m => card.theme.plain(kept.words(m)))
+                                currentIndex: side.choices.indexOf(card.margins[side.modelData])
+                                Accessible.name: card.sioul.text("task-field-" + side.modelData)
+                                onActivated: index => kept.keep(side.modelData, side.choices[index])
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    // What it asks and gives back (CostTiles.qml), each saved as given.
+    Loader {
+        objectName: "eventCostsDetail"
+        active: card.around && card.shows("costs")
+        visible: active
+        Layout.fillWidth: true
+
+        sourceComponent: Component {
+            ColumnLayout {
+                id: costs
+
+                function give(values) {
+                    card.edits({ demands: Object.assign({ cognitive: null, emotional: null, anxiety: null, body: null, gain: null }, card.fields.demands, values) }, null)
+                }
+
+                spacing: 6
+
+                DetailHead {
+                    text: card.sioul.text("task-detail-costs")
+                }
+                CostTiles {
+                    Layout.fillWidth: true
+                    sioul: card.sioul
+                    theme: card.theme
+                    values: card.fields.demands || ({})
+                    onEdited: (name, value) => costs.give({ [name]: value })
+                }
+            }
+        }
+    }
+    // Busy or free (« Indisponible », its TRANSP), when it departs from the usual.
+    Loader {
+        objectName: "eventBusyDetail"
+        active: card.there && !card.isTask && card.shows("busy")
+        visible: active
+        Layout.fillWidth: true
+
+        sourceComponent: Component {
+            Switch {
+                id: busySwitch
+
+                objectName: "eventCardBusy"
+                enabled: card.event.busy_writable === true
+                text: card.sioul.text("busy")
+                checked: card.there && card.event.marked_busy === true
+                onToggled: {
+                    card.add("busy")
+                    // One changed time of a series: that time alone (its RECURRENCE-ID, review B7).
+                    card.change({ field: "busy", value: busySwitch.checked, rid: card.event.rid || "" }, { marked_busy: busySwitch.checked })
+                    busySwitch.checked = Qt.binding(() => card.there && card.event.marked_busy === true)
+                }
+            }
+        }
+    }
+    // It counts as time for you (docs/areas.md, "Time for you"): yours, on another's meeting too.
+    Loader {
+        objectName: "eventForYouDetail"
+        active: card.around && card.shows("for-you")
+        visible: active
+        Layout.fillWidth: true
+
+        sourceComponent: Component {
+            Switch {
+                id: forYouSwitch
+
+                objectName: "eventCardForYouSwitch"
+                text: card.sioul.text("event-for-you")
+                checked: card.there && card.event.for_you === true
+                onToggled: {
+                    card.add("for-you")
+                    card.edits({ for_you: forYouSwitch.checked }, { for_you: forYouSwitch.checked })
+                    forYouSwitch.checked = Qt.binding(() => card.there && card.event.for_you === true)
+                }
+            }
+        }
+    }
+    // A meeting you organize: what its invitation does now, in one line (`invitationLine`):
+    // waiting for an account, with the way to Accounts; not known to have left, with "Send it
+    // again"; about to leave; guests its server gave no sign for, with "Send it by mail"; or
+    // made before Sioul sent invitations itself, with "Send the invitation now".
+    // Made only while it has something to say: an event's card keeps its objects few.
+    Loader {
+        id: invitation
+
+        property var shown: ({ line: "", act: "" })
+
+        function read() {
+            card.read()
+        }
+
+        active: (invitation.shown.line || "") !== ""
+        visible: active
+        Layout.fillWidth: true
+
+        sourceComponent: Component {
+            ColumnLayout {
+                spacing: 4
+
+                CopyText {
+                    objectName: "eventCardInviteLine"
+                    sioul: card.sioul
+                    theme: card.theme
+                    activeFocusOnTab: false
+                    copyButton: false
+                    Layout.fillWidth: true
+                    text: invitation.shown.line || ""
+                    wrapMode: TextEdit.Wrap
+                    color: card.theme.text
+                    font.pixelSize: 13
+                }
+                Button {
+                    objectName: "eventCardInviteAct"
+                    // Each act's button: Open Accounts, Send the invitation now, Send it by mail, Send it again.
+                    readonly property var words: ({ "accounts": "invite-waiting-open", "send-now": "invite-send-now", "send-by-mail": "invite-send-by-mail", "send-again": "invite-send-again" })
+
+                    visible: (invitation.shown.act || "") !== ""
+                    text: card.sioul.text(words[invitation.shown.act] || "invite-send-now")
+                    onClicked: {
+                        if (invitation.shown.act === "accounts") {
+                            card.window.openAccounts()
+                            return
+                        }
+                        card.said(card.sioul.invitationAct(card.event.key, invitation.shown.act))
+                        invitation.read()
+                    }
+                }
+            }
         }
     }
     // What it is tied to: its first three, then "and 2 others", which opens the chain of
@@ -1385,74 +1516,88 @@ CardFrame {
         uri: card.source ? card.source.uri : ""
         atMost: 3
         moreOnlyWhenCut: true
+        typed: true
         moreWord: card.sioul.textCounted("task-links-more", Math.max(0, eventTies.items.length - 3))
         onOpenThing: item => card.window.openThing(item, true)
     }
 
+    // From the right: ⋮, then what is done with the event, with its words.
     actions: [
-        // Which it is, a task or an appointment, is yours to say.
-        Button {
-            objectName: "agenda-change-kind"
-            visible: card.isTask || card.canBeTask
+        ToolButton {
+            id: moreButton
+
+            objectName: "eventCardMore"
+            visible: card.there && (card.statusChosen || card.canBeTask || card.isTask || card.invitation !== "")
+            implicitWidth: 36
             flat: true
-            text: card.isTask ? card.sioul.text("agenda-make-appointment") : card.sioul.text("agenda-make-task")
-            onClicked: card.changeKind()
+            icon.name: "overflow-menu"
+            icon.color: card.theme.text
+            Accessible.name: card.sioul.text("ui-more-details")
+            onClicked: barMenu.now().popup(moreButton, 0, moreButton.height)
         },
         Button {
             objectName: "eventCardTask"
             visible: card.isTask
-            flat: true
             text: card.sioul.text("agenda-open-task")
             onClicked: card.host.follow({ kind: "task", owner: card.event.task, title: card.event.summary })
         },
-        // The message that invited you, in Mail's reader through the window's one opener,
-        // by the event's UID as the mail's index knows it (the unified mailbox's part 2).
-        // Made only while its invitation is in your mail: one object on any other card.
+        Button {
+            objectName: "eventCardDirections"
+            visible: card.wayShown
+            icon.name: "go-next"
+            icon.color: card.theme.text
+            text: card.sioul.text("map-directions")
+            onClicked: card.directions()
+        },
+        // Invited, its message still in the mail: your answer, from here; once given, what it
+        // is, and the three again. Made only then: two objects on any other card.
         Loader {
-            active: card.invitation !== ""
+            active: card.invitation !== "" && card.answer !== "needs-action"
             visible: active
 
             sourceComponent: Component {
                 Button {
-                    objectName: "eventCardInvitation"
-                    flat: true
-                    text: card.sioul.text("event-its-invitation")
-                    onClicked: card.window.openMail({ invitation: card.event.uid || "", organizer: card.event.organizer || "", file: card.invitation })
+                    id: answerButton
+
+                    objectName: "eventCardAnswer"
+                    text: card.sioul.text("event-answered-" + card.answer) + "  ▾"
+                    onClicked: answerMenu.now().popup(answerButton, 0, answerButton.height)
                 }
             }
         },
-        // A meeting with others whose invitation is still in your mail: your answer, from here.
-        Button {
-            id: answerButton
+        Loader {
+            active: card.invitation !== "" && card.answer === "needs-action"
+            visible: active
 
-            objectName: "eventCardAnswer"
-            visible: card.invitation !== ""
-            flat: true
-            text: card.sioul.text("event-answer") + "…"
-            onClicked: answerMenu.now().popup(answerButton, 0, answerButton.height)
+            sourceComponent: Component {
+                Row {
+                    spacing: 6
 
-            Later {
-                id: answerMenu
-
-                sourceComponent: Component {
-                    SioulMenu {
-                        MenuItem {
-                            text: card.sioul.text("invite-accept")
-                            onTriggered: card.sioul.answerInvitation(card.invitation, "accepted")
-                        }
-                        MenuItem {
-                            text: card.sioul.text("invite-maybe")
-                            onTriggered: card.sioul.answerInvitation(card.invitation, "tentative")
-                        }
-                        MenuItem {
-                            text: card.sioul.text("invite-decline")
-                            onTriggered: card.sioul.answerInvitation(card.invitation, "declined")
-                        }
+                    Button {
+                        objectName: "eventCardAccept"
+                        highlighted: true
+                        icon.name: "dialog-ok-apply"
+                        icon.color: card.theme.text
+                        text: card.sioul.text("invite-accept")
+                        onClicked: card.reply("accepted")
+                    }
+                    Button {
+                        objectName: "eventCardDecline"
+                        icon.name: "dialog-cancel"
+                        icon.color: card.theme.text
+                        text: card.sioul.text("invite-decline")
+                        onClicked: card.reply("declined")
                     }
                 }
             }
         }
     ]
+
+    // Your answer to its invitation ("accepted", "tentative", "declined"), shown at once.
+    function reply(answer) {
+        card.sioul.answerInvitation(card.invitation, answer)
+        card.event = Object.assign({}, card.event, { own_answer: answer })
+    }
 
     // The message that brought its invitation, while it is in your mail (`invitationOf`); "" for none.
     property string invitation: ""
@@ -1547,6 +1692,430 @@ CardFrame {
                 sioul: card.sioul
                 theme: card.theme
                 onSaved: part.read()
+            }
+        }
+    }
+
+    // A pill that does not edit, pressed: its whole value, then one line of why.
+    Popup {
+        id: whyPopup
+
+        property string whole: ""
+        property string why: ""
+
+        function at(pill) {
+            return whyPopup.visible && whyPopup.parent === pill
+        }
+
+        function ask(pill, whole, why) {
+            whyPopup.parent = pill
+            whyPopup.y = pill.height
+            whyPopup.whole = whole
+            whyPopup.why = why
+            whyPopup.open()
+        }
+
+        objectName: "eventWhy"
+        padding: 10
+        background: Rectangle {
+            color: card.theme.surface
+            radius: card.theme.radius
+            border.color: card.theme.edge
+        }
+        margins: card.pad
+        width: Math.min(320, card.width - 2 * card.pad)
+
+        contentItem: ColumnLayout {
+            spacing: 6
+
+            Label {
+                Layout.fillWidth: true
+                text: whyPopup.whole
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                color: card.theme.text
+            }
+            Label {
+                objectName: "eventWhyLine"
+                visible: whyPopup.why !== ""
+                Layout.fillWidth: true
+                text: whyPopup.why
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                font.pixelSize: 13
+                color: card.theme.muted
+            }
+        }
+    }
+
+    // The agendas it can go to (`calendars`).
+    Later {
+        id: agendaMenu
+
+        sourceComponent: Component {
+            SioulMenu {
+                id: agendas
+
+                objectName: "eventAgendaMenu"
+
+                Instantiator {
+                    model: card.calendars
+
+                    delegate: MenuItem {
+                        required property var modelData
+
+                        objectName: "eventAgenda:" + modelData.id
+                        text: card.theme.plain(modelData.name)
+                        checkable: true
+                        checked: card.form !== null && card.form.calendar === modelData.id
+                        onTriggered: {
+                            if (card.form === null || card.form.calendar !== modelData.id)
+                                card.change({ field: "calendar", value: modelData.id }, { calendar: modelData.name, color: modelData.color || null })
+                        }
+                    }
+
+                    onObjectAdded: (index, object) => agendas.insertItem(index, object)
+                    onObjectRemoved: (index, object) => agendas.removeItem(object)
+                }
+            }
+        }
+    }
+
+    Later {
+        id: categoryEditor
+
+        sourceComponent: Component {
+            CategoryPicker {
+                prefix: "event"
+                sioul: card.sioul
+                theme: card.theme
+                width: Math.min(320, card.width - 2 * card.pad)
+                categories: card.categories
+                offerNone: card.there && (card.event.categories || []).length > 0
+                onChosen: (name, at) => card.setCategory(name, at)
+            }
+        }
+    }
+
+    // Its three states: their pill's menu, and the first lines of ⋮.
+    component StateItem: MenuItem {
+        id: stateItem
+
+        property string value: ""
+
+        objectName: "eventCardStatus-" + stateItem.value
+        visible: card.statusChosen
+        height: visible ? implicitHeight : 0
+        text: card.sioul.text("event-status-" + stateItem.value)
+        checkable: true
+        checked: (card.status || "confirmed") === stateItem.value
+        onTriggered: card.setStatus(stateItem.value)
+    }
+
+    Later {
+        id: stateMenu
+
+        sourceComponent: Component {
+            SioulMenu {
+                StateItem {
+                    value: "confirmed"
+                }
+                StateItem {
+                    value: "tentative"
+                }
+                StateItem {
+                    value: "cancelled"
+                }
+            }
+        }
+    }
+
+    Later {
+        id: whenEditor
+
+        sourceComponent: Component {
+            EventWhenEditor {
+                sioul: card.sioul
+                theme: card.theme
+                locale: card.window.sioulLocale
+                width: Math.min(440, card.width - 2 * card.pad)
+                event: card.event
+                form: card.form
+                reminds: card.reminds
+                remind: card.reminder.remind || ""
+                remindFree: card.reminder.free === true
+                writable: card.timed
+                repeatable: card.mine
+                formOffered: card.mine
+                why: card.reason
+                onTimesChanged: times => card.setTimes(times)
+                onRepeatChanged: fields => card.edits(fields, null)
+                onRemindChosen: value => {
+                    card.reminder = Object.assign({}, card.reminder, { remind: value })
+                    card.change({ field: "reminder", value: value }, null)
+                }
+                onFormAsked: card.edit()
+            }
+        }
+    }
+
+    Later {
+        id: placeEditor
+
+        sourceComponent: Component {
+            EventPlaceEditor {
+                sioul: card.sioul
+                theme: card.theme
+                width: Math.min(400, card.width - 2 * card.pad)
+                location: card.there ? card.event.location : ""
+                title: card.title
+                calendar: card.form !== null ? card.form.calendar || "" : ""
+                writable: card.mine
+                why: card.organized ? "" : card.reason
+                mapState: card.mapState
+                mapSaid: card.mapSaid
+                point: card.point
+                onPlaceWritten: (place, geo) => {
+                    card.point = null
+                    card.mapState = ""
+                    card.edits({ location: place, geo: geo }, { location: place, geo: geo })
+                }
+                onMapAsked: card.showMap()
+                onDirectionsAsked: card.directions()
+                formOffered: card.organized
+                onFormAsked: card.edit()
+            }
+        }
+    }
+
+    Later {
+        id: guestsEditor
+
+        sourceComponent: Component {
+            EventGuests {
+                sioul: card.sioul
+                theme: card.theme
+                width: Math.min(400, card.width - 2 * card.pad)
+                people: card.people
+                invited: card.invitation !== ""
+                writable: card.mine || card.organized
+                why: card.organized || card.mine ? "" : card.reason
+                onContactAsked: key => card.window.openContact(key)
+                onInvitationAsked: card.openInvitation()
+                onInviteAsked: card.edit()
+            }
+        }
+    }
+
+    // The message that invited you, in Mail's reader through the window's one opener, by the
+    // event's UID as the mail's index knows it (the unified mailbox's part 2).
+    function openInvitation() {
+        card.window.openMail({ invitation: card.event.uid || "", organizer: card.event.organizer || "", file: card.invitation })
+    }
+
+    Later {
+        id: answerMenu
+
+        sourceComponent: Component {
+            SioulMenu {
+                MenuItem {
+                    text: card.sioul.text("invite-accept")
+                    onTriggered: card.reply("accepted")
+                }
+                MenuItem {
+                    text: card.sioul.text("invite-maybe")
+                    onTriggered: card.reply("tentative")
+                }
+                MenuItem {
+                    text: card.sioul.text("invite-decline")
+                    onTriggered: card.reply("declined")
+                }
+            }
+        }
+    }
+
+    // ⋮: its states, then what is rarer.
+    Later {
+        id: barMenu
+
+        sourceComponent: Component {
+            SioulMenu {
+                objectName: "eventCardMenu"
+
+                StateItem {
+                    value: "confirmed"
+                }
+                StateItem {
+                    value: "tentative"
+                }
+                StateItem {
+                    value: "cancelled"
+                }
+                MenuItem {
+                    objectName: "eventCardMaybe"
+                    visible: card.answer === "needs-action"
+                    height: visible ? implicitHeight : 0
+                    text: card.sioul.text("invite-maybe")
+                    onTriggered: card.reply("tentative")
+                }
+                // The message that invited you, while it is in your mail.
+                MenuItem {
+                    objectName: "eventCardInvitation"
+                    visible: card.invitation !== ""
+                    height: visible ? implicitHeight : 0
+                    text: card.sioul.text("event-its-invitation")
+                    onTriggered: card.openInvitation()
+                }
+                MenuItem {
+                    visible: card.there && card.event.location !== "" && !card.wayShown
+                    height: visible ? implicitHeight : 0
+                    text: card.sioul.text("map-directions")
+                    onTriggered: card.directions()
+                }
+                // Which it is, a task or an appointment, is yours to say.
+                MenuItem {
+                    objectName: "agenda-change-kind"
+                    visible: card.isTask || card.canBeTask
+                    height: visible ? implicitHeight : 0
+                    text: card.isTask ? card.sioul.text("agenda-make-appointment") : card.sioul.text("agenda-make-task")
+                    onTriggered: card.changeKind()
+                }
+            }
+        }
+    }
+
+    // « + »: what the event has not yet, a line each.
+    Later {
+        id: moreMenu
+
+        sourceComponent: Component {
+            SioulMenu {
+                id: adds
+
+                component Add: MenuItem {
+                    property bool offered: false
+
+                    visible: offered
+                    height: visible ? implicitHeight : 0
+                }
+
+                objectName: "eventMoreMenu"
+
+                Add {
+                    objectName: "eventAdd:place"
+                    offered: (card.mine || card.organized) && card.event.location === ""
+                    text: card.sioul.text("event-where")
+                    onTriggered: {
+                        if (card.organized) {
+                            card.edit()
+                            return
+                        }
+                        card.add("place")
+                        placeEditor.now().ask(placePill)
+                    }
+                }
+                Add {
+                    objectName: "eventAdd:guests"
+                    offered: card.mine && card.others.length === 0
+                    text: card.sioul.text("invite-field")
+                    onTriggered: card.edit()
+                }
+                Add {
+                    objectName: "eventAdd:repeat"
+                    offered: card.mine && card.event.recurring !== true
+                    text: card.sioul.text("task-detail-repeat")
+                    onTriggered: whenEditor.now().ask(whenPill)
+                }
+                Add {
+                    objectName: "eventAdd:remind"
+                    offered: card.reminds.length > 0 && (card.reminder.remind || "") === ""
+                    text: card.sioul.text("event-remind")
+                    onTriggered: whenEditor.now().ask(whenPill)
+                }
+                Add {
+                    objectName: "eventAdd:notes"
+                    offered: card.mine && !card.editing && (card.event.notes || "") === ""
+                    text: card.sioul.text("task-detail-notes")
+                    onTriggered: {
+                        card.editing = true
+                        Qt.callLater(notesBlock.focusText)
+                    }
+                }
+                Add {
+                    objectName: "agendaAddSteps"
+                    offered: !!pairing.shown && pairing.shown.can === true
+                    text: card.sioul.text("pair-add-steps")
+                    onTriggered: {
+                        // A repeating event: for this time of it (`pairs::new_for`).
+                        const answer = JSON.parse(card.sioul.stepsForEvent(card.event.key, part.shown ? part.shown.rid || "" : "") || "{}")
+                        if (answer.error)
+                            card.sioul.status = answer.error
+                        else
+                            card.host.follow({ kind: "task", owner: answer.uid })
+                    }
+                }
+                Instantiator {
+                    model: pairing.shown ? pairing.shown.adoptable || [] : []
+
+                    delegate: MenuItem {
+                        required property var modelData
+
+                        objectName: "agendaAdopt"
+                        text: card.theme.plain(card.sioul.textWith("pair-adopt", "title", modelData.title))
+                        onTriggered: {
+                            card.said(card.sioul.attachToEvent(modelData.uid, card.event.key, part.shown ? part.shown.rid || "" : ""))
+                            card.read()
+                        }
+                    }
+
+                    onObjectAdded: (index, object) => adds.insertItem(6 + index, object)
+                    onObjectRemoved: (index, object) => adds.removeItem(object)
+                }
+                Add {
+                    objectName: "eventAdd:margins"
+                    offered: card.around && !card.shows("margins")
+                    text: card.sioul.text("task-detail-margins")
+                    onTriggered: card.add("margins")
+                }
+                Add {
+                    objectName: "eventAdd:costs"
+                    offered: card.around && !card.shows("costs")
+                    text: card.sioul.text("task-detail-costs")
+                    onTriggered: card.add("costs")
+                }
+                Add {
+                    objectName: "eventAdd:busy"
+                    offered: card.event !== null && card.event.busy_writable === true && !card.shows("busy")
+                    text: card.sioul.text("busy")
+                    onTriggered: card.add("busy")
+                }
+                Add {
+                    objectName: "eventAdd:for-you"
+                    offered: card.around && !card.shows("for-you")
+                    text: card.sioul.text("event-for-you")
+                    onTriggered: card.add("for-you")
+                }
+                // A ride or a walk before or after it (part E5).
+                Add {
+                    objectName: "eventCardAddLeg"
+                    offered: part.shown !== null && part.legsTaken
+                    text: card.sioul.text("appointment-add-leg")
+                    onTriggered: part.addLeg()
+                }
+            }
+        }
+    }
+
+    // A repeating event's hours changed: this time, or every time.
+    Later {
+        id: whichTimes
+
+        sourceComponent: Component {
+            WhichTimes {
+                objectName: "eventWhichTimes"
+                sioul: card.sioul
+                theme: card.theme
+                onChosen: onlyThis => card.setTimes(card.timesAsked, onlyThis)
             }
         }
     }

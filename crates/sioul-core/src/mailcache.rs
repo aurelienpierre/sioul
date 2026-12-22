@@ -478,6 +478,16 @@ pub fn folder(account: &str, root: &Path, local: &str) -> Vec<(PathBuf, Line)> {
     look(account, root, local, usize::MAX).lines
 }
 
+/// `folder`, its lines kept in this process while the folder and its index stay as they
+/// are (`recent`, however old): opened again, or searched at each letter typed, nothing is
+/// listed nor read from the disk (18 December 2026).
+pub fn whole(account: &str, root: &Path, local: &str) -> std::sync::Arc<Vec<(PathBuf, Line)>> {
+    recent(account, root, local, EVER, usize::MAX).lines
+}
+
+/// Since ever, for a look kept (`recent` keeps none asked since `i64::MIN`).
+pub const EVER: i64 = i64::MIN + 1;
+
 /// When a message was sent, never later than it arrived (`porch::sent`): the
 /// mailbox's order and window.
 pub fn sent_at(line: &Line) -> i64 {
@@ -991,6 +1001,30 @@ pub(crate) mod tests {
         let mut subjects: Vec<String> = recent.lines.iter().map(|(_, l)| l.subject.clone()).collect();
         subjects.sort();
         subjects
+    }
+
+    /// A folder opened whole is kept too, also for the mailbox's shorter looks, and a message
+    /// come or read elsewhere shows at the next one.
+    #[test]
+    fn a_whole_folder_is_kept_and_never_stale() {
+        use std::sync::Arc;
+        let stand = Stand::new("whole");
+        let first = stand.put(1, "a@example.org", "One");
+        let settle = || {
+            for sub in ["cur", "new"] {
+                set_dir_time(&stand.root.join(sub), std::time::SystemTime::now() - std::time::Duration::from_secs(600));
+            }
+        };
+        settle();
+        let one = whole(&stand.account, &stand.root, "");
+        assert!(Arc::ptr_eq(&one, &whole(&stand.account, &stand.root, "")), "kept");
+        assert!(Arc::ptr_eq(&one, &recent(&stand.account, &stand.root, "", 0, 2).lines), "for a shorter look too");
+        let renamed = maildir::set_flags(&first, "RS").unwrap();
+        stand.put(2, "b@example.org", "Two");
+        let after = whole(&stand.account, &stand.root, "");
+        assert_eq!(after.len(), 2);
+        assert!(after.iter().any(|(p, _)| *p == renamed));
+        assert_eq!(after.iter().map(|(p, _)| p.clone()).collect::<std::collections::BTreeSet<_>>(), stand.read().into_iter().map(|(p, _)| p).collect());
     }
 
     /// The kept look (the unified mailbox's part 5): taken again without

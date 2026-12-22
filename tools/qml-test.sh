@@ -209,7 +209,7 @@ for name in "${names[@]}"; do
     elif grep -q "qml-test: android" "$tests/$name"; then
         on_phone_set "$tests/$name" "$@" || failed+=("$name")
     elif ! env -u DISPLAY -u WAYLAND_DISPLAY QT_QPA_PLATFORM="$platform" QT_QUICK_BACKEND=software QT_FORCE_STDERR_LOGGING=1 \
-            TZ=Europe/Paris "$runner" -import "$tests/stand-ins" -input "$tests/$name" "$@"; then
+            QML_XHR_ALLOW_FILE_READ=1 TZ=Europe/Paris "$runner" -import "$tests/stand-ins" -input "$tests/$name" "$@"; then
         failed+=("$name")
     fi
     stop_stand_in

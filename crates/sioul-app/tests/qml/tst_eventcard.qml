@@ -1,0 +1,508 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright © 2026 Aurélien Pierre
+
+// The event's card on the task card's anatomy (EventCard.qml; the event
+// card's design, steps 4 to 6): its bar, its pills and what a press of each
+// does, for an event of yours, a meeting someone else organizes, one you
+// organize and a task's time; each editor's one order; its notes written in
+// place and the guards that keep them. Fiction only, in French, the words
+// read from fr/sioul.ftl. Run by tools/qml-test.sh; its pictures, set
+// `pictures` below to a folder (a change of your own, not to commit).
+
+import QtQuick
+import QtQuick.Controls.Basic
+import QtTest
+import "../../qml"
+
+Item {
+    id: root
+
+    // Where the pictures go; none when empty.
+    readonly property string pictures: ""
+    readonly property var theme: testTheme
+    readonly property var sioulLocale: Qt.locale("fr_FR")
+    property bool compact: false
+    property var opened: []
+    property var thingShown: null
+    property var menuAt: null
+
+    function openThing(item, fromCard) { root.opened.push(item) }
+    function openMail(ref) { root.opened.push({ kind: "mail", ref: ref }) }
+    function openContact(key) { root.opened.push({ kind: "contact", key: key }) }
+    function openAccounts() {}
+    function linkFrom(source) {}
+    function openChain(source) {}
+
+    width: 100
+    height: 100
+
+    // Sioul's window, with the theme's palette (SioulWindow.qml): the cards stand in it.
+    ApplicationWindow {
+        id: win
+
+        readonly property var theme: testTheme
+
+        width: 520
+        height: 800
+        visible: true
+        color: testTheme.background
+        palette.window: testTheme.background
+        palette.windowText: testTheme.text
+        palette.base: testTheme.field
+        palette.text: testTheme.text
+        palette.button: testTheme.button
+        palette.buttonText: testTheme.text
+        palette.brightText: testTheme.accentText
+        palette.dark: testTheme.accent
+        palette.mid: testTheme.pressed
+        palette.light: testTheme.hover
+        palette.midlight: testTheme.line
+        palette.highlight: testTheme.selection
+        palette.highlightedText: testTheme.text
+        palette.placeholderText: testTheme.muted
+    }
+
+    Theme {
+        id: testTheme
+
+        dark: true
+        compact: root.compact
+    }
+
+    QtObject {
+        id: mock
+
+        property string status: ""
+        property string taskSaves: ""
+        property var calls: []
+        property var words: ({})
+        property var changes: []
+        // Orders held, as if still being written.
+        property bool slow: false
+        property var held: []
+
+        signal answered(string key, string answer)
+        signal eventWritten(string key, string at, string problem)
+        signal agendaChanged
+        signal tasksChanged
+        signal placesChanged
+        signal itemsChanged(string kind, string keys)
+        signal addressesSuggested(string typed, string suggested)
+        signal linksChanged
+        signal tiesRead
+
+        function text(key) { return mock.words[key] || key }
+        function fill(text, args) {
+            let out = text
+            for (const name in args)
+                out = out.replace(new RegExp("\\{ ?\\$" + name + " ?\\}", "g"), args[name])
+            return out
+        }
+        function textWith(key, name, value) { return mock.fill(mock.text(key), { [name]: value }) }
+        function textArgs(key, args) {
+            const given = JSON.parse(args)
+            if (key === "event-repeat-unit")
+                return "semaines"
+            if (key === "event-repeat-every")
+                return "Toutes les"
+            return mock.fill(mock.text(key), given)
+        }
+        function textCounted(key, n) { return mock.fill(mock.text(key), { n: n }) }
+
+        readonly property var base: ({ all_day: false, before: 0, after: 0, location: "", categories: [], color: "#12b886", recurring: false, cancelled: false, tentative: false, read_only: false, with_others: false, organized: false, task: "", list: "", notes: "", organizer: "", attendees: [], people: [], why: "", status: "confirmed", own_answer: "", geo: "", marked_busy: true, busy_writable: true, busy_why: "", rid: "", for_you: false, for_you_line: "", conflicts: [], repeats: "", pause: "", whose: "", brought_by: "", another_persons: false, area: "admin+leisure", declined: false })
+        function made(key, more) { return Object.assign({}, mock.base, { id: "event:" + key, key: key, uid: key, start: 4000003200, end: 4000005900, calendar: "Personnel" }, more) }
+        readonly property var lines: "Apporter la carte grise et le dernier procès-verbal. Le garage rappelle la veille si un créneau se libère plus tôt."
+        property var events: ({})
+        function refresh() {
+            const guest = (name, answer, organizer, you) => ({ name: name, address: name.toLowerCase().replace(" ", ".") + "@example.org", answer: answer, organizer: organizer === true, optional: false, contact: "", you: you === true })
+            mock.events = {
+                light: mock.made("light", { summary: "Marché", when: "samedi 19 décembre · 9:00 – 10:00", when_pill: "sam. 19 déc. · 9:00 – 10:00" }),
+                garage: mock.made("garage", { summary: "Contrôle technique", when: "mercredi 16 décembre · 16:00 – 16:45", when_pill: "mer. 16 déc. · 16:00 – 16:45", categories: ["Véhicule"], location: "Garage du Centre, 8 rue des Tanneurs", notes: mock.lines, before: 25 }),
+                full: mock.made("full", { summary: "Atelier de reliure : couture et dos", when: "jeudi 17 décembre · 14:00 – 16:30", when_pill: "jeu. 17 déc. · 14:00 – 16:30", calendar: "Loisirs", color: "#fa5252", area: "leisure", categories: ["Reliure"], status: "tentative", tentative: true, recurring: true, repeats: "Toutes les semaines", location: "Maison des associations, 3 place du Marché", people: [guest("Dominique Lefèvre", "accepted"), guest("Alex Martin", "accepted"), guest("Sam Roy", "tentative"), guest("Noa Petit", "needs-action")], notes: "Séance 4 sur 6. On coud les cahiers et on colle le dos ; les couvertures viennent la semaine prochaine.\n\n- [ ] Apporter les cahiers pliés\n- [ ] Rendre le plioir emprunté", before: 25, marked_busy: false }),
+                theirs: mock.made("theirs", { summary: "Répétition supplémentaire avant le concert", when: "samedi 19 décembre · 10:00 – 12:00", when_pill: "sam. 19 déc. · 10:00 – 12:00", categories: ["Chorale"], with_others: true, organizer: "Camille Renard", own_answer: "needs-action", busy_writable: false, location: "Salle des fêtes, 3 place du Marché", people: [guest("Camille Renard", "", true), guest("Dominique Lefèvre", "accepted"), guest("Alex Martin", "tentative"), guest("Vous", "needs-action", false, true)], notes: "Bonjour à toutes et à tous, nous ajoutons une répétition pour caler le final. Merci d'apporter les partitions du deuxième cahier et de quoi boire.\n\n- [ ] Cahier 2" }),
+                mine: mock.made("mine", { summary: "Point sur les affiches du festival", when: "jeudi 17 décembre · 11:00 – 11:30", when_pill: "jeu. 17 déc. · 11:00 – 11:30", calendar: "Travail", color: "#4dabf7", area: "work", categories: ["Impression"], with_others: true, organized: true, busy_writable: false, location: "Visio : lien dans les notes", people: [guest("Vous", "", true, true), guest("Dominique Lefèvre", "accepted"), guest("Alex Martin", "needs-action")], notes: "Choisir le papier et le format, puis valider le devis de l'imprimerie avant le 8 janvier." }),
+                block: mock.made("block", { summary: "Décider : le papier", when: "jeudi 17 décembre · 11:00 – 11:30", when_pill: "jeu. 17 déc. · 11:00 – 11:30", task: "t1", list: "Atelier" })
+            }
+        }
+        function ask(kind, json) {
+            if (kind !== "event-card")
+                return ""
+            const asked = JSON.parse(json)
+            const card = mock.events[asked.key]
+            if (!card)
+                return JSON.stringify({ card: {} })
+            const prepared = asked.key === "garage" ? { line: "Partir à 15:35", to_do_before: [{ uid: "g1", title: "Retrouver la carte grise" }, { uid: "g2", title: "Vérifier la pression des pneus" }] } : asked.key === "full" ? { line: "Partir à 13:10 (bus 24).", to_do_before: [{ uid: "f1", title: "Découper les cartons de couverture" }, { uid: "f2", title: "Emporter le fil de lin" }], getting_there: [{ uid: "bus", key: "bus", title: "Bus 24, arrêt Halles", start: 1, end: 2, when: "13:10 – 13:35", unconfirmed: false }] } : {}
+            const answer = JSON.stringify({ card: card, form: { edit: { title: card.summary, repeat: card.recurring ? "weekly" : "", every: 1, ends: "", demands: {}, remind: "" }, calendar: "local/" + card.calendar }, calendars: ["Personnel", "Loisirs", "Travail"].map(n => ({ id: "local/" + n, name: n, color: null })), categories: ["Banque", "Chorale", "Impression", "Logement", "Reliure", "Santé", "Véhicule"], reminds: card.task !== "" ? null : [{ value: "", label: "Comme d’habitude (30 minutes)" }, { value: "none", label: "Pas pour celui-ci" }, { value: "15", label: "15 minutes avant" }], reminder: { line: "", remind: asked.key === "full" ? "15" : "", writable: true, free: false }, pairing: { task: null, adoptable: [], can: true }, appointment: prepared, invitation: asked.key === "theirs" ? "/mail/invite.eml" : "", invitation_line: null, refused: null })
+            mock.answered(kind + " " + json, answer)
+            return answer
+        }
+        function changeEvent(key, order) {
+            mock.changes.push(Object.assign({ key: key }, JSON.parse(order)))
+            if (mock.slow)
+                mock.held.push(key)
+            else
+                mock.eventWritten(key, key, "")
+        }
+        function tickedNotes(notes, line, state) {
+            const rows = notes.split("\n")
+            rows[line] = rows[line].replace("[ ]", "[x]")
+            return JSON.stringify({ notes: rows.join("\n"), mark: "done", words: "" })
+        }
+        function related(uri) {
+            return JSON.stringify(uri.endsWith("garage") ? [{ uri: "mid:a@example.org", kind: "mail", title: "Garage du Centre : votre rendez-vous du 16 décembre", detail: "", how: "Lié", when: "", found: true, key: "a" }, { uri: "sioul:note/voiture.md", kind: "note", title: "Voiture : entretien et factures", detail: "", how: "Lié", when: "", found: true, key: "voiture.md" }] : [])
+        }
+        function descriptionHtml(markdown, tickable) {
+            return markdown.split("\n\n").map(p => "<p>" + p.split("\n").map(l => l.replace(/^- \[ \] /, "☐ ").replace(/^- \[x\] /, "☑ ")).join("<br>") + "</p>").join("")
+        }
+        function setTaskStatus(uid, status) { mock.calls.push(uid + " " + status) }
+        function answerInvitation(file, answer) { mock.calls.push("answer " + answer) }
+        function firstTime(which) { return false }
+        function suggestsAddresses() { return false }
+        function suggestAddresses(typed, calendar) { mock.addressesSuggested(typed, JSON.stringify({ used: ["Rue Blanche"], found: [] })) }
+        function eventPoint(geo, location) { return "{}" }
+        function locatePlace(location) { return "" }
+        function geoHandler() { return false }
+        function zoneOffset(seconds) { return 0 }
+        function eventForm(key) {
+            mock.calls.push("form " + key)
+            return JSON.stringify({ edit: { title: "", location: "", notes: "", start: "2096-10-01T09:00", end: "2096-10-01T10:00", all_day: false, repeat: "", margins: { before: 0, after: 0 }, demands: {}, remind: "" }, calendar: "local/Travail", calendar_name: "Travail", here_only: "", stays: "", read_only: false, guests: [] })
+        }
+        function calendars() { return "[]" }
+        function clockLine(start, end, clock) { return "" }
+        function forYouFalls(start, end, clock) { return "" }
+        function zoneName() { return "Europe/Paris" }
+        function ownReminderChoices(current, leave) { return "{}" }
+        function reminderChoices(current) { return "[]" }
+        function pauseSources() { return "{}" }
+        function guestCompletions(typed) { return "[]" }
+    }
+
+    Component {
+        id: hostComponent
+
+        CardHost {
+            sioul: mock
+            theme: testTheme
+            window: root
+            anchors.fill: parent
+        }
+    }
+
+    function find(item, name) {
+        if (!item)
+            return null
+        if (item.objectName === name)
+            return item
+        for (const kid of item.children || []) {
+            const found = root.find(kid, name)
+            if (found)
+                return found
+        }
+        return item.contentItem && item.contentItem !== item ? root.find(item.contentItem, name) : null
+    }
+
+    TestCase {
+        id: cards
+
+        name: "EventCard"
+        when: windowShown
+
+        function initTestCase() {
+            const file = new XMLHttpRequest()
+            file.open("GET", Qt.resolvedUrl("../../../sioul-core/locales/fr/sioul.ftl"), false)
+            file.send()
+            const words = {}
+            for (const line of file.responseText.split("\n")) {
+                const said = /^([a-z][a-z0-9-]*) = (.+)$/.exec(line)
+                if (said)
+                    words[said[1]] = said[2]
+            }
+            verify(Object.keys(words).length > 1000, "the French words read")
+            words["qt-locale"] = "fr_FR"
+            mock.words = words
+        }
+
+        function init() {
+            mock.calls = []
+            mock.changes = []
+            mock.held = []
+            mock.slow = false
+            mock.refresh()
+            root.opened = []
+            root.compact = false
+            win.width = 520
+            win.height = 800
+        }
+
+        function open(key) {
+            const host = createTemporaryObject(hostComponent, win.contentItem)
+            host.show({ kind: "event", srcKey: key, srcStart: 4000003200 })
+            tryVerify(() => host.eventCard !== null && host.eventCard.there)
+            waitForRendering(host)
+            return host
+        }
+
+        function pill(card, name) { return root.find(card, name) }
+        function shown(card, name) {
+            const item = root.find(card, name)
+            return item !== null && item.visible
+        }
+        // A menu's or an editor's part, by its name.
+        function inMenu(menu, name) {
+            for (let i = 0; i < menu.count; ++i) {
+                if (menu.itemAt(i) && menu.itemAt(i).objectName === name)
+                    return menu.itemAt(i)
+            }
+            return null
+        }
+        // The popup now open whose name is `name`.
+        function popup(name) {
+            const overlay = win.Overlay.overlay
+            for (const item of overlay.children) {
+                const found = root.find(item, name)
+                if (found)
+                    return found
+            }
+            return null
+        }
+        function save(name) {
+            if (root.pictures === "")
+                return
+            wait(150)
+            grabImage(win.contentItem.parent).save(root.pictures + "/" + name + ".png")
+        }
+
+        // Nothing wider than the card, at a computer's and a phone's width; no « Modifier », no
+        // sentence under the title: the pills say them.
+        function test_the_layout_data() {
+            return [{ tag: "computer", compact: false, width: 520, height: 800 }, { tag: "narrow", compact: false, width: 440, height: 800 }, { tag: "phone", compact: true, width: 412, height: 891 }]
+        }
+        function test_the_layout(data) {
+            root.compact = data.compact
+            win.width = data.width
+            win.height = data.height
+            for (const key of ["light", "garage", "full", "theirs", "mine", "block"]) {
+                const host = open(key)
+                const card = host.eventCard
+                verify(!shown(card, "cardEdit") && !shown(card, "cardWhen") && !shown(card, "cardWhy"), key)
+                for (const name of ["eventPillsFiled", "eventPillsTime", "cardBar"]) {
+                    const row = root.find(card, name)
+                    for (const item of row.children)
+                        verify(!item.visible || item.mapToItem(card, item.width, 0).x <= card.width + 0.5, key + " " + name + " " + item.objectName)
+                }
+                const title = root.find(card, "cardTitle"), pills = root.find(card, "eventPills")
+                verify(title.mapToItem(card, 0, title.height).y <= pills.mapToItem(card, 0, 0).y, "the title, then the pills")
+                save(data.tag + "-" + key)
+                host.destroy()
+            }
+        }
+
+        function test_an_event_of_yours_edits_each_field_in_place() {
+            const card = open("garage").eventCard
+            compare(pill(card, "eventAgenda").word, "Personnel")
+            verify(!pill(card, "eventAgenda").readOnly)
+            compare(pill(card, "eventCategory").word, "Véhicule")
+            compare(pill(card, "eventWhen").word, "mer. 16 déc. · 16:00 – 16:45")
+            verify(!shown(card, "eventState"), "« Confirmé » is not said")
+            verify(!shown(card, "eventRepeatPill") && !shown(card, "eventGuestsPill"), "only what it has")
+            verify(shown(card, "eventCardDirections"))
+            verify(pill(card, "eventArea").readOnly, "its agenda's domain, not changed here")
+            // The place: written, its point gone with it.
+            pill(card, "eventPlacePill").clicked()
+            const place = popup("eventPlace")
+            verify(place !== null && place.visible)
+            save("editor-place")
+            place.text = "Garage du Port"
+            place.accepted()
+            tryCompare(mock.changes, "length", 1)
+            compare(mock.changes[0], { key: "garage", field: "edit", value: { location: "Garage du Port", geo: "" } })
+            // The category, through the tasks' own picker.
+            mock.changes = []
+            pill(card, "eventCategory").clicked()
+            wait(20)
+            save("editor-category")
+            card.setCategory("Banque", 0)
+            compare(mock.changes, [{ key: "garage", field: "categories", value: ["Banque"] }])
+            // The agenda and the state.
+            mock.changes = []
+            pill(card, "eventAgenda").clicked()
+            const agendas = card.Overlay.overlay
+            verify(agendas !== null)
+            card.setStatus("tentative")
+            compare(mock.changes, [{ key: "garage", field: "status", value: "tentative" }])
+            // The title, by a tap on it; Enter saves.
+            mock.changes = []
+            card.writeTitle()
+            const field = root.find(card, "cardTitleField")
+            verify(field.visible)
+            field.text = "Contre-visite"
+            field.accepted()
+            compare(mock.changes, [{ key: "garage", field: "edit", value: { title: "Contre-visite" } }])
+        }
+
+        function test_its_time_asks_once_as_the_editor_closes() {
+            const card = open("garage").eventCard
+            pill(card, "eventWhen").clicked()
+            wait(20)
+            save("editor-when")
+            const from = popup("eventStartTime"), to = popup("eventEndTime")
+            compare(to.clock, "09:38" === to.clock ? "09:38" : to.clock)
+            const length = card.event.end - card.event.start
+            from.text = "10:00"
+            from.textEdited()
+            compare(to.clock, "10:45", "the end follows: " + length / 60 + " minutes")
+            compare(mock.changes.length, 0, "nothing written while it is typed")
+            from.accepted()
+            tryCompare(mock.changes, "length", 1)
+            compare(mock.changes[0].field, "when")
+            compare([mock.changes[0].start.slice(11), mock.changes[0].end.slice(11), mock.changes[0].all_day, mock.changes[0].at], ["10:00", "10:45", false, card.event.start])
+            // Opened and closed with nothing changed: nothing asked.
+            mock.changes = []
+            pill(card, "eventWhen").clicked()
+            wait(20)
+            popup("eventStartTime").accepted()
+            wait(20)
+            compare(mock.changes.length, 0)
+        }
+
+        function test_a_series_hours_ask_which_times() {
+            const card = open("full").eventCard
+            compare(pill(card, "eventRepeatPill").word, "Toutes les semaines")
+            compare(pill(card, "eventState").word, "À confirmer")
+            compare(pill(card, "eventWhen").endIcon, "notification-active", "another reminder than the usual")
+            compare(pill(card, "eventGuestsPill").word, "Dominique Lefèvre +3")
+            card.setTimes({ start: "2096-10-01T10:00", end: "2096-10-01T11:00", all_day: false })
+            compare(mock.changes.length, 0, "asked first")
+            const only = popup("whichOnlyThis")
+            verify(only !== null)
+            only.clicked()
+            compare(mock.changes.length, 1)
+            compare([mock.changes[0].field, mock.changes[0].only_this], ["when", true])
+        }
+
+        // A meeting someone else organizes: only your category, your reminder and what is yours
+        // around it; the rest says why at a press.
+        function test_a_meeting_of_someone_else() {
+            const card = open("theirs").eventCard
+            for (const name of ["eventAgenda", "eventWhen", "eventPlacePill", "eventGuestsPill"]) {
+                verify(pill(card, name).readOnly, name)
+                compare(pill(card, name).Accessible.description, "Fixé par Camille Renard, qui organise.")
+            }
+            verify(!pill(card, "eventCategory").readOnly, "your category")
+            compare(pill(card, "eventGuestsPill").word, "Camille Renard +2", "you are not counted")
+            verify(!card.titleWritable && !root.find(card, "eventNotes").writable && !root.find(card, "eventNotes").tickable, "its organizer's words")
+            pill(card, "eventGuestsPill").clicked()
+            wait(20)
+            save("editor-guests")
+            compare(popup("eventGuestsWhy").text, "Fixé par Camille Renard, qui organise.")
+            verify(!popup("eventGuestsInvite").visible)
+            card.setCategory("Musique", 0)
+            compare(mock.changes, [{ key: "theirs", field: "categories", value: ["Musique"] }])
+            verify(shown(card, "eventCardAccept") && shown(card, "eventCardDecline") && !shown(card, "eventCardDirections"))
+            root.find(card, "eventCardAccept").clicked()
+            compare(mock.calls, ["answer accepted"])
+            wait(20)
+            verify(root.find(card, "eventCardAnswer").text.indexOf("Accepté") === 0, "then what you answered")
+        }
+
+        // One you organize: its form, so that its guests are told once; nothing written before.
+        function test_a_meeting_you_organize_opens_its_form() {
+            const card = open("mine").eventCard
+            verify(!pill(card, "eventWhen").readOnly)
+            pill(card, "eventWhen").clicked()
+            compare(mock.calls[0], "form mine")
+            compare(mock.changes.length, 0)
+            card.eventDialogClose()
+        }
+
+        function test_a_task_s_time() {
+            const card = open("block").eventCard
+            compare(pill(card, "eventAgenda").word, "Atelier")
+            verify(pill(card, "eventAgenda").readOnly && !pill(card, "eventWhen").readOnly, "its hours move the block")
+            verify(shown(card, "eventCardTask") && !shown(card, "eventCategory"))
+            pill(card, "eventAgenda").clicked()
+            wait(20)
+            compare(popup("eventWhyLine").text, "C’est le temps d’une tâche.")
+        }
+
+        // « + »: what the event has not yet; a detail asked shows, its value is one order.
+        function test_plus_adds_what_it_lacks() {
+            const card = open("light").eventCard
+            pill(card, "eventAddDetail").clicked()
+            wait(20)
+            save("editor-plus")
+            for (const name of ["eventAdd:place", "eventAdd:guests", "eventAdd:repeat", "eventAdd:remind", "eventAdd:notes", "eventAdd:margins", "eventAdd:costs", "eventAdd:busy", "eventAdd:for-you"])
+                verify(popup(name) !== null && popup(name).offered, name)
+            verify(!root.find(card, "eventMarginsDetail").active)
+            popup("eventAdd:margins").triggered()
+            wait(20)
+            verify(root.find(card, "eventMarginsDetail").active)
+            root.find(card, "eventMargin:before").activated(4)
+            compare(mock.changes, [{ key: "light", field: "edit", value: { margins: { before: 20, after: 0 } } }])
+        }
+
+        // « À faire avant »: a box says it done, the words open it.
+        function test_what_to_do_before() {
+            const card = open("garage").eventCard
+            const box = root.find(card, "eventCardToDoBox")
+            box.checked = true
+            box.toggled()
+            compare(mock.calls, ["g1 completed"])
+        }
+
+        // The loss of 16 December, for events: the notes written from what they were, an empty
+        // field never saved unless emptied by hand; a tick shown at once; what was typed is
+        // saved as the card goes elsewhere, and Back goes to reading first.
+        function test_notes_written_in_place() {
+            const host = open("garage")
+            const card = host.eventCard
+            const notes = root.find(card, "eventNotes")
+            root.find(notes, "cardNotesEdit").clicked()
+            wait(20)
+            compare(notes.field.text, mock.lines, "the field shows the notes before anything is saved")
+            save("editor-notes")
+            card.leave()
+            compare(mock.changes.length, 0, "nothing typed: nothing written")
+            card.editing = true
+            wait(20)
+            notes.field.text = mock.lines + "\n- [ ] Contre-visite"
+            mock.changes = []
+            host.back()
+            verify(!card.editing && host.open, "to reading first")
+            compare(mock.changes, [{ key: "garage", field: "notes", value: mock.lines + "\n- [ ] Contre-visite", base: mock.lines, cleared: false }])
+            // Emptied by hand: said so.
+            mock.changes = []
+            card.editing = true
+            wait(20)
+            notes.field.text = ""
+            host.show({ kind: "event", srcKey: "light", srcStart: 4000003200 })
+            compare(mock.changes.length, 1, "saved as the card goes to another event")
+            compare([mock.changes[0].key, mock.changes[0].cleared], ["garage", true])
+        }
+
+        // While an order is on its way the card keeps what was asked, whatever is read; once it
+        // ended, the event as its file says it.
+        function test_what_was_asked_stays_until_written() {
+            const card = open("full").eventCard
+            mock.slow = true
+            card.tick(2, "done")
+            verify(card.event.notes.indexOf("- [x] Apporter") > 0, "ticked at once")
+            compare(mock.changes, [{ key: "full", field: "check", line: 2, state: "done" }])
+            mock.agendaChanged()
+            verify(card.event.notes.indexOf("- [x] Apporter") > 0, "read meanwhile: kept")
+            mock.eventWritten("full", "full", "refused")
+            verify(card.event.notes.indexOf("- [x] Apporter") < 0, "refused: as its file says it")
+        }
+
+        // Gone to another agenda: the card follows its new file.
+        function test_the_card_follows_the_event_to_another_agenda() {
+            const host = open("light")
+            mock.slow = true
+            host.eventCard.change({ field: "calendar", value: "local/Loisirs" }, { calendar: "Loisirs" })
+            mock.events = Object.assign({}, mock.events, { moved: mock.made("moved", { summary: "Marché", calendar: "Loisirs", when: "", when_pill: "" }) })
+            mock.eventWritten("light", "moved", "")
+            compare(host.ref.srcKey, "moved")
+            compare(pill(host.eventCard, "eventAgenda").word, "Loisirs")
+        }
+    }
+}

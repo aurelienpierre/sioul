@@ -36,6 +36,7 @@ CopyText {
     text: title.extra === "" ? title.words : title.theme.escaped(title.words) + "&nbsp;&nbsp;<span style=\"color:" + title.theme.muted + "\"><small>" + title.theme.escaped(title.extra).replace(/ /g, "&nbsp;") + "</small></span>"
     textFormat: title.extra === "" ? TextEdit.PlainText : TextEdit.RichText
     font.pixelSize: 19
+    font.weight: Font.DemiBold
     font.strikeout: title.struck
     wrapMode: TextEdit.Wrap
     clip: title.scrolled

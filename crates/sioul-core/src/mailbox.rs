@@ -719,6 +719,32 @@ fn by_conversation(listed: Vec<Listed>, rows: usize) -> (Vec<(Listed, String, us
     (result, more)
 }
 
+/// The moments of the newest rows found so far, `most` of them: once every one is
+/// later than any message left can be, those left change nothing of the rows shown
+/// nor of whether more follow (`page_of_windows`).
+struct Newest {
+    most: usize,
+    kept: std::collections::BinaryHeap<std::cmp::Reverse<i64>>,
+}
+
+impl Newest {
+    fn of(most: usize) -> Newest {
+        Newest { most, kept: std::collections::BinaryHeap::new() }
+    }
+
+    fn add(&mut self, sent: i64) {
+        self.kept.push(std::cmp::Reverse(sent));
+        if self.kept.len() > self.most {
+            self.kept.pop();
+        }
+    }
+
+    /// Whether the rows wanted are found and all later than `latest`.
+    fn all_after(&self, latest: i64) -> bool {
+        self.kept.len() >= self.most && self.kept.peek().is_some_and(|oldest| oldest.0 > latest)
+    }
+}
+
 /// Whether Sioul's checks find a message's sender forged, as its row would say it.
 fn sender_trust(card: &Card, address: &Address, world: &World) -> Trust {
     let results = trust::read_auth_results(&card.headers, &address.trusted);
@@ -923,7 +949,7 @@ fn page_of_windows(addresses: &[Address], world: &World, ask: &Ask, hidden: &BTr
         // The trash read only where labels make one message of several folders' copies.
         for folder in address.folders.iter().filter(|f| f.role != Role::Drafts && (f.role != Role::Trash || labelled[i]) && kept(f, &address.folders, &address.account)) {
             let first = !mailcache::is_kept(&address.account.id, &root, &folder.local);
-            let recent = mailcache::recent(&address.account.id, &root, &folder.local, if query.is_empty() { since } else { i64::MIN }, if first { FIRST_FILL } else { budget });
+            let recent = mailcache::recent(&address.account.id, &root, &folder.local, if query.is_empty() { since } else { mailcache::EVER }, if first { FIRST_FILL } else { budget });
             if !first {
                 budget = budget.saturating_sub(recent.read);
             }
@@ -959,7 +985,18 @@ fn page_of_windows(addresses: &[Address], world: &World, ask: &Ask, hidden: &BTr
     let (mut closed, mut blocked) = (0, 0);
     // The ids kept in your Sent folders, read once a borrowed name asks (`porch::reply_clears`).
     let sent_once: std::cell::OnceCell<BTreeSet<String>> = std::cell::OnceCell::new();
+    // The newest first, by the latest any copy says: the window's list stops once the rows it
+    // shows are certain, so that a look costs what it shows, not every message kept (18 December
+    // 2026). An agent's reading counts what it leaves out, a conversation and a category gather
+    // from all: those go through every message.
+    let mut by_address: Vec<(String, Vec<Copy>)> = by_address.into_iter().collect();
+    let latest = |copies: &[Copy]| copies.iter().map(|c| c.sent).max().unwrap_or(i64::MIN);
+    by_address.sort_by_key(|(_, copies)| std::cmp::Reverse(latest(copies)));
+    let mut certain = (ask.filter.is_some() && !ask.threads && !ask.by_topic).then(|| Newest::of(ask.rows.max(1).saturating_add(1)));
     for (uri, mut copies) in by_address {
+        if certain.as_ref().is_some_and(|newest| newest.all_after(latest(&copies))) {
+            break;
+        }
         // What waits for its Undo leaves; where labels make one message (Gmail), a
         // copy waiting, in the trash or in the junk is where the message is: that
         // address's other copies are its labels' old copies until their next round.
@@ -1160,6 +1197,9 @@ fn page_of_windows(addresses: &[Address], world: &World, ask: &Ask, hidden: &BTr
         }
         let head = shown && topic_kept;
         let sent = copies.iter().map(|c| c.sent).min().unwrap_or(first.sent);
+        if let Some(newest) = &mut certain {
+            newest.add(sent);
+        }
         listed.push(Listed { uri, card, held, kinds, spam, flag: flag_word, sent_kind, received_kind, unread_here, read, acting, from_own, stranger, sent, topic, copies, head, said_ham, usurped });
     }
     // Newest first; a page of rows a window at most, "Earlier messages" showing more.
@@ -1452,6 +1492,87 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// The window's list stops once its rows are certain: the same rows, in the same order, and
+    /// the same word that more follow, as the first of every row; copies of one message dated
+    /// apart, and messages of one moment, among them.
+    #[test]
+    fn the_first_rows_are_those_of_the_whole_list() {
+        let stand = Stand::new("certain");
+        for n in 0..90u32 {
+            // Some at the same moment, and not in the order of their names.
+            let at = NOW - 600 - i64::from((n * 37) % 90 / 2) * 1800;
+            let subject = format!("Message {n}");
+            stand.put(0, "INBOX", n + 1, &format!("c{n}@example.org"), "Ana <ana@example.org>", "noa@work.example.org", &subject, at, at, if n % 4 == 0 { "" } else { "S" }, "", "Hello.");
+            if n % 5 == 0 {
+                // The same message in the other address, arrived a day earlier or later.
+                let moved = at + if n % 2 == 0 { -86_400 } else { 300 };
+                stand.put(1, "INBOX", n + 1, &format!("c{n}@example.org"), "Ana <ana@example.org>", "noa@home.example.org", &subject, moved, moved, "S", "", "Hello.");
+            }
+        }
+        let world = world_at(crate::areas::Time::Work, "", "ana@example.org");
+        let areas = Area::parse("work+admin+leisure").unwrap();
+        // 23 are unread at the first address; 5 of them are read at the other, so read.
+        for (chip, expected) in [(Chip::All, 90), (Chip::Unread, 18)] {
+            let ask = |rows: usize| Ask { chip, rows, windows: 1, filter: Some(Filter { areas, off: Vec::new() }), ..Ask::default() };
+            let whole = stand.page(&world, &ask(1000), &BTreeSet::new());
+            let keys: Vec<&String> = whole.rows.iter().map(|r| &r.uri).collect();
+            assert_eq!((keys.len(), whole.more), (expected, false), "{chip:?}");
+            for rows in 1..=keys.len() {
+                let page = stand.page(&world, &ask(rows), &BTreeSet::new());
+                assert_eq!(page.rows.iter().map(|r| &r.uri).collect::<Vec<_>>(), keys[..rows], "{chip:?}, {rows} rows");
+                assert_eq!(page.more, rows < keys.len(), "{chip:?}, {rows} rows");
+            }
+        }
+    }
+
+    /// A measure, run by hand: what a large mailbox costs, part by part.
+    /// `cargo test --release -p sioul-core --lib a_large_mailbox -- --ignored --nocapture`
+    #[test]
+    #[ignore = "a measure, run by hand"]
+    fn a_large_mailbox_is_measured() {
+        let stand = Stand::new("large");
+        let text = "Bonjour, voici le compte rendu de la réunion de mardi et la suite prévue pour la semaine prochaine, à 14 h 30. ".repeat(50);
+        for n in 0..3000u32 {
+            let at = NOW - i64::from(n) * 5400;
+            let list = if n % 3 == 0 { "List-Id: <news.example.org>\r\nList-Unsubscribe: <https://example.org/u>\r\n" } else { "" };
+            stand.put(usize::from(n % 2 == 1), "INBOX", n + 1, &format!("m{n}@example.org"), &format!("Personne {} <p{}@example.org>", n % 400, n % 400), "noa@work.example.org", &format!("Le compte rendu numéro {n} : la suite"), at, at, "S", list, &text);
+        }
+        let config: crate::config::Config = toml::from_str("[words]\nlanguages = [\"fr\", \"en\"]\ncountries = [\"FR\"]\n").unwrap();
+        let words = crate::words::Words::of(&config);
+        let world = World { words: words.clone(), ..world_at(crate::areas::Time::Work, "", "ana@example.org") };
+        let timed = |what: &str, work: &mut dyn FnMut() -> usize| {
+            let started = std::time::Instant::now();
+            let n = work();
+            println!("{what}: {n} in {:?}", started.elapsed());
+        };
+        let wide = Ask { windows: 40, rows: 60, ..Ask::default() };
+        timed("index and first page", &mut || (0..60).map(|_| stand.page(&world, &wide, &BTreeSet::new())).take_while(|p| p.indexing).count());
+        for _ in 0..3 {
+            timed("page of 60 rows over everything", &mut || stand.page(&world, &wide, &BTreeSet::new()).rows.len());
+        }
+        let window = Ask { windows: 0, rows: 60, filter: Some(Filter { areas: Area::parse("work+admin+leisure").unwrap(), off: Vec::new() }), ..Ask::default() };
+        for (what, ask) in [("the window's page", window.clone()), ("the window's unread, none left", Ask { chip: Chip::Unread, ..window.clone() }), ("the window's conversations", Ask { threads: true, ..window.clone() })] {
+            for _ in 0..3 {
+                timed(what, &mut || stand.page(&world, &ask, &BTreeSet::new()).rows.len());
+            }
+        }
+        let lines: Vec<(PathBuf, Line)> = mailcache::folder(&stand.addresses[0].account.id, &stand.addresses[0].account.maildir_path(), "");
+        let made: Vec<Card> = lines.iter().map(|(path, line)| line.card(path)).collect();
+        let trusted = &stand.addresses[0].trusted;
+        timed("lines made cards", &mut || lines.iter().map(|(path, line)| line.card(path)).count());
+        timed("their trust", &mut || made.iter().map(|c| crate::view::sender_trust(c, trusted, &world.own_domains, &world.words)).count());
+        timed("usurped or not", &mut || made.iter().filter_map(|c| world.usurped(c, trusted, false, false, || unreachable!())).count().max(made.len()));
+        timed("their senders judged", &mut || made.iter().map(|c| world.senders.who_of(c)).count());
+        timed("their kinds", &mut || made.iter().map(|c| crate::wiring::message::kinds_in(c, None, false, &words).len()).count());
+        timed("a search", &mut || stand.page(&world, &Ask { query: "numéro 12".into(), rows: 60, ..Ask::default() }, &BTreeSet::new()).rows.len());
+        let cards: Vec<Card> = crate::maildir::read_messages(&stand.dir(0, "INBOX")).into_iter().take(1000).collect();
+        timed("kinds_in", &mut || cards.iter().map(|c| crate::wiring::message::kinds_in(c, None, false, &words).len()).count());
+        timed("detect_message", &mut || cards.iter().filter_map(|c| crate::codes::detect_message(&words.codes, c)).count().max(cards.len()));
+        timed("payments", &mut || cards.iter().filter_map(|c| crate::payments::detect(&words, c)).count().max(cards.len()));
+        let ctx = crate::porch::Context { projects: None, known: &world.known, senders: &world.senders, trusted_ids: &stand.addresses[0].trusted, now: Some(NOW), priority: crate::config::Priority::Average, own_domains: &world.own_domains, shielded: false, assessments: None, words: Some(&*words), own_addresses: &world.own_addresses, spam: None };
+        timed("triage", &mut || cards.iter().map(|c| crate::porch::triage(c.clone(), &ctx)).count());
     }
 
     /// A world at work time (every cell shows), with these lists.
