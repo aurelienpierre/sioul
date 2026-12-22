@@ -15,7 +15,7 @@
 //! listed after the others. Which tools are offered is Settings ▸ AI
 //! agents' (`reach`): a type's row, a protection's switch.
 
-use super::{clients, filing, invoices, items, ledger, money, phone, read, records, write, written};
+use super::{clients, filing, health, invoices, items, ledger, money, phone, read, records, write, written};
 use crate::Session;
 use jiff::civil::{Date, DateTime};
 use jiff::{Timestamp, Zoned};
@@ -890,6 +890,17 @@ pub const TOOLS: &[Tool] = &[
         open_world: false,
         schema: || object(json!({}), &[]),
         run: records::persons,
+    },
+    // The person's own health, while its row of Settings ▸ AI agents is open (`reach::GATES`).
+    Tool {
+        name: "health",
+        title: "Health",
+        description: "The person's own health as Sioul keeps it: their prescriptions (title, prescriber, until when each is valid, how many days the pharmacy gives at a time, when it was last fetched, a note, its scanned paper's id), their medicines (name, generic name, strength, amount, when each is taken: every day at set times with each take's amount, every few days, or every few hours; paused, until, since, its prescription), the pause to move during long focus, the chats' daily limit, where errands go, meals, naps and the night (times, minutes before and after, weekdays, notices, alarms), and each day's changes to them (`days`). Every field is in the data but two that the dose marks move: the doses taken, and an every-few-hours medicine's next dose (its schedule says how many hours, never from when); both wait for a redesign of how devices share them. Listed only while the person opens their own health to agents (Settings ▸ AI agents, “Your own health”). Read-only: nothing is changed.",
+        writes: false,
+        idempotent: true,
+        open_world: false,
+        schema: || object(json!({}), &[]),
+        run: health::health,
     },
     Tool {
         name: "profile",

@@ -75,6 +75,8 @@ pub const GATES: &[(&str, Gate)] = &[
     ("draft_text", Gate::Type(&["texts"])),
     ("papers", Gate::Type(&["papers"])),
     ("persons", Gate::Type(&["people"])),
+    // The person's own health: its own row (Settings ▸ AI agents, “Your own health”), not a type's.
+    ("health", Gate::Protection(Protection::OwnHealth)),
     ("profile", Gate::Type(&["people"])),
     ("contracts", Gate::Type(&["contracts"])),
     ("letters", Gate::Type(&["letters"])),
@@ -314,7 +316,8 @@ pub fn closed(protection: Protection) -> String {
     match protection {
         Protection::Calls => super::access::CALLS_CLOSED.to_string(),
         Protection::PurgeTrash => "Deleting a message for good from the trash is closed to agents (Settings ▸ AI agents, “Delete mail from the trash for good”): it stays in the trash until the person empties it there. Nothing was deleted.".to_string(),
-        Protection::OwnHealth => "The person's own health is kept from agents (Settings ▸ AI agents, “Your own health”).".to_string(),
+        // Closed by the person, or kept because their list of people does not read here.
+        Protection::OwnHealth => super::access::own_health_refusal(),
         Protection::Codes => "One-time codes and passwords are masked for agents (Settings ▸ AI agents, “One-time codes and passwords”): hidden on purpose; do not look for them another way.".to_string(),
         Protection::Numbers => "Account, card and social security numbers and sign-in links are masked for agents (Settings ▸ AI agents): hidden on purpose; do not look for them another way.".to_string(),
         Protection::RulesOn => "Turning a rule on is a special permission the person has not given (Settings ▸ AI agents, “Turn rules on”).".to_string(),

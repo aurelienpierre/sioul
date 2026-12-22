@@ -1350,6 +1350,26 @@ fn rules_about_money_reach_an_agent_as_their_tools_do() {
     assert!(!preview.to_string().contains("Zeugma"), "{preview}");
 }
 
+/// The `health` tool follows the row "Your own health" of Settings ▸ AI
+/// agents (`reach::GATES`): closed in this home, it is not listed, and a
+/// call is refused before it runs, saying where it opens, nothing of the
+/// person's health in the answer (`HEALTH_WORDS`). Open: tests/own_health.rs.
+#[test]
+fn the_health_tool_is_kept_while_the_person_s_own_health_is_closed() {
+    let _home_lock = home_lock();
+    let _home = home();
+    let mut server = server();
+    let listed = ask(&mut server, "tools/list", json!({}));
+    let names: Vec<&str> = listed["result"]["tools"].as_array().unwrap().iter().filter_map(|t| t["name"].as_str()).collect();
+    assert!(!names.contains(&"health"), "not listed while closed: {names:?}");
+    let refused = ask(&mut server, "tools/call", json!({ "name": "health", "arguments": {} }));
+    let message = refused["error"]["message"].as_str().unwrap_or_default();
+    assert!(message.contains("kept from agents") && message.contains("Your own health"), "{refused}");
+    for word in HEALTH_WORDS {
+        assert!(!refused.to_string().to_lowercase().contains(&word.to_lowercase()), "{word}: {refused}");
+    }
+}
+
 /// A health-marked invoice follows `[clients.protect] agents_files` alone
 /// (12 December 2026; no hard-coded health hiding): kept while agents may
 /// not read clients' files, as `rules_about_money_reach_an_agent_as_their_tools_do`
