@@ -2815,8 +2815,27 @@ SioulWindow {
                     sioul.setViewFlag("speed-check", false)
                 }),
                 () => {},
+                // A draft typed (five saves in a row, as the writing window's pauses ask them):
+                // written by the drafts' writer, nothing on the window's thread (queue step 10).
+                // The draft is made and discarded outside any act: making one writes it there.
+                () => {
+                    grabber.readsSince()
+                    grabber.speedDraft = sioul.compose("new", "", "")
+                },
+                () => grabber.timeAct("a draft typed", () => {
+                    for (let i = 1; i <= 5 && grabber.speedDraft !== ""; i++)
+                        sioul.saveDraft(JSON.stringify({ id: grabber.speedDraft, account: "", to: "", cc: "", bcc: "", subject: "speed " + i, body: "", sign: false, encrypt: false }))
+                }),
+                () => {},
+                () => {
+                    grabber.readsSince()
+                    if (grabber.speedDraft !== "")
+                        sioul.discard(grabber.speedDraft)
+                },
                 () => grabber.speedEnd()
             ]
+            // The draft the speed's steps type in ("" when none could be made).
+            property string speedDraft: ""
             // What the window's thread asked of what Sioul keeps during each act and
             // until the next (docs/store.md, "Threads"): a content decrypted there is a
             // freeze, said in the log; "window-reads" (on a sealed profile:
@@ -2828,6 +2847,9 @@ SioulWindow {
             // thread of its own), and only shrinks: each run says
             // the entries no act needed, to be taken out. How a page was left (a word, a number, a
             // flag kept) is allowed nothing: the view's writer writes it on a thread of its own.
+            // Nor is a draft typed (the drafts' writer, 22 December 2026). The page acts' entries
+            // stay until a run of this check says them unused: what each still does on the window's
+            // thread (a queued view's reading, the minute's tick) is measured, not known by reading.
             readonly property var windowAllowed: ({
                 "written": ["Tasks, made", "Mailbox, made", "Agenda, made", "Notes, made", "Budgets, made", "Porch, again", "Tasks, again", "Mailbox, again", "Agenda, again", "Notes, again", "Budgets, again", "Porch, a third time", "Porch, a message opened", "Mailbox, a third time", "Mailbox, a message opened", "Tasks, a third time", "a task ticked", "the task unticked"],
                 "stat": ["Tasks, made", "Mailbox, made", "Agenda, made", "Notes, made", "Budgets, made", "Porch, again", "Tasks, again", "Mailbox, again", "Agenda, again", "Notes, again", "Budgets, again", "Porch, a third time", "Porch, a message opened", "Mailbox, a third time", "Mailbox, a message opened", "Tasks, a third time", "a task ticked", "the task unticked"],
