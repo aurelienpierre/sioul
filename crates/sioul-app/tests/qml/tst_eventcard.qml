@@ -538,6 +538,17 @@ Item {
         // « À faire avant » (creation design §4): every task before it, its open steps under it;
         // × unties one as an order of the card, never deleting it; one field finds a task not
         // listed yet or makes one from the words typed; « + » offers the block while none is listed.
+        // A time of a series ties its tasks by its own RECURRENCE-ID, which stays when the time is
+        // moved, never one found from the start it shows (review 10 R10-13).
+        function test_a_time_s_tasks_go_by_its_own_rid() {
+            mock.events = Object.assign({}, mock.events, { garage: Object.assign({}, mock.events.garage, { rid: "20961028T150000Z", recurring: true }) })
+            const card = open("garage").eventCard
+            mock.changes = []
+            card.beforeMade("Gonfler les pneus")
+            card.beforeTie("g1", "Retrouver la carte grise", false)
+            compare(mock.changes.map(c => c.field + " " + c.rid), ["before-new 20961028T150000Z", "before 20961028T150000Z"])
+        }
+
         function test_several_tasks_before_it() {
             const card = open("garage").eventCard
             const rows = root.all(card, c => c.objectName === "eventCardToDoBefore" && c.visible)

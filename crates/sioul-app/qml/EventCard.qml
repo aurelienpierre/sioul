@@ -515,14 +515,24 @@ CardFrame {
             card.listHeld()
             return
         }
-        card.change({ field: "before", task: uid, tie: tie, title: title, rid: part.shown ? part.shown.rid || "" : "" }, null)
+        card.change({ field: "before", task: uid, tie: tie, title: title, rid: card.turnRid() }, null)
+    }
+
+    // Which time of a series the card shows: its own RECURRENCE-ID (the occurrence's, kept when
+    // it was moved), else the one its appointment's view gives; "" for one not repeating. Found
+    // from the start it shows, a time moved onto another's original start was taken for that
+    // other (review 10 R10-13).
+    function turnRid() {
+        if (card.event && card.event.rid)
+            return card.event.rid
+        return part.shown ? part.shown.rid || "" : ""
     }
 
     // « Créer la tâche « … » » under « À faire avant »: made in the list for new tasks, then tied.
     function beforeMade(title) {
         if (title.trim() === "")
             return
-        card.change({ field: "before-new", title: title.trim(), rid: part.shown ? part.shown.rid || "" : "" }, null)
+        card.change({ field: "before-new", title: title.trim(), rid: card.turnRid() }, null)
     }
 
     // A detail of « + » the event has, or that was asked.
