@@ -404,6 +404,39 @@ Item {
             compare(named(page, "filter:project").text, "Sans projet")
         }
 
+        // 16t/16v (the owner's rule of 22 December 2026): a filter's drop-down holds boxes to
+        // tick, radio buttons where its values exclude each other, never a menu of buttons;
+        // categories never exclude each other: two ticked ask for both, and the list keeps every
+        // task that has either (`taskview::Filter::wants`, its test `the_tasks_head_filters`).
+        function test_a_filter_holds_boxes_and_two_categories_show_both() {
+            const page = open("list")
+            const lines = (kind, type) => {
+                named(page, "filter:" + kind).clicked()
+                wait(20)
+                const found = root.all(win.Overlay.overlay, i => i.visible && i.objectName.startsWith("filter:" + kind + ":") && i.objectName !== "filter:" + kind + ":all" && i.objectName !== "filter:" + kind + ":manage")
+                verify(found.length > 1, kind + ": its values listed")
+                for (const line of found)
+                    verify(line instanceof type, kind + ": " + line.objectName + " is a " + (type === CheckBox ? "box to tick" : "radio button"))
+                // Pressed again: closed.
+                named(page, "filter:" + kind).clicked()
+                return found
+            }
+            lines("state", CheckBox)
+            lines("category", CheckBox)
+            lines("project", RadioButton)
+            lines("person", RadioButton)
+            // Two categories ticked: both asked, never one in place of the other.
+            page.choose({ categories: ["Logement"] })
+            // Closed a moment ago: a new press opens it past 300 ms.
+            wait(320)
+            named(page, "filter:category").clicked()
+            wait(20)
+            mouseClick(popup("filter:category:Réunions"))
+            compare(last("display").display.categories, ["Logement", "Réunions"], "the two, together")
+            verify(popup("filter:category:Logement").checked && popup("filter:category:Réunions").checked)
+            win.Overlay.overlay.forceActiveFocus()
+        }
+
         // The rarer criteria, counted on their button; half a day typed asks nothing.
         function test_the_rarer_criteria() {
             const page = open("list")

@@ -888,7 +888,7 @@ pub fn list_tasks(s: &Session, args: &Args) -> Result<Answer, String> {
     // A project's or a category's tasks, or those of none (TODO 16h, as the Tasks page's « Sans projet » and
     // « Sans catégorie »): "none" for those of no project, of no category.
     let project = args.text("project")?.map(|p| p.trim().trim_start_matches("sioul:project/").to_string()).unwrap_or_default();
-    let category = args.line("category")?.unwrap_or_default();
+    let categories = categories_asked(args)?;
     // "case", the word before the one name, reads as "project".
     let by = args.text("by")?.map(|by| if by == "case" { "project".to_string() } else { by }).unwrap_or_else(|| "project".into());
     if !matches!(by.as_str(), "project" | "list" | "deadline") {
@@ -904,7 +904,7 @@ pub fn list_tasks(s: &Session, args: &Args) -> Result<Answer, String> {
     Ok(match wanted.as_str() {
         "now" => tasks_now(s, &desk),
         "today" => tasks_today(s, &desk),
-        _ => tasks_list_of(s, &desk, &by, done, &query, &list_filter(&assigned, &project, &category)),
+        _ => tasks_list_of(s, &desk, &by, done, &query, &list_filter(&assigned, &project, &categories)),
     })
 }
 
@@ -1073,13 +1073,29 @@ pub(super) fn assigned_filter(assigned: &str) -> Filter {
 }
 
 /// list_tasks' filter: whose (`assigned_filter`), one project by id or "none"
-/// for the tasks of no project, one category by name or "none" for those of
-/// no category ("" for every one), as the Tasks page's head filters them.
-pub(super) fn list_filter(assigned: &str, project: &str, category: &str) -> Filter {
+/// for the tasks of no project, categories by name or "none" for those of no
+/// category (none given: every one), as the Tasks page's head filters them:
+/// several categories keep a task that has any one of them (or none, with "none").
+pub(super) fn list_filter(assigned: &str, project: &str, categories: &[String]) -> Filter {
     let mut filter = assigned_filter(assigned);
     filter.project = none_said(project);
-    filter.categories = Some(none_said(category)).filter(|c| !c.is_empty()).map(|c| vec![c]).unwrap_or_default();
+    filter.categories = categories.iter().map(|c| none_said(c)).filter(|c| !c.is_empty()).collect();
     filter
+}
+
+/// The categories list_tasks and agenda are asked for: `categories`, a list
+/// (or one text), and `category`, one, together; each on one line, "none" in
+/// any case read as none, each once. An object kept has any one of them, as
+/// the pages' heads keep it with several categories ticked.
+pub(super) fn categories_asked(args: &Args) -> Result<Vec<String>, String> {
+    let mut asked: Vec<String> = Vec::new();
+    for one in args.list("categories")?.into_iter().chain(args.line("category")?) {
+        let one = none_said(&crate::one_line(&one));
+        if !one.is_empty() && !asked.iter().any(|a| a.to_lowercase() == one.to_lowercase()) {
+            asked.push(one);
+        }
+    }
+    Ok(asked)
 }
 
 /// A word an agent gives a filter, trimmed, "none" in any case read as the
@@ -1204,10 +1220,10 @@ pub fn agenda(s: &Session, args: &Args) -> Result<Answer, String> {
     let today = sioul_core::zone::now().date();
     let from = args.date("from")?.unwrap_or(today);
     let days = args.number("days", view::AGENDA_DAYS, 1, 92)?;
-    // Its category or project asked, or none (TODO 16h): the events the Agenda's « Liste » keeps for them.
-    let category = args.line("category")?.map(|c| none_said(&c)).filter(|c| !c.is_empty());
+    // Its categories (any one of them) or project asked, or none (TODO 16h): the events the Agenda's « Liste » keeps for them.
+    let categories = categories_asked(args)?;
     let project = args.text("project")?.map(|p| none_said(p.trim().trim_start_matches("sioul:project/"))).unwrap_or_default();
-    let narrow = agenda_narrow(category.into_iter().collect(), project);
+    let narrow = agenda_narrow(categories, project);
     let start = from.to_zoned(zone.clone()).map_err(|e| e.to_string())?.timestamp().as_second();
     let desk = Desk::read(s);
     // Events and steps kept from agents (a closed project's, a closed project's step's): left out, counted.

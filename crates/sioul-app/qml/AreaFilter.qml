@@ -177,27 +177,37 @@ Item {
                     leisureBox.checked = Qt.binding(() => !!filter.shown && filter.shown.leisure === true)
                 }
             }
-            // Every area, in one tap.
-            Button {
+            // Every area, in one tap: a box, as every choice of a filter (the owner's rule of 22
+            // December 2026, never a button), offered unticked while some area is not; ticked, the
+            // three are, and it goes.
+            CheckBox {
+                id: everythingBox
+
                 objectName: "areaFilterEverything"
-                Accessible.role: Accessible.ListItem
                 visible: filter.offersEverything && !!filter.shown && !(filter.shown.work === true && filter.shown.admin === true && filter.shown.leisure === true)
-                flat: true
-                font.pixelSize: 13
-                // The state it gives, by the name the button then says (one name, rule 20).
+                Layout.fillWidth: true
+                // The state it gives, by the name the box then says (one name, rule 20).
                 text: filter.sioul.text("area-filter-all")
-                onClicked: filter.everything()
+                checked: false
+                onClicked: {
+                    everythingBox.checked = false
+                    filter.everything()
+                }
             }
-            // Your ticks hold: the hours' back, in one tap.
-            Button {
+            // Your ticks hold: the hours' back, in one tick, offered while they hold.
+            CheckBox {
+                id: asHoursBox
+
                 objectName: "areaFilterAsHours"
-                Accessible.role: Accessible.ListItem
                 visible: !!filter.shown && filter.shown.own === true
-                flat: true
-                font.pixelSize: 13
+                Layout.fillWidth: true
                 // A page's own words: plain text all the same.
                 text: filter.theme.plain(filter.asHoursText)
-                onClicked: filter.asHours()
+                checked: false
+                onClicked: {
+                    asHoursBox.checked = false
+                    filter.asHours()
+                }
             }
             Label {
                 objectName: "areaFilterHelpText"

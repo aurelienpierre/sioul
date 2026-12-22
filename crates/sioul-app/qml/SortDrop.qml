@@ -4,7 +4,8 @@
 // The sort of a view's head (ViewHead.qml; docs/qt-quick.md, rule 14): one
 // drop-down, the sort's icon before the order it says ("Par projet"), a
 // little apart from the filters, since it hides nothing. Its list: the
-// orders the type stores a date for, then "Ordre inverse", a checkbox. It
+// orders the type stores a date for, as radio buttons, then "Ordre inverse",
+// a checkbox. It
 // always says its value and never takes the selected look: a sort is not a
 // filter.
 
@@ -119,19 +120,19 @@ Item {
             Repeater {
                 model: sort.options
 
-                delegate: Button {
+                // One order at a time: radio buttons, never a menu of buttons (FilterDrop.qml).
+                delegate: RadioButton {
                     id: one
 
                     required property var modelData
 
                     objectName: "sort:" + one.modelData.id
-                    Accessible.role: Accessible.ListItem
                     Layout.fillWidth: true
-                    flat: true
-                    highlighted: sort.chosen === one.modelData.id
+                    checked: sort.chosen === one.modelData.id
                     text: sort.theme.plain(String(one.modelData.text))
                     onClicked: {
                         sort.picked(one.modelData.id)
+                        one.checked = Qt.binding(() => sort.chosen === one.modelData.id)
                         list.close()
                     }
                 }

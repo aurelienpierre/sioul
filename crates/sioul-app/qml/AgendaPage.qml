@@ -659,16 +659,14 @@ Item {
     }
 
     // For the window's pictures: Show's menu open (it is given back), then closed.
+    // « Afficher »'s list of boxes (`showDrop`), under the button shown; given back (tests, pictures).
     function openShow() {
-        const menu = showMenu.now()
         const under = page.narrow ? showButtonNarrow : showButton
-        if (!menu.opened)
-            menu.popup(under, 0, under.height)
-        return menu
+        return showDrop.unfold(under)
     }
 
     function closeShow() {
-        showMenu.close()
+        showDrop.fold()
     }
 
     // For the window's pictures: Agenda ⚙, open at one of its settings or closed, and as an image.
@@ -1856,58 +1854,36 @@ Item {
         }
     }
 
-    // Show: what every view draws on this device (the Day, the Week, What comes and the Month);
-    // which agendas they draw is the filter's (AgendaFilter.qml).
-    Later {
-        id: showMenu
+    // What every view shows here (steps, needs, doses, rides, tasks with a date): boxes to tick,
+    // as every filter's choices (FilterDrop.qml; the owner's rule of 22 December 2026), opened
+    // under « Afficher » (`openShow`); its own box never drawn. Rides and dated tasks are made
+    // in Rust, so the days are read again.
+    FilterDrop {
+        id: showDrop
 
-        sourceComponent: Component {
-            SioulMenu {
-                id: showForm
+        readonly property var parts: ["steps", "needs", "doses", "legs", "dated_tasks"]
+        // Each part shown unless said, but rides and dated tasks, off unless said.
+        function shows(part) {
+            return part === "legs" || part === "dated_tasks" ? page.view[part] === true : page.view[part] !== false
+        }
 
-                MenuItem {
-                    text: page.sioul.text("agenda-show-steps")
-                    checkable: true
-                    checked: page.view.steps !== false
-                    onTriggered: page.showPart("steps", checked)
-                }
-                MenuItem {
-                    text: page.sioul.text("agenda-show-needs")
-                    checkable: true
-                    checked: page.view.needs !== false
-                    onTriggered: page.showPart("needs", checked)
-                }
-                MenuItem {
-                    text: page.sioul.text("agenda-show-doses")
-                    checkable: true
-                    checked: page.view.doses !== false
-                    onTriggered: page.showPart("doses", checked)
-                }
-                // Each ride or walk as an event of its own, rather than a quiet line in its
-                // appointment's lead (part E, D25): made in Rust, so the days are read again.
-                MenuItem {
-                    objectName: "agendaShowLegs"
-                    text: page.sioul.text("agenda-show-legs")
-                    checkable: true
-                    checked: page.view.legs === true
-                    onTriggered: {
-                        page.showPart("legs", checked)
-                        page.readAgain()
-                    }
-                }
-                // The person's own tasks with a date asked, in What comes and the Month (off unless
-                // said: those views are for events). Made in Rust, so the days are read again.
-                MenuItem {
-                    objectName: "agendaShowDatedTasks"
-                    text: page.sioul.text("agenda-show-dated-tasks")
-                    checkable: true
-                    checked: page.view.dated_tasks === true
-                    onTriggered: {
-                        page.showPart("dated_tasks", checked)
-                        page.readAgain()
-                    }
-                }
-            }
+        objectName: "agendaShowList"
+        visible: false
+        sioul: page.sioul
+        theme: page.theme
+        kind: "show"
+        name: page.sioul.text("agenda-show")
+        options: [{ id: "steps", text: page.sioul.text("agenda-show-steps") }, { id: "needs", text: page.sioul.text("agenda-show-needs") }, { id: "doses", text: page.sioul.text("agenda-show-doses") }, { id: "legs", text: page.sioul.text("agenda-show-legs") }, { id: "dated_tasks", text: page.sioul.text("agenda-show-dated-tasks") }]
+        chosen: showDrop.parts.filter(p => showDrop.shows(p))
+        usual: ["steps", "needs", "doses"]
+        onPicked: ids => {
+            const changed = Object.assign({}, page.view)
+            for (const part of showDrop.parts)
+                changed[part] = ids.indexOf(part) >= 0
+            const again = ["legs", "dated_tasks"].some(p => changed[p] !== showDrop.shows(p))
+            page.saveView(changed)
+            if (again)
+                page.readAgain()
         }
     }
 

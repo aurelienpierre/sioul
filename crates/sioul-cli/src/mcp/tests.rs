@@ -7187,7 +7187,7 @@ fn list_tasks_and_agenda_find_what_has_none() {
     let filed = Task { uid: "filed".into(), projects: vec!["garden".into()], categories: vec!["Jardin".into()], assigned_to: vec![alex], ..Task::default() };
     let loose = Task { uid: "loose".into(), ..Task::default() };
     let shown = |assigned: &str, project: &str, category: &str| {
-        let filter = super::read::list_filter(assigned, project, category);
+        let filter = super::read::list_filter(assigned, project, &[category.to_string()]);
         [&filed, &loose].iter().filter(|t| filter.wants(t)).map(|t| t.uid.clone()).collect::<Vec<_>>()
     };
     assert_eq!(shown("anyone", "", ""), ["filed", "loose"]);
@@ -7229,6 +7229,48 @@ fn list_tasks_and_agenda_find_what_has_none() {
     assert_eq!(super::read::none_said(" None "), "none");
     let agenda = super::tools::find("agenda").expect("agenda");
     assert!((agenda.schema)()["properties"]["project"].is_object(), "agenda offers project");
+}
+
+/// Several categories keep every task and event that has any one of them, as
+/// the Tasks page and the Agenda's « Liste » do with several ticked (16v, 22
+/// December 2026): `categories` and `category` together, "none" adding what
+/// has no category; the schemas offer `categories`.
+#[test]
+fn several_categories_keep_what_has_any_of_them() {
+    use sioul_core::tasks::Task;
+    let garden = Task { uid: "garden".into(), categories: vec!["Jardin".into()], ..Task::default() };
+    let home = Task { uid: "home".into(), categories: vec!["Maison".into()], ..Task::default() };
+    let both = Task { uid: "both".into(), categories: vec!["Maison".into(), "Jardin".into()], ..Task::default() };
+    let loose = Task { uid: "loose".into(), ..Task::default() };
+    let asked = |given: serde_json::Value| {
+        let map = given.as_object().cloned().unwrap_or_default();
+        super::read::categories_asked(&super::tools::Args::of(&map)).expect("categories read")
+    };
+    let shown = |categories: Vec<String>| {
+        let filter = super::read::list_filter("anyone", "", &categories);
+        [&garden, &home, &both, &loose].iter().filter(|t| filter.wants(t)).map(|t| t.uid.clone()).collect::<Vec<_>>()
+    };
+    assert_eq!(shown(asked(serde_json::json!({ "categories": ["jardin", "MAISON"] }))), ["garden", "home", "both"], "the union, case aside");
+    assert_eq!(shown(asked(serde_json::json!({ "categories": ["Jardin"], "category": "none" }))), ["garden", "both", "loose"], "with category, and none");
+    assert_eq!(shown(asked(serde_json::json!({ "categories": "Maison" }))), ["home", "both"], "one text is a list of one");
+    assert_eq!(asked(serde_json::json!({ "categories": ["Jardin", "jardin"], "category": " NONE " })), ["Jardin", "none"], "each once, none read as none");
+    assert!(super::read::categories_asked(&super::tools::Args::of(&serde_json::json!({ "categories": [3] }).as_object().cloned().unwrap_or_default())).is_err(), "a list of texts");
+    // The agenda keeps an event that has any one of them.
+    use sioul_core::agenda::{EventRef, Occurrence};
+    let party = Occurrence { key: "/c/party.ics".into(), uid: "party".into(), categories: vec!["Fête".into()], ..Occurrence::default() };
+    let choir = Occurrence { key: "/c/choir.ics".into(), uid: "choir".into(), categories: vec!["Musique".into()], ..Occurrence::default() };
+    let walk = Occurrence { key: "/c/walk.ics".into(), uid: "walk".into(), ..Occurrence::default() };
+    let refs: [EventRef; 0] = [];
+    let kept = |categories: Vec<String>| {
+        let narrow = super::read::agenda_narrow(categories, String::new());
+        [&party, &choir, &walk].iter().filter(|o| super::read::agenda_keeps(&narrow, o, &refs)).map(|o| o.uid.clone()).collect::<Vec<_>>()
+    };
+    assert_eq!(kept(asked(serde_json::json!({ "categories": ["fete", "musique"] }))), ["party", "choir"]);
+    assert_eq!(kept(asked(serde_json::json!({ "categories": ["musique"], "category": "none" }))), ["choir", "walk"]);
+    for tool in ["list_tasks", "agenda"] {
+        let found = super::tools::find(tool).expect("the tool");
+        assert_eq!((found.schema)()["properties"]["categories"]["type"], "array", "{tool} offers several categories");
+    }
 }
 
 /// What a view's head shows, through MCP (the standing rule of 12 December

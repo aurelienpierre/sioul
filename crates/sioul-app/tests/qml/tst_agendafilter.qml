@@ -134,13 +134,17 @@ Item {
             mouseClick(groups[1])
             compare(JSON.stringify(mock.turned[2]), JSON.stringify({ ids: ["a/lea"], on: false }), "a group all shown: all off")
             const hours = root.all(list.contentItem, c => c.objectName === "agendasAsHours")[0]
-            verify(!hours.visible, "nothing chosen: the hours decide")
+            verify(hours.visible && hours.checked, "nothing chosen: the hours decide, its box ticked")
+            verify(hours instanceof CheckBox, "a box to tick, never a button")
+            mouseClick(hours)
+            compare(mock.hours, 0, "unticked by hand: nothing asked, the hours still decide")
+            verify(hours.checked)
             filter.close()
             const chosen = make(Object.assign({}, root.shown, { chosen: true, until: "17:00" }), false)
             const again = chosen.open()
             wait(50)
             const button = root.all(again.contentItem, c => c.objectName === "agendasAsHours")[0]
-            verify(button.visible, "your word holds: the hours offered back")
+            verify(button.visible && !button.checked, "your word holds: the hours offered back, unticked")
             mouseClick(button)
             compare(mock.hours, 1)
         }
@@ -195,7 +199,8 @@ Item {
             const list = filter.open()
             wait(50)
             const buttons = root.all(list.contentItem, c => c.objectName === "agendaSet" && c.visible)
-            compare(buttons.map(b => b.text + (b.highlighted ? "*" : "")).join(" | "), "Tom and Léa · agendas-set-now* | My week")
+            compare(buttons.map(b => b.text + (b.checked ? "*" : "")).join(" | "), "Tom and Léa · agendas-set-now* | My week")
+            verify(buttons.every(b => b instanceof RadioButton), "one set at a time: radio buttons")
             mouseClick(buttons[1])
             compare(mock.used, "My week")
             const keep = root.all(list.contentItem, c => c.objectName === "agendasKeepSet")[0]

@@ -205,17 +205,23 @@ Button {
                                 elide: Text.ElideRight
                                 color: filter.theme.text
                             }
-                            // Your word forgotten: the hours again; in a full view, every agenda.
-                            Button {
+                            // As the hours say (in a full view, every agenda): ticked while no word of
+                            // yours holds; ticked again, your word is forgotten. A box, as every choice
+                            // of a filter (the owner's rule of 22 December 2026), never a button.
+                            CheckBox {
+                                id: asHoursBox
+
                                 objectName: "agendasAsHours"
-                                Accessible.role: Accessible.ListItem
-                                visible: filter.shown.chosen === true
-                                flat: true
                                 text: filter.byHand ? filter.sioul.text("agendas-filter-every") : filter.sioul.text("agendas-filter-hours")
+                                checked: filter.shown.chosen !== true
                                 ToolTip.visible: hovered && (filter.shown.until || "") !== ""
                                 ToolTip.text: filter.theme.plain(filter.byHand ? filter.sioul.textWith("agendas-filter-until-every", "time", filter.shown.until || "") : filter.sioul.textWith("agendas-filter-until", "time", filter.shown.until || ""))
                                 ToolTip.delay: 300
-                                onClicked: filter.asTheHoursSay()
+                                onToggled: {
+                                    if (asHoursBox.checked)
+                                        filter.asTheHoursSay()
+                                    asHoursBox.checked = Qt.binding(() => filter.shown.chosen !== true)
+                                }
                             }
                             ToolButton {
                                 text: "×"
@@ -240,12 +246,18 @@ Button {
 
                                     spacing: 0
 
-                                    Button {
+                                    // One set at a time: a radio button, ticked while it shows.
+                                    RadioButton {
+                                        id: setChoice
+
                                         objectName: "agendaSet"
-                                        Accessible.role: Accessible.ListItem
+                                        autoExclusive: false
                                         text: filter.theme.plain(set.modelData.name) + (set.modelData.by_time ? " · " + filter.sioul.text("agendas-set-now") : "")
-                                        highlighted: set.modelData.showing === true
-                                        onClicked: filter.useSet(set.modelData.name)
+                                        checked: set.modelData.showing === true
+                                        onClicked: {
+                                            filter.useSet(set.modelData.name)
+                                            setChoice.checked = Qt.binding(() => set.modelData.showing === true)
+                                        }
                                     }
                                     ToolButton {
                                         text: "×"

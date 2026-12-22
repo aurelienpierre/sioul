@@ -10,8 +10,8 @@
 // while it is the usual one.
 //
 // Several values that can show together (`multi`): a list of checkboxes that
-// stays open while you tick, its first line "Tout". Only one at a time: a
-// plain list that closes on a choice. `extras` are checkboxes under a filet
+// stays open while you tick, its first line "Tout". Only one at a time: radio
+// buttons, the list closing on a choice. Never a menu of buttons. `extras` are checkboxes under a filet
 // (the domains' "Selon vos heures"); `manageText` ends a source's list with
 // one flat line that opens the page's ⚙ ("Gérer…").
 //
@@ -133,8 +133,11 @@ Item {
         list.close()
     }
 
-    function unfold() {
-        const at = button.mapToItem(list.parent, 0, button.height)
+    // Under its own box, or under `under`, a button of the page's own that opens it (the
+    // Agenda's « Afficher », a square button by its role, on a phone its icon alone).
+    function unfold(under) {
+        const from = under || button
+        const at = from.mapToItem(list.parent, 0, from.height)
         list.x = Math.max(list.leftMargin, Math.min(at.x, list.parent.width - list.width - list.rightMargin))
         list.y = at.y + 2
         list.open()
@@ -222,22 +225,26 @@ Item {
                     }
                 }
             }
+            // One value at a time: radio buttons, the one shown ticked (the owner's rule of 22
+            // December 2026: a filter's choices are boxes to tick, radios where they exclude
+            // each other, never a menu of buttons).
             Repeater {
                 model: filter.multi ? [] : filter.options
 
-                delegate: Button {
+                delegate: RadioButton {
                     id: one
 
                     required property var modelData
 
                     objectName: "filter:" + filter.kind + ":" + one.modelData.id
-                    Accessible.role: Accessible.ListItem
                     Layout.fillWidth: true
-                    flat: true
-                    highlighted: (filter.chosen || []).indexOf(one.modelData.id) >= 0
-                    // With how many, when it says so (« Alex · 20 »); the button says the name alone.
+                    // With how many, when it says so (« Alex · 20 »).
                     text: filter.theme.plain(String(one.modelData.text) + (one.modelData.count > 0 ? " · " + one.modelData.count : ""))
-                    onClicked: filter.pick(one.modelData.id)
+                    checked: (filter.chosen || []).indexOf(one.modelData.id) >= 0
+                    onClicked: {
+                        filter.pick(one.modelData.id)
+                        one.checked = Qt.binding(() => (filter.chosen || []).indexOf(one.modelData.id) >= 0)
+                    }
                 }
             }
             Rectangle {
