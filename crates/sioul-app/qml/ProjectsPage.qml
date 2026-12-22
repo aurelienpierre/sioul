@@ -173,9 +173,22 @@ Item {
 
     // A setting of the project's own (its routes, whether AI agents may read it), saved at once.
     // `shown`: the routes the row showed: the change is set over the file as it is now.
+    // Written by the settings' writer: read again once written, or its problem said.
     function saveRoutes(key, value, shown) {
         page.problem = page.sioul.changeSetting(key, JSON.stringify(shown), JSON.stringify(value))
-        page.reload()
+    }
+
+    Connections {
+        target: page.sioul
+        ignoreUnknownSignals: true
+
+        function onSettingWritten(key, problem) {
+            if (!key.startsWith("project."))
+                return
+            if (problem !== "")
+                page.problem = problem
+            page.reload()
+        }
     }
 
     function open(id) {

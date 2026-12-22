@@ -51,11 +51,16 @@ Item {
         function viewFlag(name) {
             return false
         }
+        // Written later by the settings' writer, as the backend does: its problem told by
+        // `settingWritten`, never in the call's answer.
+        signal settingWritten(string key, string problem)
         function setSetting(key, value) {
             mock.written = mock.written.concat([[key, JSON.parse(value)]])
             if (mock.refusal === "")
                 mock.notesFolder = JSON.stringify({ state: "ready", path: JSON.parse(value) })
-            return mock.refusal
+            const problem = mock.refusal
+            Qt.callLater(() => mock.settingWritten(key, problem))
+            return ""
         }
         function changeSetting(key, shown, value) {
             return mock.setSetting(key, value)
@@ -138,7 +143,8 @@ Item {
             mock.notesFolder = JSON.stringify({ state: "unset" })
             needed.take("/stand-in/Notes")
             compare(mock.written, [["case_store", "/stand-in/Notes"]])
-            compare(chosenSpy.count, 1, "the page told")
+            compare(chosenSpy.count, 0, "not before it is written")
+            tryCompare(chosenSpy, "count", 1, 2000, "the page told once written")
             verify(!needed.visible, "the page fills")
         }
 
@@ -167,9 +173,9 @@ Item {
             mock.notesFolder = JSON.stringify({ state: "unset" })
             mock.refusal = "case_store: refused"
             needed.take("/stand-in/Elsewhere")
+            tryVerify(() => walk(needed, i => i.visible && i.text === "case_store: refused", []).length === 1, 2000, "said once the writer refused it")
             compare(chosenSpy.count, 0)
             verify(needed.visible)
-            verify(walk(needed, i => i.visible && i.text === "case_store: refused", []).length === 1, "said")
         }
 
         // The door by key (SettingDoor.qml, then NotesPage.openSettings): the ⚙ at the folder's row.

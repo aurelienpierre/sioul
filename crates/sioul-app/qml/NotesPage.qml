@@ -63,6 +63,20 @@ Item {
         page.documents = typeof page.sioul.notesDocuments === "function" ? JSON.parse(page.sioul.notesDocuments()) : ({ offer: false, limited: false })
     }
 
+    // The notes' place written by the settings' writer: read again once it is, or its problem said.
+    Connections {
+        target: page.sioul
+        ignoreUnknownSignals: true
+
+        function onSettingWritten(key, problem) {
+            if (key !== "notes_documents" && key !== "notes_documents.declined")
+                return
+            if (problem !== "")
+                page.documentsProblem = problem
+            page.readDocuments()
+        }
+    }
+
     // The card's yes: with Android's access, the notes to Documents/Notes; else Android asked first.
     function keepInDocuments() {
         page.documentsProblem = ""

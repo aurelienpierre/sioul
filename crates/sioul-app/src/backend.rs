@@ -4285,6 +4285,12 @@ pub mod qobject {
         #[qsignal]
         fn config_changed(self: Pin<&mut Sioul>, kind: QString);
 
+        /// A change of a setting asked from the window (`change_setting`), now
+        /// written by the settings' writer: its key, and what went wrong ("" when
+        /// written). The rows that asked read again then, or say the problem.
+        #[qsignal]
+        fn setting_written(self: Pin<&mut Sioul>, key: QString, problem: QString);
+
         /// Your other devices' changes written here by the sharing: the stores
         /// written, one per line ("data/time/", "state/health-state.toml"…), for
         /// the pages that show them to read again.
@@ -4699,6 +4705,9 @@ pub(crate) struct Shared {
     /// Their writer: each change written within a second off the window's
     /// thread, at once when Sioul goes away (`viewstate`).
     pub(crate) view_writer: crate::viewstate::Writer,
+    /// The settings' writer: each change asked from the window written by its
+    /// own thread, in order, the window never waiting (`settingswriter`).
+    pub(crate) settings_writer: crate::settingswriter::Writer,
     pub(crate) work_generation: AtomicU64,
     pub(crate) work_shown_generation: AtomicU64,
     /// Each time the time running was shown at once (`work::focus_said`): a
@@ -5347,6 +5356,108 @@ pub(crate) fn tag_looks_json() -> String {
         all.insert(kind.to_string(), serde_json::Value::Object(set));
     }
     serde_json::Value::Object(all).to_string()
+}
+
+/// One change of a setting written, on the settings' writer's thread
+/// (`settingswriter`): its value through its own door (`settings::change`, or
+/// the keyring, a folder's move, a category's rename…), then what it changes
+/// shown again; the window told either way (`setting_written`, its key and
+/// what went wrong, "" when written), a refusal said on the status line too.
+fn write_setting(qt: &QtThread, shared: &Arc<Shared>, order: crate::settingswriter::Order, access: bool) {
+    let key = order.key.clone();
+    let result = match (key.as_str(), order.value.clone()) {
+        ("notes_documents", config::SettingValue::Bool(on)) => crate::storage::notes_in_documents(on, access),
+        ("notes_documents.declined", config::SettingValue::Bool(_)) => crate::storage::notes_documents_declined(),
+        // The AI's key goes to the keyring, never to the configuration; an empty one is forgotten.
+        ("ai_key", config::SettingValue::Text(secret)) => sioul_sync::shield_ai::save_api_key(&secret).map_err(|e| e.sentence(tr(), "Anthropic")),
+        // GitHub's issues now come through its extension: Enable, the move (`extensions::move_github`).
+        ("github.move", config::SettingValue::Bool(true)) => {
+            crate::extensions::move_github(qt);
+            Ok(())
+        }
+        // The map's search service: "", "none" or an https address, refused in the window's words.
+        (sioul_core::mapsearch::KEY, config::SettingValue::Text(address)) => sioul_core::mapsearch::checked(&address, tr()).and_then(|address| sioul_core::settings::change(&config_path(), &order.key, order.shown.as_ref(), &config::SettingValue::Text(address))),
+        ("task_categories", config::SettingValue::Rename(change)) => work::rename_category(qt, shared, &change.from, &change.to),
+        ("reminders_closed", config::SettingValue::Bool(on)) => crate::remind::set_background(on),
+        // The papers' or letters' folder (Papers ▸ ⚙, Letters ▸ ⚙): once Sioul's lists moved, the files follow, off this thread.
+        // The person's word on a hold of the plain files (Settings ▸ Sharing): done at the next step, at once.
+        (k, _) if k.starts_with("plain.held.") => crate::plainsync::decide(qt, shared, k),
+        ("papers.folder" | "letters.folder", config::SettingValue::Text(folder)) => crate::storage::change_folder(qt, shared, &order.key, &folder),
+        // The notes folder: once the lists moved, never in or around their folders (`storage::check_notes_folder`).
+        ("case_store", config::SettingValue::Text(folder)) => crate::storage::check_notes_folder(&folder).and_then(|()| sioul_core::settings::change(&config_path(), &order.key, order.shown.as_ref(), &config::SettingValue::Text(folder))),
+        (_, v) => sioul_core::settings::change(&config_path(), &order.key, order.shown.as_ref(), &v),
+    };
+    if let Err(problem) = result {
+        tell(qt, shared, problem.clone());
+        let _ = qt.queue(move |mut sioul| sioul.as_mut().setting_written(QString::from(&key), QString::from(&problem)));
+        return;
+    }
+    // What the setting changes is shown again.
+    if let Some(project) = key.strip_prefix("project.").and_then(|k| k.strip_suffix(".routes")) {
+        retie_project(project.to_string());
+    }
+    // A list, a calendar, an address book renamed or deleted: told to the server now.
+    if key == "collections"
+        && let Some(account) = serde_json::from_str::<serde_json::Value>(&order.raw).ok().and_then(|v| v["from"].as_str().and_then(|f| f.split('/').nth(1)).map(str::to_string))
+    {
+        pim::nudge(shared, &account);
+    }
+    // colour: the sites' colours travel with the reading's settings (docs/colour.md).
+    if key.starts_with("reading.") || key.starts_with("rows.") || key == "theme" || key == "places_named" || key == "screen_colours" || key == "calmer_colours" {
+        let reading = reading_json();
+        let _ = qt.queue(move |mut sioul| sioul.as_mut().set_reading(QString::from(&reading)));
+    }
+    if key.contains("fetch_minutes") {
+        update_paces(shared);
+    }
+    // The time zone shown: the home card says its times again (the minute's own look then finds no change).
+    if key == "agenda.time_zone" {
+        let _ = sioul_core::zone::turned();
+        crate::homecard::now(&shared.hours);
+    }
+    // Hours or days off changed: what the time is for now, and what the Porch asks.
+    if key.starts_with("window") || key == "time_off" || key == "for_you" {
+        crate::nowkept::ask(qt, shared);
+    }
+    // A time for you changed (docs/areas.md, "Time for you"): the plan lays the day around it again.
+    if key == "for_you" {
+        work::show_work(qt, shared);
+    }
+    if key.starts_with("mail.") {
+        mail::show_mail(qt, shared);
+    }
+    // What this device is: the window's, and the others' at the next exchange (its devices' entry).
+    // The notes folder moved: whether a sync app carries it, so whether notes and papers travel from here.
+    // The notes folder chosen (Notes ⚙, or the Notes page that asked for it): what
+    // reads it is shown again.
+    if key == "case_store" || key == "notes_documents" {
+        crate::devices::parts_now(&shared.hours);
+        notes_folder_now(qt, shared);
+        show(qt, shared);
+        work::show_work(qt, shared);
+    }
+    // Notes, papers and letters as plain files, or sealed: the sharing's parts as they are now, and a step at once.
+    if key.starts_with("plain.") {
+        crate::devices::parts_now(&shared.hours);
+        crate::plainsync::now_step(qt, shared);
+    }
+    if key == "device_kind" {
+        let _ = qt.queue(|mut sioul| sioul.as_mut().set_device_kind(QString::from(crate::devicekind::kind().word())));
+        crate::devicekind::name_in_words();
+        crate::devices::form_changed(&shared.hours);
+    }
+    // "Train here": off stops a training by itself under way here; on, the guard's mark goes (you asked).
+    if key == "spam.train_here" {
+        crate::spam::train_here_turned(&shared.hours, load_config().spam.trains_here());
+    }
+    // The air beside the weather, on or off (Settings ▸ Display ▸ Weather).
+    if key == "weather.air_quality" {
+        weather_air_turned(qt, shared);
+    }
+    show(qt, shared);
+    pim::show_pim(qt, shared);
+    work::show_work(qt, shared);
+    let _ = qt.queue(move |mut sioul| sioul.as_mut().setting_written(QString::from(&key), QString::default()));
 }
 
 pub(crate) fn reading_json() -> String {
@@ -8107,6 +8218,12 @@ impl qobject::Sioul {
         // How the pages were left, written by its own thread at once (`viewstate`).
         let views = self.shared().view_writer.clone();
         views.flush();
+        // The settings asked a moment ago: written before Sioul goes, three seconds at most
+        // (`settingswriter`; they are written at once, so mostly done by now).
+        let settings = self.shared().settings_writer.clone();
+        if !settings.flush(std::time::Duration::from_secs(3)) {
+            eprintln!("sioul: a setting changed just now was still being written as Sioul closed");
+        }
         // The tasks' changes on their way: written, three seconds at most; what is left is kept
         // on disk and sent at the next start (`taskwrites`, review F5).
         crate::taskwrites::wait_idle(std::time::Duration::from_secs(3));
@@ -11690,36 +11807,22 @@ impl qobject::Sioul {
             Some(Err(e)) => return QString::from(&format!("{key}: {e}")),
             None => None,
         };
-        let parsed: Result<config::SettingValue, String> = serde_json::from_str(&value.to_string()).map_err(|e| e.to_string());
+        let raw = value.to_string();
+        let value: config::SettingValue = match serde_json::from_str(&raw) {
+            Ok(value) => value,
+            Err(e) => return QString::from(&e.to_string()),
+        };
         // A phone's notes in Documents: Android's access asked first, the switch turned on again once given.
         let access = self.files_access();
-        if key == "notes_documents" && matches!(parsed, Ok(config::SettingValue::Bool(true))) && !access {
+        if key == "notes_documents" && matches!(value, config::SettingValue::Bool(true)) && !access {
             self.as_mut().ask_files_access();
             return QString::from(&tr().text("notes-documents-no-access", None));
         }
-        let result = parsed.and_then(|v| match (key.as_str(), v) {
-            ("notes_documents", config::SettingValue::Bool(on)) => crate::storage::notes_in_documents(on, access),
-            ("notes_documents.declined", config::SettingValue::Bool(_)) => crate::storage::notes_documents_declined(),
-            // The AI's key goes to the keyring, never to the configuration; an empty one is forgotten.
-            ("ai_key", config::SettingValue::Text(secret)) => sioul_sync::shield_ai::save_api_key(&secret).map_err(|e| e.sentence(tr(), "Anthropic")),
-            // GitHub's issues now come through its extension: Enable, the move (`extensions::move_github`).
-            ("github.move", config::SettingValue::Bool(true)) => {
-                crate::extensions::move_github(&self.qt_thread());
-                Ok(())
-            }
-            // The map's search service: "", "none" or an https address, refused in the window's words.
-            (sioul_core::mapsearch::KEY, config::SettingValue::Text(address)) => sioul_core::mapsearch::checked(&address, tr()).and_then(|address| sioul_core::settings::change(&config_path(), &key, shown.as_ref(), &config::SettingValue::Text(address))),
-            ("task_categories", config::SettingValue::Rename(change)) => work::rename_category(&self.qt_thread(), &self.shared(), &change.from, &change.to),
-            ("reminders_closed", config::SettingValue::Bool(on)) => crate::remind::set_background(on),
-            // The papers' or letters' folder (Papers ▸ ⚙, Letters ▸ ⚙): once Sioul's lists moved, the files follow, off this thread.
-            // The person's word on a hold of the plain files (Settings ▸ Sharing): done at the next step, at once.
-            (k, _) if k.starts_with("plain.held.") => crate::plainsync::decide(&self.qt_thread(), &self.shared(), k),
-            ("papers.folder" | "letters.folder", config::SettingValue::Text(folder)) => crate::storage::change_folder(&self.qt_thread(), &self.shared(), &key, &folder),
-            // The notes folder: once the lists moved, never in or around their folders (`storage::check_notes_folder`).
-            ("case_store", config::SettingValue::Text(folder)) => crate::storage::check_notes_folder(&folder).and_then(|()| sioul_core::settings::change(&config_path(), &key, shown.as_ref(), &config::SettingValue::Text(folder))),
+        // What lives in the view's state alone, written by its own writer: at once.
+        match (key.as_str(), &value) {
             ("passwords_shown", config::SettingValue::Bool(on)) => {
-                work::set_view_flag(&self.shared(), "passwords-shown", on);
-                Ok(())
+                work::set_view_flag(&self.shared(), "passwords-shown", *on);
+                return QString::default();
             }
             ("home_card_details", config::SettingValue::Bool(on)) => {
                 let shared = self.shared();
@@ -11733,78 +11836,19 @@ impl qobject::Sioul {
                     views.wait_idle(std::time::Duration::from_secs(5));
                     crate::homecard::now(&hours_kept);
                 });
-                Ok(())
+                return QString::default();
             }
-            (_, v) => sioul_core::settings::change(&config_path(), &key, shown.as_ref(), &v),
-        });
-        if let Err(e) = result {
-            return QString::from(&e);
+            _ => {}
         }
-        // What the setting changes is shown again.
+        // Every other change written by the settings' writer, in order, off this thread (io-threads
+        // #5): the window never waits for the configuration's lock, its reading or its fsync. What
+        // it changes is shown once written, a refusal said then (`write_setting`).
         let (qt, shared) = (self.qt_thread(), self.shared());
-        if let Some(project) = key.strip_prefix("project.").and_then(|k| k.strip_suffix(".routes")) {
-            retie_project(project.to_string());
-        }
-        // A list, a calendar, an address book renamed or deleted: told to the server now.
-        if key == "collections"
-            && let Some(account) = serde_json::from_str::<serde_json::Value>(&value.to_string()).ok().and_then(|v| v["from"].as_str().and_then(|f| f.split('/').nth(1)).map(str::to_string))
-        {
-            pim::nudge(&shared, &account);
-        }
-        // colour: the sites' colours travel with the reading's settings (docs/colour.md).
-        if key.starts_with("reading.") || key.starts_with("rows.") || key == "theme" || key == "places_named" || key == "screen_colours" || key == "calmer_colours" {
-            self.as_mut().set_reading(QString::from(&reading_json()));
-        }
-        if key.contains("fetch_minutes") {
-            update_paces(&shared);
-        }
-        // The time zone shown: the home card says its times again (the minute's own look then finds no change).
-        if key == "agenda.time_zone" {
-            let _ = sioul_core::zone::turned();
-            crate::homecard::now(&self.shared().hours);
-        }
-        // Hours or days off changed: what the time is for now, and what the Porch asks.
-        if key.starts_with("window") || key == "time_off" || key == "for_you" {
-            crate::nowkept::ask(&qt, &shared);
-        }
-        // A time for you changed (docs/areas.md, "Time for you"): the plan lays the day around it again.
-        if key == "for_you" {
-            work::show_work(&qt, &shared);
-        }
-        if key.starts_with("mail.") {
-            mail::show_mail(&qt, &shared);
-        }
-        // What this device is: the window's, and the others' at the next exchange (its devices' entry).
-        // The notes folder moved: whether a sync app carries it, so whether notes and papers travel from here.
-        // The notes folder chosen (Notes ⚙, or the Notes page that asked for it): what
-        // reads it is shown again.
-        if key == "case_store" || key == "notes_documents" {
-            crate::devices::parts_now(&self.shared().hours);
-            notes_folder_now(&qt, &shared);
-            show(&qt, &shared);
-            work::show_work(&qt, &shared);
-        }
-        // Notes, papers and letters as plain files, or sealed: the sharing's parts as they are now, and a step at once.
-        if key.starts_with("plain.") {
-            crate::devices::parts_now(&self.shared().hours);
-            crate::plainsync::now_step(&qt, &shared);
-        }
-        if key == "device_kind" {
-            self.as_mut().set_device_kind(QString::from(crate::devicekind::kind().word()));
-            crate::devicekind::name_in_words();
-            crate::devices::form_changed(&self.shared().hours);
-        }
-        // "Train here": off stops a training by itself under way here; on, the guard's mark goes (you asked).
-        if key == "spam.train_here" {
-            crate::spam::train_here_turned(&self.shared().hours, load_config().spam.trains_here());
-        }
-        // The air beside the weather, on or off (Settings ▸ Display ▸ Weather).
-        if key == "weather.air_quality" {
-            weather_air_turned(&qt, &shared);
-        }
-        show(&qt, &shared);
-        pim::show_pim(&qt, &shared);
-        work::show_work(&qt, &shared);
+        let work: crate::settingswriter::Work = {
+            let (qt, shared) = (qt.clone(), Arc::clone(&shared));
+            Arc::new(move |order: crate::settingswriter::Order| write_setting(&qt, &shared, order, access))
+        };
+        shared.settings_writer.ask(crate::settingswriter::Order { key, shown, value, raw }, work);
         QString::default()
     }
 
@@ -12774,6 +12818,23 @@ mod tests {
         assert!(source.contains("/// Says what became of something you did; it stays a while (`SAID_FOR`).\npub(crate) fn tell("), "tell keeps its doc line");
         let delete = source.split("fn delete_folder(self: Pin<&mut Self>").nth(1).unwrap().split("\n    }\n").next().unwrap();
         assert!(delete.find("let display").unwrap() < delete.find("delete_folder_with_all(").unwrap(), "its name read before the list goes without it (M5)");
+    }
+
+    /// A setting changed from the window is written by the settings' writer (io-threads #5, the
+    /// queue's step 9): `change_setting` writes nothing itself, every write goes through
+    /// `write_setting` on the writer's thread, and closing waits for the writer first.
+    #[test]
+    fn the_window_never_writes_a_setting_itself() {
+        let source = include_str!("backend.rs");
+        let change = source.split("fn change_setting(mut self: Pin<&mut Self>").nth(1).unwrap().split("\n    fn forced_theme(").next().unwrap();
+        for writer in ["settings::change(", "rename_category(", "save_api_key(", "change_folder(", "check_notes_folder(", "notes_in_documents("] {
+            assert!(!change.contains(writer), "{writer} on the window's thread");
+        }
+        assert!(change.contains("settings_writer.ask("), "handed to the writer");
+        let written = source.split("\nfn write_setting(").nth(1).unwrap().split("\n}\n").next().unwrap();
+        assert!(written.contains("sioul_core::settings::change(") && written.contains("setting_written("), "written there, the window told");
+        let flush = source.split("fn flush(self: Pin<&mut Self>) {").nth(1).unwrap().split("\n    }\n").next().unwrap();
+        assert!(flush.contains("settings_writer") && flush.find("settings_writer").unwrap() < flush.find("taskwrites::wait_idle").unwrap(), "closing waits for the settings first");
     }
 
     /// A burst of mail reports makes the views once (`settled`): five calls

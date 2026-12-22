@@ -216,10 +216,19 @@ ColumnLayout {
     // One of the lists of addresses, numbers and domains changed, over the file as it is now.
     function saveList(key, value, shown) {
         const problem = tab.sioul.changeSetting(key, JSON.stringify(shown), JSON.stringify(value))
-        if (problem === "")
-            tab.readLists()
-        else
+        if (problem !== "")
             tab.sioul.status = problem
+    }
+
+    // Written by the settings' writer: the lists read again (a problem is said on the status line).
+    Connections {
+        target: tab.sioul
+        ignoreUnknownSignals: true
+
+        function onSettingWritten(key, problem) {
+            if (tab.visible)
+                tab.readLists()
+        }
     }
 
     function readLists() {

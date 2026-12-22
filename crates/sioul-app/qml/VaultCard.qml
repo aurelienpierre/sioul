@@ -70,11 +70,11 @@ Section {
 
     function save(key, value, shown) {
         card.problem = card.sioul.changeSetting(key, JSON.stringify(shown), JSON.stringify(value))
-        card.reload()
-        card.changed()
     }
 
-    // The account added here: Bitwarden's settings written, then the vault opened.
+    // The account added here: Bitwarden's settings written (by the settings' writer, in order),
+    // then, once the second is written, the vault opened (`onSettingWritten`).
+    property bool adding: false
     function add() {
         card.problem = card.sioul.setSetting("bitwarden.server", JSON.stringify(server.text.trim()))
         if (card.problem === "")
@@ -83,9 +83,27 @@ Section {
             return
         address.text = ""
         server.text = ""
-        card.reload()
-        card.changed()
-        card.unlock()
+        card.adding = true
+    }
+
+    Connections {
+        target: card.sioul
+        ignoreUnknownSignals: true
+
+        function onSettingWritten(key, problem) {
+            if (!key.startsWith("bitwarden."))
+                return
+            if (problem !== "") {
+                card.problem = problem
+                card.adding = false
+            }
+            card.reload()
+            card.changed()
+            if (card.adding && key === "bitwarden.email" && problem === "") {
+                card.adding = false
+                card.unlock()
+            }
+        }
     }
 
     Component.onCompleted: card.reload()

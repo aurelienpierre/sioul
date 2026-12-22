@@ -97,11 +97,14 @@ Item {
                 row("bitwarden.lock_after", "choice", 0)
             ])
         }
+        // Written later by the settings' writer, as the backend does: told by `settingWritten`.
+        signal settingWritten(string key, string problem)
         function setSetting(key, value) {
             if (key === "bitwarden.email") {
                 mock.email = JSON.parse(value)
                 mock.vault = mock.email === "" ? "missing" : "locked"
             }
+            Qt.callLater(() => mock.settingWritten(key, ""))
             return ""
         }
         function changeSetting(key, shown, value) {

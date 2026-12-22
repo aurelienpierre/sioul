@@ -176,10 +176,21 @@ Item {
     property string settingAsked: ""
 
     // `shown`: the value the row showed: a list's change is set over the files as they are now.
+    // Written by the settings' writer: read again once written, or its problem said.
     function save(key, value, shown) {
         page.problem = shown === undefined ? page.sioul.setSetting(key, JSON.stringify(value)) : page.sioul.changeSetting(key, JSON.stringify(shown), JSON.stringify(value))
-        if (page.problem === "")
-            page.reload()
+    }
+
+    Connections {
+        target: page.sioul
+        ignoreUnknownSignals: true
+
+        function onSettingWritten(key, problem) {
+            if (problem !== "")
+                page.problem = problem
+            if (page.visible)
+                page.reload()
+        }
     }
 
     // Left, on a phone: the list again at the next visit.

@@ -104,11 +104,25 @@ Item {
         onArrived: text => page.sharedRows = JSON.parse(text)
     }
 
+    // Written by the settings' writer: read again once written (`onSettingWritten`); a
+    // problem is said on the status line by the writer.
+    // A setting written by the settings' writer: what shows settings here read again.
+    signal settingsWritten
+    Connections {
+        target: page.sioul
+        ignoreUnknownSignals: true
+
+        function onSettingWritten(key, problem) {
+            if (!page.visible)
+                return
+            page.readShared()
+            page.settingsWritten()
+        }
+    }
+
     function saveShared(key, value, shown) {
         const problem = page.sioul.changeSetting(key, JSON.stringify(shown), JSON.stringify(value))
-        if (problem === "")
-            page.readShared()
-        else
+        if (problem !== "")
             page.sioul.status = problem
     }
 
@@ -1897,6 +1911,14 @@ Item {
         property var settings: []
         property bool settingsShown: false
         property bool detailsShown: false
+        // Read again once a setting is written (`page.settingsWritten`), while shown.
+        readonly property Connections settingsFollow: Connections {
+            target: page
+            function onSettingsWritten() {
+                if (service.settingsShown)
+                    service.settingsAsked.again()
+            }
+        }
         // Its settings, made off the window's thread (Asked.qml, issue #4).
         readonly property Asked settingsAsked: Asked {
             sioul: page.sioul
@@ -2134,9 +2156,7 @@ Item {
                         theme: page.theme
                         onSave: (key, value, shown) => {
                             const problem = page.sioul.changeSetting(key, JSON.stringify(shown), JSON.stringify(value))
-                            if (problem === "")
-                                service.settingsAsked.again()
-                            else
+                            if (problem !== "")
                                 page.sioul.status = problem
                         }
                     }

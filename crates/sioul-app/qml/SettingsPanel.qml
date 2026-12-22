@@ -149,13 +149,26 @@ SafePopup {
                 return
             panel.reload()
         }
+
+        // A change asked here, written (`change_setting`'s writer): the rows read again, as above,
+        // or what went wrong said.
+        function onSettingWritten(key, problem) {
+            if (!panel.visible)
+                return
+            if (problem !== "")
+                panel.problem = problem
+            const focused = panel.contentItem ? panel.contentItem.Window.activeFocusItem : null
+            if (focused && focused.cursorVisible === true)
+                return
+            panel.reload()
+        }
     }
 
     // `shown`: the value the row showed: a list's change is set over the files as they are now.
+    // Written by the settings' writer, off the window's thread: the row keeps what it shows, and
+    // the rows are read again once it is written, or its problem said (`onSettingWritten`).
     function save(key, value, shown) {
         panel.problem = shown === undefined ? panel.sioul.setSetting(key, JSON.stringify(value)) : panel.sioul.changeSetting(key, JSON.stringify(shown), JSON.stringify(value))
-        if (panel.problem === "")
-            panel.reload()
     }
 
     parent: Overlay.overlay

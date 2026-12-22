@@ -1,0 +1,205 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright © 2026 Aurélien Pierre
+
+//! The settings' writer (io-threads audit #5, the 0.6.0 queue's step 9): a
+//! change of a setting asked from the window is written by one thread of its
+//! own, in the order asked, never on the window's thread, which never waits
+//! for the configuration's lock (up to a second while the sharing holds it),
+//! its reading, its sealing and its fsync. The window's call returns at once;
+//! what the change shows again, and a refusal, come once it is written
+//! (`backend::write_setting`).
+//!
+//! Two changes of one key still waiting are one (`merges`): the first's
+//! `shown`, the last's value, so that a list's change set is still set over
+//! what the first row showed. A change that does something besides its value
+//! (a rename, a move, a decision) is never merged. Nothing waits for a pause:
+//! a change is written as soon as the one before it is, and Sioul closing
+//! waits for the queue (`flush`), so a change is lost only if Sioul is killed
+//! within those milliseconds.
+
+use sioul_core::config::SettingValue;
+use std::collections::VecDeque;
+use std::sync::{Arc, Condvar, Mutex};
+use std::time::{Duration, Instant};
+
+/// One change asked: its key, the value its row showed (a list's change is set
+/// over the files from it), the new value, and that value as the window sent it.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct Order {
+    pub key: String,
+    pub shown: Option<SettingValue>,
+    pub value: SettingValue,
+    pub raw: String,
+}
+
+/// What writes one order, on the writer's thread.
+pub(crate) type Work = Arc<dyn Fn(Order) + Send + Sync>;
+
+#[derive(Clone, Default)]
+pub(crate) struct Writer(Arc<Inner>);
+
+#[derive(Default)]
+struct Inner {
+    line: Mutex<Line>,
+    /// Told at each order taken and each one written.
+    turned: Condvar,
+}
+
+#[derive(Default)]
+struct Line {
+    waiting: VecDeque<Order>,
+    /// A thread of the writer runs.
+    running: bool,
+    /// It writes an order now.
+    writing: bool,
+}
+
+/// Whether two changes of `key` still waiting may be one: a plain value, the
+/// last one wins. A change that acts (a category renamed, a list renamed or
+/// deleted, a folder moved, a decision on held files, a move to an extension,
+/// a process started) is written once per ask.
+pub(crate) fn merges(key: &str) -> bool {
+    !matches!(key, "task_categories" | "collections" | "github.move" | "reminders_closed" | "papers.folder" | "letters.folder" | "case_store" | "notes_documents" | "notes_documents.declined" | "ai_key")
+        && !key.starts_with("plain.held.")
+}
+
+impl Writer {
+    /// A change asked: queued after the others, or joined to one of its key
+    /// still waiting (`merges`); the writer's thread started when none runs,
+    /// writing each order with `work`. Returns at once.
+    pub(crate) fn ask(&self, order: Order, work: Work) {
+        let start = {
+            let Ok(mut line) = self.0.line.lock() else { return };
+            match line.waiting.iter_mut().rev().find(|o| o.key == order.key).filter(|_| merges(&order.key)) {
+                Some(waiting) => {
+                    waiting.value = order.value;
+                    waiting.raw = order.raw;
+                }
+                None => line.waiting.push_back(order),
+            }
+            let start = !line.running;
+            line.running = true;
+            start
+        };
+        self.0.turned.notify_all();
+        if start {
+            let inner = Arc::clone(&self.0);
+            crate::spawn_named("settings", move || run(&inner, &work));
+        }
+    }
+
+    /// Waits until every change asked is written, `limit` at most (Sioul
+    /// closing). Returns whether none is left.
+    pub(crate) fn flush(&self, limit: Duration) -> bool {
+        let end = Instant::now() + limit;
+        let Ok(mut line) = self.0.line.lock() else { return false };
+        while !line.waiting.is_empty() || line.writing {
+            let left = end.saturating_duration_since(Instant::now());
+            if left.is_zero() {
+                return false;
+            }
+            line = match self.0.turned.wait_timeout(line, left) {
+                Ok((line, _)) => line,
+                Err(_) => return false,
+            };
+        }
+        true
+    }
+
+    /// The changes still waiting, by key (a row may show what it asked).
+    #[cfg(test)]
+    fn waiting(&self) -> Vec<Order> {
+        self.0.line.lock().map(|line| line.waiting.iter().cloned().collect()).unwrap_or_default()
+    }
+}
+
+/// The writer's thread: each order in turn, until none waits.
+fn run(inner: &Inner, work: &Work) {
+    loop {
+        let order = {
+            let Ok(mut line) = inner.line.lock() else { return };
+            match line.waiting.pop_front() {
+                Some(order) => {
+                    line.writing = true;
+                    order
+                }
+                None => {
+                    line.running = false;
+                    line.writing = false;
+                    inner.turned.notify_all();
+                    return;
+                }
+            }
+        };
+        // Written outside the lock: a change asked meanwhile is queued at once.
+        work(order);
+        if let Ok(mut line) = inner.line.lock() {
+            line.writing = false;
+        }
+        inner.turned.notify_all();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn order(key: &str, value: bool) -> Order {
+        Order { key: key.into(), shown: None, value: SettingValue::Bool(value), raw: value.to_string() }
+    }
+
+    /// A slow write (the configuration's lock held by the sharing): the window's ask returns at
+    /// once, the write follows; changes are written in the order asked; Sioul closing waits for
+    /// them, and a limit passed says so (audit #5's test, the queue's step 9).
+    #[test]
+    fn a_change_asked_returns_at_once_and_is_written_in_order() {
+        let writer = Writer::default();
+        let written: Arc<Mutex<Vec<(String, bool)>>> = Arc::default();
+        let into = Arc::clone(&written);
+        let work: Work = Arc::new(move |o: Order| {
+            std::thread::sleep(Duration::from_millis(300));
+            into.lock().unwrap().push((o.key, o.value == SettingValue::Bool(true)));
+        });
+        let asked = Instant::now();
+        writer.ask(order("a", true), Arc::clone(&work));
+        writer.ask(order("b", false), Arc::clone(&work));
+        assert!(asked.elapsed() < Duration::from_millis(50), "the window never waits: {:?}", asked.elapsed());
+        assert!(!writer.flush(Duration::from_millis(10)), "still writing: the limit is said");
+        assert!(writer.flush(Duration::from_secs(30)), "written once the writer is done");
+        assert_eq!(*written.lock().unwrap(), [("a".to_string(), true), ("b".to_string(), false)], "in the order asked");
+        // Asked again once the thread ended: a new one starts.
+        writer.ask(order("c", true), work);
+        assert!(writer.flush(Duration::from_secs(30)));
+        assert_eq!(written.lock().unwrap().len(), 3);
+    }
+
+    /// Two changes of one key still waiting are one, the last value with the first `shown`;
+    /// a change that acts is never merged (a rename asked twice renames twice).
+    #[test]
+    fn changes_of_one_key_still_waiting_are_one() {
+        let writer = Writer::default();
+        let (gate, open) = (Arc::new(Mutex::new(())), Arc::new(Mutex::new(Vec::<Order>::new())));
+        let held = gate.lock().unwrap();
+        let (g, into) = (Arc::clone(&gate), Arc::clone(&open));
+        let work: Work = Arc::new(move |o: Order| {
+            let _wait = g.lock().unwrap();
+            into.lock().unwrap().push(o);
+        });
+        // The first is taken by the thread and waits on the gate; the others queue behind it.
+        writer.ask(order("first", true), Arc::clone(&work));
+        std::thread::sleep(Duration::from_millis(100));
+        let shown = Order { shown: Some(SettingValue::Texts(vec!["x".into()])), ..order("theme", true) };
+        writer.ask(shown, Arc::clone(&work));
+        writer.ask(order("other", true), Arc::clone(&work));
+        writer.ask(order("theme", false), Arc::clone(&work));
+        writer.ask(order("collections", true), Arc::clone(&work));
+        writer.ask(order("collections", true), Arc::clone(&work));
+        let waiting = writer.waiting();
+        assert_eq!(waiting.iter().map(|o| o.key.as_str()).collect::<Vec<_>>(), ["theme", "other", "collections", "collections"]);
+        assert_eq!(waiting[0].value, SettingValue::Bool(false), "the last value");
+        assert_eq!(waiting[0].shown, Some(SettingValue::Texts(vec!["x".into()])), "the first row's");
+        drop(held);
+        assert!(writer.flush(Duration::from_secs(30)));
+        assert_eq!(open.lock().unwrap().len(), 5);
+    }
+}

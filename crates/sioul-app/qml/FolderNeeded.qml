@@ -53,10 +53,22 @@ Item {
     signal settingsWanted
 
     // The folder chosen: this device's notes folder, at once.
+    // Written by the settings' writer: chosen once written, or its problem said.
     function take(path) {
         needed.problem = needed.sioul.setSetting("case_store", JSON.stringify(path))
-        if (needed.problem === "")
-            needed.chosen()
+    }
+
+    Connections {
+        target: needed.sioul
+        ignoreUnknownSignals: true
+
+        function onSettingWritten(key, problem) {
+            if (key !== "case_store")
+                return
+            needed.problem = problem
+            if (problem === "")
+                needed.chosen()
+        }
     }
 
     // The system's chooser, or on Android Sioul's own (the system's refuses the phone's storage).
