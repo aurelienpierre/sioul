@@ -332,7 +332,8 @@ The guard of these types is `crates/sioul-cli/src/mcp/tests/fields_kept.rs`; wha
 | `start` | read and written | Unix seconds; moved to its month. |
 | `minutes` | read and written | A measured stretch whose minutes change becomes corrected. |
 | `done` | read and written | |
-| `note` | read and written | |
+| `note` | read and written | What it was (typed by hand), or where the person stopped (the timer's line to start from next time). |
+| `did` | read and written | What was done in this round, said at its Stop (« Ce qui a été fait »); one line. |
 | `kind` | read only | Measured, typed or corrected: how its minutes were known. |
 | `key` | read only | What update_time and delete_time name it by. |
 | `when` | read only | `start` in the person's time zone. |

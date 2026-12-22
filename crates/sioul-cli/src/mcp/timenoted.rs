@@ -216,6 +216,7 @@ pub fn add_time(s: &Session, args: &Args) -> Result<Answer, String> {
     stretch.invoice = String::new();
     stretch.kind = Some(Kind::Typed);
     stretch.note = stretch.note.trim().to_string();
+    stretch.did = one_line(&stretch.did);
     checked(&consent, &loaded, &stretch)?;
     let dir = timelog::folder();
     let before = snapshot(&dir);
@@ -255,6 +256,7 @@ pub fn update_time(s: &Session, args: &Args) -> Result<Answer, String> {
     }
     let mut new: Stretch = patched("time", &old, &changed)?;
     new.note = new.note.trim().to_string();
+    new.did = one_line(&new.did);
     checked(&consent, &loaded, &new)?;
     let dir = timelog::folder();
     let before = snapshot(&dir);
@@ -267,6 +269,7 @@ pub fn update_time(s: &Session, args: &Args) -> Result<Answer, String> {
         kept.unbilled = new.unbilled;
         kept.done = new.done;
         kept.note.clone_from(&new.note);
+        kept.did.clone_from(&new.did);
     })?;
     if !found {
         return Err(s.tr.text("time-gone", None));
@@ -382,7 +385,9 @@ pub fn timer(s: &Session, args: &Args) -> Result<Answer, String> {
         }
         _ => {
             let note = args.line("note")?.unwrap_or_default();
-            let noted = timelog::finish_noted_in(&dir, now, false, &note)?;
+            // What was done in this round (« Ce qui a été fait »), apart from where the person stopped.
+            let did = args.line("did")?.unwrap_or_default();
+            let noted = timelog::finish_said_in(&dir, now, false, &note, &did)?;
             let minutes = noted.map_or(0, |n| n.minutes);
             s.say("agent-timer-stopped", &[("what", what), ("minutes", minutes.to_string())])
         }

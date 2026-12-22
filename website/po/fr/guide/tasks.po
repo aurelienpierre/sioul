@@ -385,8 +385,8 @@ msgstr "La fenêtre de concentration reste au premier plan pendant que vous trav
 
 #. paragraph
 #: docs/guide/tasks.md:112
-msgid "On a task's card, **Start** itself shows its timer while it runs: *Running · 12 min*, or *Paused · 12 min* (the time alone where a phone's width is short), and follows at once a press on the notification or on another device. Pressed then, it stops the timer, as the notification's **Stop** does, said on the status line with **Undo**. While another task's timer runs, **Start** stays as it is, and starts this one."
-msgstr "Sur la fiche d’une tâche, **Commencer** montre lui-même son minuteur pendant qu’il tourne : *En cours · 12 min*, ou *En pause · 12 min* (le temps seul là où la largeur d’un téléphone manque), et suit aussitôt un appui sur la notification ou sur un autre appareil. Pressé alors, il arrête le minuteur, comme le fait **Arrêter** dans la notification, ce que dit la ligne d’état avec **Annuler**. Pendant que tourne le minuteur d’une autre tâche, **Commencer** reste tel quel, et commence celle-ci."
+msgid "On a task's card, **Start** itself shows its timer while it runs: *Running · 12 min*, or *Paused · 12 min* (the time alone where a phone's width is short), and follows at once a press on the notification or on another device. Pressed then, it stops the timer, as the notification's **Stop** does, said on the status line with **Undo**; then one line, **What was done this time…**, waits at the top of the card if you want to say it: Enter keeps it beside that round, under **What was done**, and nothing typed keeps nothing. While another task's timer runs, **Start** stays as it is, and starts this one."
+msgstr "Sur la fiche d’une tâche, **Commencer** montre lui-même son minuteur pendant qu’il tourne : *En cours · 12 min*, ou *En pause · 12 min* (le temps seul là où la largeur d’un téléphone manque), et suit aussitôt un appui sur la notification ou sur un autre appareil. Pressé alors, il arrête le minuteur, comme le fait **Arrêter** dans la notification, ce que dit la ligne d’état avec **Annuler** ; puis une ligne, **Ce qui a été fait cette fois…**, attend en haut de la fiche si vous voulez le dire : Entrée la garde à côté de ce moment, sous **Ce qui a été fait**, et rien de tapé ne garde rien. Pendant que tourne le minuteur d’une autre tâche, **Commencer** reste tel quel, et commence celle-ci."
 
 #. item
 #: docs/guide/tasks.md:114
@@ -405,8 +405,8 @@ msgstr "À la fin : **Continuer**, ou **S’arrêter ici, cela compte**."
 
 #. item
 #: docs/guide/tasks.md:117
-msgid "Stopping offers one line, **Next time, start by…**, shown when the task comes back."
-msgstr "S’arrêter propose une ligne, **La prochaine fois, commencer par…**, montrée quand la tâche revient."
+msgid "Stopping offers two lines, each optional: **What was done this time…**, kept beside that round on the task's card (**What was done**), and **Next time, start by…**, shown when the task comes back."
+msgstr "S’arrêter propose deux lignes, chacune facultative : **Ce qui a été fait cette fois…**, gardée à côté de ce moment sur la fiche de la tâche (**Ce qui a été fait**), et **La prochaine fois, commencer par…**, montrée quand la tâche revient."
 
 #. item
 #: docs/guide/tasks.md:118

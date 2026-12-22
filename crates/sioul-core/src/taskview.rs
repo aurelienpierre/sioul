@@ -1496,6 +1496,14 @@ pub fn related_views(tr: &Translator, related: &[Related]) -> Vec<RelatedView> {
         .collect()
 }
 
+/// A round of a task that says what was done in it: when and how long, as
+/// `DetailView::sessions` says it, and its words.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Round {
+    pub said: String,
+    pub did: String,
+}
+
 /// One task in full, for its panel.
 #[derive(Debug, Clone, Serialize)]
 pub struct DetailView {
@@ -1519,6 +1527,10 @@ pub struct DetailView {
     pub long_now: bool,
     /// "Thursday 1 October: 25 minutes", newest first.
     pub sessions: Vec<String>,
+    /// The rounds that say what was done in them (« Ce qui a été fait »,
+    /// `timelog::Session::did`), newest first, the last eight: the card
+    /// lists them beside their round; none, nothing shows.
+    pub rounds: Vec<Round>,
     /// The time spent, as its card says it after its title, in grey (the
     /// light cards, 15 December 2026): "12 min spent"; on a task that comes
     /// back, today's turn alone, "8 min today"; a bigger task adds its
@@ -1753,14 +1765,12 @@ pub fn detail(cx: &Context, task: &Task, sessions: &[crate::timelog::Session], r
     let spent_said = spent_said(cx, task, &steps, sessions);
     let mut mine: Vec<&crate::timelog::Session> = sessions.iter().filter(|s| s.task == task.uid).collect();
     mine.sort_by_key(|s| std::cmp::Reverse(s.start));
-    let sessions: Vec<String> = mine
-        .iter()
-        .take(8)
-        .map(|s| {
-            let day = Timestamp::from_second(s.start).map(|t| cx.tr.day(t.to_zoned(crate::zone::current()).date())).unwrap_or_default();
-            minutes_text(cx.tr, "task-session-time", s.minutes, Some(day))
-        })
-        .collect();
+    let said_of = |s: &crate::timelog::Session| {
+        let day = Timestamp::from_second(s.start).map(|t| cx.tr.day(t.to_zoned(crate::zone::current()).date())).unwrap_or_default();
+        minutes_text(cx.tr, "task-session-time", s.minutes, Some(day))
+    };
+    let sessions: Vec<String> = mine.iter().take(8).map(|s| said_of(s)).collect();
+    let rounds: Vec<Round> = mine.iter().filter(|s| !s.did.trim().is_empty()).take(8).map(|s| Round { said: said_of(s), did: s.did.trim().to_string() }).collect();
     DetailView {
         spent_said,
         card: card(cx, task),
@@ -1773,6 +1783,7 @@ pub fn detail(cx: &Context, task: &Task, sessions: &[crate::timelog::Session], r
         waits_for,
         frees,
         sessions,
+        rounds,
         related: related_views(cx.tr, related),
         // As its tags say: the hours' filter's reading when there is one, else the usual words with its projects' areas.
         area_tags: cx.filter.quiet.as_ref().map_or_else(|| crate::areas::TaskAreas { projects: crate::areas::TaskAreas::of_projects(cx.projects), ..crate::areas::TaskAreas::usual() }.by_tags(task), |q| q.areas.by_tags(task)).id(),
@@ -2550,6 +2561,15 @@ mod tests {
             let hour = [Session { task: "idle".into(), start: at("2026-10-05T09:00:00Z"), minutes: 65, ..Session::default() }];
             assert_eq!(spent_said(&cx, &idle, &[], &hour), long);
             assert_eq!(detail(&cx, &once, &sessions, &[]).spent_said, spent, "its card's view says it");
+            // What was done in a round (16z): beside its round, newest first; a round that says
+            // nothing adds no line.
+            let mut said = sessions.clone();
+            said[0].did = "packed the shoes".into();
+            said.push(Session { task: "valise".into(), start: at("2026-10-05T10:00:00Z"), minutes: 3, did: " closed it ".into(), ..Session::default() });
+            let rounds = detail(&cx, &once, &said, &[]).rounds;
+            assert_eq!(rounds.iter().map(|r| r.did.as_str()).collect::<Vec<_>>(), ["closed it", "packed the shoes"]);
+            assert_eq!(rounds[1].said, detail(&cx, &once, &sessions, &[]).sessions[0], "said as its round is");
+            assert!(detail(&cx, &idle, &said, &[]).rounds.is_empty(), "nothing said: nothing listed");
             // What Put off… reads of a task on Now and on its card: not negotiable, and coming back.
             let firm = Task { non_negotiable: true, ..once.clone() };
             assert_eq!((card(&cx, &firm).non_negotiable, card(&cx, &firm).repeats), (true, false));

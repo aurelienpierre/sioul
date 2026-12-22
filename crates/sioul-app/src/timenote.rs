@@ -337,7 +337,7 @@ fn act(action: &str, window: Option<(&QtThread, &Arc<Shared>)>) -> bool {
     let Some(running) = timelog::running() else { return false };
     match press {
         timelog::Press::Pause | timelog::Press::Resume if running.paused_at.is_some() == (press == timelog::Press::Resume) => crate::work::focus_pause(qt, shared),
-        timelog::Press::Stop => drop(crate::work::focus_stop(qt, shared, false, "")),
+        timelog::Press::Stop => drop(crate::work::focus_stop(qt, shared, false, "", "")),
         _ => return false,
     }
     true
@@ -357,7 +357,7 @@ fn act_done(window: Option<(&QtThread, &Arc<Shared>)>) -> bool {
         return false;
     }
     if let Some((qt, shared)) = window {
-        drop(crate::work::focus_stop(qt, shared, true, ""));
+        drop(crate::work::focus_stop(qt, shared, true, "", ""));
         return true;
     }
     let now = Timestamp::now().as_second();
@@ -541,7 +541,7 @@ mod tests {
         let source = include_str!("timenote.rs");
         let from = source.find("fn act_done(").expect("act_done");
         let body = &source[from..from + source[from..].find("\n}\n").expect("its end")];
-        assert!(body.contains("crate::work::focus_stop(qt, shared, true, \"\")"), "the window's Stop with Done");
+        assert!(body.contains("crate::work::focus_stop(qt, shared, true, \"\", \"\")"), "the window's Stop with Done");
         assert!(body.contains("timelog::stop_in(") && body.contains("now, true, \"\")"), "the session kept done");
         assert!(body.contains("crate::taskwrites::keep_for_next_start(&session.task, now, &turn)"), "the Done kept for the next start, with its press and its turn");
         assert!(body.contains("crate::taskwrites::resume_away(&qt, &shared)"), "taken at once when the window came up meanwhile");

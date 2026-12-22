@@ -1712,9 +1712,15 @@ pub mod qobject {
         #[qinvokable]
         fn focus_extend(self: Pin<&mut Sioul>, minutes: i32);
 
-        /// Ends the focus session, kept with where you stopped; returns what it changed.
+        /// Ends the focus session, kept with where you stopped (`note`) and what was
+        /// done in this round (`did`, « Ce qui a été fait »); returns what it changed.
         #[qinvokable]
-        fn focus_stop(self: Pin<&mut Sioul>, done: bool, note: &QString) -> QString;
+        fn focus_stop(self: Pin<&mut Sioul>, done: bool, note: &QString, did: &QString) -> QString;
+
+        /// What was done in the round just stopped on `task` (« Ce qui a été fait »), said
+        /// on its card after Stop: written on its newest round, off the window's thread.
+        #[qinvokable]
+        fn say_round(self: Pin<&mut Sioul>, task: &QString, did: &QString);
 
         /// Puts a task in the background (`uid`, "" for the task in hand),
         /// back in `minutes` or at `at` ("10:45"), else when you want, with
@@ -9209,8 +9215,12 @@ impl qobject::Sioul {
         work::focus_extend(&self.qt_thread(), &self.shared(), minutes);
     }
 
-    fn focus_stop(self: Pin<&mut Self>, done: bool, note: &QString) -> QString {
-        QString::from(&work::focus_stop(&self.qt_thread(), &self.shared(), done, &note.to_string()))
+    fn focus_stop(self: Pin<&mut Self>, done: bool, note: &QString, did: &QString) -> QString {
+        QString::from(&work::focus_stop(&self.qt_thread(), &self.shared(), done, &note.to_string(), &did.to_string()))
+    }
+
+    fn say_round(self: Pin<&mut Self>, task: &QString, did: &QString) {
+        work::say_round(&self.qt_thread(), &self.shared(), &task.to_string(), &did.to_string());
     }
 
     fn focus_background(self: Pin<&mut Self>, uid: &QString, minutes: i32, at: &QString, line: &QString) -> QString {
@@ -10988,7 +10998,7 @@ impl qobject::Sioul {
         }
         // A session running stops here, and counts.
         if sioul_core::timelog::running().is_some() {
-            work::focus_stop(&qt, &shared, false, "");
+            work::focus_stop(&qt, &shared, false, "", "");
         }
         let screen = json(&closed.closing);
         mail::rest(&qt, &shared, previous, next, serde_json::from_str::<serde_json::Value>(&screen).ok().and_then(|v| v["put_away"].as_str().map(str::to_string)).unwrap_or_default());

@@ -395,6 +395,12 @@ Item {
                     detail.card.status = "completed"
                 return JSON.stringify(detail)
             }
+            if (uid === "t13") {
+                // Two rounds that say what was done in them (16z).
+                const detail = mock.taskDetail(uid, "Write the report")
+                detail.rounds = [{ said: "Tuesday: 25 minutes", did: "the second part" }, { said: "Monday: 40 minutes", did: "the plan" }]
+                return JSON.stringify(detail)
+            }
             if (uid === "t10") {
                 // A call tied to an office whose card has hours, unticked: it does not follow them.
                 const detail = mock.taskDetail(uid, "Call the tax office")
@@ -567,8 +573,9 @@ Item {
         }
         // The timer running, as `focus_said` writes it; "" when none runs. Stop clears it.
         property string focusSession: ""
-        function focusStop(done, note) {
-            mock.calls.push({ what: "focusStop", done: done, note: note })
+        function sayRound(uid, did) { mock.calls.push({ what: "sayRound", uid: uid, did: did }) }
+        function focusStop(done, note, did) {
+            mock.calls.push({ what: "focusStop", done: done, note: note, did: did })
             mock.focusSession = ""
             return ""
         }
@@ -2229,6 +2236,37 @@ Item {
             compare(start.text, "task-start")
             compare(start.icon.name, "chronometer-start")
             compare(start.width, width)
+            // 16z: once stopped, one optional line on what was done in that round; Enter writes it
+            // on the round, then it goes; nothing typed, nothing written.
+            const did = root.find(panel, "taskRoundDid")
+            verify(did !== null && did.visible, "what was done, offered after the Stop")
+            compare(did.placeholderText, "task-round-did")
+            did.text = "the first page"
+            did.accepted()
+            compare(JSON.stringify(mock.calls.filter(c => c.what === "sayRound")), JSON.stringify([{ what: "sayRound", uid: "t1", did: "the first page" }]))
+            verify(!did.visible, "said: the line goes")
+            panel.focusRequested("t1", 25)
+            start.clicked()
+            verify(did.visible)
+            did.accepted()
+            compare(mock.calls.filter(c => c.what === "sayRound").length, 1, "nothing typed: nothing written")
+            verify(!did.visible)
+        }
+
+        // 16z: what was done in each round shows beside the round, under its own heading; a task
+        // whose rounds say nothing shows no such section.
+        function test_the_rounds_say_what_was_done() {
+            const host = makeHost()
+            host.show({ kind: "step", owner: "t13" })
+            wait(50)
+            const panel = host.taskPanel
+            const section = root.find(panel, "taskRounds")
+            verify(section !== null && section.visible)
+            const lines = root.all(panel, c => c.objectName === "taskRound").filter((l, i, a) => a.indexOf(l) === i)
+            compare(lines.map(l => l.text), ["Tuesday: 25 minutes · the second part", "Monday: 40 minutes · the plan"])
+            host.show({ kind: "step", owner: "t1" })
+            wait(50)
+            verify(!root.find(host.taskPanel, "taskRounds").visible, "no round says anything: no section")
         }
 
         // On a phone, in French, the bar keeps its three buttons with their words: Start says

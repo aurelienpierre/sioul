@@ -68,6 +68,9 @@ Panel {
     property bool editing: false
     // Its title being written in place (a tap on it).
     property bool titleEditing: false
+    // Its timer just stopped here: one optional line on what was done in that round
+    // (« Ce qui a été fait », 16z), offered at the top until it is said or the card changes.
+    property bool roundOffered: false
     // The details chosen in « + Detail » since the card opened: shown though still empty.
     property var added: ({})
     // For the window's pictures and tests: every line of « + Detail » shown at once
@@ -1155,6 +1158,7 @@ Panel {
         panel.making = false
         panel.editing = false
         panel.titleEditing = false
+        panel.roundOffered = false
         panel.feltShown = false
         panel.unsaved = false
         panel.added = ({})
@@ -1283,9 +1287,12 @@ Panel {
                         Layout.preferredWidth: Math.ceil(Math.max(startWidth.advanceWidth, startButton.roomy ? timerWidth.advanceWidth : shortWidth.advanceWidth)) + startButton.around
                         Accessible.name: panel.timerHere ? panel.sioul.textWith(startButton.timerKey + "-stop", "time", panel.timerTime) : startButton.startWords
                         onClicked: {
-                            if (panel.timerHere)
-                                panel.sioul.focusStop(false, "")
-                            else
+                            if (panel.timerHere) {
+                                panel.sioul.focusStop(false, "", "")
+                                // Stopped at once (with Undo); what was done, if you want, after.
+                                panel.roundOffered = true
+                                Qt.callLater(() => roundDid.forceActiveFocus())
+                            } else
                                 startMenu.now().popup(startButton, 0, startButton.height)
                         }
 
@@ -1455,6 +1462,30 @@ Panel {
                 y: panel.pad / 2
                 width: flick.width - 2 * panel.pad
                 spacing: 8
+
+                // Its timer just stopped here: what was done in that round, one optional line
+                // (16z), written beside the round (« Ce qui a été fait » below); Enter keeps it,
+                // Escape or nothing typed leaves the round as it is. Apart from where you
+                // stopped (« Où j'en étais »), the line to start from next time.
+                TextField {
+                    id: roundDid
+
+                    objectName: "taskRoundDid"
+                    visible: panel.roundOffered && !panel.making
+                    Layout.fillWidth: true
+                    placeholderText: panel.sioul.text("task-round-did")
+                    Accessible.name: panel.sioul.text("task-round-did")
+                    onAccepted: {
+                        if (roundDid.text.trim() !== "")
+                            panel.sioul.sayRound(panel.uid, roundDid.text)
+                        roundDid.text = ""
+                        panel.roundOffered = false
+                    }
+                    Keys.onEscapePressed: {
+                        roundDid.text = ""
+                        panel.roundOffered = false
+                    }
+                }
 
                 // Not on its server yet (docs/client.md, "What did not reach its server"): one calm
                 // line, and Why, its card with the cause and the ways out (RefusedCard.qml).
@@ -3124,6 +3155,39 @@ Panel {
                                 const problem = panel.sioul.setSuppliesUsed(panel.uid, JSON.stringify(value))
                                 error.text = problem
                                 panel.reload()
+                            }
+                        }
+                    }
+                }
+
+                // What was done in its rounds (« Ce qui a été fait », 16z), each beside its round,
+                // newest first; made only when a round says something.
+                Loader {
+                    id: rounds
+
+                    readonly property var list: panel.detail && panel.detail.rounds ? panel.detail.rounds : []
+
+                    objectName: "taskRounds"
+                    active: !panel.making && !panel.form && rounds.list.length > 0
+                    visible: rounds.active
+                    Layout.fillWidth: true
+
+                    sourceComponent: Section {
+                        theme: panel.theme
+                        title: panel.sioul.text("task-rounds")
+
+                        Repeater {
+                            model: rounds.list
+
+                            delegate: Label {
+                                required property var modelData
+
+                                objectName: "taskRound"
+                                Layout.fillWidth: true
+                                text: modelData.said + " · " + modelData.did
+                                textFormat: Text.PlainText
+                                wrapMode: Text.Wrap
+                                color: panel.theme.text
                             }
                         }
                     }

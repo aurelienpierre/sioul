@@ -106,8 +106,9 @@ Item {
     }
 
     function stop(done) {
-        const said = focusWindow.sioul.focusStop(done, breadcrumb.text)
+        const said = focusWindow.sioul.focusStop(done, breadcrumb.text, roundDid.text)
         breadcrumb.clear()
+        roundDid.clear()
         focusWindow.stopping = false
         return said
     }
@@ -566,12 +567,22 @@ Item {
                 color: focusWindow.theme.warm
             }
 
-            // Stopping: one line to come back to, then done or not.
+            // Stopping: what was done in this round (« Ce qui a été fait », 16z), one line to
+            // come back to (« Où j'en étais »), each optional and kept apart; then done or not.
             ColumnLayout {
                 visible: focusWindow.stopping
                 Layout.fillWidth: true
                 spacing: 6
 
+                TextField {
+                    id: roundDid
+
+                    objectName: "focusRoundDid"
+                    Layout.fillWidth: true
+                    placeholderText: focusWindow.sioul.text("task-round-did")
+                    Accessible.name: focusWindow.sioul.text("task-round-did")
+                    onAccepted: focusWindow.stop(false)
+                }
                 TextField {
                     id: breadcrumb
 

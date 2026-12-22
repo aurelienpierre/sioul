@@ -115,7 +115,7 @@ fn every_field_of_time_noted_is_read_and_written_through_mcp() {
     assert!(said_about("Zz kept, plan the garden").line.contains("noted 30 min"), "said in the window");
     // Every field written, at once: another task and the project, a day of another month.
     let earlier = sioul_core::zone::now().checked_sub(40.days()).unwrap().timestamp().as_second();
-    let changed = json!({ "task": second, "project": "zz-fields", "unbilled": true, "start": earlier, "minutes": 45, "done": true, "note": "the second plan" });
+    let changed = json!({ "task": second, "project": "zz-fields", "unbilled": true, "start": earlier, "minutes": 45, "done": true, "note": "the second plan", "did": "ordered the seeds" });
     let changed = changed.as_object().unwrap().clone();
     every_writable_field_in("time", &changed, &[]);
     let answer = call(&mut server, "update_time", json!({ "time": key, "fields": changed }));
@@ -192,11 +192,11 @@ fn the_timer_is_worked_and_read_through_mcp() {
     assert!(running(&mut server)["paused_at"].is_null(), "going again");
     assert_eq!(call(&mut server, "timer", json!({ "action": "extend", "minutes": 10 }))["isError"], false);
     assert_eq!(running(&mut server)["planned"].as_u64(), Some(30), "ten more minutes");
-    let stopped = call(&mut server, "timer", json!({ "action": "stop", "note": "up to the second page" }));
+    let stopped = call(&mut server, "timer", json!({ "action": "stop", "note": "up to the second page", "did": "wrote the first page" }));
     assert_eq!(stopped["isError"], false, "{stopped}");
     assert!(running(&mut server).is_null(), "stopped");
     let noted = sioul_core::timelog::sessions().into_iter().find(|s| s.task == uid).expect("the stretch noted");
-    assert_eq!((noted.note.as_str(), noted.kind), ("up to the second page", Some(sioul_core::timelog::Kind::Measured)));
+    assert_eq!((noted.note.as_str(), noted.did.as_str(), noted.kind), ("up to the second page", "wrote the first page", Some(sioul_core::timelog::Kind::Measured)), "where the person stopped and what was done, each in its place (16z)");
     assert!(said_about("stopped the timer on “Zz kept, write the letter”").put_back(), "Undo");
     assert!(!running(&mut server).is_null(), "the timer back");
     assert!(!sioul_core::timelog::sessions().iter().any(|s| s.task == uid), "and the stretch gone");

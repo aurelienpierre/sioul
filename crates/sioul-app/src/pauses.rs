@@ -160,7 +160,7 @@ pub(crate) fn set_free(mut sioul: Pin<&mut Sioul>, on: bool) -> QString {
         let (qt, shared) = (sioul.qt_thread(), sioul.shared());
         let stopped = sioul_core::timelog::running().is_some();
         if stopped {
-            crate::work::focus_stop(&qt, &shared, false, "");
+            crate::work::focus_stop(&qt, &shared, false, "", "");
         }
         sioul.as_mut().set_status(QString::default());
         let line = match after_meal {
@@ -370,7 +370,7 @@ pub(crate) fn press(mut sioul: Pin<&mut Sioul>) {
         }
         let (qt, shared) = (sioul.qt_thread(), sioul.shared());
         if sioul_core::timelog::running().is_some() {
-            crate::work::focus_stop(&qt, &shared, false, "");
+            crate::work::focus_stop(&qt, &shared, false, "", "");
         }
     }
     sioul.as_mut().set_status(QString::default());

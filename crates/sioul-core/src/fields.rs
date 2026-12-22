@@ -1397,7 +1397,7 @@ mod tests {
                 assert!(names.contains(key), "{kind}: {key}");
             }
         };
-        check("time", serde_json::to_value(crate::timelog::Session { id: "s-1".into(), task: "t-1".into(), project: "p".into(), unbilled: true, invoice: "2030-001".into(), start: 1, minutes: 25, done: true, note: "a word".into(), kind: Some(crate::timelog::Kind::Typed) }).unwrap());
+        check("time", serde_json::to_value(crate::timelog::Session { id: "s-1".into(), task: "t-1".into(), project: "p".into(), unbilled: true, invoice: "2030-001".into(), start: 1, minutes: 25, done: true, note: "a word".into(), did: "the draft".into(), kind: Some(crate::timelog::Kind::Typed) }).unwrap());
         check("timer", serde_json::to_value(crate::timelog::Running { task: "t-1".into(), start: 1, planned: 25, paused_at: Some(2), paused: 3, busy: true }).unwrap());
         check("background", serde_json::to_value(crate::background::Held { since: 1, back_at: Some(2), line: "the build runs".into(), planned: 10, asks: "2 decisions".into(), asked_by: "agent".into(), asked_at: Some(3) }).unwrap());
         check("background-stretch", serde_json::to_value(crate::background::Stretch { task: "t-1".into(), start: 1, minutes: 15, ended: "hand".into(), corrected: true }).unwrap());

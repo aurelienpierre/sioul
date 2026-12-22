@@ -2513,6 +2513,7 @@ pub const TOOLS: &[Tool] = &[
                     "minutes": { "type": "integer", "minimum": 0, "maximum": 1440, "description": "For start, the minutes chosen (25 unsaid, 0 counting up); for extend, how many more; for background, in how many minutes the person comes back (unsaid: when they want); for more, how many more (10 unsaid)." },
                     "at": { "type": "string", "description": "For background: when the person comes back, 2026-10-05T10:45 in their time, in place of minutes." },
                     "note": { "type": "string", "description": "For stop and background: where the person stopped, kept with the stretch." },
+                    "did": { "type": "string", "description": "For stop: what was done in this round, one line (« Ce qui a été fait »), kept with the stretch as `did`, apart from `note`." },
                     "words": { "type": "string", "description": "For ask: what needs the person, plain text on one line (cut at 140 characters), as Sioul shows it: “Sioul needs you: 2 decisions to take”." },
                     "fields": super::fields::schema_read_by("background", "time's background"),
                     "stretch": { "type": "string", "description": "For stretch: its id, as time gives it in background_stretches." },

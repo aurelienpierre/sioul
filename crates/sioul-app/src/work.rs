@@ -3415,6 +3415,20 @@ pub(crate) fn focus_said(qt: &QtThread, shared: &Arc<Shared>) {
     crate::spawn_named("time-note", move || crate::timenote::follow(&qt, &shared));
 }
 
+/// What was done in the round just stopped (« Ce qui a été fait », 16z), said on
+/// the task's card once its Stop is pressed: written on the task's newest round,
+/// one line ("" takes it away), on a thread of its own; the card read again once
+/// it is.
+pub(crate) fn say_round(qt: &QtThread, shared: &Arc<Shared>, task: &str, did: &str) {
+    let (qt, shared, task, did) = (qt.clone(), Arc::clone(shared), task.to_string(), did.to_string());
+    crate::spawn_named("round-said", move || {
+        match timelog::say_round_in(&timelog::folder(), &task, &did) {
+            Ok(_) => show_work(&qt, &shared),
+            Err(e) => tell(&qt, &shared, e),
+        }
+    });
+}
+
 /// Where you stopped, as JSON: {text, when, task, title}; "null" when no line is left.
 pub(crate) fn stopped(shared: &Shared) -> String {
     let Some(stopped) = sioul_core::stopped::Stopped::load(&sioul_core::stopped::Stopped::default_path()) else { return "null".into() };
@@ -3573,10 +3587,12 @@ pub(crate) fn focus_extend(qt: &QtThread, shared: &Arc<Shared>, minutes: i32) {
 /// line left at a pause of this session: `timelog::stop_in`, as a
 /// notification's Stop keeps it); `done` marks the task done. Returns what
 /// it changed, in a sentence.
-pub(crate) fn focus_stop(qt: &QtThread, shared: &Arc<Shared>, done: bool, note: &str) -> String {
+pub(crate) fn focus_stop(qt: &QtThread, shared: &Arc<Shared>, done: bool, note: &str, did: &str) -> String {
     let now = Timestamp::now().as_second();
     let Some(running) = timelog::running() else { return String::new() };
-    let stopped = timelog::stop_in(&timelog::folder(), &sioul_core::stopped::Stopped::default_path(), now, done, note);
+    // Where you stopped (`note`, « Où j'en étais ») and what was done in this round (`did`,
+    // « Ce qui a été fait », 16z), each kept in its own place on the round.
+    let stopped = timelog::stop_said_in(&timelog::folder(), &sioul_core::stopped::Stopped::default_path(), now, done, note, did);
     // Gone from the window and the notification at once, whatever follows.
     focus_said(qt, shared);
     let session = match stopped {
@@ -6157,9 +6173,9 @@ mod tests {
         assert!(back.contains("timelog::unstop_in("), "Undo runs the session on");
         assert!(back.contains("focus_said(qt, shared)") && back.contains("crate::calls::timer_changed(&shared.hours)"), "the undone session shows at once, here and on the notification");
         let note = include_str!("timenote.rs");
-        assert!(note.contains("timelog::Press::Stop => drop(crate::work::focus_stop(qt, shared, false, \"\"))"), "the notification's Stop goes the same way");
+        assert!(note.contains("timelog::Press::Stop => drop(crate::work::focus_stop(qt, shared, false, \"\", \"\"))"), "the notification's Stop goes the same way");
         let card = include_str!("../qml/TaskPanel.qml");
-        assert!(card.contains("panel.sioul.focusStop(false, \"\")"), "the card's Start stops the same way");
+        assert!(card.contains("panel.sioul.focusStop(false, \"\", \"\")"), "the card's Start stops the same way");
     }
 
     /// Start shown with no plan made (review S2): the session as written and

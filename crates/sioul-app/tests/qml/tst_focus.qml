@@ -31,7 +31,7 @@ Item {
         function movementMinutes() { return 0 }
         function focusPause() { mock.calls.push("pause") }
         function focusExtend(minutes) { mock.calls.push("extend:" + minutes) }
-        function focusStop(done, note) { mock.calls.push("stop"); return "" }
+        function focusStop(done, note, did) { mock.calls.push("stop:" + done + ":" + note + ":" + did); return "" }
         function setStopped(text) { return "" }
         function focusBackground(uid, minutes, at, line) { mock.calls.push("background:" + uid + ":" + minutes + ":" + at + ":" + line); return "" }
         function focusBack(uid) { mock.calls.push("back:" + uid); return "" }
@@ -93,6 +93,23 @@ Item {
             waitForRendering(panel)
             mouseClick(named(panel, "backWhenever")[0])
             compare(mock.calls[1], "background::0::", "when I want: no time")
+        }
+
+        // 16z: stopping offers what was done in this round and the line to start from next
+        // time, each optional and kept apart; both reach the Stop.
+        function test_stopping_says_what_was_done_apart_from_where_you_stopped() {
+            panel.session = { task: "shoes", title: "Shine the shoes", start: root.now - 60, planned: 15, paused_at: null, paused: 0, stopped: "", background: [] }
+            waitForRendering(panel)
+            panel.stopping = true
+            waitForRendering(panel)
+            const did = named(panel, "focusRoundDid")[0]
+            verify(did, "what was done, offered at the Stop")
+            compare(did.placeholderText, "task-round-did")
+            did.text = "the left shoe"
+            panel.stop(true)
+            compare(mock.calls, ["stop:true::the left shoe"])
+            compare(did.text, "", "cleared once said")
+            panel.stopping = false
         }
 
         function test_one_line_per_task_in_the_background_a_touch_takes_it_back() {

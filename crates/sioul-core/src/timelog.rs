@@ -80,9 +80,18 @@ pub struct Session {
     /// The task was marked done at its end.
     #[serde(default)]
     pub done: bool,
-    /// A word on what was done, if you left one.
+    /// A word on it, if you left one: what it was, typed by hand (the Time
+    /// page's « Ce que c'était »); for a stretch the timer measured, where
+    /// you stopped, the line to start from next time (« Où j'en étais »).
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub note: String,
+    /// What was done in this round, said as it stopped (« Ce qui a été
+    /// fait », 22 December 2026), shown beside the round on its task's card;
+    /// apart from `note`, the line to start from next time. An older Sioul
+    /// reads the stretch without it, and keeps it unless it rewrites that
+    /// stretch itself.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub did: String,
     /// How its minutes were known; None for a session written before this was kept.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub kind: Option<Kind>,
@@ -377,7 +386,12 @@ pub fn finish_in(dir: &Path, now: i64, done: bool) -> Result<Option<Session>, St
 
 /// Ends the running session kept in `dir`, with where you stopped.
 pub fn finish_noted_in(dir: &Path, now: i64, done: bool, note: &str) -> Result<Option<Session>, String> {
-    finish_noted_with(dir, now, done, note, |dir| keep_running_in(dir, None))
+    finish_noted_with(dir, now, done, note, "", |dir| keep_running_in(dir, None))
+}
+
+/// `finish_noted_in`, with what was done in this round (`did`, « Ce qui a été fait »).
+pub fn finish_said_in(dir: &Path, now: i64, done: bool, note: &str, did: &str) -> Result<Option<Session>, String> {
+    finish_noted_with(dir, now, done, note, did, |dir| keep_running_in(dir, None))
 }
 
 /// `finish_noted_in`, the running session forgotten by `forget`. Recorded
@@ -385,10 +399,11 @@ pub fn finish_noted_in(dir: &Path, now: i64, done: bool, note: &str) -> Result<O
 /// folder), the record is taken back out and why is said: the session runs
 /// on, recorded nowhere, and the next Start or Stop records it once, never
 /// twice (review N1, 15 December 2026).
-fn finish_noted_with(dir: &Path, now: i64, done: bool, note: &str, forget: impl FnOnce(&Path) -> Result<(), String>) -> Result<Option<Session>, String> {
+fn finish_noted_with(dir: &Path, now: i64, done: bool, note: &str, did: &str, forget: impl FnOnce(&Path) -> Result<(), String>) -> Result<Option<Session>, String> {
     let Some(running) = running_in(dir) else { return Ok(None) };
     let mut session = running.finished(now, done);
     session.note = note.to_string();
+    session.did = one_line(did);
     let ceiling = if running.planned == 0 { OPEN_ENDED_CEILING } else { running.planned.saturating_mul(2).max(running.planned.saturating_add(30)) };
     if session.minutes > ceiling {
         session.minutes = if running.planned == 0 { OPEN_ENDED_CEILING } else { running.planned };
@@ -434,9 +449,29 @@ pub fn start(running: &Running, now: i64) -> Result<Option<Session>, String> {
 /// window's, a notification's, the command line's. `done`: its task was done.
 /// None when nothing ran.
 pub fn stop_in(dir: &Path, stopped: &Path, now: i64, done: bool, note: &str) -> Result<Option<Session>, String> {
+    stop_said_in(dir, stopped, now, done, note, "")
+}
+
+/// `stop_in`, with what was done in this round (`did`, « Ce qui a été
+/// fait »), kept apart from `note`, the line to start from next time.
+pub fn stop_said_in(dir: &Path, stopped: &Path, now: i64, done: bool, note: &str, did: &str) -> Result<Option<Session>, String> {
     let Some(running) = running_in(dir) else { return Ok(None) };
     let left = if note.trim().is_empty() { crate::stopped::Stopped::load(stopped).filter(|s| s.task == running.task && s.at >= running.start).map(|s| s.text).unwrap_or_default() } else { note.trim().to_string() };
-    finish_noted_in(dir, now, done, &left)
+    finish_noted_with(dir, now, done, &left, did, |dir| keep_running_in(dir, None))
+}
+
+/// What was done in a round said after its Stop (the task's card offers the
+/// line once the timer stopped): written on the newest stretch of `task`,
+/// one line, "" taking it away. Whether there was one.
+pub fn say_round_in(dir: &Path, task: &str, did: &str) -> Result<bool, String> {
+    let Some(newest) = sessions_in(dir).into_iter().filter(|s| !task.is_empty() && s.task == task).max_by_key(|s| s.start) else { return Ok(false) };
+    let did = one_line(did);
+    change_in(dir, &newest.key(), |s| s.did.clone_from(&did))
+}
+
+/// A line of words as one line: its breaks as spaces, trimmed.
+fn one_line(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 /// The Undo of a Stop (the window's, a notification's, a task card's: one
@@ -640,7 +675,7 @@ mod tests {
         let start = 1_797_285_869;
         let running = Running { task: "a".into(), start, planned: 25, ..Running::default() };
         keep_running_in(&dir, Some(&running)).unwrap();
-        let refused = finish_noted_with(&dir, start + 600, false, "", |_| Err("running.toml: refused".to_string()));
+        let refused = finish_noted_with(&dir, start + 600, false, "", "", |_| Err("running.toml: refused".to_string()));
         assert_eq!(refused, Err("running.toml: refused".to_string()));
         assert!(sessions_in(&dir).is_empty(), "the record taken back out");
         assert_eq!(running_in(&dir), Some(running), "the session runs on");
@@ -680,6 +715,37 @@ mod tests {
         keep_running_in(&dir, Some(&Running { task: "t3".into(), start: start + 3000, planned: 0, ..Running::default() })).unwrap();
         assert_eq!(stop_in(&dir, &stopped, start + 3600, false, "").unwrap().map(|s| s.note), Some(String::new()));
         assert_eq!((Press::of("pause"), Press::of("resume"), Press::of("stop"), Press::of("jump")), (Some(Press::Pause), Some(Press::Resume), Some(Press::Stop), None));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// What was done in a round (« Ce qui a été fait », 16z): kept apart from the line to
+    /// start from next time, said at the Stop or after it on the task's newest round, one
+    /// line; "" takes it away; an older record without it reads as before.
+    #[test]
+    fn what_was_done_is_the_round_s_own() {
+        let dir = std::env::temp_dir().join(format!("sioul-timelog-did-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let stopped = dir.join("stopped.toml");
+        let start = 1_797_285_869;
+        keep_running_in(&dir, Some(&Running { task: "t1".into(), start, planned: 25, ..Running::default() })).unwrap();
+        let ended = stop_said_in(&dir, &stopped, start + 1500, false, "page 4 next", " wrote\npages 2 and 3 ").unwrap().unwrap();
+        assert_eq!((ended.note.as_str(), ended.did.as_str()), ("page 4 next", "wrote pages 2 and 3"), "both kept, each in its place");
+        keep_running_in(&dir, Some(&Running { task: "t1".into(), start: start + 3000, planned: 25, ..Running::default() })).unwrap();
+        let second = stop_in(&dir, &stopped, start + 4200, true, "").unwrap().unwrap();
+        assert_eq!(second.did, "", "Stop alone says nothing of it");
+        // Said after the Stop, from the card: on the newest round of that task alone.
+        assert!(say_round_in(&dir, "t1", "sent it").unwrap());
+        let rounds = sessions_in(&dir);
+        let did = |at: i64| rounds.iter().find(|s| s.start == at).map(|s| s.did.clone()).unwrap();
+        assert_eq!((did(start), did(start + 3000)), ("wrote pages 2 and 3".to_string(), "sent it".to_string()));
+        assert!(!say_round_in(&dir, "t9", "nothing").unwrap(), "no round of that task");
+        assert!(say_round_in(&dir, "t1", "  ").unwrap());
+        assert_eq!(sessions_in(&dir).iter().find(|s| s.start == start + 3000).unwrap().did, "", "\"\" takes it away");
+        // Written only when said: an older Sioul's record reads as before.
+        let text = toml::to_string(&Session { task: "t".into(), start: 1, minutes: 5, ..Session::default() }).unwrap();
+        assert!(!text.contains("did"), "{text}");
+        let old: Session = toml::from_str("task = \"t\"\nstart = 1\nminutes = 5\nnote = \"a word\"\n").unwrap();
+        assert_eq!((old.note.as_str(), old.did.as_str()), ("a word", ""));
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
