@@ -819,7 +819,9 @@ impl Desk {
                 .collect()
         };
         let mut all = sioul_core::dated::read_all(&s.config, &self.loaded.tasks, &events_on, today, &zone, &s.tr);
+        // Health off gives no dates (the owner's decision 11; review 16 R16-5).
         if self.consent.own_health
+            && sioul_core::features::on(&s.config, sioul_core::features::Feature::Health)
             && let Ok(health) = sioul_core::health::Health::read(&sioul_core::health::Health::default_path())
         {
             all.extend(sioul_core::dated::of_prescriptions(&health.prescriptions, today));

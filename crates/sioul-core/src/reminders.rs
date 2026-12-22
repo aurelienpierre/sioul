@@ -1677,6 +1677,9 @@ pub fn gather_listed(config: &Config, tr: &Translator, now: &Zoned) -> (Vec<Remi
     all.extend(by_presets(work_over(config, tr, now).into_iter().collect(), config));
     // The books' thresholds, the conflicts and the Porch's dated rows, read in place (design §14, step 4).
     all.extend(by_presets(crate::remindkept::listed(config, tr, now), config));
+    // What came after `gather` follows the features too (review 16 R16-5: a books' threshold or
+    // a payment coming was listed with Invoices or Budgets off).
+    let mut all = told_with(all, &crate::features::Features::read(config));
     all.sort_by(|a, b| (a.at, &a.key).cmp(&(b.at, &b.key)));
     (all, holds)
 }

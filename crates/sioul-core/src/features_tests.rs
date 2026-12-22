@@ -345,3 +345,12 @@ fn the_rules_types_say_their_feature() {
         }
     }
 }
+
+/// Review 16 R16-5: an external invoice is Budgets', a dose Health's: left out of `find` and
+/// `links` with their feature off.
+#[test]
+fn every_address_of_an_off_feature_is_known() {
+    assert_eq!(of_address(&format!("{}x", crate::invoice::external::ADDRESS)), Some(Feature::Budgets));
+    assert_eq!(of_address("sioul:dose/m%4012"), Some(Feature::Health));
+    assert_eq!(of_address("sioul:task/t"), None);
+}

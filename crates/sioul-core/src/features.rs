@@ -170,7 +170,7 @@ pub const LIST: [Entry; 9] = [
         views: &["money"],
         sections: &[],
         parts: &[],
-        tools: &["budgets", "movements", "get_movement", "money_mail", "add_movement", "update_movement", "delete_movement", "same_movement", "contracts", "get_contract", "add_contract", "update_contract", "external_invoices", "update_external_invoice"],
+        tools: &["budgets", "movements", "get_movement", "money_mail", "add_movement", "update_movement", "delete_movement", "same_movement", "contracts", "get_contract", "add_contract", "update_contract", "external_invoices", "update_external_invoice", "money_records", "add_money_record", "update_money_record"],
         types: &["movement", "contract", "external-invoice"],
         words: &["bank", "contracts"],
         offered: true,
@@ -216,6 +216,8 @@ pub const LIST: [Entry; 9] = [
         views: &[],
         sections: &[],
         parts: &["medicines"],
+        // None closed: the `health` tool keeps the frame (meals, naps, nights) and leaves the
+        // medicines and prescriptions out while Health is off (review 16 R16-5, decision 2).
         tools: &[],
         types: &["medicine"],
         words: &[],
@@ -316,10 +318,10 @@ pub fn of_address(address: &str) -> Option<Feature> {
         "supply" => Some(Feature::Supplies),
         "time" | "session" => Some(Feature::Time),
         "invoice" => Some(Feature::Invoices),
-        "movement" | "budget" | "contract" => Some(Feature::Budgets),
+        "movement" | "budget" | "contract" | "external-invoice" => Some(Feature::Budgets),
         "paper" => Some(Feature::Papers),
         "letter" => Some(Feature::Letters),
-        "medicine" | "prescription" => Some(Feature::Health),
+        "medicine" | "prescription" | "dose" => Some(Feature::Health),
         _ => None,
     }
 }

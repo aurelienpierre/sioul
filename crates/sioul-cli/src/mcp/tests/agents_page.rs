@@ -403,9 +403,26 @@ fn a_feature_off_closes_its_tools() {
             assert!(super::super::tools::find(tool).is_some(), "{tool} of {} is a tool of Sioul's", entry.id);
         }
     }
+    // Review 16 R16-5: every tool belongs to one feature or to the backbone, said here: a new
+    // tool fails until it is placed (the money records and the health tool were in neither).
+    const BACKBONE: &[&str] = &[
+        "add_calendar", "add_contact", "add_event", "add_note", "add_project", "add_routine", "add_steps", "add_task", "agenda", "agenda_settings", "attach_to_event", "calls", "call_template", "check_address", "check_item", "complete_task", "convert_item", "delete_draft", "delete_event", "delete_message", "delete_routine", "delete_task", "detach_from_event", "devices", "docs", "draft_message", "draft_reply", "draft_text", "edit_config", "edit_rule", "event_to_task", "fill_pdf_form", "find", "get_contact", "get_draft", "get_event", "get_project", "get_task", "hours", "link", "links", "list_projects", "list_rules", "list_tasks", "look_up_hours", "mailbox", "meal_now", "move_step", "now", "pdf_form", "persons", "phone_messages", "porch", "preview_rule", "profile", "put_off", "read_message", "read_note", "reminders", "routines", "say_now", "search_contacts", "search_mail", "search_notes", "search_texts", "set_checklist", "set_project_state", "task_to_event", "texts", "timer", "unlink", "unsubscribe", "update_calendar", "update_contact", "update_draft", "update_event", "update_message", "update_profile", "update_project", "update_reminder", "update_routine", "update_task", "view_display", "weather",
+        "brands", "bookmarks", "read_bookmark", "search_bookmarks", "add_bookmark", "update_bookmark", "update_capture", "folders", "change_folder", "move_note",
+        "spam_status", "spam_eval", "spam_dry_run", "spam_review", "spam_job", "spam_label", "spam_fetch", "spam_train",
+        "update_text", "update_text_draft", "update_call", "update_phone_message", "update_note", "sites", "add_site", "update_site",
+        // Its meals, naps and nights are the frame's (decision 2); with Health off it gives no medicine nor prescription.
+        "health",
+    ];
+    for tool in super::super::tools::all() {
+        let places: Vec<&str> = sioul_core::features::LIST.iter().filter(|e| e.tools.contains(&tool.name)).map(|e| e.id).chain(BACKBONE.iter().filter(|b| **b == tool.name).map(|_| "backbone")).collect();
+        assert_eq!(places.len(), 1, "{} placed once, in a feature or the backbone: {places:?}", tool.name);
+    }
+    for gone in ["money_records", "add_money_record", "update_money_record"] {
+        assert!(sioul_core::features::LIST.iter().any(|e| e.id == "budgets" && e.tools.contains(&gone)), "{gone} is Budgets'");
+    }
     let mut off = Server::new(&with("features-off", &[("mcp.open_unsaid", "true"), ("features.budgets", "false"), ("features.papers", "false")]), "en");
     let listed = names(&mut off);
-    for gone in ["movements", "budgets", "contracts", "papers"] {
+    for gone in ["movements", "budgets", "contracts", "papers", "money_records"] {
         assert!(every.iter().any(|n| n == gone), "{gone} listed while on");
         assert!(!listed.iter().any(|n| n == gone), "{gone} not listed while off: {listed:?}");
     }

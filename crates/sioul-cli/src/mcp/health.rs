@@ -65,7 +65,18 @@ pub fn health(s: &Session, _args: &Args) -> Result<Answer, String> {
     open(s)?;
     let health = Health::read(&Health::default_path()).map_err(|_| "The person's health file could not be read on this computer: their Health page says why. Nothing was read or changed.".to_string())?;
     let days = crate::files::read_to_string(Days::default_path()).ok().and_then(|text| toml::from_str::<Days>(&text).ok()).unwrap_or_default();
-    Ok(answer_of(&health, &days))
+    Ok(answer_of(&kept_by_features(health, &s.config), &days))
+}
+
+/// With Health switched off (Settings ▸ Features), its medicines and prescriptions left out;
+/// the frame (meals, naps, nights, the pause to move) stays, as the Health page keeps it (the
+/// owner's decision 2 of 22 December 2026; review 16 R16-5).
+fn kept_by_features(mut health: Health, config: &sioul_core::config::Config) -> Health {
+    if !sioul_core::features::on(config, sioul_core::features::Feature::Health) {
+        health.medicines.clear();
+        health.prescriptions.clear();
+    }
+    health
 }
 
 /// The `health` answer of a health file and its days' changes: every field
@@ -158,6 +169,22 @@ mod tests {
             assert!(!said.contains(&at.to_string()), "{at} given: {said}");
         }
         assert!(answer.text.contains("every 6 hours, counted from the last dose taken"), "{}", answer.text);
+    }
+
+    /// Review 16 R16-5: Health switched off leaves its medicines and prescriptions out of the
+    /// `health` tool; the frame (the pause to move, meals, nights) stays.
+    #[test]
+    fn health_off_leaves_the_medicines_out() {
+        let health: Health = toml::from_str("[[prescription]]\nid = \"p\"\ntitle = \"Ordonnance\"\n\n[[medicine]]\nid = \"m\"\nname = \"Morning\"\n[medicine.schedule]\nevery = \"day\"\ntimes = [\"08:00\"]\n").unwrap();
+        let on: sioul_core::config::Config = toml::from_str("").unwrap();
+        let off: sioul_core::config::Config = toml::from_str("[features]\nhealth = false\n").unwrap();
+        let kept = kept_by_features(health.clone(), &on);
+        assert_eq!((kept.medicines.len(), kept.prescriptions.len()), (1, 1), "on: whole");
+        let kept = kept_by_features(health.clone(), &off);
+        assert!(kept.medicines.is_empty() && kept.prescriptions.is_empty(), "off: none");
+        assert_eq!(kept.movement, health.movement, "the frame stays");
+        let said = answer_of(&kept, &Days::default());
+        assert!(!said.text.contains("Morning") && !said.text.contains("Ordonnance"), "{}", said.text);
     }
 
     #[test]
