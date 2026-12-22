@@ -463,6 +463,27 @@ fn an_availability_s_shares_are_written_only_with_the_person_s_permission() {
     }
 }
 
+/// Review 16 R16-1: Health switched off by an agent says what the window's own switch says,
+/// its doses no longer reminded, in the agent's answer and in the window's line; another
+/// feature says its plain sentence.
+#[test]
+fn an_agent_s_health_switch_says_the_doses_sentence() {
+    use super::super::sections;
+    let _home = home_lock();
+    let home = home();
+    let path = home.root.join("config/sioul/config-features-said.toml");
+    std::fs::write(&path, "language = \"en\"\n").unwrap();
+    let s = crate::Session { config: sioul_core::config::Config::load(&path).unwrap(), config_path: path.clone(), tr: sioul_core::i18n::Translator::new("en") };
+    let ask = |map: Value| map.as_object().cloned().unwrap();
+    let set = |map: Value| sections::set_in(&s, &path, &super::super::tools::Args::of(&ask(map)));
+    let doses = "your medicines' doses will no longer be reminded";
+    let answer = set(json!({ "key": "features.health", "value": false })).unwrap();
+    assert!(answer.text.contains(doses), "{}", answer.text);
+    assert!(said_about(doses).line.contains("features.health"), "the window's line too");
+    let answer = set(json!({ "key": "features.papers", "value": false })).unwrap();
+    assert!(answer.text.contains("Its data is kept") && !answer.text.contains(doses), "{}", answer.text);
+}
+
 /// 15bf: the external invoices' presets are switched through edit_config as
 /// any preset (`presets.<id>.on`, the allow-list of before gone since step
 /// 6): turned off and read back, then on again (a special permission of the

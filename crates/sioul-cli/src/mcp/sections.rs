@@ -606,6 +606,18 @@ fn checked(s: &Session, path: &Path, args: &Args) -> Result<Vec<(String, Value)>
     Ok(given)
 }
 
+/// What each optional feature switched among `given` says (`features::said_switched`), read
+/// against the configuration as written.
+fn switched_said(s: &Session, path: &Path, given: &[(String, Value)]) -> Vec<String> {
+    let config: sioul_core::config::Config = crate::files::read_to_string(path).ok().and_then(|text| toml::from_str(&text).ok()).unwrap_or_default();
+    given
+        .iter()
+        .filter_map(|(key, value)| Some((key.strip_prefix("features.").and_then(sioul_core::features::Feature::parse)?, value.as_bool()?)))
+        .map(|(feature, on)| sioul_core::features::said_switched(&s.tr, &config, feature, on))
+        .filter(|said| !said.is_empty())
+        .collect()
+}
+
 /// The keys checked written, each through its writer, said in the window as one change with Undo.
 fn written(s: &Session, path: &Path, given: &[(String, Value)]) -> Result<Answer, String> {
     let before = crate::files::read_to_string(path).ok();
@@ -622,6 +634,9 @@ fn written(s: &Session, path: &Path, given: &[(String, Value)]) -> Result<Answer
         [(key, value)] => s.say("agent-setting-changed", &[("key", key.clone()), ("value", one_line(&value.to_string().chars().take(80).collect::<String>()))]),
         _ => s.say("agent-settings-changed", &[("keys", keys.join(", "))]),
     };
+    // An optional feature switched says what it changes, as the window's own switch does
+    // (Health off: its doses no longer reminded; review 16 R16-1), in the window and the answer.
+    let line = [line].into_iter().chain(switched_said(s, path, given)).collect::<Vec<_>>().join(" ");
     let changed = change.before != change.after;
     if changed {
         say_in_window(line.clone(), vec![change]);

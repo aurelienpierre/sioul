@@ -5555,12 +5555,7 @@ fn write_setting(qt: &QtThread, shared: &Arc<Shared>, order: crate::settingswrit
     if let Some(feature) = key.strip_prefix("features.").and_then(sioul_core::features::Feature::parse)
         && let config::SettingValue::Bool(on) = &order.value
     {
-        let on = *on;
-        let mut keys = vec![(feature, on)];
-        let config = load_config();
-        keys.extend(feature.entry().needs.iter().filter(|_| on).map(|n| (*n, true)));
-        keys.extend(feature.needed_by().into_iter().filter(|by| !on && sioul_core::features::key(&config, *by) == Some(false)).map(|by| (by, false)));
-        tell(qt, shared, sioul_core::features::said(tr(), &keys));
+        tell(qt, shared, sioul_core::features::said_switched(tr(), &load_config(), feature, *on));
         features_now(qt);
     }
     // What the setting changes is shown again.

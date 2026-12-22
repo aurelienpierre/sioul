@@ -265,6 +265,11 @@ fn settings_arrived(qt: &QtThread, shared: &Arc<Shared>, kinds: &BTreeSet<Kind>)
     if told.contains(&Kind::Devices) {
         crate::devicekind::name_in_words();
     }
+    // An optional feature switched by an agent or another device: what the window hides read
+    // again (review 16 R16-1: the Health page kept the doses until Sioul started again).
+    if told.contains(&Kind::Settings) {
+        crate::backend::features_now(qt);
+    }
     // The hours: what now is for made again off the window's thread, shown when made (`nowkept`).
     if told.contains(&Kind::Hours) {
         crate::nowkept::ask(qt, shared);
@@ -1159,6 +1164,17 @@ pub(crate) fn watch(qt: &QtThread, shared: &Arc<Shared>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Review 16 R16-1: settings changed by an agent or another device (a feature switched)
+    /// make the window read its features again, so the Health page never keeps doses that are
+    /// no longer reminded; a feature's key is said as `Settings`.
+    #[test]
+    fn a_feature_switched_elsewhere_is_read_again() {
+        assert_eq!(sioul_core::changes::config_kinds("features"), &[Kind::Settings]);
+        let source = include_str!("changes.rs");
+        let arrived = source.split("fn settings_arrived(").nth(1).unwrap().split("\n}\n").next().unwrap();
+        assert!(arrived.contains("told.contains(&Kind::Settings)") && arrived.contains("features_now(qt)"), "{arrived}");
+    }
 
     /// While they look at nothing (a phone's Sioul put away, no sharing set
     /// up), both watchers let every watch go: no folder held open nor a

@@ -767,6 +767,17 @@ pub fn said(tr: &Translator, keys: &[(Feature, bool)]) -> String {
     tr.text(if on { "feature-on" } else { "feature-off" }, Some(&args))
 }
 
+/// What switching `feature` to `on` says, with the features it brings or
+/// takes along as `config` (as written) holds them: the one sentence the
+/// window and an agent's answer both say, Health's included (review 16 R16-1:
+/// an agent's switch said only the key).
+pub fn said_switched(tr: &Translator, config: &Config, feature: Feature, on: bool) -> String {
+    let mut keys = vec![(feature, on)];
+    keys.extend(feature.entry().needs.iter().filter(|_| on).map(|n| (*n, true)));
+    keys.extend(feature.needed_by().into_iter().filter(|by| !on && key(config, *by) == Some(false)).map(|by| (by, false)));
+    said(tr, &keys)
+}
+
 #[cfg(test)]
 #[path = "features_tests.rs"]
 mod tests;
