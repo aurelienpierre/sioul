@@ -1434,7 +1434,14 @@ pub fn appointment_view(event: &agenda::Occurrence, links: &[tasks::Link], tasks
     let reference = EventRef { key: event.key.clone(), uid: event.uid.clone(), links: links.to_vec(), ..EventRef::default() };
     // Every open task before it (review 7 S1): its steps, its steps after and its Bring all read
     // from each one; `preparation` stays the first, as an older answer named it.
-    let preparations: Vec<&Task> = preparations_of(tasks, &reference).into_iter().filter(|t| t.status.is_open()).collect();
+    // One time of a repeating event (review 9 R9-8): the tasks tied to that time first, then any
+    // tied to the whole series, so that their steps and things to bring show on that time's card.
+    let mut preparations: Vec<&Task> = before_turn(tasks, &event.uid, &event.rid);
+    for whole in preparations_of(tasks, &reference).into_iter().filter(|t| t.status.is_open()) {
+        if preparations.iter().all(|p| p.uid != whole.uid) {
+            preparations.push(whole);
+        }
+    }
     let preparation = preparations.first().copied();
     let open: Vec<&Task> = preparations.iter().flat_map(|p| tasks::steps_of(tasks, &p.uid)).filter(|s| s.status.is_open()).collect();
     let steps: Vec<&Task> = open.iter().copied().filter(|s| !s.after).collect();
@@ -2629,6 +2636,19 @@ mod tests {
         // Its line and its steps read every task before it, not the first alone (review 7 S1).
         assert_eq!(view.before.iter().map(|b| b.uid.as_str()).collect::<Vec<_>>(), ["papers-step", "cake-step"]);
         assert!(view.also.is_empty(), "a task before it is never « also » tied: {:?}", view.also.iter().map(|a| &a.uid).collect::<Vec<_>>());
+        // One time of a repeating event (review 9 R9-8): a task tied to that time alone gives that
+        // time's card its steps, as a task tied to the whole event does.
+        let rid = "20261112T100000Z";
+        let link = tasks::Link { uri: "sioul:event/visit".into(), label: String::new(), rel: APPOINTMENT.into() };
+        let score = Task { uid: "score".into(), title: "Scores".into(), occurrence: rid.into(), links: vec![link], ..Task::default() };
+        let score_step = Task { uid: "score-step".into(), title: "Print them".into(), relations: vec![tasks::Relation { kind: "PARENT".into(), uid: "score".into(), ..tasks::Relation::default() }], ..Task::default() };
+        let mut with_time = desk.tasks();
+        with_time.extend([score, score_step]);
+        let time = agenda::Occurrence { rid: rid.into(), ..o.clone() };
+        let view = appointment_view(&time, &desk.refs()[0].links, &with_time, &[], None, &tr, &zone());
+        assert_eq!(view.before.first().map(|b| b.uid.as_str()), Some("score-step"), "that time's task first, its step shown");
+        let view = appointment_view(&o, &desk.refs()[0].links, &with_time, &[], None, &tr, &zone());
+        assert!(view.before.iter().all(|b| b.uid != "score-step"), "never on the series' card");
         // One made from a typed title, tied beside the others in the same change.
         let (change, uid) = new_before(&desk.tasks(), &file(&path, &read(&path), true), None, &desk.refs(), &desk.list, &TaskEdit { title: "Buy flowers".into(), ..TaskEdit::default() }, &any, &now()).unwrap();
         change.write().unwrap();
