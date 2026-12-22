@@ -57,10 +57,9 @@ final class TimeNote
      * word: running, Pause, Stop and « En fond »; paused, Go on (« Reprendre »),
      * Stop and « En fond ». A session on a task offers « Arrêter et terminer »
      * (`done`, TODO 16l) too; Android shows three buttons at most, so the card
-     * holds Pause, Stop and « Arrêter et terminer » while no task waits in the
-     * background, and Pause, « Arrêter et terminer » and « En fond » while one
-     * does (TODO 16l: Stop alone gives its place then). The window and the
-     * computer's card keep every button. The tasks in the background are on the same card,
+     * on a task holds Pause, « Arrêter et terminer » and « En fond » in every
+     * case (decided on 22 December 2026): plain Stop stays in Sioul's window
+     * and on the computer's card, which keep every button. The tasks in the background are on the same card,
      * a line each at the end of its text; with nothing in hand (`hand`
      * false), their lines alone and « Y retourner ». A note of an older Rust
      * says no `hand`: a task in hand, its two buttons. Plain data, so that the
@@ -98,20 +97,13 @@ final class TimeNote
             } else if (done.isEmpty()) {
                 actions = new String[] { paused ? RESUME : PAUSE, STOP, BACKGROUND };
                 labels = new String[] { pause, stop, background };
-            } else if (background.isEmpty() || waiting(note) == 0) {
-                actions = new String[] { paused ? RESUME : PAUSE, STOP, DONE };
-                labels = new String[] { pause, stop, done };
+            } else if (background.isEmpty()) {
+                actions = new String[] { paused ? RESUME : PAUSE, DONE };
+                labels = new String[] { pause, done };
             } else {
                 actions = new String[] { paused ? RESUME : PAUSE, DONE, BACKGROUND };
                 labels = new String[] { pause, done, background };
             }
-        }
-
-        /** How many tasks wait in the background, as Rust's `lines` says them. */
-        private static int waiting(JSONObject note)
-        {
-            org.json.JSONArray lines = note.optJSONArray("lines");
-            return lines == null ? 0 : lines.length();
         }
 
         /** Whether its text holds more than one line (the tasks in the background): shown whole when the card opens. */

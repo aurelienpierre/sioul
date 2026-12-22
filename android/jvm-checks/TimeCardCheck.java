@@ -103,14 +103,15 @@ public final class TimeCardCheck
         }
         expect("an older Rust's note: its two buttons", older != null && older.actions.length == 2);
 
-        // « Arrêter et terminer » (TODO 16l): after Stop for a session on a task, in place of « En fond »
-        // while no task waits there; three buttons at most, so with tasks in the background Stop alone
-        // gives its place.
+        // « Arrêter et terminer » (TODO 16l): on a task, Pause, « Arrêter et terminer » and « En fond »
+        // in every case (decided on 22 December 2026: three buttons at most, plain Stop stays in the
+        // window), whether a task waits in the background or not.
         TimeNote.Card task = TimeNote.Card.of("{\"title\":\"Shine the shoes\",\"text\":\"Since 08:41, 15 min chosen\",\"paused\":false,\"since\":1797321660000,\"pause\":\"Pause\",\"stop\":\"Arrêter\",\"done\":\"Arrêter et terminer\",\"channel\":\"Focus timer\",\"hand\":true,\"background\":\"En fond\"}");
         expect("a note on a task reads", task != null);
         if (task != null) {
-            expect("on a task: Pause, Stop, then « Arrêter et terminer »", Arrays.equals(task.actions, new String[] { TimeNote.PAUSE, TimeNote.STOP, TimeNote.DONE }));
-            expect("« Arrêter et terminer »'s word, Rust's", "Arrêter et terminer".equals(task.labels[2]));
+            expect("on a task: Pause, « Arrêter et terminer », « En fond », none waiting there", Arrays.equals(task.actions, new String[] { TimeNote.PAUSE, TimeNote.DONE, TimeNote.BACKGROUND }));
+            expect("« Arrêter et terminer »'s word, Rust's", "Arrêter et terminer".equals(task.labels[1]));
+            expect("plain Stop left to the window", !Arrays.asList(task.actions).contains(TimeNote.STOP));
         }
         TimeNote.Card both = TimeNote.Card.of("{\"title\":\"Shine the shoes\",\"text\":\"En pause, 3 min jusqu’ici\\nEn fond : Sioul\",\"paused\":true,\"since\":0,\"pause\":\"Reprendre\",\"stop\":\"Arrêter\",\"done\":\"Arrêter et terminer\",\"channel\":\"Focus timer\",\"lines\":[\"En fond : Sioul\"],\"hand\":true,\"background\":\"En fond\"}");
         expect("a note on a task with one in the background reads", both != null);
