@@ -1807,6 +1807,15 @@ pub mod qobject {
         #[qinvokable]
         fn search_things(self: &Sioul, query: &QString, kind: &QString, from: &QString) -> QString;
 
+        /// A new event made from its card (creation design §2): its form's fields
+        /// (`edit`, as `save_event` takes them) in `calendar` ("" for the usual one), then
+        /// the orders its card held before it was made (`orders`, a JSON list of the
+        /// card's orders: its tasks to do before it, its category, its area…) and the
+        /// ties its « Lier à… » held (`ties`, addresses), each written off the window's
+        /// thread in that order; told by `event_made` with `token`.
+        #[qinvokable]
+        fn make_event(self: &Sioul, token: &QString, edit: &QString, calendar: &QString, orders: &QString, ties: &QString);
+
         /// The appointments whose title holds `query`, a repeating one by its times to come
         /// (`search_things`' "occurrence" rows), looked for off the window's thread and
         /// brought by `appointments_found` (a task's « Libère » field, creation design §3).
@@ -4178,6 +4187,11 @@ pub mod qobject {
         /// The chain asked of `uri` with `opened` as asked (`ask_chain`), as JSON (`chain::ChainView`).
         #[qsignal]
         fn chain_ready(self: Pin<&mut Sioul>, uri: QString, opened: QString, json: QString);
+
+        /// A new event made from its card (`make_event`, asked as `token`): its file
+        /// (`key`), and what went wrong, "" for nothing (then `key` is "" when nothing was made).
+        #[qsignal]
+        fn event_made(self: Pin<&mut Sioul>, token: QString, key: QString, problem: QString);
 
         /// The appointments found for `query` (`ask_appointments`), as `search_things` gives them.
         #[qsignal]
@@ -9342,6 +9356,10 @@ impl qobject::Sioul {
         QString::from(&work::search_things(&self.shared(), &query.to_string(), &kind.to_string(), &from.to_string()))
     }
 
+    fn make_event(&self, token: &QString, edit: &QString, calendar: &QString, orders: &QString, ties: &QString) {
+        crate::eventwrites::make(&self.qt_thread(), &self.shared(), token.to_string(), edit.to_string(), calendar.to_string(), orders.to_string(), ties.to_string());
+    }
+
     fn ask_appointments(&self, query: &QString, from: &QString) {
         work::ask_appointments(&self.qt_thread(), &self.shared(), query.to_string(), from.to_string());
     }
@@ -11979,6 +11997,12 @@ impl qobject::Sioul {
             // An event's card whole, by {key, start, moved} (EventCard.qml): its file, its
             // reminder, pairing, appointment, invitation and refused line, each a read the
             // window's thread made as the card opened (the event card's step 3).
+            // A new event's card before its title makes it, by {day, hour, minutes, calendar}:
+            // its times preset, its agenda, the agendas and categories its pills offer.
+            "new-event" => {
+                let (shared, asked) = (self.shared(), json.clone());
+                Arc::new(move || crate::agenda::new_event_whole(&shared, &asked))
+            }
             "event-card" => {
                 let asked: serde_json::Value = serde_json::from_str(&json).unwrap_or_default();
                 let key = asked["key"].as_str().unwrap_or_default().to_string();

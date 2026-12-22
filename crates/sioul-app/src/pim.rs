@@ -999,6 +999,12 @@ pub(crate) fn save_event(qt: &QtThread, shared: &Arc<Shared>, key: &str, edit: &
     save_event_said(qt, shared, key, edit, calendar, false).map(drop)
 }
 
+/// A new event made from its card (`eventwrites::make`): its form's fields
+/// in `calendar`, said with Undo as a card's change; where its file is.
+pub(crate) fn make_event(qt: &QtThread, shared: &Arc<Shared>, edit: &str, calendar: &str) -> Result<PathBuf, String> {
+    save_event_said(qt, shared, "", edit, calendar, true)
+}
+
 /// `save_event`, where the event's file is now; with `undo`, said with Undo
 /// (the card's pills, `patch_event`), which puts back every file the change
 /// wrote, its legs too, unless one changed since, or the event in the agenda

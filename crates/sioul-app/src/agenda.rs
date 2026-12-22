@@ -470,6 +470,57 @@ fn event_card_as(shared: &Shared, key: &str, start: i64, own: &dyn Fn() -> Vec<S
     json(&card)
 }
 
+/// The times a new event's card opens with (creation design §9): `day`
+/// ("2026-10-05"; unreadable, today) at `hour` (0 to 23; below 0, the next
+/// whole hour after `now`, that day), `minutes` long (0 or less: `usual`,
+/// Agenda ⚙'s length of a new event, else 30), within its day. Local, as a
+/// form says them: ("2026-10-05T14:00", "2026-10-05T15:00").
+pub(crate) fn new_event_times(day: &str, hour: i32, minutes: i64, usual: i64, now: &Zoned) -> (String, String) {
+    let date = day.trim().get(..10).and_then(|d| d.parse::<jiff::civil::Date>().ok()).unwrap_or_else(|| now.date());
+    let hour = i64::from(if hour < 0 { (i32::from(now.hour()) + 1).min(23) } else { hour.min(23) });
+    let length = if minutes > 0 { minutes } else if usual > 0 { usual } else { 30 };
+    let (from, to) = (hour * 60, (hour * 60 + length).min(23 * 60 + 59));
+    let at = |m: i64| format!("{date}T{:02}:{:02}", m / 60, m % 60);
+    (at(from), at(to))
+}
+
+/// A new event's card, before its title makes it (creation design §2, §4):
+/// as `event_card_whole` gives a card, `card.making` true, nothing read from
+/// a file; its times preset (`new_event_times`, from `asked`: {day, hour,
+/// minutes, calendar}), in the agenda asked or the one new events go to,
+/// its domain that agenda's. Made off the window's thread (`ask("new-event")`).
+pub(crate) fn new_event_whole(shared: &Shared, asked: &str) -> String {
+    let asked: serde_json::Value = serde_json::from_str(asked).unwrap_or_default();
+    let config = load_config();
+    let zone = sioul_core::zone::current();
+    let now = sioul_core::zone::now();
+    let (start, end) = new_event_times(asked["day"].as_str().unwrap_or_default(), asked["hour"].as_i64().map_or(-1, |h| h as i32), asked["minutes"].as_i64().unwrap_or(0), i64::try_from(config.agenda.new_event_minutes()).unwrap_or(30), &now);
+    let wanted = asked["calendar"].as_str().unwrap_or_default();
+    let calendar = sioul_core::vdir::collections(sioul_core::vdir::Kind::Calendars).into_iter().find(|c| !c.read_only && c.takes("VEVENT") && format!("{}/{}", c.account, c.id) == wanted).or_else(agenda::default_calendar);
+    let Some(calendar) = calendar else { return serde_json::json!({ "card": {}, "problem": tr().text("dav-no-calendar", None) }).to_string() };
+    let instant = |local: &str| local.parse::<jiff::civil::DateTime>().ok().and_then(|d| d.to_zoned(zone.clone()).ok()).map_or(0, |z| z.timestamp().as_second());
+    let (from, to) = (instant(&start), instant(&end));
+    let area = sioul_core::agendas::agenda_of(&calendar, &config).area.id();
+    let id = format!("{}/{}", calendar.account, calendar.id);
+    let name = calendar.label(&config, tr());
+    serde_json::json!({
+        "card": {
+            "making": true, "id": "", "key": "", "uid": "", "start": from, "end": to, "all_day": false, "summary": "", "when": "",
+            "before": 0, "after": 0, "location": "", "calendar": name, "color": calendar.color, "recurring": false, "cancelled": false,
+            "declined": false, "tentative": false, "read_only": false, "with_others": false, "organized": false, "task": "", "list": "",
+            "notes": "", "organizer": "", "attendees": [], "why": "", "conflicts": [], "busy": true, "rid": "", "status": "confirmed",
+            "repeats": "", "pause": "", "people": [], "geo": "", "categories": [], "another_persons": false,
+            "when_pill": when_pill(from, to, false, &zone, now.timestamp().as_second()),
+            "area": area, "area_own": false, "area_agenda": area, "for_you": false,
+        },
+        "form": { "edit": { "title": "", "start": start, "end": end, "all_day": false, "location": "", "notes": "", "repeat": "", "every": 1, "margins": { "before": 0, "after": 0 }, "demands": {}, "remind": "" }, "calendar": id, "calendar_name": name },
+        "calendars": serde_json::from_str::<serde_json::Value>(&pim::calendars()).unwrap_or_default(),
+        "categories": crate::work::categories_in_use(shared),
+        "reminder": {},
+    })
+    .to_string()
+}
+
 /// An event's time as short as its card's pill says it: "Wed 16 Dec ·
 /// 16:00 – 16:45", "Today · 16:00 – 16:45", "Wed 16 Dec" for a whole day,
 /// "Wed 16 Dec – Fri 18 Dec", "Wed 16 Dec 22:00 – Thu 17 Dec 01:00"; a day's
@@ -2204,6 +2255,20 @@ pub(crate) fn asked(qt: &QtThread, shared: &Arc<Shared>) {
 
 #[cfg(test)]
 pub(crate) mod tests {
+    /// A new event's card opens at the day and hour clicked, else the next whole hour,
+    /// as long as asked, else Agenda ⚙'s length, else 30 minutes, within its day
+    /// (creation design §9).
+    #[test]
+    fn a_new_event_opens_at_the_hour_clicked_or_the_next_one() {
+        let now: Zoned = "2026-10-05T09:20:00[Europe/Paris]".parse().unwrap();
+        assert_eq!(new_event_times("2026-10-07", 14, 0, 60, &now), ("2026-10-07T14:00".to_string(), "2026-10-07T15:00".to_string()));
+        assert_eq!(new_event_times("", -1, 0, 0, &now), ("2026-10-05T10:00".to_string(), "2026-10-05T10:30".to_string()), "the next whole hour, today, 30 min");
+        assert_eq!(new_event_times("2026-10-07", 9, 90, 60, &now).1, "2026-10-07T10:30", "a drag's own length");
+        assert_eq!(new_event_times("2026-10-07", 23, 0, 120, &now).1, "2026-10-07T23:59", "within its day");
+        let late: Zoned = "2026-10-05T23:40:00[Europe/Paris]".parse().unwrap();
+        assert_eq!(new_event_times("2026-10-05", -1, 0, 60, &late).0, "2026-10-05T23:00", "never past its day's last hour");
+    }
+
     use super::*;
     use sioul_core::vdir::{self, Kind};
 

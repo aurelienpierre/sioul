@@ -93,11 +93,55 @@ pub(crate) fn change(qt: &QtThread, shared: &Arc<Shared>, key: &str, order: &str
     }));
 }
 
+/// A new event made from its card (creation design §2, step 7): its form's
+/// fields in `calendar`, said with Undo as the form's Save; then, over its
+/// file, each order its card held (`orders`, as `change` takes them: its
+/// tasks to do before it, its category, its area…), then the ties its « Lier
+/// à… » held (`ties`); one after the other on the event writes' own thread,
+/// after any order asked before. The window told by `event_made` with
+/// `token`: the event's file, and what went wrong ("" for nothing; the
+/// event's file "" when nothing was made).
+pub(crate) fn make(qt: &QtThread, shared: &Arc<Shared>, token: String, edit: String, calendar: String, orders: String, ties: String) {
+    let (qt, shared) = (qt.clone(), Arc::clone(shared));
+    QUEUE.put(Box::new(move || {
+        let (key, problem) = made(&qt, &shared, &edit, &calendar, &orders, &ties);
+        if !problem.is_empty() {
+            crate::backend::set_status(&qt, problem.clone());
+        }
+        let _ = qt.queue(move |mut sioul| sioul.as_mut().event_made(QString::from(&token), QString::from(&key), QString::from(&problem)));
+    }));
+}
+
+/// `make`'s work: the event's file ("" when not made) and what went wrong.
+fn made(qt: &QtThread, shared: &Arc<Shared>, edit: &str, calendar: &str, orders: &str, ties: &str) -> (String, String) {
+    let mut key = match pim::make_event(qt, shared, edit, calendar) {
+        Ok(path) => path.display().to_string(),
+        Err(problem) => return (String::new(), problem),
+    };
+    let mut problems: Vec<String> = Vec::new();
+    for order in serde_json::from_str::<Vec<Value>>(orders).unwrap_or_default() {
+        match written(qt, shared, &key, &order) {
+            Ok(at) => key = at,
+            Err(problem) => problems.push(problem),
+        }
+    }
+    let uid = crate::files::read_to_string(&key).ok().and_then(|text| sioul_core::agenda::event_ref(&text, &key, &sioul_core::zone::current())).map(|r| r.uid).unwrap_or_default();
+    if !uid.is_empty() {
+        for tie in serde_json::from_str::<Vec<String>>(ties).unwrap_or_default() {
+            let _ = crate::work::link(qt, shared, &sioul_core::links::event_uri(&uid), &tie);
+        }
+    }
+    (key, problems.join(" "))
+}
+
 /// An order written, by its `field`: "status", "reminder", "busy" (with its
 /// `rid`), "check" (`line`, `state`), "when" (`start`, `end`, `all_day`,
 /// `at`, `only_this`), "notes" (`base`, `cleared`), "area", "categories",
-/// "calendar", or "edit", fields of the event's form (`value`, merged over
-/// the file as it is). Where the event's file is now.
+/// "calendar", "before" (a task to do before it, `task`, tied or untied by
+/// `tie`, at the time `rid` of a repeating one: « À faire avant »),
+/// "before-new" (a task made from `title`, in the list for new tasks, then
+/// tied so), or "edit", fields of the event's form (`value`, merged over the
+/// file as it is). Where the event's file is now.
 fn written(qt: &QtThread, shared: &Arc<Shared>, key: &str, order: &Value) -> Result<String, String> {
     let word = |name: &str| order[name].as_str().unwrap_or_default();
     let said = |problem: String| if problem.is_empty() { Ok(key.to_string()) } else { Err(problem) };
@@ -131,6 +175,9 @@ fn written(qt: &QtThread, shared: &Arc<Shared>, key: &str, order: &Value) -> Res
             let (from, to) = if recurring { from_first(&first, from, to)? } else { (from.to_string(), to.to_string()) };
             pim::patch_event(qt, shared, key, &fields(json!({ "start": from, "end": to, "all_day": whole })), "")
         }
+        "before" if order["tie"].as_bool().unwrap_or(true) => said(crate::appointments::attach_to_event(qt, shared, word("task"), key, word("rid"))),
+        "before" => said(crate::appointments::detach_from_event(qt, shared, word("task"))),
+        "before-new" => crate::work::make_before(qt, shared, word("title"), key, word("rid")).map(|_| key.to_string()),
         "edit" => pim::patch_event(qt, shared, key, order["value"].as_object().ok_or("no field")?, ""),
         _ => Err(tr().text("agenda-gone", None)),
     }

@@ -2475,6 +2475,17 @@ pub(crate) fn make_as(qt: &QtThread, shared: &Arc<Shared>, uid: &str, edit: &str
     create_as(qt, shared, &edit, &target, uid, &ties)
 }
 
+/// « À faire avant » made from an event's field (creation design §4): a task
+/// of `title` in the list for new tasks, then tied before the event `key` (at
+/// its time `rid`, "" its next), beside any other task before it. Off the
+/// window's thread (`eventwrites`): its UID, else what went wrong (an empty
+/// title, the list, the pairing's refusal; the task then stays, untied, said).
+pub(crate) fn make_before(qt: &QtThread, shared: &Arc<Shared>, title: &str, key: &str, rid: &str) -> Result<String, String> {
+    let uid = create(qt, shared, &TaskEdit { title: title.trim().to_string(), ..TaskEdit::default() }, "")?;
+    let refused = crate::appointments::attach_to_event(qt, shared, &uid, key, rid);
+    if refused.is_empty() { Ok(uid) } else { Err(refused) }
+}
+
 /// The ties a new thing's form held before it was made (« Lier à… » on a
 /// card or a form not saved yet, creation design §2): the addresses of its
 /// JSON's `ties`, and its older single `tie` (Add…'s, `tie_made`).
