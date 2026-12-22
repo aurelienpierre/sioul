@@ -5062,6 +5062,16 @@ pub(crate) fn say(id: &str, pairs: &[(&str, String)]) -> String {
 }
 
 /// The id an answer of a form's save gives ({"id": …}); none when it gave a problem.
+/// The thing a form saved: its id, made or given, unless the save answered an
+/// error ({"error": "…"} not empty): a form refused ties nothing (review 9 R9-11).
+fn saved_id(id: &str, answer: &str) -> Option<String> {
+    let refused = serde_json::from_str::<serde_json::Value>(answer).ok().and_then(|v| v.get("error").and_then(|e| e.as_str()).map(|e| !e.is_empty())).unwrap_or(false);
+    if refused {
+        return None;
+    }
+    if id.is_empty() { made_id(answer) } else { Some(id.to_string()) }
+}
+
 fn made_id(answer: &str) -> Option<String> {
     serde_json::from_str::<serde_json::Value>(answer).ok()?.get("id")?.as_str().filter(|id| !id.is_empty()).map(str::to_string)
 }
@@ -7524,7 +7534,7 @@ impl qobject::Sioul {
     fn save_supply(self: Pin<&mut Self>, id: &QString, change: &QString, first: &QString, item: &QString) -> QString {
         let change = change.to_string();
         let answer = crate::supplies::save(&id.to_string(), &change, &first.to_string(), &item.to_string());
-        let saved = if id.is_empty() { made_id(&answer) } else { Some(id.to_string()) };
+        let saved = saved_id(&id.to_string(), &answer);
         work::tie_made(&self.qt_thread(), &self.shared(), &change, &saved.map(|id| sioul_core::links::supply_uri(&id)).unwrap_or_default());
         QString::from(&answer)
     }
@@ -7620,7 +7630,7 @@ impl qobject::Sioul {
     fn save_person(self: Pin<&mut Self>, id: &QString, edit: &QString) -> QString {
         let edit = edit.to_string();
         let answer = crate::persons::save(&id.to_string(), &edit);
-        let saved = if id.is_empty() { made_id(&answer) } else { Some(id.to_string()) };
+        let saved = saved_id(&id.to_string(), &answer);
         work::tie_made(&self.qt_thread(), &self.shared(), &edit, &saved.map(|id| sioul_core::links::person_uri(&id)).unwrap_or_default());
         QString::from(&answer)
     }
@@ -9298,13 +9308,15 @@ impl qobject::Sioul {
     }
 
     fn set_waits(self: Pin<&mut Self>, uid: &QString, other: &QString, wait: bool, gap_minutes: i32, gap_months: i32, at_most_minutes: i32, at_end: &QString) -> QString {
-        // Calendar months, when given, say the wait; else its minutes.
-        let gap = match u32::try_from(gap_months).ok().filter(|m| *m > 0) {
-            Some(months) => sioul_core::tasks::Gap::months(months),
-            None => sioul_core::tasks::Gap::minutes(i64::from(gap_minutes)),
-        };
-        let gap = gap.bounded(i64::from(at_most_minutes), sioul_core::tasks::GapEnd::of_word(&at_end.to_string()).unwrap_or_default());
-        QString::from(&work::set_waits(&self.qt_thread(), &self.shared(), &uid.to_string(), &other.to_string(), wait, gap))
+        let (uid, other) = (uid.to_string(), other.to_string());
+        // A loop of waits refused at once, from the tasks in memory; the rest (the lists, the
+        // files, the write) on the task's line, off the window's thread (review 9 R9-11), what
+        // fails said under its title as any of its writes.
+        if let Some(refused) = work::wait_loops(&self.shared(), &uid, &other, wait) {
+            return QString::from(&refused);
+        }
+        crate::taskwrites::waits(&self.qt_thread(), &self.shared(), &uid, &other, wait, i64::from(gap_minutes), u32::try_from(gap_months).unwrap_or(0), i64::from(at_most_minutes), &at_end.to_string());
+        QString::default()
     }
 
     fn not_now(self: Pin<&mut Self>, uid: &QString) {
@@ -9640,7 +9652,7 @@ impl qobject::Sioul {
     fn save_budget(self: Pin<&mut Self>, id: &QString, edit: &QString) -> QString {
         let edit = edit.to_string();
         let answer = crate::projects::save_budget(&self.qt_thread(), &self.shared(), &id.to_string(), &edit);
-        let saved = if id.is_empty() { made_id(&answer) } else { Some(id.to_string()) };
+        let saved = saved_id(&id.to_string(), &answer);
         work::tie_made(&self.qt_thread(), &self.shared(), &edit, &saved.map(|id| sioul_core::links::budget_whole_uri(&id)).unwrap_or_default());
         QString::from(&answer)
     }
@@ -11524,7 +11536,7 @@ impl qobject::Sioul {
     fn save_project(self: Pin<&mut Self>, id: &QString, edit: &QString) -> QString {
         let edit = edit.to_string();
         let answer = crate::projects::save(&self.qt_thread(), &self.shared(), &id.to_string(), &edit);
-        let saved = if id.is_empty() { made_id(&answer) } else { Some(id.to_string()) };
+        let saved = saved_id(&id.to_string(), &answer);
         work::tie_made(&self.qt_thread(), &self.shared(), &edit, &saved.map(|id| sioul_core::links::project_uri(&id)).unwrap_or_default());
         QString::from(&answer)
     }
@@ -12825,6 +12837,10 @@ mod tests {
     /// `write_setting` on the writer's thread, and closing waits for the writer first.
     #[test]
     fn the_window_never_writes_a_setting_itself() {
+        assert_eq!(saved_id("p1", r#"{"id":"p1"}"#), Some("p1".into()));
+        assert_eq!(saved_id("", r#"{"id":"new"}"#), Some("new".into()));
+        assert_eq!(saved_id("p1", r#"{"id":"p1","error":""}"#), Some("p1".into()), "an empty error is none");
+        assert_eq!(saved_id("p1", r#"{"error":"Disk full."}"#), None, "a form refused ties nothing (review 9 R9-11)");
         let source = include_str!("backend.rs");
         let change = source.split("fn change_setting(mut self: Pin<&mut Self>").nth(1).unwrap().split("\n    fn forced_theme(").next().unwrap();
         for writer in ["settings::change(", "rename_category(", "save_api_key(", "change_folder(", "check_notes_folder(", "notes_in_documents("] {

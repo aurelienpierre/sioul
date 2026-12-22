@@ -3113,6 +3113,13 @@ fn template_uses(tasks: &[Task]) -> BTreeMap<String, usize> {
     uses
 }
 
+/// A wait of `uid` for `other` refused at once, from the tasks in memory:
+/// one that would close a loop (`set_waits` checks it again on its line).
+pub(crate) fn wait_loops(shared: &Shared, uid: &str, other: &str, wait: bool) -> Option<String> {
+    let loaded = loaded(shared);
+    (wait && tasks::would_loop(&loaded.tasks, uid, other)).then(|| say("task-waits-loop", &[("title", title_of(&loaded.tasks, other))]))
+}
+
 /// Waits for `other`, or no longer. Without a gap, DEPENDS-ON in the task
 /// that waits. With one (`gap`: "the answer comes within two weeks", "two
 /// months' silence is a refusal", in calendar months), FINISHTOSTART with its GAP in `other`, the one that comes first,
@@ -5027,13 +5034,19 @@ pub(crate) fn add_fill(shared: &Shared, kind: &str, source: &str) -> String {
 /// on the status line, never dropped in silence. Nothing for a form that
 /// held none, or a thing not saved.
 pub(crate) fn tie_made(qt: &QtThread, shared: &Arc<Shared>, edit: &str, made: &str) {
-    if made.trim().is_empty() {
+    let ties = held_ties(edit);
+    if made.trim().is_empty() || ties.is_empty() {
         return;
     }
-    let problems: Vec<String> = held_ties(edit).iter().filter_map(|tie| link_checked(qt, shared, tie.trim(), made).err()).filter(|p| !p.is_empty()).collect();
-    if !problems.is_empty() {
-        crate::backend::set_status(qt, problems.join(" "));
-    }
+    // Written by a thread of its own, never on the window's (review 9 R9-11: a form's save
+    // called this from its invokable).
+    let (qt, shared, made) = (qt.clone(), Arc::clone(shared), made.to_string());
+    crate::spawn_named("ties", move || {
+        let problems: Vec<String> = ties.iter().filter_map(|tie| link_checked(&qt, &shared, tie.trim(), &made).err()).filter(|p| !p.is_empty()).collect();
+        if !problems.is_empty() {
+            crate::backend::set_status(&qt, problems.join(" "));
+        }
+    });
 }
 
 /// What a task made from `from` starts with: a message's subject, the message

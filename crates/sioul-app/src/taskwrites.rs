@@ -90,6 +90,24 @@ pub(crate) enum Order {
     /// lines as JSON [{id, quantity, by}]. Written here rather than on the
     /// window's thread (review-2 S8), after the task's other orders.
     Used { uses: String },
+    /// A wait of this task for `other`, or no longer (`wait`), from either
+    /// end's card (`work::set_waits`): its gap in minutes or calendar months,
+    /// its longest time and its end ("tell", "ring", "quiet"). Written here
+    /// rather than on the window's thread (review 9 R9-11), after the task's
+    /// other orders. STORED FORMAT: a new kind of order in the list kept on
+    /// this device's disk; an older Sioul set it aside, unread.
+    Waits {
+        other: String,
+        wait: bool,
+        #[serde(default)]
+        minutes: i64,
+        #[serde(default)]
+        months: u32,
+        #[serde(default)]
+        most: i64,
+        #[serde(default)]
+        end: String,
+    },
 }
 
 fn is_zero(n: &i64) -> bool {
@@ -380,6 +398,10 @@ fn real(qt: &QtThread, shared: &Arc<Shared>) -> (Run, Tell) {
         Order::Check { line, mark, words, back } => crate::work::check_said(&qt_run, &shared, uid, *line, mark, words, *back),
         Order::Turn { what, value } => crate::work::turn_said(&qt_run, &shared, uid, what, value),
         Order::Used { uses } => crate::supplies::set_used_said(&qt_run, &shared, uid, uses),
+        Order::Waits { other, wait, minutes, months, most, end } => {
+            let refused = crate::work::set_waits(&qt_run, &shared, uid, other, *wait, waits_gap(*minutes, *months, *most, end));
+            if refused.is_empty() { Ok(uid.to_string()) } else { Err(refused) }
+        }
     });
     let qt_tell = qt.clone();
     let tell: Tell = Arc::new(move |saves: String| {
@@ -420,6 +442,21 @@ pub(crate) fn turn(qt: &QtThread, shared: &Arc<Shared>, uid: &str, what: &str, v
 pub(crate) fn used(qt: &QtThread, shared: &Arc<Shared>, uid: &str, uses: &str) {
     let (run, tell) = real(qt, shared);
     ask(uid, Order::Used { uses: uses.to_string() }, run, tell);
+}
+
+/// A wait set or taken away from a card (`Order::Waits`): written after what
+/// the task's line holds, off the window's thread.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn waits(qt: &QtThread, shared: &Arc<Shared>, uid: &str, other: &str, wait: bool, minutes: i64, months: u32, most: i64, end: &str) {
+    let (run, tell) = real(qt, shared);
+    ask(uid, Order::Waits { other: other.to_string(), wait, minutes, months, most, end: end.to_string() }, run, tell);
+}
+
+/// A wait's gap as the card gave it: calendar months when given, else its
+/// minutes; its longest time and its end.
+pub(crate) fn waits_gap(minutes: i64, months: u32, most: i64, end: &str) -> sioul_core::tasks::Gap {
+    let gap = if months > 0 { sioul_core::tasks::Gap::months(months) } else { sioul_core::tasks::Gap::minutes(minutes) };
+    gap.bounded(most, sioul_core::tasks::GapEnd::of_word(end).unwrap_or_default())
 }
 
 /// A new task, its UID given now, written on its line.
@@ -1075,6 +1112,19 @@ mod tests {
     /// press), taken into the queue as a tick asked, so that one is refused
     /// while a tick of the same task waits; a list that does not read is
     /// never written over nor taken.
+    /// A wait asked from a card is an order of the task's line (review 9 R9-11), kept on disk
+    /// and read back as it was; its gap as `set_waits` reads it.
+    #[test]
+    fn a_wait_is_an_order_of_its_task_s_line() {
+        let order = Order::Waits { other: "b".into(), wait: true, minutes: 0, months: 2, most: 0, end: "ring".into() };
+        let kept = Kept { uid: "a".into(), order: order.clone() };
+        let text = crate::backend::json(&vec![kept]);
+        let back: Vec<Kept> = serde_json::from_str(&text).unwrap();
+        assert_eq!(back[0].order, order, "{text}");
+        assert_eq!(waits_gap(0, 2, 0, "ring"), sioul_core::tasks::Gap::months(2).bounded(0, sioul_core::tasks::GapEnd::of_word("ring").unwrap_or_default()));
+        assert_eq!(waits_gap(90, 0, 0, "tell"), sioul_core::tasks::Gap::minutes(90).bounded(0, sioul_core::tasks::GapEnd::of_word("tell").unwrap_or_default()));
+    }
+
     #[test]
     fn an_order_given_while_the_window_is_away_waits_for_its_start() {
         sioul_core::config::stand_ins_only();
