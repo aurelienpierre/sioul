@@ -235,24 +235,40 @@ pub fn is_pair_link(link: &tasks::Link) -> bool {
     link.rel == APPOINTMENT || link.rel == PREPARATION
 }
 
-/// The task that prepares the event: among the open tasks whose link names
-/// it, the one the event's own line names, else the oldest; else, by the same
-/// order, a done one whose link names it (never the first one read: two
-/// devices find the same, part E0.10); else the task the event's line names,
-/// when that line still ties it (`line_ties`). A task tied to one time of it
-/// prepares that time alone (`before_turn`), never the whole.
+/// The task that prepares the event, the first of `preparations_of`: among
+/// the open tasks whose link names it, the one the event's own line names,
+/// else the oldest; else, by the same order, a done one (never the first one
+/// read: two devices find the same, part E0.10); else the task the event's
+/// line names, when that line still ties it (`line_ties`). A task tied to one
+/// time of it prepares that time alone (`before_turn`), never the whole.
 pub fn preparation_of<'a>(tasks: &'a [Task], event: &EventRef) -> Option<&'a Task> {
-    let lined = event.links.iter().find(|l| l.rel == PREPARATION && l.uri.starts_with("sioul:task/")).map(|l| links::id_of(&l.uri));
+    preparations_of(tasks, event).into_iter().next()
+}
+
+/// Every task to do before the event (« À faire avant », creation design
+/// §4): the open tasks whose link names it, the one its own line names
+/// first, then the oldest; then the done ones in the same order; then each
+/// task one of its own lines names that is not among them and that the line
+/// still ties (`line_ties`). One time of a repeating event has its own
+/// (`before_turn`). An older Sioul reads the same lines and shows the first.
+pub fn preparations_of<'a>(tasks: &'a [Task], event: &EventRef) -> Vec<&'a Task> {
+    let lined: Vec<String> = event.links.iter().filter(|l| l.rel == PREPARATION && l.uri.starts_with("sioul:task/")).map(|l| links::id_of(&l.uri)).collect();
+    let first_lined = lined.first().cloned();
     let named = |t: &&Task| t.occurrence.is_empty() && appointment_of(t).as_deref() == Some(event.uid.as_str());
-    let order = |a: &&Task, b: &&Task| (lined.as_deref() != Some(a.uid.as_str()), a.created, &a.uid).cmp(&(lined.as_deref() != Some(b.uid.as_str()), b.created, &b.uid));
+    let order = |a: &&Task, b: &&Task| (first_lined.as_deref() != Some(a.uid.as_str()), a.created, &a.uid).cmp(&(first_lined.as_deref() != Some(b.uid.as_str()), b.created, &b.uid));
     let mut open: Vec<&Task> = tasks.iter().filter(named).filter(|t| t.status.is_open()).collect();
     open.sort_by(order);
     let mut done: Vec<&Task> = tasks.iter().filter(named).filter(|t| !t.status.is_open()).collect();
     done.sort_by(order);
-    open.first().copied().or_else(|| done.first().copied()).or_else(|| {
-        let uid = lined?;
-        tasks.iter().find(|t| t.uid == uid && line_ties(t, &event.uid))
-    })
+    let mut found: Vec<&Task> = open.into_iter().chain(done).collect();
+    for uid in &lined {
+        if !found.iter().any(|t| &t.uid == uid)
+            && let Some(task) = tasks.iter().find(|t| &t.uid == uid && line_ties(t, &event.uid))
+        {
+            found.push(task);
+        }
+    }
+    found
 }
 
 /// Whether an event's own line (`PREPARATION`) still ties `task` to it
@@ -559,7 +575,7 @@ pub fn attach_turn(all: &[Task], uid: &str, event: &EventFile, rid: Option<&str>
 
 /// The task's text paired with the event, and the event's when it changes (`attach`).
 #[allow(clippy::too_many_arguments)]
-fn paired(all: &[Task], task: &Task, current: &str, event: &EventFile, rid: Option<&str>, refs: &[EventRef], keeps_links: &dyn Fn(&str) -> bool, now: &Zoned) -> Result<(String, Option<String>), Refused> {
+fn paired(_all: &[Task], task: &Task, current: &str, event: &EventFile, rid: Option<&str>, refs: &[EventRef], keeps_links: &dyn Fn(&str) -> bool, now: &Zoned) -> Result<(String, Option<String>), Refused> {
     let zone = now.time_zone().clone();
     if task.read_only {
         return Err(Refused("task-read-only"));
@@ -591,16 +607,8 @@ fn paired(all: &[Task], task: &Task, current: &str, event: &EventFile, rid: Opti
     } else {
         agenda::next_turns(event.text, now.timestamp().as_second(), 1, &zone).into_iter().next()
     };
-    // Taken by another open task, here or in a list of an account switched off (part E0.10):
-    // a time of a repeating event may have several tasks before it.
-    if turn.is_none() {
-        let off = switched_off_tasks(&zone);
-        let everywhere: Vec<Task> = if off.is_empty() { Vec::new() } else { all.iter().cloned().chain(off.into_iter().filter(|t| !all.iter().any(|a| a.uid == t.uid))).collect() };
-        let among: &[Task] = if everywhere.is_empty() { all } else { &everywhere };
-        if preparation_of(among, &reference).is_some_and(|t| t.uid != task.uid && t.status.is_open()) {
-            return Err(Refused("pair-taken"));
-        }
-    }
+    // Several tasks may come before one event, as before one time of a repeating one
+    // (creation design §5): one line each in the event, none refused for another's.
     let known = refs.iter().find(|e| e.uid == reference.uid).cloned().unwrap_or(reference.clone());
     // The instant it is tied for: what follows it next starts from there (`moves`).
     let moment: Option<(i64, bool)> = match &turn {
@@ -619,8 +627,8 @@ fn paired(all: &[Task], task: &Task, current: &str, event: &EventFile, rid: Opti
             let lined = crate::lines::unfold(event.text).iter().any(|l| names_it(l));
             return if lined { agenda::remove_lines(event.text, names_it).ok_or(Refused("agenda-gone")).map(Some) } else { Ok(None) };
         }
-        let without = agenda::remove_lines(event.text, |l| pair_line(l, PREPARATION)).ok_or(Refused("agenda-gone"))?;
-        let with = agenda::add_lines(&without, &[preparation_line(&task.uid)]).ok_or(Refused("agenda-gone"))?;
+        // Its own line beside the other tasks' (one `PREPARATION` line per task, §5).
+        let with = agenda::add_lines(event.text, &[preparation_line(&task.uid)]).ok_or(Refused("agenda-gone"))?;
         Ok((with != event.text).then_some(with))
     };
     // Tied again to the same appointment, the same time of it: neither its date nor its instant
@@ -1193,10 +1201,23 @@ pub fn brought_back(text: &str, now: &Zoned) -> Option<String> {
 /// event, paired with it, in `list`; on a repeating event, with the time `rid`
 /// (the one its card shows), else the next (`attach_turn`). Its UID with the change.
 pub fn new_for(all: &[Task], event: &EventFile, rid: Option<&str>, refs: &[EventRef], list: &crate::vdir::Collection, keeps_links: &dyn Fn(&str) -> bool, now: &Zoned) -> Result<(Change, String), Refused> {
+    let edit = agenda::edit_of_text(event.text, now.time_zone()).ok_or(Refused("agenda-gone"))?;
+    new_before(all, event, rid, refs, list, &TaskEdit { title: edit.title, ..TaskEdit::default() }, keeps_links, now)
+}
+
+/// A task to do before the event, made from its form (`edit`: a title
+/// typed in « À faire avant », or a new task's card made from the event's
+/// « Ajouter »), in `list`, and tied to it in the same change, beside any
+/// other task before it (creation design §4); on a repeating event, to the
+/// time `rid`, else the next. Its UID with the change.
+#[allow(clippy::too_many_arguments)]
+pub fn new_before(all: &[Task], event: &EventFile, rid: Option<&str>, refs: &[EventRef], list: &crate::vdir::Collection, edit: &TaskEdit, keeps_links: &dyn Fn(&str) -> bool, now: &Zoned) -> Result<(Change, String), Refused> {
     let zone = now.time_zone().clone();
-    let edit = agenda::edit_of_text(event.text, &zone).ok_or(Refused("agenda-gone"))?;
+    if edit.title.trim().is_empty() {
+        return Err(Refused("task-no-title"));
+    }
     let uid = crate::vdir::new_name();
-    let text = tasks::new_task(&TaskEdit { title: edit.title.clone(), status: Status::NeedsAction, ..TaskEdit::default() }, &uid, &zone, now).map_err(|_| Refused("task-gone"))?;
+    let text = tasks::new_task(&TaskEdit { status: Status::NeedsAction, ..edit.clone() }, &uid, &zone, now).map_err(|_| Refused("task-gone"))?;
     let path = list.dir.join(format!("{uid}.ics"));
     let task = Task { key: path.display().to_string(), list_id: format!("{}/{}", list.account, list.id), ..tasks::task_of_text(&text, &zone).ok_or(Refused("task-gone"))? };
     let (text, event_text) = paired(all, &task, &text, event, rid, refs, keeps_links, now)?;
@@ -1313,6 +1334,34 @@ pub struct LegView {
     pub unconfirmed: bool,
 }
 
+/// A task to do before an appointment, as its card lists it under « À faire
+/// avant »: its box (`done`), its title, and its open steps under it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct BeforeTask {
+    pub uid: String,
+    pub title: String,
+    pub done: bool,
+    /// Its list can only be read: its box is not offered.
+    pub read_only: bool,
+    pub steps: Vec<Named>,
+}
+
+/// The tasks to do before the event (one time of it when `rid` says one), as
+/// its card lists them: open ones and done ones, never one set aside.
+pub fn before_tasks_of(tasks: &[Task], event: &EventRef, rid: &str) -> Vec<BeforeTask> {
+    let found: Vec<&Task> = if rid.is_empty() { preparations_of(tasks, event).into_iter().filter(|t| t.status.is_open() || t.status == Status::Completed).collect() } else { before_turn(tasks, &event.uid, rid) };
+    found
+        .into_iter()
+        .map(|t| BeforeTask {
+            uid: t.uid.clone(),
+            title: t.title.clone(),
+            done: !t.status.is_open(),
+            read_only: t.read_only,
+            steps: tasks::steps_of(tasks, &t.uid).into_iter().filter(|s| s.status.is_open()).map(|s| Named { uid: s.uid.clone(), title: s.title.clone() }).collect(),
+        })
+        .collect()
+}
+
 /// An appointment as composed tasks' part F says it (the unified agenda,
 /// parts 4 and 6), typed, the one thing the task's card and the event's card
 /// read: the appointment, when to leave (its first leg, else the time kept
@@ -1351,6 +1400,10 @@ pub struct AppointmentView {
     pub rid: String,
     /// The open tasks tied to this time of its series, this time alone ("To do before").
     pub to_do_before: Vec<Named>,
+    /// Every task to do before it, each with its open steps (« À faire avant »,
+    /// creation design §4): for one time of a series, that time's
+    /// (`before_turn`); else the event's (`preparations_of`), open or done.
+    pub before_tasks: Vec<BeforeTask>,
     /// What it set aside once over (`closing`), each to bring back ("Set aside after it").
     pub set_aside: Vec<Named>,
     /// The event is itself a leg: what it is to its appointment.
@@ -1378,6 +1431,7 @@ pub fn appointment_view(event: &agenda::Occurrence, links: &[tasks::Link], tasks
     let more = steps.len().saturating_sub(before.len());
     let also: Vec<Named> = tasks.iter().filter(|t| t.status.is_open() && t.occurrence.is_empty() && appointment_of(t).as_deref() == Some(event.uid.as_str()) && preparation.is_none_or(|p| p.uid != t.uid)).map(|t| Named { uid: t.uid.clone(), title: t.title.clone() }).collect();
     let to_do_before: Vec<Named> = before_turn(tasks, &event.uid, &event.rid).into_iter().map(|t| Named { uid: t.uid.clone(), title: t.title.clone() }).collect();
+    let before_tasks = before_tasks_of(tasks, &reference, &event.rid);
     // Set aside, never done: a task the closing completed, or a step done since, is not listed (review of 4d7bab4, later 1).
     let set_aside: Vec<Named> = tasks.iter().filter(|t| t.set_aside == event.uid && !t.brought_back && t.status == Status::Cancelled).map(|t| Named { uid: t.uid.clone(), title: t.title.clone() }).collect();
     let span = |a: i64, b: i64| {
@@ -1445,6 +1499,7 @@ pub fn appointment_view(event: &agenda::Occurrence, links: &[tasks::Link], tasks
         also,
         rid: event.rid.clone(),
         to_do_before,
+        before_tasks,
         set_aside,
         leg_of,
         line: parts.join(" · "),
@@ -2522,6 +2577,72 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// Several tasks before one event (creation design §8, step 2): two tie
+    /// to one appointment, one line each in the event; both follow it when it
+    /// moves; both have their steps set aside once it is over; its card lists
+    /// both with their open steps; one made from a typed title is tied at
+    /// once; one detached leaves the other; a meeting with others takes the
+    /// tasks' lines alone.
+    #[test]
+    fn several_tasks_come_before_one_appointment() {
+        let from = now().timestamp().as_second();
+        let desk = Desk::new("several-before");
+        desk.task("papers", TaskEdit::default());
+        desk.task("papers-step", TaskEdit { parent: "papers".into(), ..TaskEdit::default() });
+        desk.task("cake", TaskEdit::default());
+        desk.task("cake-step", TaskEdit { parent: "cake".into(), ..TaskEdit::default() });
+        let path = desk.event("visit", "");
+        attach(&desk.tasks(), "papers", &file(&path, &read(&path), true), &desk.refs(), &any, &now()).unwrap().write().unwrap();
+        attach(&desk.tasks(), "cake", &file(&path, &read(&path), true), &desk.refs(), &any, &now()).unwrap().write().unwrap();
+        let event = read(&path);
+        assert_eq!(event.matches("rel/preparation").count(), 2, "{event}");
+        let order = |desk: &Desk| preparations_of(&desk.tasks(), &desk.refs()[0]).iter().map(|t| t.uid.clone()).collect::<Vec<_>>();
+        assert_eq!(order(&desk), ["papers", "cake"]);
+        // Both follow a move.
+        let moved = Appointment { day: Some("2026-11-03".parse().unwrap()), cancelled: false, recurring: false, start: 0, end: 0, all_day: false };
+        for uid in ["papers", "cake"] {
+            let task = task_of(&desk, uid);
+            let text = read(Path::new(&task.key));
+            let by_day = by_the_day(&text);
+            vdir::write_item(Path::new(&task.key), &by_day).unwrap();
+            let task = task_of(&desk, uid);
+            vdir::write_item(Path::new(&task.key), &followed(&task, &by_day, &moved, &now()).expect("it follows")).unwrap();
+            assert_eq!(task_of(&desk, uid).due, "2026-11-03", "{uid}");
+        }
+        // The card lists both, each with its open step.
+        let o = agenda::Occurrence { key: path.display().to_string(), uid: "visit".into(), summary: "Doctor".into(), start: 1_793_278_800, end: 1_793_280_600, ..agenda::Occurrence::default() };
+        let tr = crate::i18n::Translator::new("en");
+        let view = appointment_view(&o, &desk.refs()[0].links, &desk.tasks(), &[], None, &tr, &zone());
+        assert_eq!(view.before_tasks.iter().map(|b| (b.uid.as_str(), b.steps.iter().map(|s| s.uid.as_str()).collect::<Vec<_>>())).collect::<Vec<_>>(), [("papers", vec!["papers-step"]), ("cake", vec!["cake-step"])]);
+        // One made from a typed title, tied beside the others in the same change.
+        let (change, uid) = new_before(&desk.tasks(), &file(&path, &read(&path), true), None, &desk.refs(), &desk.list, &TaskEdit { title: "Buy flowers".into(), ..TaskEdit::default() }, &any, &now()).unwrap();
+        change.write().unwrap();
+        assert_eq!((task_of(&desk, &uid).title.as_str(), appointment_of(&task_of(&desk, &uid)).as_deref()), ("Buy flowers", Some("visit")));
+        assert_eq!(read(&path).matches("rel/preparation").count(), 3);
+        assert_eq!(new_before(&desk.tasks(), &file(&path, &read(&path), true), None, &desk.refs(), &desk.list, &TaskEdit::default(), &any, &now()).map(|_| ()), Err(Refused("task-no-title")));
+        // One detached: the others stay tied, their lines kept.
+        detach(&task_of(&desk, &uid), Some(&file(&path, &read(&path), true)), &now()).unwrap().write().unwrap();
+        assert_eq!(order(&desk), ["papers", "cake"]);
+        assert!(read(&path).contains("sioul:task/papers") && read(&path).contains("sioul:task/cake") && !read(&path).contains(&format!("sioul:task/{uid}")));
+        // Both have their steps set aside once it is over (the event as written: 29 October).
+        let later: Zoned = "2026-10-29T16:00:00+01:00[Europe/Paris]".parse().unwrap();
+        closing(&desk.tasks(), &desk.refs(), from, &later).write().unwrap();
+        assert_eq!([task_of(&desk, "papers-step").status, task_of(&desk, "cake-step").status], [Status::Cancelled, Status::Cancelled]);
+        // A meeting with others: the tasks' lines alone, the meeting's file untouched.
+        let meeting = desk.event("board", "ORGANIZER:mailto:chair@example.org\r\nATTENDEE:mailto:jane@example.org\r\n");
+        let before = read(&meeting);
+        desk.task("chairs", TaskEdit::default());
+        desk.task("music", TaskEdit::default());
+        for uid in ["chairs", "music"] {
+            let change = attach(&desk.tasks(), uid, &file(&meeting, &before, true), &desk.refs(), &any, &now()).unwrap();
+            assert!(change.written.iter().all(|(p, _)| *p != meeting), "{uid}");
+            change.write().unwrap();
+        }
+        assert_eq!(read(&meeting), before);
+        let board = desk.refs().into_iter().find(|e| e.uid == "board").unwrap();
+        assert_eq!(preparations_of(&desk.tasks(), &board).len(), 2);
+    }
+
     /// One prepared appointment on 29 October, 13:00–13:30 UTC, with one step;
     /// `event` its lines beyond the usual, or its whole text; `step` the step's
     /// own; `after_load` a change to the step's file once the tasks were read.
@@ -3104,7 +3225,7 @@ mod tests {
         let event = EventRef { uid: "visit".into(), ..EventRef::default() };
         assert_eq!(preparation_of(&[newer.clone(), older.clone()], &event).map(|t| t.uid.as_str()), Some("older"));
         assert_eq!(preparation_of(&[older, newer], &event).map(|t| t.uid.as_str()), Some("older"));
-        // An open task of an account switched off, tied to the event: another task's tie is refused.
+        // An open task of an account switched off, tied to the event: another task ties beside it (several before one event).
         let off = crate::vdir::Kind::Calendars.root().join("pairs-off-tasks");
         std::fs::create_dir_all(off.join("tasks")).unwrap();
         let theirs = tasks::new_task(&TaskEdit { title: "Theirs".into(), ..TaskEdit::default() }, "theirs", &zone(), &now()).unwrap();
@@ -3113,7 +3234,7 @@ mod tests {
         std::fs::write(off.join("tasks/theirs.ics"), theirs).unwrap();
         let taken = desk.event("visit-e010", "");
         crate::vdir::set_account_off("pairs-off-tasks", true);
-        assert_eq!(attach(&desk.tasks(), "prep", &file(&taken, &read(&taken), true), &desk.refs(), &any, &now()), Err(Refused("pair-taken")));
+        assert!(attach(&desk.tasks(), "prep", &file(&taken, &read(&taken), true), &desk.refs(), &any, &now()).is_ok(), "never refused for another's tie");
         crate::vdir::set_account_off("pairs-off-tasks", false);
         let _ = std::fs::remove_dir_all(&off);
     }
@@ -3160,9 +3281,20 @@ mod tests {
         let event = std::fs::read_to_string(&path).unwrap();
         assert!(event.contains("rel/preparation") && event.contains("sioul:task/doctor") && event.contains("DTSTAMP:20261020T100000Z"), "the event's link, its stamps as they were: {event}");
         assert_eq!(preparation_of(&desk.tasks(), &desk.refs()[0]).map(|t| t.uid.as_str()), Some("doctor"));
-        // Another task for the same appointment: refused; a time block: refused.
+        // Another task for the same appointment (creation design §4): tied beside it, one line
+        // each in the event, the first still first; detached, it leaves the other tied.
         desk.task("other", TaskEdit::default());
-        assert_eq!(attach(&desk.tasks(), "other", &file(&path, &event, true), &desk.refs(), &any, &now()), Err(Refused("pair-taken")));
+        attach(&desk.tasks(), "other", &file(&path, &event, true), &desk.refs(), &any, &now()).unwrap().write().unwrap();
+        let both = std::fs::read_to_string(&path).unwrap();
+        assert!(both.contains("sioul:task/doctor") && both.contains("sioul:task/other"), "{both}");
+        assert_eq!(preparations_of(&desk.tasks(), &desk.refs()[0]).iter().map(|t| t.uid.as_str()).collect::<Vec<_>>(), ["doctor", "other"]);
+        assert_eq!(preparation_of(&desk.tasks(), &desk.refs()[0]).map(|t| t.uid.as_str()), Some("doctor"), "what an older Sioul shows");
+        let other = desk.tasks().into_iter().find(|t| t.uid == "other").unwrap();
+        detach(&other, Some(&file(&path, &both, true)), &now()).unwrap().write().unwrap();
+        let event = std::fs::read_to_string(&path).unwrap();
+        assert!(event.contains("sioul:task/doctor") && !event.contains("sioul:task/other"), "{event}");
+        assert_eq!(preparations_of(&desk.tasks(), &desk.refs()[0]).iter().map(|t| t.uid.as_str()).collect::<Vec<_>>(), ["doctor"]);
+        // A time block: refused.
         let block = desk.event("block", "X-SIOUL-TASK:other\r\n");
         let block_text = std::fs::read_to_string(&block).unwrap();
         assert_eq!(attach(&desk.tasks(), "other", &file(&block, &block_text, true), &desk.refs(), &any, &now()), Err(Refused("pair-block")));

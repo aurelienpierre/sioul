@@ -1916,8 +1916,9 @@ fn leg_change(shared: &Shared, key: &str, edit: &str, side: &str, timetable: boo
 fn leg_steps_of(shared: &Shared, uid: &str) -> Vec<sioul_core::tasks::Task> {
     let Some(known) = crate::work::loaded_known(shared) else { return Vec::new() };
     let reference = sioul_core::agenda::EventRef { uid: uid.to_string(), ..sioul_core::agenda::EventRef::default() };
-    let Some(preparation) = sioul_core::pairs::preparation_of(&known.tasks, &reference).filter(|t| t.status.is_open()) else { return Vec::new() };
-    sioul_core::tasks::steps_of(&known.tasks, &preparation.uid).into_iter().filter(|s| s.status.is_open() && !s.read_only && s.start.is_empty() && !s.links.iter().any(sioul_core::blocks::is_block_link)).cloned().collect()
+    // The open steps of every open task before it (several may be, creation design §4).
+    let preparations: Vec<&sioul_core::tasks::Task> = sioul_core::pairs::preparations_of(&known.tasks, &reference).into_iter().filter(|t| t.status.is_open()).collect();
+    preparations.iter().flat_map(|p| sioul_core::tasks::steps_of(&known.tasks, &p.uid)).filter(|s| s.status.is_open() && !s.read_only && s.start.is_empty() && !s.links.iter().any(sioul_core::blocks::is_block_link)).cloned().collect()
 }
 
 /// What the leg form offers as its step (part 7): {"offered", "steps":

@@ -2532,7 +2532,6 @@ pair-parked = Son rendez-vous n’est pas là : elle attend une date.
 pair-google = Google Tasks ne garde aucun lien vers un rendez-vous : le lien resterait sur cet appareil. Liez une tâche d’une autre liste.
 pair-block = Cet événement est le temps d’une tâche : il ne tient pas d’étapes à lui.
 pair-leg = Cet événement appartient à un autre rendez-vous.
-pair-taken = Ce rendez-vous a déjà ses étapes.
 pair-none = Cette tâche ne prépare aucun rendez-vous.
 pair-attached = « { $title } » prépare maintenant « { $event } ».
 pair-detached = « { $title } » ne prépare plus de rendez-vous.

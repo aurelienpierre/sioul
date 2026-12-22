@@ -973,9 +973,13 @@ fn add_leg(s: &Session, args: &Args) -> Result<Answer, String> {
     let mut written = Vec::new();
     if let Some(asked) = args.text("step")? {
         let reference = sioul_core::agenda::EventRef { uid: found.uid.clone(), ..sioul_core::agenda::EventRef::default() };
-        let preparation = sioul_core::pairs::preparation_of(&loaded.tasks, &reference).filter(|t| t.status.is_open()).ok_or("This appointment has no task preparing it: its steps are a task's.")?;
+        // The steps of every open task before it (several may be, creation design §4).
+        let preparations: Vec<&sioul_core::tasks::Task> = sioul_core::pairs::preparations_of(&loaded.tasks, &reference).into_iter().filter(|t| t.status.is_open()).collect();
+        if preparations.is_empty() {
+            return Err("This appointment has no task preparing it: its steps are a task's.".into());
+        }
         let id = sioul_core::links::id_of(&asked);
-        let step = sioul_core::tasks::steps_of(&loaded.tasks, &preparation.uid).into_iter().find(|t| t.uid == id || t.uid == asked).ok_or("“step” names no step of the task preparing this appointment.")?;
+        let step = preparations.iter().flat_map(|p| sioul_core::tasks::steps_of(&loaded.tasks, &p.uid)).find(|t| t.uid == id || t.uid == asked).ok_or("“step” names no step of the task preparing this appointment.")?;
         super::items::may_change(&consent, &links::task_uri(&step.uid))?;
         if !step.start.is_empty() || step.links.iter().any(sioul_core::blocks::is_block_link) {
             return Err("That step has a time of its own already.".into());

@@ -667,9 +667,10 @@ fn leaving(event: &Occurrence, events: &[Occurrence], tasks: &[Task], tr: &Trans
         })
         .min_by_key(|(_, _, at)| at.start);
     let reference = crate::agenda::EventRef { key: event.key.clone(), uid: event.uid.clone(), ..crate::agenda::EventRef::default() };
-    let preparation = crate::pairs::preparation_of(tasks, &reference).filter(|t| t.status.is_open());
-    let steps = preparation.map(|p| crate::tasks::steps_of(tasks, &p.uid).into_iter().filter(|s| s.status.is_open()).collect::<Vec<_>>()).unwrap_or_default();
-    let open: Vec<String> = preparation.into_iter().chain(steps).flat_map(|t| crate::checklist::items(&t.notes)).filter(|i| i.mark == crate::checklist::Mark::Open && crate::checklist::is_bring(&i.group)).map(|i| i.text).collect();
+    // Every open task before it (several may be, creation design §4), each with its open steps.
+    let preparations: Vec<&Task> = crate::pairs::preparations_of(tasks, &reference).into_iter().filter(|t| t.status.is_open()).collect();
+    let steps: Vec<&Task> = preparations.iter().flat_map(|p| crate::tasks::steps_of(tasks, &p.uid)).filter(|s| s.status.is_open()).collect();
+    let open: Vec<String> = preparations.into_iter().chain(steps).flat_map(|t| crate::checklist::items(&t.notes)).filter(|i| i.mark == crate::checklist::Mark::Open && crate::checklist::is_bring(&i.group)).map(|i| i.text).collect();
     if leg.is_none() && open.is_empty() {
         return None;
     }
