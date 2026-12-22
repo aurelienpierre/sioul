@@ -2481,8 +2481,26 @@ pub(crate) fn make_as(qt: &QtThread, shared: &Arc<Shared>, uid: &str, edit: &str
     let ties = held_ties(edit);
     let edit = carded(shared, serde_json::from_str(edit).map_err(|e| e.to_string())?);
     new_refusal(&edit, list)?;
-    let target = chosen_list(list)?;
+    let target = step_list(&loaded(shared).tasks, &edit.parent, chosen_list(list)?, &tasks::lists(), &load_config())?;
     create_as(qt, shared, &edit, &target, uid, &ties)
+}
+
+/// Where a new task held as a step of `parent` (« Étape d'une autre tâche »
+/// on a new card) is made, as `composed::demote` places a step (review 8
+/// R8-1): in its bigger task's list when that list can be written, else in
+/// `chosen`; refused where a list keeps one level of steps (Google Tasks)
+/// and the bigger task is a step already. `chosen` for a task of no parent.
+fn step_list(known: &[Task], parent: &str, chosen: Collection, lists: &[Collection], config: &sioul_core::config::Config) -> Result<Collection, String> {
+    if parent.is_empty() {
+        return Ok(chosen);
+    }
+    let Some(bigger) = known.iter().find(|t| t.uid == parent) else { return Ok(chosen) };
+    let target = lists.iter().find(|c| !c.read_only && format!("{}/{}", c.account, c.id) == bigger.list_id).cloned().unwrap_or(chosen);
+    let google = sioul_core::capabilities::provider_of_collection(config.account(&target.account), &target) == sioul_core::capabilities::Provider::GoogleTasks;
+    if google && bigger.parent().is_some() {
+        return Err(sioul_core::composed::Refusal::OneLevel.said(tr()));
+    }
+    Ok(target)
 }
 
 /// « À faire avant » made from an event's field (creation design §4): a task
@@ -5278,6 +5296,32 @@ mod tests {
         assert_eq!(appointment_rid(false, false, 1_799_000_000.0), "", "not repeating: its one time");
         assert_eq!(appointment_rid(true, false, 0.0), "", "no time shown: its next");
         assert_eq!(appointment_rid(true, false, 1_799_000_000.0), sioul_core::agenda::rid_of_start(1_799_000_000, false, &sioul_core::zone::current()));
+    }
+
+    /// A new task held as a step goes into its bigger task's list when that list can be written,
+    /// else the one chosen; a second level of steps is refused where Google Tasks keeps one
+    /// (review 8 R8-1, as `composed::demote` places a step).
+    #[test]
+    fn a_new_step_goes_into_its_bigger_task_s_list() {
+        let list = |account: &str, id: &str, read_only: bool| Collection { kind: Kind::Calendars, account: account.into(), id: id.into(), dir: PathBuf::from(format!("/nowhere/{account}/{id}")), name: id.into(), color: None, read_only, components: vec!["VTODO".into()] };
+        let (home, shared, google) = (list("dav", "home", false), list("dav", "shared", true), list("g", "tasks", false));
+        let lists = vec![home.clone(), shared.clone(), google.clone()];
+        let config: sioul_core::config::Config = toml::from_str("[[account]]\nid = \"g\"\nauth = \"google\"\n").unwrap();
+        let task = |uid: &str, list_id: &str, parent: &str| {
+            let mut t = Task { uid: uid.into(), list_id: list_id.into(), ..Task::default() };
+            if !parent.is_empty() {
+                t.relations.push(tasks::Relation { kind: "PARENT".into(), uid: parent.into(), ..tasks::Relation::default() });
+            }
+            t
+        };
+        let known = vec![task("kitchen", "dav/home", ""), task("theirs", "dav/shared", ""), task("groceries", "g/tasks", ""), task("milk", "g/tasks", "groceries")];
+        let place = |parent: &str| step_list(&known, parent, google.clone(), &lists, &config).map(|c| c.id);
+        assert_eq!(place(""), Ok("tasks".into()), "no bigger task: the list chosen");
+        assert_eq!(place("kitchen"), Ok("home".into()), "its bigger task's list");
+        assert_eq!(place("theirs"), Ok("tasks".into()), "a bigger task only read: the list chosen");
+        assert_eq!(place("groceries"), Ok("tasks".into()), "one level on Google Tasks");
+        assert!(place("milk").is_err(), "a step of a step, refused on Google Tasks");
+        assert_eq!(place("gone"), Ok("tasks".into()), "a bigger task no longer there: the list chosen");
     }
 
     /// A new task's waits and what it frees are checked as `set_waits` and MCP check them: one
