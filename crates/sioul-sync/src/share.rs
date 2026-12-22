@@ -2778,8 +2778,36 @@ const LIST_SETTLES: std::time::Duration = std::time::Duration::from_secs(5);
 /// it would else take everyone out on every device, and with them the
 /// switch for your own health (review of the branch health-open, 14 December
 /// 2026). Written again whole from every device's records instead.
+///
+/// The settings' file too (`SETTINGS_FILE`, review 14 R14-3): lost on one
+/// device (its config folder cleared, its sharing memory left), it would else
+/// take every topic, availability, time for you, account, site and routine
+/// out on every device, whether the file is gone, of no bytes, or born again
+/// with one setting written before the exchange came (`born_again`).
 fn guarded_lists() -> impl Iterator<Item = &'static str> {
-    LISTS.iter().copied().chain(std::iter::once(PERSONS))
+    LISTS.iter().copied().chain([PERSONS, SETTINGS_FILE])
+}
+
+/// The settings' file, by its name in the records.
+const SETTINGS_FILE: &str = "config/config.toml";
+
+/// Entries this device knew of the settings at least, for a file holding
+/// under a quarter of them to read as born again (`born_again`).
+const SETTINGS_KNOWN_AT_LEAST: usize = 8;
+
+/// Whether the settings' file here holds under a quarter of the entries this
+/// device's memory knows of it, at least `SETTINGS_KNOWN_AT_LEAST` known:
+/// written again from Sioul's first lines (a setting changed after the file
+/// was lost, before any exchange), never a choice of the person's, who never
+/// takes three quarters of the settings out at once. A file that does not
+/// read is not judged here.
+fn born_again(store: &Store, path: &Path, memory: &Memory) -> bool {
+    let prefix = format!("{SETTINGS_FILE}#");
+    let known = memory.entries.range(prefix.clone()..).take_while(|(key, _)| key.starts_with(&prefix)).filter(|(_, k)| !k.h.is_empty()).count();
+    if known < SETTINGS_KNOWN_AT_LEAST {
+        return false;
+    }
+    crate::files::read(path).ok().and_then(|bytes| entries_of(store, &bytes)).is_some_and(|here| here.len().saturating_mul(4) < known)
 }
 
 /// Whether a file is one of the stores guarded so (`guarded_lists`).
@@ -2819,7 +2847,8 @@ fn lists_lost(stores: &[Store], reads: &dyn Fn(&Store) -> bool, memory: &Memory)
             // instant: one written in the last seconds is looked at again at the next exchange,
             // never rebuilt over what its editor writes then (review S34).
             let settling = crate::files::metadata(&path).and_then(|meta| meta.modified()).ok().and_then(|at| at.elapsed().ok()).is_some_and(|age| age < LIST_SETTLES);
-            (gone || (blank(&path) && !settling)).then(|| file.to_string())
+            let born = file == SETTINGS_FILE && !gone && !settling && born_again(store, &path, memory);
+            (gone || (blank(&path) && !settling) || born).then(|| file.to_string())
         })
         .collect()
 }

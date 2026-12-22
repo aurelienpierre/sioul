@@ -334,3 +334,58 @@ fn two_devices_moving_the_list_keep_what_the_first_changed() {
     }
     let _ = std::fs::remove_dir_all(&base);
 }
+
+/// Review 14 R14-3: the settings' file lost on the desk while its sharing
+/// memory stays (its config folder cleared alone): gone, of no bytes, or
+/// born again with one setting written before the exchange came. Never read
+/// as every setting taken out: said, nothing leaves the phone, past the ten
+/// minutes of `EMPTIED_WAIT` too, and the desk's settings come back whole
+/// from the records. A settings file that only changed a few keys is no loss.
+#[test]
+fn a_settings_file_lost_or_born_again_takes_nothing_out() {
+    let settings = "language = \"fr\"\ntheme = \"dark\"\nfetch_minutes = 15\nnotes_folder = \"Inbox\"\n\n[mail]\nthreads = true\ngravatar = false\n\n[tasks]\nlist = \"cloud/tasks\"\n\n[planning]\nwindow_days = 7\n\n[agenda]\nday_start = 8\n\n[map]\nsearch = \"none\"\n\n[contacts]\nregion = \"FR\"\n\n[notify]\nmail = \"work\"\n";
+    let marks = ["language = \"fr\"", "fetch_minutes = 15", "notes_folder = \"Inbox\"", "window_days = 7", "region = \"FR\""];
+    let holds = |text: &str| marks.iter().all(|m| text.contains(m));
+    for case in ["removed", "empty", "born again"] {
+        let base = scratch(&format!("settings-lost-{}", case.replace(' ', "-")));
+        let folder = base.join("Sync").join("Sioul");
+        let key = quick_key(&folder, "four words make a passphrase").unwrap();
+        let (desk, phone) = (Computer::new(&base, "desk"), Computer::new(&base, "phone"));
+        put(&desk.path("config/config.toml"), settings);
+        desk.exchange(&folder, &key, NOW);
+        phone.exchange(&folder, &key, NOW + MINUTE);
+        desk.exchange(&folder, &key, NOW + 2 * MINUTE);
+        assert!(holds(&phone.read("config/config.toml")), "{case}: the phone holds them first: {}", phone.read("config/config.toml"));
+        let path = desk.path("config/config.toml");
+        match case {
+            "removed" => std::fs::remove_file(&path).unwrap(),
+            "empty" => put(&path, ""),
+            // Sioul's first lines, then one setting changed before any exchange came.
+            _ => put(&path, "# Sioul configuration (examples/config.toml explains each setting).\ntheme = \"light\"\n\n[mcp]\nopen_unsaid = false\n"),
+        }
+        let outcome = desk.exchange(&folder, &key, NOW + 3 * MINUTE);
+        assert!(outcome.problems.iter().any(|p| p == "share-list-back:config/config.toml"), "{case}: said: {outcome:?}");
+        for at in [14, 15, 30] {
+            desk.exchange(&folder, &key, NOW + at * MINUTE);
+            phone.exchange(&folder, &key, NOW + (at + 1) * MINUTE);
+        }
+        assert!(holds(&phone.read("config/config.toml")), "{case}: the phone keeps them: {}", phone.read("config/config.toml"));
+        assert!(holds(&desk.read("config/config.toml")), "{case}: the desk's come back: {}", desk.read("config/config.toml"));
+        let _ = std::fs::remove_dir_all(&base);
+    }
+    // A few keys changed, most kept: no loss, the change travels.
+    let base = scratch("settings-lost-not");
+    let folder = base.join("Sync").join("Sioul");
+    let key = quick_key(&folder, "four words make a passphrase").unwrap();
+    let (desk, phone) = (Computer::new(&base, "desk"), Computer::new(&base, "phone"));
+    put(&desk.path("config/config.toml"), settings);
+    desk.exchange(&folder, &key, NOW);
+    phone.exchange(&folder, &key, NOW + MINUTE);
+    put(&desk.path("config/config.toml"), &settings.replace("theme = \"dark\"\n", "").replace("[map]\nsearch = \"none\"\n", ""));
+    let outcome = desk.exchange(&folder, &key, NOW + 2 * MINUTE);
+    assert!(!outcome.problems.iter().any(|p| p.starts_with("share-list-back")), "{outcome:?}");
+    phone.exchange(&folder, &key, NOW + 3 * MINUTE);
+    let there = phone.read("config/config.toml");
+    assert!(!there.contains("theme = \"dark\"") && there.contains("language = \"fr\""), "{there}");
+    let _ = std::fs::remove_dir_all(&base);
+}
