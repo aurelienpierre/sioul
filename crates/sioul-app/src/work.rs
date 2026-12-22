@@ -2499,10 +2499,18 @@ fn step_list(known: &[Task], parent: &str, chosen: Collection, lists: &[Collecti
         return Ok(chosen);
     }
     let Some(bigger) = known.iter().find(|t| t.uid == parent) else { return Ok(chosen) };
-    let target = lists.iter().find(|c| !c.read_only && format!("{}/{}", c.account, c.id) == bigger.list_id).cloned().unwrap_or(chosen);
+    let in_its_list = lists.iter().find(|c| !c.read_only && format!("{}/{}", c.account, c.id) == bigger.list_id).cloned();
+    let apart = in_its_list.is_none();
+    let target = in_its_list.unwrap_or(chosen);
     let google = sioul_core::capabilities::provider_of_collection(config.account(&target.account), &target) == sioul_core::capabilities::Provider::GoogleTasks;
     if google && bigger.parent().is_some() {
         return Err(sioul_core::composed::Refusal::OneLevel.said(tr()));
+    }
+    // Its bigger task in a list only read, the step in a Google Tasks list: Google drops a bigger
+    // task of another list at its next sync, in silence. Refused, as one only read (review 9 R9-7);
+    // elsewhere the step keeps its tie across lists, as `demote` keeps one.
+    if google && apart {
+        return Err(sioul_core::composed::Refusal::ReadOnly.said(tr()));
     }
     Ok(target)
 }
@@ -5433,7 +5441,9 @@ mod tests {
         let place = |parent: &str| step_list(&known, parent, google.clone(), &lists, &config).map(|c| c.id);
         assert_eq!(place(""), Ok("tasks".into()), "no bigger task: the list chosen");
         assert_eq!(place("kitchen"), Ok("home".into()), "its bigger task's list");
-        assert_eq!(place("theirs"), Ok("tasks".into()), "a bigger task only read: the list chosen");
+        assert!(place("theirs").is_err(), "a bigger task only read, the list chosen Google Tasks: refused (review 9 R9-7)");
+        let place_in = |parent: &str, chosen: &Collection| step_list(&known, parent, chosen.clone(), &lists, &config).map(|c| c.id);
+        assert_eq!(place_in("theirs", &home), Ok("home".into()), "a bigger task only read: a list that keeps it, the one chosen");
         assert_eq!(place("groceries"), Ok("tasks".into()), "one level on Google Tasks");
         assert!(place("milk").is_err(), "a step of a step, refused on Google Tasks");
         assert_eq!(place("gone"), Ok("tasks".into()), "a bigger task no longer there: the list chosen");
