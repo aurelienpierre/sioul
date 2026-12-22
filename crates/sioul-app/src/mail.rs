@@ -3170,13 +3170,22 @@ pub(crate) fn save_draft(text: &str) -> Result<String, String> {
 /// A phone's dialog names a document Android reads: copied for it
 /// (`chosen`), that copy kept beside the files shared to Sioul for drafts
 /// (`handed/files/`), which go with their draft as a share's do.
+/// The draft is read again once the file is copied (seconds for a large one on a phone): sent
+/// or discarded meanwhile, it is never written back (review 11 R11-1), the copy taken away.
 pub(crate) fn attach(id: &str, url: &str) -> Result<(), String> {
-    let mut draft = Draft::by_id(id).ok_or_else(|| tr().text("mail-draft-gone", None))?;
+    let gone = || tr().text("mail-draft-gone", None);
+    if Draft::by_id(id).is_none() {
+        return Err(gone());
+    }
     let chosen = crate::chosen::take(url)?;
     if !chosen.path().present_file() {
         return Err(say("compose-not-a-file", &[("path", chosen.path().display().to_string())]));
     }
     let path = chosen.keep_in(&sioul_core::handed::Incoming::here().files_of(&dialog_copies()))?;
+    let Some(mut draft) = Draft::by_id(id) else {
+        compose::remove_own_copy(&path);
+        return Err(gone());
+    };
     if !draft.attachments.contains(&path) {
         draft.attachments.push(path);
     }

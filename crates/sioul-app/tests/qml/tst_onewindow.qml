@@ -72,6 +72,19 @@ Item {
             writer.restart()
             return ""
         }
+        // What Send answers once the draft's own writes are done: "" sent, else the key's JSON
+        // ("key") or what stops it.
+        property string keyFor: ""
+        property string stops: ""
+        function send(id) {
+            mock.calls = mock.calls.concat(["send " + id])
+            mock.written = mock.written.concat([mock.keyFor !== "" ? [id, "key", mock.keyFor, false, ""] : [id, "sent", mock.stops, mock.stops !== "", ""]])
+            writer.restart()
+            return ""
+        }
+        function discard(id) {
+            mock.calls = mock.calls.concat(["discard " + id])
+        }
         function securityKeyNotNow(id) {
             mock.calls = mock.calls.concat(["key not now " + id])
         }
@@ -204,6 +217,60 @@ Item {
             compose.attach(["file:///home/a/missing.pdf"])
             tryCompare(compose, "note", "No such file.")
             verify(compose.problem, "said as a problem")
+            compose.destroy()
+        }
+    
+
+        // Send goes on the drafts' line after the draft's own writes (review 11 R11-1): the call
+        // returns at once and the window never waits; the draft closes once it is sent, a second
+        // press meanwhile asks nothing; what stops it is said then; a security key's answer shows
+        // its band; a file being attached is said meanwhile.
+        function test_send_is_answered_after_the_draft_s_own_writes() {
+            mock.calls = []
+            mock.attached = []
+            mock.keyFor = ""
+            mock.stops = "No recipient."
+            const compose = made("Compose.qml", { sioul: mock, theme: testTheme, draftId: "d5", width: 412, height: 860 })
+            let finished = []
+            compose.finished.connect(id => finished.push(id))
+            compose.attach(["file:///home/a/big.mov"])
+            compare(compose.attaching, "compose-attaching 1", "a file being attached is said")
+            compose.send()
+            compose.send()
+            compare(mock.calls.filter(c => c === "send d5").length, 1, "asked once")
+            verify(mock.calls.indexOf("save d5") < mock.calls.indexOf("send d5"), "after its last save")
+            compare(finished.length, 0, "not closed before it is answered")
+            tryCompare(compose, "note", "No recipient.")
+            verify(compose.problem && !compose.sending, "what stops it said; Send pressable again")
+            compare(compose.attaching, "", "the file attached: no longer said")
+            mock.stops = ""
+            compose.send()
+            tryCompare(finished, "length", 1, 2000, "sent: the draft closes")
+            verify(compose.leaving)
+            compose.destroy()
+            // Signed with a security key whose certificate expired: said on its band, nothing sent.
+            mock.keyFor = JSON.stringify({ expired: "Expired." })
+            const signed = made("Compose.qml", { sioul: mock, theme: testTheme, draftId: "d6", width: 412, height: 860 })
+            signed.send()
+            tryVerify(() => !signed.sending, 2000)
+            verify(!signed.leaving, "not sent")
+            mock.keyFor = ""
+            signed.destroy()
+        }
+
+        // Put away on a phone with words typed and not saved yet: saved at once (review 11 R11-3).
+        function test_put_away_saves_what_was_typed() {
+            mock.calls = []
+            const compose = made("Compose.qml", { sioul: mock, theme: testTheme, draftId: "d7", width: 412, height: 860 })
+            compose.goneAway()
+            compare(mock.calls.filter(c => c === "save d7").length, 0, "nothing typed: nothing saved")
+            // Words typed: the save waits its 800 ms timer, which stops while Android has Sioul away.
+            const autosave = Array.from(compose.resources).find(c => c instanceof Timer && c.interval === 800)
+            verify(autosave !== undefined, "its timer")
+            autosave.restart()
+            compose.goneAway()
+            compare(mock.calls.filter(c => c === "save d7").length, 1, "saved now, not at its timer")
+            verify(!autosave.running)
             compose.destroy()
         }
     }

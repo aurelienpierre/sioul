@@ -38,13 +38,41 @@ pub(crate) enum Order {
     Closed { id: String },
     /// What other applications handed, taken (`outside::take_now`).
     Take,
+    /// Send pressed: after the draft's own writes, its security key looked for (the band asked
+    /// for), else sent after the ten seconds of Undo; said by `draft_written` (review 11 R11-1:
+    /// the window no longer waits for the writes, nor sends a draft read before them).
+    Send { id: String },
+    /// Discard pressed: after the draft's own writes, deleted after the ten seconds of Undo.
+    Discard { id: String },
+    /// The security key's PIN given: the draft signed and sent as last written.
+    Sign { id: String, pin: Pin },
+}
+
+/// A PIN as typed, carried on the line, never written down nor printed.
+#[derive(Clone, PartialEq, Eq)]
+pub(crate) struct Pin(pub String);
+
+impl std::fmt::Debug for Pin {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Pin(…)")
+    }
+}
+
+/// A save still waiting when Sioul ends, kept for the next start with its draft file's stamp
+/// (review 11 R11-3). **STORED FORMAT**: this device's `state/drafts-waiting.json`, new.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+pub(crate) struct KeptSave {
+    pub id: String,
+    pub edit: String,
+    /// The draft's file as it was when kept: changed since (another device, a send), dropped.
+    pub stamp: Option<crate::settingswriter::Stamp>,
 }
 
 impl Order {
     /// The draft it is about; "" for what other applications handed.
     pub(crate) fn draft(&self) -> &str {
         match self {
-            Order::Save { id, .. } | Order::Attach { id, .. } | Order::Detach { id, .. } | Order::Closed { id } => id,
+            Order::Save { id, .. } | Order::Attach { id, .. } | Order::Detach { id, .. } | Order::Closed { id } | Order::Send { id } | Order::Discard { id } | Order::Sign { id, .. } => id,
             Order::Take => "",
         }
     }
@@ -71,6 +99,9 @@ struct Line {
     running: bool,
     /// The draft of the order written now (`Some("")`: what was handed).
     writing: Option<String>,
+    /// Where the saves waiting were kept (`keep_saves`): removed once none waits, so that a
+    /// save written after all is not asked again at the next start.
+    kept: Option<std::path::PathBuf>,
 }
 
 impl Line {
@@ -83,6 +114,7 @@ impl Line {
     }
 
     /// Whether something of draft `id` waits or is written.
+    #[cfg(test)]
     fn holds(&self, id: &str) -> bool {
         self.writing.as_deref() == Some(id) || self.waiting.iter().any(|(o, _)| o.draft() == id)
     }
@@ -121,11 +153,43 @@ impl Writer {
         }
     }
 
-    /// Waits until nothing of draft `id` waits or is written, `limit` at most,
-    /// its saves written at once (Send reads the draft as it was last typed).
-    /// Returns whether none is left.
-    pub(crate) fn settle(&self, id: &str, limit: Duration) -> bool {
+    /// Waits until nothing of draft `id` waits or is written, `limit` at most (a test).
+    #[cfg(test)]
+    fn settle(&self, id: &str, limit: Duration) -> bool {
         self.wait(limit, |line| line.holds(id))
+    }
+
+    /// The saves still waiting (Sioul ending with a write held), kept at `path` with each
+    /// draft file's stamp (`stamp`), for the next start (`take_saves`). Never a PIN nor
+    /// another order. Returns how many were kept.
+    pub(crate) fn keep_saves(&self, path: &std::path::Path, stamp: impl Fn(&str) -> Option<crate::settingswriter::Stamp>) -> usize {
+        let saves: Vec<(String, String)> = {
+            let mut line = self.0.line.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            let saves: Vec<(String, String)> = line.waiting.iter().filter_map(|(o, _)| match o {
+                Order::Save { id, edit } => Some((id.clone(), edit.clone())),
+                _ => None,
+            }).collect();
+            if !saves.is_empty() {
+                line.kept = Some(path.to_path_buf());
+            }
+            saves
+        };
+        if saves.is_empty() {
+            return 0;
+        }
+        let kept: Vec<KeptSave> = saves.into_iter().map(|(id, edit)| KeptSave { stamp: stamp(&id), id, edit }).collect();
+        if let Some(parent) = path.parent() {
+            let _ = crate::files::create_dir_all(parent);
+        }
+        let temporary = path.with_file_name(format!(".drafts-waiting.{}.tmp", std::process::id()));
+        if let Err(e) = crate::files::write_whole(path, &temporary, crate::backend::json(&kept)) {
+            eprintln!("sioul: a draft's last words could not be kept on disk ({e})");
+        }
+        // Written meanwhile after all (the queue emptied before the file existed): it goes.
+        if self.0.line.lock().unwrap_or_else(std::sync::PoisonError::into_inner).kept.is_none() {
+            let _ = crate::files::remove_file(path);
+        }
+        kept.len()
     }
 
     /// Waits until everything asked is written, `limit` at most (Sioul
@@ -158,6 +222,17 @@ impl Writer {
     }
 }
 
+/// The saves the last run kept (`keep_saves`), taken: read, the file removed; those whose
+/// draft is as it was kept come back to be asked again, the others (the draft changed on
+/// another device, sent or gone since) are returned apart, to be said.
+pub(crate) fn take_saves(path: &std::path::Path, stamp: impl Fn(&str) -> Option<crate::settingswriter::Stamp>) -> (Vec<Order>, Vec<KeptSave>) {
+    let Ok(text) = crate::files::read_to_string(path) else { return (Vec::new(), Vec::new()) };
+    let _ = crate::files::remove_file(path);
+    let kept: Vec<KeptSave> = serde_json::from_str(&text).unwrap_or_default();
+    let (same, changed): (Vec<KeptSave>, Vec<KeptSave>) = kept.into_iter().partition(|k| k.stamp.is_some() && k.stamp == stamp(&k.id));
+    (same.into_iter().map(|k| Order::Save { id: k.id, edit: k.edit }).collect(), changed)
+}
+
 /// The writer's thread ended, normally or by a panic in one write (review 10 R10-2, the
 /// settings' writer's): marked ended, so that the next order asked starts a thread again.
 struct Ended<'a>(&'a Inner);
@@ -179,7 +254,13 @@ fn run(inner: &Inner, work: &Work) {
         let order = {
             let mut line = inner.line.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
             loop {
-                let Some(&(_, due)) = line.waiting.front() else { return };
+                let Some(&(_, due)) = line.waiting.front() else {
+                    // Nothing waits: the saves kept on disk for the next start are written now.
+                    if let Some(kept) = line.kept.take() {
+                        let _ = crate::files::remove_file(kept);
+                    }
+                    return;
+                };
                 let left = due.saturating_duration_since(Instant::now());
                 if left.is_zero() {
                     break;
@@ -191,8 +272,10 @@ fn run(inner: &Inner, work: &Work) {
             line.writing = Some(order.draft().to_string());
             order
         };
-        // Written outside the lock: what is asked meanwhile is queued at once.
-        work(order);
+        // Written outside the lock: what is asked meanwhile is queued at once. A write that
+        // panics ends that write alone (its work says it, `backend::draft_work`); the orders
+        // behind it are written (review 11 R11-2).
+        let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| work(order)));
         inner.line.lock().unwrap_or_else(std::sync::PoisonError::into_inner).writing = None;
         inner.turned.notify_all();
     }
@@ -282,25 +365,104 @@ mod tests {
         assert_eq!(open.lock().unwrap().len(), 4);
     }
 
-    /// A write that panics ends its thread, never the writer: the next order asked is written.
+    /// A write that panics ends that write alone: the orders already queued behind it are
+    /// written without anything asked again (review 11 R11-2).
     #[test]
-    fn a_write_that_panics_leaves_the_next_one_written() {
+    fn a_write_that_panics_leaves_the_orders_behind_it_written() {
         let writer = Writer::default();
         let written: Arc<Mutex<Vec<Order>>> = Arc::default();
-        let into = Arc::clone(&written);
+        let gate = Arc::new(Mutex::new(()));
+        let held = gate.lock().unwrap();
+        let (into, g) = (Arc::clone(&written), Arc::clone(&gate));
         let work: Work = Arc::new(move |o: Order| {
             if o == Order::Take {
+                drop(g.lock().unwrap());
                 panic!("a write that fails");
             }
             into.lock().unwrap().push(o);
         });
         writer.ask(Order::Take, Arc::clone(&work));
-        let ended = Instant::now();
-        while writer.0.line.lock().unwrap().running && ended.elapsed() < Duration::from_secs(30) {
-            std::thread::sleep(Duration::from_millis(10));
+        std::thread::sleep(Duration::from_millis(50));
+        writer.ask(Order::Attach { id: "d3".into(), url: "file:///a".into() }, Arc::clone(&work));
+        writer.ask(Order::Closed { id: "d3".into() }, Arc::clone(&work));
+        drop(held);
+        assert!(writer.flush(Duration::from_secs(30)), "the orders behind the panic written by the same run");
+        assert_eq!(*written.lock().unwrap(), [Order::Attach { id: "d3".into(), url: "file:///a".into() }, Order::Closed { id: "d3".into() }]);
+    }
+
+    /// Send, Discard and a PIN go on the line after the draft's own writes, even a slow file
+    /// being attached: asked at once, the window never waits, and they read the draft as last
+    /// written (review 11 R11-1).
+    #[test]
+    fn send_comes_after_the_draft_s_own_writes_and_is_asked_at_once() {
+        let writer = Writer::default();
+        let (written, work) = recorder(Duration::from_millis(5));
+        let slow: Work = {
+            let work = Arc::clone(&work);
+            Arc::new(move |o: Order| {
+                if matches!(o, Order::Attach { .. }) {
+                    std::thread::sleep(Duration::from_millis(300));
+                }
+                work(o);
+            })
+        };
+        writer.ask(save("d8", "typed"), Arc::clone(&slow));
+        writer.ask(Order::Attach { id: "d8".into(), url: "file:///big.mov".into() }, Arc::clone(&slow));
+        writer.ask(save("d8", "voilà"), Arc::clone(&slow));
+        let asked = Instant::now();
+        writer.ask(Order::Send { id: "d8".into() }, Arc::clone(&slow));
+        writer.ask(Order::Sign { id: "d8".into(), pin: Pin("123456".into()) }, Arc::clone(&slow));
+        writer.ask(Order::Discard { id: "d9".into() }, Arc::clone(&slow));
+        assert!(asked.elapsed() < Duration::from_millis(50), "asked at once: {:?}", asked.elapsed());
+        assert!(writer.flush(Duration::from_secs(30)));
+        let written = written.lock().unwrap();
+        let send = written.iter().position(|o| *o == Order::Send { id: "d8".into() }).unwrap();
+        assert!(written[..send].contains(&save("d8", "voilà")), "the last words written before Send");
+        assert!(written[..send].iter().any(|o| matches!(o, Order::Attach { .. })), "the file attached before Send");
+        assert!(matches!(written[send + 1], Order::Sign { .. }) && written[send + 2] == Order::Discard { id: "d9".into() });
+        assert!(!format!("{:?}", written[send + 1]).contains("123456"), "a PIN is never printed");
+    }
+
+    /// Saves still waiting as Sioul ends are kept with their draft file's stamp, never a PIN nor
+    /// another order; at the next start those whose draft is unchanged are asked again, a draft
+    /// changed since (another device, sent) is left and returned to be said (review 11 R11-3).
+    #[test]
+    fn saves_waiting_at_the_end_are_kept_and_asked_again_over_the_same_draft() {
+        sioul_core::config::stand_ins_only();
+        let dir = std::env::temp_dir().join(format!("sioul-drafts-kept-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("drafts-waiting.json");
+        let writer = Writer::default();
+        let gate = Arc::new(Mutex::new(()));
+        let held = gate.lock().unwrap();
+        let g = Arc::clone(&gate);
+        let work: Work = Arc::new(move |_: Order| drop(g.lock().unwrap()));
+        writer.ask(Order::Take, Arc::clone(&work));
+        std::thread::sleep(Duration::from_millis(50));
+        writer.ask(save("same", "kept words"), Arc::clone(&work));
+        writer.ask(save("changed", "older words"), Arc::clone(&work));
+        writer.ask(Order::Sign { id: "same".into(), pin: Pin("123456".into()) }, Arc::clone(&work));
+        assert!(!writer.flush(Duration::from_millis(20)));
+        let stamp = |id: &str| Some(crate::settingswriter::Stamp { modified: if id == "same" { 1 } else { 2 }, len: 10 });
+        assert_eq!(writer.keep_saves(&path, stamp), 2);
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(!text.contains("123456"), "never a PIN on disk");
+        // The draft "changed" was written by another device since.
+        let now = |id: &str| Some(crate::settingswriter::Stamp { modified: if id == "same" { 1 } else { 3 }, len: 10 });
+        let (again, changed) = take_saves(&path, now);
+        assert_eq!(again, [save("same", "kept words")]);
+        assert_eq!(changed.iter().map(|k| k.id.as_str()).collect::<Vec<_>>(), ["changed"]);
+        assert!(!path.exists(), "taken");
+        // Kept again, then written after all: the file goes, nothing asked again at the next start.
+        assert_eq!(writer.keep_saves(&path, stamp), 2);
+        drop(held);
+        assert!(writer.flush(Duration::from_secs(30)));
+        let end = Instant::now() + Duration::from_secs(30);
+        while path.exists() && Instant::now() < end {
+            std::thread::sleep(Duration::from_millis(5));
         }
-        writer.ask(Order::Closed { id: "d3".into() }, work);
-        assert!(writer.flush(Duration::from_secs(30)), "a new thread wrote it");
-        assert_eq!(*written.lock().unwrap(), [Order::Closed { id: "d3".into() }]);
+        assert!(!path.exists(), "written: nothing kept");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

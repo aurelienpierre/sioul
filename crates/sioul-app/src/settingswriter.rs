@@ -65,8 +65,72 @@ struct Line {
     writing: bool,
     /// The order written now, kept with the waiting ones when they go to disk.
     current: Option<Order>,
-    /// Where what waits was kept (`keep_waiting`): removed once none waits.
-    kept: Option<std::path::PathBuf>,
+    /// Where what waits was kept (`keep_waiting`), and the configuration whose stamp it
+    /// keeps: written again after each order, removed once none waits.
+    kept: Option<KeptAt>,
+}
+
+/// Where the orders still waiting are kept, and the configuration file they change.
+#[derive(Clone)]
+struct KeptAt {
+    path: std::path::PathBuf,
+    config: std::path::PathBuf,
+}
+
+/// A file's stamp: when it was last written (nanoseconds) and its length. The
+/// configuration changed since the orders were kept (a change come by the
+/// sharing, written meanwhile) has another (review 11 R11-4).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub(crate) struct Stamp {
+    pub modified: u128,
+    pub len: u64,
+}
+
+/// `path`'s stamp, None when it cannot be read.
+pub(crate) fn stamp_of(path: &std::path::Path) -> Option<Stamp> {
+    let meta = crate::files::metadata(path).ok()?;
+    let modified = meta.modified().ok()?.duration_since(std::time::UNIX_EPOCH).ok()?.as_nanos();
+    Some(Stamp { modified, len: meta.len() })
+}
+
+/// What `keep_waiting` writes: the orders, and the configuration's stamp once they were
+/// kept. **STORED FORMAT** (this device's `state/settings-waiting.json`, new in this batch;
+/// a list alone, the first shape, reads as kept with no stamp).
+#[derive(serde::Serialize, serde::Deserialize)]
+struct Kept {
+    config: Option<Stamp>,
+    orders: Vec<Order>,
+}
+
+/// Writes the kept file whole (a cut write never leaves half a file).
+fn write_kept(at: &KeptAt, orders: &[Order]) {
+    if let Some(parent) = at.path.parent() {
+        let _ = crate::files::create_dir_all(parent);
+    }
+    let temporary = at.path.with_file_name(format!(".settings-waiting.{}.tmp", std::process::id()));
+    let kept = Kept { config: stamp_of(&at.config), orders: orders.to_vec() };
+    if let Err(e) = crate::files::write_whole(&at.path, &temporary, crate::backend::json(&kept)) {
+        eprintln!("sioul: settings still waiting could not be kept on disk ({e})");
+    }
+}
+
+/// The kept file written outside the line's lock: if the queue emptied meanwhile (its
+/// removal ran before the file existed), the file goes now (review 11 R11-5).
+fn kept_written(inner: &Inner, path: &std::path::Path) {
+    let line = inner.line.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    if line.kept.is_none() {
+        let _ = crate::files::remove_file(path);
+    }
+}
+
+/// What the last run kept, taken at this start.
+#[derive(Debug, Default)]
+pub(crate) struct Taken {
+    /// Asked again, in their order.
+    pub again: Vec<Order>,
+    /// Not written: the configuration changed since they were kept (a change come from
+    /// another device), and a plain value or an act would go over it.
+    pub dropped: Vec<Order>,
 }
 
 /// Whether two changes of `key` still waiting may be one: a plain value, the
@@ -122,25 +186,24 @@ impl Writer {
     /// written whole (Sioul about to end, or put away on a phone): asked again
     /// at the next start (`take_kept`) unless the queue empties meanwhile, which
     /// removes the file. Never the AI's key. Returns how many were kept.
-    pub(crate) fn keep_waiting(&self, path: &std::path::Path) -> usize {
+    /// The configuration file's stamp is kept with them (`config`): at the next
+    /// start they are asked again only over the same file (review 11 R11-4); each
+    /// order written meanwhile writes the file again, with the stamp after it.
+    pub(crate) fn keep_waiting(&self, path: &std::path::Path, config: &std::path::Path) -> usize {
+        let at = KeptAt { path: path.to_path_buf(), config: config.to_path_buf() };
         let orders: Vec<Order> = {
             let mut line = self.0.line.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
             let orders: Vec<Order> = line.current.iter().chain(line.waiting.iter()).filter(|o| o.key != "ai_key").cloned().collect();
             if !orders.is_empty() {
-                line.kept = Some(path.to_path_buf());
+                line.kept = Some(at.clone());
             }
             orders
         };
         if orders.is_empty() {
             return 0;
         }
-        if let Some(parent) = path.parent() {
-            let _ = crate::files::create_dir_all(parent);
-        }
-        let temporary = path.with_file_name(format!(".settings-waiting.{}.tmp", std::process::id()));
-        if let Err(e) = crate::files::write_whole(path, &temporary, crate::backend::json(&orders)) {
-            eprintln!("sioul: settings still waiting could not be kept on disk ({e})");
-        }
+        write_kept(&at, &orders);
+        kept_written(&self.0, path);
         orders.len()
     }
 
@@ -153,13 +216,28 @@ impl Writer {
 
 /// What the last run kept on disk at `path` (`keep_waiting`), taken: read,
 /// then the file removed; asked again at this start, in their order.
-pub(crate) fn take_kept(path: &std::path::Path) -> Vec<Order> {
-    let Ok(text) = crate::files::read_to_string(path) else { return Vec::new() };
+/// Over the configuration as it was kept (its stamp the same), all are asked again;
+/// changed since (a newer value come from another device), only a list's change,
+/// set over the file as it is now, is: a plain value or an act would go over the
+/// newer one, and is dropped, said by the caller (review 11 R11-4).
+pub(crate) fn take_kept(path: &std::path::Path, config: &std::path::Path) -> Taken {
+    let Ok(text) = crate::files::read_to_string(path) else { return Taken::default() };
     let _ = crate::files::remove_file(path);
-    serde_json::from_str(&text).unwrap_or_else(|e| {
+    let kept: Kept = serde_json::from_str(&text).or_else(|_| serde_json::from_str::<Vec<Order>>(&text).map(|orders| Kept { config: None, orders })).unwrap_or_else(|e| {
         eprintln!("sioul: the settings the last run left waiting do not read ({e})");
-        Vec::new()
-    })
+        Kept { config: None, orders: Vec::new() }
+    });
+    if kept.config.is_some() && kept.config == stamp_of(config) {
+        return Taken { again: kept.orders, dropped: Vec::new() };
+    }
+    let (again, dropped) = kept.orders.into_iter().partition(rebases);
+    Taken { again, dropped }
+}
+
+/// A list's change, set over the file as it is now from the list its row showed: it
+/// keeps what another device added or took meanwhile.
+fn rebases(order: &Order) -> bool {
+    order.shown.is_some() && merges(&order.key) && matches!(order.value, SettingValue::Texts(_) | SettingValue::Ints(_) | SettingValue::Windows(_) | SettingValue::TimeOff(_) | SettingValue::ForYou(_) | SettingValue::Routes(_) | SettingValue::Named(_))
 }
 
 /// The writer's thread ended, normally or not: marked ended, so that the next
@@ -189,7 +267,7 @@ fn run(inner: &Inner, work: &Work) {
             let Some(order) = line.waiting.pop_front() else {
                 // Nothing waits: what was kept on disk for the next start is written now.
                 if let Some(kept) = line.kept.take() {
-                    let _ = crate::files::remove_file(kept);
+                    let _ = crate::files::remove_file(kept.path);
                 }
                 return;
             };
@@ -199,10 +277,16 @@ fn run(inner: &Inner, work: &Work) {
         };
         // Written outside the lock: a change asked meanwhile is queued at once.
         let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| work(order)));
-        {
+        let again = {
             let mut line = inner.line.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
             line.writing = false;
             line.current = None;
+            // Kept on disk: what still waits written there again, with the stamp after this write.
+            line.kept.clone().filter(|_| !line.waiting.is_empty()).map(|at| (at, line.waiting.iter().filter(|o| o.key != "ai_key").cloned().collect::<Vec<_>>()))
+        };
+        if let Some((at, orders)) = again {
+            write_kept(&at, &orders);
+            kept_written(inner, &at.path);
         }
         inner.turned.notify_all();
     }
@@ -325,13 +409,17 @@ mod tests {
         taken(&writer);
         writer.ask(Order { access: true, ..order("second", false) }, Arc::clone(&work));
         writer.ask(Order { value: SettingValue::Text("sk-secret".into()), ..order("ai_key", true) }, Arc::clone(&work));
+        let config = dir.join("config.toml");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(&config, "a = 1\n").unwrap();
         assert!(!writer.flush(Duration::from_millis(20)), "held: not written in time");
-        assert_eq!(writer.keep_waiting(&path), 2);
-        let kept = take_kept(&path);
-        assert_eq!(kept.iter().map(|o| o.key.as_str()).collect::<Vec<_>>(), ["first", "second"], "the one being written first, never the key");
-        assert!(kept[1].access);
+        assert_eq!(writer.keep_waiting(&path, &config), 2);
+        let kept = take_kept(&path, &config);
+        assert!(kept.dropped.is_empty(), "the configuration unchanged: all asked again");
+        assert_eq!(kept.again.iter().map(|o| o.key.as_str()).collect::<Vec<_>>(), ["first", "second"], "the one being written first, never the key");
+        assert!(kept.again[1].access);
         assert!(!path.exists(), "taken");
-        assert_eq!(writer.keep_waiting(&path), 2);
+        assert_eq!(writer.keep_waiting(&path, &config), 2);
         assert!(path.exists());
         drop(held);
         assert!(writer.flush(Duration::from_secs(30)));
@@ -340,6 +428,107 @@ mod tests {
             std::thread::sleep(Duration::from_millis(5));
         }
         assert!(!path.exists(), "the queue emptied: nothing to ask again");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Kept at closing, then the configuration changed (a newer value come from another device):
+    /// at the next start a plain value is not written over it, said instead; a list's change,
+    /// set over the file as it is now, still is (review 11 R11-4).
+    #[test]
+    fn a_kept_change_never_goes_over_a_configuration_changed_since() {
+        sioul_core::config::stand_ins_only();
+        let dir = std::env::temp_dir().join(format!("sioul-settings-stale-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let (path, config) = (dir.join("settings-waiting.json"), dir.join("config.toml"));
+        std::fs::write(&config, "x = true\n").unwrap();
+        let writer = Writer::default();
+        let gate = Arc::new(Mutex::new(()));
+        let held = gate.lock().unwrap();
+        let g = Arc::clone(&gate);
+        let work: Work = Arc::new(move |_: Order| drop(g.lock().unwrap()));
+        writer.ask(order("busy", true), Arc::clone(&work));
+        taken(&writer);
+        writer.ask(order("x", true), Arc::clone(&work));
+        let list = Order { key: "safe".into(), shown: Some(SettingValue::Texts(vec!["a".into()])), value: SettingValue::Texts(vec!["a".into(), "b".into()]), raw: String::new(), access: false };
+        writer.ask(list.clone(), Arc::clone(&work));
+        assert_eq!(writer.keep_waiting(&path, &config), 3);
+        // Another device's change arrives: the file is written again, longer.
+        std::thread::sleep(Duration::from_millis(20));
+        std::fs::write(&config, "x = false\nfrom = \"laptop\"\n").unwrap();
+        let kept = take_kept(&path, &config);
+        assert_eq!(kept.again, [list], "the list's change only, set over the file as it is now");
+        assert_eq!(kept.dropped.iter().map(|o| o.key.as_str()).collect::<Vec<_>>(), ["busy", "x"], "the plain values dropped, to be said");
+        drop(held);
+        assert!(writer.flush(Duration::from_secs(30)));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Each order written while the rest is kept writes the kept file again: what still waits,
+    /// with the configuration's stamp after that write, so that the next start does not take
+    /// Sioul's own write for another device's.
+    #[test]
+    fn a_write_after_keeping_keeps_the_rest_with_the_new_stamp() {
+        sioul_core::config::stand_ins_only();
+        let dir = std::env::temp_dir().join(format!("sioul-settings-restamp-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let (path, config) = (dir.join("settings-waiting.json"), dir.join("config.toml"));
+        std::fs::write(&config, "x = 1\n").unwrap();
+        let writer = Writer::default();
+        let gates = [Arc::new(Mutex::new(())), Arc::new(Mutex::new(()))];
+        let first = gates[0].lock().unwrap();
+        let second = gates[1].lock().unwrap();
+        let (g, c) = (gates.clone(), config.clone());
+        let work: Work = Arc::new(move |o: Order| {
+            let at = usize::from(o.key == "two");
+            drop(g[at].lock().unwrap());
+            std::fs::write(&c, format!("x = 1\n{} = true\n", o.key)).unwrap();
+        });
+        writer.ask(order("one", true), Arc::clone(&work));
+        taken(&writer);
+        writer.ask(order("two", true), Arc::clone(&work));
+        assert_eq!(writer.keep_waiting(&path, &config), 2);
+        drop(first);
+        // "one" written: the file now holds "two" alone, stamped after that write.
+        let end = Instant::now() + Duration::from_secs(30);
+        loop {
+            let text = std::fs::read_to_string(&path).unwrap_or_default();
+            if text.contains("\"two\"") && !text.contains("\"one\"") {
+                break;
+            }
+            assert!(Instant::now() < end, "rewritten after the first write: {text}");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        // Read while "two" is still held: Sioul's own write is not taken for another device's.
+        let kept = take_kept(&path, &config);
+        assert_eq!(kept.again.iter().map(|o| o.key.as_str()).collect::<Vec<_>>(), ["two"]);
+        assert!(kept.dropped.is_empty());
+        drop(second);
+        assert!(writer.flush(Duration::from_secs(30)));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The kept file written after the queue emptied (its removal ran before the file existed)
+    /// goes at once: never a stale file asked again at the next start (review 11 R11-5).
+    #[test]
+    fn a_kept_file_written_after_the_queue_emptied_goes() {
+        sioul_core::config::stand_ins_only();
+        let dir = std::env::temp_dir().join(format!("sioul-settings-late-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("settings-waiting.json");
+        let writer = Writer::default();
+        // As `keep_waiting` does once the run already took `kept` and removed nothing yet.
+        write_kept(&KeptAt { path: path.clone(), config: dir.join("config.toml") }, &[order("x", true)]);
+        assert!(path.exists());
+        kept_written(&writer.0, &path);
+        assert!(!path.exists(), "nothing kept any more: removed");
+        // Still kept: left in place.
+        writer.0.line.lock().unwrap().kept = Some(KeptAt { path: path.clone(), config: dir.join("config.toml") });
+        write_kept(&KeptAt { path: path.clone(), config: dir.join("config.toml") }, &[order("x", true)]);
+        kept_written(&writer.0, &path);
+        assert!(path.exists(), "still kept: stays");
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

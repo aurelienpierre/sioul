@@ -1498,11 +1498,6 @@ pub mod qobject {
         #[qinvokable]
         fn pgp_lookup(self: Pin<&mut Sioul>, draft: &QString);
 
-        /// The security key that signs a draft at Send, as JSON {ident, label},
-        /// or {expired} when its certificate expired; "" when it is signed
-        /// another way, or not at all.
-        #[qinvokable]
-        fn security_key_for_draft(self: &Sioul, id: &QString) -> QString;
 
         /// Signs a draft with your security key, then sends it after ten
         /// seconds to undo; `pin` as typed, or "" for the one held. What the
@@ -5422,9 +5417,24 @@ fn settings_kept_path() -> PathBuf {
 /// thread but at closing.
 fn settle_settings(shared: &Shared, limit: std::time::Duration) {
     if !shared.settings_writer.flush(limit) {
-        let kept = shared.settings_writer.keep_waiting(&settings_kept_path());
+        let kept = shared.settings_writer.keep_waiting(&settings_kept_path(), &config_path());
         eprintln!("sioul: {kept} setting(s) still being written: kept for the next start");
     }
+}
+
+/// The status line for the settings kept at the last closing and not written at this start,
+/// by their names in Settings (their keys when no page shows them).
+fn settings_dropped_line(dropped: &[crate::settingswriter::Order]) -> String {
+    let config = load_config();
+    let named: Vec<sioul_core::settings::Setting> = std::iter::once("parameters").chain(sioul_core::settings::PAGES.iter().copied()).flat_map(|view| sioul_core::settings::for_view(view, &config, tr(), &[], None)).collect();
+    let mut names: Vec<String> = Vec::new();
+    for order in dropped {
+        let name = named.iter().find(|s| s.key == order.key).map_or_else(|| order.key.clone(), |s| s.label.clone());
+        if !names.contains(&name) {
+            names.push(name);
+        }
+    }
+    say("settings-kept-dropped", &[("count", names.len().to_string()), ("names", names.join(", "))])
 }
 
 fn write_setting(qt: &QtThread, shared: &Arc<Shared>, order: crate::settingswriter::Order) {
@@ -5681,15 +5691,23 @@ pub(crate) fn ask_draft(qt: &QtThread, shared: &Arc<Shared>, order: crate::draft
     shared.drafts_writer.ask(order, draft_work(qt, shared));
 }
 
-/// How long the window waits for a draft's own writes before Send, Discard or
-/// its security key read it (they read the draft as last typed): a save's
-/// write, tens of milliseconds, mostly done by then.
-const DRAFT_SETTLE: std::time::Duration = std::time::Duration::from_secs(2);
+/// Where the drafts' saves still waiting when Sioul ends are kept for the next start.
+fn drafts_kept_path() -> PathBuf {
+    config::state_dir().join("drafts-waiting.json")
+}
 
-/// Draft `id`'s writes waiting, written first (Send reads it as last typed).
-fn settle_draft(shared: &Shared, id: &str) {
-    if !shared.drafts_writer.settle(id, DRAFT_SETTLE) {
-        eprintln!("sioul: a draft's save was still being written when it was read");
+/// A draft file's stamp, None when it is gone (sent, discarded).
+fn draft_stamp(id: &str) -> Option<crate::settingswriter::Stamp> {
+    sioul_core::compose::Draft::by_id(id).and_then(|d| crate::settingswriter::stamp_of(&d.path()))
+}
+
+/// The drafts' writer given `limit` to write what waits; the saves still waiting then
+/// are kept on disk for the next start (review 11 R11-3). Off the window's thread but at
+/// closing.
+fn settle_drafts(shared: &Shared, limit: std::time::Duration) {
+    if !shared.drafts_writer.flush(limit) {
+        let kept = shared.drafts_writer.keep_saves(&drafts_kept_path(), draft_stamp);
+        eprintln!("sioul: {kept} draft save(s) still being written: kept for the next start");
     }
 }
 
@@ -5703,30 +5721,69 @@ pub(crate) fn draft_work(qt: &QtThread, shared: &Arc<Shared>) -> crate::draftswr
         let told = |id: String, what: &'static str, line: String, problem: bool| {
             let _ = qt.queue(move |mut sioul| sioul.as_mut().draft_written(QString::from(&id), QString::from(what), QString::from(&line), problem));
         };
-        match order {
-            Order::Save { id, edit } => {
-                let (line, problem) = match mail::save_draft(&edit) {
-                    Ok(line) => (line, false),
-                    Err(e) => (e, true),
-                };
-                told(id, "saved", line, problem);
-                mail::show_mail(&qt, &shared);
-            }
-            Order::Attach { id, url } => {
-                let problem = mail::attach(&id, &url).err();
-                told(id, "attached", problem.clone().unwrap_or_default(), problem.is_some());
-            }
-            Order::Detach { id, index, forwarded } => {
-                let problem = mail::detach(&id, index, forwarded).err();
-                if let Some(e) = &problem {
-                    tell(&qt, &shared, e.clone());
-                }
-                told(id, "detached", problem.clone().unwrap_or_default(), problem.is_some());
-            }
-            Order::Closed { id } => mail::closed(&qt, &shared, &id),
-            Order::Take => crate::outside::take_now(&qt, &shared),
+        // A write that panics is said as a refusal, and the line goes on (review 11 R11-2).
+        let (id, what) = (order.draft().to_string(), draft_said(&order));
+        let written = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| draft_write(&qt, &shared, order, &told)));
+        if written.is_err() && !id.is_empty() {
+            told(id, what, tr().text("task-save-failed-unknown", None), true);
         }
     })
+}
+
+/// What `draft_written` says of an order once written.
+fn draft_said(order: &crate::draftswriter::Order) -> &'static str {
+    use crate::draftswriter::Order;
+    match order {
+        Order::Save { .. } => "saved",
+        Order::Attach { .. } => "attached",
+        Order::Detach { .. } => "detached",
+        Order::Closed { .. } => "closed",
+        Order::Take => "taken",
+        Order::Send { .. } => "sent",
+        Order::Discard { .. } => "discarded",
+        Order::Sign { .. } => "signing",
+    }
+}
+
+/// One of the drafts' orders written, on the drafts' writer's thread.
+fn draft_write(qt: &QtThread, shared: &Arc<Shared>, order: crate::draftswriter::Order, told: &dyn Fn(String, &'static str, String, bool)) {
+    use crate::draftswriter::Order;
+    match order {
+        Order::Save { id, edit } => {
+            let (line, problem) = match mail::save_draft(&edit) {
+                Ok(line) => (line, false),
+                Err(e) => (e, true),
+            };
+            told(id, "saved", line, problem);
+            mail::show_mail(qt, shared);
+        }
+        Order::Attach { id, url } => {
+            let problem = mail::attach(&id, &url).err();
+            told(id, "attached", problem.clone().unwrap_or_default(), problem.is_some());
+        }
+        Order::Detach { id, index, forwarded } => {
+            let problem = mail::detach(&id, index, forwarded).err();
+            if let Some(e) = &problem {
+                tell(qt, shared, e.clone());
+            }
+            told(id, "detached", problem.clone().unwrap_or_default(), problem.is_some());
+        }
+        Order::Closed { id } => mail::closed(qt, shared, &id),
+        Order::Take => crate::outside::take_now(qt, shared),
+        // Signed with your security key: its band asked for, before the ten seconds of Undo
+        // ("key", its JSON); else sent as last written ("sent", or what stops it).
+        Order::Send { id } => {
+            let key = securitykey::for_draft(&id);
+            if key.is_empty() {
+                let problem = mail::send(qt, shared, &id);
+                told(id, "sent", problem.clone().unwrap_or_default(), problem.is_some());
+            } else {
+                told(id, "key", key, false);
+            }
+        }
+        Order::Discard { id } => mail::discard(qt, shared, &id),
+        Order::Sign { id, pin } => securitykey::sign_and_send(qt, shared, &id, pin.0),
+    }
 }
 
 /// `update_weather`'s round, on its caller's thread (never the window's).
@@ -7402,8 +7459,23 @@ impl qobject::Sioul {
             crate::spawn_named("backend", move || {
                 migrate_at_start();
                 // The settings the last run could not write before it ended: asked again, in order.
-                for order in crate::settingswriter::take_kept(&settings_kept_path()) {
+                // Over a configuration changed since (a newer value come from another device), only
+                // a list's change is; the rest is dropped and said (review 11 R11-4).
+                let taken = crate::settingswriter::take_kept(&settings_kept_path(), &config_path());
+                for order in taken.again {
                     held.settings_writer.ask(order, setting_work(&later, &held));
+                }
+                if !taken.dropped.is_empty() {
+                    tell(&later, &held, settings_dropped_line(&taken.dropped));
+                }
+                // The drafts' last saves the last run could not write: asked again over the same
+                // draft; a draft changed since (another device, sent) is left as it is, said.
+                let (again, changed) = crate::draftswriter::take_saves(&drafts_kept_path(), draft_stamp);
+                for order in again {
+                    ask_draft(&later, &held, order);
+                }
+                if !changed.is_empty() {
+                    tell(&later, &held, tr().text("compose-kept-dropped", None));
                 }
                 // Whose stocks, for the Supplies page before the first re-plan (review-2 N2).
                 crate::supplies::know_stocks(&held);
@@ -8358,10 +8430,8 @@ impl qobject::Sioul {
         // What is still not written then is kept on disk for the next start (review 10 R10-5).
         settle_settings(&self.shared(), std::time::Duration::from_secs(3));
         // The drafts' last saves (`draftswriter`): written at once, three seconds at most.
-        let drafts = self.shared().drafts_writer.clone();
-        if !drafts.flush(std::time::Duration::from_secs(3)) {
-            eprintln!("sioul: a draft saved just now was still being written as Sioul closed");
-        }
+        // What still waits then is kept on disk for the next start (review 11 R11-3).
+        settle_drafts(&self.shared(), std::time::Duration::from_secs(3));
         // The tasks' changes on their way: written, three seconds at most; what is left is kept
         // on disk and sent at the next start (`taskwrites`, review F5).
         crate::taskwrites::wait_idle(std::time::Duration::from_secs(3));
@@ -8435,16 +8505,14 @@ impl qobject::Sioul {
     }
 
     fn send(self: Pin<&mut Self>, id: &QString) -> QString {
-        let id = id.to_string();
-        // Sent as it was last typed: its save asked just before written first (`draftswriter`).
-        settle_draft(&self.shared(), &id);
-        QString::from(&mail::send(&self.qt_thread(), &self.shared(), &id).unwrap_or_default())
+        // Sent as it was last typed: after its own writes, on the drafts' line, never waited for
+        // here (review 11 R11-1); what comes of it said by `draft_written` ("key", "sent").
+        ask_draft(&self.qt_thread(), &self.shared(), crate::draftswriter::Order::Send { id: id.to_string() });
+        QString::default()
     }
 
     fn discard(self: Pin<&mut Self>, id: &QString) {
-        let id = id.to_string();
-        settle_draft(&self.shared(), &id);
-        mail::discard(&self.qt_thread(), &self.shared(), &id);
+        ask_draft(&self.qt_thread(), &self.shared(), crate::draftswriter::Order::Discard { id: id.to_string() });
     }
 
     fn draft_closed(self: Pin<&mut Self>, id: &QString) {
@@ -9289,14 +9357,9 @@ impl qobject::Sioul {
         });
     }
 
-    fn security_key_for_draft(&self, id: &QString) -> QString {
-        let id = id.to_string();
-        settle_draft(&self.shared(), &id);
-        QString::from(&securitykey::for_draft(&id))
-    }
-
     fn sign_and_send(self: Pin<&mut Self>, id: &QString, pin: &QString) {
-        securitykey::sign_and_send(&self.qt_thread(), &self.shared(), &id.to_string(), pin.to_string());
+        // Signed as last written: after the draft's own writes, on the drafts' line (R11-1).
+        ask_draft(&self.qt_thread(), &self.shared(), crate::draftswriter::Order::Sign { id: id.to_string(), pin: crate::draftswriter::Pin(pin.to_string()) });
     }
 
     fn open_with_security_key(self: Pin<&mut Self>, key: &QString, pin: &QString) {
@@ -10681,6 +10744,9 @@ impl qobject::Sioul {
             // sharing may take the configuration's lock; what is left kept for the next start,
             // since Android may end Sioul now (review 10 R10-5).
             settle_settings(&shared, std::time::Duration::from_millis(500));
+            // A draft's last words, saved by its window as Sioul went away: written, half a second
+            // at most; what still waits kept for the next start (review 11 R11-3).
+            settle_drafts(&shared, std::time::Duration::from_millis(500));
             crate::mail::quiet_watchers(&shared);
             crate::mail::finish_all(&qt, &shared);
             crate::share::closing(&hours_kept);
@@ -13037,7 +13103,7 @@ mod tests {
         assert!(settle.contains("keep_waiting("), "kept on disk");
         let away = source.split("    fn going_away(mut self: Pin<&mut Self>) {").nth(1).unwrap().split("\n    }\n").next().unwrap();
         assert!(away.contains("settle_settings(") && away.find("settle_settings(").unwrap() < away.find("share::closing(").unwrap(), "put away: the settings before the sharing's lock");
-        assert!(source.contains("settingswriter::take_kept(&settings_kept_path())"), "asked again at the start");
+        assert!(source.contains("settingswriter::take_kept(&settings_kept_path(), &config_path())"), "asked again at the start, over the same configuration");
     }
 
     /// The drafts' saves, files attached or taken off, a draft closed and what
@@ -13048,16 +13114,14 @@ mod tests {
     fn the_window_never_writes_a_draft_itself() {
         let source = include_str!("backend.rs");
         let body = |head: &str| source.split(head).nth(1).unwrap().split("\n    }\n").next().unwrap().to_string();
-        for head in ["fn save_draft(self: Pin<&mut Self>", "fn attach(self: Pin<&mut Self>", "fn detach(self: Pin<&mut Self>", "fn draft_closed(self: Pin<&mut Self>"] {
+        // Send, Discard and the key's PIN too: on the drafts' line, after the draft's own writes,
+        // never waited for on the window's thread (review 11 R11-1).
+        for head in ["fn save_draft(self: Pin<&mut Self>", "fn attach(self: Pin<&mut Self>", "fn detach(self: Pin<&mut Self>", "fn draft_closed(self: Pin<&mut Self>", "fn send(self: Pin<&mut Self>", "fn discard(self: Pin<&mut Self>", "fn sign_and_send(self: Pin<&mut Self>"] {
             let said = body(head);
             assert!(said.contains("ask_draft("), "{head}: handed to the drafts' writer");
-            for writer in ["mail::save_draft(", "mail::attach(", "mail::detach(", "mail::closed(", "Draft::by_id("] {
+            for writer in ["mail::save_draft(", "mail::attach(", "mail::detach(", "mail::closed(", "mail::send(", "mail::discard(", "Draft::by_id(", "securitykey::", ".settle(", ".flush("] {
                 assert!(!said.contains(writer), "{head}: {writer} on the window's thread");
             }
-        }
-        for head in ["fn send(self: Pin<&mut Self>", "fn discard(self: Pin<&mut Self>"] {
-            let said = body(head);
-            assert!(said.find("settle_draft(").unwrap() < said.find("mail::").unwrap(), "{head}: the last save written before it is read");
         }
         let flush = body("fn flush(self: Pin<&mut Self>) {");
         assert!(flush.contains("drafts_writer"), "closing writes the drafts' last saves");

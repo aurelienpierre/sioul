@@ -56,6 +56,10 @@ Item {
     readonly property string bccSeen: compose.protection.bcc_seen || ""
     // At Send, the security key signs (else it only opens the encrypted message answered, for its quote).
     property bool keySigns: true
+    // Send pressed, its answer not come yet (the drafts' line: after the draft's own writes).
+    property bool sending: false
+    // Files attached here and not written yet: « Attaching the file… » meanwhile (review 11 R11-1).
+    property int attachWaiting: 0
     // "Attaching 2 files…" while files shared from another application are copied (outside.rs).
     property string attaching: compose.draft && compose.draft.attaching ? compose.draft.attaching : ""
     // Under the text: files still coming, until they are there, unless something stops
@@ -151,6 +155,35 @@ Item {
                 compose.readProtection()
                 return
             }
+            // Send's answer, after the draft's own writes: the security key's band, what stops it, or gone.
+            if (what === "key") {
+                compose.sending = false
+                compose.keyAsked(JSON.parse(line || "null"))
+                return
+            }
+            if (what === "sent") {
+                compose.sending = false
+                if (problem) {
+                    compose.note = line
+                    compose.problem = true
+                    return
+                }
+                compose.leaving = true
+                compose.close()
+                return
+            }
+            if (what !== "attached" && what !== "detached") {
+                if (problem) {
+                    compose.sending = false
+                    compose.note = line
+                    compose.problem = true
+                }
+                return
+            }
+            if (what === "attached") {
+                compose.attachWaiting = Math.max(0, compose.attachWaiting - 1)
+                compose.attaching = compose.attachWaiting > 0 ? compose.sioul.textWith("compose-attaching", "count", String(compose.attachWaiting)) : ""
+            }
             compose.reloadAttachments()
             if (what === "attached" && problem) {
                 compose.note = line
@@ -170,35 +203,58 @@ Item {
     // once written (`onDraftWritten`), a problem said then.
     function attach(urls) {
         compose.save()
-        for (const url of urls)
+        for (const url of urls) {
             compose.sioul.attach(compose.draftId, url.toString())
+            compose.attachWaiting += 1
+        }
+        if (compose.attachWaiting > 0)
+            compose.attaching = compose.sioul.textWith("compose-attaching", "count", String(compose.attachWaiting))
     }
 
+    // Send: asked on the drafts' line, after the draft's own writes (its last save, a file being
+    // attached), never waited for here (review 11 R11-1); its answer comes by `onDraftWritten`.
     function send() {
-        // Signing already: once is enough.
-        if (keyBand.said.state === "working" || keyBand.said.state === "touch")
+        // Signing already, or Send already asked: once is enough.
+        if (compose.sending || keyBand.said.state === "working" || keyBand.said.state === "touch")
             return
         compose.save()
-        // Signed with your security key: the key is asked here, before the ten seconds of "Undo".
-        const key = JSON.parse(compose.sioul.securityKeyForDraft(compose.draftId) || "null")
-        // Its certificate expired, or this device cannot use the key yet (a phone): said, nothing sent.
-        if (key && (key.expired || key.cannot)) {
+        compose.sending = true
+        const problem = compose.sioul.send(compose.draftId)
+        if (problem) {
+            compose.sending = false
+            compose.note = problem
+            compose.problem = true
+        }
+    }
+
+    // Signed with your security key: the band, before the ten seconds of "Undo". Its certificate
+    // expired, or this device cannot use the key yet (a phone): said, nothing sent.
+    function keyAsked(key) {
+        if (!key)
+            return
+        if (key.expired || key.cannot) {
             keyBand.say(key.expired || key.cannot)
             return
         }
-        if (key) {
-            compose.keySigns = key.signs !== false
-            keyBand.start()
-            return
+        compose.keySigns = key.signs !== false
+        keyBand.start()
+    }
+
+    // Put away on a phone with words typed and not saved yet: saved now, before Android may end
+    // Sioul (its timer stops while away; review 11 R11-3).
+    function goneAway() {
+        if (autosave.running)
+            compose.save()
+    }
+
+    Connections {
+        target: Qt.application
+        enabled: Qt.platform.os === "android"
+
+        function onStateChanged() {
+            if (Qt.application.state === Qt.ApplicationSuspended || Qt.application.state === Qt.ApplicationHidden)
+                compose.goneAway()
         }
-        const problem = compose.sioul.send(compose.draftId)
-        if (problem) {
-            compose.note = problem
-            compose.problem = true
-            return
-        }
-        compose.leaving = true
-        compose.close()
     }
 
     function discard() {
