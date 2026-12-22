@@ -6443,6 +6443,15 @@ fn an_agent_keeps_the_folder_trees() {
     assert!(tree["structuredContent"]["folders"].as_array().unwrap_or_else(|| panic!("{tree}")).iter().any(|f| f == "readings"), "{tree}");
     assert_eq!(call(&mut server, "change_folder", json!({ "store": "photos", "act": "make", "name": "x" }))["isError"], true);
     assert_eq!(call(&mut server, "change_folder", json!({ "store": "notes", "act": "rename", "folder": "readings" }))["isError"], true, "a name is needed");
+    // 16p: what an agent moves or takes out of the notes is told to the plain files' sharing,
+    // as the window's own acts are: taken out of the server too, never fetched back as new.
+    let acts = || std::fs::read_to_string(sioul_core::config::state_dir().join("share").join("plain").join("acts.json")).unwrap_or_default();
+    let root = sioul_core::config::Config::load(&sioul_core::config::default_path()).unwrap_or_default().notes_root_path().expect("the notes' folder");
+    let moved_from = root.join("admin/readings").display().to_string();
+    assert!(acts().contains(&moved_from.replace('\\', "\\\\")), "the folder's move told: {}", acts());
+    act(&mut server, json!({ "store": "notes", "act": "delete", "folder": "readings" }));
+    let gone = root.join("readings/Meter reading.md").display().to_string();
+    assert!(acts().contains(&gone.replace('\\', "\\\\")), "each file taken out told: {}", acts());
     let _ = said_about("readings");
 }
 

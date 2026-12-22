@@ -198,8 +198,27 @@ fn change_folder(s: &Session, args: &Args) -> Result<Answer, String> {
     Ok(Answer { text: said, data: json!({ "done": act }) })
 }
 
+/// What an agent's act took out of or moved in the notes, told to the
+/// plain files' sharing as the window's own acts are (16p): taken out or
+/// moved on the server too at its next step, never fetched back as new. Not
+/// noted (its lock refused, said in the log), the next step finds the file
+/// gone here and there still, and fetches it back: nothing is lost.
+pub(super) fn plain_deleted(state: &std::path::Path, path: &std::path::Path) {
+    if let Err(refused) = sioul_sync::plain::deleted_by_sioul(state, path) {
+        eprintln!("Plain sync: {refused}");
+    }
+}
+
+/// A folder or a file an agent moved or renamed in the notes, told as `plain_deleted` is.
+pub(super) fn plain_moved(state: &std::path::Path, from: &std::path::Path, to: &std::path::Path) {
+    if let Err(refused) = sioul_sync::plain::moved_by_sioul(state, from, to) {
+        eprintln!("Plain sync: {refused}");
+    }
+}
+
 fn notes_act(s: &Session, loaded: &Loaded, consent: &Consent, act: &str, folder: &str, name: &str, into: &str) -> Result<String, String> {
     let root = s.config.notes_root_path().ok_or_else(|| s.tr.text("error-no-store", None))?;
+    let state = sioul_core::config::state_dir();
     let vault = Vault::open(&root);
     let leaf = |path: &str| path.rsplit('/').next().unwrap_or(path).to_string();
     for place in [folder, into].iter().filter(|p| !p.is_empty()) {
@@ -219,19 +238,25 @@ fn notes_act(s: &Session, loaded: &Loaded, consent: &Consent, act: &str, folder:
         "rename" => {
             no_task_names(loaded, &inside)?;
             let (new_path, moved) = notes::with_lock(|| notes::rename_folder(&vault, folder, name))?;
+            plain_moved(&state, &root.join(folder), &root.join(&new_path));
             ties_follow(&moved);
             Ok(s.say("tree-folder-renamed", &[("from", leaf(folder)), ("to", leaf(&new_path))]))
         }
         "move" => {
             no_task_names(loaded, &inside)?;
-            let (_, moved) = notes::with_lock(|| notes::move_folder(&vault, folder, into))?;
+            let (new_path, moved) = notes::with_lock(|| notes::move_folder(&vault, folder, into))?;
+            plain_moved(&state, &root.join(folder), &root.join(&new_path));
             ties_follow(&moved);
             Ok(s.say("tree-folder-moved", &[("name", leaf(folder))]))
         }
         _ => {
             // An empty folder goes; one that holds something goes to the notes' trash file by file, as in the window.
             if notes::remove_folder(&root, folder).is_err() {
-                notes::trash_folder(&root, folder).map_err(|kept| kept.to_string())?;
+                let trashed = notes::trash_folder(&root, folder).map_err(|kept| kept.to_string())?;
+                // Taken out by Sioul: out of the server's plain files too, each file, as the window does.
+                for (_, file) in &trashed.files {
+                    plain_deleted(&state, &root.join(file));
+                }
             }
             Ok(s.say("tree-folder-deleted", &[("name", leaf(folder))]))
         }
@@ -319,6 +344,9 @@ fn move_note(s: &Session, args: &Args) -> Result<Answer, String> {
     may_write(&consent, &consent.note_projects(if folder.is_empty() { &path } else { &folder }).into_iter().collect::<Vec<_>>())?;
     no_task_names(&loaded, std::slice::from_ref(&path))?;
     let (new_path, changed) = notes::with_lock(|| notes::move_note(&vault, &path, &folder))?;
+    if new_path != path {
+        plain_moved(&sioul_core::config::state_dir(), &root.join(&path), &root.join(&new_path));
+    }
     ties_follow(&[(path.clone(), new_path.clone())]);
     let said = s.say("note-moved", &[("title", notes::text_stem(path.rsplit('/').next().unwrap_or(&path)).to_string())]);
     say_in_window(said.clone(), Vec::new());
