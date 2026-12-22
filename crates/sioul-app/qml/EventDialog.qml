@@ -340,6 +340,13 @@ SafeDialog {
         dialog.links = f.links || []
         dialog.guests = f.guests || dialog.guests
         dialog.from = f.from || ""
+        dialog.geo = f.geo || dialog.geo
+        // The agenda chosen on a new event's card (`given.calendar`, its id), when the form offers it.
+        if ((given.calendar || "") !== "") {
+            const at = dialog.calendars.findIndex(c => c.id === given.calendar)
+            if (at >= 0)
+                calendar.currentIndex = at
+        }
         dialog.moreShown = true
     }
 

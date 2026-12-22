@@ -31,6 +31,8 @@ RowLayout {
     required property var theme
     // The type (`chain-kind-<kind>`), "" for no mark; its icon, when not the type's own.
     property string typeKind: ""
+    // The type's word when the card says more than the type (« Nouvel événement »); "" for the type's own.
+    property string typeWord: ""
     property string iconName: ""
     // « ‹ » and its words: the card it was opened from.
     property bool backShown: false
@@ -95,7 +97,7 @@ RowLayout {
         visible: bar.typeKind !== "" && !bar.backShown
         spacing: 6
         Accessible.role: Accessible.StaticText
-        Accessible.name: bar.typeKind !== "" ? bar.sioul.text("chain-kind-" + bar.typeKind) : ""
+        Accessible.name: bar.typeWord !== "" ? bar.typeWord : bar.typeKind !== "" ? bar.sioul.text("chain-kind-" + bar.typeKind) : ""
 
         Icon {
             objectName: "cardTypeIcon"
@@ -106,7 +108,7 @@ RowLayout {
         Label {
             objectName: "cardTypeWord"
             visible: !bar.compact
-            text: bar.typeKind !== "" ? bar.sioul.text("chain-kind-" + bar.typeKind) : ""
+            text: bar.typeWord !== "" ? bar.typeWord : bar.typeKind !== "" ? bar.sioul.text("chain-kind-" + bar.typeKind) : ""
             textFormat: Text.PlainText
             font.pixelSize: 13
             color: bar.theme.muted

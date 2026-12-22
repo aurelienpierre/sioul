@@ -543,10 +543,10 @@ SioulWindow {
         notesPage.openAt(path, anchor || "")
     }
 
-    // A new event made from a message or a task, the link kept.
+    // A new event made from a message or a task, the link kept: its card, where you are
+    // (creation design §2), its title and notes given.
     function makeEvent(title, note, link) {
-        window.page = 4
-        agendaPage.makeFrom(title, note, link)
+        cardHost.startNewEvent({ title: title || "", notes: note || "", tie: link || "" })
     }
 
     // Something new tied to `source` ({uri, kind, key, title, start, name,
@@ -574,8 +574,8 @@ SioulWindow {
         if (kind === "task") {
             cardHost.startNewTask(source)
         } else if (kind === "event") {
-            window.page = 4
-            agendaPage.makeFrom(fill.title, "", fill.tie, fill.uses === "task" ? fill.minutes : 0)
+            // Its card where you are, its title and its tie given; as long as a task's estimate.
+            cardHost.startNewEvent({ title: fill.title || "", tie: fill.tie || "", minutes: fill.uses === "task" ? fill.minutes || 0 : 0 })
         } else if (kind === "mail" && fill.uses === "contact" && fill.address !== "") {
             window.writeTo(fill.name ? fill.name + " <" + fill.address + ">" : fill.address)
         } else if (kind === "mail" || kind === "note") {
@@ -647,8 +647,8 @@ SioulWindow {
             window.page = 1
             tasksPage.startNew()
         } else if (kind === "event") {
-            window.page = 4
-            agendaPage.newEvent(agendaPage.today())
+            // Its card over the page where you are (creation design §2), the next whole hour today.
+            cardHost.startNewEvent({})
         } else if (kind === "contact") {
             window.page = 5
             contactsPage.startNew()
@@ -2634,7 +2634,7 @@ SioulWindow {
             readonly property var safeAreaSteps: [
                 () => window.simulateSystemBars(0, 0, 48, 0),
                 () => window.page = 4,
-                () => agendaPage.newEvent("2026-10-06"),
+                () => agendaPage.newEventForm("2026-10-06"),
                 () => agendaPage.fillEvent("Piano lesson", "17:00", "18:00", "weekly"),
                 () => {},
                 () => grabber.saveWindow("safe-event-form-bottom"),
@@ -3910,7 +3910,7 @@ SioulWindow {
                         // An event's form, its costs in view.
                         () => {
                             window.page = 4
-                            agendaPage.newEvent(agendaPage.today())
+                            agendaPage.newEventForm(agendaPage.today())
                         },
                         () => agendaPage.fillEvent(french ? "Rendez-vous à la mairie" : "Town hall appointment", "10:00", "11:00", ""),
                         () => agendaPage.showEventRatings(),
@@ -3978,7 +3978,7 @@ SioulWindow {
                 () => {
                     tasksPage.mode = "now"
                     window.page = 4
-                    agendaPage.newEvent(agendaPage.today())
+                    agendaPage.newEventForm(agendaPage.today())
                 },
                 () => agendaPage.fillEvent(grabber.demoFrench ? "Rendez-vous à la mairie" : "Town hall appointment", "10:00", "11:00", ""),
                 () => {},
@@ -7216,7 +7216,7 @@ SioulWindow {
                 () => {},
                 () => grabber.save("pim-answered"),
                 () => window.page = 4,
-                () => agendaPage.newEvent("2026-10-06"),
+                () => agendaPage.newEventForm("2026-10-06"),
                 () => agendaPage.fillEvent("Piano lesson", "17:00", "18:00", "weekly"),
                 () => {},
                 () => agendaPage.saveEvent(),

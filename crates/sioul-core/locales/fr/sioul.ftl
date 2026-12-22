@@ -1459,6 +1459,7 @@ answer-declined = a décliné
 answer-tentative = peut-être
 answer-needs-action = pas encore répondu
 event-title = Titre
+event-new-title = Titre du nouvel événement
 event-starts = Début
 event-ends = Fin
 event-where = Lieu

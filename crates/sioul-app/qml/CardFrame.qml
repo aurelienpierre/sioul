@@ -39,6 +39,8 @@ Panel {
     // The type's word on the bar (`chain-kind-<kind>`: « Événement », « Appel », « SMS »…), the
     // cards' one frame (16 December 2026): what tells two open cards apart. "" for none.
     property string typeKind: ""
+    // Its word on the bar when it says more than the type (« Nouvel événement »).
+    property string typeWord: ""
     property color dot: "transparent"
     property string title: ""
     property bool struck: false
@@ -61,6 +63,12 @@ Panel {
     property bool titleEditing: false
     // The thing the links toolbar acts on ({uri, kind, key, title}); null: no toolbar.
     property var toolSource: null
+    // A thing being made (creation design §2): its title a field from the first second, kept
+    // open while nothing is typed; the toolbar there already, « Lier à… » holding its ties
+    // (`linkAsked`), « Liens » counting them (`heldCount`), « Supprimer » greyed.
+    property bool making: false
+    property int heldCount: 0
+    property string titlePlaceholder: ""
     // Delete offered on the toolbar; else greyed, `deleteWhy` saying why.
     property bool deletable: false
     property string deleteWhy: ""
@@ -74,12 +82,19 @@ Panel {
     signal titleWritten(string title)
     // Delete pressed on the links toolbar: the kind deletes, with Undo.
     signal deleteAsked
+    // Enter pressed in the title (after `titleWritten`): a thing being made is made by it.
+    signal titleAccepted
+    // « Lier à… » pressed on a thing being made.
+    signal linkAsked
 
     // What is being typed in the title, kept: the card goes elsewhere.
     function endTitle() {
         if (!frame.titleEditing)
             return
         const typed = titleField.text.trim()
+        // A thing being made keeps its title's field while nothing is typed in it.
+        if (frame.making && typed === "")
+            return
         frame.titleEditing = false
         if (typed !== "" && typed !== frame.title)
             frame.titleWritten(typed)
@@ -123,6 +138,7 @@ Panel {
             sioul: frame.sioul
             theme: frame.theme
             typeKind: frame.typeKind
+            typeWord: frame.typeWord
             iconName: frame.theme.kindIcons[frame.typeKind] || frame.iconName
             compact: frame.host.window.compact
             backShown: frame.backShown
@@ -185,16 +201,26 @@ Panel {
                 Layout.fillWidth: true
                 font.pixelSize: 19
                 wrapMode: TextInput.Wrap
-                Accessible.name: frame.sioul.text("event-title")
+                Accessible.name: frame.titlePlaceholder !== "" ? frame.titlePlaceholder : frame.sioul.text("event-title")
+                placeholderText: frame.titlePlaceholder
                 background: Rectangle {
                     color: frame.theme.field
                     radius: frame.theme.radius
                     border.color: titleField.activeFocus ? frame.theme.focusEdge : frame.theme.edge
                     border.width: titleField.activeFocus ? 2 : 1
                 }
-                onAccepted: frame.endTitle()
+                onAccepted: {
+                    frame.endTitle()
+                    frame.titleAccepted()
+                }
                 onEditingFinished: frame.endTitle()
-                Keys.onEscapePressed: frame.titleEditing = false
+                Keys.onEscapePressed: {
+                    // Being made: what was typed goes, the field stays for a title.
+                    if (frame.making)
+                        titleField.text = ""
+                    else
+                        frame.titleEditing = false
+                }
             }
             Button {
                 objectName: "cardEdit"
@@ -256,7 +282,7 @@ Panel {
             id: toolbar
 
             objectName: "cardToolbar"
-            active: frame.light && frame.toolSource !== null
+            active: frame.light && (frame.toolSource !== null || frame.making)
             visible: active
             Layout.fillWidth: true
 
@@ -266,9 +292,12 @@ Panel {
                     theme: frame.theme
                     window: frame.host.window
                     source: frame.toolSource
+                    holding: frame.making
+                    heldCount: frame.heldCount
                     deletable: frame.deletable
-                    deleteWhy: frame.deleteWhy
+                    deleteWhy: frame.making ? frame.sioul.text("ui-actions-not-made") : frame.deleteWhy
                     onDeleteAsked: frame.deleteAsked()
+                    onLinkAsked: frame.linkAsked()
                 }
             }
         }

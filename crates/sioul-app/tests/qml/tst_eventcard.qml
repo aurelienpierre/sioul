@@ -90,6 +90,33 @@ Item {
         signal addressesSuggested(string typed, string suggested)
         signal linksChanged
         signal tiesRead
+        signal eventMade(string token, string key, string problem)
+
+        // A new event's card asked (`ask("new-event")`, each question) and each one made (`makeEvent`).
+        property var newAsked: []
+        property var madeEvents: []
+        // What `makeEvent` answers: "" made, else the problem said (nothing made).
+        property string makeProblem: ""
+
+        // A new event's card, as `agenda::new_event_whole` gives it: its times given whole, else
+        // the hour asked (9:00 the day asked, an hour long).
+        function newEvent(asked) {
+            const day = asked.day || "2096-10-01"
+            const start = asked.start || day + "T" + (asked.hour >= 0 ? (asked.hour < 10 ? "0" : "") + asked.hour : "09") + ":00"
+            const end = asked.end || day + "T" + (asked.hour >= 0 ? (asked.hour + 1 < 10 ? "0" : "") + (asked.hour + 1) : "10") + ":00"
+            const calendar = asked.calendar === "local/Loisirs" ? { id: "local/Loisirs", name: "Loisirs", color: "#fa5252", area: "leisure" } : { id: "local/Personnel", name: "Personnel", color: "#12b886", area: "admin" }
+            const card = Object.assign({}, mock.base, { making: true, id: "", key: "", uid: "", start: 4000003200, end: 4000006800, summary: "", when: start + " – " + end, when_pill: start.slice(11) + " – " + end.slice(11), calendar: calendar.name, color: calendar.color, area: calendar.area, area_own: false, area_agenda: calendar.area, categories: [], busy_writable: false })
+            return JSON.stringify({ card: card, form: { edit: { title: "", start: start, end: end, all_day: asked.all_day === true, location: "", notes: "", repeat: "", every: 1, margins: { before: 0, after: 0 }, demands: {}, remind: "" }, calendar: calendar.id, calendar_name: calendar.name }, calendars: ["Personnel", "Loisirs", "Travail"].map(n => ({ id: "local/" + n, name: n, color: null })), categories: ["Banque", "Santé", "Véhicule"], reminder: {} })
+        }
+        // Made off the window's thread, told later, as `eventwrites::make` does.
+        function makeEvent(token, edit, calendar, orders, ties) {
+            mock.madeEvents.push({ token: token, edit: JSON.parse(edit), calendar: calendar, orders: JSON.parse(orders), ties: JSON.parse(ties) })
+            const problem = mock.makeProblem
+            const made = JSON.parse(edit)
+            if (problem === "")
+                mock.events = Object.assign({}, mock.events, { made: mock.made("made", { summary: made.title, when: "", when_pill: made.start }) })
+            Qt.callLater(() => mock.eventMade(token, problem === "" ? "made" : "", problem))
+        }
 
         function text(key) { return mock.words[key] || key }
         function fill(text, args) {
@@ -125,6 +152,13 @@ Item {
             }
         }
         function ask(kind, json) {
+            // A new event's card: read off the window's thread, its answer told later.
+            if (kind === "new-event") {
+                mock.newAsked.push(JSON.parse(json))
+                const answer = mock.newEvent(JSON.parse(json))
+                Qt.callLater(() => mock.answered(kind + " " + json, answer))
+                return ""
+            }
             if (kind !== "event-card")
                 return ""
             const asked = JSON.parse(json)
@@ -246,6 +280,9 @@ Item {
         function init() {
             mock.calls = []
             mock.changes = []
+            mock.newAsked = []
+            mock.madeEvents = []
+            mock.makeProblem = ""
             mock.held = []
             mock.slow = false
             mock.refresh()
@@ -504,7 +541,7 @@ Item {
             compare(root.all(card, c => c.objectName === "eventCardToDoStep" && c.visible).map(r => r.text), ["Chercher dans la boîte à gants"], "its open steps under it")
             mock.changes = []
             root.find(card, "eventBeforeUntie").clicked()
-            compare(mock.changes, [{ key: "garage", field: "before", task: "g1", tie: false, rid: "" }])
+            compare(mock.changes, [{ key: "garage", field: "before", task: "g1", tie: false, title: "Retrouver la carte grise", rid: "" }])
             const field = root.find(card, "eventBeforeField")
             verify(field !== null && field.visible, "its field under the tasks")
             field.text = "voiture"
@@ -512,7 +549,7 @@ Item {
             compare(field.matches.map(m => m.title), ["Laver la voiture", "voiture"], "a task listed never offered again; « Créer » last")
             mock.changes = []
             field.take(field.matches[0])
-            compare(mock.changes, [{ key: "garage", field: "before", task: "g3", tie: true, rid: "" }])
+            compare(mock.changes, [{ key: "garage", field: "before", task: "g3", tie: true, title: "Laver la voiture", rid: "" }])
             field.text = "Gonfler les pneus"
             field.textEdited()
             field.take(field.matches[field.matches.length - 1])
@@ -575,6 +612,132 @@ Item {
             verify(card.event.notes.indexOf("- [x] Apporter") > 0, "read meanwhile: kept")
             mock.eventWritten("full", "full", "refused")
             verify(card.event.notes.indexOf("- [x] Apporter") < 0, "refused: as its file says it")
+        }
+
+        // A new event (creation design §2, §8 row 6): its card, its title a field, every pill working;
+        // what is set before the title is held, and Enter makes it with all of it in one order,
+        // off the window's thread; then the card is the event's. Nothing reaches `changeEvent`.
+        function newCard(asked) {
+            const host = createTemporaryObject(hostComponent, win.contentItem)
+            host.startNewEvent(asked)
+            tryVerify(() => host.eventCard !== null && host.eventCard.making && host.eventCard.newRead)
+            waitForRendering(host)
+            return host
+        }
+
+        function test_a_new_event_is_made_on_enter_with_everything_held() {
+            const host = newCard({ day: "2096-10-01", hour: 14 })
+            const card = host.eventCard
+            compare(mock.newAsked[0].day, "2096-10-01")
+            compare(mock.newAsked[0].hour, 14)
+            const field = root.find(card, "cardTitleField")
+            verify(field.visible, "its title a field")
+            // (The stand-in window is not the active one: the focus it would give, asked.)
+            tryVerify(() => field.focus, 5000, "the caret in it")
+            compare(root.find(card, "cardTypeWord").text, "Nouvel événement")
+            compare(pill(card, "eventAgenda").word, "Personnel")
+            // Its pills: a category, another agenda, its tasks before it, a tie; all held.
+            card.setCategory("Santé", 0)
+            compare(pill(card, "eventCategory").word, "Santé", "shown at once")
+            card.change({ field: "calendar", value: "local/Loisirs" }, { calendar: "Loisirs" })
+            tryVerify(() => card.event.area === "leisure", 5000, "its new agenda's domain")
+            compare(card.form.calendar, "local/Loisirs")
+            card.add("before")
+            wait(10)
+            const before = root.find(card, "eventBeforeField")
+            before.text = "voiture"
+            before.textEdited()
+            before.take(before.matches[0])
+            before.text = "Acheter du pain"
+            before.textEdited()
+            before.take(before.matches[before.matches.length - 1])
+            compare(root.all(card, c => c.objectName === "eventCardToDoBefore" && c.visible).map(r => r.text), ["Laver la voiture", "Acheter du pain"], "listed as they will be")
+            verify(!root.all(card, c => c.objectName === "eventCardToDoBox" && c.visible)[1].enabled, "a task still to make has no box to tick")
+            card.holdTie({ uri: "mid:devis@example.org", title: "Devis", kind: "mail" })
+            compare(root.find(card, "thingTiesCount").children[0].text, "1", "« Liens » counts what is held")
+            compare(mock.changes.length, 0, "nothing written before it is made")
+            compare(mock.madeEvents.length, 0)
+            field.text = "Analyse de sang"
+            field.accepted()
+            compare(mock.madeEvents.length, 1, "made once")
+            const made = mock.madeEvents[0]
+            compare(made.edit.title, "Analyse de sang")
+            compare(made.edit.start, "2096-10-01T14:00")
+            compare(made.calendar, "local/Loisirs")
+            compare(made.orders.map(o => o.field), ["categories", "before", "before-new"])
+            compare(made.orders[0].value, ["Santé"])
+            compare(made.orders[1].task, "g3")
+            compare(made.orders[2].title, "Acheter du pain")
+            compare(made.ties, ["mid:devis@example.org"])
+            tryVerify(() => host.ref !== null && host.ref.srcKey === "made", 5000, "the card goes on as the event's")
+            verify(!card.making)
+            tryVerify(() => card.event !== null && card.event.key === "made", 5000, "then the event's own card")
+            compare(mock.changes.length, 0)
+        }
+
+        // Times given whole (a drag over hours) are asked as they are; a time changed before the
+        // title goes into its form, its pill read again.
+        function test_a_drag_presets_its_hours() {
+            const host = newCard({ day: "2096-10-01", start: "2096-10-01T14:30", end: "2096-10-01T15:15", all_day: false })
+            const card = host.eventCard
+            compare([mock.newAsked[0].start, mock.newAsked[0].end].join(" "), "2096-10-01T14:30 2096-10-01T15:15")
+            compare(card.form.edit.start, "2096-10-01T14:30")
+            compare(pill(card, "eventWhen").word, "14:30 – 15:15")
+            card.setTimes({ start: "2096-10-01T16:00", end: "2096-10-01T17:00", all_day: false })
+            compare(card.form.edit.end, "2096-10-01T17:00", "kept in its form")
+            tryCompare(pill(card, "eventWhen"), "word", "16:00 – 17:00")
+            compare(mock.changes.length, 0)
+        }
+
+        // ✕ with nothing typed makes nothing; left with a title typed, it is made, once.
+        function test_closed_with_nothing_typed_makes_nothing() {
+            let host = newCard({})
+            host.close()
+            wait(20)
+            compare(mock.madeEvents.length, 0, "nothing typed: nothing made")
+            host = newCard({})
+            const field = root.find(host.eventCard, "cardTitleField")
+            field.text = "Marché de Noël"
+            host.close()
+            compare(mock.madeEvents.length, 1, "closed with a title: made")
+            compare(mock.madeEvents[0].edit.title, "Marché de Noël")
+            wait(20)
+            verify(host.ref === null, "the card stays closed once it is made")
+        }
+
+        // Not made (its agenda gone): said, the card stays with what was typed, and Enter tries again.
+        function test_a_new_event_not_made_keeps_its_card() {
+            const host = newCard({})
+            const card = host.eventCard
+            mock.makeProblem = "Aucun agenda ne peut recevoir cet événement."
+            root.find(card, "cardTitleField").text = "Atelier"
+            card.endTitle()
+            card.makeNow()
+            tryCompare(mock, "status", "Aucun agenda ne peut recevoir cet événement.")
+            verify(card.making && card.typedTitle === "Atelier", "kept")
+            mock.makeProblem = ""
+            card.makeNow()
+            compare(mock.madeEvents.length, 2, "asked again")
+            tryVerify(() => host.ref !== null && host.ref.srcKey === "made", 5000, "the card goes on as the event's")
+        }
+
+        // « Invités… » on a new event: the form over the window, given what was typed and held;
+        // nothing made by the card, which closes with the form.
+        function test_guests_hand_the_fields_to_the_form() {
+            const host = newCard({ day: "2096-10-01", hour: 9 })
+            const card = host.eventCard
+            root.find(card, "cardTitleField").text = "Repas de Noël"
+            card.edits({ location: "Rue Blanche" }, { location: "Rue Blanche" })
+            card.holdTie({ uri: "sioul:note/menu.md", title: "Menu", kind: "note" })
+            card.edit()
+            const form = card.eventFormNow()
+            verify(form !== null && form.visible, "the form opened")
+            const typed = form.form()
+            compare([typed.title, typed.location, typed.start].join(" | "), "Repas de Noël | Rue Blanche | 2096-10-01T09:00")
+            compare(typed.links, ["sioul:note/menu.md"])
+            form.close()
+            tryVerify(() => host.ref === null, 5000, "the card closes with the form")
+            compare(mock.madeEvents.length, 0, "the form saves it, never the card")
         }
 
         // Gone to another agenda: the card follows its new file.

@@ -254,6 +254,15 @@ Item {
         return problem
     }
 
+    // A new event's card (creation design §2), where you are, its times preset: `asked`
+    // {day, hour, minutes, calendar}, or {start, end, all_day} given whole (a drag over hours);
+    // `title`, `notes` and a tie (`tie`, an address) given when it comes from something.
+    function startNewEvent(asked) {
+        host.place({ kind: "event", making: true, title: "" }, false)
+        if (host.eventCard)
+            host.eventCard.startNew(asked || ({}))
+    }
+
     // The task card shows the task the reference names (set, not bound: the
     // card goes to another task by itself, its bigger task, a step).
     // (By the reference itself: `kind`, bound to it, may not have followed yet.)

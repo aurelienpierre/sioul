@@ -11,6 +11,14 @@
 // do before it, its notes, written in place (CardNotes.qml), the details it
 // has, its first three ties, and the links' bar.
 //
+// A new event opens as this same card (creation design §2, `startNew`): its
+// times preset, its title a field; every pill and every line of « + » works,
+// each change held on the card, and Enter in the title (or the card left with
+// a title) makes it with all of them in one order (`makeEvent`), off the
+// window's thread; from then on it is the event's card. The form over the
+// window stays for an event with guests (« Invités… »), which takes what was
+// typed here.
+//
 // Read whole, off the window's thread (`ask("event-card")`); each change is
 // one order of one field, written off it too (`changeEvent`), shown at once,
 // and the event read again once it ended (`eventWritten`). A meeting someone
@@ -56,6 +64,21 @@ CardFrame {
     property var waits: ({})
     // The event being made a task, asked about first.
     property string converting: ""
+
+    // A new event, before its title makes it (creation design §2): its title as typed, the
+    // card's orders held until it is made (its category, its state, its tasks before it…), the
+    // ties « Lier à… » held ({uri, title, kind}), and once asked, the order's token and the
+    // host's opening it was asked in (the card then follows the event made, unless left).
+    // (`making` is the frame's own: CardFrame.qml.)
+    property string typedTitle: ""
+    property var heldOrders: []
+    property var heldTies: []
+    property string makingToken: ""
+    property int makingOpened: -1
+    // What it was opened with: {day, hour, minutes, calendar, start, end, all_day, title, notes, tie}.
+    property var newAsked: null
+    // Its first answer taken: later ones (a time or an agenda changed) give their times alone.
+    property bool newRead: false
     // Its map, once Map was pressed: {lat, lon} found, "asking", "missing", or "" not asked.
     property var point: null
     property string mapState: ""
@@ -149,14 +172,227 @@ CardFrame {
     readonly property real wordsRoom: card.narrow ? 190 : 230
 
     // One field changed: `shown` on the card at once, `order` written off the window's thread.
+    // While it is being made: its form's fields kept in the form, the rest held until it is.
     function change(order, shown) {
         if (!card.there)
             return
+        if (card.making) {
+            card.hold(order, shown)
+            return
+        }
         const key = card.event.key
         if (shown)
             card.event = Object.assign({}, card.event, shown)
         card.waits = Object.assign({}, card.waits, { [key]: (card.waits[key] || 0) + 1 })
         card.sioul.changeEvent(key, JSON.stringify(order))
+    }
+
+    // An order on a new event (`change` while `making`): shown at once; its times, its agenda
+    // and its form's fields kept in its form (read again for its pill's words: `newAsk`); its
+    // notes kept as shown (taken whole when it is made); « À faire avant » listed as it will be;
+    // every other order held, sent with it.
+    function hold(order, shown) {
+        if (shown)
+            card.event = Object.assign({}, card.event, shown)
+        const into = fields => card.form = Object.assign({}, card.form, { edit: Object.assign({}, card.form.edit, fields) })
+        switch (order.field) {
+        case "edit":
+            into(order.value)
+            return
+        case "when":
+            into({ start: order.start, end: order.end, all_day: order.all_day === true })
+            card.askNew()
+            return
+        case "calendar":
+            card.form = Object.assign({}, card.form, { calendar: order.value })
+            card.askNew()
+            return
+        case "notes":
+        case "check":
+            return
+        case "before":
+            card.heldOrders = card.heldOrders.filter(o => !(o.field === "before" && o.task === order.task))
+            if (order.tie)
+                card.heldOrders = card.heldOrders.concat([order])
+            card.listHeld()
+            return
+        case "before-new":
+            card.heldOrders = card.heldOrders.concat([order])
+            card.listHeld()
+            return
+        }
+        // One of each kind but the tasks before it: the last word counts.
+        card.heldOrders = card.heldOrders.filter(o => o.field !== order.field).concat([order])
+    }
+
+    // « À faire avant » on a new event: the tasks held, as the card will list them once made; a
+    // task to make is marked by its title alone (no UID yet).
+    function listHeld() {
+        const rows = card.heldOrders.filter(o => o.field === "before" || o.field === "before-new").map(o => o.field === "before" ? { uid: o.task, title: o.title || "", done: false, read_only: false, steps: [], held: true } : { uid: "new:" + o.title, title: o.title, done: false, read_only: false, steps: [], held: true, fresh: true })
+        part.shown = { before_tasks: rows }
+    }
+
+    // A new event's card (creation design §2): blank, its times preset (`asked`: {day, hour,
+    // minutes, calendar}, or {start, end, all_day} given whole), its title and notes given when it
+    // comes from something (`title`, `notes`), a tie given (`tie`, an address, held as « Lier à… »'s).
+    // Read off the window's thread (`ask("new-event")`); the title's field waits for words.
+    function startNew(asked) {
+        card.titleEditing = false
+        card.making = true
+        card.newRead = false
+        card.typedTitle = asked && asked.title ? asked.title : ""
+        card.heldOrders = []
+        card.heldTies = asked && asked.tie ? [{ uri: asked.tie, title: "", kind: "" }] : []
+        card.makingToken = ""
+        card.makingOpened = -1
+        card.newAsked = asked || ({})
+        card.added = ({})
+        card.editing = false
+        card.point = null
+        card.mapState = ""
+        card.mapSaid = ""
+        card.event = null
+        part.shown = null
+        pairing.shown = null
+        newAsk.args = JSON.stringify({ day: card.newAsked.day || "", hour: card.newAsked.hour === undefined ? -1 : card.newAsked.hour, minutes: card.newAsked.minutes || 0, calendar: card.newAsked.calendar || "", start: card.newAsked.start || "", end: card.newAsked.end || "", all_day: card.newAsked.all_day === true })
+        newAsk.again()
+    }
+
+    // Its times or its agenda changed before it is made: its pill's words and its agenda's
+    // domain read again, with its times as its form says them.
+    function askNew() {
+        const edit = card.form.edit
+        newAsk.args = JSON.stringify({ start: edit.start, end: edit.end, all_day: edit.all_day === true, calendar: card.form.calendar || "" })
+        newAsk.again()
+    }
+
+    readonly property Asked newAsk: Asked {
+        sioul: card.sioul
+        kind: "new-event"
+        onArrived: text => card.takeNew(text)
+    }
+
+    // The new card's answer: the whole card the first time; then its times' words and its
+    // agenda's own (colour, domain while none was said here), nothing typed lost.
+    function takeNew(text) {
+        if (!card.making)
+            return
+        const whole = JSON.parse(text || "{}")
+        if (whole.problem) {
+            card.said(whole.problem)
+            card.making = false
+            card.host.close()
+            return
+        }
+        const read = whole.card || {}
+        if (read.making !== true)
+            return
+        if (card.newRead) {
+            const times = { start: read.start, end: read.end, all_day: read.all_day, when_pill: read.when_pill, when: read.when, area_agenda: read.area_agenda, calendar: read.calendar, color: read.color }
+            if (card.event.area_own !== true)
+                times.area = read.area
+            card.event = Object.assign({}, card.event, times)
+            return
+        }
+        card.newRead = true
+        const given = card.newAsked || ({})
+        card.form = Object.assign({}, whole.form, { edit: Object.assign({}, whole.form.edit, given.notes ? { notes: given.notes } : {}) })
+        card.calendars = whole.calendars || []
+        card.categories = whole.categories || []
+        card.reminder = whole.reminder || ({})
+        card.reminds = []
+        card.invitation = ""
+        card.refused = null
+        invitation.shown = { line: "", act: "" }
+        card.event = Object.assign({}, read, { summary: card.typedTitle, notes: given.notes || "" })
+        part.shown = { before_tasks: [] }
+        card.writeTitle()
+        Qt.callLater(() => {
+            if (card.making && card.titleEditing)
+                card.titleFocus()
+        })
+    }
+
+    // The title's field given the focus (the card may have been made hidden a moment ago).
+    function titleFocus() {
+        const field = card.findField(card)
+        if (field)
+            field.forceActiveFocus()
+    }
+
+    function findField(item) {
+        if (!item)
+            return null
+        if (item.objectName === "cardTitleField")
+            return item
+        for (const kid of item.children || []) {
+            const found = card.findField(kid)
+            if (found)
+                return found
+        }
+        return item.contentItem && item.contentItem !== item ? card.findField(item.contentItem) : null
+    }
+
+    // A thing chosen by « Lier à… » on a new event: held once, tied when it is made.
+    function holdTie(item) {
+        if (!card.making || !item || !item.uri || card.heldTies.some(t => t.uri === item.uri))
+            return
+        card.heldTies = card.heldTies.concat([{ uri: item.uri, title: item.title || "", kind: item.kind || "" }])
+    }
+
+    // Its title given (Enter, or the card left with words in it): made with everything held,
+    // in one order of the event writes' thread (`makeEvent`); told by `eventMade`. Asked once.
+    function makeNow() {
+        const title = card.typedTitle.trim()
+        if (!card.making || card.makingToken !== "" || title === "" || !card.form || !card.newRead)
+            return
+        const edit = Object.assign({}, card.form.edit, { title: title, notes: card.event.notes || "" })
+        card.makingToken = "new-event-" + Date.now() + "-" + Math.floor(Math.random() * 1e9)
+        card.makingOpened = card.host.opened
+        card.sioul.makeEvent(card.makingToken, JSON.stringify(edit), card.form.calendar || "", JSON.stringify(card.heldOrders), JSON.stringify(card.heldTies.map(t => t.uri)))
+    }
+
+    // The new event made (`eventMade`): the card goes on as its card, unless it was left meanwhile;
+    // not made, what went wrong is said (the status line) and the card stays, its fields kept.
+    function madeEvent(token, key, problem) {
+        if (token === "" || token !== card.makingToken)
+            return
+        card.makingToken = ""
+        if (key === "") {
+            card.said(problem)
+            if (card.makingOpened !== card.host.opened)
+                card.making = false
+            return
+        }
+        const stays = card.makingOpened === card.host.opened && card.host.ref !== null && card.host.ref.card === "event" && card.host.ref.making === true
+        card.making = false
+        card.heldOrders = []
+        card.heldTies = []
+        if (stays)
+            card.host.ref = Object.assign({}, card.host.ref, { srcKey: key, srcStart: 0, making: false, title: card.typedTitle })
+    }
+
+    // « Invités… » (or « Plus » of its time) on a new event: the form over the window, which tells
+    // its guests once, given everything typed here; the card closes, nothing made by it.
+    // The card stays under the form until it closes (a phone's card, unloaded once closed, would
+    // take its form with it), and makes nothing itself: the form saves it, or nothing is.
+    function toForm() {
+        card.endTitle()
+        const edit = Object.assign({}, card.form.edit, { title: card.typedTitle, notes: card.event.notes || "" })
+        card.makingToken = "form"
+        const form = eventDialog.now()
+        form.edit("", edit.start.slice(0, 10))
+        form.applyForm(Object.assign({}, edit, { calendar: card.form.calendar || "", links: card.heldTies.map(t => t.uri) }))
+    }
+
+    // The form a new event went to closed (saved or not): the card it came from closes too.
+    function formClosed() {
+        if (!card.making || card.makingToken !== "form")
+            return
+        card.making = false
+        card.makingToken = ""
+        if (card.host.ref !== null && card.host.ref.card === "event" && card.host.ref.making === true)
+            card.host.close()
     }
 
     // Fields of its form changed (`EventEdit`'s names).
@@ -198,10 +434,16 @@ CardFrame {
         if (card.editing)
             notesBlock.commit()
         card.editing = false
+        // A new event left with a title: made, as Enter makes it; with none, nothing made.
+        if (card.making)
+            card.makeNow()
     }
 
     // Back while something is being written: to reading, first.
     function stepBack() {
+        // A new event's title is its field until it is made: Back closes the card (made when typed).
+        if (card.making)
+            return false
         if (!card.editing && !card.titleEditing)
             return false
         card.leave()
@@ -216,7 +458,13 @@ CardFrame {
     // A task tied before it, or untied (×, never deleted), as one of the card's orders, off the
     // window's thread (`eventwrites`, "before"), for the time this card shows.
     function beforeTie(uid, title, tie) {
-        card.change({ field: "before", task: uid, tie: tie, rid: part.shown ? part.shown.rid || "" : "" }, null)
+        // A task to make, held on a new event, let go before it is made.
+        if (card.making && uid.indexOf("new:") === 0) {
+            card.heldOrders = card.heldOrders.filter(o => !(o.field === "before-new" && "new:" + o.title === uid))
+            card.listHeld()
+            return
+        }
+        card.change({ field: "before", task: uid, tie: tie, title: title, rid: part.shown ? part.shown.rid || "" : "" }, null)
     }
 
     // « Créer la tâche « … » » under « À faire avant »: made in the list for new tasks, then tied.
@@ -277,6 +525,9 @@ CardFrame {
     }
 
     function read() {
+        // Being made: nothing to read yet (its answer is `newAsk`'s).
+        if (card.making)
+            return
         if (card.key === "") {
             card.event = null
             return
@@ -288,6 +539,8 @@ CardFrame {
 
     // The card's answer: everything it shows of the event, at once.
     function took(text) {
+        if (card.making)
+            return
         // A change on its way: what was asked stays until it is written (`onEventWritten`).
         if (card.event !== null && (card.waits[card.event.key] || 0) > 0)
             return
@@ -312,6 +565,9 @@ CardFrame {
     }
 
     onKeyChanged: {
+        // Gone to an event that exists (made, or another opened): no longer a new one.
+        if (card.key !== "")
+            card.making = false
         card.added = ({})
         card.editing = false
         card.titleEditing = false
@@ -331,6 +587,10 @@ CardFrame {
         target: card.sioul
         ignoreUnknownSignals: true
 
+        // A new event made from this card (`makeNow`): its card from now on.
+        function onEventMade(token, key, problem) {
+            card.madeEvent(token, key, problem)
+        }
         function onEventWritten(key, at, problem) {
             const left = Math.max(0, (card.waits[key] || 0) - 1)
             card.waits = Object.assign({}, card.waits, { [key]: left })
@@ -428,7 +688,7 @@ CardFrame {
 
     // An event of your own that could be a task instead: not a task's time
     // already, not a meeting with others (others expect you there), not read only.
-    readonly property bool canBeTask: card.there && !card.isTask && !card.event.read_only && !card.event.with_others
+    readonly property bool canBeTask: card.there && !card.making && !card.isTask && !card.event.read_only && !card.event.with_others
 
     // A task made an appointment (the event form, its block's time), or an appointment made a task.
     function changeKind() {
@@ -492,20 +752,35 @@ CardFrame {
     }
 
     function edit() {
-        if (card.there)
+        if (card.making && card.newRead)
+            card.toForm()
+        else if (card.there && !card.making)
             eventDialog.now().edit(card.event.key, "")
     }
 
-    // For the window's tests and pictures: its form closed.
+    // For the window's tests and pictures: its form closed; its form as it is now.
     function eventDialogClose() {
         eventDialog.close()
     }
+    function eventFormNow() {
+        return eventDialog.item
+    }
 
-    title: card.there ? card.event.summary : card.sioul.text("card-gone")
+    title: card.making ? card.typedTitle : card.there ? card.event.summary : card.sioul.text("card-gone")
     struck: card.there && card.event.cancelled
     pilled: true
     titleWritable: card.mine || card.organized
-    onTitleWritten: title => card.edits({ title: title }, { summary: title })
+    onTitleWritten: title => {
+        if (card.making)
+            card.typedTitle = title
+        else
+            card.edits({ title: title }, { summary: title })
+    }
+    onTitleAccepted: card.makeNow()
+    typeWord: card.making ? card.sioul.text("ui-new-event") : ""
+    titlePlaceholder: card.making ? card.sioul.text("event-new-title") : ""
+    heldCount: card.heldTies.length
+    onLinkAsked: card.tiePicker().show({ uri: "" }, "")
     // A meeting you organize: its form, which tells its guests once.
     editable: card.organized
     onEditAsked: card.edit()
@@ -922,7 +1197,7 @@ CardFrame {
         property var done: ({})
         // Never on an appointment that will not be (cancelled, declined), nor a task's block opened
         // as an event (review of ab7daa4, later 15).
-        readonly property bool legsTaken: card.there && !card.isTask && part.legOf === null && card.event.recurring !== true && card.event.all_day !== true && card.event.cancelled !== true && card.event.declined !== true && (card.event.task || "") === ""
+        readonly property bool legsTaken: card.there && !card.making && !card.isTask && part.legOf === null && card.event.recurring !== true && card.event.all_day !== true && card.event.cancelled !== true && card.event.declined !== true && (card.event.task || "") === ""
 
         function read() {
             card.read()
@@ -1063,7 +1338,8 @@ CardFrame {
                 CheckBox {
                     objectName: toDo.modelData.step ? "eventCardToDoStepBox" : "eventCardToDoBox"
                     padding: 0
-                    enabled: toDo.modelData.read_only !== true
+                    // A task still to make (a new event's, held) has nothing to tick yet.
+                    enabled: toDo.modelData.read_only !== true && toDo.modelData.fresh !== true
                     checked: toDo.ticked
                     Accessible.name: toDo.modelData.title
                     onToggled: {
@@ -1081,7 +1357,10 @@ CardFrame {
 
                     TapHandler {
                         cursorShape: Qt.PointingHandCursor
-                        onTapped: card.host.follow({ kind: "task", owner: toDo.modelData.uid, title: toDo.modelData.title })
+                        onTapped: {
+                            if (toDo.modelData.fresh !== true)
+                                card.host.follow({ kind: "task", owner: toDo.modelData.uid, title: toDo.modelData.title })
+                        }
                     }
                 }
                 // × on a task's row, made only where it unties.
@@ -1209,7 +1488,7 @@ CardFrame {
         // An item made a task of its own; a step, of a task's list.
         converts: tickable
         steps: card.isTask
-        onConvert: (line, to) => card.said(card.isTask ? card.sioul.convertItem("task", card.event.task, line, to) : card.sioul.convertItem("event", card.event.key, line, to))
+        onConvert: (line, to) => card.making ? null : card.said(card.isTask ? card.sioul.convertItem("task", card.event.task, line, to) : card.sioul.convertItem("event", card.event.key, line, to))
         onCheck: (line, state) => card.tick(line, state)
         onSaveAsked: text => card.saveNotes(text)
         onEditAsked: card.editing = true
@@ -1814,7 +2093,29 @@ CardFrame {
                 sioul: card.sioul
                 theme: card.theme
                 keeper: card.host.keeper
+                onClosed: card.formClosed()
             }
+        }
+    }
+
+    // « Lier à… » on a new event: the thing chosen is held (`heldTies`), nothing tied until it is
+    // made. Made at its first press (`tiePicker`): no item on a card that never asks it.
+    property var tiePickerMade: null
+    function tiePicker() {
+        if (card.tiePickerMade === null)
+            card.tiePickerMade = tiePickerForm.createObject(card)
+        return card.tiePickerMade
+    }
+
+    Component {
+        id: tiePickerForm
+
+        LinkPicker {
+            objectName: "eventTiePicker"
+            sioul: card.sioul
+            theme: card.theme
+            chooseOnly: true
+            onChosen: item => card.holdTie(item)
         }
     }
 

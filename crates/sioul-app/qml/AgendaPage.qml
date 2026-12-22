@@ -652,10 +652,33 @@ Item {
         return page.anchor.toLocaleDateString(page.locale, "MMMM yyyy")
     }
 
-    // A new event on `day`: "2026-10-05", a date, or nothing for the day shown.
+    // A new event on `day`: "2026-10-05", a date, or nothing for the day shown; its card beside
+    // the page (the whole page on a phone), the next whole hour (creation design §2).
     function newEvent(day) {
         const shown = day instanceof Date ? page.iso(day) : day
+        page.window.cardHost.startNewEvent({ day: shown || page.iso(page.anchor) })
+    }
+
+    // A new event's form over the window, on `day` (the window's pictures of the form, which stays
+    // for an event with guests).
+    function newEventForm(day) {
+        const shown = day instanceof Date ? page.iso(day) : day
         eventDialog.now().edit("", shown || page.iso(page.anchor))
+    }
+
+    // A new event on `day` ("2026-10-05") from `from` to `to`, minutes from its midnight (a drag
+    // over hours, the timeline's "+"); past midnight, the next day's times. Its card, those hours set.
+    function newRange(day, from, to) {
+        const two = n => n < 10 ? "0" + n : String(n)
+        const at = minutes => {
+            const d = new Date(day + "T12:00:00")
+            d.setDate(d.getDate() + Math.floor(minutes / 1440))
+            return d.getFullYear() + "-" + two(d.getMonth() + 1) + "-" + two(d.getDate()) + "T" + two(Math.floor(minutes % 1440 / 60)) + ":" + two(minutes % 60)
+        }
+        if (to <= from)
+            page.window.cardHost.startNewEvent({ day: day, hour: Math.floor(from / 60) % 24 })
+        else
+            page.window.cardHost.startNewEvent({ day: day, start: at(from), end: at(to), all_day: false })
     }
 
     // For the window's pictures: Show's menu open (it is given back), then closed.
@@ -783,9 +806,10 @@ Item {
         eventDialog.now().showRatings()
     }
 
-    // A new event made from something else: a message, a task (as long as its estimate, `minutes`).
+    // A new event made from something else: a message, a task (as long as its estimate,
+    // `minutes`): its card, its title, notes and tie given.
     function makeFrom(text, note, link, minutes) {
-        eventDialog.now().makeFrom(text, note, link, page.iso(page.wall(Date.now())), minutes || 0)
+        page.window.cardHost.startNewEvent({ title: text || "", notes: note || "", tie: link || "", minutes: minutes || 0 })
     }
 
     // A thing of the timeline tapped (a row: WeekPlanning.qml): its card, where you are.
@@ -1483,8 +1507,8 @@ Item {
                 onTurn: steps => page.move(steps)
                 onOpenDay: date => page.showDay(date)
                 // The "+" of an empty stretch, clicked again (or a double click there): the new
-                // event's form on that range, in the agenda for new events, its title first.
-                onNewRange: (day, from, to) => eventDialog.now().editRange(day, from, to)
+                // event's card on that range, in the agenda for new events, its title first.
+                onNewRange: (day, from, to) => page.newRange(day, from, to)
                 // A move written: the status line says what moved around it, and offers "Every day".
                 onMoveSaid: (line, more, everyDay) => {
                     page.window.undoMore = more !== "" ? { line: line, more: more } : null

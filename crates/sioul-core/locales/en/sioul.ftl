@@ -1431,6 +1431,7 @@ answer-declined = declined
 answer-tentative = maybe
 answer-needs-action = no answer yet
 event-title = Title
+event-new-title = Title of the new event
 event-starts = Starts
 event-ends = Ends
 event-where = Where
