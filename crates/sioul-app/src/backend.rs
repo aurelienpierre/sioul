@@ -5757,7 +5757,12 @@ fn draft_write(qt: &QtThread, shared: &Arc<Shared>, order: crate::draftswriter::
                 Ok(line) => (line, false),
                 Err(e) => (e, true),
             };
-            told(id, "saved", line, problem);
+            told(id.clone(), "saved", line, problem);
+            // What can be signed and encrypted for the recipients as saved, read here (keys,
+            // the draft's file), never on the window's thread (review 11 R11-12).
+            if let Some(protection) = mail::draft(&id).and_then(|json| serde_json::from_str::<serde_json::Value>(&json).ok()).map(|draft| draft["protection"].to_string()) {
+                told(id, "protection", protection, false);
+            }
             mail::show_mail(qt, shared);
         }
         Order::Attach { id, url } => {

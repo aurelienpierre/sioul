@@ -152,7 +152,14 @@ Item {
             if (what === "saved") {
                 compose.note = line
                 compose.problem = problem
-                compose.readProtection()
+                return
+            }
+            // What can be signed and encrypted, read by the drafts' writer after the save
+            // (review 11 R11-12: no longer read here, on the window's thread, at each save).
+            if (what === "protection") {
+                const read = JSON.parse(line || "null")
+                if (read)
+                    compose.protection = read
                 return
             }
             // Send's answer, after the draft's own writes: the security key's band, what stops it, or gone.

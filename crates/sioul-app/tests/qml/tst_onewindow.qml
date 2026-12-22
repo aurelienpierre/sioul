@@ -47,7 +47,10 @@ Item {
         // What the drafts' writer will say next, as the backend does: later, never in the call.
         property var written: []
 
+        // How many times a draft was read whole (the window's thread, in Sioul).
+        property int draftReads: 0
         function draft(id) {
+            mock.draftReads += 1
             return JSON.stringify({ id: id, account: "a", accounts: [{ id: "a", label: "Mail" }], to: "", cc: "", bcc: "", subject: "", body: "", title: "New message", below: "", sign: false, encrypt: false, attachments: mock.attached.map((name, index) => ({ index: index, name: name, size: "" })), forwarded: [], protection: { can_sign: false, can_encrypt: false, missing: [] } })
         }
         function attach(id, url) {
@@ -68,7 +71,8 @@ Item {
         function saveDraft(edit) {
             const id = JSON.parse(edit).id
             mock.calls = mock.calls.concat(["save " + id])
-            mock.written = mock.written.concat([[id, "saved", "Saved at 14:02", false, ""]])
+            // As the drafts' writer says it: saved, then what can be signed and encrypted (review 11 R11-12).
+            mock.written = mock.written.concat([[id, "saved", "Saved at 14:02", false, ""], [id, "protection", JSON.stringify({ can_sign: true, can_encrypt: false, missing: [] }), false, ""]])
             writer.restart()
             return ""
         }
@@ -220,6 +224,18 @@ Item {
             compose.destroy()
         }
     
+
+        // What can be signed and encrypted comes with the save, from the drafts' writer: the
+        // window no longer reads the draft whole at each save (review 11 R11-12).
+        function test_a_save_brings_what_can_be_signed_without_reading_the_draft() {
+            const compose = made("Compose.qml", { sioul: mock, theme: testTheme, draftId: "d6", width: 412, height: 860 })
+            verify(!compose.protection.can_sign, "nothing to sign with at first")
+            const reads = mock.draftReads
+            compose.save()
+            tryVerify(() => compose.protection.can_sign === true, 2000, "said by the writer")
+            compare(mock.draftReads, reads, "the draft never read whole for it")
+            compose.destroy()
+        }
 
         // Send goes on the drafts' line after the draft's own writes (review 11 R11-1): the call
         // returns at once and the window never waits; the draft closes once it is sent, a second
