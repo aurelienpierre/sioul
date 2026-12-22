@@ -902,10 +902,10 @@ fn an_earlier_turn_s_use_is_never_the_next_turn_s() {
 }
 
 /// Regression, review-4 S4: in Alice's list shared with Bob, « Crêpes »
-/// plans Farine 100 naming Bob; done, Alice adds her own Farine 250 under
-/// "What it used". Her line (naming nobody: her list) was read as Bob's,
-/// since every planned Farine names him, then merged into his: her 250 g
-/// vanished. An owner is inferred only when no used line names anyone, as
+/// plans Farine 100 naming Bob; done, Alice adds Alice's own Farine 250
+/// under "What it used". That line (naming nobody: Alice's list) was read as
+/// Bob's, since every planned Farine names Bob, then merged into Bob's line:
+/// Alice's 250 g vanished. An owner is inferred only when no used line names anyone, as
 /// an older Sioul leaves them.
 #[test]
 fn a_person_s_own_used_line_never_becomes_another_s() {

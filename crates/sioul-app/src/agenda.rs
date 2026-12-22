@@ -1366,7 +1366,7 @@ fn made(shared: &Shared) -> (String, std::time::Duration) {
     // the events it keeps; What comes, a door, never follows it.
     let grid_filter = GridFilter::of(shared);
     // Whether « Liste »'s state left an event of the days shown out: the tag tinted then, and only
-    // then (review-3 T6), cancelled events left out at rest included (her word of 22 December 2026:
+    // then (review-3 T6), cancelled events left out at rest included (decided on 22 December 2026:
     // one may need to call back whoever made a cancelled appointment, so one press leads to them).
     let mut hidden = false;
     let (occurrences, beyond): (Vec<Occurrence>, Vec<Occurrence>) = occurrences_between_with(read_from, read_to, &removed, &skipped, &tasks, current.as_deref())
@@ -2260,7 +2260,7 @@ pub(crate) mod tests {
         let code = source.split("pub(crate) mod tests {").next().unwrap();
         assert!(code.contains("let narrowed = mode != Mode::Comes && hidden;"), "What comes never tinted; tinted whenever an event of the days shown is left out (review-3 T6), at rest too");
         assert!(code.contains("hidden |= !kept && on_days_shown(o, from, to);"));
-        // Her word of 22 December 2026: at rest, a cancelled event of the days shown is left out
+        // Decided on 22 December 2026: at rest, a cancelled event of the days shown is left out
         // of the grids, and the tag is tinted so that one press leads to it in « Liste ».
         let (from, to) = (10 * 86_400, 17 * 86_400);
         let called_off = Occurrence { start: 12 * 86_400, end: 12 * 86_400 + 3_600, ..cancelled.clone() };
