@@ -1688,8 +1688,11 @@ fn create_as(qt: &QtThread, shared: &Arc<Shared>, edit: &TaskEdit, target: &Coll
     // A supply line in a list someone shares with the person names them (F6; review-2 S6: every
     // task made here, whatever made it: the form, Add ▾, a letter, a paper, Health's errands).
     edit = owned_supplies(edit, &[], &format!("{}/{}", target.account, target.id));
-    // A call or an outing made with an office whose card has hours needs it open (`opening::ticks`).
-    if sioul_core::opening::ticks(&edit.kind, edit.office_hours, "", &[], &edit.contacts, &sioul_core::opening::Cards::of(&loaded(shared).contacts)) {
+    // A call or an outing made with an office whose card has hours needs it open (`opening::ticks`):
+    // its contacts, and those held by « Lier à… » before its title, as a tie made later ticks it
+    // (`links::Loaded::holding`; review 8 R8-11).
+    let with_held = contacts_with_held(&edit.contacts, ties);
+    if sioul_core::opening::ticks(&edit.kind, edit.office_hours, "", &[], &with_held, &sioul_core::opening::Cards::of(&loaded(shared).contacts)) {
         edit.office_hours = true;
     }
     if !edit.parent.is_empty() && edit.sort_order.is_none() {
@@ -1708,8 +1711,9 @@ fn create_as(qt: &QtThread, shared: &Arc<Shared>, edit: &TaskEdit, target: &Coll
         let title = loaded(shared).tasks.iter().find(|t| t.uid == other).map(|t| t.title.clone()).unwrap_or_default();
         return Err(say("task-waits-loop", &[("title", title)]));
     }
-    let (text, freed) = frees_of_new(shared, &uid, &text, &edit);
+    let (text, freed, left) = frees_of_new(shared, &uid, &text, &edit);
     write(qt, shared, &target.dir.join(format!("{uid}.ics")), &text)?;
+    tell_frees_left(qt, shared, &left);
     if !apart.is_empty() {
         let edges: Vec<links::Edge> = apart.into_iter().map(|to| links::Edge { from: links::task_uri(&uid), to, how: "link".into() }).collect();
         if let Err(e) = LocalLinks::add_all(&LocalLinks::default_path(), &edges) {
@@ -2569,6 +2573,15 @@ pub(crate) fn save_said(qt: &QtThread, shared: &Arc<Shared>, uid: &str, edit: &s
     // with Undo, which gives them back (`categories_back`; the review of the light cards, 11).
     let categories_undo = serde_json::from_str::<serde_json::Value>(edit).ok().and_then(|v| v.get("categories_undo").and_then(serde_json::Value::as_bool)).unwrap_or(false);
     let mut categories_taken: Option<(Vec<String>, String)> = None;
+    // What a task not read yet holds under « Libère » (`frees`, said only by such a card's
+    // form): written in the tasks it frees, as a new task's are; a made task's card never says
+    // it (`set_waits` writes its ties). Its new waits, either way, checked for a loop before
+    // anything is written, as `set_waits`, `create_as` and MCP check them (review 8 R8-2).
+    let frees_asked: Option<Vec<String>> = serde_json::from_str::<serde_json::Value>(edit).ok().and_then(|v| v.get("frees").cloned()).and_then(|f| serde_json::from_value(f).ok());
+    let frees_config = frees_asked.as_ref().map(|_| load_config());
+    let known = loaded(shared).tasks.clone();
+    let mut freed_files: Vec<(PathBuf, String)> = Vec::new();
+    let mut frees_left: Vec<String> = Vec::new();
     // A supply line added in a list someone shares with the person: theirs (F6, `owned_supplies`).
     let owned = |edit: TaskEdit| match find(shared, uid) {
         Ok(task) => owned_supplies(edit, &task.supplies, &task.list_id),
@@ -2629,6 +2642,19 @@ pub(crate) fn save_said(qt: &QtThread, shared: &Arc<Shared>, uid: &str, edit: &s
                 return Err(tr().text(word, None));
             }
             let applied = tasks::apply(text, &edit, &zone, &sioul_core::zone::now())?;
+            let added = waits_added(&known, uid, was.as_ref(), &edit, frees_asked.as_deref());
+            if let Some(other) = loop_in_new(&known, uid, &applied, &added, &zone) {
+                return Err(say("task-waits-loop", &[("title", title_of(&known, &other))]));
+            }
+            let applied = match (&frees_asked, &frees_config) {
+                (Some(asked), Some(config)) => {
+                    let (own, others, left) = frees_reaching(&known, uid, &applied, asked, &sioul_core::pairs::links_kept(config))?;
+                    freed_files = others;
+                    frees_left = left;
+                    own
+                }
+                _ => applied,
+            };
             if categories_undo && let Some(was) = &was && !was.categories.is_empty() && edit.categories.is_empty() {
                 categories_taken = Some((was.categories.clone(), edit.title.clone()));
             }
@@ -2675,6 +2701,8 @@ pub(crate) fn save_said(qt: &QtThread, shared: &Arc<Shared>, uid: &str, edit: &s
                 }
             });
         }
+        write_freed(qt, shared, std::mem::take(&mut freed_files));
+        tell_frees_left(qt, shared, &frees_left);
         write_gaps(qt, shared, uid, &edit);
         // Its blocks to come follow its title and, when it comes back, its turn (`blocks`).
         crate::blocks::follow(qt, shared, uid);
@@ -3126,27 +3154,91 @@ fn loop_in_new(known: &[Task], uid: &str, text: &str, edit: &TaskEdit, zone: &ji
     tasks::loop_among(&all, uid, &edit.waits_for, false).or_else(|| tasks::loop_among(&all, uid, &edit.frees, true))
 }
 
+/// A task's contacts with the contacts' cards among `ties` (held by « Lier à… »
+/// on a card not made yet), each once.
+fn contacts_with_held(contacts: &[ContactRef], ties: &[String]) -> Vec<ContactRef> {
+    let mut all = contacts.to_vec();
+    for tie in ties.iter().map(|t| t.trim()).filter(|t| links::kind_of(t) == LinkKind::Contact) {
+        if !all.iter().any(|c| c.uri == tie) {
+            all.push(ContactRef { name: String::new(), uri: tie.to_string() });
+        }
+    }
+    all
+}
+
+/// The waits a save adds to the task `uid` (`was`, as its file reads): those
+/// of `edit` it does not have yet, and what a fresh card asks it to free
+/// (`frees`) that it does not free yet. Only they can close a loop: those it
+/// had are there already, and a save never refuses them (review 8 R8-2).
+fn waits_added(known: &[Task], uid: &str, was: Option<&Task>, edit: &TaskEdit, frees: Option<&[String]>) -> TaskEdit {
+    let had: Vec<String> = was.map(|w| w.depends_on().map(|r| r.uid.clone()).collect()).unwrap_or_default();
+    let freeing = tasks::frees_of(known, uid);
+    TaskEdit {
+        waits_for: edit.waits_for.iter().filter(|w| !had.contains(w)).cloned().collect(),
+        frees: frees.unwrap_or_default().iter().filter(|f| !freeing.contains(f)).cloned().collect(),
+        ..TaskEdit::default()
+    }
+}
+
 /// What a new task frees (`TaskEdit::frees`, « Libère » on its card while it
 /// was made): each task waits for it, as « Attend » on that task's card
 /// writes it (`tasks::frees_written`): DEPENDS-ON in it, or FINISHTOSTART in
 /// the new task's own text (`own`, returned) when its list only reads. The
-/// others are written once the new task is (`write_freed`).
-fn frees_of_new(shared: &Shared, uid: &str, own: &str, edit: &TaskEdit) -> (String, Vec<(PathBuf, String)>) {
+/// others are written once the new task is (`write_freed`); those that could
+/// not be reached are returned by title, to be said (review 7 N3).
+fn frees_of_new(shared: &Shared, uid: &str, own: &str, edit: &TaskEdit) -> (String, Vec<(PathBuf, String)>, Vec<String>) {
     if edit.frees.is_empty() {
-        return (own.to_string(), Vec::new());
+        return (own.to_string(), Vec::new(), Vec::new());
     }
     let all = loaded(shared).tasks.clone();
     let config = load_config();
-    match tasks::frees_written(&all, uid, own, &edit.frees, &|_| false, &sioul_core::pairs::links_kept(&config), &sioul_core::zone::now()) {
-        Ok((own, others)) => (own, others.into_iter().filter_map(|(other, text)| all.iter().find(|t| t.uid == other).map(|t| (PathBuf::from(&t.key), text))).collect()),
-        // One gone since the card read it: the task is made, its other waits written.
-        Err(gone) => {
-            let kept: Vec<String> = edit.frees.iter().filter(|f| **f != gone).cloned().collect();
-            if kept.len() == edit.frees.len() {
-                return (own.to_string(), Vec::new());
+    frees_reaching(&all, uid, own, &edit.frees, &sioul_core::pairs::links_kept(&config)).unwrap_or_else(|_| (own.to_string(), Vec::new(), edit.frees.iter().map(|f| title_of(&all, f)).collect()))
+}
+
+/// A task's title by its UID, as read; "" when it is not there.
+fn title_of(all: &[Task], uid: &str) -> String {
+    all.iter().find(|t| t.uid == uid).map(|t| t.title.clone()).unwrap_or_default()
+}
+
+/// `tasks::frees_written` for what a card asks the task `uid` (its text
+/// `own`) to free (`asked`), added only (what it frees already stays: × on a
+/// made task's row goes through `set_waits`), with the files to write by
+/// path. A task asked that cannot be reached (gone since the card read it,
+/// its file unreadable, neither end writable) is left out and returned by
+/// title, to be said, never dropped in silence with the others (review 7 N3).
+fn frees_reaching(all: &[Task], uid: &str, own: &str, asked: &[String], holds: &dyn Fn(&str) -> bool) -> Result<(String, Vec<(PathBuf, String)>, Vec<String>), String> {
+    let now = sioul_core::zone::now();
+    let (mut asked, mut left) = (asked.to_vec(), Vec::<String>::new());
+    loop {
+        let error = match tasks::frees_written(all, uid, own, &asked, &|_| true, holds, &now) {
+            Ok((own, others)) => {
+                let others = others.into_iter().filter_map(|(other, text)| all.iter().find(|t| t.uid == other).map(|t| (PathBuf::from(&t.key), text))).collect();
+                return Ok((own, others, left));
             }
-            frees_of_new(shared, uid, own, &TaskEdit { frees: kept, ..edit.clone() })
+            Err(error) => error,
+        };
+        // `frees_written` names the task it could not reach by its UID, or "UID: why" for a file not read.
+        match asked.iter().position(|a| error == *a || error.starts_with(&format!("{a}: "))) {
+            Some(at) => {
+                let gone = asked.remove(at);
+                left.push(title_of(all, &gone));
+            }
+            None => return Err(error),
         }
+    }
+}
+
+/// The tasks a card could not free, said once on the status line: by their
+/// titles, or « no longer there » when none is known.
+fn tell_frees_left(qt: &QtThread, shared: &Arc<Shared>, left: &[String]) {
+    if left.is_empty() {
+        return;
+    }
+    let titles: Vec<&str> = left.iter().map(String::as_str).filter(|t| !t.is_empty()).collect();
+    if titles.is_empty() {
+        tell(qt, shared, tr().text("task-gone", None));
+    } else {
+        tell(qt, shared, say("task-frees-left", &[("titles", titles.join(", "))]));
     }
 }
 
@@ -5343,6 +5435,59 @@ mod tests {
         // N frees X and waits for X: itself.
         assert_eq!(new(TaskEdit { title: "n".into(), waits_for: vec!["x".into()], frees: vec!["x".into()], ..TaskEdit::default() }), Some("x".to_string()));
         assert_eq!(new(TaskEdit { title: "n".into(), ..TaskEdit::default() }), None, "no wait: nothing read");
+    }
+
+    /// The contacts held on a card not made yet count with its own for an open office (review
+    /// 8 R8-11): a call held with an office whose card has hours is ticked, as a tie made later
+    /// ticks it.
+    #[test]
+    fn a_contact_held_before_the_title_counts_for_office_hours() {
+        let (tax, hall) = (links::contact_uri("tax"), links::contact_uri("town-hall"));
+        let held = contacts_with_held(&[ContactRef { name: "Tax".into(), uri: tax.clone() }], &[tax.clone(), hall.clone(), "sioul:project/garden".into()]);
+        assert_eq!(held.iter().map(|c| c.uri.clone()).collect::<Vec<_>>(), [tax, hall], "each card once, the project left out");
+        let open = sioul_core::opening::Hours { value: "Mo-Fr 09:00-12:00".into(), ..sioul_core::opening::Hours::default() };
+        let card = sioul_core::contacts::Contact { uid: "town-hall".into(), name: "Town hall".into(), hours: sioul_core::opening::CardHours { open: Some(open), ..sioul_core::opening::CardHours::default() }, ..sioul_core::contacts::Contact::default() };
+        let cards = sioul_core::opening::Cards::of(&[card]);
+        assert!(sioul_core::opening::ticks("call", false, "", &[], &held, &cards), "the held office's hours tick it");
+        assert!(!sioul_core::opening::ticks("call", false, "", &[], &[], &cards), "none held: nothing ticked");
+    }
+
+    /// A fresh card's save (`save_said`) checks only the waits it adds (review 8 R8-2): a loop
+    /// already on disk never stops a save of the same waits; a new wait or a new « Libère »
+    /// that closes one is named.
+    #[test]
+    fn a_save_checks_only_the_waits_it_adds_for_a_loop() {
+        let (zone, now) = (sioul_core::zone::current(), sioul_core::zone::now());
+        let edit = |uid: &str, waits: &[&str]| TaskEdit { title: uid.into(), waits_for: waits.iter().map(|w| w.to_string()).collect(), ..TaskEdit::default() };
+        let made = |uid: &str, waits: &[&str]| tasks::task_of_text(&tasks::new_task(&edit(uid, waits), uid, &zone, &now).unwrap(), &zone).unwrap();
+        // X waits for Y, Y for X (an older loop); Z waits for nothing.
+        let known = vec![made("x", &["y"]), made("y", &["x"]), made("z", &[])];
+        let saved = |uid: &str, e: &TaskEdit, frees: Option<&[String]>| {
+            let was = known.iter().find(|t| t.uid == uid);
+            let added = waits_added(&known, uid, was, e, frees);
+            let text = tasks::new_task(e, uid, &zone, &now).unwrap();
+            loop_in_new(&known, uid, &text, &added, &zone)
+        };
+        assert_eq!(saved("x", &edit("x", &["y"]), None), None, "the same waits: nothing added, nothing refused");
+        assert_eq!(saved("z", &edit("z", &["x"]), None), None, "Z waiting for X closes nothing");
+        assert_eq!(saved("x", &edit("x", &["y", "z"]), Some(&["z".to_string()])), Some("z".to_string()), "X waiting for Z and freeing it");
+        let added = waits_added(&known, "y", known.iter().find(|t| t.uid == "y"), &edit("y", &["x"]), Some(&["x".to_string()]));
+        assert!(added.waits_for.is_empty() && added.frees.is_empty(), "Y waits for X and frees it already: nothing added {added:?}");
+    }
+
+    /// What a card asks a task to free, added only; one that cannot be reached (gone, its file
+    /// unread) is left out and named, the others written (review 7 N3); one only read takes the
+    /// line in the task's own text.
+    #[test]
+    fn frees_not_reached_are_named_never_dropped() {
+        let (zone, now) = (sioul_core::zone::current(), sioul_core::zone::now());
+        let own = tasks::new_task(&TaskEdit { title: "Mine".into(), ..TaskEdit::default() }, "me", &zone, &now).unwrap();
+        let other = |uid: &str, read_only: bool| Task { uid: uid.into(), title: uid.to_uppercase(), key: format!("/nowhere/{uid}.ics"), read_only, ..Task::default() };
+        let known = vec![other("unread", false), other("theirs", true)];
+        let (text, others, left) = frees_reaching(&known, "me", &own, &["gone".into(), "unread".into(), "theirs".into()], &|_| true).unwrap();
+        assert!(others.is_empty(), "{others:?}");
+        assert_eq!(left, ["", "UNREAD"], "the one gone and the one unread, each named once");
+        assert!(sioul_core::lines::unfold(&text).iter().any(|l| l.contains("FINISHTOSTART") && l.ends_with(":theirs")), "{text}");
     }
 
     /// The ties a form held before its thing was made (« Lier à… », creation design §2): its

@@ -2565,6 +2565,7 @@ task-waits-loop = "{ $title }" already waits for this task: they would wait for 
 task-frees-title = Frees
 task-frees-add = Frees… (a task’s or an appointment’s title)
 task-frees-remove = No longer waits for this one
+task-frees-left = Not freed, it could not be written: { $titles }
 task-waits-given-up = given up
 task-waits-give-up-too = Give up too
 task-waits-no-longer-needed = No longer needs it

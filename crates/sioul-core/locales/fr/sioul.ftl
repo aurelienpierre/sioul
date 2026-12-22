@@ -2596,6 +2596,7 @@ task-waits-loop = « { $title } » attend déjà cette tâche : elles s’
 task-frees-title = Libère
 task-frees-add = Libère… (le titre d’une tâche ou d’un rendez-vous)
 task-frees-remove = N’attend plus celle-ci
+task-frees-left = Pas libérée, faute de pouvoir l’écrire : { $titles }
 task-waits-given-up = abandonnée
 task-waits-give-up-too = Abandonner aussi
 task-waits-no-longer-needed = N’en a plus besoin
