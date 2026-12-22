@@ -599,6 +599,23 @@ Item {
         // sender's line opens the full head (the address that received it, the category, the
         // state, the checks), closed again at the next message; the states first in ⋮; the site
         // a quiet link, never for a usurped message.
+        // 16w: the same inner padding as the task's and the event's cards: the theme's one card
+        // padding on the sides and at the foot, the top bar from the top, its buttons 4 points
+        // nearer the edge as the task card's; each framed part inside with the same padding.
+        function test_the_reader_s_padding_is_the_cards_one() {
+            mock.reading = JSON.stringify({ subject: "Back", from_name: "Ana", from_address: "ana@example.org", to: [], others: false, text: "Hi", attachments: [{ name: "a.pdf", size: 10, index: 0 }], uri: "mid:b@example.org", flagged: false })
+            const shown = createTemporaryObject(readerComponent, root)
+            shown.key = "/stand-in/mail/alice/cur/2"
+            tryCompare(shown, "opening", false)
+            const pad = testTheme.cardPadding
+            compare([shown.leftPadding, shown.rightPadding, shown.bottomPadding, shown.topPadding], [pad, pad, pad, 0])
+            const top = find(shown, "readerTop")
+            compare(top.mapToItem(shown, 0, 0).x, pad - 4, "the bar's buttons where the task card's are")
+            verify(top.height >= 48)
+            const body = find(shown, "readerBody")
+            compare(body.mapToItem(shown, 0, 0).x, pad, "the text where the task card's text is")
+        }
+
         function test_the_message_s_minimal_and_full_head() {
             const shown = readerShown(900, { received_at: "noa@work.example.org" })
             verify(find(shown, "cardType") !== null && find(shown, "cardType").visible)

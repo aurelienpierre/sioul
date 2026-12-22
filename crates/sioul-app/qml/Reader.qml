@@ -29,6 +29,16 @@ Panel {
     // 2026: no margin, no border, no rounded corner; a one-point line where it meets the list).
     property real bleed: 0
 
+    // Inside, as the task's and the event's cards (16w, 22 December 2026): the theme's one
+    // card padding on the sides and at the foot, the top bar 48 points high from the top,
+    // its buttons 4 points nearer the edge (their own padding), each framed part inside
+    // with the same padding.
+    readonly property int pad: reader.theme.cardPadding
+    leftPadding: reader.pad
+    rightPadding: reader.pad
+    bottomPadding: reader.pad
+    topPadding: 0
+
     background: Item {
         Rectangle {
             anchors.fill: parent
@@ -437,8 +447,11 @@ Panel {
         RowLayout {
             id: readerTop
 
+            objectName: "readerTop"
             Layout.fillWidth: true
             Layout.minimumHeight: 48 - reader.topPadding
+            Layout.leftMargin: -4
+            Layout.rightMargin: -4
             spacing: 4
 
             // The type's mark, first on the bar (the cards' design, 16 December 2026): what tells a
@@ -1437,7 +1450,7 @@ Panel {
                 Rectangle {
                     visible: reader.reading !== null && reader.reading.attachments.length > 0
                     Layout.fillWidth: true
-                    implicitHeight: attachmentColumn.implicitHeight + 20
+                    implicitHeight: attachmentColumn.implicitHeight + 2 * reader.pad
                     color: "transparent"
                     radius: reader.theme.radius
                     border.color: reader.theme.line
@@ -1446,7 +1459,7 @@ Panel {
                         id: attachmentColumn
 
                         anchors.fill: parent
-                        anchors.margins: 10
+                        anchors.margins: reader.pad
                         spacing: 6
 
                         BareButton {
@@ -1552,7 +1565,7 @@ Panel {
                 Rectangle {
                     visible: reader.invite !== null
                     Layout.fillWidth: true
-                    implicitHeight: inviteColumn.implicitHeight + 20
+                    implicitHeight: inviteColumn.implicitHeight + 2 * reader.pad
                     color: reader.theme.background
                     radius: reader.theme.radius
                     border.color: reader.theme.accent
@@ -1561,7 +1574,7 @@ Panel {
                         id: inviteColumn
 
                         anchors.fill: parent
-                        anchors.margins: 10
+                        anchors.margins: reader.pad
                         spacing: 6
 
                         RowLayout {
@@ -1858,14 +1871,14 @@ Panel {
                             visible: part.modelData.kind === "headers"
                             Layout.fillWidth: true
                             Layout.topMargin: 8
-                            implicitHeight: fieldsGrid.implicitHeight + 16
+                            implicitHeight: fieldsGrid.implicitHeight + 2 * reader.pad
                             color: reader.theme.background
                             radius: reader.theme.radius
                             border.color: reader.theme.line
 
                             RowLayout {
                                 anchors.fill: parent
-                                anchors.margins: 8
+                                anchors.margins: reader.pad
                                 spacing: 10
 
                                 Icon {
