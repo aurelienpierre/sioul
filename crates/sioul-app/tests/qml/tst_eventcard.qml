@@ -131,10 +131,14 @@ Item {
             const card = mock.events[asked.key]
             if (!card)
                 return JSON.stringify({ card: {} })
-            const prepared = asked.key === "garage" ? { line: "Partir à 15:35", to_do_before: [{ uid: "g1", title: "Retrouver la carte grise" }, { uid: "g2", title: "Vérifier la pression des pneus" }] } : asked.key === "full" ? { line: "Partir à 13:10 (bus 24).", to_do_before: [{ uid: "f1", title: "Découper les cartons de couverture" }, { uid: "f2", title: "Emporter le fil de lin" }], getting_there: [{ uid: "bus", key: "bus", title: "Bus 24, arrêt Halles", start: 1, end: 2, when: "13:10 – 13:35", unconfirmed: false }] } : {}
+            const prepared = asked.key === "garage" ? { line: "Partir à 15:35", rid: "", to_do_before: [{ uid: "g1", title: "Retrouver la carte grise" }, { uid: "g2", title: "Vérifier la pression des pneus" }], before_tasks: [{ uid: "g1", title: "Retrouver la carte grise", done: false, read_only: false, steps: [{ uid: "g1a", title: "Chercher dans la boîte à gants" }] }, { uid: "g2", title: "Vérifier la pression des pneus", done: false, read_only: false, steps: [] }] } : asked.key === "full" ? { line: "Partir à 13:10 (bus 24).", to_do_before: [{ uid: "f1", title: "Découper les cartons de couverture" }, { uid: "f2", title: "Emporter le fil de lin" }], getting_there: [{ uid: "bus", key: "bus", title: "Bus 24, arrêt Halles", start: 1, end: 2, when: "13:10 – 13:35", unconfirmed: false }] } : {}
             const answer = JSON.stringify({ card: card, form: { edit: { title: card.summary, repeat: card.recurring ? "weekly" : "", every: 1, ends: "", demands: {}, remind: "" }, calendar: "local/" + card.calendar }, calendars: ["Personnel", "Loisirs", "Travail"].map(n => ({ id: "local/" + n, name: n, color: null })), categories: ["Banque", "Chorale", "Impression", "Logement", "Reliure", "Santé", "Véhicule"], reminds: card.task !== "" ? null : [{ value: "", label: "Comme d’habitude (30 minutes)" }, { value: "none", label: "Pas pour celui-ci" }, { value: "15", label: "15 minutes avant" }], reminder: { line: "", remind: asked.key === "full" ? "15" : "", writable: true, free: false }, pairing: { task: null, adoptable: [], can: true }, appointment: prepared, invitation: asked.key === "theirs" ? "/mail/invite.eml" : "", invitation_line: null, refused: null })
             mock.answered(kind + " " + json, answer)
             return answer
+        }
+        // The open tasks a field finds by their words (`searchTasks`).
+        function searchTasks(text, except) {
+            return JSON.stringify([{ uid: "g3", title: "Laver la voiture" }, { uid: "g1", title: "Retrouver la carte grise" }].filter(t => t.title.toLowerCase().indexOf(text.toLowerCase()) >= 0 || text === "voiture"))
         }
         function changeEvent(key, order) {
             mock.changes.push(Object.assign({ key: key }, JSON.parse(order)))
@@ -186,6 +190,23 @@ Item {
             window: root
             anchors.fill: parent
         }
+    }
+
+    // Every item under `item` that `test` takes.
+    function all(item, test) {
+        const out = []
+        const walk = it => {
+            if (!it)
+                return
+            if (test(it))
+                out.push(it)
+            for (const kid of it.children || [])
+                walk(kid)
+            if (it.contentItem && it.contentItem !== it)
+                walk(it.contentItem)
+        }
+        walk(item)
+        return out.filter((x, i) => out.indexOf(x) === i)
     }
 
     function find(item, name) {
@@ -471,6 +492,43 @@ Item {
             box.checked = true
             box.toggled()
             compare(mock.calls, ["g1 completed"])
+        }
+
+        // « À faire avant » (creation design §4): every task before it, its open steps under it;
+        // × unties one as an order of the card, never deleting it; one field finds a task not
+        // listed yet or makes one from the words typed; « + » offers the block while none is listed.
+        function test_several_tasks_before_it() {
+            const card = open("garage").eventCard
+            const rows = root.all(card, c => c.objectName === "eventCardToDoBefore" && c.visible)
+            compare(rows.map(r => r.text), ["Retrouver la carte grise", "Vérifier la pression des pneus"])
+            compare(root.all(card, c => c.objectName === "eventCardToDoStep" && c.visible).map(r => r.text), ["Chercher dans la boîte à gants"], "its open steps under it")
+            mock.changes = []
+            root.find(card, "eventBeforeUntie").clicked()
+            compare(mock.changes, [{ key: "garage", field: "before", task: "g1", tie: false, rid: "" }])
+            const field = root.find(card, "eventBeforeField")
+            verify(field !== null && field.visible, "its field under the tasks")
+            field.text = "voiture"
+            field.textEdited()
+            compare(field.matches.map(m => m.title), ["Laver la voiture", "voiture"], "a task listed never offered again; « Créer » last")
+            mock.changes = []
+            field.take(field.matches[0])
+            compare(mock.changes, [{ key: "garage", field: "before", task: "g3", tie: true, rid: "" }])
+            field.text = "Gonfler les pneus"
+            field.textEdited()
+            field.take(field.matches[field.matches.length - 1])
+            compare(mock.changes[1], { key: "garage", field: "before-new", title: "Gonfler les pneus", rid: "" })
+            pill(card, "eventAddDetail").clicked()
+            wait(20)
+            verify(!popup("eventAdd:before").offered, "listed already: the field is there")
+            const light = open("light").eventCard
+            verify(root.find(light, "eventBeforeField") === null || !root.find(light, "eventBeforeField").visible, "none before it: no field until asked")
+            pill(light, "eventAddDetail").clicked()
+            wait(20)
+            verify(popup("eventAdd:before").offered)
+            popup("eventAdd:before").triggered()
+            wait(20)
+            verify(root.find(light, "eventBeforeField").visible)
+            verify(popup("agendaAddSteps") === null, "« Ajouter des étapes et une liste » gone")
         }
 
         // The loss of 16 December, for events: the notes written from what they were, an empty

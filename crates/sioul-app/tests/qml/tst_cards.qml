@@ -3825,8 +3825,10 @@ Item {
         // On the task card's anatomy (the event card, 18 December 2026): its two rows of pills,
         // seven or eight items each, « À faire avant » with its boxes and the notes' block: 278,
         // and 305 with a meal's card too; its editors and menus made at their first press.
-        readonly property int event: 253
-        readonly property int both: 278
+        // 253 until 22 December 2026; « À faire avant » (creation design §4) adds its field's
+        // and its ×'s loaders, made only where they act.
+        readonly property int event: 255
+        readonly property int both: 280
         readonly property int phoneWithTask: 677
     }
 }

@@ -208,6 +208,24 @@ CardFrame {
         return true
     }
 
+    // Tasks can come before it (creation design §4): any event but a task's block, a leg,
+    // another person's own, one cancelled; a meeting with others and a calendar only read
+    // too, whose files are never written (the tasks hold the tie).
+    readonly property bool tiesBefore: card.there && !card.isTask && card.event.another_persons !== true && card.event.cancelled !== true && !(part.shown && part.shown.leg_of)
+
+    // A task tied before it, or untied (×, never deleted), as one of the card's orders, off the
+    // window's thread (`eventwrites`, "before"), for the time this card shows.
+    function beforeTie(uid, title, tie) {
+        card.change({ field: "before", task: uid, tie: tie, rid: part.shown ? part.shown.rid || "" : "" }, null)
+    }
+
+    // « Créer la tâche « … » » under « À faire avant »: made in the list for new tasks, then tied.
+    function beforeMade(title) {
+        if (title.trim() === "")
+            return
+        card.change({ field: "before-new", title: title.trim(), rid: part.shown ? part.shown.rid || "" : "" }, null)
+    }
+
     // A detail of « + » the event has, or that was asked.
     function has(key) {
         if (!card.there)
@@ -896,6 +914,10 @@ CardFrame {
             const steps = part.shown ? (part.shown.to_do_before || []).concat(part.shown.before || []) : []
             return steps.length === 0 && pairing.shown && pairing.shown.task ? [pairing.shown.task] : steps
         }
+        // « À faire avant » (creation design §4): every task before this time of it, its box,
+        // its open steps under it, × to untie it (never deleting it). Read as the pairing lists
+        // them (`before_tasks`); an older answer's steps alone, else.
+        readonly property var rows: part.shown && part.shown.before_tasks !== undefined ? part.shown.before_tasks : part.before.map(t => ({ uid: t.uid, title: t.title, done: false, read_only: false, steps: [] }))
         // Those ticked here, kept ticked until the event is read again without them.
         property var done: ({})
         // Never on an appointment that will not be (cancelled, declined), nor a task's block opened
@@ -943,7 +965,7 @@ CardFrame {
             legDialog.now().makeLeg(card.event.key, card.event.summary, card.event.start, card.event.end, day(begin), clock(begin), clock(end))
         }
 
-        visible: part.shown !== null && ((part.shown.line || "") !== "" || part.before.length > 0 || part.legOf !== null)
+        visible: part.shown !== null && ((part.shown.line || "") !== "" || part.rows.length > 0 || part.legOf !== null || (card.tiesBefore && card.added.before === true))
         Layout.fillWidth: true
         spacing: 4
 
@@ -1016,26 +1038,33 @@ CardFrame {
                 }
             }
         }
-        // What to do before it, each with its box, which says it done; its words open it.
+        // What to do before it, each task with its box, which says it done; its words open it;
+        // × unties it, never deleting it; its open steps under it, each with its box.
         DetailHead {
-            visible: part.before.length > 0
+            objectName: "eventBeforeHead"
+            visible: part.rows.length > 0 || (card.tiesBefore && card.added.before === true)
             text: card.sioul.text("appointment-to-do-before")
         }
+        // One row each, a task's open steps under it, indented (one flat list: a card keeps its
+        // objects few, tst_cards.qml's budget).
         Repeater {
-            model: part.before
+            model: part.rows.reduce((all, r) => all.concat([Object.assign({}, r, { step: false })]).concat((r.steps || []).map(st => ({ uid: st.uid, title: st.title, step: true, done: false, read_only: false }))), [])
 
             delegate: RowLayout {
                 id: toDo
 
                 required property var modelData
+                readonly property bool ticked: part.done[toDo.modelData.uid] !== undefined ? part.done[toDo.modelData.uid] === true : toDo.modelData.done === true
 
                 Layout.fillWidth: true
+                Layout.leftMargin: toDo.modelData.step ? 24 : 0
                 spacing: 4
 
                 CheckBox {
-                    objectName: "eventCardToDoBox"
+                    objectName: toDo.modelData.step ? "eventCardToDoStepBox" : "eventCardToDoBox"
                     padding: 0
-                    checked: part.done[toDo.modelData.uid] === true
+                    enabled: toDo.modelData.read_only !== true
+                    checked: toDo.ticked
                     Accessible.name: toDo.modelData.title
                     onToggled: {
                         part.done = Object.assign({}, part.done, { [toDo.modelData.uid]: checked })
@@ -1043,16 +1072,114 @@ CardFrame {
                     }
                 }
                 Label {
-                    objectName: "eventCardToDoBefore"
+                    objectName: toDo.modelData.step ? "eventCardToDoStep" : "eventCardToDoBefore"
                     Layout.fillWidth: true
                     text: toDo.modelData.title
                     textFormat: Text.PlainText
                     wrapMode: Text.Wrap
-                    color: part.done[toDo.modelData.uid] === true ? card.theme.muted : card.theme.text
+                    color: toDo.ticked ? card.theme.muted : card.theme.text
 
                     TapHandler {
                         cursorShape: Qt.PointingHandCursor
                         onTapped: card.host.follow({ kind: "task", owner: toDo.modelData.uid, title: toDo.modelData.title })
+                    }
+                }
+                // × on a task's row, made only where it unties.
+                Loader {
+                    active: !toDo.modelData.step && card.tiesBefore && !!part.shown && part.shown.before_tasks !== undefined
+                    visible: active
+
+                    sourceComponent: Component {
+                        ToolButton {
+                            objectName: "eventBeforeUntie"
+                            text: "×"
+                            Accessible.name: card.sioul.text("pair-untie-task")
+                            ToolTip.visible: hovered
+                            ToolTip.text: card.sioul.text("pair-untie-task")
+                            onClicked: card.beforeTie(toDo.modelData.uid, toDo.modelData.title, false)
+                        }
+                    }
+                }
+            }
+        }
+        // One field: finds an open task by its title (never one listed), or makes one from the
+        // words typed (« Créer la tâche « … » »), in the list for new tasks, for this time of it.
+        Loader {
+            id: beforeLoader
+
+            objectName: "eventBeforeDetail"
+            // Made where the pairing lists its tasks (an older answer lists steps alone), or asked.
+            active: card.tiesBefore && ((part.rows.length > 0 && part.shown.before_tasks !== undefined) || card.added.before === true)
+            visible: active
+            Layout.fillWidth: true
+
+            sourceComponent: Component {
+                TextField {
+                    id: beforeField
+
+                    property var matches: []
+
+                    function take(line) {
+                        if (line.create)
+                            card.beforeMade(line.title)
+                        else
+                            card.beforeTie(line.uid, line.title, true)
+                        beforeField.clear()
+                        beforeField.matches = []
+                        beforeFound.close()
+                    }
+
+                    objectName: "eventBeforeField"
+                    placeholderText: card.sioul.text("event-before-add")
+                    onTextEdited: {
+                        const words = beforeField.text.trim()
+                        const listed = part.rows.map(r => r.uid)
+                        beforeField.matches = words === "" ? [] : JSON.parse(card.sioul.searchTasks(beforeField.text, "") || "[]").filter(t => listed.indexOf(t.uid) < 0).concat([{ uid: "", title: words, create: true }])
+                        if (beforeField.matches.length > 0)
+                            beforeFound.open()
+                        else
+                            beforeFound.close()
+                    }
+                    Keys.onReturnPressed: {
+                        if (beforeField.matches.length > 0)
+                            beforeField.take(beforeField.matches[0])
+                    }
+                    Keys.onEnterPressed: {
+                        if (beforeField.matches.length > 0)
+                            beforeField.take(beforeField.matches[0])
+                    }
+                    Keys.onEscapePressed: {
+                        beforeField.clear()
+                        beforeFound.close()
+                    }
+
+                    Popup {
+                        id: beforeFound
+
+                        y: beforeField.height
+                        width: beforeField.width
+                        padding: 4
+
+                        ListView {
+                            id: beforeList
+
+                            implicitHeight: Math.min(contentHeight, 240)
+                            width: parent.width
+                            clip: true
+                            model: beforeField.matches
+
+                            delegate: ItemDelegate {
+                                id: beforeOption
+
+                                required property var modelData
+
+                                objectName: beforeOption.modelData.create ? "eventBeforeCreate" : "eventBeforeFound"
+                                width: beforeList.width
+                                // "&" doubled: a button reads one as a key to underline.
+                                text: (beforeOption.modelData.create ? card.sioul.textWith("task-waits-create", "title", card.theme.plain(beforeOption.modelData.title)) : card.theme.plain(beforeOption.modelData.title)).replace(/&/g, "&&")
+                                onClicked: beforeField.take(beforeOption.modelData)
+                            }
+                        }
                     }
                 }
             }
@@ -2087,35 +2214,19 @@ CardFrame {
                         Qt.callLater(notesBlock.focusText)
                     }
                 }
+                // « À faire avant » (creation design §4): its field, to find or make the tasks; it
+                // replaces « Ajouter des étapes et une liste » and « Prendre « … » comme ses étapes ».
                 Add {
-                    objectName: "agendaAddSteps"
-                    offered: !!pairing.shown && pairing.shown.can === true
-                    text: card.sioul.text("pair-add-steps")
+                    objectName: "eventAdd:before"
+                    offered: card.tiesBefore && part.rows.length === 0 && card.added.before !== true
+                    text: card.sioul.text("appointment-to-do-before")
                     onTriggered: {
-                        // A repeating event: for this time of it (`pairs::new_for`).
-                        const answer = JSON.parse(card.sioul.stepsForEvent(card.event.key, part.shown ? part.shown.rid || "" : "") || "{}")
-                        if (answer.error)
-                            card.sioul.status = answer.error
-                        else
-                            card.host.follow({ kind: "task", owner: answer.uid })
+                        card.add("before")
+                        Qt.callLater(() => {
+                            if (beforeLoader.item)
+                                beforeLoader.item.forceActiveFocus()
+                        })
                     }
-                }
-                Instantiator {
-                    model: pairing.shown ? pairing.shown.adoptable || [] : []
-
-                    delegate: MenuItem {
-                        required property var modelData
-
-                        objectName: "agendaAdopt"
-                        text: card.theme.plain(card.sioul.textWith("pair-adopt", "title", modelData.title))
-                        onTriggered: {
-                            card.said(card.sioul.attachToEvent(modelData.uid, card.event.key, part.shown ? part.shown.rid || "" : ""))
-                            card.read()
-                        }
-                    }
-
-                    onObjectAdded: (index, object) => adds.insertItem(6 + index, object)
-                    onObjectRemoved: (index, object) => adds.removeItem(object)
                 }
                 Add {
                     objectName: "eventAdd:margins"
