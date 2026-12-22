@@ -2993,13 +2993,15 @@ SioulWindow {
                 () => {},
                 () => {},
                 () => grabber.save("tasks-list-filters"),
-                () => tasksPage.mode = "search",
+                () => {
+                    const first = tasksPage.shown && tasksPage.shown.list.groups.length > 0 ? tasksPage.shown.list.groups[0].rows[0] : null
+                    tasksPage.search(first ? first.title.split(" ").find(w => w.length >= 4) || "" : "")
+                },
                 () => {},
-                () => grabber.searchFor(tasksPage.searchItem),
                 () => {},
                 () => {},
                 () => grabber.save("tasks-search"),
-                () => tasksPage.mode = "list",
+                () => tasksPage.search(""),
                 () => {},
                 () => {},
                 () => grabber.save("tasks-list-back"),

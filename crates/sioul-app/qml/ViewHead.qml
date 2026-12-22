@@ -79,8 +79,9 @@ ColumnLayout {
     property bool recording: false
     property int recordingSeconds: 0
 
-    // Folded by the room, or by a phone: only once the search has given its room (240 down to 160).
-    readonly property bool folded: head.theme.compact || head.naturalWidth - (head.searchable ? 80 : 0) > toolsLine.width + 0.5
+    // Folded by the room, or by a phone: only once the search has given its room (240 down to
+    // 160). A page with no tools' line (a door) has nothing to fold: its ⚙ stays.
+    readonly property bool folded: head.theme.compact || head.tools && head.naturalWidth - (head.searchable ? 80 : 0) > toolsLine.width + 0.5
     // The tools' width at their ease on one line, measured (`measure()`).
     property real naturalWidth: 0
     // The tabs given (Tabs.qml), wherever they are laid now.
@@ -119,6 +120,8 @@ ColumnLayout {
 
             Layout.fillWidth: true
             Layout.minimumWidth: 0
+            // Their own width first: the empty room beside them takes only what they leave.
+            Layout.preferredWidth: head.tabsCaught ? head.tabsCaught.implicitWidth : 0
             Layout.maximumWidth: head.tabsCaught ? head.tabsCaught.implicitWidth : 0
             implicitHeight: head.tabsCaught ? head.tabsCaught.implicitHeight : 0
             onChildrenChanged: {
@@ -132,6 +135,8 @@ ColumnLayout {
         }
         Item {
             Layout.fillWidth: true
+            Layout.preferredWidth: 0
+            Layout.horizontalStretchFactor: 1
         }
         Item {
             id: tabsActionsHolder

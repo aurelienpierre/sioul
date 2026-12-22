@@ -212,11 +212,11 @@ ColumnLayout {
     }
     // Written in place, said in words (the word of 16 December 2026: no explicit way to edit the
     // notes): « Modifier les notes », after them; Enter or F2 on the focused notes too.
-    Button {
+    // Bare: its icon and its words, no frame.
+    BareButton {
         objectName: "cardNotesEdit"
         visible: !block.editing && block.writable && block.markdown.trim() !== ""
         Layout.alignment: Qt.AlignRight
-        flat: true
         icon.name: "document-edit"
         text: block.sioul.text("card-notes-edit")
         Accessible.name: text

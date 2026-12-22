@@ -289,7 +289,6 @@ Item {
         "task-mode-list": "Liste",
         "task-mode-board": "Tableau",
         "task-mode-timeline": "Gantt",
-        "task-mode-search": "Chercher",
         "agenda-mode-agenda": "Ce qui vient",
         "agenda-mode-day": "Jour",
         "agenda-mode-week": "Semaine",
@@ -345,115 +344,15 @@ Item {
             return root.all(root.named(search, "thingsFound").contentItem, c => c.objectName === "thingRow").map(r => r.modelData.uid).sort()
         }
 
-        // In Tasks ▸ Search the page's project, type and category are not shown and take no
-        // room: the words' field comes right under the row of New task, Routines, Agendas and ⚙. Back on List, they show again as they were, untouched by
-        // what was changed in Search; the search started on them.
-        function test_tasks_filter_by_assignee() {
-            const page = tasksPage()
-            page.mode = "list"
-            const filter = root.named(page, "taskAssigneeFilter")
-            verify(!filter.visible, "nobody assigned: no filter")
-            mock.assigneesShown = [{ id: "alex@example.org", name: "Alex" }, { id: "urn:uuid:sam-2", name: "Sam" }]
-            mock.tasks = mock.tasksText()
-            tryVerify(() => root.seen(filter), 2000, "shown in List beside the type and the category")
-            compare(filter.currentText, "task-filter-assignee-me", "yours by default")
-            compare(filter.Accessible.name, "task-filter-assignee")
-            const set = page.filtersSet
-            // « Me », Alex, Sam, « Everyone but me », « Everyone » (16 December 2026).
-            filter.activated(2)
-            compare(mock.assignee, "urn:uuid:sam-2", "kept by Sioul")
-            tryCompare(filter, "currentText", "Sam")
-            compare(page.filtersSet, set + 1, "counted among the filters set")
-            compare([mock.kind, mock.category], ["call", "Papers"], "the type and the category untouched")
-            page.mode = "search"
-            searchOf(page)
-            verify(!filter.visible, "not shown in Search")
-            page.mode = "list"
-            filter.activated(0)
-            compare(mock.assignee, "", "yours again")
-        }
-
-        // « Everyone » (decided on 15 December 2026: the tasks of a list another person shares
-        // showed in the owner's lists): offered while a task is not the person's, even with nobody named, chosen and
-        // never by itself, counted among the filters, and said on the page while they are folded.
-        function test_everyone_is_a_choice_said_while_on() {
-            mock.assigneesShown = []
-            mock.notYours = 2
-            const page = tasksPage()
-            page.mode = "list"
-            const filter = root.named(page, "taskAssigneeFilter")
-            mock.tasks = mock.tasksText()
-            tryVerify(() => root.seen(filter), 2000, "offered: two tasks are not yours")
-            compare(filter.currentText, "task-filter-assignee-me")
-            const set = page.filtersSet
-            // « Me », « Everyone but me », « Everyone ».
-            filter.activated(2)
-            compare(mock.assignee, "*", "everyone, kept by Sioul")
-            tryCompare(filter, "currentText", "task-filter-assignee-any")
-            compare(page.filtersSet, set + 1, "counted among the filters set")
-            const said = root.named(page, "taskEveryoneShown")
-            const head = root.all(page, c => c.filtersName === "taskFilters")[0]
-            head.foldsFilters = true
-            verify(said.visible, "said on the page while the filters are folded")
-            compare(said.text, "task-filter-assignee-any")
-            head.foldsFilters = false
-            verify(!said.visible, "the box says it")
-            filter.activated(0)
-            compare(mock.assignee, "")
-            mock.notYours = 0
-        }
-
-        function test_tasks_search_has_one_set_of_filters() {
-            const page = tasksPage()
-            page.mode = "list"
-            tryVerify(() => page.projectFilter === "home", 2000, "the page's project")
-            const own = ["taskProjectFilter", "taskKindFilter", "taskCategoryFilter"]
-            for (const name of own)
-                verify(root.seen(root.named(page, name)), name + " shown in List")
-            compare(root.named(page, "taskKindFilter").currentText, "Call")
-            page.mode = "search"
-            const search = searchOf(page)
-            for (const name of own.concat(["taskFilters"]))
-                verify(!root.named(page, name).visible, name + " not shown in Search")
-            // No room: the words' line right under the page's row.
-            const agendas = root.named(page, "agendaFilter")
-            verify(root.seen(agendas), "the page's agenda filter, at its place")
-            const words = root.named(search, "thingsWords")
-            const rowBottom = agendas.mapToItem(page, 0, agendas.height).y
-            const wordsTop = words.mapToItem(page, 0, 0).y
-            const between = root.all(page, c => c.visible && c.height > 0 && c.mapToItem(page, 0, 0).y >= rowBottom - 1 && c.mapToItem(page, 0, c.height).y <= wordsTop + 1).map(c => (c.objectName || String(c).split("(")[0]) + "@" + c.mapToItem(page, 0, 0).y + "+" + c.height)
-            verify(wordsTop - rowBottom <= 12, "the words' line under the page's row: " + rowBottom + " → " + wordsTop + " " + between.join(", "))
-            // The search starts on the page's choices, shown as set.
-            const first = mock.asked.filter(q => q.which === "tasks")[0]
-            compare([first.project, first.kind, first.category], ["home", "call", "Papers"])
-            compare(root.named(search, "thingsProject").currentText, "Home")
-            compare(root.named(search, "thingsKind").currentText, "Call")
-            compare(root.named(search, "thingsCategory").currentText, "Papers")
-            // Changed in Search: the page's own untouched.
-            root.named(search, "thingsProject").activated(0)
-            root.named(search, "thingsKind").activated(1)
-            compare(mock.asked[mock.asked.length - 1].project, "")
-            page.mode = "list"
-            for (const name of own)
-                verify(root.seen(root.named(page, name)), name + " back in List")
-            compare(page.projectFilter, "home", "the page's project untouched")
-            compare([mock.kind, mock.category], ["call", "Papers"], "the page's type and category untouched")
-            compare(root.named(page, "taskProjectFilter").currentText, "Home")
-            // Back in Search, nothing changed upstream: the search as it was left.
-            page.mode = "search"
-            const again = mock.asked[mock.asked.length - 1]
-            compare([again.project, again.kind], ["", ":none"], "what was changed in Search stays in Search")
-        }
-
         // The agenda filter narrows what each page's search finds: Tasks a task by its list,
         // the Agenda an event by its calendar, the filter's button at its usual place, a full
         // view's (by hand); what it leaves out is counted under the results, and shown all
         // on asking. A turn reaches the search as Sioul says it, later.
         function test_the_agenda_filter_narrows_both_searches() {
-            for (const which of ["tasks", "events"]) {
+            for (const which of ["events"]) {
                 mock.off = []
                 mock.asked = []
-                const page = which === "tasks" ? tasksPage() : agendaPage()
+                const page = agendaPage()
                 if (which === "events")
                     page.mode = "week"
                 page.mode = "search"
@@ -483,33 +382,6 @@ Item {
             }
         }
 
-        // The two Search tabs hold the same controls in the same order; each kind's own come
-        // last, after the dates. The Agenda's Show, which draws nothing of a search, is not shown.
-        function test_both_search_tabs_are_one_view() {
-            const tasks = tasksPage()
-            tasks.mode = "search"
-            const agenda = agendaPage()
-            agenda.mode = "search"
-            const own = ["thingsGuests", "thingsStatus-confirmed", "thingsStatus-tentative", "thingsStatus-cancelled", "thingsDone", "thingsDeadline"]
-            const names = (search, test) => root.all(search, c => c.objectName.indexOf("things") === 0 && c.objectName !== "thingsFound" && c.objectName.indexOf("thingsLeftOut") !== 0 && c.objectName !== "thingsShowAll" && test(c)).map(c => c.objectName)
-            const tasksSearch = searchOf(tasks)
-            const agendaSearch = searchOf(agenda)
-            const any = c => true
-            compare(names(tasksSearch, any).filter(n => own.indexOf(n) < 0), names(agendaSearch, any).filter(n => own.indexOf(n) < 0), "the same controls, in the same order")
-            const shown = c => c.visible
-            const common = ["thingsWords", "thingsSelect", "thingsProject", "thingsKind", "thingsCategory", "thingsDates"]
-            compare(names(tasksSearch, shown), common.concat(["thingsDone", "thingsDeadline"]), "a task's own after the dates")
-            compare(names(agendaSearch, shown), common.concat(["thingsGuests", "thingsStatus-confirmed", "thingsStatus-tentative", "thingsStatus-cancelled"]), "an event's own after the dates")
-            // On the words' line, Select: the same place in both.
-            for (const search of [tasksSearch, agendaSearch]) {
-                const words = root.named(search, "thingsWords")
-                const select = root.named(search, "thingsSelect")
-                verify(Math.abs(words.mapToItem(search, 0, 0).y - select.mapToItem(search, 0, 0).y) < 1)
-                verify(root.named(search, "thingsProject").mapToItem(search, 0, 0).y > words.mapToItem(search, 0, 0).y, "the filters under the words")
-            }
-            verify(!root.named(agenda, "agendaShow").visible, "Show: nothing of it in Search")
-        }
-
         // On a phone, the search's filters fold under one button on the words' line, which
         // says how many are set: in Tasks, the page's three taken, open at once; in the Agenda,
         // closed. The page's own fold is not shown in Search. The Agenda's Search keeps one line
@@ -517,16 +389,6 @@ Item {
         function test_the_fold_on_a_phone() {
             shell.compact = true
             shell.railShown = false
-            const page = tasksPage(412)
-            page.mode = "list"
-            tryVerify(() => page.projectFilter === "home", 2000)
-            verify(root.named(page, "taskFilters").visible, "the page's own fold, in List")
-            page.mode = "search"
-            const search = searchOf(page)
-            verify(!root.named(page, "taskFilters").visible, "not in Search")
-            const fold = root.named(search, "thingsFilters")
-            verify(fold.visible && fold.checked, "three set: open")
-            compare(fold.text, "task-filters-none (3)")
             const agenda = agendaPage(412)
             agenda.mode = "search"
             const events = searchOf(agenda)
@@ -548,7 +410,7 @@ Item {
             mock.words = root.french
             shell.compact = true
             shell.railShown = false
-            for (const make of [() => tasksPage(412, windowFont), () => agendaPage(412, windowFont)]) {
+            for (const make of [() => agendaPage(412, windowFont)]) {
                 const page = make()
                 page.mode = "search"
                 const search = searchOf(page)

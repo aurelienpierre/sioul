@@ -2309,7 +2309,6 @@ task-mode-now = Now
 task-mode-list = List
 task-mode-board = Board
 task-mode-timeline = Gantt
-task-mode-search = Search
 ## The Search tab of Tasks and the Agenda (ThingSearch.qml, docs/tasks.md "Search").
 things-words = Words in the title, the notes or the place
 things-any-project = Any project
@@ -2390,7 +2389,6 @@ chip-project = project
 chip-tag = tag
 task-first-list = Tasks live in a task list, on one of your servers or only on this device. Choose where to make the first one:
 task-list-new = New task list…
-task-list-new-title = New task list
 task-default-list = Tasks
 task-make-list = Make the list
 task-all-projects = Every project
@@ -2452,11 +2450,9 @@ task-hard-energy = No energy today
 task-other-choices = Other choices
 task-started = Started
 task-done-week = Done this week
-task-search = Search the tasks
 task-by-project = By project
 task-by-list = By list
-task-by-deadline = With a date asked
-task-show-done = Done too
+task-sort-due = By date asked
 task-title = Title
 task-steps = Steps
 task-add-step = A step, in one line
@@ -3296,10 +3292,7 @@ task-filters = { $n ->
         [0] Filters
        *[other] Filters ({ $n })
     }
-task-filter-all = All kinds
-task-filter-any-category = Any category
 task-filter-vanished = The filter "{ $name }" no longer matched anything: every task is shown.
-task-filter-clear = Show every task
 mailbox-topic-vanished = The filter "{ $name }" no longer matched any topic: every message is shown.
 agenda-filter-vanished = The agendas the filter showed alone are gone: every agenda you have not hidden is shown.
 chip-kind = Kind
@@ -14986,6 +14979,7 @@ view-filter-category = Category
 view-filter-project = Project
 view-filter-addresses = Addresses
 view-filter-agendas = Agendas
+view-filter-lists = Lists
 view-filter-books = Address books
 view-filter-accounts = Accounts
 view-filter-person = Person

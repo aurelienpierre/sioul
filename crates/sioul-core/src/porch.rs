@@ -3177,6 +3177,7 @@ mod tests {
             ("sioul-core/src/sites.rs", "the sites' categories"),
             ("sioul-core/src/tasks.rs", "tasks' categories"),
             ("sioul-core/src/taskview.rs", "tasks' categories"),
+            ("sioul-app/src/taskhead.rs", "tasks' categories, ticked in the head of Tasks"),
             ("sioul-core/src/own_time.rs", "an event's categories kept in the person's own file; never who reaches"),
             ("sioul-core/src/event_categories.rs", "an event's categories, written and shown through their one door; never who reaches"),
             ("sioul-app/src/organized.rs", "a meeting's categories kept in the person's own file as it is tidied; never who reaches"),

@@ -44,7 +44,7 @@ T.Button {
     // The words' room at least this wide (a sort's widest order): the box keeps its width as its value changes.
     property real wordsWidth: 0
 
-    // Basic's ComboBox's sizes: its box 140 by 40, its words 12 points in, the ⇕ 6 from the edge.
+    // Basic's ComboBox's sizes: its words 12 points in, the ⇕ 6 from the edge, nothing kept around it.
     implicitWidth: Math.max(implicitBackgroundWidth + leftInset + rightInset,
                             implicitContentWidth + leftPadding + rightPadding)
     implicitHeight: Math.max(implicitBackgroundHeight + topInset + bottomInset,
@@ -52,7 +52,9 @@ T.Button {
 
     padding: control.theme.controlPadding
     leftPadding: control.theme.controlSide
-    rightPadding: padding + arrows.width + spacing
+    // The ⇕ as drawn: Basic's picture is 40 wide, its arrow 14 in its middle.
+    readonly property int arrowWidth: 14
+    rightPadding: padding + arrowWidth + spacing
     spacing: 6
     Accessible.role: Accessible.ComboBox
     Accessible.name: control.text
@@ -104,7 +106,7 @@ T.Button {
     ColorImage {
         id: arrows
 
-        x: control.mirrored ? control.padding : control.width - width - control.padding
+        x: (control.mirrored ? control.padding + control.arrowWidth / 2 : control.width - control.padding - control.arrowWidth / 2) - width / 2
         y: control.topPadding + (control.availableHeight - height) / 2
         color: control.enabled ? control.palette.dark : control.theme.muted
         defaultColor: "#353637"
@@ -113,7 +115,8 @@ T.Button {
     }
 
     background: Rectangle {
-        implicitWidth: 140
+        // As wide as its icon and words ask (a combo box's 140 at least folded the longest lines).
+        implicitWidth: 64
         // The head's one height (Theme.qml's `controlHeight`): its search, drop-downs and buttons alike.
         implicitHeight: control.theme.controlHeight
         color: control.down ? control.palette.mid : control.chosen ? control.theme.chosenTint : control.theme.field

@@ -196,6 +196,28 @@ Item {
             verify(s.x > head.width - 80, "⚙ at the right end: " + s.x + " of " + head.width + ", tabs " + find(head, "viewHeadTabsLine").width)
         }
 
+        // A page with no tools' line (a door) has nothing to fold: its ⚙ stays in sight, not in ⋮.
+        function test_a_door_keeps_its_settings_out_of_the_more_menu() {
+            const head = createTemporaryObject(headComponent, root, { tools: false, selectable: false })
+            waitForRendering(head)
+            wait(20)
+            verify(!head.folded, "nothing to fold")
+            verify(findChild(head, "pageSettings").visible, "⚙ in sight")
+            verify(!findChild(head, "viewMore").visible, "no ⋮: it has no line")
+        }
+
+        // At 412 points, tabs that fit take their whole width: none scrolls out of sight.
+        function test_tabs_that_fit_a_phone_do_not_scroll() {
+            const head = createTemporaryObject(headComponent, root, { width: 412 })
+            const tabs = head.tabsCaught
+            findChild(head, "stepByStep").visible = false
+            tabs.model = [{ id: "now", text: "Maintenant" }, { id: "day", text: "Jour" }, { id: "list", text: "Liste" }]
+            waitForRendering(head)
+            wait(20)
+            verify(tabs.implicitWidth > 412 / 2 && tabs.implicitWidth < 340, "three tabs that fit, wider than half the line: " + tabs.implicitWidth)
+            verify(tabs.width >= tabs.implicitWidth - 0.5, "whole: " + tabs.width + " of " + tabs.implicitWidth)
+        }
+
         function test_the_tools_come_in_the_paradigm_s_order() {
             const head = make()
             const search = find(head, "viewSearch")
@@ -384,7 +406,7 @@ Item {
         }
 
         function test_a_narrow_head_folds_as_a_phone_does() {
-            root.width = 600
+            root.width = 500
             const head = make()
             tryVerify(() => head.folded, 2000, "natural " + head.naturalWidth + " in " + head.toolsLine.width)
             verify(find(head, "viewFilters").visible)

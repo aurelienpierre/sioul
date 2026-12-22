@@ -347,7 +347,7 @@ Tabs {
 - **The page decides**: `model` holds `{ id, text }`, `text` fixed words (a translation) or made plain; `current` is the id shown; `chosen(id)` says which was chosen, and the page shows it.
 - **Tests find a tab** by its name, `<objectName>:<id>` (`moneyTabs:movements`, `agendaModes:week`, `settingsTabs:devices`, `taskModes:list`, `accountTabs:add`, `timePeriods:month`). `tst_tabs.qml` checks the shares, the scrolling and what says it, the chevrons, the tab kept in sight, a font changed later, the focus and the keys, and what a screen reader is told.
 - **What stays as it is**: filters are not views, and keep their own look: Mail's chips, Contacts' category, a budget's Days, Weeks, Months and Years, Notes' List and Folders, the two- and three-way choices inside forms.
-- **On Tasks**, the tabs take their own row, in the page's head (`PageHead.qml`); Routines, the project, kind and category filters and the agendas' filter go on the row under them, the ⚙ at its right end. On the Agenda and Time, the tabs are above the row of Today, ◂ ▸ and the title, and stay as the page scrolls.
+- **On Tasks**, the tabs, Step by step, ⋮ and ⚙ are on one row, and the search, the filters and the order on the row under them (`ViewHead.qml`, rule 14); Now and The day have the first alone. On the Agenda and Time, the tabs are above the row of Today, ◂ ▸ and the title, and stay as the page scrolls.
 
 ## A column's width, set by its edge
 

@@ -109,7 +109,31 @@ pub struct Filter {
     /// (`Others`): agents' list only; never kept.
     #[serde(skip)]
     pub others: Others,
+    /// What the head of Tasks asks besides (ViewHead.qml; kept with the view's
+    /// display, `viewdisplay`): the states ticked (none: the open tasks, with
+    /// the done ones when the list is asked for them), several categories
+    /// (`NONE`: those of no category), a range of days, with a date asked or
+    /// not, the tasks left out by name (those of a domain not ticked, those
+    /// the words do not find, in the views that do not search), and an order
+    /// reversed.
+    #[serde(skip)]
+    pub states: Vec<Status>,
+    #[serde(skip)]
+    pub categories: Vec<String>,
+    #[serde(skip)]
+    pub from: Option<Date>,
+    #[serde(skip)]
+    pub to: Option<Date>,
+    #[serde(skip)]
+    pub dated: Option<bool>,
+    #[serde(skip)]
+    pub uids_off: std::collections::BTreeSet<String>,
+    #[serde(skip)]
+    pub reverse: bool,
 }
+
+/// What has no category, no kind or no project, as a filter names it.
+pub const NONE: &str = "none";
 
 /// Whether a view reads the tasks not the person's (`Task::not_yours`)
 /// whatever the person filter says (docs/tasks.md, "Assigned to"). They are
@@ -134,14 +158,19 @@ impl Filter {
 
     /// `wants`, a template at rest included: what Search finds.
     pub fn wants_resting_too(&self, task: &Task) -> bool {
-        (self.kind.is_empty() || task.kind == self.kind)
+        let none = |asked: &str, empty: bool| asked == NONE && empty;
+        (self.kind.is_empty() || task.kind == self.kind || none(&self.kind, task.kind.is_empty()))
+            && (self.categories.is_empty() || self.categories.iter().any(|c| none(c, task.categories.is_empty()) || task.categories.iter().any(|t| t.to_lowercase() == c.to_lowercase())))
+            && self.in_days(task)
+            && self.dated.is_none_or(|dated| dated != task.due.is_empty())
+            && !self.uids_off.contains(&task.uid)
             && (self.category.is_empty() || task.categories.iter().any(|c| c.eq_ignore_ascii_case(&self.category)))
             && match self.assignee.as_str() {
                 "" | ANYONE => true,
                 OTHERS => task.for_others,
                 who => assigned_to(task, who),
             }
-            && (self.project.is_empty() || task.projects.iter().any(|c| c == &self.project))
+            && (self.project.is_empty() || task.projects.iter().any(|c| c == &self.project) || none(&self.project, task.projects.is_empty()))
             && !self.lists_off.contains(&task.list_id)
             && (self.fresh.contains_key(&task.uid) || self.quiet.as_ref().is_none_or(|quiet| quiet.keeps(task)))
             && match self.others {
@@ -149,6 +178,35 @@ impl Filter {
                 // but you, or someone named by the filter: shown as it asks (it matched above).
                 Others::Left => !task.not_yours || !self.assignee.is_empty(),
                 Others::Too => true,
+            }
+    }
+
+    /// Whether a task is in the days asked (`from`, `to`, both included): by its
+    /// date asked, else the day it can start, else the day it was done; a task
+    /// with none of them is in no range.
+    fn in_days(&self, task: &Task) -> bool {
+        if self.from.is_none() && self.to.is_none() {
+            return true;
+        }
+        let started = || task.start.get(..10).and_then(|d| d.parse::<Date>().ok());
+        let done = || task.completed.and_then(|at| Timestamp::from_second(at).ok()).map(|at| at.to_zoned(crate::zone::current()).date());
+        task.due_date().or_else(started).or_else(done).is_some_and(|day| self.from.is_none_or(|from| day >= from) && self.to.is_none_or(|to| day <= to))
+    }
+
+    /// Whether the list shows a task by its state: the states ticked, or the
+    /// open ones; done and given up, those of the last two weeks (`since`),
+    /// all of them once words or days are asked (`everything`), so that an old
+    /// one is found without a long list at rest.
+    fn state_wanted(&self, task: &Task, done: bool, everything: bool, since: i64) -> bool {
+        let recent = |at: i64| everything || at >= since;
+        if self.states.is_empty() {
+            return task.status.is_open() || (done && (task.status == Status::Completed && task.completed.is_some_and(|c| c >= since) || set_aside(task)));
+        }
+        self.states.contains(&task.status)
+            && match task.status {
+                Status::Completed => task.completed.map_or(everything, recent),
+                Status::Cancelled => set_aside(task) || recent(task.modified),
+                _ => true,
             }
     }
 
@@ -166,7 +224,7 @@ impl Filter {
     }
 
     pub fn is_empty(&self) -> bool {
-        self.kind.is_empty() && self.category.is_empty() && self.assignee.is_empty() && self.project.is_empty() && self.quiet.is_none() && self.lists_off.is_empty()
+        self.states.is_empty() && self.categories.is_empty() && self.from.is_none() && self.to.is_none() && self.dated.is_none() && self.uids_off.is_empty() && self.kind.is_empty() && self.category.is_empty() && self.assignee.is_empty() && self.project.is_empty() && self.quiet.is_none() && self.lists_off.is_empty()
     }
 
     /// Drops the kept choices that no longer match anything: a category no
@@ -185,7 +243,11 @@ impl Filter {
         if !self.category.is_empty() && !tasks.iter().any(|t| t.categories.iter().any(|c| c.eq_ignore_ascii_case(&self.category))) {
             dropped.push(std::mem::take(&mut self.category));
         }
-        if !self.kind.is_empty() && !kinds.iter().any(|k| k == &self.kind) && !tasks.iter().any(|t| t.kind == self.kind) {
+        for gone in self.categories.iter().filter(|c| *c != NONE && !tasks.iter().any(|t| t.categories.iter().any(|own| own.to_lowercase() == c.to_lowercase()))).cloned().collect::<Vec<_>>() {
+            self.categories.retain(|c| *c != gone);
+            dropped.push(gone);
+        }
+        if !self.kind.is_empty() && self.kind != NONE && !kinds.iter().any(|k| k == &self.kind) && !tasks.iter().any(|t| t.kind == self.kind) {
             dropped.push(std::mem::take(&mut self.kind));
         }
         if !matches!(self.assignee.as_str(), "" | ANYONE | OTHERS) && !tasks.iter().any(|t| assigned_to(t, &self.assignee)) {
@@ -1074,9 +1136,15 @@ pub struct ListView {
 /// "deadline" (8 November 2026): only the tasks with a date asked, the
 /// oldest date first, each on its own row whatever its steps, under two quiet
 /// headings (16 December 2026): « Date passed », « Coming » (`by_deadline`).
+///
+/// "created" and "changed" (18 December 2026): one flat list, the newest
+/// first; `Filter::reverse` turns these two and "deadline" around.
 pub fn list(cx: &Context, by: &str, done: bool, query: &str, folded: Fold) -> ListView {
     if by == "deadline" {
         return by_deadline(cx, done, query);
+    }
+    if matches!(by, "created" | "changed") {
+        return by_moment(cx, by, done, query);
     }
     let folded = if query.trim().is_empty() { folded } else { Fold::Open };
     let fold = |t: &str| crate::text::fold(t).into_iter().collect::<String>();
@@ -1087,11 +1155,13 @@ pub fn list(cx: &Context, by: &str, done: bool, query: &str, folded: Fold) -> Li
     // needs no card, the appointment deleted since (review of 4d7bab4, later 8).
     // A search finds a template at rest too (TODO 15z); the lists never show it.
     let searching = !query.trim().is_empty();
-    let shown = |t: &Task| (t.status.is_open() || (done && t.status == Status::Completed && t.completed.is_some_and(|c| c >= fortnight)) || (done && set_aside(t))) && matches(t) && if searching { cx.filter.wants_resting_too(t) } else { cx.filter.wants(t) };
+    let everything = searching || cx.filter.from.is_some() || cx.filter.to.is_some();
+    let shown = |t: &Task| cx.filter.state_wanted(t, done, everything, fortnight) && matches(t) && if searching { cx.filter.wants_resting_too(t) } else { cx.filter.wants(t) };
     // Open tasks in the plan's order, then done and set aside ones, newest first.
     // Theirs after the plan's (`in_order`): shown when the filter asks for them.
     let mut ordered: Vec<&Task> = in_order(cx);
-    let mut finished: Vec<&Task> = cx.tasks.iter().filter(|t| t.status == Status::Completed || set_aside(t)).collect();
+    let given_up = cx.filter.states.contains(&Status::Cancelled);
+    let mut finished: Vec<&Task> = cx.tasks.iter().filter(|t| t.status == Status::Completed || set_aside(t) || (given_up && t.status == Status::Cancelled)).collect();
     finished.sort_by_key(|t| std::cmp::Reverse(if t.status == Status::Completed { t.completed.unwrap_or(0) } else { t.set_aside_end }));
     ordered.extend(finished);
     let position: BTreeMap<&str, usize> = ordered.iter().enumerate().map(|(i, t)| (t.uid.as_str(), i)).collect();
@@ -1187,17 +1257,14 @@ pub fn list(cx: &Context, by: &str, done: bool, query: &str, folded: Fold) -> Li
 /// overdue. The done ones of the last two weeks come after the open ones
 /// when `done` is asked, at the end of the last heading shown, under the one
 /// of their own date when no open task has a date.
+///
+/// The Tasks page's own order (`Filter::states` ticked) lists the tasks
+/// with no date too, last, under « Without a date » (18 December 2026: the
+/// order hides nothing).
 fn by_deadline(cx: &Context, done: bool, query: &str) -> ListView {
-    let fold = |t: &str| crate::text::fold(t).into_iter().collect::<String>();
-    let words: Vec<String> = query.split_whitespace().map(fold).collect();
-    let matches = |t: &Task| words.iter().all(|w| fold(&format!("{} {} {}", t.title, t.notes, t.categories.join(" "))).contains(w.as_str()));
-    let fortnight = cx.today.checked_sub(Span::new().days(14)).unwrap_or(cx.today).to_zoned(crate::zone::current()).map_or(0, |z| z.timestamp().as_second());
-    let mut dated: Vec<&Task> = cx
-        .tasks
-        .iter()
-        .filter(|t| t.due_date().is_some() && matches(t) && cx.filter.wants(t))
-        .filter(|t| t.status.is_open() || (done && t.status == Status::Completed && t.completed.is_some_and(|c| c >= fortnight)))
-        .collect();
+    // Those an appointment set aside are the list's by project alone, unless « Given up » is ticked.
+    let listed = flat(cx, done, query).into_iter().filter(|t| t.status != Status::Cancelled || cx.filter.states.contains(&Status::Cancelled));
+    let (mut dated, undated): (Vec<&Task>, Vec<&Task>) = listed.partition(|t| t.due_date().is_some());
     // "2026-11-12" before "2026-11-12T09:00": a whole day, then its hours; open before done.
     dated.sort_by(|a, b| (!a.status.is_open(), a.due_date(), a.due.len(), &a.due, &a.title).cmp(&(!b.status.is_open(), b.due_date(), b.due.len(), &b.due, &b.title)));
     // Each its own row: a step says its bigger task in its line ("Part of: …"), never by its place.
@@ -1213,7 +1280,17 @@ fn by_deadline(cx: &Context, done: bool, query: &str) -> ListView {
     } else {
         before.extend(done_rows);
     }
-    let groups = [(DEADLINE_PASSED, "task-group-date-passed", before), (DEADLINE_COMING, "task-group-date-coming", coming)]
+    let mut without: Vec<CardView> = if cx.filter.states.is_empty() { Vec::new() } else { undated.iter().map(|t| row(t)).collect() };
+    if cx.filter.reverse {
+        for rows in [&mut before, &mut coming, &mut without] {
+            rows.reverse();
+        }
+    }
+    let mut headed = [(DEADLINE_PASSED, "task-group-date-passed", before), (DEADLINE_COMING, "task-group-date-coming", coming), (DEADLINE_NONE, "things-undated", without)];
+    if cx.filter.reverse {
+        headed.swap(0, 1);
+    }
+    let groups = headed
         .into_iter()
         .filter(|(_, _, rows)| !rows.is_empty())
         .map(|(id, title, rows)| GroupView { id: id.to_string(), title: cx.tr.text(title, None), rows })
@@ -1221,9 +1298,42 @@ fn by_deadline(cx: &Context, done: bool, query: &str) -> ListView {
     ListView { groups }
 }
 
-/// The two headings of the list by date asked (`by_deadline`).
+/// The tasks a list with no steps under their task shows, one row each, in
+/// the plan's order: the words, the states and the filter asked.
+fn flat<'c>(cx: &'c Context, done: bool, query: &str) -> Vec<&'c Task> {
+    let fold = |t: &str| crate::text::fold(t).into_iter().collect::<String>();
+    let words: Vec<String> = query.split_whitespace().map(fold).collect();
+    let matches = |t: &Task| words.iter().all(|w| fold(&format!("{} {} {}", t.title, t.notes, t.categories.join(" "))).contains(w.as_str()));
+    let fortnight = cx.today.checked_sub(Span::new().days(14)).unwrap_or(cx.today).to_zoned(crate::zone::current()).map_or(0, |z| z.timestamp().as_second());
+    let everything = !words.is_empty() || cx.filter.from.is_some() || cx.filter.to.is_some();
+    cx.tasks.iter().filter(|t| matches(t) && cx.filter.wants(t) && cx.filter.state_wanted(t, done, everything, fortnight)).collect()
+}
+
+/// Every task asked in one list under no heading, by when it was made
+/// ("created") or last changed ("changed"), the newest first.
+fn by_moment(cx: &Context, by: &str, done: bool, query: &str) -> ListView {
+    let at = |t: &Task| if by == "created" { t.created } else { t.modified };
+    let mut tasks = flat(cx, done, query);
+    tasks.sort_by(|a, b| at(b).cmp(&at(a)).then_with(|| a.title.cmp(&b.title)));
+    if cx.filter.reverse {
+        tasks.reverse();
+    }
+    let rows: Vec<CardView> = tasks.into_iter().map(|t| CardView { depth: 0, ..card(cx, t) }).collect();
+    ListView { groups: if rows.is_empty() { Vec::new() } else { vec![GroupView { id: by.to_string(), title: String::new(), rows }] } }
+}
+
+/// Whether the words asked find a task (its title, notes and categories), for
+/// the views that show no list of their own (the board, the Gantt).
+pub fn holds_words(task: &Task, query: &str) -> bool {
+    let fold = |t: &str| crate::text::fold(t).into_iter().collect::<String>();
+    let held = fold(&format!("{} {} {}", task.title, task.notes, task.categories.join(" ")));
+    query.split_whitespace().all(|w| held.contains(fold(w).as_str()))
+}
+
+/// The headings of the list by date asked (`by_deadline`).
 const DEADLINE_PASSED: &str = "\u{1}deadline-passed";
 const DEADLINE_COMING: &str = "\u{1}deadline-coming";
+const DEADLINE_NONE: &str = "\u{1}deadline-none";
 
 /// The groups of the list that hold optional tasks.
 const OPTIONAL_JOY: &str = "\u{1}joy";
@@ -1800,6 +1910,34 @@ mod tests {
             let mut filter = Filter { assignee: kept.into(), ..Filter::default() };
             assert!(filter.drop_vanished(&tasks, &[]).is_empty() && filter.assignee == kept);
         }
+    }
+
+    /// The head of Tasks (18 December 2026): the states ticked, several categories or none, a
+    /// kind or a project of none, the days, with a date asked or not.
+    #[test]
+    fn the_head_s_filters() {
+        let home = Task { categories: vec!["Home".into()], due: "2026-12-18".into(), ..task("home", "Call the plumber") };
+        let garden = Task { categories: vec!["Garden".into()], kind: "call".into(), projects: vec!["beds".into()], start: "2026-12-21T09:00".into(), ..task("garden", "Order the seeds") };
+        let plain = task("plain", "Read");
+        let tasks = [home, garden, plain];
+        let date = jiff::civil::date;
+        let kept = |f: Filter| tasks.iter().filter(|t| f.wants(t)).map(|t| t.uid.as_str()).collect::<Vec<_>>();
+        assert_eq!(kept(Filter { categories: vec!["home".into(), "GARDEN".into()], ..Filter::default() }), ["home", "garden"]);
+        assert_eq!(kept(Filter { categories: vec![NONE.into(), "Home".into()], ..Filter::default() }), ["home", "plain"]);
+        assert_eq!(kept(Filter { kind: NONE.into(), ..Filter::default() }), ["home", "plain"]);
+        assert_eq!(kept(Filter { project: NONE.into(), ..Filter::default() }), ["home", "plain"]);
+        assert_eq!(kept(Filter { from: Some(date(2026, 12, 18)), to: Some(date(2026, 12, 20)), ..Filter::default() }), ["home"], "by its date asked");
+        assert_eq!(kept(Filter { from: Some(date(2026, 12, 19)), ..Filter::default() }), ["garden"], "else the day it can start; no day, in no range");
+        assert_eq!(kept(Filter { dated: Some(true), ..Filter::default() }), ["home"]);
+        assert_eq!(kept(Filter { dated: Some(false), ..Filter::default() }), ["garden", "plain"]);
+        // The states: at rest an old task done is not listed; words or days find it.
+        let old = Task { status: Status::Completed, completed: Some(1_000), ..task("old", "Old") };
+        let given = Task { status: Status::Cancelled, modified: 5_000, ..task("given", "Given up") };
+        let ticked = Filter { states: vec![Status::Completed, Status::Cancelled], ..Filter::default() };
+        assert!(!ticked.state_wanted(&old, false, false, 2_000) && ticked.state_wanted(&old, false, true, 2_000));
+        assert!(ticked.state_wanted(&given, false, false, 2_000) && !ticked.state_wanted(&tasks[0], false, true, 2_000), "open ones unticked");
+        assert!(Filter::default().state_wanted(&tasks[0], false, false, 2_000) && !Filter::default().state_wanted(&given, true, true, 2_000));
+        assert!(holds_words(&tasks[0], "PLUMB home") && !holds_words(&tasks[0], "seeds"));
     }
 
     /// A kept filter on a category removed from every task (12 December 2026): dropped when
