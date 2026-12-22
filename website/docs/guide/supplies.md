@@ -83,6 +83,7 @@ A code never holds a name or a price. Codes a shop prints itself (starting with 
 - **On a task done**, its card keeps the section **Supplies used**, each line changeable, **Add a supply**: put right days later if you like.
 - **Open again**, its supplies come back.
 - **A task that comes back** (every week) takes what it plans at each turn done; **Change…** puts that turn right.
+- **In a list someone shares with you** (a household's, a partner's), a supply on a task is one person's stock alone, never both: a line you add there is yours; one the list's owner added, or one written before, is theirs. Ticked done, it is taken out of that person's stock only, though each of you keeps a supply of the same name.
 
 ## When one runs low {#when-one-runs-low}
 

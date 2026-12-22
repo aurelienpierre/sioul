@@ -40,12 +40,12 @@ fn three(root: &Path) {
 
 /// A task done at `stamp`, planning `uses`.
 fn done(uid: &str, stamp: i64, uses: &[(&str, &str)]) -> Task {
-    Task { uid: uid.into(), title: uid.into(), status: Status::Completed, completed: Some(stamp), modified: stamp, supplies: uses.iter().map(|(id, n)| Use { id: id.to_string(), quantity: q(n) }).collect(), ..Task::default() }
+    Task { uid: uid.into(), title: uid.into(), status: Status::Completed, completed: Some(stamp), modified: stamp, supplies: uses.iter().map(|(id, n)| Use::of(id.to_string(), q(n))).collect(), ..Task::default() }
 }
 
 /// An open task planning `uses`.
 fn open(uid: &str, uses: &[(&str, &str)]) -> Task {
-    Task { uid: uid.into(), title: uid.into(), supplies: uses.iter().map(|(id, n)| Use { id: id.to_string(), quantity: q(n) }).collect(), ..Task::default() }
+    Task { uid: uid.into(), title: uid.into(), supplies: uses.iter().map(|(id, n)| Use::of(id.to_string(), q(n))).collect(), ..Task::default() }
 }
 
 #[test]
@@ -107,16 +107,16 @@ fn low_is_said_of_what_is_free() {
     let moves = read_moves(&root, "desk");
     let cards = list.get("cards").unwrap();
     let tasks: Vec<Task> = (0..3).map(|n| open(&format!("sale-{n}"), &[("cards", "1")])).collect();
-    let now = standing(cards, &latest(&moves.lines), &planned(&tasks));
+    let now = standing(cards, &latest(&moves.lines), &planned(&tasks, &Stocks::default()));
     assert_eq!((now.stock.text(), now.planned.text(), now.free.text(), now.low, now.none_left), ("8".into(), "3".into(), "5".into(), true, false));
     // Ten sales come in with eight cards: none left, before any card is used.
     let ten: Vec<Task> = (0..10).map(|n| open(&format!("sale-{n}"), &[("cards", "1")])).collect();
-    let now = standing(cards, &latest(&moves.lines), &planned(&ten));
+    let now = standing(cards, &latest(&moves.lines), &planned(&ten, &Stocks::default()));
     assert!(now.none_left && !now.low && now.free == Qty::whole(-2));
     // A task done plans nothing more; a supply without `low_at` is never low.
     let mut tasks = tasks;
     tasks[0].status = Status::Completed;
-    assert_eq!(planned(&tasks).get("cards").copied(), Some(q("2")));
+    assert_eq!(planned(&tasks, &Stocks::default()).get("cards").copied(), Some(q("2")));
     let envelopes = Supply { low_at: None, ..list.get("envelopes").unwrap().clone() };
     assert!(!standing(&envelopes, &BTreeMap::new(), &BTreeMap::new()).low);
     let _ = std::fs::remove_dir_all(&root);
@@ -145,7 +145,7 @@ fn a_finished_task_is_applied_once_on_every_device() {
     // Put right: a second stamp used on the sale.
     let mut righted = sale.clone();
     righted.used_said = true;
-    righted.supplies_used = vec![Use { id: "stamps".into(), quantity: q("2") }, Use { id: "cards".into(), quantity: q("1") }];
+    righted.supplies_used = vec![Use::of("stamps", q("2")), Use::of("cards", q("1"))];
     righted.modified = 3000;
     assert_eq!(settle(&root, "desk", std::slice::from_ref(&righted), 3000).unwrap().len(), 1);
     assert_eq!(stock(&root, "desk", "stamps").text(), "8");
@@ -161,7 +161,7 @@ fn a_finished_task_is_applied_once_on_every_device() {
     settle(&root, "desk", std::slice::from_ref(&again), 5000).unwrap();
     assert_eq!(stock(&root, "desk", "stamps").text(), "9");
     // A supply taken off it while done: given back.
-    let fewer = Task { used_said: true, supplies_used: vec![Use { id: "stamps".into(), quantity: q("1") }], modified: 6000, ..again.clone() };
+    let fewer = Task { used_said: true, supplies_used: vec![Use::of("stamps", q("1"))], modified: 6000, ..again.clone() };
     settle(&root, "desk", std::slice::from_ref(&fewer), 6000).unwrap();
     assert_eq!(stock(&root, "desk", "cards").text(), "12");
     let _ = std::fs::remove_dir_all(&root);
@@ -176,12 +176,12 @@ fn a_correction_after_the_engine_took_out_is_followed() {
     three(&root);
     record(&root, "desk", &[line("c1", 100, "stamps", Kind::Count, "12")], &[]).unwrap();
     let forms = done("forms", 1000, &[("stamps", "3")]);
-    assert!(settle_with(&root, "desk", std::slice::from_ref(&forms), 1100, |_| true).unwrap().is_empty(), "the engine's first line");
+    assert!(settle_with(&root, "desk", std::slice::from_ref(&forms), 1100, &Stocks::default(), |_| true).unwrap().is_empty(), "the engine's first line");
     // The engine's pass takes the three out, under the module's id.
     record(&root, "desk", &[Move { id: used_id("forms", "stamps", 1000), on: Some(1000), task: "forms".into(), ..line("x", 1200, "stamps", Kind::Used, "3") }], &[]).unwrap();
     // Five, said on the finished task afterwards.
-    let five = Task { used_said: true, supplies_used: vec![Use { id: "stamps".into(), quantity: q("5") }], modified: 2000, ..forms.clone() };
-    assert_eq!(settle_with(&root, "desk", std::slice::from_ref(&five), 2100, |_| true).unwrap().len(), 1);
+    let five = Task { used_said: true, supplies_used: vec![Use::of("stamps", q("5"))], modified: 2000, ..forms.clone() };
+    assert_eq!(settle_with(&root, "desk", std::slice::from_ref(&five), 2100, &Stocks::default(), |_| true).unwrap().len(), 1);
     assert_eq!(stock(&root, "desk", "stamps").text(), "7");
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -204,7 +204,7 @@ fn the_compatibility_path_retires_once_every_device_runs_phase_five() {
     record(&root, "desk", &[line("c1", 100, "stamps", Kind::Count, "12")], &[]).unwrap();
     // Done before this device ran phase 5: once retired, no longer the module's either.
     let forms = done("forms", 10, &[("stamps", "3")]);
-    assert!(settle_with(&root, "desk", std::slice::from_ref(&forms), 1100, |_| true).unwrap().is_empty());
+    assert!(settle_with(&root, "desk", std::slice::from_ref(&forms), 1100, &Stocks::default(), |_| true).unwrap().is_empty());
     assert_eq!(stock(&root, "desk", "stamps").text(), "12");
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -226,10 +226,10 @@ fn a_turn_of_a_repeating_task_is_written_when_done() {
     three(&root);
     record(&root, "desk", &[line("c1", 100, "stamps", Kind::Count, "12")], &[]).unwrap();
     let weekly = Task { repeat: "weekly".into(), ..open("weekly", &[("stamps", "2")]) };
-    turn_done(&root, "desk", &weekly, 1000, 1000).unwrap();
+    turn_done(&root, "desk", &weekly, 1000, 1000, &Stocks::default()).unwrap();
     assert!(settle(&root, "desk", std::slice::from_ref(&weekly), 1100).unwrap().is_empty());
     assert_eq!(stock(&root, "desk", "stamps").text(), "10");
-    turn_used(&root, "desk", "weekly", 1000, &[Use { id: "stamps".into(), quantity: q("3") }], 1200).unwrap();
+    turn_used(&root, "desk", "weekly", 1000, &[Use::of("stamps", q("3"))], 1200).unwrap();
     assert_eq!(stock(&root, "desk", "stamps").text(), "9");
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -244,23 +244,23 @@ fn the_task_to_resupply_is_made_once() {
     record(&root, "desk", &[line("c1", 100, "stamps", Kind::Count, "12"), line("c2", 100, "envelopes", Kind::Count, "40"), line("c3", 100, "cards", Kind::Count, "40")], &[]).unwrap();
     let list = List::load(&root).unwrap();
     let sales: Vec<Task> = (0..3).map(|n| open(&format!("sale-{n}"), &[("stamps", "1")])).collect();
-    let desk = to_resupply(&list, &read_moves(&root, "desk"), &sales);
-    let phone = to_resupply(&list, &read_moves(&root, "phone"), &sales);
+    let desk = to_resupply(&list, &read_moves(&root, "desk"), &sales, &Stocks::default());
+    let phone = to_resupply(&list, &read_moves(&root, "phone"), &sales, &Stocks::default());
     assert_eq!(desk.iter().map(|r| r.supply.id.as_str()).collect::<Vec<_>>(), ["stamps"]);
     assert_eq!(desk[0].uid, phone[0].uid, "the same UID on every device");
     assert_eq!(desk[0].uid, resupply_uid("stamps", "c1"));
     // Its file: a task to resupply, tagged, for the supply's area, marked with its id.
     let zone = jiff::tz::TimeZone::UTC;
     let now = jiff::Timestamp::from_second(1000).unwrap().to_zoned(zone.clone());
-    let text = resupply_text(&desk[0], "Resupply: Stamps", &zone, &now).unwrap();
+    let text = resupply_text(&desk[0], "Resupply: Stamps", "", &zone, &now).unwrap();
     let task = task_of_text(&text, &zone).unwrap();
     assert_eq!((task.uid.as_str(), task.title.as_str(), task.resupply.as_str(), task.area.as_str(), task.categories.clone()), (desk[0].uid.as_str(), "Resupply: Stamps", "stamps", "work", vec![TAG.to_string()]));
     // One is open: no second. Made, then deleted: not again.
     let mut with = sales.clone();
     with.push(Task { resupply: "stamps".into(), uid: "another".into(), ..Task::default() });
-    assert!(to_resupply(&list, &read_moves(&root, "desk"), &with).is_empty());
+    assert!(to_resupply(&list, &read_moves(&root, "desk"), &with, &Stocks::default()).is_empty());
     record(&root, "phone", &[], &[Made { task: desk[0].uid.clone(), supply: "stamps".into(), at: 1000 }]).unwrap();
-    assert!(to_resupply(&list, &read_moves(&root, "desk"), &sales).is_empty(), "made on another device");
+    assert!(to_resupply(&list, &read_moves(&root, "desk"), &sales, &Stocks::default()).is_empty(), "made on another device");
     // Done: what it brought comes in (bought by 50) once, by whichever device reads it first.
     let resupplied = Task { resupply: "stamps".into(), ..done(&desk[0].uid, 2000, &[]) };
     let mut tasks = sales.clone();
@@ -284,7 +284,7 @@ fn an_archived_supply_keeps_its_history_and_asks_for_nothing() {
     change(&root, "stamps", &Change { archived: Some(true), ..Change::default() }).unwrap();
     let list = List::load(&root).unwrap();
     assert!(list.get("stamps").unwrap().archived);
-    assert!(to_resupply(&list, &read_moves(&root, "desk"), &[]).iter().all(|r| r.supply.id != "stamps"));
+    assert!(to_resupply(&list, &read_moves(&root, "desk"), &[], &Stocks::default()).iter().all(|r| r.supply.id != "stamps"));
     assert_eq!(stock(&root, "desk", "stamps").text(), "1");
     change(&root, "stamps", &Change { archived: Some(false), ..Change::default() }).unwrap();
     assert!(!List::load(&root).unwrap().get("stamps").unwrap().archived);
@@ -347,7 +347,7 @@ fn a_movements_file_that_does_not_read_is_never_written_over() {
 fn a_task_says_what_it_plans_and_what_it_used() {
     let zone = jiff::tz::TimeZone::UTC;
     let now = jiff::Timestamp::from_second(1_800_000_000).unwrap().to_zoned(zone.clone());
-    let edit = TaskEdit { title: "Send a gift card".into(), supplies: vec![Use { id: "stamps".into(), quantity: q("1") }, Use { id: "cards".into(), quantity: q("1.5") }, Use { id: "bad id".into(), quantity: q("1") }], ..TaskEdit::default() };
+    let edit = TaskEdit { title: "Send a gift card".into(), supplies: vec![Use::of("stamps", q("1")), Use::of("cards", q("1.5")), Use::of("bad id", q("1"))], ..TaskEdit::default() };
     let text = crate::tasks::new_task(&edit, "sale", &zone, &now).unwrap();
     assert!(text.contains("X-SIOUL-SUPPLY;X-SIOUL-ID=stamps:1\r\n") && text.contains("X-SIOUL-SUPPLY;X-SIOUL-ID=cards:1.5\r\n") && !text.contains("bad"), "{text}");
     let task = task_of_text(&text, &zone).unwrap();
@@ -361,9 +361,9 @@ fn a_task_says_what_it_plans_and_what_it_used() {
     assert!(task.used_said && task.supplies_used == task.supplies, "{finished}");
     assert_eq!(finished.matches("SEQUENCE:").count(), 1);
     // Put right: two stamps, no card; the card at 0, so that it never reads as planned.
-    let righted = with_used(&finished, &[Use { id: "stamps".into(), quantity: q("2") }], &now).unwrap();
+    let righted = with_used(&finished, &[Use::of("stamps", q("2"))], &now).unwrap();
     let task = task_of_text(&righted, &zone).unwrap();
-    assert_eq!(used_by(&task), [Use { id: "stamps".into(), quantity: q("2") }, Use { id: "cards".into(), quantity: Qty::ZERO }]);
+    assert_eq!(used_by(&task), [Use::of("stamps", q("2")), Use::of("cards", Qty::ZERO)]);
     // Ticked done again: kept.
     assert_eq!(crate::tasks::set_status(&righted, Status::Completed, &zone, &now).unwrap(), righted);
     // Open again: what it used goes; its plan stays.
@@ -371,7 +371,7 @@ fn a_task_says_what_it_plans_and_what_it_used() {
     let task = task_of_text(&reopened, &zone).unwrap();
     assert!(!task.used_said && task.supplies.len() == 2, "{reopened}");
     // A supply taken off its plan by the form.
-    let fewer = TaskEdit { supplies: vec![Use { id: "cards".into(), quantity: q("1") }], ..TaskEdit::of(&task) };
+    let fewer = TaskEdit { supplies: vec![Use::of("cards", q("1"))], ..TaskEdit::of(&task) };
     let changed = crate::tasks::apply(&reopened, &fewer, &zone, &now).unwrap();
     assert!(!changed.contains("ID=stamps") && changed.contains("X-SIOUL-SUPPLY;X-SIOUL-ID=cards:1\r\n"), "{changed}");
     // A task with no supplies done: no line of what it used.
@@ -386,7 +386,7 @@ fn a_task_s_supplies_read_back_as_another_program_writes_them() {
     let zone = jiff::tz::TimeZone::UTC;
     let text = "BEGIN:VCALENDAR\r\nBEGIN:VTODO\r\nUID:x\r\nSUMMARY:x\r\nX-SIOUL-SUPPLY;X-SIOUL-ID=\"stamps\":1\r\nx-sioul-supply;x-sioul-id=cards:2\r\nX-SIOUL-SUPPLY;X-SIOUL-ID=cards:3\r\nX-SIOUL-SUPPLY;X-SIOUL-ID=ink:lots\r\nX-SIOUL-RESUPPLY:tape\r\nEND:VTODO\r\nEND:VCALENDAR\r\n";
     let task = task_of_text(text, &zone).unwrap();
-    assert_eq!(task.supplies, [Use { id: "stamps".into(), quantity: q("1") }, Use { id: "cards".into(), quantity: q("3") }]);
+    assert_eq!(task.supplies, [Use::of("stamps", q("1")), Use::of("cards", q("3"))]);
     assert_eq!(task.resupply, "tape");
 }
 
@@ -556,4 +556,124 @@ fn a_product_s_fields_are_written_key_by_key_and_a_wrong_ean_is_refused() {
     gone.insert("colour".to_string(), toml::Value::String(String::new()));
     change(&root, "envelopes", &Change { fields: Some(gone), ..Change::default() }).unwrap();
     assert!(!List::load(&root).unwrap().get("envelopes").unwrap().fields.contains_key("colour"));
+}
+
+// ---------------------------------------------------------------- whose stock (F6)
+
+/// A list of one supply, « Farine », as each of two people keeps it: the same id.
+fn flour(root: &Path) {
+    std::fs::write(file_in(root), "# Invented supplies.\n[[supply]]\nid = \"farine\"\nname = \"Farine\"\nunit = \"g\"\n").unwrap();
+}
+
+/// Alice owns the list « Amour <3 » (invented), Bob reads it shared: as each Sioul knows them.
+fn alice() -> Stocks {
+    Stocks { own: vec!["alice@example.org".into()], shared_with_you: BTreeSet::new() }
+}
+
+fn bob() -> Stocks {
+    Stocks { own: vec!["bob@example.org".into()], shared_with_you: ["dav/amour".to_string()].into_iter().collect() }
+}
+
+/// Regression, F6 of shared-supplies (step A4, 22 December 2026): two people
+/// who each keep a stock « Farine » (the same id) and share a list; one task
+/// of it that plans 250 g, finished, took the 250 g out of both stocks, since
+/// every Sioul that read it done took its lines out of its own. Now a line is
+/// its owner's alone: the list's owner for a line naming nobody, the person a
+/// line names (`X-SIOUL-BY`) otherwise. What open tasks plan follows the same
+/// rule. Before the fix Bob's stock went down to 750 too.
+#[test]
+fn a_shared_task_takes_out_of_its_owner_s_stock_alone() {
+    let (home_a, home_b) = (folder("f6-alice"), folder("f6-bob"));
+    for home in [&home_a, &home_b] {
+        flour(home);
+        record(home, "desk", &[line("c1", 100, "farine", Kind::Count, "1000")], &[]).unwrap();
+    }
+    // A line naming nobody: the list's owner's, Alice's.
+    let crepes = Task { list_id: "dav/amour".into(), ..done("crepes", 1000, &[("farine", "250")]) };
+    settle_with(&home_a, "desk", std::slice::from_ref(&crepes), 1100, &alice(), |_| false).unwrap();
+    assert!(settle_with(&home_b, "desk", std::slice::from_ref(&crepes), 1100, &bob(), |_| false).unwrap().is_empty(), "nothing out of Bob's");
+    assert_eq!((stock(&home_a, "desk", "farine").text(), stock(&home_b, "desk", "farine").text()), ("750".to_string(), "1000".to_string()));
+    // A line naming Bob: his alone, in Alice's own list too.
+    let mut cake = Task { list_id: "dav/amour".into(), ..done("cake", 2000, &[("farine", "100")]) };
+    cake.supplies[0].by = "bob@example.org".into();
+    assert!(settle_with(&home_a, "desk", std::slice::from_ref(&cake), 2100, &alice(), |_| false).unwrap().is_empty(), "nothing out of Alice's");
+    settle_with(&home_b, "desk", std::slice::from_ref(&cake), 2100, &bob(), |_| false).unwrap();
+    assert_eq!((stock(&home_a, "desk", "farine").text(), stock(&home_b, "desk", "farine").text()), ("750".to_string(), "900".to_string()));
+    // A repeating task's turn, the same.
+    let weekly = Task { repeat: "weekly".into(), list_id: "dav/amour".into(), ..open("bread", &[("farine", "500")]) };
+    assert!(turn_done(&home_b, "desk", &weekly, 3000, 3000, &bob()).unwrap().is_empty());
+    assert_eq!(turn_done(&home_a, "desk", &weekly, 3000, 3000, &alice()).unwrap().len(), 1);
+    // What open tasks plan: each person's own lines.
+    let soon = [Task { list_id: "dav/amour".into(), ..open("pie", &[("farine", "200")]) }, cake_open()];
+    assert_eq!(planned(&soon, &alice()).get("farine").copied(), Some(q("200")));
+    assert_eq!(planned(&soon, &bob()).get("farine").copied(), Some(q("100")));
+    assert_eq!(planned(&soon, &Stocks::default()).get("farine").copied(), Some(q("200")), "no address known: a line naming someone is nobody's here");
+    let _ = std::fs::remove_dir_all(&home_a);
+    let _ = std::fs::remove_dir_all(&home_b);
+}
+
+fn cake_open() -> Task {
+    let mut cake = Task { list_id: "dav/amour".into(), ..open("cake-open", &[("farine", "100")]) };
+    cake.supplies[0].by = "bob@example.org".into();
+    cake
+}
+
+/// The owner a line names travels with it (`X-SIOUL-BY`, quoted as RFC 5545
+/// asks of a value with a colon): written, read back, kept by the form and
+/// by what it used, given to a line added in a list someone shares with you,
+/// and on a task to resupply.
+#[test]
+fn whose_stock_a_line_names_travels_with_it() {
+    let zone = jiff::tz::TimeZone::UTC;
+    let now = jiff::Timestamp::from_second(1_800_000_000).unwrap().to_zoned(zone.clone());
+    let mine = Use { by: "Bob@Example.org".into(), ..Use::of("farine", q("250")) };
+    assert_eq!(use_line(PLANNED, &mine), "X-SIOUL-SUPPLY;X-SIOUL-ID=farine;X-SIOUL-BY=\"mailto:bob@example.org\":250");
+    assert_eq!(use_of(&use_line(PLANNED, &mine)), Some(Use { by: "bob@example.org".into(), ..Use::of("farine", q("250")) }));
+    assert_eq!(use_of("X-SIOUL-SUPPLY;X-SIOUL-BY=\"MAILTO:Bob@example.org\";X-SIOUL-ID=farine:2").map(|u| u.by), Some("bob@example.org".to_string()));
+    assert_eq!(use_line(PLANNED, &Use::of("farine", q("2"))), "X-SIOUL-SUPPLY;X-SIOUL-ID=farine:2", "the list owner's: as before");
+    let edit = TaskEdit { title: "Crêpes".into(), supplies: vec![mine.clone(), Use::of("sucre", q("50"))], ..TaskEdit::default() };
+    let text = crate::tasks::new_task(&edit, "crepes", &zone, &now).unwrap();
+    let task = task_of_text(&text, &zone).unwrap();
+    assert_eq!(task.supplies.iter().map(|u| u.by.as_str()).collect::<Vec<_>>(), ["bob@example.org", ""]);
+    // The form sends its lines back without owners: each keeps its own, nothing written.
+    let bare = TaskEdit { supplies: vec![Use::of("farine", q("250")), Use::of("sucre", q("50"))], ..TaskEdit::of(&task) };
+    assert_eq!(crate::tasks::apply(&text, &bare, &zone, &now).unwrap(), text);
+    let more = TaskEdit { supplies: vec![Use::of("farine", q("300"))], ..TaskEdit::of(&task) };
+    let changed = crate::tasks::apply(&text, &more, &zone, &now).unwrap();
+    assert!(changed.contains("X-SIOUL-ID=farine;X-SIOUL-BY=\"mailto:bob@example.org\":300"), "{changed}");
+    // Finished, and what it used put right: the same owner.
+    let finished = crate::tasks::set_status(&text, Status::Completed, &zone, &now).unwrap();
+    assert!(task_of_text(&finished, &zone).unwrap().supplies_used.iter().any(|u| u.id == "farine" && u.by == "bob@example.org"), "{finished}");
+    let righted = with_used(&finished, &[Use::of("farine", q("200"))], &now).unwrap();
+    let used = task_of_text(&righted, &zone).unwrap().supplies_used;
+    assert!(used.iter().any(|u| u.id == "farine" && u.quantity == q("200") && u.by == "bob@example.org"), "{righted}");
+    assert!(used.iter().any(|u| u.id == "sucre" && u.quantity.is_zero() && u.by.is_empty()));
+    // A line added now: the person's in a list shared with them, the list owner's in their own.
+    assert_eq!(bob().owner_for("dav/amour"), "bob@example.org");
+    assert_eq!(alice().owner_for("dav/amour"), "");
+    assert_eq!(owned(&[Use::of("oeufs", q("6")), Use::of("farine", q("1"))], &task.supplies, &bob().owner_for("dav/amour")).iter().map(|u| u.by.as_str()).collect::<Vec<_>>(), ["bob@example.org", "bob@example.org"]);
+    // A task to resupply: what it brings is its owner's.
+    let list = List::of_text("[[supply]]\nid = \"farine\"\nname = \"Farine\"\nbought_by = 1000\n").unwrap();
+    let resupply = Resupply { uid: "r1".into(), supply: list.get("farine").unwrap().clone() };
+    let made = resupply_text(&resupply, "Courses : Farine", "bob@example.org", &zone, &now).unwrap();
+    let task = Task { list_id: "dav/amour".into(), ..task_of_text(&made, &zone).unwrap() };
+    assert_eq!((task.resupply.as_str(), task.resupply_by.as_str()), ("farine", "bob@example.org"));
+    assert!(bob().brings(&task) && !alice().brings(&task));
+    let theirs = Task { resupply_by: String::new(), ..task };
+    assert!(alice().brings(&theirs) && !bob().brings(&theirs), "naming nobody: the list owner's");
+}
+
+/// What a shared task to resupply brought comes into its owner's stock alone (F6).
+#[test]
+fn a_shared_task_to_resupply_brings_into_its_owner_s_stock_alone() {
+    let (home_a, home_b) = (folder("f6-resupply-alice"), folder("f6-resupply-bob"));
+    for home in [&home_a, &home_b] {
+        std::fs::write(file_in(home), "[[supply]]\nid = \"farine\"\nname = \"Farine\"\nbought_by = 1000\n").unwrap();
+    }
+    let bought = Task { resupply: "farine".into(), list_id: "dav/amour".into(), ..done("shopping", 1000, &[]) };
+    assert_eq!(settle_with(&home_a, "desk", std::slice::from_ref(&bought), 1100, &alice(), |_| false).unwrap().len(), 1);
+    assert!(settle_with(&home_b, "desk", std::slice::from_ref(&bought), 1100, &bob(), |_| false).unwrap().is_empty());
+    assert_eq!((stock(&home_a, "desk", "farine").text(), stock(&home_b, "desk", "farine").text()), ("1000".to_string(), "0".to_string()));
+    let _ = std::fs::remove_dir_all(&home_a);
+    let _ = std::fs::remove_dir_all(&home_b);
 }

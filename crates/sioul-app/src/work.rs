@@ -2442,7 +2442,22 @@ pub(crate) fn new_refusal(edit: &TaskEdit, list: &str) -> Result<(), String> {
 pub(crate) fn make_as(qt: &QtThread, shared: &Arc<Shared>, uid: &str, edit: &str, list: &str) -> Result<String, String> {
     let edit = carded(shared, serde_json::from_str(edit).map_err(|e| e.to_string())?);
     new_refusal(&edit, list)?;
-    create_as(qt, shared, &edit, &chosen_list(list)?, uid)
+    let target = chosen_list(list)?;
+    let edit = owned_supplies(edit, &[], &format!("{}/{}", target.account, target.id));
+    create_as(qt, shared, &edit, &target, uid)
+}
+
+/// The supply lines of a form with their owners (F6 of shared-supplies,
+/// `supplies::owned`): a line the task had keeps its own; a line added in a
+/// list someone else shares with the person names them (`X-SIOUL-BY`), so
+/// that it takes from their stock, never the list owner's. Whose lists are
+/// shared is read only when a line is added. On the taskwrites' thread.
+fn owned_supplies(mut edit: TaskEdit, before: &[sioul_core::supplies::Use], list_id: &str) -> TaskEdit {
+    if edit.supplies.iter().any(|u| u.by.is_empty() && !before.iter().any(|b| b.id == u.id)) {
+        let owner = sioul_core::supplies::Stocks::here().owner_for(list_id);
+        edit.supplies = sioul_core::supplies::owned(&edit.supplies, before, &owner);
+    }
+    edit
 }
 
 /// The form's people a task is assigned to, each address tied to the card
@@ -2476,7 +2491,12 @@ pub(crate) fn save_said(qt: &QtThread, shared: &Arc<Shared>, uid: &str, edit: &s
     // with Undo, which gives them back (`categories_back`; the review of the light cards, 11).
     let categories_undo = serde_json::from_str::<serde_json::Value>(edit).ok().and_then(|v| v.get("categories_undo").and_then(serde_json::Value::as_bool)).unwrap_or(false);
     let mut categories_taken: Option<(Vec<String>, String)> = None;
-    serde_json::from_str::<TaskEdit>(edit).map_err(|e| e.to_string()).map(|edit| carded(shared, edit)).and_then(|edit| {
+    // A supply line added in a list someone shares with the person: theirs (F6, `owned_supplies`).
+    let owned = |edit: TaskEdit| match find(shared, uid) {
+        Ok(task) => owned_supplies(edit, &task.supplies, &task.list_id),
+        Err(_) => edit,
+    };
+    serde_json::from_str::<TaskEdit>(edit).map_err(|e| e.to_string()).map(|edit| owned(carded(shared, edit))).and_then(|edit| {
         // The notes as the file held them and as they were written, and its title, for that Undo.
         let mut notes_changed: Option<(String, String, String)> = None;
         // Notes its list would cut: said, nothing written (the field keeps what was typed).

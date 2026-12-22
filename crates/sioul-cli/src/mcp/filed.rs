@@ -611,7 +611,7 @@ struct Stock {
 
 fn stock_of(root: &std::path::Path, loaded: &Loaded) -> Stock {
     let moves = supplies::read_moves(root, &device());
-    Stock { latest: supplies::latest(&moves.lines), planned: supplies::planned(&loaded.tasks) }
+    Stock { latest: supplies::latest(&moves.lines), planned: supplies::planned(&loaded.tasks, &supplies::Stocks::here()) }
 }
 
 /// A supply's whole record, as agents read it (`get_supply`'s `fields`):

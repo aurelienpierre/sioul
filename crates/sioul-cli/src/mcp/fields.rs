@@ -529,7 +529,7 @@ fn uses_given(value: &Value) -> Result<Vec<sioul_core::supplies::Use>, String> {
     let uses: Vec<supplies::Use> = read("supplies_used", value)?;
     match uses.iter().find(|u| !supplies::is_id(u.id.trim()) || u.quantity < Qty::ZERO) {
         Some(wrong) => Err(format!("“supplies_used” is a list of {{id, quantity}}, each a supply's id (supplies gives them) and a quantity of 0 or more; not “{}”.", one_line(&wrong.id))),
-        None => Ok(uses.into_iter().map(|u| supplies::Use { id: u.id.trim().to_string(), quantity: u.quantity }).collect()),
+        None => Ok(uses.into_iter().map(|u| supplies::Use { id: u.id.trim().to_string(), quantity: u.quantity, by: supplies::owner_of(&u.by) }).collect()),
     }
 }
 

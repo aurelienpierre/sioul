@@ -935,6 +935,9 @@ pub struct Task {
     /// A task to resupply: the supply's id (`supplies::RESUPPLY`); "" for none.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub resupply: String,
+    /// Whose stock it brings (`supplies::BY` on that line): an address; "" for the list's owner's.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub resupply_by: String,
     /// A pharmacy or renewal errand Sioul made for a prescription: its kind,
     /// "refill" or "renew", as Sioul marked it (`health::ERRAND`); "" for
     /// any other task, whatever its categories or its title say
@@ -1424,7 +1427,10 @@ pub fn task_of_text(text: &str, zone: &TimeZone) -> Option<Task> {
                 task.used_said = true;
                 task.supplies_used.extend(crate::supplies::use_of(line));
             }
-            crate::supplies::RESUPPLY => task.resupply = value.trim().to_string(),
+            crate::supplies::RESUPPLY => {
+                task.resupply = value.trim().to_string();
+                task.resupply_by = lines::param(line, crate::supplies::BY).map(|b| crate::supplies::owner_of(&b)).unwrap_or_default();
+            }
             crate::health::ERRAND => task.errand = crate::health::errand_marker_of(value),
             crate::routetasks::ORIGIN => task.origin = lines::unescape(value.trim()),
             crate::anchors::ANCHOR => {
@@ -1677,7 +1683,9 @@ pub struct TaskEdit {
     /// Never read from a task, never given to the window.
     #[serde(default, skip_serializing)]
     pub sort_order: Option<i64>,
-    /// The supplies it plans to use, a line each (`supplies::PLANNED`).
+    /// The supplies it plans to use, a line each (`supplies::PLANNED`): {id,
+    /// quantity, by}, `by` the address whose stock it takes from ("" for the
+    /// list owner's; kept as the file says when left out, `supplies::owned`).
     #[serde(default)]
     pub supplies: Vec<crate::supplies::Use>,
     /// A health errand's mark (`Task::errand`, `health::ERRAND`): "refill" or
@@ -1838,7 +1846,7 @@ impl TaskEdit {
             repeat: if self.rhythm == Rhythm::WhenWanted { String::new() } else { self.repeat.trim().to_lowercase() },
             every: if self.repeat.trim().is_empty() || self.rhythm == Rhythm::WhenWanted { 0 } else { self.every.clamp(1, 999) },
             rhythm: if self.rhythm == Rhythm::WhenWanted { Rhythm::WhenWanted } else if self.repeat.trim().is_empty() { Rhythm::Fixed } else { self.rhythm },
-            supplies: crate::supplies::merged(self.supplies.iter().filter(|u| crate::supplies::is_id(u.id.trim()) && u.quantity > crate::supplies::Qty::ZERO).map(|u| crate::supplies::Use { id: u.id.trim().to_string(), quantity: u.quantity }).collect()),
+            supplies: crate::supplies::merged(self.supplies.iter().filter(|u| crate::supplies::is_id(u.id.trim()) && u.quantity > crate::supplies::Qty::ZERO).map(|u| crate::supplies::Use { id: u.id.trim().to_string(), quantity: u.quantity, by: crate::supplies::owner_of(&u.by) }).collect()),
             // A word it does not know leaves the mark as it is.
             errand: self.errand.as_deref().and_then(crate::health::errand_edit_of),
             also_remind: self.also_remind.as_ref().map(|list| list.iter().filter_map(|own| own.bounded()).collect()),
@@ -2375,6 +2383,9 @@ pub fn apply(text: &str, edit: &TaskEdit, zone: &TimeZone, now: &Zoned) -> Resul
 fn apply_with(text: &str, edit: &TaskEdit, zone: &TimeZone, now: &Zoned, used: Option<Vec<String>>) -> Result<String, String> {
     let before = task_of_text(text, zone).ok_or("no task")?;
     let (mut old, mut edit) = (TaskEdit::of(&before).tidy(), edit.tidy());
+    // A supply line the edit names no owner for keeps the one its file says (F6): the window
+    // and agents send lines back without it, and a line never moves to another person's stock.
+    edit.supplies = crate::supplies::owned(&edit.supplies, &old.supplies, "");
     // The word as the file has it: rated costs then write their level over a stale one.
     old.energy = before.energy.clone();
     // How it went is written by `set_felt` only, never by the form; its place by `set_sequence`.

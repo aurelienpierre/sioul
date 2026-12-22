@@ -153,7 +153,7 @@ fn every_field_of_a_task_is_read_and_written_through_mcp() {
         contacts: vec![ContactRef { name: "Alex Fields".into(), uri: "sioul:contact/alex-fields".into() }],
         assigned_to: vec![Assignee { name: String::new(), address: "sam@example.net".into(), contact: String::new() }],
         projects: vec!["zz-fields".into()],
-        supplies: vec![sioul_core::supplies::Use { id: "paper".into(), quantity: sioul_core::supplies::Qty::whole(2) }],
+        supplies: vec![sioul_core::supplies::Use::of("paper", sioul_core::supplies::Qty::whole(2))],
         also_remind: Some(vec![sioul_core::ownremind::Own { when: sioul_core::ownremind::When::DaysBefore { days: 1, at: 19 * 60 }, how: sioul_core::reminders::How::Tell }]),
         ..TaskEdit::default()
     };

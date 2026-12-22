@@ -2040,7 +2040,7 @@ mod tests {
         let project = store().get("gift-cards").unwrap().clone();
         assert_eq!(project.models.len(), 1, "a model without an id is left out");
         assert_eq!((project.models[0].business_days, project.models[0].supplies.len()), (None, 0), "what does not read reads as unsaid");
-        let model = ModelValue { name: "Send a gift card".into(), list: "local/work".into(), prefix: "Send:".into(), business_days: 3, estimate: 15, supplies: vec![crate::supplies::Use { id: "stamps".into(), quantity: crate::supplies::Qty::whole(1) }, crate::supplies::Use { id: "cards".into(), quantity: crate::supplies::Qty::whole(1) }], ..ModelValue::default() };
+        let model = ModelValue { name: "Send a gift card".into(), list: "local/work".into(), prefix: "Send:".into(), business_days: 3, estimate: 15, supplies: vec![crate::supplies::Use::of("stamps", crate::supplies::Qty::whole(1)), crate::supplies::Use::of("cards", crate::supplies::Qty::whole(1))], ..ModelValue::default() };
         let route = RouteValue { id: "r1".into(), ..RouteValue::default() };
         let saved = save_route_task(&file, "gift-cards", &route, &model).unwrap();
         assert_eq!((saved.route.as_str(), saved.model.as_str()), ("r1", "send-a-gift-card"));

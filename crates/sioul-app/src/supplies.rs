@@ -220,13 +220,21 @@ fn read_all(root: &std::path::Path) -> (List, supplies::Moves, String) {
     (list, moves, problem)
 }
 
+/// Whose stocks the person keeps, as the last re-plan read them (`upkeep`),
+/// never read here on the window's thread; before the first, every line
+/// naming nobody counts as the person's.
+fn stocks_known(shared: &Shared) -> supplies::Stocks {
+    shared.stocks.lock().ok().and_then(|kept| kept.clone()).unwrap_or_default()
+}
+
 /// The Supplies page (`SuppliesPage.qml`), as JSON.
 pub(crate) fn page(shared: &Shared) -> String {
     let Some(root) = root() else { return json(&Page::default()) };
     let (list, moves, problem) = read_all(&root);
     let loaded = crate::work::loaded(shared);
     let latest = supplies::latest(&moves.lines);
-    let plans = supplies::planned(&loaded.tasks);
+    // What the open tasks plan of the person's own stock (F6).
+    let plans = supplies::planned(&loaded.tasks, &stocks_known(shared));
     let projects = projects();
     let now = sioul_core::areafilter::hours_say(&crate::hours::mode_now(&shared.hours));
     let mut calm = Vec::new();
@@ -394,7 +402,8 @@ pub(crate) fn card(shared: &Shared, id: &str) -> String {
     let Some(supply) = list.get(id) else { return "null".into() };
     let loaded = crate::work::loaded(shared);
     let latest = supplies::latest(&moves.lines);
-    let plans = supplies::planned(&loaded.tasks);
+    let stocks = stocks_known(shared);
+    let plans = supplies::planned(&loaded.tasks, &stocks);
     let standing = supplies::standing(supply, &latest, &plans);
     let projects = projects();
     let zone = sioul_core::zone::current();
@@ -405,7 +414,8 @@ pub(crate) fn card(shared: &Shared, id: &str) -> String {
         .tasks
         .iter()
         .filter(|t| t.status.is_open())
-        .filter_map(|t| t.supplies.iter().find(|u| u.id == supply.id).map(|u| Tied { uid: t.uid.clone(), title: t.title.clone(), quantity: amount(u.quantity, &supply.unit), day: String::new() }))
+        // Those that plan it of the person's own stock (F6).
+        .filter_map(|t| t.supplies.iter().find(|u| u.id == supply.id && stocks.takes(t, u)).map(|u| Tied { uid: t.uid.clone(), title: t.title.clone(), quantity: amount(u.quantity, &supply.unit), day: String::new() }))
         .collect();
     // The history in the order things happened, the stock after each; shown newest first.
     let mut stock = Qty::ZERO;
@@ -811,7 +821,7 @@ fn of_task_value(task: &Task) -> OfTask {
         (true, _) => supplies::used_by(task).to_vec(),
         (false, Some(stamp)) => {
             let moves = supplies::read_moves(&root, &device());
-            supplies::latest(&moves.lines).into_values().filter(|m| m.task == task.uid && m.kind == Kind::Used && m.when() == stamp).map(|m| Use { id: m.supply, quantity: m.quantity }).collect()
+            supplies::latest(&moves.lines).into_values().filter(|m| m.task == task.uid && m.kind == Kind::Used && m.when() == stamp).map(|m| Use::of(m.supply, m.quantity)).collect()
         }
         _ => Vec::new(),
     };
@@ -928,6 +938,13 @@ pub(crate) fn upkeep(qt: &QtThread, shared: &Arc<Shared>, tasks: &[Task]) {
     }
     if let Err(e) = supplies::settle(&root, &device, tasks, now.timestamp().as_second()) {
         eprintln!("sioul: supplies: {e}");
+    }
+    // Whose stocks the person keeps, for the page and the card on the window's thread (F6).
+    // Read before the lock is taken: no reading while the window's thread may wait on it.
+    let named = tasks.iter().any(|t| !t.supplies.is_empty() || !t.resupply.is_empty());
+    let stocks = if named { supplies::Stocks::here() } else { supplies::Stocks::default() };
+    if let Ok(mut kept) = shared.stocks.lock() {
+        *kept = Some(stocks);
     }
     let config = load_config();
     // No list at all: none is made for it (decided 27 November 2026: lists are added by hand only);

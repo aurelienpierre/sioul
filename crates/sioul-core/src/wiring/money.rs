@@ -494,7 +494,8 @@ pub fn supplies_here() -> Vec<Item> {
     }
     let moves = crate::supplies::read_moves(&root, "");
     let latest = crate::supplies::latest(&moves.lines);
-    let planned = crate::supplies::planned(&crate::tasks::all(&crate::zone::current()));
+    // Of the person's own stock alone (F6): another's lines in a shared list are theirs.
+    let planned = crate::supplies::planned(&crate::tasks::all(&crate::zone::current()), &crate::supplies::Stocks::here());
     list.supplies.iter().filter(|s| !s.archived).map(|s| of_supply(s, &latest, &planned)).collect()
 }
 
@@ -524,6 +525,15 @@ fn task_here(e: &Engine<'_>, address: &str) -> Option<crate::tasks::Task> {
     })
 }
 
+/// Whose stocks the engine's person keeps (`supplies::Stocks`, F6): their
+/// addresses as the engine was given them, and the task lists someone else
+/// shares with them, among the engine's lists.
+fn stocks_of(e: &Engine<'_>) -> crate::supplies::Stocks {
+    let own = e.own.iter().map(|a| crate::supplies::owner_of(a)).filter(|a| !a.is_empty()).collect();
+    let shared_with_you = (e.all_lists)().iter().filter(|l| crate::tasks::shared_with_you(l)).map(|l| format!("{}/{}", l.account, l.id)).collect();
+    crate::supplies::Stocks { own, shared_with_you }
+}
+
 /// What lines a write of supplies left, for its Undo: each id with its quantity.
 fn lines_digest(lines: &[crate::supplies::Move]) -> String {
     let mut said: Vec<String> = lines.iter().map(|m| format!("{}={}", m.id, m.quantity.text())).collect();
@@ -550,9 +560,11 @@ pub fn run_take_out(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Vec<Doing>, 
     }
     let latest = crate::supplies::latest(&moves.lines);
     let now = e.now.timestamp().as_second();
+    // Only the lines of the person's own stock (F6): a shared task's line of another's stock is theirs.
+    let stocks = stocks_of(e);
     let lines: Vec<Move> = crate::supplies::used_by(&task)
         .iter()
-        .filter(|u| !u.quantity.is_zero())
+        .filter(|u| !u.quantity.is_zero() && stocks.takes(&task, u))
         .map(|u| Move { id: crate::supplies::used_id(&task.uid, &u.id, stamp), at: now, on: Some(stamp), supply: u.id.clone(), kind: Kind::Used, quantity: u.quantity, task: task.uid.clone(), ..Move::default() })
         .filter(|m| !latest.contains_key(&m.id))
         .collect();
@@ -574,7 +586,8 @@ pub fn run_came_in(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Vec<Doing>, &
     let root = e.places.as_ref().map(|p| p.records.clone()).ok_or("rules-refused-no-supplies")?;
     let task = task_here(e, &item.address).ok_or("rules-refused-no-task")?;
     let untouched = Doing { act: Act { act: "came-in".into(), result: item.address.clone(), ..c.base.clone() }, ..Doing::default() };
-    let Some(stamp) = task.completed.filter(|_| task.status == crate::tasks::Status::Completed && !task.resupply.is_empty()) else { return Ok(vec![untouched]) };
+    // What it brings comes into the person's own stock alone (F6).
+    let Some(stamp) = task.completed.filter(|_| task.status == crate::tasks::Status::Completed && stocks_of(e).brings(&task)) else { return Ok(vec![untouched]) };
     let list = crate::supplies::List::load(&root).map_err(|_| "rules-refused-no-supplies")?;
     let supply = list.get(&task.resupply).ok_or("rules-refused-no-supplies")?;
     let quantity = param(c, "quantity").and_then(|q| Qty::parse(&q)).or(supply.bought_by).ok_or("rules-refused-no-amount")?;
@@ -631,15 +644,16 @@ pub fn run_resupply(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Vec<Doing>, 
     }
     let tasks: Vec<crate::tasks::Task> = (e.all_lists)().iter().flat_map(|l| l.items().into_iter().filter_map(|path| crate::tasks::read(&path, l, &e.zone)).collect::<Vec<_>>()).collect();
     let moves = crate::supplies::read_moves(&root, &e.place.device);
-    let resupply = crate::supplies::to_resupply(&crate::supplies::List { supplies: vec![supply.clone()], skipped: 0 }, &moves, &tasks).into_iter().next();
+    let stocks = stocks_of(e);
+    let resupply = crate::supplies::to_resupply(&crate::supplies::List { supplies: vec![supply.clone()], skipped: 0 }, &moves, &tasks, &stocks).into_iter().next();
     let Some(resupply) = resupply else { return Ok(vec![Doing { act: Act { act: "resupplied".into(), result: item.address.clone(), ..c.base.clone() }, ..Doing::default() }]) };
     let path = list.dir.join(format!("{}.ics", resupply.uid));
     let mut args = crate::i18n::args();
     args.set("name", supply.name_shown().to_string());
     let title = c.tr.text("supplies-resupply-title", Some(&args));
-    let text = crate::supplies::resupply_text(&resupply, &title, &e.zone, &e.stamp(c.at)).map_err(|_| "rules-refused-write")?;
-    let result = links::task_uri(&resupply.uid);
     let list_id = format!("{}/{}", list.account, list.id);
+    let text = crate::supplies::resupply_text(&resupply, &title, &stocks.owner_for(&list_id), &e.zone, &e.stamp(c.at)).map_err(|_| "rules-refused-write")?;
+    let result = links::task_uri(&resupply.uid);
     // Written already (another device, the same count): tied, never written twice.
     let fresh = !path.present();
     if c.mode != Mode::Preview {

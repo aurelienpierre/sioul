@@ -720,7 +720,8 @@ fn attach(s: &Session, wanted: &str, event: &str, on: Option<&str>, no_sync: boo
 /// back. Returns what it used in words ("Used 1 Stamps."), else "".
 pub(crate) fn supplies_after(s: &Session, before: &Task, text: &str, finished: bool) -> String {
     use sioul_core::supplies;
-    let after = tasks::task_of_text(text, &sioul_core::zone::current());
+    // Read from its text, its list as before: whose stock each line is depends on it (F6).
+    let after = tasks::task_of_text(text, &sioul_core::zone::current()).map(|t| Task { key: before.key.clone(), list: before.list.clone(), list_id: before.list_id.clone(), read_only: before.read_only, ..t });
     let concerned = |t: &Task| !t.supplies.is_empty() || t.used_said || !t.resupply.is_empty();
     let (Some(root), Some(after)) = (s.config.records_root(), after) else { return String::new() };
     if !concerned(before) && !concerned(&after) {

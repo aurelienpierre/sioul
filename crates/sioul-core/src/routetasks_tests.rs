@@ -114,7 +114,7 @@ impl Shop {
         std::fs::create_dir_all(mail.join("cur")).unwrap();
         std::fs::create_dir_all(dir.join("work")).unwrap();
         let list = Collection { kind: Kind::Calendars, account: "local".into(), id: "work".into(), dir: dir.join("work"), name: "Work".into(), color: None, read_only: false, components: vec!["VTODO".into()] };
-        let model = Model { id: "send".into(), name: "Send a gift card".into(), list: "local/work".into(), prefix: String::new(), business_days: Some(3), estimate: Some(15), supplies: vec![Use { id: "stamps".into(), quantity: Qty::whole(1) }, Use { id: "cards".into(), quantity: Qty::whole(1) }] };
+        let model = Model { id: "send".into(), name: "Send a gift card".into(), list: "local/work".into(), prefix: String::new(), business_days: Some(3), estimate: Some(15), supplies: vec![Use::of("stamps", Qty::whole(1)), Use::of("cards", Qty::whole(1))] };
         let project = Project { id: "gift-cards".into(), title: "Gift cards".into(), routes: vec![Route { id: "r1".into(), makes: "send".into(), ..route }], models: vec![model], ..Project::default() };
         let store = ProjectStore { root: dir.clone(), notes: dir.clone(), projects: vec![project], ties: Default::default() };
         let senders = Senders { blocked: SenderList::parse("pest@example.org"), ..Senders::default() };
@@ -277,7 +277,7 @@ fn a_made_task_s_supplies_count_in_what_is_free_at_once() {
     let cards = crate::supplies::Supply { id: "cards".into(), name: "Cards".into(), low_at: Some(Qty::whole(7)), ..crate::supplies::Supply::default() };
     let count = crate::supplies::by_hand("cards", crate::supplies::Kind::Count, Qty::whole(8), 1_795_000_000);
     let latest = crate::supplies::latest(&[count]);
-    let standing = crate::supplies::standing(&cards, &latest, &crate::supplies::planned(std::slice::from_ref(&task)));
+    let standing = crate::supplies::standing(&cards, &latest, &crate::supplies::planned(std::slice::from_ref(&task), &crate::supplies::Stocks::default()));
     assert_eq!((standing.stock, standing.planned, standing.free, standing.low), (Qty::whole(8), Qty::whole(1), Qty::whole(7), true));
     let _ = std::fs::remove_dir_all(&shop.dir);
 }

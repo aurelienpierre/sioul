@@ -139,6 +139,7 @@ const TASK_FACTS: &[Fact] = &[
     ("supplies_used", ReadWrite, "Vec<Use>", "What it used, once done.", "", "As the window's “What it used” puts it right, for a task done: its lines of what it used written anew (a supply it planned and not given, at 0), the stock following (supplies::with_used, settle)."),
     ("used_said", ReadOnly, "bool", "It says what it used.", "Noted with supplies_used.", ""),
     ("resupply", ReadOnly, "String", "The supply a resupply task refills.", "Written by Sioul when it makes the resupply task.", ""),
+    ("resupply_by", ReadOnly, "String", "Whose stock a resupply task fills: an address (X-SIOUL-BY on its line); \"\" for the owner of its list.", "Written by Sioul when it makes the resupply task, in a list someone shares with the person.", ""),
     ("origin", ReadOnly, "String", "The message a project's route made it from (mid:…).", "Written once by the route that made it.", ""),
     ("brought", ReadOnly, "Option<About>", "What an extension brought it from: the service's state, labels, people assigned.", "The service's own: changed there.", ""),
     ("series_day", ReadOnly, "Option<Date>", "The day a series on fixed dates was made for (X-SIOUL-SERIES-DAY): each turn is counted from it, clamped to the month.", "Written when a turn ends; editing the dates or the repeat starts a new series.", ""),

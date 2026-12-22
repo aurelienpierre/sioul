@@ -4700,6 +4700,10 @@ pub(crate) struct Shared {
     /// The last read of everything, kept when the cache is emptied: what the
     /// window's thread is given meanwhile (`work::loaded`), never read there again.
     pub(crate) loaded_last: Mutex<Option<Arc<sioul_core::links::Loaded>>>,
+    /// Whose stocks the person keeps (`supplies::Stocks`, F6 of shared-supplies):
+    /// read off the window's thread after each re-plan (`supplies::upkeep`), what
+    /// the Supplies page and card read on the window's thread; none before the first.
+    pub(crate) stocks: Mutex<Option<sioul_core::supplies::Stocks>>,
     /// The tasks whose notes a tick wrote since the plan shown read them
     /// (`work::check_written`), with the count of writes then
     /// (`timeline::written`): what shows their notes from that read reads
