@@ -89,6 +89,14 @@ pub(crate) fn memory_path() -> PathBuf {
     state_dir().join("share").join("memory.json")
 }
 
+/// Whether this device shares `part` (`share::PARTS`) now: a sharing folder set and the
+/// part switched on here, read from state files alone (never the keyring). For the start's
+/// replay of what the last run left waiting (review 12 R12-1, R12-2).
+pub(crate) fn shares_part(part: &str) -> bool {
+    let here = here();
+    here.folder_path().is_some() && here.shares(part, &load_config())
+}
+
 /// Whether the sharing can bring this device's list of people back once it
 /// is lost here (`sioul_sync::share::persons_rebuildable`): a sharing folder
 /// set, the settings part shared, the persons' store opened and known in

@@ -1217,10 +1217,10 @@ compose-attaching = { $count ->
    *[other] Attaching { $count } files…
 }
 compose-wait-files = Not yet: the files shared are still being attached.
-compose-kept-dropped = The last words typed in a draft just before Sioul closed were not saved: the draft had changed since.
+compose-kept-dropped = The last words typed in a draft just before Sioul closed were not saved, since another device may have changed it: type them again if they still matter.
 settings-kept-dropped = { $count ->
-    [one] A setting changed just before Sioul closed was not written: { $names }. It had changed on another device since.
-   *[other] { $count } settings changed just before Sioul closed were not written: { $names }. They had changed on another device since.
+    [one] A setting changed just before Sioul closed was not written: { $names }. Set it again if it still matters.
+   *[other] { $count } settings changed just before Sioul closed were not written: { $names }. Set them again if they still matter.
 }
 
 ## Writing from other applications: a share, a mailto: link (outside.rs).

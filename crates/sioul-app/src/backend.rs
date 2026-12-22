@@ -7460,11 +7460,15 @@ impl qobject::Sioul {
             // own, the views' jobs started at their end, so that none reads the configuration before.
             let (later, held) = (qt.clone(), Arc::clone(&shared));
             crate::spawn_named("backend", move || {
+                // The settings the last run could not write before it ended: asked again, in order,
+                // once the migrations ran. Over a configuration changed since (a newer value come from
+                // another device), only a list's change is; the rest is dropped and said (review 11
+                // R11-4). Taken before the migrations, which never count as a change come since; while
+                // the settings are shared, a plain value is said, never written: another device's newer
+                // one may not have arrived yet (review 12 R12-1).
+                let (settings_shared, drafts_shared) = (crate::share::shares_part("settings"), crate::share::shares_part("drafts"));
+                let taken = crate::settingswriter::take_kept(&settings_kept_path(), &config_path(), settings_shared);
                 migrate_at_start();
-                // The settings the last run could not write before it ended: asked again, in order.
-                // Over a configuration changed since (a newer value come from another device), only
-                // a list's change is; the rest is dropped and said (review 11 R11-4).
-                let taken = crate::settingswriter::take_kept(&settings_kept_path(), &config_path());
                 for order in taken.again {
                     held.settings_writer.ask(order, setting_work(&later, &held));
                 }
@@ -7473,7 +7477,7 @@ impl qobject::Sioul {
                 }
                 // The drafts' last saves the last run could not write: asked again over the same
                 // draft; a draft changed since (another device, sent) is left as it is, said.
-                let (again, changed) = crate::draftswriter::take_saves(&drafts_kept_path(), draft_stamp);
+                let (again, changed) = crate::draftswriter::take_saves(&drafts_kept_path(), draft_stamp, drafts_shared);
                 for order in again {
                     ask_draft(&later, &held, order);
                 }
@@ -13122,7 +13126,9 @@ mod tests {
         assert!(settle.contains("keep_waiting("), "kept on disk");
         let away = source.split("    fn going_away(mut self: Pin<&mut Self>) {").nth(1).unwrap().split("\n    }\n").next().unwrap();
         assert!(away.contains("settle_settings(") && away.find("settle_settings(").unwrap() < away.find("share::closing(").unwrap(), "put away: the settings before the sharing's lock");
-        assert!(source.contains("settingswriter::take_kept(&settings_kept_path(), &config_path())"), "asked again at the start, over the same configuration");
+        assert!(source.contains("settingswriter::take_kept(&settings_kept_path(), &config_path(), settings_shared)"), "asked again at the start, over the same configuration");
+        let start = source.split("crate::spawn_named(\"backend\", move || {\n                // The settings the last run").nth(1).unwrap();
+        assert!(start.find("take_kept(").unwrap() < start.find("migrate_at_start();").unwrap(), "taken before the migrations write the file (review 12 R12-1)");
     }
 
     /// The drafts' saves, files attached or taken off, a draft closed and what
@@ -13537,9 +13543,10 @@ mod tests {
         let start = backend.find("    fn start(mut self: Pin<&mut Self>) {").unwrap();
         let body = &backend[start..start + backend[start..].find("\n    }\n").unwrap()];
         assert!(!body.contains("config::migrate_") && !body.contains("mirrors::migrate_at_start"), "a migration on the window's thread");
-        let spawned = body.find("crate::spawn_named(\"backend\", move || {\n                migrate_at_start();").expect("the migrations on a thread of their own");
+        let spawned = body.find("crate::spawn_named(\"backend\", move || {\n                // The settings the last run").expect("the migrations on a thread of their own");
+        let migrated = body[spawned..].find("\n                migrate_at_start();").expect("the migrations on that thread");
         let jobs = body[spawned..].find("start_jobs(&later, &held)").expect("the jobs started at their end");
-        assert!(jobs > 0);
+        assert!(jobs > migrated);
         assert_eq!(body.matches("start_jobs(").count(), 1, "the jobs started once, after the migrations");
     }
 

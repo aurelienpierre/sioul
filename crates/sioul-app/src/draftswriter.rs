@@ -224,12 +224,15 @@ impl Writer {
 
 /// The saves the last run kept (`keep_saves`), taken: read, the file removed; those whose
 /// draft is as it was kept come back to be asked again, the others (the draft changed on
-/// another device, sent or gone since) are returned apart, to be said.
-pub(crate) fn take_saves(path: &std::path::Path, stamp: impl Fn(&str) -> Option<crate::settingswriter::Stamp>) -> (Vec<Order>, Vec<KeptSave>) {
+/// another device, sent or gone since) are returned apart, to be said. While this device
+/// shares its drafts (`shared`), none is asked again: at a start, another device's newer
+/// text, or its Send, may not have arrived yet, and a save written now would be the newest
+/// and go back over it, or bring a sent draft back (review 12 R12-2). All are said instead.
+pub(crate) fn take_saves(path: &std::path::Path, stamp: impl Fn(&str) -> Option<crate::settingswriter::Stamp>, shared: bool) -> (Vec<Order>, Vec<KeptSave>) {
     let Ok(text) = crate::files::read_to_string(path) else { return (Vec::new(), Vec::new()) };
     let _ = crate::files::remove_file(path);
     let kept: Vec<KeptSave> = serde_json::from_str(&text).unwrap_or_default();
-    let (same, changed): (Vec<KeptSave>, Vec<KeptSave>) = kept.into_iter().partition(|k| k.stamp.is_some() && k.stamp == stamp(&k.id));
+    let (same, changed): (Vec<KeptSave>, Vec<KeptSave>) = kept.into_iter().partition(|k| !shared && k.stamp.is_some() && k.stamp == stamp(&k.id));
     (same.into_iter().map(|k| Order::Save { id: k.id, edit: k.edit }).collect(), changed)
 }
 
@@ -450,10 +453,14 @@ mod tests {
         assert!(!text.contains("123456"), "never a PIN on disk");
         // The draft "changed" was written by another device since.
         let now = |id: &str| Some(crate::settingswriter::Stamp { modified: if id == "same" { 1 } else { 3 }, len: 10 });
-        let (again, changed) = take_saves(&path, now);
+        let (again, changed) = take_saves(&path, now, false);
         assert_eq!(again, [save("same", "kept words")]);
         assert_eq!(changed.iter().map(|k| k.id.as_str()).collect::<Vec<_>>(), ["changed"]);
         assert!(!path.exists(), "taken");
+        // The drafts shared with other devices: none written at the start, each said (review 12 R12-2).
+        assert_eq!(writer.keep_saves(&path, stamp), 2);
+        let (again, said) = take_saves(&path, now, true);
+        assert!(again.is_empty() && said.len() == 2, "{again:?}");
         // Kept again, then written after all: the file goes, nothing asked again at the next start.
         assert_eq!(writer.keep_saves(&path, stamp), 2);
         drop(held);

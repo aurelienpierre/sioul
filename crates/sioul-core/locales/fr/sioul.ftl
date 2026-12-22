@@ -1243,10 +1243,10 @@ compose-attaching = { $count ->
    *[other] Ajout des { $count } fichiers…
 }
 compose-wait-files = Pas encore : les fichiers partagés sont encore en cours d’ajout.
-compose-kept-dropped = Les derniers mots tapés dans un brouillon juste avant la fermeture de Sioul n’ont pas été enregistrés : le brouillon avait changé depuis.
+compose-kept-dropped = Les derniers mots tapés dans un brouillon juste avant la fermeture de Sioul n’ont pas été enregistrés, car un autre appareil a pu le changer : retapez-les s’ils comptent encore.
 settings-kept-dropped = { $count ->
-    [one] Un réglage changé juste avant la fermeture de Sioul n’a pas été écrit : { $names }. Il avait changé sur un autre appareil depuis.
-   *[other] { $count } réglages changés juste avant la fermeture de Sioul n’ont pas été écrits : { $names }. Ils avaient changé sur un autre appareil depuis.
+    [one] Un réglage changé juste avant la fermeture de Sioul n’a pas été écrit : { $names }. Réglez-le à nouveau s’il compte encore.
+   *[other] { $count } réglages changés juste avant la fermeture de Sioul n’ont pas été écrits : { $names }. Réglez-les à nouveau s’ils comptent encore.
 }
 
 ## Écrire depuis d’autres applications : un partage, un lien mailto: (outside.rs).
