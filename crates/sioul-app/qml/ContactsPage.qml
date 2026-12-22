@@ -278,6 +278,8 @@ Item {
     }
 
     function open(key) {
+        // What « Lier à… » held for the card left goes with it, never onto the next one saved (review 9 R9-4).
+        page.clearHeldTies()
         if (key) {
             page.tie = ""
             page.duplicatesShown = false
@@ -328,6 +330,12 @@ Item {
     function formNow() {
         page.formMade = true
         return formLoader.item.form
+    }
+
+    // « Lier à… »'s held ties out, when the form was ever made (`formLoader`).
+    function clearHeldTies() {
+        if (formLoader.item)
+            formLoader.item.tieHold.clear()
     }
 
     // A card's text inside rich text: shown as written, never read as markup.
@@ -395,6 +403,7 @@ Item {
     // A new card; `number` filled in when given (a call's line on the Porch, on a computer);
     // `tie` the address of what Add… made it from, tied to it once saved.
     function startNew(number, tie) {
+        page.clearHeldTies()
         page.tie = tie || ""
         page.duplicatesShown = false
         page.openKey = ""
@@ -1504,6 +1513,8 @@ Item {
 
                     // The form, for the page (`formNow`).
                     property alias form: form
+                    // What « Lier à… » holds, cleared when another card opens (`clearHeldTies`).
+                    property alias tieHold: tieHold
 
                     theme: page.theme
 
@@ -1553,8 +1564,12 @@ Item {
                             TieHold {
                                 id: tieHold
 
+                                objectName: "contactTieHold"
                                 sioul: page.sioul
                                 theme: page.theme
+                                // Never offers the contact itself (review 9 R9-4).
+                                kind: "contact"
+                                thingId: page.person && page.person.uid ? page.person.uid : ""
                             }
                             Button {
                                 text: page.sioul.text("ui-cancel")

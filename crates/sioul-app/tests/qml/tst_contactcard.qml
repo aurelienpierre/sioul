@@ -283,6 +283,25 @@ Item {
             }
         }
 
+        // « Lier à… » on a contact's form: what it held goes when another card is opened or a new
+        // one started, never onto the next card saved; it never offers the contact itself
+        // (review 9 R9-4).
+        function test_held_ties_go_with_the_card_left() {
+            const page = createTemporaryObject(pageComponent, root, { width: 1400, height: 800 })
+            page.startNew("", "")
+            page.formNow()
+            const hold = root.all(page, c => c.objectName === "contactTieHold")[0] || null
+            verify(hold !== null, "the form's « Lier à… »")
+            compare(hold.kind, "contact")
+            hold.take({ uri: "sioul:project/garden" })
+            compare(hold.ties.length, 1)
+            page.open("")
+            compare(hold.ties.length, 0, "another card opened: nothing held")
+            hold.take({ uri: "sioul:project/garden" })
+            page.startNew("", "")
+            compare(hold.ties.length, 0, "a new card: nothing held")
+        }
+
         // Alone on a computer: the tabs Liste and Carte with ⋮ and ⚙ at their right; then
         // Chercher, Groupe (Carnets with one book: nothing to choose), « Plus de critères… »
         // and the order, each change sent back whole, the words kept.
