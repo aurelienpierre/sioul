@@ -171,6 +171,21 @@ impl Writer {
     /// A change asked: queued after the others, or joined to one of its key
     /// still waiting (`merges`); the writer's thread started when none runs,
     /// writing each order with `work`. Returns at once.
+    /// The orders the last run kept (`take_kept`), asked again; the kept file stays on disk until
+    /// they are written, then goes as for `keep_waiting` (each write rewrites it with what still
+    /// waits): Sioul ending again before they are written loses none (review 12 R12-10: the file
+    /// was removed as it was read). None to ask: the file goes now.
+    pub(crate) fn ask_again(&self, orders: Vec<Order>, work: &Work, path: &std::path::Path, config: &std::path::Path) {
+        if orders.is_empty() {
+            let _ = crate::files::remove_file(path);
+            return;
+        }
+        self.0.line.lock().unwrap_or_else(std::sync::PoisonError::into_inner).kept = Some(KeptAt { path: path.to_path_buf(), config: config.to_path_buf() });
+        for order in orders {
+            self.ask(order, Arc::clone(work));
+        }
+    }
+
     pub(crate) fn ask(&self, order: Order, work: Work) {
         let start = {
             let mut line = self.0.line.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -239,8 +254,9 @@ impl Writer {
     }
 }
 
-/// What the last run kept on disk at `path` (`keep_waiting`), taken: read,
-/// then the file removed; asked again at this start, in their order.
+/// What the last run kept on disk at `path` (`keep_waiting`), taken: read, the
+/// file left until what it holds is written (`Writer::ask_again`); asked again at
+/// this start, in their order.
 /// Over the configuration as it was kept (its stamp the same), all are asked again;
 /// changed since (a newer value come from another device), only a list's change,
 /// set over the file as it is now, is: a plain value or an act would go over the
@@ -254,7 +270,6 @@ impl Writer {
 /// they never count as a change come since (R12-1's reverse case).
 pub(crate) fn take_kept(path: &std::path::Path, config: &std::path::Path, shared: bool) -> Taken {
     let Ok(text) = crate::files::read_to_string(path) else { return Taken::default() };
-    let _ = crate::files::remove_file(path);
     let kept: Kept = serde_json::from_str(&text).or_else(|_| serde_json::from_str::<Vec<Order>>(&text).map(|orders| Kept { config: None, orders })).unwrap_or_else(|e| {
         eprintln!("sioul: the settings the last run left waiting do not read ({e})");
         Kept { config: None, orders: Vec::new() }
@@ -268,8 +283,10 @@ pub(crate) fn take_kept(path: &std::path::Path, config: &std::path::Path, shared
 
 /// A list's change, set over the file as it is now from the list its row showed: it
 /// keeps what another device added or took meanwhile.
+/// `Named` is not among them: `settings::rebase` has no arm for it and would give it whole
+/// (review 12 R12-10; no caller sends one).
 fn rebases(order: &Order) -> bool {
-    order.shown.is_some() && merges(&order.key) && matches!(order.value, SettingValue::Texts(_) | SettingValue::Ints(_) | SettingValue::Windows(_) | SettingValue::TimeOff(_) | SettingValue::ForYou(_) | SettingValue::Routes(_) | SettingValue::Named(_))
+    order.shown.is_some() && merges(&order.key) && matches!(order.value, SettingValue::Texts(_) | SettingValue::Ints(_) | SettingValue::Windows(_) | SettingValue::TimeOff(_) | SettingValue::ForYou(_) | SettingValue::Routes(_))
 }
 
 /// The writer's thread ended, normally or not: marked ended, so that the next
@@ -338,6 +355,24 @@ mod tests {
     /// A slow write (the configuration's lock held by the sharing): the window's ask returns at
     /// once, the write follows; changes are written in the order asked; Sioul closing waits for
     /// them, and a limit passed says so (audit #5's test, the queue's step 9).
+    /// A named list (the tasks' kinds) is never rebased over the file: `settings::rebase` has no
+    /// arm for it and would hand it whole as if rebased (review 12 R12-10); lists that do are.
+    #[test]
+    fn a_named_list_is_never_taken_for_a_rebased_one() {
+        let order = |value: SettingValue| Order { key: "tasks.kind".into(), shown: Some(value.clone()), value, raw: String::new(), access: false };
+        assert!(!rebases(&order(SettingValue::Named(Vec::new()))));
+        assert!(rebases(&order(SettingValue::Texts(vec!["a".into()]))));
+    }
+
+    /// A PIN on the line shows nowhere in its debug output, and the order written takes it whole.
+    #[test]
+    fn a_pin_is_hidden_and_taken_whole() {
+        let mut pin = crate::draftswriter::Pin("123456".into());
+        assert_eq!(format!("{pin:?}"), "Pin(…)");
+        assert_eq!(std::mem::take(&mut pin.0), "123456");
+        assert!(pin.0.is_empty());
+    }
+
     #[test]
     fn a_change_asked_returns_at_once_and_is_written_in_order() {
         let writer = Writer::default();
@@ -453,7 +488,7 @@ mod tests {
         assert!(kept.dropped.is_empty(), "the configuration unchanged: all asked again");
         assert_eq!(kept.again.iter().map(|o| o.key.as_str()).collect::<Vec<_>>(), ["first", "second"], "the one being written first, never the key");
         assert!(kept.again[1].access);
-        assert!(!path.exists(), "taken");
+        assert!(path.exists(), "read, kept on disk until what it holds is written (review 12 R12-10)");
         assert_eq!(writer.keep_waiting(&path, &config), 2);
         assert!(path.exists());
         drop(held);
@@ -463,6 +498,41 @@ mod tests {
             std::thread::sleep(Duration::from_millis(5));
         }
         assert!(!path.exists(), "the queue emptied: nothing to ask again");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Asked again at a start, the kept file stays while what it holds waits, and goes once
+    /// written; nothing to ask again: it goes at once (review 12 R12-10: it was removed as it
+    /// was read, and a second end before the writes lost them).
+    #[test]
+    fn a_kept_file_stays_until_what_it_holds_is_written() {
+        sioul_core::config::stand_ins_only();
+        let dir = std::env::temp_dir().join(format!("sioul-kept-again-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let (path, config) = (dir.join("settings-waiting.json"), dir.join("config.toml"));
+        std::fs::write(&config, "a = 1\n").unwrap();
+        write_kept(&KeptAt { path: path.clone(), config: config.clone() }, &[order("first", true)]);
+        let taken = take_kept(&path, &config, false);
+        let writer = Writer::default();
+        let gate = Arc::new(Mutex::new(()));
+        let held = gate.lock().unwrap();
+        let g = Arc::clone(&gate);
+        let work: Work = Arc::new(move |_: Order| drop(g.lock().unwrap()));
+        writer.ask_again(taken.again, &work, &path, &config);
+        std::thread::sleep(Duration::from_millis(50));
+        assert!(path.exists(), "being written: still kept");
+        assert_eq!(take_kept(&path, &config, false).again.len(), 1, "an end now asks it again at the next start");
+        drop(held);
+        assert!(writer.flush(Duration::from_secs(30)));
+        let end = Instant::now() + Duration::from_secs(30);
+        while path.exists() && Instant::now() < end {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        assert!(!path.exists(), "written: the file goes");
+        write_kept(&KeptAt { path: path.clone(), config: config.clone() }, &[order("first", true)]);
+        writer.ask_again(Vec::new(), &work, &path, &config);
+        assert!(!path.exists(), "nothing to ask again: it goes at once");
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -507,7 +577,7 @@ mod tests {
         let shared = take_kept(&path, &config, true);
         assert_eq!(shared.again, [list], "the list's change alone, set over the file as it is now");
         assert_eq!(shared.dropped.iter().map(|o| o.key.as_str()).collect::<Vec<_>>(), ["theme"], "the plain value said, never written");
-        assert!(!path.exists(), "taken");
+        assert!(path.exists(), "read, kept on disk until what it holds is written (review 12 R12-10)");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

@@ -31,8 +31,13 @@ ColumnLayout {
     // never flicks back while the settings' writer writes it (review 10 R10-3); null for none.
     property var gnomeAsked: null
 
-    function reload() {
+    // `written`: "pause.gnome" told written (its problem, or "" written): the press shown is let
+    // go when refused or when the files hold it, from this one reading (review 12 R12-10: it was
+    // read twice per write, the configuration read and decrypted each time).
+    function reload(written) {
         const read = JSON.parse(setup.sioul.pauseSetup() || "null") || setup.report
+        if (written !== undefined && setup.gnomeAsked !== null && (written !== "" || read.gnome === setup.gnomeAsked))
+            setup.gnomeAsked = null
         setup.report = setup.gnomeAsked === null ? read : Object.assign({}, read, { gnome: setup.gnomeAsked })
     }
 
@@ -45,10 +50,7 @@ ColumnLayout {
         function onSettingWritten(key, problem) {
             if (key !== "pause.gnome" || setup.gnomeAsked === null)
                 return
-            const read = JSON.parse(setup.sioul.pauseSetup() || "null") || setup.report
-            if (problem !== "" || read.gnome === setup.gnomeAsked)
-                setup.gnomeAsked = null
-            setup.reload()
+            setup.reload(problem)
         }
     }
 

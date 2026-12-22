@@ -52,6 +52,16 @@ pub(crate) enum Order {
 #[derive(Clone, PartialEq, Eq)]
 pub(crate) struct Pin(pub String);
 
+/// Zeroed where it ends, whichever copy: a PIN waiting on the line behind other orders is never
+/// left in freed memory (review 12 R12-10); the order written takes it out (`std::mem::take`),
+/// and `securitykey::take_pin` zeroes that one.
+impl Drop for Pin {
+    fn drop(&mut self) {
+        use zeroize::Zeroize;
+        self.0.zeroize();
+    }
+}
+
 impl std::fmt::Debug for Pin {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str("Pin(…)")
@@ -76,6 +86,11 @@ pub(crate) struct KeptSave {
 }
 
 impl Order {
+    /// A Send, a signing or a Discard: an act with an Undo of its own once written.
+    fn acts(&self) -> bool {
+        matches!(self, Order::Send { .. } | Order::Sign { .. } | Order::Discard { .. })
+    }
+
     /// The draft it is about; "" for what other applications handed.
     pub(crate) fn draft(&self) -> &str {
         match self {
@@ -106,6 +121,8 @@ struct Line {
     running: bool,
     /// The draft of the order written now (`Some("")`: what was handed).
     writing: Option<String>,
+    /// The order written now is a Send, a signing or a Discard: its Undo is not offered yet.
+    acting: bool,
     /// Where the saves waiting were kept (`keep_saves`): removed once none waits, so that a
     /// save written after all is not asked again at the next start.
     kept: Option<std::path::PathBuf>,
@@ -126,6 +143,12 @@ impl Line {
         self.waiting.iter().any(|(o, _)| matches!(o, Order::Closed { id: closed } if closed == id))
     }
 
+    /// Whether a Send, a signing or a Discard waits or is written: its own Undo is not on the
+    /// status line yet, and Undo pressed now would undo an older act (review 12 R12-9).
+    fn acts(&self) -> bool {
+        self.acting || self.waiting.iter().any(|(o, _)| o.acts())
+    }
+
     /// Whether something of draft `id` waits or is written.
     #[cfg(test)]
     fn holds(&self, id: &str) -> bool {
@@ -138,6 +161,20 @@ impl Writer {
     /// text replaced), what was handed joined to a take still waiting, the
     /// rest queued after the others, the saves waiting hurried; the writer's
     /// thread started when none runs. Returns at once.
+    /// The saves the last run kept (`take_saves`), asked again; the kept file stays on disk until
+    /// they are written, then goes (review 12 R12-10: it was removed as it was read, and Sioul
+    /// ending again before they were written lost them). None to ask: the file goes now.
+    pub(crate) fn ask_again(&self, orders: Vec<Order>, work: &Work, path: &std::path::Path) {
+        if orders.is_empty() {
+            let _ = crate::files::remove_file(path);
+            return;
+        }
+        self.0.line.lock().unwrap_or_else(std::sync::PoisonError::into_inner).kept = Some(path.to_path_buf());
+        for order in orders {
+            self.ask(order, Arc::clone(work));
+        }
+    }
+
     pub(crate) fn ask(&self, order: Order, work: Work) {
         let start = {
             let mut line = self.0.line.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -170,6 +207,12 @@ impl Writer {
     /// what Send answers is then said on the status line (review 12 R12-3).
     pub(crate) fn closing(&self, id: &str) -> bool {
         self.0.line.lock().unwrap_or_else(std::sync::PoisonError::into_inner).closing(id)
+    }
+
+    /// Whether a Send, a signing or a Discard waits or is being written (`Line::acts`): Undo
+    /// waits for its own line rather than undo an older act (review 12 R12-9).
+    pub(crate) fn acts(&self) -> bool {
+        self.0.line.lock().unwrap_or_else(std::sync::PoisonError::into_inner).acts()
     }
 
     /// Waits until nothing of draft `id` waits or is written, `limit` at most (a test).
@@ -256,7 +299,6 @@ impl Writer {
 /// sent at a start), each said by its kind (review 12 R12-4).
 pub(crate) fn take_saves(path: &std::path::Path, stamp: impl Fn(&str) -> Option<crate::settingswriter::Stamp>, shared: bool) -> (Vec<Order>, Vec<KeptSave>, Vec<KeptSave>) {
     let Ok(text) = crate::files::read_to_string(path) else { return (Vec::new(), Vec::new(), Vec::new()) };
-    let _ = crate::files::remove_file(path);
     let kept: Vec<KeptSave> = serde_json::from_str(&text).unwrap_or_default();
     let (saves, unfinished): (Vec<KeptSave>, Vec<KeptSave>) = kept.into_iter().partition(|k| k.what.is_empty());
     let (same, changed): (Vec<KeptSave>, Vec<KeptSave>) = saves.into_iter().partition(|k| !shared && k.stamp.is_some() && k.stamp == stamp(&k.id));
@@ -272,6 +314,7 @@ impl Drop for Ended<'_> {
         let mut line = self.0.line.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         line.running = false;
         line.writing = None;
+        line.acting = false;
         drop(line);
         self.0.turned.notify_all();
     }
@@ -300,13 +343,18 @@ fn run(inner: &Inner, work: &Work) {
             }
             let Some((order, _)) = line.waiting.pop_front() else { continue };
             line.writing = Some(order.draft().to_string());
+            line.acting = order.acts();
             order
         };
         // Written outside the lock: what is asked meanwhile is queued at once. A write that
         // panics ends that write alone (its work says it, `backend::draft_work`); the orders
         // behind it are written (review 11 R11-2).
         let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| work(order)));
-        inner.line.lock().unwrap_or_else(std::sync::PoisonError::into_inner).writing = None;
+        {
+            let mut line = inner.line.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            line.writing = None;
+            line.acting = false;
+        }
         inner.turned.notify_all();
     }
 }
@@ -470,6 +518,35 @@ mod tests {
         assert!(!writer.closing("d1"), "written: nothing waits");
     }
 
+    /// A Send or a Discard waiting, or being written, makes Undo wait (its own Undo is not on the
+    /// status line yet); a save or an attach does not; once written, Undo is free again (review
+    /// 12 R12-9).
+    #[test]
+    fn undo_waits_while_a_send_or_a_discard_is_on_the_line() {
+        let writer = Writer::default();
+        assert!(!writer.acts());
+        let gate = Arc::new(Mutex::new(()));
+        let held = gate.lock().unwrap();
+        let g = Arc::clone(&gate);
+        let work: Work = Arc::new(move |_: Order| drop(g.lock().unwrap()));
+        writer.ask(Order::Attach { id: "d1".into(), url: "file:///a".into() }, Arc::clone(&work));
+        std::thread::sleep(Duration::from_millis(50));
+        assert!(!writer.acts(), "an attach being written: nothing of Undo's");
+        writer.ask(Order::Discard { id: "d1".into() }, Arc::clone(&work));
+        assert!(writer.acts(), "a Discard waiting");
+        drop(held);
+        assert!(writer.flush(Duration::from_secs(30)));
+        assert!(!writer.acts(), "written: its Undo is offered");
+        // Being written (not only waiting) counts too.
+        let held = gate.lock().unwrap();
+        writer.ask(Order::Send { id: "d2".into() }, Arc::clone(&work));
+        std::thread::sleep(Duration::from_millis(50));
+        assert!(writer.acts(), "a Send being written");
+        drop(held);
+        assert!(writer.flush(Duration::from_secs(30)));
+        assert!(!writer.acts());
+    }
+
     /// Saves still waiting as Sioul ends are kept with their draft file's stamp, never a PIN; at
     /// the next start those whose draft is unchanged are asked again, a draft changed since
     /// (another device, sent) is left and returned to be said (review 11 R11-3); a signing still
@@ -502,7 +579,9 @@ mod tests {
         assert_eq!(again, [save("same", "kept words")]);
         assert_eq!(changed.iter().map(|k| k.id.as_str()).collect::<Vec<_>>(), ["changed"]);
         assert_eq!(unfinished.iter().map(|k| (k.id.as_str(), k.what.as_str())).collect::<Vec<_>>(), [("same", "send")], "the signing never done again, said (review 12 R12-4)");
-        assert!(!path.exists(), "taken");
+        assert!(path.exists(), "read, kept on disk until what it holds is written (review 12 R12-10)");
+        writer.ask_again(Vec::new(), &work, &path);
+        assert!(!path.exists(), "nothing asked again: it goes");
         // The drafts shared with other devices: no save written at the start, each said (review 12 R12-2).
         assert_eq!(writer.keep_saves(&path, stamp), 3);
         let (again, said, _) = take_saves(&path, now, true);

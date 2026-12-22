@@ -294,6 +294,27 @@ Item {
             mock.sharedAttaching = ""
         }
 
+        // A signing whose write failed outright is said on the key's band, which leaves
+        // « working », so Send can be pressed again (review 12 R12-10).
+        function test_a_signing_that_failed_frees_the_key_s_band() {
+            const compose = made("Compose.qml", { sioul: mock, theme: testTheme, draftId: "d9", width: 412, height: 860 })
+            const walk = (item, out) => {
+                if (item instanceof SecurityKeyBand)
+                    out.push(item)
+                for (const kid of (item.children || []))
+                    walk(kid, out)
+                return out
+            }
+            const band = walk(compose, [])[0]
+            verify(band !== undefined, "the key's band")
+            band.said = { state: "working", line: "Signing", tries: "", warm: false, action: "" }
+            mock.draftWritten("d9", "signing", "It broke.", true)
+            compare(band.said.state, "problem")
+            compare(band.said.line, "It broke.")
+            verify(!compose.sending)
+            compose.destroy()
+        }
+
         // Put away on a phone with words typed and not saved yet: saved at once (review 11 R11-3).
         function test_put_away_saves_what_was_typed() {
             mock.calls = []

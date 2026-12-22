@@ -5804,7 +5804,7 @@ fn draft_write(qt: &QtThread, shared: &Arc<Shared>, order: crate::draftswriter::
             }
         }
         Order::Discard { id } => mail::discard(qt, shared, &id),
-        Order::Sign { id, pin } => securitykey::sign_and_send(qt, shared, &id, pin.0),
+        Order::Sign { id, mut pin } => securitykey::sign_and_send(qt, shared, &id, std::mem::take(&mut pin.0)),
     }
 }
 
@@ -7488,18 +7488,15 @@ impl qobject::Sioul {
                 let (settings_shared, drafts_shared) = (crate::share::shares_part("settings"), crate::share::shares_part("drafts"));
                 let taken = crate::settingswriter::take_kept(&settings_kept_path(), &config_path(), settings_shared);
                 migrate_at_start();
-                for order in taken.again {
-                    held.settings_writer.ask(order, setting_work(&later, &held));
-                }
+                // The kept file stays until they are written (review 12 R12-10).
+                held.settings_writer.ask_again(taken.again, &setting_work(&later, &held), &settings_kept_path(), &config_path());
                 if !taken.dropped.is_empty() {
                     tell(&later, &held, settings_dropped_line(&taken.dropped));
                 }
                 // The drafts' last saves the last run could not write: asked again over the same
                 // draft; a draft changed since (another device, sent) is left as it is, said.
                 let (again, changed, unfinished) = crate::draftswriter::take_saves(&drafts_kept_path(), draft_stamp, drafts_shared);
-                for order in again {
-                    ask_draft(&later, &held, order);
-                }
+                held.drafts_writer.ask_again(again, &draft_work(&later, &held), &drafts_kept_path());
                 if !changed.is_empty() {
                     tell(&later, &held, tr().text("compose-kept-dropped", None));
                 }
@@ -8448,6 +8445,12 @@ impl qobject::Sioul {
     }
 
     fn undo(mut self: Pin<&mut Self>) {
+        // A Send or a Discard still on the drafts' line has no Undo of its own yet: undoing now
+        // would undo an older act (review 12 R12-9). Said; pressed again once it is offered.
+        if self.shared().drafts_writer.acts() {
+            self.as_mut().set_status(QString::from(&say("compose-undo-wait", &[])));
+            return;
+        }
         if let Some(draft) = mail::undo(&self.qt_thread(), &self.shared()) {
             self.as_mut().compose_requested(QString::from(&draft));
         }

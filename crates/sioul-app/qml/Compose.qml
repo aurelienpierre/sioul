@@ -190,6 +190,10 @@ Item {
                     compose.sending = false
                     compose.note = line
                     compose.problem = true
+                    // A signing that failed outright (its write ended by a panic): said on the key's
+                    // band, which leaves « working », so that Send can be pressed again (review 12 R12-10).
+                    if (what === "signing")
+                        keyBand.say(line)
                 }
                 return
             }

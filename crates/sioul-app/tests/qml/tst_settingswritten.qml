@@ -214,8 +214,10 @@ Item {
             verify(box.checked, "on at once")
             pause.reload()
             verify(box.checked, "still on while written")
+            const before = own.reads
             own.writeNext()
             verify(box.checked && pause.gnomeAsked === null, "read back on")
+            compare(own.reads - before, 1, "one reading per write, never two (review 12 R12-10)")
         }
 
         // Two presses, the first written while the second waits: the second stays shown, never

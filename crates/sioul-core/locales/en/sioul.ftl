@@ -1220,6 +1220,7 @@ compose-wait-files = Not yet: the files shared are still being attached.
 compose-kept-dropped = The last words typed in a draft just before Sioul closed were not saved, since another device may have changed it: type them again if they still matter.
 compose-send-closed = The message was not sent: { $why } It is in Drafts.
 compose-send-closed-key = The message was not sent: it needs your security key, and its window was closed first. It is in Drafts.
+compose-undo-wait = A draft is still being sent or deleted: press Undo again in a moment.
 compose-kept-send = A message sent just before Sioul closed was not sent: it is in Drafts.
 compose-kept-attach = A file attached to a draft just before Sioul closed was not attached.
 compose-kept-detach = A file taken off a draft just before Sioul closed is still attached.

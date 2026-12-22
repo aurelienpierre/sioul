@@ -1246,6 +1246,7 @@ compose-wait-files = Pas encore : les fichiers partagés sont encore en cours 
 compose-kept-dropped = Les derniers mots tapés dans un brouillon juste avant la fermeture de Sioul n’ont pas été enregistrés, car un autre appareil a pu le changer : retapez-les s’ils comptent encore.
 compose-send-closed = Le message n’a pas été envoyé : { $why } Il est dans les brouillons.
 compose-send-closed-key = Le message n’a pas été envoyé : il demande votre clé de sécurité, et sa fenêtre a été fermée avant. Il est dans les brouillons.
+compose-undo-wait = Un brouillon est encore en train d’être envoyé ou supprimé : appuyez de nouveau sur Annuler dans un instant.
 compose-kept-send = Un message envoyé juste avant la fermeture de Sioul n’est pas parti : il est dans les brouillons.
 compose-kept-attach = Un fichier joint à un brouillon juste avant la fermeture de Sioul n’a pas été joint.
 compose-kept-detach = Un fichier retiré d’un brouillon juste avant la fermeture de Sioul y est toujours joint.
