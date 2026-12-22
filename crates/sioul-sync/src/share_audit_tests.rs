@@ -158,6 +158,11 @@ const SETTINGS: &[Setting] = &[
     // since the sync audit (`local_now` keeps an older device's from being taken out).
     own("calls", "[calls]\nmicrophone = \"Desk microphone\"\n", "[calls]\nmicrophone = \"Phone microphone\"\n"),
     row("presets", How::Entry, "[presets.missed-call-task]\non = true\n"),
+    // Main's settings since 14 December (review of 22 December 2026, F-SA4): the rows of the lists
+    // as this screen shows them, each device's own; the times for you, whole in format 2, by their
+    // ids in the settings' format 3, as the topics.
+    own("rows", "[rows]\npictures = \"grey\"\n", "[rows]\npictures = \"hidden\"\n"),
+    row("for_you", How::Whole, "[[for_you]]\nid = \"f1\"\nfrom = \"18:00\"\nto = \"19:00\"\n"),
     row("format", How::Entry, "format = 4\n"),
 ];
 
@@ -244,7 +249,7 @@ fn says_gates(c: &Computer, folder: &Path, key: &[u8; 32], answers: u32) {
 }
 
 /// `says_gates`, the settings' format said as `settings` (`SETTINGS_FORMAT`,
-/// or 0: a Sioul before it, 0.5.2, which says nothing past format 2).
+/// or 0: a Sioul before it, 0.5.4, which says nothing past format 2).
 fn says_formats(c: &Computer, folder: &Path, key: &[u8; 32], answers: u32, settings: u32) {
     let id = c.id.clone();
     crate::devices::change(&crate::devices::own_path(&c.roots.state), Some((folder, key)), |e| {
@@ -262,6 +267,8 @@ fn says_formats(c: &Computer, folder: &Path, key: &[u8; 32], answers: u32, setti
         e.topics = TOPICS_SHARED;
         e.rules = RULES_SHARED;
         e.apart = APART_SHARED;
+        e.background = BACKGROUND_SHARED;
+        e.turns = TURNS_SHARED;
         e.answers = answers;
         e.part_formats = if settings > 2 { [("settings".to_string(), settings)].into() } else { BTreeMap::new() };
     })
@@ -482,6 +489,10 @@ const STORES: &[StoreRow] = &[
     store("data/time/running.toml", "time", Check::File),
     store(OWN_TIME, "time", Check::Key),
     store(MEETING_LINES, "time", Check::Key),
+    // Main's stores since 14 December (review of 22 December 2026, F-SA4): the tasks in the
+    // background and the turns that ended, each by its gate.
+    store(BACKGROUND, "time", Check::Key),
+    store(TURNS, "time", Check::Key),
     store("data/time/", "time", Check::Key),
     store("data/reviews/", "time", Check::Key),
     store("data/drafts/", "drafts", Check::Test("two_computers_agree")),
@@ -627,8 +638,8 @@ fn each_store_travels_between_two_devices() {
 // ---------------------------------------------------------------- what the audit fixed
 
 /// `config.toml`'s rules as a Sioul before `[calls]` became each device's
-/// own read them (0.5.2 and before): `[calls]` travelled.
-const BEFORE_CALLS: &[&str] = &["case_store", "known_senders", "blocked_senders", "reading", "history_weeks", "letters.inbox", "letters.folder", "papers.folder", "dnd.background", "dnd.code_fetch", "agenda.time_zone", "spam.train_here", "spam.train_network", "device_kind", "extensions.manifest", "plain.carry", "plain.account"];
+/// own read them (0.5.4 and before): `[calls]` travelled.
+const BEFORE_CALLS: &[&str] = &["case_store", "known_senders", "blocked_senders", "reading", "rows", "history_weeks", "letters.inbox", "letters.folder", "papers.folder", "dnd.background", "dnd.code_fetch", "agenda.time_zone", "spam.train_here", "spam.train_network", "device_kind", "extensions.manifest", "plain.carry", "plain.account"];
 static OLDER_SETTINGS_2: Rules = Rules {
     keyed: &[
         Keyed { list: "account", by: &["id"], local: &["maildir", "history_weeks"], also: &[], ids: false },
@@ -759,7 +770,7 @@ fn the_lists_you_left_and_the_conflicts_set_aside_reach_every_device() {
 // ---------------------------------------------------------------- the settings' format 3
 
 /// `config.toml`'s rules as a Sioul before the settings' format 3 read them
-/// (0.5.2 and before): the chain ends at format 2, the topics and the
+/// (0.5.4 and before): the chain ends at format 2, the topics and the
 /// availabilities whole.
 static BEFORE_SETTINGS_3_2: Rules = Rules {
     keyed: &[
@@ -779,7 +790,7 @@ static BEFORE_SETTINGS_3_2: Rules = Rules {
 static BEFORE_SETTINGS_3: Rules = Rules { keyed: &[Keyed { list: "account", by: &["id"], local: &["maildir", "history_weeks"], also: &[], ids: false }], whole: &[], local: CONFIG_LOCAL, next: Some(&BEFORE_SETTINGS_3_2) };
 
 /// An exchange of `c`, as this Sioul (`newer`), its entry saying it reads
-/// the settings' format 3, or as a Sioul before it (0.5.2): its settings'
+/// the settings' format 3, or as a Sioul before it (0.5.4): its settings'
 /// rules end at format 2, it reads them in format 2 at most, so that a record
 /// of format 3 holds them (`share-newer`, `tests::SETTINGS_BEFORE_3`), and its
 /// entry says nothing past it.
@@ -892,6 +903,12 @@ fn availabilities(c: &Computer) -> BTreeSet<String> {
     table.get("agenda").and_then(|a| a.get("availabilities")).and_then(toml::Value::as_array).map(|list| list.iter().filter_map(|t| t.get("id").and_then(toml::Value::as_str).map(str::to_string)).collect()).unwrap_or_default()
 }
 
+/// The ids of the times for you in `c`'s settings.
+fn times_for_you(c: &Computer) -> BTreeSet<String> {
+    let table: toml::Table = c.read("config/config.toml").parse().unwrap_or_default();
+    table.get("for_you").and_then(toml::Value::as_array).map(|list| list.iter().filter_map(|t| t.get("id").and_then(toml::Value::as_str).map(str::to_string)).collect()).unwrap_or_default()
+}
+
 /// A topic added on `c`, as Mail ▸ ⚙ ▸ Topics adds it (`sioul_core::topics::add`); its id.
 fn add_topic(c: &Computer, name: &str) -> String {
     sioul_core::topics::add(&c.path("config/config.toml"), name, &sioul_core::topics::Seeds::default()).unwrap().id
@@ -941,7 +958,7 @@ fn settings_format_3_divides_the_topics_and_the_availabilities_by_their_ids() {
 }
 
 /// Two devices, one of this Sioul and one before the settings' format 3
-/// (0.5.2): the topics travel whole, which both read, and nothing is written
+/// (0.5.4): the topics travel whole, which both read, and nothing is written
 /// in format 3 while the older one counts; once it says it reads format 3,
 /// both take it, nothing lost, and each topic travels as its own entry.
 #[test]
@@ -953,9 +970,17 @@ fn the_settings_format_3_waits_for_every_device_then_opens() {
     add_topic(g.c(1), "Health");
     g.round();
     g.round();
+    // A time for you written on the older device: whole in format 2, which both read.
+    let older = g.c(1);
+    older.write("config/config.toml", &format!("{}\n[[for_you]]\nid = \"f-old\"\nfrom = \"18:00\"\nto = \"19:00\"\n", older.read("config/config.toml")));
+    g.round();
+    g.round();
     for i in 0..2 {
         assert_eq!(topics(g.c(i)), ids(&["bank", "health"]), "device {i}: both topics, the list whole: {}", g.c(i).read("config/config.toml"));
         assert_eq!(settings_named(g.c(i)), 2, "device {i}: still format 2");
+    }
+    for i in 0..2 {
+        assert_eq!(times_for_you(g.c(i)), ids(&["f-old"]), "device {i}: the older device's time for you, whole");
     }
     let memory = Memory::read_all(&g.c(0).memory, &g.c(0).id);
     assert_eq!(part_holders(&g.folder, &g.key, &g.c(0).id, &memory, "settings", SETTINGS_FORMAT, g.now), vec![(g.c(1).id.clone(), Holds::Older)], "the older device holds it back");
@@ -965,6 +990,7 @@ fn the_settings_format_3_waits_for_every_device_then_opens() {
     g.open();
     for i in 0..2 {
         assert_eq!(topics(g.c(i)), ids(&["bank", "health"]), "device {i}: nothing lost at the switch");
+        assert_eq!(times_for_you(g.c(i)), ids(&["f-old"]), "device {i}: the time for you kept at the switch");
     }
     let taxes = add_topic(g.c(0), "Taxes");
     g.round();
@@ -998,6 +1024,17 @@ fn two_format_3_devices_adding_topics_at_once_keep_both() {
     for i in 0..2 {
         assert_eq!(availabilities(g.c(i)), ids(&["a1", "a2"]), "device {i}: both availabilities kept");
         assert_eq!(topics(g.c(i)), ids(&["bank", "health"]), "device {i}: the topics unharmed");
+    }
+    // A time for you each, in the same exchange: both kept (review of 22 December 2026, F-S3-3).
+    for (i, id) in [(0, "f1"), (1, "f2")] {
+        let c = g.c(i);
+        c.write("config/config.toml", &format!("{}\n[[for_you]]\nid = \"{id}\"\nfrom = \"18:00\"\nto = \"19:00\"\n", c.read("config/config.toml")));
+    }
+    g.round();
+    g.round();
+    for i in 0..2 {
+        assert_eq!(times_for_you(g.c(i)), ids(&["f1", "f2"]), "device {i}: both times for you kept: {}", g.c(i).read("config/config.toml"));
+        assert_eq!(availabilities(g.c(i)), ids(&["a1", "a2"]), "device {i}: the availabilities unharmed");
     }
     sioul_core::topics::remove(&g.c(0).path("config/config.toml"), "bank").unwrap();
     add_topic(g.c(1), "Taxes");
@@ -1260,7 +1297,7 @@ fn a_device_that_lost_its_memory_after_the_switch_never_overwrites_the_shared_se
     }
 }
 
-/// A real 0.5.2 that meets the settings' format 3 (it no longer counted, so
+/// A real 0.5.4 that meets the settings' format 3 (it no longer counted, so
 /// the others opened the gate without it): it holds the settings, sends
 /// nothing of them and writes none of theirs, a topic added there kept back;
 /// once updated, it takes format 3, writes what waited, and what it kept
@@ -1296,7 +1333,7 @@ fn a_0_5_2_device_meeting_format_3_holds_the_settings_then_catches_up() {
     // The older device comes back: it holds the settings, and a topic added there stays there;
     // meanwhile the first device takes the bank out, in format 3.
     g.round();
-    assert!(holds(&g.c(2).memory, "settings"), "a 0.5.2 holds the settings once it meets format 3");
+    assert!(holds(&g.c(2).memory, "settings"), "a 0.5.4 holds the settings once it meets format 3");
     let y = add_topic(g.c(2), "School");
     sioul_core::topics::remove(&g.c(0).path("config/config.toml"), "bank").unwrap();
     let before = records_of(&g.folder, &g.key, &g.c(2).id).len();
@@ -1336,7 +1373,7 @@ fn a_0_5_2_device_meeting_format_3_holds_the_settings_then_catches_up() {
 /// of format 3, S1).
 #[test]
 fn a_whole_list_from_a_device_not_yet_switched_never_brings_back_a_topic_taken_out_in_format_3() {
-    // The 0.5.2 device second, so that the third, of this Sioul, counts it from its first
+    // The 0.5.4 device second, so that the third, of this Sioul, counts it from its first
     // exchange and stays on format 2 (a device that knows only devices reading format 3
     // takes it at once).
     let mut g = Group::new("format-3-not-yet", &[true, false, true]);
@@ -1384,7 +1421,7 @@ fn a_whole_list_from_a_device_not_yet_switched_never_brings_back_a_topic_taken_o
 /// there, never sent back to the others (the review of format 3, S2).
 #[test]
 fn a_device_whose_settings_were_off_at_the_switch_never_brings_back_a_removed_topic() {
-    // A fourth device of 0.5.2 keeps the gate closed until it is forgotten.
+    // A fourth device of 0.5.4 keeps the gate closed until it is forgotten.
     let mut g = Group::new("format-3-off", &[true, true, true, false]);
     let t = add_topic(g.c(0), "Taxes");
     let u = add_topic(g.c(0), "Bank");
@@ -1435,7 +1472,7 @@ fn a_device_whose_settings_were_off_at_the_switch_never_brings_back_a_removed_to
 }
 
 /// A new device whose gate for the settings' format 3 is still closed (it
-/// counts a 0.5.2 device the others forgot) while the others write it: its
+/// counts a 0.5.4 device the others forgot) while the others write it: its
 /// records of format 3 wait, and neither its first exchange nor the switch
 /// of its second sends its own settings over everyone's; once switched, its
 /// own topic, which the records lack, reaches the others (the review of
@@ -1464,7 +1501,7 @@ fn a_device_joining_with_its_gate_closed_never_overwrites_the_shared_settings() 
     sioul_core::topics::add(&path, "Bank", &sioul_core::topics::Seeds::default()).unwrap();
     both(&mut g);
     both(&mut g);
-    // A new device of this Sioul, the forgotten 0.5.2 still counting for it.
+    // A new device of this Sioul, the forgotten 0.5.4 still counting for it.
     let d = Computer::new(&g.base, "joining");
     d.write("config/config.toml", "language = \"en\"\n");
     let garden = add_topic(&d, "Garden");
@@ -1627,8 +1664,8 @@ fn a_device_switched_on_again_keeps_what_it_wrote_last_once_its_own_rounds_are_g
     }
 }
 
-/// A device put back to 0.5.2 over a memory of the settings' format 3 (its
-/// memory written back without what 0.5.2 does not know): its first look
+/// A device put back to 0.5.4 over a memory of the settings' format 3 (its
+/// memory written back without what 0.5.4 does not know): its first look
 /// sends a take-out of each topic and availability under the names only
 /// format 3 gives, and its whole list. The others pass the take-outs over
 /// and keep every topic and availability (the review of format 3, third
@@ -1649,7 +1686,7 @@ fn installing_0_5_2_back_takes_no_topic_out_elsewhere() {
     for i in 0..2 {
         assert_eq!((topics(g.c(i)), availabilities(g.c(i))), (ids(&["bank", "health"]), ids(&["a1"])), "device {i} before");
     }
-    // The second device put back to 0.5.2.
+    // The second device put back to 0.5.4.
     let mut memory = Memory::load_all(&g.c(1).memory, &g.c(1).id);
     assert!(memory.entries.keys().any(|key| key.starts_with(&format!("{WHOLE_TOPICS}\u{1f}\u{1e}"))));
     memory.part_formats.clear();
@@ -1660,7 +1697,7 @@ fn installing_0_5_2_back_takes_no_topic_out_elsewhere() {
     g.c(1).write("config/config.toml", &format!("{}\n# put back\n", g.c(1).read("config/config.toml")));
     g.round();
     g.round();
-    assert!(records_of(&g.folder, &g.key, &g.c(1).id).iter().any(|change| change.k.starts_with(&format!("{WHOLE_TOPICS}\u{1f}\u{1e}")) && change.v.is_none() && change.f <= 2), "the older Sioul sent its take-outs, as 0.5.2 does");
+    assert!(records_of(&g.folder, &g.key, &g.c(1).id).iter().any(|change| change.k.starts_with(&format!("{WHOLE_TOPICS}\u{1f}\u{1e}")) && change.v.is_none() && change.f <= 2), "the older Sioul sent its take-outs, as 0.5.4 does");
     assert_eq!((topics(g.c(0)), availabilities(g.c(0))), (ids(&["bank", "health"]), ids(&["a1"])), "nothing taken out on the other device: {}", g.c(0).read("config/config.toml"));
 }
 
@@ -1671,7 +1708,7 @@ fn installing_0_5_2_back_takes_no_topic_out_elsewhere() {
 /// devices end the same (the review of format 3, third pass, F1).
 #[test]
 fn an_edit_made_while_the_switch_waits_ends_the_same_on_every_device() {
-    // The 0.5.2 device second: the last device, of this Sioul, counts it and waits.
+    // The 0.5.4 device second: the last device, of this Sioul, counts it and waits.
     let mut g = Group::new("format-3-edit-waiting", &[true, false, true, true]);
     let (first, older, second, waiting) = (0, 1, 2, 3);
     let y = add_topic(g.c(first), "Choir");
@@ -1849,7 +1886,7 @@ fn a_topic_made_again_on_a_device_not_switched_yet_stays_on_every_device() {
     }
 }
 
-/// A topic deleted under 0.5.2 (which notes no lists), on a phone, while a
+/// A topic deleted under 0.5.4 (which notes no lists), on a phone, while a
 /// computer's settings sharing is off; both updated, the settings switch to
 /// format 3, full rounds restate all and the old rounds are gone; the
 /// computer's settings switched on again. The device that had the last word
@@ -1864,7 +1901,7 @@ fn a_topic_deleted_under_0_5_2_never_comes_back_from_a_store_joining_after_the_s
     g.round();
     g.round();
     assert!((0..3).all(|i| topics(g.c(i)) == ids(&[bank.as_str(), taxes.as_str()])));
-    // The third device's settings off; each device as this Sioul (`newer`) or as 0.5.2.
+    // The third device's settings off; each device as this Sioul (`newer`) or as 0.5.4.
     let go = |g: &mut Group, newer: bool, off: bool| {
         for i in 0..3 {
             let c = g.c(i);
@@ -1883,7 +1920,7 @@ fn a_topic_deleted_under_0_5_2_never_comes_back_from_a_store_joining_after_the_s
         }
     };
     go(&mut g, false, true);
-    // Deleted under 0.5.2, on the first device.
+    // Deleted under 0.5.4, on the first device.
     sioul_core::topics::remove(&g.c(0).path("config/config.toml"), &taxes).unwrap();
     go(&mut g, false, true);
     go(&mut g, false, true);
@@ -1906,6 +1943,6 @@ fn a_topic_deleted_under_0_5_2_never_comes_back_from_a_store_joining_after_the_s
         exchange_three(&mut g, false);
     }
     for i in 0..3 {
-        assert_eq!(topics(g.c(i)), ids(&[bank.as_str()]), "device {i}: the topic deleted under 0.5.2 stays deleted: {}", g.c(i).read("config/config.toml"));
+        assert_eq!(topics(g.c(i)), ids(&[bank.as_str()]), "device {i}: the topic deleted under 0.5.4 stays deleted: {}", g.c(i).read("config/config.toml"));
     }
 }
