@@ -41,7 +41,7 @@ pub const TOOLS: [Tool; 3] = [
     Tool {
         name: "change_folder",
         title: "Make, rename, move or delete a folder",
-        description: "Only when the person asked for it: makes, renames, moves or deletes one folder, as its line's menu in the tree does. `store` notes, letters or mail; `act` make (`name`, inside `into`, the first level when \"\"), rename (`folder` to `name`), move (`folder` into `into`, \"\" for the first level, with all it holds), delete (`folder`). Letters: `state` (received, sent, draft) says which tree; a folder deleted keeps its letters, which go up to the state's own level, never lost. Notes: what names the notes moved follows (by path, by address, by relative link) and so do Sioul's own ties; a folder holding notes that tasks link to is refused (Sioul's window moves it, and the tasks follow); a folder deleted with notes in it goes whole to the notes' trash (.trash). Mail: `account` and the folder by its server name (folders gives it); done on the server at once, its folders inside with it, never a folder with a purpose (inbox, sent, drafts, archive, junk, trash), a folder deleted only when empty; a server that refuses changes nothing, and nothing is kept to try later. Said in Sioul's window; the reverse act undoes it. Nothing else changes.",
+        description: "Only when the person asked for it: makes, renames, moves or deletes one folder, as its line's menu in the tree does. `store` notes, letters or mail; `act` make (`name`, inside `into`, the first level when \"\"), rename (`folder` to `name`), move (`folder` into `into`, \"\" for the first level, with all it holds), delete (`folder`). Letters: `state` (received, sent, draft) says which tree; a folder deleted keeps its letters, which go up to the state's own level, never lost. Notes: what names the notes moved follows (by path, by address, by relative link) and so do Sioul's own ties; a folder holding notes that tasks link to is refused (Sioul's window moves it, and the tasks follow); a folder deleted with notes in it goes to the notes' trash (.trash), each file under its own path. Mail: `account` and the folder by its server name (folders gives it); done on the server at once, its folders inside with it, never a folder with a purpose (inbox, sent, drafts, archive, junk, trash), a folder deleted only when empty; a server that refuses changes nothing, and nothing is kept to try later. Said in Sioul's window; the reverse act undoes it. Nothing else changes.",
         writes: true,
         idempotent: false,
         open_world: true,
@@ -229,8 +229,9 @@ fn notes_act(s: &Session, loaded: &Loaded, consent: &Consent, act: &str, folder:
             Ok(s.say("tree-folder-moved", &[("name", leaf(folder))]))
         }
         _ => {
+            // An empty folder goes; one that holds something goes to the notes' trash file by file, as in the window.
             if notes::remove_folder(&root, folder).is_err() {
-                notes::trash(&root, folder)?;
+                notes::trash_folder(&root, folder)?;
             }
             Ok(s.say("tree-folder-deleted", &[("name", leaf(folder))]))
         }

@@ -325,6 +325,8 @@ pub mod said {
     pub const NOT_KEPT: &str = "sync-said-not-kept";
     /// The inbox, Sent, Drafts, the trash, the junk or the archive: never deleted (the name follows).
     pub const PURPOSE: &str = "sync-said-purpose";
+    /// A folder deleted with what it holds on a server that has no trash folder: nothing done (the name follows).
+    pub const NO_TRASH: &str = "sync-said-no-trash";
     /// A file that no fetch of Sioul's wrote.
     pub const NOT_FETCHED: &str = "sync-said-not-fetched";
     /// A file in no folder Sioul knows for the account.

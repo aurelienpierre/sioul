@@ -78,7 +78,7 @@ A line such as `- [ ] Ask for the certificate`, not ticked, is listed beside the
 - from an event: dated, its guests listed, tied both ways, then **Send to the guests**;
 - from a task, tied to it.
 
-With a folder chosen on the Notes page, the new note goes into that folder instead. The last line under your folders, **New folder…**, makes a folder at the first level. Right-click a folder (on a touch screen, press it long), or press its ⋮: **New folder inside…**, **Rename…**, **Move to…**, and **Delete…** once it is empty. A note or a folder dragged onto a folder goes into it; a note's own menu has **Move to…** too. What links to a note follows it.
+With a folder chosen on the Notes page, the new note goes into that folder instead. The last line under your folders, **New folder…**, makes a folder at the first level. Right-click a folder (on a touch screen, press it long), or press its ⋮: **New folder inside…**, **Rename…**, **Move to…**, and **Delete…**: an empty folder goes at once, one that holds something after one question that says what it holds, each file to the notes' trash (`.trash`); **Undo** brings it all back. A note or a folder dragged onto a folder goes into it; a note's own menu has **Move to…** too. What links to a note follows it.
 
 ## Pictures, PDFs and sounds
 

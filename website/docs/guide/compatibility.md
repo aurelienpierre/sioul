@@ -81,7 +81,7 @@ Thunderbird, your phone's mail app and the webmail see the same mailbox:
 - Archive, delete, junk and move reach the server ten seconds after you act, as real moves: other programs see them. **Junk** and **Not junk** also mark the message for the server's spam filter.
 - What other programs do (read, flagged, moved, deleted) comes back to Sioul at each round.
 - Your filters and your own spam filter sort the inbox on the server, so other programs find it sorted. The computer you are using does it at once. The rest of the time, while a phone keeps in step in the background, the phone does it, every quarter of an hour and every hour at night; otherwise the computer you used last, while Sioul or `sioul watch` runs ([How Sioul is built](how-it-is-built.md#mail-sorted-for-every-client)).
-- Sioul makes a Trash, Junk, Archive, Sent or Drafts folder only when the server has none (never on Gmail, whose labels always exist), and deletes only empty folders you made.
+- Sioul makes a Trash, Junk, Archive, Sent or Drafts folder only when the server has none (never on Gmail, whose labels always exist), and deletes a folder you made only after asking, its messages moved to the server's own trash first.
 - Replying from Sioul does not mark the message as answered on the server.
 - Drafts are kept in Sioul and travel between your devices through the sharing; a copy of each goes to your server's Drafts folder, so other programs see it (an encrypted draft's copy is encrypted to your own key). A draft another program writes there stays that program's: Sioul does not take it as one of its own ([Writing](mail.md#writing)).
 

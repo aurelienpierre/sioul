@@ -181,6 +181,17 @@ Item {
         function removeFolder(path) {
             return mock.act("remove " + path)
         }
+        // What a folder holds, as Rust counts it off the window's thread (`ask("note-folder-holds")`).
+        property var holds: ({ "Projects": { notes: 3, files: 1, folders: 1 }, "Gone": { error: "Gone: not there" } })
+        signal answered(string key, string answer)
+        function ask(kind, json) {
+            if (kind === "note-folder-holds") {
+                const asked = JSON.parse(json)
+                const holds = mock.holds[asked.path] || { notes: 0, files: 0, folders: 0 }
+                Qt.callLater(() => mock.answered(kind + " " + json, JSON.stringify(holds)))
+            }
+            return ""
+        }
         function moveInNotes(path, into, folder) {
             mock.act("move " + path + " " + into + " " + folder)
         }
@@ -447,6 +458,7 @@ Item {
             page.folderAct("rename", "Home")
             ask.acted("rename", "Home", "House", "")
             page.folderAct("delete", "Empty folder")
+            tryVerify(() => mock.did.indexOf("remove Empty folder") >= 0, 2000, "an empty folder goes at once")
             page.tree.choose("Projects")
             page.open("Projects/Fernhill meeting.md")
             page.tree.moved("Projects", "Admin")
@@ -465,6 +477,33 @@ Item {
             tryCompare(page.tree, "selected", "Admin/Projects")
             tryCompare(page, "path", "Admin/Projects/Fernhill meeting.md")
             verify(page.note !== null)
+        }
+
+        // A folder that holds something (question 22, 22 December 2026): one question says
+        // what goes with it, nothing goes before « Supprimer »; Cancel keeps it; chosen, it goes
+        // and the tree leaves it; what Rust could not count is said, nothing asked.
+        function test_a_folder_that_holds_something_is_asked_once() {
+            mock.did = []
+            page.tree.choose("Projects")
+            page.folderAct("delete", "Projects")
+            const asked = page.folderDeleteAsk
+            tryVerify(() => asked.opened, 2000, "one question")
+            verify(asked.sentence.indexOf("tree-delete-ask") >= 0 && asked.sentence.indexOf("tree-holds-notes (3)") >= 0 && asked.sentence.indexOf("tree-holds-files (1)") >= 0 && asked.sentence.indexOf("tree-holds-folders (1)") >= 0, asked.sentence)
+            compare(mock.did, [], "nothing before the answer")
+            asked.reject()
+            tryVerify(() => !asked.opened)
+            compare(mock.did, [], "kept")
+            page.folderAct("delete", "Projects")
+            tryVerify(() => asked.opened)
+            asked.confirmed()
+            asked.close()
+            compare(mock.did, ["remove Projects"])
+            compare(page.tree.selected, "", "the tree leaves it")
+            mock.did = []
+            page.folderAct("delete", "Gone")
+            tryCompare(mock, "status", "Gone: not there", 2000)
+            verify(!asked.opened)
+            compare(mock.did, [])
         }
 
         // Last changed: one list, newest first, under quiet headings; Created: what is not known last.

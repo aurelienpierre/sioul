@@ -2305,7 +2305,10 @@ pub mod qobject {
         #[qinvokable]
         fn rename_folder(self: Pin<&mut Sioul>, path: &QString, name: &QString) -> QString;
 
-        /// An empty folder of notes taken out; returns what went wrong, else "".
+        /// A folder of notes deleted on a thread of its own, with what it holds
+        /// (to the vault's trash, file by file), said with Undo; "" (what goes
+        /// wrong is said in the status line). The window asks first what it
+        /// holds (`ask("note-folder-holds")`).
         #[qinvokable]
         fn remove_folder(self: Pin<&mut Sioul>, path: &QString) -> QString;
 
@@ -9391,15 +9394,19 @@ impl qobject::Sioul {
         mail::rename_folder(&self.qt_thread(), &self.shared(), &account.to_string(), &folder.to_string(), &value.to_string(), moving);
     }
 
+    // A folder and what it holds (question 22 of the views' redesign, 22 December 2026): its
+    // messages, and those of the folders inside it, to the address's trash on the server, then
+    // the folders deleted; asked once in the window first.
     fn delete_folder(self: Pin<&mut Self>, account: &QString, folder: &QString) {
         let (id, folder) = (account.to_string(), folder.to_string());
         let (qt, shared) = (self.qt_thread(), self.shared());
         crate::spawn_named("backend", move || {
             let Some(account) = load_config().account(&id).cloned() else { return };
-            let gone = sioul_sync::secret::password(&account).and_then(|p| sioul_sync::mailbox::delete_folder(&account, &p, &folder));
+            let gone = sioul_sync::secret::password(&account).and_then(|p| sioul_sync::mailbox::delete_folder_with_all(&account, &p, &folder));
+            let display = sioul_sync::mailbox::folders(&account.id).into_iter().find(|f| f.name == folder).map_or_else(|| folder.clone(), |f| f.display);
             match gone {
-                Ok(()) => tell(&qt, &shared, say("folder-deleted", &[("name", folder.clone())])),
-                Err(sioul_sync::SyncError::Message(m)) if m == sioul_sync::mailbox::NOT_EMPTY => tell(&qt, &shared, say("folder-not-empty", &[("name", folder.clone())])),
+                Ok(0) => tell(&qt, &shared, say("folder-deleted", &[("name", display)])),
+                Ok(n) => tell(&qt, &shared, say("folder-deleted-with", &[("name", display), ("n", n.to_string())])),
                 Err(e) => tell(&qt, &shared, e.sentence(tr(), &account.id)),
             }
             mail::show_mail(&qt, &shared);
@@ -9427,7 +9434,8 @@ impl qobject::Sioul {
     }
 
     fn remove_folder(self: Pin<&mut Self>, path: &QString) -> QString {
-        QString::from(&work::remove_folder(&self.qt_thread(), &self.shared(), &path.to_string()))
+        work::remove_folder(&self.qt_thread(), &self.shared(), &path.to_string());
+        QString::default()
     }
 
     fn move_in_notes(self: Pin<&mut Self>, path: &QString, into: &QString, folder: bool) {
@@ -11922,6 +11930,12 @@ impl qobject::Sioul {
                 let moved = asked["moved"].as_bool().unwrap_or(false);
                 let shared = self.shared();
                 Arc::new(move || crate::agenda::event_card_whole(&shared, &key, start, moved))
+            }
+            // What a folder of notes holds, by {path, n} (`n` makes each question its own), before it goes.
+            "note-folder-holds" => {
+                let asked: serde_json::Value = serde_json::from_str(&json).unwrap_or_default();
+                let path = asked["path"].as_str().unwrap_or_default().to_string();
+                Arc::new(move || work::note_folder_holds(&path))
             }
             // The Agenda's « Liste », by {words, from, to, guests, every_agenda} and the view's
             // kept display (`thingsearch::agenda_list`): every event read, never on the window's thread.

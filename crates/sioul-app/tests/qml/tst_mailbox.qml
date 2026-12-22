@@ -281,6 +281,9 @@ Item {
         function renameMailFolder(account, folder, value, moving) {
             mock.folderActs = mock.folderActs.concat(["rename " + account + " " + folder + " " + value + " " + moving])
         }
+        function deleteFolder(account, folder) {
+            mock.folderActs = mock.folderActs.concat(["delete " + account + " " + folder])
+        }
         function keepFolder(account, folder, kept) {
             mock.folderActs = mock.folderActs.concat(["keep " + account + " " + folder + " " + kept])
             return ""
@@ -1401,6 +1404,16 @@ Item {
             page.folderAct("keep", "work/INBOX.Letters")
             compare(mock.folderActs, ["make work 2027 INBOX.Bills", "make home Top ", "rename work INBOX.Bills.2026 Last false", "rename work INBOX.Letters INBOX.Bills true", "rename work INBOX.Bills.2026  true", "keep work INBOX.Letters true"])
             verify(!tree.canMove("work/INBOX.Letters", "home") && !tree.canMove("work/INBOX.Sent", "work/INBOX.Bills"))
+            // A folder that holds messages is deleted after one question, its messages to the
+            // address's trash (question 22, 22 December 2026): nothing before « Supprimer ».
+            mock.folderActs = []
+            page.folderAct("delete", "work/INBOX.Bills")
+            const deleting = page.folderDeleteAsk.now()
+            tryVerify(() => deleting.opened)
+            compare(deleting.contentItem.text, "folder-delete-ask")
+            compare(mock.folderActs, [])
+            deleting.accept()
+            compare(mock.folderActs, ["delete work INBOX.Bills"])
             // Messages dropped on a folder go there.
             page.dragKeys = [page.boxRows[0].key]
             tree.took("home/INBOX", null)

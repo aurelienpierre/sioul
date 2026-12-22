@@ -225,13 +225,9 @@ Item {
     function folderAct(act, path) {
         if (act === "make")
             folderAsk.ask("make", "", path)
-        else if (act === "delete") {
-            const problem = page.sioul.removeFolder(path)
-            if (problem !== "")
-                page.sioul.status = problem
-            else if (notesTree.selected === path || notesTree.selected.startsWith(path + "/"))
-                notesTree.choose("")
-        } else
+        else if (act === "delete")
+            page.askDelete(path)
+        else
             folderAsk.ask(act, path, act === "move" && path.indexOf("/") > 0 ? path.slice(0, path.lastIndexOf("/")) : "")
     }
     // A folder or a note put into another folder ("" for the first level); the note open
@@ -1826,6 +1822,64 @@ Item {
                 }
             }
         }
+    }
+
+    // Deleting a folder (question 22 of the views' redesign, 22 December 2026): what it holds is
+    // asked of Rust off the window's thread; empty, it goes at once, with Undo; else one question
+    // says what goes with it, and all of it goes to the notes' trash, with Undo.
+    property var deleteAsked: null
+    property int deletesAsked: 0
+    readonly property alias folderDeleteAsk: deleteAsk
+    function askDelete(path) {
+        page.deletesAsked += 1
+        const args = JSON.stringify({ path: path, n: page.deletesAsked })
+        page.deleteAsked = { key: "note-folder-holds " + args, path: path }
+        const now = typeof page.sioul.ask === "function" ? page.sioul.ask("note-folder-holds", args) : ""
+        if (now !== "")
+            page.holdsKnown(now)
+    }
+    function holdsKnown(answer) {
+        const asked = page.deleteAsked
+        page.deleteAsked = null
+        if (asked === null)
+            return
+        const holds = JSON.parse(answer || "{}")
+        if (holds.error) {
+            page.sioul.status = holds.error
+            return
+        }
+        if ((holds.notes || 0) + (holds.files || 0) + (holds.folders || 0) === 0) {
+            page.removeFolder(asked.path)
+            return
+        }
+        const what = [["notes", holds.notes], ["files", holds.files], ["folders", holds.folders]].filter(p => p[1] > 0).map(p => page.sioul.textCounted("tree-holds-" + p[0], p[1])).join(", ")
+        const name = asked.path.split("/").pop()
+        deleteAsk.path = asked.path
+        deleteAsk.ask(name, page.sioul.textArgs("tree-delete-ask", JSON.stringify({ name: name, what: what })), page.sioul.text("ui-delete"))
+    }
+    function removeFolder(path) {
+        page.sioul.removeFolder(path)
+        if (notesTree.selected === path || notesTree.selected.startsWith(path + "/"))
+            notesTree.choose("")
+    }
+    Connections {
+        target: page.sioul
+        ignoreUnknownSignals: true
+
+        function onAnswered(key, answer) {
+            if (page.deleteAsked !== null && key === page.deleteAsked.key)
+                page.holdsKnown(answer)
+        }
+    }
+    ConfirmDialog {
+        id: deleteAsk
+
+        property string path: ""
+
+        objectName: "notesFolderDeleteAsk"
+        sioul: page.sioul
+        theme: page.theme
+        onConfirmed: page.removeFolder(deleteAsk.path)
     }
 
     // « Déplacer vers… » on a note: the tree's own dialog.

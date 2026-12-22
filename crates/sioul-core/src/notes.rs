@@ -423,6 +423,111 @@ pub fn remove_folder(root: &Path, path: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// What a folder of notes holds, everything below it: its notes (text), its
+/// other files (pictures, PDFs, sounds, documents, anything else), and the
+/// folders inside it. What deleting it asks about (question 22 of the views'
+/// redesign, 22 December 2026).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+pub struct Holds {
+    pub notes: usize,
+    pub files: usize,
+    pub folders: usize,
+}
+
+impl Holds {
+    pub fn is_empty(&self) -> bool {
+        self.notes + self.files + self.folders == 0
+    }
+}
+
+/// Every file and every folder under `path`, deepest folders last, as vault paths; hidden ones too.
+fn everything_under(root: &Path, path: &str) -> Result<(Vec<String>, Vec<String>), String> {
+    let (mut files, mut folders) = (Vec::new(), Vec::new());
+    let mut stack = vec![root.join(path)];
+    while let Some(dir) = stack.pop() {
+        let entries = crate::files::read_dir(&dir).map_err(|e| format!("{path}: {e}"))?;
+        for entry in entries.filter_map(Result::ok) {
+            let Ok(kind) = entry.file_type() else { continue };
+            let at = entry.path();
+            if kind.present_dir() {
+                folders.push(relative_in(root, &at));
+                stack.push(at);
+            } else {
+                files.push(relative_in(root, &at));
+            }
+        }
+    }
+    // The deepest first when they are taken out.
+    folders.sort_by_key(|f| std::cmp::Reverse(f.matches('/').count()));
+    Ok((files, folders))
+}
+
+/// What the folder at `path` holds (`Holds`).
+pub fn folder_holds(root: &Path, path: &str) -> Result<Holds, String> {
+    let path = normalize(path).filter(|p| !p.is_empty()).ok_or_else(|| format!("{path}: outside the notes"))?;
+    let (files, folders) = everything_under(root, &path)?;
+    let notes = files.iter().filter(|f| kind_of_file(f) == Some(NoteKind::Text)).count();
+    Ok(Holds { notes, files: files.len() - notes, folders: folders.len() })
+}
+
+/// A folder of notes deleted with what it holds (question 22, accepted 16
+/// December 2026): each file goes to the vault's trash one by one, as a note
+/// deleted alone does (`trash`: never lost, the rules told of each), then the
+/// folders left empty, the deepest first, and the folder itself. Returns what
+/// went where, for one Undo (`untrash_folder`). A file that cannot move stops it there: what moved
+/// before is put back, and the folder stays.
+pub fn trash_folder(root: &Path, path: &str) -> Result<TrashedFolder, String> {
+    let path = normalize(path).filter(|p| !p.is_empty()).ok_or_else(|| format!("{path}: outside the notes"))?;
+    let (files, folders) = everything_under(root, &path)?;
+    let mut trashed = TrashedFolder { path: path.clone(), files: Vec::new(), folders: folders.clone() };
+    for file in files {
+        match trash(root, &file) {
+            Ok(to) => trashed.files.push((to, file)),
+            Err(e) => {
+                let _ = untrash_folder(root, &trashed);
+                return Err(e);
+            }
+        }
+    }
+    for folder in folders.iter().chain(std::iter::once(&path)) {
+        crate::files::remove_dir(root.join(folder)).map_err(|e| format!("{folder}: {e}"))?;
+    }
+    crate::changes::said(crate::changes::Kind::Notes);
+    Ok(trashed)
+}
+
+/// A folder of notes deleted with what it held: the folder, each file's place
+/// in the trash and in the notes (trashed, path), and the folders inside it.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct TrashedFolder {
+    pub path: String,
+    pub files: Vec<(String, String)>,
+    pub folders: Vec<String>,
+}
+
+/// A folder deleted with `trash_folder` put back: the folder made again, each
+/// file back where it was, its folders made as needed. What cannot come back
+/// (its place taken since) stays in the trash and is said.
+pub fn untrash_folder(root: &Path, trashed: &TrashedFolder) -> Result<(), String> {
+    let folder = normalize(&trashed.path).filter(|p| !p.is_empty()).ok_or_else(|| format!("{}: outside the notes", trashed.path))?;
+    crate::files::create_dir_all(root.join(&folder)).map_err(|e| format!("{folder}: {e}"))?;
+    for inside in &trashed.folders {
+        if let Some(inside) = normalize(inside).filter(|i| i.starts_with(&format!("{folder}/"))) {
+            let _ = crate::files::create_dir_all(root.join(inside));
+        }
+    }
+    let mut problems = Vec::new();
+    for (from, file) in &trashed.files {
+        if let Some(parent) = root.join(file).parent() {
+            let _ = crate::files::create_dir_all(parent);
+        }
+        if let Err(e) = untrash(root, from, file) {
+            problems.push(e);
+        }
+    }
+    if problems.is_empty() { Ok(()) } else { Err(problems.join("; ")) }
+}
+
 /// The path from a note's folder to another note: "../admin/lease.md".
 fn relative(from_folder: &str, to: &str) -> String {
     let from: Vec<&str> = from_folder.split('/').filter(|p| !p.is_empty()).collect();
@@ -2212,6 +2317,37 @@ mod tests {
         assert!(index.contains("[[papers/lease]]") && index.contains(&uri_of("papers/lease.md")), "{index}");
         assert!(remove_folder(&root, "papers").is_err(), "it holds a note");
         remove_folder(&root, "papers/letters").unwrap();
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// A folder that holds something (question 22, 22 December 2026): what it
+    /// holds counted (notes, other files, folders, hidden ones too); deleted,
+    /// each file in the vault's trash under its own path, the folders gone;
+    /// one Undo puts every file back, its folders made again; a folder that
+    /// is not one of the notes' is refused.
+    #[test]
+    fn a_folder_that_holds_something_goes_to_the_trash_and_comes_back() {
+        let root = std::env::temp_dir().join(format!("sioul-folder-trash-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("works/kitchen/old")).unwrap();
+        std::fs::write(root.join("works/plumber.md"), "# Plumber\n").unwrap();
+        std::fs::write(root.join("works/kitchen/sizes.md"), "2.40 m\n").unwrap();
+        std::fs::write(root.join("works/kitchen/plan.pdf"), "%PDF-1.4\n").unwrap();
+        std::fs::write(root.join("works/kitchen/.hidden"), "x").unwrap();
+        std::fs::write(root.join("keep.md"), "stays\n").unwrap();
+        assert_eq!(folder_holds(&root, "works").unwrap(), Holds { notes: 2, files: 2, folders: 2 });
+        assert!(folder_holds(&root, "works/kitchen/old").unwrap().is_empty());
+        assert!(folder_holds(&root, "../elsewhere").is_err() && trash_folder(&root, "").is_err(), "outside the notes, or the notes themselves");
+        let trashed = trash_folder(&root, "works").unwrap();
+        assert_eq!(trashed.files.len(), 4, "each file on its own");
+        assert!(!root.join("works").exists(), "the folder gone");
+        assert!(root.join(".trash/works/kitchen/sizes.md").exists() && root.join(".trash/works/plumber.md").exists(), "in the trash, under its path");
+        assert!(root.join("keep.md").exists(), "nothing else touched");
+        untrash_folder(&root, &trashed).unwrap();
+        assert_eq!(std::fs::read_to_string(root.join("works/kitchen/sizes.md")).unwrap(), "2.40 m\n", "back where it was");
+        assert!(root.join("works/kitchen/plan.pdf").exists() && root.join("works/kitchen/.hidden").exists() && root.join("works/plumber.md").exists());
+        assert!(!root.join(".trash/works/plumber.md").exists());
+        assert_eq!(folder_holds(&root, "works").unwrap(), Holds { notes: 2, files: 2, folders: 2 }, "its empty folder too");
         let _ = std::fs::remove_dir_all(&root);
     }
 

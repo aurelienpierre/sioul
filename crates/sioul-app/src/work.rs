@@ -3630,16 +3630,62 @@ pub(crate) fn rename_folder(qt: &QtThread, shared: &Arc<Shared>, path: &str, nam
     serde_json::json!({ "path": new_path }).to_string()
 }
 
-/// An empty folder taken out; returns what went wrong, else "".
-pub(crate) fn remove_folder(qt: &QtThread, shared: &Arc<Shared>, path: &str) -> String {
-    let Some(root) = load_config().notes_root_path() else { return tr().text("error-no-store", None) };
-    match notes::remove_folder(&root, path) {
-        Ok(()) => {
-            links_changed(qt, shared);
-            String::new()
-        }
-        Err(_) => tr().text("note-folder-not-empty", None),
+/// What a folder of notes holds, for the one question before it goes
+/// (`ask("note-folder-holds")`, off the window's thread): JSON {notes,
+/// files, folders}, or {error}.
+pub(crate) fn note_folder_holds(path: &str) -> String {
+    let Some(root) = load_config().notes_root_path() else { return serde_json::json!({ "error": tr().text("error-no-store", None) }).to_string() };
+    match notes::folder_holds(&root, path) {
+        Ok(holds) => serde_json::to_string(&holds).unwrap_or_default(),
+        Err(e) => serde_json::json!({ "error": e }).to_string(),
     }
+}
+
+/// A folder of notes deleted, on a thread of its own (question 22 of the
+/// views' redesign, 22 December 2026): an empty one at once, one that holds
+/// something (asked once in the window) with what it holds, each file to the
+/// vault's trash as a note deleted alone goes (`notes::trash_folder`, the
+/// plain files' server told of each); said with Undo, which puts all back.
+pub(crate) fn remove_folder(qt: &QtThread, shared: &Arc<Shared>, path: &str) {
+    let (qt, shared, path) = (qt.clone(), Arc::clone(shared), path.to_string());
+    crate::spawn_named("notes", move || {
+        let Some(root) = load_config().notes_root_path() else {
+            tell(&qt, &shared, tr().text("error-no-store", None));
+            return;
+        };
+        let name = path.rsplit('/').next().unwrap_or(&path).to_string();
+        let said = say("tree-folder-deleted", &[("name", name)]);
+        if notes::remove_folder(&root, &path).is_ok() {
+            links_changed(&qt, &shared);
+            let (root, folder) = (root.clone(), path.clone());
+            mail::offer_back(&qt, &shared, said, move |qt, shared| {
+                let parent = folder.rsplit_once('/').map_or("", |(p, _)| p);
+                let leaf = folder.rsplit('/').next().unwrap_or(&folder);
+                let back = notes::make_folder(&root, parent, leaf).err().unwrap_or_default();
+                links_changed(qt, shared);
+                back
+            });
+            return;
+        }
+        match notes::trash_folder(&root, &path) {
+            Ok(trashed) => {
+                // Taken out by Sioul: out of your server's plain files too, at the next step (`plainsync`).
+                for (_, file) in &trashed.files {
+                    crate::plainsync::deleted(&root.join(file));
+                }
+                links_changed(&qt, &shared);
+                show_work(&qt, &shared);
+                let root = root.clone();
+                mail::offer_back(&qt, &shared, said, move |qt, shared| {
+                    let back = notes::untrash_folder(&root, &trashed).err().unwrap_or_default();
+                    links_changed(qt, shared);
+                    show_work(qt, shared);
+                    back
+                });
+            }
+            Err(e) => tell(&qt, &shared, e),
+        }
+    });
 }
 
 /// A folder of notes moved into another (`parent`, "" for the first level),

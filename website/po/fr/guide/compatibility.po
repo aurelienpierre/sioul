@@ -864,8 +864,8 @@ msgstr "Vos filtres et votre propre filtre à indésirables trient la boîte de 
 
 #. item
 #: docs/guide/compatibility.md:84
-msgid "Sioul makes a Trash, Junk, Archive, Sent or Drafts folder only when the server has none (never on Gmail, whose labels always exist), and deletes only empty folders you made."
-msgstr "Sioul ne crée un dossier Corbeille, Indésirables, Archives, Envoyés ou Brouillons que si le serveur n’en a pas (jamais sur Gmail, dont les libellés existent toujours), et ne supprime que les dossiers vides que vous avez créés."
+msgid "Sioul makes a Trash, Junk, Archive, Sent or Drafts folder only when the server has none (never on Gmail, whose labels always exist), and deletes a folder you made only after asking, its messages moved to the server's own trash first."
+msgstr "Sioul ne crée un dossier Corbeille, Indésirables, Archives, Envoyés ou Brouillons que si le serveur n’en a pas (jamais sur Gmail, dont les libellés existent toujours), et ne supprime un dossier que vous avez créé qu’après vous l’avoir demandé, ses courriels d’abord mis dans la corbeille propre au serveur."
 
 #. item
 #: docs/guide/compatibility.md:85

@@ -316,6 +316,7 @@ sync-said-no-right-to-make = { $account }: its server does not let this account 
 sync-said-no-room-to-make = { $account }: its server has no room left to make “{ $detail }”. It stays on this device, and Sioul asks again at each sync.
 sync-said-not-kept = { $account }: Sioul keeps no copy of the folder “{ $detail }”.
 sync-said-purpose = { $account }: “{ $detail }” is one of the account's own folders (inbox, sent, drafts, junk, trash, archive), and stays.
+sync-said-no-trash = { $account }: this address has no trash folder on its server, so “{ $detail }” and what it holds stay. Sioul makes no folder by itself.
 sync-said-not-fetched = { $account }: Sioul did not fetch this message from a server.
 sync-said-unknown-folder = { $account }: Sioul does not know the folder this message is in.
 sync-said-renumbered = { $account }: the server renumbered this folder; fetch the mail again.
@@ -3936,11 +3937,15 @@ folder-server-only = Kept on the server only.
 folder-keep = Keep a copy here
 folder-forget = Stop keeping a copy
 folder-forget-ask = Its copy here goes; the server keeps every message, and keeping a copy again brings it back whole.
-folder-delete = Delete this empty folder
-folder-delete-ask = Deleted on the server, for every device. Only an empty folder can be: move its messages out first.
+folder-delete = Delete
+folder-delete-ask = Deleted on the server, for every device; its messages, and those of the folders inside it, go to this address's trash.
 folder-new = New folder…
 folder-made = Folder “{ $name }” made on the server.
 folder-deleted = Folder “{ $name }” deleted on the server.
+folder-deleted-with = Folder “{ $name }” deleted on the server; { $n ->
+    [one] its message is
+   *[other] its { $n } messages are
+} in the trash.
 folder-not-empty = “{ $name }” still holds messages: move them out first.
 sync-held-back = Older mail of { $account } waits: the disk keeps its reserve ({ $free } GB free). It comes once there is room.
 note-all = Every note
@@ -15005,6 +15010,19 @@ tree-no-folder = No folder
 tree-folder-renamed = Folder “{ $from }” renamed “{ $to }”.
 tree-folder-moved = Folder “{ $name }” moved.
 tree-folder-deleted = Folder “{ $name }” deleted.
+tree-delete-ask = Delete “{ $name }” and what it holds: { $what }?
+tree-holds-notes = { $n ->
+    [one] { $n } note
+   *[other] { $n } notes
+}
+tree-holds-files = { $n ->
+    [one] { $n } other file
+   *[other] { $n } other files
+}
+tree-holds-folders = { $n ->
+    [one] { $n } folder
+   *[other] { $n } folders
+}
 letters-folder-emptied = Folder “{ $name }” deleted; its letters stay, with no folder.
 letters-folder-kept = “{ $name }” stays: it holds files that are no letters of Sioul's. Its letters left it, with no folder.
 note-moved = “{ $title }” moved.

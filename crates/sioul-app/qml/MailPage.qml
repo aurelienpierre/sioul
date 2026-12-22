@@ -1184,6 +1184,8 @@ Item {
     }
 
     readonly property alias folderAsk: folderAsk
+    // A folder's deletion asked once (its messages to the address's trash): for the window's tests.
+    readonly property alias folderDeleteAsk: deleteDialog
 
     FolderTree {
         id: mailTree
@@ -2090,6 +2092,7 @@ Item {
                 anchors.centerIn: parent
                 modal: true
                 width: Math.min(440, (parent ? deleteDialogForm.roomWidth : 440) - 2 * page.theme.gap)
+                objectName: "mailFolderDeleteAsk"
                 title: deleteDialogForm.folder ? page.theme.plain(deleteDialogForm.folder.title) : ""
 
                 contentItem: Label {
