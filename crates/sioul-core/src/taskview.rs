@@ -253,6 +253,9 @@ impl Filter {
         if tasks.is_empty() {
             return dropped;
         }
+        // Open tasks alone, as the filter offers them (`categories_of`): a category held only by done
+        // tasks is dropped, never kept ticked where it cannot be unticked (review 15, nit).
+        let in_view = |t: &Task| t.status.is_open() && in_view(t);
         if !self.category.is_empty() && !tasks.iter().filter(|&t| in_view(t)).any(|t| t.categories.iter().any(|c| c.eq_ignore_ascii_case(&self.category))) {
             dropped.push(std::mem::take(&mut self.category));
         }
@@ -2071,6 +2074,9 @@ mod tests {
         assert_eq!(kept.drop_vanished_in(&tasks, &[], |t| unticked.shown_for_categories(t)), ["Shop".to_string()]);
         let mut back = Filter { categories: vec!["Shop".into()], ..Filter::default() };
         assert!(back.drop_vanished_in(&tasks, &[], |t| Filter::default().shown_for_categories(t)).is_empty());
+        // Review 15 (nit): a kept category held by done tasks alone is not offered, so it is dropped, never left ticked.
+        let mut old = Filter { categories: vec!["Old".into()], ..Filter::default() };
+        assert_eq!(old.drop_vanished_in(&tasks, &[], |t| Filter::default().shown_for_categories(t)), ["Old".to_string()]);
         assert_eq!(categories_of(&tasks), ["Garden", "Papers", "Shop"], "a card offers every list's");
     }
 
