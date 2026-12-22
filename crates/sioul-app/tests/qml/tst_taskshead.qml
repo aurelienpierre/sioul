@@ -277,7 +277,10 @@ Item {
             }
             compare(last("display").display.states, ["completed"], "one display for the three")
             // Review-3 T4: État not said, Tableau and Gantt draw every state, and say so; « Liste » its usual two.
+            page.mode = "list"
+            wait(30)
             page.choose({ states: ["needs-action", "in-process"], categories: [] })
+            compare(last("display").display.states, null, "the list's usual two: not said")
             for (const mode of ["board", "timeline"]) {
                 page.mode = mode
                 wait(30)
@@ -286,6 +289,18 @@ Item {
             page.mode = "list"
             wait(30)
             compare(named(page, "filter:state").text, [mock.text("batch-task-status-needs-action"), mock.text("batch-task-status-in-process")].join(" · "), "« Liste »: its usual two")
+            // Review-4 N10: the usual two ticked on Tableau are said, and Tableau shows them; every
+            // state ticked there is its rest again.
+            page.mode = "board"
+            wait(30)
+            page.choose({ states: ["in-process", "needs-action"] })
+            compare(last("display").display.states, ["in-process", "needs-action"], "said on the board")
+            wait(30)
+            compare(named(page, "filter:state").text, [mock.text("batch-task-status-needs-action"), mock.text("batch-task-status-in-process")].join(" · "), "the board: the two ticked")
+            page.choose({ states: page.allStates })
+            compare(last("display").display.states, null, "every state on the board: not said")
+            wait(30)
+            compare(named(page, "filter:state").text, mock.text("view-filter-all"), "the board: every state")
             page.mode = "now"
             wait(30)
             verify(!named(page, "filter:state") && !named(page, "viewHeadToolsLine"), "a door follows none of it")

@@ -133,8 +133,11 @@ Item {
     readonly property var usualStates: ["needs-action", "in-process"]
     // Every state: what Tableau and Gantt show while État is not said (review-3 T4).
     readonly property var allStates: ["needs-action", "in-process", "completed", "cancelled"]
-    // État not said (the usual two): « Liste » shows those two; Tableau and Gantt filter no state.
-    readonly property bool statesUnsaid: page.display.states.length === 2 && page.usualStates.every(s => page.display.states.indexOf(s) >= 0)
+    // État not said (kept as none): « Liste » shows its usual two; Tableau and Gantt filter no state.
+    // Read from what is kept, never from the two it shows (review-4 N10: the usual two ticked on
+    // Tableau or Gantt are said, and those views then show them).
+    readonly property bool statesUnsaid: page.held !== null ? page.heldUnsaid : !(page.shown && page.shown.display && page.shown.display.states)
+    property bool heldUnsaid: true
     readonly property string projectFilter: page.display.project
     property string query: ""
     // The list's selection for batch edits, by UID (BatchBar.qml): ⋮ ▸
@@ -193,10 +196,18 @@ Item {
     // One choice of the head changed: shown at once, kept, the views made again.
     function choose(changes) {
         const next = Object.assign({}, page.display, changes)
+        const same = (a, b) => a.length === b.length && b.every(s => a.indexOf(s) >= 0)
+        // État left as it was unless asked; asked, it is "not said" when it is the view's own rest:
+        // « Liste »'s usual two, every state on Tableau and Gantt (review-4 N10).
+        let unsaid = page.statesUnsaid
+        if (changes.states !== undefined)
+            unsaid = changes.states === null || same(changes.states, page.mode === "list" ? page.usualStates : page.allStates)
+        if (unsaid)
+            next.states = page.usualStates
         page.since = 0
+        page.heldUnsaid = unsaid
         page.held = next
-        const usual = next.states.length === 2 && page.usualStates.every(s => next.states.indexOf(s) >= 0)
-        page.sioul.setViewDisplay("tasks", JSON.stringify(Object.assign({}, next, { states: usual ? null : next.states })))
+        page.sioul.setViewDisplay("tasks", JSON.stringify(Object.assign({}, next, { states: unsaid ? null : next.states })))
     }
 
     function ask(changes) {
@@ -208,7 +219,7 @@ Item {
 
     // « Tout montrer »: the page's usual state, its order kept.
     function showAll() {
-        page.choose({ states: page.usualStates, areas: null, hours: false, categories: [], project: "", own: "" })
+        page.choose({ states: null, areas: null, hours: false, categories: [], project: "", own: "" })
         page.ask({ kind: "", from: "", to: "", dated: "" })
         const off = page.lists.filter(l => !l.on).map(l => l.id)
         if (off.length > 0)
