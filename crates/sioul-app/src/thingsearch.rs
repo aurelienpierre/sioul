@@ -17,7 +17,7 @@
 
 use crate::backend::{Shared, load_config, tr};
 use serde::{Deserialize, Serialize};
-use sioul_core::thingsearch::{self, Found, Query, Which};
+use sioul_core::thingsearch::{self, EventFilter, Found, Query, Which};
 
 /// What the tab shows: the choices of its filters, and what was found.
 #[derive(Serialize)]
@@ -67,11 +67,72 @@ struct Choice {
 /// The things `query` (JSON, `thingsearch::Query`) asks, with the filters' choices, as JSON.
 pub(crate) fn search(shared: &Shared, query: &str) -> String {
     let asked: Asked = serde_json::from_str(query).unwrap_or_default();
-    let mut query: Query = serde_json::from_str(query).unwrap_or_default();
+    let query: Query = serde_json::from_str(query).unwrap_or_default();
+    crate::backend::json(&searched(shared, query, asked.every_agenda, |_| true))
+}
+
+/// What the Agenda's « Liste » asks besides its kept display: its words, the
+/// rarer criteria of « Plus de critères… » (days, guests), and "Show them all".
+#[derive(Default, Deserialize)]
+#[serde(default)]
+struct ListAsked {
+    words: String,
+    from: String,
+    to: String,
+    guests: Option<bool>,
+    every_agenda: bool,
+}
+
+/// The Agenda's « Liste » (22 December 2026), asked off the window's thread
+/// (`ask("agenda-list")`): its events found by the words and criteria asked,
+/// narrowed by the view's one state (`viewdisplays`, view "agenda":
+/// `EventFilter`), ordered by date (`sort` "date", or reversed). With the
+/// answer, the display it was made with, and the kept categories no event
+/// holds any more (`gone`): the window clears them.
+pub(crate) fn agenda_list(shared: &Shared, asked: &str) -> String {
+    let asked: ListAsked = serde_json::from_str(asked).unwrap_or_default();
+    let display = crate::viewdisplays::now(shared, VIEW);
+    let filter = EventFilter::of(&display);
+    let query = Query { words: asked.words, which: Which::Events, from: asked.from, to: asked.to, guests: asked.guests, status: filter.list_states(), ..Query::default() };
+    let areas: std::collections::BTreeMap<String, sioul_core::areas::Area> = sioul_core::agendas::all(&load_config()).into_iter().map(|a| (a.id, a.area)).collect();
+    let area_of = |key: &str| areas.get(&sioul_core::timeline::collection_of(key)).copied().unwrap_or_default();
+    let mut shown = searched(shared, query, asked.every_agenda, |found: &Found| {
+        // The states went into the query (the usual two until ticked): the rest of the state here.
+        let rest = EventFilter { states: None, ..filter.clone() };
+        let status = sioul_core::thingsearch::EventStatus::parse(&found.status).unwrap_or(sioul_core::thingsearch::EventStatus::Confirmed);
+        rest.keeps(status, area_of(&found.key), &found.categories, &found.project_ids)
+    });
+    if display.reverse {
+        reverse_within(&mut shown.found);
+    }
+    let gone = filter.categories_gone(&shown.categories);
+    let mut value = serde_json::to_value(&shown).unwrap_or_default();
+    value["display"] = serde_json::to_value(&display).unwrap_or_default();
+    value["gone"] = serde_json::json!(gone);
+    value.to_string()
+}
+
+/// The view whose display the Agenda's full views share.
+pub(crate) const VIEW: &str = "agenda";
+
+/// « Par date » reversed: each part (what comes, the past, what has no date) in the other order, the parts kept in theirs.
+fn reverse_within(found: &mut [Found]) {
+    let mut start = 0;
+    while start < found.len() {
+        let when = found[start].when;
+        let end = found[start..].iter().position(|f| f.when != when).map_or(found.len(), |n| start + n);
+        found[start..end].reverse();
+        start = end;
+    }
+}
+
+/// The search made, what `keeps` refuses left out of what is found (never counted as left out).
+fn searched(shared: &Shared, mut query: Query, every_agenda: bool, keeps: impl Fn(&Found) -> bool) -> Shown {
     // The page's filter, never one the window would send.
     let filter = crate::agenda::filter_now();
     let tasks = query.which == Which::Tasks;
-    query.agendas_off = if asked.every_agenda { Default::default() } else { filter.hidden_in_agenda_full() };
+    let with_tasks = query.which != Which::Events;
+    query.agendas_off = if every_agenda { Default::default() } else { filter.hidden_in_agenda_full() };
     let loaded = crate::work::loaded(shared);
     let config = load_config();
     let own = crate::mail::own_addresses(&config);
@@ -84,14 +145,15 @@ pub(crate) fn search(shared: &Shared, query: &str) -> String {
         sioul_core::agenda::occurrences(from, to)
     });
     let cx = thingsearch::Context { own: &own, projects: &loaded.projects, zone: &zone, today, tr: tr() };
-    let searched = thingsearch::search(&loaded.tasks, &loaded.events, occurrences.as_deref(), &query, &cx);
-    let mut categories = crate::work::categories_of(&loaded.tasks);
+    let mut searched = thingsearch::search(&loaded.tasks, &loaded.events, occurrences.as_deref(), &query, &cx);
+    searched.found.retain(|f| keeps(f));
+    let mut categories = if with_tasks { crate::work::categories_of(&loaded.tasks) } else { Vec::new() };
     for category in loaded.events.iter().flat_map(|e| e.categories.iter()) {
         if !categories.iter().any(|c| c.to_lowercase() == category.to_lowercase()) {
             categories.push(category.clone());
         }
     }
-    let shown = Shown {
+    Shown {
         projects: loaded.projects.iter().map(|p| Choice { id: p.id.clone(), label: p.title.clone(), stale: !p.is_current() }).collect(),
         kinds: config.task_kinds(tr()).into_iter().map(|(id, label)| Choice { id, label, stale: false }).collect(),
         categories,
@@ -99,8 +161,7 @@ pub(crate) fn search(shared: &Shared, query: &str) -> String {
         found: searched.found,
         left_out: searched.left_out,
         agendas: filter.shown_as(tasks, true),
-    };
-    crate::backend::json(&shown)
+    }
 }
 
 /// The lists and calendars you may write, each once, with what it keeps.
@@ -161,5 +222,46 @@ mod tests {
         for c in [list, calendar] {
             let _ = std::fs::remove_dir_all(&c.dir);
         }
+    }
+
+    /// The Agenda's « Liste » (22 December 2026): the view's one state narrows
+    /// what it finds (the cancelled left out as usual, a category ticked, a state
+    /// ticked), its words and days as asked; « Par date » reversed turns each
+    /// part round; a kept category no event holds is said gone; the display it
+    /// was made with comes back with the answer.
+    #[test]
+    fn the_agenda_s_list_follows_the_view_s_one_state() {
+        let _view = crate::agenda::tests::view_held();
+        sioul_core::config::stand_ins_only();
+        let calendar = vdir::create(Kind::Calendars, vdir::LOCAL, "Agenda list", None, &["VEVENT"]).unwrap();
+        let event = |uid: &str, start: &str, more: &str| {
+            std::fs::write(calendar.dir.join(format!("{uid}.ics")), format!("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:{uid}\r\nDTSTAMP:20261120T100000Z\r\nDTSTART:{start}\r\nDTEND:{start}\r\nSUMMARY:Bryony {uid}\r\n{more}END:VEVENT\r\nEND:VCALENDAR\r\n")).unwrap();
+        };
+        event("list-choir", "20991201T090000Z", "CATEGORIES:Musique\r\n");
+        event("list-concert", "20991215T090000Z", "CATEGORIES:Musique\r\nSTATUS:TENTATIVE\r\n");
+        event("list-dentist", "20991202T090000Z", "");
+        event("list-off", "20991203T090000Z", "STATUS:CANCELLED\r\n");
+        let shared = Shared::default();
+        let found = |shared: &Shared, asked: &str| -> (Vec<String>, serde_json::Value) {
+            let answer: serde_json::Value = serde_json::from_str(&agenda_list(shared, asked)).unwrap();
+            (answer["found"].as_array().unwrap().iter().map(|f| f["uid"].as_str().unwrap_or_default().to_string()).collect(), answer)
+        };
+        let uids = |names: &[&str]| names.iter().map(|n| n.to_string()).collect::<Vec<_>>();
+        let (all, answer) = found(&shared, r#"{"words":"bryony"}"#);
+        assert_eq!(all, uids(&["list-choir", "list-dentist", "list-concert"]), "the cancelled left out as usual, soonest first");
+        assert!(answer["categories"].as_array().unwrap().iter().any(|c| c == "Musique"), "the events' categories offered");
+        assert!(answer["display"].is_object() && answer["gone"].as_array().unwrap().is_empty());
+        crate::viewdisplays::hold_for_tests(&shared, VIEW, sioul_core::viewdisplay::Display { categories: vec!["musique".into()], ..Default::default() });
+        assert_eq!(found(&shared, r#"{"words":"bryony"}"#).0, uids(&["list-choir", "list-concert"]), "a category ticked, case aside");
+        crate::viewdisplays::hold_for_tests(&shared, VIEW, sioul_core::viewdisplay::Display { categories: vec!["none".into()], states: Some(vec!["cancelled".into(), "confirmed".into()]), ..Default::default() });
+        assert_eq!(found(&shared, r#"{"words":"bryony"}"#).0, uids(&["list-dentist", "list-off"]), "« Sans catégorie », the cancelled ticked");
+        crate::viewdisplays::hold_for_tests(&shared, VIEW, sioul_core::viewdisplay::Display { reverse: true, ..Default::default() });
+        assert_eq!(found(&shared, r#"{"words":"bryony"}"#).0, uids(&["list-concert", "list-dentist", "list-choir"]), "« Par date » reversed");
+        assert_eq!(found(&shared, r#"{"words":"bryony","from":"2099-12-10","to":"2099-12-31"}"#).0, uids(&["list-concert"]), "between two days");
+        crate::viewdisplays::hold_for_tests(&shared, VIEW, sioul_core::viewdisplay::Display { categories: vec!["Chorale".into()], ..Default::default() });
+        let (none, answer) = found(&shared, r#"{"words":"bryony"}"#);
+        assert!(none.is_empty());
+        assert_eq!(answer["gone"], serde_json::json!(["Chorale"]), "a kept category nobody holds: said gone, for the window to clear");
+        let _ = std::fs::remove_dir_all(&calendar.dir);
     }
 }

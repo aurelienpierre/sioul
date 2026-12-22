@@ -4126,6 +4126,7 @@ pub mod qobject {
         /// (the Rules page's table, `wiring::view`), "message-start" (the start of
         /// a message's text for its row's tooltip, by its file: `message_start`),
         /// "event-card" (an event's card whole, `agenda::event_card_whole`).
+        /// "agenda-list" (the Agenda's « Liste », `thingsearch::agenda_list`).
         #[qinvokable]
         fn ask(self: &Sioul, kind: &QString, json: &QString) -> QString;
     }
@@ -11921,6 +11922,12 @@ impl qobject::Sioul {
                 let moved = asked["moved"].as_bool().unwrap_or(false);
                 let shared = self.shared();
                 Arc::new(move || crate::agenda::event_card_whole(&shared, &key, start, moved))
+            }
+            // The Agenda's « Liste », by {words, from, to, guests, every_agenda} and the view's
+            // kept display (`thingsearch::agenda_list`): every event read, never on the window's thread.
+            "agenda-list" => {
+                let (shared, asked) = (self.shared(), json.clone());
+                Arc::new(move || crate::thingsearch::agenda_list(&shared, &asked))
             }
             _ => return QString::default(),
         };

@@ -76,6 +76,14 @@ pub(crate) fn hold(shared: &Shared, view: &str, display: Display) {
     }
 }
 
+/// A view's display held as if the window had set it, for the tests of the jobs that read it.
+#[cfg(test)]
+pub(crate) fn hold_for_tests(shared: &Shared, view: &str, display: Display) {
+    if let Ok(mut read) = shared.view_displays.read.lock() {
+        read.get_or_insert_with(BTreeMap::new).insert(view.to_string(), display);
+    }
+}
+
 /// The window changed what `view` shows: held now, written by the job.
 pub(crate) fn keep(qt: &QtThread, shared: &Arc<Shared>, view: &str, text: &str) {
     let Some(display) = parse(text) else { return };
@@ -93,6 +101,10 @@ pub(crate) fn keep(qt: &QtThread, shared: &Arc<Shared>, view: &str, text: &str) 
     if view == crate::taskhead::VIEW {
         crate::work::show_work(qt, shared);
     }
+    // The Agenda's grids draw the same state as its « Liste » (`agenda::made`).
+    if view == crate::thingsearch::VIEW {
+        crate::agenda::asked(qt, shared);
+    }
 }
 
 /// Every view's display read again from the file, off the window's thread.
@@ -104,10 +116,15 @@ fn run(qt: &QtThread, shared: &Arc<Shared>) {
     let qt = qt.clone();
     coalesced(shared, "view displays", |s| &s.view_displays.job, move |shared| {
         let before = held(shared, crate::taskhead::VIEW);
+        let agenda_before = held(shared, crate::thingsearch::VIEW);
         write_and_read(shared, &viewdisplay::path());
         // Set by an agent since: the task views made again.
         if before.is_some_and(|before| before != now(shared, crate::taskhead::VIEW)) {
             crate::work::show_work(&qt, shared);
+        }
+        // The same for the Agenda's grids.
+        if agenda_before.is_some_and(|before| before != now(shared, crate::thingsearch::VIEW)) {
+            crate::agenda::asked(&qt, shared);
         }
         let _ = qt.queue(|mut sioul| sioul.as_mut().view_displays_changed());
     });

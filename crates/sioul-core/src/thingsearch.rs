@@ -336,6 +336,114 @@ pub fn search(tasks: &[Task], events: &[EventRef], occurrences: Option<&[Occurre
     Searched { found: out, left_out }
 }
 
+/// The Agenda's one state for its full views, « Liste » and the grids (22
+/// December 2026; `gui-redesign` "Tasks and the Agenda, tab by tab"): the
+/// view's kept display (`viewdisplay`, view "agenda") read as a filter of
+/// events. « Ce qui vient », a door, never follows it.
+///
+/// - **States** by the event's status words ("confirmed", "tentative",
+///   "cancelled"); none said, « Liste » shows the usual two
+///   (`USUAL_EVENT_STATES`) and the grids draw every event as before.
+/// - **Domains** by the domain of the agenda that holds the event; an agenda
+///   with none said is in every domain.
+/// - **Categories**, names compared accents and case aside, "none" for an
+///   event without any; none ticked, every event.
+/// - **Project** by id, "none" for an event in no project; "" every one.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct EventFilter {
+    pub states: Option<Vec<EventStatus>>,
+    pub areas: Option<crate::areas::Area>,
+    pub categories: Vec<String>,
+    pub project: String,
+}
+
+/// What « Liste » shows while no state is ticked: the cancelled left out.
+pub const USUAL_EVENT_STATES: [EventStatus; 2] = [EventStatus::Confirmed, EventStatus::Tentative];
+
+impl EventStatus {
+    /// The status from its word ("confirmed", "tentative", "cancelled").
+    pub fn parse(word: &str) -> Option<EventStatus> {
+        match word.trim().to_lowercase().as_str() {
+            "confirmed" => Some(EventStatus::Confirmed),
+            "tentative" => Some(EventStatus::Tentative),
+            "cancelled" | "canceled" => Some(EventStatus::Cancelled),
+            _ => None,
+        }
+    }
+
+    /// Of an occurrence drawn in the grids.
+    pub fn of_occurrence(o: &Occurrence) -> EventStatus {
+        if o.cancelled {
+            EventStatus::Cancelled
+        } else if o.tentative {
+            EventStatus::Tentative
+        } else {
+            EventStatus::Confirmed
+        }
+    }
+
+    pub fn word(self) -> &'static str {
+        match self {
+            EventStatus::Confirmed => "confirmed",
+            EventStatus::Tentative => "tentative",
+            EventStatus::Cancelled => "cancelled",
+        }
+    }
+}
+
+impl EventFilter {
+    /// The view's display read as a filter; words it does not know are passed over.
+    pub fn of(display: &crate::viewdisplay::Display) -> EventFilter {
+        let states = display.states.as_ref().map(|words| words.iter().filter_map(|w| EventStatus::parse(w)).collect::<Vec<_>>());
+        let areas = display.areas.as_ref().map(|words| crate::areas::Area::parse(&words.join("+")).unwrap_or_default());
+        EventFilter { states, areas, categories: display.categories.clone(), project: display.project.clone() }
+    }
+
+    /// The statuses « Liste » shows: those ticked, else the usual two.
+    pub fn list_states(&self) -> Vec<EventStatus> {
+        self.states.clone().unwrap_or_else(|| USUAL_EVENT_STATES.to_vec())
+    }
+
+    /// Whether nothing narrows the grids: every event drawn as before.
+    pub fn draws_everything(&self) -> bool {
+        self.states.is_none() && self.areas.is_none() && self.categories.is_empty() && self.project.is_empty()
+    }
+
+    /// Whether an event with these marks shows. `states` decides only once ticked (the grids);
+    /// « Liste » gives its usual ones through the search's query (`list_states`).
+    pub fn keeps(&self, status: EventStatus, area: crate::areas::Area, categories: &[String], projects: &[String]) -> bool {
+        if self.states.as_ref().is_some_and(|states| !states.contains(&status)) {
+            return false;
+        }
+        if let Some(ticked) = self.areas
+            && !area.is_empty()
+            && !area.meets(ticked)
+        {
+            return false;
+        }
+        if !self.categories.is_empty() {
+            let none = self.categories.iter().any(|c| c == "none" || c == NONE);
+            let named = self.categories.iter().filter(|c| *c != "none" && *c != NONE).map(|c| folded(c)).collect::<Vec<_>>();
+            let shown = if categories.is_empty() { none } else { categories.iter().any(|c| named.contains(&folded(c))) };
+            if !shown {
+                return false;
+            }
+        }
+        match self.project.as_str() {
+            "" => true,
+            "none" | NONE => projects.is_empty(),
+            one => projects.iter().any(|p| p == one),
+        }
+    }
+
+    /// The categories ticked that none of `in_use` holds any more (renamed or gone), "none"
+    /// aside: a kept filter that matches nothing is cleared rather than emptying the view.
+    pub fn categories_gone(&self, in_use: &[String]) -> Vec<String> {
+        let held: Vec<String> = in_use.iter().map(|c| folded(c)).collect();
+        self.categories.iter().filter(|c| *c != "none" && *c != NONE && !held.contains(&folded(c))).cloned().collect()
+    }
+}
+
 /// The text folded for comparison: accents and case aside.
 fn folded(text: &str) -> String {
     crate::text::fold(text).into_iter().collect()
@@ -544,5 +652,40 @@ mod tests {
     fn the_query_reads_from_json() {
         let query: Query = serde_json::from_str(r#"{"words":"caf","which":"tasks","project":":none","status":["tentative"],"done":false}"#).unwrap();
         assert_eq!((query.which, query.project.as_str(), query.status.as_slice(), query.done, query.guests), (Which::Tasks, NONE, &[EventStatus::Tentative][..], Some(false), None));
+    }
+
+    /// The Agenda's one state (22 December 2026): states only once ticked, the
+    /// usual two for « Liste »; a domain by the agenda's, an agenda of none in
+    /// every one; categories by name, case and accents aside, « Sans catégorie »
+    /// for none; a project by id or none; the display's words read, unknown ones
+    /// passed over; a kept category nobody holds any more is found gone.
+    #[test]
+    fn the_agenda_s_one_state_filters_events() {
+        use crate::areas::Area;
+        use crate::viewdisplay::Display;
+        let everything = EventFilter::of(&Display::default());
+        assert!(everything.draws_everything());
+        assert_eq!(everything.list_states(), USUAL_EVENT_STATES.to_vec(), "« Liste »: cancelled unticked as usual");
+        assert!(everything.keeps(EventStatus::Cancelled, Area::WORK, &[], &[]), "the grids draw a cancelled event until a state is ticked");
+        let display = Display { states: Some(vec!["cancelled".into(), "bogus".into()]), areas: Some(vec!["work".into()]), categories: vec!["Santé".into(), "none".into()], project: "home".into(), ..Display::default() };
+        let filter = EventFilter::of(&display);
+        assert_eq!(filter.states, Some(vec![EventStatus::Cancelled]), "an unknown word passed over");
+        assert_eq!(filter.list_states(), vec![EventStatus::Cancelled]);
+        assert!(!filter.draws_everything());
+        let home = ["home".to_string()];
+        let health = ["sante".to_string()];
+        assert!(filter.keeps(EventStatus::Cancelled, Area::WORK, &health, &home), "every mark met, the category case and accents aside");
+        assert!(!filter.keeps(EventStatus::Confirmed, Area::WORK, &health, &home), "its state not ticked");
+        assert!(!filter.keeps(EventStatus::Cancelled, Area::LEISURE, &health, &home), "its agenda's domain not ticked");
+        assert!(filter.keeps(EventStatus::Cancelled, Area::default(), &health, &home), "an agenda of no domain is in every one");
+        assert!(filter.keeps(EventStatus::Cancelled, Area::PERSONAL.with(Area::WORK), &health, &home), "a domain met among several");
+        assert!(filter.keeps(EventStatus::Cancelled, Area::WORK, &[], &home), "« Sans catégorie » ticked: none is shown");
+        assert!(!filter.keeps(EventStatus::Cancelled, Area::WORK, &["Club".to_string()], &home), "another category");
+        assert!(!filter.keeps(EventStatus::Cancelled, Area::WORK, &health, &[]), "in no project");
+        let no_project = EventFilter { project: "none".into(), ..EventFilter::default() };
+        assert!(no_project.keeps(EventStatus::Confirmed, Area::WORK, &[], &[]) && !no_project.keeps(EventStatus::Confirmed, Area::WORK, &[], &home));
+        assert_eq!(filter.categories_gone(&["SANTÉ".to_string()]), Vec::<String>::new(), "held, case aside");
+        assert_eq!(filter.categories_gone(&["Club".to_string()]), vec!["Santé".to_string()], "renamed: gone, « none » never");
+        assert_eq!((EventStatus::parse("Tentative"), EventStatus::Cancelled.word()), (Some(EventStatus::Tentative), "cancelled"));
     }
 }

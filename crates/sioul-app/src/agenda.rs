@@ -1355,8 +1355,12 @@ fn made(shared: &Shared) -> (String, std::time::Duration) {
     }
     // What comes reads on a year past its days, in the same read, for the next event (`next`).
     let read_to = if mode == Mode::Comes { to + COMES_LOOK_DAYS * 86_400 } else { to };
+    // The view's one state, shared with « Liste » (`thingsearch::agenda_list`): the grids draw
+    // the events it keeps; What comes, a door, never follows it.
+    let grid_filter = GridFilter::of(shared);
     let (occurrences, beyond): (Vec<Occurrence>, Vec<Occurrence>) = occurrences_between_with(read_from, read_to, &removed, &skipped, &tasks, current.as_deref())
         .into_iter()
+        .filter(|o| mode == Mode::Comes || grid_filter.keeps(o))
         // What comes: an event over is the past, shown only when you go back to it.
         .filter(|o| !state.upcoming || o.end.max(o.start) > stamp)
         // The grids' search (Jour, Semaine, Mois): the events holding every word; What comes is a door, never searched.
@@ -2057,6 +2061,41 @@ pub(crate) fn words_found(words: &str, o: &Occurrence) -> bool {
     words.iter().all(|w| said.contains(w.as_str()))
 }
 
+/// The Agenda's one state as the grids read it (`thingsearch::EventFilter`): the
+/// view's kept display, with what it needs to judge an event: its agenda's
+/// domain, and its projects when one is asked. A task's time block is its
+/// task's, never filtered here.
+pub(crate) struct GridFilter {
+    filter: sioul_core::thingsearch::EventFilter,
+    areas: std::collections::BTreeMap<String, sioul_core::areas::Area>,
+    projects: std::collections::BTreeMap<String, Vec<String>>,
+}
+
+impl GridFilter {
+    fn of(shared: &Shared) -> GridFilter {
+        let filter = sioul_core::thingsearch::EventFilter::of(&crate::viewdisplays::now(shared, crate::thingsearch::VIEW));
+        GridFilter::with(filter, shared)
+    }
+
+    fn with(filter: sioul_core::thingsearch::EventFilter, shared: &Shared) -> GridFilter {
+        if filter.draws_everything() {
+            return GridFilter { filter, areas: Default::default(), projects: Default::default() };
+        }
+        let areas = if filter.areas.is_some() { sioul_core::agendas::all(&load_config()).into_iter().map(|a| (a.id, a.area)).collect() } else { Default::default() };
+        let projects = if filter.project.is_empty() { Default::default() } else { work::loaded(shared).events.iter().map(|e| (e.key.clone(), e.projects.clone())).collect() };
+        GridFilter { filter, areas, projects }
+    }
+
+    pub(crate) fn keeps(&self, o: &Occurrence) -> bool {
+        if self.filter.draws_everything() || !o.task.is_empty() {
+            return true;
+        }
+        let area = self.areas.get(&timeline::collection_of(&o.key)).copied().unwrap_or_default();
+        let projects = self.projects.get(&o.key).map(Vec::as_slice).unwrap_or_default();
+        self.filter.keeps(sioul_core::thingsearch::EventStatus::of_occurrence(o), area, &o.categories, projects)
+    }
+}
+
 /// The words searched in the grids, kept for the next making of the days, and the days made again.
 pub(crate) fn search_days(qt: &QtThread, shared: &Arc<Shared>, words: &str) {
     if let Ok(mut state) = shared.pim.lock() {
@@ -2156,6 +2195,33 @@ pub(crate) mod tests {
         let replan = &replan[..replan.find("\n}\n").unwrap()];
         assert!(replan.contains("if !published {\n            crate::agenda::show_agenda(&qt, shared);"), "not published: the agenda asked");
         assert!(replan.contains("due.published();\n        crate::agenda::show_agenda(&qt, &shared);"), "published: the agenda asked");
+    }
+
+    /// The Agenda's one state in the grids (22 December 2026): nothing set, every
+    /// event drawn as before, a cancelled one too; set, an event is drawn by its
+    /// status, its agenda's domain, its categories and its projects, as « Liste »
+    /// shows it; a task's time block is always drawn.
+    #[test]
+    fn the_grids_draw_the_events_the_view_s_state_keeps() {
+        use sioul_core::areas::Area;
+        use sioul_core::thingsearch::{EventFilter, EventStatus};
+        let shared = Shared::default();
+        let choir = Occurrence { key: "/cal/club/choir.ics".into(), summary: "Choir".into(), categories: vec!["Musique".into()], ..Occurrence::default() };
+        let cancelled = Occurrence { key: "/cal/club/old.ics".into(), cancelled: true, ..Occurrence::default() };
+        let block = Occurrence { key: "/cal/home/block.ics".into(), task: "t1".into(), ..Occurrence::default() };
+        let usual = GridFilter::with(EventFilter::default(), &shared);
+        assert!(usual.keeps(&choir) && usual.keeps(&cancelled) && usual.keeps(&block), "nothing set: drawn as before");
+        let music = GridFilter::with(EventFilter { categories: vec!["musique".into()], ..EventFilter::default() }, &shared);
+        assert!(music.keeps(&choir) && !music.keeps(&cancelled), "a category ticked, case aside");
+        assert!(music.keeps(&block), "a task's time block is its task's");
+        let confirmed = GridFilter::with(EventFilter { states: Some(vec![EventStatus::Confirmed]), ..EventFilter::default() }, &shared);
+        assert!(confirmed.keeps(&choir) && !confirmed.keeps(&cancelled), "a state ticked");
+        let mut by_project = GridFilter::with(EventFilter { project: "home".into(), ..EventFilter::default() }, &shared);
+        by_project.projects = std::collections::BTreeMap::from([("/cal/club/choir.ics".to_string(), vec!["home".to_string()])]);
+        assert!(by_project.keeps(&choir) && !by_project.keeps(&cancelled), "a project, by the event's own");
+        let mut work_only = GridFilter::with(EventFilter { areas: Some(Area::WORK), ..EventFilter::default() }, &shared);
+        work_only.areas = std::collections::BTreeMap::from([(timeline::collection_of(&choir.key), Area::LEISURE)]);
+        assert!(!work_only.keeps(&choir), "its agenda's domain not ticked");
     }
 
     /// The grids' search: every word held, in the title, the place, the notes or a
