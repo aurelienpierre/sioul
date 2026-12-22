@@ -569,9 +569,10 @@ fn keep_aside(text: &str, aside: &organizer::Aside, given: bool, known: bool) ->
         let path = sioul_core::own_time::default_path();
         let kept = sioul_core::own_time::load(&path).events.get(&uid).cloned();
         if given || kept.is_none() {
-            // Your categories for it stay: the meeting's lines never say them.
-            let categories = kept.map(|k| k.categories).unwrap_or_default();
-            sioul_core::own_time::set(&path, &uid, Some(sioul_core::own_time::Own { categories, ..own.clone() }))?;
+            // Your categories for it, your area and what a later version keeps stay: the
+            // meeting's lines never say them (review 6, R6-9).
+            let (categories, area, other) = kept.map(|k| (k.categories, k.area, k.other)).unwrap_or_default();
+            sioul_core::own_time::set(&path, &uid, Some(sioul_core::own_time::Own { categories, area, other, ..own.clone() }))?;
         }
     }
     sioul_core::links::LocalLinks::add_all(&sioul_core::links::LocalLinks::default_path(), &aside.ties)?;
@@ -2324,6 +2325,23 @@ mod tests {
     /// program's alarm left as it is; then marked done (review of 1e8551e, F5).
     /// The once-only pass's tests, one at a time: each writes its mark.
     static TIDY: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+    /// The form of a meeting you organize saved over an older Sioul's own lines: your
+    /// time around it as the form says, your categories, your area and what a later
+    /// version keeps in your own entry all stay (review 6, R6-9).
+    #[test]
+    fn a_meeting_s_own_area_stays_when_its_form_is_saved() {
+        let path = sioul_core::own_time::default_path();
+        let mut later = sioul_core::later::Later::default();
+        later.0.insert("feeling".into(), toml::Value::String("calm".into()));
+        let mine = sioul_core::own_time::Own { area: "work".into(), categories: vec!["Chorale".into()], other: later.clone(), ..Default::default() };
+        sioul_core::own_time::set(&path, "aside-area-1", Some(mine)).unwrap();
+        let aside = organizer::Aside { own: Some(sioul_core::own_time::Own { before: 20, ..Default::default() }), ..Default::default() };
+        keep_aside("BEGIN:VEVENT\r\nUID:aside-area-1\r\nEND:VEVENT\r\n", &aside, true, false).unwrap();
+        let kept = sioul_core::own_time::load(&path).events.get("aside-area-1").cloned().unwrap_or_default();
+        assert_eq!((kept.before, kept.area.as_str(), kept.categories.clone(), kept.other), (20, "work", vec!["Chorale".to_string()], later));
+        let _ = sioul_core::own_time::set(&path, "aside-area-1", None);
+    }
 
     #[test]
     fn the_once_only_pass_takes_sioul_s_lines_out_of_your_meetings() {
