@@ -195,7 +195,7 @@ pub fn add_movement(s: &Session, args: &Args) -> Result<Answer, String> {
         return Err(if o.books.ledger.budgets.iter().any(|b| b.id == budget) { access::kept("This budget") } else { s.tr.text("movement-no-budget", None) });
     }
     let ties = args.list("ties")?;
-    // Never tied to what is kept from agents, health above all (`items::may_change`).
+    // Never tied to what is kept from agents, health kept from them included (`items::may_change`).
     if ties.iter().any(|t| !o.consent.allows(t) || o.consent.is_health(t)) {
         return Err(access::kept("What it would be tied to"));
     }

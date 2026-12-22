@@ -2942,6 +2942,7 @@ set-ai-calls = Calls
 set-ai-calls-help = Your phones' calls: who, when, how long, answered or missed. A switch of their own, apart from your texts; until you set it, it follows the texts' row. Off, a missed call you are to return still reaches an agent as its task.
 set-ai-own-health = Your own health
 set-ai-own-health-help = Your medicines, prescriptions, meals, naps and nights, the pharmacy and renewal errands Sioul makes, and your health papers. Until you set it, it follows "What you have not set yet".
+set-ai-own-health-lost = Your list of people could not be read here, so your health stays kept. If your other devices share their settings, Sioul waits for them to bring it back; otherwise, setting this starts a new list with only you.
 set-ai-rules-on = Turn rules on
 set-ai-rules-on-help = A special permission. Off: an agent writes its rules turned off, and you turn them on in the Rules page. On: when you ask, it may turn on a rule, Sioul's own or its own, each said in the window with Undo.
 set-ai-autoreplies = Turn automatic replies on

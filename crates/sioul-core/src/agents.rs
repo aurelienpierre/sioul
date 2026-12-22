@@ -302,7 +302,8 @@ impl Protection {
 pub const GENERAL_KEY: &str = "features.ai";
 
 /// Your own health's switch's key on the page, written into the persons'
-/// store (`[me] health_to_agents`, branch health-open).
+/// store (`[me] health_to_agents`, `persons::set_own_health_by_hand`), never
+/// into config.toml: no agent's tool reaches it (`fields::ACCESS_SWITCHES`).
 pub const OWN_HEALTH_KEY: &str = "agents.own_health";
 
 /// The general switch, AI agents on or off, as the page shows it: the
@@ -314,13 +315,15 @@ pub fn general_switch(config: &Config) -> Option<bool> {
     None
 }
 
-/// Your own health's switch, as the page shows it: open unless you closed
-/// it (`persons::Persons::own_health_open`, branch health-open); none while
-/// this Sioul has no such switch, and your own health then stays kept from
-/// agents, as before. Where the branch connects:
-/// `Some(persons::own_health_open_in(&persons::Persons::default_path()))`.
-pub fn own_health_switch() -> Option<bool> {
-    None
+/// Your own health's switch, as the page shows it (the owner's decision of
+/// 12 December 2026): as set in the persons' store (`[me]
+/// health_to_agents`), else as "What you have not set yet" says
+/// (`opens_unsaid`: open on a profile from before 15 December 2026, closed
+/// on a new one); a store that does not read, or was lost, reads closed
+/// (`persons::own_health_open_in`). Reads the persons' store: never on the
+/// window's thread.
+pub fn own_health_switch(config: &Config) -> Option<bool> {
+    Some(crate::persons::own_health_open_in(&crate::persons::Persons::default_path(), opens_unsaid(&config.mcp)))
 }
 
 /// What reaches agents now, as the page says it: every layer asks here.
@@ -354,11 +357,11 @@ impl Access {
     /// The page as the configuration says it now, with the switches other
     /// stores keep (`general_switch`, `own_health_switch`).
     pub fn of(config: &Config) -> Access {
-        Access::in_settings(&config.mcp, general_switch(config), own_health_switch())
+        Access::in_settings(&config.mcp, general_switch(config), own_health_switch(config))
     }
 
     /// The page from `[mcp]`, the general switch (none: on) and your own
-    /// health's (none: kept, as this Sioul has no switch for it).
+    /// health's (none: kept).
     pub fn in_settings(mcp: &McpSettings, general: Option<bool>, own_health: Option<bool>) -> Access {
         let reach = TYPES.iter().map(|t| (t.id, reach_in(mcp, t.id))).collect();
         Access {

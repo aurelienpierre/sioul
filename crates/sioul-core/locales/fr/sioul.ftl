@@ -2973,6 +2973,7 @@ set-ai-calls = Appels
 set-ai-calls-help = Les appels de vos téléphones : qui, quand, combien de temps, répondu ou manqué. Un interrupteur à part, distinct de vos SMS ; tant que vous ne le réglez pas, il suit la ligne des SMS. Désactivé, un appel manqué à rendre parvient toujours à un agent comme sa tâche.
 set-ai-own-health = Votre propre santé
 set-ai-own-health-help = Vos médicaments, ordonnances, repas, siestes et nuits, les courses de pharmacie et de renouvellement que Sioul crée, et vos papiers de santé. Tant que vous ne le réglez pas, il suit « Ce que vous n’avez pas encore réglé ».
+set-ai-own-health-lost = Votre liste de personnes n’a pas pu être lue ici : votre santé reste gardée. Si vos autres appareils partagent leurs réglages, Sioul attend qu’ils la rapportent ; sinon, régler ceci commence une nouvelle liste avec vous seulement.
 set-ai-rules-on = Allumer des règles
 set-ai-rules-on-help = Une permission spéciale. Désactivé : un agent écrit ses règles éteintes, et vous les allumez dans la page Règles. Activé : quand vous le demandez, il peut allumer une règle, de Sioul ou la sienne, chaque fois dit dans la fenêtre avec Annuler.
 set-ai-autoreplies = Allumer des réponses automatiques

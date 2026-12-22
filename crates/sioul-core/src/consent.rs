@@ -61,12 +61,21 @@ pub struct Consent {
     kept_accounts: BTreeMap<String, std::path::PathBuf>,
     /// The messages found in those folders, by bare Message-ID.
     kept_mail: BTreeSet<String>,
-    /// Health, never to an agent whatever its projects: the errands' tasks,
-    /// their steps and their time blocks, by address (`keep_errands`).
+    /// Health kept from agents whatever its projects, by address: the
+    /// person's own errands' tasks, their steps and their time blocks while
+    /// their own health is closed to agents (`keep_errands`), and the health
+    /// and dentist events and tasks of an agenda whose person's health is not
+    /// open (`keep_agendas`).
     health: BTreeSet<String>,
     /// The errands' record did not read here: an errand renamed on a list
     /// that keeps no category may not be known as one (`keep_errands`).
     pub health_unread: bool,
+    /// Whether the person's own health is open to agents, as Settings ▸ AI
+    /// agents says it (`follow`: its row "Your own health", `agents::Access`):
+    /// their medicines, meals and nights, their prescriptions' dates and
+    /// their errands reach agents only then (never their doses, which wait
+    /// for the dose sync's redesign). False until read.
+    pub own_health: bool,
     /// What another shares for its availability alone, by address: never given to an agent (`keep_private`).
     private: BTreeSet<String>,
     /// What a rule or a route made of a message, and that message: kept
@@ -114,17 +123,21 @@ pub fn kept_accounts(config: &crate::config::Config) -> Vec<(String, std::path::
 impl Consent {
     /// Every project closed, things outside projects as `outside` says; nothing tied.
     pub fn new(projects: &[Project], outside: bool) -> Consent {
-        Consent { outside, projects: projects.iter().map(|c| (c.id.clone(), c.ai)).collect(), listed: projects.to_vec(), tied: HashMap::new(), gate: None, kept_accounts: BTreeMap::new(), kept_mail: BTreeSet::new(), health: BTreeSet::new(), health_unread: false, private: BTreeSet::new(), persons: BTreeSet::new(), made: Vec::new(), calls: false, texts: false, made_of_calls: BTreeMap::new(), kept_kinds: BTreeSet::new(), budget_links: HashMap::new() }
+        Consent { outside, projects: projects.iter().map(|c| (c.id.clone(), c.ai)).collect(), listed: projects.to_vec(), tied: HashMap::new(), gate: None, kept_accounts: BTreeMap::new(), kept_mail: BTreeSet::new(), health: BTreeSet::new(), health_unread: false, own_health: false, private: BTreeSet::new(), persons: BTreeSet::new(), made: Vec::new(), calls: false, texts: false, made_of_calls: BTreeMap::new(), kept_kinds: BTreeSet::new(), budget_links: HashMap::new() }
     }
 
     /// What Settings ▸ AI agents says now (`agents::Access`): the calls and
-    /// the texts by their switch and their row, and every kind of thing whose
+    /// the texts by their switch and their row, the person's own health by
+    /// its row (`own_health`), and every kind of thing whose
     /// type's row is off, kept from agents whatever its projects, counted and
     /// never named, as what a closed project holds.
     pub fn follow(&mut self, access: &crate::agents::Access) {
         self.calls = access.opens(crate::agents::Protection::Calls);
         self.texts = access.reach("texts").reads();
         self.kept_kinds = access.kept_kinds().into_iter().collect();
+        // The person's own health, by its row (rules-audit §3): their errands, health items and
+        // prescriptions' dates reach agents only while it is open (`keep_errands` otherwise).
+        self.own_health = access.opens(crate::agents::Protection::OwnHealth);
     }
 
     /// Keeps the events of the agendas shared for their availability alone
@@ -208,8 +221,13 @@ impl Consent {
     /// id), an event titled as Sioul titles an errand (one made an
     /// appointment, a block named by another UID), the appointment a kept
     /// errand prepares, and an event tied to one (review of 36002ea,
-    /// can-wait 7 and 8). Health never reaches an agent (docs/mcp.md); each
-    /// tool counts them among what it left out, never which.
+    /// can-wait 7 and 8). Called only while the person's own health is
+    /// closed to agents (`own_health`: the row "Your own health" of Settings
+    /// ▸ AI agents, the owner's decision of 12 December 2026; docs/mcp.md,
+    /// "Health"); each tool then counts them among what it left
+    /// out, never which. The window's own reading (`ties::Gates`) calls it
+    /// always: there it keeps nothing, it only marks what keeps the window's
+    /// picture out of the phone's recent apps.
     pub fn keep_errands(&mut self, loaded: &Loaded, recorded: Option<&BTreeSet<String>>) {
         let none = BTreeSet::new();
         self.health_unread = recorded.is_none();
@@ -273,7 +291,7 @@ impl Consent {
         self.health.extend(health);
     }
 
-    /// Whether a thing is health (`keep_errands`): never to an agent.
+    /// Whether a thing is health kept from agents (`keep_errands`, `keep_agendas`).
     pub fn is_health(&self, uri: &str) -> bool {
         !self.health.is_empty() && self.health.contains(uri.trim())
     }
@@ -388,12 +406,10 @@ impl Consent {
         }
         // An invoice is in its project (review of part 8, later 1), by its address, wherever
         // it is asked for (`links`, `link`, the agenda's dates): this device's invoices, as
-        // the invoices' own tool reads them.
-        // One naming a client whose file holds a health mark is health: never given, whatever its project.
+        // the invoices' own tool reads them. One naming a client whose file holds a health
+        // mark follows `[clients.protect] agents_files` alone (`clients::protect::kept_for_agents`,
+        // given to `keep_persons`): no rule of its own here (12 December 2026).
         for invoice in crate::invoice::all_in(&crate::invoice::folder()).iter().filter(|i| !i.number.is_empty()) {
-            if invoice.health {
-                consent.health.insert(links::invoice_uri(&invoice.number));
-            }
             if !invoice.project.trim().is_empty() {
                 consent.tie(&links::invoice_uri(&invoice.number), invoice.project.trim());
             }
@@ -773,6 +789,37 @@ mod tests {
         assert!(!consent.allows(&links::task_uri("t-call")), "the texts open, the calls kept: what was made of a call stays kept");
         consent.calls = true;
         assert!(consent.allows(&links::task_uri("t-call")) && consent.allows(&links::task_uri("t-next")));
+    }
+
+    /// The person's own health, through `follow` (rules-audit §3): open
+    /// while its row says so, kept while it is closed, unread, or AI agents
+    /// are off.
+    #[test]
+    fn the_agents_page_opens_the_person_s_own_health_by_its_row() {
+        let mcp = |text: &str| toml::from_str::<crate::config::Config>(text).unwrap().mcp;
+        let mut consent = Consent::new(&[], true);
+        assert!(!consent.own_health, "closed until read");
+        // The row as the persons' store says it (`agents::own_health_switch`): open, closed, none (kept).
+        consent.follow(&crate::agents::Access::in_settings(&mcp("[mcp]\nopen_unsaid = true\n"), None, Some(true)));
+        assert!(consent.own_health);
+        consent.follow(&crate::agents::Access::in_settings(&mcp("[mcp]\nopen_unsaid = true\n"), None, Some(false)));
+        assert!(!consent.own_health);
+        consent.follow(&crate::agents::Access::in_settings(&mcp("[mcp]\nopen_unsaid = true\n"), None, None));
+        assert!(!consent.own_health, "no switch read: kept");
+        // AI agents off: nothing opens, the person's health neither.
+        consent.follow(&crate::agents::Access::in_settings(&mcp("[mcp]\nopen_unsaid = true\n"), Some(false), Some(true)));
+        assert!(!consent.own_health);
+    }
+
+    /// A health-marked invoice is no health of the consent's own (12
+    /// December 2026): it follows `[clients.protect] agents_files` alone,
+    /// through `clients::protect::kept_for_agents`; `Consent::of` only ties
+    /// it to its project.
+    #[test]
+    fn a_health_marked_invoice_is_no_health_of_its_own() {
+        let source = include_str!("consent.rs");
+        let of = source.split("pub fn of(").nth(1).unwrap().split("\n    }\n").next().unwrap();
+        assert!(!of.contains("invoice.health"), "no hard-coded health hiding of invoices");
     }
 
     /// Settings ▸ AI agents, through `follow`: the calls and the texts each

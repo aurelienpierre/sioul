@@ -206,6 +206,9 @@ fn closed_project(root: &Path, store: &Path, mail: &Path) {
     sioul_core::invoice::keep_issued(&sioul_core::invoice::folder(), &open).unwrap();
     let care = sioul_core::invoice::Invoice { number: "2026-097".into(), client: sioul_core::invoice::Client { name: "Ilsa Fernwood".into(), ..Default::default() }, health: true, ..open.clone() };
     sioul_core::invoice::keep_issued(&sioul_core::invoice::folder(), &care).unwrap();
+    // A payment of it, so that the books have its row (`a_health_marked_invoice_follows_agents_files`).
+    let paid = sioul_core::invoice::Payment { date: Zoned::now().date().to_string(), amount: 1000, means: "transfer".into(), ..Default::default() };
+    sioul_core::invoice::life::add_payment(&sioul_core::invoice::folder(), "desk-1", "2026-097", paid, &sioul_core::i18n::Translator::new("en")).unwrap();
     let letter = sioul_core::letters::Letter {
         id: "zeugma-letter".into(),
         file: "letters/2026/zeugma-letter.pdf".into(),
@@ -301,9 +304,13 @@ const PERSON_WORDS: &[&str] = &["Quorvelle", "Fenwright", "Saltmarrow", "Tinderh
 /// in the wallet beside the identity card in no project, a passport ending
 /// soon (a reminder), and a tie from a paper to the child in Sioul's links.
 /// Old texts read already (`names_read`), so that "Gorsebeck" stays text.
+/// The person's own health closed (`[me] health_to_agents = false`, the row
+/// "Your own health" of Settings ▸ AI agents): every test of this home reads
+/// it closed (`health_never_reaches_an_agent`); open, as on a profile from
+/// before, in tests/own_health.rs, a program of its own.
 fn persons_fixture(store: &Path) {
     use sioul_core::papers::{Kind as PaperKind, Paper, Wallet};
-    let persons = "format = 1\nnames_read = 1\n\n[person.p-quorvelle]\nname = \"Quorvelle\"\nfull_name = \"Quorvelle Fenwright\"\nrelation = \"child\"\nborn = 2014-05-12\nagents = false\n\n[person.p-odile]\nname = \"Odile\"\nrelation = \"parent\"\nborn = 1941-02-03\nlives_with = true\ncards = [\"c-mossgrave\"]\nagents = true\n\n[person.p-tilda]\nname = \"Tilda\"\nrelation = \"child\"\nagents = true\n\n[person.p-wren]\nname = \"Wren\"\nrelation = \"child\"\nagents = true\nagents_health = true\n\n[person.p-bryn]\nname = \"Bryn\"\nrelation = \"child\"\nagents = false\nagents_health = true\n";
+    let persons = "format = 1\nnames_read = 1\n\n[me]\nhealth_to_agents = false\n\n[person.p-quorvelle]\nname = \"Quorvelle\"\nfull_name = \"Quorvelle Fenwright\"\nrelation = \"child\"\nborn = 2014-05-12\nagents = false\n\n[person.p-odile]\nname = \"Odile\"\nrelation = \"parent\"\nborn = 1941-02-03\nlives_with = true\ncards = [\"c-mossgrave\"]\nagents = true\n\n[person.p-tilda]\nname = \"Tilda\"\nrelation = \"child\"\nagents = true\n\n[person.p-wren]\nname = \"Wren\"\nrelation = \"child\"\nagents = true\nagents_health = true\n\n[person.p-bryn]\nname = \"Bryn\"\nrelation = \"child\"\nagents = false\nagents_health = true\n";
     let path = sioul_core::persons::Persons::default_path();
     std::fs::create_dir_all(path.parent().unwrap()).unwrap();
     std::fs::write(&path, persons).unwrap();
@@ -1341,6 +1348,40 @@ fn rules_about_money_reach_an_agent_as_their_tools_do() {
     let preview = call(&mut server, "preview_rule", json!({"rule": {"on": true, "when": {"type": "movement", "event": "appears", "match": "all", "if": []}, "then": tell}}));
     assert_eq!(preview["isError"], false, "{preview}");
     assert!(!preview.to_string().contains("Zeugma"), "{preview}");
+}
+
+/// A health-marked invoice follows `[clients.protect] agents_files` alone
+/// (12 December 2026; no hard-coded health hiding): kept while agents may
+/// not read clients' files, as `rules_about_money_reach_an_agent_as_their_tools_do`
+/// reads it in this home, counted in the books, never named; given, its
+/// client named, its payment's row in the books, once the person lets them,
+/// a closed project's invoice still kept.
+#[test]
+fn a_health_marked_invoice_follows_agents_files() {
+    let _home_lock = home_lock();
+    let home = home();
+    let mut server = server();
+    let kept = call(&mut server, "invoices", json!({}));
+    assert!(!kept.to_string().contains("2026-097") && kept["structuredContent"]["kept_from_agents"].as_u64() >= Some(1), "{kept}");
+    let refused = call(&mut server, "links", json!({ "uri": "sioul:invoice/2026-097" }));
+    assert!(!refused.to_string().contains("Fernwood"), "{refused}");
+    let year = Zoned::now().date().year();
+    let books_kept = call(&mut server, "books", json!({ "year": year }));
+    assert!(!books_kept.to_string().contains("Fernwood") && !books_kept.to_string().contains("2026-097"), "{books_kept}");
+    let path = home.root.join("config/sioul/agents-files.toml");
+    write_config_with(&path, &std::fs::read_to_string(&home.config).unwrap(), "clients.protect.agents_files", "true");
+    let mut server = Server::new(&path, "en");
+    let given = call(&mut server, "invoices", json!({}));
+    assert_eq!(given["isError"], false, "{given}");
+    assert!(given.to_string().contains("2026-097") && given.to_string().contains("Ilsa Fernwood") && given.to_string().contains("2026-096"), "{given}");
+    assert!(!given.to_string().contains("Zeugma") && !given.to_string().contains("2026-099"), "a closed project's invoice still kept: {given}");
+    let links = call(&mut server, "links", json!({ "uri": "sioul:invoice/2026-097" }));
+    assert!(links["isError"] != true, "{links}");
+    let books_given = call(&mut server, "books", json!({ "year": year }));
+    let rows = books_given["structuredContent"]["rows"].as_array().cloned().unwrap_or_default();
+    assert!(rows.iter().any(|r| r["invoice"] == "2026-097" && r["client"].as_str().is_some_and(|c| c.contains("Ilsa Fernwood"))), "{books_given}");
+    let counted = |answer: &Value| answer["structuredContent"]["kept_from_agents"].as_u64().unwrap_or(0);
+    assert_eq!(counted(&books_kept), counted(&books_given) + 1, "the health-marked invoice counted while kept, not once given: {books_kept} {books_given}");
 }
 
 /// A rule about texts reaches an agent only while the person allows texts
@@ -2419,7 +2460,7 @@ fn a_persons_health_reaches_agents_by_their_own_switch() {
     // Neither switch is an agent's: no setting holds them, no tool writes the persons' store.
     let store = sioul_core::persons::Persons::default_path();
     let before = std::fs::read(&store).unwrap();
-    for (key, file) in [("persons.p-tilda.agents_health", "config.toml"), ("agents_health", "persons.toml"), ("person.p-bryn.agents", "persons.toml")] {
+    for (key, file) in [("persons.p-tilda.agents_health", "config.toml"), ("agents_health", "persons.toml"), ("person.p-bryn.agents", "persons.toml"), ("me.health_to_agents", "persons.toml"), ("me.agents_health", "persons.toml"), ("me.health_to_agents", "config.toml"), ("agents.own_health", "config.toml")] {
         let refused = call(&mut server, "edit_config", json!({ "action": "set", "file": file, "key": key, "body": "true" }));
         assert!(refused["isError"] == true, "{key} in {file}: {refused}");
     }
@@ -2749,7 +2790,9 @@ fn a_closed_project_s_letter_put_into_the_agenda_stays_kept() {
     }
 }
 
-/// Health never reaches an agent (docs/mcp.md): no answer of any tool or
+/// The person's own health, closed in this home (`persons_fixture`), never
+/// reaches an agent (docs/mcp.md, "Health"); open, as on a profile from
+/// before, it does: tests/own_health.rs. Closed, no answer of any tool or
 /// resource holds a word planted in health (`HEALTH_WORDS`, case and accents
 /// aside), each tool the server lists asked at least once (review of
 /// 36002ea, can-wait 15): listed, searched, followed, laid out today and on

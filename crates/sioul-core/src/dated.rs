@@ -5,9 +5,10 @@
 //! its proposal's §7): a task's date asked, at its hour when it has one; a
 //! letter's date asked and its appointment while it is new; a contract's last
 //! day to give notice, for one that renews each year; a paper's last valid
-//! day; a planned payment; an invoice you issued and that is not paid; in the
-//! window only, a prescription's end and the day a medicine runs out
-//! (`of_prescriptions`, which the window alone calls: health never leaves it).
+//! day; a planned payment; an invoice you issued and that is not paid; a
+//! prescription's end and the day a medicine runs out (`of_prescriptions`:
+//! the window, and agents only while the person's own health is open to
+//! them, `sioul mcp`'s `Desk::dates_of`).
 //!
 //! Each adapter reads its own store as the caller gives it and keeps the
 //! rules of §7.1, so that a date shows once: a task's date that its
@@ -69,7 +70,8 @@ impl Kind {
         }
     }
 
-    /// Health's: never named outside its card, never given to an agent.
+    /// Health's: never named outside its card; given to an agent only while
+    /// the person's own health is open to agents (`sioul mcp`'s `Desk::dates_of`).
     pub fn is_health(self) -> bool {
         matches!(self, Kind::PrescriptionEnds | Kind::RunsOut)
     }

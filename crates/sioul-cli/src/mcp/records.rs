@@ -442,7 +442,11 @@ pub fn books(s: &Session, args: &Args) -> Result<Answer, String> {
             (ledger.budgets.iter().map(|b| b.id.clone()).collect(), kept)
         })
         .unwrap_or_default();
-    let invoice_open = |i: &invoice::Invoice| consent.allows_projects([i.project.as_str()]);
+    // As `invoices` gives them (`invoices::shows`): one for a client whose file holds a health mark
+    // follows `[clients.protect] agents_files` (review S4 of 13 December 2026), its payments and its
+    // client too, counted with the rest.
+    let invoice_open = |i: &invoice::Invoice| super::invoices::shows(s, &consent, i);
+    let kept_numbers: std::collections::BTreeSet<&str> = loaded.invoices.iter().filter(|i| !invoice_open(i)).map(|i| i.number.as_str()).filter(|n| !n.is_empty()).collect();
     let shown_invoices: Vec<invoice::Invoice> = loaded.invoices.iter().filter(|i| invoice_open(i)).cloned().collect();
     let input = books::Input { invoices: &shown_invoices, ..loaded.input() };
     let (first, last) = (Date::new(year, 1, 1).unwrap_or(today), Date::new(year, 12, 31).unwrap_or(today).min(today));
@@ -455,7 +459,7 @@ pub fn books(s: &Session, args: &Args) -> Result<Answer, String> {
     let every: Vec<books::Row> = span.iter().filter(|r| r.day >= first && r.day <= last).cloned().collect();
     // A receipt no invoice describes: its budget open; one an invoice says (matched or paid): its project too.
     let movement = |r: &books::Row| r.payment.is_empty() && !r.address.starts_with("sioul:invoice/");
-    let open_row = |r: &books::Row| (!movement(r) || (open_budgets.contains(&r.budget) && !kept_labels.contains(&r.client))) && (r.invoice.is_empty() || consent.allows_projects([r.project.as_str()]));
+    let open_row = |r: &books::Row| (!movement(r) || (open_budgets.contains(&r.budget) && !kept_labels.contains(&r.client))) && (r.invoice.is_empty() || (consent.allows_projects([r.project.as_str()]) && !kept_numbers.contains(r.invoice.as_str())));
     let shown: Vec<books::Row> = every.iter().filter(|r| open_row(r)).cloned().collect();
     let closed = every.len() - shown.len();
     let mut lines = vec![format!("The books of {year}, in {currency}.")];

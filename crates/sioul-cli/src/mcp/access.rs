@@ -32,7 +32,10 @@ pub const KEPT: &str = "(kept from agents)";
 /// everything read; mail as the Porch's checks take it (`porch::Gate`), so
 /// that forged mail claiming a client never reaches an agent through the
 /// client's project. The gate remembers its verdicts for the server's life.
-/// The pharmacy and renewal errands are health, kept whatever their projects
+/// The person's own health reaches agents while its row "Your own health"
+/// of Settings ▸ AI agents is open (`Consent::follow`, the owner's decision
+/// of 12 December 2026; unsaid, as `[mcp] open_unsaid` says); closed, the
+/// pharmacy and renewal errands are kept whatever their projects
 /// (`Consent::keep_errands`): their tasks, steps and time blocks.
 pub fn of(s: &Session, loaded: &Loaded) -> Consent {
     let gate = sioul_core::porch::Gate::load(&s.config, jiff::Timestamp::now().as_second());
@@ -40,8 +43,10 @@ pub fn of(s: &Session, loaded: &Loaded) -> Consent {
     // Settings ▸ AI agents: the calls and the texts by their own switch and row, the types kept.
     consent.follow(&sioul_core::agents::Access::of(&s.config));
     consent.keep_accounts(kept_accounts(&s.config), &loaded.mail);
-    let recorded = sioul_core::health::HealthState::errand_uids(&sioul_core::health::HealthState::default_path());
-    consent.keep_errands(loaded, recorded.as_ref());
+    if !consent.own_health {
+        let recorded = sioul_core::health::HealthState::errand_uids(&sioul_core::health::HealthState::default_path());
+        consent.keep_errands(loaded, recorded.as_ref());
+    }
     // What another shares for its availability alone never reaches an agent (several agendas, part 4).
     consent.keep_private(&loaded.events);
     // What is a person's (docs/persons.md): each person is closed until opened on their
@@ -57,6 +62,22 @@ pub fn of(s: &Session, loaded: &Loaded) -> Consent {
     consent.keep_agendas(loaded, &closed, &health_kept);
     tie_budgets(s, &mut consent);
     consent
+}
+
+/// What a health tool says while the person keeps their own health from agents.
+pub const OWN_HEALTH_CLOSED: &str = "The person's own health is kept from agents (Settings ▸ AI agents, “Your own health”). Sioul neither reads nor writes it for an agent; ask the person if it matters.";
+
+/// What a health tool says while the person's list of people cannot be read
+/// on this computer (lost, or unreadable): their health kept closed, never
+/// said to be their own act (review S7 of 13 December 2026).
+pub const OWN_HEALTH_UNREAD: &str = "The person's own health is kept from agents: Sioul could not read their list of people on this computer (it was lost or cannot be read), so it keeps their health closed until the list comes back from their other devices, or until they set “Your own health” in Settings ▸ AI agents, which then starts a new list. The person did not close it themselves. Sioul neither reads nor writes it for an agent; ask the person if it matters.";
+
+/// Why the person's own health is kept from agents, as a tool says it:
+/// closed in Settings ▸ AI agents (or unsaid on a new profile), or kept
+/// closed because their list of people does not read here (`Persons::lost`).
+pub fn own_health_refusal() -> String {
+    let unread = sioul_core::persons::Persons::read(&sioul_core::persons::Persons::default_path()).map_or(true, |p| p.lost);
+    if unread { OWN_HEALTH_UNREAD.to_string() } else { OWN_HEALTH_CLOSED.to_string() }
 }
 
 /// Each budget's own links to projects given to `consent`

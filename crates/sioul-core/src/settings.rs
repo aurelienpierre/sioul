@@ -355,8 +355,12 @@ fn agents_rows(b: &mut Builder<'_>, config: &Config) {
     b.push(Protection::Numbers.key(), "ai-numbers", Kind::Bool, SettingValue::Bool(config.mcp.show_numbers));
     b.push(Protection::PurgeTrash.key(), "ai-purge-trash", Kind::Bool, SettingValue::Bool(config.mcp.purge_trash));
     b.push(Protection::Calls.key(), "ai-calls", Kind::Bool, SettingValue::Bool(config.mcp.calls.unwrap_or_else(|| agents::reach_in(&config.mcp, "texts").reads())));
-    if let Some(open) = agents::own_health_switch() {
-        b.push(Protection::OwnHealth.key(), "ai-own-health", Kind::Bool, SettingValue::Bool(open));
+    if let Some(open) = agents::own_health_switch(config) {
+        let s = b.push(Protection::OwnHealth.key(), "ai-own-health", Kind::Bool, SettingValue::Bool(open));
+        // The list of people lost or unreadable here: said in the row's own help, never a row of its own.
+        if persons.lost {
+            s.help = tr.text("set-ai-own-health-lost", None);
+        }
     }
     // The special permissions (rule 4 of 15 December 2026), each closed until opened.
     b.push(Protection::RulesOn.key(), "ai-rules-on", Kind::Bool, SettingValue::Bool(config.mcp.rules_on));
