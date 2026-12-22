@@ -355,9 +355,10 @@ async fn empty_and_delete(session: &mut Imap, account: &Account, name: &str, dis
         let uidplus = uidplus(&capabilities);
         for (one, _) in order.iter().filter(|(_, holds)| *holds) {
             let selected = imap::within(COMMAND, session.select(one)).await?.map_err(imap::server)?;
-            next.insert(one.clone(), selected.uid_next);
             // The messages there now, by UID: those alone move; one arriving later stays and is found below.
             let found: BTreeSet<u32> = imap::within(COMMAND, session.uid_search("ALL")).await?.map_err(imap::server)?.into_iter().collect();
+            // The next UID as of the search, not the select: one arriving between them is found and moved (review-4 N8).
+            next.insert(one.clone(), next_after(selected.uid_next, &found));
             if let Some(span) = span_of(&found) {
                 move_to(session, &span, &trash, can_move, uidplus).await?;
                 done.moved += found.len();
@@ -410,6 +411,14 @@ fn arrived_since(can_move: bool, next_before: Option<u32>, next_now: Option<u32>
         (false, Some(before), Some(now)) => now != before,
         _ => messages > 0,
     }
+}
+
+/// A folder's next UID as of the search that found `found`: the one its
+/// select said, or past the last message found when one arrived between the
+/// select and the search (review-4 N8: that message was found and moved, and
+/// is no arrival); none when the select said none.
+fn next_after(selected: Option<u32>, found: &BTreeSet<u32>) -> Option<u32> {
+    selected.map(|next| found.last().map_or(next, |last| next.max(last.saturating_add(1))))
 }
 
 /// Whether the trash found is the folder being deleted, or inside it.
@@ -2151,11 +2160,20 @@ mod tests {
         assert!(acts.find("move_to(").unwrap() < acts.find("session.delete(").unwrap(), "the messages to the trash before any folder goes");
         assert!(acts.find("session.status(one, \"(UIDNEXT MESSAGES)\")").unwrap() < acts.find("session.delete(").unwrap(), "empty said by the server before each delete");
         // Review-3 M6: "arrived" read from UIDNEXT where the server copies and keeps its copies.
-        assert!(acts.contains("next.insert(one.clone(), selected.uid_next)") && acts.contains("arrived_since(can_move, next.get(one).copied().flatten(), status.uid_next, status.exists)"));
+        assert!(acts.contains("next.insert(one.clone(), next_after(selected.uid_next, &found))") && acts.contains("arrived_since(can_move, next.get(one).copied().flatten(), status.uid_next, status.exists)"));
+        assert!(acts.find("session.uid_search(\"ALL\")").unwrap() < acts.find("next.insert(").unwrap(), "the next UID taken once the search found what moves (review-4 N8)");
         assert!(!arrived_since(false, Some(40), Some(40), 12), "copied, marked deleted, kept: nothing arrived");
         assert!(arrived_since(false, Some(40), Some(41), 13), "a UID given since: one arrived");
         assert!(arrived_since(true, Some(40), Some(40), 1) && !arrived_since(true, Some(40), Some(41), 0), "moved: any message left is one");
         assert!(arrived_since(false, None, Some(40), 3), "no UIDNEXT read: by the count");
+        // Review-4 N8: a message arriving between the select (UIDNEXT 40) and the search is found (UID 40)
+        // and moved: the next UID is taken past it, so the run's last look finds no arrival.
+        let found: BTreeSet<u32> = [12, 39, 40].into_iter().collect();
+        assert_eq!(next_after(Some(40), &found), Some(41));
+        assert!(!arrived_since(false, next_after(Some(40), &found), Some(41), 3), "found and moved: no arrival");
+        assert!(arrived_since(false, next_after(Some(40), &found), Some(42), 4), "one after the search: an arrival");
+        assert_eq!(next_after(Some(40), &BTreeSet::new()), Some(40));
+        assert_eq!(next_after(None, &found), None, "no UIDNEXT said: by the count, as before");
         // Review-3 M7: one span of the UIDs found, never a set gap by gap.
         assert!(acts.contains("span_of(&found)") && !acts.contains("ranges(&found)"));
         assert_eq!(span_of(&[3, 7, 9, 20_000].into_iter().collect()), Some("3:20000".to_string()));
