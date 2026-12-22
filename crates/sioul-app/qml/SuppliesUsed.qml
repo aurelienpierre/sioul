@@ -37,7 +37,8 @@ SafeDialog {
         dialog.mode = "used"
         dialog.problem = ""
         const from = dialog.info.used.length > 0 ? dialog.info.used : dialog.info.planned
-        dialog.lines = from.map(l => ({ id: l.id, quantity: l.quantity }))
+        // Each line's owner kept (review-2 S10): two people's lines of one supply stay theirs.
+        dialog.lines = from.map(l => l.by ? { id: l.id, quantity: l.quantity, by: l.by } : { id: l.id, quantity: l.quantity })
         dialog.open()
     }
 

@@ -244,11 +244,17 @@ pub fn use_line(name: &str, used: &Use) -> String {
     format!("{name};{ID}={}{}:{}", used.id, by_param(&used.by), used.quantity.text())
 }
 
-/// `;X-SIOUL-BY="mailto:<address>"`, or "" for the list owner's.
+/// `;X-SIOUL-BY="mailto:<address>"`, or "" for the list owner's (and for
+/// anything that is no address: `LIST_OWNER` never reaches a file).
 pub fn by_param(by: &str) -> String {
     let by = owner_of(by);
-    if by.is_empty() { String::new() } else { format!(";{BY}={}", crate::lines::param_value(&format!("mailto:{by}"))) }
+    if by.is_empty() || !by.contains('@') { String::new() } else { format!(";{BY}={}", crate::lines::param_value(&format!("mailto:{by}"))) }
 }
+
+/// The owner an edit gives a line to hand it back to the list's owner
+/// (MCP's `by: ""`): an edit's empty `by` keeps the owner the file says
+/// (`owned`), this one names nobody. Never written (`by_param`).
+pub const LIST_OWNER: &str = "list-owner";
 
 /// Whose stock each line of a task takes from (F6 of shared-supplies, step
 /// A4, 22 December 2026): a list someone else shares with the person holds
@@ -270,14 +276,28 @@ impl Stocks {
     /// As this device knows the person now: their addresses (`tasks::Me`)
     /// and the task lists their server says someone else owns.
     pub fn here() -> Stocks {
-        let own = crate::tasks::Me::here().addresses.iter().map(|a| owner_of(a)).filter(|a| !a.is_empty()).collect();
-        let shared_with_you = crate::tasks::lists().iter().filter(|l| crate::tasks::shared_with_you(l)).map(|l| format!("{}/{}", l.account, l.id)).collect();
+        Stocks::of(&crate::tasks::Me::here(), &crate::tasks::lists())
+    }
+
+    /// From who the person is (`tasks::Me`: their page's addresses first,
+    /// then their accounts') and the task lists known: the one way both the
+    /// window and the rules' engine read it (review-2 S7), so that the
+    /// address a line added in a shared list names (`owner_for`) is always
+    /// one the engine knows as the person's.
+    pub fn of(me: &crate::tasks::Me, lists: &[crate::vdir::Collection]) -> Stocks {
+        let mut own: Vec<String> = Vec::new();
+        for address in me.addresses.iter().map(|a| owner_of(a)).filter(|a| !a.is_empty()) {
+            if !own.contains(&address) {
+                own.push(address);
+            }
+        }
+        let shared_with_you = lists.iter().filter(|l| crate::tasks::shared_with_you(l)).map(|l| format!("{}/{}", l.account, l.id)).collect();
         Stocks { own, shared_with_you }
     }
 
     /// Whether a line owned by `by` ("" for none) in `task` is the person's stock.
     fn owns(&self, task: &Task, by: &str) -> bool {
-        if by.is_empty() { !self.shared_with_you.contains(&task.list_id) } else { self.own.iter().any(|a| *a == owner_of(by)) }
+        if by.is_empty() || by == LIST_OWNER { !self.shared_with_you.contains(&task.list_id) } else { self.own.iter().any(|a| *a == owner_of(by)) }
     }
 
     /// Whether `used`, a line of `task`, takes from the person's stock.
@@ -285,9 +305,19 @@ impl Stocks {
         self.owns(task, &used.by)
     }
 
-    /// The lines of `uses` (of `task`) that take from the person's stock.
+    /// The lines of `uses` (of `task`) that take from the person's stock,
+    /// one per supply: two lines of one supply that are both theirs (one
+    /// naming nobody in their own list, one naming them) are one stock,
+    /// summed, so that the one id a use is written under (`used_id`) holds both.
     pub fn mine(&self, task: &Task, uses: &[Use]) -> Vec<Use> {
-        uses.iter().filter(|u| self.takes(task, u)).cloned().collect()
+        let mut out: Vec<Use> = Vec::new();
+        for used in uses.iter().filter(|u| self.takes(task, u)) {
+            match out.iter_mut().find(|u| u.id == used.id) {
+                Some(there) => there.quantity = there.quantity + used.quantity,
+                None => out.push(used.clone()),
+            }
+        }
+        out
     }
 
     /// Whether what a task to resupply brings comes into the person's stock.
@@ -304,15 +334,127 @@ impl Stocks {
 }
 
 /// The supply lines of an edit (`uses`) with their owners: a line the edit
-/// names no owner for keeps the one `before` says for that supply; a line
-/// new to the task takes `owner` (`Stocks::owner_for`). What a window or an
-/// agent sends back without owners never moves a line to another stock.
+/// names no owner for keeps the owner of a line `before` held for that
+/// supply, each line of `before` given to one line of the edit at most, in
+/// their order (lines naming their owner take theirs first: review-2 S10,
+/// so that two people's lines of one supply stay two); a line new to the
+/// task takes `owner` (`Stocks::owner_for`); `LIST_OWNER` hands a line back
+/// to the list's owner: kept as it is, for whatever writes the line names
+/// nobody (`by_param`; `list_owners` before a comparison). What a window or
+/// an agent sends back without owners never moves a line to another stock.
 pub fn owned(uses: &[Use], before: &[Use], owner: &str) -> Vec<Use> {
+    let mut taken = vec![false; before.len()];
+    // Lines naming their owner first: each takes the line of `before` it is.
+    for u in uses.iter().filter(|u| !u.by.is_empty()) {
+        let by = if u.by == LIST_OWNER { String::new() } else { owner_of(&u.by) };
+        if let Some(i) = (0..before.len()).find(|&i| !taken[i] && before[i].id == u.id && before[i].by == by) {
+            taken[i] = true;
+        }
+    }
     uses.iter()
         .map(|u| {
             let mut u = u.clone();
+            if u.by == LIST_OWNER {
+                // Said by the edit: the list owner's.
+            } else if u.by.is_empty() {
+                u.by = match (0..before.len()).find(|&i| !taken[i] && before[i].id == u.id) {
+                    Some(i) => {
+                        taken[i] = true;
+                        before[i].by.clone()
+                    }
+                    None => owner_of(owner),
+                };
+            } else {
+                u.by = owner_of(&u.by);
+            }
+            u
+        })
+        .collect()
+}
+
+/// A task's text moved from its list (`task.list_id`) into `to_list`, each
+/// of its supply lines that names nobody (its list owner's) named with the
+/// person's address when the move takes it from a list of the person's own
+/// into one someone else shares with them (review-2 S5): a move never puts a
+/// line into another person's stock. The text as it is for every other move;
+/// a line moved from a list shared with the person into one of their own
+/// becomes theirs, as its old owner no longer sees the task (docs/supplies.md).
+pub fn kept_on_move(text: &str, task: &Task, to_list: &str, stocks: &Stocks, now: &jiff::Zoned) -> Result<String, String> {
+    let into_theirs = !stocks.shared_with_you.contains(&task.list_id) && stocks.shared_with_you.contains(to_list);
+    let Some(me) = stocks.own.first().filter(|_| into_theirs) else { return Ok(text.to_string()) };
+    let unnamed = |line: &str| matches!(crate::lines::name(line).as_str(), PLANNED | USED | RESUPPLY) && crate::lines::param(line, BY).is_none();
+    let lines: Vec<String> = crate::lines::unfold(text).into_iter().filter(|l| unnamed(l.as_str())).collect();
+    if lines.is_empty() {
+        return Ok(text.to_string());
+    }
+    let named: Vec<String> = lines
+        .iter()
+        .map(|line| {
+            let name = crate::lines::name(line);
+            match use_of(line) {
+                Some(used) if name != RESUPPLY => use_line(&name, &Use { by: me.clone(), ..used }),
+                _ if name == RESUPPLY => format!("{RESUPPLY}{}:{}", by_param(me), crate::lines::value(line).trim()),
+                _ => line.clone(),
+            }
+        })
+        .collect();
+    crate::tasks::replace_lines(text, |l| unnamed(l), named, now)
+}
+
+/// A model's supply lines (a route's, a rule's) for a task made in `list`:
+/// named with the person's address when someone else shares that list with
+/// them (review-2 S6), so that they take from the person's stock. `own`:
+/// their addresses as the caller knows them, after their page's (`Me::of`).
+/// Read only when a line names nobody and the list is shared.
+pub fn for_list(uses: &[Use], list: &crate::vdir::Collection, own: &[String]) -> Vec<Use> {
+    if uses.iter().all(|u| !u.by.is_empty()) || !crate::tasks::shared_with_you(list) {
+        return uses.to_vec();
+    }
+    let me = crate::tasks::Me::of(&crate::persons::Persons::load(&crate::persons::Persons::default_path()).me, own);
+    owned(uses, &[], &Stocks::of(&me, std::slice::from_ref(list)).owner_for(&format!("{}/{}", list.account, list.id)))
+}
+
+/// `owned`'s lines with `LIST_OWNER` named as a file says it: nobody ("").
+pub fn list_owners(uses: Vec<Use>) -> Vec<Use> {
+    uses.into_iter()
+        .map(|mut u| {
+            if u.by == LIST_OWNER {
+                u.by.clear();
+            }
+            u
+        })
+        .collect()
+}
+
+/// `owned` for a task of the list `list_id`: a line new to the task (more
+/// lines of a supply without an owner than the task had of it) takes the
+/// owner `Stocks::owner_for` gives there, whose stocks are read (`here`)
+/// only then. Every writer of a task's supplies goes through it (review-2
+/// S6: the window's forms and its "What it used", routes, agents,
+/// `sioul tasks`), so that a line added in a list someone shares with the
+/// person names them.
+pub fn owned_in(uses: &[Use], before: &[Use], list_id: &str, here: impl FnOnce() -> Stocks) -> Vec<Use> {
+    let count = |of: &[Use], id: &str| of.iter().filter(|u| u.id == id).count();
+    let new = uses.iter().any(|u| u.by.is_empty() && count(uses, &u.id) > count(before, &u.id));
+    let owner = if new { here().owner_for(list_id) } else { String::new() };
+    owned(uses, before, &owner)
+}
+
+/// A finished task's lines of what it used (`USED`) with their owners: a
+/// line written without one (by an older Sioul, which copies what the task
+/// planned and drops `BY`) takes the owner of the planned line of that
+/// supply, when every planned line of it names the same one (review-2 S11),
+/// so that the stock it was planned from is the one it comes out of.
+pub fn used_owned(used: Vec<Use>, planned: &[Use]) -> Vec<Use> {
+    used.into_iter()
+        .map(|mut u| {
             if u.by.is_empty() {
-                u.by = before.iter().find(|b| b.id == u.id).map_or_else(|| owner_of(owner), |b| b.by.clone());
+                let mut owners = planned.iter().filter(|p| p.id == u.id).map(|p| p.by.as_str());
+                if let Some(first) = owners.next()
+                    && owners.all(|o| o == first)
+                {
+                    u.by = first.to_string();
+                }
             }
             u
         })
@@ -325,15 +467,13 @@ pub fn is_id(id: &str) -> bool {
     !id.is_empty() && id.len() <= 64 && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
 }
 
-/// Lines of one supply said twice in a task: the last one counts.
+/// Lines of one supply said twice in a task for the same owner: the last
+/// one counts. Two owners' lines of one supply stay two (review-2 S10).
 pub fn merged(uses: Vec<Use>) -> Vec<Use> {
     let mut out: Vec<Use> = Vec::new();
     for used in uses {
-        match out.iter_mut().find(|u| u.id == used.id) {
-            Some(there) => {
-                there.quantity = used.quantity;
-                there.by = used.by;
-            }
+        match out.iter_mut().find(|u| u.id == used.id && u.by == used.by) {
+            Some(there) => there.quantity = used.quantity,
             None => out.push(used),
         }
     }
@@ -1391,13 +1531,18 @@ pub fn used_by(task: &Task) -> &[Use] {
 /// A task's text with its `USED` lines said anew: `uses`, every supply it
 /// planned or used before and not among them at 0 (used nothing of it), so
 /// that a finished task that used nothing never reads as what it planned.
-pub fn with_used(text: &str, uses: &[Use], now: &jiff::Zoned) -> Result<String, String> {
+/// A line new to the task takes `owner` (`Stocks::owner_for` of its list:
+/// the person's address in a list someone shares with them, review-2 S6).
+pub fn with_used(text: &str, uses: &[Use], owner: &str, now: &jiff::Zoned) -> Result<String, String> {
     let task = crate::tasks::task_of_text(text, &crate::zone::current()).ok_or("no task")?;
-    // Each line keeps the owner its task says for that supply (`owned`): what it used is of the same stock.
-    let said: Vec<Use> = task.supplies_used.iter().chain(task.supplies.iter()).cloned().collect();
-    let mut lines: Vec<Use> = owned(&merged(uses.iter().filter(|u| is_id(&u.id)).cloned().collect()), &said, "");
+    // Each line keeps the owner its task says for it (`owned`): what it used is of the same stock.
+    // What it used when said (its owners read from what it planned when an older Sioul left them out), else what it planned.
+    let said: &[Use] = if task.used_said { &task.supplies_used } else { &task.supplies };
+    // Owners first, then merged: two lines of one supply without owners stay two until each has its own (S10).
+    let given: Vec<Use> = uses.iter().filter(|u| is_id(&u.id)).cloned().collect();
+    let mut lines: Vec<Use> = merged(list_owners(owned(&given, said, owner)));
     for before in task.supplies.iter().chain(task.supplies_used.iter()) {
-        if !lines.iter().any(|u| u.id == before.id) {
+        if !lines.iter().any(|u| u.id == before.id && u.by == before.by) {
             lines.push(Use { id: before.id.clone(), quantity: Qty::ZERO, by: before.by.clone() });
         }
     }
@@ -1421,15 +1566,37 @@ pub fn with_used(text: &str, uses: &[Use], now: &jiff::Zoned) -> Result<String, 
 /// (another device's correction, read before the task it was made on).
 /// Returns the lines written.
 pub fn settle(root: &Path, device: &str, tasks: &[Task], now: i64) -> Result<Vec<Move>, String> {
-    // What a task finished used, the rules' engine takes out from when its preset moved there (B.1);
-    // all of it once every device runs phase 5 (`compat_retired`), its switch off included.
-    let config = std::cell::OnceCell::new();
-    let retired = std::cell::OnceCell::new();
-    let engine_takes = |stamp: i64| *retired.get_or_init(compat_retired) || crate::wiring::engine::by_rules(config.get_or_init(|| crate::config::Config::load(&crate::config::default_path()).unwrap_or_default()), "supplies-used", stamp);
     // Whose stocks the lines name (F6): read only when a task names a supply.
     let concerned = tasks.iter().any(|t| !t.supplies.is_empty() || t.used_said || !t.resupply.is_empty());
     let stocks = if concerned { Stocks::here() } else { Stocks::default() };
-    settle_with(root, device, tasks, now, &stocks, engine_takes)
+    settle_for(root, device, tasks, now, &stocks)
+}
+
+/// `settle`, whose stocks known already (`Stocks`): read once by the caller.
+pub fn settle_for(root: &Path, device: &str, tasks: &[Task], now: i64, stocks: &Stocks) -> Result<Vec<Move>, String> {
+    settle_with(root, device, tasks, now, stocks, engine_takes_here())
+}
+
+/// Whether the rules' engine takes out what a task finished at a moment
+/// used: from when its preset moved there (B.1); all of it once every device
+/// runs phase 5 (`compat_retired`), its switch off included. Each read once, when first asked.
+fn engine_takes_here() -> impl Fn(i64) -> bool {
+    let config = std::cell::OnceCell::new();
+    let retired = std::cell::OnceCell::new();
+    move |stamp: i64| *retired.get_or_init(compat_retired) || crate::wiring::engine::by_rules(config.get_or_init(|| crate::config::Config::load(&crate::config::default_path()).unwrap_or_default()), "supplies-used", stamp)
+}
+
+/// How near a use already written for a repeating task's supply must be to
+/// its last turn's end to be that turn's (`settle_with`): a turn written
+/// before its stamp was the turn's own (`turn_stamp`), a few seconds apart.
+const TURN_NEAR: i64 = 600;
+
+/// The stamp a repeating task's turn is written under (`turn_done`,
+/// `used_id`): when its file says the turn ended (`TURN_ENDED`), so that
+/// every device that reads it writes the same ids (review-2 S4); `now` when
+/// it says none.
+pub fn turn_stamp(after: &Task, now: i64) -> i64 {
+    after.turn.filter(|t| t.how == crate::tasks::TurnEnd::Done).map_or(now, |t| t.at)
 }
 
 /// The rules' phase every device runs once the supplies' compatibility path
@@ -1505,6 +1672,19 @@ pub fn settle_with(root: &Path, device: &str, tasks: &[Task], now: i64, stocks: 
     // rules-3-4, B2).
     for task in tasks.iter().filter(|t| seen.insert(t.uid.as_str())) {
         if !task.repeat.is_empty() {
+            // A repeating task's last turn done (review-2 S4): the device that ticked it wrote its
+            // person's lines at once (`turn_done`); another person's lines, in a list they share,
+            // are written here by their own Sioul, under the same ids, once, never corrected.
+            if let Some(turn) = task.turn.filter(|t| t.how == crate::tasks::TurnEnd::Done) {
+                for used in stocks.mine(task, &task.supplies).into_iter().filter(|u| !u.quantity.is_zero()) {
+                    let id = used_id(&task.uid, &used.id, turn.at);
+                    // Written already: under this id, or near the turn's end by a Sioul that stamped it apart.
+                    let written = latest.contains_key(&id) || latest.values().any(|m| m.task == task.uid && m.supply == used.id && m.kind == Kind::Used && (m.when() - turn.at).abs() <= TURN_NEAR);
+                    if !written {
+                        out.push(Move { id, at: now, on: Some(turn.at), supply: used.id.clone(), kind: Kind::Used, quantity: used.quantity, task: task.uid.clone(), for_row: String::new(), item: String::new(), device: String::new() });
+                    }
+                }
+            }
             continue;
         }
         let theirs = of_task.get(task.uid.as_str()).cloned().unwrap_or_default();
@@ -1557,20 +1737,21 @@ pub fn settle_with(root: &Path, device: &str, tasks: &[Task], now: i64, stocks: 
 /// says now: a repeating task's turn done (`finished`, the task back open)
 /// written at once (`turn_done`), any other applied (`settle`). Returns what
 /// it used, for the words that say it (`said_used`); nothing when it is not done.
-pub fn after_status(root: &Path, device: &str, before: &Task, after: &Task, finished: bool, now: i64) -> Result<Vec<Use>, String> {
+///
+/// `stocks` says whose stock each line is (read once by the caller: review-2 N3).
+pub fn after_status(root: &Path, device: &str, before: &Task, after: &Task, finished: bool, now: i64, stocks: &Stocks) -> Result<Vec<Use>, String> {
     if finished && !before.repeat.is_empty() && after.status != Status::Completed {
         if before.supplies.is_empty() {
             return Ok(Vec::new());
         }
-        let stocks = Stocks::here();
-        turn_done(root, device, before, now, now, &stocks)?;
+        turn_done(root, device, before, turn_stamp(after, now), now, stocks)?;
         return Ok(stocks.mine(before, &before.supplies));
     }
     if after.supplies.is_empty() && !after.used_said && after.resupply.is_empty() && !before.used_said {
         return Ok(Vec::new());
     }
-    settle(root, device, std::slice::from_ref(after), now)?;
-    Ok(if after.status == Status::Completed { Stocks::here().mine(after, used_by(after)) } else { Vec::new() })
+    settle_for(root, device, std::slice::from_ref(after), now, stocks)?;
+    Ok(if after.status == Status::Completed { stocks.mine(after, used_by(after)) } else { Vec::new() })
 }
 
 /// A quantity in words, its unit after it: "12", "200 g".
@@ -1605,7 +1786,7 @@ pub fn said_used(uses: &[Use], list: &List, tr: &crate::i18n::Translator) -> Str
 /// own stock (`stocks`, F6) written as used, at once (the task comes back
 /// open, and no other device can read the turn). Returns the lines written.
 pub fn turn_done(root: &Path, device: &str, task: &Task, stamp: i64, now: i64, stocks: &Stocks) -> Result<Vec<Move>, String> {
-    let lines: Vec<Move> = task.supplies.iter().filter(|u| !u.quantity.is_zero() && stocks.takes(task, u)).map(|u| Move { id: used_id(&task.uid, &u.id, stamp), at: now, on: Some(stamp), supply: u.id.clone(), kind: Kind::Used, quantity: u.quantity, task: task.uid.clone(), for_row: String::new(), item: String::new(), device: String::new() }).collect();
+    let lines: Vec<Move> = stocks.mine(task, &task.supplies).iter().filter(|u| !u.quantity.is_zero()).map(|u| Move { id: used_id(&task.uid, &u.id, stamp), at: now, on: Some(stamp), supply: u.id.clone(), kind: Kind::Used, quantity: u.quantity, task: task.uid.clone(), for_row: String::new(), item: String::new(), device: String::new() }).collect();
     record(root, device, &lines, &[])?;
     Ok(lines)
 }

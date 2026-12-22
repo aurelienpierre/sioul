@@ -991,7 +991,9 @@ pub(crate) fn move_task(qt: &QtThread, shared: &Arc<Shared>, uid: &str, list: &s
     // an appointment undone in that same change, so that a move that fails unties nothing (part E0.9;
     // review of ab7daa4, later 5).
     let google = provider == sioul_core::capabilities::Provider::GoogleTasks;
-    let change = match sioul_core::pairs::moved_into(&family, &target.dir, &loaded.events, google, &sioul_core::zone::now()) {
+    // Whose stocks, so that a supply line keeps its stock as it moves (review-2 S5): as the last re-plan read them.
+    let stocks = crate::supplies::stocks_known(shared).unwrap_or_default();
+    let change = match sioul_core::pairs::moved_into(&family, &target.dir, list, &stocks, &loaded.events, google, &sioul_core::zone::now()) {
         Ok(change) => change,
         Err(e) => return answer(Err(e)),
     };
@@ -1682,6 +1684,9 @@ fn create_as(qt: &QtThread, shared: &Arc<Shared>, edit: &TaskEdit, target: &Coll
     // A step goes after its bigger task's others, as they are on disk now: the
     // page may not have read the one added a moment ago (`tasks::next_in_sequence`).
     let mut edit = edit.clone();
+    // A supply line in a list someone shares with the person names them (F6; review-2 S6: every
+    // task made here, whatever made it: the form, Add ▾, a letter, a paper, Health's errands).
+    edit = owned_supplies(edit, &[], &format!("{}/{}", target.account, target.id));
     // A call or an outing made with an office whose card has hours needs it open (`opening::ticks`).
     if sioul_core::opening::ticks(&edit.kind, edit.office_hours, "", &[], &edit.contacts, &sioul_core::opening::Cards::of(&loaded(shared).contacts)) {
         edit.office_hours = true;
@@ -2443,7 +2448,6 @@ pub(crate) fn make_as(qt: &QtThread, shared: &Arc<Shared>, uid: &str, edit: &str
     let edit = carded(shared, serde_json::from_str(edit).map_err(|e| e.to_string())?);
     new_refusal(&edit, list)?;
     let target = chosen_list(list)?;
-    let edit = owned_supplies(edit, &[], &format!("{}/{}", target.account, target.id));
     create_as(qt, shared, &edit, &target, uid)
 }
 
@@ -2451,12 +2455,9 @@ pub(crate) fn make_as(qt: &QtThread, shared: &Arc<Shared>, uid: &str, edit: &str
 /// `supplies::owned`): a line the task had keeps its own; a line added in a
 /// list someone else shares with the person names them (`X-SIOUL-BY`), so
 /// that it takes from their stock, never the list owner's. Whose lists are
-/// shared is read only when a line is added. On the taskwrites' thread.
+/// shared is read only when a line is added (`supplies::owned_in`). Off the window's thread.
 fn owned_supplies(mut edit: TaskEdit, before: &[sioul_core::supplies::Use], list_id: &str) -> TaskEdit {
-    if edit.supplies.iter().any(|u| u.by.is_empty() && !before.iter().any(|b| b.id == u.id)) {
-        let owner = sioul_core::supplies::Stocks::here().owner_for(list_id);
-        edit.supplies = sioul_core::supplies::owned(&edit.supplies, before, &owner);
-    }
+    edit.supplies = sioul_core::supplies::owned_in(&edit.supplies, before, list_id, sioul_core::supplies::Stocks::here);
     edit
 }
 

@@ -522,6 +522,9 @@ pub fn add_task(s: &Session, args: &Args) -> Result<Answer, String> {
     let zone = sioul_core::zone::current();
     let now = sioul_core::zone::now();
     let uid = vdir::new_name();
+    // A supply line in a list someone shares with the person names them, unless the agent named its owner (review-2 S6).
+    let list_id = format!("{}/{}", list.account, list.id);
+    edit.supplies = sioul_core::supplies::owned_in(&edit.supplies, &[], &list_id, sioul_core::supplies::Stocks::here);
     let mut text = tasks::new_task(&edit, &uid, &zone, &now)?;
     // Its state (`fields.status`), as the window ticks it; how it went today (`felt`); when it was done (`done_on`).
     if let Some(status) = args.text("status")? {
@@ -568,7 +571,7 @@ pub fn add_task(s: &Session, args: &Args) -> Result<Answer, String> {
         if !tasks::task_of_text(&text, &zone).is_some_and(|t| t.status == Status::Completed) {
             return Err(s.tr.text("supplies-not-done", None));
         }
-        text = sioul_core::supplies::with_used(&text, used, &now)?;
+        text = sioul_core::supplies::with_used(&text, used, &sioul_core::supplies::Stocks::here().owner_for(&list_id), &now)?;
     }
     // The tasks that come first, where a wait's gap is written: each one the agent may change, before anything is written.
     let mut others = Vec::new();

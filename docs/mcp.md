@@ -113,7 +113,7 @@ The standing rule of 12 December 2026: an agent reads and writes every field of 
 | `wait_at_most` | read and written | In the task waited for, beside its gap (`X-SIOUL-GAP-MAX`): the wait's longest time in minutes, by the UID waited for; unsaid, the wait can stretch (since 16 December 2026, TODO 15at.1). |
 | `wait_at_end` | read and written | In the task waited for (`X-SIOUL-GAP-END`): what happens when the wait ends, `tell` (unsaid), `ring` or `quiet`, by the UID waited for. |
 | `sort_order` | read only | A step's place: move_step changes it. |
-| `supplies` | read and written | |
+| `supplies` | read and written | Each line {id, quantity, by}: `by` whose stock it is (an address); left out, a line keeps the owner its file says; `""` hands it back to the list's owner (`supplies::LIST_OWNER`); a line new to a task in a list someone shares with the person names them (`supplies::owned_in`). Two owners' lines of one supply stay two. |
 | `errand` | read and written | A task with the mark is health, kept from agents until the person opens health. |
 | `also_remind` | read and written | Its own reminders, counted from its date asked (a day alone: from its start), each as an event's `also_remind`. Unsaid: kept; `[]` takes them off. One that rings, newly asked, needs `mcp.ring`. |
 | `alarms` | read only | Other programs' alarms on it (`VALARM`), as instants in Unix seconds, told as an event's are; Sioul's own for other programs (`X-SIOUL-ALARM`) left out. |
@@ -143,9 +143,10 @@ The standing rule of 12 December 2026: an agent reads and writes every field of 
 | `untied` | read only | The pairing's. |
 | `holder` | read and written | As the child's page answers who takes it, in a child's list only; the other parent is never asked by mail from here. |
 | `elsewhere` | read only | Computed from the child's holders. |
+| `named_above` | read only | It names nobody, and a bigger task up its line names someone, whose people are its own; computed, left out of `assigned: "nobody"`. |
 | `for_others` | read only | Assigned to others alone, computed from `assigned_to` and your own cards and addresses; change `assigned_to` to change it. Never in the plan ([tasks.md](tasks.md#assigned-to)). |
 | `not_yours` | read only | Computed: assigned to others alone, or to nobody in a list someone else shares with the person. |
-| `supplies_used` | read and written | For a task done, as the window's "What it used" puts it right (`supplies::with_used`): its lines written anew, a supply it planned and not given at 0, the stock following (`supplies::settle`); refused while it is not done. |
+| `supplies_used` | read and written | For a task done, as the window's "What it used" puts it right (`supplies::with_used`): its lines written anew, a supply it planned and not given at 0, the stock following (`supplies::settle`); refused while it is not done. `by` as for `supplies`. |
 | `used_said` | read only | Noted with `supplies_used`. |
 | `resupply` | read only | Written when Sioul makes the resupply task. |
 | `origin` | read only | Written once by the route that made it. |

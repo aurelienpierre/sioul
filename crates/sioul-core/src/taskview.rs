@@ -171,7 +171,8 @@ impl Filter {
                 OTHERS => task.for_others,
                 // « Personne »: the tasks that name nobody, a step of a task given to others alone left
                 // out (it is theirs, `for_others`); in a list someone shares with you too.
-                NONE => task.assigned_to.is_empty() && !task.for_others,
+                // A step naming nobody under a bigger task that names someone is that task's people's (N7).
+                NONE => task.assigned_to.is_empty() && !task.for_others && !task.named_above,
                 who => assigned_to(task, who),
             }
             && (self.project.is_empty() || task.projects.iter().any(|c| c == &self.project) || none(&self.project, task.projects.is_empty()))
@@ -1916,6 +1917,15 @@ mod tests {
         let shared_nobody = Task { not_yours: true, ..task("shared-nobody", "Water the plants") };
         assert!(Filter { assignee: NONE.into(), ..Filter::default() }.wants(&shared_nobody), "named by nobody in a shared list: listed");
         assert!(!Filter::default().wants(&shared_nobody), "never under « Me »");
+        // Review-2 N7: a step naming nobody under a task that names you is yours, not « Nobody »'s.
+        let mut step = task("step-of-mine", "Book the van");
+        step.relations.push(Relation { kind: "PARENT".into(), uid: "big-of-mine".into(), gap: 0, months: 0, ..Default::default() });
+        let mut family = [Task { assigned_to: vec![me.clone()], ..task("big-of-mine", "Move out") }, step, task("alone", "Read")];
+        crate::tasks::mark_given(&mut family, &crate::tasks::Me::of(&crate::persons::Person::default(), &["camille@example.org".to_string()]), &BTreeSet::new());
+        assert!(family[1].named_above && !family[2].named_above && !family[0].named_above);
+        let nobody = Filter { assignee: NONE.into(), ..Filter::default() };
+        assert_eq!(family.iter().filter(|t| nobody.wants(t)).map(|t| t.uid.as_str()).collect::<Vec<_>>(), ["alone"]);
+        assert!(Filter::default().wants(&family[1]), "under « Me »");
         // Kept, « Everyone », « Everyone but me » and « Nobody » are never dropped as a person no task names.
         for kept in [ANYONE, OTHERS, NONE] {
             let mut filter = Filter { assignee: kept.into(), ..Filter::default() };

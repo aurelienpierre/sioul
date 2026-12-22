@@ -4,7 +4,9 @@
 // A task's lines of supplies (docs/supplies.md): a supply and how many, a
 // line each, and "Add a supply". In the task's form, what it plans to use;
 // on a task done, and in the status line's "Change…", what it really used.
-// Each change gives every line back at once (`edited`), as [{id, quantity}];
+// Each change gives every line back at once (`edited`), as [{id, quantity}],
+// a line's owner (`by`) kept when it has one, so that two people's lines of
+// one supply stay theirs (review-2 S10);
 // the names are the person's own words, drawn plain. Fits a phone's width:
 // the supply takes what the quantity and × leave.
 
@@ -23,7 +25,7 @@ ColumnLayout {
     required property var theme
     // The supplies to choose from: [{id, name, unit}].
     property var choices: []
-    // The lines: [{id, quantity}].
+    // The lines: [{id, quantity, by}], `by` absent for the list owner's.
     property var value: []
     // Lines can be changed (a task you only read: shown, never changed).
     property bool editable: true
@@ -53,8 +55,16 @@ ColumnLayout {
         return String(quantity).replace(".", point)
     }
 
+    // A line as given back: its owner kept when it names one.
+    function kept(l) {
+        const out = { id: l.id, quantity: l.quantity }
+        if (l.by)
+            out.by = l.by
+        return out
+    }
+
     function changed(index, line) {
-        const value = lines.value.map(l => ({ id: l.id, quantity: l.quantity }))
+        const value = lines.value.map(l => lines.kept(l))
         if (line === null)
             value.splice(index, 1)
         else
@@ -83,7 +93,7 @@ ColumnLayout {
                 model: lines.offered.map(c => lines.theme.plain(c.name))
                 currentIndex: line.at
                 Accessible.name: lines.sioul.text("supplies-field-name")
-                onActivated: index => lines.changed(line.index, { id: lines.offered[index].id, quantity: line.modelData.quantity })
+                onActivated: index => lines.changed(line.index, lines.kept({ id: lines.offered[index].id, quantity: line.modelData.quantity, by: line.modelData.by }))
             }
             TextField {
                 id: quantity
@@ -102,7 +112,7 @@ ColumnLayout {
                         return
                     }
                     if (n !== line.modelData.quantity)
-                        lines.changed(line.index, { id: line.modelData.id, quantity: n })
+                        lines.changed(line.index, lines.kept({ id: line.modelData.id, quantity: n, by: line.modelData.by }))
                 }
             }
             Label {
@@ -135,7 +145,7 @@ ColumnLayout {
         onClicked: {
             // The first supply not on a line yet, one of it.
             const free = lines.choices.find(c => !lines.value.some(l => l.id === c.id)) || lines.choices[0]
-            lines.edited(lines.value.map(l => ({ id: l.id, quantity: l.quantity })).concat([{ id: free.id, quantity: 1 }]))
+            lines.edited(lines.value.map(l => lines.kept(l)).concat([{ id: free.id, quantity: 1 }]))
         }
     }
 }

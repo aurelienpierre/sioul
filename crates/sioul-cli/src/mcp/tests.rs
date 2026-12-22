@@ -7194,6 +7194,9 @@ fn list_tasks_and_agenda_find_what_has_none() {
     assert_eq!(shown("anyone", "", "jardin"), ["filed"], "case aside");
     assert_eq!(shown("nobody", "", ""), ["loose"]);
     assert_eq!(shown("none", "", ""), ["loose"]);
+    // Review-2 N9: "None" in any case is none, never a project or a category of that name.
+    assert_eq!(shown("anyone", "None", ""), ["loose"]);
+    assert_eq!(shown("anyone", "", " NONE "), ["loose"]);
     let list = super::tools::find("list_tasks").expect("list_tasks");
     for field in ["project", "category"] {
         assert!((list.schema)()["properties"][field].is_object(), "list_tasks offers {field}");
@@ -7212,6 +7215,11 @@ fn list_tasks_and_agenda_find_what_has_none() {
     assert_eq!(kept(&["fete"], ""), ["party"], "accents and case aside");
     assert_eq!(kept(&[], "none"), ["walk"]);
     assert_eq!(kept(&[], "garden"), ["party"]);
+    // Review-2 N8: a task's time block is kept whatever the category or project, as the grids keep it.
+    let block = Occurrence { key: "/c/block.ics".into(), uid: "block".into(), task: "loose".into(), ..Occurrence::default() };
+    let narrow = EventFilter { categories: vec!["fete".into()], ..EventFilter::default() };
+    assert!(super::read::agenda_keeps(&narrow, &block, &refs));
+    assert_eq!(super::read::none_said(" None "), "none");
     let agenda = super::tools::find("agenda").expect("agenda");
     assert!((agenda.schema)()["properties"]["project"].is_object(), "agenda offers project");
 }

@@ -86,6 +86,10 @@ pub(crate) enum Order {
     /// "short", "" unsaid), its `value`; for a task done once, the meaning
     /// is the task's own.
     Turn { what: String, value: String },
+    /// What a task done used, said again (`supplies::set_used_said`): its
+    /// lines as JSON [{id, quantity, by}]. Written here rather than on the
+    /// window's thread (review-2 S8), after the task's other orders.
+    Used { uses: String },
 }
 
 fn is_zero(n: &i64) -> bool {
@@ -123,6 +127,7 @@ impl Order {
             Order::Make { .. } => "make",
             Order::Check { .. } => "check",
             Order::Turn { .. } => "save",
+            Order::Used { .. } => "save",
         }
     }
 
@@ -372,6 +377,7 @@ fn real(qt: &QtThread, shared: &Arc<Shared>) -> (Run, Tell) {
         Order::Make { edit, list } => crate::work::make_as(&qt_run, &shared, uid, edit, list),
         Order::Check { line, mark, words, back } => crate::work::check_said(&qt_run, &shared, uid, *line, mark, words, *back),
         Order::Turn { what, value } => crate::work::turn_said(&qt_run, &shared, uid, what, value),
+        Order::Used { uses } => crate::supplies::set_used_said(&qt_run, &shared, uid, uses),
     });
     let qt_tell = qt.clone();
     let tell: Tell = Arc::new(move |saves: String| {
@@ -406,6 +412,12 @@ pub(crate) fn check(qt: &QtThread, shared: &Arc<Shared>, uid: &str, line: usize,
 pub(crate) fn turn(qt: &QtThread, shared: &Arc<Shared>, uid: &str, what: &str, value: &str) {
     let (run, tell) = real(qt, shared);
     ask(uid, Order::Turn { what: what.to_string(), value: value.to_string() }, run, tell);
+}
+
+/// What a task done used, said again (`Order::Used`): written after what the task's line holds.
+pub(crate) fn used(qt: &QtThread, shared: &Arc<Shared>, uid: &str, uses: &str) {
+    let (run, tell) = real(qt, shared);
+    ask(uid, Order::Used { uses: uses.to_string() }, run, tell);
 }
 
 /// A new task, its UID given now, written on its line.

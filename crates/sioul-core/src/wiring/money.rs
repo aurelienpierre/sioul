@@ -526,12 +526,13 @@ fn task_here(e: &Engine<'_>, address: &str) -> Option<crate::tasks::Task> {
 }
 
 /// Whose stocks the engine's person keeps (`supplies::Stocks`, F6): their
-/// addresses as the engine was given them, and the task lists someone else
-/// shares with them, among the engine's lists.
+/// page's addresses then those the engine was given (`tasks::Me::of`, as
+/// the window reads them: review-2 S7, so that a line the window names with
+/// the page's first address is the person's here too), and the task lists
+/// someone else shares with them, among the engine's lists.
 fn stocks_of(e: &Engine<'_>) -> crate::supplies::Stocks {
-    let own = e.own.iter().map(|a| crate::supplies::owner_of(a)).filter(|a| !a.is_empty()).collect();
-    let shared_with_you = (e.all_lists)().iter().filter(|l| crate::tasks::shared_with_you(l)).map(|l| format!("{}/{}", l.account, l.id)).collect();
-    crate::supplies::Stocks { own, shared_with_you }
+    let me = crate::tasks::Me::of(&crate::persons::Persons::load(&crate::persons::Persons::default_path()).me, &e.own);
+    crate::supplies::Stocks::of(&me, &(e.all_lists)())
 }
 
 /// What lines a write of supplies left, for its Undo: each id with its quantity.

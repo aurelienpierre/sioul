@@ -7120,6 +7120,8 @@ impl qobject::Sioul {
             let (later, held) = (qt.clone(), Arc::clone(&shared));
             crate::spawn_named("backend", move || {
                 migrate_at_start();
+                // Whose stocks, for the Supplies page before the first re-plan (review-2 N2).
+                crate::supplies::know_stocks(&held);
                 if after_frame {
                     std::thread::sleep(JOBS_AFTER_FRAME_AT_MOST);
                 }

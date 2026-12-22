@@ -1196,7 +1196,9 @@ impl<'a> Engine<'a> {
         let ties = if tied { Vec::new() } else { vec![Edge { from: task.clone(), to: object.clone(), how: MADE.into() }] };
         let mut doing = Doing { act: Act { act: "task".into(), result: task, wrote: !found, list: format!("{}/{}", list.account, list.id), ..c.base.clone() }, ties, ..Doing::default() };
         if !found {
-            let edit = crate::tasks::TaskEdit { title, due: due.to_string(), estimate: model.estimate.unwrap_or(0), projects: project.into_iter().collect(), supplies: model.supplies.clone(), ..crate::tasks::TaskEdit::default() };
+            // Its supplies, the person's own in a list someone shares with them (review-2 S6).
+            let supplies = crate::supplies::for_list(&model.supplies, &list, &self.own);
+            let edit = crate::tasks::TaskEdit { title, due: due.to_string(), estimate: model.estimate.unwrap_or(0), projects: project.into_iter().collect(), supplies, ..crate::tasks::TaskEdit::default() };
             let text = crate::tasks::new_task(&edit, &uid, &self.zone, &stamp)
                 .and_then(|text| crate::tasks::add_lines(&text, &[format!("{}:{}", routetasks::ORIGIN, crate::lines::escape(&object)), format!("{RULE}:{}", crate::lines::escape(&rule.id))], &stamp))
                 .map_err(|e| {

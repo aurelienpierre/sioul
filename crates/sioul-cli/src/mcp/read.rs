@@ -1077,9 +1077,16 @@ pub(super) fn assigned_filter(assigned: &str) -> Filter {
 /// no category ("" for every one), as the Tasks page's head filters them.
 pub(super) fn list_filter(assigned: &str, project: &str, category: &str) -> Filter {
     let mut filter = assigned_filter(assigned);
-    filter.project = project.trim().to_string();
-    filter.categories = Some(category.trim()).filter(|c| !c.is_empty()).map(|c| vec![c.to_string()]).unwrap_or_default();
+    filter.project = none_said(project);
+    filter.categories = Some(none_said(category)).filter(|c| !c.is_empty()).map(|c| vec![c]).unwrap_or_default();
     filter
+}
+
+/// A word an agent gives a filter, trimmed, "none" in any case read as the
+/// filters' own `NONE` (review-2 N9: "None" read as a category named so).
+pub(super) fn none_said(word: &str) -> String {
+    let word = word.trim();
+    if word.eq_ignore_ascii_case(taskview::NONE) { taskview::NONE.to_string() } else { word.to_string() }
 }
 
 pub(super) fn tasks_list_of(s: &Session, desk: &Desk, by: &str, done: bool, query: &str, every: &Filter) -> Answer {
@@ -1176,6 +1183,10 @@ fn whose_note(said: &str, another: bool) -> String {
 /// Agenda's « Liste » does (`thingsearch::EventFilter::keeps`): its categories as
 /// shown, its projects as its file names them (`events`, by key).
 pub(super) fn agenda_keeps(narrow: &sioul_core::thingsearch::EventFilter, event: &agenda::Occurrence, events: &[agenda::EventRef]) -> bool {
+    // A task's time block stays, as the Agenda's grids keep it (`agenda::GridFilter::keeps`, review-2 N8).
+    if !event.task.is_empty() {
+        return true;
+    }
     let projects = events.iter().find(|e| e.key == event.key).map(|e| e.projects.as_slice()).unwrap_or_default();
     narrow.keeps(sioul_core::thingsearch::EventStatus::of_occurrence(event), sioul_core::areas::Area::default(), &event.categories, projects)
 }
@@ -1186,8 +1197,8 @@ pub fn agenda(s: &Session, args: &Args) -> Result<Answer, String> {
     let from = args.date("from")?.unwrap_or(today);
     let days = args.number("days", view::AGENDA_DAYS, 1, 92)?;
     // Its category or project asked, or none (TODO 16h): the events the Agenda's « Liste » keeps for them.
-    let category = args.line("category")?.map(|c| c.trim().to_string()).filter(|c| !c.is_empty());
-    let project = args.text("project")?.map(|p| p.trim().trim_start_matches("sioul:project/").to_string()).unwrap_or_default();
+    let category = args.line("category")?.map(|c| none_said(&c)).filter(|c| !c.is_empty());
+    let project = args.text("project")?.map(|p| none_said(p.trim().trim_start_matches("sioul:project/"))).unwrap_or_default();
     let narrow = sioul_core::thingsearch::EventFilter { categories: category.into_iter().collect(), project, ..Default::default() };
     let start = from.to_zoned(zone.clone()).map_err(|e| e.to_string())?.timestamp().as_second();
     let desk = Desk::read(s);

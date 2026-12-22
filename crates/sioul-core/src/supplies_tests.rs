@@ -361,7 +361,7 @@ fn a_task_says_what_it_plans_and_what_it_used() {
     assert!(task.used_said && task.supplies_used == task.supplies, "{finished}");
     assert_eq!(finished.matches("SEQUENCE:").count(), 1);
     // Put right: two stamps, no card; the card at 0, so that it never reads as planned.
-    let righted = with_used(&finished, &[Use::of("stamps", q("2"))], &now).unwrap();
+    let righted = with_used(&finished, &[Use::of("stamps", q("2"))], "", &now).unwrap();
     let task = task_of_text(&righted, &zone).unwrap();
     assert_eq!(used_by(&task), [Use::of("stamps", q("2")), Use::of("cards", Qty::ZERO)]);
     // Ticked done again: kept.
@@ -644,7 +644,7 @@ fn whose_stock_a_line_names_travels_with_it() {
     // Finished, and what it used put right: the same owner.
     let finished = crate::tasks::set_status(&text, Status::Completed, &zone, &now).unwrap();
     assert!(task_of_text(&finished, &zone).unwrap().supplies_used.iter().any(|u| u.id == "farine" && u.by == "bob@example.org"), "{finished}");
-    let righted = with_used(&finished, &[Use::of("farine", q("200"))], &now).unwrap();
+    let righted = with_used(&finished, &[Use::of("farine", q("200"))], "", &now).unwrap();
     let used = task_of_text(&righted, &zone).unwrap().supplies_used;
     assert!(used.iter().any(|u| u.id == "farine" && u.quantity == q("200") && u.by == "bob@example.org"), "{righted}");
     assert!(used.iter().any(|u| u.id == "sucre" && u.quantity.is_zero() && u.by.is_empty()));
@@ -702,4 +702,157 @@ fn how_many_came_in_is_the_stock_owner_s_answer_alone() {
     assert_eq!((stock(&home_a, "desk", "farine").text(), stock(&home_b, "desk", "farine").text()), ("900".to_string(), "1000".to_string()));
     let _ = std::fs::remove_dir_all(&home_a);
     let _ = std::fs::remove_dir_all(&home_b);
+}
+
+/// Regression, review-2 S10 (22 December 2026): a task holding one person's
+/// « Farine » 250 and another's 100 (named) was collapsed by any edit into
+/// one line, the later one: the first person's line silently dropped. Lines
+/// are now one per (supply, owner): read, merged, given back without owners
+/// by the form, and said used, both stay theirs.
+#[test]
+fn two_owners_lines_of_one_supply_stay_two() {
+    let zone = jiff::tz::TimeZone::UTC;
+    let now = jiff::Timestamp::from_second(1_800_000_000).unwrap().to_zoned(zone.clone());
+    let bobs = Use { by: "bob@example.org".into(), ..Use::of("farine", q("100")) };
+    assert_eq!(merged(vec![Use::of("farine", q("250")), bobs.clone(), Use::of("farine", q("200"))]), vec![Use::of("farine", q("200")), bobs.clone()], "the same owner's said twice: the last; another's kept");
+    let edit = TaskEdit { title: "Crêpes".into(), supplies: vec![Use::of("farine", q("250")), bobs.clone()], ..TaskEdit::default() };
+    let text = crate::tasks::new_task(&edit, "crepes", &zone, &now).unwrap();
+    let task = task_of_text(&text, &zone).unwrap();
+    assert_eq!(task.supplies, vec![Use::of("farine", q("250")), bobs.clone()], "read back: two lines");
+    // The form sends both back without owners, in their order: nothing written.
+    let bare = TaskEdit { supplies: vec![Use::of("farine", q("250")), Use::of("farine", q("100"))], ..TaskEdit::of(&task) };
+    assert_eq!(crate::tasks::apply(&text, &bare, &zone, &now).unwrap(), text);
+    // One changed: the other keeps its owner and quantity.
+    let more = TaskEdit { supplies: vec![Use::of("farine", q("300")), Use::of("farine", q("100"))], ..TaskEdit::of(&task) };
+    let changed = task_of_text(&crate::tasks::apply(&text, &more, &zone, &now).unwrap(), &zone).unwrap();
+    assert_eq!(changed.supplies, vec![Use::of("farine", q("300")), bobs.clone()]);
+    // A line naming its owner takes its own first, whatever the order.
+    assert_eq!(owned(&[Use::of("farine", q("1")), Use { by: "bob@example.org".into(), ..Use::of("farine", q("2")) }], &task.supplies, ""), vec![Use::of("farine", q("1")), Use { by: "bob@example.org".into(), ..Use::of("farine", q("2")) }]);
+    // Handed back to the list's owner: written naming nobody.
+    let back = TaskEdit { supplies: vec![Use { by: LIST_OWNER.into(), ..Use::of("farine", q("100")) }], ..TaskEdit::of(&task) };
+    let back = crate::tasks::apply(&text, &back, &zone, &now).unwrap();
+    assert!(!back.contains("X-SIOUL-BY") && task_of_text(&back, &zone).unwrap().supplies == vec![Use::of("farine", q("100"))], "{back}");
+    // Finished, then what it used put right on one line: the other line's owner stays.
+    let finished = crate::tasks::set_status(&text, Status::Completed, &zone, &now).unwrap();
+    let righted = with_used(&finished, &[Use::of("farine", q("200")), Use::of("farine", q("100"))], "", &now).unwrap();
+    assert_eq!(task_of_text(&righted, &zone).unwrap().supplies_used, vec![Use::of("farine", q("200")), bobs.clone()], "{righted}");
+    // Two lines both the person's (theirs by the list, and naming them) are one stock: one use, summed.
+    let mine = Stocks { own: vec!["bob@example.org".into()], shared_with_you: BTreeSet::new() };
+    assert_eq!(mine.mine(&task, &task.supplies), vec![Use::of("farine", q("350"))]);
+}
+
+/// Regression, review-2 S11: an older Sioul's tick writes `X-SIOUL-SUPPLY-USED`
+/// copied from what the task planned, without `X-SIOUL-BY`: the line read as
+/// the list owner's, so the owner's stock moved, not the stock the line was
+/// planned from. A used line without an owner now takes the owner of the
+/// planned line of its supply, when that one is unique; "What it used" keeps it.
+#[test]
+fn a_used_line_written_without_its_owner_keeps_the_planned_one() {
+    let zone = jiff::tz::TimeZone::UTC;
+    let now = jiff::Timestamp::from_second(1_800_000_000).unwrap().to_zoned(zone.clone());
+    // As an older Sioul leaves it: planned names Bob, used names nobody.
+    let text = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VTODO\r\nUID:older\r\nSUMMARY:Crêpes\r\nSTATUS:COMPLETED\r\nCOMPLETED:20270115T080000Z\r\nX-SIOUL-SUPPLY;X-SIOUL-ID=farine;X-SIOUL-BY=\"mailto:bob@example.org\":250\r\nX-SIOUL-SUPPLY;X-SIOUL-ID=sucre:50\r\nX-SIOUL-SUPPLY-USED;X-SIOUL-ID=farine:250\r\nX-SIOUL-SUPPLY-USED;X-SIOUL-ID=sucre:50\r\nEND:VTODO\r\nEND:VCALENDAR\r\n";
+    let task = Task { list_id: "dav/amour".into(), ..task_of_text(text, &zone).unwrap() };
+    assert_eq!(task.supplies_used.iter().map(|u| (u.id.as_str(), u.by.as_str())).collect::<Vec<_>>(), [("farine", "bob@example.org"), ("sucre", "")]);
+    assert_eq!(alice().mine(&task, used_by(&task)), vec![Use::of("sucre", q("50"))], "Alice's stock: Alice's own line alone");
+    assert_eq!(bob().mine(&task, used_by(&task)).iter().map(|u| u.id.as_str()).collect::<Vec<_>>(), ["farine"]);
+    // Put right later: the owner stays.
+    let righted = with_used(text, &[Use::of("farine", q("200"))], "", &now).unwrap();
+    assert!(task_of_text(&righted, &zone).unwrap().supplies_used.iter().any(|u| u.id == "farine" && u.by == "bob@example.org" && u.quantity == q("200")), "{righted}");
+    // Two planned lines of one supply with two owners: an unnamed used line is left as it is.
+    assert_eq!(used_owned(vec![Use::of("farine", q("1"))], &[Use::of("farine", q("1")), Use { by: "bob@example.org".into(), ..Use::of("farine", q("1")) }]), vec![Use::of("farine", q("1"))]);
+}
+
+/// Regression, review-2 S5: moving a task from a list of the person's own
+/// into one someone else shares with them moved its unnamed lines into the
+/// other person's stock (a line naming nobody is the list owner's). The move
+/// now names the person on each such line; other moves keep the text.
+#[test]
+fn a_move_never_puts_a_line_into_another_person_s_stock() {
+    let zone = jiff::tz::TimeZone::UTC;
+    let now = jiff::Timestamp::from_second(1_800_000_000).unwrap().to_zoned(zone.clone());
+    let edit = TaskEdit { title: "Crêpes".into(), supplies: vec![Use::of("farine", q("250")), Use { by: "carol@example.org".into(), ..Use::of("oeufs", q("2")) }], ..TaskEdit::default() };
+    let text = crate::tasks::new_task(&edit, "crepes", &zone, &now).unwrap();
+    // Bob's own list « bob/home » into the list Alice shares with Bob.
+    let task = Task { list_id: "bob/home".into(), ..task_of_text(&text, &zone).unwrap() };
+    let moved = kept_on_move(&text, &task, "dav/amour", &bob(), &now).unwrap();
+    let there = Task { list_id: "dav/amour".into(), ..task_of_text(&moved, &zone).unwrap() };
+    let mut owners: Vec<(&str, &str)> = there.supplies.iter().map(|u| (u.id.as_str(), u.by.as_str())).collect();
+    owners.sort_unstable();
+    assert_eq!(owners, [("farine", "bob@example.org"), ("oeufs", "carol@example.org")], "{moved}");
+    assert_eq!(bob().mine(&there, &there.supplies), vec![Use { by: "bob@example.org".into(), ..Use::of("farine", q("250")) }], "still Bob's");
+    assert!(alice().mine(&there, &there.supplies).is_empty(), "never Alice's");
+    // Between two lists of Bob's own, or out of a shared one: as it was.
+    assert_eq!(kept_on_move(&text, &task, "bob/other", &bob(), &now).unwrap(), text);
+    let shared = Task { list_id: "dav/amour".into(), ..task.clone() };
+    assert_eq!(kept_on_move(&text, &shared, "bob/home", &bob(), &now).unwrap(), text);
+    // A task to resupply's line too.
+    let resupply = crate::tasks::add_lines(&text, &[format!("{RESUPPLY}:farine")], &now).unwrap();
+    let moved = kept_on_move(&resupply, &task, "dav/amour", &bob(), &now).unwrap();
+    assert_eq!(task_of_text(&moved, &zone).unwrap().resupply_by, "bob@example.org", "{moved}");
+}
+
+/// Regression, review-2 S4: a weekly task in a shared list holding Alice's
+/// Farine (naming nobody, in the list Alice owns) and Bob's Levain (naming
+/// Bob): Alice ticks a turn, Alice's Sioul takes the Farine out at once; the Levain never
+/// went out anywhere. Now each Sioul that reads the turn ended takes its
+/// person's lines out under the turn's own ids, once.
+#[test]
+fn a_shared_repeating_task_s_turn_takes_each_person_s_lines() {
+    let (home_a, home_b) = (folder("s4-alice"), folder("s4-bob"));
+    for home in [&home_a, &home_b] {
+        std::fs::write(file_in(home), "[[supply]]\nid = \"farine\"\nname = \"Farine\"\n[[supply]]\nid = \"levain\"\nname = \"Levain\"\n").unwrap();
+        record(home, "desk", &[line("c1", 100, "farine", Kind::Count, "1000"), line("c2", 100, "levain", Kind::Count, "200")], &[]).unwrap();
+    }
+    let mut bread = Task { repeat: "FREQ=WEEKLY".into(), list_id: "dav/amour".into(), modified: 3000, ..open("bread", &[("farine", "500"), ("levain", "50")]) };
+    bread.supplies[1].by = "bob@example.org".into();
+    // Alice ticks: Alice's window writes Alice's line at once, under the turn's stamp.
+    let turn = crate::tasks::Turn { how: crate::tasks::TurnEnd::Done, at: 3000, day: None };
+    let after = Task { turn: Some(turn), ..bread.clone() };
+    assert_eq!(turn_stamp(&after, 3005), 3000);
+    turn_done(&home_a, "desk", &bread, turn_stamp(&after, 3005), 3005, &alice()).unwrap();
+    // Each Sioul then reads the turn ended: Alice's writes nothing more, Bob's takes the Levain.
+    assert!(settle_with(&home_a, "desk", std::slice::from_ref(&after), 3100, &alice(), |_| false).unwrap().is_empty(), "never twice");
+    assert_eq!(settle_with(&home_b, "desk", std::slice::from_ref(&after), 3100, &bob(), |_| false).unwrap().len(), 1);
+    assert!(settle_with(&home_b, "desk", std::slice::from_ref(&after), 3200, &bob(), |_| false).unwrap().is_empty(), "once");
+    assert_eq!((stock(&home_a, "desk", "farine").text(), stock(&home_a, "desk", "levain").text()), ("500".to_string(), "200".to_string()));
+    assert_eq!((stock(&home_b, "desk", "farine").text(), stock(&home_b, "desk", "levain").text()), ("1000".to_string(), "150".to_string()));
+    // A turn written by a Sioul that stamped it a moment apart (before this fix) counts as written.
+    let home_c = folder("s4-older");
+    std::fs::write(file_in(&home_c), "[[supply]]\nid = \"farine\"\nname = \"Farine\"\n").unwrap();
+    turn_done(&home_c, "desk", &bread, 3002, 3002, &alice()).unwrap();
+    assert!(settle_with(&home_c, "desk", std::slice::from_ref(&after), 3100, &alice(), |_| false).unwrap().is_empty());
+    // A turn skipped takes nothing.
+    let skipped = Task { turn: Some(crate::tasks::Turn { how: crate::tasks::TurnEnd::Skipped, ..turn }), ..bread.clone() };
+    assert!(settle_with(&home_b, "desk", std::slice::from_ref(&skipped), 3300, &bob(), |_| false).unwrap().is_empty());
+    for home in [home_a, home_b, home_c] {
+        let _ = std::fs::remove_dir_all(&home);
+    }
+}
+
+/// Review-2 S6, S7: a line added in a list someone shares with the person
+/// names them, from every writer (`owned_in`, `for_list`), and the address it
+/// names is one the rules' engine reads as theirs (`Stocks::of`, the one way
+/// both read it: the page's addresses first, then the accounts').
+#[test]
+fn a_line_added_in_a_shared_list_names_the_person_everywhere() {
+    let mut page = crate::persons::Person::default();
+    page.emails.insert("home".into(), crate::persons::Reach { value: "Bob@Example.org".into(), ..Default::default() });
+    let me = crate::tasks::Me::of(&page, &["bob.work@example.net".to_string()]);
+    let stocks = Stocks { shared_with_you: ["dav/amour".to_string()].into_iter().collect(), ..Stocks::of(&me, &[]) };
+    assert_eq!(stocks.own, ["bob@example.org", "bob.work@example.net"], "the page's first");
+    assert_eq!(stocks.owner_for("dav/amour"), "bob@example.org");
+    let task = Task { list_id: "dav/amour".into(), ..Task::default() };
+    assert!(stocks.takes(&task, &Use { by: stocks.owner_for("dav/amour"), ..Use::of("farine", q("1")) }), "the address written is read as the person's");
+    // `owned_in`: whose stocks read only for a line new to the task.
+    let before = vec![Use::of("farine", q("250"))];
+    let unread = || -> Stocks { panic!("read for nothing new") };
+    assert_eq!(owned_in(&[Use::of("farine", q("300"))], &before, "dav/amour", unread), vec![Use::of("farine", q("300"))]);
+    let added = owned_in(&[Use::of("farine", q("300")), Use::of("sucre", q("50"))], &before, "dav/amour", || stocks.clone());
+    assert_eq!(added.iter().map(|u| u.by.as_str()).collect::<Vec<_>>(), ["", "bob@example.org"]);
+    let named = owned_in(&[Use { by: "carol@example.org".into(), ..Use::of("sucre", q("50")) }], &[], "dav/amour", || stocks.clone());
+    assert_eq!(named[0].by, "carol@example.org", "an agent's own owner wins");
+    // The engine reads whose stocks the window's way.
+    let money = include_str!("wiring/money.rs");
+    assert!(money.contains("crate::supplies::Stocks::of(&me, &(e.all_lists)())") && money.contains("crate::tasks::Me::of(&crate::persons::Persons::load("), "one constructor for both");
 }

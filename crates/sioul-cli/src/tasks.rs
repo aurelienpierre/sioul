@@ -728,7 +728,7 @@ pub(crate) fn supplies_after(s: &Session, before: &Task, text: &str, finished: b
         return String::new();
     }
     let device = sioul_sync::share::Here::load(&sioul_core::config::state_dir()).id;
-    match supplies::after_status(&root, &device, before, &after, finished, sioul_core::zone::now().timestamp().as_second()) {
+    match supplies::after_status(&root, &device, before, &after, finished, sioul_core::zone::now().timestamp().as_second(), &supplies::Stocks::here()) {
         Ok(uses) => supplies::said_used(&uses, &supplies::List::load(&root).unwrap_or_default(), &s.tr),
         Err(e) => e,
     }

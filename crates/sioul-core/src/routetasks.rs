@@ -261,14 +261,15 @@ pub fn list_for(model: &Model, config: &Config) -> Option<Collection> {
     named(model.list.trim()).or_else(|| named(config.tasks.list.as_deref().unwrap_or_default())).or_else(crate::tasks::default_list)
 }
 
-/// A task made of a message: its file's text.
-pub fn task_text(taker: &Taker, subject: &str, due: Date, uid: &str, origin: &str, zone: &jiff::tz::TimeZone, now: &jiff::Zoned) -> Result<String, String> {
+/// A task made of a message: its file's text. `supplies`: its model's
+/// lines as they go into its list (`supplies::for_list`).
+pub fn task_text(taker: &Taker, subject: &str, due: Date, uid: &str, origin: &str, supplies: Vec<crate::supplies::Use>, zone: &jiff::tz::TimeZone, now: &jiff::Zoned) -> Result<String, String> {
     let edit = TaskEdit {
         title: title(subject, &taker.route.subject_contains, &taker.model.prefix, &taker.model.name),
         due: due.to_string(),
         estimate: taker.model.estimate.unwrap_or(0),
         projects: vec![taker.project.id.clone()],
-        supplies: taker.model.supplies.clone(),
+        supplies,
         ..TaskEdit::default()
     };
     let text = crate::tasks::new_task(&edit, uid, zone, now)?;
@@ -345,7 +346,9 @@ pub fn make(card: &Card, takers: &[Taker], making: &Making, out: &mut Outcome) {
             out.ties.push(tie);
             continue;
         }
-        let written = task_text(taker, subject, due, &uid, &address, making.zone, &stamp).and_then(|text| crate::vdir::write_item(&path, &text));
+        // Its supplies, the person's own in a list someone shares with them (review-2 S6).
+        let supplies = crate::supplies::for_list(&taker.model.supplies, &list, making.own);
+        let written = task_text(taker, subject, due, &uid, &address, supplies, making.zone, &stamp).and_then(|text| crate::vdir::write_item(&path, &text));
         match written {
             Ok(()) => {
                 out.ties.push(tie);

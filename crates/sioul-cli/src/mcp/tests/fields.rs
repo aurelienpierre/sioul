@@ -153,7 +153,8 @@ fn every_field_of_a_task_is_read_and_written_through_mcp() {
         contacts: vec![ContactRef { name: "Alex Fields".into(), uri: "sioul:contact/alex-fields".into() }],
         assigned_to: vec![Assignee { name: String::new(), address: "sam@example.net".into(), contact: String::new() }],
         projects: vec!["zz-fields".into()],
-        supplies: vec![sioul_core::supplies::Use::of("paper", sioul_core::supplies::Qty::whole(2))],
+        // A line naming whose stock it is (`by`), read back as written (review-2 N1).
+        supplies: vec![sioul_core::supplies::Use { by: "sam@example.net".into(), ..sioul_core::supplies::Use::of("paper", sioul_core::supplies::Qty::whole(2)) }],
         also_remind: Some(vec![sioul_core::ownremind::Own { when: sioul_core::ownremind::When::DaysBefore { days: 1, at: 19 * 60 }, how: sioul_core::reminders::How::Tell }]),
         ..TaskEdit::default()
     };
@@ -209,7 +210,7 @@ fn every_field_of_a_task_is_read_and_written_through_mcp() {
         // Its turn's self-care or chore and its version, as the card's pills write them (TODO 15g).
         "meaning_on": [tomorrow.to_string(), "care"],
         "long_on": [tomorrow.to_string(), true],
-        "supplies": [{ "id": "stamps", "quantity": 1 }],
+        "supplies": [{ "id": "stamps", "quantity": 1, "by": "kim@example.net" }],
         // Its own reminders, telling (one that rings asks the special permission).
         "also_remind": [{ "when": "before", "minutes": 120, "how": "tell" }],
         "list": other_list_id,
@@ -267,6 +268,31 @@ fn every_field_of_a_task_is_read_and_written_through_mcp() {
         let _ = std::fs::remove_file(gone);
     }
     let _ = std::fs::remove_file(book.dir.join("alex-fields.vcf"));
+}
+
+/// Whose stock a supply line is (`by`, review-2 N1): written and read back
+/// through MCP; a line given back without it keeps its owner; `by: ""`
+/// hands it back to the list's owner (no `X-SIOUL-BY` left); two owners'
+/// lines of one supply stay two (review-2 S10).
+#[test]
+fn a_supply_line_s_owner_is_read_and_written_through_mcp() {
+    let _home = super::home_lock();
+    let mut server = server();
+    let added = call(&mut server, "add_task", json!({ "title": "Zz owners, crêpes", "fields": { "supplies": [{ "id": "farine", "quantity": 250 }, { "id": "farine", "quantity": 100, "by": "MAILTO:Sam@Example.net" }] } }));
+    assert_eq!(added["isError"], false, "{added}");
+    let uid = added["structuredContent"]["uid"].as_str().unwrap().to_string();
+    let read = |server: &mut super::super::protocol::Server| record(&call(server, "get_task", json!({ "task": uid })), "task")["supplies"].clone();
+    assert_eq!(read(&mut server), json!([{ "id": "farine", "quantity": 250 }, { "id": "farine", "quantity": 100, "by": "sam@example.net" }]));
+    // Given back without owners: each keeps its own.
+    let kept = call(&mut server, "update_task", json!({ "task": uid, "fields": { "supplies": [{ "id": "farine", "quantity": 300 }, { "id": "farine", "quantity": 100 }] } }));
+    assert_eq!(kept["isError"], false, "{kept}");
+    assert_eq!(read(&mut server), json!([{ "id": "farine", "quantity": 300 }, { "id": "farine", "quantity": 100, "by": "sam@example.net" }]));
+    // "" said: the list owner's again.
+    let back = call(&mut server, "update_task", json!({ "task": uid, "fields": { "supplies": [{ "id": "farine", "quantity": 400, "by": "" }] } }));
+    assert_eq!(back["isError"], false, "{back}");
+    assert_eq!(read(&mut server), json!([{ "id": "farine", "quantity": 400 }]));
+    assert!(!std::fs::read_to_string(task_file(&uid)).unwrap().contains("X-SIOUL-BY"), "no owner written");
+    let _ = std::fs::remove_file(task_file(&uid));
 }
 
 /// The tie's window (`appointment_from`, `appointment_by`; TODO 15at.4 and

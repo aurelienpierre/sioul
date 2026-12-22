@@ -165,6 +165,8 @@ fn planned(shared: &Shared, things: &[Thing], asked: &Asked) -> Planned {
         left.push(Left { title: title.to_string(), line: say("batch-left-line", &[("title", title.to_string()), ("why", why.clone())]), why });
     };
     let selected: BTreeSet<&str> = things.iter().filter(|t| t.thing == "task").map(|t| t.uid.as_str()).collect();
+    // Whose stocks, for a supply line moved with its task (review-2 S5), as the last re-plan read them.
+    let stocks = crate::supplies::stocks_known(shared).unwrap_or_default();
     let mut written = Written::default();
     let mut removed: Vec<(String, PathBuf)> = Vec::new();
     let mut count = 0usize;
@@ -184,7 +186,7 @@ fn planned(shared: &Shared, things: &[Thing], asked: &Asked) -> Planned {
                 count += 1;
                 continue;
             }
-            match task_change(task, asked, &loaded, &selected, &zone, &now) {
+            match task_change(task, asked, &loaded, &selected, &stocks, &zone, &now) {
                 Ok(None) => {}
                 Ok(Some(change)) => {
                     merge(&mut written, change);
@@ -237,7 +239,7 @@ fn calendar_of(path: &Path) -> Option<Collection> {
 }
 
 /// What one task becomes; None when nothing changes; Err the words' id of why it is left out.
-fn task_change(task: &Task, asked: &Asked, loaded: &sioul_core::links::Loaded, selected: &BTreeSet<&str>, zone: &jiff::tz::TimeZone, now: &jiff::Zoned) -> Result<Option<Written>, String> {
+fn task_change(task: &Task, asked: &Asked, loaded: &sioul_core::links::Loaded, selected: &BTreeSet<&str>, stocks: &sioul_core::supplies::Stocks, zone: &jiff::tz::TimeZone, now: &jiff::Zoned) -> Result<Option<Written>, String> {
     let path = PathBuf::from(&task.key);
     let before = crate::files::read_to_string(&path).map_err(|_| "batch-left-gone".to_string())?;
     let mut edit = TaskEdit::of(task);
@@ -284,12 +286,13 @@ fn task_change(task: &Task, asked: &Asked, loaded: &sioul_core::links::Loaded, s
                 return Err("batch-left-list-loses".into());
             }
             let google = provider == sioul_core::capabilities::Provider::GoogleTasks;
-            let moved = sioul_core::pairs::moved_into(&family, &target.dir, &loaded.events, google, now)?;
-            // The task's own change rides with its move: its text there is the one changed here.
+            let moved = sioul_core::pairs::moved_into(&family, &target.dir, list, stocks, &loaded.events, google, now)?;
+            // The task's own change rides with its move: its text there is the one changed here,
+            // its supply lines kept in their stock as the move keeps them.
             let mut moved = moved;
             for (from, _, there) in &mut moved.moved {
                 if *from == path && text != before {
-                    *there = text.clone();
+                    *there = sioul_core::supplies::kept_on_move(&text, task, list, stocks, now)?;
                 }
             }
             return Ok(Some(moved));

@@ -121,7 +121,7 @@ Item {
                 keeps: true,
                 choices: [{ id: "stamps", name: "Stamps", unit: "", quantity: 0, text: "Stamps" }, { id: "envelopes", name: "Envelopes", unit: "", quantity: 0, text: "Envelopes" }, { id: "cards", name: "Gift cards", unit: "", quantity: 0, text: "Gift cards" }],
                 planned: [{ id: "stamps", name: "Stamps", unit: "", quantity: 1, text: "1 Stamps" }],
-                used: uid === "resupply" ? [] : [{ id: "stamps", name: "Stamps", unit: "", quantity: 1, text: "1 Stamps" }],
+                used: uid === "resupply" ? [] : uid === "shared" ? [{ id: "stamps", name: "Stamps", unit: "", quantity: 1, text: "1 Stamps" }, { id: "stamps", name: "Stamps", unit: "", quantity: 3, text: "3 Stamps", by: "bob@example.org" }] : [{ id: "stamps", name: "Stamps", unit: "", quantity: 1, text: "1 Stamps" }],
                 done: true,
                 turn: false,
                 said: "Used 1 Stamps.",
@@ -627,6 +627,25 @@ Item {
             compare(saved.length, 1)
             compare(JSON.stringify(saved[0].uses), JSON.stringify([{ id: "envelopes", quantity: 1 }]))
             verify(!used.opened)
+        }
+
+        // Review-2 S10: two people's lines of one supply on a shared task stay
+        // theirs through a change: the line naming its owner keeps it (`by`),
+        // the line naming nobody gets none, a line added names nobody.
+        function test_each_line_keeps_its_owner() {
+            used.ask("shared")
+            tryVerify(() => used.opened)
+            compare(JSON.stringify(used.lines), JSON.stringify([{ id: "stamps", quantity: 1 }, { id: "stamps", quantity: 3, by: "bob@example.org" }]))
+            const quantity = find(used.contentItem, "supplyQuantity:1")
+            quantity.text = "2"
+            quantity.editingFinished()
+            compare(JSON.stringify(used.lines), JSON.stringify([{ id: "stamps", quantity: 1 }, { id: "stamps", quantity: 2, by: "bob@example.org" }]))
+            wait(20)
+            mouseClick(find(used.contentItem, "supplyAdd"))
+            compare(JSON.stringify(used.lines), JSON.stringify([{ id: "stamps", quantity: 1 }, { id: "stamps", quantity: 2, by: "bob@example.org" }, { id: "envelopes", quantity: 1 }]))
+            used.save()
+            const saved = mock.calls.filter(c => c.what === "setSuppliesUsed" && c.uid === "shared")
+            compare(JSON.stringify(saved[0].uses[1]), JSON.stringify({ id: "stamps", quantity: 2, by: "bob@example.org" }))
         }
 
         // A task to resupply done: how many came in, filled with what it is usually bought by.

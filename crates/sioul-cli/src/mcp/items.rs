@@ -1502,6 +1502,9 @@ pub fn update_task(s: &Session, args: &Args) -> Result<Answer, String> {
             return Err(s.tr.text("notes-google-too-long", None));
         }
     }
+    // A supply line new to the task, in a list someone shares with the person, names them, unless the
+    // agent named its owner (review-2 S6); a line it had keeps its own (`supplies::owned`).
+    edit.supplies = sioul_core::supplies::owned_in(&edit.supplies, &task.supplies, &task.list_id, sioul_core::supplies::Stocks::here);
     let mut text = tasks::apply(&current, &edit, &zone, &now)?;
     // Finished by this change: its supplies follow once it is written (docs/supplies.md).
     let mut finished = false;
@@ -1567,7 +1570,7 @@ pub fn update_task(s: &Session, args: &Args) -> Result<Answer, String> {
         if !tasks::task_of_text(&text, &zone).is_some_and(|t| t.status == Status::Completed) {
             return Err(s.tr.text("supplies-not-done", None));
         }
-        text = sioul_core::supplies::with_used(&text, used, &now)?;
+        text = sioul_core::supplies::with_used(&text, used, &sioul_core::supplies::Stocks::here().owner_for(&task.list_id), &now)?;
     }
     // A time asked (`at`, `block_minutes`): planned before anything is written, from the task as
     // this change leaves it, written last (`PinPlan`, `unpin`). Cleared: left to the plan again.
@@ -1632,7 +1635,8 @@ pub fn update_task(s: &Session, args: &Args) -> Result<Answer, String> {
         // keeps no link (Google Tasks), a tie to an appointment undone in that same change (part
         // E0.9): a move that fails unties nothing (review of ab7daa4, later 5).
         let was: Vec<(PathBuf, String)> = family.iter().filter_map(|t| Some((PathBuf::from(&t.key), if t.uid == task.uid { current.clone() } else { crate::files::read_to_string(&t.key).ok()? }))).collect();
-        let change = sioul_core::pairs::moved_into(&family, &target.dir, &desk.loaded.events, provider == sioul_core::capabilities::Provider::GoogleTasks, &now)?;
+        // Each supply line kept in the stock it was in (review-2 S5).
+        let change = sioul_core::pairs::moved_into(&family, &target.dir, &list, &sioul_core::supplies::Stocks::here(), &desk.loaded.events, provider == sioul_core::capabilities::Provider::GoogleTasks, &now)?;
         let mut written = change.write()?;
         // As a move: there before (the task as it was before this call), the old file gone.
         for f in written.iter_mut() {

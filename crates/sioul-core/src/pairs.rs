@@ -295,8 +295,10 @@ pub fn untied_for_list(task: &Task, events: &[EventRef], now: &Zoned) -> Change 
 /// the move journal, in one change; into a list that keeps no link (`untie`:
 /// Google Tasks), a tie to an appointment undone in that same change
 /// (`untied_for_list`), so that a move that fails unties nothing (review of
-/// ab7daa4, later 5). Those already there stay.
-pub fn moved_into(family: &[&Task], target: &Path, events: &[EventRef], untie: bool, now: &Zoned) -> Result<Change, String> {
+/// ab7daa4, later 5). Those already there stay. `to_list` ("account/id")
+/// and `stocks` keep each supply line in the stock it was in
+/// (`supplies::kept_on_move`, review-2 S5).
+pub fn moved_into(family: &[&Task], target: &Path, to_list: &str, stocks: &crate::supplies::Stocks, events: &[EventRef], untie: bool, now: &Zoned) -> Result<Change, String> {
     let mut change = Change::default();
     for task in family {
         let from = PathBuf::from(&task.key);
@@ -313,6 +315,7 @@ pub fn moved_into(family: &[&Task], target: &Path, events: &[EventRef], untie: b
                 }
             }
         }
+        let text = crate::supplies::kept_on_move(&text, task, to_list, stocks, now)?;
         change.moved.push((from, target.join(format!("{}.ics", crate::vdir::new_name())), text));
     }
     Ok(change)
@@ -3130,13 +3133,13 @@ mod tests {
         let (task_before, event_before) = (read(&desk.list.dir.join("prep.ics")), read(&path));
         let target = vdir::create(Kind::Calendars, vdir::LOCAL, "moved-into google", None, &["VTODO"]).unwrap();
         let task = task_of(&desk, "prep");
-        let change = moved_into(&[&task], &target.dir, &desk.refs(), true, &now()).unwrap();
+        let change = moved_into(&[&task], &target.dir, &format!("{}/{}", target.account, target.id), &crate::supplies::Stocks::default(), &desk.refs(), true, &now()).unwrap();
         std::fs::set_permissions(&target.dir, std::fs::Permissions::from_mode(0o555)).unwrap();
         let cut = change.write();
         std::fs::set_permissions(&target.dir, std::fs::Permissions::from_mode(0o755)).unwrap();
         assert!(cut.is_err());
         assert_eq!((read(&desk.list.dir.join("prep.ics")), read(&path)), (task_before, event_before), "nothing untied");
-        moved_into(&[&task], &target.dir, &desk.refs(), true, &now()).unwrap().write().unwrap();
+        moved_into(&[&task], &target.dir, &format!("{}/{}", target.account, target.id), &crate::supplies::Stocks::default(), &desk.refs(), true, &now()).unwrap().write().unwrap();
         let moved: Vec<Task> = target.items().into_iter().filter_map(|p| tasks::read(&p, &target, &zone())).collect();
         assert_eq!(moved.iter().map(|t| (t.uid.as_str(), appointment_of(t))).collect::<Vec<_>>(), [("prep", None)], "moved, untied");
         assert!(!read(&path).contains("sioul:task/prep"), "the event's line out with it");

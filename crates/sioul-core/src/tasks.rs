@@ -451,6 +451,29 @@ pub fn mark_given(tasks: &mut [Task], me: &Me, child_lists: &std::collections::B
             }
         }
     }
+    // A step naming nobody whose bigger task up the line names someone (review-2 N7).
+    let named_above: Vec<bool> = (0..tasks.len())
+        .map(|i| {
+            if !tasks[i].assigned_to.is_empty() {
+                return false;
+            }
+            let mut seen = std::collections::BTreeSet::from([i]);
+            let mut at = parent[i];
+            while let Some(j) = at {
+                if !seen.insert(j) {
+                    return false;
+                }
+                if !tasks[j].assigned_to.is_empty() {
+                    return true;
+                }
+                at = parent[j];
+            }
+            false
+        })
+        .collect();
+    for (task, above) in tasks.iter_mut().zip(named_above) {
+        task.named_above = above;
+    }
     let given: Vec<bool> = (0..tasks.len())
         .map(|i| {
             // The nearest that names someone: itself, else up its bigger tasks, each once.
@@ -916,6 +939,11 @@ pub struct Task {
     /// (`taskview::Others`); kept, synced, changed and done as any task.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub for_others: bool,
+    /// It names nobody, and a bigger task up its line names someone
+    /// (`mark_given`): its people are that task's, so « Nobody » leaves it
+    /// out (`taskview::Filter`, review-2 N7).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub named_above: bool,
     /// Not the person's (`mark_yours`): assigned to others alone
     /// (`for_others`), or assigned to nobody in a list someone else shares
     /// with the person. Out of the plan and of the task views unless the
@@ -1472,7 +1500,8 @@ pub fn task_of_text(text: &str, zone: &TimeZone) -> Option<Task> {
         task.assigned_to = unique_assignees(&attendees);
     }
     task.supplies = crate::supplies::merged(std::mem::take(&mut task.supplies));
-    task.supplies_used = crate::supplies::merged(std::mem::take(&mut task.supplies_used));
+    // What it used, its owners as it planned them where an older Sioul left them out (review-2 S11).
+    task.supplies_used = crate::supplies::merged(crate::supplies::used_owned(std::mem::take(&mut task.supplies_used), &task.supplies));
     // DURATION with DTSTART stands for DUE (RFC 5545 §3.6.2).
     if task.due.is_empty()
         && let (Some(minutes), Some(line)) = (duration, start_line)
@@ -1684,8 +1713,9 @@ pub struct TaskEdit {
     #[serde(default, skip_serializing)]
     pub sort_order: Option<i64>,
     /// The supplies it plans to use, a line each (`supplies::PLANNED`): {id,
-    /// quantity, by}, `by` the address whose stock it takes from ("" for the
-    /// list owner's; kept as the file says when left out, `supplies::owned`).
+    /// quantity, by}, `by` the address whose stock it takes from (left out,
+    /// the owner the file says for that line, `supplies::owned`; an agent's
+    /// `"by": ""` hands it back to the list's owner, `supplies::LIST_OWNER`).
     #[serde(default)]
     pub supplies: Vec<crate::supplies::Use>,
     /// A health errand's mark (`Task::errand`, `health::ERRAND`): "refill" or
@@ -2382,10 +2412,13 @@ pub fn apply(text: &str, edit: &TaskEdit, zone: &TimeZone, now: &Zoned) -> Resul
 /// `used` in the same change when given: the stamps written once.
 fn apply_with(text: &str, edit: &TaskEdit, zone: &TimeZone, now: &Zoned, used: Option<Vec<String>>) -> Result<String, String> {
     let before = task_of_text(text, zone).ok_or("no task")?;
-    let (mut old, mut edit) = (TaskEdit::of(&before).tidy(), edit.tidy());
     // A supply line the edit names no owner for keeps the one its file says (F6): the window
     // and agents send lines back without it, and a line never moves to another person's stock.
-    edit.supplies = crate::supplies::owned(&edit.supplies, &old.supplies, "");
+    // Before the edit is tidied: two lines of one supply without owners stay two until each has
+    // its own, then merge only with a line of the same owner (review-2 S10).
+    let mut owned = edit.clone();
+    owned.supplies = crate::supplies::list_owners(crate::supplies::owned(&edit.supplies, &before.supplies, ""));
+    let (mut old, mut edit) = (TaskEdit::of(&before).tidy(), owned.tidy());
     // The word as the file has it: rated costs then write their level over a stale one.
     old.energy = before.energy.clone();
     // How it went is written by `set_felt` only, never by the form; its place by `set_sequence`.

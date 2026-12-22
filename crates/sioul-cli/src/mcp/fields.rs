@@ -420,6 +420,11 @@ pub(super) fn task_fields(s: &Session, loaded: &Loaded, consent: &Consent, recor
             }
             // Merged over the holder read, as any object of a record: {"answer": "declined"} alone says it.
             "holder" => asked.holder = Some(if value.is_null() { None } else { Some(read("holder", &table::merged(shown.get("holder").unwrap_or(&Value::Null), value))?) }),
+            // Its supplies: an owner said "" hands a line back to the list's owner (`supplies::LIST_OWNER`);
+            // left out, a line keeps the owner its file says (review-2 N1).
+            "supplies" => {
+                patch.insert(key.clone(), owners_said(value));
+            }
             // A new task's [] (a record read given back) says nothing: only a task done used something.
             "supplies_used" => {
                 let used = uses_given(value)?;
@@ -518,6 +523,21 @@ pub(super) fn holder_written(s: &Session, list_id: &str, text: &str, holder: Opt
     holders::with_taken(text, None, &taken, &zone).ok_or_else(|| "This task's file does not read.".to_string())
 }
 
+/// Supply lines as an agent gives them, an owner said "" (`"by": ""`)
+/// made `supplies::LIST_OWNER`, so that it hands the line back to the
+/// list's owner rather than keep the one its file says (review-2 N1).
+fn owners_said(value: &Value) -> Value {
+    let mut value = value.clone();
+    if let Some(lines) = value.as_array_mut() {
+        for line in lines.iter_mut().filter_map(Value::as_object_mut) {
+            if line.get("by").and_then(Value::as_str).is_some_and(|by| by.trim().is_empty()) {
+                line.insert("by".into(), json!(sioul_core::supplies::LIST_OWNER));
+            }
+        }
+    }
+    value
+}
+
 /// What a task used, as given in `supplies_used`: each supply by its id
 /// with a quantity, none below 0; null or [] for nothing (each supply it
 /// planned then said used at 0, as the window says it).
@@ -526,9 +546,9 @@ fn uses_given(value: &Value) -> Result<Vec<sioul_core::supplies::Use>, String> {
     if value.is_null() {
         return Ok(Vec::new());
     }
-    let uses: Vec<supplies::Use> = read("supplies_used", value)?;
+    let uses: Vec<supplies::Use> = read("supplies_used", &owners_said(value))?;
     match uses.iter().find(|u| !supplies::is_id(u.id.trim()) || u.quantity < Qty::ZERO) {
-        Some(wrong) => Err(format!("“supplies_used” is a list of {{id, quantity}}, each a supply's id (supplies gives them) and a quantity of 0 or more; not “{}”.", one_line(&wrong.id))),
+        Some(wrong) => Err(format!("“supplies_used” is a list of {{id, quantity, by}}, each a supply's id (supplies gives them), a quantity of 0 or more, and optionally whose stock it is (an address; \"\" for the list owner's; left out, the line's own); not “{}”.", one_line(&wrong.id))),
         None => Ok(uses.into_iter().map(|u| supplies::Use { id: u.id.trim().to_string(), quantity: u.quantity, by: supplies::owner_of(&u.by) }).collect()),
     }
 }
