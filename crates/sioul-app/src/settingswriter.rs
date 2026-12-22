@@ -54,6 +54,9 @@ struct Inner {
     line: Mutex<Line>,
     /// Told at each order taken and each one written.
     turned: Condvar,
+    /// The kept file's one writer at a time, with the generation of the last snapshot written
+    /// there: an older snapshot never lands after a newer one (review 12 R12-7).
+    kept_file: Mutex<u64>,
 }
 
 #[derive(Default)]
@@ -68,6 +71,8 @@ struct Line {
     /// Where what waits was kept (`keep_waiting`), and the configuration whose stamp it
     /// keeps: written again after each order, removed once none waits.
     kept: Option<KeptAt>,
+    /// Each snapshot of what waits, numbered as taken under this lock (`write_kept_once`).
+    kept_generation: u64,
 }
 
 /// Where the orders still waiting are kept, and the configuration file they change.
@@ -103,15 +108,35 @@ struct Kept {
 }
 
 /// Writes the kept file whole (a cut write never leaves half a file).
+#[cfg(test)]
 fn write_kept(at: &KeptAt, orders: &[Order]) {
+    write_kept_as(at, orders, 0);
+}
+
+/// `write_kept` through a temporary file of its own (`generation`), never another write's.
+fn write_kept_as(at: &KeptAt, orders: &[Order], generation: u64) {
     if let Some(parent) = at.path.parent() {
         let _ = crate::files::create_dir_all(parent);
     }
-    let temporary = at.path.with_file_name(format!(".settings-waiting.{}.tmp", std::process::id()));
+    let temporary = at.path.with_file_name(format!(".settings-waiting.{}.{generation}.tmp", std::process::id()));
     let kept = Kept { config: stamp_of(&at.config), orders: orders.to_vec() };
     if let Err(e) = crate::files::write_whole(&at.path, &temporary, crate::backend::json(&kept)) {
         eprintln!("sioul: settings still waiting could not be kept on disk ({e})");
     }
+}
+
+/// A snapshot of what waits (`generation`, taken under the line's lock) written to the kept
+/// file, one writer at a time and never over a newer snapshot (review 12 R12-7: closing's or
+/// going away's `keep_waiting` and the writer's rewrite after each order overlapped, and an
+/// older snapshot holding an order already written could land last).
+fn write_kept_once(inner: &Inner, at: &KeptAt, orders: &[Order], generation: u64) {
+    let mut last = inner.kept_file.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    if generation <= *last {
+        return;
+    }
+    write_kept_as(at, orders, generation);
+    *last = generation;
+    kept_written(inner, &at.path);
 }
 
 /// The kept file written outside the line's lock: if the queue emptied meanwhile (its
@@ -191,19 +216,19 @@ impl Writer {
     /// order written meanwhile writes the file again, with the stamp after it.
     pub(crate) fn keep_waiting(&self, path: &std::path::Path, config: &std::path::Path) -> usize {
         let at = KeptAt { path: path.to_path_buf(), config: config.to_path_buf() };
-        let orders: Vec<Order> = {
+        let (orders, generation): (Vec<Order>, u64) = {
             let mut line = self.0.line.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
             let orders: Vec<Order> = line.current.iter().chain(line.waiting.iter()).filter(|o| o.key != "ai_key").cloned().collect();
             if !orders.is_empty() {
                 line.kept = Some(at.clone());
             }
-            orders
+            line.kept_generation += 1;
+            (orders, line.kept_generation)
         };
         if orders.is_empty() {
             return 0;
         }
-        write_kept(&at, &orders);
-        kept_written(&self.0, path);
+        write_kept_once(&self.0, &at, &orders, generation);
         orders.len()
     }
 
@@ -289,11 +314,14 @@ fn run(inner: &Inner, work: &Work) {
             line.writing = false;
             line.current = None;
             // Kept on disk: what still waits written there again, with the stamp after this write.
-            line.kept.clone().filter(|_| !line.waiting.is_empty()).map(|at| (at, line.waiting.iter().filter(|o| o.key != "ai_key").cloned().collect::<Vec<_>>()))
+            let again = line.kept.clone().filter(|_| !line.waiting.is_empty()).map(|at| (at, line.waiting.iter().filter(|o| o.key != "ai_key").cloned().collect::<Vec<_>>()));
+            if again.is_some() {
+                line.kept_generation += 1;
+            }
+            again.map(|(at, orders)| (at, orders, line.kept_generation))
         };
-        if let Some((at, orders)) = again {
-            write_kept(&at, &orders);
-            kept_written(inner, &at.path);
+        if let Some((at, orders, generation)) = again {
+            write_kept_once(inner, &at, &orders, generation);
         }
         inner.turned.notify_all();
     }
@@ -435,6 +463,26 @@ mod tests {
             std::thread::sleep(Duration::from_millis(5));
         }
         assert!(!path.exists(), "the queue emptied: nothing to ask again");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Two snapshots of what waits written by two threads: the older one never lands after the
+    /// newer one, and each goes through a temporary file of its own (review 12 R12-7).
+    #[test]
+    fn an_older_snapshot_never_lands_after_a_newer_one() {
+        sioul_core::config::stand_ins_only();
+        let dir = std::env::temp_dir().join(format!("sioul-kept-order-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let at = KeptAt { path: dir.join("settings-waiting.json"), config: dir.join("config.toml") };
+        let writer = Writer::default();
+        writer.0.line.lock().unwrap().kept = Some(at.clone());
+        write_kept_once(&writer.0, &at, &[order("newer", true)], 2);
+        write_kept_once(&writer.0, &at, &[order("older", true), order("newer", true)], 1);
+        let kept: Kept = serde_json::from_str(&std::fs::read_to_string(&at.path).unwrap()).unwrap();
+        assert_eq!(kept.orders.iter().map(|o| o.key.as_str()).collect::<Vec<_>>(), ["newer"], "the newer snapshot stays");
+        let leftovers: Vec<_> = std::fs::read_dir(&dir).unwrap().filter_map(Result::ok).filter(|e| e.file_name().to_string_lossy().ends_with(".tmp")).collect();
+        assert!(leftovers.is_empty(), "no temporary left");
         let _ = std::fs::remove_dir_all(&dir);
     }
 
