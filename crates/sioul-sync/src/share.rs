@@ -2969,9 +2969,12 @@ fn leaf_value(text: &str) -> Result<toml::Value, String> {
 /// Whether a setting (its key, as Settings names it: `papers.folder`) stays on
 /// this device, never shared (`CONFIG_LOCAL`): only this device writes it, so
 /// no other device's newer value can be waiting for it (review 13 R13-5).
+/// A key under a local table (`reading.size`, `rows.preset`) is local as the
+/// table is: any prefix of its path, as `local_now` reads an entry (review 14
+/// R14-2: equal lengths alone missed the commonest ones).
 pub fn is_local_setting(key: &str) -> bool {
     let path: Vec<String> = key.split('.').map(str::to_string).collect();
-    CONFIG_LOCAL.iter().any(|rule| matches_rule(&path, rule))
+    (1..=path.len()).any(|n| CONFIG_LOCAL.iter().any(|rule| matches_rule(&path[..n], rule)))
 }
 
 fn matches_rule(path: &[String], rule: &str) -> bool {

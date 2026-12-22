@@ -585,6 +585,12 @@ mod tests {
         let local = Order { key: "papers.folder".into(), shown: None, value: SettingValue::Text("/papers".into()), raw: String::new(), access: false };
         let only_here = |key: &str| sioul_sync::share::is_local_setting(key);
         assert!(only_here("papers.folder") && !only_here("theme"));
+        // A key under a local table is local too (review 14 R14-2): the text's size, a list's rows.
+        assert!(only_here("reading.size") && only_here("rows.preset") && only_here("calls.ring") && !only_here("readings") && !only_here("papers"));
+        let size = Order { key: "reading.size".into(), shown: None, value: SettingValue::Int(21), raw: String::new(), access: false };
+        write_kept(&at, &[size.clone(), Order { key: "theme".into(), shown: None, value: SettingValue::Text("light".into()), raw: String::new(), access: false }]);
+        let shared = take_kept(&path, &config, true, only_here);
+        assert_eq!(shared.again, [size], "the text's size asked again, shared or not");
         write_kept(&at, &[local.clone(), Order { key: "theme".into(), shown: None, value: SettingValue::Text("light".into()), raw: String::new(), access: false }]);
         let shared = take_kept(&path, &config, true, only_here);
         assert_eq!(shared.again, [local.clone()], "this device's own setting asked again");
