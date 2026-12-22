@@ -3530,7 +3530,7 @@ mod tests {
         };
         let marks = vec![Mark { account: "work".into(), letter: "N".into(), tint: 0, title: "noa@work.example.org".into() }, Mark { account: "home".into(), letter: "H".into(), tint: 1, title: "noa@home.example.org".into() }];
         let (ask, shown) = (sioul_core::mailbox::Ask::default(), sioul_core::areafilter::Shown { work: true, admin: false, leisure: false, label: "Work".into(), own: false, device: String::new() });
-        let texts_of = |page: &Page| page_texts(page, &ask, &shown, &[], "");
+        let texts_of = |page: &Page| page_texts(page, &ask, &shown, &[], &[]);
         let page_of = |rows: Vec<Row>, more: bool| Page { rows, resting: Vec::new(), addresses: marks.clone(), earlier: true, more, indexing: false, closed: 0, blocked: 0, sentence: String::new(), chip: Chip::All, account: String::new(), windows: 1 };
         let rows: Vec<Row> = (0..PAGE * 2 + 10).map(|n| row(n, if n == 1 { &["work", "home"] } else { &["work"] })).collect();
         let texts = texts_of(&page_of(rows.clone(), false));
@@ -4248,7 +4248,7 @@ mod tests {
         };
         use sioul_core::mailbox::{Ask, Chip};
         let shown = sioul_core::areafilter::Shown { work: true, admin: true, leisure: true, label: String::new(), own: false, device: String::new() };
-        let page_texts = |page: &sioul_core::mailbox::Page| page_texts(page, &Ask::default(), &shown, &[], "");
+        let page_texts = |page: &sioul_core::mailbox::Page| page_texts(page, &Ask::default(), &shown, &[], &[]);
         // The first index: the newest of each folder at once, then steps while the page shows.
         let at = std::time::Instant::now();
         let first = make(&Ask::default());
@@ -4386,7 +4386,7 @@ mod tests {
         assert!(parts[0].text.contains("noa@home.example.org"), "the address by its name: {}", parts[0].text);
         let only_areas = Ask { filter: Some(Filter { areas: sioul_core::areas::Area::WORK, off: Vec::new() }), ..Ask::default() };
         assert!(hidden_parts(&config, &only_areas).is_empty(), "an area left out by the hours or by you: nothing said");
-        let head: serde_json::Value = serde_json::from_str(&page_texts(&page, &ask, &shown, &parts, "")[0]).unwrap();
+        let head: serde_json::Value = serde_json::from_str(&page_texts(&page, &ask, &shown, &parts, &[])[0]).unwrap();
         assert!(head.get("end").is_none() && head.get("earlier").is_none() && head.get("windows").is_none(), "no line at the list's end: {head}");
     }
 
