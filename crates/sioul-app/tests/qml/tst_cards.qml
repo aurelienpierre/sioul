@@ -558,6 +558,15 @@ Item {
                 { uri: "sioul:event/one", kind: "event", title: "Morning routine at the desk", detail: "Here", when: "Tue 1 Sep 12:00", key: "/c/one.ics", rid: "" }
             ] : [])
         }
+        // The appointments a task's « Libère » field finds, answered later, as the window's
+        // thread never waits for them (`ask_appointments`, `appointments_found`).
+        signal appointmentsFound(string query, string json)
+        property int appointmentsAsked: 0
+        function askAppointments(text, from) {
+            mock.appointmentsAsked += 1
+            const json = mock.searchThings(text, "occurrence")
+            Qt.callLater(() => mock.appointmentsFound(text, json))
+        }
         function attachToEvent(uid, key, rid) {
             mock.calls.push({ what: "attachToEvent", uid: uid, key: key, rid: rid })
             return ""
@@ -2762,36 +2771,49 @@ Item {
             verify(done.enabled)
         }
 
-        // Before an appointment, a line of « + Detail » (docs/tasks.md, "One time of a repeating
-        // event"): the shape that failed, a repeating event's rows naming its times, each its
-        // agenda; a row ties that time.
-        function test_the_form_s_field_offers_the_times_to_come() {
+        // An appointment under « Libère » (creation design §3; docs/tasks.md, "One time of a
+        // repeating event"): « Avant un rendez-vous » is no line of « + » any more; the block's
+        // field, its way « Libère », finds the appointments too, answered later (never on the
+        // window's thread), a repeating event's rows naming its times, each its agenda; a row
+        // ties that time. Under « Attend » no appointment is looked for.
+        function test_the_frees_field_finds_the_times_to_come() {
             const host = makeHost()
             host.show({ kind: "step", owner: "t4" })
             wait(50)
             const panel = host.taskPanel
-            verify(root.find(panel, "taskAttach") === null, "not on the card until chosen")
-            verify(panel.offers("appointment"))
-            panel.addDetail("appointment")
+            verify(panel.detailLines.indexOf("appointment") < 0, "no line of its own in « + »")
+            verify(panel.offers("frees"))
+            panel.addDetail("waits")
             wait(50)
-            const field = root.find(panel, "taskAttach")
+            const field = root.find(panel, "taskWaitsField")
             verify(field !== null && field.visible, "offered")
+            mock.appointmentsAsked = 0
             field.text = "morning"
             field.textEdited()
+            wait(50)
+            compare(mock.appointmentsAsked, 0, "under « Attend », tasks alone")
+            verify(field.matches.every(m => !m.event))
+            field.clear()
+            panel.freeing = true
+            field.text = "morning"
+            field.textEdited()
+            compare(field.matches.filter(m => m.event).length, 0, "nothing waited for on the window's thread")
             wait(100)
             compare(mock.lastSearchKind, "occurrence", "by the times to come")
             const popup = root.all(field, c => c.opened !== undefined && c.contentItem !== undefined)[0]
             verify(popup.visible, "the rows show")
             const list = popup.contentItem.children[0]
-            compare(list.count, 3)
+            compare(list.count, 4, "three appointments, then « Créer »")
             const rows = list.contentItem.children.filter(c => c.text !== undefined).sort((a, b) => a.y - b.y)
             compare(rows[0].text, "Morning routine  ·  Tue 10 Nov 11:00  ·  Cloud", "its time and its agenda")
             compare(rows[2].text, "Morning routine at the desk  ·  Tue 1 Sep 12:00  ·  Here")
+            compare(rows[3].objectName, "taskWaitsCreate")
             mock.calls = []
             rows[1].clicked()
             const tied = mock.calls.filter(c => c.what === "attachToEvent")
             compare(tied.length, 1, JSON.stringify(mock.calls))
             compare(tied[0].key + " " + tied[0].rid, "/c/series.ics 20261112T100000Z", "that time")
+            panel.freeing = false
         }
 
         // A task's date asked takes an hour, in the editor of its date pill: none by default,
@@ -3467,10 +3489,63 @@ Item {
                 const bottom = typed[0].mapToItem(host, 0, typed[0].height).y
                 verify(bottom < host.height - 300, "the line ends at " + bottom + ", above the keyboard")
                 verify(root.find(panel, "taskPills").visible, "its pills under it")
-                verify(!root.find(panel, "thingActions").visible, "no toolbar: nothing to tie before it is made")
+                // The links' bar from the first second (creation design §2): « Lier à… » holds,
+                // « Ajouter » waits for a title, « Supprimer » greyed.
+                const bar = root.find(panel, "thingActions")
+                verify(bar.visible && bar.holding, "the links' bar while it is made")
+                verify(bar.button("link").enabled && !bar.button("add").enabled && bar.button("delete").greyed)
             } finally {
                 leavePhone()
             }
+        }
+
+        // A new task's ties chosen before its title (« Lier à… », creation design §2): held on
+        // the card, counted by « Liens », written with the task in its one write (`ties` beside
+        // its fields); none held, none sent; a new line starts with none.
+        function test_a_tie_chosen_before_the_title_is_made_with_the_task() {
+            const host = makeHost()
+            compare(host.startNewTask(null), "")
+            wait(30)
+            const panel = host.taskPanel
+            const bar = root.find(panel, "thingActions")
+            verify(bar.visible && bar.holding)
+            compare(bar.button("ties").shown, 0)
+            panel.holdTie({ uri: "sioul:project/garden", title: "Garden", kind: "project" })
+            panel.holdTie({ uri: "sioul:note/plan.md", title: "Plan", kind: "note" })
+            panel.holdTie({ uri: "sioul:project/garden", title: "Garden", kind: "project" })
+            compare(bar.button("ties").shown, 2, "« Liens » counts what is held, each once")
+            mock.calls = []
+            root.find(panel, "taskTitle").text = "Order the seeds"
+            panel.make()
+            const made = mock.calls.filter(c => c.what === "saveTask")
+            compare(made.length, 1)
+            compare(JSON.stringify(made[0].edit.ties), JSON.stringify(["sioul:project/garden", "sioul:note/plan.md"]))
+            verify(!bar.holding, "made: a card like any other")
+            compare(host.startNewTask(null), "")
+            wait(30)
+            compare(panel.heldTies.length, 0, "a new line holds nothing")
+            mock.calls = []
+            root.find(panel, "taskTitle").text = "Water the beds"
+            panel.make()
+            verify(mock.calls.filter(c => c.what === "saveTask")[0].edit.ties === undefined, "none held: none sent")
+        }
+
+        // « Étape d'une autre tâche » on a new task (creation design §2): the bigger task held as
+        // its parent until it is made, × lets it go; written with the task.
+        function test_a_new_task_takes_its_bigger_task() {
+            const host = makeHost()
+            compare(host.startNewTask(null), "")
+            wait(30)
+            const panel = host.taskPanel
+            verify(panel.offers("stepOf"), "offered on a new task")
+            panel.holdStepOf("t1", "Write to the bank")
+            verify(!panel.offers("stepOf"))
+            compare(root.find(panel, "taskStepOfLink").text, "task-step-of:Write to the bank")
+            verify(root.find(panel, "taskMakeOwn").visible, "× on a new task too")
+            mock.calls = []
+            root.find(panel, "taskTitle").text = "Find the letter"
+            panel.make()
+            compare(mock.calls.filter(c => c.what === "saveTask")[0].edit.parent, "t1")
         }
 
         // A card read: the top bar with its three buttons and their words, the title and the

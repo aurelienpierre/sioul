@@ -1672,11 +1672,11 @@ pub(crate) fn new_form(shared: &Shared, from: &str, key: &str, start: f64, list:
 /// Makes a task in a list; returns its UID.
 fn create(qt: &QtThread, shared: &Arc<Shared>, edit: &TaskEdit, list: &str) -> Result<String, String> {
     let target = target_list(list)?;
-    create_as(qt, shared, edit, &target, &vdir::new_name())
+    create_as(qt, shared, edit, &target, &vdir::new_name(), &[])
 }
 
 /// Makes a task in `target` under `uid`; returns it.
-fn create_as(qt: &QtThread, shared: &Arc<Shared>, edit: &TaskEdit, target: &Collection, uid: &str) -> Result<String, String> {
+fn create_as(qt: &QtThread, shared: &Arc<Shared>, edit: &TaskEdit, target: &Collection, uid: &str, ties: &[String]) -> Result<String, String> {
     if edit.title.trim().is_empty() {
         return Err(tr().text("task-no-title", None));
     }
@@ -1698,8 +1698,18 @@ fn create_as(qt: &QtThread, shared: &Arc<Shared>, edit: &TaskEdit, target: &Coll
     }
     let appointment = held_appointment(&mut edit);
     let text = tasks::new_task(&edit, &uid, &zone, &now)?;
+    // Its ties held on its card before it was made (« Lier à… »): its own lines, in the one
+    // write; a client's in the local file once it is (`links::Loaded::task_tie_lines`).
+    let (tie_lines, apart) = loaded(shared).task_tie_lines(&uid, ties);
+    let text = if tie_lines.is_empty() { text } else { tasks::add_lines(&text, &tie_lines, &now)? };
     let (text, freed) = frees_of_new(shared, &uid, &text, &edit);
     write(qt, shared, &target.dir.join(format!("{uid}.ics")), &text)?;
+    if !apart.is_empty() {
+        let edges: Vec<links::Edge> = apart.into_iter().map(|to| links::Edge { from: links::task_uri(&uid), to, how: "link".into() }).collect();
+        if let Err(e) = LocalLinks::add_all(&LocalLinks::default_path(), &edges) {
+            tell(qt, shared, e);
+        }
+    }
     write_gaps(qt, shared, &uid, &edit);
     write_freed(qt, shared, freed);
     // Its appointment held on the form: tied now, beside any other task before it.
@@ -2436,7 +2446,7 @@ pub(crate) fn save(qt: &QtThread, shared: &Arc<Shared>, uid: &str, edit: &str, l
     if uid.is_empty() {
         let made = serde_json::from_str::<TaskEdit>(edit).map_err(|e| e.to_string()).map(|edit| carded(shared, edit)).and_then(|edit| {
             new_refusal(&edit, list)?;
-            create_as(qt, shared, &edit, &chosen_list(list)?, &vdir::new_name())
+            create_as(qt, shared, &edit, &chosen_list(list)?, &vdir::new_name(), &[])
         });
         return answer(made);
     }
@@ -2458,10 +2468,25 @@ pub(crate) fn new_refusal(edit: &TaskEdit, list: &str) -> Result<(), String> {
 /// A new task made under `uid`, given when it was asked (`taskwrites`: the
 /// form goes on with it before it is written). Returns its UID, else what went wrong.
 pub(crate) fn make_as(qt: &QtThread, shared: &Arc<Shared>, uid: &str, edit: &str, list: &str) -> Result<String, String> {
+    let ties = held_ties(edit);
     let edit = carded(shared, serde_json::from_str(edit).map_err(|e| e.to_string())?);
     new_refusal(&edit, list)?;
     let target = chosen_list(list)?;
-    create_as(qt, shared, &edit, &target, uid)
+    create_as(qt, shared, &edit, &target, uid, &ties)
+}
+
+/// The ties a new thing's form held before it was made (« Lier à… » on a
+/// card or a form not saved yet, creation design §2): the addresses of its
+/// JSON's `ties`, and its older single `tie` (Add…'s, `tie_made`).
+pub(crate) fn held_ties(edit: &str) -> Vec<String> {
+    let Ok(value) = serde_json::from_str::<serde_json::Value>(edit) else { return Vec::new() };
+    let mut ties: Vec<String> = value.get("ties").and_then(|t| t.as_array()).map(|list| list.iter().filter_map(|t| t.as_str().or_else(|| t.get("uri").and_then(|u| u.as_str()))).map(str::to_string).collect()).unwrap_or_default();
+    if let Some(tie) = value.get("tie").and_then(|t| t.as_str()) {
+        ties.insert(0, tie.to_string());
+    }
+    let mut seen = BTreeSet::new();
+    ties.retain(|t| !t.trim().is_empty() && seen.insert(t.trim().to_string()));
+    ties
 }
 
 /// The supply lines of a form with their owners (F6 of shared-supplies,
@@ -4318,6 +4343,18 @@ pub(crate) fn ask_chain(qt: &QtThread, shared: &Arc<Shared>, uri: String, asked:
     });
 }
 
+/// The appointments `query` finds (`search_things`' "occurrence" rows: a
+/// repeating one by its times to come, each its agenda), on a thread of its
+/// own, said back with the words asked (`appointments_found`): the window's
+/// thread never reads the configuration nor builds the ties' index for them.
+pub(crate) fn ask_appointments(qt: &QtThread, shared: &Arc<Shared>, query: String, from: String) {
+    let (qt, shared) = (qt.clone(), Arc::clone(shared));
+    crate::spawn_named("work", move || {
+        let json = if query.trim().is_empty() { "[]".to_string() } else { search_things(&shared, &query, "occurrence", &from) };
+        let _ = qt.queue(move |mut sioul| sioul.as_mut().appointments_found(QString::from(&query), QString::from(&json)));
+    });
+}
+
 /// What a link written in `source` leads to, as one row of the Related panel
 /// (`links::World::link_target`): a `mid:` however spelled.
 pub(crate) fn link_target(shared: &Shared, source: &str, href: &str) -> String {
@@ -5133,6 +5170,19 @@ mod tests {
         assert_eq!(held_appointment(&mut edit).as_deref(), Some("dinner"));
         assert_eq!(edit.links.len(), 1, "the plain link stays");
         assert_eq!(held_appointment(&mut edit), None, "none held: nothing taken");
+    }
+
+    /// The ties a form held before its thing was made (« Lier à… », creation design §2): its
+    /// `ties` (addresses, or the picker's items), Add…'s single `tie` first, each once; a form
+    /// without them holds none, and its fields read as before.
+    #[test]
+    fn a_form_s_held_ties_are_read_once_each() {
+        let form = r#"{"title":"Call","tie":"mid:a@example.org","ties":["sioul:project/garden",{"uri":"sioul:note/plan.md","title":"Plan"},"","sioul:project/garden"]}"#;
+        assert_eq!(held_ties(form), ["mid:a@example.org", "sioul:project/garden", "sioul:note/plan.md"]);
+        assert!(held_ties(r#"{"title":"Call"}"#).is_empty());
+        assert!(held_ties("not json").is_empty());
+        let read: TaskEdit = serde_json::from_str(form).unwrap();
+        assert_eq!(read.title, "Call", "the task's own fields read beside them");
     }
 
     /// One set of categories for tasks and events (the event card, step 2): an event's

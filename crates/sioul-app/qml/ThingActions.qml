@@ -53,8 +53,17 @@ Rectangle {
     readonly property string uri: actions.source !== null ? actions.source.uri || "" : ""
     readonly property string why: actions.deleteWhy !== "" ? actions.deleteWhy : actions.sioul.text("ui-actions-cannot-delete")
 
+    // A thing being made (creation design §2): the same four, from its first second.
+    // « Lier à… » holds its ties (`linkAsked`: the card or the form keeps them until the
+    // thing is made), « Liens » counts them (`heldCount`), « Ajouter » waits for a title,
+    // « Supprimer » is greyed.
+    property bool holding: false
+    property int heldCount: 0
+
     // Delete pressed where it is offered: the card deletes, with Undo.
     signal deleteAsked
+    // « Lier à… » pressed on a thing not made yet (`holding`).
+    signal linkAsked
 
     // The thing shown with these buttons: the one Ctrl+G opens the ties of.
     function told() {
@@ -65,6 +74,8 @@ Rectangle {
     // Its ties counted again.
     // (From `source` itself: `uri`, bound to it, may not have followed yet when its change is told.)
     function count() {
+        if (actions.holding)
+            return
         const uri = actions.source !== null ? actions.source.uri || "" : ""
         const read = uri !== "" && typeof actions.sioul.related === "function" ? JSON.parse(actions.sioul.related(uri) || "[]") : []
         actions.links = read.length
@@ -182,8 +193,13 @@ Rectangle {
             objectName: "thingLink"
             iconName: "insert-link"
             word: actions.sioul.text("ui-link-existing")
-            enabled: actions.uri !== ""
-            onClicked: actions.window.linkFrom(actions.source)
+            enabled: actions.uri !== "" || actions.holding
+            onClicked: {
+                if (actions.holding)
+                    actions.linkAsked()
+                else
+                    actions.window.linkFrom(actions.source)
+            }
         }
         // Its ties as a chain: what it is tied to, and what those are tied to.
         Action {
@@ -192,13 +208,15 @@ Rectangle {
             objectName: "thingTies"
             iconName: "view-list-tree"
             word: actions.sioul.text("ui-ties")
-            Accessible.name: tiesButton.word + (actions.links > 0 ? " (" + actions.links + ")" : "")
+            // Its ties, or those held by a thing not made yet.
+            readonly property int shown: actions.holding ? actions.heldCount : actions.links
+            Accessible.name: tiesButton.word + (tiesButton.shown > 0 ? " (" + tiesButton.shown + ")" : "")
             enabled: actions.uri !== ""
             onClicked: actions.window.openChain(actions.uri)
 
             // Its ties' number, over its icon's corner; made only when it has some.
             Loader {
-                active: actions.links > 0
+                active: tiesButton.shown > 0
                 x: tiesButton.width / 2 + 2
                 y: 4
 
@@ -213,7 +231,7 @@ Rectangle {
                         id: badgeText
 
                         anchors.centerIn: parent
-                        text: String(actions.links)
+                        text: String(tiesButton.shown)
                         textFormat: Text.PlainText
                         font.pixelSize: 11
                         font.weight: Font.DemiBold
@@ -237,12 +255,12 @@ Rectangle {
             objectName: "thingDelete"
             iconName: "edit-delete"
             word: actions.deleteWord
-            enabled: actions.source !== null
-            greyed: !actions.deletable
+            enabled: actions.source !== null || actions.holding
+            greyed: !actions.deletable || actions.holding
             Accessible.description: actions.deletable ? "" : actions.why
             ToolTip.text: actions.theme.plain(actions.deletable ? deleteButton.word : actions.why)
             onClicked: {
-                if (actions.deletable)
+                if (actions.deletable && !actions.holding)
                     actions.deleteAsked()
                 else
                     actions.sioul.status = actions.why

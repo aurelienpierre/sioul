@@ -74,6 +74,9 @@ Panel {
     // The start of the round that Stop ended (its timer's, Unix seconds): the line is
     // written on that round alone, never on another of the task (review 6, R6-5).
     property real roundStart: 0
+    // A task not made yet: what « Lier à… » holds, each {uri, title, kind}, tied in its one
+    // write once its title makes it (creation design §2; `work::held_ties`).
+    property var heldTies: []
     // The details chosen in « + Detail » since the card opened: shown though still empty.
     property var added: ({})
     // For the window's pictures and tests: every line of « + Detail » shown at once
@@ -231,7 +234,11 @@ Panel {
     // The lines of « + Detail »: each a detail the card shows once chosen or once the task has it.
     // The block « Attend / Libère »'s way (creation design §3): false, what it waits for; true, what it frees.
     property bool freeing: false
-    readonly property var detailLines: ["steps", "notes", "project", "assigned", "waits", "frees", "margins", "costs", "office", "kind", "busy", "supplies", "appointment", "stepOf"]
+    // « Libère autre chose » finds an appointment too: « Avant un rendez-vous » is no line of
+    // its own (creation design §3).
+    readonly property var detailLines: ["steps", "notes", "project", "assigned", "waits", "frees", "margins", "costs", "office", "kind", "busy", "supplies", "stepOf"]
+    // The pairing's mark of a task's appointment (`pairs::APPOINTMENT`), held on a new task.
+    readonly property string appointmentRel: "tag:aurelienpierre.com,2026:sioul/rel/appointment"
 
     function keeps(field) {
         return panel.limited.indexOf(field) < 0
@@ -313,6 +320,7 @@ Panel {
         panel.sioul.setTaskTurn(uid, "call", "")
         error.text = ""
         panel.making = false
+        panel.heldTies = []
         panel.byHand = ({})
         panel.keptWords = []
         panel.givenTitle = ""
@@ -408,7 +416,8 @@ Panel {
         case "appointment":
             return !panel.form && panel.detail !== null && panel.detail.keeps_ties !== false
         case "stepOf":
-            return !panel.form
+            // On a new task too: the bigger task held until it is made (creation design §2).
+            return panel.making || !panel.form
         case "busy":
             return !panel.done
         }
@@ -456,6 +465,13 @@ Panel {
         panel.readEdit = read.edit
     }
 
+    // A thing chosen by « Lier à… » on a task not made yet: held once, tied when it is made.
+    function holdTie(item) {
+        if (!panel.making || !item || !item.uri || panel.heldTies.some(t => t.uri === item.uri))
+            return
+        panel.heldTies = panel.heldTies.concat([{ uri: item.uri, title: item.title || "", kind: item.kind || "" }])
+    }
+
     // A new task's line: blank, or what Add ▾ makes from `source` (a card's
     // {uri, key, start}: its title, its tie). Returns what went wrong, else "".
     function startNew(source) {
@@ -474,6 +490,7 @@ Panel {
         panel.titleEditing = false
         // A title Sioul gives is kept as it is: only what is typed after it is read.
         panel.givenTitle = blank.edit.title || ""
+        panel.heldTies = []
         panel.making = true
         panel.detail = blank
         title.text = blank.edit.title || ""
@@ -512,8 +529,10 @@ Panel {
             return
         const given = panel.lineTitle()
         const edit = Object.assign({}, panel.edit, { title: given })
-        // Refused at once when it cannot be made; else its UID at once, written on its own line.
-        const answer = JSON.parse(panel.sioul.makeTask(JSON.stringify(edit), panel.detail.list || ""))
+        // Refused at once when it cannot be made; else its UID at once, written on its own line,
+        // with the ties « Lier à… » held (`ties`, read beside its fields).
+        const asked = panel.heldTies.length > 0 ? Object.assign({}, edit, { ties: panel.heldTies.map(t => t.uri) }) : edit
+        const answer = JSON.parse(panel.sioul.makeTask(JSON.stringify(asked), panel.detail.list || ""))
         if (answer.error) {
             error.text = answer.error
             return
@@ -849,6 +868,20 @@ Panel {
         panel.forgetNextWait()
     }
 
+    // An appointment found under « Libère » (creation design §3): this task comes before it, as
+    // the pairing ties them (its date asked the appointment's start); a repeating one, the
+    // time chosen. On a task not made yet, held in its links and tied once it is made
+    // (`work::held_appointment`).
+    function tieAppointment(line) {
+        if (panel.fresh || panel.making) {
+            const edit = Object.assign({}, panel.detail.edit)
+            edit.links = (edit.links || []).filter(l => l.rel !== panel.appointmentRel).concat([{ uri: line.uri, label: line.title || "", rel: panel.appointmentRel }])
+            panel.hold(edit, { appointment: { title: line.title || "", when: line.when || "", key: line.key || "", here: true, held: true } })
+            return
+        }
+        error.text = panel.sioul.attachToEvent(panel.uid, line.key, line.rid || "")
+    }
+
     // « Créer la tâche « … » »: a task made from the words typed, in this task's list and
     // project, then tied the way chosen (`tieFound`).
     function makeAndTie(words) {
@@ -1146,6 +1179,12 @@ Panel {
     }
 
     // This task a step of `bigger` ("": a task of its own again).
+    // A new task's bigger task, held until the task is made (`TaskEdit::parent`); "" none.
+    function holdStepOf(bigger, biggerTitle) {
+        const edit = Object.assign({}, panel.detail.edit, { parent: bigger })
+        panel.hold(edit, { parent_title: biggerTitle })
+    }
+
     function makeStepOf(bigger) {
         const uid = panel.uid
         panel.composed(panel.sioul.makeStepOf(uid, bigger, false), () => panel.composed(panel.sioul.makeStepOf(uid, bigger, true), null))
@@ -2115,19 +2154,24 @@ Panel {
                     }
                     ToolButton {
                         objectName: "taskMakeOwn"
-                        visible: panel.canEdit && !panel.form
+                        visible: panel.canEdit && (panel.making || !panel.form)
                         text: "×"
                         Accessible.name: panel.sioul.text("task-make-own")
                         ToolTip.visible: hovered
                         ToolTip.text: panel.sioul.text("task-make-own")
-                        onClicked: panel.makeStepOf("")
+                        onClicked: {
+                            if (panel.making)
+                                panel.holdStepOf("", "")
+                            else
+                                panel.makeStepOf("")
+                        }
                     }
                 }
                 // A step of another task, found by its title (« + Detail » ▸ A step of another task).
                 Loader {
                     id: stepOfLoader
 
-                    active: panel.sectionsOn && panel.added.stepOf === true && !panel.has("stepOf") && !panel.form
+                    active: panel.sectionsOn && panel.added.stepOf === true && !panel.has("stepOf") && (panel.making || !panel.form)
                     visible: active
                     Layout.fillWidth: true
 
@@ -2174,7 +2218,10 @@ Panel {
                                         // "&" doubled: a button reads one as a key to underline.
                                         text: panel.theme.plain(bigger.modelData.title).replace(/&/g, "&&")
                                         onClicked: {
-                                            panel.makeStepOf(bigger.modelData.uid)
+                                            if (panel.making)
+                                                panel.holdStepOf(bigger.modelData.uid, bigger.modelData.title)
+                                            else
+                                                panel.makeStepOf(bigger.modelData.uid)
                                             stepOf.clear()
                                             stepOfFound.close()
                                         }
@@ -2463,8 +2510,28 @@ Panel {
                             TextField {
                                 id: waitsFor
 
-                                // The tasks found by their title, offered below, then « Créer la tâche « … » ».
+                                // What was found, offered below: tasks by their title (never one already
+                                // under « Attend » or « Libère », nor this one), under « Libère » the
+                                // appointments too, then « Créer la tâche « … » ».
                                 property var matches: []
+                                property var tasksFound: []
+                                property var eventsFound: []
+
+                                // The tasks already listed under either heading: never offered again,
+                                // so that one card never makes a loop of two (review 7, S8).
+                                function listed() {
+                                    if (!panel.detail)
+                                        return []
+                                    return (panel.detail.waits_for || []).map(w => w[0]).concat((panel.detail.frees || []).map(f => f[0]))
+                                }
+                                function gather() {
+                                    const words = waitsFor.text.trim()
+                                    waitsFor.matches = words === "" ? [] : waitsFor.tasksFound.concat(panel.freeing ? waitsFor.eventsFound : []).concat([{ uid: "", title: words, create: true }])
+                                    if (waitsFor.matches.length > 0)
+                                        foundPopup.open()
+                                    else
+                                        foundPopup.close()
+                                }
 
                                 objectName: "taskWaitsField"
                                 enabled: panel.keeps("waits")
@@ -2473,11 +2540,25 @@ Panel {
                                 placeholderText: !panel.keeps("waits") ? panel.sioul.text("google-tasks-greyed") : panel.freeing ? panel.sioul.text("task-frees-add") : panel.sioul.text("task-waits-add")
                                 onTextEdited: {
                                     const words = waitsFor.text.trim()
-                                    waitsFor.matches = words === "" ? [] : JSON.parse(panel.sioul.searchTasks(waitsFor.text, panel.uid)).concat([{ uid: "", title: words, create: true }])
-                                    if (waitsFor.matches.length > 0)
-                                        foundPopup.open()
-                                    else
-                                        foundPopup.close()
+                                    const listed = waitsFor.listed()
+                                    waitsFor.tasksFound = words === "" ? [] : JSON.parse(panel.sioul.searchTasks(waitsFor.text, panel.uid) || "[]").filter(t => listed.indexOf(t.uid) < 0)
+                                    waitsFor.eventsFound = []
+                                    // The appointments, looked for off the window's thread (`appointmentsFound`).
+                                    if (panel.freeing && words !== "")
+                                        panel.sioul.askAppointments(words, panel.uid === "" ? "" : "sioul:task/" + encodeURIComponent(panel.uid))
+                                    waitsFor.gather()
+                                }
+
+                                Connections {
+                                    target: panel.sioul
+                                    ignoreUnknownSignals: true
+
+                                    function onAppointmentsFound(query, json) {
+                                        if (!panel.freeing || query !== waitsFor.text.trim())
+                                            return
+                                        waitsFor.eventsFound = JSON.parse(json || "[]").map(e => Object.assign({}, e, { event: true }))
+                                        waitsFor.gather()
+                                    }
                                 }
                                 Keys.onReturnPressed: {
                                     const first = waitsFor.matches[0]
@@ -2494,6 +2575,8 @@ Panel {
                                 function take(line) {
                                     if (line.create)
                                         panel.makeAndTie(line.title)
+                                    else if (line.event)
+                                        panel.tieAppointment(line)
                                     else
                                         panel.tieFound(line.uid, line.title)
                                     waitsFor.clear()
@@ -2525,10 +2608,13 @@ Panel {
 
                                             required property var modelData
 
-                                            objectName: option.modelData.create ? "taskWaitsCreate" : "taskWaitsFound"
+                                            objectName: option.modelData.create ? "taskWaitsCreate" : option.modelData.event ? "taskWaitsAppointment" : "taskWaitsFound"
                                             width: found.width
-                                            // "&" doubled: a button reads one as a key to underline.
-                                            text: (option.modelData.create ? panel.sioul.textWith("task-waits-create", "title", panel.theme.plain(option.modelData.title)) : panel.theme.plain(option.modelData.title)).replace(/&/g, "&&")
+                                            // An appointment by its time and its agenda; "&" doubled: a button reads
+                                            // one as a key to underline.
+                                            text: (option.modelData.create ? panel.sioul.textWith("task-waits-create", "title", panel.theme.plain(option.modelData.title)) : option.modelData.event ? panel.theme.plain([option.modelData.title || "", option.modelData.when || "", option.modelData.detail || ""].filter(t => t !== "").join("  ·  ")) : panel.theme.plain(option.modelData.title)).replace(/&/g, "&&")
+                                            icon.name: option.modelData.event ? "view-calendar-day" : ""
+                                            Accessible.description: option.modelData.turn || ""
                                             onClicked: waitsFor.take(option.modelData)
                                         }
                                     }
@@ -3175,69 +3261,6 @@ Panel {
                         }
                     }
                 }
-                // Before an appointment (« + Detail »): one tied, found by its title; a repeating one by its times.
-                Loader {
-                    objectName: "taskAppointmentDetail"
-                    active: panel.sectionsOn && panel.added.appointment === true && !panel.has("appointment") && !panel.form && panel.canEdit && panel.detail !== null && panel.detail.keeps_ties !== false
-                    visible: active
-                    Layout.fillWidth: true
-
-                    sourceComponent: Component {
-                        TextField {
-                            id: appointmentOf
-
-                            // The events found by their title, offered below.
-                            property var matches: []
-
-                            objectName: "taskAttach"
-                            placeholderText: panel.sioul.text("pair-attach-field")
-                            onTextEdited: {
-                                // Every agenda's events, a repeating one by its next times (`links::World::search_events`).
-                                appointmentOf.matches = appointmentOf.text.trim() === "" ? [] : JSON.parse(panel.sioul.searchThings(appointmentOf.text, "occurrence", "") || "[]")
-                                if (appointmentOf.matches.length > 0)
-                                    appointmentFound.open()
-                            }
-                            Keys.onEscapePressed: {
-                                appointmentOf.clear()
-                                appointmentFound.close()
-                            }
-
-                            Popup {
-                                id: appointmentFound
-
-                                y: appointmentOf.height
-                                width: appointmentOf.width
-                                padding: 4
-
-                                ListView {
-                                    id: appointmentList
-
-                                    implicitHeight: Math.min(contentHeight, 240)
-                                    width: parent.width
-                                    clip: true
-                                    model: appointmentOf.matches
-
-                                    delegate: ItemDelegate {
-                                        id: foundOne
-
-                                        required property var modelData
-
-                                        width: appointmentList.width
-                                        // "&" doubled: a button reads one as a key to underline.
-                                        text: panel.theme.plain([foundOne.modelData.title || "", foundOne.modelData.when || "", foundOne.modelData.detail || ""].filter(t => t !== "").join("  ·  ")).replace(/&/g, "&&")
-                                        Accessible.description: foundOne.modelData.turn || ""
-                                        onClicked: {
-                                            error.text = panel.sioul.attachToEvent(panel.uid, foundOne.modelData.key, foundOne.modelData.rid || "")
-                                            appointmentOf.clear()
-                                            appointmentFound.close()
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
                 // Done: how it was, if you want to say. Filled in with what was foreseen; nothing
                 // is kept until one changes, or "As expected". Folded, made the first time it unfolds.
                 Fold {
@@ -3410,12 +3433,18 @@ Panel {
         ThingActions {
             id: toolbar
 
-            visible: !panel.making && panel.uid !== "" && panel.card !== null && !(panel.theme.compact && (panel.editing || panel.titleEditing))
+            // While it is made too (creation design §2): « Lier à… » holds its ties, « Liens »
+            // counts them, « Ajouter » waits for a title, « Supprimer » is greyed.
+            visible: (panel.making || (panel.uid !== "" && panel.card !== null)) && !(panel.theme.compact && (panel.editing || panel.titleEditing))
+            holding: panel.making
+            heldCount: panel.heldTies.length
+            deleteWhy: panel.making ? panel.sioul.text("ui-actions-not-made") : ""
+            onLinkAsked: tiePicker.now().show({ uri: "" }, "")
             Layout.fillWidth: true
             sioul: panel.sioul
             theme: panel.theme
             window: panel.window
-            source: panel.uid !== "" && panel.card ? { uri: "sioul:task/" + encodeURIComponent(panel.uid), kind: "task", key: panel.uid, title: panel.card.title } : null
+            source: !panel.making && panel.uid !== "" && panel.card ? { uri: "sioul:task/" + encodeURIComponent(panel.uid), kind: "task", key: panel.uid, title: panel.card.title } : null
             // Nothing to delete before it is made, and read.
             deletable: panel.canEdit && !panel.fresh
             onDeleteAsked: {
@@ -3433,6 +3462,22 @@ Panel {
         sioul: panel.sioul
         theme: panel.theme
         onConfirmed: panel.moveTo(moveAsk.list, true)
+    }
+
+    // « Lier à… » on a task not made yet: the thing chosen is held (`heldTies`), nothing tied
+    // until the task is made.
+    Later {
+        id: tiePicker
+
+        sourceComponent: Component {
+            LinkPicker {
+                objectName: "taskTiePicker"
+                sioul: panel.sioul
+                theme: panel.theme
+                chooseOnly: true
+                onChosen: item => panel.holdTie(item)
+            }
+        }
     }
 
     // Start: its focus, for two minutes, 15, 25, 45, or open-ended.

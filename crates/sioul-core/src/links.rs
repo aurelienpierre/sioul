@@ -1390,6 +1390,30 @@ impl Loaded {
         }
     }
 
+    /// The ties a task not written yet holds from its card (« Lier à… »
+    /// before its title, creation design §2), written into its own text as
+    /// `tie` would write them into it once made: the lines, and apart what a
+    /// task never holds (a client's: the local file's, `LocalLinks`). Itself,
+    /// a repeat and an empty address are left out.
+    pub fn task_tie_lines(&self, uid: &str, others: &[String]) -> (Vec<String>, Vec<String>) {
+        let world = self.world();
+        let me = task_uri(uid);
+        let (mut lines, mut apart) = (Vec::new(), Vec::new());
+        let mut seen = std::collections::BTreeSet::new();
+        for other in others {
+            let other = world.canonical(other.trim());
+            if other.is_empty() || other == me || !seen.insert(other.clone()) {
+                continue;
+            }
+            if kind_of(&other) == Kind::Client {
+                apart.push(other);
+            } else {
+                lines.push(self.tie_line(&other, true));
+            }
+        }
+        (lines, apart)
+    }
+
     /// Where a tie between `a` and `b` is written: in `a` when it can hold
     /// it, else in `b`; None when neither can (a message, a read-only
     /// calendar): it then goes in the local file.
@@ -1661,6 +1685,21 @@ impl Loaded {
 
 #[cfg(test)]
 mod tests {
+    /// A new task's ties held on its card before its title (« Lier à… »): its own lines, as
+    /// `tie` writes them into a task; itself, a repeat and an empty one left out; a client's
+    /// apart, for the local file (creation design §2).
+    #[test]
+    fn a_new_task_s_held_ties_are_its_own_lines() {
+        let loaded = Loaded::default();
+        let held = ["sioul:project/garden", "sioul:task/new-1", "sioul:project/garden", "sioul:client/c-1", "  ", "sioul:note/plan.md", "sioul:event/e"].map(str::to_string);
+        let (lines, apart) = loaded.task_tie_lines("new-1", &held);
+        assert_eq!(apart, ["sioul:client/c-1"]);
+        assert_eq!(lines.len(), 3, "{lines:?}");
+        assert_eq!(lines[0], crate::tasks::project_line("garden"));
+        assert!(lines[1].contains("describedby") && lines[1].contains("plan.md"), "{}", lines[1]);
+        assert!(lines[2].contains("uid:e") && lines[2].contains("related"), "{}", lines[2]);
+    }
+
     use super::*;
     use crate::tasks::{ContactRef, Link, Relation};
 

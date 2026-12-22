@@ -4192,18 +4192,23 @@ SioulWindow {
                 },
                 () => {},
                 () => {
-                    const field = grabber.tiesFind(tasksPage.panel, "taskAttach")
+                    // « Libère autre chose »: the block's field finds appointments too (creation design §3).
+                    tasksPage.panel.addDetail("frees")
+                    const field = grabber.tiesFind(tasksPage.panel, "taskWaitsField")
                     console.warn("ties: field " + (field ? field.visible : "none"))
                     field.text = "Morning"
                     field.textEdited()
-                    console.warn("ties: rows: " + JSON.stringify(field.matches.map(r => [r.title, r.when, r.detail, r.rid])))
+                },
+                () => {
+                    const field = grabber.tiesFind(tasksPage.panel, "taskWaitsField")
+                    console.warn("ties: rows: " + JSON.stringify(field.matches.filter(r => r.event).map(r => [r.title, r.when, r.detail, r.rid])))
                 },
                 () => {},
                 () => frame.Overlay.overlay.parent.grabToImage(result => result.saveToFile(grabber.folder + "/ties-rows.png")),
                 () => {},
                 () => {
-                    const field = grabber.tiesFind(tasksPage.panel, "taskAttach")
-                    const row = field.matches[1]
+                    const field = grabber.tiesFind(tasksPage.panel, "taskWaitsField")
+                    const row = field.matches.filter(r => r.event)[1]
                     console.warn("ties: attach: " + (sioul.attachToEvent(grabber.tiesTask, row.key, row.rid) || "done"))
                     field.clear()
                 },

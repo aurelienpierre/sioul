@@ -1807,6 +1807,12 @@ pub mod qobject {
         #[qinvokable]
         fn search_things(self: &Sioul, query: &QString, kind: &QString, from: &QString) -> QString;
 
+        /// The appointments whose title holds `query`, a repeating one by its times to come
+        /// (`search_things`' "occurrence" rows), looked for off the window's thread and
+        /// brought by `appointments_found` (a task's « Libère » field, creation design §3).
+        #[qinvokable]
+        fn ask_appointments(self: &Sioul, query: &QString, from: &QString);
+
         /// A tag's look set (`looks::set`, docs/looks.md): its type ("topic",
         /// "category", "note", "bookmark", "group", "supply", "paper", "letter"), its name (a topic's id), an icon's
         /// name or "" for none, a colour "#rrggbb" or "" for none. Returns what
@@ -4172,6 +4178,10 @@ pub mod qobject {
         /// The chain asked of `uri` with `opened` as asked (`ask_chain`), as JSON (`chain::ChainView`).
         #[qsignal]
         fn chain_ready(self: Pin<&mut Sioul>, uri: QString, opened: QString, json: QString);
+
+        /// The appointments found for `query` (`ask_appointments`), as `search_things` gives them.
+        #[qsignal]
+        fn appointments_found(self: Pin<&mut Sioul>, query: QString, json: QString);
 
         /// An account's password given here: kept (`problem` empty), else why not.
         #[qsignal]
@@ -9330,6 +9340,10 @@ impl qobject::Sioul {
 
     fn search_things(&self, query: &QString, kind: &QString, from: &QString) -> QString {
         QString::from(&work::search_things(&self.shared(), &query.to_string(), &kind.to_string(), &from.to_string()))
+    }
+
+    fn ask_appointments(&self, query: &QString, from: &QString) {
+        work::ask_appointments(&self.qt_thread(), &self.shared(), query.to_string(), from.to_string());
     }
 
     fn uri_of(&self, kind: &QString, id: &QString) -> QString {
