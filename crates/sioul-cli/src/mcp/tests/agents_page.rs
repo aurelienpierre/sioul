@@ -435,3 +435,21 @@ fn a_feature_off_closes_its_tools() {
     let why = refused(&mut closed, "now", json!({}));
     assert!(why.contains("AI agents are off"), "{why}");
 }
+
+/// B10b (the owner's decision of 22 December 2026): the shipped locked folder for Claude Code
+/// denies the terminal, the files, the web and subagents by their bare names, allows only Sioul's
+/// tools, turns bypassing off, and names `sioul mcp` as its one server.
+#[test]
+fn the_locked_folder_refuses_the_terminal_files_and_web() {
+    let settings: Value = serde_json::from_str(include_str!("../../../../../contrib/claude-locked/.claude/settings.json")).unwrap();
+    let deny: Vec<&str> = settings["permissions"]["deny"].as_array().unwrap().iter().filter_map(Value::as_str).collect();
+    for tool in ["Bash", "PowerShell", "Monitor", "Read", "Edit", "Write", "NotebookEdit", "Glob", "Grep", "WebFetch", "WebSearch", "Agent"] {
+        assert!(deny.contains(&tool), "{tool} denied: {deny:?}");
+    }
+    assert!(deny.iter().all(|rule| !rule.contains('(')), "bare names only: a scoped rule leaves the tool there");
+    assert_eq!(settings["permissions"]["allow"], json!(["mcp__sioul__*"]));
+    assert_eq!(settings["permissions"]["disableBypassPermissionsMode"], json!("disable"));
+    assert_eq!(settings["enabledMcpjsonServers"], json!(["sioul"]));
+    let servers: Value = serde_json::from_str(include_str!("../../../../../contrib/claude-locked/.mcp.json")).unwrap();
+    assert_eq!(servers["mcpServers"]["sioul"]["args"], json!(["mcp"]));
+}

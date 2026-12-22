@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "sioul": {
+      "command": "sioul",
+      "args": ["mcp"]
+    }
+  }
+}
