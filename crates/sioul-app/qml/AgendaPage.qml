@@ -394,8 +394,9 @@ Item {
     // The grid shown holds no event for the words: one line offers « Liste » with them.
     readonly property bool gridFoundNothing: page.grid && page.gridWords !== "" && page.shown.found_none === true
     // Jour, Semaine and Mois, and Tasks ▸ The day, follow the filters set in « Liste » (decided
-    // on 22 December 2026, 16o): the tag in their head, tinted while a filter narrows
-    // them (`narrowed`, Rust's), opens « Liste »'s filters. What comes follows none of it.
+    // on 22 December 2026, 16o): the tag in their head, tinted while « Liste »'s state leaves out
+    // an event of the days shown, a cancelled one at rest included (`narrowed`, Rust's), opens
+    // « Liste »'s filters. What comes follows none of it.
     readonly property bool listFilterOffered: page.grid || (page.embedded && page.mode === "day")
     readonly property bool listFiltered: page.listFilterOffered && page.shown.narrowed === true
 

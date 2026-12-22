@@ -94,10 +94,11 @@ struct Shown {
     /// the words: the page offers « Chercher dans toutes les dates ».
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     found_none: bool,
-    /// The grids (Jour, Semaine, Mois) follow a filter set in « Liste » (decided
-    /// on 22 December 2026, 16o): the tag in their head is tinted
-    /// while it narrows them, and a press opens « Liste »'s filters. Never for
-    /// What comes, which follows none of it.
+    /// The grids (Jour, Semaine, Mois) follow « Liste »'s state (decided on
+    /// 22 December 2026, 16o): the tag in their head is tinted while it
+    /// leaves out an event of the days shown, a cancelled one at rest
+    /// included, and a press opens « Liste »'s filters. Never for What comes,
+    /// which follows none of it.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     narrowed: bool,
 }
@@ -1364,15 +1365,16 @@ fn made(shared: &Shared) -> (String, std::time::Duration) {
     // The view's one state, shared with « Liste » (`thingsearch::agenda_list`): the grids draw
     // the events it keeps; What comes, a door, never follows it.
     let grid_filter = GridFilter::of(shared);
-    // Whether « Liste »'s filter left an event of the days shown out (review-3 T6: the tag tinted
-    // only then, never for a filter that hides nothing).
+    // Whether « Liste »'s state left an event of the days shown out: the tag tinted then, and only
+    // then (review-3 T6), cancelled events left out at rest included (her word of 22 December 2026:
+    // one may need to call back whoever made a cancelled appointment, so one press leads to them).
     let mut hidden = false;
     let (occurrences, beyond): (Vec<Occurrence>, Vec<Occurrence>) = occurrences_between_with(read_from, read_to, &removed, &skipped, &tasks, current.as_deref())
         .into_iter()
         .filter(|o| {
             mode == Mode::Comes || {
                 let kept = grid_filter.keeps(o);
-                hidden |= !kept && o.start < to;
+                hidden |= !kept && on_days_shown(o, from, to);
                 kept
             }
         })
@@ -1382,7 +1384,7 @@ fn made(shared: &Shared) -> (String, std::time::Duration) {
         .filter(|o| mode == Mode::Comes || words_found(&state.words, o))
         .partition(|o| o.start < to);
     let found_none = mode != Mode::Comes && !state.words.trim().is_empty() && occurrences.is_empty();
-    let narrowed = mode != Mode::Comes && grid_filter.narrows() && hidden;
+    let narrowed = mode != Mode::Comes && hidden;
     // The days asked end at this midnight: what starts from it on is past them.
     let days_end = state.from.checked_add(jiff::Span::new().days(state.days)).map_or(to, |d| midnight(d, &zone));
     let mut dated_next: Option<jiff::civil::Date> = None;
@@ -2082,6 +2084,12 @@ pub(crate) fn words_found(words: &str, o: &Occurrence) -> bool {
 /// view's kept display, with what it needs to judge an event: its agenda's
 /// domain, and its projects when one is asked. A task's time block is its
 /// task's, never filtered here.
+/// Whether `o` lies on the days shown, `from` to `to` (review-4 N9: an event
+/// read from the day before, which ended before them, is not on screen).
+pub(crate) fn on_days_shown(o: &Occurrence, from: i64, to: i64) -> bool {
+    o.start < to && (o.end > from || o.start >= from)
+}
+
 pub(crate) struct GridFilter {
     filter: sioul_core::thingsearch::EventFilter,
     areas: std::collections::BTreeMap<String, sioul_core::areas::Area>,
@@ -2101,11 +2109,6 @@ impl GridFilter {
         let areas = if filter.areas.is_some() { sioul_core::agendas::all(&load_config()).into_iter().map(|a| (a.id, a.area)).collect() } else { Default::default() };
         let projects = if filter.project.is_empty() { Default::default() } else { work::loaded(shared).events.iter().map(|e| (e.key.clone(), e.projects.clone())).collect() };
         GridFilter { filter, areas, projects }
-    }
-
-    /// Whether « Liste »'s filter narrows the grids (`Shown::narrowed`).
-    pub(crate) fn narrows(&self) -> bool {
-        !self.filter.draws_everything()
     }
 
     /// Whether the grids draw `o`: a task's time block always (its task's);
@@ -2251,15 +2254,23 @@ pub(crate) mod tests {
         let mut work_only = GridFilter::with(EventFilter { areas: Some(Area::WORK), ..EventFilter::default() }, &shared);
         work_only.areas = std::collections::BTreeMap::from([(timeline::collection_of(&choir.key), Area::LEISURE)]);
         assert!(!work_only.keeps(&choir), "its agenda's domain not ticked");
-        // The tag in the grids' head is tinted while « Liste »'s filter narrows them (16o).
-        assert!(!usual.narrows(), "nothing set: no tint");
-        assert!(music.narrows() && confirmed.narrows() && by_project.narrows() && work_only.narrows());
         let nothing_ticked = GridFilter::with(EventFilter::of(&sioul_core::viewdisplay::Display { states: Some(Vec::new()), ..Default::default() }), &shared);
-        assert!(!nothing_ticked.narrows(), "no state ticked: no filter, no tint (A1)");
+        assert!(nothing_ticked.keeps(&choir) && !nothing_ticked.keeps(&cancelled), "no state ticked: the usual two (A1)");
         let source = include_str!("agenda.rs");
         let code = source.split("pub(crate) mod tests {").next().unwrap();
-        assert!(code.contains("let narrowed = mode != Mode::Comes && grid_filter.narrows() && hidden;"), "What comes never tinted; tinted only when an event of the days shown is left out (review-3 T6)");
-        assert!(code.contains("hidden |= !kept && o.start < to;"));
+        assert!(code.contains("let narrowed = mode != Mode::Comes && hidden;"), "What comes never tinted; tinted whenever an event of the days shown is left out (review-3 T6), at rest too");
+        assert!(code.contains("hidden |= !kept && on_days_shown(o, from, to);"));
+        // Her word of 22 December 2026: at rest, a cancelled event of the days shown is left out
+        // of the grids, and the tag is tinted so that one press leads to it in « Liste ».
+        let (from, to) = (10 * 86_400, 17 * 86_400);
+        let called_off = Occurrence { start: 12 * 86_400, end: 12 * 86_400 + 3_600, ..cancelled.clone() };
+        assert!(!usual.keeps(&called_off) && on_days_shown(&called_off, from, to), "hidden at rest, on the days shown: tinted");
+        // Review-4 N9: only the days shown count, not the day before read with them.
+        let yesterday = Occurrence { start: from - 7_200, end: from - 3_600, ..cancelled.clone() };
+        assert!(!on_days_shown(&yesterday, from, to));
+        assert!(on_days_shown(&Occurrence { start: from - 3_600, end: from + 3_600, ..cancelled.clone() }, from, to), "over midnight into them");
+        assert!(on_days_shown(&Occurrence { start: from, end: from, ..cancelled.clone() }, from, to), "no length, at their start");
+        assert!(!on_days_shown(&Occurrence { start: to, end: to + 3_600, ..cancelled.clone() }, from, to));
     }
 
     /// The grids' search: every word held, in the title, the place, the notes or a
