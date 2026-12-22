@@ -172,13 +172,19 @@ fn made(qt: &QtThread, shared: &Arc<Shared>, edit: &str, calendar: &str, orders:
         Err(problem) => return (String::new(), problem),
     };
     let mut problems: Vec<String> = Vec::new();
-    let mut tasks_made: Vec<sioul_core::agentwrites::FileChange> = Vec::new();
     for order in orders {
-        // A task made « à faire avant » it: its file goes with the one Undo.
+        // A task made « à faire avant » it: its file, as made, offered back before its tie is (the
+        // tie's Undo puts the file back as made, then this one takes it away), folded into the one
+        // Undo (review 9 R9-1: offered after the tie, it was taken away first, and the tie's Undo
+        // then refused, leaving the event).
         if order["field"].as_str() == Some("before-new") {
-            match crate::work::make_before(qt, shared, order["title"].as_str().unwrap_or_default(), &key, order["rid"].as_str().unwrap_or_default()) {
-                Ok(uid) => tasks_made.extend(task_file(&uid)),
-                Err(problem) => problems.push(problem),
+            let offer = |uid: &str| {
+                if let Some(file) = task_file(uid) {
+                    offer_made(qt, shared, vec![file]);
+                }
+            };
+            if let Err(problem) = crate::work::make_before(qt, shared, order["title"].as_str().unwrap_or_default(), &key, order["rid"].as_str().unwrap_or_default(), offer) {
+                problems.push(problem);
             }
             continue;
         }
@@ -196,19 +202,22 @@ fn made(qt: &QtThread, shared: &Arc<Shared>, edit: &str, calendar: &str, orders:
             problems.push(problem);
         }
     }
-    if !tasks_made.is_empty() {
-        let said = sioul_core::agentwrites::Said { at: 0, line: String::new(), files: tasks_made };
-        crate::mail::offer_back(qt, shared, tr().text("event-saved", None), move |qt, shared| {
-            if said.put_back() {
-                crate::work::show_work(qt, shared);
-                String::new()
-            } else {
-                tr().text("undo-too-late", None)
-            }
-        });
-    }
-    crate::mail::fold_backs(qt, shared, mark, tr().text("event-saved", None));
+    crate::mail::fold_backs(qt, shared, &mark, tr().text("event-saved", None));
     (key, problems.join(" "))
+}
+
+/// The files a new event's make wrote, offered back as one change: Undo
+/// takes them back while they are as made.
+fn offer_made(qt: &QtThread, shared: &Arc<Shared>, files: Vec<sioul_core::agentwrites::FileChange>) {
+    let said = sioul_core::agentwrites::Said { at: 0, line: String::new(), files };
+    crate::mail::offer_back(qt, shared, tr().text("event-saved", None), move |qt, shared| {
+        if said.put_back() {
+            crate::work::show_work(qt, shared);
+            String::new()
+        } else {
+            tr().text("undo-too-late", None)
+        }
+    });
 }
 
 /// A task's file as it is now, by its UID: what one Undo takes away again.
@@ -261,7 +270,7 @@ fn written(qt: &QtThread, shared: &Arc<Shared>, key: &str, order: &Value) -> Res
         }
         "before" if order["tie"].as_bool().unwrap_or(true) => said(crate::appointments::attach_to_event(qt, shared, word("task"), key, word("rid"))),
         "before" => said(crate::appointments::detach_from_event(qt, shared, word("task"))),
-        "before-new" => crate::work::make_before(qt, shared, word("title"), key, word("rid")).map(|_| key.to_string()),
+        "before-new" => crate::work::make_before(qt, shared, word("title"), key, word("rid"), |_| {}).map(|_| key.to_string()),
         "edit" => pim::patch_event(qt, shared, key, order["value"].as_object().ok_or("no field")?, ""),
         _ => Err(tr().text("agenda-gone", None)),
     }
@@ -295,6 +304,43 @@ fn from_first(first: &str, from: &str, to: &str) -> Result<(String, String), Str
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A task made « à faire avant » a new event (review 9 R9-1, R9-12): its file as made is
+    /// offered back before its tie, so that the one Undo (backs run the last first) puts the tie
+    /// back, the task's file then as made, then takes the task away: nothing left. Offered after
+    /// the tie (the old order), the task went first and the tie's back refused: the event kept
+    /// its line.
+    #[test]
+    fn a_task_made_before_a_new_event_goes_with_its_one_undo() {
+        use sioul_core::agentwrites::{FileChange, Said};
+        sioul_core::config::stand_ins_only();
+        let dir = std::env::temp_dir().join(format!("sioul-r9-1-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (task, event) = (dir.join("task.txt"), dir.join("event.txt"));
+        let undo = |task_first: bool| {
+            std::fs::write(&event, "event").unwrap();
+            std::fs::write(&task, "task").unwrap();
+            let made_early = Said { at: 0, line: String::new(), files: vec![FileChange::of(&task, None)] };
+            // The tie: the task's link line and the event's preparation line, each said with its Undo.
+            let tie = Said {
+                at: 0,
+                line: String::new(),
+                files: vec![
+                    FileChange { path: task.clone(), before: Some("task".into()), after: Some("task tied".into()) },
+                    FileChange { path: event.clone(), before: Some("event".into()), after: Some("event tied".into()) },
+                ],
+            };
+            std::fs::write(&task, "task tied").unwrap();
+            std::fs::write(&event, "event tied").unwrap();
+            let made_late = Said { at: 0, line: String::new(), files: vec![FileChange::of(&task, None)] };
+            let offered = if task_first { vec![made_early, tie] } else { vec![tie, made_late] };
+            let all_back = offered.iter().rev().map(Said::put_back).collect::<Vec<_>>().into_iter().all(|ok| ok);
+            (all_back, task.exists(), std::fs::read_to_string(&event).unwrap())
+        };
+        assert_eq!(undo(true), (true, false, "event".to_string()), "task offered first: everything back");
+        assert_eq!(undo(false), (false, false, "event tied".to_string()), "the old order: the event kept its line");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     /// Orders run in the order they were asked; one that breaks stops none after it.
     #[test]

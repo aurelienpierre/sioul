@@ -93,6 +93,9 @@ pub(crate) struct Pending {
     line: String,
     /// Taken once, by whoever comes first: its timer, "Undo", or the window closing.
     taken: AtomicBool,
+    /// The thread that offered it: a make's own offers are told apart from
+    /// another act's by it (`fold_backs`, review 9 R9-2).
+    by: std::thread::ThreadId,
 }
 
 /// What the mail page shows, computed off Qt's thread.
@@ -754,7 +757,7 @@ fn folder_waiting(hidden: &BTreeSet<PathBuf>, waiting: &[(Account, PathBuf, Acti
 #[cfg(test)]
 pub(crate) fn wait_to_remove(shared: &Shared, file: PathBuf) {
     if let Ok(mut pending) = shared.pending.lock() {
-        pending.push(Arc::new(Pending { work: Work::Remove { account: String::new(), file }, line: String::new(), taken: AtomicBool::new(false) }));
+        pending.push(Arc::new(Pending { work: Work::Remove { account: String::new(), file }, line: String::new(), taken: AtomicBool::new(false), by: std::thread::current().id() }));
     }
 }
 
@@ -1738,7 +1741,7 @@ pub(crate) fn bring_back(qt: &QtThread, shared: &Arc<Shared>, account: &Account,
     // An act of yours waiting for its Undo keeps it: brought back at once, its line without
     // Undo (Spam on it sends it back), never taking the Undo of what you did.
     if yours_waiting(shared) {
-        let pending = Arc::new(Pending { work: Work::Many(works), line, taken: AtomicBool::new(true) });
+        let pending = Arc::new(Pending { work: Work::Many(works), line, taken: AtomicBool::new(true), by: std::thread::current().id() });
         done(qt, shared, &pending);
     } else {
         schedule(qt, shared, Work::Many(works), line);
@@ -2281,7 +2284,7 @@ fn load_read_here() {
 }
 
 fn schedule(qt: &QtThread, shared: &Arc<Shared>, work: Work, line: String) {
-    let pending = Arc::new(Pending { work, line: line.clone(), taken: AtomicBool::new(false) });
+    let pending = Arc::new(Pending { work, line: line.clone(), taken: AtomicBool::new(false), by: std::thread::current().id() });
     if let Ok(mut list) = shared.pending.lock() {
         list.push(Arc::clone(&pending));
     }
@@ -2400,19 +2403,30 @@ pub(crate) fn offer_back(qt: &QtThread, shared: &Arc<Shared>, line: String, back
     schedule(qt, shared, Work::Back { back: Box::new(back) }, line);
 }
 
-/// How many acts wait for Undo now: the mark `fold_backs` folds from.
-pub(crate) fn pending_mark(shared: &Shared) -> usize {
-    shared.pending.lock().map(|list| list.len()).unwrap_or(0)
+/// Where a make begins (`pending_mark`): the acts waiting for Undo then, and
+/// the thread that makes. `fold_backs` folds what this thread offered since,
+/// by identity: the list shrinks when an earlier act's ten seconds end, and
+/// grows with another thread's acts (a box ticked, a message moved) during
+/// the make (review 9 R9-2: a mark by the list's length took them in, or left
+/// the make's own save out).
+pub(crate) struct Mark {
+    before: Vec<Arc<Pending>>,
+    by: std::thread::ThreadId,
 }
 
-/// The changes offered back since `mark` (`offer_back`, each with its own
-/// Undo), folded into one, said by `line`: one change made of several writes
-/// (a new event and what its card held, creation design §8 row 6) is undone
-/// whole by one Undo, which runs each of their backs, the last first, and
-/// says what went wrong in any. Acts of another kind than a change in effect
-/// (a message moved, a list left) are left as they are. Nothing folded when
-/// fewer than two were offered.
-pub(crate) fn fold_backs(qt: &QtThread, shared: &Arc<Shared>, mark: usize, line: String) {
+/// The mark a make folds from (`fold_backs`), taken on the thread that makes.
+pub(crate) fn pending_mark(shared: &Shared) -> Mark {
+    Mark { before: shared.pending.lock().map(|list| list.clone()).unwrap_or_default(), by: std::thread::current().id() }
+}
+
+/// The changes this thread offered back since `mark` (`offer_back`, each with
+/// its own Undo), folded into one, said by `line`: one change made of several
+/// writes (a new event and what its card held, creation design §8 row 6) is
+/// undone whole by one Undo, which runs each of their backs, the last first,
+/// and says what went wrong in any. Acts of another kind than a change in
+/// effect (a message moved, a list left), and another thread's, are left as
+/// they are. Nothing folded when fewer than two were offered.
+pub(crate) fn fold_backs(qt: &QtThread, shared: &Arc<Shared>, mark: &Mark, line: String) {
     let folded = {
         let Ok(mut list) = shared.pending.lock() else { return };
         folded_since(&mut list, mark)
@@ -2433,11 +2447,13 @@ pub(crate) fn fold_backs(qt: &QtThread, shared: &Arc<Shared>, mark: usize, line:
     });
 }
 
-/// `fold_backs`' choice: the changes in effect offered back since `mark`,
-/// still waiting, taken off `list` and marked taken (their own timers then end
-/// without a word), the last first; none when fewer than two.
-fn folded_since(list: &mut Vec<Arc<Pending>>, mark: usize) -> Vec<Arc<Pending>> {
-    let since: Vec<usize> = (mark.min(list.len())..list.len()).filter(|&i| matches!(list[i].work, Work::Back { .. }) && !list[i].taken.load(Ordering::Relaxed)).collect();
+/// `fold_backs`' choice: the changes in effect the mark's thread offered back
+/// since the mark (not among `mark.before`), still waiting, taken off `list`
+/// and marked taken (their own timers then end without a word), the last
+/// first; none when fewer than two.
+fn folded_since(list: &mut Vec<Arc<Pending>>, mark: &Mark) -> Vec<Arc<Pending>> {
+    let ours = |p: &Arc<Pending>| p.by == mark.by && matches!(p.work, Work::Back { .. }) && !p.taken.load(Ordering::Relaxed) && !mark.before.iter().any(|b| Arc::ptr_eq(b, p));
+    let since: Vec<usize> = (0..list.len()).filter(|&i| ours(&list[i])).collect();
     if since.len() < 2 {
         return Vec::new();
     }
@@ -2457,7 +2473,7 @@ fn folded_since(list: &mut Vec<Arc<Pending>>, mark: usize) -> Vec<Arc<Pending>> 
 /// `schedule` makes the Porch, the budgets, the accounts and the mailbox
 /// again for the acts that move mail. Undo itself goes through `undo`.
 pub(crate) fn offer_back_quietly(qt: &QtThread, shared: &Arc<Shared>, line: String, back: impl Fn(&QtThread, &Arc<Shared>) -> String + Send + Sync + 'static) {
-    let pending = Arc::new(Pending { work: Work::Back { back: Box::new(back) }, line: line.clone(), taken: AtomicBool::new(false) });
+    let pending = Arc::new(Pending { work: Work::Back { back: Box::new(back) }, line: line.clone(), taken: AtomicBool::new(false), by: std::thread::current().id() });
     if let Ok(mut list) = shared.pending.lock() {
         list.push(Arc::clone(&pending));
     }
@@ -3298,22 +3314,44 @@ pub(crate) fn rename_folder(qt: &QtThread, shared: &Arc<Shared>, account: &str, 
 mod tests {
     use super::*;
 
-    /// One change of several writes is undone whole: the changes in effect offered since the
-    /// mark are folded (the last first), what came before stays apart, an act of another kind
-    /// is left, and a single change is never folded (a new event, review 8 R8-4).
+    /// One change of several writes is undone whole: the changes in effect this thread offered
+    /// since the mark are folded (the last first), what came before stays apart, an act of
+    /// another kind is left, and a single change is never folded (a new event, review 8 R8-4).
+    /// By identity, never by the list's length (review 9 R9-2, R9-12): an earlier act's time
+    /// ending during the make never shifts the make's own save out, and another thread's
+    /// change offered meanwhile (a box ticked) keeps its own Undo.
     #[test]
     fn the_changes_since_a_mark_fold_into_one_undo() {
-        let back = |n: usize| Arc::new(Pending { work: Work::Back { back: Box::new(move |_: &QtThread, _: &Arc<Shared>| n.to_string()) }, line: n.to_string(), taken: AtomicBool::new(false) });
-        let other = Arc::new(Pending { work: Work::Remove { account: String::new(), file: PathBuf::from("/x.ics") }, line: "other".into(), taken: AtomicBool::new(false) });
-        let mut list = vec![back(0), back(1), Arc::clone(&other), back(2), back(3)];
-        let folded = folded_since(&mut list, 1);
+        let back = |n: usize| Arc::new(Pending { work: Work::Back { back: Box::new(move |_: &QtThread, _: &Arc<Shared>| n.to_string()) }, line: n.to_string(), taken: AtomicBool::new(false), by: std::thread::current().id() });
+        let other = Arc::new(Pending { work: Work::Remove { account: String::new(), file: PathBuf::from("/x.ics") }, line: "other".into(), taken: AtomicBool::new(false), by: std::thread::current().id() });
+        let mark_of = |list: &Vec<Arc<Pending>>| Mark { before: list.clone(), by: std::thread::current().id() };
+        let mut list = vec![back(0)];
+        let mark = mark_of(&list);
+        list.extend([back(1), Arc::clone(&other), back(2), back(3)]);
+        let folded = folded_since(&mut list, &mark);
         assert_eq!(folded.iter().map(|p| p.line.as_str()).collect::<Vec<_>>(), ["3", "2", "1"], "the last first");
         assert!(folded.iter().all(|p| p.taken.load(Ordering::Relaxed)), "their own timers say nothing");
         assert_eq!(list.iter().map(|p| p.line.as_str()).collect::<Vec<_>>(), ["0", "other"]);
         let mut one = vec![back(5)];
-        assert!(folded_since(&mut one, 0).is_empty(), "a single change keeps its own Undo");
+        let empty = Mark { before: Vec::new(), by: std::thread::current().id() };
+        assert!(folded_since(&mut one, &empty).is_empty(), "a single change keeps its own Undo");
         assert_eq!(one.len(), 1);
-        assert!(folded_since(&mut one, 9).is_empty(), "a mark past the end folds nothing");
+        // Shrink: an act before the mark ends during the make; the make's two changes still fold.
+        let (early, earlier) = (back(10), back(11));
+        let mut list = vec![Arc::clone(&early), Arc::clone(&earlier)];
+        let mark = mark_of(&list);
+        list.push(back(12));
+        list.retain(|p| !Arc::ptr_eq(p, &early));
+        list.push(back(13));
+        assert_eq!(folded_since(&mut list, &mark).iter().map(|p| p.line.as_str()).collect::<Vec<_>>(), ["13", "12"], "the save is never shifted out");
+        // Growth: another thread's change offered during the make keeps its own Undo.
+        let elsewhere = std::thread::spawn(|| std::thread::current().id()).join().unwrap();
+        let ticked = Arc::new(Pending { work: Work::Back { back: Box::new(|_: &QtThread, _: &Arc<Shared>| String::new()) }, line: "ticked".into(), taken: AtomicBool::new(false), by: elsewhere });
+        let mut list: Vec<Arc<Pending>> = Vec::new();
+        let mark = mark_of(&list);
+        list.extend([back(20), Arc::clone(&ticked), back(21)]);
+        assert_eq!(folded_since(&mut list, &mark).iter().map(|p| p.line.as_str()).collect::<Vec<_>>(), ["21", "20"]);
+        assert_eq!(list.iter().map(|p| p.line.as_str()).collect::<Vec<_>>(), ["ticked"], "the box's own Undo stays");
     }
 
     /// The look's parts said in the order they ran, each by its name and time.
@@ -3826,7 +3864,7 @@ mod tests {
         let (one, two, other, forged) = (letter(1, "alpha", "pass"), letter(2, "alpha", "pass"), letter(3, "beta", "pass"), letter(4, "gamma", "fail"));
         let shared = Shared::default();
         let wait = |work: Work| {
-            let pending = Arc::new(Pending { work, line: String::new(), taken: AtomicBool::new(false) });
+            let pending = Arc::new(Pending { work, line: String::new(), taken: AtomicBool::new(false), by: std::thread::current().id() });
             shared.pending.lock().unwrap().push(Arc::clone(&pending));
             pending
         };
@@ -3953,7 +3991,7 @@ mod tests {
         let shared = Shared::default();
         let account = Account::imap("home-undo", "noa@home.example", "imap.example.org", 993, sioul_core::config::Security::Tls, None);
         let brought = |file: &str| Work::Act { account: account.clone(), file: PathBuf::from(file), action: Action::BroughtBack };
-        let waiting = |work: Work| Arc::new(Pending { work, line: String::new(), taken: AtomicBool::new(false) });
+        let waiting = |work: Work| Arc::new(Pending { work, line: String::new(), taken: AtomicBool::new(false), by: std::thread::current().id() });
         assert!(!yours_waiting(&shared), "nothing waits");
         shared.pending.lock().unwrap().push(waiting(Work::Many(vec![brought("/x/.Junk/cur/1.U7-1.sioul:2,S")])));
         assert!(!yours_waiting(&shared), "the row's own bringing back is nobody's act");
@@ -3987,7 +4025,7 @@ mod tests {
     /// caller's (review of 8b57a35, L17), and only once.
     #[test]
     fn a_removal_done_now_runs_off_the_caller_s_thread() {
-        let pending = Arc::new(Pending { work: Work::Skip { account: String::new(), file: PathBuf::from("/stand-in/task.ics"), start: 0 }, line: String::new(), taken: AtomicBool::new(false) });
+        let pending = Arc::new(Pending { work: Work::Skip { account: String::new(), file: PathBuf::from("/stand-in/task.ics"), start: 0 }, line: String::new(), taken: AtomicBool::new(false), by: std::thread::current().id() });
         let (tell, heard) = std::sync::mpsc::channel();
         assert!(take_off_thread(&pending, move |_| tell.send(std::thread::current().id()).unwrap()));
         assert!(pending.taken.load(Ordering::Relaxed), "its Undo gone at once");
@@ -4006,7 +4044,7 @@ mod tests {
         std::fs::write(&block, "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:b\r\nX-SIOUL-TASK:t\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n").unwrap();
         let shared = Shared::default();
         let work = Work::Many(vec![Work::Remove { account: String::new(), file: task.clone() }, Work::Remove { account: String::new(), file: block.clone() }]);
-        let pending = Arc::new(Pending { work, line: String::new(), taken: AtomicBool::new(false) });
+        let pending = Arc::new(Pending { work, line: String::new(), taken: AtomicBool::new(false), by: std::thread::current().id() });
         shared.pending.lock().unwrap().push(Arc::clone(&pending));
         // While "Undo" is offered: both out of view, both still there.
         let (hidden, _) = hidden_pim(&shared);

@@ -2512,10 +2512,15 @@ fn step_list(known: &[Task], parent: &str, chosen: Collection, lists: &[Collecti
 /// its time `rid`, "" its next), beside any other task before it. Off the
 /// window's thread (`eventwrites`): its UID, else what went wrong (an empty
 /// title, the list, the pairing's refusal; the task then stays, untied, said).
-pub(crate) fn make_before(qt: &QtThread, shared: &Arc<Shared>, title: &str, key: &str, rid: &str) -> Result<String, String> {
+/// `made` is told the new UID once its file is written and before it is
+/// tied: what an Undo of the whole takes away is then offered in the order it
+/// was written, the tie (its own Undo, which puts the task's file back as
+/// made) after the task (review 9 R9-1).
+pub(crate) fn make_before(qt: &QtThread, shared: &Arc<Shared>, title: &str, key: &str, rid: &str, made: impl FnOnce(&str)) -> Result<String, String> {
     // As a new task's form presets it (its domain, as its list's hours say): never bare (review 8 N3).
     let edit = TaskEdit { title: title.trim().to_string(), ..form_edit(&new_form(shared, "", "", 0.0, "")) };
     let uid = create(qt, shared, &edit, "")?;
+    made(&uid);
     let refused = crate::appointments::attach_to_event(qt, shared, &uid, key, rid);
     if refused.is_empty() { Ok(uid) } else { Err(refused) }
 }
@@ -5464,7 +5469,10 @@ mod tests {
         assert_eq!(form_edit(r#"{"error":"gone"}"#), TaskEdit::default());
         let source = include_str!("work.rs");
         let at = source.find("pub(crate) fn make_before(").unwrap();
-        assert!(source[at..at + 600].contains("form_edit(&new_form("), "made from the form's presets");
+        let body = &source[at..at + 700];
+        assert!(body.contains("form_edit(&new_form("), "made from the form's presets");
+        // Told before it is tied (review 9 R9-1): its file offered back before the tie's Undo.
+        assert!(body.find("made(&uid);").unwrap() < body.find("attach_to_event(").unwrap());
     }
 
     /// A field's search leaves out the tasks it lists before counting twelve (review 8 N6), and
