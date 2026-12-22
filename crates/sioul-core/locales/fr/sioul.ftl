@@ -11375,7 +11375,6 @@ contacts-filter-books-some = { $n ->
    *[other] { $n } carnets d’adresses
 }
 contacts-filter-group = Groupe
-contacts-filter-group-any = Tous les groupes
 contacts-filter-group-none = Dans aucun groupe
 contacts-filter-phone = Numéro de téléphone
 contacts-filter-phone-any = Numéro ou non

@@ -10909,7 +10909,6 @@ contacts-filter-books-some = { $n ->
    *[other] { $n } address books
 }
 contacts-filter-group = Group
-contacts-filter-group-any = Any group
 contacts-filter-group-none = In no group
 contacts-filter-phone = Phone number
 contacts-filter-phone-any = Phone number or not
