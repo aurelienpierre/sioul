@@ -1702,6 +1702,12 @@ fn create_as(qt: &QtThread, shared: &Arc<Shared>, edit: &TaskEdit, target: &Coll
     // write; a client's in the local file once it is (`links::Loaded::task_tie_lines`).
     let (tie_lines, apart) = loaded(shared).task_tie_lines(&uid, ties);
     let text = if tie_lines.is_empty() { text } else { tasks::add_lines(&text, &tie_lines, &now)? };
+    // A wait that would close a loop, either way, is refused before anything is written, as
+    // `set_waits` and MCP refuse it (review 8 R8-2): the task read as it will be, among the others.
+    if let Some(other) = loop_in_new(&loaded(shared).tasks, &uid, &text, &edit, &zone) {
+        let title = loaded(shared).tasks.iter().find(|t| t.uid == other).map(|t| t.title.clone()).unwrap_or_default();
+        return Err(say("task-waits-loop", &[("title", title)]));
+    }
     let (text, freed) = frees_of_new(shared, &uid, &text, &edit);
     write(qt, shared, &target.dir.join(format!("{uid}.ics")), &text)?;
     if !apart.is_empty() {
@@ -3087,6 +3093,19 @@ pub(crate) fn set_waits(qt: &QtThread, shared: &Arc<Shared>, uid: &str, other: &
         }
     };
     result.err().unwrap_or_default()
+}
+
+/// The first task a new one (`uid`, its `text` as it will be written) would
+/// close a loop of waits with: one it waits for already waiting for it,
+/// through others too, or one it frees (`edit.frees`) that it already waits
+/// for; None when none (review 8 R8-2).
+fn loop_in_new(known: &[Task], uid: &str, text: &str, edit: &TaskEdit, zone: &jiff::tz::TimeZone) -> Option<String> {
+    if edit.waits_for.is_empty() && edit.frees.is_empty() {
+        return None;
+    }
+    let mut all: Vec<Task> = known.iter().filter(|t| t.uid != uid).cloned().collect();
+    all.extend(tasks::task_of_text(text, zone));
+    tasks::loop_among(&all, uid, &edit.waits_for, false).or_else(|| tasks::loop_among(&all, uid, &edit.frees, true))
 }
 
 /// What a new task frees (`TaskEdit::frees`, « Libère » on its card while it
@@ -5259,6 +5278,27 @@ mod tests {
         assert_eq!(appointment_rid(false, false, 1_799_000_000.0), "", "not repeating: its one time");
         assert_eq!(appointment_rid(true, false, 0.0), "", "no time shown: its next");
         assert_eq!(appointment_rid(true, false, 1_799_000_000.0), sioul_core::agenda::rid_of_start(1_799_000_000, false, &sioul_core::zone::current()));
+    }
+
+    /// A new task's waits and what it frees are checked as `set_waits` and MCP check them: one
+    /// that would close a loop, through others too, is named (review 8 R8-2).
+    #[test]
+    fn a_new_task_never_closes_a_loop_of_waits() {
+        let (zone, now) = (sioul_core::zone::current(), sioul_core::zone::now());
+        let made = |uid: &str, waits: &[&str]| tasks::task_of_text(&tasks::new_task(&TaskEdit { title: uid.into(), waits_for: waits.iter().map(|w| w.to_string()).collect(), ..TaskEdit::default() }, uid, &zone, &now).unwrap(), &zone).unwrap();
+        // X already waits for Y.
+        let known = vec![made("x", &["y"]), made("y", &[])];
+        let new = |edit: TaskEdit| {
+            let text = tasks::new_task(&edit, "n", &zone, &now).unwrap();
+            loop_in_new(&known, "n", &text, &edit, &zone)
+        };
+        // N waits for X and frees Y: Y → N → X → Y.
+        assert_eq!(new(TaskEdit { title: "n".into(), waits_for: vec!["x".into()], frees: vec!["y".into()], ..TaskEdit::default() }), Some("y".to_string()));
+        // N waits for Y and frees X: no loop (X waits for Y, and for N).
+        assert_eq!(new(TaskEdit { title: "n".into(), waits_for: vec!["y".into()], frees: vec!["x".into()], ..TaskEdit::default() }), None);
+        // N frees X and waits for X: itself.
+        assert_eq!(new(TaskEdit { title: "n".into(), waits_for: vec!["x".into()], frees: vec!["x".into()], ..TaskEdit::default() }), Some("x".to_string()));
+        assert_eq!(new(TaskEdit { title: "n".into(), ..TaskEdit::default() }), None, "no wait: nothing read");
     }
 
     /// The ties a form held before its thing was made (« Lier à… », creation design §2): its
