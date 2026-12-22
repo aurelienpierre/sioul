@@ -2751,6 +2751,22 @@ pub(crate) fn add_step(qt: &QtThread, shared: &Arc<Shared>, line: &str, parent: 
     answer(create(qt, shared, &edit, &bigger.list_id))
 }
 
+/// A Done pressed while the window was away (« Arrêter et terminer » on a
+/// phone's card, `taskwrites::keep_for_next_start`), sent now (review-2 S2):
+/// as a tick (`set_status_said`) when the task is as it was at the press;
+/// dropped, and said, when it changed after (ticked on another device,
+/// opened again, edited there) or its turn moved on, so that a turn is
+/// never ended twice; nothing when the task is gone.
+pub(crate) fn set_status_pressed(qt: &QtThread, shared: &Arc<Shared>, uid: &str, status: &str, pressed: i64, turn: &str) -> Result<String, String> {
+    let Some(task) = find(shared, uid).ok().and_then(|known| from_its_file(&known)) else { return Ok(String::new()) };
+    if !crate::taskwrites::press_holds(&task, pressed, turn) {
+        let line = say("task-pressed-dropped", &[("title", task.title.clone())]);
+        tell(qt, shared, line.clone());
+        return Ok(line);
+    }
+    set_status_said(qt, shared, uid, status)
+}
+
 /// Done, started, open again or dropped; returns what it changed, in a
 /// sentence, else what went wrong. The window asks it on the task's own line,
 /// off its thread (`taskwrites`): it builds the plan twice.

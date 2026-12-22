@@ -2639,6 +2639,7 @@ focus-keep-going = Keep going
 focus-stop-counts = Stop here, it counts
 focus-stop = Stop
 focus-stop-done = Stop and done
+task-pressed-dropped = "{ $title }" changed after "Stop and done" was pressed away from Sioul: it stays as it is now, its time kept.
 task-note-time = Note time…
 focus-not-started = The timer did not start: { $why }
 focus-breadcrumb = Next time, start by…

@@ -2670,6 +2670,7 @@ focus-keep-going = Continuer
 focus-stop-counts = S’arrêter ici, cela compte
 focus-stop = Arrêter
 focus-stop-done = Arrêter et terminer
+task-pressed-dropped = « { $title } » a changé après « Arrêter et terminer », pressé hors de Sioul : la tâche reste telle qu’elle est maintenant, son temps gardé.
 task-note-time = Noter du temps…
 focus-not-started = Le minuteur n’a pas démarré : { $why }
 focus-breadcrumb = La prochaine fois, commencer par…

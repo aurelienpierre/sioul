@@ -183,11 +183,21 @@ static ACTING: Mutex<()> = Mutex::new(());
 /// The notification made to follow the session as it is now: put up, changed
 /// or taken away. After each reading of the tasks, and at the window's minute
 /// (what changed elsewhere: another device, the command line).
+///
+/// The first time, the window is known here from then on, and what was
+/// pressed before it came up (« Arrêter et terminer » while it was away or
+/// starting, `taskwrites::keep_for_next_start`) goes into its queue now
+/// (review-2 S1). Never on the window's thread.
 pub(crate) fn follow(qt: &QtThread, shared: &Arc<Shared>) {
-    if let Ok(mut window) = WINDOW.lock()
-        && window.is_none()
-    {
-        *window = Some((qt.clone(), Arc::clone(shared)));
+    let first = match WINDOW.lock() {
+        Ok(mut window) if window.is_none() => {
+            *window = Some((qt.clone(), Arc::clone(shared)));
+            true
+        }
+        _ => false,
+    };
+    if first {
+        crate::taskwrites::resume_away(qt, shared);
     }
     post(&shared.hours, Some((qt, shared)));
 }
@@ -353,8 +363,15 @@ fn act_done(window: Option<(&QtThread, &Arc<Shared>)>) -> bool {
     let now = Timestamp::now().as_second();
     match timelog::stop_in(&timelog::folder(), &Stopped::default_path(), now, true, "") {
         Ok(Some(session)) => {
-            if let Err(e) = crate::taskwrites::keep_for_next_start(&session.task, crate::taskwrites::Order::Status { status: "completed".into() }) {
+            // The turn it ends now, so that a Done sent later never ends another one (review-2 S2).
+            let turn = tasks::all(&sioul_core::zone::current()).iter().find(|t| t.uid == session.task).map(crate::taskwrites::turn_key).unwrap_or_default();
+            if let Err(e) = crate::taskwrites::keep_for_next_start(&session.task, now, &turn) {
                 eprintln!("Sioul: the time running: the task's Done waits for Sioul's window, and could not be kept: {e}");
+            }
+            // The window came up meanwhile (it was starting): taken into its queue now, never left
+            // for the next start (`follow` took what was kept before it knew the window).
+            if let Some((qt, shared)) = WINDOW.lock().ok().and_then(|w| w.clone()) {
+                crate::taskwrites::resume_away(&qt, &shared);
             }
             true
         }
@@ -526,7 +543,10 @@ mod tests {
         let body = &source[from..from + source[from..].find("\n}\n").expect("its end")];
         assert!(body.contains("crate::work::focus_stop(qt, shared, true, \"\")"), "the window's Stop with Done");
         assert!(body.contains("timelog::stop_in(") && body.contains("now, true, \"\")"), "the session kept done");
-        assert!(body.contains("crate::taskwrites::keep_for_next_start(&session.task, crate::taskwrites::Order::Status { status: \"completed\".into() })"), "the Done kept for the next start");
+        assert!(body.contains("crate::taskwrites::keep_for_next_start(&session.task, now, &turn)"), "the Done kept for the next start, with its press and its turn");
+        assert!(body.contains("crate::taskwrites::resume_away(&qt, &shared)"), "taken at once when the window came up meanwhile");
+        let follow = &source[source.find("pub(crate) fn follow(").expect("follow")..];
+        assert!(follow[..follow.find("\n}\n").unwrap()].contains("crate::taskwrites::resume_away(qt, shared)"), "what waited taken when the window is first known");
         assert!(!body.contains("vdir::write_item") && !body.contains("set_status("), "no write of its own");
         let act = &source[source.find("fn act(").expect("act")..];
         assert!(act[..act.find("\n}\n").unwrap()].contains("if action == \"done\" {"), "the card's word");

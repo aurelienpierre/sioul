@@ -47,7 +47,22 @@ use std::time::{Duration, Instant};
 #[serde(tag = "order", rename_all = "lowercase")]
 pub(crate) enum Order {
     /// Done, started, open again, dropped (`work::set_status_said`).
-    Status { status: String },
+    ///
+    /// A Done pressed while the window was away (« Arrêter et terminer » on a
+    /// phone's card, `keep_for_next_start`) also says when it was pressed
+    /// (`pressed`, Unix seconds) and the turn it ended then (`turn`,
+    /// `turn_key`): sent later, it is dropped when the task changed after
+    /// the press or its turn moved on (`work::set_status_pressed`), so that
+    /// a task ticked meanwhile on another device is never ticked twice
+    /// (review-2 S2). Both absent for a tick in the window; an older file
+    /// without them reads as such.
+    Status {
+        status: String,
+        #[serde(default, skip_serializing_if = "is_zero")]
+        pressed: i64,
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        turn: String,
+    },
     /// The form's fields saved over the file (`work::save_said`): its edit as JSON.
     Save { edit: String },
     /// A new task made under the UID given at once (`work::make_as`): its edit as JSON, and its list.
@@ -73,11 +88,36 @@ pub(crate) enum Order {
     Turn { what: String, value: String },
 }
 
+fn is_zero(n: &i64) -> bool {
+    *n == 0
+}
+
+/// Which turn of a task an order meant: its dates, the day its series was
+/// made for and its last ended turn, as its file says them. A turn ended
+/// since (the task ticked elsewhere) changes it.
+pub(crate) fn turn_key(task: &sioul_core::tasks::Task) -> String {
+    let series = task.series_day.map(|d| d.to_string()).unwrap_or_default();
+    let ended = task.turn.as_ref().map(|t| t.at.to_string()).unwrap_or_default();
+    format!("{}|{}|{series}|{ended}", task.start, task.due)
+}
+
+/// Whether a Done pressed at `pressed` on the turn `turn` (`turn_key`) still
+/// holds for `task` as its file says now: nothing changed it after the press
+/// (its `LAST-MODIFIED` at or before it) and its turn is the same.
+pub(crate) fn press_holds(task: &sioul_core::tasks::Task, pressed: i64, turn: &str) -> bool {
+    task.modified <= pressed && turn_key(task) == turn
+}
+
 impl Order {
+    /// A tick in the window: `status`, no press kept.
+    pub(crate) fn status_now(status: &str) -> Order {
+        Order::Status { status: status.to_string(), pressed: 0, turn: String::new() }
+    }
+
     /// Its kind, for the window: what failed, in which words.
     fn kind(&self) -> &'static str {
         match self {
-            Order::Status { status } if status == "completed" => "done",
+            Order::Status { status, .. } if status == "completed" => "done",
             Order::Status { .. } => "status",
             Order::Save { .. } => "save",
             Order::Make { .. } => "make",
@@ -94,7 +134,7 @@ impl Order {
 
     fn status(&self) -> Option<&str> {
         match self {
-            Order::Status { status } => Some(status),
+            Order::Status { status, .. } => Some(status),
             _ => None,
         }
     }
@@ -326,7 +366,8 @@ fn write_kept(number: u64, kept: &[Kept]) {
 fn real(qt: &QtThread, shared: &Arc<Shared>) -> (Run, Tell) {
     let (qt_run, shared) = (qt.clone(), Arc::clone(shared));
     let run: Run = Arc::new(move |uid: &str, order: &Order| match order {
-        Order::Status { status } => crate::work::set_status_said(&qt_run, &shared, uid, status),
+        Order::Status { status, pressed, turn } if *pressed > 0 => crate::work::set_status_pressed(&qt_run, &shared, uid, status, *pressed, turn),
+        Order::Status { status, .. } => crate::work::set_status_said(&qt_run, &shared, uid, status),
         Order::Save { edit } => crate::work::save_said(&qt_run, &shared, uid, edit),
         Order::Make { edit, list } => crate::work::make_as(&qt_run, &shared, uid, edit, list),
         Order::Check { line, mark, words, back } => crate::work::check_said(&qt_run, &shared, uid, *line, mark, words, *back),
@@ -344,7 +385,7 @@ fn real(qt: &QtThread, shared: &Arc<Shared>) -> (Run, Tell) {
 /// other orders. Returns whether it was taken.
 pub(crate) fn status(qt: &QtThread, shared: &Arc<Shared>, uid: &str, status: &str) -> bool {
     let (run, tell) = real(qt, shared);
-    ask(uid, Order::Status { status: status.to_string() }, run, tell)
+    ask(uid, Order::status_now(status), run, tell)
 }
 
 /// The form's fields: always taken, written after what the task's line holds.
@@ -373,37 +414,71 @@ pub(crate) fn make(qt: &QtThread, shared: &Arc<Shared>, uid: &str, edit: &str, l
     ask(uid, Order::Make { edit: edit.to_string(), list: list.to_string() }, run, tell);
 }
 
-/// An order given while Sioul's window is away (a phone's card pressed with
-/// the window closed: « Arrêter et terminer », `timenote`), added to what
-/// waits on disk, so that the window's next start sends it through the one
-/// queue (`resume`): the same path as a tick in the window. The same order
-/// for the same task kept once.
-pub(crate) fn keep_for_next_start(uid: &str, order: Order) -> Result<(), String> {
-    keep_in(&kept_path(), uid, order)
+/// Where the orders given while Sioul's window is away wait (`keep_for_next_start`):
+/// a file of their own, never the one the queue rewrites whole (`write_kept`),
+/// so that a press made while the window starts is never written over by it
+/// (review-2 S1).
+fn away_path() -> PathBuf {
+    sioul_core::config::state_dir().join("task-writes-away.json")
 }
 
-/// `keep_for_next_start` into the list at `path`, written whole.
+/// A Done pressed while Sioul's window is away (a phone's card with the
+/// window closed or still starting: « Arrêter et terminer », `timenote`),
+/// with when it was pressed and the turn it ended then (`turn_key`), added
+/// under the file's lock to what waits for the window (`away_path`). The
+/// window takes it into its one queue at its start (`resume`), when it first
+/// follows the time running (`resume_away`, from `timenote::follow`), or at
+/// once when it came up meanwhile: the same path as a tick in the window.
+/// A Done of the same task kept once, the first press's.
+pub(crate) fn keep_for_next_start(uid: &str, pressed: i64, turn: &str) -> Result<(), String> {
+    keep_in(&away_path(), uid, Order::Status { status: "completed".into(), pressed, turn: turn.to_string() })
+}
+
+/// `keep_for_next_start` into the list at `path`, under its lock, written whole.
 fn keep_in(path: &std::path::Path, uid: &str, order: Order) -> Result<(), String> {
-    let mut kept: Vec<Kept> = match crate::files::read_to_string(path) {
-        Ok(text) => serde_json::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?,
-        Err(_) => Vec::new(),
-    };
-    if kept.iter().any(|k| k.uid == uid && k.order == order) {
-        return Ok(());
-    }
-    kept.push(Kept { uid: uid.to_string(), order });
+    // Its folder first, so that the lock beside the file can be taken.
     if let Some(parent) = path.parent() {
         crate::files::create_dir_all(parent).map_err(|e| format!("{}: {e}", parent.display()))?;
     }
-    let temporary = path.with_file_name(format!(".task-writes.{}.kept.tmp", std::process::id()));
-    crate::files::write_whole(path, &temporary, crate::backend::json(&kept)).map_err(|e| format!("{}: {e}", path.display()))
+    sioul_core::filelock::with_lock(path, || {
+        let mut kept: Vec<Kept> = match crate::files::read_to_string(path) {
+            Ok(text) => serde_json::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?,
+            Err(_) => Vec::new(),
+        };
+        if kept.iter().any(|k| k.uid == uid && (k.order == order || (k.order.status().is_some() && k.order.status() == order.status()))) {
+            return Ok(());
+        }
+        kept.push(Kept { uid: uid.to_string(), order });
+        let temporary = path.with_file_name(format!(".task-writes-away.{}.tmp", std::process::id()));
+        crate::files::write_whole(path, &temporary, crate::backend::json(&kept)).map_err(|e| format!("{}: {e}", path.display()))
+    })
+}
+
+/// What waits in the list at `path`, taken away under its lock: read, then
+/// the file removed, nothing written in between. A list that does not read
+/// is left where it is, said.
+fn take_kept(path: &std::path::Path) -> Vec<Kept> {
+    let taken: Result<Vec<Kept>, String> = sioul_core::filelock::with_lock(path, || {
+        let Ok(text) = crate::files::read_to_string(path) else { return Ok(Vec::new()) };
+        let kept: Vec<Kept> = serde_json::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?;
+        let _ = crate::files::remove_file(path);
+        Ok(kept)
+    });
+    taken.unwrap_or_else(|e| {
+        eprintln!("task writes: what was pressed while Sioul's window was away does not read ({e}): left as it is");
+        Vec::new()
+    })
 }
 
 /// What a previous run left waiting (closed, or stopped by the system,
-/// before it was written), sent now; the file taken away once read.
-pub(crate) fn resume(qt: &QtThread, shared: &Arc<Shared>) -> usize {
+/// before it was written), then what was pressed while the window was away,
+/// sent now, by a thread of its own: no file is read on the window's thread.
+pub(crate) fn resume(qt: &QtThread, shared: &Arc<Shared>) {
     let (run, tell) = real(qt, shared);
-    resume_with(run, tell)
+    crate::spawn_named("taskwrites", move || {
+        resume_with(Arc::clone(&run), Arc::clone(&tell));
+        resume_away_with(&away_path(), run, tell);
+    });
 }
 
 fn resume_with(run: Run, tell: Tell) -> usize {
@@ -420,6 +495,27 @@ fn resume_with(run: Run, tell: Tell) -> usize {
     let count = kept.len();
     for job in kept {
         push(job.uid, job.order, Arc::clone(&run), Arc::clone(&tell));
+    }
+    count
+}
+
+/// What was pressed while the window was away, taken into the window's
+/// queue now (`keep_for_next_start`); never on the window's thread.
+pub(crate) fn resume_away(qt: &QtThread, shared: &Arc<Shared>) -> usize {
+    let (run, tell) = real(qt, shared);
+    resume_away_with(&away_path(), run, tell)
+}
+
+/// `resume_away` from the list at `path`: each Done as a tick asked
+/// (`ask`), so that one is refused while a tick of the same task waits.
+fn resume_away_with(path: &std::path::Path, run: Run, tell: Tell) -> usize {
+    let kept = take_kept(path);
+    if !kept.is_empty() {
+        eprintln!("task writes: {} press(es) made while Sioul's window was away, sent now", kept.len());
+    }
+    let count = kept.len();
+    for job in kept {
+        ask(&job.uid, job.order, Arc::clone(&run), Arc::clone(&tell));
     }
     count
 }
@@ -733,7 +829,7 @@ mod tests {
     }
 
     fn status(status: &str) -> Order {
-        Order::Status { status: status.into() }
+        Order::status_now(status)
     }
 
     fn save(edit: &str) -> Order {
@@ -918,23 +1014,86 @@ mod tests {
         forget(uid);
     }
 
-    /// « Arrêter et terminer » pressed on a phone's card with the window away
-    /// (TODO 16l): the task's Done kept with what waits, once, what was kept
-    /// before left as it was; a list that does not read is never written over.
+    /// Review-2 S1 (22 December 2026): a Done pressed on a phone's card while
+    /// the window was starting was appended to the list the queue rewrites
+    /// whole from what it holds, and the window's first tick wrote that list
+    /// again (or took it away): the Done was lost. A press made away now
+    /// waits in a file of its own, under its lock, kept once (the first
+    /// press), taken into the queue as a tick asked, so that one is refused
+    /// while a tick of the same task waits; a list that does not read is
+    /// never written over nor taken.
     #[test]
     fn an_order_given_while_the_window_is_away_waits_for_its_start() {
-        let dir = std::env::temp_dir().join(format!("sioul-taskwrites-kept-{}", std::process::id()));
+        sioul_core::config::stand_ins_only();
+        let _one = one_at_a_time();
+        assert_ne!(away_path(), kept_path(), "never the list the queue rewrites");
+        let dir = std::env::temp_dir().join(format!("sioul-taskwrites-away-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
-        let path = dir.join("task-writes.json");
+        let path = dir.join("task-writes-away.json");
+        let pressed = |at: i64| Order::Status { status: "completed".into(), pressed: at, turn: "|2026-12-22||".into() };
         keep_in(&path, "first", save("form")).unwrap();
-        keep_in(&path, "shoes", status("completed")).unwrap();
-        keep_in(&path, "shoes", status("completed")).unwrap();
+        keep_in(&path, "away-shoes", pressed(1000)).unwrap();
+        keep_in(&path, "away-shoes", pressed(2000)).unwrap();
         let kept: Vec<Kept> = serde_json::from_str(&crate::files::read_to_string(&path).unwrap()).unwrap();
-        assert_eq!(kept, vec![Kept { uid: "first".into(), order: save("form") }, Kept { uid: "shoes".into(), order: status("completed") }], "added once, after what waited");
+        assert_eq!(kept, vec![Kept { uid: "first".into(), order: save("form") }, Kept { uid: "away-shoes".into(), order: pressed(1000) }], "added once, the first press, after what waited");
+        // A tick of « away-boots » waits in the window's queue (its writer held): the press of it is refused.
+        let gate = Arc::new(Mutex::new(()));
+        let held = gate.lock().unwrap();
+        let ran = Arc::new(Mutex::new(Vec::<(String, Order)>::new()));
+        let (wait, into) = (Arc::clone(&gate), Arc::clone(&ran));
+        let run: Run = Arc::new(move |uid: &str, order: &Order| {
+            let _open = wait.lock();
+            into.lock().unwrap().push((uid.to_string(), order.clone()));
+            Ok(String::new())
+        });
+        let (_, tell) = window();
+        assert!(ask("away-boots", status("completed"), Arc::clone(&run), Arc::clone(&tell)));
+        keep_in(&path, "away-boots", pressed(1500)).unwrap();
+        assert_eq!(resume_away_with(&path, Arc::clone(&run), Arc::clone(&tell)), 3);
+        assert!(!crate::files::exists(&path), "taken once");
+        assert_eq!(resume_away_with(&path, Arc::clone(&run), Arc::clone(&tell)), 0);
+        drop(held);
+        for uid in ["first", "away-shoes", "away-boots"] {
+            settled(uid);
+        }
+        let ran = ran.lock().unwrap().clone();
+        assert_eq!(ran.iter().filter(|(uid, _)| uid == "away-boots").count(), 1, "the press refused behind the tick waiting: {ran:?}");
+        assert!(ran.contains(&("away-shoes".to_string(), pressed(1000))) && ran.contains(&("first".to_string(), save("form"))), "{ran:?}");
+        // A list that does not read: never written over, never taken.
         crate::files::write(&path, "not a list").unwrap();
-        assert!(keep_in(&path, "shoes", status("completed")).is_err());
-        assert_eq!(crate::files::read_to_string(&path).unwrap(), "not a list", "never written over");
+        assert!(keep_in(&path, "away-shoes", pressed(3000)).is_err());
+        assert_eq!(resume_away_with(&path, Arc::clone(&run), tell), 0);
+        assert_eq!(crate::files::read_to_string(&path).unwrap(), "not a list", "left as it is");
+        for uid in ["first", "away-shoes", "away-boots"] {
+            forget(uid);
+        }
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// Review-2 S2 (22 December 2026): « Arrêter et terminer » pressed on a
+    /// weekly task with the window away kept a plain Done; ticked meanwhile
+    /// on another device, the series moved on, and the kept Done, sent at the
+    /// window's next start, ended the next turn too (its supplies taken out
+    /// twice). The press keeps when it was made and the turn it ended; sent,
+    /// it is dropped when the task changed after or its turn moved on.
+    #[test]
+    fn a_done_pressed_away_never_ends_a_turn_twice() {
+        use sioul_core::tasks::{Task, Turn, TurnEnd};
+        let task = Task { uid: "plants".into(), repeat: "weekly".into(), due: "2026-12-22".into(), modified: 1000, ..Task::default() };
+        let turn = turn_key(&task);
+        assert!(press_holds(&task, 1500, &turn), "as it was at the press: sent");
+        assert!(!press_holds(&Task { due: "2026-12-29".into(), modified: 1600, ..task.clone() }, 1500, &turn), "ticked elsewhere after: the series moved on");
+        assert!(!press_holds(&Task { modified: 1600, ..task.clone() }, 1500, &turn), "changed after the press");
+        assert!(!press_holds(&Task { turn: Some(Turn { how: TurnEnd::Done, at: 1400, day: None }), ..task.clone() }, 1500, &turn), "another turn ended");
+        // The order: a tick in the window writes neither, an older list without them reads as one.
+        assert_eq!(serde_json::to_string(&status("completed")).unwrap(), r#"{"order":"status","status":"completed"}"#);
+        let old: Kept = serde_json::from_str(r#"{"uid":"a","order":"status","status":"completed"}"#).unwrap();
+        assert_eq!(old.order, status("completed"));
+        let away = Order::Status { status: "completed".into(), pressed: 1500, turn: turn.clone() };
+        assert_eq!(serde_json::from_str::<Order>(&serde_json::to_string(&away).unwrap()).unwrap(), away);
+        // Sent through the check, never as a plain tick.
+        let source = include_str!("taskwrites.rs");
+        assert!(source.contains("Order::Status { status, pressed, turn } if *pressed > 0 => crate::work::set_status_pressed("));
     }
 
     /// A panic while writing is a failure said, never a queue that waits for ever.
