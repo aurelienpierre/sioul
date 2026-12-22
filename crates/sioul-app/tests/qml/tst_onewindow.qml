@@ -39,11 +39,22 @@ Item {
 
         signal keysChanged
         signal draftFilesArrived(string id, string line, bool problem)
+        signal draftWritten(string id, string what, string line, bool problem)
 
         property var calls: []
+        // The files the drafts' writer has attached so far (what `draft` reads).
+        property var attached: []
+        // What the drafts' writer will say next, as the backend does: later, never in the call.
+        property var written: []
 
         function draft(id) {
-            return JSON.stringify({ id: id, account: "a", accounts: [{ id: "a", label: "Mail" }], to: "", cc: "", bcc: "", subject: "", body: "", title: "New message", below: "", sign: false, encrypt: false, attachments: [], forwarded: [], protection: { can_sign: false, can_encrypt: false, missing: [] } })
+            return JSON.stringify({ id: id, account: "a", accounts: [{ id: "a", label: "Mail" }], to: "", cc: "", bcc: "", subject: "", body: "", title: "New message", below: "", sign: false, encrypt: false, attachments: mock.attached.map((name, index) => ({ index: index, name: name, size: "" })), forwarded: [], protection: { can_sign: false, can_encrypt: false, missing: [] } })
+        }
+        function attach(id, url) {
+            mock.calls = mock.calls.concat(["attach " + id])
+            mock.written = mock.written.concat([[id, "attached", url.indexOf("missing") >= 0 ? "No such file." : "", url.indexOf("missing") >= 0, url]])
+            writer.restart()
+            return ""
         }
         function text(key) {
             return key
@@ -55,8 +66,11 @@ Item {
             return "[]"
         }
         function saveDraft(edit) {
-            mock.calls = mock.calls.concat(["save " + JSON.parse(edit).id])
-            return "saved"
+            const id = JSON.parse(edit).id
+            mock.calls = mock.calls.concat(["save " + id])
+            mock.written = mock.written.concat([[id, "saved", "Saved at 14:02", false, ""]])
+            writer.restart()
+            return ""
         }
         function securityKeyNotNow(id) {
             mock.calls = mock.calls.concat(["key not now " + id])
@@ -66,6 +80,22 @@ Item {
         }
         function movementMinutes() {
             return 0
+        }
+    }
+
+    // The drafts' writer: what was asked is said written a moment later.
+    Timer {
+        id: writer
+
+        interval: 30
+        onTriggered: {
+            const said = mock.written
+            mock.written = []
+            for (const [id, what, line, problem, url] of said) {
+                if (what === "attached" && !problem)
+                    mock.attached = mock.attached.concat([url.split("/").pop()])
+                mock.draftWritten(id, what, line, problem)
+            }
         }
     }
 
@@ -153,6 +183,27 @@ Item {
             compare(finished, ["d2"])
             compare(mock.calls.filter(c => c === "closed d2").length, 1)
             verify(mock.calls.indexOf("save d2") >= 0, "what was typed saved")
+            compose.destroy()
+        }
+
+        // A save and a file attached go to the drafts' writer (the queue's step 10): the call
+        // returns at once and says nothing; "Saved at" and the file's chip come once written,
+        // a file that could not be attached said then.
+        function test_a_save_and_a_file_attached_are_said_once_written() {
+            mock.calls = []
+            mock.attached = []
+            const compose = made("Compose.qml", { sioul: mock, theme: testTheme, draftId: "d4", width: 412, height: 860 })
+            compose.save()
+            compare(compose.note, "", "nothing said before it is written")
+            tryCompare(compose, "note", "Saved at 14:02")
+            verify(!compose.problem)
+            compose.attach(["file:///home/a/one.pdf"])
+            compare(mock.attached.length, 0, "not attached in the call")
+            tryVerify(() => mock.attached.length === 1, 2000, "attached by the writer")
+            tryVerify(() => compose.attachedCount === 1, 2000, "its chip once written")
+            compose.attach(["file:///home/a/missing.pdf"])
+            tryCompare(compose, "note", "No such file.")
+            verify(compose.problem, "said as a problem")
             compose.destroy()
         }
     }

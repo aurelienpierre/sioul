@@ -691,15 +691,20 @@ pub mod qobject {
         #[qinvokable]
         fn draft(self: &Sioul, id: &QString) -> QString;
 
-        /// Saves what the writing window holds (JSON); returns "Saved at 14:02", or what went wrong.
+        /// Saves what the writing window holds (JSON), off the window's thread
+        /// (`draftswriter`): returns "" at once, or what stops it (the text
+        /// unreadable); "Saved at 14:02" or what went wrong comes with
+        /// `draft_written`.
         #[qinvokable]
         fn save_draft(self: Pin<&mut Sioul>, edit: &QString) -> QString;
 
-        /// Attaches a file (a `file://` URL); returns what went wrong, if anything.
+        /// Attaches a file (a `file://` URL), off the window's thread: returns
+        /// "" at once; what went wrong, if anything, comes with `draft_written`.
         #[qinvokable]
         fn attach(self: Pin<&mut Sioul>, id: &QString, url: &QString) -> QString;
 
-        /// Takes an attachment off a draft: one added, or one a forward carries.
+        /// Takes an attachment off a draft: one added, or one a forward carries;
+        /// off the window's thread, its window told by `draft_written`.
         #[qinvokable]
         fn detach(self: Pin<&mut Sioul>, id: &QString, index: i32, forwarded: bool);
 
@@ -4437,6 +4442,12 @@ pub mod qobject {
         #[qsignal]
         fn draft_files_arrived(self: Pin<&mut Sioul>, id: QString, line: QString, problem: bool);
 
+        /// Something asked of draft `id` was written by the drafts' writer:
+        /// `what` is "saved", "attached" or "detached"; `line` what its window
+        /// says ("Saved at 14:02", or what went wrong: `problem`), "" for nothing.
+        #[qsignal]
+        fn draft_written(self: Pin<&mut Sioul>, id: QString, what: QString, line: QString, problem: bool);
+
         /// Keys were found or made: windows showing them read them again.
         #[qsignal]
         fn keys_changed(self: Pin<&mut Sioul>);
@@ -4708,6 +4719,10 @@ pub(crate) struct Shared {
     /// The settings' writer: each change asked from the window written by its
     /// own thread, in order, the window never waiting (`settingswriter`).
     pub(crate) settings_writer: crate::settingswriter::Writer,
+    /// The drafts' writer: what the writing window saves, attaches, takes off
+    /// and closes, and what other applications handed, written by its own
+    /// thread, in order, the window never waiting (`draftswriter`).
+    pub(crate) drafts_writer: crate::draftswriter::Writer,
     pub(crate) work_generation: AtomicU64,
     pub(crate) work_shown_generation: AtomicU64,
     /// Each time the time running was shown at once (`work::focus_said`): a
@@ -5613,6 +5628,60 @@ fn weather_air_turned(qt: &QtThread, shared: &Arc<Shared>) {
         weather_round(&qt, &shared);
         crate::homecard::weather_seen(&shared.hours);
     });
+}
+
+/// Something asked of the drafts, handed to their writer (`draftswriter`): the
+/// window's call returns at once.
+pub(crate) fn ask_draft(qt: &QtThread, shared: &Arc<Shared>, order: crate::draftswriter::Order) {
+    shared.drafts_writer.ask(order, draft_work(qt, shared));
+}
+
+/// How long the window waits for a draft's own writes before Send, Discard or
+/// its security key read it (they read the draft as last typed): a save's
+/// write, tens of milliseconds, mostly done by then.
+const DRAFT_SETTLE: std::time::Duration = std::time::Duration::from_secs(2);
+
+/// Draft `id`'s writes waiting, written first (Send reads it as last typed).
+fn settle_draft(shared: &Shared, id: &str) {
+    if !shared.drafts_writer.settle(id, DRAFT_SETTLE) {
+        eprintln!("sioul: a draft's save was still being written when it was read");
+    }
+}
+
+/// What writes one of the drafts' orders, on the drafts' writer's thread:
+/// the draft's file, then its window told (`draft_written`) and the mailbox
+/// shown again.
+pub(crate) fn draft_work(qt: &QtThread, shared: &Arc<Shared>) -> crate::draftswriter::Work {
+    use crate::draftswriter::Order;
+    let (qt, shared) = (qt.clone(), Arc::clone(shared));
+    Arc::new(move |order: Order| {
+        let told = |id: String, what: &'static str, line: String, problem: bool| {
+            let _ = qt.queue(move |mut sioul| sioul.as_mut().draft_written(QString::from(&id), QString::from(what), QString::from(&line), problem));
+        };
+        match order {
+            Order::Save { id, edit } => {
+                let (line, problem) = match mail::save_draft(&edit) {
+                    Ok(line) => (line, false),
+                    Err(e) => (e, true),
+                };
+                told(id, "saved", line, problem);
+                mail::show_mail(&qt, &shared);
+            }
+            Order::Attach { id, url } => {
+                let problem = mail::attach(&id, &url).err();
+                told(id, "attached", problem.clone().unwrap_or_default(), problem.is_some());
+            }
+            Order::Detach { id, index, forwarded } => {
+                let problem = mail::detach(&id, index, forwarded).err();
+                if let Some(e) = &problem {
+                    tell(&qt, &shared, e.clone());
+                }
+                told(id, "detached", problem.clone().unwrap_or_default(), problem.is_some());
+            }
+            Order::Closed { id } => mail::closed(&qt, &shared, &id),
+            Order::Take => crate::outside::take_now(&qt, &shared),
+        }
+    })
 }
 
 /// `update_weather`'s round, on its caller's thread (never the window's).
@@ -7250,7 +7319,14 @@ impl qobject::Sioul {
         self.as_mut().set_telephony(crate::devicekind::telephony());
         let keyboard = crate::devicekind::keyboard_now(&self.qt_thread());
         self.as_mut().set_keyboard(keyboard);
-        self.as_mut().set_tag_looks(QString::from(&tag_looks_json()));
+        // The tags' looks, read off the window's thread and shown when read (io-threads audit #6).
+        {
+            let qt = self.qt_thread();
+            crate::spawn_named("backend", move || {
+                let looks = tag_looks_json();
+                let _ = qt.queue(move |mut sioul| sioul.as_mut().set_tag_looks(QString::from(&looks)));
+            });
+        }
         // What now is for, made off the window's thread and shown when made (`nowkept`).
         crate::nowkept::ask(&self.qt_thread(), &self.shared());
         // A phone's site screen asks the window's vault for a login (sitefill.rs): a request
@@ -8234,6 +8310,11 @@ impl qobject::Sioul {
         if !settings.flush(std::time::Duration::from_secs(3)) {
             eprintln!("sioul: a setting changed just now was still being written as Sioul closed");
         }
+        // The drafts' last saves (`draftswriter`): written at once, three seconds at most.
+        let drafts = self.shared().drafts_writer.clone();
+        if !drafts.flush(std::time::Duration::from_secs(3)) {
+            eprintln!("sioul: a draft saved just now was still being written as Sioul closed");
+        }
         // The tasks' changes on their way: written, three seconds at most; what is left is kept
         // on disk and sent at the next start (`taskwrites`, review F5).
         crate::taskwrites::wait_idle(std::time::Duration::from_secs(3));
@@ -8265,19 +8346,21 @@ impl qobject::Sioul {
     }
 
     fn save_draft(self: Pin<&mut Self>, edit: &QString) -> QString {
-        let line = mail::save_draft(&edit.to_string()).unwrap_or_else(|e| e);
-        mail::show_mail(&self.qt_thread(), &self.shared());
-        QString::from(&line)
+        let edit = edit.to_string();
+        // Only its name is read here; the rest, the draft's file, on the drafts' writer.
+        let Some(id) = mail::draft_edit_id(&edit) else { return QString::from(&tr().text("mail-draft-gone", None)) };
+        ask_draft(&self.qt_thread(), &self.shared(), crate::draftswriter::Order::Save { id, edit });
+        QString::default()
     }
 
     fn attach(self: Pin<&mut Self>, id: &QString, url: &QString) -> QString {
-        QString::from(&mail::attach(&id.to_string(), &url.to_string()).err().unwrap_or_default())
+        ask_draft(&self.qt_thread(), &self.shared(), crate::draftswriter::Order::Attach { id: id.to_string(), url: url.to_string() });
+        QString::default()
     }
 
-    fn detach(mut self: Pin<&mut Self>, id: &QString, index: i32, forwarded: bool) {
-        if let Err(e) = mail::detach(&id.to_string(), usize::try_from(index).unwrap_or(usize::MAX), forwarded) {
-            self.as_mut().set_status(QString::from(&e));
-        }
+    fn detach(self: Pin<&mut Self>, id: &QString, index: i32, forwarded: bool) {
+        let index = usize::try_from(index).unwrap_or(usize::MAX);
+        ask_draft(&self.qt_thread(), &self.shared(), crate::draftswriter::Order::Detach { id: id.to_string(), index, forwarded });
     }
 
     fn preview(&self, markdown: &QString) -> QString {
@@ -8305,15 +8388,21 @@ impl qobject::Sioul {
     }
 
     fn send(self: Pin<&mut Self>, id: &QString) -> QString {
-        QString::from(&mail::send(&self.qt_thread(), &self.shared(), &id.to_string()).unwrap_or_default())
+        let id = id.to_string();
+        // Sent as it was last typed: its save asked just before written first (`draftswriter`).
+        settle_draft(&self.shared(), &id);
+        QString::from(&mail::send(&self.qt_thread(), &self.shared(), &id).unwrap_or_default())
     }
 
     fn discard(self: Pin<&mut Self>, id: &QString) {
-        mail::discard(&self.qt_thread(), &self.shared(), &id.to_string());
+        let id = id.to_string();
+        settle_draft(&self.shared(), &id);
+        mail::discard(&self.qt_thread(), &self.shared(), &id);
     }
 
     fn draft_closed(self: Pin<&mut Self>, id: &QString) {
-        mail::closed(&self.qt_thread(), &self.shared(), &id.to_string());
+        // After its last save, on the drafts' writer: an empty draft goes (`mail::closed`).
+        ask_draft(&self.qt_thread(), &self.shared(), crate::draftswriter::Order::Closed { id: id.to_string() });
     }
 
     fn place(&self, key: &QString) -> QString {
@@ -9154,7 +9243,9 @@ impl qobject::Sioul {
     }
 
     fn security_key_for_draft(&self, id: &QString) -> QString {
-        QString::from(&securitykey::for_draft(&id.to_string()))
+        let id = id.to_string();
+        settle_draft(&self.shared(), &id);
+        QString::from(&securitykey::for_draft(&id))
     }
 
     fn sign_and_send(self: Pin<&mut Self>, id: &QString, pin: &QString) {
@@ -12851,6 +12942,35 @@ mod tests {
         assert!(written.contains("sioul_core::settings::change(") && written.contains("setting_written("), "written there, the window told");
         let flush = source.split("fn flush(self: Pin<&mut Self>) {").nth(1).unwrap().split("\n    }\n").next().unwrap();
         assert!(flush.contains("settings_writer") && flush.find("settings_writer").unwrap() < flush.find("taskwrites::wait_idle").unwrap(), "closing waits for the settings first");
+    }
+
+    /// The drafts' saves, files attached or taken off, a draft closed and what
+    /// other applications handed go to the drafts' writer; the window's side of
+    /// each reads no draft (io-threads audit #6, #7; the queue's step 10), and
+    /// the start's do-not-disturb is followed on the pauses' own thread.
+    #[test]
+    fn the_window_never_writes_a_draft_itself() {
+        let source = include_str!("backend.rs");
+        let body = |head: &str| source.split(head).nth(1).unwrap().split("\n    }\n").next().unwrap().to_string();
+        for head in ["fn save_draft(self: Pin<&mut Self>", "fn attach(self: Pin<&mut Self>", "fn detach(self: Pin<&mut Self>", "fn draft_closed(self: Pin<&mut Self>"] {
+            let said = body(head);
+            assert!(said.contains("ask_draft("), "{head}: handed to the drafts' writer");
+            for writer in ["mail::save_draft(", "mail::attach(", "mail::detach(", "mail::closed(", "Draft::by_id("] {
+                assert!(!said.contains(writer), "{head}: {writer} on the window's thread");
+            }
+        }
+        for head in ["fn send(self: Pin<&mut Self>", "fn discard(self: Pin<&mut Self>"] {
+            let said = body(head);
+            assert!(said.find("settle_draft(").unwrap() < said.find("mail::").unwrap(), "{head}: the last save written before it is read");
+        }
+        let flush = body("fn flush(self: Pin<&mut Self>) {");
+        assert!(flush.contains("drafts_writer"), "closing writes the drafts' last saves");
+        let outside = include_str!("outside.rs");
+        let take = outside.split("pub(crate) fn take(sioul: Pin<&mut Sioul>) {").nth(1).unwrap().split("\n}\n").next().unwrap();
+        assert!(take.contains("Order::Take") && !take.contains("Incoming::here") && !take.contains("load_config"), "what was handed is read on the drafts' writer");
+        let pauses = include_str!("pauses.rs");
+        let tick = pauses.split("pub(crate) fn tick(").nth(1).unwrap().split("\n}\n").next().unwrap();
+        assert!(tick.find("spawn_named(").unwrap() < tick.find("everywhere::started(").unwrap(), "the do-not-disturb followed off the window's thread");
     }
 
     /// A burst of mail reports makes the views once (`settled`): five calls

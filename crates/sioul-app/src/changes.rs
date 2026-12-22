@@ -270,12 +270,17 @@ fn settings_arrived(qt: &QtThread, shared: &Arc<Shared>, kinds: &BTreeSet<Kind>)
         crate::nowkept::ask(qt, shared);
     }
     let word = config_word(&told);
+    // The looks read here, on the listener's thread, never in the window's closure (io-threads
+    // audit #3: each read the configuration on the window's thread).
+    let looks = told.contains(&Kind::Looks).then(|| (crate::backend::reading_json(), crate::backend::tag_looks_json()));
     let _ = qt.queue(move |mut sioul| {
         for kind in told {
             match kind {
                 Kind::Looks => {
-                    sioul.as_mut().set_reading(cxx_qt_lib::QString::from(&crate::backend::reading_json()));
-                    sioul.as_mut().set_tag_looks(cxx_qt_lib::QString::from(&crate::backend::tag_looks_json()));
+                    if let Some((reading, tags)) = &looks {
+                        sioul.as_mut().set_reading(cxx_qt_lib::QString::from(reading));
+                        sioul.as_mut().set_tag_looks(cxx_qt_lib::QString::from(tags));
+                    }
                 }
                 Kind::Devices => sioul.as_mut().set_device_kind(cxx_qt_lib::QString::from(crate::devicekind::kind().word())),
                 _ => {}

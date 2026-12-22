@@ -37,6 +37,8 @@ Item {
     property bool copiesShown: compose.draft !== null && (compose.draft.cc !== "" || compose.draft.bcc !== "")
     // "Saved at 14:02", or what stops sending.
     property string note: ""
+    // The files shown attached (a chip each), as last read.
+    readonly property int attachedCount: attachments.count
     property bool problem: false
     // Sent or discarded: the main window says it, with "Undo".
     property bool leaving: false
@@ -102,11 +104,16 @@ Item {
         })
     }
 
+    // Saved off the window's thread (the drafts' writer): "Saved at 14:02" and what can be
+    // signed and encrypted come once written (`onDraftWritten`); only a text that cannot be
+    // read is said at once.
     function save() {
         autosave.stop()
-        compose.note = compose.sioul.saveDraft(compose.edit())
-        compose.problem = false
-        compose.readProtection()
+        const refused = compose.sioul.saveDraft(compose.edit())
+        if (refused) {
+            compose.note = refused
+            compose.problem = true
+        }
     }
 
     // Recipients changed, or keys were found: what can be signed and encrypted, again.
@@ -132,6 +139,24 @@ Item {
             compose.note = line
             compose.problem = problem
         }
+
+        // What was asked of this draft is written (the drafts' writer): saved, a file
+        // attached or taken off; what it says, and the attachments read again.
+        function onDraftWritten(id, what, line, problem) {
+            if (id !== compose.draftId || compose.closed)
+                return
+            if (what === "saved") {
+                compose.note = line
+                compose.problem = problem
+                compose.readProtection()
+                return
+            }
+            compose.reloadAttachments()
+            if (what === "attached" && problem) {
+                compose.note = line
+                compose.problem = true
+            }
+        }
     }
 
     // Attachments changed: read them again, the text stays as typed.
@@ -141,16 +166,12 @@ Item {
             attachments.model = fresh.attachments.concat(fresh.forwarded.map(f => Object.assign({ forwarded: true }, f)))
     }
 
+    // Each file attached off the window's thread, after the text's save: the chips come
+    // once written (`onDraftWritten`), a problem said then.
     function attach(urls) {
         compose.save()
-        for (const url of urls) {
-            const problem = compose.sioul.attach(compose.draftId, url.toString())
-            if (problem) {
-                compose.note = problem
-                compose.problem = true
-            }
-        }
-        compose.reloadAttachments()
+        for (const url of urls)
+            compose.sioul.attach(compose.draftId, url.toString())
     }
 
     function send() {
@@ -531,10 +552,8 @@ Item {
                                 Accessible.name: compose.sioul.text("ui-remove")
                                 ToolTip.visible: hovered
                                 ToolTip.text: compose.sioul.text("ui-remove")
-                                onClicked: {
-                                    compose.sioul.detach(compose.draftId, chip.modelData.index, !!chip.modelData.forwarded)
-                                    compose.reloadAttachments()
-                                }
+                                // Taken off on the drafts' writer; the chips read again once written.
+                                onClicked: compose.sioul.detach(compose.draftId, chip.modelData.index, !!chip.modelData.forwarded)
                             }
                         }
                     }

@@ -10,7 +10,7 @@
 //! already open (`hand_over`). Nothing is sent until you press Send.
 
 use crate::backend::qobject::Sioul;
-use crate::backend::{QtThread, load_config, say, tr};
+use crate::backend::{QtThread, Shared, load_config, say, tr};
 use cxx_qt::Threading;
 use cxx_qt_lib::QString;
 use sioul_core::compose::Draft;
@@ -18,7 +18,7 @@ use sioul_core::config::{Account, Config};
 use sioul_core::handed::{self, ArrivedFile, Handed, Incoming};
 use std::collections::BTreeMap;
 use std::pin::Pin;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 /// The window, once it runs: what comes while it is open goes to it at once.
 static WINDOW: Mutex<Option<QtThread>> = Mutex::new(None);
@@ -27,8 +27,8 @@ static WINDOW: Mutex<Option<QtThread>> = Mutex::new(None);
 /// known not to come (refused), said with the rest when they arrive.
 static COMING: Mutex<BTreeMap<String, (u32, Vec<ArrivedFile>)>> = Mutex::new(BTreeMap::new());
 
-/// The window has started: what waits is taken, what comes later goes to it.
-/// On the window's thread, from `start`.
+/// The window has started: what waits is taken (on the drafts' writer), what
+/// comes later goes to it. On the window's thread, from `start`.
 pub(crate) fn started(mut sioul: Pin<&mut Sioul>) {
     if let Ok(mut window) = WINDOW.lock() {
         *window = Some(sioul.qt_thread());
@@ -62,13 +62,21 @@ pub(crate) fn attaching(id: &str) -> String {
     if count == 0 { String::new() } else { say("compose-attaching", &[("count", count.to_string())]) }
 }
 
-/// The requests waiting (`drafts/incoming/`): files arrived for drafts made
-/// before are attached, each new request made a draft whose window opens. On
-/// the window's thread, so that it never crosses the writing window's own
-/// saves: at the start, when the window comes back, at its minute, and when
-/// something is handed.
-pub(crate) fn take(mut sioul: Pin<&mut Sioul>) {
+/// The requests waiting (`drafts/incoming/`), taken at the start, when the
+/// window comes back, at its minute, and when something is handed: the
+/// window's activation token set here, on the window's thread (Qt reads it
+/// there); the files read and written by the drafts' writer (`take_now`),
+/// which also writes the writing window's own saves, so that the two never
+/// cross. Returns at once.
+pub(crate) fn take(sioul: Pin<&mut Sioul>) {
     activate_with_token();
+    crate::backend::ask_draft(&sioul.qt_thread(), &sioul.shared(), crate::draftswriter::Order::Take);
+}
+
+/// `take`'s work, on the drafts' writer's thread: files arrived for drafts
+/// made before are attached, each new request made a draft whose window
+/// opens (queued to the window, in order).
+pub(crate) fn take_now(qt: &QtThread, shared: &Arc<Shared>) {
     let incoming = Incoming::here();
     let me = std::process::id();
     let mut changed = false;
@@ -92,7 +100,8 @@ pub(crate) fn take(mut sioul: Pin<&mut Sioul>) {
                     missing.push(ArrivedFile { error: e, ..ArrivedFile::default() });
                 }
                 let (line, problem) = arrival_line(attached, &missing);
-                sioul.as_mut().draft_files_arrived(QString::from(&mark.draft), QString::from(&line), problem);
+                let id = mark.draft.clone();
+                let _ = qt.queue(move |mut sioul| sioul.as_mut().draft_files_arrived(QString::from(&id), QString::from(&line), problem));
                 incoming.done(&mark.id);
             }
             // Sent or discarded meanwhile: its copies go too.
@@ -102,23 +111,28 @@ pub(crate) fn take(mut sioul: Pin<&mut Sioul>) {
     }
     for request in incoming.waiting() {
         changed = true;
-        made(sioul.as_mut(), &incoming, &request, me);
+        made(qt, &incoming, &request, me);
     }
     if changed {
-        crate::mail::show_mail(&sioul.qt_thread(), &sioul.shared());
+        crate::mail::show_mail(qt, shared);
     }
     // A calendar file opened in Sioul, handed the same way (`calendarfile`);
     // a file of contacts too (`contactimport`, wave D).
-    crate::calendarfile::take(sioul.as_mut());
-    crate::contactimport::take(sioul.as_mut());
+    crate::calendarfile::take(qt, shared);
+    crate::contactimport::take(qt, shared);
+}
+
+/// The status line, from the drafts' writer's thread.
+fn status(qt: &QtThread, line: String) {
+    let _ = qt.queue(move |mut sioul| sioul.as_mut().set_status(QString::from(&line)));
 }
 
 /// One request made a draft, its window opened.
-fn made(mut sioul: Pin<&mut Sioul>, incoming: &Incoming, request: &Handed, me: u32) {
+fn made(qt: &QtThread, incoming: &Incoming, request: &Handed, me: u32) {
     let config = load_config();
     let Some(mut draft) = handed::draft(request, &config) else {
         // No address that sends yet: said, and what was copied for it goes.
-        sioul.as_mut().set_status(QString::from(&tr().text("handed-no-account", None)));
+        status(qt, tr().text("handed-no-account", None));
         incoming.drop_request(&request.id);
         return;
     };
@@ -137,7 +151,7 @@ fn made(mut sioul: Pin<&mut Sioul>, incoming: &Incoming, request: &Handed, me: u
         missing.extend(lost);
     }
     if let Err(e) = draft.save() {
-        sioul.as_mut().set_status(QString::from(&e));
+        status(qt, e);
         // Read again at the next showing, unless it can never be saved: the copies stay meanwhile.
         return;
     }
@@ -152,12 +166,15 @@ fn made(mut sioul: Pin<&mut Sioul>, incoming: &Incoming, request: &Handed, me: u
             }
         }
     }
-    sioul.as_mut().compose_requested(QString::from(&draft.id));
-    // What did not come is said in the writing window, now that it is open.
-    if !coming(&draft.id) && (!missing.is_empty() || attached > 0) {
-        let (line, problem) = arrival_line(attached, &missing);
-        sioul.as_mut().draft_files_arrived(QString::from(&draft.id), QString::from(&line), problem);
-    }
+    let id = draft.id.clone();
+    // What did not come is said in the writing window, once it is open (queued after it).
+    let said = (!coming(&draft.id) && (!missing.is_empty() || attached > 0)).then(|| arrival_line(attached, &missing));
+    let _ = qt.queue(move |mut sioul| {
+        sioul.as_mut().compose_requested(QString::from(&id));
+        if let Some((line, problem)) = said {
+            sioul.as_mut().draft_files_arrived(QString::from(&id), QString::from(&line), problem);
+        }
+    });
 }
 
 /// What the writing window says once the files came: "The 2 files are

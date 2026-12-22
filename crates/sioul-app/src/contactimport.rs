@@ -18,14 +18,12 @@
 #[allow(unused_imports)]
 use crate::files::Probe as _;
 use crate::backend::{QtThread, Shared, load_config, say, tr};
-use crate::backend::qobject::Sioul;
 use cxx_qt_lib::QString;
 use serde::Deserialize;
 use sioul_core::contactimport::{self, Cards, Field, Imported, MAX_BYTES, Mappings};
 use sioul_core::csv::{Encoding, Table};
 use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::pin::Pin;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
@@ -100,13 +98,12 @@ pub(crate) fn keep_all(paths: &[PathBuf]) {
     }
 }
 
-/// On the window's thread (`outside::take`): the next file waiting read and
-/// shown, unless one is shown or being read already. The file is taken out
-/// of the waiting ones before its thread starts, so that two hand-overs at
-/// once never read one file twice nor lose one (review F23): renamed
-/// `<name>.<kind>.taken`, removed once read.
-pub(crate) fn take(sioul: Pin<&mut Sioul>) {
-    use cxx_qt::Threading;
+/// On the drafts' writer's thread (`outside::take_now`), never the
+/// window's: the next file waiting read and shown, unless one is shown or
+/// being read already. The file is taken out of the waiting ones before its
+/// thread starts, so that two hand-overs at once never read one file twice
+/// nor lose one (review F23): renamed `<name>.<kind>.taken`, removed once read.
+pub(crate) fn take(qt: &QtThread, shared: &Arc<Shared>) {
     if SHOWN.lock().map_or(true, |shown| shown.is_some()) || READING.load(Ordering::Acquire) {
         return;
     }
@@ -117,7 +114,7 @@ pub(crate) fn take(sioul: Pin<&mut Sioul>) {
     if crate::files::rename(&next, &taken).is_err() {
         return;
     }
-    read(&sioul.qt_thread(), &sioul.shared(), &taken.display().to_string(), true);
+    read(qt, shared, &taken.display().to_string(), true);
 }
 
 /// The step shown, as the page reads it.
@@ -523,7 +520,7 @@ pub(crate) fn run(qt: &QtThread, shared: &Arc<Shared>) -> String {
     shown(qt, serde_json::json!({ "step": "closed" }));
     let started = crate::contactbatch::start(qt, shared, "import", steps, None, Box::new(|_: &sioul_core::contactbatch::Outcome| String::new()));
     let qt = qt.clone();
-    let _ = qt.queue(take);
+    let _ = qt.queue(crate::outside::take);
     started
 }
 
@@ -533,7 +530,7 @@ pub(crate) fn close(qt: &QtThread) {
         *kept = None;
     }
     shown(qt, serde_json::json!({ "step": "closed" }));
-    let _ = qt.queue(take);
+    let _ = qt.queue(crate::outside::take);
 }
 
 #[cfg(test)]

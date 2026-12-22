@@ -3137,7 +3137,18 @@ struct DraftEdit {
     encrypt: bool,
 }
 
-/// Saves what the writing window holds; returns "Saved at 14:02".
+/// The draft a save is for (its `id`), read on the window's thread before
+/// the save goes to the drafts' writer; None when the text is not a save.
+pub(crate) fn draft_edit_id(text: &str) -> Option<String> {
+    #[derive(serde::Deserialize)]
+    struct Named {
+        id: String,
+    }
+    serde_json::from_str::<Named>(text).ok().map(|n| n.id).filter(|id| !id.is_empty())
+}
+
+/// Saves what the writing window holds; returns "Saved at 14:02". On the
+/// drafts' writer's thread (`draftswriter`), never the window's.
 pub(crate) fn save_draft(text: &str) -> Result<String, String> {
     let edit: DraftEdit = serde_json::from_str(text).map_err(|e| e.to_string())?;
     let mut draft = Draft::by_id(&edit.id).ok_or_else(|| tr().text("mail-draft-gone", None))?;
@@ -3313,6 +3324,15 @@ pub(crate) fn rename_folder(qt: &QtThread, shared: &Arc<Shared>, account: &str, 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The window reads only a save's draft name before the drafts' writer takes it; a text
+    /// that is not a save names none (and is said refused at once).
+    #[test]
+    fn a_save_names_its_draft_before_it_is_written() {
+        assert_eq!(draft_edit_id(r#"{"id":"d1","account":"a","to":"","cc":"","bcc":"","subject":"","body":"x"}"#), Some("d1".into()));
+        assert_eq!(draft_edit_id(r#"{"id":""}"#), None);
+        assert_eq!(draft_edit_id("not a save"), None);
+    }
 
     /// One change of several writes is undone whole: the changes in effect this thread offered
     /// since the mark are folded (the last first), what came before stays apart, an act of

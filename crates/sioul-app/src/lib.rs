@@ -280,6 +280,7 @@ mod work;
 mod taskhead;
 mod taskwrites;
 // settingswriter: the settings written by one thread of their own, in order (io-threads #5).
+mod draftswriter;
 mod settingswriter;
 // viewstate: how pages are left, written off the window's thread (docs/store.md, "Threads").
 mod viewdisplays;

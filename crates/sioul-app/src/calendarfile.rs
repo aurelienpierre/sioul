@@ -14,14 +14,12 @@
 
 #[allow(unused_imports)]
 use crate::files::Probe as _;
-use crate::backend::qobject::Sioul;
 use crate::backend::{QtThread, Shared, json, load_config, say, tr};
 use cxx_qt_lib::QString;
 use sioul_core::agenda::{self, CalendarFile, FILE_MOST};
 use sioul_core::vdir::{self, Collection, Kind};
 use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::pin::Pin;
 use std::sync::{Arc, Mutex};
 
 /// Where the files handed wait for the window, one each: `<data>/sioul/handed/calendar/`.
@@ -92,9 +90,10 @@ fn keep(bytes: &[u8]) -> std::io::Result<()> {
     sioul_core::filelock::replace(&dir.join(format!("{}.ics", vdir::new_name())), bytes)
 }
 
-/// On the window's thread (`outside::take`): the next file waiting shown,
-/// unless one is shown already. Its file taken out once read.
-pub(crate) fn take(mut sioul: Pin<&mut Sioul>) {
+/// On the drafts' writer's thread (`outside::take_now`), never the
+/// window's: the next file waiting read and shown, unless one is shown
+/// already. Its file taken out once read.
+pub(crate) fn take(qt: &QtThread, shared: &Shared) {
     if SHOWN.lock().map_or(true, |shown| shown.is_some()) {
         return;
     }
@@ -104,11 +103,11 @@ pub(crate) fn take(mut sioul: Pin<&mut Sioul>) {
     let bytes = read_at_most(&next);
     let _ = crate::files::remove_file(&next);
     let file = agenda::calendar_file(&bytes, &sioul_core::zone::current());
-    let shown = view(&file, &sioul.shared());
+    let shown = view(&file, shared);
     if let Ok(mut kept) = SHOWN.lock() {
         *kept = Some(Shown { file });
     }
-    sioul.as_mut().calendar_file_opened(QString::from(&shown));
+    let _ = qt.queue(move |mut sioul| sioul.as_mut().calendar_file_opened(QString::from(&shown)));
 }
 
 #[derive(serde::Serialize)]
@@ -218,7 +217,7 @@ pub(crate) fn close(qt: &QtThread) {
 
 /// The next file waiting, shown once the window's thread is free.
 fn next(qt: &QtThread) {
-    let _ = qt.queue(take);
+    let _ = qt.queue(crate::outside::take);
 }
 
 #[cfg(test)]

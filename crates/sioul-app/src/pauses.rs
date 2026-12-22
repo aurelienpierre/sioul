@@ -103,11 +103,15 @@ fn settle(hours: &crate::hours::Hours, now: &Zoned) {
 /// Each minute, at the start, and when the window comes back: Free time
 /// that ended by itself, the do-not-disturb, and on a phone the "Pause"
 /// pressed on the quick-settings tile or the home screen's shortcut.
+/// Nothing on the caller's thread (the window's, at the start and each
+/// minute): the system's do-not-disturb followed for the first time reads
+/// this device's kept state and asks the system (`dnd::listen`), so on the
+/// tick's own thread too (io-threads audit #6).
 pub(crate) fn tick(qt: &QtThread, shared: &Arc<Shared>) {
-    // Do-not-disturb both ways: the window kept, the system's own followed (once).
-    crate::everywhere::started(qt, shared);
     let (qt, shared) = (qt.clone(), Arc::clone(shared));
     crate::spawn_named("pauses-tick", move || {
+        // Do-not-disturb both ways: the window kept, the system's own followed (once).
+        crate::everywhere::started(&qt, &shared);
         settle(&shared.hours, &sioul_core::zone::now());
         apply(&shared.hours);
         // Reachable begun or ended (here, on another device, by its end): the Porch and the mail's pace follow.
