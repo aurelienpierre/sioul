@@ -1643,7 +1643,8 @@ pub(crate) fn new_form(shared: &Shared, from: &str, key: &str, start: f64, list:
         "steps": [],
         "steps_total": "",
         "waits_for": [],
-        "frees": [],
+        // What it will free, held until it is made (« Une tâche à faire avant »): [uid, title].
+        "frees": edit.frees.iter().map(|u| serde_json::json!([u, loaded.tasks.iter().find(|t| t.uid == *u).map(|t| t.title.clone()).unwrap_or_default()])).collect::<Vec<_>>(),
         "sessions": [],
         "related": [],
         "area_tags": area_tags,
@@ -1695,11 +1696,21 @@ fn create_as(qt: &QtThread, shared: &Arc<Shared>, edit: &TaskEdit, target: &Coll
         let all = tasks::all(&zone);
         edit.sort_order = Some(tasks::next_in_sequence(tasks::steps_of(&all, &edit.parent), &now));
     }
+    let appointment = held_appointment(&mut edit);
     let text = tasks::new_task(&edit, &uid, &zone, &now)?;
     let (text, freed) = frees_of_new(shared, &uid, &text, &edit);
     write(qt, shared, &target.dir.join(format!("{uid}.ics")), &text)?;
     write_gaps(qt, shared, &uid, &edit);
     write_freed(qt, shared, freed);
+    // Its appointment held on the form: tied now, beside any other task before it.
+    if let Some(event) = appointment
+        && let Some(key) = loaded(shared).events.iter().find(|e| e.uid == event).map(|e| e.key.clone())
+    {
+        let refused = crate::appointments::attach_to_event(qt, shared, &uid, &key, "");
+        if !refused.is_empty() {
+            tell(qt, shared, refused);
+        }
+    }
     // In view until the Tasks page is left, whatever the hours (`FRESH`).
     if let Ok(mut fresh) = FRESH.lock() {
         fresh.insert(uid.clone());
@@ -4764,8 +4775,9 @@ pub(crate) fn tie_made(qt: &QtThread, shared: &Arc<Shared>, edit: &str, made: &s
 }
 
 /// What a task made from `from` starts with: a message's subject, the message
-/// linked, its sender and project; for an event, "Prepare: …", its day as the
-/// date asked, the event linked, its projects; else the thing's title and a tie
+/// linked, its sender and project; for an event, "Prepare: …" tied to it as a
+/// task to do before it (`held_appointment`), its projects; for a task, one it
+/// waits for (`TaskEdit::frees`), in its projects; else the thing's title and a tie
 /// to it (a contact involved, a project, a note describing it, anything related).
 fn linked_edit(shared: &Shared, from: &str, key: &str, start: f64) -> Result<TaskEdit, String> {
     let loaded = loaded(shared);
@@ -4775,6 +4787,13 @@ fn linked_edit(shared: &Shared, from: &str, key: &str, start: f64) -> Result<Tas
         LinkKind::Mail => mail_task_edit(shared, key),
         LinkKind::Event => event_task_edit(shared, key, start),
         LinkKind::Text => text_task_edit(&from),
+        // « Une tâche à faire avant » (creation design §3): a new task the one open waits for,
+        // in its project; its title left to type.
+        LinkKind::Task => {
+            let uid = links::id_of(&from);
+            let projects = loaded.tasks.iter().find(|t| t.uid == uid).map(|t| t.projects.clone()).unwrap_or_default();
+            Ok(TaskEdit { frees: vec![uid], projects, ..TaskEdit::default() })
+        }
         other => {
             let source = world.describe(&from);
             let mut edit = TaskEdit { title: source.title.clone(), ..TaskEdit::default() };
@@ -5002,16 +5021,25 @@ pub(crate) fn task_from_event(qt: &QtThread, shared: &Arc<Shared>, key: &str, st
 }
 
 /// The task to prepare an event (the occurrence at `start`), before it is made.
-fn event_task_edit(shared: &Shared, key: &str, start: f64) -> Result<TaskEdit, String> {
+fn event_task_edit(shared: &Shared, key: &str, _start: f64) -> Result<TaskEdit, String> {
     let Some(event) = event_ref(shared, key) else { return Err(tr().text("agenda-gone", None)) };
-    let day = Timestamp::from_second(start as i64).map(|t| t.to_zoned(sioul_core::zone::current()).date().to_string()).unwrap_or_default();
+    // Tied « à faire avant » once made (creation design §4): the tie held on the form as the
+    // pairing's link (`held_appointment`), written by the pairing itself, its date with it.
+    // A repeating event: its next time, as the pairing chooses one not named.
     Ok(TaskEdit {
         title: say("task-prepare", &[("title", event.summary.clone())]),
-        due: day,
-        links: vec![Link { uri: format!("uid:{}", event.uid), label: event.summary.clone(), rel: "related".into() }],
+        links: vec![Link { uri: links::event_uri(&event.uid), label: event.summary.clone(), rel: sioul_core::pairs::APPOINTMENT.into() }],
         projects: event.projects.clone(),
         ..TaskEdit::default()
     })
+}
+
+/// The appointment a new task's form holds (« Une tâche à faire avant » from an
+/// event's « Ajouter »), taken out of its links: tied by the pairing once the
+/// task is made (`appointments::attach_to_event`), never written as a bare line.
+fn held_appointment(edit: &mut TaskEdit) -> Option<String> {
+    let at = edit.links.iter().position(|l| l.rel == sioul_core::pairs::APPOINTMENT && l.uri.starts_with("sioul:event/"))?;
+    Some(links::id_of(&edit.links.remove(at).uri))
 }
 
 /// A task from a checkbox line of a note: its text, the note linked.
@@ -5089,6 +5117,22 @@ pub(crate) fn mail_note(qt: &QtThread, shared: &Arc<Shared>, path: &str) -> Stri
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// « Une tâche à faire avant » from an event (creation design §4): the tie its form holds is
+    /// taken out of its links, to be made by the pairing once the task is; a plain link stays.
+    #[test]
+    fn a_new_task_s_appointment_is_held_then_tied() {
+        let mut edit = TaskEdit {
+            links: vec![
+                Link { uri: "https://example.org".into(), label: String::new(), rel: "related".into() },
+                Link { uri: "sioul:event/dinner".into(), label: "Dinner".into(), rel: sioul_core::pairs::APPOINTMENT.into() },
+            ],
+            ..TaskEdit::default()
+        };
+        assert_eq!(held_appointment(&mut edit).as_deref(), Some("dinner"));
+        assert_eq!(edit.links.len(), 1, "the plain link stays");
+        assert_eq!(held_appointment(&mut edit), None, "none held: nothing taken");
+    }
 
     /// One set of categories for tasks and events (the event card, step 2): an event's
     /// counted as shown, the person's own file over its line; open ones first.

@@ -57,10 +57,11 @@ pub enum Uses {
     Contact,
     /// A client: billing them.
     Client,
-    /// An event: a task "Prepare: …" due on its day; a note or a message about it, its guests.
+    /// An event: a task to do before it, tied to it (« À faire avant »); a note or a message about it, its guests.
     Event,
-    /// A task: an event of its title as long as its estimate; time spent on
-    /// it, in its project; a message about it.
+    /// A task: a task to do before it (it waits for the new one); an event
+    /// of its title as long as its estimate; time spent on it, in its
+    /// project; a message about it.
     Task,
     /// A project: a task in it; time spent on it.
     Project,
@@ -148,11 +149,13 @@ pub const TABLE: &[Row] = &[
     // From a client.
     row(Kind::Client, "invoice", Uses::Client, When::Always, "add-invoice-client"),
     // From an event.
-    row(Kind::Event, "task", Uses::Event, When::Always, "add-task-event"),
+    // A task to do before it, tied as « À faire avant » (creation design §4).
+    row(Kind::Event, "task", Uses::Event, When::Always, "add-task-before"),
     row(Kind::Event, "note", Uses::Event, When::Always, "add-note"),
     row(Kind::Event, "mail", Uses::Event, When::Always, "add-mail"),
     // From a task.
-    never(Kind::Task, "task"),
+    // A task to do before it: under « Libère » of this one (creation design §3).
+    row(Kind::Task, "task", Uses::Task, When::Always, "add-task-before"),
     row(Kind::Task, "event", Uses::Task, When::Always, "add-event"),
     row(Kind::Task, "mail", Uses::Task, When::Always, "add-mail"),
     row(Kind::Task, "time", Uses::Task, When::Always, "add-time-task"),
@@ -296,10 +299,15 @@ mod tests {
         assert_eq!(recipe(Kind::Supply, "task", &Facts::default()).unwrap().uses, Uses::Title);
         assert_eq!(recipe(Kind::Supply, "person", &Facts::default()).unwrap().uses, Uses::Tie);
         assert!(recipe(Kind::Supply, "client", &Facts::default()).is_none());
-        // Time spent from a task or a project only; a task never from a task, a note never from a note.
+        // Time spent from a task or a project only; a note never from a note.
         assert_eq!(recipe(Kind::Task, "time", &Facts::default()).unwrap().uses, Uses::Task);
         assert_eq!(recipe(Kind::Project, "time", &Facts::default()).unwrap().uses, Uses::Project);
-        assert!(recipe(Kind::Task, "task", &Facts::default()).is_none());
+        // A task to do before, from a task and from an event, one wording (creation design §3, §4).
+        for from in [Kind::Task, Kind::Event] {
+            let before = recipe(from, "task", &Facts::default()).unwrap();
+            assert_eq!(before.words, "add-task-before", "{from:?}");
+        }
+        assert_eq!(offers(Kind::Task, &Facts::default())[0].kind, "task", "the first line on a task");
         assert!(recipe(Kind::Note, "note", &Facts::default()).is_none());
         assert!(recipe(Kind::Client, "invoice", &Facts::default()).is_some());
         assert!(recipe(Kind::Contact, "invoice", &Facts::default()).is_some());
