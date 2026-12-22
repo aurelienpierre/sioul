@@ -94,6 +94,12 @@ struct Shown {
     /// the words: the page offers « Chercher dans toutes les dates ».
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     found_none: bool,
+    /// The grids (Jour, Semaine, Mois) follow a filter set in « Liste » (decided
+    /// on 22 December 2026, 16o): the tag in their head is tinted
+    /// while it narrows them, and a press opens « Liste »'s filters. Never for
+    /// What comes, which follows none of it.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    narrowed: bool,
 }
 
 fn no_more(more: &[u32]) -> bool {
@@ -1367,6 +1373,7 @@ fn made(shared: &Shared) -> (String, std::time::Duration) {
         .filter(|o| mode == Mode::Comes || words_found(&state.words, o))
         .partition(|o| o.start < to);
     let found_none = mode != Mode::Comes && !state.words.trim().is_empty() && occurrences.is_empty();
+    let narrowed = mode != Mode::Comes && grid_filter.narrows();
     // The days asked end at this midnight: what starts from it on is past them.
     let days_end = state.from.checked_add(jiff::Span::new().days(state.days)).map_or(to, |d| midnight(d, &zone));
     let mut dated_next: Option<jiff::civil::Date> = None;
@@ -1554,6 +1561,7 @@ fn made(shared: &Shared) -> (String, std::time::Duration) {
     };
     let shown = Shown {
         found_none,
+        narrowed,
         version: 3,
         from: state.from.to_string(),
         count: state.days,
@@ -2086,6 +2094,11 @@ impl GridFilter {
         GridFilter { filter, areas, projects }
     }
 
+    /// Whether « Liste »'s filter narrows the grids (`Shown::narrowed`).
+    pub(crate) fn narrows(&self) -> bool {
+        !self.filter.draws_everything()
+    }
+
     pub(crate) fn keeps(&self, o: &Occurrence) -> bool {
         if self.filter.draws_everything() || !o.task.is_empty() {
             return true;
@@ -2223,6 +2236,14 @@ pub(crate) mod tests {
         let mut work_only = GridFilter::with(EventFilter { areas: Some(Area::WORK), ..EventFilter::default() }, &shared);
         work_only.areas = std::collections::BTreeMap::from([(timeline::collection_of(&choir.key), Area::LEISURE)]);
         assert!(!work_only.keeps(&choir), "its agenda's domain not ticked");
+        // The tag in the grids' head is tinted while « Liste »'s filter narrows them (16o).
+        assert!(!usual.narrows(), "nothing set: no tint");
+        assert!(music.narrows() && confirmed.narrows() && by_project.narrows() && work_only.narrows());
+        let nothing_ticked = GridFilter::with(EventFilter::of(&sioul_core::viewdisplay::Display { states: Some(Vec::new()), ..Default::default() }), &shared);
+        assert!(!nothing_ticked.narrows(), "no state ticked: no filter, no tint (A1)");
+        let source = include_str!("agenda.rs");
+        let code = source.split("pub(crate) mod tests {").next().unwrap();
+        assert!(code.contains("let narrowed = mode != Mode::Comes && grid_filter.narrows();"), "What comes never tinted");
     }
 
     /// The grids' search: every word held, in the title, the place, the notes or a

@@ -393,6 +393,27 @@ Item {
     property string gridWords: ""
     // The grid shown holds no event for the words: one line offers « Liste » with them.
     readonly property bool gridFoundNothing: page.grid && page.gridWords !== "" && page.shown.found_none === true
+    // Jour, Semaine and Mois, and Tasks ▸ The day, follow the filters set in « Liste » (decided
+    // on 22 December 2026, 16o): the tag in their head, tinted while a filter narrows
+    // them (`narrowed`, Rust's), opens « Liste »'s filters. What comes follows none of it.
+    readonly property bool listFilterOffered: page.grid || (page.embedded && page.mode === "day")
+    readonly property bool listFiltered: page.listFilterOffered && page.shown.narrowed === true
+
+    // « Liste »'s filters opened from a grid: « Liste » shown (the Agenda's own, from Tasks ▸
+    // The day), its line's filters as a sheet where they fold (a phone, a narrow window).
+    function openListFilter() {
+        const agenda = page.embedded ? (page.window ? page.window.agendaPage : null) : page
+        if (!agenda)
+            return
+        if (page.embedded && page.window)
+            page.window.page = 4
+        agenda.mode = "list"
+        Qt.callLater(() => {
+            const list = agenda.searchItem
+            if (list && list.head && list.head.folded)
+                list.head.openSheet()
+        })
+    }
 
     // Words searched in a grid: Rust draws the events holding them, off the window's thread.
     function searchGrid(words) {
@@ -878,6 +899,28 @@ Item {
     }
 
 
+    // The tag of « Liste »'s filters in the grids' head: its icon alone, in the accent while a
+    // filter narrows what the grid draws; no word or row of its own, its name in a tip.
+    component ListFilterMark: Button {
+        id: mark
+
+        // The page it acts for (an inline component sees no id of the file).
+        required property var host
+
+        objectName: "agendaListFilter"
+        visible: mark.host.listFilterOffered
+        Layout.preferredWidth: mark.host.theme.controlHeight
+        display: AbstractButton.IconOnly
+        icon.name: "tag"
+        icon.color: mark.host.listFiltered ? mark.host.theme.accent : mark.host.theme.text
+        text: mark.host.sioul.text(mark.host.listFiltered ? "agenda-list-filtered" : "agenda-list-filters")
+        Accessible.name: mark.text
+        ToolTip.visible: mark.hovered
+        ToolTip.delay: 500
+        ToolTip.text: mark.host.sioul.text(mark.host.listFiltered ? "agenda-list-filtered" : "agenda-list-filters")
+        onClicked: mark.host.openListFilter()
+    }
+
     RowLayout {
         id: columns
 
@@ -1000,6 +1043,10 @@ Item {
                     iconOnly: page.width < 1000
                     Layout.preferredWidth: page.width < 1000 ? page.theme.controlHeight : -1
                 }
+                ListFilterMark {
+                    host: page
+                    visible: !page.narrow && page.listFilterOffered
+                }
                 // Which tasks' steps the Day and the Week draw, by their area.
                 AreaFilter {
                     id: stepAreasWide
@@ -1080,6 +1127,10 @@ Item {
                     onTurnedNow: (ids, on) => page.turnNow(ids, on)
                     window: page.window
                     narrow: true
+                }
+                ListFilterMark {
+                    host: page
+                    objectName: "agendaListFilterNarrow"
                 }
                 // Search's one line on a phone: a new event from here too, where New is out of sight.
                 Button {

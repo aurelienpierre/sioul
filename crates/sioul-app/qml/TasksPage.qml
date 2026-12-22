@@ -476,11 +476,12 @@ Item {
                     onCleared: page.stopChoosing()
                 }
 
-                // The board has its own columns for them.
+                // Liste, Tableau and Gantt alike: every Tasks view follows « Liste »'s filters (decided
+                // on 22 December 2026, 16o), État too once it departs from the usual two
+                // (`taskhead::with_words`); the board keeps its column of what was done lately until then.
                 FilterDrop {
                     id: stateDrop
 
-                    visible: page.mode === "list"
                     sioul: page.sioul
                     theme: page.theme
                     kind: "state"

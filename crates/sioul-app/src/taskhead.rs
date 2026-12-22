@@ -99,11 +99,18 @@ pub(crate) fn filter(display: &Display, criteria: &Criteria, base: Filter, said:
 }
 
 /// The same for the views that list by themselves nothing the words find
-/// (the board, the Gantt): the tasks the words leave out, by name.
-pub(crate) fn with_words(full: &Filter, query: &str, tasks: &[Task]) -> Filter {
+/// (the board, the Gantt): the tasks the words leave out, by name; and, once
+/// « Liste »'s État departs from its usual state (`display.states` said), the
+/// tasks of a state it does not tick (decided on 22 December 2026, 16o:
+/// every Tasks view follows « Liste »'s filters). Until then the board keeps
+/// its column of what was done lately.
+pub(crate) fn with_words(full: &Filter, display: &Display, query: &str, tasks: &[Task]) -> Filter {
     let mut narrowed = full.clone();
     if !query.trim().is_empty() {
         narrowed.uids_off.extend(tasks.iter().filter(|t| !taskview::holds_words(t, query)).map(|t| t.uid.clone()));
+    }
+    if display.states.is_some() && !full.states.is_empty() {
+        narrowed.uids_off.extend(tasks.iter().filter(|t| !full.states.contains(&t.status)).map(|t| t.uid.clone()));
     }
     narrowed
 }
@@ -232,8 +239,35 @@ mod tests {
         assert_eq!(order(&Display { sort: "due".into(), ..Display::default() }), "deadline");
         assert_eq!(order(&Display::default()), "project");
         // The words narrow the board and the Gantt too.
-        let narrowed = with_words(&Filter::default(), "PIA", &tasks);
+        let narrowed = with_words(&Filter::default(), &Display::default(), "PIA", &tasks);
         assert_eq!(tasks.iter().filter(|t| narrowed.wants(t)).map(|t| t.uid.as_str()).collect::<Vec<_>>(), ["piano"]);
+    }
+
+    /// The board and the Gantt follow « Liste »'s État once it is said (16o): a
+    /// task of a state not ticked leaves them; nothing said, every state as
+    /// before (the board's column of what was done lately kept); no state left
+    /// (an empty list), no filter.
+    #[test]
+    fn the_board_and_the_gantt_follow_the_list_s_state() {
+        let mut done = task("done", "work");
+        done.status = Status::Completed;
+        let mut doing = task("doing", "work");
+        doing.status = Status::InProcess;
+        let tasks = [task("todo", "work"), doing, done];
+        let of = TaskAreas::usual();
+        let shown = |display: &Display| {
+            let full = filter(display, &Criteria::default(), Filter::default(), Area::ALL, &tasks, &of);
+            let board = with_words(&full, display, "", &tasks);
+            tasks.iter().filter(|t| board.wants(t)).map(|t| t.uid.as_str()).collect::<Vec<_>>()
+        };
+        assert_eq!(shown(&Display::default()), ["todo", "doing", "done"], "nothing said: every state, as before");
+        let done_only = Display { states: Some(vec!["completed".into()]), ..Display::default() };
+        assert_eq!(shown(&done_only), ["done"], "Done alone ticked in « Liste »");
+        let doing_only = Display { states: Some(vec!["in-process".into()]), ..Display::default() };
+        assert_eq!(shown(&doing_only), ["doing"]);
+        assert_eq!(shown(&Display { states: Some(Vec::new()), ..Display::default() }), ["todo", "doing", "done"], "no state left: no filter");
+        let source = include_str!("work.rs");
+        assert!(source.contains("crate::taskhead::with_words(&full_filter, &display, &state.query, &desk.loaded.tasks)"), "the board and the Gantt are made with it");
     }
 
     /// The choices kept by an older Sioul say the same in the display; none kept, nothing taken.

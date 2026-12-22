@@ -101,6 +101,9 @@ Item {
         property var cardRef: null
         property var opened: []
         property var menuAt: null
+        // The window's place shown and its Agenda (main.qml), for Tasks ▸ The day's way to « Liste ».
+        property int page: 0
+        property var agendaPage: null
         property var cardHost: QtObject {
             function eventMenu(row) {}
             function needMenu(row) {}
@@ -221,6 +224,8 @@ Item {
             mock.overlaps = "[]"
             mock.asideGiven = ""
             shell.railShown = true
+            shell.page = 0
+            shell.agendaPage = null
         }
 
         // A turn of the agenda filter shows at once, from what the page holds (15 December 2026:
@@ -734,6 +739,63 @@ Item {
             compare(page.mode, "list")
             const loader = root.find(page, "agendaSearch")
             tryVerify(() => loader.item !== null && loader.item.words === "choir", 2000, "« Liste » with the words")
+        }
+
+        // Jour, Semaine and Mois follow the filters set in « Liste » (decided on 22 December
+        // 2026, 16o): the tag in their head, plain while nothing narrows them, in the accent while
+        // a filter does (Rust's `narrowed`), its name saying so; a press opens « Liste »; What comes
+        // has none; on a phone the tag sits on the title's line and opens « Liste »'s sheet of filters.
+        function test_the_grids_follow_the_list_s_filters_with_a_tinted_tag() {
+            const page = makePage()
+            const tag = () => root.find(page, "agendaListFilter")
+            verify(!tag().visible, "What comes follows none of it")
+            page.mode = "week"
+            tryVerify(() => tag().visible)
+            verify(!page.listFiltered)
+            compare(String(tag().icon.color), String(testTheme.text), "nothing narrows: plain")
+            compare(tag().text, "agenda-list-filters")
+            compare(tag().display, AbstractButton.IconOnly, "no word of its own")
+            mock.agenda = JSON.stringify(Object.assign(JSON.parse(mock.agenda || "{}"), { narrowed: true }))
+            page.takeShown()
+            tryVerify(() => page.listFiltered, 2000)
+            compare(String(tag().icon.color), String(testTheme.accent), "tinted while a filter narrows the grid")
+            compare(tag().text, "agenda-list-filtered")
+            for (const way of ["day", "month"]) {
+                page.mode = way
+                verify(tag().visible && page.listFiltered, way)
+            }
+            page.mode = "agenda"
+            verify(!tag().visible && !page.listFiltered, "What comes: never")
+            page.mode = "week"
+            tag().clicked()
+            compare(page.mode, "list", "a press opens « Liste »")
+            // A phone: on the title's line, and « Liste »'s filters open as its sheet.
+            const phone = makePage(400)
+            phone.mode = "week"
+            const narrowTag = root.find(phone, "agendaListFilterNarrow")
+            tryVerify(() => narrowTag.visible && !root.find(phone, "agendaListFilter").visible, 2000)
+            narrowTag.clicked()
+            compare(phone.mode, "list")
+            const loader = root.find(phone, "agendaSearch")
+            tryVerify(() => loader.item !== null && loader.item.head.folded, 2000)
+            tryVerify(() => loader.item.head.filtersSheet.opened, 2000, "« Liste »'s filters opened")
+        }
+
+        // Tasks ▸ The day is the Agenda's Day: the same tag, which opens the Agenda's « Liste ».
+        function test_the_tasks_day_s_tag_opens_the_agenda_s_list() {
+            const agenda = makePage()
+            shell.agendaPage = agenda
+            const day = test.createTemporaryObject(embeddedComponent, root, { width: 1000, height: 860 })
+            test.waitForRendering(day)
+            const tag = root.find(day, "agendaListFilter")
+            verify(tag.visible, "on its head")
+            mock.agenda = JSON.stringify(Object.assign(JSON.parse(mock.agenda || "{}"), { narrowed: true }))
+            day.takeShown()
+            tryVerify(() => day.listFiltered, 2000)
+            tag.clicked()
+            compare(shell.page, 4, "the Agenda shown")
+            compare(agenda.mode, "list")
+            verify(day.mode === "day", "the day itself stays the day")
         }
 
         // Show leaves out of What comes and the Month what it leaves out of the Day

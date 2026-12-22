@@ -1195,7 +1195,7 @@ fn replan_now(qt: &QtThread, shared: &Arc<Shared>) {
         let full_filter = crate::taskhead::filter(&display, &criteria, base, sioul_core::areafilter::full_list_says(display.hours, &crate::hours::mode_now(&shared.hours)), &desk.loaded.tasks, &areas);
         let full = desk.context_with(&full_filter);
         // The board and the Gantt take the words too; the list searches by itself (a step's task with it).
-        let worded_filter = crate::taskhead::with_words(&full_filter, &state.query, &desk.loaded.tasks);
+        let worded_filter = crate::taskhead::with_words(&full_filter, &display, &state.query, &desk.loaded.tasks);
         let worded = desk.context_with(&worded_filter);
         let project = None;
         let rest = desk.settings.rest_days();

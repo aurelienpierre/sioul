@@ -255,9 +255,30 @@ Item {
             save("tasks-list")
             page.mode = "board"
             wait(30)
-            verify(!named(page, "filter:state") && !named(page, "sort"), "the board has its own columns and order")
+            verify(!named(page, "sort"), "the board has its own order")
             verify(named(page, "filter:areas"))
             save("tasks-board")
+        }
+
+        // Every Tasks view follows « Liste »'s filters (decided on 22 December 2026, 16o):
+        // Tableau and Gantt show État too, the same display as « Liste », and a state ticked
+        // there is the one they ask; the doors have none of it.
+        function test_the_board_and_the_gantt_follow_the_list_s_filters() {
+            const page = open("list")
+            page.choose({ states: ["completed"], categories: ["Logement"] })
+            for (const mode of ["board", "timeline"]) {
+                page.mode = mode
+                wait(30)
+                const state = named(page, "filter:state")
+                verify(state !== null, mode + ": État in its head")
+                compare(state.text, mock.text("batch-task-status-completed"), mode + ": the state ticked in « Liste »")
+                compare(named(page, "filter:category").text, "Logement", mode)
+                verify(named(page, "viewShowAll") !== null || named(page, "viewFilters") !== null, mode + ": « Tout montrer » offered")
+            }
+            compare(last("display").display.states, ["completed"], "one display for the three")
+            page.mode = "now"
+            wait(30)
+            verify(!named(page, "filter:state") && !named(page, "viewHeadToolsLine"), "a door follows none of it")
         }
 
         // Each choice is the view's one display, shown at once, whatever the views still say.
