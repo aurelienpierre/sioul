@@ -669,6 +669,11 @@ Item {
         showDrop.fold()
     }
 
+    // « Afficher » pressed: opens its list, or closes it when open.
+    function pressShow() {
+        showDrop.unfoldOrFold(page.narrow ? showButtonNarrow : showButton)
+    }
+
     // For the window's pictures: Agenda ⚙, open at one of its settings or closed, and as an image.
     function openSettings(open, key) {
         const button = page.narrow ? agendaSettingsNarrow : agendaSettings
@@ -1084,7 +1089,7 @@ Item {
                     icon.color: page.theme.text
                     display: page.width < 1000 ? AbstractButton.IconOnly : AbstractButton.TextBesideIcon
                     Accessible.name: page.sioul.text("agenda-show")
-                    onClicked: page.openShow()
+                    onClicked: page.pressShow()
                 }
                 // Where New is out of sight (the places folded into ☰): a new event from here.
                 Button {
@@ -1164,7 +1169,7 @@ Item {
                     icon.color: page.theme.text
                     display: AbstractButton.IconOnly
                     Accessible.name: page.sioul.text("agenda-show")
-                    onClicked: page.openShow()
+                    onClicked: page.pressShow()
                 }
                 SettingsButton {
                     id: agendaSettingsNarrow
@@ -1860,7 +1865,7 @@ Item {
     // What every view shows here (steps, needs, doses, rides, tasks with a date): boxes to tick,
     // as every filter's choices (FilterDrop.qml; the owner's rule of 22 December 2026), opened
     // under « Afficher » (`openShow`); its own box never drawn. Rides and dated tasks are made
-    // in Rust, so the days are read again.
+    // in Rust, so the days are read again (`saveView`).
     FilterDrop {
         id: showDrop
 
@@ -1883,10 +1888,9 @@ Item {
             const changed = Object.assign({}, page.view)
             for (const part of showDrop.parts)
                 changed[part] = ids.indexOf(part) >= 0
-            const again = ["legs", "dated_tasks"].some(p => changed[p] !== showDrop.shows(p))
+            // saveView reads the days again itself (rides and dated tasks are made in Rust):
+            // once is enough (review 5, R5-8).
             page.saveView(changed)
-            if (again)
-                page.readAgain()
         }
     }
 

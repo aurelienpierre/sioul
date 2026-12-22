@@ -263,10 +263,19 @@ Item {
             const item = root.find(list.contentItem, "filter:show:dated_tasks")
             verify(item !== null && !item.checked, "off unless said")
             verify(item instanceof CheckBox, "a box to tick, as every filter's choice, never a menu's line")
+            const reads = mock.asked.length
             mouseClick(item)
             verify(mock.viewSaved !== null && mock.viewSaved.dated_tasks === true, JSON.stringify(mock.viewSaved))
             compare([mock.viewSaved.steps, mock.viewSaved.legs], [true, false], "the other parts as they were")
+            compare(mock.asked.length, reads + 1, "the days read once, not twice (R5-8)")
             page.closeShow()
+            // « Afficher » pressed while its list is open closes it; the next press opens it again.
+            tryVerify(() => !list.opened)
+            wait(320)
+            page.pressShow()
+            tryVerify(() => list.opened)
+            page.pressShow()
+            tryVerify(() => !list.opened, 1000, "pressed again: closed")
         }
 
         // New event: none on the page beside the places' New; where they fold into ☰

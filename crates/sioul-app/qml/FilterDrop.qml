@@ -133,6 +133,15 @@ Item {
         list.close()
     }
 
+    // A page's own button that opens it (the Agenda's « Afficher »): open, it closes; the
+    // press outside that closed it a moment ago does not open it again (review 5, R5-8).
+    function unfoldOrFold(under) {
+        if (list.opened)
+            list.close()
+        else if (Date.now() - list.closedAt > 300)
+            filter.unfold(under)
+    }
+
     // Under its own box, or under `under`, a button of the page's own that opens it (the
     // Agenda's « Afficher », a square button by its role, on a phone its icon alone).
     function unfold(under) {
