@@ -46,17 +46,22 @@ ColumnLayout {
         filter.shown = Object.assign({}, filter.shown, fields)
         filter.problem = filter.sioul.setSetting(key, JSON.stringify(value))
         if (filter.problem !== "")
-            filter.written(key)
+            filter.written(key, true)
     }
 
-    // Written or refused: no longer laid over, the status read again.
-    function written(key) {
+    // Refused, or written as last asked: no longer laid over, the status read again. A first
+    // press written while a second waits stays laid over (review 11 R11-10).
+    function written(key, refused) {
         if (!Object.prototype.hasOwnProperty.call(filter.asked, key))
             return
-        const left = Object.assign({}, filter.asked)
-        delete left[key]
-        filter.asked = left
-        filter.read(filter.sioul.spamStatus())
+        const status = JSON.parse(filter.sioul.spamStatus() || "null") || {}
+        const fields = filter.asked[key]
+        if (refused === true || Object.keys(fields).every(field => status[field] === fields[field])) {
+            const left = Object.assign({}, filter.asked)
+            delete left[key]
+            filter.asked = left
+        }
+        filter.read(JSON.stringify(status))
     }
 
     Connections {
@@ -68,7 +73,7 @@ ColumnLayout {
                 return
             if (problem !== "")
                 filter.problem = problem
-            filter.written(key)
+            filter.written(key, problem !== "")
         }
     }
 

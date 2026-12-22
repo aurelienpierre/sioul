@@ -40,11 +40,14 @@ ColumnLayout {
         target: setup.sioul
         ignoreUnknownSignals: true
 
-        // Written or refused: the files' word read again.
+        // Refused, or written as last asked: the files' word read again. A first press written
+        // while a second waits keeps the second shown (review 11 R11-10).
         function onSettingWritten(key, problem) {
             if (key !== "pause.gnome" || setup.gnomeAsked === null)
                 return
-            setup.gnomeAsked = null
+            const read = JSON.parse(setup.sioul.pauseSetup() || "null") || setup.report
+            if (problem !== "" || read.gnome === setup.gnomeAsked)
+                setup.gnomeAsked = null
             setup.reload()
         }
     }

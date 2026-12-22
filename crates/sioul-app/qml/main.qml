@@ -213,9 +213,13 @@ SioulWindow {
         target: sioul
         ignoreUnknownSignals: true
 
-        // Written (the reading said again before) or refused: the files' word shown.
+        // Refused, or written as last asked (the reading said again before): the files' word
+        // shown. A first press written while a second waits keeps the second shown (review 11 R11-10).
         function onSettingWritten(key, problem) {
-            if (key === "places_named")
+            if (key !== "places_named" || window.placesNamedAsked === null)
+                return
+            const read = sioul.reading ? JSON.parse(sioul.reading).places_named === true : false
+            if (problem !== "" || read === window.placesNamedAsked)
                 window.placesNamedAsked = null
         }
     }

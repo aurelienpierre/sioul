@@ -218,6 +218,34 @@ Item {
             verify(box.checked && pause.gnomeAsked === null, "read back on")
         }
 
+        // Two presses, the first written while the second waits: the second stays shown, never
+        // the first's value for a moment (review 11 R11-10).
+        function test_two_presses_never_flick_back() {
+            own.waiting = []
+            own.stored = { "spam.train_here": false, "spam.train_network": "any", "pause.gnome": false }
+            const spam = createTemporaryObject(spamKind, root)
+            const toggle = named(spam, i => i instanceof Switch)
+            toggle.toggle()
+            toggle.toggled()
+            toggle.toggle()
+            toggle.toggled()
+            verify(!toggle.checked, "off, the second press")
+            own.writeNext()
+            verify(!toggle.checked, "the first written (on): the second still shown")
+            own.writeNext()
+            verify(!toggle.checked && Object.keys(spam.asked).length === 0, "the second written: let go")
+            const pause = createTemporaryObject(pauseKind, root)
+            const box = named(pause, i => i.text === "Yes" && i.checkable === true)
+            box.toggle()
+            box.toggled()
+            box.toggle()
+            box.toggled()
+            own.writeNext()
+            verify(!box.checked && pause.gnomeAsked === false, "the first written: the second still shown")
+            own.writeNext()
+            verify(!box.checked && pause.gnomeAsked === null, "the second written: let go")
+        }
+
         // The places' names (the title bar's button, F9, the rail's handle) show the press at once and
         // keep it until written (review 10 R10-4): main.qml is not made in a test, so its code is read.
         function test_the_places_names_follow_the_press_at_once() {
@@ -228,7 +256,7 @@ Item {
             const toggle = code.slice(code.indexOf("function togglePlaces("), code.indexOf("function togglePlaces(") + 1200)
             verify(/readonly property bool placesNamed: window\.placesNamedAsked !== null \? window\.placesNamedAsked/.test(code), "the press first")
             verify(toggle.indexOf("window.placesNamedAsked = named") >= 0 && toggle.indexOf("window.placesNamedAsked = named") < toggle.indexOf("sioul.setSetting(\"places_named\""), "set before the write is asked")
-            verify(/key === "places_named"\)\s*window\.placesNamedAsked = null/.test(code), "let go once written")
+            verify(/problem !== "" \|\| read === window\.placesNamedAsked\)\s*window\.placesNamedAsked = null/.test(code), "let go once written as last asked, or refused")
             verify(/folded: !window\.placesNamed\b/.test(code), "the rail's handle reads the same")
         }
 
