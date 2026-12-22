@@ -566,6 +566,29 @@ Panel {
         panel.making = false
     }
 
+    // Put away on a phone with a title typed and no Enter: made now, as leaving the card makes
+    // it, before Android may end Sioul and take what was typed with it (review 9 N9-b, as the
+    // event card's). The card stays open; coming back, it is the task's. A task already made:
+    // the title or notes being written saved now.
+    function goneAway() {
+        if (panel.making) {
+            if (title.text.trim() !== "")
+                panel.make()
+            return
+        }
+        panel.commit()
+    }
+
+    Connections {
+        target: Qt.application
+        enabled: Qt.platform.os === "android" && panel.detail !== null
+
+        function onStateChanged() {
+            if (Qt.application.state === Qt.ApplicationSuspended || Qt.application.state === Qt.ApplicationHidden)
+                panel.goneAway()
+        }
+    }
+
     // What you are typing (the title, the notes), saved now: the card goes to
     // another task, whose read takes the field away before its own
     // editingFinished could save it (review of 590eb18, later 9).

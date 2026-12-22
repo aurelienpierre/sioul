@@ -1658,6 +1658,27 @@ Item {
             compare([made[0].edit.title, made[0].list].join(" | "), "Prepare the board meeting | dav/home")
         }
 
+        // Put away on a phone with a title typed and no Enter: the new task is made at once, once,
+        // the card staying open as the task's; nothing typed, nothing made (implementer 9's
+        // decision 6, as N9-b for events).
+        function test_put_away_with_a_title_typed_makes_the_new_task() {
+            const host = makeHost()
+            mock.calls = []
+            compare(host.startNewTask(null), "")
+            wait(20)
+            const panel = host.taskPanel
+            panel.goneAway()
+            compare(mock.calls.filter(c => c.what === "saveTask").length, 0, "nothing typed: nothing made")
+            verify(panel.making)
+            root.find(panel, "taskTitle").text = "Renew the passport"
+            panel.goneAway()
+            panel.goneAway()
+            const made = mock.calls.filter(c => c.what === "saveTask" && c.uid === "")
+            compare(made.length, 1, "made once")
+            compare(made[0].edit.title, "Renew the passport")
+            verify(!panel.making, "the card is the task's now")
+        }
+
         // A template (« Quand je veux », TODO 15z): the empty line offers it, a typed beginning of
         // its title too; Enter, or its pill, calls it for today instead of making a new task.
         function test_the_line_calls_a_template() {
