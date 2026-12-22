@@ -1796,6 +1796,12 @@ pub struct McpSettings {
     /// unless set to true. One that only tells needs nothing.
     #[serde(default)]
     pub ring: bool,
+    /// An agent may change who sees an availability and the calendars kept
+    /// for it (its `shares` and `mirrors`, `agents::Protection::ShareAvailability`),
+    /// when the person asks: closed unless set to true (the owner's decision
+    /// of 23 December 2026, review 15 R15-7). Reading them needs nothing.
+    #[serde(default)]
+    pub share_availability: bool,
 }
 
 impl McpSettings {
@@ -1807,7 +1813,7 @@ impl McpSettings {
 
 impl Default for McpSettings {
     fn default() -> Self {
-        McpSettings { open_unsaid: false, spam: None, outside: None, texts: false, work_accounts: false, reach: std::collections::BTreeMap::new(), show_codes: false, show_numbers: false, purge_trash: false, calls: None, rules_on: false, autoreplies: false, unsubscribe: false, ring: false }
+        McpSettings { open_unsaid: false, spam: None, outside: None, texts: false, work_accounts: false, reach: std::collections::BTreeMap::new(), show_codes: false, show_numbers: false, purge_trash: false, calls: None, rules_on: false, autoreplies: false, unsubscribe: false, ring: false, share_availability: false }
     }
 }
 

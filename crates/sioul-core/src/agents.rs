@@ -260,11 +260,16 @@ pub enum Protection {
     /// the person asks (`[mcp] ring`; the reminders model, question 5):
     /// closed unless opened. A reminder that only tells needs none.
     Ring,
+    /// Changing who sees an availability and the calendars kept for it (its
+    /// shares and mirrors), when the person asks (`[mcp]
+    /// share_availability`, the owner's decision of 23 December 2026):
+    /// closed unless opened. Reading them needs nothing.
+    ShareAvailability,
 }
 
 impl Protection {
-    /// The nine, in the page's order: the protections, then the special permissions.
-    pub const ALL: [Protection; 9] = [Protection::Codes, Protection::Numbers, Protection::PurgeTrash, Protection::Calls, Protection::OwnHealth, Protection::RulesOn, Protection::Autoreplies, Protection::Unsubscribe, Protection::Ring];
+    /// The ten, in the page's order: the protections, then the special permissions.
+    pub const ALL: [Protection; 10] = [Protection::Codes, Protection::Numbers, Protection::PurgeTrash, Protection::Calls, Protection::OwnHealth, Protection::RulesOn, Protection::Autoreplies, Protection::Unsubscribe, Protection::Ring, Protection::ShareAvailability];
 
     /// Its id, for its words (`set-ai-<id>`, `set-ai-<id>-help`).
     pub fn id(self) -> &'static str {
@@ -278,6 +283,7 @@ impl Protection {
             Protection::Autoreplies => "autoreplies",
             Protection::Unsubscribe => "unsubscribe",
             Protection::Ring => "ring",
+            Protection::ShareAvailability => "share-availability",
         }
     }
 
@@ -293,6 +299,7 @@ impl Protection {
             Protection::Autoreplies => "mcp.autoreplies",
             Protection::Unsubscribe => "mcp.unsubscribe",
             Protection::Ring => "mcp.ring",
+            Protection::ShareAvailability => "mcp.share_availability",
         }
     }
 }
@@ -351,6 +358,8 @@ pub struct Access {
     pub unsubscribe: bool,
     /// A reminder that rings may be set.
     pub ring: bool,
+    /// An availability's shares and mirrors may be changed.
+    pub share_availability: bool,
 }
 
 impl Access {
@@ -376,6 +385,7 @@ impl Access {
             autoreplies: mcp.autoreplies,
             unsubscribe: mcp.unsubscribe,
             ring: mcp.ring,
+            share_availability: mcp.share_availability,
         }
     }
 
@@ -416,6 +426,7 @@ impl Access {
                 Protection::Autoreplies => self.rules_on && self.autoreplies,
                 Protection::Unsubscribe => self.unsubscribe,
                 Protection::Ring => self.ring,
+                Protection::ShareAvailability => self.share_availability,
             }
     }
 
@@ -530,7 +541,7 @@ mod tests {
     /// the texts until said; the general switch off closes everything.
     #[test]
     fn each_protection_has_its_own_switch() {
-        let open = Access::in_settings(&mcp("[mcp]\nshow_codes = true\nshow_numbers = true\npurge_trash = true\ncalls = true\nrules_on = true\nautoreplies = true\nunsubscribe = true\nring = true\n"), None, Some(true));
+        let open = Access::in_settings(&mcp("[mcp]\nshow_codes = true\nshow_numbers = true\npurge_trash = true\ncalls = true\nrules_on = true\nautoreplies = true\nunsubscribe = true\nring = true\nshare_availability = true\n"), None, Some(true));
         for p in Protection::ALL {
             assert!(open.opens(p), "{p:?}");
         }
@@ -546,6 +557,8 @@ mod tests {
         assert!(Access::in_settings(&mcp("[mcp]\nunsubscribe = true\n"), None, None).opens(Protection::Unsubscribe));
         let ring = Access::in_settings(&mcp("[mcp]\nring = true\n"), None, None);
         assert!(ring.opens(Protection::Ring) && !ring.opens(Protection::Unsubscribe) && !rules.opens(Protection::Ring), "a reminder that rings: its own switch");
+        let share = Access::in_settings(&mcp("[mcp]\nshare_availability = true\n"), None, None);
+        assert!(share.opens(Protection::ShareAvailability) && !ring.opens(Protection::ShareAvailability) && !share.opens(Protection::Ring), "an availability's shares: its own switch");
         // The calls: with the texts while unsaid, as before; their own once said.
         assert!(Access::in_settings(&mcp("[mcp]\ntexts = true\n"), None, None).opens(Protection::Calls));
         assert!(!Access::in_settings(&mcp("[mcp]\ntexts = true\ncalls = false\n"), None, None).opens(Protection::Calls));

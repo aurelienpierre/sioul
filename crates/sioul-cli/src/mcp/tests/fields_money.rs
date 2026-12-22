@@ -427,6 +427,42 @@ fn an_availability_s_placeholders_words_and_horizon_are_read_and_written_through
     assert_eq!(std::fs::read_to_string(&path).unwrap(), before, "refused: nothing changed");
 }
 
+/// Review 15 R15-7, the owner's decision of 23 December 2026: who sees an
+/// availability (its shares) and the calendars kept for it (its mirrors) are
+/// read always, written only under the special permission
+/// `mcp.share_availability` (Settings ▸ AI agents), which no agent changes:
+/// without it, refused before anything is written, naming the permission;
+/// with it, written. Its id never.
+#[test]
+fn an_availability_s_shares_are_written_only_with_the_person_s_permission() {
+    use super::super::sections;
+    let _home = home_lock();
+    let home = home();
+    let path = home.root.join("config/sioul/config-share-availability.toml");
+    let file = |permission: bool| format!("language = \"en\"\n\n[mcp]\nshare_availability = {permission}\n\n[agenda]\n\n[[agenda.availabilities]]\nid = \"sam\"\nname = \"For Sam\"\nagendas = [\"local/personal\"]\nhorizon = 365\n");
+    let share = json!([{ "audience": "person", "who": "sam@example.org", "way": "link" }]);
+    for permission in [false, true] {
+        std::fs::write(&path, file(permission)).unwrap();
+        let s = crate::Session { config: sioul_core::config::Config::load(&path).unwrap(), config_path: path.clone(), tr: sioul_core::i18n::Translator::new("en") };
+        let ask = |map: Value| map.as_object().cloned().unwrap();
+        let set = |map: Value| sections::set_in(&s, &path, &super::super::tools::Args::of(&ask(map)));
+        let read = |key: &str| sections::read_in(&s, &path, &super::super::tools::Args::of(&ask(json!({ "key": key })))).unwrap().data["values"].clone();
+        let before = std::fs::read_to_string(&path).unwrap();
+        assert!(read("agenda.availabilities.sam.shares").as_array().is_none_or(Vec::is_empty), "read always, none yet");
+        let answer = set(json!({ "key": "agenda.availabilities.sam.shares", "value": share.clone() }));
+        if permission {
+            assert!(answer.is_ok(), "{answer:?}");
+            assert_eq!(sioul_core::config::Config::load(&path).unwrap().agenda.availabilities[0].shares[0].who, "sam@example.org");
+        } else {
+            let why = answer.err().expect("refused without the permission");
+            assert!(why.contains("Share your availabilities") && why.contains("Nothing was changed"), "{why}");
+            assert_eq!(std::fs::read_to_string(&path).unwrap(), before, "refused before writing");
+        }
+        assert!(set(json!({ "key": "agenda.availabilities.sam.id", "value": "other" })).is_err(), "its id never");
+        assert!(set(json!({ "key": "mcp.share_availability", "value": !permission })).is_err(), "the permission is the person's own switch");
+    }
+}
+
 /// 15bf: the external invoices' presets are switched through edit_config as
 /// any preset (`presets.<id>.on`, the allow-list of before gone since step
 /// 6): turned off and read back, then on again (a special permission of the

@@ -226,7 +226,7 @@ fn open_ended(entries: &[Entry], entry: &Entry) -> bool {
 /// Why an agent may not write this key, when it may not: one of the
 /// person's switches for agents, a table that holds one written whole, a
 /// device's line, Sioul's own format.
-fn refusal(key: &str, value: &Value) -> Option<String> {
+fn refusal(key: &str, value: &Value, share_availability: bool) -> Option<String> {
     if table::is_access_switch(key) {
         return Some(format!("“{key}” is one of the person's own switches for agents (Settings ▸ AI agents): agents read it, never change it. The person changes it there."));
     }
@@ -239,11 +239,16 @@ fn refusal(key: &str, value: &Value) -> Option<String> {
     if key == "format" {
         return Some("“format” is the file's format, Sioul's own: its migrations write it.".to_string());
     }
-    // An availability is written field by field, never whole, and never shared by an agent: who sees
-    // it (its shares) and the calendars kept for it (its mirrors) are the person's own presses.
+    // An availability is written field by field, never whole. Who sees it (its shares) and the
+    // calendars kept for it (its mirrors) change only under the person's special permission
+    // (Settings ▸ AI agents, `Protection::ShareAvailability`: the owner's decision of 23 December
+    // 2026, review 15 R15-7); read always.
     match key.split('.').collect::<Vec<_>>().as_slice() {
-        ["agenda", "availabilities"] | ["agenda", "availabilities", _] => return Some("An availability is written field by field, as agenda.availabilities.<id>.<field> (its name, agendas, words, not_busy, rounding, horizon, closing, for_you), never whole.".to_string()),
-        ["agenda", "availabilities", _, "id" | "shares" | "mirrors", ..] => return Some("Who sees an availability and the calendars kept for it are the person's own presses in Agenda ⚙ ▸ Your availability: agents never share it.".to_string()),
+        ["agenda", "availabilities"] | ["agenda", "availabilities", _] => return Some("An availability is written field by field, as agenda.availabilities.<id>.<field> (its name, agendas, words, not_busy, rounding, horizon, closing, for_you, and with the person's permission shares and mirrors), never whole.".to_string()),
+        ["agenda", "availabilities", _, "id", ..] => return Some("An availability's id is Sioul's own: it never changes.".to_string()),
+        ["agenda", "availabilities", _, "shares" | "mirrors", ..] if !share_availability => {
+            return Some("Who sees an availability and the calendars kept for it change only with the person's special permission “Share your availabilities” in Settings ▸ AI agents, which is off: the person turns it on there if they want it.".to_string());
+        }
         _ => {}
     }
     None
@@ -255,6 +260,12 @@ fn refusal(key: &str, value: &Value) -> Option<String> {
 /// what a newer Sioul wrote kept), the availability read, the field set in
 /// it, read back as an availability: a value of the wrong kind refused.
 fn availability_field(path: &Path, id: &str, keys: &[&str], value: &Value) -> Result<(), String> {
+    // Read, changed and written under the file's lock: a change of another field made meanwhile
+    // in the window is never lost (review 15, nit).
+    sioul_core::filelock::with_lock(path, || availability_field_locked(path, id, keys, value))
+}
+
+fn availability_field_locked(path: &Path, id: &str, keys: &[&str], value: &Value) -> Result<(), String> {
     let config = Config::load(path)?;
     let availability = config.agenda.availabilities.iter().find(|a| a.id == id).ok_or_else(|| format!("no availability has the id “{}”", one_line(id)))?;
     let mut whole = serde_json::to_value(availability).map_err(|e| e.to_string())?;
@@ -563,7 +574,7 @@ fn checked(s: &Session, path: &Path, args: &Args) -> Result<Vec<(String, Value)>
     let source = crate::files::read_to_string(path).unwrap_or_default();
     let mut file = toml::Value::Table(source.parse::<toml::Table>().map_err(|e| format!("config.toml cannot be read as TOML: {e}"))?);
     for (key, value) in &given {
-        if let Some(why) = refusal(key, value) {
+        if let Some(why) = refusal(key, value, sioul_core::agents::Access::of(&s.config).opens(sioul_core::agents::Protection::ShareAvailability)) {
             return Err(format!("{why} Nothing was changed."));
         }
         if let Some(why) = type_refusal(s, key, true) {
