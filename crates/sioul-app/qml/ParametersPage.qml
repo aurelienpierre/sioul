@@ -163,6 +163,7 @@ Item {
         direct: () => page.sioul.settings("parameters")
         onArrived: text => {
             page.rows = JSON.parse(text)
+            page.pendingSettings.arrived()
             // A setting asked for before the rows came: shown now.
             if (page.settingAsked !== "") {
                 const key = page.settingAsked
@@ -178,17 +179,28 @@ Item {
     // `shown`: the value the row showed: a list's change is set over the files as they are now.
     // Written by the settings' writer: read again once written, or its problem said.
     function save(key, value, shown) {
+        page.pendingSettings.asked(key, value)
         page.problem = shown === undefined ? page.sioul.setSetting(key, JSON.stringify(value)) : page.sioul.changeSetting(key, JSON.stringify(shown), JSON.stringify(value))
+        // Refused at once: never written, the files' value shown.
+        if (page.problem !== "")
+            page.pendingSettings.forget(key)
     }
 
+    // What this page asked and has not read back yet: its rows show it meanwhile (review 10 R10-4).
+    readonly property PendingSettings pendingSettings: PendingSettings {}
+
+    // A change asked here, written: read again, or its problem said; another page's key is not
+    // this page's (review 10 R10-14).
     Connections {
         target: page.sioul
         ignoreUnknownSignals: true
 
         function onSettingWritten(key, problem) {
+            if (!page.pendingSettings.holds(key))
+                return
             if (problem !== "")
                 page.problem = problem
-            if (page.visible)
+            if (page.pendingSettings.heard(key, problem) && page.visible)
                 page.reload()
         }
     }
@@ -551,6 +563,7 @@ Item {
                                 objectName: "setting:" + modelData.key
                                 Layout.fillWidth: true
                                 setting: modelData
+                                pending: page.pendingSettings.values
                                 sioul: page.sioul
                                 theme: page.theme
                                 onSave: (key, value, shown) => page.save(key, value, shown)

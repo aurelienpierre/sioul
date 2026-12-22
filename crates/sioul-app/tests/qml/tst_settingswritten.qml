@@ -28,7 +28,20 @@ Item {
 
         property int reads: 0
         property var asked: []
+        // What the files hold: changed only once written (`write`), as the settings' writer does.
+        property var stored: ({ "row.one": false, "row.two": false })
+        // The changes asked, not written yet: [key, value].
+        property var waiting: []
         signal settingWritten(string key, string problem)
+        signal answered(string key, string answer)
+
+        // The writer writes the oldest change waiting, then tells it.
+        function writeNext() {
+            const [key, value] = mock.waiting[0]
+            mock.waiting = mock.waiting.slice(1)
+            mock.stored = Object.assign({}, mock.stored, { [key]: value })
+            mock.settingWritten(key, "")
+        }
 
         function text(key) {
             return key
@@ -41,10 +54,12 @@ Item {
         }
         function settings(view) {
             mock.reads += 1
-            return JSON.stringify([{ key: "row.one", kind: "bool", label: "Row one", help: "", value: false, choices: [], group: "Group", section: "", min: 0, max: 0, step: 1, unit: "" }])
+            const row = key => ({ key: key, kind: "bool", label: key, help: "", value: mock.stored[key], choices: [], group: "Group", section: "", min: 0, max: 0, step: 1, unit: "" })
+            return JSON.stringify([row("row.one"), row("row.two")])
         }
         function setSetting(key, value) {
             mock.asked = mock.asked.concat([key])
+            mock.waiting = mock.waiting.concat([[key, JSON.parse(value)]])
             return ""
         }
         function changeSetting(key, shown, value) {
@@ -83,17 +98,100 @@ Item {
             button.openSettings(true, "")
             tryVerify(() => panelOf(button) !== null && panelOf(button).opened, 2000)
             const panel = panelOf(button)
-            tryVerify(() => panel.rows.length === 1, 2000)
+            tryVerify(() => panel.rows.length === 2, 2000)
+            mock.asked = []
+            mock.waiting = []
             const before = mock.reads
             panel.save("row.one", true)
             compare(mock.asked, ["row.one"])
             compare(panel.problem, "", "nothing refused at once")
             wait(50)
             compare(mock.reads, before, "not read before it is written")
-            mock.settingWritten("row.one", "")
+            mock.writeNext()
             tryVerify(() => mock.reads > before, 2000, "read again once written")
+            mock.settingWritten("row.other.page", "refused elsewhere")
+            compare(panel.problem, "", "another page's key is not this panel's (R10-14)")
+            panel.save("row.one", false)
+            mock.waiting = []
             mock.settingWritten("row.one", "row.one: refused")
             compare(panel.problem, "row.one: refused", "its problem said")
+            mock.stored = { "row.one": false, "row.two": false }
+        }
+
+        // The places' names (the title bar's button, F9, the rail's handle) show the press at once and
+        // keep it until written (review 10 R10-4): main.qml is not made in a test, so its code is read.
+        function test_the_places_names_follow_the_press_at_once() {
+            const request = new XMLHttpRequest()
+            request.open("GET", Qt.resolvedUrl("../../qml/main.qml"), false)
+            request.send()
+            const code = request.responseText
+            const toggle = code.slice(code.indexOf("function togglePlaces("), code.indexOf("function togglePlaces(") + 1200)
+            verify(/readonly property bool placesNamed: window\.placesNamedAsked !== null \? window\.placesNamedAsked/.test(code), "the press first")
+            verify(toggle.indexOf("window.placesNamedAsked = named") >= 0 && toggle.indexOf("window.placesNamedAsked = named") < toggle.indexOf("sioul.setSetting(\"places_named\""), "set before the write is asked")
+            verify(/key === "places_named"\)\s*window\.placesNamedAsked = null/.test(code), "let go once written")
+            verify(/folded: !window\.placesNamed\b/.test(code), "the rail's handle reads the same")
+        }
+
+        function switchOf(panel, key) {
+            const found = item => {
+                if (item.objectName === "setting:" + key)
+                    return item
+                for (let i = 0; i < item.children.length; i++) {
+                    const inside = found(item.children[i])
+                    if (inside)
+                        return inside
+                }
+                return null
+            }
+            const row = found(panel.contentItem)
+            if (row === null)
+                return null
+            const toggle = item => {
+                if (item.objectName === "settingSwitch")
+                    return item
+                for (let i = 0; i < item.children.length; i++) {
+                    const inside = toggle(item.children[i])
+                    if (inside)
+                        return inside
+                }
+                return null
+            }
+            return toggle(row)
+        }
+
+        // A switch tapped shows its new value at once and never flicks back while its change
+        // is written (the writer held: the sharing's lock), nor when another key's write makes
+        // the rows read again before its own lands (review 10 R10-4); a refusal shows the files'.
+        function test_a_switch_tapped_never_flicks_back() {
+            mock.stored = { "row.one": false, "row.two": false }
+            mock.waiting = []
+            const button = createTemporaryObject(buttonKind, root)
+            button.openSettings(true, "")
+            tryVerify(() => panelOf(button) !== null && panelOf(button).opened, 2000)
+            const panel = panelOf(button)
+            tryVerify(() => switchOf(panel, "row.two") !== null, 2000)
+            mouseClick(switchOf(panel, "row.one"))
+            verify(switchOf(panel, "row.one").checked, "on at once")
+            mouseClick(switchOf(panel, "row.two"))
+            verify(switchOf(panel, "row.two").checked, "the second on at once")
+            wait(100)
+            verify(switchOf(panel, "row.one").checked && switchOf(panel, "row.two").checked, "still on while nothing is written")
+            const reads = mock.reads
+            mock.writeNext()
+            tryVerify(() => mock.reads > reads, 2000, "read again once the first is written")
+            wait(50)
+            verify(switchOf(panel, "row.one").checked, "the first, read back on")
+            verify(switchOf(panel, "row.two").checked, "the second still on, its change on its way")
+            mock.writeNext()
+            tryVerify(() => mock.reads > reads + 1, 2000)
+            wait(50)
+            verify(switchOf(panel, "row.two").checked, "read back on")
+            // Refused once written: the files' value, off again.
+            mouseClick(switchOf(panel, "row.one"))
+            verify(!switchOf(panel, "row.one").checked)
+            mock.waiting = []
+            mock.settingWritten("row.one", "refused")
+            tryVerify(() => switchOf(panel, "row.one").checked, 2000, "back to what the files hold")
         }
     }
 }

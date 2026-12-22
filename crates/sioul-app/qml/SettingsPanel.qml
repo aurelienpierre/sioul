@@ -50,10 +50,14 @@ SafePopup {
         direct: () => panel.sioul.settings(panel.view)
         onArrived: text => {
             panel.rows = JSON.parse(text)
+            panel.pendingSettings.arrived()
             if (panel.wanted !== "")
                 panel.place()
         }
     }
+
+    // What this panel asked and has not read back yet: its rows show it meanwhile (R10-4).
+    readonly property PendingSettings pendingSettings: PendingSettings {}
 
     // A setting at the top of the panel, its group's title above it (a door by
     // its key, the window's images). The first time the panel opens its rows are
@@ -151,12 +155,14 @@ SafePopup {
         }
 
         // A change asked here, written (`change_setting`'s writer): the rows read again, as above,
-        // or what went wrong said.
+        // or what went wrong said; another page's key is not this panel's (review 10 R10-14).
         function onSettingWritten(key, problem) {
-            if (!panel.visible)
+            if (!panel.pendingSettings.holds(key))
                 return
             if (problem !== "")
                 panel.problem = problem
+            if (!panel.pendingSettings.heard(key, problem) || !panel.visible)
+                return
             const focused = panel.contentItem ? panel.contentItem.Window.activeFocusItem : null
             if (focused && focused.cursorVisible === true)
                 return
@@ -168,7 +174,11 @@ SafePopup {
     // Written by the settings' writer, off the window's thread: the row keeps what it shows, and
     // the rows are read again once it is written, or its problem said (`onSettingWritten`).
     function save(key, value, shown) {
+        panel.pendingSettings.asked(key, value)
         panel.problem = shown === undefined ? panel.sioul.setSetting(key, JSON.stringify(value)) : panel.sioul.changeSetting(key, JSON.stringify(shown), JSON.stringify(value))
+        // Refused at once (unreadable, not allowed here): never written, the files' value shown.
+        if (panel.problem !== "")
+            panel.pendingSettings.forget(key)
     }
 
     parent: Overlay.overlay
@@ -274,6 +284,7 @@ SafePopup {
                             // Beside a table at a glance, a setting of one value keeps a readable width.
                             Layout.maximumWidth: panel.wide && ["agendas", "conflicts"].indexOf(modelData.kind) < 0 ? panel.theme.readable : -1
                             setting: modelData
+                            pending: panel.pendingSettings.values
                             sioul: panel.sioul
                             theme: panel.theme
                             onSave: (key, value, shown) => panel.save(key, value, shown)

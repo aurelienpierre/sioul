@@ -85,6 +85,7 @@ fn main() {
         "qml/MailOpener.qml",
         "qml/NoticeOpener.qml",
         "qml/SettingDoor.qml",
+        "qml/PendingSettings.qml",
         "qml/WeekPlanning.qml",
         "qml/DayHead.qml",
         "qml/Paths.qml",

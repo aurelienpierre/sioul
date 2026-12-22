@@ -205,7 +205,20 @@ SioulWindow {
     // Their names beside their icons, or their icons only: the button at the
     // title bar's left end (at their foot where the status line is at the
     // bottom), F9, or Settings ▸ Display, one setting; wherever they are beside the pages.
-    readonly property bool placesNamed: sioul.reading ? JSON.parse(sioul.reading).places_named === true : false
+    // A press shows at once (`placesNamedAsked`), while the settings' writer writes it off the
+    // window's thread; the reading's word once written (review 10 R10-4: the rail sprang back).
+    readonly property bool placesNamed: window.placesNamedAsked !== null ? window.placesNamedAsked : (sioul.reading ? JSON.parse(sioul.reading).places_named === true : false)
+    property var placesNamedAsked: null
+    Connections {
+        target: sioul
+        ignoreUnknownSignals: true
+
+        // Written (the reading said again before) or refused: the files' word shown.
+        function onSettingWritten(key, problem) {
+            if (key === "places_named")
+                window.placesNamedAsked = null
+        }
+    }
     // The places beside the pages: a window wide enough; never hidden.
     readonly property bool railShown: !window.compact
     // Where a long press opened a menu, for the menu to come there (SioulMenu.qml):
@@ -1028,7 +1041,10 @@ SioulWindow {
         let onThem = false
         for (let item = window.activeFocusItem; item !== null; item = item.parent)
             onThem = onThem || item === places || (button !== null && item === button)
-        sioul.setSetting("places_named", window.placesNamed ? "false" : "true")
+        const named = !window.placesNamed
+        window.placesNamedAsked = named
+        if (sioul.setSetting("places_named", named ? "true" : "false") !== "")
+            window.placesNamedAsked = null
         if (onThem && button !== null)
             button.forceActiveFocus(byKeys ? Qt.TabFocusReason : Qt.MouseFocusReason)
     }

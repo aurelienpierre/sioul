@@ -24,6 +24,44 @@ ColumnLayout {
     required property var sioul
     // The window's colours, sizes and fonts (Theme.qml).
     required property var theme
+    // What its page asked of this setting and has not read back yet (PendingSettings.qml's
+    // `values`, SettingsPanel and Settings), else what this row asked itself: shown instead of
+    // the setting's value, so that a control never flicks back to its old value while its
+    // change is written off the window's thread (review 10 R10-4).
+    property var pending: null
+    property var ownPending: ({})
+    readonly property var value: {
+        const key = field.setting.key
+        if (field.pending !== null && Object.prototype.hasOwnProperty.call(field.pending, key))
+            return field.pending[key]
+        if (Object.prototype.hasOwnProperty.call(field.ownPending, key))
+            return field.ownPending[key]
+        return field.setting.value
+    }
+    // Its setting read again (its page's rows came back): what it holds now is shown.
+    onSettingChanged: field.ownPending = ({})
+    // A change asked from this row: shown at once (a page with no `pending` of its own). A
+    // Connections, so that the page's own `onSave` on the row never replaces it.
+    readonly property Connections saving: Connections {
+        target: field
+
+        function onSave(key, asked, shown) {
+            field.ownPending = Object.assign({}, field.ownPending, { [key]: asked })
+        }
+    }
+    // Refused once written: the files' value shown again.
+    readonly property Connections refused: Connections {
+        target: field.sioul
+        ignoreUnknownSignals: true
+
+        function onSettingWritten(key, problem) {
+            if (problem === "" || !Object.prototype.hasOwnProperty.call(field.ownPending, key))
+                return
+            const left = Object.assign({}, field.ownPending)
+            delete left[key]
+            field.ownPending = left
+        }
+    }
     // The days of a week, in the order the office hours and windows are listed.
     readonly property var weekdays: ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
 
@@ -146,7 +184,7 @@ ColumnLayout {
                 Accessible.name: field.setting.label
                 onClicked: {
                     field.doorPressed()
-                    field.sioul.reminderOpened("", "sioul:settings/" + String(field.setting.value), "")
+                    field.sioul.reminderOpened("", "sioul:settings/" + String(field.value), "")
                 }
             }
         }
@@ -163,7 +201,7 @@ ColumnLayout {
             Button {
                 implicitWidth: implicitContentWidth + leftPadding + rightPadding
                 text: field.theme.plain(field.setting.kind === "action" ? field.setting.label : "")
-                onClicked: field.save(field.setting.key, true, field.setting.value)
+                onClicked: field.save(field.setting.key, true, field.value)
             }
         }
     }
@@ -184,7 +222,7 @@ ColumnLayout {
 
                 readonly property var rows: field.setting.rows || []
                 readonly property var columns: field.setting.choices || []
-                readonly property var chosen: field.setting.value || []
+                readonly property var chosen: field.value || []
                 // The rows' names as wide as the widest, each button as wide as
                 // the widest: the buttons line up in columns when they fit.
                 readonly property real nameWidth: {
@@ -274,7 +312,7 @@ ColumnLayout {
                                     Accessible.name: radioRow.modelData.label + ", " + radio.modelData.label
                                     onClicked: {
                                         if (radios.chosen.indexOf(radio.cell) < 0)
-                                            field.save(field.setting.key + "." + radioRow.modelData.value, radio.modelData.value, field.setting.value)
+                                            field.save(field.setting.key + "." + radioRow.modelData.value, radio.modelData.value, field.value)
                                         radio.checked = Qt.binding(() => radios.chosen.indexOf(radio.cell) >= 0)
                                     }
                                 }
@@ -391,7 +429,7 @@ ColumnLayout {
             TagLooksSettings {
                 sioul: field.sioul
                 theme: field.theme
-                kind: field.setting.value
+                kind: field.value
                 about: field.setting.help
             }
         }
@@ -468,7 +506,7 @@ ColumnLayout {
             ColumnLayout {
                 id: search
 
-                readonly property string value: field.setting.kind === "mapsearch" ? String(field.setting.value) : ""
+                readonly property string value: field.setting.kind === "mapsearch" ? String(field.value) : ""
                 readonly property bool off: search.value.toLowerCase() === "none"
                 readonly property string host: search.value.replace(/^https:\/\//, "").split(/[\/?#]/)[0]
 
@@ -500,7 +538,7 @@ ColumnLayout {
                     onEditingFinished: {
                         const typed = text.trim()
                         if (typed !== "" && typed !== search.value)
-                            field.save(field.setting.key, typed, field.setting.value)
+                            field.save(field.setting.key, typed, field.value)
                     }
                 }
                 Flow {
@@ -516,8 +554,8 @@ ColumnLayout {
 
                             objectName: "mapSearchChoice" + index
                             text: field.theme.plain(modelData.label)
-                            enabled: !field.same(modelData.value, field.setting.value)
-                            onClicked: field.save(field.setting.key, modelData.value, field.setting.value)
+                            enabled: !field.same(modelData.value, field.value)
+                            onClicked: field.save(field.setting.key, modelData.value, field.value)
                         }
                     }
                 }
@@ -590,11 +628,12 @@ ColumnLayout {
             Switch {
                 id: onOff
 
-                checked: field.setting.value === true
+                objectName: "settingSwitch"
+                checked: field.value === true
                 Accessible.name: field.setting.label
                 onToggled: {
-                    field.save(field.setting.key, checked, field.setting.value)
-                    onOff.checked = Qt.binding(() => field.setting.value === true)
+                    field.save(field.setting.key, checked, field.value)
+                    onOff.checked = Qt.binding(() => field.value === true)
                 }
             }
         }
@@ -614,9 +653,9 @@ ColumnLayout {
                     to: field.setting.max
                     stepSize: field.setting.step
                     editable: true
-                    value: field.setting.kind === "int" ? field.setting.value : 0
+                    value: field.setting.kind === "int" ? field.value : 0
                     Accessible.name: field.setting.label
-                    onValueModified: field.save(field.setting.key, value, field.setting.value)
+                    onValueModified: field.save(field.setting.key, value, field.value)
                 }
                 Label {
                     text: field.setting.unit
@@ -645,13 +684,13 @@ ColumnLayout {
                     to: field.setting.max
                     stepSize: field.setting.step
                     snapMode: Slider.SnapAlways
-                    value: field.setting.kind === "float" ? field.setting.value : 0
+                    value: field.setting.kind === "float" ? field.value : 0
                     Accessible.name: field.setting.label
                     onPressedChanged: {
                         if (!pressed)
-                            field.save(field.setting.key, Math.round(value * 100) / 100, field.setting.value)
+                            field.save(field.setting.key, Math.round(value * 100) / 100, field.value)
                     }
-                    Keys.onReleased: field.save(field.setting.key, Math.round(value * 100) / 100, field.setting.value)
+                    Keys.onReleased: field.save(field.setting.key, Math.round(value * 100) / 100, field.value)
                 }
                 // A share as a percentage ("95%", "95 %"), else the number and its unit.
                 Label {
@@ -673,8 +712,8 @@ ColumnLayout {
         sourceComponent: Component {
             AreaSwitches {
                 sioul: field.sioul
-                value: field.setting.kind === "areas" ? String(field.setting.value) : ""
-                onPicked: value => field.save(field.setting.key, value, field.setting.value)
+                value: field.setting.kind === "areas" ? String(field.value) : ""
+                onPicked: value => field.save(field.setting.key, value, field.value)
             }
         }
     }
@@ -690,7 +729,7 @@ ColumnLayout {
             Flow {
                 id: picks
 
-                readonly property var on: field.setting.kind === "picks" ? field.setting.value : []
+                readonly property var on: field.setting.kind === "picks" ? field.value : []
                 readonly property bool lines: field.setting.key === "porch.projects"
 
                 spacing: picks.lines ? 0 : 12
@@ -707,7 +746,7 @@ ColumnLayout {
                         text: field.theme.plain(pick.modelData.label)
                         checked: picks.on.indexOf(pick.modelData.value) >= 0
                         onToggled: {
-                            field.save(field.setting.key, field.setting.choices.map(c => c.value).filter(v => v === pick.modelData.value ? pick.checked : picks.on.indexOf(v) >= 0), field.setting.value)
+                            field.save(field.setting.key, field.setting.choices.map(c => c.value).filter(v => v === pick.modelData.value ? pick.checked : picks.on.indexOf(v) >= 0), field.value)
                             pick.checked = Qt.binding(() => picks.on.indexOf(pick.modelData.value) >= 0)
                         }
                     }
@@ -737,11 +776,11 @@ ColumnLayout {
                         objectName: "segment:" + segment.modelData.value
                         text: field.theme.plain(segment.modelData.label)
                         checkable: true
-                        checked: field.same(segment.modelData.value, field.setting.value)
+                        checked: field.same(segment.modelData.value, field.value)
                         Accessible.name: field.setting.label + ", " + segment.text
                         onClicked: {
-                            field.save(field.setting.key, segment.modelData.value, field.setting.value)
-                            segment.checked = Qt.binding(() => field.same(segment.modelData.value, field.setting.value))
+                            field.save(field.setting.key, segment.modelData.value, field.value)
+                            segment.checked = Qt.binding(() => field.same(segment.modelData.value, field.value))
                         }
                     }
                 }
@@ -758,11 +797,11 @@ ColumnLayout {
         sourceComponent: Component {
             PlainComboBox {
                 model: field.setting.kind === "choice" ? field.setting.choices.map(c => field.theme.plain(c.label)) : []
-                currentIndex: field.setting.kind === "choice" ? Math.max(0, field.setting.choices.findIndex(c => field.same(c.value, field.setting.value))) : -1
+                currentIndex: field.setting.kind === "choice" ? Math.max(0, field.setting.choices.findIndex(c => field.same(c.value, field.value))) : -1
                 // Calendars, lists and address books: where each is kept, its icon beside it.
                 whereKept: field.setting.places || []
                 Accessible.name: field.setting.label
-                onActivated: index => field.save(field.setting.key, field.setting.choices[index].value, field.setting.value)
+                onActivated: index => field.save(field.setting.key, field.setting.choices[index].value, field.value)
             }
         }
     }
@@ -775,11 +814,11 @@ ColumnLayout {
 
         sourceComponent: Component {
             TextField {
-                text: field.setting.kind === "text" ? field.setting.value : ""
+                text: field.setting.kind === "text" ? field.value : ""
                 Accessible.name: field.setting.label
                 onEditingFinished: {
-                    if (text !== field.setting.value)
-                        field.save(field.setting.key, text, field.setting.value)
+                    if (text !== field.value)
+                        field.save(field.setting.key, text, field.value)
                 }
             }
         }
@@ -795,7 +834,7 @@ ColumnLayout {
                 TextArea {
                     id: longText
 
-                    text: field.setting.kind === "long" ? field.setting.value : ""
+                    text: field.setting.kind === "long" ? field.value : ""
                     wrapMode: TextArea.Wrap
                     Accessible.name: field.setting.label
 
@@ -807,8 +846,8 @@ ColumnLayout {
                         border.width: longText.activeFocus ? 2 : 1
                     }
                     onEditingFinished: {
-                        if (text !== field.setting.value)
-                            field.save(field.setting.key, text, field.setting.value)
+                        if (text !== field.value)
+                            field.save(field.setting.key, text, field.value)
                     }
                 }
             }
@@ -842,11 +881,11 @@ ColumnLayout {
                     id: folderField
 
                     Layout.fillWidth: true
-                    text: field.setting.kind === "folder" ? field.setting.value : ""
+                    text: field.setting.kind === "folder" ? field.value : ""
                     Accessible.name: field.setting.label
                     onEditingFinished: {
-                        if (text !== field.setting.value)
-                            field.save(field.setting.key, text, field.setting.value)
+                        if (text !== field.value)
+                            field.save(field.setting.key, text, field.value)
                     }
                 }
                 Button {
@@ -862,7 +901,7 @@ ColumnLayout {
                         target: browser.item
 
                         function onChosen(path) {
-                            field.save(field.setting.key, path, field.setting.value)
+                            field.save(field.setting.key, path, field.value)
                         }
                     }
 
@@ -876,7 +915,7 @@ ColumnLayout {
                             if (path === "")
                                 field.sioul.status = field.sioul.text("folder-not-on-device")
                             else
-                                field.save(field.setting.key, path, field.setting.value)
+                                field.save(field.setting.key, path, field.value)
                         }
                     }
                 }
@@ -885,7 +924,7 @@ ColumnLayout {
             // no longer read; what is gained and what is lost (docs/store.md, "Your folders inside Sioul's").
             Label {
                 objectName: "settingFolderSealed"
-                readonly property string said: field.setting.kind === "folder" && typeof field.sioul.folderSealed === "function" ? field.sioul.folderSealed(field.setting.value) : ""
+                readonly property string said: field.setting.kind === "folder" && typeof field.sioul.folderSealed === "function" ? field.sioul.folderSealed(field.value) : ""
 
                 visible: said !== ""
                 Layout.fillWidth: true
@@ -911,7 +950,7 @@ ColumnLayout {
 
                 // "Another time zone…" chosen and none picked yet; or one picked.
                 property bool asked: false
-                readonly property bool other: zoneRow.asked || field.setting.kind === "zone" && field.setting.value !== ""
+                readonly property bool other: zoneRow.asked || field.setting.kind === "zone" && field.value !== ""
 
                 spacing: 4
 
@@ -923,8 +962,8 @@ ColumnLayout {
                     Accessible.name: field.setting.label
                     onActivated: index => {
                         zoneRow.asked = index === 1
-                        if (index === 0 && field.setting.value !== "")
-                            field.save(field.setting.key, "", field.setting.value)
+                        if (index === 0 && field.value !== "")
+                            field.save(field.setting.key, "", field.value)
                     }
                 }
                 ZonePicker {
@@ -932,8 +971,8 @@ ColumnLayout {
                     Layout.fillWidth: true
                     sioul: field.sioul
                     theme: field.theme
-                    zone: field.setting.kind === "zone" ? field.setting.value : ""
-                    onPicked: name => field.save(field.setting.key, name, field.setting.value)
+                    zone: field.setting.kind === "zone" ? field.value : ""
+                    onPicked: name => field.save(field.setting.key, name, field.value)
                 }
             }
         }
@@ -950,9 +989,9 @@ ColumnLayout {
                 readonly property var families: [""].concat(Qt.fontFamilies())
 
                 model: field.setting.kind === "font" ? families.map(f => f === "" ? field.sioul.text("set-font-desktop") : field.theme.plain(f)) : []
-                currentIndex: field.setting.kind === "font" ? Math.max(0, families.indexOf(field.setting.value)) : -1
+                currentIndex: field.setting.kind === "font" ? Math.max(0, families.indexOf(field.value)) : -1
                 Accessible.name: field.setting.label
-                onActivated: index => field.save(field.setting.key, families[index], field.setting.value)
+                onActivated: index => field.save(field.setting.key, families[index], field.value)
             }
         }
     }
@@ -990,12 +1029,12 @@ ColumnLayout {
                             to: 600
                             stepSize: 15
                             editable: true
-                            value: field.setting.value[day.index]
+                            value: field.value[day.index]
                             Accessible.name: field.sioul.text("weekday-" + (day.index + 1))
                             onValueModified: {
-                                const week = field.setting.value.slice()
+                                const week = field.value.slice()
                                 week[day.index] = value
-                                field.save(field.setting.key, week, field.setting.value)
+                                field.save(field.setting.key, week, field.value)
                             }
                         }
                     }
@@ -1020,7 +1059,7 @@ ColumnLayout {
                 function rangesOf(day) {
                     if (field.setting.kind !== "windows")
                         return []
-                    return field.setting.value.map((w, at) => ({ at: at, day: w.day.toLowerCase(), start: w.start, end: w.end || "" })).filter(w => w.day === day).sort((a, b) => a.start.localeCompare(b.start))
+                    return field.value.map((w, at) => ({ at: at, day: w.day.toLowerCase(), start: w.start, end: w.end || "" })).filter(w => w.day === day).sort((a, b) => a.start.localeCompare(b.start))
                 }
 
                 function sorted(all) {
@@ -1029,15 +1068,15 @@ ColumnLayout {
 
                 // A day switched on (09:00–17:00) or off (every range of it goes).
                 function setDay(day, on) {
-                    const rest = field.setting.value.filter(w => w.day.toLowerCase() !== day)
-                    field.save(field.setting.key, week.sorted(on ? rest.concat([{ day: day, start: "09:00", end: "17:00", minutes: 0 }]) : rest), field.setting.value)
+                    const rest = field.value.filter(w => w.day.toLowerCase() !== day)
+                    field.save(field.setting.key, week.sorted(on ? rest.concat([{ day: day, start: "09:00", end: "17:00", minutes: 0 }]) : rest), field.value)
                 }
 
                 // One range changed, the day's others kept.
                 function setRange(at, start, end) {
-                    const all = field.setting.value.slice()
+                    const all = field.value.slice()
                     all[at] = { day: all[at].day, start: start, end: end, minutes: 0 }
-                    field.save(field.setting.key, week.sorted(all), field.setting.value)
+                    field.save(field.setting.key, week.sorted(all), field.value)
                 }
 
                 // Another range, an hour after the day's last one ends.
@@ -1046,11 +1085,11 @@ ColumnLayout {
                     const last = ranges.length > 0 && ranges[ranges.length - 1].end.length === 5 ? ranges[ranges.length - 1].end : "12:00"
                     const hour = Math.min(Number(last.slice(0, 2)) + 1, 21)
                     const pad = n => (n < 10 ? "0" : "") + n
-                    field.save(field.setting.key, week.sorted(field.setting.value.concat([{ day: day, start: pad(hour) + last.slice(2), end: pad(hour + 2) + last.slice(2), minutes: 0 }])), field.setting.value)
+                    field.save(field.setting.key, week.sorted(field.value.concat([{ day: day, start: pad(hour) + last.slice(2), end: pad(hour + 2) + last.slice(2), minutes: 0 }])), field.value)
                 }
 
                 function removeRange(at) {
-                    field.save(field.setting.key, field.setting.value.filter((w, i) => i !== at), field.setting.value)
+                    field.save(field.setting.key, field.value.filter((w, i) => i !== at), field.value)
                 }
 
                 columns: 4
@@ -1153,7 +1192,7 @@ ColumnLayout {
                 spacing: 2
 
                 Repeater {
-                    model: field.setting.kind === "kinds" || field.setting.kind === "categories" ? field.setting.value : []
+                    model: field.setting.kind === "kinds" || field.setting.kind === "categories" ? field.value : []
 
                     delegate: RowLayout {
                         id: named
@@ -1175,7 +1214,7 @@ ColumnLayout {
                             onEditingFinished: {
                                 const name = text.trim()
                                 if (name !== "" && name !== named.modelData.label)
-                                    field.save(field.setting.key, { from: named.modelData.id, to: name }, field.setting.value)
+                                    field.save(field.setting.key, { from: named.modelData.id, to: name }, field.value)
                             }
                         }
                         Label {
@@ -1192,7 +1231,7 @@ ColumnLayout {
                             Accessible.name: field.sioul.text("ui-delete")
                             onClicked: {
                                 if (field.setting.kind === "kinds")
-                                    field.save(field.setting.key, { from: named.modelData.id, to: "" }, field.setting.value)
+                                    field.save(field.setting.key, { from: named.modelData.id, to: "" }, field.value)
                                 else
                                     named.asking = true
                             }
@@ -1200,7 +1239,7 @@ ColumnLayout {
                         Button {
                             visible: named.asking
                             text: field.sioul.text("set-task-categories-remove")
-                            onClicked: field.save(field.setting.key, { from: named.modelData.id, to: "" }, field.setting.value)
+                            onClicked: field.save(field.setting.key, { from: named.modelData.id, to: "" }, field.value)
                         }
                         Button {
                             visible: named.asking
@@ -1228,7 +1267,7 @@ ColumnLayout {
                         enabled: newName.text.trim() !== ""
                         text: field.sioul.text("ui-add")
                         onClicked: {
-                            field.save(field.setting.key, { from: "", to: newName.text.trim() }, field.setting.value)
+                            field.save(field.setting.key, { from: "", to: newName.text.trim() }, field.value)
                             newName.clear()
                         }
                     }
@@ -1254,7 +1293,7 @@ ColumnLayout {
                 spacing: 4
 
                 Repeater {
-                    model: field.setting.kind === "timeoff" ? field.setting.value : []
+                    model: field.setting.kind === "timeoff" ? field.value : []
 
                     delegate: RowLayout {
                         id: off
@@ -1278,7 +1317,7 @@ ColumnLayout {
                         ToolButton {
                             text: "×"
                             Accessible.name: field.sioul.text("ui-delete")
-                            onClicked: field.save(field.setting.key, field.setting.value.filter((w, i) => i !== off.index), field.setting.value)
+                            onClicked: field.save(field.setting.key, field.value.filter((w, i) => i !== off.index), field.value)
                         }
                     }
                 }
@@ -1329,7 +1368,7 @@ ColumnLayout {
                         enabled: /^\d{4}-\d\d-\d\d$/.test(offFrom.text) && /^\d{4}-\d\d-\d\d$/.test(offUntil.text)
                         onClicked: {
                             const kind = vacations.kinds[offKind.currentIndex]
-                            field.save(field.setting.key, field.setting.value.concat([{ from: offFrom.text, until: offUntil.text, label: offLabel.text, kind: kind === "vacation" ? "" : kind }]), field.setting.value)
+                            field.save(field.setting.key, field.value.concat([{ from: offFrom.text, until: offUntil.text, label: offLabel.text, kind: kind === "vacation" ? "" : kind }]), field.value)
                             offFrom.text = ""
                             offUntil.text = ""
                             offLabel.text = ""
@@ -1362,7 +1401,7 @@ ColumnLayout {
                     spacing: 6
 
                     Repeater {
-                        model: field.setting.kind === "senders" || field.setting.kind === "words" ? field.setting.value : []
+                        model: field.setting.kind === "senders" || field.setting.kind === "words" ? field.value : []
 
                         delegate: Rectangle {
                             id: entry
@@ -1395,7 +1434,7 @@ ColumnLayout {
                                     implicitWidth: 28
                                     text: "×"
                                     Accessible.name: field.sioul.text("ui-delete") + " " + entry.modelData
-                                    onClicked: field.save(field.setting.key, field.setting.value.filter(e => e !== entry.modelData), field.setting.value)
+                                    onClicked: field.save(field.setting.key, field.value.filter(e => e !== entry.modelData), field.value)
                                 }
                             }
                         }
@@ -1411,7 +1450,7 @@ ColumnLayout {
                     onAccepted: {
                         if (text.trim() === "")
                             return
-                        field.save(field.setting.key, field.setting.value.concat([text.trim()]), field.setting.value)
+                        field.save(field.setting.key, field.value.concat([text.trim()]), field.value)
                         clear()
                     }
                 }
@@ -1436,9 +1475,9 @@ ColumnLayout {
 
                 Label {
                     Layout.fillWidth: true
-                    text: field.setting.value === true ? field.sioul.text(secretBox.words + "-kept") : field.sioul.text(secretBox.words + "-none")
+                    text: field.value === true ? field.sioul.text(secretBox.words + "-kept") : field.sioul.text(secretBox.words + "-none")
                     wrapMode: Text.Wrap
-                    color: field.setting.value === true ? field.theme.accent : field.theme.muted
+                    color: field.value === true ? field.theme.accent : field.theme.muted
                 }
                 RowLayout {
                     Layout.fillWidth: true
@@ -1458,17 +1497,17 @@ ColumnLayout {
                         text: field.sioul.text("set-ai-key-keep")
                         enabled: secretField.text.trim() !== ""
                         onClicked: {
-                            field.save(field.setting.key, secretField.text, field.setting.value)
+                            field.save(field.setting.key, secretField.text, field.value)
                             secretField.clear()
                         }
                     }
                 }
                 Button {
-                    visible: field.setting.value === true
+                    visible: field.value === true
                     implicitWidth: implicitContentWidth + leftPadding + rightPadding
                     flat: true
                     text: field.sioul.text(secretBox.words + "-forget")
-                    onClicked: field.save(field.setting.key, "", field.setting.value)
+                    onClicked: field.save(field.setting.key, "", field.value)
                 }
             }
         }
