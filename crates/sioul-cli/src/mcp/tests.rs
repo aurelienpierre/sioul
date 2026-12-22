@@ -391,6 +391,9 @@ fn household_agendas(config: &Path) {
     vdir::store_item(&root.join("tilda/swim.ics"), &format!("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:tilda-swim\r\nDTSTAMP:20261001T000000Z\r\nDTSTART:{}\r\nDTEND:{}\r\nSUMMARY:Tilda swimming\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n", today(0, 10), today(0, 40))).unwrap();
     let agenda = vdir::collections(Kind::Calendars).into_iter().find(|c| c.name == "Agenda").unwrap();
     vdir::store_item(&agenda.dir.join("stand-in-dentist.ics"), &event("stand-in-dentist", "Brightmere dentist", 17, "RELATED-TO;RELTYPE=PARENT:tilda-dentist\r\n")).unwrap();
+    // A ride of yours to the closed child's recital (a leg, `anchors`): it follows its appointment,
+    // kept wherever it is (review 13 R13-8: it reached agents whole).
+    vdir::store_item(&agenda.dir.join("ride-recital.ics"), &event("ride-recital", "Ride to the Pemberlune hall", 14, &format!("RELATED-TO;RELTYPE=PARENT:quorvelle-recital\r\n{}:BEFORE\r\n", sioul_core::anchors::ANCHOR))).unwrap();
     let text = std::fs::read_to_string(config).unwrap();
     std::fs::write(config, format!("{text}{said}")).unwrap();
 }
@@ -2248,6 +2251,10 @@ fn a_closed_person_is_never_shown() {
         assert!(answer["isError"] != true, "{tool} {arguments}: {answer}");
         never(&answer, tool);
     }
+    // A ride to the closed child's recital follows it: kept by its address too (review 13 R13-8).
+    let ride = call(&mut server, "get_event", json!({ "event": "sioul:event/ride-recital" }));
+    assert!(ride["isError"] == true && text(&ride).contains("kept from agents"), "{ride}");
+    never(&call(&mut server, "find", json!({ "query": "ride" })), "find a ride");
     // A closed child's agenda is kept, counted; an opened child's school fair comes, its dentist never, nor your stand-in of it.
     let agenda = call(&mut server, "agenda", json!({ "days": 3 }));
     assert!(text(&agenda).contains("Tilda school fair"), "the opened child's event comes: {}", text(&agenda));
@@ -2487,6 +2494,50 @@ fn a_persons_health_reaches_agents_by_their_own_switch() {
     let tools = ask(&mut server, "tools/list", json!({}));
     assert!(!tools.to_string().contains("agents_health"), "no tool takes the switch: {tools}");
     assert_eq!(std::fs::read(&store).unwrap(), before, "the persons' store as it was");
+}
+
+/// With the person's own health open (Settings ▸ AI agents, « Your own health »), the household's
+/// health stays as each person's switches say (review 13 R13-3): the closed child's and the child
+/// with health off keep their dentist and their events kept and counted, never named; the child
+/// with health open is given; the person's own errand is given.
+#[test]
+fn with_your_own_health_open_the_household_s_health_stays_kept() {
+    let _home = home_lock();
+    let _ = home();
+    let _persons = persons_lock();
+    let path = sioul_core::persons::Persons::default_path();
+    let was = std::fs::read_to_string(&path).unwrap();
+    // Put back whatever happens below: every other test reads it closed.
+    struct PutBack(std::path::PathBuf, String);
+    impl Drop for PutBack {
+        fn drop(&mut self) {
+            let _ = std::fs::write(&self.0, &self.1);
+        }
+    }
+    let _put_back = PutBack(path.clone(), was.clone());
+    std::fs::write(&path, was.replacen("health_to_agents = false", "health_to_agents = true", 1)).unwrap();
+    let mut server = server();
+    let agenda = call(&mut server, "agenda", json!({ "days": 3 }));
+    let said = agenda.to_string();
+    assert!(text(&agenda).contains("Hollowfern dentist"), "the child with health open: given: {}", text(&agenda));
+    for word in ["Cindervale", "Brightmere", "Mirrowvale", "Pemberlune"] {
+        assert!(!said.contains(word), "{word} kept with your own health open: {agenda}");
+    }
+    assert!(agenda["structuredContent"]["kept_from_agents"].as_u64().unwrap_or(0) > 0, "counted: {agenda}");
+    for uri in ["sioul:event/bryn-dentist", "sioul:event/tilda-dentist", "sioul:event/quorvelle-recital", "sioul:event/stand-in-dentist", "sioul:event/ride-recital"] {
+        let refused = call(&mut server, "get_event", json!({ "event": uri }));
+        assert!(refused["isError"] == true && text(&refused).contains("kept from agents"), "{uri}: {refused}");
+    }
+    for query in ["dentist", "Quorvelle", "Vellichor"] {
+        let found = call(&mut server, "find", json!({ "query": query }));
+        let said = found.to_string();
+        assert!(!said.contains("Cindervale") && !said.contains("Brightmere") && !said.contains("Vellichor") && !said.contains("Mirrowvale"), "{query}: {found}");
+    }
+    // The household's health papers stay their persons' (Odile's health card, Odile's switch unset).
+    assert!(!call(&mut server, "papers", json!({})).to_string().contains("Vellichor"));
+    // Your own errand comes now.
+    let tasks = call(&mut server, "list_tasks", json!({ "view": "list" }));
+    assert!(text(&tasks).contains("Ferngale"), "your own errand given: {}", text(&tasks));
 }
 
 /// A folder of 600 messages, more than a first look reads in the window

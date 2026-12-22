@@ -78,6 +78,8 @@ pub struct Consent {
     pub own_health: bool,
     /// What another shares for its availability alone, by address: never given to an agent (`keep_private`).
     private: BTreeSet<String>,
+    /// The legs (a ride, a walk) of an appointment kept from agents, by address (`keep_legs`).
+    legs: BTreeSet<String>,
     /// What a rule or a route made of a message, and that message: kept
     /// from agents with its account (`keep_accounts`).
     made: Vec<(String, String)>,
@@ -123,7 +125,7 @@ pub fn kept_accounts(config: &crate::config::Config) -> Vec<(String, std::path::
 impl Consent {
     /// Every project closed, things outside projects as `outside` says; nothing tied.
     pub fn new(projects: &[Project], outside: bool) -> Consent {
-        Consent { outside, projects: projects.iter().map(|c| (c.id.clone(), c.ai)).collect(), listed: projects.to_vec(), tied: HashMap::new(), gate: None, kept_accounts: BTreeMap::new(), kept_mail: BTreeSet::new(), health: BTreeSet::new(), health_unread: false, own_health: false, private: BTreeSet::new(), persons: BTreeSet::new(), made: Vec::new(), calls: false, texts: false, made_of_calls: BTreeMap::new(), kept_kinds: BTreeSet::new(), budget_links: HashMap::new() }
+        Consent { outside, projects: projects.iter().map(|c| (c.id.clone(), c.ai)).collect(), listed: projects.to_vec(), tied: HashMap::new(), gate: None, kept_accounts: BTreeMap::new(), kept_mail: BTreeSet::new(), health: BTreeSet::new(), health_unread: false, own_health: false, private: BTreeSet::new(), legs: BTreeSet::new(), persons: BTreeSet::new(), made: Vec::new(), calls: false, texts: false, made_of_calls: BTreeMap::new(), kept_kinds: BTreeSet::new(), budget_links: HashMap::new() }
     }
 
     /// What Settings ▸ AI agents says now (`agents::Access`): the calls and
@@ -153,6 +155,17 @@ impl Consent {
         for event in events.iter().filter(|e| std::path::Path::new(&e.key).parent().is_some_and(|d| dirs.contains(d))) {
             self.private.insert(links::event_uri(&event.uid));
         }
+    }
+
+    /// Keeps each leg (a ride or a walk to an appointment, `anchors`: its
+    /// `RELATED-TO;RELTYPE=PARENT` and `X-SIOUL-ANCHOR`) whose appointment is
+    /// kept from agents, whatever the leg's own agenda or projects: a ride to
+    /// a closed child's appointment or to a closed project's meeting tells of
+    /// it by its title and times (review 13 R13-8). Called once every other
+    /// keep is known. Each tool counts them among what it left out, never which.
+    pub fn keep_legs(&mut self, events: &[crate::agenda::EventRef]) {
+        let kept: Vec<String> = events.iter().filter(|e| e.anchor.as_ref().is_some_and(|a| !self.allows(&links::event_uri(&a.appointment)))).map(|e| links::event_uri(&e.uid)).collect();
+        self.legs.extend(kept);
     }
 
     /// Keeps what is a person's from agents whatever its projects
@@ -588,7 +601,7 @@ impl Consent {
         if self.made_of_calls.get(uri.trim()).is_some_and(|made_of| !open(*made_of)) {
             return false;
         }
-        if self.private.contains(uri.trim()) || self.persons.contains(uri.trim()) {
+        if self.private.contains(uri.trim()) || self.persons.contains(uri.trim()) || self.legs.contains(uri.trim()) {
             return false;
         }
         if self.is_health(uri) {

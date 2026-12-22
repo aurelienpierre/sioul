@@ -788,6 +788,9 @@ impl Desk {
             (timeline::Kind::Dated, timeline::Source::Dated { kind, .. }) if kind.is_health() => self.consent.own_health,
             (timeline::Kind::Dated, timeline::Source::Dated { .. }) => !item.address.is_empty() && self.consent.allows(&item.address),
             (timeline::Kind::Dated, _) => false,
+            // A leg (a ride, a walk) by its own address and its appointment's, its owner (review
+            // 13 R13-8: it fell to `_ => true`, a ride to a closed child's appointment given whole).
+            (timeline::Kind::Leg, _) => self.consent.allows(&item.address) && (item.owner.is_empty() || self.consent.allows(&links::event_uri(&item.owner))),
             _ => true,
         };
         let (agents, kept) = timeline::ForAgents::of(items, self.consent.own_health, allows);

@@ -61,6 +61,8 @@ pub fn of(s: &Session, loaded: &Loaded) -> Consent {
     let (closed, health_kept) = agendas_for_persons(s);
     consent.keep_agendas(loaded, &closed, &health_kept);
     tie_budgets(s, &mut consent);
+    // A leg follows its appointment: a ride to what is kept is kept (review 13 R13-8).
+    consent.keep_legs(&loaded.events);
     consent
 }
 
