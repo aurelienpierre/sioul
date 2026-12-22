@@ -758,6 +758,9 @@ pub(super) fn event_record(s: &Session, consent: &Consent, world: &World, found:
             // The person's own when their file has some, else the event's (`event_categories`).
             "categories" => json!(sioul_core::event_categories::shown(&found.uid, &agenda::categories_in(&found.text), &sioul_core::own_time::current()).0),
             "categories_from" => json!(sioul_core::event_categories::shown(&found.uid, &agenda::categories_in(&found.text), &sioul_core::own_time::current()).1.map_or("", sioul_core::event_categories::Home::word)),
+            // The person's own word for it (`own_time::Own::area`, 16u), else its agenda's.
+            "area" => json!(event_area(s, found).0),
+            "area_own" => json!(event_area(s, found).1),
             "projects" => json!(agenda::projects_in(&found.text)),
             "links" => json!(reference.links.iter().filter(|l| shows(consent, world, &l.uri)).collect::<Vec<_>>()),
             "relations" => json!(reference.related.iter().filter(|r| shows(consent, world, &format!("uid:{}", r.uid))).collect::<Vec<_>>()),
@@ -778,6 +781,16 @@ pub(super) fn event_record(s: &Session, consent: &Consent, world: &World, found:
     record
 }
 
+/// What an event is for: the person's own word for it when they said one
+/// (`own_time`), else its agenda's; and whether it is their own word.
+pub(super) fn event_area(s: &Session, found: &Found) -> (String, bool) {
+    let own = sioul_core::own_time::current().events.get(&found.uid).map(|o| o.area.clone()).unwrap_or_default();
+    match sioul_core::areas::Area::parse(&own).filter(|a| !a.is_empty()) {
+        Some(area) => (area.id(), true),
+        None => (sioul_core::agendas::agenda_of(&found.calendar, &s.config).area.id(), false),
+    }
+}
+
 /// What an event's `fields` ask beside its form: written over the text
 /// the form's change gives, before it is written (`with_status`, `with_lists`).
 #[derive(Debug, Clone, Default)]
@@ -785,6 +798,19 @@ pub(super) struct EventAsked {
     pub status: Option<String>,
     pub categories: Option<Vec<String>>,
     pub projects: Option<Vec<String>>,
+    /// What it is for (16u), as `area_given` reads it: kept in the person's own
+    /// file once the event exists, never in its text.
+    pub area: Option<String>,
+}
+
+/// An event's `area` as given: "" for its agenda's, else work, admin,
+/// leisure or several joined by +, said as `areas::Area::id` says them.
+pub(super) fn area_given(value: &Value) -> Result<String, String> {
+    let words = value.as_str().ok_or("“area” is a text: work, admin, leisure, several joined by +, or \"\" for its agenda's.")?;
+    if words.trim().is_empty() {
+        return Ok(String::new());
+    }
+    sioul_core::areas::Area::parse(words).filter(|a| !a.is_empty()).map(|a| a.id()).ok_or_else(|| format!("“area” is work, admin, leisure or several joined by +; not “{}”.", one_line(words)))
 }
 
 impl EventAsked {
@@ -842,6 +868,7 @@ pub(super) fn event_fields(s: &Session, consent: &Consent, record: Option<&Map<S
                 asked.status = Some(status);
             }
             "categories" => asked.categories = Some(if value.is_null() { Vec::new() } else { read::<Vec<String>>("categories", value)?.iter().map(|c| one_line(c)).collect() }),
+            "area" => asked.area = Some(area_given(value)?),
             "projects" => {
                 let projects: Vec<String> = if value.is_null() { Vec::new() } else { read("projects", value)? };
                 let before: Vec<String> = record.and_then(|r| r.get("projects")).map(|v| read("projects", v)).transpose()?.unwrap_or_default();

@@ -569,8 +569,8 @@ msgstr "**Avant** et **Après**, sur un événement ou sur une tâche, gardent l
 
 #. paragraph
 #: docs/guide/going-further.md:135
-msgid "When the way there has parts of its own, a bus, then the walk from the stop, add them as legs: **Add a ride or a walk…**, in the appointment's card, with **From a timetable** when its time comes from one. Its form says which way it goes: **To get there** puts it before the appointment, **To come back** after it."
-msgstr "Quand le chemin a ses propres parties, un bus, puis la marche depuis l’arrêt, ajoutez-les comme des trajets : **Ajouter un trajet…**, dans la carte du rendez-vous, avec **D’après un horaire** quand son heure en vient. Son formulaire dit dans quel sens il va : **Pour y aller** le place avant le rendez-vous, **Pour en revenir** après."
+msgid "When the way there has parts of its own, a bus, then the walk from the stop, add them as legs: **Journey**, in the appointment's card's **+**, with **From a timetable** when its time comes from one. Its form says which way it goes: **To get there** puts it before the appointment, **To come back** after it."
+msgstr "Quand le chemin a ses propres parties, un bus, puis la marche depuis l’arrêt, ajoutez-les comme des trajets : **Trajet**, dans le **+** de la carte du rendez-vous, avec **D’après un horaire** quand son heure en vient. Son formulaire dit dans quel sens il va : **Pour y aller** le place avant le rendez-vous, **Pour en revenir** après."
 
 #. item
 #: docs/guide/going-further.md:137

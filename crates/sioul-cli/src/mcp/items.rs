@@ -268,6 +268,30 @@ pub fn update_event(s: &Session, args: &Args) -> Result<Answer, String> {
     let given = super::fields::given(args)?;
     let shown = event_shown(s, &loaded, &consent, &found)?;
     let record = super::fields::event_record(s, &consent, &loaded.world(), &found, &shown.edit, &shown.clock);
+    // What it is for (16u): the person's own word, in their own file (`own_time`) for any
+    // event, never the event's file; written first, the rest as asked.
+    let mut given = given;
+    if let Some(value) = given.as_mut().and_then(|g| g.remove("area"))
+        && record.get("area") != Some(&value)
+    {
+        let area = super::fields::area_given(&value)?;
+        // Its agenda's area said again: none of the person's own.
+        let area = if area == sioul_core::agendas::agenda_of(&found.calendar, &s.config).area.id() { String::new() } else { area };
+        let path = sioul_core::own_time::default_path();
+        let was = crate::files::read_to_string(&path).ok();
+        let mine = sioul_core::own_time::load(&path).events.get(&found.uid).cloned().unwrap_or_default();
+        let new = sioul_core::own_time::Own { area, ..mine };
+        let changed = sioul_core::own_time::set(&path, &found.uid, if new == sioul_core::own_time::Own::default() { None } else { Some(new) })?;
+        let title = agenda::edit_of_text(&found.text, &sioul_core::zone::current()).map(|e| e.title).unwrap_or_default();
+        if changed {
+            say_in_window(s.say("agent-event-changed", &[("title", one_line(&title))]), vec![FileChange::of(&path, was)]);
+        }
+        let more = args.given().iter().any(|name| !matches!(*name, "event" | "fields")) || given.as_ref().is_some_and(|g| g.iter().any(|(k, v)| record.get(k) != Some(v)));
+        if !more {
+            let text = if changed { s.say("agent-event-changed", &[("title", one_line(&title))]) } else { "Nothing changed: the event already says so.".into() };
+            return Ok(Answer { text, data: json!({ "uri": links::event_uri(&found.uid), "changed": changed, "sent": false }) });
+        }
+    }
     // A meeting with others is never written nor moved here: only the person's own time around
     // it, kept in their own file (`own_time`), whatever its calendar; anything else refused
     // before anything is written.
@@ -276,7 +300,6 @@ pub fn update_event(s: &Session, args: &Args) -> Result<Answer, String> {
     }
     // Its categories where the event may not take them (a calendar read only, a Google
     // calendar): the person's own file, through the one door (`event_categories`).
-    let mut given = given;
     let home = event_categories_home(s, &found);
     if home == sioul_core::event_categories::Home::OwnFile
         && let Some(value) = given.as_mut().and_then(|g| g.remove("categories"))

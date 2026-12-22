@@ -191,6 +191,8 @@ The standing rule of 12 December 2026: an agent reads and writes every field of 
 | `status` | read and written | Its main event's STATUS. |
 | `categories` | read and written | Through one door (`event_categories`): its main event's CATEGORIES; for a meeting with others, a calendar read only or a Google calendar, the person's own file (`own-time.toml`), never the event. Read: the person's own when their file has some, else the event's. |
 | `categories_from` | read only | Where `categories` comes from: `set` (its CATEGORIES line), `set:own-file` (the person's own file), "" for none. |
+| `area` | read and written | What it is for (`work`, `admin`, `leisure`, several joined by `+`): the person's own word in their own file (`own_time`), for any event and never in the event's file; else its agenda's. "" (or its agenda's own) gives it back to its agenda's. |
+| `area_own` | read only | Its area is the person's own word, not its agenda's. |
 | `projects` | read and written | Its main event's REFID lines, each project open to agents. |
 | `links` | read only | `link` and `unlink` make and undo ties. |
 | `relations` | read only | The pairing's, and other programs'. |

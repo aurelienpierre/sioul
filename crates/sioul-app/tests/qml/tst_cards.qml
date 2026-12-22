@@ -3046,6 +3046,7 @@ Item {
             }
             const add = adding(card)
             verify(add.offered)
+            compare(add.text, "event-add-journey", "a journey, an event of its own (16u)")
             add.triggered()
             wait(20)
             const dialog = root.all(card, c => typeof c.now === "function").map(l => l.item).find(d => d && typeof d.makeLeg === "function" && d.legOf !== "")

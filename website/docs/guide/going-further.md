@@ -132,7 +132,7 @@ A task can prepare an appointment. In the Agenda, an event's card offers **Add s
 
 **Before** and **After**, on an event or on a task, keep the time to get ready, get there and come back, from 5 minutes to 2 hours each. The plan keeps that time free, and never counts it as a pause.
 
-When the way there has parts of its own, a bus, then the walk from the stop, add them as legs: **Add a ride or a walk…**, in the appointment's card, with **From a timetable** when its time comes from one. Its form says which way it goes: **To get there** puts it before the appointment, **To come back** after it.
+When the way there has parts of its own, a bus, then the walk from the stop, add them as legs: **Journey**, in the appointment's card's **+**, with **From a timetable** when its time comes from one. Its form says which way it goes: **To get there** puts it before the appointment, **To come back** after it.
 
 - **A leg is an event of its own**, in the appointment's calendar, so your phone's calendar shows it too.
 - **It moves with the appointment.** Change the appointment's time, and its legs move by as much, under the same **Undo**. A bus moved that way is said "timetable not checked" until you set its time yourself.

@@ -427,8 +427,8 @@ fn every_field_of_an_event_is_read_and_written_through_mcp() {
         "calendar": format!("local/{}", other.id),
     });
     let changed = changed.as_object().unwrap().clone();
-    // Written apart, below: a whole day (its clock then goes).
-    let apart = ["all_day"];
+    // Written apart, below: a whole day (its clock then goes); what it is for (the person's own file).
+    let apart = ["all_day", "area"];
     for name in fields::writable("event") {
         assert!(changed.contains_key(&name) || apart.contains(&name.as_str()), "the guard's sample leaves out {name}: set it here, so that it is written and read back");
     }
@@ -453,6 +453,25 @@ fn every_field_of_an_event_is_read_and_written_through_mcp() {
     assert_eq!(whole["isError"], false, "{whole}");
     let third = record(&call(&mut server, "get_event", json!({ "event": uri })), "event");
     assert_eq!((third["all_day"].as_bool(), third["start"].as_str(), third["clock"].as_str()), (Some(true), Some(later.to_string().as_str()), Some("")), "{third:?}");
+    // What it is for (16u): the person's own word, kept in their own file, the event's file
+    // untouched; "" gives it back to its agenda's.
+    let agenda_area = third["area"].as_str().unwrap_or_default().to_string();
+    assert_eq!(third["area_own"].as_bool(), Some(false), "its agenda's at first");
+    let wanted = if agenda_area == "leisure" { "work" } else { "leisure" };
+    let bytes = std::fs::read(&file).unwrap();
+    let own = call(&mut server, "update_event", json!({ "event": uri, "fields": { "area": wanted } }));
+    assert_eq!(own["isError"], false, "{own}");
+    let fourth = record(&call(&mut server, "get_event", json!({ "event": uri })), "event");
+    assert_eq!((fourth["area"].as_str(), fourth["area_own"].as_bool()), (Some(wanted), Some(true)), "{fourth:?}");
+    assert_eq!(std::fs::read(&file).unwrap(), bytes, "the event's own file never holds it");
+    let uid = fourth["uid"].as_str().unwrap().to_string();
+    assert_eq!(sioul_core::own_time::load(&sioul_core::own_time::default_path()).events.get(&uid).map(|o| o.area.clone()), Some(wanted.to_string()));
+    let wrong = call(&mut server, "update_event", json!({ "event": uri, "fields": { "area": "sometimes" } }));
+    assert!(wrong["isError"] == true && text(&wrong).contains("“area” is work, admin, leisure"), "{wrong}");
+    let back = call(&mut server, "update_event", json!({ "event": uri, "fields": { "area": "" } }));
+    assert_eq!(back["isError"], false, "{back}");
+    let fifth = record(&call(&mut server, "get_event", json!({ "event": uri })), "event");
+    assert_eq!((fifth["area"].as_str(), fifth["area_own"].as_bool()), (Some(agenda_area.as_str()), Some(false)), "back to its agenda's");
     let _ = std::fs::remove_file(&file);
 }
 

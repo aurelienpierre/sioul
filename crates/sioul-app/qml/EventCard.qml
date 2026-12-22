@@ -565,24 +565,30 @@ CardFrame {
                 chosen: agendaPill.readOnly ? whyPopup.at(agendaPill) : agendaMenu.item !== null && agendaMenu.item.visible
                 onClicked: agendaPill.readOnly ? whyPopup.ask(agendaPill, [agendaPill.word, card.event.whose || "", card.event.brought_by || ""].filter(t => t !== "").join("  ·  "), card.reason) : agendaMenu.now().popup(agendaPill, 0, agendaPill.height)
             }
-            // What it is for: its agenda's domain, not changed here.
+            // What it is for (16u): its agenda's at first, faint; your own word for this event
+            // chosen here, as on a task (work, admin, leisure, several), kept in your own file,
+            // never in the event's; « Comme son agenda » gives it back.
             Pill {
                 id: areaPill
 
                 objectName: "eventArea"
                 readonly property var areas: card.there ? (card.event.area || "").split("+").filter(a => a !== "") : []
+                readonly property bool own: card.there && card.event.area_own === true
+                // Your own word, kept in your own file: any event of an agenda of yours, a meeting
+                // with others and a calendar you only read too; never another person's own.
+                readonly property bool sayable: card.there && !card.isTask && card.event.another_persons !== true
 
                 theme: card.theme
                 wordsWidth: card.wordsRoom
-                visible: areaPill.areas.length > 0 && !card.isTask
-                readOnly: true
-                faint: true
+                visible: card.there && !card.isTask && (areaPill.areas.length > 0 || areaPill.sayable)
+                readOnly: !areaPill.sayable
+                faint: !areaPill.own
                 iconName: "sioul-areas"
-                word: areaPill.areas.map(a => card.sioul.text("area-" + a)).join(", ")
+                word: areaPill.areas.length > 0 ? areaPill.areas.map(a => card.sioul.text("area-" + a)).join(", ") : card.sioul.text("task-pill-area-empty")
                 Accessible.name: card.sioul.textWith("task-pill-area", "names", areaPill.word)
-                Accessible.description: card.there ? card.sioul.textWith("event-area-from", "agenda", card.event.calendar) : ""
-                chosen: whyPopup.at(areaPill)
-                onClicked: whyPopup.ask(areaPill, areaPill.word, card.sioul.textWith("event-area-from", "agenda", card.event.calendar))
+                Accessible.description: card.there && !areaPill.own ? card.sioul.textWith("event-area-from", "agenda", card.event.calendar) : ""
+                chosen: areaPill.readOnly ? whyPopup.at(areaPill) : areaMenu.item !== null && areaMenu.item.visible
+                onClicked: areaPill.readOnly ? whyPopup.ask(areaPill, areaPill.word, card.sioul.textWith("event-area-from", "agenda", card.event.calendar)) : areaMenu.now().popup(areaPill, 0, areaPill.height)
             }
             // Its category, on any event, another's meeting too (`event_categories`); faint while unsaid.
             Repeater {
@@ -1334,8 +1340,10 @@ CardFrame {
 
                 spacing: 4
 
+                // Time before and after reserved for the event itself (16u); getting there is a
+                // journey of its own, an event (« Trajet », below).
                 DetailHead {
-                    text: card.sioul.text("task-detail-margins")
+                    text: card.sioul.text("event-margins")
                 }
                 Flow {
                     Layout.fillWidth: true
@@ -1748,6 +1756,44 @@ CardFrame {
         }
     }
 
+    // What it is for (16u): work, admin, leisure, several ticked; « Comme son agenda » last.
+    function setArea(area, on) {
+        const was = (card.event.area || "").split("+").filter(a => a !== "")
+        const now = ["work", "admin", "leisure"].filter(a => a === area ? on : was.indexOf(a) >= 0).join("+")
+        card.change({ field: "area", value: now }, { area: now !== "" ? now : (card.event.area_agenda || ""), area_own: now !== "" && now !== (card.event.area_agenda || "") })
+    }
+
+    Later {
+        id: areaMenu
+
+        sourceComponent: Component {
+            SioulMenu {
+                objectName: "eventAreaMenu"
+
+                Repeater {
+                    model: ["work", "admin", "leisure"]
+
+                    delegate: MenuItem {
+                        required property string modelData
+
+                        objectName: "eventArea:" + modelData
+                        text: card.sioul.text("area-" + modelData)
+                        checkable: true
+                        checked: card.there && (card.event.area || "").split("+").indexOf(modelData) >= 0
+                        onTriggered: card.setArea(modelData, checked)
+                    }
+                }
+                MenuSeparator {}
+                MenuItem {
+                    objectName: "eventArea:agenda"
+                    enabled: card.there && card.event.area_own === true
+                    text: card.sioul.textWith("event-area-as-agenda", "agenda", card.there ? card.event.calendar : "")
+                    onTriggered: card.change({ field: "area", value: "" }, { area: card.event.area_agenda || "", area_own: false })
+                }
+            }
+        }
+    }
+
     // The agendas it can go to (`calendars`).
     Later {
         id: agendaMenu
@@ -2074,7 +2120,7 @@ CardFrame {
                 Add {
                     objectName: "eventAdd:margins"
                     offered: card.around && !card.shows("margins")
-                    text: card.sioul.text("task-detail-margins")
+                    text: card.sioul.text("event-margins")
                     onTriggered: card.add("margins")
                 }
                 Add {
@@ -2095,11 +2141,12 @@ CardFrame {
                     text: card.sioul.text("event-for-you")
                     onTriggered: card.add("for-you")
                 }
-                // A ride or a walk before or after it (part E5).
+                // A ride or a walk before or after it (part E5): an event of its own, which holds
+                // the time of getting there (16u), never the margins above.
                 Add {
                     objectName: "eventCardAddLeg"
                     offered: part.shown !== null && part.legsTaken
-                    text: card.sioul.text("appointment-add-leg")
+                    text: card.sioul.text("event-add-journey")
                     onTriggered: part.addLeg()
                 }
             }

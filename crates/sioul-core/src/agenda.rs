@@ -197,6 +197,10 @@ pub struct Occurrence {
     /// work and admin wait and Time for you's layer says what reaches you.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub for_you: bool,
+    /// What it is for when you said it on its card (`own_time::Own::area`,
+    /// 16u): "work", "admin+leisure"…; "" as its agenda says.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub area: String,
 }
 
 /// Someone invited, and what they answered.

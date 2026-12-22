@@ -174,6 +174,8 @@ const EVENT_FACTS: &[Fact] = &[
     ("status", ReadWrite, "String", "\"confirmed\", \"tentative\", \"cancelled\", or \"\" when it says none (STATUS).", "", "Its main event's STATUS line, as the event card's chooser writes it."),
     ("categories", ReadWrite, "Vec<String>", "Its categories: the person's own when their own file has some, else its CATEGORIES line.", "", "Through one door: its main event's CATEGORIES line; the person's own file (own_time) for a meeting with others, a calendar read only or a Google calendar, never the event."),
     ("categories_from", ReadOnly, "String", "Where its categories come from: \"set\" (its CATEGORIES line), \"set:own-file\" (the person's own file), \"\" when it has none.", "Follows where categories is written.", ""),
+    ("area", ReadWrite, "String", "What it is for: \"work\", \"admin\", \"leisure\" or several joined by +; the person's own word for it, else its agenda's.", "", "The person's own file (own_time), for any event, never the event's file; \"\" gives it back to its agenda's."),
+    ("area_own", ReadOnly, "bool", "Its area is the person's own word, not its agenda's.", "Follows area.", ""),
     ("projects", ReadWrite, "Vec<String>", "Its projects, by id (REFID).", "", "Its main event's REFID lines; each project open to agents."),
     ("links", ReadOnly, "Vec<Link>", "What it points at (LINK): notes, messages, tasks, web pages.", "link and unlink make and undo ties, wherever they are written.", ""),
     ("relations", ReadOnly, "Vec<Relation>", "Its RELATED-TO lines.", "Written by the pairing and by other programs.", ""),

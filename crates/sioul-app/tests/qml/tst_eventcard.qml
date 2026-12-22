@@ -306,7 +306,27 @@ Item {
             verify(!shown(card, "eventState"), "« Confirmé » is not said")
             verify(!shown(card, "eventRepeatPill") && !shown(card, "eventGuestsPill"), "only what it has")
             verify(shown(card, "eventCardDirections"))
-            verify(pill(card, "eventArea").readOnly, "its agenda's domain, not changed here")
+            // 16u: what it is for, its agenda's at first (faint), said for this event alone.
+            const area = pill(card, "eventArea")
+            verify(!area.readOnly && area.faint, "its agenda's at first, changed here")
+            mock.changes = []
+            area.clicked()
+            wait(20)
+            const work = popup("eventArea:work")
+            verify(work !== null && !work.checked)
+            verify(popup("eventArea:admin").checked && popup("eventArea:leisure").checked, "as its agenda says")
+            verify(!popup("eventArea:agenda").enabled, "its agenda's already")
+            mock.slow = true
+            card.setArea("leisure", false)
+            compare(mock.changes, [{ key: "garage", field: "area", value: "admin" }])
+            verify(!area.faint && card.event.area_own === true, "your own word, shown at once")
+            compare(area.word, mock.text("area-admin"))
+            mock.slow = false
+            keyClick(Qt.Key_Escape)
+            mock.changes = []
+            card.change({ field: "area", value: "" }, { area: card.event.area_agenda || "admin+leisure", area_own: false })
+            compare(mock.changes, [{ key: "garage", field: "area", value: "" }], "back to its agenda's")
+            mock.changes = []
             // The place: written, its point gone with it.
             pill(card, "eventPlacePill").clicked()
             const place = popup("eventPlace")
@@ -433,6 +453,9 @@ Item {
             save("editor-plus")
             for (const name of ["eventAdd:place", "eventAdd:guests", "eventAdd:repeat", "eventAdd:remind", "eventAdd:notes", "eventAdd:margins", "eventAdd:costs", "eventAdd:busy", "eventAdd:for-you"])
                 verify(popup(name) !== null && popup(name).offered, name)
+            // 16u: the time before and after is the event's own, « Préparation et rangement »;
+            // getting there is a journey of its own (« Trajet »), never these margins.
+            compare(popup("eventAdd:margins").text, "Préparation et rangement")
             verify(!root.find(card, "eventMarginsDetail").active)
             popup("eventAdd:margins").triggered()
             wait(20)

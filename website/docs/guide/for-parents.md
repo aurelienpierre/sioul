@@ -34,7 +34,7 @@ So far, the stand-in and the invitations were tested against stand-ins of the se
 
 - **To an appointment.** On the child's event, its card's **Add steps and a list**: "Bring: health booklet, carte Vitale". Your reminder to leave names the things not ticked yet, three at most; tick them at the desk. A list written in the event's own notes (**Add a list to tick**, in its form) ticks too, without the reminder naming it. [A list to tick](tasks.md#a-list-to-tick), [An appointment and what leads to it](going-further.md#an-appointment-and-its-steps)
 - **The bag between two homes.** A task, "Tom's bag for Sam's", with its list to tick (sports kit, flute, a copy of the carte Vitale), tied to the custody day with **Its appointment…**, so that its date follows that day. **Not needed this time** on an item is neither done nor missed. A task's **Comes back** offers every day, week, month or year, not every other week: make the bag's task again for each stay. [A task before an event](tasks.md#a-task-before-an-event)
-- **Rides.** On the appointment's card, **Add a ride or a walk…**; when one parent drops the child off and the other picks them up, **Who brings Tom back**. [Getting there and back](going-further.md#getting-there-and-back)
+- **Rides.** On the appointment's card, **+ ▸ Journey**; when one parent drops the child off and the other picks them up, **Who brings Tom back**. [Getting there and back](going-further.md#getting-there-and-back)
 
 ## A child's papers {#a-childs-papers}
 

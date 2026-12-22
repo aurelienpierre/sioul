@@ -67,6 +67,14 @@ pub struct Own {
     /// writes this entry again (the time kept around that same meeting).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub categories: Vec<String>,
+    /// What it is for, said on its card (16u, 22 December 2026): "work",
+    /// "admin", "leisure" or several ("admin+leisure", `areas::Area::id`);
+    /// "" as its agenda says. Kept here for any event, yours too: what an
+    /// event is for is your own word, never written into the event, which
+    /// others sharing its agenda read. An older Sioul passes it over, and
+    /// drops it when it writes this entry again.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub area: String,
 }
 
 fn is_unsaid(demands: &Demands) -> bool {
@@ -91,12 +99,13 @@ impl Own {
             },
             // The form does not say them: those kept stay.
             categories: kept.map(|k| k.categories.clone()).unwrap_or_default(),
+            area: kept.map(|k| k.area.clone()).unwrap_or_default(),
         }
     }
 
-    /// Whether it holds your categories alone: no time of yours said around it.
+    /// Whether it holds your categories or your area alone: no time of yours said around it.
     pub fn categories_only(&self) -> bool {
-        Own { categories: Vec::new(), ..self.clone() } == Own::default()
+        Own { categories: Vec::new(), area: String::new(), ..self.clone() } == Own::default()
     }
 
     pub fn margins(&self) -> Margins {
@@ -222,6 +231,11 @@ pub fn apply(occurrences: &mut [crate::agenda::Occurrence], own: &OwnTime) {
         if !mine.categories.is_empty() {
             o.categories = mine.categories.clone();
         }
+        // Your area for it, over its agenda's (16u): for work alone, it follows the work hours.
+        if let Some(area) = crate::areas::Area::parse(&mine.area).filter(|a| !a.is_empty()) {
+            o.area = area.id();
+            o.work = area == crate::areas::Area::WORK;
+        }
         // An entry of categories alone says nothing of the time around it.
         if o.with_others && !mine.categories_only() {
             o.margins = mine.margins();
@@ -270,6 +284,33 @@ mod tests {
         std::fs::write(&path, "not toml = [").unwrap();
         assert!(load(&path).events.is_empty());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// An event's area said on its card (16u): read over its agenda's, for any
+    /// event, a meeting's time around it left as its own file says; work alone
+    /// follows the work hours; an area alone is no time of yours; older files read.
+    #[test]
+    fn an_events_own_area_is_read_over_its_agendas() {
+        use crate::agenda::Occurrence;
+        let mut own = OwnTime::default();
+        own.events.insert("dentist".into(), Own { area: "admin".into(), ..Own::default() });
+        own.events.insert("standup".into(), Own { area: "travail".into(), ..Own::default() });
+        own.events.insert("board".into(), Own { area: "leisure".into(), ..Own::default() });
+        let mut found = vec![
+            Occurrence { uid: "dentist".into(), work: true, ..Occurrence::default() },
+            Occurrence { uid: "standup".into(), ..Occurrence::default() },
+            Occurrence { uid: "board".into(), with_others: true, margins: crate::demands::Margins { before: 10, after: 0 }, ..Occurrence::default() },
+            Occurrence { uid: "plain".into(), work: true, ..Occurrence::default() },
+        ];
+        apply(&mut found, &own);
+        let said: Vec<(&str, bool)> = found.iter().map(|o| (o.area.as_str(), o.work)).collect();
+        assert_eq!(said, [("admin", false), ("work", true), ("leisure", false), ("", true)], "its own, else its agenda's");
+        assert_eq!(found[2].margins.before, 10, "an area alone says nothing of a meeting's time around it");
+        assert!(Own { area: "admin".into(), ..Own::default() }.categories_only());
+        assert_eq!(toml::from_str::<OwnTime>("[event.old]\nbefore = 10\n").unwrap().events["old"].area, "", "an older file reads");
+        // The form keeps it, as it keeps the categories it does not say.
+        let kept = Own { area: "admin".into(), ..Own::default() };
+        assert_eq!(Own::of_edit(&crate::agenda::EventEdit::default(), Some(&kept)).area, "admin");
     }
 
     /// Two writes of the same size within one tick of the clock: the second

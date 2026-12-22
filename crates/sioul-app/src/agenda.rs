@@ -458,7 +458,11 @@ fn event_card_as(shared: &Shared, key: &str, start: i64, own: &dyn Fn() -> Vec<S
     card["categories"] = serde_json::json!(o.categories);
     // Its time as its card's pill says it, and what its agenda is for ("admin+leisure"; "" unsaid).
     card["when_pill"] = serde_json::json!(when_pill(o.start, o.end, o.all_day, &zone, now));
-    card["area"] = serde_json::json!(sioul_core::agendas::agenda_of(&calendar, &load_config()).area.id());
+    // Its own when you said one on its card (16u, `own_time`), else its agenda's.
+    let agenda_area = sioul_core::agendas::agenda_of(&calendar, &load_config()).area.id();
+    card["area"] = serde_json::json!(if o.area.is_empty() { agenda_area.clone() } else { o.area.clone() });
+    card["area_own"] = serde_json::json!(!o.area.is_empty());
+    card["area_agenda"] = serde_json::json!(agenda_area);
     // Time for you (docs/areas.md, "Time for you"): whether it counts as one; an invitation
     // whose hours fall in one, said once on its card (nothing answered by itself).
     card["for_you"] = serde_json::json!(o.for_you);

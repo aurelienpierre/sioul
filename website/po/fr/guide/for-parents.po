@@ -125,8 +125,8 @@ msgstr "**Le sac entre deux maisons.** Une tâche, « Le sac de Tom pour chez 
 
 #. item
 #: docs/guide/for-parents.md:37
-msgid "**Rides.** On the appointment's card, **Add a ride or a walk…**; when one parent drops the child off and the other picks them up, **Who brings Tom back**. [Getting there and back](going-further.md#getting-there-and-back)"
-msgstr "**Les trajets.** Sur la carte du rendez-vous, **Ajouter un trajet…** ; quand un parent dépose l’enfant et l’autre le reprend, **Qui ramène Tom**. [Y aller, et en revenir](going-further.md#getting-there-and-back)"
+msgid "**Rides.** On the appointment's card, **+ ▸ Journey**; when one parent drops the child off and the other picks them up, **Who brings Tom back**. [Getting there and back](going-further.md#getting-there-and-back)"
+msgstr "**Les trajets.** Sur la carte du rendez-vous, **+ ▸ Trajet** ; quand un parent dépose l’enfant et l’autre le reprend, **Qui ramène Tom**. [Y aller, et en revenir](going-further.md#getting-there-and-back)"
 
 #. heading
 #: docs/guide/for-parents.md:39

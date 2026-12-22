@@ -1112,6 +1112,38 @@ pub(crate) fn event_shape(key: &str) -> Result<(bool, bool, String), String> {
     Ok((edit.all_day, !edit.repeat.is_empty(), edit.start))
 }
 
+/// What an event is for, set from its card (16u): "work", "admin+leisure"…,
+/// "" (or its agenda's own) for its agenda's; kept in your own file
+/// (`own_time`), for any event, never in the event's file, which others
+/// sharing its agenda read. Said with Undo.
+pub(crate) fn set_event_area(qt: &QtThread, shared: &Arc<Shared>, key: &str, area: &str) -> Result<(), String> {
+    let path = ours(key).ok_or_else(|| tr().text("agenda-gone", None))?;
+    let text = crate::files::read_to_string(&path).map_err(|e| e.to_string())?;
+    let uid = uid_of(&text).filter(|u| !u.is_empty()).ok_or_else(|| tr().text("agenda-gone", None))?;
+    let agenda_area = collection_of(&path).map(|c| sioul_core::agendas::agenda_of(&c, &load_config()).area.id()).unwrap_or_default();
+    let area = sioul_core::areas::Area::parse(area).filter(|a| !a.is_empty()).map(|a| a.id()).filter(|a| *a != agenda_area).unwrap_or_default();
+    let own = sioul_core::own_time::default_path();
+    let before = sioul_core::own_time::load(&own).events.get(&uid).cloned();
+    let entry = |area: String, kept: Option<sioul_core::own_time::Own>| {
+        let next = sioul_core::own_time::Own { area, ..kept.unwrap_or_default() };
+        if next == sioul_core::own_time::Own::default() { None } else { Some(next) }
+    };
+    if !sioul_core::own_time::set(&own, &uid, entry(area, before.clone()))? {
+        return Ok(());
+    }
+    let was = before.map(|b| b.area).unwrap_or_default();
+    mail::offer_back(qt, shared, tr().text("event-saved", None), move |qt, shared| {
+        let path = sioul_core::own_time::default_path();
+        let now = sioul_core::own_time::load(&path).events.get(&uid).cloned();
+        match sioul_core::own_time::set(&path, &uid, entry(was.clone(), now)) {
+            Ok(_) => undone(qt, shared, &[]),
+            Err(problem) => problem,
+        }
+    });
+    let _ = undone(qt, shared, &[]);
+    Ok(())
+}
+
 /// An event's categories set from its card, where they are kept
 /// (`categories_home`), said with Undo.
 pub(crate) fn set_event_categories(qt: &QtThread, shared: &Arc<Shared>, key: &str, categories: &[String]) -> Result<(), String> {

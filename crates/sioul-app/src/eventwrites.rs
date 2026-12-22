@@ -95,7 +95,7 @@ pub(crate) fn change(qt: &QtThread, shared: &Arc<Shared>, key: &str, order: &str
 
 /// An order written, by its `field`: "status", "reminder", "busy" (with its
 /// `rid`), "check" (`line`, `state`), "when" (`start`, `end`, `all_day`,
-/// `at`, `only_this`), "notes" (`base`, `cleared`), "categories",
+/// `at`, `only_this`), "notes" (`base`, `cleared`), "area", "categories",
 /// "calendar", or "edit", fields of the event's form (`value`, merged over
 /// the file as it is). Where the event's file is now.
 fn written(qt: &QtThread, shared: &Arc<Shared>, key: &str, order: &Value) -> Result<String, String> {
@@ -106,6 +106,7 @@ fn written(qt: &QtThread, shared: &Arc<Shared>, key: &str, order: &Value) -> Res
         "reminder" => crate::remind::set_event(qt, shared, key, word("value")).map(|()| key.to_string()),
         "busy" => said(pim::set_event_busy(qt, shared, key, order["value"].as_bool().unwrap_or(false), word("rid"))),
         "check" => said(pim::check_event_item(qt, shared, key, usize::try_from(order["line"].as_u64().unwrap_or(u64::MAX)).unwrap_or(usize::MAX), word("state"))),
+        "area" => pim::set_event_area(qt, shared, key, word("value")).map(|()| key.to_string()),
         "categories" => pim::set_event_categories(qt, shared, key, &serde_json::from_value::<Vec<String>>(order["value"].clone()).map_err(|e| e.to_string())?).map(|()| key.to_string()),
         "calendar" => pim::patch_event(qt, shared, key, &serde_json::Map::new(), word("value")),
         "notes" => {

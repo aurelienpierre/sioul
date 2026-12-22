@@ -919,6 +919,12 @@ pub fn add_event(s: &Session, args: &Args) -> Result<Answer, String> {
     vdir::write_item(&path, &text)?;
     super::items::say_in_window(s.say("agent-event-made", &[("title", one_line(&edit.title))]), vec![FileChange { path: path.clone(), before: None, after: Some(text.clone()) }]);
     let uid = agenda::event_ref(&text, &path.display().to_string(), &zone).map(|e| e.uid).unwrap_or_default();
+    // What it is for, when said and not its agenda's (16u): the person's own file, never the event's.
+    if let Some(area) = asked.area.as_ref().filter(|a| !a.is_empty() && **a != sioul_core::agendas::agenda_of(&calendar, &s.config).area.id())
+        && !uid.is_empty()
+    {
+        sioul_core::own_time::set(&sioul_core::own_time::default_path(), &uid, Some(sioul_core::own_time::Own { area: area.clone(), ..sioul_core::own_time::Own::default() }))?;
+    }
     let uri = links::event_uri(&uid);
     let there = if edit.clock.is_empty() { String::new() } else { format!(" ({} – {} {})", edit.start, edit.end, edit.clock) };
     // Its hours in a time for you (docs/areas.md, "Time for you"): said once, for the agent to say; the event holds.
