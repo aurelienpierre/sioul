@@ -292,6 +292,27 @@ pub fn update_event(s: &Session, args: &Args) -> Result<Answer, String> {
             return Ok(Answer { text, data: json!({ "uri": links::event_uri(&found.uid), "changed": changed, "sent": false }) });
         }
     }
+    // The tasks to do before it (« À faire avant », creation design §6): tied and untied at
+    // the tasks' end (a meeting's file is never written), whatever its calendar; first, the
+    // rest as asked, from its file as it is then.
+    let mut found = found;
+    if let Some(value) = given.as_mut().and_then(|g| g.remove("before"))
+        && record.get("before") != Some(&value)
+    {
+        let before = super::fields::before_given(&consent, &value)?;
+        let files = before_written(s, &consent, &loaded.events, &found.uid, &before)?;
+        let changed = !files.is_empty();
+        let title = agenda::edit_of_text(&found.text, &sioul_core::zone::current()).map(|e| e.title).unwrap_or_default();
+        if changed {
+            say_in_window(s.say("agent-event-changed", &[("title", one_line(&title))]), files);
+            found = find_event(&consent, &found.uid)?;
+        }
+        let more = args.given().iter().any(|name| !matches!(*name, "event" | "fields")) || given.as_ref().is_some_and(|g| g.iter().any(|(k, v)| record.get(k) != Some(v)));
+        if !more {
+            let text = if changed { s.say("agent-event-changed", &[("title", one_line(&title))]) } else { "Nothing changed: the event already says so.".into() };
+            return Ok(Answer { text, data: json!({ "uri": links::event_uri(&found.uid), "changed": changed, "sent": false }) });
+        }
+    }
     // A meeting with others is never written nor moved here: only the person's own time around
     // it, kept in their own file (`own_time`), whatever its calendar; anything else refused
     // before anything is written.
@@ -677,7 +698,7 @@ fn free_text_given(args: &Args, notes: &str) -> Result<String, String> {
 /// Files changed twice in one call: the first before, the last after (Undo
 /// puts back the first). A file made, then moved on within the call, was
 /// never there before nor after: nothing to put back, left out.
-fn merge_files(files: &mut Vec<FileChange>, more: Vec<FileChange>) {
+pub(super) fn merge_files(files: &mut Vec<FileChange>, more: Vec<FileChange>) {
     for change in more {
         match files.iter_mut().find(|f| f.path == change.path) {
             Some(found) => found.after = change.after,
@@ -1717,11 +1738,100 @@ pub fn update_task(s: &Session, args: &Args) -> Result<Answer, String> {
             merge_files(&mut files, vec![FileChange::of(Path::new(&other.key), Some(was))]);
         }
     }
+    // What it frees and its appointment (creation design §6), at their other ends.
+    merge_files(&mut files, other_ends(s, &desk.consent, &desk.loaded.events, &task.uid, &asked)?);
     if files.is_empty() {
         return Ok(Answer { text: "Nothing changed: the task already says so.".into(), data: json!({ "uri": links::task_uri(&task.uid), "changed": false }) });
     }
     say_in_window(line.clone(), files);
     Ok(Answer { text: line, data: json!({ "uri": links::task_uri(&task.uid), "changed": true, "sent": false, "planned": planned }) })
+}
+
+/// What a task's `fields` ask of its other ends (creation design §6), once
+/// the task `uid` is written, from the files as they are now: the tasks it
+/// frees (`frees`), as « Libère » writes them (`tasks::frees_written`: the
+/// wait in each, or in this one when that one's list only reads), those
+/// kept from agents left as they are; its appointment (`appointment`), tied
+/// as attach_to_event ties it, beside any other task before it, or untied as
+/// detach_from_event. The files changed, to say with the task's.
+pub(super) fn other_ends(s: &Session, consent: &Consent, events: &[agenda::EventRef], uid: &str, asked: &super::fields::TaskAsked) -> Result<Vec<FileChange>, String> {
+    let zone = sioul_core::zone::current();
+    let now = sioul_core::zone::now();
+    let mut files = Vec::new();
+    if let Some(frees) = &asked.frees {
+        let all = tasks::all(&zone);
+        let task = all.iter().find(|t| t.uid == uid).ok_or("This task is no longer there.")?;
+        let own = crate::files::read_to_string(&task.key).map_err(|e| format!("{}: {e}", task.key))?;
+        let kept = |u: &str| !consent.allows(&links::task_uri(u));
+        let (text, others) = tasks::frees_written(&all, uid, &own, frees, &kept, &now).map_err(|u| format!("“frees”: “{}” can take no wait (its list and this one only read), or is no longer there.", one_line(&u)))?;
+        // Each task written one the agent may change, before anything is written.
+        for (other, _) in &others {
+            may_change(consent, &links::task_uri(other))?;
+        }
+        if text != own {
+            vdir::write_item(Path::new(&task.key), &text)?;
+            files.push(FileChange::of(Path::new(&task.key), Some(own)));
+        }
+        for (other, text) in others {
+            let Some(found) = all.iter().find(|t| t.uid == other) else { continue };
+            let was = crate::files::read_to_string(&found.key).ok();
+            vdir::write_item(Path::new(&found.key), &text)?;
+            files.push(FileChange::of(Path::new(&found.key), was));
+        }
+    }
+    if let Some(appointment) = &asked.appointment {
+        let all = tasks::all(&zone);
+        let task = all.iter().find(|t| t.uid == uid).cloned().ok_or("This task is no longer there.")?;
+        let change = match appointment {
+            Some(event) => {
+                let found = find_event(consent, event)?;
+                sioul_core::pairs::attach_turn(&all, uid, &event_file(&found), None, events, &sioul_core::pairs::links_kept(&s.config), &now).map_err(|r| r.said(&s.tr))?
+            }
+            None => match sioul_core::pairs::appointment_of(&task) {
+                Some(event) => {
+                    let found = find_event(consent, &event).ok();
+                    let file = found.as_ref().map(event_file);
+                    sioul_core::pairs::detach(&task, file.as_ref(), &now).map_err(|r| r.said(&s.tr))?
+                }
+                None => sioul_core::composed::Change::default(),
+            },
+        };
+        if !change.is_empty() {
+            merge_files(&mut files, change.write()?);
+        }
+    }
+    Ok(files)
+}
+
+/// The tasks before the event `event_uid` as `before` asks (creation design
+/// §6): each new one tied as attach_to_event ties it (the next time of a
+/// repeating one), beside the others; each taken out untied as
+/// detach_from_event, never deleted; those kept from agents left as they
+/// are. One at a time, from the files as they are then. The files changed.
+pub(super) fn before_written(s: &Session, consent: &Consent, events: &[agenda::EventRef], event_uid: &str, asked: &[String]) -> Result<Vec<FileChange>, String> {
+    let zone = sioul_core::zone::current();
+    let now = sioul_core::zone::now();
+    let read_now = || -> Result<(Vec<Task>, Found, agenda::EventRef), String> {
+        let found = find_event(consent, event_uid)?;
+        let reference = agenda::event_ref(&found.text, &found.path.display().to_string(), &zone).ok_or("This event's file does not read.")?;
+        Ok((tasks::all(&zone), found, reference))
+    };
+    let (all, _, reference) = read_now()?;
+    let tied: Vec<String> = sioul_core::pairs::preparations_of(&all, &reference).into_iter().map(|t| t.uid.clone()).filter(|u| consent.allows(&links::task_uri(u))).collect();
+    let mut files = Vec::new();
+    for gone in tied.iter().filter(|u| !asked.contains(u)) {
+        let (all, found, _) = read_now()?;
+        let Some(task) = all.iter().find(|t| t.uid == *gone) else { continue };
+        may_change(consent, &links::task_uri(gone))?;
+        let change = sioul_core::pairs::untie(task, &found.uid, Some(&event_file(&found)), &now).map_err(|r| r.said(&s.tr))?;
+        merge_files(&mut files, change.write()?);
+    }
+    for new in asked.iter().filter(|u| !tied.contains(u)) {
+        let (all, found, _) = read_now()?;
+        let change = sioul_core::pairs::attach_turn(&all, new, &event_file(&found), None, events, &sioul_core::pairs::links_kept(&s.config), &now).map_err(|r| r.said(&s.tr))?;
+        merge_files(&mut files, change.write()?);
+    }
+    Ok(files)
 }
 
 /// A task that comes first, where a wait's gap is written (`fields.wait_gaps`):

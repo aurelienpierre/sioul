@@ -621,6 +621,8 @@ pub fn add_task(s: &Session, args: &Args) -> Result<Answer, String> {
             files.push(FileChange::of(other, Some(was)));
         }
     }
+    // What it frees and its appointment (creation design §6), at their other ends, once it is written.
+    super::items::merge_files(&mut files, super::items::other_ends(s, &consent, &loaded.events, &uid, &asked)?);
     super::items::say_in_window(s.say("agent-task-made", &[("title", one_line(&edit.title))]), files);
     let uri = links::task_uri(&uid);
     let text = format!("{}\n{}  [{uid}]  <{uri}>{said}", s.say("ui-saved", &[("path", path.display().to_string())]), edit.title);
@@ -924,6 +926,17 @@ pub fn add_event(s: &Session, args: &Args) -> Result<Answer, String> {
         && !uid.is_empty()
     {
         sioul_core::own_time::set(&sioul_core::own_time::default_path(), &uid, Some(sioul_core::own_time::Own { area: area.clone(), ..sioul_core::own_time::Own::default() }))?;
+    }
+    // The tasks to do before it (`fields.before`, creation design §6), tied once it exists.
+    if let Some(before) = asked.before.as_ref().filter(|b| !b.is_empty())
+        && !uid.is_empty()
+    {
+        let loaded = Loaded::read(&s.config);
+        let consent = access::of(s, &loaded);
+        let files = super::items::before_written(s, &consent, &loaded.events, &uid, before)?;
+        if !files.is_empty() {
+            super::items::say_in_window(s.say("agent-event-changed", &[("title", one_line(&edit.title))]), files);
+        }
     }
     let uri = links::event_uri(&uid);
     let there = if edit.clock.is_empty() { String::new() } else { format!(" ({} – {} {})", edit.start, edit.end, edit.clock) };

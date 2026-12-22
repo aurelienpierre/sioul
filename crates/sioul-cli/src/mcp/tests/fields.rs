@@ -226,7 +226,8 @@ fn every_field_of_a_task_is_read_and_written_through_mcp() {
     // child's task, in a child's list (`a_child_s_task_says_who_takes_it`).
     // What it used, for a task done, is written apart too: tests/fields_filed.rs, with the supplies.
     // The tie's window, for a task tied to an appointment: `a_task_s_window_is_read_and_written_through_mcp`.
-    let apart = ["done_on", "errand", "holder", "supplies_used", "appointment_from", "appointment_by"];
+    // What it frees and its appointment, at their other ends: `both_ends_of_a_wait_and_the_tasks_before_an_event` (tests.rs).
+    let apart = ["done_on", "errand", "holder", "supplies_used", "appointment_from", "appointment_by", "frees", "appointment"];
     for name in fields::writable("task") {
         assert!(changed.contains_key(&name) || apart.contains(&name.as_str()), "the guard's sample leaves out {name}: set it here, so that it is written and read back");
     }
@@ -428,7 +429,8 @@ fn every_field_of_an_event_is_read_and_written_through_mcp() {
     });
     let changed = changed.as_object().unwrap().clone();
     // Written apart, below: a whole day (its clock then goes); what it is for (the person's own file).
-    let apart = ["all_day", "area"];
+    // The tasks before it, tied at their own end: `both_ends_of_a_wait_and_the_tasks_before_an_event` (tests.rs).
+    let apart = ["all_day", "area", "before"];
     for name in fields::writable("event") {
         assert!(changed.contains_key(&name) || apart.contains(&name.as_str()), "the guard's sample leaves out {name}: set it here, so that it is written and read back");
     }

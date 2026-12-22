@@ -98,6 +98,7 @@ The standing rule of 12 December 2026: an agent reads and writes every field of 
 | `felt` | read and written | As today's rating, as the window's "How was it?". |
 | `parent` | read and written | As the window makes a step: into the bigger task's list with its steps; "" a task of its own again. |
 | `waits_for` | read and written | DEPENDS-ON in the task, or the gap's line in the task waited for. |
+| `frees` | read and written | The tasks that wait for it (« Libère »): the same wait as their `waits_for`, said from this end. Written as DEPENDS-ON in each of them, or, when its list only reads, as FINISHTOSTART without a gap in this one (`tasks::frees_written`); one taken out, the wait taken out at both ends. A task kept from agents is left out and left as it is. In `add_task` too. |
 | `links` | read and written | |
 | `contacts` | read and written | |
 | `assigned_to` | read and written | |
@@ -130,7 +131,7 @@ The standing rule of 12 December 2026: an agent reads and writes every field of 
 | `relations` | read only | `parent` and `waits_for` write a step's and the waits' own. |
 | `created` | read only | Stamped by Sioul. |
 | `modified` | read only | Stamped by Sioul. |
-| `appointment` | read only | The pairing's (attach_to_event, detach_from_event, task_to_event). |
+| `appointment` | read and written | The appointment it prepares, `sioul:event/<uid>`. Tied as attach_to_event ties it (the next time of a repeating one), beside any other task before it; `null` unties it as detach_from_event. In `add_task` too. |
 | `occurrence` | read only | The pairing's. |
 | `due_written` | read only | The pairing's. |
 | `after_appointment` | read only | The pairing's. |
@@ -193,6 +194,7 @@ The standing rule of 12 December 2026: an agent reads and writes every field of 
 | `categories_from` | read only | Where `categories` comes from: `set` (its CATEGORIES line), `set:own-file` (the person's own file), "" for none. |
 | `area` | read and written | What it is for (`work`, `admin`, `leisure`, several joined by `+`): the person's own word in their own file (`own_time`), for any event and never in the event's file; else its agenda's. "" (or its agenda's own) gives it back to its agenda's. |
 | `area_own` | read only | Its area is the person's own word, not its agenda's. |
+| `before` | read and written | Every task to do before it (« À faire avant »), `sioul:task/<uid>` each, the one its own line names first (`get_event`'s `preparation` stays that first one). A task added is tied as attach_to_event ties it, one taken out untied as detach_from_event, never deleted; a meeting with others keeps its file, the tasks' lines alone hold the tie. Those kept from agents are left out and left as they are. In `add_event` too. |
 | `projects` | read and written | Its main event's REFID lines, each project open to agents. |
 | `links` | read only | `link` and `unlink` make and undo ties. |
 | `relations` | read only | The pairing's, and other programs'. |

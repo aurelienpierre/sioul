@@ -5698,9 +5698,63 @@ fn a_bigger_task_kept_from_agents_is_never_named() {
     }
 }
 
+/// Both ends of a wait and several tasks before an event, through MCP (creation
+/// design §6, §8 step 3): `add_task` with `frees` and `appointment` in one call;
+/// `frees` read back from either end and taken away; `appointment` written by
+/// `update_task` and untied by null; `get_event` lists every task `before` it,
+/// and `update_event` ties and unties them; a task kept from agents is
+/// counted out, never named.
+#[test]
+fn both_ends_of_a_wait_and_the_tasks_before_an_event() {
+    let _home = home_lock();
+    home();
+    let mut server = server();
+    let uid = |answer: &Value| answer["structuredContent"]["uid"].as_str().unwrap().to_string();
+    let fields = |server: &mut Server, task: &str| call(server, "get_task", json!({ "task": task }))["structuredContent"]["fields"].clone();
+    let event = call(&mut server, "add_event", json!({ "title": "Ends dinner", "start": "2099-03-04T19:00", "end": "2099-03-04T22:00" }));
+    let event_uri = event["structuredContent"]["uri"].as_str().unwrap().to_string();
+    let event_file = PathBuf::from(event["structuredContent"]["file"].as_str().unwrap());
+    let cook = uid(&call(&mut server, "add_task", json!({ "title": "Ends cook the soup" })));
+    // One call: made, freeing the soup, before the dinner.
+    let shop = call(&mut server, "add_task", json!({ "title": "Ends buy leeks", "fields": { "frees": [format!("sioul:task/{cook}")], "appointment": event_uri } }));
+    assert_eq!(shop["isError"], false, "{shop}");
+    let shop = uid(&shop);
+    assert_eq!(fields(&mut server, &shop)["frees"], json!([cook.clone()]));
+    assert_eq!(fields(&mut server, &cook)["waits_for"], json!([shop.clone()]), "the same wait from the other end");
+    assert!(tasks::all(&sioul_core::zone::current()).into_iter().find(|t| t.uid == cook).is_some_and(|t| t.depends_on().any(|r| r.uid == shop)), "DEPENDS-ON in the one that waits");
+    assert_eq!(fields(&mut server, &shop)["appointment"], event_uri.as_str());
+    // A second task before it, by update_task; get_event lists both, its file one line each.
+    let table = uid(&call(&mut server, "add_task", json!({ "title": "Ends set the table" })));
+    assert_eq!(call(&mut server, "update_task", json!({ "task": table, "fields": { "appointment": event_uri } }))["isError"], false);
+    let got = call(&mut server, "get_event", json!({ "event": event_uri }));
+    assert_eq!(got["structuredContent"]["fields"]["before"], json!([format!("sioul:task/{shop}"), format!("sioul:task/{table}")]), "{got}");
+    assert_eq!(std::fs::read_to_string(&event_file).unwrap().matches("rel/preparation").count(), 2);
+    // update_event: one taken out (untied, never deleted), another tied.
+    let wine = uid(&call(&mut server, "add_task", json!({ "title": "Ends chill the wine" })));
+    let changed = call(&mut server, "update_event", json!({ "event": event_uri, "fields": { "before": [format!("sioul:task/{shop}"), format!("sioul:task/{wine}")] } }));
+    assert_eq!(changed["isError"], false, "{changed}");
+    let got = call(&mut server, "get_event", json!({ "event": event_uri }));
+    assert_eq!(got["structuredContent"]["fields"]["before"], json!([format!("sioul:task/{shop}"), format!("sioul:task/{wine}")]), "{got}");
+    assert_eq!(fields(&mut server, &table)["appointment"], Value::Null, "untied");
+    assert!(tasks::all(&sioul_core::zone::current()).iter().any(|t| t.uid == table), "never deleted");
+    // `frees` taken away from the first's end; `appointment` untied by null.
+    assert_eq!(call(&mut server, "update_task", json!({ "task": shop, "fields": { "frees": [], "appointment": null } }))["isError"], false);
+    assert_eq!(fields(&mut server, &cook)["waits_for"], json!([]));
+    assert_eq!(fields(&mut server, &shop)["appointment"], Value::Null);
+    // A task kept from agents: never named, refused when asked.
+    let refused = call(&mut server, "update_task", json!({ "task": shop, "fields": { "frees": ["sioul:task/no-such-task"] } }));
+    assert_eq!(refused["isError"], true, "{refused}");
+    for t in [cook, shop, table, wine] {
+        if let Some(found) = tasks::all(&sioul_core::zone::current()).into_iter().find(|x| x.uid == t) {
+            let _ = std::fs::remove_file(found.key);
+        }
+    }
+    let _ = std::fs::remove_file(&event_file);
+}
+
 /// A task tied to the appointment it prepares and untied (25 October 2026):
 /// its date the appointment's day, the pair found from either end; a second
-/// task for the same appointment refused; a task with steps made an
+/// task for the same appointment tied beside it (creation design §4); a task with steps made an
 /// appointment stays, tied to it; a meeting with others keeps no line; what
 /// is kept from agents is never tied.
 #[test]
@@ -5721,9 +5775,13 @@ fn tasks_are_tied_to_their_appointments() {
     assert_eq!(got["structuredContent"]["appointment"], event_uri.as_str(), "{got}");
     let got = call(&mut server, "get_event", json!({ "event": event_uri }));
     assert_eq!(got["structuredContent"]["preparation"], format!("sioul:task/{task}"), "{got}");
-    // A second task for it: refused.
+    // A second task for it: tied beside the first, both before it; then untied alone.
     let other = uid(&call(&mut server, "add_task", json!({ "title": "Buy a glasses case" })));
-    assert_eq!(call(&mut server, "attach_to_event", json!({ "task": other, "event": event_uri }))["isError"], true);
+    assert_eq!(call(&mut server, "attach_to_event", json!({ "task": other, "event": event_uri }))["isError"], false);
+    let got = call(&mut server, "get_event", json!({ "event": event_uri }));
+    assert_eq!(got["structuredContent"]["fields"]["before"], json!([format!("sioul:task/{task}"), format!("sioul:task/{other}")]), "{got}");
+    assert_eq!(got["structuredContent"]["preparation"], format!("sioul:task/{task}"), "the first, as an older Sioul shows it");
+    assert_eq!(call(&mut server, "detach_from_event", json!({ "task": other }))["isError"], false);
     // Untied: both ends, the date it wrote with them.
     let untied = call(&mut server, "detach_from_event", json!({ "task": task }));
     assert_eq!(untied["isError"], false, "{untied}");

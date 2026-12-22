@@ -219,6 +219,8 @@ pub(super) fn task_record(s: &Session, loaded: &Loaded, consent: &Consent, task:
     record.insert("wait_months".into(), json!(edit.wait_months));
     record.insert("wait_at_most".into(), json!(edit.wait_at_most));
     record.insert("wait_at_end".into(), json!(edit.wait_at_end));
+    // What waits for it (« Libère »), read from every task: those kept from agents left out.
+    record.insert("frees".into(), json!(tasks::frees_of(&loaded.tasks, &task.uid).into_iter().filter(|uid| allows(uid)).collect::<Vec<_>>()));
     record.insert("errand".into(), json!(edit.errand));
     record.insert("also_remind".into(), json!(edit.also_remind.clone().unwrap_or_default()));
     record.insert("sort_order".into(), json!(task.sort_order));
@@ -273,6 +275,11 @@ pub(super) struct TaskAsked {
     /// each edge's words as asked, "" unsaid; None when not asked.
     pub window_from: Option<String>,
     pub window_by: Option<String>,
+    /// What it frees (`frees`), by UID, each a task the agent may see: written
+    /// once the task is, as « Libère » writes it (`items::other_ends`).
+    pub frees: Option<Vec<String>>,
+    /// The appointment it is tied to (`appointment`), by UID; Some(None) unties it.
+    pub appointment: Option<Option<String>>,
 }
 
 /// A turn's choice as MCP gives it (`meaning_on`, `long_on`): `[day, value]`, or null.
@@ -466,6 +473,35 @@ pub(super) fn task_fields(s: &Session, loaded: &Loaded, consent: &Consent, recor
                 }
             }
             "waits_for" | "wait_gaps" | "wait_months" | "wait_at_most" | "wait_at_end" => {}
+            // What waits for it, said from this end (« Libère », creation design §6): tasks the agent may see.
+            "frees" => {
+                let wanted: Vec<String> = if value.is_null() { Vec::new() } else { read("frees", value)? };
+                let mut frees: Vec<String> = Vec::new();
+                for wanted in &wanted {
+                    let uid = if wanted.trim().starts_with("sioul:task/") { links::id_of(wanted.trim()) } else { wanted.trim().to_string() };
+                    if !loaded.tasks.iter().any(|t| t.uid == uid) || !consent.allows(&links::task_uri(&uid)) {
+                        return Err(format!("“frees” names no task an agent may see: “{}”; list_tasks gives their UIDs.", one_line(wanted)));
+                    }
+                    if !frees.contains(&uid) {
+                        frees.push(uid);
+                    }
+                }
+                asked.frees = Some(frees);
+            }
+            // The appointment it prepares, as attach_to_event ties it; null or "" unties it.
+            "appointment" => {
+                let wanted = value.as_str().map(str::trim).unwrap_or_default();
+                if !value.is_null() && value.as_str().is_none() {
+                    return Err("“appointment” is an event's address (sioul:event/…), or null to untie it.".into());
+                }
+                asked.appointment = Some(if wanted.is_empty() {
+                    None
+                } else {
+                    let found = super::items::find_event(consent, wanted)?;
+                    super::items::may_change(consent, &links::event_uri(&found.uid))?;
+                    Some(found.uid)
+                });
+            }
             _ => {
                 patch.insert(key.clone(), value.clone());
             }
@@ -771,6 +807,8 @@ pub(super) fn event_record(s: &Session, consent: &Consent, world: &World, found:
             "leg_of" => sioul_core::anchors::parse(&found.text)
                 .filter(|a| consent.allows(&links::event_uri(&a.appointment)))
                 .map_or(Value::Null, |a| json!({ "event": links::event_uri(&a.appointment), "side": a.side, "timetable": a.timetable, "unconfirmed": a.unconfirmed.is_some() })),
+            // Every task to do before it (« À faire avant »), those kept from agents left out.
+            "before" => json!(sioul_core::pairs::preparations_of(world.tasks, &reference).into_iter().map(|t| links::task_uri(&t.uid)).filter(|uri| consent.allows(uri)).collect::<Vec<_>>()),
             "recurring" => json!(reference.recurring),
             "created" => json!(reference.created),
             "modified" => json!(reference.modified),
@@ -801,6 +839,28 @@ pub(super) struct EventAsked {
     /// What it is for (16u), as `area_given` reads it: kept in the person's own
     /// file once the event exists, never in its text.
     pub area: Option<String>,
+    /// The tasks to do before it (`before`), by UID, each one the agent may
+    /// change: tied and untied once the event exists (`items::before_written`).
+    pub before: Option<Vec<String>>,
+}
+
+/// An event's `before` as given: tasks the agent may see and change, by
+/// UID or address, each once; null for none.
+pub(super) fn before_given(consent: &Consent, value: &Value) -> Result<Vec<String>, String> {
+    let wanted: Vec<String> = if value.is_null() { Vec::new() } else { read("before", value)? };
+    let tasks = sioul_core::tasks::all(&sioul_core::zone::current());
+    let mut before: Vec<String> = Vec::new();
+    for wanted in &wanted {
+        let uid = if wanted.trim().starts_with("sioul:task/") { links::id_of(wanted.trim()) } else { wanted.trim().to_string() };
+        if !tasks.iter().any(|t| t.uid == uid) || !consent.allows(&links::task_uri(&uid)) {
+            return Err(format!("“before” names no task an agent may see: “{}”; list_tasks gives their UIDs.", one_line(wanted)));
+        }
+        super::items::may_change(consent, &links::task_uri(&uid))?;
+        if !before.contains(&uid) {
+            before.push(uid);
+        }
+    }
+    Ok(before)
 }
 
 /// An event's `area` as given: "" for its agenda's, else work, admin,
@@ -869,6 +929,7 @@ pub(super) fn event_fields(s: &Session, consent: &Consent, record: Option<&Map<S
             }
             "categories" => asked.categories = Some(if value.is_null() { Vec::new() } else { read::<Vec<String>>("categories", value)?.iter().map(|c| one_line(c)).collect() }),
             "area" => asked.area = Some(area_given(value)?),
+            "before" => asked.before = Some(before_given(consent, value)?),
             "projects" => {
                 let projects: Vec<String> = if value.is_null() { Vec::new() } else { read("projects", value)? };
                 let before: Vec<String> = record.and_then(|r| r.get("projects")).map(|v| read("projects", v)).transpose()?.unwrap_or_default();
