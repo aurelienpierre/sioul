@@ -713,6 +713,22 @@ Item {
             verify(host.ref === null, "the card stays closed once it is made")
         }
 
+        // Enter before the new event's form was read (a fast hand on the phone): made once it is,
+        // never dropped in silence (review 9 N9-a).
+        function test_enter_before_the_form_is_read_makes_it_once_read() {
+            mock.madeEvents = []
+            const host = createTemporaryObject(hostComponent, win.contentItem)
+            host.startNewEvent({})
+            tryVerify(() => host.eventCard !== null && host.eventCard.making)
+            const card = host.eventCard
+            verify(!card.newRead, "its form still being read")
+            card.typedTitle = "Atelier"
+            card.makeNow()
+            compare(mock.madeEvents.length, 0, "not before it is read")
+            tryVerify(() => mock.madeEvents.length === 1, 2000, "made once read")
+            compare(mock.madeEvents[0].edit.title, "Atelier")
+        }
+
         // A title typed, the field left, then opened again and emptied: closing makes nothing
         // (review 9 R9-3; before, the title typed first made the event).
         function test_a_title_typed_then_cleared_makes_nothing() {

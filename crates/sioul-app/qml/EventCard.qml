@@ -79,6 +79,8 @@ CardFrame {
     property var newAsked: null
     // Its first answer taken: later ones (a time or an agenda changed) give their times alone.
     property bool newRead: false
+    // Enter pressed before the new event's form was read: made as soon as it is (review 9 N9-a).
+    property bool makeAsked: false
     // Its map, once Map was pressed: {lat, lon} found, "asking", "missing", or "" not asked.
     property var point: null
     property string mapState: ""
@@ -240,6 +242,7 @@ CardFrame {
         card.titleEditing = false
         card.making = true
         card.newRead = false
+        card.makeAsked = false
         card.typedTitle = asked && asked.title ? asked.title : ""
         card.heldOrders = []
         card.heldTies = asked && asked.tie ? [{ uri: asked.tie, title: "", kind: "" }] : []
@@ -311,6 +314,10 @@ CardFrame {
             if (card.making && card.titleEditing)
                 card.titleFocus()
         })
+        if (card.makeAsked) {
+            card.makeAsked = false
+            Qt.callLater(card.makeNow)
+        }
     }
 
     // The title's field given the focus (the card may have been made hidden a moment ago).
@@ -344,6 +351,10 @@ CardFrame {
     // in one order of the event writes' thread (`makeEvent`); told by `eventMade`. Asked once.
     function makeNow() {
         const title = card.typedTitle.trim()
+        if (card.making && card.makingToken === "" && title !== "" && !card.newRead) {
+            card.makeAsked = true
+            return
+        }
         if (!card.making || card.makingToken !== "" || title === "" || !card.form || !card.newRead)
             return
         const edit = Object.assign({}, card.form.edit, { title: title, notes: card.event.notes || "" })
