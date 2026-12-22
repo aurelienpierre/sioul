@@ -573,6 +573,15 @@ pub fn attach_turn(all: &[Task], uid: &str, event: &EventFile, rid: Option<&str>
     Ok(change)
 }
 
+/// Whether `attach_turn` would accept the task `task` as its text `current`
+/// will read (a task not written yet, or about to change: its list, its
+/// state as asked), nothing written nor read from its file: the dry run MCP
+/// runs before writing any part of a call (review 8 R8-3).
+#[allow(clippy::too_many_arguments)]
+pub fn attach_checked(all: &[Task], task: &Task, current: &str, event: &EventFile, rid: Option<&str>, refs: &[EventRef], keeps_links: &dyn Fn(&str) -> bool, now: &Zoned) -> Result<(), Refused> {
+    paired(all, task, current, event, rid, refs, keeps_links, now).map(|_| ())
+}
+
 /// The task's text paired with the event, and the event's when it changes (`attach`).
 #[allow(clippy::too_many_arguments)]
 fn paired(_all: &[Task], task: &Task, current: &str, event: &EventFile, rid: Option<&str>, refs: &[EventRef], keeps_links: &dyn Fn(&str) -> bool, now: &Zoned) -> Result<(String, Option<String>), Refused> {

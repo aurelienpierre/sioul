@@ -1838,9 +1838,10 @@ pub(super) fn other_ends_checked(s: &Session, consent: &Consent, events: &[agend
     }
     if let Some(Some(event)) = &asked.appointment {
         let found = find_event(consent, event)?;
-        if was.is_some() {
-            sioul_core::pairs::attach_turn(&before, uid, &event_file(&found), None, events, &sioul_core::pairs::links_kept(&s.config), &now).map_err(|r| r.said(&s.tr))?;
-        }
+        // The task as it will read (its list, its state as asked), new or not: a refusal the
+        // pairing would give after the write is given now (review 8 R8-3).
+        let me = all.iter().find(|t| t.uid == uid).ok_or("The task's file does not read.")?;
+        sioul_core::pairs::attach_checked(&all, me, text, &event_file(&found), None, events, &sioul_core::pairs::links_kept(&s.config), &now).map_err(|r| r.said(&s.tr))?;
     }
     Ok(())
 }

@@ -5760,6 +5760,13 @@ fn both_ends_of_a_wait_and_the_tasks_before_an_event() {
     let looped = call(&mut server, "add_task", json!({ "title": "Ends loop made", "fields": { "waits_for": [cook.clone()], "frees": [shop.clone()] } }));
     assert_eq!(looped["isError"], true, "a new task between two that wait for each other through it: {looped}");
     assert!(!tasks::all(&sioul_core::zone::current()).iter().any(|t| t.title == "Ends loop made"), "never made");
+    // The pairing's refusal given before the write, for the task as it will read (review 8 R8-3):
+    // made done and tied in one call, nothing written.
+    let table_file = tasks::all(&sioul_core::zone::current()).into_iter().find(|t| t.uid == table).unwrap().key;
+    let table_before = std::fs::read_to_string(&table_file).unwrap();
+    let refused = call(&mut server, "update_task", json!({ "task": table, "status": "completed", "fields": { "appointment": event_uri } }));
+    assert_eq!(refused["isError"], true, "{refused}");
+    assert_eq!(std::fs::read_to_string(&table_file).unwrap(), table_before, "nothing written");
     for t in [cook, shop, table, wine] {
         if let Some(found) = tasks::all(&sioul_core::zone::current()).into_iter().find(|x| x.uid == t) {
             let _ = std::fs::remove_file(found.key);
