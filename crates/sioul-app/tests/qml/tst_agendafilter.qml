@@ -136,15 +136,21 @@ Item {
             const hours = root.all(list.contentItem, c => c.objectName === "agendasAsHours")[0]
             verify(hours.visible && hours.checked, "nothing chosen: the hours decide, its box ticked")
             verify(hours instanceof CheckBox, "a box to tick, never a button")
+            // R5-2: while the hours decide there is nothing to untick: the box is greyed, a
+            // press does nothing and it stays ticked (never a box that springs back).
+            verify(!hours.enabled, "the hours decide: ticked and greyed")
             mouseClick(hours)
-            compare(mock.hours, 0, "unticked by hand: nothing asked, the hours still decide")
+            compare(mock.hours, 0, "a press on the greyed box asks nothing")
             verify(hours.checked)
+            // On its own line under the title: « Agendas » keeps its width on a phone.
+            const title = root.all(list.contentItem, c => c.text === "agendas-filter")[0]
+            verify(hours.mapToItem(list.contentItem, 0, 0).y >= title.mapToItem(list.contentItem, 0, 0).y + title.height, "under the title")
             filter.close()
             const chosen = make(Object.assign({}, root.shown, { chosen: true, until: "17:00" }), false)
             const again = chosen.open()
             wait(50)
             const button = root.all(again.contentItem, c => c.objectName === "agendasAsHours")[0]
-            verify(button.visible && !button.checked, "your word holds: the hours offered back, unticked")
+            verify(button.visible && !button.checked && button.enabled, "your word holds: the hours offered back, unticked and live")
             mouseClick(button)
             compare(mock.hours, 1)
         }

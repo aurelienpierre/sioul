@@ -205,24 +205,6 @@ Button {
                                 elide: Text.ElideRight
                                 color: filter.theme.text
                             }
-                            // As the hours say (in a full view, every agenda): ticked while no word of
-                            // yours holds; ticked again, your word is forgotten. A box, as every choice
-                            // of a filter (the owner's rule of 22 December 2026), never a button.
-                            CheckBox {
-                                id: asHoursBox
-
-                                objectName: "agendasAsHours"
-                                text: filter.byHand ? filter.sioul.text("agendas-filter-every") : filter.sioul.text("agendas-filter-hours")
-                                checked: filter.shown.chosen !== true
-                                ToolTip.visible: hovered && (filter.shown.until || "") !== ""
-                                ToolTip.text: filter.theme.plain(filter.byHand ? filter.sioul.textWith("agendas-filter-until-every", "time", filter.shown.until || "") : filter.sioul.textWith("agendas-filter-until", "time", filter.shown.until || ""))
-                                ToolTip.delay: 300
-                                onToggled: {
-                                    if (asHoursBox.checked)
-                                        filter.asTheHoursSay()
-                                    asHoursBox.checked = Qt.binding(() => filter.shown.chosen !== true)
-                                }
-                            }
                             ToolButton {
                                 text: "×"
                                 Accessible.name: filter.sioul.text("ui-close")
@@ -230,6 +212,28 @@ Button {
                             }
                         }
 
+                        // As the hours say (in a full view, every agenda), on a line of its own under
+                        // the title (a phone keeps « Agendas » whole). Ticked and greyed while no word
+                        // of yours holds: nothing to untick (review 5, R5-2). Live, unticked, while
+                        // your word holds: ticked, your word is forgotten. A box, as every choice of
+                        // a filter (the owner's rule of 22 December 2026), never a button.
+                        CheckBox {
+                            id: asHoursBox
+
+                            objectName: "agendasAsHours"
+                            Layout.fillWidth: true
+                            enabled: filter.shown.chosen === true
+                            text: filter.byHand ? filter.sioul.text("agendas-filter-every") : filter.sioul.text("agendas-filter-hours")
+                            checked: filter.shown.chosen !== true
+                            ToolTip.visible: hovered && (filter.shown.until || "") !== ""
+                            ToolTip.text: filter.theme.plain(filter.byHand ? filter.sioul.textWith("agendas-filter-until-every", "time", filter.shown.until || "") : filter.sioul.textWith("agendas-filter-until", "time", filter.shown.until || ""))
+                            ToolTip.delay: 300
+                            onToggled: {
+                                if (asHoursBox.checked)
+                                    filter.asTheHoursSay()
+                                asHoursBox.checked = Qt.binding(() => filter.shown.chosen !== true)
+                            }
+                        }
                         // Named sets (part 4): each a button, the one showing marked, × forgets it.
                         Flow {
                             visible: (filter.shown.sets || []).length > 0
