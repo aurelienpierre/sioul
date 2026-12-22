@@ -642,9 +642,16 @@ pub fn file_occurrences(path: &Path, calendar: &Collection, from: i64, to: i64, 
 /// The stretch around today whose occurrences each file keeps (`KEPT`):
 /// from two days before today to 62 days after, which holds what the
 /// window's minute, the reminders, the hours, the pauses, the plan and the
-/// reach ask for (60 days at most, from the day before).
+/// reach ask for (60 days at most, from the day before). A file asked
+/// further ahead, up to a year and two days (`KEPT_FAR`: the busy times an
+/// availability shares, `availability::HORIZON_MAX`), keeps that wider
+/// stretch instead, and serves the nearer asks from it: only the files the
+/// mirrors' upkeep reads pay for a year of a series' occurrences, read again
+/// only once they change or the next day (review of planity-unavailable, 4:
+/// every reader's stretch widened six times was too dear for a phone).
 const KEPT_BEFORE: i64 = 2 * 86_400;
 const KEPT_AFTER: i64 = 62 * 86_400;
+const KEPT_FAR: i64 = (crate::availability::HORIZON_MAX as i64 + 2) * 86_400;
 
 /// What a calendar file gave for the stretch around today, and what it was
 /// read with: the file (its length and time), the day, the time zone, your
@@ -656,6 +663,8 @@ struct Kept {
     own: Vec<String>,
     calendar: Collection,
     marks: crate::agendas::Marks,
+    /// The end of the stretch read (`KEPT_AFTER`, or `KEPT_FAR` once asked that far).
+    last: i64,
     found: Vec<Occurrence>,
 }
 
@@ -706,18 +715,20 @@ pub fn file_occurrences_listed(path: &Path, meta: &crate::files::Metadata, calen
 pub fn file_occurrences_listed_in(path: &Path, meta: &crate::files::Metadata, calendar: &Collection, marks: &crate::agendas::Marks, from: i64, to: i64, zone: &TimeZone, own: &[String], own_time: &crate::own_time::OwnTime, pass: &crate::files::Pass) -> Vec<Occurrence> {
     let now = Timestamp::now().as_second();
     let day = now - now.rem_euclid(86_400);
-    let (first, last) = (day - KEPT_BEFORE, day + KEPT_AFTER);
+    let (first, near, far) = (day - KEPT_BEFORE, day + KEPT_AFTER, day + KEPT_FAR);
     let file = (meta.len(), meta.modified().ok());
     // A file written within two seconds is not trusted to have a time of its
     // own: two writings of one length within a tick of the clock look alike.
     let settled = file.1.is_some_and(|time| time.elapsed().is_ok_and(|age| age > std::time::Duration::from_secs(2)));
-    if from < first || to > last || !settled {
+    if from < first || to > far || !settled {
         let mut found = read_occurrences_in(path, calendar, marks, from, to, zone, own, pass);
         crate::own_time::apply(&mut found, own_time);
         return found;
     }
     let zone_name = crate::zone::name_of(zone, Timestamp::now());
-    let kept = |k: &Kept| k.file == file && k.day == day && k.zone == zone_name && k.own == own && k.calendar == *calendar && k.marks == *marks;
+    let kept = |k: &Kept| k.file == file && k.day == day && k.last >= to && k.zone == zone_name && k.own == own && k.calendar == *calendar && k.marks == *marks;
+    // The near stretch unless asked further: then the far one, kept for the nearer asks too.
+    let last = if to > near { far } else { near };
     let mut found: Vec<Occurrence> = {
         let all = KEPT.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         all.get(path).filter(|k| kept(k)).map(|k| k.found.iter().filter(|o| o.end > from && o.start < to).cloned().collect())
@@ -729,7 +740,7 @@ pub fn file_occurrences_listed_in(path: &Path, meta: &crate::files::Metadata, ca
         if all.len() >= KEPT_FILES {
             all.clear();
         }
-        all.insert(path.to_path_buf(), Kept { file, day, zone: zone_name, own: own.to_vec(), calendar: calendar.clone(), marks: marks.clone(), found: whole });
+        all.insert(path.to_path_buf(), Kept { file, day, zone: zone_name, own: own.to_vec(), calendar: calendar.clone(), marks: marks.clone(), last, found: whole });
         asked
     });
     // Your own time around a meeting, kept in your own file, wins over the
@@ -5017,6 +5028,53 @@ mod tests {
 
     fn calendar() -> Collection {
         Collection { kind: Kind::Calendars, account: "a".into(), id: "personal".into(), dir: PathBuf::from("/tmp"), name: "Personal".into(), color: Some("#4c6b5c".into()), read_only: false, components: vec![] }
+    }
+
+    /// The busy agenda reads a year ahead from what each file kept: a file
+    /// kept for the near stretch (62 days, every other reader's) is read
+    /// again once asked for an availability's whole horizon, then keeps that
+    /// wider stretch and serves both asks from it, so that the mirrors'
+    /// upkeep never reads every calendar file again while nothing changed,
+    /// and only those files pay for a year (review of planity-unavailable,
+    /// 4). A file of the same length and time, other words written in it,
+    /// still reads as it was kept.
+    #[test]
+    fn a_year_ahead_is_read_from_what_each_file_kept() {
+        crate::config::stand_ins_only();
+        let dir = crate::config::state_dir().join(format!("kept-year-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("far.ics");
+        let now = Timestamp::now().as_second();
+        let day = now - now.rem_euclid(86_400);
+        let at = day + 200 * 86_400 + 9 * 3600;
+        let text = |title: &str| format!("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:far\r\nDTSTAMP:20261101T090000Z\r\nDTSTART:{}\r\nDTEND:{}\r\nSUMMARY:{title}\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n", crate::moves::utc(at), crate::moves::utc(at + 3600));
+        // Written a minute ago, as far as its time says: settled, so kept.
+        let settled = std::time::SystemTime::now() - std::time::Duration::from_secs(60);
+        let write = |title: &str| {
+            std::fs::write(&path, text(title)).unwrap();
+            std::fs::File::options().write(true).open(&path).unwrap().set_modified(settled).unwrap();
+        };
+        write("Alpha");
+        let calendar = Collection { dir: dir.clone(), ..calendar() };
+        let year = (day - 86_400, day + i64::from(crate::availability::HORIZON) * 86_400);
+        let read = || {
+            let meta = crate::files::metadata(&path).unwrap();
+            file_occurrences_listed(&path, &meta, &calendar, &crate::agendas::Marks::default(), year.0, year.1, &TimeZone::UTC, &[], &crate::own_time::OwnTime::default())
+        };
+        let near = || {
+            let meta = crate::files::metadata(&path).unwrap();
+            file_occurrences_listed(&path, &meta, &calendar, &crate::agendas::Marks::default(), day - 86_400, day + 60 * 86_400, &TimeZone::UTC, &[], &crate::own_time::OwnTime::default())
+        };
+        // The near stretch first: nothing 200 days ahead in it, and only 62 days kept.
+        assert!(near().is_empty());
+        let first = read();
+        assert_eq!((first.len(), first[0].summary.as_str(), first[0].start), (1, "Alpha", at), "200 days ahead, read past the near stretch kept");
+        write("Omega");
+        assert_eq!(read()[0].summary, "Alpha", "a year's window served from what the file kept");
+        assert!(near().is_empty(), "the nearer ask served from the wider stretch");
+        assert_eq!(KEPT_AFTER, 62 * 86_400, "every other reader keeps 62 days (review of planity-unavailable, 4)");
+        assert!(KEPT_FAR >= (i64::from(crate::availability::HORIZON_MAX) + 1) * 86_400, "any availability's window fits");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// A repeating event begun years ago reaches the stretch asked for: it is

@@ -277,7 +277,10 @@ pub struct Config {
     /// (`[[agenda.availabilities]]`, `migrate_availability`); 3 once the
     /// call presets' switches are in `[presets]` (`migrate_presets`); 4 once
     /// the matrix's row of the working day before is taken out
-    /// (`migrate_attention`); unset, 1. An older Sioul passes over it.
+    /// (`migrate_attention`); 5 once every availability's horizon of before
+    /// is a year (`migrate_horizons`, with its own marker `[agenda]
+    /// year_ahead`); unset, 1. An
+    /// older Sioul passes over it.
     #[serde(default)]
     pub format: Option<u32>,
 }
@@ -288,8 +291,56 @@ pub struct Config {
 /// 2026, when the call-back switches of Porch ⚙ ▸ Calls became the presets'
 /// own (`[presets]`, `migrate_presets`); 4 from 28 November 2026, when the
 /// matrix's row "Events, the working day before" (`[attention] day-before`)
-/// was taken out (`migrate_attention`).
-pub const FORMAT: u32 = 4;
+/// was taken out (`migrate_attention`); 5 from 23 December 2026 (0.6.0),
+/// when every availability's horizon became a year, the person's to shorten
+/// on its card (`migrate_horizons`).
+pub const FORMAT: u32 = 5;
+
+/// Every availability's horizon made a year (`availability::HORIZON`),
+/// once, by a marker of its own that travels with the settings
+/// (`[agenda] year_ahead`, never the settings' `format`, which another
+/// migration or an agent's preset may mark first: review of
+/// planity-unavailable, 2). Until December 2026 the horizon was its first
+/// audience's, never the person's choice: two weeks for a link, sixty days
+/// otherwise (or unsaid, sixty); from then on it is a year unless the person
+/// shortens it on the availability's card. Only those old defaults move (14,
+/// 60, unsaid): any other horizon is the person's and stays, so that a
+/// device updated late, its copy older, never undoes a horizon chosen since
+/// on another device (review, 3). Nothing else is touched; an older Sioul
+/// reads the year as it is and passes over the marker. A file with no
+/// availability is not written. The settings' format is marked (`FORMAT`,
+/// 5) with the marker. Returns whether it wrote. Run once at the start, on
+/// the migrations' thread (`backend::migrate_at_start`, review, 1).
+pub fn migrate_horizons(path: &Path) -> Result<bool, String> {
+    if !path.present() {
+        return Ok(false);
+    }
+    crate::filelock::with_lock(path, || {
+        let mut doc = read_document(path)?;
+        let done = doc.get("agenda").and_then(Item::as_table_like).and_then(|t| t.get("year_ahead")).and_then(Item::as_bool) == Some(true);
+        if done {
+            return Ok(false);
+        }
+        let year = i64::from(crate::availability::HORIZON);
+        {
+            let Some(list) = crate::agendas::availabilities_in(&mut doc, false).map_err(|e| format!("{}: {e}", path.display()))? else { return Ok(false) };
+            if list.is_empty() {
+                return Ok(false);
+            }
+            for table in list.iter_mut() {
+                if matches!(table.get("horizon").and_then(Item::as_integer).unwrap_or(0), 0 | 14 | 60) {
+                    table.insert("horizon", value(year));
+                }
+            }
+        }
+        let agenda = doc.entry("agenda").or_insert(Item::Table(Table::new()));
+        let Some(table) = agenda.as_table_like_mut() else { return Err(format!("{}: `agenda` is not a table", path.display())) };
+        table.insert("year_ahead", value(true));
+        mark_format(&mut doc);
+        write_document(path, &doc)?;
+        Ok(true)
+    })
+}
 
 /// A preset the rules' engine runs, as you set it on the Rules page
 /// (`[presets.<id>]`): on or off, and the choices it takes.
@@ -1067,6 +1118,11 @@ pub struct AgendaSettings {
     /// Nextcloud's own settings page does): off at first, by account id.
     #[serde(default)]
     pub send_hours: Vec<String>,
+    /// Set once every availability's horizon of before was carried to a year
+    /// (`migrate_horizons`, settings' format 5): travels with the settings, so
+    /// that no device carries it again. An older Sioul passes over it.
+    #[serde(default)]
+    pub year_ahead: bool,
     /// Minutes a new event lasts when made from the agenda's timeline or its
     /// form, Agenda ⚙ (5 November 2026); unset, 30.
     #[serde(default)]
@@ -5492,8 +5548,8 @@ reach = \"write\"
 
     /// The one share of before becomes one availability, whatever its shape:
     /// Google's busy-only share, a Nextcloud calendar shared with one
-    /// person, the same by link. Its agendas and words kept, exact and sixty
-    /// days, its calendar the mirror as it is, its share as it was made; the
+    /// person, the same by link. Its agendas and words kept, exact and a
+    /// year ahead, its calendar the mirror as it is, its share as it was made; the
     /// old key gone, the format marked, the rest of the file as it was. Two
     /// devices migrating the same file write the same bytes; a list another
     /// device migrated first is kept; an older Sioul reads the file, finding
@@ -5518,7 +5574,7 @@ reach = \"write\"
         let config = read(&text);
         let a = &config.agenda.availabilities;
         assert!(id.is_some() && config.agenda.availability.is_none() && config.format == Some(FORMAT) && config.agenda.between == Some(10) && text.contains("# mine"), "{text}");
-        assert_eq!((a.len(), a[0].name.as_str(), a[0].agendas.clone(), a[0].rounding, a[0].horizon, a[0].closing), (1, "For sam@example.org", vec!["g/primary".to_string(), "g/work".to_string()], 0, 60, false));
+        assert_eq!((a.len(), a[0].name.as_str(), a[0].agendas.clone(), a[0].rounding, a[0].horizon, a[0].closing), (1, "For sam@example.org", vec!["g/primary".to_string(), "g/work".to_string()], 0, crate::availability::HORIZON, false));
         assert_eq!(a[0].shares, [Share { audience: "person".into(), who: "sam@example.org".into(), way: "google-freebusy".into(), account: "g".into(), link: String::new(), made: "2026-11-05".into() }]);
         assert!(a[0].mirrors.is_empty(), "Google: nothing copied");
         let person = "[agenda.availability]\naccount = \"cloud\"\nagendas = [\"cloud/personal\", \"work/main\"]\nwith = \"sam\"\nwords = { \"work/main\" = \"Work\" }\ncalendar = \"busy-1\"\nshared = true\n";
@@ -5566,6 +5622,46 @@ reach = \"write\"
         assert!(made.is_some() && said == [crate::changes::Kind::Agendas], "{said:?}");
         assert_eq!(Config::load(&path).unwrap().agenda.availabilities.len(), 1);
         assert_eq!(crate::changes::heard(|| migrate_availability(&path, &en, today).unwrap()), (None, Vec::new()));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The old defaults of every availability's horizon become a year, once
+    /// (format 5): a link's two weeks, the sixty days of the others, an
+    /// unsaid one; a horizon the person chose (30, 366) stays; nothing else
+    /// of the file moves; the marker `[agenda] year_ahead` written with the
+    /// format. Once marked, never again, even when another migration or an
+    /// agent marked the format 5 first (review of planity-unavailable, 2): a
+    /// file already at format 5 without the marker is carried; one marked,
+    /// whose horizon is back at sixty days (the person's choice since), is
+    /// left. A file with no availability, or none, is not written.
+    #[test]
+    fn every_availability_s_horizon_of_before_becomes_a_year_once() {
+        crate::config::stand_ins_only();
+        let dir = crate::config::state_dir().join(format!("horizons-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("config.toml");
+        let before = "# mine\nlanguage = \"en\"\nformat = 4\n\n[agenda]\nbetween = 5\n\n[[agenda.availabilities]]\nid = \"link\"\nname = \"By link\"\nagendas = [\"cloud/personal\"]\nrounding = 15\nhorizon = 14\nclosing = false\n\n[[agenda.availabilities]]\nid = \"sam\"\nname = \"For Sam\"\nagendas = [\"cloud/personal\"]\nrounding = 0\nhorizon = 60\nclosing = false\n\n[[agenda.availabilities]]\nid = \"chosen\"\nname = \"Chosen\"\nagendas = [\"cloud/personal\"]\nhorizon = 30\n\n[[agenda.availabilities]]\nid = \"long\"\nname = \"Long\"\nagendas = [\"cloud/personal\"]\nhorizon = 366\n\n[[agenda.availabilities]]\nid = \"unsaid\"\nname = \"Unsaid\"\nagendas = [\"cloud/personal\"]\n";
+        std::fs::write(&path, before).unwrap();
+        assert!(migrate_horizons(&path).unwrap());
+        let config = Config::load(&path).unwrap();
+        let horizons: Vec<u32> = config.agenda.availabilities.iter().map(|a| a.horizon).collect();
+        assert_eq!(horizons, [365, 365, 30, 366, 365], "the old defaults alone");
+        assert_eq!((config.format, config.agenda.between, config.agenda.availabilities[0].rounding, config.agenda.year_ahead), (Some(FORMAT), Some(5), 15, true), "nothing else moved");
+        assert!(std::fs::read_to_string(&path).unwrap().starts_with("# mine\nlanguage = \"en\"\n"), "the file's own lines kept");
+        // Once: shortened since by the person to sixty days, it stays.
+        let shortened = std::fs::read_to_string(&path).unwrap().replacen("horizon = 365", "horizon = 60", 1);
+        std::fs::write(&path, &shortened).unwrap();
+        assert!(!migrate_horizons(&path).unwrap());
+        assert_eq!(Config::load(&path).unwrap().agenda.availabilities[0].horizon, 60);
+        // Marked 5 by another migration or an agent's preset, without the marker: carried all the same.
+        std::fs::write(&path, before.replace("format = 4", "format = 5")).unwrap();
+        assert!(migrate_horizons(&path).unwrap());
+        assert_eq!(Config::load(&path).unwrap().agenda.availabilities[1].horizon, 365);
+        // No availability, or no file: nothing written.
+        std::fs::write(&path, "format = 3\n").unwrap();
+        assert!(!migrate_horizons(&path).unwrap());
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "format = 3\n");
+        assert!(!migrate_horizons(&dir.join("none.toml")).unwrap());
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
