@@ -255,6 +255,9 @@ Item {
             verify(!amount().visible, "the bank's amount is not offered")
             verify(all(tab.Overlay.overlay, i => i.objectName === "movementFormSays" && i.visible).length === 1)
             const dialog = actionsOf(tab).changing
+            // « Lier à… » never offers the movement changed itself (review 9 R9-4).
+            const hold = all(tab.Overlay.overlay, i => i.objectName === "movementTieHold")[0]
+            compare([hold.kind, hold.thingId].join(" "), "movement bank:main/X1")
             dialog.more = true
             const gross = all(tab.Overlay.overlay, i => i.objectName === "movementGross")[0]
             gross.text = "47"

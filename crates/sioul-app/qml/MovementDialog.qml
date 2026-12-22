@@ -547,8 +547,12 @@ SafeDialog {
         TieHold {
             id: tieHold
 
+            objectName: "movementTieHold"
             sioul: dialog.sioul
             theme: dialog.theme
+            // Never offers the movement changed itself (review 9 R9-4); a new one has no address yet.
+            kind: "movement"
+            thingId: dialog.editing !== null && dialog.editing.key ? dialog.editing.key : ""
         }
     }
 }

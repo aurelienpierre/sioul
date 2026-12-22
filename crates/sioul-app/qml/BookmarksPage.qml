@@ -663,6 +663,8 @@ Item {
 
                     sioul: page.sioul
                     theme: page.theme
+                    // Add only makes bookmarks: none of its own to leave out yet (review 9 R9-4).
+                    kind: "bookmark"
                 }
                 Button {
                     text: page.sioul.text("ui-cancel")
