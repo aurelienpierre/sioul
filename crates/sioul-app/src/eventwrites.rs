@@ -305,6 +305,17 @@ fn from_first(first: &str, from: &str, to: &str) -> Result<(String, String), Str
 mod tests {
     use super::*;
 
+    /// The make hands `make_before` an offer that offers the task's file back as made (review 10
+    /// R10-11: an offer doing nothing passed every other test).
+    #[test]
+    fn the_make_offers_the_task_made_back() {
+        let source = include_str!("eventwrites.rs");
+        let made = source.split("\nfn made(").nth(1).unwrap().split("\n}\n").next().unwrap();
+        let offer = made.split("let offer = ").nth(1).unwrap().split("};").next().unwrap();
+        assert!(offer.contains("task_file(uid)") && offer.contains("offer_made("), "{offer}");
+        assert!(made.find("let offer = ").unwrap() < made.find("make_before(").unwrap() && made.contains(", offer)"), "handed to make_before");
+    }
+
     /// A task made « à faire avant » a new event (review 9 R9-1, R9-12): its file as made is
     /// offered back before its tie, so that the one Undo (backs run the last first) puts the tie
     /// back, the task's file then as made, then takes the task away: nothing left. Offered after
