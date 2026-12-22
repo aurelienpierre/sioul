@@ -276,6 +276,16 @@ Item {
                 verify(named(page, "viewShowAll") !== null || named(page, "viewFilters") !== null, mode + ": « Tout montrer » offered")
             }
             compare(last("display").display.states, ["completed"], "one display for the three")
+            // Review-3 T4: État not said, Tableau and Gantt draw every state, and say so; « Liste » its usual two.
+            page.choose({ states: ["needs-action", "in-process"], categories: [] })
+            for (const mode of ["board", "timeline"]) {
+                page.mode = mode
+                wait(30)
+                compare(named(page, "filter:state").text, mock.text("view-filter-all"), mode + ": every state, as drawn")
+            }
+            page.mode = "list"
+            wait(30)
+            compare(named(page, "filter:state").text, [mock.text("batch-task-status-needs-action"), mock.text("batch-task-status-in-process")].join(" · "), "« Liste »: its usual two")
             page.mode = "now"
             wait(30)
             verify(!named(page, "filter:state") && !named(page, "viewHeadToolsLine"), "a door follows none of it")

@@ -173,12 +173,27 @@ fn view_words(view: &str, field: &str, value: &str) -> Result<(), String> {
     }
 }
 
+/// A field's value in the view's own words, where it has some (`words_of`):
+/// case aside, and the Agenda's "canceled" as "cancelled", as the Agenda reads
+/// them (`thingsearch::EventStatus::parse`; review-3 A8). Any other: as said.
+fn in_view_words(view: &str, field: &str, value: &str) -> String {
+    if words_of(view, field).is_none() {
+        return value.to_string();
+    }
+    let word = |w: &str| {
+        let w = w.trim().to_lowercase();
+        if view == "agenda" && w == "canceled" { "cancelled".to_string() } else { w }
+    };
+    if field == "sort" { word(value) } else { list(value).iter().map(|w| word(w)).collect::<Vec<_>>().join(",") }
+}
+
 /// One field of one view set in the file at `path`; whether it changed.
 /// A word the view does not give that field is refused (`words_of`).
 pub fn set_field_in(path: &Path, view: &str, field: &str, value: &str) -> Result<bool, String> {
     known(view)?;
-    view_words(view, field, value)?;
-    let display = with_field(of(path, view), field, value)?;
+    let value = in_view_words(view, field, value);
+    view_words(view, field, &value)?;
+    let display = with_field(of(path, view), field, &value)?;
     set_in(path, view, &display)
 }
 
@@ -272,6 +287,11 @@ mod tests {
         assert_eq!(of(&file, "agenda").states, None, "empty: the usual states");
         assert_eq!(set_field_in(&file, "agenda", "sort", ""), Ok(true));
         assert_eq!(set_field_in(&file, "tasks", "states", "todo"), Ok(true), "another view keeps its own words");
+        // Review-3 A8: the Agenda's words in any case, "canceled" too, kept as the Agenda reads them.
+        assert_eq!(set_field_in(&file, "agenda", "states", "Confirmed, CANCELED"), Ok(true));
+        assert_eq!(field_text(&of(&file, "agenda"), "states"), "confirmed,cancelled");
+        assert_eq!(set_field_in(&file, "agenda", "sort", " Category "), Ok(true));
+        assert_eq!(of(&file, "agenda").sort, "category");
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

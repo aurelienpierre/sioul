@@ -131,6 +131,10 @@ Item {
     readonly property var criteria: page.heldCriteria !== null ? page.heldCriteria : Object.assign({ kind: "", from: "", to: "", dated: "" }, page.shown ? page.shown.criteria || {} : {})
     property var heldCriteria: null
     readonly property var usualStates: ["needs-action", "in-process"]
+    // Every state: what Tableau and Gantt show while État is not said (review-3 T4).
+    readonly property var allStates: ["needs-action", "in-process", "completed", "cancelled"]
+    // État not said (the usual two): « Liste » shows those two; Tableau and Gantt filter no state.
+    readonly property bool statesUnsaid: page.display.states.length === 2 && page.usualStates.every(s => page.display.states.indexOf(s) >= 0)
     readonly property string projectFilter: page.display.project
     property string query: ""
     // The list's selection for batch edits, by UID (BatchBar.qml): ⋮ ▸
@@ -487,9 +491,11 @@ Item {
                     kind: "state"
                     name: page.sioul.text("view-filter-state")
                     alwaysValue: true
-                    options: ["needs-action", "in-process", "completed", "cancelled"].map(id => ({ id: id, text: page.sioul.text("batch-task-status-" + id) }))
-                    chosen: page.display.states
-                    usual: page.usualStates
+                    options: page.allStates.map(id => ({ id: id, text: page.sioul.text("batch-task-status-" + id) }))
+                    // On Tableau and Gantt, État not said shows every state ticked, as they draw them
+                    // (`taskhead::with_words`), never the list's usual two (review-3 T4).
+                    chosen: page.mode !== "list" && page.statesUnsaid ? page.allStates : page.display.states
+                    usual: page.mode !== "list" ? page.allStates : page.usualStates
                     onPicked: ids => page.choose({ states: ids })
                 }
                 // Every domain until fewer are ticked, at any hour (docs/areas.md).
