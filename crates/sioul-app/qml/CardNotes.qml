@@ -123,6 +123,30 @@ ColumnLayout {
         block.field.cursorPosition = block.field.length
     }
 
+    // The line being typed kept in sight in the card's scrolling area, the nearest Flickable
+    // around the notes (16b, 22 December 2026: the field grew below the card's fold and the
+    // card stayed where it was, so that only its first three lines were ever seen). Never
+    // above 0; past the end the card's own content catches up as its layout grows.
+    function followCursor() {
+        const field = block.field
+        if (field === null || !field.activeFocus || !block.editing)
+            return
+        let flick = null
+        for (let item = block.parent; item !== null && flick === null; item = item.parent)
+            if (item.contentY !== undefined && item.contentItem !== undefined && item.flicking !== undefined)
+                flick = item
+        if (flick === null || flick.height <= 0)
+            return
+        const caret = field.cursorRectangle
+        const top = field.mapToItem(flick.contentItem, caret.x, caret.y).y
+        const bottom = top + caret.height
+        const air = 12
+        if (top - air < flick.contentY)
+            flick.contentY = Math.max(0, top - air)
+        else if (bottom + air > flick.contentY + flick.height)
+            flick.contentY = Math.max(0, bottom + air - flick.height)
+    }
+
     // `change` made to the card with these notes kept where they show in `flick`, the
     // card's scrolled body, once `layout` has placed its children again: what the change
     // adds above them, or takes away, scrolls the card by as much. When the notes are
@@ -279,6 +303,9 @@ ColumnLayout {
                         block.loaded = true
                     }
                     onTextChanged: block.text = field.text
+                    // The line typed in sight, once the card has laid out the field's new height.
+                    onCursorRectangleChanged: Qt.callLater(block.followCursor)
+                    onHeightChanged: Qt.callLater(block.followCursor)
                     // Left (another field, another card, a click elsewhere): saved.
                     onEditingFinished: block.commit()
                     // Escape ends the writing, saved; the next one closes the card.

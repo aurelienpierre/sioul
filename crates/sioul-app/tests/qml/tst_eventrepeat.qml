@@ -211,5 +211,43 @@ Item {
             find("eventRepeat").currentIndex = 2
             verify(pauses().length === 3 && pauses().every(b => b.visible && !b.checked))
         }
+
+        // Regression (16b, 22 December 2026: a new event's notes showed three lines, neither
+        // growing with the text nor scrolling): the field grows with each line typed and the
+        // form scrolls so that the line being typed stays in sight, at a computer's size and a phone's.
+        function test_a_new_event_s_notes_grow_and_follow_the_typing_data() {
+            return [{ tag: "computer", width: 1344, height: 700 }, { tag: "phone", width: 412, height: 600 }]
+        }
+        function test_a_new_event_s_notes_grow_and_follow_the_typing(data) {
+            root.width = data.width
+            root.height = data.height
+            try {
+                dialog.edit("", "2030-10-02")
+                tryCompare(dialog, "opened", true)
+                dialog.moreShown = true
+                wait(30)
+                const field = find("eventNotes")
+                verify(field !== null && field.visible)
+                const first = field.height
+                field.forceActiveFocus()
+                for (let i = 0; i < 24; i++) {
+                    keyClick(Qt.Key_A)
+                    keyClick(Qt.Key_Return)
+                }
+                keyClick(Qt.Key_B)
+                wait(60)
+                compare(field.text.split("\n").length, 25)
+                verify(field.height >= field.contentHeight, "the field as tall as its text: " + field.height + " for " + field.contentHeight)
+                verify(field.height > first * 4, "it grew: " + first + " → " + field.height)
+                const view = find("eventScroll").contentItem
+                const caret = field.mapToItem(view, field.cursorRectangle.x, field.cursorRectangle.y)
+                verify(caret.y >= 0 && caret.y + field.cursorRectangle.height <= view.height + 0.5, "the cursor at " + caret.y + " in a view of " + view.height)
+                verify(view.contentY > 0, "the form scrolled with it")
+            } finally {
+                dialog.close()
+                root.width = 1344
+                root.height = 1000
+            }
+        }
     }
 }

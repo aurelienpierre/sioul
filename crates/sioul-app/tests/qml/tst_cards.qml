@@ -3380,6 +3380,51 @@ Item {
             }
         }
 
+        // Regression (16b, 22 December 2026: a new task's notes showed three lines, neither
+        // growing with the text nor scrolling): the field grows with each line typed, and the
+        // card scrolls so that the line being typed stays in sight, at a computer's size and at
+        // a phone's with its keyboard up.
+        function test_a_new_task_s_notes_grow_and_follow_the_typing_data() {
+            return [{ tag: "computer", phone: false, height: 560 }, { tag: "phone, keyboard up", phone: true, height: 520 }]
+        }
+        function test_a_new_task_s_notes_grow_and_follow_the_typing(data) {
+            const host = data.phone ? phoneHost() : makeHost()
+            try {
+                host.height = data.height
+                compare(host.startNewTask(null), "")
+                wait(30)
+                const panel = host.taskPanel
+                const title = root.find(panel, "taskTitle")
+                title.forceActiveFocus()
+                for (const ch of "Pack")
+                    keyClick(ch)
+                panel.addDetail("notes")
+                wait(30)
+                const field = root.find(panel, "cardNotesField")
+                const flick = root.find(panel, "taskScroll")
+                verify(field !== null && field.visible && field.activeFocus, "the notes' field, the cursor in it")
+                const first = field.height
+                for (let i = 0; i < 24; i++) {
+                    keyClick(Qt.Key_A)
+                    keyClick(Qt.Key_Return)
+                }
+                keyClick(Qt.Key_B)
+                wait(60)
+                compare(field.text.split("\n").length, 25)
+                verify(field.height >= field.contentHeight, "the field as tall as its text: " + field.height + " for " + field.contentHeight)
+                verify(field.height > first * 4, "it grew: " + first + " → " + field.height)
+                // The line typed last in sight in the card's scrolling area.
+                const cursor = field.mapToItem(flick, field.cursorRectangle.x, field.cursorRectangle.y)
+                verify(cursor.y >= 0 && cursor.y + field.cursorRectangle.height <= flick.height + 0.5, "the cursor at " + cursor.y + " in a view of " + flick.height)
+                verify(flick.contentY > 0, "the card scrolled with it")
+                // And the card scrolls back to its top.
+                flick.contentY = 0
+                verify(flick.contentHeight > flick.height, "the card can scroll to the notes' end")
+            } finally {
+                leavePhone()
+            }
+        }
+
         // An ordinary task read on a phone: no scroll, three buttons with their words in the top
         // bar, the links toolbar; the title alone when nothing was spent.
         function test_an_ordinary_task_read_on_a_phone() {

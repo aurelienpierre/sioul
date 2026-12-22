@@ -711,9 +711,25 @@ SafeDialog {
         font: dialog.font
     }
 
+    // The notes' line being typed kept in sight in the form's scrolling area (16b).
+    function followNotes() {
+        const view = scroll.contentItem
+        if (!notes.activeFocus || !view || view.height <= 0)
+            return
+        const caret = notes.cursorRectangle
+        const top = notes.mapToItem(view.contentItem, caret.x, caret.y).y
+        const bottom = top + caret.height
+        const air = 12
+        if (top - air < view.contentY)
+            view.contentY = Math.max(0, top - air)
+        else if (bottom + air > view.contentY + view.height)
+            view.contentY = Math.max(0, bottom + air - view.height)
+    }
+
     ScrollView {
         id: scroll
 
+        objectName: "eventScroll"
         anchors.fill: parent
         contentWidth: availableWidth
         clip: true
@@ -1299,10 +1315,16 @@ SafeDialog {
                         border.color: notes.activeFocus ? dialog.theme.focusEdge : dialog.theme.edge
                         border.width: notes.activeFocus ? 2 : 1
                     }
+                    objectName: "eventNotes"
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 80
+                    // Three lines at least, then as tall as the text (16b, 22 December 2026: fixed at
+                    // three lines, it neither grew nor scrolled); the form scrolls around it.
+                    Layout.preferredHeight: Math.max(80, notes.implicitHeight)
                     placeholderText: dialog.sioul.text("task-field-notes")
                     wrapMode: TextArea.Wrap
+                    // The line typed in sight, once the form has laid out the field's new height.
+                    onCursorRectangleChanged: Qt.callLater(dialog.followNotes)
+                    onHeightChanged: Qt.callLater(dialog.followNotes)
                 }
                 // A list to tick, in the notes: what to bring (docs/tasks.md, "Checklists").
                 Item {
