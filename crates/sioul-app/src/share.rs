@@ -997,7 +997,7 @@ fn problem_text(code: &str) -> String {
         Some(("share-refused", name)) => say("share-refused", &[("file", file(name))]),
         Some(("share-not-text", name)) => say("share-not-text", &[("file", file(name))]),
         Some(("share-emptied", name)) => say("share-emptied", &[("file", file(name))]),
-        Some((code @ ("share-list-back" | "share-list-held" | "share-not-medicines" | "share-medicines-emptied" | "share-medicines-emptied-there"), name)) => say(code, &[("file", file(name))]),
+        Some((code @ ("share-list-back" | "share-settings-born" | "share-list-held" | "share-not-medicines" | "share-medicines-emptied" | "share-medicines-emptied-there"), name)) => say(code, &[("file", file(name))]),
         Some(("share-format-wait", name)) => say("share-format-wait", &[("file", file(name))]),
         // The host's room short of a full round, or of this device's records
         // waiting to go up (`share::host_room`): its numbers, in words, each

@@ -2835,7 +2835,10 @@ fn blank(path: &Path) -> bool {
 /// the stores read now that this device knew and that are gone, or of no
 /// bytes but blanks, their folder there (a notes folder not mounted is
 /// unknown, never written into: `gather`).
-fn lists_lost(stores: &[Store], reads: &dyn Fn(&Store) -> bool, memory: &Memory) -> Vec<String> {
+///
+/// Each with whether it reads as born again rather than gone or blank (the
+/// settings' file alone): said in its own words (review 15, R14-3's notes).
+fn lists_lost(stores: &[Store], reads: &dyn Fn(&Store) -> bool, memory: &Memory) -> Vec<(String, bool)> {
     guarded_lists()
         .filter_map(|file| {
             let (store, path) = locate(stores, file)?;
@@ -2848,7 +2851,8 @@ fn lists_lost(stores: &[Store], reads: &dyn Fn(&Store) -> bool, memory: &Memory)
             // never rebuilt over what its editor writes then (review S34).
             let settling = crate::files::metadata(&path).and_then(|meta| meta.modified()).ok().and_then(|at| at.elapsed().ok()).is_some_and(|age| age < LIST_SETTLES);
             let born = file == SETTINGS_FILE && !gone && !settling && born_again(store, &path, memory);
-            (gone || (blank(&path) && !settling) || born).then(|| file.to_string())
+            let lost = gone || (blank(&path) && !settling);
+            (lost || born).then(|| (file.to_string(), !lost))
         })
         .collect()
 }
@@ -7129,7 +7133,7 @@ fn switch_step(sharing: &Sharing, memory: &mut Memory, stores: &[Store], part: O
     // The stores the step divides otherwise, whether their file is here or not.
     let stepping: BTreeSet<String> = stores.iter().filter(|s| ours(s) && step_of(s, memory).is_some()).map(|s| s.name.clone()).collect();
     let files: Vec<(String, PathBuf, &Store, &'static Rules, &'static Rules)> = divided(stores, memory).into_iter().filter(|(_, _, store, _, _)| ours(store)).collect();
-    for (name, path, _, _, _) in &files {
+    for (name, path, store, _, _) in &files {
         let text = crate::files::read_to_string(path);
         let held = memory.entries.iter().any(|(key, known)| file_of(key) == name && !known.h.is_empty());
         let reads = match &text {
@@ -7137,7 +7141,11 @@ fn switch_step(sharing: &Sharing, memory: &mut Memory, stores: &[Store], part: O
             Ok(text) => text.parse::<toml::Table>().is_ok(),
             Err(_) => false,
         };
-        if !reads {
+        // A settings' file born again (lost, then one setting written before the exchange came)
+        // reads, but is no file this device knew: flushed now, it would take out every entry it
+        // lacks on every device, before `lists_lost` rebuilds it (review 15 R15-1). It waits.
+        let born = reads && memory.joined && name == SETTINGS_FILE && born_again(store, path, memory);
+        if !reads || born {
             problems.push(format!("share-format-wait:{name}"));
             return Ok(false);
         }
@@ -8137,8 +8145,8 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
     // device's records in this exchange, as the health file is (`rebuild`'s
     // way), only what the records lack going out afterwards.
     if memory.joined {
-        for file in lists_lost(stores, &reads, &memory) {
-            outcome.problems.push(format!("share-list-back:{file}"));
+        for (file, born) in lists_lost(stores, &reads, &memory) {
+            outcome.problems.push(format!("{}:{file}", if born { "share-settings-born" } else { "share-list-back" }));
             found.hashes.retain(|key, _| file_of(key) != file.as_str());
             memory.entries.retain(|key, _| file_of(key) != file.as_str());
             memory.files.remove(file.as_str());

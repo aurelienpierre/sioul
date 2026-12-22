@@ -1958,3 +1958,34 @@ fn a_topic_deleted_under_0_5_2_never_comes_back_from_a_store_joining_after_the_s
         assert_eq!(topics(g.c(i)), ids(&[bank.as_str()]), "device {i}: the topic deleted under 0.5.4 stays deleted: {}", g.c(i).read("config/config.toml"));
     }
 }
+
+/// Review 15 R15-1: the desk's settings file born again (its config folder
+/// cleared, one setting written before the next exchange) just as the
+/// settings' part switches to format 3. The switch waits for a file this
+/// device knew (`share-format-wait`), the guard rebuilds it from the records
+/// in the same exchange, and nothing is taken out on any device; the switch
+/// happens at a later exchange.
+#[test]
+fn a_settings_file_born_again_at_the_part_switch_takes_nothing_out() {
+    let mut g = Group::new("born-at-switch", &[true, false]);
+    let settings = "language = \"fr\"\ntheme = \"dark\"\nfetch_minutes = 15\nnotes_folder = \"Inbox\"\n\n[mail]\nthreads = true\ngravatar = false\n\n[tasks]\nlist = \"cloud/tasks\"\n\n[planning]\nwindow_days = 7\n\n[agenda]\nday_start = 8\n\n[map]\nsearch = \"none\"\n\n[contacts]\nregion = \"FR\"\n\n[notify]\nmail = \"work\"\n";
+    let marks = ["language = \"fr\"", "fetch_minutes = 15", "notes_folder = \"Inbox\"", "window_days = 7", "region = \"FR\""];
+    let holds = |text: &str| marks.iter().all(|m| text.contains(m));
+    g.c(0).write("config/config.toml", settings);
+    let bank = add_topic(g.c(0), "Bank");
+    for _ in 0..3 {
+        g.round();
+    }
+    assert!(holds(&g.c(1).read("config/config.toml")), "the phone holds them first: {}", g.c(1).read("config/config.toml"));
+    assert_eq!(settings_named(g.c(0)), 2);
+    // Born again on the desk, then the phone updates: the next desk exchange would switch the part.
+    g.c(0).write("config/config.toml", "# Sioul configuration (examples/config.toml explains each setting).\ntheme = \"light\"\n");
+    std::thread::sleep(std::time::Duration::from_millis(5_100)); // past LIST_SETTLES: judged, not settling
+    g.devices[1].1 = true;
+    g.open();
+    for i in 0..2 {
+        let text = g.c(i).read("config/config.toml");
+        assert!(holds(&text), "device {i} keeps its settings: {text}");
+        assert_eq!(topics(g.c(i)), [bank.clone()].into(), "device {i}: the topic kept");
+    }
+}

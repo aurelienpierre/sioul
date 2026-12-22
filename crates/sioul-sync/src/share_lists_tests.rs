@@ -364,7 +364,8 @@ fn a_settings_file_lost_or_born_again_takes_nothing_out() {
             _ => put(&path, "# Sioul configuration (examples/config.toml explains each setting).\ntheme = \"light\"\n\n[mcp]\nopen_unsaid = false\n"),
         }
         let outcome = desk.exchange(&folder, &key, NOW + 3 * MINUTE);
-        assert!(outcome.problems.iter().any(|p| p == "share-list-back:config/config.toml"), "{case}: said: {outcome:?}");
+        let said = if case == "born again" { "share-settings-born:config/config.toml" } else { "share-list-back:config/config.toml" };
+        assert!(outcome.problems.iter().any(|p| p == said), "{case}: said: {outcome:?}");
         for at in [14, 15, 30] {
             desk.exchange(&folder, &key, NOW + at * MINUTE);
             phone.exchange(&folder, &key, NOW + (at + 1) * MINUTE);
