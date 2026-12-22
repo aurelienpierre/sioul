@@ -536,9 +536,12 @@ impl Claims {
 /// from when they act (`moved`, an engine's `Moved`): what their module told
 /// before (a paper's renewal, a contract's notice) is never told again.
 pub fn presets_from(config: &Config, since: i64, moved: &Moved) -> Vec<Rule> {
+    let off = store::types_off(config);
     declare::presets()
         .into_iter()
         .filter(|p| p.runs == "engine" && p.rule.when.kind != "call" && crate::wiring::call::preset_on(config, p.id) && !moved.given_back(p.id))
+        // A preset about a type whose optional feature is off does nothing (docs/features.md).
+        .filter(|p| off.is_empty() || !(off.contains(&p.rule.when.kind) || off.contains(&p.rule.then.kind)))
         .map(|p| {
             let since = if declare::moved_in(p.id).is_some() { since.max(moved.since(p.id).unwrap_or(i64::MAX)) } else { since };
             Rule { since, ..preset_with_params(config, &p) }
@@ -836,6 +839,8 @@ impl<'a> Engine<'a> {
         // on the person's own health only while it is open to agents.
         rules.open_to_agents = store::open_projects(store.as_ref(), config);
         rules.own_health_to_agents = store::own_health_to_agents(config);
+        // A rule about a type whose optional feature is off does nothing (docs/features.md).
+        rules.types_off = store::types_off(config);
         let models = store::models(&rules, store.as_ref());
         let sources = config.mail_sources();
         let own = crate::porch::own_addresses(&sources);

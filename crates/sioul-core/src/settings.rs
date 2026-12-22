@@ -439,6 +439,26 @@ pub fn page_of(key: &str, config: &Config, tr: &Translator) -> Option<&'static s
     PAGES.iter().copied().find(|view| *view == key || for_view(view, config, tr, &[], None).iter().any(|s| s.kind != Kind::Note && s.key == key))
 }
 
+/// `for_view` as the window shows it: without what belongs to an optional
+/// feature that is off (docs/features.md). A ⚙ view a feature owns is
+/// empty, a tab of Settings it owns has no rows, and the lines of Settings ▸
+/// Words it alone uses are left out; nothing is written, and each row comes
+/// back as it was once the feature is on. `for_view` alone shows everything.
+pub fn for_view_with(view: &str, config: &Config, tr: &Translator, lists: &[(String, String)], store: Option<&crate::projects::ProjectStore>, features: &crate::features::Features) -> Vec<Setting> {
+    use crate::features::Feature;
+    if Feature::of_view(view).is_some_and(|f| !features.on(f)) {
+        return Vec::new();
+    }
+    let words_off: Vec<String> = WORD_LINES
+        .iter()
+        .filter(|(_, line, _)| Feature::of_words(line).is_some_and(|f| !features.on(f)))
+        .flat_map(|(_, line, lists)| std::iter::once(format!("words.about.{line}")).chain(lists.iter().map(|list| format!("words.{list}"))))
+        .collect();
+    let mut rows = for_view(view, config, tr, lists, store);
+    rows.retain(|s| Feature::of_section(&s.section).is_none_or(|f| features.on(f)) && !words_off.contains(&s.key));
+    rows
+}
+
 /// The settings of one page: "porch", "mail", "agenda", "tasks", "notes",
 /// "contacts", "sites", "bitwarden", "money", "texts", "general". `lists` names the task lists
 /// a new task can go into, as ("account/id", name).
@@ -1189,6 +1209,14 @@ pub fn for_view(view: &str, config: &Config, tr: &Translator, lists: &[(String, 
             // the one page of what reaches them (`agents`, `agents_rows`).
             b.section = "ai".into();
             agents_rows(&mut b, config);
+            // The optional features (docs/features.md): a switch each, its name and its one
+            // sentence; AI agents' is the first row of the tab above, never here.
+            b.section = "features".into();
+            b.group = tr.text("set-features-group", None);
+            let features = crate::features::Features::read(config);
+            for feature in crate::features::Feature::ALL.into_iter().filter(|f| f.entry().row) {
+                b.said(&format!("features.{}", feature.id()), Kind::Bool, feature.name(tr), feature.about(tr), SettingValue::Bool(features.on(feature)));
+            }
         }
         _ => {}
     }
@@ -1692,6 +1720,14 @@ pub fn apply(config_path: &Path, config: &Config, key: &str, value: &SettingValu
     // the last entry of a list taken away is an empty list of any kind.
     let none = matches!(value, SettingValue::Ints(list) if list.is_empty());
     match key {
+        // An optional feature's switch (docs/features.md), AI agents' general switch too: its
+        // key and its dependency's, by `features::set` alone. The backbone has none; the
+        // offers are written by their cards alone (`features::offer`).
+        _ if key == "features" || key == "offers" || key.starts_with("features.") || key.starts_with("offers.") => {
+            let feature = key.strip_prefix("features.").and_then(crate::features::Feature::parse).ok_or_else(|| format!("{key}: no feature has this switch"))?;
+            let SettingValue::Bool(on) = value else { return Err(format!("{key}: on or off expected")) };
+            crate::features::set(config_path, feature, *on).map(|_| ())
+        }
         // The words Sioul looks for (docs/words.md): the languages and countries read;
         // a line of the words tab back to the packs; one of its lists as you want it,
         // written as its difference from the packs (`words::write_list`, `write_names`).
@@ -2255,7 +2291,8 @@ mod tests {
                 "weather.air_quality", "device_kind", "plain.carry", "plain.account", "agenda.time_zone", "window", "window.admin", "for_you", "needs", "time_off", "reminders.mail", "reminders.mail_newsletters", "reminders.gather", "notices.informative_minutes", "reminders.gathered", "free_time.nothing",
                 "dnd.button", "dnd.focus", "dnd.pauses", "dnd.sleep", "reminders.before_event", "reminders.asked_days", "reminders.waits", "reminders.payment_days", "presets.paper-renewal-told.on", "presets.contract-notice-told.on", "presets.invoice-due-told.on", "reminders_closed",
                 "free_time.moves", "free_time.latest_after", "free_time.movement", "pause.helps", "pause.grounding", "pause.breathing", "pause.pace", "pause.after", "pause.country", "invoice",
-                "invoice.folder", "invoice.rate", "mcp.reach", "mcp.open_unsaid", "mcp.outside_projects", "mcp.show_codes", "mcp.show_numbers", "mcp.purge_trash", "mcp.calls", "agents.own_health", "mcp.rules_on", "mcp.autoreplies", "mcp.unsubscribe", "mcp.ring"
+                "invoice.folder", "invoice.rate", "features.ai", "mcp.reach", "mcp.open_unsaid", "mcp.outside_projects", "mcp.show_codes", "mcp.show_numbers", "mcp.purge_trash", "mcp.calls", "agents.own_health", "mcp.rules_on", "mcp.autoreplies", "mcp.unsubscribe", "mcp.ring",
+                "features.clients", "features.supplies", "features.time", "features.invoices", "features.budgets", "features.papers", "features.letters", "features.health"
             ]
         );
         // Notes, papers and letters on your server: the Sharing tab's, the folders there once an account is chosen.
@@ -2697,7 +2734,7 @@ mod tests {
         }
         assert_eq!(groups, ["set-ai-agents-group", "set-ai-reach-group", "set-ai-where-group", "set-ai-protect-group", "set-ai-limits-group"].map(|id| tr.text(id, None)));
         let keys: Vec<&str> = rows.iter().filter(|s| s.kind != Kind::Note).map(|s| s.key.as_str()).filter(|k| *k != "person" && *k != "client" && !k.starts_with("clients.protect.")).collect();
-        assert_eq!(keys, ["mcp.reach", "mcp.open_unsaid", "mcp.outside_projects", "project", "mcp.show_codes", "mcp.show_numbers", "mcp.purge_trash", "mcp.calls", "agents.own_health", "mcp.rules_on", "mcp.autoreplies", "mcp.unsubscribe", "mcp.ring"]);
+        assert_eq!(keys, ["features.ai", "mcp.reach", "mcp.open_unsaid", "mcp.outside_projects", "project", "mcp.show_codes", "mcp.show_numbers", "mcp.purge_trash", "mcp.calls", "agents.own_health", "mcp.rules_on", "mcp.autoreplies", "mcp.unsubscribe", "mcp.ring"]);
         for row in &rows {
             assert!(!row.label.starts_with("set-") && !row.help.starts_with("set-") && row.rows.iter().chain(&row.choices).all(|c| !c.label.starts_with("set-")), "{row:?}");
         }
@@ -2835,6 +2872,63 @@ mod tests {
         assert_eq!(read().rows, crate::config::Rows::sober());
         let en = for_view("parameters", &read(), &Translator::new("en"), &[], None);
         assert!(en.iter().filter(|s| s.key.starts_with("rows.")).all(|s| !s.label.starts_with("set-") && !s.help.starts_with("set-")));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The optional features gate the window's settings (docs/features.md):
+    /// a ⚙ view a feature owns is empty while it is off, a tab it owns has no
+    /// rows, the Words lines it alone uses leave; all on, the window sees
+    /// what `for_view` gives. Settings ▸ Features has a row per feature but
+    /// AI agents, whose general switch is Settings ▸ AI agents' first row. A
+    /// switch goes through `features::set`; the backbone has none, the offers
+    /// are not written here, and Health off is never refused.
+    #[test]
+    fn the_settings_of_a_feature_off_are_hidden_never_written() {
+        use crate::features::{Feature, Features};
+        let (config, tr) = (Config::default(), Translator::new("en"));
+        let none = Features::only(&[]);
+        let all = Features::all_on();
+        for (view, feature) in [("money", Feature::Budgets), ("papers", Feature::Papers), ("letters", Feature::Letters), ("supplies", Feature::Supplies)] {
+            assert!(!for_view(view, &config, &tr, &[], None).is_empty(), "{view} has rows");
+            assert!(for_view_with(view, &config, &tr, &[], None, &none).is_empty(), "{view}: {feature:?} off");
+            assert_eq!(for_view_with(view, &config, &tr, &[], None, &Features::only(&[feature])).len(), for_view(view, &config, &tr, &[], None).len(), "{view}: {feature:?} on");
+        }
+        let keys = |features: &Features| -> Vec<(String, String)> { for_view_with("parameters", &config, &tr, &[], None, features).into_iter().map(|s| (s.section, s.key)).collect() };
+        let (shown, hidden) = (keys(&all), keys(&none));
+        assert_eq!(shown, for_view("parameters", &config, &tr, &[], None).into_iter().map(|s| (s.section, s.key)).collect::<Vec<_>>());
+        assert!(shown.iter().any(|(s, _)| s == "invoices") && !hidden.iter().any(|(s, _)| s == "invoices"), "Invoices' tab");
+        assert!(hidden.iter().any(|(s, k)| s == "ai" && k == "features.ai"), "AI agents' tab and its switch stay, off too");
+        for key in ["words.about.bank", "words.about.papers", "words.about.letters"] {
+            assert!(!hidden.iter().any(|(_, k)| k == key), "{key}");
+        }
+        for key in ["words.about.payments", "words.languages", "agenda.time_zone"] {
+            assert!(hidden.iter().any(|(_, k)| k == key), "{key} is no feature's");
+        }
+        // The tab of the features: a row each but AI agents', in the column's order, each named and said.
+        let rows: Vec<Setting> = for_view("parameters", &config, &tr, &[], None).into_iter().filter(|s| s.section == "features").collect();
+        assert_eq!(rows.iter().map(|s| s.key.as_str()).collect::<Vec<_>>(), ["features.clients", "features.supplies", "features.time", "features.invoices", "features.budgets", "features.papers", "features.letters", "features.health"]);
+        assert!(rows.iter().all(|s| s.value == SettingValue::Bool(true) && !s.label.starts_with("feature-") && !s.help.starts_with("feature-")), "never set: on, with their words");
+        assert!(hidden.iter().filter(|(s, _)| s == "features").count() == 8, "the switches stay, off");
+        // Invoices on brings its tab back.
+        assert!(keys(&Features::only(&[Feature::Invoices])).iter().any(|(s, _)| s == "invoices"));
+
+        let dir = std::env::temp_dir().join(format!("sioul-settings-features-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("config.toml");
+        std::fs::write(&path, "# mine\n").unwrap();
+        change(&path, "features.invoices", None, &SettingValue::Bool(true)).unwrap();
+        let written = Config::load(&path).unwrap();
+        assert_eq!((crate::features::key(&written, Feature::Invoices), crate::features::key(&written, Feature::Clients)), (Some(true), Some(true)), "the dependency too");
+        change(&path, "features.health", None, &SettingValue::Bool(false)).unwrap();
+        change(&path, "features.ai", None, &SettingValue::Bool(false)).unwrap();
+        let written = Config::load(&path).unwrap();
+        assert_eq!((crate::features::key(&written, Feature::Health), crate::agents::general_switch(&written)), (Some(false), Some(false)), "Health off never refused; AI agents' general switch");
+        for refused in ["features.mail", "features.projects", "features.contacts", "features.agenda", "features.tasks", "features.notes", "features.sites", "features.bookmarks", "offers.budgets", "features"] {
+            assert!(apply(&path, &written, refused, &SettingValue::Bool(false)).is_err(), "{refused}");
+        }
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(text.starts_with("# mine") && !text.contains("mail") && !text.contains("[offers]"), "{text}");
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

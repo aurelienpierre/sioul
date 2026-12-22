@@ -204,6 +204,28 @@ pub enum Kind {
     Invoice,
 }
 
+/// The optional feature a kind of reminder belongs to (docs/features.md):
+/// payments, contracts, the money watch and the payments coming Budgets';
+/// papers Papers'; the books' thresholds, declarations and invoices due
+/// Invoices'; paper letters Letters'; none for the base's (events, dates
+/// asked, waits, the end of work, conflicts, your own).
+pub fn feature_of(kind: Kind) -> Option<crate::features::Feature> {
+    use crate::features::Feature;
+    match kind {
+        Kind::Payment | Kind::Contract | Kind::Money | Kind::Coming => Some(Feature::Budgets),
+        Kind::Paper => Some(Feature::Papers),
+        Kind::Threshold | Kind::Declaration | Kind::Invoice => Some(Feature::Invoices),
+        Kind::Letter => Some(Feature::Letters),
+        Kind::Event | Kind::Before | Kind::Alarm | Kind::Asked | Kind::Wait | Kind::WorkOver | Kind::Conflict | Kind::Own => None,
+    }
+}
+
+/// The reminders a feature off leaves out (docs/features.md): its files
+/// stay, and they are told again once it is on.
+pub fn told_with(reminders: Vec<Reminder>, features: &crate::features::Features) -> Vec<Reminder> {
+    reminders.into_iter().filter(|r| feature_of(r.kind).is_none_or(|f| features.on(f))).collect()
+}
+
 impl Kind {
     /// Whether its own module tells it (with its buttons, its lease, its
     /// alarm): it is a reminder of the model, listed and said for every
@@ -1277,6 +1299,8 @@ pub fn gather(config: &Config, tr: &Translator, now: &Zoned) -> (Vec<Reminder>, 
     if reminders.iter().any(|r| engine_object(r).is_some()) {
         engine_told(&mut reminders, &crate::wiring::acts::Acts::read(&crate::wiring::acts::folder()));
     }
+    // A feature off tells nothing of its own (docs/features.md): its files stay, told again once it is on.
+    let reminders = told_with(reminders, &crate::features::Features::read(config));
     let mut holds = Holds::of(config, &situation.mode, &blocks, stamp);
     // Each task's reminder for its task's own area, on the devices for it (review of phase 2, M6).
     // An asked date names its task as written, a wait by its address (`links::task_uri`): both read.
@@ -2793,4 +2817,21 @@ mod tests {
         let done = crate::tasks::Task { status: crate::tasks::Status::Completed, ..task };
         assert!(super::all(&config(), &tr, &now, &[], &[done], None, &[], &[], None, |_| true).iter().all(|r| !matches!(r.kind, Kind::Own | Kind::Alarm)), "a task done: nothing");
     }
+
+    /// A feature off tells nothing of its own (docs/features.md): payments,
+    /// contracts and the money watch while Budgets is off, papers while
+    /// Papers is, invoices due while Invoices is; the base's always.
+    #[test]
+    fn a_feature_off_tells_nothing_of_its_own() {
+        use crate::features::{Feature, Features};
+        let one = |key: &str, kind: Kind| Reminder { key: key.into(), kind, ..Reminder::default() };
+        let all = vec![one("asked:t", Kind::Asked), one("wait:t", Kind::Wait), one("payment:rent", Kind::Payment), one("paper:passport", Kind::Paper), one("contract:flat", Kind::Contract), one("money:short", Kind::Money), one("invoice:F1", Kind::Invoice), one("own:e", Kind::Own)];
+        let keys = |features: &Features| -> Vec<String> { told_with(all.clone(), features).into_iter().map(|r| r.key).collect() };
+        assert_eq!(keys(&Features::all_on()).len(), all.len());
+        assert_eq!(keys(&Features::only(&[])), ["asked:t", "wait:t", "own:e"]);
+        assert_eq!(keys(&Features::only(&[Feature::Papers])), ["asked:t", "wait:t", "paper:passport", "own:e"]);
+        assert_eq!(keys(&Features::only(&[Feature::Budgets])), ["asked:t", "wait:t", "payment:rent", "contract:flat", "money:short", "own:e"]);
+        assert_eq!(keys(&Features::only(&[Feature::Invoices])), ["asked:t", "wait:t", "invoice:F1", "own:e"]);
+    }
+
 }

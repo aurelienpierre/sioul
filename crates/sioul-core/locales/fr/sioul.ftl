@@ -2921,6 +2921,7 @@ set-invoice-rate = Une heure coûte
 set-invoice-rate-help = Le tarif quand un projet ne fixe pas le sien.
 ## Réglages ▸ Agents d’IA : ce qu’un agent connecté avec `sioul mcp` peut utiliser (docs/ai.md, docs/mcp.md)
 set-ai-agents-group = Agents d’IA
+set-features-group = Fonctionnalités
 set-ai-agents-note = Un agent d’IA que vous connectez avec sioul mcp (Claude Code, Claude Desktop, tout client MCP) lit et change ce que cette page lui ouvre, rien de plus. Ce qu’il lit part chez le fournisseur de son modèle. Cette page n’est qu’à vous : aucun agent ne peut la changer.
 set-ai-general = Agents d’IA
 set-ai-general-help = Désactivé, aucun agent n’atteint rien dans Sioul, quoi que disent les lignes ci-dessous. Activé, les agents atteignent ce que les lignes ouvrent.
@@ -4649,6 +4650,7 @@ settings-tab-files = Partage
 settings-tab-invoices = Factures
 settings-tab-extensions = Extensions
 settings-tab-ai = Agents d’IA
+settings-tab-features = Fonctionnalités
 # Les paramètres sur un téléphone : la liste des sections, chacune avec une ligne qui dit ce qu’elle contient.
 settings-reading = Lecture de vos réglages…
 settings-about-look = Langue, couleurs, nom des lieux, mots de passe pendant la saisie, lecture des longs textes.
@@ -4663,6 +4665,7 @@ settings-about-calls = Appels : numéros inconnus de vos contacts, numéros ma
 settings-about-invoices = Qui émet vos factures, leurs numéros, la TVA, la banque et les mentions légales.
 settings-about-extensions = Des programmes à part de Sioul qui apportent un agenda d’un service qu’il ne parle pas lui-même, comme l’emploi du temps d’une école.
 settings-about-ai = Ce que les agents d’IA peuvent lire et changer : chaque type de chose, chaque projet, personne et client, et les protections.
+settings-about-features = Les parties de Sioul que vous utilisez : chacune affichée, ou cachée et silencieuse, ses données gardées.
 # Paramètres ▸ Extensions (docs/extensions.md) : des programmes à part de Sioul, isolés, qui apportent un agenda.
 extensions-intro = Une extension apporte des données d’un service que Sioul ne parle pas lui-même, comme l’emploi du temps d’un élève sur la plateforme d’un établissement. Chacune tourne à part, avec seulement ce que sa liste lui donne, et écrit dans un de vos calendriers ou carnets d’adresses, que vous choisissez, ce qu’elle écrit marqué comme le sien. Sa liste ne vient que du dépôt des extensions de Sioul, par une connexion dont le certificat est vérifié, et chaque fichier doit lui correspondre : Sioul refuse tout le reste.
 extensions-reading = Lecture de la liste des extensions…
@@ -15625,3 +15628,32 @@ reader-received-at = Reçu à
 mail-more-flagged = Suivis
 mail-more-attachments = Avec une pièce jointe
 mail-more-answered = Auxquels vous avez répondu
+
+## Optional features (docs/features.md): Settings ▸ Features, the offers, the rules of a feature off.
+feature-clients = Clients
+feature-clients-about = Les personnes pour qui vous travaillez et leurs dossiers : qui elles sont, ce que vous avez fait pour elles, ce que vous leur facturez.
+feature-supplies = Stocks
+feature-supplies-about = Ce que vous gardez en stock, utilisé par vos tâches, avec une tâche pour en racheter quand il en reste peu.
+feature-time = Temps passé
+feature-time-about = Le temps que vous avez passé, par projet, sur une semaine, un mois ou une année, et ce qu’il reste à facturer.
+feature-invoices = Factures
+feature-invoices-about = Vos factures : brouillons, factures envoyées et payées, avoirs et acomptes, et les livres.
+feature-budgets = Budgets
+feature-budgets-about = Vos comptes jusqu’au prochain revenu, ce qui arrive, les courriels d’argent, vos comptes bancaires et vos contrats.
+feature-papers = Papiers
+feature-papers-about = Vos papiers au même endroit, chacun avec la personne qu’il concerne et la date à laquelle le renouveler.
+feature-letters = Courrier
+feature-letters-about = Les lettres papier lues depuis leurs scans et celles que vous écrivez, chacune avec sa date, sa facture ou son rendez-vous.
+feature-health = Santé
+feature-health-about = Vos médicaments et ordonnances, les prises du jour et leurs rappels, et les démarches pour les renouveler. Les repas, siestes et nuits restent sur la page Santé.
+feature-ai = Agents d’IA
+feature-ai-about = Les agents d’IA que vous reliez à Sioul lisent et écrivent ce qui leur est ouvert.
+feature-on = Fonctionnalité activée : { $name }.
+feature-off = Fonctionnalité désactivée : { $name }. Ses données sont gardées.
+feature-invoices-on-with-clients = Les factures sont activées, avec vos clients.
+feature-clients-off-with-invoices = La fonctionnalité Clients est désactivée, et les factures avec elle. Leurs données sont gardées.
+feature-health-off = Santé est désactivée : les prises de vos médicaments ne seront plus rappelées. Leurs données sont gardées.
+feature-offer = La fonctionnalité { $name } est désactivée, et Sioul en garde des données. L’activer ?
+feature-turn-on = Activer
+feature-offer-later = Pas maintenant
+rules-feature-off = La fonctionnalité { $name } est désactivée : ces règles ne font rien.

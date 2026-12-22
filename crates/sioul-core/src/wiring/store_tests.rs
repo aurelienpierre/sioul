@@ -377,3 +377,32 @@ fn a_rule_that_only_tells_of_a_letter_needs_no_condition() {
     assert!(with.needed() < declare::TELLS_ALONE);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// A rule about a type whose optional feature is off does nothing (the owner's
+/// decision 6 of 22 December 2026): as its subject (a movement arrives) or
+/// as what it makes (a mail that makes a movement), while Budgets is off; it
+/// stays written, and runs again once Budgets is on. The presets the same.
+#[test]
+fn a_rule_of_a_feature_off_does_nothing_and_stays() {
+    let rule = |id: &str, when: &str, then: &str| Rule {
+        id: id.into(),
+        on: true,
+        since: 1,
+        when: When { kind: when.into(), event: "arrives".into(), ..When::default() },
+        then: Then { kind: then.into(), action: "tell".into(), with: Default::default() },
+        ..Rule::default()
+    };
+    let mut list = Rules::default();
+    list.rules = vec![rule("a", "message", "none"), rule("b", "movement", "none"), rule("c", "message", "movement"), rule("d", "paper", "task")];
+    let off: crate::config::Config = toml::from_str("[features]\nbudgets = false\n").unwrap();
+    list.types_off = types_off(&off);
+    assert!(list.types_off.contains("movement") && list.types_off.contains("contract") && !list.types_off.contains("paper"), "{:?}", list.types_off);
+    let running: Vec<&str> = list.running().map(|r| r.id.as_str()).collect();
+    assert_eq!(running, ["a", "d"]);
+    assert_eq!(list.rules.len(), 4, "every rule stays written");
+    list.types_off = types_off(&crate::config::Config::default());
+    assert!(list.types_off.is_empty(), "never set: every feature on");
+    assert_eq!(list.running().count(), 4);
+    let presets = |config: &crate::config::Config| super::engine::presets_from(config, 0, &super::engine::Moved::default()).into_iter().filter(|r| r.when.kind == "movement" || r.then.kind == "movement").count();
+    assert_eq!(presets(&off), 0, "no preset about movements while Budgets is off");
+}

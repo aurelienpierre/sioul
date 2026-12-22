@@ -2890,6 +2890,7 @@ set-invoice-rate = An hour costs
 set-invoice-rate-help = The fee when a project does not set its own.
 ## Settings ▸ AI agents: what an agent connected with `sioul mcp` may use (docs/ai.md, docs/mcp.md)
 set-ai-agents-group = AI agents
+set-features-group = Features
 set-ai-agents-note = An AI agent you connect with sioul mcp (Claude Code, Claude Desktop, any MCP client) reads and changes what this page opens to it, nothing more. What it reads goes to the provider of its model. This page is yours alone: no agent can change it.
 set-ai-general = AI agents
 set-ai-general-help = Off, no agent reaches anything in Sioul, whatever the rows below say. On, agents reach what the rows open.
@@ -4619,6 +4620,7 @@ settings-tab-files = Sharing
 settings-tab-invoices = Invoices
 settings-tab-extensions = Extensions
 settings-tab-ai = AI agents
+settings-tab-features = Features
 # Settings on a phone: the list of sections, each with one line saying what it holds.
 settings-reading = Reading your settings…
 settings-about-look = Language, colours, the places' names, passwords as you type, how long text reads.
@@ -4633,6 +4635,7 @@ settings-about-calls = Calls: numbers not in your contacts, hidden numbers, who 
 settings-about-invoices = Who issues your invoices, their numbers, VAT, bank and legal lines.
 settings-about-extensions = Programs apart from Sioul that bring an agenda from a service it does not speak, such as a school's timetable.
 settings-about-ai = What AI agents may read and change: each type of thing, each project, person and client, and the protections.
+settings-about-features = The parts of Sioul you use: each one shown, or hidden and quiet with its data kept.
 # Settings ▸ Extensions (docs/extensions.md): programs apart from Sioul, run in a sandbox, that bring an agenda.
 extensions-intro = An extension brings data from a service Sioul does not speak to itself, such as a pupil's timetable from a school's platform. Each runs apart, given only what its list says, and writes into a calendar or an address book of yours that you choose, what it writes marked as its own. Its list comes only from Sioul's extensions repository, over a connection whose certificate is checked, and each file must match it: Sioul refuses anything else.
 extensions-reading = Reading the list of extensions…
@@ -15156,3 +15159,32 @@ reader-received-at = Received at
 mail-more-flagged = Flagged
 mail-more-attachments = With an attachment
 mail-more-answered = Answered
+
+## Optional features (docs/features.md): Settings ▸ Features, the offers, the rules of a feature off.
+feature-clients = Clients
+feature-clients-about = The people you work for and their files: who they are, what you did for them, what you bill them.
+feature-supplies = Supplies
+feature-supplies-about = What you keep in stock, used by your tasks, with a task to buy more when little is left.
+feature-time = Time spent
+feature-time-about = The time you spent, by project, over a week, a month or a year, and what is left to bill.
+feature-invoices = Invoices
+feature-invoices-about = Your invoices: drafts, invoices sent and paid, credit notes and deposits, and the books.
+feature-budgets = Budgets
+feature-budgets-about = Your accounts until the next income, what is coming, the mail about money, your bank accounts and your contracts.
+feature-papers = Papers
+feature-papers-about = Your papers in one place, each with the person it is for and the day to renew it.
+feature-letters = Letters
+feature-letters-about = Paper letters read from their scans and those you write, each with its date, its bill or its appointment.
+feature-health = Health
+feature-health-about = Your medicines and prescriptions, today's doses and their reminders, and the steps to renew them. The meals, naps and nights stay on the Health page.
+feature-ai = AI agents
+feature-ai-about = The AI agents you connect to Sioul read and write what is open to them.
+feature-on = Turned on: { $name }.
+feature-off = Turned off: { $name }. Its data is kept.
+feature-invoices-on-with-clients = Invoices are on, with your clients.
+feature-clients-off-with-invoices = Clients are off, and Invoices with them. Their data is kept.
+feature-health-off = Health is off: your medicines' doses will no longer be reminded. Their data is kept.
+feature-offer = { $name } is off, and Sioul holds some of its data. Turn it on?
+feature-turn-on = Turn on
+feature-offer-later = Not now
+rules-feature-off = { $name } is off: these rules do nothing.

@@ -208,3 +208,10 @@ url = "https://mail.proton.me"
 # [device."7b1c9e04-52a8-4c0d-8f0e-93c1b2a4d5e6".at]
 # work = "work+leisure"
 # meals = "none"
+
+# Optional features (docs/features.md): each is on until you turn it off, in
+# Settings ▸ Features (AI agents: Settings ▸ AI agents). Written by Sioul;
+# a feature that holds data has its key written true once.
+# [features]
+# budgets = false
+# health = true

@@ -142,6 +142,9 @@ const SETTINGS: &[Setting] = &[
     row("extensions", How::Entry, "[extensions.calendars]\n\"planity/x\" = \"cloud/planity\"\n"),
     own("extensions.manifest", "[extensions]\nmanifest = \"/desk/manifest.toml\"\n", "[extensions]\nmanifest = \"/phone/manifest.toml\"\n"),
     row("clients", How::Entry, "[clients]\nprotect = true\n"),
+    // The optional features (docs/features.md): a key each, an offer each with its day.
+    row("features", How::Entry, "[features]\nbudgets = false\n"),
+    row("offers", How::Entry, "[offers]\nbudgets = 2026-12-22\n"),
     row("account", How::Element, "[[account]]\nid = \"perso\"\nkind = \"imap\"\naddress = \"me@example.org\"\n"),
     own("account[].maildir", "[[account]]\nid = \"perso\"\nmaildir = \"/desk/mail\"\n", "[[account]]\nid = \"perso\"\nmaildir = \"/phone/mail\"\n"),
     own("account[].history_weeks", "[[account]]\nid = \"perso\"\nhistory_weeks = 4\n", "[[account]]\nid = \"perso\"\nhistory_weeks = 12\n"),

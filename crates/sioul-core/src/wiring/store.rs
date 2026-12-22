@@ -98,6 +98,13 @@ pub fn own_health_to_agents(config: &crate::config::Config) -> bool {
     crate::agents::Access::of(config).opens(crate::agents::Protection::OwnHealth)
 }
 
+/// The rules' types whose optional feature is off (docs/features.md),
+/// read from the configuration's keys alone.
+pub fn types_off(config: &crate::config::Config) -> BTreeSet<String> {
+    let features = crate::features::Features::read(config);
+    super::declare::TYPES.iter().filter(|t| !features.runs_type(t.id)).map(|t| t.id.to_string()).collect()
+}
+
 /// The rules' list on this device: `$XDG_DATA_HOME/sioul/rules.toml`.
 pub fn path() -> PathBuf {
     crate::config::data_dir().join(FILE)
@@ -371,12 +378,18 @@ pub struct Rules {
     /// health errand Sioul made only then (`Engine::agent_reaches`). False,
     /// as read from the file.
     pub own_health_to_agents: bool,
+    /// The rules' types whose optional feature is off now (`types_off`), as
+    /// whoever runs the rules read them (`open_to_agents_here`,
+    /// `Engine::of`): a rule about one of them, as its subject or as what it
+    /// makes, does nothing (`running`; the owner's decision 6 of 22 December 2026),
+    /// and stays written. Empty, as read from the file.
+    pub types_off: BTreeSet<String>,
     doc: DocumentMut,
 }
 
 impl Default for Rules {
     fn default() -> Rules {
-        Rules { path: path(), version: FORMAT, rules: Vec::new(), models: Vec::new(), open_to_agents: BTreeSet::new(), own_health_to_agents: false, doc: DocumentMut::new() }
+        Rules { path: path(), version: FORMAT, rules: Vec::new(), models: Vec::new(), open_to_agents: BTreeSet::new(), own_health_to_agents: false, types_off: BTreeSet::new(), doc: DocumentMut::new() }
     }
 }
 
@@ -412,7 +425,7 @@ impl Rules {
         };
         let rules = list("rule")?.iter().enumerate().map(|(at, table)| read_rule(table, at)).collect();
         let models = list("model")?.iter().enumerate().map(|(at, table)| read_model(table, at)).collect();
-        Ok(Rules { path: path.to_path_buf(), version, rules, models, open_to_agents: BTreeSet::new(), own_health_to_agents: false, doc })
+        Ok(Rules { path: path.to_path_buf(), version, rules, models, open_to_agents: BTreeSet::new(), own_health_to_agents: false, types_off: BTreeSet::new(), doc })
     }
 
     /// Read, changed by `f` and written back, under the file's lock, which
@@ -540,13 +553,15 @@ impl Rules {
     }
 
     /// The rules that run here now (`Rule::runs`), each twin left out
-    /// (`twins`: what it does, another rule does already); none when the
-    /// list is of a newer format.
+    /// (`twins`: what it does, another rule does already), and each about a
+    /// type whose optional feature is off (`types_off`); none when the list
+    /// is of a newer format.
     pub fn running(&self) -> impl Iterator<Item = &Rule> {
         let read_only = self.read_only();
         let twins = self.twins();
         let open = |project: &str| self.open_to_agents.contains(project);
-        self.rules.iter().filter(move |r| !read_only && r.runs() && !twins.contains_key(&r.id) && (!r.by_agent() || r.agent_scope(&open).is_ok()))
+        let off = |kind: &str| self.types_off.contains(kind);
+        self.rules.iter().filter(move |r| !read_only && r.runs() && !twins.contains_key(&r.id) && (!r.by_agent() || r.agent_scope(&open).is_ok()) && !off(&r.when.kind) && !off(&r.then.kind))
     }
 
     /// The projects open to agents now, as this device's projects say
@@ -557,6 +572,7 @@ impl Rules {
         let store = config.places().and_then(|places| crate::projects::ProjectStore::open(&places).ok());
         self.open_to_agents = open_projects(store.as_ref(), config);
         self.own_health_to_agents = own_health_to_agents(config);
+        self.types_off = types_off(config);
     }
 
     /// The rules that do exactly what another rule that runs does (the same

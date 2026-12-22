@@ -16837,6 +16837,10 @@ mod move_tests;
 mod clients_tests;
 
 #[cfg(test)]
+#[path = "share_features_tests.rs"]
+mod features_tests;
+
+#[cfg(test)]
 #[path = "share_audit_tests.rs"]
 mod audit_tests;
 

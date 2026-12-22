@@ -10,7 +10,7 @@
 //!
 //! The page, in its order (the owner's plan of 14 December 2026):
 //! 1. the general switch, AI agents on or off (`general_switch`: the optional
-//!    features' `Feature::Ai`, which this Sioul does not have yet);
+//!    features' `Feature::Ai`, its row here and nowhere else);
 //! 2. a row per type of thing (`TYPES`): off, read, or read and write (`Reach`);
 //! 3. the projects, the people of the household and the clients, each open
 //!    or kept from agents, with the things in no project;
@@ -298,7 +298,7 @@ impl Protection {
 }
 
 /// The general switch's key (`features.ai`, the optional features' own,
-/// written by `features::set` alone, branch features).
+/// written by `features::set` alone).
 pub const GENERAL_KEY: &str = "features.ai";
 
 /// Your own health's switch's key on the page, written into the persons'
@@ -307,12 +307,12 @@ pub const GENERAL_KEY: &str = "features.ai";
 pub const OWN_HEALTH_KEY: &str = "agents.own_health";
 
 /// The general switch, AI agents on or off, as the page shows it: the
-/// optional features' `Feature::Ai` (branch features, docs/features.md),
-/// none while this Sioul has no such switch: agents are then on, as before.
-/// Where the branch connects: `Some(features::Features::read(config).on(Feature::Ai))`.
+/// optional features' `Feature::Ai` (docs/features.md), on until the person
+/// turns it off (the owner's decision 3 of 22 December 2026: agents on for a new
+/// person, turning them off an explained option). Its row is the first of
+/// Settings ▸ AI agents, never one of Settings ▸ Features. Reads the keys alone.
 pub fn general_switch(config: &Config) -> Option<bool> {
-    let _ = config;
-    None
+    Some(crate::features::on(config, crate::features::Feature::Ai))
 }
 
 /// Your own health's switch, as the page shows it (the owner's decision of

@@ -299,6 +299,7 @@ pub mod emoji;
 pub mod everywhere;
 pub mod exceptions;
 pub mod extensions;
+pub mod features;
 pub mod folders;
 pub mod forged;
 pub mod for_you;
