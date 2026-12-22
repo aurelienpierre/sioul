@@ -94,7 +94,7 @@ pub const SITE_TIE: &str = "site-notice";
 /// site's notices only while one does).
 pub fn acting(config: &Config, kind: &str, action: &str) -> bool {
     let doing = |r: &Rule| r.then.kind == kind && r.then.action == action;
-    presets_on(config).iter().any(doing) || Rules::load(&store::path()).is_ok_and(|rules| rules.running().any(doing))
+    presets_on(config).iter().any(doing) || Rules::load_for(&store::path(), config).is_ok_and(|rules| rules.running().any(doing))
 }
 
 /// The mail folders of one account, for an action that looks for one message (a

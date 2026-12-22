@@ -406,3 +406,15 @@ fn a_rule_of_a_feature_off_does_nothing_and_stays() {
     let presets = |config: &crate::config::Config| super::engine::presets_from(config, 0, &super::engine::Moved::default()).into_iter().filter(|r| r.when.kind == "movement" || r.then.kind == "movement").count();
     assert_eq!(presets(&off), 0, "no preset about movements while Budgets is off");
 }
+
+/// Review 16 R16-9: a list read for a configuration (`load_for`) leaves out of `running` the rules
+/// about a type whose feature is off, as `Engine::of` does.
+#[test]
+fn a_list_read_for_a_configuration_knows_the_features_off() {
+    let off: crate::config::Config = toml::from_str("[features]\nbudgets = false\n").unwrap();
+    let path = std::env::temp_dir().join(format!("sioul-rules-load-for-{}.toml", std::process::id()));
+    let _ = std::fs::remove_file(&path);
+    let rules = Rules::load_for(&path, &off).unwrap();
+    assert!(rules.types_off.contains("movement"), "{:?}", rules.types_off);
+    assert!(Rules::load_for(&path, &crate::config::Config::default()).unwrap().types_off.is_empty());
+}

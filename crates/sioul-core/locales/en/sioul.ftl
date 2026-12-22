@@ -15191,3 +15191,4 @@ feature-offer = { $name } is off, and Sioul holds some of its data. Turn it on?
 feature-turn-on = Turn on
 feature-offer-later = Not now
 rules-feature-off = { $name } is off: these rules do nothing.
+rules-feature-off-then = { $name } is off: the rules here that act on it do nothing.

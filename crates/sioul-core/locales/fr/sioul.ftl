@@ -15660,3 +15660,4 @@ feature-offer = La fonctionnalité { $name } est désactivée, et Sioul en garde
 feature-turn-on = Activer
 feature-offer-later = Pas maintenant
 rules-feature-off = La fonctionnalité { $name } est désactivée : ces règles ne font rien.
+rules-feature-off-then = La fonctionnalité { $name } est désactivée : les règles d’ici qui agissent sur elle ne font rien.

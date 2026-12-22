@@ -378,7 +378,9 @@ pub fn preset_rule(config: &Config, preset: &declare::Preset) -> Rule {
 /// your own rules about calls that run here (`Rule::runs`).
 pub fn rules_here(config: &Config, own: &Rules) -> Vec<Rule> {
     let mut out: Vec<Rule> = declare::presets().iter().filter(|p| p.runs == "engine" && p.rule.when.kind == "call" && preset_on(config, p.id)).map(|p| preset_rule(config, p)).collect();
-    out.extend(own.running().filter(|r| r.when.kind == "call").cloned());
+    // A rule whose "then" is of a feature off does nothing (review 16 R16-9), whoever read the list.
+    let off = super::store::types_off(config);
+    out.extend(own.running().filter(|r| r.when.kind == "call" && !off.contains(&r.then.kind)).cloned());
     out
 }
 

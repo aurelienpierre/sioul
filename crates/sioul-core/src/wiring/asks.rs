@@ -65,7 +65,7 @@ pub fn load(config: &crate::config::Config) -> BTreeMap<String, String> {
         return BTreeMap::new();
     }
     let presets: Vec<String> = super::engine::presets_on(config).iter().map(|r| r.id.clone()).collect();
-    let rules: Vec<String> = super::store::Rules::load(&super::store::path()).map(|r| r.running().map(|r| r.id.clone()).collect()).unwrap_or_default();
+    let rules: Vec<String> = super::store::Rules::load_for(&super::store::path(), config).map(|r| r.running().map(|r| r.id.clone()).collect()).unwrap_or_default();
     of(&acts, |rule| presets.iter().chain(&rules).any(|r| r == rule))
 }
 

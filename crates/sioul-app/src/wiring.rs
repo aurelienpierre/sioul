@@ -247,6 +247,20 @@ fn mark_features_off(sections: &mut [Section], features: &sioul_core::features::
     }
 }
 
+/// A section whose rules act on a type of an optional feature off (a mail that makes a
+/// movement, Budgets off) says so too, with « Activer », once (review 16 R16-9: such a rule
+/// stopped and nothing said it); a section already marked for its own type keeps that.
+fn mark_thens_off(sections: &mut [Section], rows: &[Row], features: &sioul_core::features::Features) {
+    for row in rows.iter().filter(|r| r.on) {
+        let then_kind = row.then_key.split('/').next().unwrap_or_default();
+        let Some(feature) = sioul_core::features::Feature::of_type(then_kind).filter(|f| !features.on(*f)) else { continue };
+        if let Some(section) = sections.iter_mut().find(|s| s.id == row.section && s.feature_off.is_empty()) {
+            section.feature_off = feature.id().to_string();
+            section.off_said = say("rules-feature-off-then", &[("name", feature.name(tr()))]);
+        }
+    }
+}
+
 /// What Sioul does by itself (read-only), first on the page.
 const SECTION_SIOUL: &str = "sioul";
 /// Notifications and what reaches you, second.
@@ -725,8 +739,10 @@ pub(crate) fn view(shared: &Shared) -> String {
     out.rows.extend(kept_by_module(&config, &names));
     out.projects = names.projects.clone();
     out.sections = sections();
-    mark_features_off(&mut out.sections, &sioul_core::features::Features::read(&config));
+    let features = sioul_core::features::Features::read(&config);
+    mark_features_off(&mut out.sections, &features);
     place_in_sections(&mut out.rows, &out.sections);
+    mark_thens_off(&mut out.sections, &out.rows, &features);
     json(&out)
 }
 
@@ -2047,6 +2063,28 @@ mod tests {
         assert_eq!(movement.feature_off, "budgets");
         assert!(!movement.off_said.is_empty() && !movement.off_said.starts_with("rules-"), "{}", movement.off_said);
         assert!(all.iter().filter(|s| s.kind == "paper" || s.kind == "message" || s.kind.is_empty()).all(|s| s.feature_off.is_empty() && s.off_said.is_empty()));
+    }
+
+    /// Review 16 R16-9: a rule in the Mail section that makes a movement, Budgets off: the Mail
+    /// section says so with Budgets for « Activer »; a section already marked for its own type
+    /// keeps that; a rule switched off marks nothing.
+    #[test]
+    fn a_section_whose_rule_acts_on_a_feature_off_says_so() {
+        let mut all = sections();
+        let budgets_off = sioul_core::features::Features::only(&[sioul_core::features::Feature::Papers]);
+        mark_features_off(&mut all, &budgets_off);
+        let row = |section: &str, then_key: &str, on: bool| Row { section: section.into(), then_key: then_key.into(), on, ..Row::default() };
+        let message = all.iter().find(|s| s.kind == "message").expect("messages have a section").id.clone();
+        let movement = all.iter().find(|s| s.kind == "movement").unwrap().id.clone();
+        mark_thens_off(&mut all, &[row(&message, "task/make", true), row(&movement, "movement/tag", true)], &budgets_off);
+        assert!(all.iter().find(|s| s.id == message).unwrap().feature_off.is_empty(), "a task is no feature's");
+        mark_thens_off(&mut all, &[row(&message, "movement/make", false)], &budgets_off);
+        assert!(all.iter().find(|s| s.id == message).unwrap().feature_off.is_empty(), "a rule switched off: nothing said");
+        mark_thens_off(&mut all, &[row(&message, "movement/make", true)], &budgets_off);
+        let said = all.iter().find(|s| s.id == message).unwrap();
+        assert_eq!(said.feature_off, "budgets");
+        assert!(!said.off_said.is_empty() && !said.off_said.starts_with("rules-"), "{}", said.off_said);
+        assert_ne!(all.iter().find(|s| s.id == movement).unwrap().off_said, said.off_said, "its own type's sentence kept");
     }
 
     /// What a rule did on the server at a fetch has no Undo in its history

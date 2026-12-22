@@ -564,6 +564,14 @@ impl Rules {
         self.rules.iter().filter(move |r| !read_only && r.runs() && !twins.contains_key(&r.id) && (!r.by_agent() || r.agent_scope(&open).is_ok()) && !off(&r.when.kind) && !off(&r.then.kind))
     }
 
+    /// The list at `path`, with the types of the features off in `config` left out of
+    /// `running` (review 16 R16-9: a reader that never passed through `Engine::of` ran them).
+    pub fn load_for(path: &Path, config: &crate::config::Config) -> Result<Rules, String> {
+        let mut rules = Rules::load(path)?;
+        rules.types_off = types_off(config);
+        Ok(rules)
+    }
+
     /// The projects open to agents now, as this device's projects say
     /// (`consent::Consent`), for an agent's rule to run within (`running`);
     /// and whether the person's own health is open to agents, as this
