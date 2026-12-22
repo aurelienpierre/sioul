@@ -538,6 +538,7 @@ Item {
                     padding: 0
                     contentItem: Label {
                         text: showEvery.text
+                        textFormat: Text.PlainText
                         wrapMode: Text.Wrap
                         color: list.theme.accent
                         font.underline: true

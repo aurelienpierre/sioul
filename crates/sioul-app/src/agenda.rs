@@ -2205,6 +2205,7 @@ pub(crate) mod tests {
     fn the_grids_draw_the_events_the_view_s_state_keeps() {
         use sioul_core::areas::Area;
         use sioul_core::thingsearch::{EventFilter, EventStatus};
+        sioul_core::config::stand_ins_only();
         let shared = Shared::default();
         let choir = Occurrence { key: "/cal/club/choir.ics".into(), summary: "Choir".into(), categories: vec!["Musique".into()], ..Occurrence::default() };
         let cancelled = Occurrence { key: "/cal/club/old.ics".into(), cancelled: true, ..Occurrence::default() };
