@@ -1323,7 +1323,7 @@ CardFrame {
         // One row each, a task's open steps under it, indented (one flat list: a card keeps its
         // objects few, tst_cards.qml's budget).
         Repeater {
-            model: part.rows.reduce((all, r) => all.concat([Object.assign({}, r, { step: false })]).concat((r.steps || []).map(st => ({ uid: st.uid, title: st.title, step: true, done: false, read_only: false }))), [])
+            model: part.rows.reduce((all, r) => all.concat([Object.assign({}, r, { step: false })]).concat((r.steps || []).map(st => ({ uid: st.uid, title: st.title, step: true, done: false, read_only: st.read_only === true || r.read_only === true }))), [])
 
             delegate: RowLayout {
                 id: toDo
@@ -1365,7 +1365,8 @@ CardFrame {
                 }
                 // × on a task's row, made only where it unties.
                 Loader {
-                    active: !toDo.modelData.step && card.tiesBefore && !!part.shown && part.shown.before_tasks !== undefined
+                    // Never on a task only read: its tie cannot be taken away there (review 8 R8-9).
+                    active: !toDo.modelData.step && toDo.modelData.read_only !== true && card.tiesBefore && !!part.shown && part.shown.before_tasks !== undefined
                     visible: active
 
                     sourceComponent: Component {
