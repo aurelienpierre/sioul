@@ -179,7 +179,9 @@ pub(crate) fn attach_to_event(qt: &QtThread, shared: &Arc<Shared>, uid: &str, ke
         let all = sioul_core::tasks::all(&sioul_core::zone::current());
         let event = sioul_core::pairs::EventFile { path: &path, text: &text, writable };
         let config = load_config();
-        let change = sioul_core::pairs::attach_turn(&all, uid, &event, Some(rid).filter(|r| !r.is_empty()), &loaded.events, &sioul_core::pairs::links_kept(&config), &sioul_core::zone::now()).map_err(|r| r.said(tr()))?;
+        // A time the card showed moved: named by its own RECURRENCE-ID, never refused (review 9 R9-6).
+        let rid = agenda::rid_named_or_moved(&text, rid, &sioul_core::zone::current());
+        let change = sioul_core::pairs::attach_turn(&all, uid, &event, Some(rid.as_str()).filter(|r| !r.is_empty()), &loaded.events, &sioul_core::pairs::links_kept(&config), &sioul_core::zone::now()).map_err(|r| r.said(tr()))?;
         let title = all.iter().find(|t| t.uid == uid).map(|t| t.title.clone()).unwrap_or_default();
         let summary = agenda::edit_of_text(&text, &sioul_core::zone::current()).map(|e| e.title).unwrap_or_default();
         let files = change.write()?;

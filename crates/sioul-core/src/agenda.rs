@@ -1007,6 +1007,18 @@ pub fn next_turns(text: &str, now: i64, count: usize, zone: &TimeZone) -> Vec<Tu
 /// now; None when the series no longer holds it (left out, or timed otherwise
 /// since). A time moved far from its first start is found through its own
 /// RECURRENCE-ID: a year either side.
+/// The RECURRENCE-ID of the time `rid` names; none naming it, of the time
+/// that now starts at the instant `rid` says: a card shows a moved time at its
+/// new start, from which `rid_of_start` makes a RECURRENCE-ID no time has
+/// (review 9 R9-6). `rid` as given when neither.
+pub fn rid_named_or_moved(text: &str, rid: &str, zone: &TimeZone) -> String {
+    if rid.is_empty() || turn_named(text, rid, zone).is_some() {
+        return rid.to_string();
+    }
+    let Some((at, _)) = rid_instant(rid, zone) else { return rid.to_string() };
+    turns(text, at - 86_400, at + 86_400, zone).into_iter().find(|t| t.start == at).map_or_else(|| rid.to_string(), |t| t.rid)
+}
+
 pub fn turn_named(text: &str, rid: &str, zone: &TimeZone) -> Option<Turn> {
     let named = |found: Vec<Turn>| found.into_iter().find(|t| t.rid == rid);
     let (around, _) = rid_instant(rid, zone)?;
@@ -5288,6 +5300,12 @@ mod tests {
         assert_eq!(times.iter().map(|t| t.start).collect::<Vec<_>>(), [at("2026-11-17T10:00"), at("2026-11-24T11:00")]);
         let moved = &times[1].rid;
         assert_eq!(turn_named(text, moved, &paris()).map(|t| t.start), Some(at("2026-11-24T11:00")), "named by its RECURRENCE-ID, where it is now");
+        // Named from the start a card shows (moved to 11:00): its own RECURRENCE-ID (review 9 R9-6).
+        let shown = rid_of_start(at("2026-11-24T11:00"), false, &paris());
+        assert_ne!(&shown, moved);
+        assert_eq!(&rid_named_or_moved(text, &shown, &paris()), moved);
+        assert_eq!(&rid_named_or_moved(text, moved, &paris()), moved, "its own: as given");
+        assert_eq!(rid_named_or_moved(text, "", &paris()), "", "none: its next");
         assert_eq!(next_turns(text, at("2026-11-20T00:00"), 3, &paris()).iter().map(|t| t.start).collect::<Vec<_>>(), [at("2026-11-24T11:00")]);
         assert_eq!(event_ref("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VTODO\r\nUID:t\r\nEND:VTODO\r\nEND:VCALENDAR\r\n", "/t.ics", &paris()), None);
     }
