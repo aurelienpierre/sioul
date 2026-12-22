@@ -5516,8 +5516,19 @@ pub(crate) fn tick(qt: &QtThread, shared: &Arc<Shared>) {
     }
     let Some(_ticking) = crate::backend::one_at_a_time(&TICKING) else { return };
     let (health, last_known) = load_said();
+    // Health switched off: Android's dose alarms taken away at once (`alarms_coming` hands none),
+    // once per switch off; on again, the next switch off hands again (review 16 R16-2: the phone's
+    // armed alarms rang on after Health was turned off). The doses' own logic is not touched.
+    let off = !health_on();
+    if off {
+        if !shared.health_off_handed.swap(true, std::sync::atomic::Ordering::SeqCst) {
+            crate::alarms::schedule(&shared.hours);
+        }
+    } else {
+        shared.health_off_handed.store(false, std::sync::atomic::Ordering::SeqCst);
+    }
     // Health switched off: as with no medicines, the frame's alone (docs/features.md).
-    if !health_on() || (health.medicines.is_empty() && health.prescriptions.is_empty()) {
+    if off || (health.medicines.is_empty() && health.prescriptions.is_empty()) {
         // No medicines: the pause to move, meals and rest, from the computer you are at.
         let active = shared.active.load(std::sync::atomic::Ordering::Relaxed);
         let (keeper, _) = crate::share::keeper("health", sioul_sync::lease::Rule::FollowsYou, active, false);
@@ -7286,6 +7297,10 @@ mod tests {
         // The tick, read from the source: each first try's outcome waited for, the record let go, recorded as it went.
         let source = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/health.rs")).unwrap();
         let tick = source.split("pub(crate) fn tick(qt: &QtThread, shared: &Arc<Shared>) {").nth(1).and_then(|rest| rest.split("\n}\n").next()).unwrap();
+        // Review 16 R16-2: Health off hands Android's alarms once (none), before the frame's branch returns.
+        let off = tick.find("if !shared.health_off_handed.swap(true").unwrap();
+        assert!(tick[off..].find("crate::alarms::schedule(&shared.hours);").is_some_and(|at| off + at < tick.find("if off || (health.medicines.is_empty()").unwrap()), "handed before the early return");
+        assert!(tick.contains("shared.health_off_handed.store(false"), "on again: the next switch off hands again");
         assert!(tick.contains("sioul_sync::notify::remind_dose(") && !tick.contains("sioul_sync::notify::remind(&title, &body"), "a dose's reminder says what became of it");
         let waited = tick.split("drop(_held);").nth(1).unwrap();
         assert!(waited.contains("sent.outcome(deadline.saturating_duration_since("));

@@ -4745,6 +4745,9 @@ pub(crate) struct Shared {
     /// and closes, and what other applications handed, written by its own
     /// thread, in order, the window never waiting (`draftswriter`).
     pub(crate) drafts_writer: crate::draftswriter::Writer,
+    /// Health switched off and Android's dose alarms handed as none since (`health::tick`):
+    /// once per switch off (review 16 R16-2).
+    pub(crate) health_off_handed: std::sync::atomic::AtomicBool,
     /// The event card's writes, one after the other by their own thread (`eventwrites`).
     pub(crate) event_writes: crate::eventwrites::Queue,
     /// The forms' « Enregistrer » (a project's), written by their own thread in the order

@@ -244,9 +244,12 @@ pub(crate) fn exact() -> bool {
 }
 
 /// Whether an exchange wrote the doses' files here (the medicines, the
-/// marks, the moves taken back): what Android is to ring may have changed.
+/// marks, the moves taken back), or the configuration, where Health is
+/// switched on or off (review 16 R16-2: turned on again from another device,
+/// the phone rang nothing until it was opened): what Android is to ring may
+/// have changed. Handing again costs little: `alarms_coming` reads the keys first.
 pub(crate) fn health_written(outcome: &sioul_sync::share::Outcome) -> bool {
-    ["data/health.toml", "state/health-state.toml", "state/health-back.toml"].iter().any(|file| outcome.written.contains(*file))
+    ["data/health.toml", "state/health-state.toml", "state/health-back.toml", "config/config.toml"].iter().any(|file| outcome.written.contains(*file))
 }
 
 /// The coming doses given to Android's alarm clock: at each minute of the
@@ -398,6 +401,18 @@ pub unsafe extern "C" fn sioul_string_free(text: *mut c_char) {
 #[cfg(test)]
 mod tests {
     use super::{EarlierZone, ZoneSaid, note_zone, note_zone_with, now_in, read_zone, seed_zone};
+
+    /// Review 16 R16-2: an exchange that wrote only the configuration (Health switched on or off
+    /// on another device) hands the dose alarms again; one that wrote nothing of either does not.
+    #[test]
+    fn a_configuration_written_hands_the_doses_again() {
+        let mut outcome = sioul_sync::share::Outcome::default();
+        assert!(!super::health_written(&outcome));
+        outcome.written.insert("files/notes/".to_string());
+        assert!(!super::health_written(&outcome), "notes alone: nothing to hand");
+        outcome.written.insert("config/config.toml".to_string());
+        assert!(super::health_written(&outcome), "the configuration: Health may have been switched");
+    }
 
     /// The A4 check, #2: just after a change of zone, the doses are keyed in
     /// the zone Android says, for six minutes; then, or with a zone that does
