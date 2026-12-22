@@ -563,9 +563,11 @@ pub fn run_take_out(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Vec<Doing>, 
     let now = e.now.timestamp().as_second();
     // Only the lines of the person's own stock (F6): a shared task's line of another's stock is theirs.
     let stocks = stocks_of(e);
-    let lines: Vec<Move> = crate::supplies::used_by(&task)
+    // The person's lines, two of one supply summed as `settle` sums them (one id each: review-4 N1).
+    let lines: Vec<Move> = stocks
+        .mine(&task, crate::supplies::used_by(&task))
         .iter()
-        .filter(|u| !u.quantity.is_zero() && stocks.takes(&task, u))
+        .filter(|u| !u.quantity.is_zero())
         .map(|u| Move { id: crate::supplies::used_id(&task.uid, &u.id, stamp), at: now, on: Some(stamp), supply: u.id.clone(), kind: Kind::Used, quantity: u.quantity, task: task.uid.clone(), ..Move::default() })
         .filter(|m| !latest.contains_key(&m.id))
         .collect();

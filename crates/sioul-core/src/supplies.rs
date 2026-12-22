@@ -443,9 +443,15 @@ pub fn owned_in(uses: &[Use], before: &[Use], list_id: &str, here: impl FnOnce()
 /// A finished task's lines of what it used (`USED`) with their owners: a
 /// line written without one (by an older Sioul, which copies what the task
 /// planned and drops `BY`) takes the owner of the planned line of that
-/// supply, when every planned line of it names the same one (review-2 S11),
+/// supply, when every planned line of it names the same one and no used
+/// line of the task names anyone (review-2 S11, review-4 S4),
 /// so that the stock it was planned from is the one it comes out of.
 pub fn used_owned(used: Vec<Use>, planned: &[Use]) -> Vec<Use> {
+    // Review-4 S4: an older Sioul drops `BY` from every used line; one line naming its owner says
+    // a newer Sioul wrote them, whose unnamed lines are the list owner's, as written.
+    if used.iter().any(|u| !u.by.is_empty()) {
+        return used;
+    }
     used.into_iter()
         .map(|mut u| {
             if u.by.is_empty() {
@@ -1591,6 +1597,17 @@ fn engine_takes_here() -> impl Fn(i64) -> bool {
 /// before its stamp was the turn's own (`turn_stamp`), a few seconds apart.
 const TURN_NEAR: i64 = 600;
 
+/// Whether another device settles a repeating task's last turn, ended at
+/// `turn_at`, at `now` (`settle_with`, review-4 B1 and S2): the turn is at
+/// least `TURN_NEAR` old, so that the ticking device's own lines have
+/// arrived, and the task's file has not changed since the tick (its
+/// `LAST-MODIFIED` within `TURN_NEAR` of the turn's end), so that a line
+/// added later is never read into a turn that ended before it existed. A
+/// task with no `LAST-MODIFIED` is left: nothing tells when its lines came.
+pub fn turn_settles(task: &Task, turn_at: i64, now: i64) -> bool {
+    now - turn_at >= TURN_NEAR && task.modified != 0 && task.modified <= turn_at + TURN_NEAR
+}
+
 /// The stamp a repeating task's turn is written under (`turn_done`,
 /// `used_id`): when its file says the turn ended (`TURN_ENDED`), so that
 /// every device that reads it writes the same ids (review-2 S4); `now` when
@@ -1675,13 +1692,22 @@ pub fn settle_with(root: &Path, device: &str, tasks: &[Task], now: i64, stocks: 
             // A repeating task's last turn done (review-2 S4): the device that ticked it wrote its
             // person's lines at once (`turn_done`); another person's lines, in a list they share,
             // are written here by their own Sioul, under the same ids, once, never corrected.
-            if let Some(turn) = task.turn.filter(|t| t.how == crate::tasks::TurnEnd::Done) {
+            //
+            // Review-4: only a turn at least `TURN_NEAR` old (B2/S2: the ticking device's own lines
+            // have had time to arrive), and only while the task's file is as the tick left it
+            // (B1: a line added since was never this turn's; a task changed since is left, an
+            // under-count rather than a line taken twice). Written at the turn's own moment (S1),
+            // so the ticking device's line and any correction, written later, always win.
+            if let Some(turn) = task.turn.filter(|t| t.how == crate::tasks::TurnEnd::Done)
+                && turn_settles(task, turn.at, now)
+            {
                 for used in stocks.mine(task, &task.supplies).into_iter().filter(|u| !u.quantity.is_zero()) {
                     let id = used_id(&task.uid, &used.id, turn.at);
-                    // Written already: under this id, or near the turn's end by a Sioul that stamped it apart.
-                    let written = latest.contains_key(&id) || latest.values().any(|m| m.task == task.uid && m.supply == used.id && m.kind == Kind::Used && (m.when() - turn.at).abs() <= TURN_NEAR);
+                    // Written already: under this id, or just after the turn's end by a Sioul that
+                    // stamped it a moment later (never before it: S3, an earlier turn is not this one).
+                    let written = latest.contains_key(&id) || latest.values().any(|m| m.task == task.uid && m.supply == used.id && m.kind == Kind::Used && (0..=TURN_NEAR).contains(&(m.when() - turn.at)));
                     if !written {
-                        out.push(Move { id, at: now, on: Some(turn.at), supply: used.id.clone(), kind: Kind::Used, quantity: used.quantity, task: task.uid.clone(), for_row: String::new(), item: String::new(), device: String::new() });
+                        out.push(Move { id, at: turn.at, on: Some(turn.at), supply: used.id.clone(), kind: Kind::Used, quantity: used.quantity, task: task.uid.clone(), for_row: String::new(), item: String::new(), device: String::new() });
                     }
                 }
             }

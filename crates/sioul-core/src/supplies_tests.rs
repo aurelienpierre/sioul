@@ -812,22 +812,111 @@ fn a_shared_repeating_task_s_turn_takes_each_person_s_lines() {
     assert_eq!(turn_stamp(&after, 3005), 3000);
     turn_done(&home_a, "desk", &bread, turn_stamp(&after, 3005), 3005, &alice()).unwrap();
     // Each Sioul then reads the turn ended: Alice's writes nothing more, Bob's takes the Levain.
-    assert!(settle_with(&home_a, "desk", std::slice::from_ref(&after), 3100, &alice(), |_| false).unwrap().is_empty(), "never twice");
-    assert_eq!(settle_with(&home_b, "desk", std::slice::from_ref(&after), 3100, &bob(), |_| false).unwrap().len(), 1);
-    assert!(settle_with(&home_b, "desk", std::slice::from_ref(&after), 3200, &bob(), |_| false).unwrap().is_empty(), "once");
+    assert!(settle_with(&home_a, "desk", std::slice::from_ref(&after), 3700, &alice(), |_| false).unwrap().is_empty(), "never twice");
+    assert!(settle_with(&home_b, "desk", std::slice::from_ref(&after), 3100, &bob(), |_| false).unwrap().is_empty(), "a turn under ten minutes old waits (review-4 S2)");
+    assert_eq!(settle_with(&home_b, "desk", std::slice::from_ref(&after), 3700, &bob(), |_| false).unwrap().len(), 1);
+    assert!(settle_with(&home_b, "desk", std::slice::from_ref(&after), 3800, &bob(), |_| false).unwrap().is_empty(), "once");
     assert_eq!((stock(&home_a, "desk", "farine").text(), stock(&home_a, "desk", "levain").text()), ("500".to_string(), "200".to_string()));
     assert_eq!((stock(&home_b, "desk", "farine").text(), stock(&home_b, "desk", "levain").text()), ("1000".to_string(), "150".to_string()));
     // A turn written by a Sioul that stamped it a moment apart (before this fix) counts as written.
     let home_c = folder("s4-older");
     std::fs::write(file_in(&home_c), "[[supply]]\nid = \"farine\"\nname = \"Farine\"\n").unwrap();
     turn_done(&home_c, "desk", &bread, 3002, 3002, &alice()).unwrap();
-    assert!(settle_with(&home_c, "desk", std::slice::from_ref(&after), 3100, &alice(), |_| false).unwrap().is_empty());
+    assert!(settle_with(&home_c, "desk", std::slice::from_ref(&after), 3700, &alice(), |_| false).unwrap().is_empty());
     // A turn skipped takes nothing.
     let skipped = Task { turn: Some(crate::tasks::Turn { how: crate::tasks::TurnEnd::Skipped, ..turn }), ..bread.clone() };
-    assert!(settle_with(&home_b, "desk", std::slice::from_ref(&skipped), 3300, &bob(), |_| false).unwrap().is_empty());
+    assert!(settle_with(&home_b, "desk", std::slice::from_ref(&skipped), 3900, &bob(), |_| false).unwrap().is_empty());
     for home in [home_a, home_b, home_c] {
         let _ = std::fs::remove_dir_all(&home);
     }
+}
+
+/// Regression, review-4 B1: a weekly task ticked three days ago with no
+/// supplies, Farine 500 added to it since: every Sioul that read the turn
+/// ended took the 500 g out at once, for a turn that never planned it. A turn
+/// is now settled by another device only while the task's file is as the
+/// tick left it (`turn_settles`).
+#[test]
+fn a_line_added_after_a_repeating_task_s_turn_is_never_that_turn_s() {
+    let home = folder("r4-b1");
+    flour(&home);
+    record(&home, "desk", &[line("c1", 100, "farine", Kind::Count, "1000")], &[]).unwrap();
+    let day = 86_400;
+    let turn = crate::tasks::Turn { how: crate::tasks::TurnEnd::Done, at: 10 * day, day: None };
+    // Ticked on day 10, Farine added on day 13: the file's LAST-MODIFIED says so.
+    let bread = Task { repeat: "FREQ=WEEKLY".into(), turn: Some(turn), modified: 13 * day, ..open("bread", &[("farine", "500")]) };
+    assert!(settle_with(&home, "desk", std::slice::from_ref(&bread), 13 * day + 60, &alice(), |_| false).unwrap().is_empty(), "nothing taken for the turn of day 10");
+    assert_eq!(stock(&home, "desk", "farine").text(), "1000");
+    // No LAST-MODIFIED: nothing tells when the line came, nothing taken.
+    let unknown = Task { modified: 0, ..bread.clone() };
+    assert!(settle_with(&home, "desk", std::slice::from_ref(&unknown), 13 * day + 60, &alice(), |_| false).unwrap().is_empty());
+    // The file as the tick left it: taken once the turn is ten minutes old.
+    let as_ticked = Task { modified: 10 * day + 2, ..bread.clone() };
+    assert!(!turn_settles(&as_ticked, 10 * day, 10 * day + 599));
+    assert!(turn_settles(&as_ticked, 10 * day, 10 * day + 600));
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// Regression, review-4 S1: the phone ticks a weekly « Pain » and corrects
+/// its Farine to 300 g at once; the computer, which had the task before the
+/// phone's moves, settled the turn with 500 g written at its own `now`, later
+/// than the correction, so the correction lost everywhere. A settled turn is
+/// now written at the turn's own moment, and the ticking device's lines win.
+#[test]
+fn a_turn_s_correction_survives_a_late_settle_by_another_device() {
+    let home = folder("r4-s1");
+    flour(&home);
+    record(&home, "desk", &[line("c1", 100, "farine", Kind::Count, "1000")], &[]).unwrap();
+    let bread = Task { repeat: "FREQ=WEEKLY".into(), modified: 3000, ..open("bread", &[("farine", "500")]) };
+    let after = Task { turn: Some(crate::tasks::Turn { how: crate::tasks::TurnEnd::Done, at: 3000, day: None }), ..bread.clone() };
+    // The computer settles before the phone's file has come.
+    let written = settle_with(&home, "desk", std::slice::from_ref(&after), 3700, &alice(), |_| false).unwrap();
+    assert_eq!(written.iter().map(|m| (m.at, m.on)).collect::<Vec<_>>(), [(3000, Some(3000))], "at the turn's own moment");
+    // The phone's tick and its correction, made before, arrive.
+    turn_done(&home, "phone", &bread, 3000, 3005, &alice()).unwrap();
+    turn_used(&home, "phone", "bread", 3000, &[Use::of("farine", q("300"))], 3060).unwrap();
+    assert_eq!(stock(&home, "desk", "farine").text(), "700", "the correction wins");
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// Regression, review-4 S3: a shared daily task; yesterday's forgotten turn
+/// ticked at 08:00 by one person, today's at 08:06 by the other. The first
+/// person's use at 08:00 sat within ten minutes of today's turn and was read
+/// as today's, so today's line was never taken. Only a use written after the
+/// turn's end counts as that turn's.
+#[test]
+fn an_earlier_turn_s_use_is_never_the_next_turn_s() {
+    let home = folder("r4-s3");
+    flour(&home);
+    record(&home, "desk", &[line("c1", 100, "farine", Kind::Count, "1000")], &[]).unwrap();
+    let daily = Task { repeat: "FREQ=DAILY".into(), list_id: "dav/amour".into(), modified: 3360, ..open("bottle", &[("farine", "200")]) };
+    // Bob's line (a line naming him) for yesterday's turn, ticked by him at 3000.
+    let mut bobs = daily.clone();
+    bobs.supplies[0].by = "bob@example.org".into();
+    turn_done(&home, "desk", &bobs, 3000, 3000, &bob()).unwrap();
+    // Alice ticks today's turn at 3360: Bob's Sioul takes his line for it.
+    let after = Task { turn: Some(crate::tasks::Turn { how: crate::tasks::TurnEnd::Done, at: 3360, day: None }), ..bobs.clone() };
+    assert_eq!(settle_with(&home, "desk", std::slice::from_ref(&after), 4000, &bob(), |_| false).unwrap().len(), 1, "today's turn is its own");
+    assert_eq!(stock(&home, "desk", "farine").text(), "600");
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// Regression, review-4 S4: in Alice's list shared with Bob, « Crêpes »
+/// plans Farine 100 naming Bob; done, Alice adds her own Farine 250 under
+/// "What it used". Her line (naming nobody: her list) was read as Bob's,
+/// since every planned Farine names him, then merged into his: her 250 g
+/// vanished. An owner is inferred only when no used line names anyone, as
+/// an older Sioul leaves them.
+#[test]
+fn a_person_s_own_used_line_never_becomes_another_s() {
+    let zone = jiff::tz::TimeZone::UTC;
+    let text = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VTODO\r\nUID:crepes\r\nSUMMARY:Crêpes\r\nSTATUS:COMPLETED\r\nCOMPLETED:20270115T080000Z\r\nX-SIOUL-SUPPLY;X-SIOUL-ID=farine;X-SIOUL-BY=\"mailto:bob@example.org\":100\r\nX-SIOUL-SUPPLY-USED;X-SIOUL-ID=farine:250\r\nX-SIOUL-SUPPLY-USED;X-SIOUL-ID=farine;X-SIOUL-BY=\"mailto:bob@example.org\":100\r\nEND:VTODO\r\nEND:VCALENDAR\r\n";
+    let task = Task { list_id: "dav/amour".into(), ..task_of_text(text, &zone).unwrap() };
+    let mut owners: Vec<(&str, String)> = task.supplies_used.iter().map(|u| (u.by.as_str(), u.quantity.text())).collect();
+    owners.sort_unstable();
+    assert_eq!(owners, [("", "250".to_string()), ("bob@example.org", "100".to_string())]);
+    assert_eq!(alice().mine(&task, used_by(&task)), vec![Use::of("farine", q("250"))], "Alice's own 250 g");
+    assert_eq!(bob().mine(&task, used_by(&task)).iter().map(|u| u.quantity.text()).collect::<Vec<_>>(), ["100"]);
 }
 
 /// Review-2 S6, S7: a line added in a list someone shares with the person
