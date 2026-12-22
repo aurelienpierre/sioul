@@ -37,8 +37,15 @@ Item {
         function textWith(key, name, value) {
             return key + ":" + value
         }
-        function taskChoices(keep) {
+        // What a task's card offers (`work::task_choices`, the invokable `task_card_choices`):
+        // {projects, kinds, categories}, the categories tasks use.
+        function taskCardChoices() {
             return JSON.stringify({ projects: [], kinds: [], categories: ["Errands", "Garden"] })
+        }
+        // The time dialog's list of tasks (`projects::task_choices`): an array, no categories.
+        // The block once called it by mistake (F-SA3): it must not list from it.
+        function taskChoices(keep) {
+            return JSON.stringify([{ uid: "t1", title: "Water the plants", project: "" }])
         }
         // Each type's own tags in use (`work::tags_in_use`).
         function tagsInUse(kind) {
@@ -190,6 +197,45 @@ Item {
             }
         }
     
+        // F-SA3: Tasks ⚙ / Agenda ⚙ ▸ Catégories listed only the categories with a look,
+        // never those tasks use: it read `taskChoices` (an array of tasks, no `categories`).
+        function test_the_categories_block_lists_the_categories_tasks_use() {
+            const block = createTemporaryObject(blockComponent, root, { width: 412 })
+            block.read()
+            compare(block.inUse, ["Errands", "Garden"], "the tasks' categories, read from a task card's choices")
+            tryVerify(() => named(block, "tagLooksRow:Errands") !== null && named(block, "tagLooksRow:Garden") !== null)
+        }
+
+        // Each function the mock stands in for is a real invokable of the window's backend
+        // (src/backend.rs, its snake_case name under #[qinvokable]), and each one these files
+        // call is in the mock: a renamed or a wrong invokable fails here, not in the window.
+        function test_the_mock_names_the_backend_s_real_invokables() {
+            const read = path => {
+                const file = new XMLHttpRequest()
+                file.open("GET", Qt.resolvedUrl(path), false)
+                file.send()
+                return file.responseText
+            }
+            const backend = read("../../src/backend.rs")
+            verify(backend.length > 100000, "the backend read")
+            const snake = name => name.replace(/[A-Z]/g, c => "_" + c.toLowerCase())
+            const called = {}
+            for (const name of ["TagLooksSettings.qml", "TagLookEditor.qml", "TagField.qml"]) {
+                const source = read("../../qml/" + name)
+                const found = /\bsioul\.([a-z][A-Za-z]*)\(/g
+                let match
+                while ((match = found.exec(source)) !== null)
+                    called[match[1]] = true
+            }
+            verify(called["taskCardChoices"], "the categories read from a task card's choices")
+            verify(!called["taskChoices"], "never from the time dialog's list of tasks")
+            for (const name of Object.keys(called)) {
+                compare(typeof mock[name], "function", name + ": stood in for by the mock")
+                verify(new RegExp("\\bfn " + snake(name) + "\\(self").test(backend), name + ": an invokable of backend.rs (fn " + snake(name) + ")")
+            }
+            verify(/#\[qinvokable\]\s*fn task_card_choices\(self: &Sioul\) -> QString;/.test(backend), "task_card_choices takes nothing and gives a string")
+        }
+
         // Notes ⚙'s block: the notes' own tags in use, and those given a look,
         // never the categories tasks and events share; the empty line its own.
         function test_each_type_s_block_lists_its_own_tags() {

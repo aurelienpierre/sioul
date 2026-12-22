@@ -45,8 +45,11 @@ ColumnLayout {
     }
 
     function read() {
-        if (block.kind === "category" && typeof block.sioul.taskChoices === "function")
-            block.inUse = (JSON.parse(block.sioul.taskChoices("") || "{}").categories || [])
+        // The tasks' categories as a task's card offers them (`work::task_choices`: {projects,
+        // kinds, categories}, from what the plan last read: no read of the stores here). Not
+        // `taskChoices`, the time dialog's list of tasks, an array with no `categories`.
+        if (block.kind === "category" && typeof block.sioul.taskCardChoices === "function")
+            block.inUse = (JSON.parse(block.sioul.taskCardChoices() || "{}").categories || [])
         else if (block.kind !== "category" && typeof block.sioul.tagsInUse === "function")
             block.inUse = JSON.parse(block.sioul.tagsInUse(block.kind) || "[]")
     }
