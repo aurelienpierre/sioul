@@ -912,6 +912,7 @@ Item {
         required property var host
 
         objectName: "agendaListFilter"
+        Accessible.role: Accessible.ButtonDropDown
         visible: mark.host.listFilterOffered
         Layout.preferredWidth: mark.host.theme.controlHeight
         display: AbstractButton.IconOnly
@@ -1075,6 +1076,7 @@ Item {
                     id: showButton
 
                     objectName: "agendaShow"
+                    Accessible.role: Accessible.ButtonDropDown
                     visible: !page.narrow && !page.searching
                     Layout.preferredWidth: page.width < 1000 ? page.theme.controlHeight : -1
                     text: page.sioul.text("agenda-show")
@@ -1152,6 +1154,7 @@ Item {
                 }
                 Button {
                     id: showButtonNarrow
+                    Accessible.role: Accessible.ButtonDropDown
 
                     visible: !page.searching
                     Layout.preferredWidth: page.theme.controlHeight

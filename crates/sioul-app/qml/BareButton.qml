@@ -86,7 +86,8 @@ T.Button {
 
         implicitWidth: 100
         implicitHeight: 40
-        radius: theme ? theme.radius : 0
+        // Rounded for an action, square for a filter (Theme.qml's `corners`).
+        radius: theme ? theme.corners(control.Accessible.role) : 0
         visible: control.selected || control.down || control.visualFocus || (control.hovered && control.enabled)
         color: control.down ? control.palette.mid
             : control.selected ? (theme ? theme.chosenTint : Color.blend(control.palette.window, control.palette.dark, 0.16))

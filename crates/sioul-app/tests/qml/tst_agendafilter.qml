@@ -236,6 +236,40 @@ Item {
             verify(first.mapToItem(again.contentItem, 0, 0).y < button.mapToItem(again.contentItem, 0, 0).y, "the sets at the top")
         }
 
+        // 16r: « Agendas » (the Agenda's head, and the Tasks' day and week, which show the
+        // Agenda's) is a filter: square, as every drop-down filter. Its shape is the theme's,
+        // by the role a screen reader hears (Theme.qml's `corners`); never set by hand. The
+        // other buttons that choose what the Agenda and the views' heads show say the same.
+        function test_the_agendas_button_is_square_as_a_filter() {
+            const filter = make(root.shown, false)
+            compare(filter.Accessible.role, Accessible.ButtonDropDown, "heard as a button that opens a list")
+            verify(testTheme.filterRole(filter.Accessible.role))
+            compare(testTheme.corners(filter.Accessible.role), 0, "square")
+            compare(testTheme.corners(Accessible.Button), testTheme.radius, "an action stays rounded")
+            verify(testTheme.radius > 0)
+            const read = name => {
+                const file = new XMLHttpRequest()
+                file.open("GET", Qt.resolvedUrl("../../qml/" + name), false)
+                file.send()
+                return file.responseText
+            }
+            // Each filter button, by the line that names it, then its role among its own lines.
+            const filters = [["AgendaPage.qml", 'objectName: "agendaShow"'], ["AgendaPage.qml", "id: showButtonNarrow"], ["AgendaPage.qml", 'objectName: "agendaListFilter"'],
+                             ["ViewHead.qml", 'objectName: "viewFilters"'], ["PageHead.qml", "objectName: head.filtersName"], ["MoneyMailTab.qml", 'objectName: "moneyMailFilters"'],
+                             ["SitesList.qml", "id: filterButton"]]
+            for (const [name, line] of filters) {
+                const text = read(name)
+                const at = text.indexOf(line)
+                verify(at >= 0, name + ": " + line)
+                // Up to its press: its own lines, never the next button's.
+                const block = text.slice(at, text.indexOf("onClicked", at))
+                verify(block.indexOf("Accessible.role: Accessible.ButtonDropDown") >= 0, name + " " + line + ": a filter, square")
+            }
+            // No page sets a button's corners by hand: the styles ask the theme.
+            for (const name of ["style/StyleButton.qml", "style/StyleToolButton.qml", "BareButton.qml", "DropDown.qml", "LineButton.qml", "RailButton.qml"])
+                verify(read(name).indexOf(".corners(") >= 0, name + " asks the theme for its corners")
+        }
+
         // No agenda at all: no button.
         function test_no_agenda_no_button() {
             const filter = make({ chosen: false, groups: [] }, false)

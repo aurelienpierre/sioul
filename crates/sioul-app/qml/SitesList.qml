@@ -123,6 +123,7 @@ ColumnLayout {
         // Filtered by what a site is for, its type, one of your categories.
         ToolButton {
             id: filterButton
+            Accessible.role: Accessible.ButtonDropDown
 
             visible: !list.narrow
             icon.name: "view-filter"

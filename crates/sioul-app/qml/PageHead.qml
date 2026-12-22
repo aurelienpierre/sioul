@@ -114,6 +114,7 @@ ColumnLayout {
                 id: filtersButton
 
                 objectName: head.filtersName
+                Accessible.role: Accessible.ButtonDropDown
                 visible: head.foldsFilters && head.offersFilters
                 checkable: true
                 checked: head.filtersShown

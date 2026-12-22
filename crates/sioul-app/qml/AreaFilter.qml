@@ -180,6 +180,7 @@ Item {
             // Every area, in one tap.
             Button {
                 objectName: "areaFilterEverything"
+                Accessible.role: Accessible.ListItem
                 visible: filter.offersEverything && !!filter.shown && !(filter.shown.work === true && filter.shown.admin === true && filter.shown.leisure === true)
                 flat: true
                 font.pixelSize: 13
@@ -190,6 +191,7 @@ Item {
             // Your ticks hold: the hours' back, in one tap.
             Button {
                 objectName: "areaFilterAsHours"
+                Accessible.role: Accessible.ListItem
                 visible: !!filter.shown && filter.shown.own === true
                 flat: true
                 font.pixelSize: 13

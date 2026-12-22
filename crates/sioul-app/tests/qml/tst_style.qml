@@ -298,6 +298,50 @@ Item {
 
                 value: 3
             }
+            // Actions round, filters square (the owner's rule of 22 December 2026): the shape is
+            // Theme.qml's `corners`, by the role a screen reader hears, never set by hand.
+            Row {
+                StyleButton {
+                    id: agendasLike
+
+                    // AgendaFilter.qml: a list of agendas to tick opens under it.
+                    text: "Agendas"
+                    icon.name: "view-calendar"
+                    Accessible.role: Accessible.ButtonDropDown
+                }
+                StyleButton {
+                    id: newLike
+
+                    text: "New event"
+                    icon.name: "appointment-new"
+                }
+                StyleToolButton {
+                    id: toolFilter
+
+                    text: "Filters"
+                    Accessible.role: Accessible.ButtonDropDown
+                }
+                StyleButton {
+                    id: columnHead
+
+                    text: "Name"
+                    flat: true
+                    Accessible.role: Accessible.ColumnHeader
+                }
+                BareButton {
+                    id: bareOption
+
+                    text: "By date"
+                    highlighted: true
+                    Accessible.role: Accessible.ListItem
+                }
+                DropDown {
+                    id: dropLike
+
+                    theme: light
+                    text: "Category"
+                }
+            }
         }
     }
 
@@ -563,6 +607,27 @@ Item {
             compare(toolChecked.background.border.width, 2)
             compare(toolIcon.implicitWidth, basicTool.implicitWidth)
             compare(toolIcon.implicitHeight, basicTool.implicitHeight)
+        }
+
+        // 16r: « Agendas » was drawn rounded though it is a filter. A filter (a drop-down, a
+        // button that opens a list of choices, a choice in such a list, a sortable column's
+        // head) is square; an action (New, ⚙, a tool button's words, a fold line) is rounded.
+        function test_actions_are_round_and_filters_square() {
+            verify(light.radius > 0)
+            compare(newLike.background.radius, light.radius, "an action: rounded")
+            compare(toolWords.background.radius, light.radius, "a tool button's action: rounded")
+            compare(bare.background.radius, light.radius, "a fold line: rounded under the pointer")
+            compare(agendasLike.background.radius, 0, "« Agendas », a filter: square")
+            compare(toolFilter.background.radius, 0, "a tool button that opens filters: square")
+            compare(columnHead.background.radius, 0, "a sortable column's head: square")
+            compare(bareOption.background.radius, 0, "a choice of a filter's list: square")
+            compare(dropLike.background.radius, 0, "a drop-down: square")
+            compare(dropLike.Accessible.role, Accessible.ComboBox)
+            // One place decides: the theme, by role.
+            for (const role of [Accessible.ButtonDropDown, Accessible.ComboBox, Accessible.ListItem, Accessible.ColumnHeader])
+                compare(light.corners(role), 0, "filter role " + role)
+            for (const role of [Accessible.Button, Accessible.ButtonMenu, Accessible.PageTab, Accessible.CheckBox])
+                compare(light.corners(role), light.radius, "action role " + role)
         }
 
         function test_a_colour_icon_keeps_its_colours() {

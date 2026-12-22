@@ -245,6 +245,7 @@ ColumnLayout {
                 id: filtersButton
 
                 objectName: "viewFilters"
+                Accessible.role: Accessible.ButtonDropDown
                 visible: head.folded && (filtersBox.children.length > 0 || sortBox.children.length > 0)
                 icon.name: "view-filter"
                 text: head.sioul.textCounted("ui-filters", head.filtersSet)

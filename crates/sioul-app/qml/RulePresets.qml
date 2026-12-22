@@ -127,6 +127,7 @@ ColumnLayout {
                 required property var modelData
 
                 objectName: "rulePresetsSort:" + head.modelData.id
+                Accessible.role: Accessible.ColumnHeader
                 Layout.preferredWidth: presets.widthOf(head.modelData.id)
                 flat: true
                 leftPadding: 2

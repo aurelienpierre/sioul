@@ -96,6 +96,7 @@ Item {
 
             Button {
                 objectName: "topicFilter:all"
+                Accessible.role: Accessible.ListItem
                 Layout.fillWidth: true
                 flat: true
                 highlighted: filter.chosen === ""
@@ -114,6 +115,7 @@ Item {
                     required property var modelData
 
                     objectName: "topicFilter:" + one.modelData.id
+                    Accessible.role: Accessible.ListItem
                     Layout.fillWidth: true
                     flat: true
                     highlighted: filter.chosen === one.modelData.id

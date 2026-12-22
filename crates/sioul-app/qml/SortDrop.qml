@@ -125,6 +125,7 @@ Item {
                     required property var modelData
 
                     objectName: "sort:" + one.modelData.id
+                    Accessible.role: Accessible.ListItem
                     Layout.fillWidth: true
                     flat: true
                     highlighted: sort.chosen === one.modelData.id

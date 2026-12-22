@@ -103,7 +103,8 @@ Button {
     }
 
     background: Rectangle {
-        radius: rail.theme.radius
+        // Rounded for an action, square for a filter (Theme.qml's `corners`).
+        radius: rail.theme.corners(rail.Accessible.role)
         color: rail.filled ? (rail.down ? Qt.darker(rail.theme.accent, 1.15) : rail.hovered ? Qt.darker(rail.theme.accent, 1.07) : rail.theme.accent) : rail.current ? Qt.rgba(rail.theme.accent.r, rail.theme.accent.g, rail.theme.accent.b, rail.theme.dark ? 0.24 : 0.16) : rail.down ? rail.theme.pressed : rail.hovered ? rail.theme.hover : "transparent"
         border.width: rail.visualFocus ? 2 : 0
         border.color: rail.theme.focus

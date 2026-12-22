@@ -231,6 +231,7 @@ Item {
                     required property var modelData
 
                     objectName: "filter:" + filter.kind + ":" + one.modelData.id
+                    Accessible.role: Accessible.ListItem
                     Layout.fillWidth: true
                     flat: true
                     highlighted: (filter.chosen || []).indexOf(one.modelData.id) >= 0

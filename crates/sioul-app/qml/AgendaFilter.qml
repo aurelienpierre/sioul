@@ -53,6 +53,8 @@ Button {
     readonly property bool narrowed: filter.groups.some(g => g.agendas.some(a => !a.on))
 
     objectName: "agendaFilter"
+    // A filter: square (Theme.qml's `corners`), heard as a button that opens a list.
+    Accessible.role: Accessible.ButtonDropDown
     visible: filter.groups.length > 0
     text: filter.sioul.text("agendas-filter")
     icon.name: "view-calendar"
@@ -206,6 +208,7 @@ Button {
                             // Your word forgotten: the hours again; in a full view, every agenda.
                             Button {
                                 objectName: "agendasAsHours"
+                                Accessible.role: Accessible.ListItem
                                 visible: filter.shown.chosen === true
                                 flat: true
                                 text: filter.byHand ? filter.sioul.text("agendas-filter-every") : filter.sioul.text("agendas-filter-hours")
@@ -239,6 +242,7 @@ Button {
 
                                     Button {
                                         objectName: "agendaSet"
+                                        Accessible.role: Accessible.ListItem
                                         text: filter.theme.plain(set.modelData.name) + (set.modelData.by_time ? " · " + filter.sioul.text("agendas-set-now") : "")
                                         highlighted: set.modelData.showing === true
                                         onClicked: filter.useSet(set.modelData.name)

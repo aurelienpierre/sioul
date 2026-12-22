@@ -178,6 +178,7 @@ Item {
             }
             Button {
                 objectName: "moneyMailFilters"
+                Accessible.role: Accessible.ButtonDropDown
                 // As wide as what it shows: the style's buttons are 100 pixels at least.
                 implicitWidth: implicitContentWidth + leftPadding + rightPadding
                 // In words on a phone too: an icon alone was named on hover only.
