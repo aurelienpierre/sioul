@@ -5775,12 +5775,21 @@ fn draft_write(qt: &QtThread, shared: &Arc<Shared>, order: crate::draftswriter::
         Order::Take => crate::outside::take_now(qt, shared),
         // Signed with your security key: its band asked for, before the ten seconds of Undo
         // ("key", its JSON); else sent as last written ("sent", or what stops it).
+        // Its window closed after Send (its `Closed` waiting behind): what stops it, or the key it
+        // needs, said on the status line, since no window is left to say it (review 12 R12-3).
         Order::Send { id } => {
+            let closing = shared.drafts_writer.closing(&id);
             let key = securitykey::for_draft(&id);
             if key.is_empty() {
                 let problem = mail::send(qt, shared, &id);
+                if closing && let Some(why) = &problem {
+                    tell(qt, shared, say("compose-send-closed", &[("why", why.clone())]));
+                }
                 told(id, "sent", problem.clone().unwrap_or_default(), problem.is_some());
             } else {
+                if closing {
+                    tell(qt, shared, tr().text("compose-send-closed-key", None));
+                }
                 told(id, "key", key, false);
             }
         }
@@ -7477,12 +7486,18 @@ impl qobject::Sioul {
                 }
                 // The drafts' last saves the last run could not write: asked again over the same
                 // draft; a draft changed since (another device, sent) is left as it is, said.
-                let (again, changed) = crate::draftswriter::take_saves(&drafts_kept_path(), draft_stamp, drafts_shared);
+                let (again, changed, unfinished) = crate::draftswriter::take_saves(&drafts_kept_path(), draft_stamp, drafts_shared);
                 for order in again {
                     ask_draft(&later, &held, order);
                 }
                 if !changed.is_empty() {
                     tell(&later, &held, tr().text("compose-kept-dropped", None));
+                }
+                // A Send, a file attached or taken off, a deletion left waiting: never done now, each said (review 12 R12-4).
+                let mut kinds: Vec<&str> = unfinished.iter().map(|k| k.what.as_str()).collect();
+                kinds.dedup();
+                for what in kinds {
+                    tell(&later, &held, tr().text(&format!("compose-kept-{what}"), None));
                 }
                 // Whose stocks, for the Supplies page before the first re-plan (review-2 N2).
                 crate::supplies::know_stocks(&held);
@@ -13084,6 +13099,22 @@ mod tests {
         assert_eq!(saved_id("", r#"{"id":"new"}"#), Some("new".into()));
         assert_eq!(saved_id("p1", r#"{"id":"p1","error":""}"#), Some("p1".into()), "an empty error is none");
         assert_eq!(saved_id("p1", r#"{"error":"Disk full."}"#), None, "a form refused ties nothing (review 9 R9-11)");
+    }
+
+    /// Send pressed, then its window closed before the answer: what stops it, or the security
+    /// key it needs, said on the status line (review 12 R12-3); what the last run left waiting
+    /// on the drafts' line besides saves, said at the start, never done (R12-4).
+    #[test]
+    fn a_send_whose_window_closed_is_said_on_the_status_line() {
+        let source = include_str!("backend.rs");
+        let send = source.split("        Order::Send { id } => {\n            let closing").nth(1).unwrap().split("\n        Order::Discard").next().unwrap();
+        assert!(send.contains("drafts_writer.closing(&id)") || source.contains("let closing = shared.drafts_writer.closing(&id);"), "asked of the line");
+        assert!(send.contains("\"compose-send-closed\"") && send.contains("\"compose-send-closed-key\""), "both said");
+        assert!(source.contains("compose-kept-{what}"), "the unfinished orders said by their kind");
+        let tr = sioul_core::i18n::Translator::new("en");
+        for what in ["send", "attach", "detach", "discard"] {
+            assert!(!tr.text(&format!("compose-kept-{what}"), None).starts_with("compose-"), "{what} has its words");
+        }
     }
 
     /// The row "Your own health" (Settings ▸ AI agents) is written on the settings' writer, never

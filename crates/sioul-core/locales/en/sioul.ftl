@@ -1218,6 +1218,12 @@ compose-attaching = { $count ->
 }
 compose-wait-files = Not yet: the files shared are still being attached.
 compose-kept-dropped = The last words typed in a draft just before Sioul closed were not saved, since another device may have changed it: type them again if they still matter.
+compose-send-closed = The message was not sent: { $why } It is in Drafts.
+compose-send-closed-key = The message was not sent: it needs your security key, and its window was closed first. It is in Drafts.
+compose-kept-send = A message sent just before Sioul closed was not sent: it is in Drafts.
+compose-kept-attach = A file attached to a draft just before Sioul closed was not attached.
+compose-kept-detach = A file taken off a draft just before Sioul closed is still attached.
+compose-kept-discard = A draft deleted just before Sioul closed is still in Drafts.
 settings-kept-dropped = { $count ->
     [one] A setting changed just before Sioul closed was not written: { $names }. Set it again if it still matters.
    *[other] { $count } settings changed just before Sioul closed were not written: { $names }. Set them again if they still matter.
