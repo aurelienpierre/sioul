@@ -2472,7 +2472,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "update_time",
         title: "Correct time noted",
-        description: "Only when the person asked for it: changes a stretch of time noted, by the timer or by hand, as the Time page's form does: `fields` as time gives them, merged over it (when it began, minutes, its task or project, the note, unbilled, done); a stretch the timer measured whose minutes change becomes corrected. Billed time stays as billed. Nothing else changes. Said in Sioul's window with Undo.",
+        description: "Only when the person asked for it: changes a stretch of time noted, by the timer or by hand, as the Time page's form does: `fields` as time gives them, merged over it (when it began, minutes, its task or project, the note, what was done in that round (`did`, one line), unbilled, done); a stretch the timer measured whose minutes change becomes corrected. Billed time stays as billed. Nothing else changes. Said in Sioul's window with Undo.",
         writes: true,
         idempotent: true,
         open_world: false,
