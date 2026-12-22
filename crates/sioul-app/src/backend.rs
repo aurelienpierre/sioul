@@ -12117,7 +12117,10 @@ impl qobject::Sioul {
             // Where a setting lives, by its key (SettingDoor.qml): its page's name, or "settings"
             // (never "", which says "not known yet"); the configuration read here, not on the
             // window's thread (`setting_page` read it there).
-            "setting-page" => Arc::new(move || setting_page_of(&json)),
+            "setting-page" => {
+                let key = json.clone();
+                Arc::new(move || setting_page_of(&key))
+            }
             "rules-view" => {
                 let shared = self.shared();
                 Arc::new(move || crate::wiring::view(&shared))
