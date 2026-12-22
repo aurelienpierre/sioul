@@ -882,6 +882,13 @@ pub(crate) fn closing() {
         return;
     }
     let still = crate::dnd::still_after_quit();
+    // Its own do-not-disturb, taken from this computer's system, ends as Sioul quits normally, on
+    // every device (decided 22 December 2026, dnd-stuck finding 4); a press with the switch stays.
+    let here = here_id();
+    let now = jiff::Timestamp::now().as_millisecond();
+    if let Err(e) = rules::change_own(&Switch::default_path(), &here, |switch| switch.end_from_system(&here, now)) {
+        eprintln!("sioul: do-not-disturb: {e}");
+    }
     write_own(|own| own.closing(still));
 }
 

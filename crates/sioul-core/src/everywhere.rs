@@ -69,6 +69,14 @@ pub const REACHABLE_MOST: i64 = 24 * 3600;
 /// year ahead, never wins for ever (review of part 3, R-8). A clock a few
 /// hours wrong (a time zone set wrong) still works with the others.
 pub const CLOCK_AHEAD_MS: i64 = 24 * 3600 * 1000;
+/// A device whose table has not been written for longer than this
+/// (milliseconds) is silent: a do-not-disturb it took from its own system
+/// (`VIA_SYSTEM`) is read by the other devices as ended this long after its
+/// last word (`Switch::silent_ended`; decided 22 December 2026, dnd-stuck
+/// finding 4): a phone that died at night with its schedule's press on, a
+/// computer that crashed with its own do-not-disturb on, no longer keep
+/// every device silenced until they come back.
+pub const SILENT_MS: i64 = 12 * 3600 * 1000;
 /// A release stamped further ahead than this (milliseconds) is not followed
 /// by the hybrid clock (R-3): a release asks nothing of the presses' order.
 pub const RELEASE_FOLLOWED_MS: i64 = 3600 * 1000;
@@ -732,7 +740,8 @@ pub fn gone_devices() -> std::collections::BTreeSet<String> {
 /// remind --watch`, `sioul watch` and the MCP read it so (F1, F7).
 pub fn read_switch(here: &str) -> Switch {
     let gone = gone_devices();
-    Switch::load(&Switch::default_path()).counted(here, &|id| !gone.contains(id)).as_of(now_ms())
+    let now = now_ms();
+    Switch::load(&Switch::default_path()).counted(here, &|id| !gone.contains(id)).as_of(now).silent_ended(here, now)
 }
 
 fn now_ms() -> i64 {
@@ -740,6 +749,25 @@ fn now_ms() -> i64 {
 }
 
 impl Switch {
+    /// The switch as read at `now_ms` by `here`: another device's
+    /// do-not-disturb taken from its own system (`VIA_SYSTEM`), still
+    /// holding, from a device silent for longer than `SILENT_MS` (its table
+    /// last written then), read as ended `SILENT_MS` after that last word:
+    /// the same end on every device that reads it, whatever their clocks
+    /// say beyond the threshold. Never this device's own (its system still
+    /// says), never a press made with the switch (the person's), nothing
+    /// written: the device's next word counts again as it says.
+    pub fn silent_ended(mut self, here: &str, now_ms: i64) -> Switch {
+        for (id, d) in &mut self.device {
+            let last = d.at.max(d.pressed);
+            let holding = d.until == 0 || d.until > now_ms;
+            if id.as_str() != here && d.pressed > 0 && d.state() == State::Dnd && d.via == VIA_SYSTEM && holding && now_ms.saturating_sub(last) > SILENT_MS {
+                d.until = last.saturating_add(SILENT_MS).max(1);
+            }
+        }
+        self
+    }
+
     /// The switch as read at `now_ms` on this device: a press stamped more
     /// than `CLOCK_AHEAD_MS` ahead of this clock (a garbled stamp, a clock a
     /// year ahead) reads as not pressed yet, so that it never wins for ever
@@ -1409,6 +1437,46 @@ pub fn from_safe(entries: &[String], contacts: &[crate::contacts::Contact], held
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Decided 22 December 2026 (dnd-stuck finding 4): Sioul closing on a
+    /// computer ends the do-not-disturb this computer took from its own
+    /// system (`end_from_system`, as `everywhere::closing` asks it before
+    /// saying it is closed), and every device reads it ended; a press made
+    /// with the switch stays, the person's. A device silent for more than
+    /// twelve hours: its own system's do-not-disturb read as ended twelve
+    /// hours after its last word by the others, never by itself; eleven
+    /// hours, still holding; a press with the switch, still holding.
+    #[test]
+    fn a_closed_or_silent_device_s_own_do_not_disturb_ends_for_the_others() {
+        let h = 3_600_000;
+        // The laptop's Plasma do-not-disturb heard as a press, then Sioul quits there.
+        let mut s = Switch::default();
+        s.press_via("laptop", true, 0, 10 * h, VIA_SYSTEM);
+        assert!(s.latest().is_some_and(|p| p.on && p.until == 0));
+        assert!(s.end_from_system("laptop", 11 * h), "closing ends its own system's press");
+        s.device.get_mut("laptop").unwrap().closing(false);
+        let read = s.clone().silent_ended("phone", 11 * h + 1);
+        let p = read.latest().unwrap();
+        assert!(p.on && p.until == 11 * h && p.until <= 11 * h + 1, "ended on every device: {p:?}");
+        // A press with the switch on the laptop: Sioul quitting leaves it, the person's.
+        let mut manual = Switch::default();
+        manual.press("laptop", true, 0, 10 * h);
+        assert!(!manual.end_from_system("laptop", 11 * h));
+        // The phone's schedule heard at 22:00, then the phone dies: silent.
+        let mut night = Switch::default();
+        night.press_via("phone", true, 0, 22 * h, VIA_SYSTEM);
+        let eleven = night.clone().silent_ended("desk", 33 * h);
+        assert_eq!(eleven.latest().unwrap().until, 0, "eleven hours: still holding");
+        let thirteen = night.clone().silent_ended("desk", 35 * h);
+        assert_eq!(thirteen.latest().unwrap().until, 34 * h, "ended twelve hours after its last word");
+        assert_eq!(night.clone().silent_ended("phone", 35 * h).latest().unwrap().until, 0, "never by itself: its system still says");
+        let mut pressed = Switch::default();
+        pressed.press("phone", true, 0, 22 * h);
+        assert_eq!(pressed.silent_ended("desk", 40 * h).latest().unwrap().until, 0, "a press with the switch stays");
+        // Its next word counts again: a later write of its table.
+        night.device.get_mut("phone").unwrap().at = 34 * h + 5;
+        assert_eq!(night.silent_ended("desk", 35 * h).latest().unwrap().until, 0);
+    }
     use crate::i18n::Translator;
 
     fn device(pressed: i64, on: bool, seen: i64) -> Device {
