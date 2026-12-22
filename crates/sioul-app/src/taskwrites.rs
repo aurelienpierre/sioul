@@ -148,6 +148,7 @@ impl Order {
             Order::Check { .. } => "check",
             Order::Turn { .. } => "save",
             Order::Used { .. } => "save",
+            Order::Waits { .. } => "save",
         }
     }
 
