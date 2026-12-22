@@ -1014,7 +1014,19 @@ fn save_event_said(qt: &QtThread, shared: &Arc<Shared>, key: &str, edit: &str, c
     // (reviews of ab7daa4, later 3, and 4d7bab4, later 5).
     let events = ours(key).map(|path| events_known(shared, &path, &sioul_core::zone::current())).unwrap_or_default();
     let was_in = ours(key).and_then(|path| collection_of(&path));
-    let saved = write_event_with(key, edit, calendar, &events)?;
+    // A project or a client among the form's links (« Lier à… » held on a new event's card,
+    // handed to « Inviter… »'s form): a project's as its projects, a client's tied apart once
+    // saved, never a LINK line in the event (as `eventwrites::made_edit` does; review 9 R9-10).
+    let (edit, clients) = form_ties_split(edit);
+    let saved = write_event_with(key, &edit, calendar, &events)?;
+    if !clients.is_empty() {
+        let uid = crate::files::read_to_string(&saved.path).ok().and_then(|text| sioul_core::agenda::event_ref(&text, &saved.path.display().to_string(), &sioul_core::zone::current())).map(|r| r.uid).unwrap_or_default();
+        for client in clients.iter().filter(|_| !uid.is_empty()) {
+            if let Err(problem) = crate::work::link_checked(qt, shared, &sioul_core::links::event_uri(&uid), client) {
+                tell(qt, shared, problem);
+            }
+        }
+    }
     for account in &saved.accounts {
         nudge(shared, account);
     }
@@ -1051,6 +1063,37 @@ fn save_event_said(qt: &QtThread, shared: &Arc<Shared>, key: &str, edit: &str, c
     crate::work::show_work(qt, shared);
     show_pim(qt, shared);
     Ok(saved.path)
+}
+
+/// The event form's `links` sorted by kind: a project's moved into its
+/// `projects`, a client's taken out and given back (tied apart once the
+/// event is saved), the rest left as they are. A form that does not read is
+/// given back unchanged.
+fn form_ties_split(edit: &str) -> (String, Vec<String>) {
+    let Ok(mut form) = serde_json::from_str::<serde_json::Value>(edit) else { return (edit.to_string(), Vec::new()) };
+    let Some(fields) = form.as_object_mut() else { return (edit.to_string(), Vec::new()) };
+    let Some(links) = fields.get("links").and_then(serde_json::Value::as_array).cloned() else { return (edit.to_string(), Vec::new()) };
+    let mut projects: Vec<serde_json::Value> = fields.get("projects").and_then(serde_json::Value::as_array).cloned().unwrap_or_default();
+    let (mut kept, mut clients) = (Vec::new(), Vec::new());
+    for link in links {
+        let uri = link.as_str().map(str::to_string).or_else(|| link.get("uri").and_then(serde_json::Value::as_str).map(str::to_string)).unwrap_or_default();
+        match sioul_core::links::kind_of(uri.trim()) {
+            sioul_core::links::Kind::Project if !uri.trim().is_empty() => {
+                let id = serde_json::json!(sioul_core::links::id_of(uri.trim()));
+                if !projects.contains(&id) {
+                    projects.push(id);
+                }
+            }
+            sioul_core::links::Kind::Client if !uri.trim().is_empty() => clients.push(uri.trim().to_string()),
+            _ => kept.push(link),
+        }
+    }
+    if clients.is_empty() && kept.len() == fields.get("links").and_then(serde_json::Value::as_array).map_or(0, Vec::len) {
+        return (edit.to_string(), clients);
+    }
+    fields.insert("links".into(), serde_json::Value::Array(kept));
+    fields.insert("projects".into(), serde_json::Value::Array(projects));
+    (form.to_string(), clients)
 }
 
 /// After an Undo of the card's change: the accounts told, the plan and the agenda made again.
@@ -2620,6 +2663,20 @@ pub(crate) fn add_account(qt: &QtThread, shared: &Arc<Shared>, address: String, 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// « Inviter… » hands a new event's held ties to the form as links: a project's becomes its
+    /// projects, a client's is given back to be tied apart, the others stay (review 9 R9-10).
+    #[test]
+    fn a_form_s_project_and_client_links_are_never_link_lines() {
+        let (edit, clients) = form_ties_split(r#"{"title":"Repas","links":["sioul:project/p1","sioul:client/c1",{"uri":"mid:a@example.org","label":"Devis"}],"projects":["p0"]}"#);
+        let form: serde_json::Value = serde_json::from_str(&edit).unwrap();
+        assert_eq!(form["projects"], serde_json::json!(["p0", "p1"]));
+        assert_eq!(form["links"], serde_json::json!([{ "uri": "mid:a@example.org", "label": "Devis" }]));
+        assert_eq!(clients, ["sioul:client/c1"]);
+        let plain = r#"{"title":"Repas","links":["mid:a@example.org"]}"#;
+        assert_eq!(form_ties_split(plain), (plain.to_string(), Vec::new()), "nothing to sort: unchanged");
+        assert_eq!(form_ties_split("{").0, "{", "unreadable: unchanged");
+    }
 
     /// A calendar whose own sync did not go through is said of itself alone,
     /// with its reason; an address book is no agenda's row; an account whose
