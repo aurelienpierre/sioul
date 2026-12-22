@@ -1414,7 +1414,9 @@ CardFrame {
                     onTextEdited: {
                         const words = beforeField.text.trim()
                         const listed = part.rows.map(r => r.uid)
-                        beforeField.matches = words === "" ? [] : JSON.parse(card.sioul.searchTasks(beforeField.text, "") || "[]").filter(t => listed.indexOf(t.uid) < 0).concat([{ uid: "", title: words, create: true }])
+                        // Those listed left out before the search counts its twelve; a task only read is
+                        // never offered, its tie could not be written (review 8 N6).
+                        beforeField.matches = words === "" ? [] : JSON.parse(card.sioul.searchTasks(beforeField.text, listed.join("\n")) || "[]").filter(t => listed.indexOf(t.uid) < 0 && t.read_only !== true).concat([{ uid: "", title: words, create: true }])
                         if (beforeField.matches.length > 0)
                             beforeFound.open()
                         else

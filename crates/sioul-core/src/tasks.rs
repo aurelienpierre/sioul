@@ -2120,6 +2120,13 @@ pub fn wait_fixed(all: &[Task], waiter: &str, first: &str) -> bool {
     !holders.is_empty() && holders.iter().all(|t| t.read_only)
 }
 
+/// Whether `first` holds the wait of `waiter` already (its FINISHTOSTART or
+/// NEXT naming it): a DEPENDS-ON beside it would put the same wait in both
+/// ends (review 7 N5).
+pub fn first_holds_wait(first: &Task, waiter: &str) -> bool {
+    first.relations.iter().any(|r| matches!(r.kind.as_str(), "FINISHTOSTART" | "NEXT") && r.uid == waiter)
+}
+
 /// The first of `asked` that would close a loop if each waited for `uid`
 /// (« Libère »), or that `uid` waiting for it would (« Attend »,
 /// `frees: false`); None when none.
@@ -3285,6 +3292,8 @@ mod tests {
         let mut all = all;
         all[1].relations.push(Relation { kind: "FINISHTOSTART".into(), uid: "theirs".into(), ..Relation::default() });
         assert!(!wait_fixed(&all, "theirs", "mine"));
+        // That first holds the wait already: no DEPENDS-ON is added beside it (review 7 N5).
+        assert!(first_holds_wait(&all[1], "theirs") && !first_holds_wait(&all[1], "both"));
     }
 
     /// The task views read the lists that take tasks (21 October 2026): a

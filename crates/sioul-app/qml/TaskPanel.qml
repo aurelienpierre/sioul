@@ -2538,11 +2538,21 @@ Panel {
                                 // The way: « Attend » or « Libère ».
                                 PlainComboBox {
                                     objectName: "taskWaitWay"
+                                    // As wide as its longer word, never the usual 140 pt: the field beside it
+                                    // keeps the room on a phone (review 7 N2).
+                                    implicitContentWidthPolicy: ComboBox.WidestText
+                                    Layout.preferredWidth: implicitContentWidth + leftPadding + rightPadding
                                     enabled: panel.keeps("waits")
                                     model: [panel.sioul.text("task-waits-title"), panel.sioul.text("task-frees-title")]
                                     currentIndex: panel.freeing ? 1 : 0
                                     Accessible.name: panel.sioul.text("task-waits-way")
-                                    onActivated: index => panel.freeing = index === 1
+                                    onActivated: index => {
+                                        panel.freeing = index === 1
+                                        // A task not made yet holds no gap for what it frees: the one chosen
+                                        // goes with its button, never kept unseen for a later wait (review 7 N6).
+                                        if (panel.freeing && (panel.fresh || panel.making))
+                                            panel.forgetNextWait()
+                                    }
                                 }
                             TextField {
                                 id: waitsFor
@@ -2578,7 +2588,8 @@ Panel {
                                 onTextEdited: {
                                     const words = waitsFor.text.trim()
                                     const listed = waitsFor.listed()
-                                    waitsFor.tasksFound = words === "" ? [] : JSON.parse(panel.sioul.searchTasks(waitsFor.text, panel.uid) || "[]").filter(t => listed.indexOf(t.uid) < 0)
+                                    // Itself and those listed left out before the search counts its twelve (review 8 N6).
+                                    waitsFor.tasksFound = words === "" ? [] : JSON.parse(panel.sioul.searchTasks(waitsFor.text, [panel.uid].concat(listed).join("\n")) || "[]").filter(t => listed.indexOf(t.uid) < 0)
                                     waitsFor.eventsFound = []
                                     // The appointments, looked for off the window's thread (`appointmentsFound`), once
                                     // the typing pauses: one search, never one per key (review 8 R8-7).

@@ -2513,9 +2513,17 @@ fn step_list(known: &[Task], parent: &str, chosen: Collection, lists: &[Collecti
 /// window's thread (`eventwrites`): its UID, else what went wrong (an empty
 /// title, the list, the pairing's refusal; the task then stays, untied, said).
 pub(crate) fn make_before(qt: &QtThread, shared: &Arc<Shared>, title: &str, key: &str, rid: &str) -> Result<String, String> {
-    let uid = create(qt, shared, &TaskEdit { title: title.trim().to_string(), ..TaskEdit::default() }, "")?;
+    // As a new task's form presets it (its domain, as its list's hours say): never bare (review 8 N3).
+    let edit = TaskEdit { title: title.trim().to_string(), ..form_edit(&new_form(shared, "", "", 0.0, "")) };
+    let uid = create(qt, shared, &edit, "")?;
     let refused = crate::appointments::attach_to_event(qt, shared, &uid, key, rid);
     if refused.is_empty() { Ok(uid) } else { Err(refused) }
+}
+
+/// The fields of a new task's form (`new_form`'s `edit`), blank when it says
+/// none (its list gone: the make then says why).
+fn form_edit(form: &str) -> TaskEdit {
+    serde_json::from_str::<serde_json::Value>(form).ok().and_then(|v| v.get("edit").cloned()).and_then(|e| serde_json::from_value(e).ok()).unwrap_or_default()
 }
 
 /// The ties a new thing's form held before it was made (« Lier à… » on a
@@ -3132,9 +3140,11 @@ pub(crate) fn set_waits(qt: &QtThread, shared: &Arc<Shared>, uid: &str, other: &
         // Tasks, review 7 S4), FINISHTOSTART in the first.
         let config = load_config();
         let holds = sioul_core::pairs::links_kept(&config);
-        match waiter.and_then(|w| first.map(|f| tasks::wait_written_where(&w, &f, &holds))) {
-            Ok(Some(tasks::WaitIn::First)) => change(qt, shared, other, |text| tasks::with_wait(text, tasks::WaitIn::First, uid, other, &now)),
-            Ok(_) => change(qt, shared, uid, |text| tasks::with_wait(text, tasks::WaitIn::Waiter, uid, other, &now)),
+        match waiter.and_then(|w| first.map(|f| if tasks::first_holds_wait(&f, uid) { None } else { Some(tasks::wait_written_where(&w, &f, &holds)) })) {
+            // The first holds this wait already (an earlier fallback): nothing more written (review 7 N5).
+            Ok(None) => Ok(()),
+            Ok(Some(Some(tasks::WaitIn::First))) => change(qt, shared, other, |text| tasks::with_wait(text, tasks::WaitIn::First, uid, other, &now)),
+            Ok(Some(_)) => change(qt, shared, uid, |text| tasks::with_wait(text, tasks::WaitIn::Waiter, uid, other, &now)),
             Err(e) => Err(e),
         }
     };
@@ -3474,16 +3484,24 @@ pub(crate) fn delete(qt: &QtThread, shared: &Arc<Shared>, uid: &str) {
 
 /// Open tasks whose title holds `query`, for "waits for" and "a step of": [{uid, title, list}].
 pub(crate) fn search(shared: &Shared, query: &str, except: &str) -> String {
+    serde_json::Value::Array(found_tasks(&loaded(shared).tasks, query, except)).to_string()
+}
+
+/// The open tasks whose title holds every word of `query`, at most twelve,
+/// those `except` names (UIDs, one a line: the task itself, those its field
+/// lists already) left out before the twelve are counted, so that a field
+/// never comes up empty while others match (review 8 N6). Each with whether
+/// its list is only read, for a field that can only tie a task it writes.
+fn found_tasks(tasks: &[Task], query: &str, except: &str) -> Vec<serde_json::Value> {
     let fold = |t: &str| sioul_core::text::fold(t).into_iter().collect::<String>();
     let words: Vec<String> = query.split_whitespace().map(fold).collect();
-    let found: Vec<serde_json::Value> = loaded(shared)
-        .tasks
+    let except: Vec<&str> = except.lines().map(str::trim).filter(|u| !u.is_empty()).collect();
+    tasks
         .iter()
-        .filter(|t| t.status.is_open() && t.uid != except && words.iter().all(|w| fold(&t.title).contains(w.as_str())))
+        .filter(|t| t.status.is_open() && !except.contains(&t.uid.as_str()) && words.iter().all(|w| fold(&t.title).contains(w.as_str())))
         .take(12)
-        .map(|t| serde_json::json!({ "uid": t.uid, "title": t.title, "list": t.list }))
-        .collect();
-    serde_json::Value::Array(found).to_string()
+        .map(|t| serde_json::json!({ "uid": t.uid, "title": t.title, "list": t.list, "read_only": t.read_only }))
+        .collect()
 }
 
 // Focus.
@@ -5435,6 +5453,32 @@ mod tests {
         // N frees X and waits for X: itself.
         assert_eq!(new(TaskEdit { title: "n".into(), waits_for: vec!["x".into()], frees: vec!["x".into()], ..TaskEdit::default() }), Some("x".to_string()));
         assert_eq!(new(TaskEdit { title: "n".into(), ..TaskEdit::default() }), None, "no wait: nothing read");
+    }
+
+    /// A task made « à faire avant » an event takes what a new task's form presets (review 8
+    /// N3): its form's fields read whole; a form that says an error gives a blank one.
+    #[test]
+    fn a_task_made_before_an_event_takes_the_form_s_presets() {
+        let edit = form_edit(r#"{"card":null,"edit":{"title":"","area":"admin","estimate":30},"list":"local/tasks"}"#);
+        assert_eq!((edit.area.as_str(), edit.estimate), ("admin", 30));
+        assert_eq!(form_edit(r#"{"error":"gone"}"#), TaskEdit::default());
+        let source = include_str!("work.rs");
+        let at = source.find("pub(crate) fn make_before(").unwrap();
+        assert!(source[at..at + 600].contains("form_edit(&new_form("), "made from the form's presets");
+    }
+
+    /// A field's search leaves out the tasks it lists before counting twelve (review 8 N6), and
+    /// says which can only be read.
+    #[test]
+    fn a_search_leaves_out_what_is_listed_before_counting() {
+        let task = |uid: &str, read_only: bool| Task { uid: uid.into(), title: format!("Call {uid}"), read_only, ..Task::default() };
+        let all: Vec<Task> = (0..14).map(|i| task(&format!("t{i:02}"), i == 13)).collect();
+        let listed: String = (0..12).map(|i| format!("t{i:02}\n")).collect();
+        let found = found_tasks(&all, "call", &listed);
+        assert_eq!(found.iter().map(|f| f["uid"].as_str().unwrap()).collect::<Vec<_>>(), ["t12", "t13"], "the twelve listed left out first");
+        assert_eq!(found[1]["read_only"], serde_json::json!(true));
+        assert_eq!(found_tasks(&all, "call", "").len(), 12, "at most twelve");
+        assert_eq!(found_tasks(&all, "call", "t00").len(), 12, "one left out, still twelve");
     }
 
     /// The contacts held on a card not made yet count with its own for an open office (review

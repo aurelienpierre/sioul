@@ -171,8 +171,12 @@ Item {
             return answer
         }
         // The open tasks a field finds by their words (`searchTasks`).
+        // Those `except` names (one a line) left out, as the backend leaves them out before counting.
+        property string searchedExcept: ""
         function searchTasks(text, except) {
-            return JSON.stringify([{ uid: "g3", title: "Laver la voiture" }, { uid: "g1", title: "Retrouver la carte grise" }].filter(t => t.title.toLowerCase().indexOf(text.toLowerCase()) >= 0 || text === "voiture"))
+            mock.searchedExcept = except || ""
+            const left = (except || "").split("\n")
+            return JSON.stringify([{ uid: "g3", title: "Laver la voiture" }, { uid: "g1", title: "Retrouver la carte grise" }, { uid: "g4", title: "Vidanger la voiture", read_only: true }].filter(t => left.indexOf(t.uid) < 0 && (t.title.toLowerCase().indexOf(text.toLowerCase()) >= 0 || text === "voiture")))
         }
         function changeEvent(key, order) {
             mock.changes.push(Object.assign({ key: key }, JSON.parse(order)))
@@ -549,7 +553,8 @@ Item {
             verify(field !== null && field.visible, "its field under the tasks")
             field.text = "voiture"
             field.textEdited()
-            compare(field.matches.map(m => m.title), ["Laver la voiture", "voiture"], "a task listed never offered again; « Créer » last")
+            compare(field.matches.map(m => m.title), ["Laver la voiture", "voiture"], "a task listed never offered again, nor one only read; « Créer » last")
+            compare(mock.searchedExcept.split("\n").sort(), ["g1", "g2"], "those listed left out by the search itself (review 8 N6)")
             mock.changes = []
             field.take(field.matches[0])
             compare(mock.changes, [{ key: "garage", field: "before", task: "g3", tie: true, title: "Laver la voiture", rid: "" }])

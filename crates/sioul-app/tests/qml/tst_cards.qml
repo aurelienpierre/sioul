@@ -1962,6 +1962,11 @@ Item {
             compare(panel.detail.frees.length, 1)
             compare(mock.calls.filter(c => c.what === "setWaits").length, 0, "nothing written before it is made")
             verify(!root.find(panel, "taskThenWait").visible, "no gap held for what a new task frees")
+            // A gap chosen under « Attend », then the way switched: forgotten with its button (review 7 N6).
+            root.find(panel, "taskWaitWay").activated(0)
+            panel.gapCount = 2
+            root.find(panel, "taskWaitWay").activated(1)
+            compare(panel.gapCount, 0, "no gap kept unseen")
             root.find(panel, "taskFreesRemove").clicked()
             compare(JSON.stringify(panel.detail.edit.frees), "[]")
         }
