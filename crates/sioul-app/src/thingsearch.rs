@@ -102,10 +102,9 @@ pub(crate) fn agenda_list(shared: &Shared, asked: &str) -> String {
     let areas: std::collections::BTreeMap<String, sioul_core::areas::Area> = sioul_core::agendas::all(&load_config()).into_iter().map(|a| (a.id, a.area)).collect();
     let area_of = |key: &str| areas.get(&sioul_core::timeline::collection_of(key)).copied().unwrap_or_default();
     let mut shown = searched(shared, query, asked.every_agenda, |found: &Found| {
-        // The states went into the query (the usual two until ticked): the rest of the state here.
-        let rest = EventFilter { states: None, ..filter.clone() };
+        // The whole state, as the grids read it (`EventFilter::keeps`: the states ticked, else the usual two).
         let status = sioul_core::thingsearch::EventStatus::parse(&found.status).unwrap_or(sioul_core::thingsearch::EventStatus::Confirmed);
-        rest.keeps(status, area_of(&found.key), &found.categories, &found.project_ids)
+        filter.keeps(status, area_of(&found.key), &found.categories, &found.project_ids)
     });
     if display.sort == "category" {
         // « Par catégorie »: by the first category, what has none last, each part by date.

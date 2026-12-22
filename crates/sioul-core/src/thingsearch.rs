@@ -342,8 +342,10 @@ pub fn search(tasks: &[Task], events: &[EventRef], occurrences: Option<&[Occurre
 /// events. « Ce qui vient », a door, never follows it.
 ///
 /// - **States** by the event's status words ("confirmed", "tentative",
-///   "cancelled"); none said, « Liste » shows the usual two
-///   (`USUAL_EVENT_STATES`) and the grids draw every event as before.
+///   "cancelled"); none said, the usual two (`USUAL_EVENT_STATES`), for
+///   « Liste » and the grids alike: a cancelled event leaves the Week at rest
+///   as it leaves « Liste », and ticking « Annulé » brings it back to both
+///   (decided 22 December 2026: every view follows « Liste »; review-3 A7).
 /// - **Domains** by the domain of the agenda that holds the event; an agenda
 ///   with none said is in every domain.
 /// - **Categories**, names compared accents and case aside, "none" for an
@@ -406,15 +408,16 @@ impl EventFilter {
         self.states.clone().unwrap_or_else(|| USUAL_EVENT_STATES.to_vec())
     }
 
-    /// Whether nothing narrows the grids: every event drawn as before.
+    /// Whether nothing is set: the grids show what they show at rest (the
+    /// usual two states), and their tag is plain.
     pub fn draws_everything(&self) -> bool {
         self.states.is_none() && self.areas.is_none() && self.categories.is_empty() && self.project.is_empty()
     }
 
-    /// Whether an event with these marks shows. `states` decides only once ticked (the grids);
-    /// « Liste » gives its usual ones through the search's query (`list_states`).
+    /// Whether an event with these marks shows, in « Liste » and the grids:
+    /// its state among those ticked, else the usual two (`list_states`).
     pub fn keeps(&self, status: EventStatus, area: crate::areas::Area, categories: &[String], projects: &[String]) -> bool {
-        if self.states.as_ref().is_some_and(|states| !states.contains(&status)) {
+        if !self.list_states().contains(&status) {
             return false;
         }
         if let Some(ticked) = self.areas
@@ -668,7 +671,8 @@ mod tests {
         let everything = EventFilter::of(&Display::default());
         assert!(everything.draws_everything());
         assert_eq!(everything.list_states(), USUAL_EVENT_STATES.to_vec(), "« Liste »: cancelled unticked as usual");
-        assert!(everything.keeps(EventStatus::Cancelled, Area::WORK, &[], &[]), "the grids draw a cancelled event until a state is ticked");
+        // Review-3 A7: at rest the grids leave a cancelled event out, as « Liste » does.
+        assert!(!everything.keeps(EventStatus::Cancelled, Area::WORK, &[], &[]) && everything.keeps(EventStatus::Tentative, Area::WORK, &[], &[]));
         let display = Display { states: Some(vec!["cancelled".into(), "bogus".into()]), areas: Some(vec!["work".into()]), categories: vec!["Santé".into(), "none".into()], project: "home".into(), ..Display::default() };
         let filter = EventFilter::of(&display);
         assert_eq!(filter.states, Some(vec![EventStatus::Cancelled]), "an unknown word passed over");
@@ -693,7 +697,7 @@ mod tests {
         for words in [vec![], vec!["todo".to_string()]] {
             let none = EventFilter::of(&Display { states: Some(words.clone()), ..Display::default() });
             assert_eq!(none.states, None, "{words:?}");
-            assert!(none.draws_everything(), "{words:?}: the grids draw every event");
+            assert!(none.draws_everything(), "{words:?}: nothing set, the grids as at rest");
             assert_eq!(none.list_states(), USUAL_EVENT_STATES.to_vec(), "{words:?}: « Liste » shows the usual two");
         }
     }

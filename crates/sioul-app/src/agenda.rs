@@ -1364,16 +1364,25 @@ fn made(shared: &Shared) -> (String, std::time::Duration) {
     // The view's one state, shared with « Liste » (`thingsearch::agenda_list`): the grids draw
     // the events it keeps; What comes, a door, never follows it.
     let grid_filter = GridFilter::of(shared);
+    // Whether « Liste »'s filter left an event of the days shown out (review-3 T6: the tag tinted
+    // only then, never for a filter that hides nothing).
+    let mut hidden = false;
     let (occurrences, beyond): (Vec<Occurrence>, Vec<Occurrence>) = occurrences_between_with(read_from, read_to, &removed, &skipped, &tasks, current.as_deref())
         .into_iter()
-        .filter(|o| mode == Mode::Comes || grid_filter.keeps(o))
+        .filter(|o| {
+            mode == Mode::Comes || {
+                let kept = grid_filter.keeps(o);
+                hidden |= !kept && o.start < to;
+                kept
+            }
+        })
         // What comes: an event over is the past, shown only when you go back to it.
         .filter(|o| !state.upcoming || o.end.max(o.start) > stamp)
         // The grids' search (Jour, Semaine, Mois): the events holding every word; What comes is a door, never searched.
         .filter(|o| mode == Mode::Comes || words_found(&state.words, o))
         .partition(|o| o.start < to);
     let found_none = mode != Mode::Comes && !state.words.trim().is_empty() && occurrences.is_empty();
-    let narrowed = mode != Mode::Comes && grid_filter.narrows();
+    let narrowed = mode != Mode::Comes && grid_filter.narrows() && hidden;
     // The days asked end at this midnight: what starts from it on is past them.
     let days_end = state.from.checked_add(jiff::Span::new().days(state.days)).map_or(to, |d| midnight(d, &zone));
     let mut dated_next: Option<jiff::civil::Date> = None;
@@ -2099,8 +2108,11 @@ impl GridFilter {
         !self.filter.draws_everything()
     }
 
+    /// Whether the grids draw `o`: a task's time block always (its task's);
+    /// an event as « Liste »'s state keeps it, the usual two states at rest
+    /// (review-3 A7: a cancelled event leaves the Week as it leaves « Liste »).
     pub(crate) fn keeps(&self, o: &Occurrence) -> bool {
-        if self.filter.draws_everything() || !o.task.is_empty() {
+        if !o.task.is_empty() {
             return true;
         }
         let area = self.areas.get(&timeline::collection_of(&o.key)).copied().unwrap_or_default();
@@ -2224,7 +2236,10 @@ pub(crate) mod tests {
         let cancelled = Occurrence { key: "/cal/club/old.ics".into(), cancelled: true, ..Occurrence::default() };
         let block = Occurrence { key: "/cal/home/block.ics".into(), task: "t1".into(), ..Occurrence::default() };
         let usual = GridFilter::with(EventFilter::default(), &shared);
-        assert!(usual.keeps(&choir) && usual.keeps(&cancelled) && usual.keeps(&block), "nothing set: drawn as before");
+        // Review-3 A7: nothing set, the usual two states, as « Liste »: the cancelled event left out.
+        assert!(usual.keeps(&choir) && !usual.keeps(&cancelled) && usual.keeps(&block), "nothing set: the usual two");
+        let with_cancelled = GridFilter::with(EventFilter { states: Some(vec![EventStatus::Confirmed, EventStatus::Tentative, EventStatus::Cancelled]), ..EventFilter::default() }, &shared);
+        assert!(with_cancelled.keeps(&cancelled), "« Annulé » ticked brings it back");
         let music = GridFilter::with(EventFilter { categories: vec!["musique".into()], ..EventFilter::default() }, &shared);
         assert!(music.keeps(&choir) && !music.keeps(&cancelled), "a category ticked, case aside");
         assert!(music.keeps(&block), "a task's time block is its task's");
@@ -2243,7 +2258,8 @@ pub(crate) mod tests {
         assert!(!nothing_ticked.narrows(), "no state ticked: no filter, no tint (A1)");
         let source = include_str!("agenda.rs");
         let code = source.split("pub(crate) mod tests {").next().unwrap();
-        assert!(code.contains("let narrowed = mode != Mode::Comes && grid_filter.narrows();"), "What comes never tinted");
+        assert!(code.contains("let narrowed = mode != Mode::Comes && grid_filter.narrows() && hidden;"), "What comes never tinted; tinted only when an event of the days shown is left out (review-3 T6)");
+        assert!(code.contains("hidden |= !kept && o.start < to;"));
     }
 
     /// The grids' search: every word held, in the title, the place, the notes or a
