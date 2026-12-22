@@ -1871,6 +1871,72 @@ Item {
             verify(none === null || !none.visible, "not given up: × alone")
         }
 
+        // « Attend » and « Libère » in one block (creation design §3, §8 step 4): « + » ▸ « Libère
+        // autre chose » opens it its way chosen; each list under its heading only when it has a
+        // line; × on a task freed takes the wait away from this end (the same call, ends
+        // swapped); a task found is tied the way chosen; the field's last line makes the task
+        // from the words typed, in this task's list, and ties it; a task not made yet holds
+        // what it frees in its form.
+        function test_waits_and_frees_in_one_block() {
+            const host = makeHost()
+            host.show({ kind: "step", owner: "t1" })
+            wait(50)
+            const panel = host.taskPanel
+            panel.addDetail("frees")
+            wait(20)
+            verify(panel.freeing, "its way chosen")
+            compare(root.find(panel, "taskWaitWay").currentIndex, 1)
+            const head = root.find(panel, "taskFreesHead")
+            verify(head === null || !head.visible, "no heading without a line")
+            panel.detail = Object.assign({}, panel.detail, { waits_for: [["t2", "Call the office", ""]], frees: [["t3", "Send the form"]] })
+            wait(20)
+            verify(root.find(panel, "taskWaitsHead").visible && root.find(panel, "taskFreesHead").visible, "both headings")
+            mock.calls = []
+            root.find(panel, "taskFreesRemove").clicked()
+            let waits = mock.calls.filter(c => c.what === "setWaits")
+            compare(waits.length, 1, JSON.stringify(mock.calls))
+            compare([waits[0].uid, waits[0].other, waits[0].wait].join(" "), "t3 t1 false", "taken away from this end")
+            // Found and tied, « Libère »: the other one waits for this one.
+            mock.calls = []
+            panel.tieFound("t4", "Post it")
+            waits = mock.calls.filter(c => c.what === "setWaits")
+            compare([waits[0].uid, waits[0].other, waits[0].wait].join(" "), "t4 t1 true")
+            // « Attend »: this one waits for it.
+            root.find(panel, "taskWaitWay").activated(0)
+            verify(!panel.freeing)
+            mock.calls = []
+            panel.tieFound("t5", "Find the papers")
+            waits = mock.calls.filter(c => c.what === "setWaits")
+            compare([waits[0].uid, waits[0].other, waits[0].wait].join(" "), "t1 t5 true")
+            // The field: what it finds, then « Créer la tâche « … » » last, which makes and ties.
+            const field = root.find(panel, "taskWaitsField")
+            field.text = "Buy stamps"
+            field.textEdited()
+            const last = field.matches[field.matches.length - 1]
+            verify(last.create === true && last.title === "Buy stamps", JSON.stringify(field.matches))
+            mock.calls = []
+            field.take(last)
+            const made = mock.calls.filter(c => c.what === "saveTask")
+            compare(made.length, 1, JSON.stringify(mock.calls))
+            compare(made[0].edit.title, "Buy stamps")
+            waits = mock.calls.filter(c => c.what === "setWaits")
+            compare([waits[0].uid, waits[0].other, waits[0].wait].join(" "), "t1 t9 true", "made, then tied")
+            compare(field.text, "", "the field emptied")
+            // A task not made yet: what it frees held in its form, shown, taken away by ×.
+            panel.detail = Object.assign({}, panel.detail, { card: null, edit: Object.assign({}, panel.detail.edit, { frees: [] }), frees: [] })
+            wait(20)
+            verify(panel.fresh)
+            mock.calls = []
+            panel.freeing = true
+            panel.tieFound("t6", "Wrap the gift")
+            compare(JSON.stringify(panel.detail.edit.frees), JSON.stringify(["t6"]))
+            compare(panel.detail.frees.length, 1)
+            compare(mock.calls.filter(c => c.what === "setWaits").length, 0, "nothing written before it is made")
+            verify(!root.find(panel, "taskThenWait").visible, "no gap held for what a new task frees")
+            root.find(panel, "taskFreesRemove").clicked()
+            compare(JSON.stringify(panel.detail.edit.frees), "[]")
+        }
+
         // « Puis attendre » (TODO 15at.1): one button on its line, its popup says at least,
         // at most and what happens at the end; the button says the next wait in words; a
         // fresh task holds them in its form, by the task waited for; given, they are forgotten.

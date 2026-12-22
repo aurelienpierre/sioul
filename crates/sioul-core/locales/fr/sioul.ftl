@@ -2590,6 +2590,11 @@ task-step-later = Descendre
 task-waits-title = Attend
 task-waits-add = Attend… (le titre d’une tâche)
 task-waits-remove = Ne l’attend plus
+task-waits-way = Attend, ou libère
+task-waits-create = Créer la tâche « { $title } »
+task-frees-title = Libère
+task-frees-add = Libère… (le titre d’une tâche)
+task-frees-remove = N’attend plus celle-ci
 task-waits-given-up = abandonnée
 task-waits-give-up-too = Abandonner aussi
 task-waits-no-longer-needed = N’en a plus besoin
@@ -2641,7 +2646,6 @@ task-waits-after-months = { $n ->
     [one] un mois après elle
    *[other] { $count } mois après elle
 }
-task-frees-one = Libère : { $title }
 task-field-start = Peut commencer le
 task-field-due = Date demandée
 task-field-due-hour = Heure demandée
@@ -3282,7 +3286,7 @@ add-bookmark = Un signet
 add-site = Un site
 add-time-task = Du temps passé sur cette tâche
 add-time-project = Du temps passé sur ce projet
-add-task-event = Une tâche pour le préparer
+add-task-before = Une tâche à faire avant
 add-mail-contact = Un courriel à ce contact
 add-contact-number = Son numéro, dans vos contacts
 add-movement-text = Un paiement, d’après ce que dit le SMS
@@ -15343,6 +15347,7 @@ task-detail-repeat = Répétition
 task-detail-project = Projet
 task-detail-assigned = Avec quelqu’un
 task-detail-waits = Attend autre chose
+task-detail-frees = Libère autre chose
 task-detail-margins = Trajet, préparation
 task-detail-costs = Ce que ça coûte et apporte
 task-detail-office = Bureau ouvert, facturation

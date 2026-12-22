@@ -226,7 +226,9 @@ Panel {
     // The time spent, said after the title while the card is not scrolled: "12 min spent".
     readonly property string spentShown: !panel.scrolled && !panel.making && panel.detail !== null ? (panel.detail.spent_said || "") : ""
     // The lines of « + Detail »: each a detail the card shows once chosen or once the task has it.
-    readonly property var detailLines: ["steps", "notes", "project", "assigned", "waits", "margins", "costs", "office", "kind", "busy", "supplies", "appointment", "stepOf"]
+    // The block « Attend / Libère »'s way (creation design §3): false, what it waits for; true, what it frees.
+    property bool freeing: false
+    readonly property var detailLines: ["steps", "notes", "project", "assigned", "waits", "frees", "margins", "costs", "office", "kind", "busy", "supplies", "appointment", "stepOf"]
 
     function keeps(field) {
         return panel.limited.indexOf(field) < 0
@@ -362,6 +364,8 @@ Panel {
             return (e.assigned_to || []).length > 0
         case "waits":
             return panel.detail.waits_for.length > 0
+        case "frees":
+            return (panel.detail.frees || []).length > 0
         case "margins":
             return !!e.margins && (e.margins.before > 0 || e.margins.after > 0)
         case "costs":
@@ -416,6 +420,9 @@ Panel {
             return
         }
         panel.added = Object.assign({}, panel.added, { [key]: true })
+        // « Attend autre chose » and « Libère autre chose » open the one block, its way chosen.
+        if (key === "waits" || key === "frees")
+            panel.freeing = key === "frees"
         if (key === "steps")
             Qt.callLater(() => {
                 if (stepsLoader.item)
@@ -812,6 +819,48 @@ Panel {
         edit.wait_at_end = ends
         const shown = panel.detail.waits_for.filter(w => w[0] !== other).concat(wait ? [[other, otherTitle, panel.gapWords(gap, months, most, end)]] : [])
         panel.hold(edit, { waits_for: shown })
+    }
+
+    // What it frees, in a task not made yet (« Libère », creation design §3): written
+    // in the task it frees once this one is (work.rs, `frees_of_new`).
+    function freeOf(other, otherTitle, free) {
+        const edit = Object.assign({}, panel.detail.edit)
+        edit.frees = (edit.frees || []).filter(u => u !== other).concat(free ? [other] : [])
+        const shown = (panel.detail.frees || []).filter(f => f[0] !== other).concat(free ? [[other, otherTitle]] : [])
+        panel.hold(edit, { frees: shown })
+    }
+
+    // A task found in the block's field, or made from it, tied the way chosen: « Attend » (it
+    // waits for that one) or « Libère » (that one waits for it); the same line either way
+    // (work.rs, `set_waits`), held on a task not made yet.
+    function tieFound(other, otherTitle) {
+        const held = panel.fresh || panel.making
+        if (panel.freeing && held)
+            panel.freeOf(other, otherTitle, true)
+        else if (panel.freeing)
+            error.text = panel.sioul.setWaits(other, panel.uid, true, panel.nextGap, panel.nextGapMonths, panel.nextMost, panel.nextEnd)
+        else if (held)
+            panel.waitFor(other, otherTitle, true, panel.nextGap, panel.nextGapMonths, panel.nextMost, panel.nextEnd)
+        else
+            error.text = panel.sioul.setWaits(panel.uid, other, true, panel.nextGap, panel.nextGapMonths, panel.nextMost, panel.nextEnd)
+        panel.forgetNextWait()
+    }
+
+    // « Créer la tâche « … » »: a task made from the words typed, in this task's list and
+    // project, then tied the way chosen (`tieFound`).
+    function makeAndTie(words) {
+        const blank = JSON.parse(panel.sioul.newTaskForm("", "", 0, panel.detail.list || ""))
+        if (blank.error) {
+            error.text = blank.error
+            return
+        }
+        const edit = Object.assign({}, blank.edit, { title: words, projects: (panel.edit && panel.edit.projects) || [] })
+        const answer = JSON.parse(panel.sioul.makeTask(JSON.stringify(edit), panel.detail.list || ""))
+        if (answer.error) {
+            error.text = answer.error
+            return
+        }
+        panel.tieFound(answer.uid, words)
     }
 
     // The next wait's choices back to none, once given to a wait or as another task shows.
@@ -2247,12 +2296,14 @@ Panel {
                     }
                 }
 
-                // What it waits for: removable; and one more, found by its title, with "Then wait".
+                // « Attend » and « Libère » (creation design §3): what it waits for and what waits
+                // for it, each removable; one field that finds a task or makes one, the way chosen
+                // before it; "Then wait" for the next wait's gap.
                 Loader {
                     id: waitsLoader
 
                     objectName: "taskWaitsDetail"
-                    active: panel.sectionsOn && panel.shows("waits")
+                    active: panel.sectionsOn && (panel.shows("waits") || panel.shows("frees"))
                     visible: active
                     Layout.fillWidth: true
 
@@ -2261,6 +2312,8 @@ Panel {
                             spacing: 6
 
                             DetailHead {
+                                objectName: "taskWaitsHead"
+                                visible: !!panel.detail && panel.detail.waits_for.length > 0
                                 text: panel.sioul.text("task-waits-title")
                             }
                             Repeater {
@@ -2327,21 +2380,102 @@ Panel {
                                     }
                                 }
                             }
+                            // What waits for it (« Libère »): a link each, opened here, and ×.
+                            DetailHead {
+                                objectName: "taskFreesHead"
+                                visible: !!panel.detail && (panel.detail.frees || []).length > 0
+                                text: panel.sioul.text("task-frees-title")
+                            }
+                            Repeater {
+                                model: panel.detail ? panel.detail.frees || [] : []
+
+                                delegate: RowLayout {
+                                    id: freed
+
+                                    required property var modelData
+
+                                    objectName: "taskFreesRow"
+                                    Layout.fillWidth: true
+                                    spacing: 6
+
+                                    Link {
+                                        objectName: "taskFreesLink"
+                                        Layout.fillWidth: true
+                                        theme: panel.theme
+                                        text: freed.modelData[1]
+                                        wrapMode: Text.NoWrap
+                                        elide: Text.ElideRight
+                                        onActivated: panel.uid = freed.modelData[0]
+                                    }
+                                    ToolButton {
+                                        objectName: "taskFreesRemove"
+                                        visible: panel.canEdit
+                                        text: "×"
+                                        Accessible.name: panel.sioul.text("task-frees-remove")
+                                        ToolTip.visible: hovered
+                                        ToolTip.text: panel.sioul.text("task-frees-remove")
+                                        onClicked: {
+                                            if (panel.fresh || panel.making)
+                                                panel.freeOf(freed.modelData[0], freed.modelData[1], false)
+                                            else
+                                                error.text = panel.sioul.setWaits(freed.modelData[0], panel.uid, false, 0, 0, 0, "tell")
+                                        }
+                                    }
+                                }
+                            }
+                            RowLayout {
+                                visible: panel.canEdit
+                                Layout.fillWidth: true
+                                spacing: 6
+
+                                // The way: « Attend » or « Libère ».
+                                PlainComboBox {
+                                    objectName: "taskWaitWay"
+                                    enabled: panel.keeps("waits")
+                                    model: [panel.sioul.text("task-waits-title"), panel.sioul.text("task-frees-title")]
+                                    currentIndex: panel.freeing ? 1 : 0
+                                    Accessible.name: panel.sioul.text("task-waits-way")
+                                    onActivated: index => panel.freeing = index === 1
+                                }
                             TextField {
                                 id: waitsFor
 
-                                // The tasks found by their title, offered below.
+                                // The tasks found by their title, offered below, then « Créer la tâche « … » ».
                                 property var matches: []
 
-                                visible: panel.canEdit
+                                objectName: "taskWaitsField"
                                 enabled: panel.keeps("waits")
                                 opacity: panel.keeps("waits") ? 1 : 0.45
                                 Layout.fillWidth: true
-                                placeholderText: panel.keeps("waits") ? panel.sioul.text("task-waits-add") : panel.sioul.text("google-tasks-greyed")
+                                placeholderText: !panel.keeps("waits") ? panel.sioul.text("google-tasks-greyed") : panel.freeing ? panel.sioul.text("task-frees-add") : panel.sioul.text("task-waits-add")
                                 onTextEdited: {
-                                    waitsFor.matches = waitsFor.text.trim() === "" ? [] : JSON.parse(panel.sioul.searchTasks(waitsFor.text, panel.uid))
+                                    const words = waitsFor.text.trim()
+                                    waitsFor.matches = words === "" ? [] : JSON.parse(panel.sioul.searchTasks(waitsFor.text, panel.uid)).concat([{ uid: "", title: words, create: true }])
                                     if (waitsFor.matches.length > 0)
                                         foundPopup.open()
+                                    else
+                                        foundPopup.close()
+                                }
+                                Keys.onReturnPressed: {
+                                    const first = waitsFor.matches[0]
+                                    if (first)
+                                        waitsFor.take(first)
+                                }
+                                Keys.onEnterPressed: {
+                                    const first = waitsFor.matches[0]
+                                    if (first)
+                                        waitsFor.take(first)
+                                }
+
+                                // A line of what was found taken: tied, or made then tied.
+                                function take(line) {
+                                    if (line.create)
+                                        panel.makeAndTie(line.title)
+                                    else
+                                        panel.tieFound(line.uid, line.title)
+                                    waitsFor.clear()
+                                    waitsFor.matches = []
+                                    foundPopup.close()
                                 }
                                 Keys.onEscapePressed: {
                                     waitsFor.clear()
@@ -2368,22 +2502,15 @@ Panel {
 
                                             required property var modelData
 
+                                            objectName: option.modelData.create ? "taskWaitsCreate" : "taskWaitsFound"
                                             width: found.width
                                             // "&" doubled: a button reads one as a key to underline.
-                                            text: panel.theme.plain(option.modelData.title).replace(/&/g, "&&")
-                                            onClicked: {
-                                                if (panel.fresh || panel.making)
-                                                    panel.waitFor(option.modelData.uid, option.modelData.title, true, panel.nextGap, panel.nextGapMonths, panel.nextMost, panel.nextEnd)
-                                                else
-                                                    error.text = panel.sioul.setWaits(panel.uid, option.modelData.uid, true, panel.nextGap, panel.nextGapMonths, panel.nextMost, panel.nextEnd)
-                                                // A gap is for the wait it was given to.
-                                                panel.forgetNextWait()
-                                                waitsFor.clear()
-                                                foundPopup.close()
-                                            }
+                                            text: (option.modelData.create ? panel.sioul.textWith("task-waits-create", "title", panel.theme.plain(option.modelData.title)) : panel.theme.plain(option.modelData.title)).replace(/&/g, "&&")
+                                            onClicked: waitsFor.take(option.modelData)
                                         }
                                     }
                                 }
+                            }
                             }
                             // The next wait added (« Puis attendre », TODO 15at.1, tasks-model/model.md
                             // §2.3): one button on its line, saying what it will be, and its popup:
@@ -2394,7 +2521,8 @@ Panel {
                                 id: thenWait
 
                                 objectName: "taskThenWait"
-                                visible: panel.canEdit
+                                // A gap is said from either end of a task made; not held for what a new one frees.
+                                visible: panel.canEdit && !(panel.freeing && (panel.fresh || panel.making))
                                 enabled: panel.keeps("waits")
                                 opacity: panel.keeps("waits") ? 1 : 0.45
                                 flat: true
@@ -2474,25 +2602,6 @@ Panel {
                         }
                     }
                 }
-                // What it frees: a link each, the task it frees, opened here.
-                Repeater {
-                    model: panel.detail ? panel.detail.frees : []
-
-                    delegate: Link {
-                        id: freed
-
-                        required property var modelData
-
-                        objectName: "taskFreesLink"
-                        Layout.fillWidth: true
-                        theme: panel.theme
-                        text: panel.sioul.textWith("task-frees-one", "title", freed.modelData[1])
-                        wrapMode: Text.NoWrap
-                        elide: Text.ElideRight
-                        onActivated: panel.uid = freed.modelData[0]
-                    }
-                }
-
                 // Its project.
                 Loader {
                     objectName: "taskProjectDetail"

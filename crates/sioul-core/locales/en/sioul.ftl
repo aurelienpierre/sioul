@@ -2559,6 +2559,11 @@ task-step-later = Move down
 task-waits-title = Waits for
 task-waits-add = Waits for… (a task's title)
 task-waits-remove = No longer waits for it
+task-waits-way = Waits for, or frees
+task-waits-create = Create the task "{ $title }"
+task-frees-title = Frees
+task-frees-add = Frees… (a task's title)
+task-frees-remove = No longer waits for this one
 task-waits-given-up = given up
 task-waits-give-up-too = Give up too
 task-waits-no-longer-needed = No longer needs it
@@ -2610,7 +2615,6 @@ task-waits-after-months = { $n ->
     [one] a month after it
    *[other] { $count } months after it
 }
-task-frees-one = Frees: { $title }
 task-field-start = Can start from
 task-field-due = Date asked
 task-field-due-hour = Hour asked
@@ -3251,7 +3255,7 @@ add-bookmark = A bookmark
 add-site = A site
 add-time-task = Time spent on this task
 add-time-project = Time spent on this project
-add-task-event = A task to prepare it
+add-task-before = A task to do before
 add-mail-contact = A message to this contact
 add-contact-number = Their number, to your contacts
 add-movement-text = A payment, from what the text says
@@ -14874,6 +14878,7 @@ task-detail-repeat = Repeat
 task-detail-project = Project
 task-detail-assigned = With someone
 task-detail-waits = Waits for something else
+task-detail-frees = Frees something else
 task-detail-margins = Getting there, getting ready
 task-detail-costs = What it costs and gives back
 task-detail-office = Open office, billing
