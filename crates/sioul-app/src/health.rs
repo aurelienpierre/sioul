@@ -54,6 +54,13 @@ fn load_said() -> (Health, bool) {
 /// any last read kept beside it. A phone's alarms are then left as Android
 /// has them (`alarms_coming`), and one that rings is said in doubt
 /// (`alarm_decide`): never silenced by a file that does not read.
+/// Whether Health is on (docs/features.md): off, no dose is reminded, rung or
+/// shown on the home card; meals, naps and nights, the frame's, go on. The
+/// configuration's keys alone are read.
+pub(crate) fn health_on() -> bool {
+    sioul_core::features::on(&crate::backend::load_config(), sioul_core::features::Feature::Health)
+}
+
 fn load_known() -> Option<(Health, bool)> {
     let path = Health::default_path();
     match Health::read_bytes(&path) {
@@ -2196,6 +2203,11 @@ fn named(dose: &sioul_core::health::Dose) -> String {
 /// past the half hour (`DoseAlarms.Plan`; the A4 check, #1 and #8: a
 /// correction typed at 14:50 moving 14:00 to 14:10 rang nowhere).
 pub(crate) fn alarms_coming() -> Option<String> {
+    // Health switched off (Settings ▸ Features, the owner's decision 1 of 22 December 2026): no
+    // dose rings; an empty plan takes away the alarms set before (`None` would keep them).
+    if !health_on() {
+        return Some("[]".to_string());
+    }
     let (health, _) = load_known()?;
     let state = HealthState::read(&HealthState::default_path()).unwrap_or_default();
     let now = crate::alarms::now_here();
@@ -2674,6 +2686,10 @@ fn dose_open_within(health: &Health, records: Option<(&HealthState, &DoseRecords
 /// as empty: every dose is then not known. Whether doses show while you
 /// sleep or pause is the card's frames' to say.
 pub(crate) fn card_doses(now: &Zoned) -> Vec<crate::homecard::Dose> {
+    // Health switched off: no dose on the home card (docs/features.md).
+    if !health_on() {
+        return Vec::new();
+    }
     let known = load_known();
     // The health file not read here, its last read or nothing: said first,
     // until midnight, its doses as last known, every one "check" (review of
@@ -5500,7 +5516,8 @@ pub(crate) fn tick(qt: &QtThread, shared: &Arc<Shared>) {
     }
     let Some(_ticking) = crate::backend::one_at_a_time(&TICKING) else { return };
     let (health, last_known) = load_said();
-    if health.medicines.is_empty() && health.prescriptions.is_empty() {
+    // Health switched off: as with no medicines, the frame's alone (docs/features.md).
+    if !health_on() || (health.medicines.is_empty() && health.prescriptions.is_empty()) {
         // No medicines: the pause to move, meals and rest, from the computer you are at.
         let active = shared.active.load(std::sync::atomic::Ordering::Relaxed);
         let (keeper, _) = crate::share::keeper("health", sioul_sync::lease::Rule::FollowsYou, active, false);

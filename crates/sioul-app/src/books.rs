@@ -69,6 +69,10 @@ pub(crate) fn tick(shared: &Arc<Shared>) {
     let hours = shared.hours.clone();
     crate::spawn_named("books", move || {
         let Some(_busy) = crate::backend::one_at_a_time(&BUSY) else { return };
+        // Invoices switched off (Settings ▸ Features, docs/features.md): the books tell nothing.
+        if !sioul_core::features::on(&crate::backend::load_config(), sioul_core::features::Feature::Invoices) {
+            return;
+        }
         // The computer used last looks, as before; the books are the business's: while the hours
         // bring work and this computer is not for it, they wait for the one used that is
         // (docs/areas.md, "Which device tells").

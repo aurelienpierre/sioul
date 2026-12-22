@@ -699,7 +699,9 @@ pub(crate) fn take_invoices(shared: &Shared) -> String {
 
 /// This computer's claim on invoices, renewed while you make some (a sender set): every ten minutes, or at once when it says something new (`lease::renew_with`).
 pub(crate) fn keep_invoices(shared: &Shared) {
-    if !load_config().invoice.name.trim().is_empty() && crate::share::on() {
+    let config = load_config();
+    // Invoices switched off (Settings ▸ Features, docs/features.md): the claim is no longer renewed.
+    if sioul_core::features::on(&config, sioul_core::features::Feature::Invoices) && !config.invoice.name.trim().is_empty() && crate::share::on() {
         let active = shared.active.load(std::sync::atomic::Ordering::Relaxed);
         let _ = crate::share::keeper(INVOICES, sioul_sync::lease::Rule::StaysPut, active, false);
     }

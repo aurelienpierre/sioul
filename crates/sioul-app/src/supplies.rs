@@ -990,6 +990,11 @@ pub(crate) fn finished(before: &Task, after: Option<&Task>) -> String {
 /// file), then the tasks to resupply made, each said once; their account
 /// told, and the plan made again when one was made.
 pub(crate) fn upkeep(qt: &QtThread, shared: &Arc<Shared>, tasks: &[Task]) {
+    // Supplies switched off (Settings ▸ Features, docs/features.md): nothing made nor said; the
+    // finished tasks are settled once it is on again (`supplies::settle` converges).
+    if !sioul_core::features::on(&crate::backend::load_config(), sioul_core::features::Feature::Supplies) {
+        return;
+    }
     let Some(root) = root() else { return };
     let device = device();
     let now = sioul_core::zone::now();

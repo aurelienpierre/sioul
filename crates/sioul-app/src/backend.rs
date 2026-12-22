@@ -13229,6 +13229,36 @@ mod tests {
     /// Send pressed, then its window closed before the answer: what stops it, or the security
     /// key it needs, said on the status line (review 12 R12-3); what the last run left waiting
     /// on the drafts' line besides saves, said at the start, never done (R12-4).
+    /// The optional features (docs/features.md): each job of a feature asks it
+    /// before doing anything of its own (letters' scans, the books, supplies'
+    /// upkeep, the phone's money reader, the invoices' claim, Health's doses:
+    /// their ticks, alarms and home card); the window's features are read off
+    /// its thread, after a feature seen with data had its key written, and
+    /// read again after a switch.
+    #[test]
+    fn each_feature_s_job_asks_it_first() {
+        let asks = |source: &str, start: &str, feature: &str| {
+            let body = source.split(start).nth(1).unwrap_or_else(|| panic!("{start}"));
+            let body = &body[..body.find("\n}\n").unwrap_or(body.len())];
+            assert!(body.contains(feature), "{start} asks {feature}");
+        };
+        asks(include_str!("letters.rs"), "pub(crate) fn tick(", "Feature::Letters");
+        asks(include_str!("books.rs"), "pub(crate) fn tick(", "Feature::Invoices");
+        asks(include_str!("supplies.rs"), "pub(crate) fn upkeep(", "Feature::Supplies");
+        asks(include_str!("ledger.rs"), "pub(crate) fn background_step(", "Feature::Budgets");
+        asks(include_str!("projects.rs"), "pub(crate) fn keep_invoices(", "Feature::Invoices");
+        let health = include_str!("health.rs");
+        for start in ["pub(crate) fn tick(", "pub(crate) fn alarms_coming(", "pub(crate) fn card_doses("] {
+            asks(health, start, "health_on()");
+        }
+        let alarms = health.split("pub(crate) fn alarms_coming(").nth(1).unwrap();
+        assert!(alarms.find("health_on()").unwrap() < alarms.find("load_known()").unwrap() && alarms.contains("return Some(\"[]\".to_string())"), "off: an empty plan takes the alarms away");
+        let source = include_str!("backend.rs");
+        let start = source.split("                migrate_at_start();\n").nth(1).unwrap();
+        assert!(start.find("features::keep_seen(").unwrap() < start.find("features_now(&later)").unwrap(), "kept, then read");
+        assert!(source.contains("crate::spawn_named(\"features\""), "read on a thread of its own");
+    }
+
     #[test]
     fn a_send_whose_window_closed_is_said_on_the_status_line() {
         let source = include_str!("backend.rs");

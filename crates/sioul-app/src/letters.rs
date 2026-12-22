@@ -72,6 +72,10 @@ pub(crate) fn tick(qt: &QtThread, shared: &Arc<Shared>) {
     crate::spawn_named("letters", move || {
         let Some(_busy) = crate::backend::one_at_a_time(&BUSY) else { return };
         let config = load_config();
+        // Letters switched off (Settings ▸ Features, docs/features.md): no scan read; read once it is on.
+        if !sioul_core::features::on(&config, sioul_core::features::Feature::Letters) {
+            return;
+        }
         let looked = sioul_core::words::Words::of(&config);
         // Whether reading works here, said on the Porch before any scan comes; asked again every ten minutes.
         let stale = READER.lock().map(|r| r.as_ref().is_none_or(|(at, _)| at.elapsed() >= READER_FRESH)).unwrap_or(false);

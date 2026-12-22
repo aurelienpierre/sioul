@@ -752,6 +752,10 @@ fn save_csv(path: &Path, csv: &str) -> std::io::Result<()> {
 /// more read for money each step, after its mail, so that From mail opens
 /// on what is already found; the rest at the next steps.
 pub(crate) fn background_step(config: &sioul_core::config::Config) {
+    // Budgets switched off (Settings ▸ Features, docs/features.md): no mail read for money.
+    if !sioul_core::features::on(config, sioul_core::features::Feature::Budgets) {
+        return;
+    }
     let Some(root) = config.records_root() else { return };
     let ledger = sioul_core::budget::Ledger::load(&root).unwrap_or_default();
     let reader = moneyindex::Reader::new(&mail_rules(&ledger), &sioul_core::words::Words::of(config));
