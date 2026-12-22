@@ -151,9 +151,33 @@ pub fn with_field(mut display: Display, field: &str, value: &str) -> Result<Disp
     Ok(display)
 }
 
+/// The words a view gives a field its own meaning with, where it has a fixed
+/// set (review-1 A4): the Agenda's states (an event's status, RFC 5545) and its
+/// orders ("" by date, "category"). A word outside the set would narrow the
+/// view to nothing, so it is refused. None: the field takes any word.
+pub fn words_of(view: &str, field: &str) -> Option<&'static [&'static str]> {
+    match (view, field) {
+        ("agenda", "states") => Some(&["confirmed", "tentative", "cancelled"]),
+        ("agenda", "sort") => Some(&["", "category"]),
+        _ => None,
+    }
+}
+
+/// A field's words checked against the view's own (`words_of`).
+fn view_words(view: &str, field: &str, value: &str) -> Result<(), String> {
+    let Some(words) = words_of(view, field) else { return Ok(()) };
+    let said: Vec<String> = if field == "sort" { vec![value.trim().to_string()] } else { list(value) };
+    match said.iter().find(|w| !words.contains(&w.as_str())) {
+        Some(wrong) => Err(format!("“{wrong}” is no word of the {view} view's {field}: {}.", words.iter().map(|w| if w.is_empty() { "nothing (the usual)" } else { w }).collect::<Vec<_>>().join(", "))),
+        None => Ok(()),
+    }
+}
+
 /// One field of one view set in the file at `path`; whether it changed.
+/// A word the view does not give that field is refused (`words_of`).
 pub fn set_field_in(path: &Path, view: &str, field: &str, value: &str) -> Result<bool, String> {
     known(view)?;
+    view_words(view, field, value)?;
     let display = with_field(of(path, view), field, value)?;
     set_in(path, view, &display)
 }
@@ -225,6 +249,29 @@ mod tests {
         assert!(set_field_in(&file, "tasks", "colour", "red").is_err());
         assert!(set_field_in(&file, "tasks", "reverse", "maybe").is_err());
         assert_eq!(std::fs::read_to_string(&file).unwrap(), before, "nothing written on a refusal");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// The Agenda's own words (review-1 A4): its states and orders set and read
+    /// back; a state or an order it does not know refused with nothing written;
+    /// empty, back to the usual; another view's states take any word.
+    #[test]
+    fn the_agenda_s_words_are_its_own() {
+        let dir = scratch("agenda-words");
+        let file = dir.join("view-display.toml");
+        assert_eq!(set_field_in(&file, "agenda", "states", "confirmed, cancelled"), Ok(true));
+        assert_eq!(field_text(&of(&file, "agenda"), "states"), "confirmed,cancelled");
+        assert_eq!(set_field_in(&file, "agenda", "sort", "category"), Ok(true));
+        assert_eq!(set_field_in(&file, "agenda", "categories", "Santé,none"), Ok(true), "categories are the person's own words");
+        let before = std::fs::read_to_string(&file).unwrap();
+        assert!(set_field_in(&file, "agenda", "states", "todo").is_err_and(|e| e.contains("confirmed")));
+        assert!(set_field_in(&file, "agenda", "states", "confirmed,done").is_err());
+        assert!(set_field_in(&file, "agenda", "sort", "due").is_err());
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), before, "nothing written on a refusal");
+        assert_eq!(set_field_in(&file, "agenda", "states", ""), Ok(true));
+        assert_eq!(of(&file, "agenda").states, None, "empty: the usual states");
+        assert_eq!(set_field_in(&file, "agenda", "sort", ""), Ok(true));
+        assert_eq!(set_field_in(&file, "tasks", "states", "todo"), Ok(true), "another view keeps its own words");
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

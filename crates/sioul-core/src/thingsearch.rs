@@ -393,8 +393,10 @@ impl EventStatus {
 
 impl EventFilter {
     /// The view's display read as a filter; words it does not know are passed over.
+    /// No state left (none ticked, or none known: `states: []` from « Tout » unticked
+    /// or an agent) is no filter, for « Liste » and the grids alike (review-1 A1).
     pub fn of(display: &crate::viewdisplay::Display) -> EventFilter {
-        let states = display.states.as_ref().map(|words| words.iter().filter_map(|w| EventStatus::parse(w)).collect::<Vec<_>>());
+        let states = display.states.as_ref().map(|words| words.iter().filter_map(|w| EventStatus::parse(w)).collect::<Vec<_>>()).filter(|states| !states.is_empty());
         let areas = display.areas.as_ref().map(|words| crate::areas::Area::parse(&words.join("+")).unwrap_or_default());
         EventFilter { states, areas, categories: display.categories.clone(), project: display.project.clone() }
     }
@@ -687,5 +689,12 @@ mod tests {
         assert_eq!(filter.categories_gone(&["SANTÉ".to_string()]), Vec::<String>::new(), "held, case aside");
         assert_eq!(filter.categories_gone(&["Club".to_string()]), vec!["Santé".to_string()], "renamed: gone, « none » never");
         assert_eq!((EventStatus::parse("Tentative"), EventStatus::Cancelled.word()), (Some(EventStatus::Tentative), "cancelled"));
+        // Nothing ticked, or no word known: no filter, the grids and « Liste » alike (review-1 A1).
+        for words in [vec![], vec!["todo".to_string()]] {
+            let none = EventFilter::of(&Display { states: Some(words.clone()), ..Display::default() });
+            assert_eq!(none.states, None, "{words:?}");
+            assert!(none.draws_everything(), "{words:?}: the grids draw every event");
+            assert_eq!(none.list_states(), USUAL_EVENT_STATES.to_vec(), "{words:?}: « Liste » shows the usual two");
+        }
     }
 }

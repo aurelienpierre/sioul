@@ -7245,3 +7245,36 @@ fn an_agent_reads_and_sets_what_a_view_s_head_shows() {
     assert_eq!(sioul_core::viewdisplay::of(&path, "mail"), sioul_core::viewdisplay::Display::default(), "nothing written on a refusal");
     let _ = std::fs::remove_file(&path);
 }
+
+/// The Agenda's display through MCP (review-1 A4): its words in the tool's
+/// description; a category and a state set on view "agenda" and read back,
+/// as « Liste » and the grids read them; a state or an order the Agenda does
+/// not know refused with nothing written, never a filter that empties the Week.
+#[test]
+fn an_agent_reads_and_sets_the_agenda_s_display() {
+    let _home = home_lock();
+    home();
+    let mut server = server();
+    let path = sioul_core::viewdisplay::path();
+    let _ = std::fs::remove_file(&path);
+    let tool = super::tools::find("view_display").expect("view_display");
+    for word in ["confirmed", "tentative", "cancelled", "category", "none"] {
+        assert!(tool.description.contains(word), "the description names the Agenda's {word}");
+    }
+    for (field, value) in [("categories", "Santé,none"), ("states", "confirmed,cancelled"), ("project", "garden"), ("sort", "category")] {
+        let set = call(&mut server, "view_display", json!({ "action": "set", "view": "agenda", "field": field, "value": value }));
+        assert_eq!(set["isError"], false, "{field}: {set}");
+        let listed = call(&mut server, "view_display", json!({ "action": "list" }));
+        assert_eq!(listed["structuredContent"]["views"]["agenda"][field], value, "{field}: {listed}");
+    }
+    let filter = sioul_core::thingsearch::EventFilter::of(&sioul_core::viewdisplay::of(&path, "agenda"));
+    assert_eq!(filter.states, Some(vec![sioul_core::thingsearch::EventStatus::Confirmed, sioul_core::thingsearch::EventStatus::Cancelled]));
+    assert_eq!((filter.categories, filter.project.as_str()), (vec!["Santé".to_string(), "none".to_string()], "garden"));
+    let before = std::fs::read_to_string(&path).unwrap();
+    for (field, value) in [("states", "todo"), ("sort", "due")] {
+        let refused = call(&mut server, "view_display", json!({ "action": "set", "view": "agenda", "field": field, "value": value }));
+        assert_eq!(refused["isError"], true, "{field} {value}: {refused}");
+    }
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), before, "nothing written on a refusal");
+    let _ = std::fs::remove_file(&path);
+}
