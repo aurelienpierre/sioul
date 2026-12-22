@@ -287,6 +287,11 @@ impl Server {
     /// The handshake: the revision both speak, what Sioul offers, and how to use it.
     fn initialize(&mut self, params: &Value) -> Value {
         self.client = crate::one_line(params.pointer("/clientInfo/name").and_then(Value::as_str).unwrap_or_default()).chars().take(100).collect();
+        // Its given name noted with this connection, for Settings ▸ AI agents (B9b); a note
+        // that cannot be written never stops the handshake.
+        if let Err(e) = sioul_core::agents::note_client(&sioul_core::agents::clients_path(&sioul_core::config::state_dir()), &self.client, sioul_core::zone::now().timestamp().as_second()) {
+            eprintln!("sioul mcp: {e}");
+        }
         let asked = params.get("protocolVersion").and_then(Value::as_str).unwrap_or(PROTOCOL_VERSION);
         let version = SUPPORTED.iter().find(|v| **v == asked).copied().unwrap_or(PROTOCOL_VERSION);
         self.agreed = Some(version.to_string());

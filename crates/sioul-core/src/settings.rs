@@ -304,7 +304,13 @@ fn agents_rows(b: &mut Builder<'_>, config: &Config) {
     b.group = tr.text("set-ai-agents-group", None);
     b.note(tr.text("set-ai-agents-note", None), Vec::new());
     if let Some(on) = agents::general_switch(config) {
-        b.push(agents::GENERAL_KEY, "ai-general", Kind::Bool, SettingValue::Bool(on));
+        let s = b.push(agents::GENERAL_KEY, "ai-general", Kind::Bool, SettingValue::Bool(on));
+        // Each client's given name and its last connection, said in the row's own help, never a
+        // row of its own (the owner's decision B9b of 22 December 2026: no switch per client).
+        let seen = agents::clients_said(tr, &agents::clients_seen(&agents::clients_path(&crate::config::state_dir())), &crate::zone::now().time_zone().clone());
+        if !seen.is_empty() {
+            s.help = format!("{} {seen}", s.help);
+        }
     }
     // A row per type: as the person set it, the general switch aside.
     b.group = tr.text("set-ai-reach-group", None);

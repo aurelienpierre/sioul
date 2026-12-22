@@ -453,3 +453,14 @@ fn the_locked_folder_refuses_the_terminal_files_and_web() {
     let servers: Value = serde_json::from_str(include_str!("../../../../../contrib/claude-locked/.mcp.json")).unwrap();
     assert_eq!(servers["mcpServers"]["sioul"]["args"], json!(["mcp"]));
 }
+
+/// B9b: the handshake notes the client's given name, for Settings ▸ AI agents' first row.
+#[test]
+fn the_handshake_notes_the_client_s_name() {
+    let _home = home_lock();
+    let mut server = Server::new(&with("clients-named", &[("mcp.open_unsaid", "true")]), "en");
+    ask(&mut server, "initialize", json!({ "protocolVersion": PROTOCOL_VERSION, "capabilities": {}, "clientInfo": { "name": "Claude Code\nforged line", "version": "1" } }));
+    let seen = sioul_core::agents::clients_seen(&sioul_core::agents::clients_path(&sioul_core::config::state_dir()));
+    let (name, _) = seen.first().expect("noted");
+    assert!(name.starts_with("Claude Code") && !name.contains('\n'), "one line: {name}");
+}

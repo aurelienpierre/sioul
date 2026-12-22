@@ -57,6 +57,7 @@
 use crate::config::{Config, McpSettings};
 use crate::links::Kind;
 use crate::mask::Mask;
+use std::path::{Path, PathBuf};
 
 /// How far agents reach a type of thing: a row of the page.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -322,6 +323,66 @@ pub fn general_switch(config: &Config) -> Option<bool> {
     Some(crate::features::on(config, crate::features::Feature::Ai))
 }
 
+/// Where each MCP client's given name is kept with when it last connected
+/// (the owner's decision B9b of 22 December 2026): `state/mcp/clients.json`,
+/// this computer's alone, never shared. A name is what the client says of
+/// itself (`clientInfo.name`): any program may give any name, so it is said,
+/// never trusted, and no switch hangs on it.
+pub fn clients_path(state: &Path) -> PathBuf {
+    state.join("mcp").join("clients.json")
+}
+
+/// The clients that connected here, each with its last connection (Unix
+/// seconds), the latest first; none read: none.
+pub fn clients_seen(path: &Path) -> Vec<(String, i64)> {
+    let map: std::collections::BTreeMap<String, i64> = crate::files::read(path).ok().and_then(|bytes| serde_json::from_slice(&bytes).ok()).unwrap_or_default();
+    let mut seen: Vec<(String, i64)> = map.into_iter().collect();
+    seen.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+    seen
+}
+
+/// Notes that the client `name` connected at `at` (`sioul mcp`'s handshake):
+/// written beside and renamed, never torn; at most `CLIENTS_KEPT` names, the
+/// oldest forgotten. A name not given is kept as "".
+pub fn note_client(path: &Path, name: &str, at: i64) -> Result<(), String> {
+    let mut seen = clients_seen(path);
+    seen.retain(|(n, _)| n != name);
+    seen.insert(0, (name.to_string(), at));
+    seen.truncate(CLIENTS_KEPT);
+    let map: std::collections::BTreeMap<String, i64> = seen.into_iter().collect();
+    let text = serde_json::to_vec(&map).map_err(|e| e.to_string())?;
+    if let Some(parent) = path.parent() {
+        crate::files::create_dir_all(parent).map_err(|e| format!("{}: {e}", parent.display()))?;
+    }
+    let fresh = path.with_extension(format!("json.{}", std::process::id()));
+    crate::files::write(&fresh, text).and_then(|()| crate::files::rename(&fresh, path)).map_err(|e| {
+        let _ = crate::files::remove_file(&fresh);
+        format!("{}: {e}", path.display())
+    })
+}
+
+/// How many clients' names are kept and said.
+pub const CLIENTS_KEPT: usize = 6;
+
+/// The clients that connected, in words for Settings ▸ AI agents' first row:
+/// "Claude Code, 2026-12-23 10:42 · Claude Desktop, 2026-12-20 08:15"; "" for none.
+pub fn clients_said(tr: &crate::i18n::Translator, seen: &[(String, i64)], zone: &jiff::tz::TimeZone) -> String {
+    if seen.is_empty() {
+        return String::new();
+    }
+    let list: Vec<String> = seen
+        .iter()
+        .map(|(name, at)| {
+            let name = if name.trim().is_empty() { tr.text("set-ai-client-unnamed", None) } else { name.clone() };
+            let when = jiff::Timestamp::from_second(*at).map(|t| t.to_zoned(zone.clone()).strftime("%Y-%m-%d %H:%M").to_string()).unwrap_or_default();
+            format!("{name}, {when}")
+        })
+        .collect();
+    let mut args = crate::i18n::args();
+    args.set("clients", list.join(" · "));
+    tr.text("set-ai-general-clients", Some(&args))
+}
+
 /// Your own health's switch, as the page shows it (the owner's decision of
 /// 12 December 2026): as set in the persons' store (`[me]
 /// health_to_agents`), else as "What you have not set yet" says
@@ -458,6 +519,30 @@ pub fn mask_of(mcp: &McpSettings) -> Mask {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// B9b: each client's given name kept with its last connection, the latest first, at most
+    /// `CLIENTS_KEPT`; said in words for Settings ▸ AI agents, a name not given said as such.
+    #[test]
+    fn each_client_s_name_is_noted_with_its_last_connection() {
+        crate::config::stand_ins_only();
+        let dir = std::env::temp_dir().join(format!("sioul-clients-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let path = clients_path(&dir);
+        assert!(clients_seen(&path).is_empty(), "none yet");
+        note_client(&path, "Claude Code", 1_000).unwrap();
+        note_client(&path, "Claude Desktop", 2_000).unwrap();
+        note_client(&path, "Claude Code", 3_000).unwrap();
+        assert_eq!(clients_seen(&path), [("Claude Code".to_string(), 3_000), ("Claude Desktop".to_string(), 2_000)]);
+        for n in 0..10 {
+            note_client(&path, &format!("other {n}"), 4_000 + n).unwrap();
+        }
+        assert_eq!(clients_seen(&path).len(), CLIENTS_KEPT, "the oldest forgotten");
+        let tr = crate::i18n::Translator::new("en");
+        let said = clients_said(&tr, &[("Claude Code".to_string(), 1_797_000_000), (String::new(), 1_796_000_000)], &jiff::tz::TimeZone::UTC);
+        assert!(said.contains("Claude Code, 2026-") && said.contains("a program without a name") && !said.contains("set-ai-"), "{said}");
+        assert_eq!(clients_said(&tr, &[], &jiff::tz::TimeZone::UTC), "");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     fn mcp(toml_text: &str) -> McpSettings {
         toml::from_str::<Config>(toml_text).unwrap().mcp
